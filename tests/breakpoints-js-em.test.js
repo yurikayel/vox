@@ -49,10 +49,10 @@ function literais(texto) {
   return saida;
 }
 
-const ABRE_CARACTERISTICA = /\(\s*(?:(?:min|max)-)?(?:width|height)\s*(?::|[<>]=?|=)\s*/gi;
+const ABRE_CARACTERISTICA = /\(\s*(?:(?:min|max)-)?(?:device-)?(?:width|height)\s*(?::|[<>]=?|=)\s*/gi;
 const INTERVALO_INVERTIDO = /\(\s*[\d.]+\s*[a-z%]*\s*[<>]=?\s*(?:width|height)/i;
 const EM_COMPLETO = /^[\d.]+em\s*\)/i;
-const PX_EM_QUALQUER_LUGAR = /\(\s*(?:min|max)-(?:width|height)\s*:\s*[\d.]+\s*px/i;
+const PX_EM_QUALQUER_LUGAR = /\(\s*(?:min|max)-(?:device-)?(?:width|height)\s*:\s*[\d.]+\s*px/i;
 
 /** Consultas de largura ou altura que não são `(min|max-width: Nem)` completas dentro do literal. */
 function consultasFora(literal) {
@@ -88,6 +88,9 @@ const FUGAS = {
   "px depois de outro matchMedia": 'matchMedia("(prefers-reduced-motion: reduce)") && matchMedia("(min-width: 1100px)")',
   "max-width em px": "matchMedia('(max-width: 1023.98px)')",
   "altura em px": 'matchMedia("(min-height: 700px)")',
+  "largura do aparelho em px": 'matchMedia("(min-device-width: 768px)")',
+  "largura do aparelho em em": 'matchMedia("(max-device-width: 48em)")',
+  "largura do aparelho por concatenação": 'matchMedia("(min-device-width: " + 768 + "px)")',
   "comentário com a consulta": '// matchMedia("(min-width: 768px)")\nconst x = 1;',
 };
 
