@@ -240,6 +240,16 @@ function seguraEntrega() {
   return ctl;
 }
 
+/**
+ * Espera `cond()` ficar verdadeira (até 5 s), em vez de um tempo fixo que a carga da suíte pode estourar.
+ * @param {() => boolean} cond Condição esperada.
+ * @returns {Promise<void>}
+ */
+async function ate(cond) {
+  const limite = Date.now() + 5000;
+  while (!cond() && Date.now() < limite) await settle(10);
+}
+
 /** Digita `texto` no campo atual e envia o formulário atual. */
 function digitaEEnvia(texto) {
   dom.byId.get("dm-message-input").value = texto;
@@ -254,7 +264,7 @@ test("com o envio pendente, virar a janela e enviar de novo não duplica a mensa
   const entrega = seguraEntrega();
   const botaoAntigo = dom.byId.get("btn-send-dm");
   digitaEEnvia("oi");
-  await settle(60);
+  await ate(() => entrega.posts === 1);
   assert.equal(entrega.posts, 1, "o primeiro envio saiu e está pendente");
   assert.equal(botaoAntigo.disabled, true);
   await j.setLargo(true);
@@ -267,11 +277,11 @@ test("com o envio pendente, virar a janela e enviar de novo não duplica a mensa
   assert.equal(entrega.posts, 1, "o segundo envio com o primeiro pendente é barrado");
   painel.congelaBotao = true;
   entrega.soltar();
-  await settle(120);
+  await ate(() => botaoNovo.disabled === false);
   assert.equal(dom.byId.get("btn-send-dm"), botaoNovo, "o botão da tela não foi trocado depois da remontagem");
   assert.equal(botaoNovo.disabled, false, "terminado o envio, o botão da tela atual volta (o antigo não conta)");
   digitaEEnvia("de novo");
-  await settle(60);
+  await ate(() => entrega.posts === 2);
   assert.equal(entrega.posts, 2, "a bandeira não fica presa: o envio seguinte sai");
 });
 
@@ -283,12 +293,12 @@ test("um envio que falha ao cifrar solta a trava e o botão: o próximo envio sa
   const relay = installRelay(me);
   await showDmThread(peer);
   digitaEEnvia("não cifra");
-  await settle(80);
+  await ate(() => dom.byId.get("btn-send-dm").disabled === false);
   assert.equal(relay.pushed.length, 0, "a chave do par é inválida: nada saiu");
   assert.equal(dom.byId.get("btn-send-dm").disabled, false, "o botão volta depois do erro");
   gql.cacheUserDmPub(peer, myPub);
   await showDmThread(peer);
   digitaEEnvia("agora vai");
-  await settle(80);
+  await ate(() => relay.pushed.length === 1);
   assert.equal(relay.pushed.length, 1, "a falha anterior não deixou o envio travado");
 });
