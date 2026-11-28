@@ -1,7 +1,8 @@
 /**
  * @file A conversa de DM acompanha a fronteira `DM_SPLIT_QUERY` com a tela aberta: se a largura da janela ou a fonte padrão
  * do navegador mudam, a divisão em lista e conversa liga ou desliga na hora, sem esperar a próxima navegação, e o texto
- * digitado fica. A assinatura de `change` não se acumula a cada montagem e sai ao trocar de rota (`hashchange`).
+ * digitado fica, o foco volta ao campo com o cursor no mesmo lugar e a rolagem do histórico não salta (quem lia o topo fica
+ * no topo, quem estava no fim fica no fim). A assinatura de `change` não se acumula a cada montagem e sai ao trocar de rota (`hashchange`).
  * Sem navegador: `matchMedia` falso que dispara `change`, e `hashchange` capturado na janela falsa.
  */
 import "./setup.js";
@@ -27,6 +28,7 @@ before(async () => {
 });
 
 afterEach(() => {
+  delete dom.document.activeElement;
   restoreEnv();
   dom.reset();
   delete globalThis.matchMedia;
@@ -61,7 +63,17 @@ function installJanela() {
   return { mq, hash, setLargo };
 }
 
-/** Painéis da divisão e campo de texto que o fio monta; cada nova montagem entrega um campo novo e vazio. */
+/** Medidas do histórico que cada montagem entrega (a conversa nova nasce com a rolagem em zero). */
+const historico = { scrollHeight: 1000, clientHeight: 200 };
+
+/** Histórico de mensagens falso, com as medidas de `historico`. */
+function novoHistorico() {
+  const el = makeEl("dm-thread-container");
+  Object.assign(el, { scrollTop: 0, scrollHeight: historico.scrollHeight, clientHeight: historico.clientHeight });
+  return el;
+}
+
+/** Painéis da divisão, campo de texto e histórico que o fio monta; cada nova montagem entrega os três novos e vazios. */
 function installPaineis() {
   const listPane = dom.add("dm-list-pane");
   const threadPane = dom.add("dm-thread-pane");
@@ -70,9 +82,16 @@ function installPaineis() {
   Object.defineProperty(dom.main, "innerHTML", {
     configurable: true,
     get: () => html,
-    set: (v) => { html = v; dom.byId.set("dm-message-input", makeEl("dm-message-input")); },
+    set: (v) => {
+      html = v;
+      dom.byId.set("dm-message-input", makeEl("dm-message-input"));
+      dom.byId.set("dm-thread-container", novoHistorico());
+    },
   });
   dom.byId.set("dm-message-input", makeEl("dm-message-input"));
+  dom.byId.set("dm-thread-container", novoHistorico());
+  historico.scrollHeight = 1000;
+  delete dom.document.activeElement;
 }
 
 /** Peer com chave de DM conhecida e relay em memória. */
@@ -135,4 +154,64 @@ test("sem addEventListener na consulta (navegador antigo) a conversa monta sem a
   globalThis.matchMedia = () => ({ matches: false });
   await showDmThread(setupPeer());
   assert.equal(dividido(), false);
+});
+
+test("o campo que tinha o foco volta a tê-lo, com o cursor e a seleção no mesmo lugar", async () => {
+  const j = installJanela();
+  installPaineis();
+  await showDmThread(setupPeer());
+  const antes = dom.byId.get("dm-message-input");
+  Object.assign(antes, { value: "texto pela metade", selectionStart: 3, selectionEnd: 9 });
+  dom.document.activeElement = antes;
+  await j.setLargo(true);
+  const depois = dom.byId.get("dm-message-input");
+  assert.notEqual(depois, antes, "a conversa foi montada de novo, com campo novo");
+  assert.ok(depois.focused > 0, "o campo novo recebe o foco");
+  assert.deepEqual(depois.selection, [3, 9], "o cursor (e a seleção) volta ao mesmo lugar");
+});
+
+test("sem o foco no campo, a remontagem não puxa o foco para ele", async () => {
+  const j = installJanela();
+  installPaineis();
+  await showDmThread(setupPeer());
+  const antes = dom.byId.get("dm-message-input");
+  antes.value = "rascunho";
+  dom.document.activeElement = { id: "outro-botao" };
+  await j.setLargo(true);
+  const depois = dom.byId.get("dm-message-input");
+  assert.equal(depois.value, "rascunho");
+  assert.equal(depois.focused, 0, "quem estava em outro controle continua lá");
+  assert.equal(depois.selection, undefined);
+});
+
+test("quem lia o topo do histórico continua no topo depois de remontar", async () => {
+  const j = installJanela();
+  installPaineis();
+  await showDmThread(setupPeer());
+  const lista = dom.byId.get("dm-thread-container");
+  lista.scrollTop = 120;
+  await j.setLargo(true);
+  assert.equal(dom.byId.get("dm-thread-container").scrollTop, 120, "a posição de leitura volta, não salta para o fim");
+});
+
+test("quem estava no fim do histórico continua no fim, mesmo com a altura nova", async () => {
+  const j = installJanela();
+  installPaineis();
+  await showDmThread(setupPeer());
+  dom.byId.get("dm-thread-container").scrollTop = 800;
+  historico.scrollHeight = 1500;
+  await j.setLargo(true);
+  const nova = dom.byId.get("dm-thread-container");
+  assert.equal(nova.scrollTop, nova.scrollHeight, "no fim da conversa nova");
+  assert.equal(nova.scrollTop, 1500);
+});
+
+test("o texto volta também com o envio em andamento (botão Enviar desabilitado)", async () => {
+  const j = installJanela();
+  installPaineis();
+  await showDmThread(setupPeer());
+  dom.add("btn-send-dm").disabled = true;
+  dom.byId.get("dm-message-input").value = "mensagem saindo";
+  await j.setLargo(true);
+  assert.equal(dom.byId.get("dm-message-input").value, "mensagem saindo");
 });

@@ -173,16 +173,52 @@ function isDmSplitViewport() {
 let stopFollowingDmSplit = null;
 
 /**
- * Monta a conversa de novo (a divisão em lista e conversa liga ou desliga) sem perder o texto que estava sendo digitado.
+ * Guarda o que a pessoa tem na conversa aberta antes de ela ser montada de novo: o texto do campo (mesmo com o envio em
+ * andamento, `#btn-send-dm` desabilitado), se o campo tinha o foco e onde estava o cursor, e a rolagem do histórico.
+ *
+ * @returns {{ typed: string, focused: boolean, start: number|null, end: number|null, scrollTop: number|null, atBottom: boolean }}
+ */
+function captureDmThreadView() {
+  const input = document.getElementById("dm-message-input");
+  const list = document.getElementById("dm-thread-container");
+  return {
+    typed: input?.value || "",
+    focused: Boolean(input) && document.activeElement === input,
+    start: input?.selectionStart ?? null,
+    end: input?.selectionEnd ?? null,
+    scrollTop: list ? list.scrollTop : null,
+    atBottom: !list || list.scrollHeight - list.scrollTop - list.clientHeight <= 2,
+  };
+}
+
+/**
+ * Devolve à conversa montada de novo o que `captureDmThreadView` guardou: o texto, o foco com o cursor no mesmo lugar e a
+ * rolagem (quem lia o topo continua no topo; quem estava no fim continua no fim).
+ *
+ * @param {ReturnType<typeof captureDmThreadView>} view Estado de antes da montagem.
+ * @returns {void}
+ */
+function restoreDmThreadView(view) {
+  const input = document.getElementById("dm-message-input");
+  if (input && view.typed) input.value = view.typed;
+  if (input && view.focused) {
+    input.focus();
+    if (view.start !== null && view.end !== null) input.setSelectionRange(view.start, view.end);
+  }
+  const list = document.getElementById("dm-thread-container");
+  if (list && view.scrollTop !== null) list.scrollTop = view.atBottom ? list.scrollHeight : view.scrollTop;
+}
+
+/**
+ * Monta a conversa de novo (a divisão em lista e conversa liga ou desliga) sem a pessoa perder o lugar: texto, foco, cursor e rolagem.
  *
  * @param {string} peerAddress Par da conversa aberta.
  * @returns {Promise<void>}
  */
 async function remountDmThread(peerAddress) {
-  const typed = document.getElementById("dm-message-input")?.value || "";
+  const view = captureDmThreadView();
   await showDmThread(peerAddress);
-  const input = document.getElementById("dm-message-input");
-  if (input && typed) input.value = typed;
+  restoreDmThreadView(view);
 }
 
 /**
