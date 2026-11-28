@@ -37,6 +37,17 @@ test("toque: 44x44 em pointer coarse e em telas estreitas para todos os controle
   assert.match(touch, /dungeon-field-mini \.dungeon-input \{\s*min-height: 44px/);
 });
 
+test("HUD no celular: o personagem e o grupo somem e a linha móvel aparece só abaixo de 64em (L5)", () => {
+  const celular = block(agora, "@media (max-width: 63.99em) {\n  .dungeon-hud-own");
+  assert.match(celular, /\.dungeon-hud-own, \.dungeon-hud-party \{ display: none; \}/);
+  assert.match(celular, /\.dungeon-hud-mobile-line \{ display: block; \}/);
+});
+
+test("HUD no celular: a fila do HUD rola na horizontal só abaixo de 64em, no desktop quebra linha (L7)", () => {
+  const celular = block(agora, "@media (max-width: 63.99em) {\n  .dungeon-hud.dungeon-chips-row");
+  assert.match(celular, /flex-wrap: nowrap; overflow-x: auto/);
+});
+
 test("movimento: prefers-reduced-motion zera animação e transição na Mesa", () => {
   const reduced = block(layout, "@media (prefers-reduced-motion: reduce)");
   assert.match(reduced, /animation-duration: 0\.01ms !important/);
