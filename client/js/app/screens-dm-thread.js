@@ -169,6 +169,47 @@ function isDmSplitViewport() {
   return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(DM_SPLIT_QUERY).matches;
 }
 
+/** Desfaz a assinatura de `change` da conversa aberta; há uma só por vez. */
+let stopFollowingDmSplit = null;
+
+/**
+ * Monta a conversa de novo (a divisão em lista e conversa liga ou desliga) sem perder o texto que estava sendo digitado.
+ *
+ * @param {string} peerAddress Par da conversa aberta.
+ * @returns {Promise<void>}
+ */
+async function remountDmThread(peerAddress) {
+  const typed = document.getElementById("dm-message-input")?.value || "";
+  await showDmThread(peerAddress);
+  const input = document.getElementById("dm-message-input");
+  if (input && typed) input.value = typed;
+}
+
+/**
+ * Faz a conversa aberta acompanhar a fronteira de `DM_SPLIT_QUERY`: se a largura da janela ou a fonte padrão do navegador
+ * mudam com a tela aberta, a divisão liga ou desliga na hora, sem esperar a próxima navegação. A assinatura sai ao trocar de
+ * rota (`hashchange`) e é trocada a cada nova montagem da conversa, então não se acumula.
+ *
+ * @param {string} peerAddress Par da conversa aberta.
+ * @returns {void}
+ */
+function followDmSplit(peerAddress) {
+  stopFollowingDmSplit?.();
+  stopFollowingDmSplit = null;
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function" || typeof window.addEventListener !== "function") return;
+  const mq = window.matchMedia(DM_SPLIT_QUERY);
+  if (typeof mq?.addEventListener !== "function") return;
+  const onChange = () => remountDmThread(peerAddress);
+  const stop = () => {
+    mq.removeEventListener("change", onChange);
+    window.removeEventListener("hashchange", stop);
+    if (stopFollowingDmSplit === stop) stopFollowingDmSplit = null;
+  };
+  mq.addEventListener("change", onChange);
+  window.addEventListener("hashchange", stop);
+  stopFollowingDmSplit = stop;
+}
+
 /**
  * Desenha a lista compacta de conversas ao lado da conversa aberta.
  *
@@ -242,4 +283,5 @@ export async function showDmThread(peerAddress) {
   const c = document.getElementById("dm-thread-container");
   if (c) c.scrollTop = c.scrollHeight;
   bindDmThreadFormEvents(main, user, peerAddress, peerDmPub);
+  followDmSplit(peerAddress);
 }
