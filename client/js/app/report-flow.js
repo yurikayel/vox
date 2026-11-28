@@ -6,7 +6,7 @@ import * as share from "../share.js";
 import * as cacheNode from "../cache-node.js";
 import { escapeHtml } from "../render/util.js";
 import { getActiveUser } from "./context.js";
-import { modalHost, clearModalHost } from "../render/modal-host.js";
+import { modalHost, clearModalHost, openModalHost } from "../render/modal-host.js";
 import { sendReportToModerator } from "./report-dm.js";
 import { attachReviewHandlers } from "./report-review-flow.js";
 
@@ -27,7 +27,7 @@ export function renderReportFormHtml() {
   return `
     <div class="modal-overlay modal-sheet" id="report-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="report-title">
       <div class="modal-dialog modal-card report-modal">
-        <h2 id="report-title" style="margin-top:0;">Denunciar publicação</h2>
+        <h2 id="report-title" tabindex="-1" style="margin-top:0;">Denunciar publicação</h2>
         <form id="form-report">
           <fieldset style="border:0; padding:0; margin:0 0 0.5rem;"><legend class="desc">Qual é o problema?</legend>${options}</fieldset>
           <label for="report-detail" class="desc">Detalhes (opcional, até ${report.MAX_DETAIL_LEN} caracteres)</label>
@@ -89,7 +89,7 @@ export function renderReportDoneHtml({ grave = false, moderatorHash = "", sent =
   return `
     <div class="modal-overlay modal-sheet" id="report-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="report-done-title">
       <div class="modal-dialog modal-card report-modal">
-        <h2 id="report-done-title" style="margin-top:0;">Denúncia registrada</h2>
+        <h2 id="report-done-title" tabindex="-1" style="margin-top:0;">Denúncia registrada</h2>
         <p class="desc">Ficou salva no seu aparelho e a publicação foi <strong>ocultada para você</strong> (e o seu app não a repassa na malha).</p>
         ${renderSentStatusHtml(sent)}
         ${grave ? renderOfficialChannelsHtml() : ""}
@@ -113,6 +113,53 @@ const container = () => modalHost(MODAL_ID);
  * @returns {void}
  */
 const closeReportModal = () => clearModalHost(MODAL_ID);
+
+/**
+ * HTML da pergunta "Descartar a denúncia?", mostrada quando o Esc chega com texto digitado nos detalhes.
+ *
+ * @returns {string}
+ */
+function renderReportDiscardHtml() {
+  return `
+    <div id="report-discard-confirm" role="alertdialog" aria-label="Descartar a denúncia?" class="banner-info" style="margin-top:0.75rem;">
+      <p style="margin:0 0 0.5rem;"><strong>Descartar a denúncia?</strong> O que foi digitado será perdido; nada foi enviado.</p>
+      <div style="display:flex; gap:0.5rem;">
+        <button type="button" class="btn btn-primary" id="btn-report-keep">Continuar escrevendo</button>
+        <button type="button" class="btn btn-outline" id="btn-report-discard">Descartar</button>
+      </div>
+    </div>`;
+}
+
+/**
+ * Pergunta se a pessoa quer descartar o que digitou: "Continuar escrevendo" volta ao campo, "Descartar" fecha o modal.
+ *
+ * @returns {void}
+ */
+function askToDiscardReport() {
+  document.getElementById("form-report")?.insertAdjacentHTML("beforeend", renderReportDiscardHtml());
+  document.getElementById("btn-report-discard")?.addEventListener("click", closeReportModal);
+  document.getElementById("btn-report-keep")?.addEventListener("click", () => {
+    document.getElementById("report-discard-confirm")?.remove();
+    document.getElementById("report-detail")?.focus?.();
+  });
+  document.getElementById("btn-report-keep")?.focus?.();
+}
+
+/**
+ * Esc no modal de denúncia: fecha e devolve o foco ao botão que o abriu. Se há texto nos detalhes, pede a confirmação de
+ * descarte antes (a regra do assistente de ficha: Esc nunca apaga o que foi digitado sem perguntar); com a pergunta já
+ * aberta, não faz nada, e quem decide é o botão.
+ *
+ * @param {KeyboardEvent} e Evento de teclado.
+ * @returns {void}
+ */
+function onReportEscape(e) {
+  e.preventDefault?.();
+  if (document.getElementById("report-discard-confirm")) return;
+  const typed = document.getElementById("report-detail")?.value.trim();
+  if (typed) askToDiscardReport();
+  else closeReportModal();
+}
 
 /**
  * Dono da comunidade (moderador conhecido) do post, se houver.
@@ -171,6 +218,7 @@ async function submitReport(ctx, form) {
   });
   document.getElementById("btn-report-close")?.addEventListener("click", closeReportModal);
   document.getElementById("btn-report-to-mod")?.addEventListener("click", closeReportModal);
+  document.getElementById("report-done-title")?.focus?.();
 }
 
 /**
@@ -181,8 +229,7 @@ async function submitReport(ctx, form) {
  */
 export function openReportFlow(ctx = {}) {
   if (!ctx.postId) return;
-  const el = container();
-  el.innerHTML = renderReportFormHtml();
+  openModalHost(MODAL_ID, (el) => { el.innerHTML = renderReportFormHtml(); }, { onEscape: onReportEscape, focusSel: "#report-title" });
   document.getElementById("btn-report-cancel")?.addEventListener("click", closeReportModal);
   document.getElementById("form-report")?.addEventListener("submit", async (e) => {
     e.preventDefault();

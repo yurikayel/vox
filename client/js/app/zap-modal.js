@@ -4,6 +4,7 @@ import * as render from "../render.js";
 import * as share from "../share.js";
 import * as brcode from "../brcode.js";
 import * as featureFlags from "../feature-flags.js";
+import { clearModalHost, openModalHost } from "../render/modal-host.js";
 
 /**
  * Garante o contêiner raiz do modal Pix no `document.body`.
@@ -37,8 +38,24 @@ export function openZapModal({ pixKey, authorName = "Autor", title = "", default
     return;
   }
   const container = getOrCreateZapModalContainer();
-  render.renderZapModal(container, { authorName, pixKey, title, defaultAmount });
+  openModalHost(container.id, (host) => render.renderZapModal(host, { authorName, pixKey, title, defaultAmount }), {
+    onEscape: (e) => { e.preventDefault?.(); closeZap(container); },
+    focusSel: "#zap-modal-title",
+  });
   bindZapModalEvents(container, { pixKey, authorName });
+}
+
+/**
+ * Fecha o modal Pix: desliga o preso de foco (o foco volta ao botão que o abriu) e esvazia o host.
+ * Vale para botão Fechar, copiar, clique fora e Esc. Sem texto digitado a proteger: o código sai do post e o valor livre
+ * é só uma escolha de valor, nada é salvo nem enviado.
+ *
+ * @param {HTMLElement} container Raiz do modal.
+ * @returns {void}
+ */
+function closeZap(container) {
+  clearModalHost(container.id);
+  render.closeZapModal(container);
 }
 
 /**
@@ -90,18 +107,18 @@ function bindZapCopyAndClose(container, area, pixKey) {
       } catch {
         share.showToast(`Pix: ${text}`);
       }
-      render.closeZapModal(container);
+      closeZap(container);
     });
   }
 
   const closeBtn = container.querySelector(".btn-close-zap");
   if (closeBtn) {
-    closeBtn.addEventListener("click", () => render.closeZapModal(container));
+    closeBtn.addEventListener("click", () => closeZap(container));
   }
   const overlay = container.querySelector("#zap-modal-overlay");
   if (overlay) {
     overlay.addEventListener("click", (e) => {
-      if (e.target === overlay) render.closeZapModal(container);
+      if (e.target === overlay) closeZap(container);
     });
   }
 }
