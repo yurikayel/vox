@@ -16,6 +16,7 @@ import * as dmMsg from "../dm-messenger.js";
 import { getActiveUser, makeShellProps } from "./context.js";
 import { ensureOnboardingSideEffects } from "./onboarding-side-effects.js";
 import { applyBubbleReaction, dispatchSealedEnvelope } from "./dm-wire.js";
+import { captureDmThreadView, isSendingDm, restoreDmThreadView, setSendingDm } from "./dm-thread-view.js";
 import { pollInboxMessages } from "./screens-dm-inbox.js";
 import { bindDmThreadDraftAndCardActions, consumeHashContextForThread, dmDraft } from "./screens-dm-draft.js";
 
@@ -52,21 +53,6 @@ async function sealAndPersistOutgoingDm(user, peerAddress, peerDmPub, text) {
   return status;
 }
 
-/** Vale enquanto uma mensagem está sendo cifrada e entregue: barra o segundo envio mesmo que a conversa seja montada de novo. */
-let sendingDm = false;
-
-/**
- * Liga ou desliga o botão Enviar da conversa que está na tela agora (não o que estava quando o envio começou, que pode
- * já ter sido trocado por uma montagem nova).
- *
- * @param {boolean} disabled Se o botão fica desabilitado.
- * @returns {void}
- */
-function setSendDmButtonDisabled(disabled) {
-  const btn = document.getElementById("btn-send-dm");
-  if (btn) btn.disabled = disabled;
-}
-
 /**
  * Envia mensagem DM cifrada.
  *
@@ -76,14 +62,13 @@ function setSendDmButtonDisabled(disabled) {
  * @returns {void}
  */
 export async function handleSendDmSubmit(user, peerAddress, peerDmPub) {
-  if (sendingDm) return;
+  if (isSendingDm()) return;
   const input = document.getElementById("dm-message-input");
   const rawText = input?.value.trim() || "";
   const fallback = dmDraft.pendingContextDraft ? `💬 ${dmDraft.pendingContextDraft.title}` : dmDraft.activeMediaDraft ? "📷 Foto" : "";
   const text = rawText || fallback;
   if (!text) return;
-  sendingDm = true;
-  setSendDmButtonDisabled(true);
+  setSendingDm(true);
 
   try {
     const status = await sealAndPersistOutgoingDm(user, peerAddress, peerDmPub, text);
@@ -97,8 +82,7 @@ export async function handleSendDmSubmit(user, peerAddress, peerDmPub) {
   } catch (err) {
     share.showToast(`Erro ao cifrar: ${err.message}`, "error");
   } finally {
-    sendingDm = false;
-    setSendDmButtonDisabled(false);
+    setSendingDm(false);
   }
 }
 
@@ -189,44 +173,6 @@ function isDmSplitViewport() {
 
 /** Desfaz a assinatura de `change` da conversa aberta; há uma só por vez. */
 let stopFollowingDmSplit = null;
-
-/**
- * Guarda o que a pessoa tem na conversa aberta antes de ela ser montada de novo: o texto do campo (mesmo com o envio em
- * andamento, `#btn-send-dm` desabilitado), se o campo tinha o foco e onde estava o cursor, e a rolagem do histórico.
- *
- * @returns {{ typed: string, focused: boolean, start: number|null, end: number|null, scrollTop: number|null, atBottom: boolean }}
- */
-function captureDmThreadView() {
-  const input = document.getElementById("dm-message-input");
-  const list = document.getElementById("dm-thread-container");
-  return {
-    typed: input?.value || "",
-    focused: Boolean(input) && document.activeElement === input,
-    start: input?.selectionStart ?? null,
-    end: input?.selectionEnd ?? null,
-    scrollTop: list ? list.scrollTop : null,
-    atBottom: !list || list.scrollHeight - list.scrollTop - list.clientHeight <= 2,
-  };
-}
-
-/**
- * Devolve à conversa montada de novo o que `captureDmThreadView` guardou: o texto, o foco com o cursor no mesmo lugar e a
- * rolagem (quem lia o topo continua no topo; quem estava no fim continua no fim).
- *
- * @param {ReturnType<typeof captureDmThreadView>} view Estado de antes da montagem.
- * @returns {void}
- */
-function restoreDmThreadView(view) {
-  const input = document.getElementById("dm-message-input");
-  if (input && view.typed) input.value = view.typed;
-  if (sendingDm) setSendDmButtonDisabled(true);
-  if (input && view.focused) {
-    input.focus();
-    if (view.start !== null && view.end !== null) input.setSelectionRange(view.start, view.end);
-  }
-  const list = document.getElementById("dm-thread-container");
-  if (list && view.scrollTop !== null) list.scrollTop = view.atBottom ? list.scrollHeight : view.scrollTop;
-}
 
 /**
  * Monta a conversa de novo (a divisão em lista e conversa liga ou desliga) sem a pessoa perder o lugar: texto, foco, cursor e rolagem.
