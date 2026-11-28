@@ -46,6 +46,8 @@ test("os outros avisos não mudam: remover diz o que saiu, equipar fica genéric
   const { id, label } = state.sheet.inventoryItems[0];
   await mutateSheetInventory(state, "toggle_equip", { itemId: id });
   assert.equal(state.campaignNotice, GENERICO);
+  await mutateSheetInventory(state, "set_qty", { itemId: id, qty: 2, label: "Não é inclusão" });
+  assert.equal(state.campaignNotice, GENERICO, "só a inclusão cita o rótulo do payload");
   await mutateSheetInventory(state, "remove", { itemId: id });
   assert.equal(state.campaignNotice, `Item "${label}" removido.`);
 });
