@@ -73,6 +73,9 @@ function novoHistorico() {
   return el;
 }
 
+/** Com `congelaBotao`, as montagens seguintes mantêm o botão Enviar que está na tela (como no caminho sem nova montagem). */
+const painel = { congelaBotao: false };
+
 /** Painéis da divisão, campo de texto e histórico que o fio monta; cada nova montagem entrega os três novos e vazios. */
 function installPaineis() {
   const listPane = dom.add("dm-list-pane");
@@ -87,9 +90,10 @@ function installPaineis() {
       dom.byId.set("dm-message-input", makeEl("dm-message-input"));
       dom.byId.set("dm-thread-container", novoHistorico());
       dom.byId.set("form-send-dm", makeEl("form-send-dm"));
-      dom.byId.set("btn-send-dm", makeEl("btn-send-dm"));
+      if (!painel.congelaBotao) dom.byId.set("btn-send-dm", makeEl("btn-send-dm"));
     },
   });
+  painel.congelaBotao = false;
   dom.byId.set("dm-message-input", makeEl("dm-message-input"));
   dom.byId.set("dm-thread-container", novoHistorico());
   historico.scrollHeight = 1000;
@@ -261,10 +265,30 @@ test("com o envio pendente, virar a janela e enviar de novo não duplica a mensa
   dom.byId.get("form-send-dm").fire("submit");
   await settle(60);
   assert.equal(entrega.posts, 1, "o segundo envio com o primeiro pendente é barrado");
+  painel.congelaBotao = true;
   entrega.soltar();
   await settle(120);
-  assert.equal(dom.byId.get("btn-send-dm").disabled, false, "terminado o envio, o botão da tela atual volta");
+  assert.equal(dom.byId.get("btn-send-dm"), botaoNovo, "o botão da tela não foi trocado depois da remontagem");
+  assert.equal(botaoNovo.disabled, false, "terminado o envio, o botão da tela atual volta (o antigo não conta)");
   digitaEEnvia("de novo");
   await settle(60);
   assert.equal(entrega.posts, 2, "a bandeira não fica presa: o envio seguinte sai");
+});
+
+test("um envio que falha ao cifrar solta a trava e o botão: o próximo envio sai", async () => {
+  installJanela();
+  installPaineis();
+  const peer = `vx_dm_divisao_falha_${++seq}`;
+  gql.cacheUserDmPub(peer, { kty: "EC", crv: "P-256", x: "invalida", y: "invalida" });
+  const relay = installRelay(me);
+  await showDmThread(peer);
+  digitaEEnvia("não cifra");
+  await settle(80);
+  assert.equal(relay.pushed.length, 0, "a chave do par é inválida: nada saiu");
+  assert.equal(dom.byId.get("btn-send-dm").disabled, false, "o botão volta depois do erro");
+  gql.cacheUserDmPub(peer, myPub);
+  await showDmThread(peer);
+  digitaEEnvia("agora vai");
+  await settle(80);
+  assert.equal(relay.pushed.length, 1, "a falha anterior não deixou o envio travado");
 });
