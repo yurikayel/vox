@@ -4,6 +4,7 @@
  *
  * @module render/shell-drawer
  */
+import { SHELL_DESKTOP_QUERY } from "../breakpoints.js";
 import { readColorMode } from "../color-mode.js";
 import { escapeHtml } from "./util.js";
 import { ICONS, renderFeedNavSlot, renderSidebarNav } from "./shell-nav.js";
@@ -41,7 +42,7 @@ export function attachSidebarBehavior() {
   if (!layout || !btn || btn.dataset.bound === "1") return;
   btn.dataset.bound = "1";
 
-  const desktopMq = window.matchMedia("(min-width: 768px)");
+  const desktopMq = window.matchMedia(SHELL_DESKTOP_QUERY);
   if (desktopMq.matches && localStorage.getItem("vox-sidebar-collapsed") === "1") {
     layout.classList.add("sidebar-collapsed");
     btn.setAttribute("aria-expanded", "false");
