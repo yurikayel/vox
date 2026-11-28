@@ -85,7 +85,7 @@ export async function showProfile(address, activeTab = "posts") {
 
   if (existingLayout && slot) {
     const tab = updateProfileTabIndicator(existingLayout, activeTab, isSelf);
-    const pData = await loadProfileData(targetAddress, isSelf, user, tab);
+    const pData = await loadProfileData(targetAddress, isSelf, user, activeTab);
     slot.innerHTML = render.renderProfileTabContent(tab, pData);
     bindProfileButtons(user, targetAddress, isSelf, pData.dmPub, tab);
     return;

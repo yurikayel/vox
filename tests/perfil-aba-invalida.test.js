@@ -179,3 +179,30 @@ test("sem a barra de abas no layout, a troca mostra o conteúdo da aba pedida", 
     screens.invalidateProfileCache();
   }
 });
+
+test("troca para starred com a lista vazia: Sobre mantém o aviso de nenhum post favoritado", async () => {
+  try {
+    const { els, slot, trocar } = await perfilMontado(["posts", "following", "voxels", "saved", "about"], true);
+    await trocar("starred");
+    soEstaAtiva(els, "about");
+    assert.match(slot.innerHTML, /profile-grid-about/);
+    assert.match(slot.innerHTML, /Nenhum post favoritado/);
+    assert.doesNotMatch(slot.innerHTML, /Nenhuma comunidade/);
+  } finally {
+    globalThis.fetch = realFetch;
+    screens.invalidateProfileCache();
+  }
+});
+
+test("troca para communities com a lista vazia: Sobre mantém o aviso de nenhuma comunidade", async () => {
+  try {
+    const { els, slot, trocar } = await perfilMontado(["posts", "following", "voxels", "saved", "about"], true);
+    await trocar("communities");
+    soEstaAtiva(els, "about");
+    assert.match(slot.innerHTML, /Nenhuma comunidade/);
+    assert.doesNotMatch(slot.innerHTML, /Nenhum post favoritado/);
+  } finally {
+    globalThis.fetch = realFetch;
+    screens.invalidateProfileCache();
+  }
+});
