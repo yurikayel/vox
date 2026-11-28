@@ -4,6 +4,8 @@
  * Publicação na malha é sempre local/temporária; Arweave é permanente e exige consentimento explícito.
  */
 
+import { createFocusTrap } from "./render/focus-trap.js";
+
 /** Chave no `localStorage` da escolha lembrada (`permanent` ou `mesh`). @type {string} */
 export const PERMANENCE_CHOICE_KEY = "vox-permanence-choice-v1";
 /** Valor da escolha permanente. @type {string} */
@@ -84,12 +86,16 @@ export function askPermanenceChoice(doc = globalThis.document) {
     /**
      * Fecha o aviso e entrega a escolha com a marca de lembrar.
      * @param {string} choice Escolha da pessoa
+     * @param {boolean} [remember] Lembrar a escolha; por padrão, o que a caixa marcada diz.
      */
-    const finish = (choice) => {
-      const remember = Boolean(holder.querySelector("#permanence-remember")?.checked);
+    const finish = (choice, remember = Boolean(holder.querySelector("#permanence-remember")?.checked)) => {
+      trap.deactivate();
       holder.remove();
       resolve({ choice, remember });
     };
+    // Esc é a saída segura: só na malha, sem lembrar a escolha (nada vira permanente por engano).
+    const trap = createFocusTrap(holder, { doc, onEscape: () => finish(CHOICE_MESH, false) });
+    trap.activate();
     holder.querySelector("#btn-permanence-permanent")?.addEventListener("click", () => finish(CHOICE_PERMANENT));
     holder.querySelector("#btn-permanence-mesh")?.addEventListener("click", () => finish(CHOICE_MESH));
   });
