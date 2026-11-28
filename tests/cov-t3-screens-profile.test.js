@@ -55,6 +55,8 @@ test("showProfile: com o layout já montado só troca o conteúdo da aba e o ind
     await screens.showProfile(me, "starred");
     assert.equal(tabAbout.classList.contains("active"), true, "legado starred acende Sobre");
     assert.equal(tabPosts.classList.contains("active"), false);
+    assert.equal(tabAbout.attrs["aria-current"], "page", "a aba ativa anuncia aria-current na troca");
+    assert.equal(tabPosts.attrs["aria-current"], undefined, "a aba que saiu perde aria-current");
     assert.match(slot.innerHTML, /profile-grid-about/);
 
     await screens.showProfile(me, "followers");
@@ -62,6 +64,8 @@ test("showProfile: com o layout já montado só troca o conteúdo da aba e o ind
     assert.match(slot.innerHTML, /Seguidores/);
     await screens.showProfile(me);
     assert.equal(tabPosts.classList.contains("active"), true);
+    assert.equal(tabPosts.attrs["aria-current"], "page");
+    assert.equal(tabAbout.attrs["aria-current"], undefined);
   } finally {
     globalThis.fetch = realFetch;
     screens.invalidateProfileCache();
