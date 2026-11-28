@@ -86,6 +86,8 @@ function installPaineis() {
       html = v;
       dom.byId.set("dm-message-input", makeEl("dm-message-input"));
       dom.byId.set("dm-thread-container", novoHistorico());
+      dom.byId.set("form-send-dm", makeEl("form-send-dm"));
+      dom.byId.set("btn-send-dm", makeEl("btn-send-dm"));
     },
   });
   dom.byId.set("dm-message-input", makeEl("dm-message-input"));
@@ -214,4 +216,55 @@ test("o texto volta também com o envio em andamento (botão Enviar desabilitado
   dom.byId.get("dm-message-input").value = "mensagem saindo";
   await j.setLargo(true);
   assert.equal(dom.byId.get("dm-message-input").value, "mensagem saindo");
+});
+
+/**
+ * Segura a entrega ao relay até `soltar()`: o envio fica pendente, como numa rede lenta.
+ * @returns {{posts: number, soltar: () => void}} Contagem de entregas e a chave que as libera.
+ */
+function seguraEntrega() {
+  const relay = globalThis.fetch;
+  const ctl = { posts: 0, soltar: () => {} };
+  const portao = new Promise((r) => { ctl.soltar = r; });
+  globalThis.fetch = async (url, init = {}) => {
+    if (init.method === "POST" && String(url).includes("/inbox/")) {
+      ctl.posts += 1;
+      await portao;
+    }
+    return relay(url, init);
+  };
+  return ctl;
+}
+
+/** Digita `texto` no campo atual e envia o formulário atual. */
+function digitaEEnvia(texto) {
+  dom.byId.get("dm-message-input").value = texto;
+  dom.byId.get("form-send-dm").fire("submit");
+}
+
+test("com o envio pendente, virar a janela e enviar de novo não duplica a mensagem", async () => {
+  const j = installJanela();
+  installPaineis();
+  const peer = setupPeer();
+  await showDmThread(peer);
+  const entrega = seguraEntrega();
+  const botaoAntigo = dom.byId.get("btn-send-dm");
+  digitaEEnvia("oi");
+  await settle(60);
+  assert.equal(entrega.posts, 1, "o primeiro envio saiu e está pendente");
+  assert.equal(botaoAntigo.disabled, true);
+  await j.setLargo(true);
+  const botaoNovo = dom.byId.get("btn-send-dm");
+  assert.notEqual(botaoNovo, botaoAntigo, "a conversa foi montada de novo");
+  assert.equal(botaoNovo.disabled, true, "o botão novo nasce desabilitado enquanto o envio dura");
+  assert.equal(dom.byId.get("dm-message-input").value, "oi");
+  dom.byId.get("form-send-dm").fire("submit");
+  await settle(60);
+  assert.equal(entrega.posts, 1, "o segundo envio com o primeiro pendente é barrado");
+  entrega.soltar();
+  await settle(120);
+  assert.equal(dom.byId.get("btn-send-dm").disabled, false, "terminado o envio, o botão da tela atual volta");
+  digitaEEnvia("de novo");
+  await settle(60);
+  assert.equal(entrega.posts, 2, "a bandeira não fica presa: o envio seguinte sai");
 });

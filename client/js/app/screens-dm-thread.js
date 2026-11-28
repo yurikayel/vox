@@ -52,6 +52,21 @@ async function sealAndPersistOutgoingDm(user, peerAddress, peerDmPub, text) {
   return status;
 }
 
+/** Vale enquanto uma mensagem está sendo cifrada e entregue: barra o segundo envio mesmo que a conversa seja montada de novo. */
+let sendingDm = false;
+
+/**
+ * Liga ou desliga o botão Enviar da conversa que está na tela agora (não o que estava quando o envio começou, que pode
+ * já ter sido trocado por uma montagem nova).
+ *
+ * @param {boolean} disabled Se o botão fica desabilitado.
+ * @returns {void}
+ */
+function setSendDmButtonDisabled(disabled) {
+  const btn = document.getElementById("btn-send-dm");
+  if (btn) btn.disabled = disabled;
+}
+
 /**
  * Envia mensagem DM cifrada.
  *
@@ -61,13 +76,14 @@ async function sealAndPersistOutgoingDm(user, peerAddress, peerDmPub, text) {
  * @returns {void}
  */
 export async function handleSendDmSubmit(user, peerAddress, peerDmPub) {
+  if (sendingDm) return;
   const input = document.getElementById("dm-message-input");
   const rawText = input?.value.trim() || "";
   const fallback = dmDraft.pendingContextDraft ? `💬 ${dmDraft.pendingContextDraft.title}` : dmDraft.activeMediaDraft ? "📷 Foto" : "";
   const text = rawText || fallback;
   if (!text) return;
-  const btn = document.getElementById("btn-send-dm");
-  if (btn) btn.disabled = true;
+  sendingDm = true;
+  setSendDmButtonDisabled(true);
 
   try {
     const status = await sealAndPersistOutgoingDm(user, peerAddress, peerDmPub, text);
@@ -80,7 +96,9 @@ export async function handleSendDmSubmit(user, peerAddress, peerDmPub) {
     showDmThread(peerAddress);
   } catch (err) {
     share.showToast(`Erro ao cifrar: ${err.message}`, "error");
-    if (btn) btn.disabled = false;
+  } finally {
+    sendingDm = false;
+    setSendDmButtonDisabled(false);
   }
 }
 
@@ -201,6 +219,7 @@ function captureDmThreadView() {
 function restoreDmThreadView(view) {
   const input = document.getElementById("dm-message-input");
   if (input && view.typed) input.value = view.typed;
+  if (sendingDm) setSendDmButtonDisabled(true);
   if (input && view.focused) {
     input.focus();
     if (view.start !== null && view.end !== null) input.setSelectionRange(view.start, view.end);
