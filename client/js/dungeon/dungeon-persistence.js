@@ -428,15 +428,18 @@ export async function mutateSheetInventory(state, kind, payload, store = getDefa
 
 /**
  * Texto do aviso depois de mexer na mochila: diz qual item entrou ou saiu; as demais mudanças (equipar, quantidade,
- * posição) e uma remoção cujo item não foi achado ficam no aviso genérico, nunca com um nome vazio.
+ * posição), uma remoção cujo item não foi achado e uma inclusão sem rótulo (o item sem nome não entra na mochila)
+ * ficam no aviso genérico, nunca com um nome vazio ou inventado.
  * @param {string} kind Tipo da mutação (`add`, `remove`, `toggle_equip`, ...).
  * @param {{label?: string}} payload Dados do item (o rótulo vale só no `add`).
  * @param {string|undefined} removedLabel Rótulo do item removido, lido antes da mutação (só no `remove`).
  * @returns {string} Aviso para `state.campaignNotice`.
  */
 function inventoryNotice(kind, payload, removedLabel) {
-  if (kind === "add") return `Item "${payload.label || "item"}" adicionado à mochila.`;
-  return removedLabel ? `Item "${removedLabel}" removido.` : "Mochila atualizada.";
+  const added = String(payload?.label ?? "").trim();
+  if (kind === "add" && added) return `Item "${added}" adicionado à mochila.`;
+  if (kind === "remove" && removedLabel) return `Item "${removedLabel}" removido.`;
+  return "Mochila atualizada.";
 }
 
 /**
