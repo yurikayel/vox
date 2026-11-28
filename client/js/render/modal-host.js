@@ -11,6 +11,8 @@ const hostTraps = new WeakMap();
 const returnTargets = new WeakMap();
 /** Sincroniza o preso com o conteúdo do contêiner (o mesmo que o observador chama). */
 const syncs = new WeakMap();
+/** Tratador do Esc do diálogo aberto, por contêiner; sem tratador o Esc não faz nada. */
+const escapeHandlers = new WeakMap();
 
 /**
  * Observa filhos do host e liga/desliga o preso de foco conforme o conteúdo.
@@ -54,7 +56,7 @@ export function modalHost(id, doc = globalThis.document) {
     doc.body.appendChild(el);
   }
   if (!hostTraps.has(el)) {
-    const trap = createFocusTrap(el, { doc });
+    const trap = createFocusTrap(el, { doc, onEscape: (e) => escapeHandlers.get(el)?.(e) });
     hostTraps.set(el, trap);
     watchModalContent(el, trap);
   }
@@ -75,16 +77,20 @@ export function clearModalHost(id, doc = globalThis.document) {
  * Liga o preso de foco já com o conteúdo do modal montado: guarda o gatilho para onde o foco volta ao fechar
  * (o foco do documento pode já ter caído no body, por exemplo quando o item do menu que abriu o modal some) e
  * leva o foco para dentro do diálogo. Com o modal já aberto (troca de etapa), mantém o gatilho original.
- * O gatilho vale uma abertura só: abrir sem gatilho (ou fechar) descarta o que ficou guardado.
+ * O gatilho vale uma abertura só: abrir sem gatilho (ou fechar) descarta o que ficou guardado. O mesmo vale para o
+ * tratador do Esc: ele é do diálogo aberto e segue o mesmo na troca de etapa.
  * @param {HTMLElement} el Contêiner devolvido por {@link modalHost}, com o conteúdo já escrito.
- * @param {{ returnFocus?: Element|null }} [opts] Gatilho que abriu o modal; sem ele vale o foco atual.
+ * @param {{ returnFocus?: Element|null, onEscape?: ((e: KeyboardEvent) => void)|null }} [opts] Gatilho que abriu o
+ *   modal (sem ele vale o foco atual) e o que o Esc faz (sem ele o Esc não faz nada).
  * @returns {void}
  */
-export function engageModalHost(el, { returnFocus = null } = {}) {
+export function engageModalHost(el, { returnFocus = null, onEscape = null } = {}) {
   if (!el) return;
   if (!hostTraps.get(el)?.active()) {
     if (returnFocus) returnTargets.set(el, returnFocus);
     else returnTargets.delete(el);
+    if (onEscape) escapeHandlers.set(el, onEscape);
+    else escapeHandlers.delete(el);
   }
   syncs.get(el)?.();
   focusableIn(el)[0]?.focus?.();

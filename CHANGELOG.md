@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Acessibilidade: o Esc fecha os diálogos de Pix e de Denunciar, e o foco volta ao botão que os abriu: o ⋯ do menu, no caso do Denunciar. O Pix passa a ter `role="dialog"`, `aria-modal` e o título que o nomeia. No Denunciar, com texto nos detalhes, o Esc pergunta "Descartar a denúncia?" antes de fechar, a mesma regra do assistente de ficha; com a pergunta aberta, o Esc não faz nada. O Pix fecha direto: não há texto digitado a proteger. `engageModalHost` ganha a opção `onEscape`; sem ela, o Esc não faz nada no modal.
 - Modais Pix e Denunciar: fechar o Pix pelo ✕ devolve o foco ao botão que o abriu, e o Denunciar aberto pelo menu ⋯ leva o foco para dentro do diálogo e, ao fechar, de volta ao ⋯, em vez de deixá-lo no início da página. Usa o preso de foco e o hospedeiro de modal que já existiam.
 - Menu ⋯ do post (feed e post aberto): Esc fecha o menu e o foco volta ao botão ⋯; o item de Pix passa a ter papel de item de menu.
 - Acessibilidade: curtir, estrela e salvar passam a dizer se estão ligados (`aria-pressed`, e `aria-checked` na estrela do menu "mais", que agora é `menuitemcheckbox`) no feed, no post aberto e no cartão de imagem; o valor troca no clique.
