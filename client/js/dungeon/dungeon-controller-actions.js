@@ -2,7 +2,7 @@
  * @file Tabelas de despacho de ações (cliques e formulários) do controlador da Mesa Soberana.
  * @module dungeon/dungeon-controller-actions
  */
-import { copyInviteLinkToClipboard, triggerBrowserDownload } from "./dungeon-dom-focus.js";
+import { copyInviteLinkToClipboard, neighborFocusSelector, triggerBrowserDownload } from "./dungeon-dom-focus.js";
 import {
   addCustomSheetAction,
   advanceCampaignCalendar,
@@ -214,8 +214,18 @@ function toggleViewerRoleSafe(state) {
   saveDungeonPrefs({ viewerRole: state.viewerRole });
 }
 
-/** Ações que levam o foco a um seletor depois de redesenhar (foco previsível). */
+/** Título da lista de ações da Ficha (`tabindex="-1"`): para onde vai o foco quando a última ação some. */
+export const ACTIONS_HEADING_SELECTOR = '[data-focus-heading="acoes"]';
+/** Título da Mochila da Ficha (`tabindex="-1"`): para onde vai o foco quando o último item some. */
+export const BACKPACK_HEADING_SELECTOR = '[data-focus-heading="mochila"]';
+
+/**
+ * Ações que levam o foco a um seletor depois de redesenhar (foco previsível). O valor é o seletor, ou uma função
+ * `(botão, contêiner) => seletor` calculada antes da ação, quando o destino depende do que há ao redor (o × vizinho).
+ */
 export const FOCUS_AFTER_ACTION = {
+  "remove-action": (el, container) => neighborFocusSelector(container, el, ACTIONS_HEADING_SELECTOR),
+  "inv-remove": (el, container) => neighborFocusSelector(container, el, BACKPACK_HEADING_SELECTOR),
   "wizard-open": "[data-wizard-focus]",
   "wizard-mode": "[data-wizard-focus]",
   "wizard-step": "[data-wizard-focus]",

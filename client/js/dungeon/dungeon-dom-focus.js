@@ -146,6 +146,23 @@ export function restoreUiViewState(container, snap = {}, focusOverride = "", pre
 }
 
 /**
+ * Para onde vai o foco quando o botão `el` (um × da lista) some no redesenho: o × do vizinho seguinte; se `el` era o último,
+ * o do anterior; se a lista esvaziou, o título da seção (`headingSel`, com `tabindex="-1"`). Lê o DOM de antes da remoção.
+ * @param {HTMLElement|object} container Contêiner raiz do Dungeon.
+ * @param {HTMLElement|object} el Botão de remover que foi acionado.
+ * @param {string} headingSel Seletor do título da seção, reserva quando não sobra vizinho.
+ * @returns {string} Seletor do próximo foco.
+ */
+export function neighborFocusSelector(container, el, headingSel) {
+  const action = el?.dataset?.dungeon;
+  if (!action || typeof container?.querySelectorAll !== "function") return headingSel;
+  const peers = Array.from(container.querySelectorAll(`[data-dungeon="${action}"]`));
+  const at = peers.indexOf(el);
+  const neighbor = at < 0 ? null : peers[at + 1] || peers[at - 1];
+  return (neighbor && buildFocusSelector(neighbor)) || headingSel;
+}
+
+/**
  * O mesmo seletor sem a zona (`[data-focus-zone="…"]`): reserva para quando o controle sumiu da zona no redesenho
  * (equipar tira a célula da grade; desequipar tira o chip) e o foco deve ir ao mesmo item em outra zona, não ao `body`.
  * @param {string} sel Seletor gravado por `captureUiViewState`.

@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Acessibilidade (Subversus): na Ficha, ao remover uma ação (×) ou um item da mochila (Remover) o foco passa ao botão do vizinho seguinte (ou ao anterior, se era o último; ou ao título da seção, se a lista esvaziou), em vez de se perder no corpo da página, e o aviso diz o que saiu ("Ação "Arco" removida.", "Item "Corda" removido.") na área de status que a Ficha já tinha. Os títulos "Ataques e Habilidades" e "Mochila" aceitam foco por programa.
 - Acessibilidade: o nome acessível de cada célula da mochila passa a começar pelo texto que ela mostra, com a quantidade ("Corda ×3, equipar"), em vez de "Equipar Corda, 3 na mochila", que não trazia o texto visível; quem comanda por voz ("clicar Corda ×3") agora acerta o botão (WCAG 2.5.3). O `title` repete o mesmo texto.
 - Acessibilidade (Subversus): na mochila, depois de Equipar, Desequipar ou Favoritar o foco volta ao mesmo botão, e não ao item do "Equipado" ou da grade nem ao primeiro Favoritar da tela; se o botão some no redesenho (a célula da grade ao equipar, o item do "Equipado" ao desequipar), o foco vai ao mesmo item em outra zona, e não ao início da página; o item do "Equipado" passa a se chamar "<item>, desequipar" (o nome visível primeiro).
 - Acessibilidade (Subversus): na mochila, Equipar/Desequipar e Favoritar/Tirar dos favoritos dizem o estado uma vez só, pelo nome ("Desequipar Espada" quando está equipada); some o `aria-pressed` que repetia a informação.
