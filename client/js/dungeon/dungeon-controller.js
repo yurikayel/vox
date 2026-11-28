@@ -11,6 +11,7 @@ import {
   SUBMIT_FORMS,
 } from "./dungeon-controller-actions.js";
 import {
+  NEIGHBOR_FOCUS_RULES,
   captureUiViewState,
   restoreUiViewState,
   showDice3dAfterRedraw,
@@ -272,8 +273,7 @@ function handleDungeonClick(container, viewOpts, ev) {
   if (!handler) return undefined;
   const state = viewOpts.state || getDungeonSession();
   const optsWithSync = { ...viewOpts, onSyncUpdate: () => redrawContainer(container, viewOpts) };
-  const focusRule = FOCUS_AFTER_ACTION[action];
-  const focusSelector = typeof focusRule === "function" ? focusRule(target, container) : focusRule;
+  const focusSelector = FOCUS_AFTER_ACTION[action] ?? NEIGHBOR_FOCUS_RULES[action]?.(target, container);
   const result = handler(state, target, container, optsWithSync);
   redrawContainer(container, viewOpts);
   return settleAndRedraw(result, container, viewOpts, { showDice3d: DICE3D_CLICK_ACTIONS.has(action), focusSelector });

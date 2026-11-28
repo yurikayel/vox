@@ -20,8 +20,8 @@ function datasetDe(attrs) {
 
 /** Casa os `[attr="valor"]` do seletor (é tudo o que a Ficha usa para achar botões e títulos). */
 function casa(el, sel) {
-  const pares = [...sel.matchAll(/\[([\w-]+)="([^"]*)"\]/g)].map((m) => [m[1], m[2]]);
-  return pares.length > 0 && pares.every(([k, v]) => el.attrs[k] === v);
+  const pares = [...sel.matchAll(/\[([\w-]+)(?:="([^"]*)")?\]/g)].map((m) => [m[1], m[2]]);
+  return pares.length > 0 && pares.every(([k, v]) => (v === undefined ? k in el.attrs : el.attrs[k] === v));
 }
 
 /** Contêiner falso: lê do HTML gravado os controles com `data-*` e registra cada `focus()` em `focados`. */
@@ -40,7 +40,7 @@ function criarTela(state) {
       if (this.cache?.html === this.innerHTML) return this.cache.lista;
       const lista = [...this.innerHTML.matchAll(/<(button|h2|h3)\b([^>]*)>/g)]
         .map((m) => {
-          const attrs = Object.fromEntries([...m[2].matchAll(/([\w-]+)="([^"]*)"/g)].map((a) => [a[1], a[2]]));
+          const attrs = Object.fromEntries([...m[2].matchAll(/([\w-]+)(?:="([^"]*)")?/g)].map((a) => [a[1], a[2] ?? ""]));
           return { tag: m[1], attrs, dataset: datasetDe(attrs), focus() { focados.push(this); } };
         })
         .filter((e) => Object.keys(e.attrs).some((k) => k.startsWith("data-")));
@@ -48,7 +48,9 @@ function criarTela(state) {
       return lista;
     },
     querySelectorAll(sel) { return this.elementos().filter((e) => casa(e, sel)); },
-    querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; },
+    /** Seletores consultados, na ordem: o foco por seletor fixo (`#id`) mira elementos que a tela falsa não monta. */
+    consultas: [],
+    querySelector(sel) { this.consultas.push(sel); return this.querySelectorAll(sel)[0] ?? null; },
     botoes(acao) { return this.elementos().filter((e) => e.attrs["data-dungeon"] === acao); },
   };
   const opts = { screen: "ficha", state, store: createVttStore(createMemoryVttBackend()) };
@@ -130,7 +132,7 @@ test("o foco não vai a um botão de outro tipo: só × com ×, Remover com Remo
   assert.equal(acoes.foco?.attrs["data-dungeon"], "remove-action");
 });
 
-test("o aviso diz o que saiu, na área de status que a Ficha já tem, escapado", async () => {
+test("o aviso diz o que saiu, no aviso da Ficha, escapado", async () => {
   const acao = await remover(await fichaCom({ acoes: ["Arco", HOSTIL] }), "remove-action", 1);
   assert.match(acao.tela.innerHTML, new RegExp(`<p class="dungeon-inline-status" role="status">Ação &quot;${HOSTIL_ESC.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}&quot; removida\\.</p>`));
   const item = await remover(await fichaCom({ itens: ["Corda", HOSTIL] }), "inv-remove", 1);
@@ -143,4 +145,39 @@ test("a tela não ganha região viva nova: a contagem de role=status é a de ant
   const { tela } = await remover(state, "remove-action", 0);
   assert.equal((tela.innerHTML.match(/role="status"/g) || []).length, antes + 1, "só o aviso que já existe para campaignNotice");
   assert.equal((tela.innerHTML.match(/aria-live/g) || []).length, (criarTela(state).innerHTML.match(/aria-live/g) || []).length, "nem aria-live novo");
+});
+
+test("as ações de seletor fixo seguem valendo: abrir o assistente leva o foco ao título dele", async () => {
+  const state = await fichaCom({});
+  const tela = criarTela(state);
+  await tela.clicar({ dataset: { dungeon: "wizard-open" } });
+  const foco = tela.focados.at(-1);
+  assert.equal(foco?.tag, "h3");
+  assert.ok("data-wizard-focus" in foco.attrs, "o foco foi ao elemento marcado com data-wizard-focus");
+});
+
+test("o seletor fixo do acesso fair play também vale (a regra por vizinho não o toma)", async () => {
+  const state = await fichaCom({});
+  state.syncPeer = { approveFairplayPeer: async () => true, getPendingFairplayPeers: () => [] };
+  const tela = criarTela(state);
+  await tela.clicar({ dataset: { dungeon: "fairplay-approve", peer: "vx_par" } });
+  assert.ok(tela.consultas.includes("#dungeon-fairplay-access"), "buscou o bloco de acesso para devolver o foco");
+});
+
+test("só remover diz o que saiu: equipar e trocar quantidade ficam no aviso genérico, sem nome", async () => {
+  const state = await fichaCom({ itens: ["Corda"] });
+  const itemId = state.sheet.inventoryItems[0].id;
+  await mutateSheetInventory(state, "toggle_equip", { itemId });
+  assert.equal(state.campaignNotice, "Mochila atualizada.");
+  await mutateSheetInventory(state, "set_qty", { itemId, qty: 3 });
+  assert.equal(state.campaignNotice, "Mochila atualizada.");
+});
+
+test("sem rótulo para citar, o aviso não escreve undefined", async () => {
+  const state = await fichaCom({ acoes: ["Arco"], itens: ["Corda"] });
+  await removeCustomSheetAction(state, "nao-existe");
+  assert.equal(state.campaignNotice, "", "ação que não existe: nenhum aviso com nome");
+  await mutateSheetInventory(state, "remove", { itemId: "nao-existe" });
+  assert.equal(state.campaignNotice, "Mochila atualizada.");
+  assert.doesNotMatch(state.campaignNotice, /undefined/);
 });

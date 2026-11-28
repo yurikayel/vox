@@ -162,6 +162,20 @@ export function neighborFocusSelector(container, el, headingSel) {
   return (neighbor && buildFocusSelector(neighbor)) || headingSel;
 }
 
+/** Título da lista de ações da Ficha (`tabindex="-1"`): para onde vai o foco quando a última ação some. */
+export const ACTIONS_HEADING_SELECTOR = '[data-focus-heading="acoes"]';
+/** Título da Mochila da Ficha (`tabindex="-1"`): para onde vai o foco quando o último item some. */
+export const BACKPACK_HEADING_SELECTOR = '[data-focus-heading="mochila"]';
+
+/**
+ * Ações cujo foco depende do que há ao redor do botão: `(botão, contêiner) => seletor`, calculado antes da ação, quando o
+ * botão ainda está na tela. Complementa `FOCUS_AFTER_ACTION` (seletores fixos); o controlador consulta os dois.
+ */
+export const NEIGHBOR_FOCUS_RULES = {
+  "remove-action": (el, container) => neighborFocusSelector(container, el, ACTIONS_HEADING_SELECTOR),
+  "inv-remove": (el, container) => neighborFocusSelector(container, el, BACKPACK_HEADING_SELECTOR),
+};
+
 /**
  * O mesmo seletor sem a zona (`[data-focus-zone="…"]`): reserva para quando o controle sumiu da zona no redesenho
  * (equipar tira a célula da grade; desequipar tira o chip) e o foco deve ir ao mesmo item em outra zona, não ao `body`.
