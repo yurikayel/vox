@@ -6,7 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
-- Acessibilidade: a aba ativa do perfil (Publicações, Amizades, Voxels, Salvos, Sobre) passa a anunciar `aria-current="page"`, na primeira montagem e na troca de aba sem remontar a tela; antes só a cor e a classe marcavam a aba, e o leitor de tela não sabia em que seção estava. Seguidores acende Amizades, como antes. Dois testes cobrem a marcação e a troca.
+- Acessibilidade: a aba ativa do perfil (Publicações, Amizades, Voxels, Salvos, Sobre) passa a anunciar `aria-current="page"`, na primeira montagem e na troca de aba sem remontar a tela; antes só a cor e a classe marcavam a aba, e o leitor de tela não sabia em que seção estava. Seguidores acende Amizades, como antes. Cinco testes cobrem a marcação (três) e a troca de aba (dois, também Seguidores → Amizades e Comunidades → Sobre).
 - Layout: as abas do perfil (Publicações, Amizades, Voxels, Salvos, Sobre) passam para a linha de baixo quando não cabem, em vez de alargar a página; com a fonte do navegador em 20 px, a 320 px a barra passava da tela em 35 px. Com a fonte padrão nada muda.
 - Ficha: o pacote de sistema da 5e passa a se chamar `5e` ("5e (SRD 5.2)" no seletor), com aviso de não afiliação; o id antigo deixa de existir (nenhuma ficha o usava). Sai a imagem órfã da cantina e a entrada dela no manifesto. A atribuição CC-BY do SRD 5.2 segue igual.
 - Docs: ROADMAP ganha `SUB-21` a `SUB-28` na frente do Subversus (perícias clicáveis, rolagem só para o Mestre, painel de rolagens, pedir teste, inventário em grade, bandeja de tokens, importar por cima e ping), com prioridade Must/Should/Could/Won't e dependências.
