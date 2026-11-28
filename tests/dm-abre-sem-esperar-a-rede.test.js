@@ -96,8 +96,9 @@ test("a conversa aparece com o que o aparelho tem antes de a caixa de entrada re
   assert.match(conta.html, /mensagem-ja-no-aparelho/, "a conversa está na tela com o relay ainda mudo");
   await ate(() => relay.pedidos > 0);
   assert.equal(relay.pedidos, 1, "e a caixa de entrada foi pedida (em segundo plano)");
+  const resolveu = await Promise.race([pronto.then(() => true), settle(300).then(() => false)]);
+  assert.equal(resolveu, true, "quem chamou não fica esperando o relay: showDmThread termina com a conversa desenhada");
   relay.soltar();
-  await pronto;
 });
 
 test("a mensagem que chega pelo relay aparece depois, e o texto digitado fica", async () => {
@@ -116,6 +117,8 @@ test("a mensagem que chega pelo relay aparece depois, e o texto digitado fica", 
   assert.equal(dom.byId.get("dm-message-input").value, "rascunho pela metade", "o texto digitado não se perdeu");
   const ultima = (await cacheNode.getDmMessages(peer)).at(-1);
   assert.ok(dmMsg.getLastReadTs(peer) >= ultima.ts, "a mensagem que acabou de entrar não fica como não lida");
+  await settle(60);
+  assert.equal(relay.pedidos, 1, "a montagem de novo não pede a caixa de entrada outra vez");
 });
 
 test("sem mensagem nova a conversa não é montada de novo", async () => {
