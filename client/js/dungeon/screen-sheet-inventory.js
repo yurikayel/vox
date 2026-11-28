@@ -21,7 +21,8 @@ function itemLabel(it) {
 function gridCell(it, spot) {
   const style = `grid-column:${spot.x + 1} / span ${spot.w};grid-row:${spot.y + 1} / span ${spot.h}`;
   const drag = `data-inv-cell="${escapeHtml(it.id)}" data-inv-w="${spot.w}" data-inv-h="${spot.h}"${spot.rot ? ` data-inv-rot="1"` : ""} aria-keyshortcuts="Enter"`;
-  return `<button type="button" class="dungeon-backpack-item" style="${style}" ${drag} data-dungeon="inv-equip" data-item-id="${escapeHtml(it.id)}" data-focus-zone="mochila" aria-label="Equipar ${escapeHtml(it.label)}, ${it.qty} na mochila" title="${escapeHtml(it.label)} ×${it.qty}">${itemLabel(it)}</button>`;
+  const visible = itemLabel(it);
+  return `<button type="button" class="dungeon-backpack-item" style="${style}" ${drag} data-dungeon="inv-equip" data-item-id="${escapeHtml(it.id)}" data-focus-zone="mochila" aria-label="${visible}, equipar" title="${visible}">${visible}</button>`;
 }
 
 function renderBackpackGrid(items) {
