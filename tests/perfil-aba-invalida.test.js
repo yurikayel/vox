@@ -153,3 +153,29 @@ test("troca para Seguidores marca Amizades e mantém o conteúdo de Seguidores",
     screens.invalidateProfileCache();
   }
 });
+
+test("a permissão não depende da barra: Salvos em perfil alheio cai em Publicações mesmo que a barra tenha a aba", async () => {
+  try {
+    const { els, slot, trocar } = await perfilMontado(["posts", "following", "saved"], false);
+    await trocar("saved");
+    soEstaAtiva(els, "posts");
+    assert.doesNotMatch(slot.innerHTML, /profile-grid-saved|Salvos/);
+  } finally {
+    globalThis.fetch = realFetch;
+    screens.invalidateProfileCache();
+  }
+});
+
+test("sem a barra de abas no layout, a troca mostra o conteúdo da aba pedida", async () => {
+  try {
+    const { slot, trocar } = await perfilMontado(["posts", "following"], true);
+    const layoutSemBarra = globalThis.document.querySelector(`.profile-grid-layout[data-profile-address="${await localAccount.getRouteId()}"]`);
+    const original = layoutSemBarra.querySelector;
+    layoutSemBarra.querySelector = (sel) => (sel === ".profile-grid-tabs" ? null : original(sel));
+    await trocar("followers");
+    assert.match(slot.innerHTML, /Seguidores/);
+  } finally {
+    globalThis.fetch = realFetch;
+    screens.invalidateProfileCache();
+  }
+});
