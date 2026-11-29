@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Acessibilidade: na Rede, os links de participação e o rótulo do checkbox "Conectar diretamente a outros aparelhos" passam a ter 24 px de área de toque, sem mudar o desenho; o checkbox fica dentro do rótulo.
 - Mesa: o 1º quadro já mostra o papel salvo ("Jogador" na Mesa sem preferências); antes nascia "Mestre" e só virava "Jogador" quando a leitura do cofre redesenhava, e um clique nessa janela não mudava o texto. O E2E da Mesa espera a tela ligada e confere a visão-alvo depois do clique.
 - Compositor: a 320 px o rodapé aberto (ferramentas, contador, Ecoar e Postar) quebra de linha em vez de rolar a página de lado, também com a fonte do navegador aumentada (ponto de quebra em `em`); nenhuma ação some e os botões mantêm 44 px.
 - Acessibilidade: os botões de escolher arquivo (foto, áudio e vídeo do compositor, "Restaurar de um arquivo", "Importar Regras" e as duas fotos de comunidade) passam a receber foco pelo teclado; o campo deixa de ser `hidden`/`display:none` e o botão mostra o contorno de foco.
