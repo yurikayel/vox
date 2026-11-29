@@ -16,12 +16,8 @@ events.attachExplodeHandlers();
 
 const post = { id: "e1", title: "Título", body: "Corpo", authorId: "vx_a", communityId: "geral" };
 const sheet = () => doc.getElementById(ui.EXPLODE_SHEET_ID);
-/** O DOM de mentira não entende `:not(...)` do seletor do preso; traduz para os botões e links, que é o que a folha tem. */
-const queryReal = doc.constructor.prototype.querySelectorAll;
-ui.setExplodeSheetTrapFactory((root) => {
-  root.querySelectorAll = (sel) => queryReal.call(root, sel.includes(":not") ? "button, a" : sel);
-  return createFocusTrap(root, { doc });
-});
+// `?.`: na base (sem a fábrica) o teste reprova por assert, não por TypeError
+ui.setExplodeSheetTrapFactory?.((root) => createFocusTrap(root, { doc }));
 const key = (name, extra = {}) => doc.activeElement.dispatchEvent({ type: "keydown", key: name, ...extra });
 const gatilho = (id) => {
   const el = mount(doc, `<button id="${id}" type="button">espalhar</button>`);
@@ -34,6 +30,7 @@ test("Tab no último foco da folha volta ao primeiro; Shift+Tab no primeiro vai 
   ui.openExplodeSheet(post);
   const itens = focusableIn(sheet());
   assert.ok(itens.length >= 3, "a folha tem vários controles");
+  assert.equal(itens.at(-1).tagName, "SUMMARY", "o último é o \"Mais redes e opções\" (details fechado), não um botão escondido");
   itens.at(-1).focus();
   key("Tab");
   assert.ok(doc.activeElement === itens[0], "Tab no último volta ao primeiro");
@@ -70,8 +67,11 @@ test("o preso sai ao fechar: o Tab deixa de circular e o foco volta ao gatilho",
 
 test("aberta duas vezes pelo mesmo clique, ainda há um preso só e o foco volta ao 1º gatilho", () => {
   const trigger = gatilho("abre-trap-4");
+  const captura = () => doc.listeners.filter((l) => l.type === "keydown" && l.capture).length;
+  const antes = captura();
   ui.openExplodeSheet(post);
   ui.openExplodeSheet(post);
+  assert.equal(captura(), antes + 1, "um ouvinte de captura só, mesmo aberta duas vezes");
   const itens = focusableIn(sheet());
   itens.at(-1).focus();
   key("Tab");
