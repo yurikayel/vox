@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Faixa "Esta conta só existe neste navegador…": ela deixa de cobrir o fim das telas e o campo focado no celular. O conteúdo passa a reservar a altura dela no fim da página e o campo focado rola para ficar acima da faixa; "Agora não" devolve o espaço. A faixa continua sem se esconder sozinha, porque avisa de perda de dados.
 - Teclado: nos diálogos com um bloco "Mais ..." (`details`) fechado, o Tab para no título do bloco e volta ao primeiro controle em vez de sair do diálogo; o conteúdo escondido do bloco fechado deixa de contar como controle.
 - Comunidades: os estados vazios (sem posts, avisos, ofertas, propostas, assembleias, busca sem resultado e "fixados" sem pauta) usam o cartão de estado, com `role="status"`; o "Criar o primeiro post" passa a ser o link do cartão.
 - Acessibilidade: o Esc fecha as folhas de marcar pessoa na foto e de nota do perfil e devolve o foco a quem as abriu; no aviso de permanência, o Esc vale "só na malha desta vez" e nunca lembra a escolha.

@@ -9214,6 +9214,9 @@ blockquote.repost-cite {
   font: inherit;
   cursor: pointer;
 }
+/* O conteúdo reserva o lugar da faixa e o campo focado rola para acima dela (variáveis medidas em account-exit-banner.js). */
+html { scroll-padding-bottom: var(--exit-banner-clear, 0px); }
+body { padding-bottom: var(--exit-banner-h, 0px); }
 /* Desktop: começa onde a barra lateral termina (aberta ou recolhida). */
 @media (min-width: 768px) {
   .account-exit-banner { left: var(--sidebar-width); }
