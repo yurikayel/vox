@@ -1,20 +1,46 @@
 /**
- * @file Estado de tela da conversa de DM que sobrevive a uma montagem nova: a trava de envio em andamento (e o botão
- * Enviar da tela atual) e o que a pessoa tem na conversa (texto, foco, cursor, rolagem) para devolver depois de montar de novo.
+ * @file Estado de tela da conversa de DM que sobrevive a uma montagem nova: a trava de envio em andamento de cada
+ * conversa (e o botão Enviar da tela atual), qual conversa está na tela, e o que a pessoa tem na conversa (texto, foco,
+ * cursor, rolagem) para devolver depois de montar de novo.
  *
  * @module app/dm-thread-view
  */
 
-/** Vale enquanto uma mensagem está sendo cifrada e entregue: barra o segundo envio mesmo que a conversa seja montada de novo. */
-let sendingDm = false;
+/** Conversas com uma mensagem sendo cifrada e entregue: barra o segundo envio na mesma conversa, mesmo que ela seja montada de novo. Outra conversa envia à parte. */
+const sendingPeers = new Set();
+
+/** Conversa montada por último: o botão Enviar e o fim de um envio só mexem na tela quando é a dela. */
+let activeThreadPeer = null;
 
 /**
- * Diz se há um envio de DM em andamento.
+ * Diz se há um envio de DM em andamento com esse par.
  *
+ * @param {string} peerAddress Par da conversa.
  * @returns {boolean}
  */
-export function isSendingDm() {
-  return sendingDm;
+export function isSendingDm(peerAddress) {
+  return sendingPeers.has(peerAddress);
+}
+
+/**
+ * Registra qual conversa a tela está montando agora (chamada no começo de cada montagem).
+ *
+ * @param {string} peerAddress Par da conversa montada.
+ * @returns {void}
+ */
+export function setActiveDmThread(peerAddress) {
+  activeThreadPeer = peerAddress;
+}
+
+/**
+ * Diz se a conversa com esse par ainda é a que está na tela: foi a última montada e o histórico continua no documento
+ * (sair da conversa troca a tela e o histórico some).
+ *
+ * @param {string} peerAddress Par da conversa.
+ * @returns {boolean}
+ */
+export function isDmThreadOnScreen(peerAddress) {
+  return activeThreadPeer === peerAddress && Boolean(document.getElementById("dm-thread-container"));
 }
 
 /**
@@ -30,14 +56,27 @@ function setSendDmButtonDisabled(disabled) {
 }
 
 /**
- * Marca o começo ou o fim de um envio: guarda a trava e deixa o botão Enviar da tela atual desabilitado enquanto dura.
+ * Deixa o botão Enviar desabilitado se a conversa da tela está com envio em andamento (só desabilita: nunca reabilita um
+ * botão que a tela desabilitou por outro motivo). Chamada depois de cada montagem.
  *
+ * @returns {void}
+ */
+export function lockSendButtonIfSending() {
+  if (sendingPeers.has(activeThreadPeer)) setSendDmButtonDisabled(true);
+}
+
+/**
+ * Marca o começo ou o fim de um envio com um par: guarda a trava dessa conversa e, se ela é a da tela, desabilita ou
+ * devolve o botão Enviar. O fim do envio de uma conversa que saiu da tela não mexe no botão da conversa que está nela.
+ *
+ * @param {string} peerAddress Par da conversa que envia.
  * @param {boolean} sending Se há envio em andamento.
  * @returns {void}
  */
-export function setSendingDm(sending) {
-  sendingDm = sending;
-  setSendDmButtonDisabled(sending);
+export function setSendingDm(peerAddress, sending) {
+  if (sending) sendingPeers.add(peerAddress);
+  else sendingPeers.delete(peerAddress);
+  if (peerAddress === activeThreadPeer) setSendDmButtonDisabled(sending);
 }
 
 /**
@@ -69,7 +108,7 @@ export function captureDmThreadView() {
 export function restoreDmThreadView(view) {
   const input = document.getElementById("dm-message-input");
   if (input && view.typed) input.value = view.typed;
-  if (sendingDm) setSendDmButtonDisabled(true);
+  lockSendButtonIfSending();
   if (input && view.focused) {
     input.focus();
     if (view.start !== null && view.end !== null) input.setSelectionRange(view.start, view.end);
