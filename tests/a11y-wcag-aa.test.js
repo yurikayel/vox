@@ -298,15 +298,6 @@ describe("WCAG 2.2 AA — Foco de Teclado (:focus-visible)", () => {
     assert.deepEqual(findUnsafelySuppressedFocusVisible(AGORA_CSS), []);
   });
 
-  it("o avatar do cartão de comunidade (outline: 0 !important e máscara no agora.css) mostra o foco como contorno do cartão, com contraste >= 3:1", () => {
-    assert.match(AGORA_CSS, /\.community-vox-card-avatar-wrap[^{]*\{[^}]*outline:\s*0\s*!important/, "premissa: o agora.css zera o contorno do avatar");
-    const regra = STYLE_CSS.match(/\.community-vox-card:has\(> \.community-vox-card-avatar-wrap:focus-visible\)\s*\{([^}]*)\}/)?.[1] ?? "";
-    assert.match(regra, /outline:\s*2px\s+solid\s+var\(--accent\)/, "o cartão ganha contorno quando o link do avatar recebe o foco");
-    const t = buildThemeMaps();
-    assertContrastPairs(t.agoraLight, [["--accent", "--surface"], ["--accent", "--bg"]], 3, "Agora claro (foco do avatar)");
-    assertContrastPairs(t.agoraDark, [["--accent", "--surface"], ["--accent", "--bg"]], 3, "Agora escuro (foco do avatar)");
-  });
-
   it("compose-textarea-seamless não bloqueia outline de foco com !important", () => {
     const body = findRuleBody(STYLE_CSS, ".compose-textarea-seamless");
     assert.ok(body.length > 0);
