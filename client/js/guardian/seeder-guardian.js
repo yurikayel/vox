@@ -19,15 +19,17 @@ export const GUARDIAN_QUOTA_MAX_MB = 500;
 const WIFI_TYPES = new Set(["wifi", "ethernet"]);
 
 /**
- * Normaliza o teto pedido: inteiro de 1 a 500 MB; qualquer outra coisa vira o padrão (500).
+ * Normaliza o teto pedido: inteiro de 1 a 500 MB. Um valor abaixo de 1 vira 1 e um acima de 500 vira 500; o que não é
+ * número (texto, vazio, `null`, `NaN`) vira o padrão, 500.
  *
  * @param {unknown} value Valor pedido.
  * @returns {number} Teto em MB.
  */
 function normalizeQuota(value) {
-  const n = Math.floor(Number(value));
-  if (!Number.isFinite(n) || n < 1) return GUARDIAN_QUOTA_MAX_MB;
-  return Math.min(n, GUARDIAN_QUOTA_MAX_MB);
+  const isNumeric = typeof value === "number" || (typeof value === "string" && value.trim() !== "");
+  const n = isNumeric ? Number(value) : NaN;
+  if (!Number.isFinite(n)) return GUARDIAN_QUOTA_MAX_MB;
+  return Math.min(Math.max(Math.floor(n), 1), GUARDIAN_QUOTA_MAX_MB);
 }
 
 /**
@@ -123,17 +125,19 @@ function chargingBlock(battery, chargingConfirmed) {
  * Diz se o Guardião pode repassar agora. Ordem dos motivos: desligado, rede, tomada, teto cheio.
  *
  * @param {object|null} [config=null] Configuração (`enabled`, `quotaMb`); `null` lê a guardada.
- * @param {{nav?: Navigator|object, confirmed?: {wifi?: boolean, charging?: boolean}, usageMb?: number}} [ctx={}]
- *   Navegador; confirmações manuais da sessão; e o armazenamento já usado, em MB (sem ele o teto não é checado).
+ * @param {{nav?: Navigator|object, confirmed?: {wifi?: boolean, charging?: boolean}|null, usageMb?: number}|null} [ctx={}]
+ *   Navegador; confirmações manuais da sessão (`null` vale como nenhuma); e o armazenamento já usado, em MB (sem ele o
+ *   teto não é checado).
  * @returns {Promise<{permitted: boolean, reason: string}>} Decisão e motivo: `disabled`, `save_data`,
  *   `cellular_connection`, `needs_wifi_confirmation`, `not_charging`, `needs_charging_confirmation`, `quota_full` ou `ready`.
  */
-export async function isSeedingPermitted(config = null, { nav = globalThis.navigator, confirmed = {}, usageMb } = {}) {
+export async function isSeedingPermitted(config = null, ctx = {}) {
+  const { nav = globalThis.navigator, confirmed, usageMb } = ctx ?? {};
   const cfg = config || getGuardianQuotaConfig();
   if (!cfg.enabled) return { permitted: false, reason: "disabled" };
-  const net = networkBlock(readNetworkStatus(nav), Boolean(confirmed.wifi));
+  const net = networkBlock(readNetworkStatus(nav), Boolean(confirmed?.wifi));
   if (net) return { permitted: false, reason: net };
-  const power = chargingBlock(await readBatteryStatus(nav), Boolean(confirmed.charging));
+  const power = chargingBlock(await readBatteryStatus(nav), Boolean(confirmed?.charging));
   if (power) return { permitted: false, reason: power };
   const quotaMb = normalizeQuota(cfg.quotaMb);
   if (Number.isFinite(usageMb) && usageMb >= quotaMb) return { permitted: false, reason: "quota_full" };

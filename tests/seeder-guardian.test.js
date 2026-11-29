@@ -19,15 +19,28 @@ test("config: padrão seguro, teto de 500 MB e modo desligado", () => {
   assert.deepEqual(guardian.getGuardianQuotaConfig(), { enabled: false, quotaMb: 500, onlyWifi: true, onlyCharging: true });
 });
 
-test("teto: configurável de 1 a 500 MB; acima de 500, zero ou lixo voltam a 500", () => {
+test("teto: configurável de 1 a 500 MB; abaixo de 1 vira 1, acima de 500 vira 500, e o que não é número vira 500", () => {
   localStorage.clear();
   assert.equal(guardian.saveGuardianQuotaConfig({ quotaMb: 120 }).quotaMb, 120);
   assert.equal(guardian.getGuardianQuotaConfig().quotaMb, 120, "o teto fica guardado");
   assert.equal(guardian.saveGuardianQuotaConfig({ quotaMb: 2048 }).quotaMb, 500, "o antigo 2 GB não existe mais");
-  assert.equal(guardian.saveGuardianQuotaConfig({ quotaMb: 0 }).quotaMb, 500);
-  assert.equal(guardian.saveGuardianQuotaConfig({ quotaMb: "abc" }).quotaMb, 500);
+  for (const abaixo of [0, 0.5, -3, "0", "-7"]) {
+    assert.equal(guardian.saveGuardianQuotaConfig({ quotaMb: abaixo }).quotaMb, 1, `${JSON.stringify(abaixo)} vira o piso, não o máximo`);
+  }
+  for (const lixo of ["abc", "", "  ", NaN, {}, [], true, Infinity]) {
+    assert.equal(guardian.saveGuardianQuotaConfig({ quotaMb: lixo }).quotaMb, 500, `${String(lixo)} vira o padrão, 500`);
+  }
+  assert.equal(guardian.saveGuardianQuotaConfig({ quotaMb: "250" }).quotaMb, 250, "número em texto vale");
   assert.equal(guardian.saveGuardianQuotaConfig({ quotaMb: 1 }).quotaMb, 1);
   assert.equal(guardian.saveGuardianQuotaConfig({ quotaMb: 33.9 }).quotaMb, 33);
+});
+
+test("save sem quotaMb mantém o teto guardado", () => {
+  localStorage.clear();
+  guardian.saveGuardianQuotaConfig({ quotaMb: 120 });
+  assert.equal(guardian.saveGuardianQuotaConfig({}).quotaMb, 120);
+  assert.equal(guardian.saveGuardianQuotaConfig().quotaMb, 120);
+  assert.equal(guardian.getGuardianQuotaConfig().quotaMb, 120);
 });
 
 test("o modo nunca é lembrado: ligar e salvar não grava enabled nem confirmações", () => {
@@ -114,9 +127,26 @@ test("rede móvel pausa, mesmo com a confirmação de Wi-Fi e na tomada", async 
   assert.deepEqual(r, { permitted: false, reason: "cellular_connection" });
 });
 
-test("economia de dados (saveData) pausa, mesmo no Wi-Fi", async () => {
+test("economia de dados (saveData) pausa, mesmo no Wi-Fi e com as duas confirmações", async () => {
   const eco = nav({ connection: { type: "wifi", saveData: true } }, bateria(true));
   assert.deepEqual(await guardian.isSeedingPermitted(ON, { nav: eco }), { permitted: false, reason: "save_data" });
+  const confirmado = await guardian.isSeedingPermitted(ON, { nav: eco, confirmed: { wifi: true, charging: true } });
+  assert.deepEqual(confirmado, { permitted: false, reason: "save_data" });
+});
+
+test("confirmed null ou undefined vale como nenhuma confirmação, sem lançar; ctx null também", async () => {
+  const sem = { nav: {} };
+  for (const confirmed of [null, undefined]) {
+    assert.equal((await guardian.isSeedingPermitted(ON, { ...sem, confirmed })).reason, "needs_wifi_confirmation");
+  }
+  assert.equal((await guardian.isSeedingPermitted(ON, null)).permitted === false, true, "ctx null não lança");
+  assert.equal((await guardian.isSeedingPermitted(ON, { nav: nav(wifi, bateria(true)), confirmed: null })).permitted, true);
+});
+
+test("GUARDIAN_LIMITS (2 GB fixo, 4 GB por dia) não existe mais no compromisso de armazenamento", async () => {
+  const modo = await import("../client/js/supporter-mode.js");
+  assert.equal("GUARDIAN_LIMITS" in modo, false);
+  assert.equal(guardian.GUARDIAN_QUOTA_MAX_MB, 500);
 });
 
 test("teto: com o uso no teto ou acima pausa por quota_full; abaixo segue; sem medição não checa", async () => {
