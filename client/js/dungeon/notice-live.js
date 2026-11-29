@@ -9,7 +9,7 @@
 import { buildFocusSelector, withoutFocusZone } from "./dungeon-dom-focus.js";
 
 const LIVE_ID = "dungeon-notice-live";
-const NBSP = " ";
+const NBSP = "\u00A0";
 
 function liveNode(doc) {
   if (!doc?.body) return null;
@@ -90,6 +90,18 @@ export function announceNotice(state, doc = globalThis.document, container = nul
 }
 
 /**
+ * Diz se o controle aparece na tela: um botão `display: none` ou de 0×0 (como os do HUD que só existem para o leitor de tela)
+ * está no DOM e na ordem de Tab, mas não recebe foco, e não serve de vizinho para devolvê-lo.
+ * @param {{checkVisibility?: Function, getBoundingClientRect?: Function}} el Controle.
+ * @returns {boolean}
+ */
+function isRendered(el) {
+  if (el.checkVisibility?.() === false) return false;
+  const box = el.getBoundingClientRect?.();
+  return !box || box.width > 0 || box.height > 0;
+}
+
+/**
  * Guarda, ANTES do redesenho que mostra um aviso novo, para onde o foco volta quando a pessoa fecha o aviso: o controle
  * em que ela agiu e, se ele sumir no redesenho, o vizinho anterior e o seguinte (nesta ordem). Sem aviso novo, ou com o foco
  * fora da tela ou no próprio botão Fechar, não muda o que já estava guardado.
@@ -101,20 +113,22 @@ export function rememberNoticeFocus(container, state) {
   if (!state?.noticePending) return;
   const active = (container?.ownerDocument ?? globalThis.document)?.activeElement;
   if (!active || active.dataset?.dungeon === "notice-close" || !container.contains?.(active)) return;
-  const items = [...(container.querySelectorAll?.(FOCUSABLE) ?? [])];
+  const items = [...(container.querySelectorAll?.(FOCUSABLE) ?? [])].filter((el) => el === active || isRendered(el));
   const at = items.indexOf(active);
   const near = at < 0 ? [] : [items[at - 1], items[at + 1]];
   state.noticeReturnFocus = [active, ...near].map(buildFocusSelector).filter(Boolean);
 }
 
 /**
- * Devolve o foco a quem agiu: o primeiro dos controles guardados que ainda está na tela, sem rolar a página
+ * Devolve o foco a quem agiu: o primeiro dos controles guardados que ainda está na tela E que de fato recebe o foco (um
+ * controle que `focus()` não alcança, como um botão oculto, não conta e a lista segue), sem rolar a página
  * (`preventScroll`: fechar o aviso não leva a tela para outro lugar).
- * @param {{querySelector: Function}} container Raiz da tela.
+ * @param {{querySelector: Function, ownerDocument?: Document}} container Raiz da tela.
  * @param {{noticeReturnFocus?: string[]}} state Estado da sessão.
  * @returns {boolean} Se algum controle recebeu o foco.
  */
 function restoreNoticeFocus(container, state) {
+  const doc = container.ownerDocument ?? globalThis.document;
   for (const sel of state.noticeReturnFocus ?? []) {
     let el = null;
     try {
@@ -122,10 +136,9 @@ function restoreNoticeFocus(container, state) {
     } catch {
       /* seletor guardado que deixou de valer: tenta o próximo */
     }
-    if (el) {
-      el.focus({ preventScroll: true });
-      return true;
-    }
+    if (!el) continue;
+    el.focus({ preventScroll: true });
+    if (doc?.activeElement === el) return true;
   }
   return false;
 }

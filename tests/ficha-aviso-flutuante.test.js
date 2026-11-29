@@ -34,7 +34,7 @@ const novoEstado = () => createDungeonSessionState({ viewerRole: "gm", campaignI
 async function fichaMontada({ store = createVttStore(createMemoryVttBackend()) } = {}) {
   const state = novoEstado();
   const handlers = {};
-  const registro = { classesTiradas: [], focos: [], rolagens: [], altura: 1000, insere: 0, avisoBottom: 900, ativo: null, focaveis: [], presentes: new Map() };
+  const registro = { classesTiradas: [], focos: [], rolagens: [], altura: 1000, insere: 0, avisoBottom: 900, ativo: null, focaveis: [], presentes: new Map(), lancam: new Set() };
   const container = {
     dataset: {}, innerHTML: "",
     ownerDocument: {
@@ -45,6 +45,7 @@ async function fichaMontada({ store = createVttStore(createMemoryVttBackend()) }
     contains: () => true,
     addEventListener: (type, fn) => { handlers[type] = fn; },
     querySelector(sel) {
+      if (registro.lancam.has(sel)) throw new SyntaxError(`seletor inválido: ${sel}`);
       if (sel === `.${FLUTUANTE}`) {
         if (!this.innerHTML.includes(FLUTUANTE)) return null;
         return { classList: { remove: (c) => { registro.classesTiradas.push(c); registro.altura += registro.insere; } }, getBoundingClientRect: () => ({ bottom: registro.avisoBottom }) };
@@ -59,7 +60,16 @@ async function fichaMontada({ store = createVttStore(createMemoryVttBackend()) }
 }
 
 /** Controle falso da tela: `id` para o seletor e `focus` que registra as chamadas. */
-const controle = (id, registro) => ({ id, dataset: {}, focus: (o) => registro.focos.push([`#${id}`, o]) });
+const controle = (id, registro, { oculto = false, semVisibilidade = false } = {}) => ({
+  id,
+  dataset: {},
+  getBoundingClientRect: () => (oculto ? { width: 0, height: 0 } : { width: 40, height: 20 }),
+  ...(semVisibilidade ? { checkVisibility: () => false } : {}),
+  focus(o) {
+    registro.focos.push([`#${id}`, o]);
+    if (!oculto && !semVisibilidade) registro.ativo = this;
+  },
+});
 
 const incluirItem = (handlers, nome) => handlers.submit({
   target: { dataset: { dungeon: "add-item-form" }, querySelector: (sel) => (sel === "[name=itemLabel]" ? { value: nome } : null) },
@@ -217,6 +227,46 @@ test("k2) se o controle de quem agiu sumiu, o foco vai ao vizinho mais próximo 
   fechar(handlers);
   assert.deepEqual(registro.focos.map((f) => f[0]), ["#btn-depois"], "sem o anterior, o seguinte");
   assert.equal(registro.focos.some((f) => f === "NOVA-FICHA"), false, "nunca o botão Nova ficha");
+});
+
+test("k5) controle oculto (0×0 ou sem visibilidade) não é guardado como vizinho, e o que o focus() não alcança não encerra a lista", async () => {
+  const { state, handlers, registro } = await fichaMontada();
+  const exportar = controle("btn-exportar", registro);
+  registro.ativo = exportar;
+  registro.focaveis = [controle("btn-oculto", registro, { oculto: true }), controle("btn-invisivel", registro, { semVisibilidade: true }), exportar, controle("btn-depois", registro)];
+  await erroDeBackup(handlers);
+  assert.deepEqual(state.noticeReturnFocus, ["#btn-exportar", "#btn-depois"], "nenhum oculto é guardado (nem o 0×0 nem o sem visibilidade)");
+  fechar(handlers);
+  registro.focos.length = 0;
+  registro.ativo = exportar;
+  await erroDeBackup(handlers);
+  state.noticeReturnFocus = ["#btn-oculto", "#btn-invisivel", "#btn-depois"];
+  registro.presentes.set("#btn-oculto", controle("btn-oculto", registro, { oculto: true }));
+  registro.presentes.set("#btn-invisivel", controle("btn-invisivel", registro, { semVisibilidade: true }));
+  const depois = controle("btn-depois", registro);
+  registro.presentes.set("#btn-depois", depois);
+  registro.ativo = null;
+  fechar(handlers);
+  assert.deepEqual(registro.focos.map((f) => f[0]), ["#btn-oculto", "#btn-invisivel", "#btn-depois"], "tentou cada um até o foco pousar");
+  assert.equal(registro.ativo, depois, "o foco terminou num controle de verdade, não no body");
+});
+
+test("k6) o seletor com zona que sumiu da zona volta ao mesmo controle sem a zona; um seletor guardado que lança é engolido e o próximo vale", async () => {
+  const { state, handlers, registro } = await fichaMontada();
+  const alvo = controle("alvo", registro);
+  await erroDeBackup(handlers);
+  state.noticeReturnFocus = ['[data-dungeon="inv-equip"][data-focus-zone="grade"]'];
+  registro.presentes.set('[data-dungeon="inv-equip"]', alvo);
+  fechar(handlers);
+  assert.equal(registro.ativo, alvo, "achou o mesmo controle sem a zona");
+  registro.focos.length = 0;
+  registro.ativo = null;
+  await erroDeBackup(handlers);
+  state.noticeReturnFocus = ["#sel-quebrado", "#depois"];
+  registro.lancam.add("#sel-quebrado");
+  registro.presentes.set("#depois", controle("depois", registro));
+  assert.doesNotThrow(() => fechar(handlers), "o seletor que lança não derruba o Fechar");
+  assert.deepEqual(registro.focos.map((f) => f[0]), ["#depois"], "e o próximo seletor valeu");
 });
 
 test("k3) sem controle guardado (o foco estava fora da tela), Fechar não leva o foco a lugar nenhum", async () => {
@@ -380,6 +430,7 @@ test("h) CSS: texto e fundo do aviso têm contraste AA nos dois temas, e a borda
   const fundo = /background: ([^;]+);/.exec(regraBase)?.[1];
   assert.ok(cor && fundo, "a regra declara cor e fundo");
   const borda = /border-left-color: ([^;]+);/.exec(ruleBody(css, ".dungeon-notice-erro"))?.[1];
+  assert.equal(borda?.trim(), "var(--sa-error)", "o erro tem a cor de erro do tema na borda, diferente da do aviso informativo");
   for (const tema of ["dark", "light"]) {
     const tokens = readSaTokens(tema);
     const razao = contrastRatio(resolveVar(cor, tokens), resolveVar(fundo, tokens));
