@@ -200,10 +200,30 @@ test("l) o erro novo é trazido à vista com block nearest uma só vez; sem erro
   assert.equal(chamadas.length, 1, "sem o parágrafo na tela não há o que rolar");
 });
 
-test("n) CSS: o erro tem margem de rolagem embaixo maior que a barra de baixo do celular (57 px), para não ficar atrás dela", () => {
+/**
+ * Valor do `scroll-margin-bottom` do erro para um `--exit-banner-clear` de `faixa` px (0 = sem faixa), lido da folha. Aceita a
+ * margem fixa (`4.5rem`) e a forma `max(0px, calc(Nrem - var(--exit-banner-clear, 0px)))`; outra forma reprova o teste.
+ */
+function margemDoErro(faixa) {
   const corpo = ruleBody(readFileSync(new URL("../client/css/sv-ficha.css", import.meta.url), "utf8"), "#dungeon-action-error");
-  const margem = /scroll-margin-bottom:\s*([\d.]+)(rem|px)/.exec(corpo);
-  assert.ok(margem, `sem scroll-margin-bottom na regra do erro: "${corpo}"`);
-  const px = Number(margem[1]) * (margem[2] === "rem" ? 16 : 1);
+  const valor = /scroll-margin-bottom:\s*([^;]+)/.exec(corpo)?.[1].trim();
+  assert.ok(valor, `sem scroll-margin-bottom na regra do erro: "${corpo}"`);
+  const fixa = /^([\d.]+)(rem|px)$/.exec(valor);
+  if (fixa) return Number(fixa[1]) * (fixa[2] === "rem" ? 16 : 1);
+  const calc = /^max\(0px,\s*calc\(([\d.]+)rem\s*-\s*var\(--exit-banner-clear,\s*0px\)\)\)$/.exec(valor);
+  assert.ok(calc, `forma de scroll-margin-bottom que o teste não sabe avaliar: "${valor}"`);
+  return Math.max(0, Number(calc[1]) * 16 - faixa);
+}
+
+test("n) CSS: sem a faixa, o erro tem margem de rolagem maior que a barra de baixo do celular (57 px), para não ficar atrás dela", () => {
+  const px = margemDoErro(0);
   assert.ok(px >= 57, `a margem (${px} px) não cobre a barra de baixo (56 px + borda)`);
+});
+
+test("o) CSS: com a faixa de conta local a margem do erro não soma com o scroll-padding da página: o espaço reservado é o maior dos dois, não a soma", () => {
+  for (const faixa of [57, 96, 120, 200]) {
+    const reservado = margemDoErro(faixa) + faixa;
+    assert.ok(reservado >= faixa, `${faixa} px de faixa: o padding da página continua valendo (${reservado} px)`);
+    assert.equal(reservado, Math.max(72, faixa), `${faixa} px de faixa: margem ${margemDoErro(faixa)} px + padding ${faixa} px deveria ser ${Math.max(72, faixa)} px, e não a soma`);
+  }
 });
