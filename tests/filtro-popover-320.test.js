@@ -34,13 +34,13 @@ function braceBody(css, from) {
   return css.slice(from + 1);
 }
 
-/** Corpos dos `@media (max-width: Npx)` que valem a 320 px (N ≥ 320), em ordem de carga. */
+/** Corpos dos `@media (max-width: N)` em px ou em (1em = 16 px) que valem a 320 px (N ≥ 320 px), em ordem de carga. */
 function phoneMediaBodies() {
   const out = [];
   for (const href of SHEETS) {
     const css = fs.readFileSync(path.join(CLIENT, href), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-    for (const m of css.matchAll(/@media\s*\(\s*max-width\s*:\s*(\d+)px\s*\)\s*\{/g)) {
-      if (Number(m[1]) >= 320) out.push(braceBody(css, m.index + m[0].length - 1));
+    for (const m of css.matchAll(/@media\s*\(\s*max-width\s*:\s*([\d.]+)(px|em)\s*\)\s*\{/g)) {
+      if (Number(m[1]) * (m[2] === "em" ? 16 : 1) >= 320) out.push(braceBody(css, m.index + m[0].length - 1));
     }
   }
   return out;

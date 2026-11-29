@@ -89,7 +89,7 @@
 }
 
 /* Celular: o menu ancora na borda esquerda da barra (não do botão, que pode estar na 2ª linha) e nunca passa da tela. */
-@media (max-width: 480px) {
+@media (max-width: 30em) {
   .sv-feedbar {
     position: relative;
   }
