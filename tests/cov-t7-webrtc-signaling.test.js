@@ -46,7 +46,7 @@ async function startAndGetSocket(peerId = "peer-m") {
 test("initWebRtc - sem RTCPeerConnection devolve false e não abre socket", async () => {
   delete globalThis.RTCPeerConnection;
   assert.equal(await sig.initWebRtc("peer-m"), false);
-  await drainMicrotasks(3); // prova de ausência: com tudo drenado, nenhum socket nasce
+  await drainMicrotasks(); // prova de ausência (padrão, 50 rodadas): com tudo drenado, nenhum socket nasce
   assert.equal(FakeWebSocket.all.length, 0);
   assert.equal(state.getIsWebRtcEnabled(), true);
 });
@@ -54,7 +54,7 @@ test("initWebRtc - sem RTCPeerConnection devolve false e não abre socket", asyn
 test("initWebRtc - em ambiente de teste a conexão é pulada de propósito", async () => {
   process.env.NODE_ENV = "test";
   assert.equal(await sig.initWebRtc("peer-m"), true);
-  await drainMicrotasks(3); // prova de ausência: com tudo drenado, nenhum socket nasce
+  await drainMicrotasks(); // prova de ausência (padrão, 50 rodadas): com tudo drenado, nenhum socket nasce
   assert.equal(FakeWebSocket.all.length, 0);
 });
 

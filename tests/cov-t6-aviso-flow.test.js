@@ -187,7 +187,6 @@ test("cancelar: recusar no confirm não publica; confirmar publica o cancelament
   await until(() => card("Reunião de moradores")?.classList.contains("is-closed"), "cartão cancelado");
   assert.equal(toastTexts().filter((t) => t === "Aviso cancelado. Avise o grupo no WhatsApp.").length, 1, "um cancelamento só: a recusa não publicou");
   assert.equal((await cache.getLocalPosts({ type: "topic", communityId: COMM })).length, before + 1, "só o cancelamento confirmado foi publicado");
-  await until(() => card("Reunião de moradores")?.classList.contains("is-closed"), "cartão cancelado");
   assert.match(card("Reunião de moradores").textContent, /Cancelado/);
   assert.match(card("Cancelado: Reunião de moradores").textContent, /Informe/);
 });
