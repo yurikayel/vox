@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { rodaNode, jsonDoFilho } from "./helpers/processo-filho.mjs";
 import {
   analyzeShellBudget,
   classifyAssetCategory,
@@ -139,8 +139,9 @@ test("LAN-23 safe parsing ignores comments and external tags without eval", () =
 });
 
 test("LAN-23 CLI --json outputs valid JSON and exits 1 on budget breach", () => {
-  const stdout = execFileSync(process.execPath, [CLI_PATH, "--json"], { encoding: "utf8" });
-  const parsed = JSON.parse(stdout);
+  const okRun = rodaNode([CLI_PATH, "--json"]);
+  assert.equal(okRun.status, 0, okRun.stderr);
+  const parsed = jsonDoFilho(okRun, "shell-budget --json");
   assert.equal(parsed.ok, true);
   assert.ok(typeof parsed.assetCount === "number" && parsed.assetCount > 0);
   assert.ok(typeof parsed.totals?.rawBytes === "number");
@@ -149,13 +150,9 @@ test("LAN-23 CLI --json outputs valid JSON and exits 1 on budget breach", () => 
   assert.ok(typeof parsed.precacheTransfer?.slow3g?.totalMs === "number");
   assert.ok(Array.isArray(parsed.topAssets) && parsed.topAssets.length === 10);
 
-  const failRun = spawnSync(
-    process.execPath,
-    [CLI_PATH, "--json", "--max-boot-ms", "1"],
-    { encoding: "utf8" },
-  );
+  const failRun = rodaNode([CLI_PATH, "--json", "--max-boot-ms", "1"]);
   assert.equal(failRun.status, 1);
-  const failParsed = JSON.parse(failRun.stdout);
+  const failParsed = jsonDoFilho(failRun, "shell-budget --json --max-boot-ms 1");
   assert.equal(failParsed.ok, false);
   assert.ok(failParsed.breaches.length > 0);
 });

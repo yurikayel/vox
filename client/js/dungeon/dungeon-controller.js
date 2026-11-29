@@ -26,9 +26,9 @@ import {
 } from "./dungeon-persistence.js";
 import {
   mountSceneCanvas,
-  nudgeTokenInScene,
   uploadSceneMapBlob,
 } from "./dungeon-scene-actions.js";
+import { nudgeTokenAnnounced } from "./token-nudge-live.js";
 import { getDungeonSession, updateFavoriteSlider } from "./dungeon-state.js";
 import {
   commitAoeTemplate,
@@ -71,6 +71,8 @@ const CANVAS_DETACHERS = new WeakMap();
 export function renderDungeonView(opts = {}) {
   const activeTab = SCREEN_RENDERERS[opts.screen] ? opts.screen : "acampamento";
   const state = opts.state || getDungeonSession();
+  // O papel salvo vale já no 1º quadro: sem isto a Mesa nascia como "Mestre" e só virava "Jogador" quando a leitura do cofre redesenhava.
+  applyDungeonWirePrefs(state, opts);
   if (opts.tableId) state.tableId = opts.tableId;
   if (opts.charId) state.sheet.char_id = opts.charId;
   const renderer = SCREEN_RENDERERS[activeTab];
@@ -159,11 +161,27 @@ function settleAndRedraw(promise, container, viewOpts, extra = {}) {
     .then((val) => { settledVal = val; return val; })
     .catch((err) => { state.campaignNotice = err?.message || "Erro na operação local."; })
     .finally(() => {
+      extra.cancelFrame?.();
       redrawContainer(container, viewOpts, extra.focusSelector || "");
       if (extra.showDice3d) {
         showDice3dAfterRedraw(container, settledVal, state.dice3dEnabled ?? DICE3D_PREFS.dice3d);
       }
     });
+}
+
+/**
+ * Agenda o redesenho do próximo quadro para a ação que ainda grava: com gravação rápida o `settleAndRedraw` o cancela
+ * antes do quadro (um desenho só); com gravação lenta o resultado já aparece no quadro, sem esperar a gravação.
+ * @param {HTMLElement} container Contêiner da Mesa a redesenhar.
+ * @param {object} viewOpts Opções da vista (estado, loja, tela) repassadas ao redesenho.
+ * @returns {() => void} Cancela o desenho agendado (não faz nada se ele já rodou).
+ */
+function scheduleFrameRedraw(container, viewOpts) {
+  const raf = globalThis.requestAnimationFrame;
+  if (typeof raf !== "function") return () => {};
+  let live = true;
+  const id = raf(() => { if (live) redrawContainer(container, viewOpts); });
+  return () => { live = false; globalThis.cancelAnimationFrame?.(id); };
 }
 
 function handleChipClick(rootEl, el) {
@@ -273,8 +291,11 @@ function handleDungeonClick(container, viewOpts, ev) {
   const state = viewOpts.state || getDungeonSession();
   const optsWithSync = { ...viewOpts, onSyncUpdate: () => redrawContainer(container, viewOpts) };
   const result = handler(state, target, container, optsWithSync);
-  redrawContainer(container, viewOpts);
-  return settleAndRedraw(result, container, viewOpts, { showDice3d: DICE3D_CLICK_ACTIONS.has(action), focusSelector: FOCUS_AFTER_ACTION[action] });
+  // Síncrona: redesenha na hora. Promessa: o desenho do próximo quadro (cancelado se ela assentar antes) e o de `settleAndRedraw`.
+  let cancelFrame;
+  if (typeof result?.then === "function") cancelFrame = scheduleFrameRedraw(container, viewOpts);
+  else redrawContainer(container, viewOpts);
+  return settleAndRedraw(result, container, viewOpts, { showDice3d: DICE3D_CLICK_ACTIONS.has(action), focusSelector: FOCUS_AFTER_ACTION[action], cancelFrame });
 }
 
 /**
@@ -311,7 +332,7 @@ export function handleCanvasKeydown(container, viewOpts, ev, settle = settleAndR
   const state = viewOpts.state || getDungeonSession();
   if (!state.selectedTokenId) return undefined;
   ev.preventDefault?.();
-  const job = nudgeTokenInScene(state, state.selectedTokenId, delta[0], delta[1], { store: viewOpts.store });
+  const job = nudgeTokenAnnounced(state, state.selectedTokenId, delta[0], delta[1], { store: viewOpts.store });
   return settle(job, container, viewOpts, { focusSelector: "#dungeon-vtt-canvas" });
 }
 
@@ -345,7 +366,12 @@ function hydrateViewPersistence(container, viewOpts) {
   }
 }
 
-/** @param {object} sessionState @param {object} viewOpts */
+/**
+ * Aplica à sessão as preferências salvas (dado 3D e papel de quem vê), uma vez só; a Mesa sem preferências começa como jogador.
+ * @param {object} sessionState Estado da sessão.
+ * @param {{screen?: string}} viewOpts Opções da tela.
+ * @returns {void}
+ */
 function applyDungeonWirePrefs(sessionState, viewOpts) {
   if (sessionState._dungeonPrefsApplied || sessionState.joinMode === "p2p_player") return;
   const prefs = loadDungeonPrefs();
@@ -374,6 +400,7 @@ export function wireDungeonView(container, opts = {}) {
   const viewOpts = { ...opts };
   const sessionState = viewOpts.state || getDungeonSession();
   sessionState._onSyncUpdate = () => redrawContainer(container, viewOpts, "", true);
+  sessionState.pendingRestore = null;
   applyDungeonWirePrefs(sessionState, viewOpts);
   bindInventoryDrag(container, viewOpts, (job, extra) => settleAndRedraw(job, container, viewOpts, extra));
   container.addEventListener("click", (ev) => handleDungeonClick(container, viewOpts, ev));
