@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Ágora: a home não desenha mais depois de você já ter ido para outra tela. Com rede lenta ela esperava os gateways e, ao voltar, pintava o feed e o cartão "Não deu para carregar o feed agora." por cima do que estivesse na tela, por exemplo o aviso "Esta tela precisa de conexão na primeira vez" de uma tela que falhou ao carregar (como Guardiões). Agora a home confere se a rota ainda é a dela antes de montar o casco, o feed e o desenho de emergência.
 - Teclado: a gaveta de identidade prende o foco enquanto está aberta (Tab e Shift+Tab circulam dentro dela, sem passar por links escondidos), o Esc fecha com o foco onde estiver e o foco volta ao botão que abriu.
 - Ficha: o pacote de sistema da 5e passa a se chamar `5e` ("5e (SRD 5.2)" no seletor), com aviso de não afiliação; o id antigo deixa de existir (nenhuma ficha o usava). Sai a imagem órfã da cantina e a entrada dela no manifesto. A atribuição CC-BY do SRD 5.2 segue igual.
 - Docs: ROADMAP ganha `SUB-21` a `SUB-28` na frente do Subversus (perícias clicáveis, rolagem só para o Mestre, painel de rolagens, pedir teste, inventário em grade, bandeja de tokens, importar por cima e ping), com prioridade Must/Should/Could/Won't e dependências.
