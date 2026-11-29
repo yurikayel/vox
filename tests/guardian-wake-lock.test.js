@@ -154,6 +154,7 @@ test("sem navigator.wakeLock: unsupported, sem lançar e sem ligar listener", as
   for (const nav of [{}, { wakeLock: {} }, undefined]) {
     const k = createWakeLockKeeper({ nav, doc });
     assert.equal(await k.start(), "unsupported");
+    assert.equal(doc.count(), 0, "nenhum listener ligado logo depois do start");
     k.stop();
   }
   assert.equal(doc.count(), 0);
@@ -197,4 +198,86 @@ test("um aviso de mudança que lança não derruba o controlador", async () => {
     },
   });
   assert.equal(await k.start(), "held");
+});
+
+/** Navegador de mentira em que o teste decide quando cada pedido é atendido ou recusado. */
+function slowNav() {
+  const pedidos = [];
+  const sentinels = [];
+  return {
+    pedidos,
+    sentinels,
+    wakeLock: { request: () => new Promise((resolve, reject) => pedidos.push({ resolve, reject })) },
+    atende(i = pedidos.length - 1, release = async () => {}) {
+      const s = { released: false, addEventListener() {}, release: async () => { s.released = true; await release(); } };
+      sentinels.push(s);
+      pedidos[i].resolve(s);
+      return s;
+    },
+  };
+}
+
+test("visibilitychange com o pedido em andamento não pede de novo", async () => {
+  const nav = slowNav();
+  const doc = fakeDoc();
+  const k = createWakeLockKeeper({ nav, doc });
+  const ligando = k.start();
+  doc.set("visible");
+  doc.set("visible");
+  await tick();
+  assert.equal(nav.pedidos.length, 1, "um pedido só enquanto o primeiro não volta");
+  nav.atende();
+  assert.equal(await ligando, "held");
+  assert.equal(nav.pedidos.length, 1);
+  k.stop();
+  assert.equal(nav.sentinels[0].released, true, "e nenhum sentinela vaza");
+});
+
+test("stop e start de novo: o reinício pede o bloqueio outra vez e fica held", async () => {
+  const nav = fakeNav();
+  const doc = fakeDoc();
+  const k = createWakeLockKeeper({ nav, doc });
+  await k.start();
+  k.stop();
+  assert.equal(k.state(), "idle");
+  assert.equal(await k.start(), "held");
+  assert.equal(nav.sentinels.length, 2, "o 2º start pede de novo");
+  assert.equal(nav.sentinels[0].released, true);
+  assert.equal(nav.sentinels[1].released, false);
+  assert.equal(doc.count(), 1);
+});
+
+test("pedido recusado depois do stop não vira denied: continua idle", async () => {
+  const nav = slowNav();
+  const k = createWakeLockKeeper({ nav, doc: fakeDoc() });
+  const ligando = k.start();
+  k.stop();
+  nav.pedidos[0].reject(new Error("NotAllowedError"));
+  await ligando;
+  await tick();
+  assert.equal(k.state(), "idle");
+});
+
+test("sentinela cujo release rejeita não deixa promessa solta nem derruba o stop", async () => {
+  let solta = 0;
+  const onRejeicao = () => {
+    solta += 1;
+  };
+  process.on("unhandledRejection", onRejeicao);
+  try {
+    const nav = slowNav();
+    const k = createWakeLockKeeper({ nav, doc: fakeDoc() });
+    const ligando = k.start();
+    nav.atende(0, async () => {
+      throw new Error("release falhou");
+    });
+    await ligando;
+    assert.doesNotThrow(() => k.stop());
+    assert.equal(k.state(), "idle");
+    await tick();
+    await new Promise((r) => setImmediate(r));
+    assert.equal(solta, 0, "nenhuma promessa rejeitada ficou solta");
+  } finally {
+    process.off("unhandledRejection", onRejeicao);
+  }
 });
