@@ -115,6 +115,11 @@ Todos os campos abaixo são opcionais dentro de `VTT_SCHEMA_VERSION = "1.0.0"`. 
 - **`portals[]`:** transições entre cenas/andares, também sujeitas a `layer: "player" | "gm"`.
 - **`TokenDoc`:** mantém `tokenId`, `sheetId`, `layer` e `color` existentes; acrescenta apenas `display` (`"standee"` padrão em 3D ou `"flat"`) e `elevation` (padrão `0`).
 
+### 4.3 Mapa importado (tamanho e teto de envio)
+- **Tamanho:** ao importar, o app lê largura e altura pelo cabeçalho do arquivo (PNG, JPEG, WebP, GIF) e as grava no piso. Acima de 8192 ou abaixo de 256 em algum lado, a imagem é reduzida ou ampliada mantendo a proporção. Formato desconhecido segue com o tamanho padrão (768 × 576).
+- **Teto:** arquivo acima de 16 MiB (o mesmo limite de recebimento da rede) é recusado com aviso, sem ser salvo, para que nenhum jogador fique sem conseguir receber o mapa.
+- **Fora de escopo:** recortar ou comprimir a imagem, mapa por endereço e calibrar a grade pela imagem.
+
 ---
 
 ## 5. Arquitetura Modular (Reuso Primeiro)
@@ -151,7 +156,7 @@ Uma cena típica (1 mapa + 80 paredes + 20 primitivas + 25 tokens) totaliza **< 
 
 ## 7. Integridade, Fairplay e Limitações de Rede
 
-1. **Dados verificáveis via `rpg-crypto-table.js` (Commit-Reveal²):** reutiliza o duplo compromisso SHA-256 + backup Shamir GF(256) (que neutraliza desconexão oportunista / *Last Revealer Attack*) + *Rejection Sampling* sem viés modular. Na Crônica, aparece apenas um selo discreto `✓` tocável para ver o resumo em linguagem leiga.
+1. **Dados verificáveis via `rpg-crypto-table.js` (Commit-Reveal²):** reutiliza o duplo compromisso SHA-256 + backup Shamir GF(256) (que neutraliza desconexão oportunista / *Last Revealer Attack*) + *Rejection Sampling* sem viés modular. Na Crônica, aparece apenas um selo discreto `✓` tocável para ver o resumo em linguagem leiga. Com a flag `vox.lab.fairplay` ligada, o painel Rolagens do Escudo repete o mesmo selo numa coluna "Conferida" (SUB-33), lido da entrada `turn-<id>` da Crônica; sem a flag a tabela não muda.
 2. **Zero-Spoiler via `projectStateForPlayer`:** o Mestre mantém o estado completo localmente e projeta o subconjunto visível por jogador antes do WebRTC. Tokens `gm`, portas `secret`, `volumes`/`portals` da camada `gm` e `notes_gm` nunca saem da máquina do Mestre.
 3. **Log assinado:** eventos críticos seguem o encadeamento assinado (`sigv: 2`).
 4. **Protocolo de rede do Fairplay:** fases, escopo da v0 e limites (o Mestre-hub pode censurar, não forjar) estão no [ADR-040](../adr/040-fairplay-rolagem-verificavel-na-mesa.md).
