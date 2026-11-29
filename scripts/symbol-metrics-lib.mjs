@@ -42,15 +42,58 @@ function parseSource(source) {
 }
 
 /**
- * Contador de linhas de código por intervalo: não conta linha em branco nem linha só de comentário.
+ * Elemento de dado: string, número (com sinal) ou template sem expressão. Função, objeto, chamada ou qualquer outra
+ * expressão é código e não entra aqui.
+ * @param {object} node Nó de um elemento de array.
+ * @returns {boolean}
+ */
+function isDataLiteral(node) {
+  if (node.type === "Literal") return typeof node.value === "string" || typeof node.value === "number";
+  if (node.type === "UnaryExpression") return (node.operator === "-" || node.operator === "+") && node.argument.type === "Literal" && typeof node.argument.value === "number";
+  return node.type === "TemplateLiteral" && node.expressions.length === 0;
+}
+
+/**
+ * Trechos do código-fonte que são só dado: cada elemento literal de UMA linha de um array literal e a vírgula que o
+ * segue. As listas de caminhos de um array de dados (precache do service worker) crescem sem piorar a medição; o array
+ * em si (abre e fecha colchete), todo elemento que é código e todo elemento que ocupa mais de uma linha (template ou
+ * string com continuação de linha, que pode esconder código) seguem contando.
+ * @param {object} ast Árvore sintática do módulo.
+ * @param {string} source Código-fonte.
+ * @returns {[number, number][]} Intervalos `[de, até)` em unidades de código UTF-16, como `node.range`.
+ */
+function dataRanges(ast, source) {
+  const out = [];
+  const walk = (node) => {
+    if (node.type === "ArrayExpression") {
+      for (const el of node.elements) {
+        if (!el || !isDataLiteral(el) || el.loc.start.line !== el.loc.end.line) continue;
+        out.push(el.range);
+        const comma = /^\s*,/.exec(source.slice(el.range[1], node.range[1]));
+        if (comma) out.push([el.range[1] + comma[0].length - 1, el.range[1] + comma[0].length]);
+      }
+    }
+    for (const [, child] of childNodes(node)) walk(child);
+  };
+  walk(ast);
+  return out;
+}
+
+/**
+ * Contador de linhas de código por intervalo: não conta linha em branco, linha só de comentário nem linha só de
+ * elementos literais de array (`ranges`).
  * @param {string} source Código-fonte.
  * @param {object[]} comments Comentários da árvore sintática.
+ * @param {[number, number][]} [ranges] Trechos que são só dado e não contam (ver `dataRanges`).
  * @returns {(from: number, to: number) => number} Linhas de código entre as linhas `from` e `to` (1 a n).
  */
-function makeLineCounter(source, comments) {
+function makeLineCounter(source, comments, ranges = []) {
   const chars = source.split("");
   for (const c of comments) {
     for (let i = c.range[0]; i < c.range[1]; i += 1) if (chars[i] !== "\n" && chars[i] !== "\r") chars[i] = " ";
+  }
+  for (const [from, to] of ranges) {
+    for (let i = from; i < to; i += 1) if (chars[i] !== "\n" && chars[i] !== "\r") chars[i] = " ";
   }
   const prefix = [0];
   for (const line of chars.join("").split("\n")) prefix.push(prefix[prefix.length - 1] + (line.trim() === "" ? 0 : 1));
@@ -159,7 +202,7 @@ function listSymbols(ast, kind) {
  */
 export function measureSource(source, kind) {
   const ast = parseSource(source);
-  const lloc = makeLineCounter(source, ast.comments);
+  const lloc = makeLineCounter(source, ast.comments, dataRanges(ast, source));
   const out = new Map([[MODULE_KEY, { lloc: lloc(1, source.split("\n").length), line: 1 }]]);
   for (const { key, node } of listSymbols(ast, kind)) {
     const base = { lloc: lloc(node.loc.start.line, node.loc.end.line), line: node.loc.start.line };
