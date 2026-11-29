@@ -88,6 +88,22 @@
   text-decoration: underline;
 }
 
+/* Celular: o menu ancora na borda esquerda da barra (não do botão, que pode estar na 2ª linha) e nunca passa da tela. */
+@media (max-width: 480px) {
+  .sv-feedbar {
+    position: relative;
+  }
+
+  .sv-filtro {
+    position: static;
+  }
+
+  .sv-filtro-menu {
+    inset-inline-start: 0;
+    max-width: calc(100vw - 1rem);
+  }
+}
+
 .sv-filtro-chip {
   display: inline-flex;
   align-items: center;
@@ -108,4 +124,20 @@
 .sv-filtro-chip:focus-visible {
   outline: 2px solid var(--sa-primary);
   outline-offset: 2px;
+}
+
+/* Tabela larga: rolagem própria no contêiner, a página não rola de lado. */
+.sv-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.sv-table-scroll:focus-visible {
+  outline: 2px solid var(--sa-primary);
+  outline-offset: 2px;
+}
+
+/* Caixa de DM: o item é filho flex da linha; sem min-width:0 a prévia em uma linha alarga o item (1722 px a 320). */
+.dm-inbox-item {
+  min-width: 0;
 }

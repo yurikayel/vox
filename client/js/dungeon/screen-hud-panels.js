@@ -1,7 +1,7 @@
 /**
  * @file Painéis em meia tela do HUD (spec hud-jogo-v0, §2 e §3): a barra de botões e o painel aberto sobre a metade do
  * tabuleiro. Não é modal (sem `aria-modal`, o mapa segue visível e usável); Esc e o botão Fechar recolhem; no celular o
- * painel vira folha de tela cheia (CSS). O conteúdo reaproveita as telas da ficha e da crônica.
+ * painel vira folha presa ao rodapé, de até 75% da altura, que pode cobrir a barra (CSS). O conteúdo reaproveita as telas da ficha e da crônica.
  * @module dungeon/screen-hud-panels
  */
 import { escapeHtml } from "../shared/html.js";
@@ -23,7 +23,7 @@ function sheetBody(state) {
 
 function abilitiesBody(state) {
   const sys = resolveSheetSystem(state.sheet);
-  return renderPlayTab(state.sheet?.sheet_meta?.clickable_actions || [], sys?.derived.skills, hasAbilityButtons(sys));
+  return renderPlayTab(state.sheet?.sheet_meta?.clickable_actions || [], sys?.derived.skills, hasAbilityButtons(sys), state.sheet?.system?.id);
 }
 
 function mapBody(state, scene) {
