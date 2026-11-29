@@ -2,8 +2,10 @@
  * @file Fachada sob demanda (PM-01) das telas de rede, steward e contas vinculadas.
  *
  * As telas (`screens-network-view.js` e os submódulos `network-screen-*`) carregam por
- * `import()` na primeira visita à rota e ficam fora do grafo de boot e do precache
- * (`SHELL_ASSETS`). `syncIdentity` segue estático: roda no boot e em telas comuns.
+ * `import()` na primeira visita à rota e ficam fora do grafo de boot. O carregador lembra só o
+ * sucesso: sem conexão a tela mostra "Tentar de novo" e a próxima visita importa de novo (`lazy-module.js`).
+ * A view e o `export-html-backup.js` entram no precache (`SHELL_ASSETS`) para as telas abrirem offline.
+ * `syncIdentity` segue estático: roda no boot e em telas comuns.
  *
  * @module app/screens-network
  * @see client/js/app/screens-network-view.js
@@ -13,6 +15,7 @@ import * as cryptoDm from "../crypto-dm.js";
 import * as peers from "../peers.js";
 import { myPeerId } from "../peers-base.js";
 import { buildDmPubProof } from "../dm-pub-proof.js";
+import { lazyModule } from "./lazy-module.js";
 
 /**
  * Sincroniza identidade com relays e diretório.
@@ -30,18 +33,11 @@ export async function syncIdentity() {
   peers.announceIdentity(routeId, { ...dmPub, displayName, avatarUrl, proof });
 }
 
-/** @type {Promise<typeof import("./screens-network-view.js")>|null} */
-let viewModulePromise = null;
-
 /**
- * Carrega sob demanda e memoiza a implementação das telas de rede.
- *
- * @returns {Promise<typeof import("./screens-network-view.js")>}
+ * Carregador da implementação das telas de rede: lembra só o sucesso; na falha mostra "Tentar de novo".
+ * Exportado para os testes trocarem o `import()` (`useLoaderForTests`).
  */
-function loadNetworkView() {
-  viewModulePromise ??= import("./screens-network-view.js");
-  return viewModulePromise;
-}
+export const networkView = lazyModule(() => import("./screens-network-view.js"));
 
 /**
  * Monta configurações de rede e liga o botão de backup HTML offline.
@@ -49,8 +45,7 @@ function loadNetworkView() {
  * @returns {Promise<void>}
  */
 export async function showNetworkSettings() {
-  const view = await loadNetworkView();
-  return view.showNetworkSettings();
+  return networkView.open((view) => view.showNetworkSettings());
 }
 
 /**
@@ -59,8 +54,7 @@ export async function showNetworkSettings() {
  * @returns {Promise<void>}
  */
 export async function showStewardWizard() {
-  const view = await loadNetworkView();
-  return view.showStewardWizard();
+  return networkView.open((view) => view.showStewardWizard());
 }
 
 /**
@@ -69,6 +63,5 @@ export async function showStewardWizard() {
  * @returns {Promise<void>}
  */
 export async function showLinkedAccounts() {
-  const view = await loadNetworkView();
-  return view.showLinkedAccounts();
+  return networkView.open((view) => view.showLinkedAccounts());
 }

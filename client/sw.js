@@ -105,6 +105,8 @@ const SHELL_ASSETS = [
   "./js/app/screens-home.js",
 
   "./js/app/screens-network.js",
+  "./js/app/screens-network-view.js",
+  "./js/export-html-backup.js",
   "./js/app/network-screen-linked.js",
   "./js/app/network-screen-moderation.js",
   "./js/app/network-screen-settings.js",
