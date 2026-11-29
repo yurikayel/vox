@@ -68,10 +68,15 @@ test("aviso de permanência: Esc resolve só na malha, sem lembrar, remove a fol
   }
 });
 
-test("aviso de permanência: o botão continua resolvendo a escolha e lembrando quando marcado", async () => {
+test("aviso de permanência: o botão continua resolvendo a escolha e lembrando quando marcado, e o Esc depois não mexe no foco", async () => {
+  const trigger = focusedTrigger("abre-aviso-2");
   const answer = permanence.askPermanenceChoice(doc);
   doc.getElementById("permanence-remember").checked = true;
   click(doc.getElementById("btn-permanence-permanent"));
   assert.deepEqual(await answer, { choice: permanence.CHOICE_PERMANENT, remember: true });
-  pressEscape();
+  assert.equal(doc.activeElement, trigger, "o foco volta ao gatilho ao fechar");
+  const outro = mount(doc, '<button id="outro-foco" type="button">outro</button>');
+  outro.focus();
+  pressEscape(); // o listener do aviso já saiu: o Esc de agora não pode puxar o foco de volta
+  assert.equal(doc.activeElement, outro, "o Esc depois de fechado não mexe no foco");
 });
