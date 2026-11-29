@@ -141,3 +141,14 @@
 .dm-inbox-item {
   min-width: 0;
 }
+
+/* Alvos de toque de pelo menos 24 px (WCAG 2.5.8): os botões de texto discretos (Editar e Apagar do post, "Algo errado aqui?" do rodapé e "Desfazer" do toast) ficavam com 18 a 21 px de altura. A área clicável cresce com min-height e centraliza o texto, sem mudar o tamanho nem a cor da letra. */
+.btn-text-quiet,
+.app-footer-feedback,
+.vox-toast-undo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 1.5rem;
+  min-width: 1.5rem;
+}

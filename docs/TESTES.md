@@ -104,6 +104,7 @@ Hoje **só `scripts/mesh-e2e.mjs` roda em PR**; os E2E Python (`npm run test:e2e
 | Arquivo | Onde roda |
 |---|---|
 | `e2e/capture_dungeon_ui.py` | manual (nenhum workflow) |
+| `e2e/test_alvos_24px_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_diorama_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_fairplay_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_ficha_assistente_e2e.py` | nightly (nightly-audit.yml) |
@@ -129,6 +130,7 @@ Medido em 27/11/2026, na máquina do mantenedor (Windows, Python 3.12 com Playwr
 | Arquivo | Cobre | Tempo (mediana de 3) | Estado |
 | --- | --- | --- | --- |
 | `e2e/capture_dungeon_ui.py` | captura de telas da Dungeon | NOT RUN: não é teste, só gera imagens | n/a |
+| `e2e/test_alvos_24px_e2e.py` | Editar e Apagar do post, "Algo errado aqui?" do rodapé e Desfazer do toast com 24 px de altura e de largura no mínimo, a 390 e a 1280 px (2 testes) | 6,1 s (`python -m unittest e2e.test_alvos_24px_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_diorama_e2e.py` | diorama: o mestre vê e clica tudo, o jogador não clica fora da área revelada, gestos, o estado não carrega nada dentro da névoa (5 testes) | 60,5 s (`python -m unittest e2e.test_diorama_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_fairplay_e2e.py` | selo verificado em três abas, valor errado não verifica, flag desligada não cria ops, mestre aprova e recusa entrada, aba fechada antes do commit (6 testes) | 124,4 s (`python -m unittest e2e.test_fairplay_e2e -v`) | vermelho determinístico (3 de 3, não é flake): `test_01` e `test_02b`; causa no [#698](https://github.com/yurikayel/vox/pull/698) (44f9f721, em develop) |
 | `e2e/test_ficha_assistente_e2e.py` | F5 no meio do modo guiado descarta o rascunho; modo rápido cria ficha só com o nome (2 testes) | 10,6 s (`python -m unittest e2e.test_ficha_assistente_e2e -v`) | estável (3 de 3 verdes) |

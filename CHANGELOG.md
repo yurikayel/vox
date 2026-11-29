@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Acessibilidade (alvos de toque, WCAG 2.5.8): "Editar" e "Apagar" do post, "Algo errado aqui?" do rodapé e "Desfazer" do aviso de publicação passam a ter pelo menos 24 px de altura e de largura (antes 18 a 21 px). Só a área de toque cresce; o tamanho e a cor das letras não mudam.
 - Subversus: sem handouts, sem ações clicáveis e sem movimentações, a tela mostra o cartão de estado vazio (com `role="status"`) no lugar de um parágrafo cinza solto.
 - Layout: as abas do perfil (Publicações, Amizades, Voxels, Salvos, Sobre) passam para a linha de baixo quando não cabem, em vez de alargar a página; com a fonte do navegador em 20 px, a 320 px a barra passava da tela em 35 px. Com a fonte padrão nada muda.
 - Mesa: um clique em ação que grava (copiar convite, mudar o grid, rolar, mexer na mochila) redesenhava a tela duas vezes, na hora e de novo ao assentar; agora o desenho da hora vai para o próximo quadro e é cancelado se a gravação assentar antes dele: gravação de até um quadro sai com 1 desenho, e gravação mais longa mostra o resultado no próximo quadro e desenha o estado final ao assentar. A rejeição da gravação também passou a ter teste. Testes em `tests/mesa-um-redesenho-por-clique.test.js`.
