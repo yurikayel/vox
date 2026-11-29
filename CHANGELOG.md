@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Mesa: rolar um pedido de teste não desliga mais o chip "Só para o Mestre" que o jogador armou para o próximo teste dele; a visibilidade da rolagem do pedido segue o pedido.
 - Ficha: depois do × de remover uma ação em Ataques e Habilidades o foco vai para o título do painel, em vez de cair no início da página.
 - Menu ⋯ do post (feed e post aberto): Esc fecha o menu e o foco volta ao botão ⋯; o item de Pix passa a ter papel de item de menu.
 - Acessibilidade: no compositor, os filtros Lo-Fi (Padrão, Xerox, VHS, Risógrafo) e as proporções da imagem (Original, 16:9…) dizem qual está escolhido (`aria-pressed`), cada grupo com nome.
