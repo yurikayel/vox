@@ -60,7 +60,8 @@ function readJpeg(b) {
     if (b[i] !== 0xff) return null;
     const marker = b[i + 1];
     if (marker === 0xff) { i += 1; continue; }
-    if (marker === 0xe1) orientation = readExifOrientation(b, i);
+    // Só lê enquanto a Orientation não veio: um 2º APP1 (XMP, comum em foto editada) devolveria 1 e apagaria a do EXIF.
+    if (marker === 0xe1 && orientation === 1) orientation = readExifOrientation(b, i);
     if (isSof(marker)) return orientedSize(be16(b, i + 7), be16(b, i + 5), orientation);
     i += 2 + be16(b, i + 2);
   }

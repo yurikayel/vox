@@ -38,6 +38,30 @@ test("Orientation 1 a 4 e JPEG sem EXIF: o tamanho do cabeçalho vale como está
   assert.deepEqual(readImageSize(jpeg(1200, 800)), { width: 1200, height: 800 });
 });
 
+/** APP1 de XMP (foto editada): o identificador não é "Exif", então não traz Orientation. */
+function xmp() {
+  const body = [...text("http://ns.adobe.com/xap/1.0/"), 0, ...text("<x:xmpmeta/>")];
+  return [0xff, 0xe1, (body.length + 2) >> 8, (body.length + 2) & 255, ...body];
+}
+
+test("EXIF seguido de XMP (foto editada): a Orientation do EXIF não é apagada pelo 2º APP1", () => {
+  for (const o of [5, 6, 7, 8]) {
+    assert.deepEqual(readImageSize(jpeg(1200, 800, [...app1(o), ...xmp()])), { width: 800, height: 1200 }, `EXIF ${o} e depois XMP`);
+  }
+  assert.deepEqual(readImageSize(jpeg(1200, 800, [...app1(6), ...xmp(), ...xmp()])), { width: 800, height: 1200 }, "dois XMP depois do EXIF");
+});
+
+test("XMP antes do EXIF também lê a Orientation, e XMP sozinho não troca nada", () => {
+  assert.deepEqual(readImageSize(jpeg(1200, 800, [...xmp(), ...app1(6)])), { width: 800, height: 1200 });
+  assert.deepEqual(readImageSize(jpeg(1200, 800, xmp())), { width: 1200, height: 800 });
+});
+
+test("APP1 que não é EXIF (identificador diferente) não vale, mesmo com bytes que parecem uma Orientation", () => {
+  const falso = app1(6);
+  falso[7] = "z".charCodeAt(0); // "Exif" vira "Exiz"
+  assert.deepEqual(readImageSize(jpeg(1200, 800, falso)), { width: 1200, height: 800 });
+});
+
 test("a ordem de bytes Intel também é lida", () => {
   assert.deepEqual(readImageSize(jpeg(1200, 800, app1(6, false))), { width: 800, height: 1200 });
   assert.deepEqual(readImageSize(jpeg(1200, 800, app1(1, false))), { width: 1200, height: 800 });

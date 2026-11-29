@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Mapa da mesa: foto de celular tirada de pé (JPEG com a marca de rotação EXIF 5 a 8) deixa de sair deitada ou esticada no mapa importado: o tamanho guardado passa a ser o da imagem já girada, também quando há outros metadados (como XMP de foto editada) depois do EXIF.
 - Mesa: com o Fairplay (laboratório) ligado, o painel Rolagens do Escudo do Mestre ganha a coluna "Conferida", com o mesmo selo da Crônica em cada rolagem verificável. Sem a flag, nada muda.
 - Mesa: o 1º quadro já mostra o papel salvo ("Jogador" na Mesa sem preferências); antes nascia "Mestre" e só virava "Jogador" quando a leitura do cofre redesenhava, e um clique nessa janela não mudava o texto. O E2E da Mesa espera a tela ligada e confere a visão-alvo depois do clique.
 - Compositor: a 320 px o rodapé aberto (ferramentas, contador, Ecoar e Postar) quebra de linha em vez de rolar a página de lado, também com a fonte do navegador aumentada (ponto de quebra em `em`); nenhuma ação some e os botões mantêm 44 px.
