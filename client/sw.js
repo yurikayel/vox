@@ -531,7 +531,7 @@ const UNPLUGGED_MODULES = [
   "./js/labs/parado/polis.js",
   "./js/labs/parado/node-health-badge.js",
   "./js/labs/parado/settings-guardian.js",
-  "./js/labs/parado/seeder-guardian.js",
+  "./js/guardian/seeder-guardian.js",
   "./js/guardian/wake-lock.js",
   "./js/labs/parado/testimonials.js",
   "./js/labs/parado/webxdc-crdt.js",
