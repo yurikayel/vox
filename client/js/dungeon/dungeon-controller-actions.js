@@ -176,7 +176,7 @@ export async function runVoxcharLinkCopy(state) {
   state.voxcharLink = null;
   if (!href) return;
   const url = `${location.origin}${location.pathname}${href}`;
-  try { await navigator.clipboard.writeText(url); state.campaignNotice = "Link da ficha copiado."; } catch { state.campaignNotice = "Não foi possível copiar; use o arquivo .voxchar."; }
+  try { await navigator.clipboard.writeText(url); state.campaignNotice = "Link da ficha copiado."; } catch { state.campaignNotice = "Não foi possível copiar; use o arquivo .voxchar."; state.noticeError = true; }
 }
 
 async function runExportAction(state, container, format, opts) {
@@ -186,7 +186,7 @@ async function runExportAction(state, container, format, opts) {
     triggerBrowserDownload(artifact, opts.onDownload);
     state.campaignNotice = `Backup gerado: ${artifact.filename}.`;
   } catch (err) {
-    state.campaignNotice = err?.message || "Não foi possível exportar o backup.";
+    state.campaignNotice = err?.message || "Não foi possível exportar o backup."; state.noticeError = true;
   }
 }
 

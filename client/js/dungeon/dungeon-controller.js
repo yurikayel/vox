@@ -144,7 +144,7 @@ function redrawContainer(container, opts, focusOverride = "", preserveDraft = fa
   bindActiveCanvas(container, opts);
   rebindDioramaOverlay(container, state);
   restoreUiViewState(container, snap, focusOverride || takeHudPanelFocus(state), preserveDraft);
-  announceNotice(state);
+  announceNotice(state, undefined, container);
   refreshSealsAfterDraw(container, opts);
 }
 
@@ -161,13 +161,22 @@ function settleAndRedraw(promise, container, viewOpts, extra = {}) {
   let settledVal = null;
   return promise
     .then((val) => { settledVal = val; return val; })
-    .catch((err) => { state.campaignNotice = err?.message || "Erro na operação local."; })
+    .catch((err) => { state.campaignNotice = err?.message || "Erro na operação local."; state.noticeError = true; })
     .finally(() => {
       redrawContainer(container, viewOpts, extra.focusSelector || "");
       if (extra.showDice3d) {
         showDice3dAfterRedraw(container, settledVal, state.dice3dEnabled ?? DICE3D_PREFS.dice3d);
       }
     });
+}
+
+/** Fechar o aviso (o erro flutua sem prazo): tira o aviso e leva o foco ao controle que vem depois dele na tela. */
+function handleNoticeClose(container, viewOpts) {
+  const state = viewOpts.state || getDungeonSession();
+  state.campaignNotice = "";
+  state.noticePending = "";
+  state.noticeError = false;
+  return redrawContainer(container, viewOpts, '[data-dungeon="wizard-open"]');
 }
 
 function handleChipClick(rootEl, el) {
@@ -276,6 +285,7 @@ function handleDungeonClick(container, viewOpts, ev) {
   if (!target) return undefined;
   const action = target.dataset.dungeon;
   if (action === "chip") return handleChipClick(container, target);
+  if (action === "notice-close") return handleNoticeClose(container, viewOpts);
   if (action === "diorama-mode") return handleDioramaModeClick(container, viewOpts, target);
   const handler = ACTION_HANDLERS[action];
   if (!handler) return undefined;

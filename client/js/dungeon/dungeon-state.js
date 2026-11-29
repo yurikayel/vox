@@ -201,9 +201,11 @@ function createPersistenceDefaults() {
 }
 
 /**
- * Faz `campaignNotice` gravar também `noticePending`, o aviso que a região viva ainda não anunciou. O aviso visível
- * (`campaignNotice`) fica até outro o trocar; o pendente é zerado por quem anuncia. É instalado depois do literal do
- * estado porque o spread (`...overrides`, cópias do estado) acharia o acessador em um valor simples.
+ * Faz `campaignNotice` gravar também `noticePending`, o aviso que a região viva ainda não anunciou, e zerar
+ * `noticeError`: todo aviso novo nasce informativo, e quem grava um erro de operação liga `state.noticeError = true`
+ * logo depois (o erro flutua sem prazo e tem botão Fechar). O aviso visível (`campaignNotice`) fica até outro o trocar; o
+ * pendente é zerado por quem anuncia. É instalado depois do literal do estado porque o spread (`...overrides`, cópias do
+ * estado) acharia o acessador em um valor simples.
  * @param {object} state Estado da sessão.
  * @returns {object} O mesmo estado, com o acessador.
  */
@@ -216,7 +218,7 @@ function trackNoticePending(state) {
     get: () => shown,
     set: (v) => {
       shown = v;
-      if (v) state.noticePending = v;
+      if (v) { state.noticePending = v; state.noticeError = false; }
     },
   });
   return state;

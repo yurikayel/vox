@@ -265,15 +265,22 @@ function renderNewSheetSlot(state) {
 /**
  * Aviso da Ficha (`state.campaignNotice`). O aviso NOVO, que a região viva ainda não anunciou (`state.noticePending`),
  * sai flutuante e fixo na viewport (`dungeon-notice-float`): no topo da Ficha ele ficava centenas de pixels acima da tela
- * de quem agiu no fim da mochila, e a pessoa não via nada. O mesmo `<p>` volta ao lugar normal no redesenho seguinte sem
- * aviso novo. Continua sem `role`: quem anuncia é a região viva fixa de `notice-live.js`.
+ * de quem agiu no fim da mochila, e a pessoa não via nada. O aviso informativo flutua por 8 s (`notice-live.js`) ou até o
+ * redesenho seguinte sem aviso novo, e então o mesmo `<p>` fica no lugar normal, no fluxo, até a próxima operação. O ERRO
+ * de operação (`state.noticeError`) flutua sem prazo, até a próxima operação ou o botão Fechar (`notice-close`). Sem
+ * `role`: quem anuncia é a região viva fixa de `notice-live.js`.
  * @param {object} state Estado da sessão.
  * @returns {string} HTML do aviso, ou vazio sem aviso.
  */
 function renderSheetNotice(state) {
   if (!state.campaignNotice) return "";
+  const text = escapeHtml(state.campaignNotice);
+  if (state.noticeError) {
+    const close = `<button type="button" class="dungeon-notice-close" data-dungeon="notice-close" aria-label="Fechar aviso">Fechar</button>`;
+    return `<p class="dungeon-inline-status dungeon-notice-float dungeon-notice-erro">${text} ${close}</p>`;
+  }
   const cls = state.noticePending ? "dungeon-inline-status dungeon-notice-float" : "dungeon-inline-status";
-  return `<p class="${cls}">${escapeHtml(state.campaignNotice)}</p>`;
+  return `<p class="${cls}">${text}</p>`;
 }
 
 /**
