@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Menu ⋯ do post (feed e post aberto): Esc fecha o menu e o foco volta ao botão ⋯; o item de Pix passa a ter papel de item de menu.
 - Acessibilidade: no compositor, os filtros Lo-Fi (Padrão, Xerox, VHS, Risógrafo) e as proporções da imagem (Original, 16:9…) dizem qual está escolhido (`aria-pressed`), cada grupo com nome.
 
 - Mesa: com o Fairplay (laboratório) ligado, o painel Rolagens do Escudo do Mestre ganha a coluna "Conferida", com o mesmo selo da Crônica em cada rolagem verificável. Sem a flag, nada muda.
