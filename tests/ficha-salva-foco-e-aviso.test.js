@@ -7,9 +7,8 @@
 import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { wireDungeonView } from "../client/js/dungeon/dungeon-controller.js";
+import { renderDungeonView, wireDungeonView } from "../client/js/dungeon/dungeon-controller.js";
 import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js";
-import { renderDungeonView } from "../client/js/dungeon/dungeon-controller.js";
 import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
 import { escapeHtml } from "../client/js/shared/html.js";
 import { drainMicrotasks } from "./helpers/wait-until.js";
@@ -90,6 +89,7 @@ test("aviso: o <p> visível persiste nos redesenhos seguintes e a região não r
   assert.ok(container.innerHTML.includes(`<p class="dungeon-inline-status">${escapeHtml('Ficha salva: "Kael".')}</p>`), "o <p> continua no redesenho seguinte");
   assert.equal(no.textContent, 'Ficha salva: "Kael".', "a região não anuncia de novo sem aviso novo");
 });
+
 test("aviso: o mesmo texto repetido de propósito é anunciado a cada vez (3×), sem trocar de nó", async () => {
   const { handlers } = await fichaMontada();
   const salva = () => envia(handlers, { sheetName: "Kael", armorClass: "15", sheetSystem: "5e", str: "10" });
@@ -131,7 +131,6 @@ test("o botão Salvar é o único alvo [data-edit-save] da ficha", async () => {
   await envia(handlers, { sheetName: "Kael", armorClass: "15", sheetSystem: "5e", str: "10" });
   assert.equal((container.innerHTML.match(/data-edit-save/g) ?? []).length, 1);
 });
-
 
 test("aviso: gravar um aviso guarda o pendente; limpar o visível não apaga o que ainda não foi anunciado", () => {
   const state = createDungeonSessionState({});
