@@ -10,23 +10,30 @@ import { renderMofnLab, wireMofnLab } from "../client/js/labs/mofn-lab.js";
 import * as host from "../client/js/labs/parado/webxdc-host.js";
 import * as loader from "../client/js/labs/parado/webxdc-loader.js";
 import { installFakeDocument } from "./helpers/cov-t7-fake-dom.mjs";
+import { waitUntil, drainMicrotasks } from "./helpers/wait-until.js";
 
 /**
  * Raiz falsa do laboratório: campos de formulário, `outerHTML` do bloco e clique delegado.
  * @param {{ n?: string, m?: string, name?: string, text?: string }} [form] Valores dos campos.
  * @returns {{ root: object, click: (action: string) => Promise<void>, html: () => string }} Raiz e utilitários.
  */
+const KNOWN = new Set(["gen", "sign-m", "sign-m1", "tamper", "verify"]);
+
 function fakeLabRoot(form = {}) {
   const fields = { "#mofn-n": form.n, "#mofn-m": form.m, "#mofn-name": form.name, "#mofn-text": form.text };
   let outer = "";
+  let paints = 0;
   let handler;
   const root = {
-    querySelector: (sel) => (sel === "#mofn-lab" ? { set outerHTML(v) { outer = v; } } : sel in fields ? { value: fields[sel] } : null),
+    querySelector: (sel) => (sel === "#mofn-lab" ? { set outerHTML(v) { outer = v; paints += 1; } } : sel in fields ? { value: fields[sel] } : null),
     addEventListener: (_ev, fn) => { handler = fn; },
   };
   const click = async (action) => {
+    const before = paints;
     handler({ target: { closest: () => (action ? { dataset: { mofn: action } } : null) } });
-    await new Promise((r) => setTimeout(r, 120));
+    // cada ação conhecida repinta o bloco uma vez ao terminar (a cripto é assíncrona); sem ação ou desconhecida não pinta
+    if (KNOWN.has(action)) assert.ok(await waitUntil(() => paints > before), `a ação ${action} repintou o bloco`);
+    else await drainMicrotasks();
   };
   return { root, click, html: () => outer };
 }
