@@ -11,7 +11,7 @@ import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import redOnBaseReporter, { failureOutcome } from "../scripts/red-on-base-reporter.mjs";
-import { parseLabels, pickTests, prKind, pythonOutcome, summaryMarkdown, verdict } from "../scripts/red-on-base.mjs";
+import { parseLabels, pickTests, prKind, pythonOutcome, resolveRunOptions, summaryMarkdown, verdict } from "../scripts/red-on-base.mjs";
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "scripts", "red-on-base.mjs");
 
@@ -145,4 +145,17 @@ test("red-on-base: PR fix com teste que só chama função nova reprova", () => 
   assert.match(fix.stdout, /inconclusivo/);
   assert.equal(runScript(dir, base, "feat: dobro").status, 0, "em feat só informa");
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("--fix força a regra de fix: na execução à mão, sem PR_TITLE (npm run pm111)", () => {
+  assert.deepEqual(resolveRunOptions(["--fix"], {}), { baseRef: "origin/develop", kind: "fix" });
+  assert.deepEqual(resolveRunOptions(["origin/main", "--fix"], {}), { baseRef: "origin/main", kind: "fix" });
+  assert.equal(resolveRunOptions([], {}).kind, "info");
+  assert.equal(resolveRunOptions([], { PR_TITLE: "fix: x" }).kind, "fix");
+  assert.equal(resolveRunOptions([], { BASE_REF: "origin/x" }).baseRef, "origin/x");
+});
+
+test("npm run pm111 passa --fix para o red-on-base", () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "..", "package.json"), "utf8"));
+  assert.match(pkg.scripts.pm111, /red-on-base\.mjs\b.*--fix/);
 });
