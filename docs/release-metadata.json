@@ -1,9 +1,9 @@
 {
-  "git_sha": "1b855f60",
+  "git_sha": "5cba3e0a",
   "branch": "chore/release-pwa-v7.175",
-  "test_js": 4855,
+  "test_js": 4868,
   "test_python": 365,
-  "test_total": 5220,
+  "test_total": 5233,
   "cache_name": "vox-pwa-v7.175-a11y-foco-guardiao",
-  "generated_at": "2026-11-29T14:52:27Z"
+  "generated_at": "2026-11-29T15:21:02Z"
 }

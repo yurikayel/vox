@@ -212,8 +212,8 @@ Há um estudo inicial de interoperabilidade aberta com o *Tramitado*, sem integr
 
 | Campo | Valor |
 |---|---|
-| **Commit SHA** | `1b855f60` |
-| **Suíte de Testes** | **5220** (`4855` JS + `365` Python) |
+| **Commit SHA** | `5cba3e0a` |
+| **Suíte de Testes** | **5233** (`4868` JS + `365` Python) |
 | **Service Worker** | `vox-pwa-v7.175-a11y-foco-guardiao` |
 
 *Tabela regenerada por `npm run release-line` (grava [docs/release-metadata.json](./docs/release-metadata.json)). Nenhum outro documento deve repetir esses números.*
