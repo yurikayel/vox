@@ -49,6 +49,16 @@
   color: var(--sv-on-civic);
 }
 
+/* Selo "DEMONSTRAÇÃO" na faixa do Santuário (`#14181e` nos dois temas, mais 12% de dourado atrás do selo): o texto usava
+   `--sa-secondary`, que no tema claro é o dourado escuro (2,24:1 sobre o fundo do selo). Aqui usa o dourado claro do tema escuro.
+   Medido em `tests/dungeon-fiction-badge-contraste.test.js`. */
+.dungeon-segregation-strip {
+  --sv-strip-badge: #e7c26b;
+}
+.dungeon-segregation-strip .dungeon-fiction-badge {
+  color: var(--sv-strip-badge);
+}
+
 /* Desativado sem `opacity`: texto, fundo e contorno de token (as folhas antigas usam opacidade de 0,35 a 0,6). */
 .dungeon-btn[disabled],
 .dungeon-btn[disabled]:hover,
@@ -96,4 +106,17 @@
 .dungeon-file-trigger:has(+ input.sr-only[type="file"]:focus-visible) {
   outline: 2px solid var(--sa-primary);
   outline-offset: 2px;
+}
+
+/* Faixa do Santuário (`.dungeon-segregation-strip`): escura nos dois temas (`#14181e`). O link "Sair do Subversus" e o
+   contorno de foco usavam `--sa-primary`, que no tema claro é o teal escuro (2,76:1 sobre a faixa); aqui o link e o
+   contorno usam o teal claro do tema escuro (10,45:1). Medido em `tests/dungeon-exit-link-contraste.test.js`. */
+.dungeon-segregation-strip {
+  --sv-strip-link: #78d6cf;
+}
+.dungeon-segregation-strip .dungeon-exit-link {
+  color: var(--sv-strip-link);
+}
+.dungeon-segregation-strip .dungeon-exit-link:focus-visible {
+  outline-color: var(--sv-strip-link);
 }
