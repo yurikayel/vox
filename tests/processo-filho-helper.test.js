@@ -9,7 +9,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { exigeFilhoQueRespondeu, jsonDoFilho, rodaGit } from "./helpers/processo-filho.mjs";
+import { exigeFilhoQueRespondeu, jsonDoFilho, rodaGit, rodaNode } from "./helpers/processo-filho.mjs";
 
 const falha = (re) => (e) => !(e instanceof SyntaxError) && re.test(e.message);
 const filho = (codigo, saida = "") => spawnSync(process.execPath, ["-e", `process.stdout.write(${JSON.stringify(saida)}); process.exit(${codigo})`], { encoding: "utf8" });
@@ -68,4 +68,32 @@ test("i) git do preparo que o repositório recusa mostra o comando, o código e 
 test("j) git que nem roda (diretório que não existe) falha como falha do ambiente, não como recusa", () => {
   const sumido = path.join(os.tmpdir(), `filho-sumido-${process.pid}-${Date.now()}`);
   assert.throws(() => rodaGit(sumido, ["status"]), falha(/git status: o processo não rodou \(ENOENT\).*falha do ambiente/));
+});
+
+test("k) o erro fatal do git (128, fora de um repositório) é resposta do git, não queda do processo", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "filho-fora-"));
+  try {
+    assert.throws(() => rodaGit(dir, ["rev-parse", "--git-dir"]), falha(/git rev-parse --git-dir: o git recusou \(código 128\)\. .*not a git repository/is));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("l) rodaNode: script que responde JSON passa; que cai com outro código ou imprime lixo vira a mensagem do helper", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "filho-node-"));
+  try {
+    const script = (nome, corpo) => {
+      const f = path.join(dir, nome);
+      fs.writeFileSync(f, corpo, "utf8");
+      return f;
+    };
+    const ok = rodaNode([script("ok.js", 'process.stdout.write(JSON.stringify({ ok: true })); process.exit(1);')]);
+    assert.equal(ok.status, 1, "a reprovação do programa chega ao assert do teste");
+    assert.deepEqual(jsonDoFilho(ok, "ok"), { ok: true });
+    assert.throws(() => rodaNode([script("caiu.js", "process.exit(9);")]), falha(/node caiu\.js: o processo caiu com o código 9/));
+    const lixo = rodaNode([script("lixo.js", 'process.stdout.write("não é json");')]);
+    assert.throws(() => jsonDoFilho(lixo, "lixo --json"), falha(/lixo --json: a saída não é JSON/));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

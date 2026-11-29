@@ -62,7 +62,20 @@ export function jsonDoFilho(r, rotulo) {
 export function rodaGit(dir, args) {
   const r = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir, encoding: "utf8" });
   const rotulo = `git ${args.join(" ")}`;
-  exigeFilhoQueRespondeu(r, rotulo, [0, 1]);
+  exigeFilhoQueRespondeu(r, rotulo, [0, 1, 128]); // 128: erro fatal do git (não é repositório, ref inexistente), uma resposta
   if (r.status !== 0) throw new Error(`${rotulo}: o git recusou (código ${r.status}). ${stderrDe(r)}`);
   return r.stdout;
+}
+
+/**
+ * Roda um script com o Node (`process.execPath`) e confirma que o filho respondeu; o `assert` do teste julga o resto.
+ * @param {string[]} args Argumentos do Node: o script e as opções dele.
+ * @param {object} [opts] Opções do `spawnSync` (`cwd`, `env`...); `encoding` é `utf8` por padrão.
+ * @param {number[]} [esperados] Códigos de saída que o programa usa para responder.
+ * @returns {import("node:child_process").SpawnSyncReturns<string>} O resultado de `spawnSync`.
+ */
+export function rodaNode(args, opts = {}, esperados = [0, 1, 2]) {
+  const r = spawnSync(process.execPath, args, { encoding: "utf8", ...opts });
+  const rotulo = `node ${args.map((a) => String(a).replace(/^.*[\\/]/, "")).join(" ")}`.slice(0, 160);
+  return exigeFilhoQueRespondeu(r, rotulo, esperados);
 }
