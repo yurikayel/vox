@@ -49,14 +49,14 @@ function listModules(dir) {
 /**
  * Percorre a árvore e diz se algum nó satisfaz o predicado.
  * @param {unknown} node Nó da árvore.
- * @param {(n: any) => boolean} pred Condição.
+ * @param {(n: any, parent: any) => boolean} pred Condição (recebe o nó e o pai).
  * @returns {boolean}
  */
-function anyNode(node, pred) {
+function anyNode(node, pred, parent = null) {
   if (!node || typeof node !== "object") return false;
-  if (Array.isArray(node)) return node.some((n) => anyNode(n, pred));
-  if (typeof node.type === "string" && pred(node)) return true;
-  return Object.values(node).some((v) => v && typeof v === "object" && anyNode(v, pred));
+  if (Array.isArray(node)) return node.some((n) => anyNode(n, pred, parent));
+  if (typeof node.type === "string" && pred(node, parent)) return true;
+  return Object.values(node).some((v) => v && typeof v === "object" && anyNode(v, pred, typeof node.type === "string" ? node : parent));
 }
 
 /**
@@ -69,15 +69,26 @@ function montaModal(source) {
 }
 
 /**
+ * O valor de `onEscape` entrega um tratador de verdade: função, nome ou chamada; `null`, `undefined`, `false` e números não.
+ * @param {any} valor Nó do valor da propriedade.
+ * @returns {boolean}
+ */
+function entregaTratador(valor) {
+  if (valor.type === "Literal") return false;
+  return !(valor.type === "Identifier" && valor.name === "undefined");
+}
+
+/**
  * O código trata o Esc de fato, fora de comentário?
  * @param {string} source Código-fonte.
  * @returns {boolean}
  */
 function tratouEsc(source) {
   const ast = espree.parse(source, { ecmaVersion: "latest", sourceType: "module" });
-  return anyNode(ast, (n) => {
-    if (n.type === "Literal" && n.value === "Escape") return true;
-    if (n.type === "Property" && ((n.key.type === "Identifier" && n.key.name === "onEscape") || n.key.value === "onEscape")) return true;
+  return anyNode(ast, (n, pai) => {
+    // "Escape" só vale comparado com a tecla (`===`/`==`) ou como `case`; um texto solto (`const R = "Escape"`) não trata nada
+    if (n.type === "Literal" && n.value === "Escape") return (pai?.type === "BinaryExpression" && /^[=!]==?$/.test(pai.operator)) || pai?.type === "SwitchCase";
+    if (n.type === "Property" && ((n.key.type === "Identifier" && n.key.name === "onEscape") || n.key.value === "onEscape")) return entregaTratador(n.value);
     return false;
   });
 }
@@ -138,6 +149,11 @@ test("a guarda reprova o que deve: Esc tirado, modal novo sem Esc e Escape só e
   assert.deepEqual(semEsc([["app/so-modal-host.js", `const el = modalHost("x");\nconst h = \`${modal}\`;`]]), ["app/so-modal-host.js"]);
   assert.deepEqual(semEsc([["app/sem-esc.js", `const t = createFocusTrap(el, { doc });\nconst h = \`${modal}\`;`]]), ["app/sem-esc.js"]);
   assert.deepEqual(semEsc([["app/comentario.js", `// Esc: "Escape" fecha, onEscape também\n/* "Escape" */\nconst h = \`${modal}\`;`]]), ["app/comentario.js"]);
+  for (const [nome, corpo] of [["null", "{ onEscape: null }"], ["undefined", "{ onEscape: undefined }"], ["false", "{ onEscape: false }"], ["número", "{ onEscape: 1 }"]]) {
+    assert.deepEqual(semEsc([[`app/onescape-${nome}.js`, `engageModalHost(el, ${corpo});\nconst h = \`${modal}\`;`]]), [`app/onescape-${nome}.js`], `onEscape ${nome} não trata o Esc`);
+  }
+  assert.deepEqual(semEsc([["app/rotulo.js", `const LABEL = "Escape";\nconst h = \`${modal}\`;`]]), ["app/rotulo.js"], "a palavra Escape solta não trata o Esc");
+  assert.deepEqual(semEsc([["app/switch.js", `switch (e.key) { case "Escape": close(); }\nconst h = \`${modal}\`;`]]), [], "case \"Escape\" trata");
   assert.deepEqual(semEsc([["app/so-html.js", `const h = '<p>Escape</p>';\nconst x = \`${modal}\`;`]]), ["app/so-html.js"]);
   assert.deepEqual(semEsc([["render/welcome-pact.js", `const h = \`${modal}\`;`]]), [], "a entrada congelada fica fora");
   assert.deepEqual(semEsc([["app/sem-modal.js", "const x = 1;"]]), [], "arquivo sem modal não entra");

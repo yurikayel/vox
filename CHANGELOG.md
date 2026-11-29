@@ -10,7 +10,6 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 - Faixa "Esta conta só existe neste navegador…": ela deixa de cobrir o fim das telas e o campo focado no celular. O conteúdo passa a reservar a altura dela no fim da página e o campo focado rola para ficar acima da faixa; "Agora não" devolve o espaço. A faixa continua sem se esconder sozinha, porque avisa de perda de dados.
 - Teclado: nos diálogos com um bloco "Mais ..." (`details`) fechado, o Tab para no título do bloco e volta ao primeiro controle em vez de sair do diálogo; o conteúdo escondido do bloco fechado deixa de contar como controle.
 - Comunidades: os estados vazios (sem posts, avisos, ofertas, propostas, assembleias, busca sem resultado e "fixados" sem pauta) usam o cartão de estado, com `role="status"`; o "Criar o primeiro post" passa a ser o link do cartão.
-- Acessibilidade: o Esc fecha as folhas de marcar pessoa na foto e de nota do perfil e devolve o foco a quem as abriu; no aviso de permanência, o Esc vale "só na malha desta vez" e nunca lembra a escolha.
 - Mesa: rolar um pedido de teste não desliga mais o chip "Só para o Mestre" que o jogador armou para o próximo teste dele; a visibilidade da rolagem do pedido segue o pedido.
 - Ficha: depois do × de remover uma ação em Ataques e Habilidades o foco vai para o título do painel, em vez de cair no início da página.
 - Menu ⋯ do post (feed e post aberto): Esc fecha o menu e o foco volta ao botão ⋯; o item de Pix passa a ter papel de item de menu.
