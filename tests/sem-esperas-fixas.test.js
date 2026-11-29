@@ -30,10 +30,12 @@ const EXCLUDED = new Set(["sem-esperas-fixas.test.js", "helpers/wait-until.js"])
  * Fatia 3: 19 → 16. `nostr-transport` zerou: a partida do par B espera a assinatura do relay em memória (`relay.subscribed()`)
  * em vez de dormir 150 ms, e o teste de `stop()` cancelar a reconexão usa `mock.timers` (sem relógio real, com controle:
  * sem `stop()` o relay morto é tentado de novo).
- * Fatia 5: 16 → 11. `cov-t7-labs-webxdc`: o clique espera a repintura do bloco (cada ação conhecida pinta uma vez) em vez de
- * dormir 120 ms. `app-own-posts-ui`: o `waitFor` caseiro virou `waitUntil`. `cov-t7-webrtc-signaling` (`flush`), `cov-t3-dom` e
- * `cov-t2-dom` (`settle`) passaram a `drainMicrotasks`, com folga sobre o mínimo medido (1 rodada no WebRTC; 0 no t3; 10 no t2,
- * que falha com 5). `cov-t5-dom` ficou: com rodadas de microtarefa 2 testes seguem falhando, ele precisa do laço de turnos.
+ * Fatia 4: 16 → 14. `cov-t7-labs-webxdc` zerou: cada ação do laboratório repinta uma vez, no fim, e o clique espera essa
+ * repintura (`waitUntil` sobre a contagem de pinturas) em vez de dormir 120 ms. `app-own-posts-ui` trocou o `waitFor` caseiro
+ * (cópia do `waitUntil`) pelo `waitUntil` de `helpers/wait-until.js`.
+ * Fatia 5: 14 → 11. `cov-t7-webrtc-signaling` (`flush`), `cov-t3-dom` e `cov-t2-dom` (`settle`) passaram a `drainMicrotasks`, com folga
+ * sobre o mínimo medido (1 rodada no WebRTC; 0 no t3; 10 no t2, que falha com 5). `cov-t5-dom` ficou: com rodadas de microtarefa
+ * 2 testes seguem falhando, ele precisa do laço de turnos.
  * Teto final, 11, medido por AST. Seguem contadas, cada uma com o seu motivo:
  * - `vox-populi` (2): laço de retry esperando um processo real subir, e a limpeza ao fim.
  * - `node-health-api` (1): tempo virtual sob `mock.timers` (`tick(320)`), sem espera real; só a AST o conta.
@@ -71,6 +73,12 @@ test("esperas fixas nos testes não crescem além do medido", () => {
   const perFile = countSleeps();
   const total = Object.values(perFile).reduce((a, b) => a + b, 0);
   assert.ok(total <= CEILING, `${total} esperas fixas > ${CEILING}: use waitUntil. ${JSON.stringify(perFile)}`);
+});
+
+test("labs-webxdc e own-posts-ui não dormem tempo fixo nem têm espera caseira (só o `settle` de own-posts-ui)", () => {
+  const perFile = countSleeps();
+  assert.equal(perFile["cov-t7-labs-webxdc.test.js"] ?? 0, 0);
+  assert.equal(perFile["app-own-posts-ui.test.js"] ?? 0, 1);
 });
 
 test("a varredura chega às subpastas e aos .mjs de tests/", () => {
