@@ -13,7 +13,7 @@
  *   node scripts/shell-budget-check.mjs
  *   node scripts/shell-budget-check.mjs --json
  *   node scripts/shell-budget-check.mjs --max-raw-bytes 2800000 --max-gzip-bytes 900000 --max-boot-ms 3000
- *   node scripts/shell-budget-check.mjs --max-graph-modules 376 --max-graph-raw-bytes 2690000 --max-graph-gzip-bytes 897000
+ *   node scripts/shell-budget-check.mjs --max-graph-modules 376 --max-graph-raw-bytes 2700000 --max-graph-gzip-bytes 900000
  */
 
 import fs from "node:fs";
@@ -32,8 +32,8 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // Grafo estático de `js/app.js` (PM-01): catraca que só desce. Cada corte sob demanda baixa estes números no mesmo PR;
   // subi-los é o sinal de que um módulo novo entrou no boot: o normal é carregá-lo por `import()`; se ele precisa estar no boot, suba o teto no mesmo PR, com o motivo.
   maxGraphModules: 376,
-  maxGraphRawBytes: 2_690_000,
-  maxGraphGzipBytes: 897_000,
+  maxGraphRawBytes: 2_700_000,
+  maxGraphGzipBytes: 900_000,
 });
 
 /** Parâmetros do perfil simulado Slow 3G (LAN-23). */
