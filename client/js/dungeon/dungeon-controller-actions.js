@@ -2,7 +2,7 @@
  * @file Tabelas de despacho de ações (cliques e formulários) do controlador da Mesa Soberana.
  * @module dungeon/dungeon-controller-actions
  */
-import { copyInviteLinkToClipboard } from "./dungeon-dom-focus.js";
+import { copyInviteLinkToClipboard, triggerBrowserDownload } from "./dungeon-dom-focus.js";
 import {
   addCustomSheetAction,
   advanceCampaignCalendar,
@@ -34,12 +34,12 @@ import {
   computeFitCamera,
   generateTableInvite,
   getActiveScene,
-  nudgeTokenInScene,
   removeTokenFromScene,
   toggleSceneGridType,
   toggleTokenLayerInScene,
   updateTokenPropsInScene,
 } from "./dungeon-scene-actions.js";
+import { nudgeTokenAnnounced } from "./token-nudge-live.js";
 import {
   applySheetResourceDelta,
   attestLoreNodeInState,
@@ -69,7 +69,7 @@ import { FAIRPLAY_ACCESS_ID, handleFairplayRequest, handleFairplayRetry } from "
 const SLASH_ROLL_RE = /^\/(gmroll|gm|blindroll|blind|roll|r)\b/i;
 
 /** Ações de clique que disparam overlay 3D após o redesenho quando habilitado. */
-export const DICE3D_CLICK_ACTIONS = new Set(["roll-d20", "roll-quick", "roll-ability", "roll-skill", "roll-action"]);
+export const DICE3D_CLICK_ACTIONS = new Set(["roll-d20", "roll-quick", "roll-ability", "roll-skill", "roll-action", "check-roll"]);
 
 /** Formulários interceptados pelo controlador da Mesa. */
 export const SUBMIT_FORMS = new Set([
@@ -107,19 +107,6 @@ function rollD20AndPersist(state, opts) {
   return Promise.resolve(vaultStep)
     .then(() => persistD20RollIfActive(state, state.lastRoll.value, opts.store))
     .then(() => payload);
-}
-
-function triggerBrowserDownload(artifact, onDownload) {
-  if (typeof onDownload === "function") return onDownload(artifact);
-  if (typeof document === "undefined" || typeof URL?.createObjectURL !== "function") return undefined;
-  const blob = new Blob([artifact.bytes], { type: artifact.mime });
-  const href = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = href;
-  a.download = artifact.filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(href), 1500);
-  return undefined;
 }
 
 /** Ações de arquivo tratadas no evento `change` (`dungeon-controller.js`), não no clique. */
@@ -235,6 +222,7 @@ export const FOCUS_AFTER_ACTION = {
   "wizard-add-item": "[data-wizard-focus]",
   "wizard-cancel": "[data-wizard-focus]",
   "wizard-keep": "[data-wizard-focus]",
+  "remove-action": "[data-actions-focus]",
   "fairplay-approve": `#${FAIRPLAY_ACCESS_ID}`,
   "fairplay-refuse": `#${FAIRPLAY_ACCESS_ID}`,
   "fairplay-retry": `#${FAIRPLAY_ACCESS_ID}`,
@@ -257,6 +245,7 @@ export const ACTION_HANDLERS = {
   "unlock-vault": (state) => triggerShamirVaultUnlock(state),
   "inspect-role": (state, el) => inspectPeerPromptForRole(state, el.dataset.role),
   "open-campaign": (state, el, _c, opts) => openSavedCampaign(state, el.dataset.campaignId, opts.store),
+  "confirm-restore": (state, _el, _c, opts) => import("./dungeon-restore.js").then((m) => m.confirmPendingRestore(state, opts)),
   "arm-delete-campaign": (state, el) => { state.pendingDeleteId = el.dataset.campaignId || ""; },
   "cancel-delete-campaign": (state) => { state.pendingDeleteId = ""; },
   "confirm-delete-campaign": (state, el, _c, opts) => deleteSavedCampaign(state, el.dataset.campaignId, opts.store),
@@ -282,7 +271,7 @@ export const ACTION_HANDLERS = {
   "toggle-viewer-role": (state) => toggleViewerRoleSafe(state),
   "select-token": (state, el) => { state.selectedTokenId = el.dataset.tokenId || ""; },
   "tray-add": (state, el, _c, opts) => handleTrayAdd(state, el, { store: opts.store }),
-  "nudge-token": (state, el, _c, opts) => nudgeTokenInScene(state, el.dataset.tokenId, Number(el.dataset.dx), Number(el.dataset.dy), { store: opts.store }),
+  "nudge-token": (state, el, _c, opts) => nudgeTokenAnnounced(state, el.dataset.tokenId, Number(el.dataset.dx), Number(el.dataset.dy), { store: opts.store }),
   "toggle-token-layer": (state, el, _c, opts) => toggleTokenLayerInScene(state, el.dataset.tokenId, { store: opts.store }),
   "remove-token": (state, el, _c, opts) => removeTokenFromScene(state, el.dataset.tokenId, { store: opts.store }),
   "generate-invite": (state, _el, _c, opts) => generateTableInvite(state, { store: opts.store, onSyncUpdate: opts.onSyncUpdate }),
