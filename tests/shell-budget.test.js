@@ -63,6 +63,23 @@ test("LAN-23 missing asset in SHELL_ASSETS fails budget gate", () => {
   }
 });
 
+test("PM-02 asset crítico do boot ausente continua reprovando, mesmo sem teto de bytes", () => {
+  const dir = createSyntheticClient(
+    { "js/app.js": "console.log('ok');\n" },
+    ["./", "./index.html", "./js/app.js"],
+    '<!doctype html><html><head><link rel="stylesheet" href="css/ausente.css"></head><body><script type="module" src="js/app.js"></script></body></html>',
+  );
+  try {
+    const report = analyzeShellBudget({ clientDir: dir });
+    assert.equal(report.budgets.maxRawBytes, null);
+    assert.equal(report.ok, false);
+    assert.deepEqual(report.criticalBoot.missingAssets, ["css/ausente.css"]);
+    assert.ok(report.breaches.some((b) => b.includes("Missing critical boot assets")));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("LAN-23 raw, gzip, and Slow 3G boot-ms budget breaches return ok: false", () => {
   const bigJs = "const x = '" + "a1b2c3d4e5f6".repeat(2000) + "';\n";
   const dir = createSyntheticClient(
