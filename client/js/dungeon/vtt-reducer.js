@@ -84,15 +84,22 @@ function applyChronicleAppend(state, op) {
   return { ...state, chronicle: [...state.chronicle, entry] };
 }
 
+/** Autor da rolagem: a prova de justiça e o vínculo com pedido de teste exigem quem enviou a op; senão vale o rótulo do payload. */
+function rollAuthor(op, result) {
+  return result?.fairplay?.rollId || result?.requestId ? op.actor : op.payload?.author || op.actor;
+}
+
 function applyRollRecorded(state, op) {
-  const fairplay = (op.payload?.rollResult || op.payload)?.fairplay || {};
-  const roll = createDiceRollEntry({
+  const result = op.payload?.rollResult || op.payload;
+  const fairplay = result?.fairplay || {};
+  const created = createDiceRollEntry({
     id: op.payload?.id || `roll-${op.opId}`,
-    author: fairplay.rollId ? op.actor : op.payload?.author || op.actor,
+    author: rollAuthor(op, result),
     speaker: op.payload?.speaker,
-    rollResult: op.payload?.rollResult || op.payload,
+    rollResult: result,
     ts: op.ts,
   });
+  const roll = created.requestId ? { ...created, lamport: op.lamport, opId: op.opId } : created;
   const entry = createChronicleEntry({
     id: `turn-${roll.id}`,
     speaker: roll.speaker,
@@ -142,7 +149,7 @@ function applySheetActionUpsert(state, op) {
     label: String(op.payload.action.label).trim().slice(0, 60),
     roll: String(op.payload.action.roll || "1d20").trim().slice(0, 80),
     damage: String(op.payload.action.damage || "").trim().slice(0, 80),
-    tag: String(op.payload.action.tag || "acao").trim().slice(0, 24),
+    tag: String(op.payload.action.tag || "").trim().slice(0, 24) || "acao",
   };
   const nextActions = [...existing.filter((a) => a.id !== action.id), action];
   return { ...state, sheetsById: { ...state.sheetsById, [sheetId]: { ...normalized, sheet_meta: { ...normalized.sheet_meta, clickable_actions: nextActions } } } };
