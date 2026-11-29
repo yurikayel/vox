@@ -6,10 +6,13 @@ import * as contacts from "../contacts.js";
 import * as peopleIndex from "../people-index.js";
 import { escapeHtml } from "../render/util.js";
 import * as photoTags from "../photo-tags.js";
+import { createFocusTrap } from "../render/focus-trap.js";
 
 const SHEET_ID = "photo-tag-picker";
 let pending = null;
 let wired = false;
+/** Preso de foco da folha: o Esc fecha e o foco volta a quem abriu. @type {ReturnType<typeof createFocusTrap>|null} */
+let trap = null;
 
 /**
  * Monta a lista de contatos do seletor, ou o aviso de agenda vazia.
@@ -55,6 +58,7 @@ function ensureSheet() {
     <button type="button" class="btn btn-sm btn-outline" data-tag-pick-cancel>Cancelar</button>
   </div>`;
   document.body.appendChild(root);
+  trap = createFocusTrap(root, { doc: document, onEscape: closePicker });
   return root;
 }
 
@@ -67,6 +71,8 @@ function ensureSheet() {
 function setOpen(sheet, open) {
   sheet.hidden = !open;
   sheet.classList.toggle("is-open", open);
+  if (open) trap?.activate();
+  else trap?.deactivate();
 }
 
 /**
