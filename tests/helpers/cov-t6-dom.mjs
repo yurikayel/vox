@@ -28,7 +28,9 @@ function matchCompound(el, selector) {
   }
   const head = sel.match(/^[a-z0-9-]+/i)?.[0];
   if (head && el.tagName !== head.toUpperCase()) return false;
-  const rest = head ? sel.slice(head.length) : sel;
+  const nots = [...sel.matchAll(/:not\(([^)]*)\)/gi)].map((n) => n[1]);
+  if (nots.some((inner) => matchCompound(el, inner))) return false;
+  const rest = (head ? sel.slice(head.length) : sel).replace(/:not\([^)]*\)/gi, "");
   for (const m of rest.matchAll(/#([\w-]+)|\.([\w-]+)|\[([\w-]+)(?:=(?:"([^"]*)"|([^\]]*)))?\]|:(checked)/gi)) {
     if (m[1] && el.id !== m[1]) return false;
     if (m[2] && !el.classList.contains(m[2])) return false;
@@ -92,6 +94,7 @@ export class FakeElement {
   set id(v) { this.attrs.set("id", v); }
   get className() { return this.attrs.get("class") || ""; }
   set className(v) { this.attrs.set("class", v); }
+  get parentNode() { return this.parent; }
   get hidden() { return this.attrs.has("hidden"); }
   set hidden(v) { if (v) this.attrs.set("hidden", ""); else this.attrs.delete("hidden"); }
   get dataset() {

@@ -293,17 +293,43 @@ function ensureExplodeSheet(post) {
   return root;
 }
 
+/** Quem tinha o foco ao abrir a folha, para devolvê-lo ao fechar. @type {HTMLElement|null} */
+let sheetOpener = null;
+
+/** Cria o preso de foco da folha; injetado pela camada de aplicação (esta camada não importa a de renderização). @type {((root: HTMLElement) => {activate: Function, deactivate: Function})|null} */
+let trapFactory = null;
+/** Preso de foco da folha aberta. @type {{activate: Function, deactivate: Function}|null} */
+let sheetTrap = null;
+
+/**
+ * Injeta a fábrica do preso de foco da folha de disparo (Tab e Shift+Tab circulam dentro dela).
+ * @param {((root: HTMLElement) => {activate: Function, deactivate: Function})|null} factory Fábrica, ou `null` para tirar.
+ * @returns {void}
+ */
+export function setExplodeSheetTrapFactory(factory) {
+  trapFactory = factory;
+}
+
 /** Abre a folha modal de disparo para uma pauta.
  * @param {object} [post] Post a ser disparado.
  */
 export function openExplodeSheet(post) {
   if (!post?.id) return;
   setActiveExplodePost(post);
+  // lê antes de montar a folha: reescrever o innerHTML tira o foco do que estava focado dentro dela
+  const wasOpen = Boolean(document.getElementById(EXPLODE_SHEET_ID)?.classList.contains("is-open"));
+  const active = document.activeElement;
   const sheet = ensureExplodeSheet(post);
+  // a 2ª abertura (outro ouvinte do mesmo clique) não pode trocar o gatilho pelo body
+  if (!wasOpen && active && active !== document.body) sheetOpener = active;
   sheet.hidden = false;
   sheet.classList.add("is-open");
   sheet.setAttribute("aria-hidden", "false");
   document.body.classList.add("post-more-sheet-open");
+  if (!wasOpen && trapFactory) {
+    sheetTrap = trapFactory(sheet);
+    sheetTrap.activate({ returnFocus: sheetOpener ?? document.body });
+  }
   sheet.querySelector(".explode-primary")?.focus();
 }
 
@@ -317,4 +343,8 @@ export function closeExplodeSheet() {
   sheet.setAttribute("aria-hidden", "true");
   document.body.classList.remove("post-more-sheet-open");
   setActiveExplodePost(null);
+  sheetTrap?.deactivate();
+  sheetTrap = null;
+  sheetOpener?.focus?.();
+  sheetOpener = null;
 }
