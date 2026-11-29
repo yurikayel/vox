@@ -28,6 +28,53 @@ export function renderAccountExitBannerHtml() {
   </div>`;
 }
 
+/** Variável CSS com a altura da faixa fixa (a folha de estilo a usa como `padding-bottom` do `body`, para reservar o lugar). */
+export const SPACE_HEIGHT_VAR = "--exit-banner-h";
+/** Variável CSS com a distância da faixa até o fim da janela (a folha de estilo a usa como `scroll-padding-bottom`, para rolar o foco). */
+export const SPACE_CLEAR_VAR = "--exit-banner-clear";
+let stopTracking = null;
+
+/**
+ * Mede a faixa e guarda em `<html>` a altura dela e a distância dela até o fim da janela (inclui a barra de baixo do
+ * celular), para o conteúdo reservar o lugar e o campo focado rolar para acima da faixa. Mede de novo quando a faixa ou
+ * a janela mudam de tamanho.
+ *
+ * @param {Document} doc
+ * @param {HTMLElement} banner
+ */
+function reserveBannerSpace(doc, banner) {
+  const root = doc.documentElement;
+  const win = doc.defaultView;
+  if (!root?.style || typeof banner.getBoundingClientRect !== "function") return;
+  const measure = () => {
+    const box = banner.getBoundingClientRect();
+    root.style.setProperty(SPACE_HEIGHT_VAR, `${Math.ceil(box.height)}px`);
+    root.style.setProperty(SPACE_CLEAR_VAR, `${Math.max(0, Math.ceil((win?.innerHeight ?? 0) - box.top))}px`);
+  };
+  measure();
+  const observer = typeof win?.ResizeObserver === "function" ? new win.ResizeObserver(measure) : null;
+  observer?.observe(banner);
+  win?.addEventListener?.("resize", measure);
+  stopTracking = () => {
+    observer?.disconnect();
+    win?.removeEventListener?.("resize", measure);
+  };
+}
+
+/**
+ * Tira a faixa da tela e devolve o espaço que ela reservava.
+ *
+ * @param {Document} doc
+ * @param {HTMLElement|null|undefined} banner Faixa montada, se houver.
+ */
+function dropBanner(doc, banner) {
+  stopTracking?.();
+  stopTracking = null;
+  banner?.remove();
+  doc?.documentElement?.style?.removeProperty?.(SPACE_HEIGHT_VAR);
+  doc?.documentElement?.style?.removeProperty?.(SPACE_CLEAR_VAR);
+}
+
 /**
  * Lê o estado do aviso de saída soberana: conta ativa, se há saída preparada e quantos posts próprios existem.
  *
@@ -50,9 +97,10 @@ function mountBanner(doc, state) {
   holder.innerHTML = renderAccountExitBannerHtml();
   const banner = holder.firstElementChild;
   doc.body.appendChild(banner);
+  reserveBannerSpace(doc, banner);
   doc.getElementById("btnAccountExitLater")?.addEventListener("click", () => {
     accountExit.snoozeExitBanner(state.ownPosts, state.routeId);
-    banner.remove();
+    dropBanner(doc, banner);
   });
 }
 
@@ -66,12 +114,12 @@ export async function refreshAccountExitBanner({ doc = globalThis.document, hasA
   const hash = String(globalThis.location?.hash || "");
   const onExitScreen = EXIT_SCREENS.some((route) => hash.startsWith(route));
   if (!doc?.body || !hasAccount() || onExitScreen) {
-    existing?.remove();
+    dropBanner(doc, existing);
     return false;
   }
   const state = await currentState();
   const show = accountExit.shouldShowExitBanner(state);
-  if (!show) existing?.remove();
+  if (!show) dropBanner(doc, existing);
   else if (!doc.getElementById(EXIT_BANNER_ID)) mountBanner(doc, state);
   return show;
 }
