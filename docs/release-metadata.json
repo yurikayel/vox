@@ -1,9 +1,9 @@
 {
-  "git_sha": "a9bc98fd",
-  "branch": "chore/release-v7.174",
-  "test_js": 4030,
-  "test_python": 364,
-  "test_total": 4394,
-  "cache_name": "vox-pwa-v7.174-mesa-rede-aperto",
-  "generated_at": "2026-11-26T20:46:01Z"
+  "git_sha": "1b855f60",
+  "branch": "chore/release-pwa-v7.175",
+  "test_js": 4855,
+  "test_python": 365,
+  "test_total": 5220,
+  "cache_name": "vox-pwa-v7.175-a11y-foco-guardiao",
+  "generated_at": "2026-11-29T14:52:27Z"
 }
