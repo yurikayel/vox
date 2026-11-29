@@ -62,6 +62,12 @@ test("APP1 que não é EXIF (identificador diferente) não vale, mesmo com bytes
   assert.deepEqual(readImageSize(jpeg(1200, 800, falso)), { width: 1200, height: 800 });
 });
 
+test("só o primeiro EXIF vale: Orientation 1 explícita e um 2º EXIF com 6 não troca (o navegador usa o 1º)", () => {
+  assert.deepEqual(readImageSize(jpeg(1200, 800, [...app1(1), ...app1(6)])), { width: 1200, height: 800 });
+  assert.deepEqual(readImageSize(jpeg(1200, 800, [...app1(1), ...xmp(), ...app1(8)])), { width: 1200, height: 800 });
+  assert.deepEqual(readImageSize(jpeg(1200, 800, [...app1(6), ...app1(1)])), { width: 800, height: 1200 }, "6 e depois 1: vale o 6");
+});
+
 test("a ordem de bytes Intel também é lida", () => {
   assert.deepEqual(readImageSize(jpeg(1200, 800, app1(6, false))), { width: 800, height: 1200 });
   assert.deepEqual(readImageSize(jpeg(1200, 800, app1(1, false))), { width: 1200, height: 800 });

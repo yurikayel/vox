@@ -30,13 +30,15 @@ function readGif(b) {
 const isSof = (m) => m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc;
 
 /**
- * Orientation (1 a 8) do EXIF de um segmento APP1, ou 1 quando não há EXIF legível. `at` é o início do marcador.
+ * Orientation (1 a 8) do EXIF de um segmento APP1: 1 quando o EXIF não tem a marca ou está truncado, `null` quando o
+ * segmento nem é EXIF (XMP, por exemplo). `at` é o início do marcador.
  * O cabeçalho TIFF vem depois de "Exif\0\0"; só o primeiro IFD é lido, que é onde a câmera grava a Orientation.
  */
 function readExifOrientation(b, at) {
   const t = at + 10; // marcador (2) + tamanho (2) + "Exif\0\0" (6)
   const end = Math.min(b.length, at + 2 + be16(b, at + 2));
-  if (ascii(b, at + 4, 6) !== "Exif\0\0" || t + 8 > end) return 1;
+  if (ascii(b, at + 4, 6) !== "Exif\0\0") return null;
+  if (t + 8 > end) return 1;
   const little = ascii(b, t, 2) === "II";
   if (!little && ascii(b, t, 2) !== "MM") return 1;
   const u16 = (i) => (little ? le16(b, i) : be16(b, i));
@@ -55,14 +57,14 @@ const orientedSize = (width, height, orientation) => (orientation >= 5 ? { width
 function readJpeg(b) {
   if (b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8) return null;
   let i = 2;
-  let orientation = 1;
+  let orientation = null; // `null` = ainda não houve um APP1 de EXIF; o navegador usa só o primeiro
   while (i + 9 < b.length) {
     if (b[i] !== 0xff) return null;
     const marker = b[i + 1];
     if (marker === 0xff) { i += 1; continue; }
-    // Só lê enquanto a Orientation não veio: um 2º APP1 (XMP, comum em foto editada) devolveria 1 e apagaria a do EXIF.
-    if (marker === 0xe1 && orientation === 1) orientation = readExifOrientation(b, i);
-    if (isSof(marker)) return orientedSize(be16(b, i + 7), be16(b, i + 5), orientation);
+    // Só o primeiro APP1 que é EXIF de verdade vale: um XMP (comum em foto editada) não conta e um 2º EXIF não troca o 1º.
+    if (marker === 0xe1 && orientation === null) orientation = readExifOrientation(b, i);
+    if (isSof(marker)) return orientedSize(be16(b, i + 7), be16(b, i + 5), orientation ?? 1);
     i += 2 + be16(b, i + 2);
   }
   return null;
