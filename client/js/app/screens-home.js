@@ -11,6 +11,7 @@ import * as social from "../social.js";
 import * as hashtags from "../hashtags.js";
 import * as postOwnership from "../post-ownership.js";
 import { attachInlineComposerHandlers } from "./inline-composer.js";
+import { attachBskyManagerHandlers } from "./home-bsky-manager.js";
 import { splitFeedBySphere } from "../civic-post.js";
 import * as localAccount from "../identity/index.js";
 import { loadCivicVotes, attachCivicVoteHandlers } from "./civic-actions.js";
@@ -20,6 +21,8 @@ import { attachPostMoreMenuHandlers } from "./post-more-menu.js";
 import { ensureOnboardingSideEffects } from "./onboarding-side-effects.js";
 import { getCommunityLastSeenTs, computeCommunityUnreadCount } from "../community-unread.js";
 import { resolveCommunityMetadata, checkCommunityMembership } from "./screens-community.js";
+
+export { attachBskyManagerHandlers };
 
 let postOverlayMenuHandlersBound = false;
 let quoteExternalBound = false;
@@ -214,11 +217,38 @@ function attachWelcomeTopicDismissHandlers(onDismiss) {
 }
 
 /**
+ * Liga os botões do cartão de estado do feed: "Tentar de novo" recarrega o feed e o botão que leva a outra tela
+ * (`data-feed-go`) só navega para rota interna (`#/…`).
+ *
+ * @param {Function} onRetry Recarrega o feed.
+ */
+function attachFeedStateActions(onRetry) {
+  document.querySelector(".feed-chrome ~ .sv-state")?.addEventListener("click", (e) => {
+    if (e.target.closest("[data-feed-retry]")) return onRetry();
+    const go = e.target.closest("[data-feed-go]")?.dataset.feedGo;
+    if (go?.startsWith("#/")) window.location.hash = go;
+  });
+}
+
+/**
+ * Falha de rede que torna a lista vazia suspeita: aparelho sem conexão. "Seguindo" sem ninguém acompanhado não depende
+ * da rede (a lista é local), então ali o vazio continua sendo o vazio.
+ *
+ * @param {string} activeFeed Feed ativo.
+ * @returns {"offline"|""}
+ */
+function offlineFailure(activeFeed) {
+  if (globalThis.navigator?.onLine !== false) return "";
+  return activeFeed === "following" && !social.getWatchedProfiles().length ? "" : "offline";
+}
+
+/**
  * Liga os tratadores interativos da Ágora.
  *
  * @param {string} activeFeed Feed ativo.
  */
 function wireHomeInteractiveHandlers(activeFeed) {
+  attachFeedStateActions(() => showHome(activeFeed));
   attachPostShareHandlers();
   attachPostMoreMenuHandlers();
   attachPostOverlayActionMenuHandlers();
@@ -232,19 +262,28 @@ function wireHomeInteractiveHandlers(activeFeed) {
  * Busca nos gateways os itens remotos do feed ativo.
  *
  * @param {string} activeFeed Feed ativo.
- * @returns {Promise<{items: object[], gateway: string}>}
+ * @returns {Promise<{items: object[], gateway: string, failed: boolean}>} `failed`: os gateways não responderam. Em
+ * "Seguindo" com alguém acompanhado a lista vem vazia (não quer dizer que ninguém publicou); nos outros feeds vem o plano
+ * B (conteúdo de demonstração), que a tela avisa que não é o feed de verdade.
  */
 async function fetchRemoteHomeItems(activeFeed) {
   if (activeFeed === "following") {
     const watched = social.getWatchedProfiles();
-    if (watched.length > 0) {
-      const res = await gql.fetchTopicsByOwners(watched).catch(() => ({ items: [] }));
-      return { items: res.items || [], gateway: res.gateway || "" };
+    if (watched.length === 0) return { items: [], gateway: "", failed: false };
+    try {
+      const res = await gql.fetchTopicsByOwners(watched);
+      return { items: res.items || [], gateway: res.gateway || "", failed: false };
+    } catch {
+      return { items: [], gateway: "", failed: true };
     }
-    return { items: [], gateway: "" };
   }
-  const res = await gql.fetchRecentTopics().catch(async () => mock.mockRecentTopics());
-  return { items: res.items || [], gateway: res.gateway || "" };
+  try {
+    const res = await gql.fetchRecentTopics();
+    return { items: res.items || [], gateway: res.gateway || "", failed: false };
+  } catch {
+    const res = await mock.mockRecentTopics();
+    return { items: res.items || [], gateway: res.gateway || "", failed: true };
+  }
 }
 
 /**
@@ -336,107 +375,30 @@ export async function showHome(feed = "for-you") {
   render.renderLoading(main);
   const externalSubs = bskyFeed.loadBskySubscriptions();
   let finalTopics = [];
+  let failure = offlineFailure(activeFeed);
+  const watching = social.getWatchedProfiles().length > 0;
 
   try {
-    const { items: remoteItems, gateway } = await fetchRemoteHomeItems(activeFeed);
+    const { items: remoteItems, gateway, failed } = await fetchRemoteHomeItems(activeFeed);
+    // "Redes externas" vem direto do Bluesky, não dos gateways: gateway fora do ar não é falha desse feed.
+    if (failed && activeFeed !== "external") failure ||= "error";
     const commMap = await buildCommunityTitleMap();
     finalTopics = await assembleHomeFeedTopics(remoteItems, commMap, user, activeFeed);
 
     main.innerHTML = "";
     if (gateway) render.renderGatewayBanner(main, gateway);
-    render.renderFeed(main, finalTopics, { activeFeed, userRouteId: user || "", externalSubs });
+    render.renderFeed(main, finalTopics, { activeFeed, userRouteId: user || "", externalSubs, failure, watching });
   } catch {
+    failure ||= "error";
     main.innerHTML = "";
     const fallbackItems = mock.mockRecentTopics()?.items || [];
     finalTopics = await assembleHomeFeedTopics(fallbackItems, new Map(), user, activeFeed);
-    render.renderFeed(main, finalTopics, { activeFeed, userRouteId: user || "", externalSubs });
+    render.renderFeed(main, finalTopics, { activeFeed, userRouteId: user || "", externalSubs, failure });
   }
 
   wireHomeInteractiveHandlers(activeFeed);
   const byId = new Map(finalTopics.map((t) => [t.id, t]));
   attachCivicVoteHandlers((id) => byId.get(id), user, () => showHome(activeFeed));
-}
-
-/**
- * Liga o botão de importar quem a pessoa segue no Bluesky.
- *
- * @param {Function} onRefresh Chamado depois de importar.
- */
-function bindBskyImportButton(onRefresh) {
-  const importBtn = document.getElementById("btn-import-bsky-follows");
-  if (!importBtn || importBtn.dataset.wired) return;
-  importBtn.dataset.wired = "1";
-  importBtn.addEventListener("click", async () => {
-    const input = document.getElementById("input-bsky-import-me");
-    const val = input?.value?.trim();
-    if (!val) return share.showToast("Digite seu @handle do Bluesky para importar.");
-    importBtn.disabled = true;
-    importBtn.textContent = "Importando...";
-    try {
-      const res = await bskyFeed.importBskyFollows(val, 50);
-      share.showToast(`🎉 ${res.added} novos perfis importados com sucesso!`);
-      if (input) input.value = "";
-      if (onRefresh) onRefresh();
-    } catch {
-      share.showToast("Falha ao importar perfis do Bluesky.");
-    } finally {
-      importBtn.disabled = false;
-      importBtn.textContent = "📥 Puxar quem eu sigo";
-    }
-  });
-}
-
-/**
- * Liga os botões de sugestão do Bluesky.
- *
- * @param {Function} onRefresh Chamado depois de mudar o estado.
- */
-function bindBskyChipActions(onRefresh) {
-  document.querySelectorAll(".btn-add-suggestion").forEach((btn) => {
-    if (btn.dataset.wired) return;
-    btn.dataset.wired = "1";
-    btn.addEventListener("click", () => {
-      if (!btn.dataset.handle) return;
-      bskyFeed.addBskySubscription(btn.dataset.handle);
-      share.showToast(`Perfil @${btn.dataset.handle} adicionado! 🌐`);
-      if (onRefresh) onRefresh();
-    });
-  });
-  document.querySelectorAll(".btn-remove-bsky-sub").forEach((btn) => {
-    if (btn.dataset.wired) return;
-    btn.dataset.wired = "1";
-    btn.addEventListener("click", () => {
-      if (!btn.dataset.handle) return;
-      bskyFeed.removeBskySubscription(btn.dataset.handle);
-      share.showToast(`Perfil @${btn.dataset.handle} removido.`);
-      if (onRefresh) onRefresh();
-    });
-  });
-}
-
-/**
- * Liga gestão de conta Bluesky no feed.
- *
- * @param {Function} onRefresh
- * @returns {void}
- */
-export function attachBskyManagerHandlers(onRefresh) {
-  const form = document.getElementById("form-add-bsky");
-  if (form && !form.dataset.wired) {
-    form.dataset.wired = "1";
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const input = document.getElementById("input-bsky-handle");
-      const val = input?.value?.trim();
-      if (!val) return;
-      bskyFeed.addBskySubscription(val);
-      share.showToast(`Perfil @${val.replace(/^@/, "")} adicionado ao Vox! 🌐`);
-      if (input) input.value = "";
-      if (onRefresh) onRefresh();
-    });
-  }
-  bindBskyImportButton(onRefresh);
-  bindBskyChipActions(onRefresh);
 }
 
 /**
