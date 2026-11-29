@@ -10,6 +10,7 @@ import { renderLevelUpWizard, renderSheetEditPanel } from "./screen-sheet-levelu
 import { renderDerivedStrip, resolveSheetSystem } from "./screen-sheet-derived.js";
 import { renderPlayTab, renderSheetTabs, splitSheetActions } from "./screen-sheet-tabs.js";
 import { renderInventoryPanel } from "./screen-sheet-inventory.js";
+import { ACTION_ERROR_ID } from "./action-form-issue.js";
 
 const ABILITY_META = [
   { key: "str", short: "FOR", label: "Força" },
@@ -85,18 +86,27 @@ export function renderSheetHero(sheet) {
     </section>`;
 }
 
-function renderAddActionForm() {
+/**
+ * Formulário "Adicionar ação". Com `issue`, o erro aparece logo abaixo dos campos (dentro do formulário, onde a pessoa está
+ * olhando) e cada campo inválido o aponta por `aria-describedby` e `aria-invalid`.
+ * @param {{ message: string, fields?: string[] }|null} [issue] Erro da última tentativa de adicionar.
+ * @returns {string} HTML do formulário.
+ */
+function renderAddActionForm(issue = null) {
+  const bad = (field) => (issue?.fields?.includes(field) ? ` aria-invalid="true" aria-describedby="${ACTION_ERROR_ID}"` : "");
+  const alert = issue ? `<p id="${ACTION_ERROR_ID}" class="dungeon-alert-warn" role="alert">${escapeHtml(issue.message)}</p>` : "";
   return `
     <form class="dungeon-action-form" data-dungeon="add-action-form">
       <div class="dungeon-input-row">
         <label class="sr-only" for="dungeon-action-label">Nome da ação</label>
-        <input id="dungeon-action-label" class="dungeon-input" type="text" maxlength="60" placeholder="Nova ação (ex.: Arco Longo)" autocomplete="off" />
+        <input id="dungeon-action-label" class="dungeon-input" type="text" maxlength="60" placeholder="Nova ação (ex.: Arco Longo)" autocomplete="off"${bad("label")} />
         <label class="sr-only" for="dungeon-action-formula">Fórmula da rolagem</label>
-        <input id="dungeon-action-formula" class="dungeon-input" type="text" maxlength="80" placeholder="Rolagem (ex.: 1d20+@des+@prof)" autocomplete="off" />
+        <input id="dungeon-action-formula" class="dungeon-input" type="text" maxlength="80" placeholder="Rolagem (ex.: 1d20+@des+@prof)" autocomplete="off"${bad("roll")} />
         <label class="sr-only" for="dungeon-action-damage">Fórmula de dano opcional</label>
-        <input id="dungeon-action-damage" class="dungeon-input" type="text" maxlength="80" placeholder="Dano opcional (ex.: 1d8+@des)" autocomplete="off" />
+        <input id="dungeon-action-damage" class="dungeon-input" type="text" maxlength="80" placeholder="Dano opcional (ex.: 1d8+@des)" autocomplete="off"${bad("damage")} />
         <button type="submit" class="dungeon-btn dungeon-btn-secondary">Adicionar Ação</button>
       </div>
+      ${alert}
     </form>`;
 }
 
@@ -147,7 +157,7 @@ export function renderAbilitiesPanel(state) {
       <span class="dungeon-eyebrow">Ficha clicável · Dados justos</span>
       <h2>Ataques e Habilidades</h2>
       <div class="dungeon-brain-grid">${cards || renderStateCard({ kind: "empty", text: "Nenhuma ação clicável cadastrada nesta ficha." })}</div>
-      ${renderAddActionForm()}
+      ${renderAddActionForm(state.actionFormIssue)}
     </section>`;
 }
 

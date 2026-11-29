@@ -44,6 +44,7 @@ import { renderSheetScreen } from "./screen-sheet.js";
 import { renderTableScreen } from "./screen-table.js";
 import { refreshFairplaySeals } from "./vtt-fairplay-selo.js";
 import { getDefaultVttStore } from "./vtt-store.js";
+import { clearActionFormIssue } from "./action-form-issue.js";
 
 const SCREEN_RENDERERS = {
   acampamento: renderCampScreen,
@@ -399,8 +400,9 @@ export function wireDungeonView(container, opts = {}) {
   container.addEventListener("click", (ev) => handleDungeonClick(container, viewOpts, ev));
   container.addEventListener("input", (ev) => {
     const target = ev.target;
-    if (target?.dataset?.dungeon !== "slider-fav") return;
     const state = viewOpts.state || getDungeonSession();
+    if (target?.id?.startsWith("dungeon-action-")) clearActionFormIssue(state, target);
+    if (target?.dataset?.dungeon !== "slider-fav") return;
     updateFavoriteSlider(state, target.value);
     refreshFavoriteSlider(container, state);
   });
