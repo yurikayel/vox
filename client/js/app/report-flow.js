@@ -121,8 +121,8 @@ const closeReportModal = () => clearModalHost(MODAL_ID);
  */
 function renderReportDiscardHtml() {
   return `
-    <div id="report-discard-confirm" role="alertdialog" aria-label="Descartar a denúncia?" class="banner-info" style="margin-top:0.75rem;">
-      <p style="margin:0 0 0.5rem;"><strong>Descartar a denúncia?</strong> O que foi digitado será perdido; nada foi enviado.</p>
+    <div id="report-discard-confirm" role="alertdialog" aria-label="Descartar a denúncia?" aria-describedby="report-discard-text" class="banner-info" style="margin-top:0.75rem;">
+      <p id="report-discard-text" style="margin:0 0 0.5rem;"><strong>Descartar a denúncia?</strong> O que foi digitado será perdido; nada foi enviado.</p>
       <div style="display:flex; gap:0.5rem;">
         <button type="button" class="btn btn-primary" id="btn-report-keep">Continuar escrevendo</button>
         <button type="button" class="btn btn-outline" id="btn-report-discard">Descartar</button>
@@ -217,7 +217,7 @@ async function submitReport(ctx, form) {
     moderatorHash: toModerator ? report.buildModeratorDmHash(moderator, rec) : "",
     sent,
   });
-  engageModalHost(done);
+  engageModalHost(done, { onEscape: onReportEscape });
   document.getElementById("btn-report-close")?.addEventListener("click", closeReportModal);
   document.getElementById("btn-report-to-mod")?.addEventListener("click", closeReportModal);
 }

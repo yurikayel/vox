@@ -18,7 +18,7 @@ globalThis.fetch = async () => { throw new Error("offline"); };
 
 const zap = await import("../client/js/app/zap-modal.js");
 const flow = await import("../client/js/app/report-flow.js");
-const { engageModalHost, modalHost } = await import("../client/js/render/modal-host.js");
+const { engageModalHost, modalHost, clearModalHost } = await import("../client/js/render/modal-host.js");
 const cache = await import("../client/js/cache-node.js");
 
 await cache.saveLocalPost({ id: "p-esc", type: "topic", communityId: "", title: "p-esc", author: "vx_autor", ts: 1 });
@@ -217,4 +217,32 @@ test("modal sem tratador de Esc: o Esc não fecha nem quebra, e o tratador de ou
   engageModalHost(reuso);
   esc();
   assert.notEqual(reuso.innerHTML, "", "o tratador do Denunciar não vale para o diálogo seguinte do mesmo contêiner");
+});
+
+test("Denunciar: Esc durante o envio fecha; a etapa 'Denúncia registrada' que reaparece também fecha com Esc", async () => {
+  clearModalHost("report-modal-container");
+  const { host } = abreDenuncia();
+  const form = doc.getElementById("form-report");
+  form.querySelectorAll('input[name="report-reason"]')[0].checked = true;
+  form.dispatchEvent({ type: "submit", target: form });
+  esc();
+  assert.equal(host.innerHTML, "", "Esc fechou o formulário com o envio em andamento");
+  await waitUntil(() => /Denúncia registrada/.test(host.textContent), 6000);
+  const ev = esc();
+  assert.equal(ev.defaultPrevented, true, "o Esc é tratado na etapa que reapareceu");
+  assert.equal(host.innerHTML, "", "e fecha");
+});
+
+test("Denunciar: o alertdialog de descartar é descrito pelo parágrafo do texto, para o leitor ler a mensagem", () => {
+  clearModalHost("report-modal-container");
+  abreDenuncia();
+  doc.getElementById("report-detail").value = "rascunho";
+  esc();
+  const dlg = doc.getElementById("report-discard-confirm");
+  const alvo = doc.getElementById(dlg.getAttribute("aria-describedby"));
+  assert.ok(alvo, "aria-describedby aponta para um elemento existente");
+  assert.equal(alvo.tagName.toLowerCase(), "p");
+  assert.match(alvo.textContent, /O que foi digitado será perdido/);
+  assert.ok(dlg.contains(alvo), "o texto descrito está dentro do alertdialog");
+  click(doc.getElementById("btn-report-discard"));
 });
