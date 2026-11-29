@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Teclado: nos diálogos com um bloco "Mais ..." (`details`) fechado, o Tab para no título do bloco e volta ao primeiro controle em vez de sair do diálogo; o conteúdo escondido do bloco fechado deixa de contar como controle.
 - Teclado: a gaveta de identidade prende o foco enquanto está aberta (Tab e Shift+Tab circulam dentro dela, sem passar por links escondidos), o Esc fecha com o foco onde estiver e o foco volta ao botão que abriu.
 - Teclado: a folha "Espalhe esta pauta" prende o foco enquanto está aberta (Tab e Shift+Tab circulam dentro dela, sem sair para a página atrás).
 - Acessibilidade: ao fechar a folha "Espalhe esta pauta" (Esc, Cancelar ou toque fora), o foco volta ao botão que a abriu, e não mais ao início da página.
