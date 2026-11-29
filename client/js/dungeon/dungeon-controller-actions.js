@@ -25,6 +25,8 @@ import {
 } from "./dungeon-persistence.js";
 import { SHEET_ROLL_HANDLERS } from "./dungeon-sheet-rolls.js";
 import { handleTrayAdd, submitAddToken } from "./token-tray-actions.js";
+import { submitAddItem } from "./item-form-actions.js";
+import { valOf } from "./dungeon-form-values.js";
 import { validateSheetEdit } from "./sheet-edit-validate.js";
 import { resolveSheetSystem } from "./screen-sheet-derived.js";
 import { markSheetDeathSave } from "./dungeon-persistence-sheet-system.js";
@@ -34,12 +36,12 @@ import {
   computeFitCamera,
   generateTableInvite,
   getActiveScene,
-  nudgeTokenInScene,
   removeTokenFromScene,
   toggleSceneGridType,
   toggleTokenLayerInScene,
   updateTokenPropsInScene,
 } from "./dungeon-scene-actions.js";
+import { nudgeTokenAnnounced } from "./token-nudge-live.js";
 import {
   applySheetResourceDelta,
   attestLoreNodeInState,
@@ -69,7 +71,7 @@ import { FAIRPLAY_ACCESS_ID, handleFairplayRequest, handleFairplayRetry } from "
 const SLASH_ROLL_RE = /^\/(gmroll|gm|blindroll|blind|roll|r)\b/i;
 
 /** Ações de clique que disparam overlay 3D após o redesenho quando habilitado. */
-export const DICE3D_CLICK_ACTIONS = new Set(["roll-d20", "roll-quick", "roll-ability", "roll-skill", "roll-action"]);
+export const DICE3D_CLICK_ACTIONS = new Set(["roll-d20", "roll-quick", "roll-ability", "roll-skill", "roll-action", "check-roll"]);
 
 /** Formulários interceptados pelo controlador da Mesa. */
 export const SUBMIT_FORMS = new Set([
@@ -222,6 +224,7 @@ export const FOCUS_AFTER_ACTION = {
   "wizard-add-item": "[data-wizard-focus]",
   "wizard-cancel": "[data-wizard-focus]",
   "wizard-keep": "[data-wizard-focus]",
+  "remove-action": "[data-actions-focus]",
   "fairplay-approve": `#${FAIRPLAY_ACCESS_ID}`,
   "fairplay-refuse": `#${FAIRPLAY_ACCESS_ID}`,
   "fairplay-retry": `#${FAIRPLAY_ACCESS_ID}`,
@@ -270,7 +273,7 @@ export const ACTION_HANDLERS = {
   "toggle-viewer-role": (state) => toggleViewerRoleSafe(state),
   "select-token": (state, el) => { state.selectedTokenId = el.dataset.tokenId || ""; },
   "tray-add": (state, el, _c, opts) => handleTrayAdd(state, el, { store: opts.store }),
-  "nudge-token": (state, el, _c, opts) => nudgeTokenInScene(state, el.dataset.tokenId, Number(el.dataset.dx), Number(el.dataset.dy), { store: opts.store }),
+  "nudge-token": (state, el, _c, opts) => nudgeTokenAnnounced(state, el.dataset.tokenId, Number(el.dataset.dx), Number(el.dataset.dy), { store: opts.store }),
   "toggle-token-layer": (state, el, _c, opts) => toggleTokenLayerInScene(state, el.dataset.tokenId, { store: opts.store }),
   "remove-token": (state, el, _c, opts) => removeTokenFromScene(state, el.dataset.tokenId, { store: opts.store }),
   "generate-invite": (state, _el, _c, opts) => generateTableInvite(state, { store: opts.store, onSyncUpdate: opts.onSyncUpdate }),
@@ -310,10 +313,6 @@ export const ACTION_HANDLERS = {
     saveDungeonPrefs({ dice3d: state.dice3dEnabled });
   },
 };
-
-function valOf(form, sel, fallback = "") {
-  return String(form?.querySelector?.(sel)?.value ?? fallback).trim();
-}
 
 function submitActionForm(state, form, ctx) {
   const cleanText = valOf(form, "#dungeon-action-input");
@@ -383,22 +382,6 @@ function submitAddDoor(state, form, ctx) {
     state: valOf(form, "[name=doorState]", "closed"),
   };
   return ctx.settle(addDoorToScene(state, doorSpec, { store: ctx.viewOpts.store }));
-}
-
-/** Campo opcional Armadura do formulário de item: tipo e CA digitados pelo jogador; vazio vira `null`. */
-function armorFromForm(form) {
-  const kind = valOf(form, "[name=itemArmorKind]");
-  const ac = Number(valOf(form, "[name=itemArmorAc]"));
-  return kind && Number.isFinite(ac) ? { kind, ac } : null;
-}
-
-function submitAddItem(state, form, ctx) {
-  const label = valOf(form, "[name=itemLabel]");
-  if (!label) return undefined;
-  const qty = Math.max(1, Math.trunc(Number(valOf(form, "[name=itemQty]", "1")) || 1));
-  const weightLb = Math.max(0, Number(valOf(form, "[name=itemWeight]", "0.5")) || 0);
-  const armor = armorFromForm(form);
-  return ctx.settle(mutateSheetInventory(state, "add", { label, qty, weightLb, ...(armor ? { armor } : {}) }, ctx.viewOpts.store));
 }
 
 const FORM_DISPATCHERS = {

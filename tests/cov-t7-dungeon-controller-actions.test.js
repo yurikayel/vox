@@ -47,7 +47,7 @@ const form = (fields, dataset = {}) => ({
 test("tabelas de ações - formulários e rolagens com overlay 3D conhecidos", () => {
   assert.equal(SUBMIT_FORMS.size, 9);
   assert.ok(SUBMIT_FORMS.has("add-door-form"));
-  assert.deepEqual([...DICE3D_CLICK_ACTIONS].sort(), ["roll-ability", "roll-action", "roll-d20", "roll-quick", "roll-skill"]);
+  assert.deepEqual([...DICE3D_CLICK_ACTIONS].sort(), ["check-roll", "roll-ability", "roll-action", "roll-d20", "roll-quick", "roll-skill"]);
 });
 
 test("câmera - zoom in/out limitado, reset e ajuste ao canvas", () => {
@@ -207,7 +207,8 @@ test("formulários de ficha, token, porta e item chamam a ação certa", async (
   const doors = getActiveScene(state).floors[0].doors.length;
   await dispatchDungeonFormSubmit("add-door-form", state, form({ "[name=doorState]": "locked" }), ctx());
   assert.equal(getActiveScene(state).floors[0].doors.length, doors + 1);
-  assert.equal(dispatchDungeonFormSubmit("add-item-form", state, form({ "[name=itemLabel]": "" }), ctx()), undefined);
+  await dispatchDungeonFormSubmit("add-item-form", state, form({ "[name=itemLabel]": "" }), ctx());
+  assert.equal(state.itemFormError, "Digite o nome do item.");
   await dispatchDungeonFormSubmit("add-item-form", state, form({ "[name=itemLabel]": "Corda", "[name=itemQty]": "0" }), ctx());
   assert.match(state.campaignNotice, /Item "Corda" adicionado/);
 });
