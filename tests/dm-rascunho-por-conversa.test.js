@@ -14,6 +14,7 @@ import * as cacheNode from "../client/js/cache-node.js";
 import * as cryptoDm from "../client/js/crypto-dm.js";
 import * as dmMsg from "../client/js/dm-messenger.js";
 import { showDmThread } from "../client/js/app/screens-dm.js";
+import { bindDmThreadDraftAndCardActions } from "../client/js/app/screens-dm-draft.js";
 import {
   ate, campo, digitaEEnvia, dom, duasConversas, enviaAEsperaPendente, getDraft, installPaineis, mensagensDe, oQueSaiu,
   registraAmbienteDm, seguraEntregaPara, setDraft, vazio,
@@ -211,4 +212,40 @@ test("r) tirar o cartão anexado (×) limpa o rascunho de A e a mensagem seguint
   assert.equal(noFio.text, "sem cartão");
   assert.ok(!noFio.contextCard, "no fio: o cartão tirado não vai");
   assert.ok(!salva.contextCard, "gravada: o cartão tirado não vai");
+});
+
+test("s) responder a uma mensagem de A guarda a resposta no rascunho de A e mostra a barra dela", async () => {
+  installPaineis();
+  const { a, b } = duasConversas();
+  await showDmThread(a);
+  const botaoResponder = { dataset: { msgId: "m9", msgAuthor: "a", msgSnippet: "oi" }, handler: null, addEventListener(_t, fn) { this.handler = fn; } };
+  bindDmThreadDraftAndCardActions({ querySelectorAll: (sel) => (sel === ".btn-dm-reply-msg" ? [botaoResponder] : []) }, a);
+  botaoResponder.handler();
+  assert.equal(getDraft(a).replyTo?.id, "m9", "a resposta ficou no rascunho de A");
+  assert.ok(vazio(getDraft(b)), "e B continua sem rascunho");
+  assert.equal(dom.byId.get("dm-reply-draft-bar").hidden, false, "a barra de A mostra a resposta");
+  assert.match(dom.byId.get("dm-reply-draft-text").textContent, /oi/);
+});
+
+test("t) a foto de A que termina de comprimir com B na tela vai ao rascunho de A e não acende a barra de B", async () => {
+  installPaineis();
+  const { a, b } = duasConversas();
+  await showDmThread(a);
+  const entrada = { files: [{ type: "image/png" }], handlers: [], addEventListener(_t, fn) { this.handlers.push(fn); } };
+  dom.byId.set("dm-media-input", entrada);
+  bindDmThreadDraftAndCardActions({ querySelectorAll: () => [] }, a);
+  await showDmThread(b);
+  const antes = { FileReader: globalThis.FileReader, Image: globalThis.Image, criar: dom.document.createElement };
+  globalThis.FileReader = class { readAsDataURL() { this.result = "data:image/png;base64,QQ=="; queueMicrotask(() => this.onload()); } };
+  globalThis.Image = class { set src(_v) { this.width = 10; this.height = 10; queueMicrotask(() => this.onload()); } };
+  dom.document.createElement = (tag) => (tag === "canvas" ? { getContext: () => ({ drawImage() {} }), toDataURL: () => "data:image/jpeg;base64,/9j/QQ==" } : antes.criar.call(dom.document, tag));
+  try {
+    await entrada.handlers[0]();
+  } finally {
+    Object.assign(globalThis, { FileReader: antes.FileReader, Image: antes.Image });
+    dom.document.createElement = antes.criar;
+  }
+  assert.equal(getDraft(a).mediaDataUrl, "data:image/jpeg;base64,/9j/QQ==", "a foto ficou no rascunho de A");
+  assert.ok(vazio(getDraft(b)), "B continua sem rascunho");
+  assert.equal(dom.byId.get("dm-media-draft-bar").hidden, true, "a barra de B não acendeu");
 });
