@@ -120,25 +120,37 @@ export function rememberNoticeFocus(container, state) {
 }
 
 /**
+ * Todos os controles que um seletor guardado alcança, na ordem do DOM (sem a zona, se com ela não há nenhum). O seletor de um
+ * controle sem `id` não é único (`[data-dungeon="hud-op"]` casa quatro botões 0×0 e um campo visível), então o primeiro
+ * resultado pode ser o que não recebe foco. Um seletor que deixou de valer não derruba o Fechar: não alcança ninguém.
+ * @param {{querySelectorAll: Function}} container Raiz da tela.
+ * @param {string} sel Seletor guardado por `buildFocusSelector`.
+ * @returns {Element[]}
+ */
+function matchesOf(container, sel) {
+  try {
+    const exact = [...container.querySelectorAll(sel)];
+    return exact.length ? exact : [...container.querySelectorAll(withoutFocusZone(sel))];
+  } catch {
+    return [];
+  }
+}
+
+/**
  * Devolve o foco a quem agiu: o primeiro dos controles guardados que ainda está na tela E que de fato recebe o foco (um
  * controle que `focus()` não alcança, como um botão oculto, não conta e a lista segue), sem rolar a página
  * (`preventScroll`: fechar o aviso não leva a tela para outro lugar).
- * @param {{querySelector: Function, ownerDocument?: Document}} container Raiz da tela.
+ * @param {{querySelectorAll: Function, ownerDocument?: Document}} container Raiz da tela.
  * @param {{noticeReturnFocus?: string[]}} state Estado da sessão.
  * @returns {boolean} Se algum controle recebeu o foco.
  */
 function restoreNoticeFocus(container, state) {
   const doc = container.ownerDocument ?? globalThis.document;
   for (const sel of state.noticeReturnFocus ?? []) {
-    let el = null;
-    try {
-      el = container.querySelector(sel) ?? container.querySelector(withoutFocusZone(sel));
-    } catch {
-      /* seletor guardado que deixou de valer: tenta o próximo */
+    for (const el of matchesOf(container, sel)) {
+      el.focus({ preventScroll: true });
+      if (doc?.activeElement === el) return true;
     }
-    if (!el) continue;
-    el.focus({ preventScroll: true });
-    if (doc?.activeElement === el) return true;
   }
   return false;
 }
