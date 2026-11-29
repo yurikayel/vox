@@ -134,6 +134,7 @@ function renderDmAdvancedSection(contactList = []) {
         <p class="desc dm-advanced-blurb"><strong>Copiar meu link</strong> — manda para alguém te achar nas mensagens.</p>
         <p class="desc dm-advanced-blurb"><strong>Colar código ou link</strong> — use se a pessoa te enviou um convite do Vox.</p>
         <form id="form-new-dm" class="dm-advanced-form">
+          <label for="dm-peer-input" class="field-label">Convite ou contato</label>
           <input type="text" id="dm-peer-input" class="form-control" list="dm-contact-suggestions" placeholder="Cole o convite ou busque um contato" autocomplete="off" />
           <datalist id="dm-contact-suggestions">${datalistOptions}</datalist>
           <button type="submit" class="btn btn-primary">Abrir conversa</button>
