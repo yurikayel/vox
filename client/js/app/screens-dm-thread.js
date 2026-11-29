@@ -26,7 +26,7 @@ import {
   setSendingDm,
 } from "./dm-thread-view.js";
 import { pollInboxMessages } from "./screens-dm-inbox.js";
-import { bindDmThreadDraftAndCardActions, consumeHashContextForThread, dmDraft } from "./screens-dm-draft.js";
+import { bindDmThreadDraftAndCardActions, clearSentDmDraft, consumeHashContextForThread, getDmDraft } from "./screens-dm-draft.js";
 
 /**
  * Cifra a mensagem para o par e guarda no aparelho.
@@ -57,22 +57,9 @@ async function sealAndPersistOutgoingDm(user, peerAddress, peerDmPub, text, draf
 }
 
 /**
- * Tira do rascunho global o que acabou de ser enviado, e só isso: se a pessoa abriu outra conversa e já tem ali outra
- * resposta, cartão ou foto, esse rascunho fica.
- *
- * @param {{ replyTo: object|null, contextCard: object|null, mediaDataUrl: string }} sent Rascunho que foi enviado.
- * @returns {void}
- */
-function clearSentDraft(sent) {
-  if (dmDraft.activeReplyDraft === sent.replyTo) dmDraft.activeReplyDraft = null;
-  if (dmDraft.pendingContextDraft === sent.contextCard) dmDraft.pendingContextDraft = null;
-  if (dmDraft.activeMediaDraft === sent.mediaDataUrl) dmDraft.activeMediaDraft = "";
-}
-
-/**
- * Envia mensagem DM cifrada. A trava é por conversa: enviar para um par não impede enviar para outro, e quando o envio
- * termina a tela só é redesenhada se a conversa ainda é a que está nela (senão ela cobriria a conversa nova e o que a
- * pessoa digitou ali).
+ * Envia mensagem DM cifrada. A trava e o rascunho (resposta, cartão e foto) são por conversa: enviar para um par não impede
+ * enviar para outro, a mensagem leva só o rascunho do par e só ele sai depois, e quando o envio termina a tela só é
+ * redesenhada se a conversa ainda é a que está nela (senão ela cobriria a conversa nova e o que a pessoa digitou ali).
  *
  * @param {string} user
  * @param {unknown} peerAddress
@@ -83,7 +70,7 @@ export async function handleSendDmSubmit(user, peerAddress, peerDmPub) {
   if (isSendingDm(peerAddress)) return;
   const input = document.getElementById("dm-message-input");
   const rawText = input?.value.trim() || "";
-  const draft = { replyTo: dmDraft.activeReplyDraft, contextCard: dmDraft.pendingContextDraft, mediaDataUrl: dmDraft.activeMediaDraft };
+  const draft = getDmDraft(peerAddress);
   const fallback = draft.contextCard ? `💬 ${draft.contextCard.title}` : draft.mediaDataUrl ? "📷 Foto" : "";
   const text = rawText || fallback;
   if (!text) return;
@@ -93,7 +80,7 @@ export async function handleSendDmSubmit(user, peerAddress, peerDmPub) {
     const status = await sealAndPersistOutgoingDm(user, peerAddress, peerDmPub, text, draft);
     if (status === "pending-retry") share.showToast(honestMessage("dmNoRelay"));
     if (status === "failed") share.showToast("Não deu para guardar a mensagem neste aparelho (sem espaço). Ela não foi enviada.", "error");
-    clearSentDraft(draft);
+    clearSentDmDraft(peerAddress, draft);
     if (isDmThreadOnScreen(peerAddress)) {
       if (input) input.value = "";
       showDmThread(peerAddress);
@@ -174,7 +161,7 @@ function bindDmThreadFormEvents(main, user, peerAddress, peerDmPub) {
     }
   });
 
-  bindDmThreadDraftAndCardActions(main);
+  bindDmThreadDraftAndCardActions(main, peerAddress);
   bindDmThreadBubbleActions(main, user, peerAddress, peerDmPub);
 
   if (peerDmPub) {
@@ -340,7 +327,7 @@ async function mountDmThread(peerAddress, pullInbox) {
   render.renderDmThread(threadTarget, peerAddress, messages, user, {
     isRtcOnline,
     hasDmPub: Boolean(peerDmPub),
-    pendingContextCard: dmDraft.pendingContextDraft,
+    pendingContextCard: getDmDraft(peerAddress).contextCard,
   });
 
   const c = document.getElementById("dm-thread-container");
