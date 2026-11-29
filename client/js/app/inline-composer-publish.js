@@ -11,6 +11,7 @@ import * as postOwnership from "../post-ownership.js";
 import * as mediaBlob from "../media-blob.js";
 import * as photoTags from "../photo-tags.js";
 import { randomBase36 } from "../shared/html.js";
+import { explodeDispatch } from "./lazy-module.js";
 import { scheduleCommit } from "../shared/schedule-commit.js";
 import {
   analyzePrePublishAdvisory,
@@ -310,7 +311,7 @@ export async function executeInlinePublish(form, onPublished, state, shouldEcho 
   attachUndoButtonToToast(undo);
 
   if (shouldEcho) {
-    const { openExplodeSheet } = await import("../explode-dispatch.js");
+    const { openExplodeSheet } = await explodeDispatch.load();
     openExplodeSheet(signed);
   }
 }

@@ -24,6 +24,7 @@ import { getActiveUser, makeShellProps } from "./context.js";
 import { bindPollBuilder, readPollOptions } from "./compose-poll.js";
 import { assertCanPostTopic } from "./community-channel-flow.js";
 import { getInputValue } from "./compose-shared.js";
+import { explodeDispatch } from "./lazy-module.js";
 
 /**
  * Notariza a conversa importada e devolve a marca para o texto.
@@ -216,7 +217,7 @@ async function triggerTopicReplicationAndPosse(topicPayload) {
     }
   } catch {}
   try {
-    const { openExplodeSheet } = await import("../explode-dispatch.js");
+    const { openExplodeSheet } = await explodeDispatch.load();
     openExplodeSheet(topicPayload);
   } catch {}
 }

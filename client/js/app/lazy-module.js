@@ -5,6 +5,7 @@
  * @module app/lazy-module
  */
 import { renderStateCard } from "../shared/state-card.js";
+import { createFocusTrap } from "../render/focus-trap.js";
 
 const FAILURE_TEXT = "Esta tela precisa de conexão na primeira vez. Confira a internet e tente de novo.";
 
@@ -86,4 +87,44 @@ export function lazyModule(loader) {
     };
   }
   return { load: memo.load, open, useLoaderForTests };
+}
+
+/**
+ * A folha "Espalhe esta pauta" (`explode-dispatch.js` e o que só ela puxa) sai do boot: carrega no primeiro uso, liga a
+ * fábrica do preso de foco (a camada base não importa a de renderização) e os ouvintes de clique e Esc uma vez só.
+ * Os módulos seguem no `SHELL_ASSETS`, então a folha abre offline depois da instalação.
+ */
+export const explodeDispatch = lazyModule(async () => {
+  const ui = await import("../explode-ui.js");
+  ui.setExplodeSheetTrapFactory((root) => createFocusTrap(root, { doc: document }));
+  const dispatch = await import("../explode-dispatch.js");
+  dispatch.attachExplodeHandlers();
+  return dispatch;
+});
+
+/** Gatilhos que abrem a folha; os mesmos que o ouvinte de `explode-events.js` trata depois de carregada. */
+const EXPLODE_TRIGGERS = ".btn-share-post, #btn-share-topic, .btn-explode-post";
+
+/**
+ * Liga o ouvinte que carrega a folha no primeiro clique num gatilho e repete o clique para o ouvinte de verdade, já
+ * ligado, tratá-lo (inclusive Shift e Alt, que pedem o disparo rápido). Sem rede e fora do cache, avisa e deixa tentar de novo.
+ * @param {Document} [doc=globalThis.document] Documento que recebe o ouvinte.
+ * @param {(texto: string) => void} [avisar] Mostra o aviso de falha de carga.
+ * @returns {void}
+ */
+export function attachExplodeLazyTrigger(doc = globalThis.document, avisar = () => {}) {
+  let pronto = false;
+  doc.addEventListener("click", (e) => {
+    const gatilho = e.target?.closest?.(EXPLODE_TRIGGERS);
+    if (!gatilho || pronto) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    explodeDispatch.load().then(
+      () => {
+        pronto = true;
+        gatilho.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: e.shiftKey, altKey: e.altKey }));
+      },
+      () => avisar(FAILURE_TEXT),
+    );
+  }, true);
 }
