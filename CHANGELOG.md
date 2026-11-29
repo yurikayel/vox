@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Compositor: a 320 px o rodapé aberto (ferramentas, contador, Ecoar e Postar) quebra de linha em vez de rolar a página de lado, também com a fonte do navegador aumentada (ponto de quebra em `em`); nenhuma ação some e os botões mantêm 44 px.
 - Acessibilidade: os botões de escolher arquivo (foto, áudio e vídeo do compositor, "Restaurar de um arquivo", "Importar Regras" e as duas fotos de comunidade) passam a receber foco pelo teclado; o campo deixa de ser `hidden`/`display:none` e o botão mostra o contorno de foco.
 - Acessibilidade: curtir, estrela e salvar passam a dizer se estão ligados (`aria-pressed`, e `aria-checked` na estrela do menu "mais", que agora é `menuitemcheckbox`) no feed, no post aberto e no cartão de imagem; o valor troca no clique.
 - Ficha: no assistente de criar ficha e em "Editar ficha", o campo recusado passa a sair com `aria-invalid="true"` e `aria-describedby` apontando para a mensagem da lista de avisos (leitor de tela diz qual campo tem erro e por quê). Os campos do sistema (Deslocamento, salvaguardas, especialização) e o seletor de sistema ficam para depois.
