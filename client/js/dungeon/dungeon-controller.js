@@ -71,6 +71,8 @@ const CANVAS_DETACHERS = new WeakMap();
 export function renderDungeonView(opts = {}) {
   const activeTab = SCREEN_RENDERERS[opts.screen] ? opts.screen : "acampamento";
   const state = opts.state || getDungeonSession();
+  // O papel salvo vale já no 1º quadro: sem isto a Mesa nascia como "Mestre" e só virava "Jogador" quando a leitura do cofre redesenhava.
+  applyDungeonWirePrefs(state, opts);
   if (opts.tableId) state.tableId = opts.tableId;
   if (opts.charId) state.sheet.char_id = opts.charId;
   const renderer = SCREEN_RENDERERS[activeTab];
@@ -364,7 +366,12 @@ function hydrateViewPersistence(container, viewOpts) {
   }
 }
 
-/** @param {object} sessionState @param {object} viewOpts */
+/**
+ * Aplica à sessão as preferências salvas (dado 3D e papel de quem vê), uma vez só; a Mesa sem preferências começa como jogador.
+ * @param {object} sessionState Estado da sessão.
+ * @param {{screen?: string}} viewOpts Opções da tela.
+ * @returns {void}
+ */
 function applyDungeonWirePrefs(sessionState, viewOpts) {
   if (sessionState._dungeonPrefsApplied || sessionState.joinMode === "p2p_player") return;
   const prefs = loadDungeonPrefs();
