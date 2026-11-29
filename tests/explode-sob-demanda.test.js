@@ -24,7 +24,6 @@ const lazy = await import("../client/js/app/lazy-module.js");
 const ui = await import("../client/js/explode-ui.js");
 
 const gatilho = () => mount(doc, '<button class="btn-explode-post" data-id="p1" data-title="Título" data-body="Corpo" data-author="vx_a" data-comm="geral">espalhar</button>');
-const sheet = () => doc.getElementById(ui.EXPLODE_SHEET_ID);
 
 test("o grafo estático de app.js não tem mais nenhum módulo da folha de disparo, e o teto de módulos desceu com ele", () => {
   const grafo = measureStaticGraph(CLIENT);
@@ -66,6 +65,61 @@ test("clique que falha ao carregar avisa e a tentativa seguinte carrega e abre a
     botao.dispatchEvent({ type: "click", target: botao });
     await drainMicrotasks();
     assert.equal(tentativas, 2, "depois de carregado, o clique não passa mais pelo carregador");
+  } finally {
+    restaura();
+  }
+});
+
+test("a partir da 2ª falha seguida o aviso pede para recarregar, com o botão, e o botão recarrega a página", async () => {
+  const d = installFakeDom();
+  const avisos = [];
+  let recarregou = 0;
+  globalThis.location = { reload: () => { recarregou += 1; } };
+  let tentativas = 0;
+  const restaura = lazy.explodeDispatch.useLoaderForTests(async () => {
+    tentativas += 1;
+    throw new Error("sem rede");
+  });
+  try {
+    lazy.attachExplodeLazyTrigger(d, (t, opcoes) => {
+      avisos.push([t, opcoes?.recarregar === true]);
+      mount(d, '<div class="vox-toast error" aria-hidden="true">aviso</div>');
+    });
+    const botao = mount(d, '<button class="btn-explode-post" data-id="p1">espalhar</button>');
+    botao.dispatchEvent({ type: "click", target: botao });
+    await waitUntil(() => avisos.length === 1);
+    assert.deepEqual(avisos[0], [avisos[0][0], false], "na 1ª falha o aviso só convida a tentar de novo");
+    assert.equal(d.querySelector(".vox-toast-reload"), null, "sem botão de recarregar na 1ª falha");
+    botao.dispatchEvent({ type: "click", target: botao });
+    await waitUntil(() => avisos.length === 2);
+    assert.equal(avisos[1][1], true, "na 2ª falha seguida o aviso pede para recarregar");
+    assert.match(avisos[1][0], /Recarregue a página/);
+    const recarregar = d.querySelector(".vox-toast-reload");
+    assert.ok(recarregar, "o aviso ganha o botão de recarregar");
+    assert.equal(recarregar.textContent, "Recarregar a página");
+    recarregar.dispatchEvent({ type: "click", target: recarregar });
+    assert.equal(recarregou, 1, "o botão recarrega a página");
+  } finally {
+    restaura();
+    delete globalThis.location;
+  }
+});
+
+test("o clique repetido leva Shift e Alt e acontece uma vez só (sem laço), mesmo que ninguém o trate", async () => {
+  const d = installFakeDom();
+  const cliques = [];
+  const restaura = lazy.explodeDispatch.useLoaderForTests(async () => ({}));
+  try {
+    lazy.attachExplodeLazyTrigger(d);
+    const botao = mount(d, '<button class="btn-explode-post" data-id="p1">espalhar</button>');
+    d.addEventListener("click", (ev) => {
+      cliques.push({ shift: ev.shiftKey, alt: ev.altKey, repetido: ev.explodeRepetido === true });
+      if (cliques.length > 3) throw new Error("o clique se repete sem parar");
+    });
+    botao.dispatchEvent({ type: "click", target: botao, shiftKey: true, altKey: true });
+    await waitUntil(() => cliques.length >= 1);
+    await drainMicrotasks();
+    assert.deepEqual(cliques, [{ shift: true, alt: true, repetido: true }], "só o clique repetido chega (o original foi retido) e com Shift e Alt");
   } finally {
     restaura();
   }
