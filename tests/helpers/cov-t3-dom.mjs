@@ -6,8 +6,6 @@
  * @module tests/helpers/cov-t3-dom
  */
 
-import { drainMicrotasks } from "./wait-until.js";
-
 /**
  * Cria um elemento falso com o que as telas de perfil usam (classes, dataset, ouvintes, estilo).
  * @param {object} [props={}] Propriedades iniciais (id, value, dataset, files, className…).
@@ -50,11 +48,6 @@ export function makeEl(props = {}) {
 
 /** `setTimeout` original: `withToasts` o troca por uma versão sem referência, que não pode segurar as esperas dos testes. */
 const realSetTimeout = globalThis.setTimeout;
-
-/** Espera os manipuladores assíncronos pendentes (cadeia de promessas curtas) terminarem. */
-export async function settle() {
-  await drainMicrotasks(60); // sem relógio: medido, os usuários passam até com 0 rodadas
-}
 
 /**
  * Espera uma condição ficar verdadeira (até `ms`), sem depender de contar turnos do loop de eventos.
