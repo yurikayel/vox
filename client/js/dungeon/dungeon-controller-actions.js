@@ -26,6 +26,7 @@ import {
 import { SHEET_ROLL_HANDLERS } from "./dungeon-sheet-rolls.js";
 import { handleTrayAdd, submitAddToken } from "./token-tray-actions.js";
 import { submitAddItem } from "./item-form-actions.js";
+import { valOf } from "./dungeon-form-values.js";
 import { validateSheetEdit } from "./sheet-edit-validate.js";
 import { resolveSheetSystem } from "./screen-sheet-derived.js";
 import { markSheetDeathSave } from "./dungeon-persistence-sheet-system.js";
@@ -311,10 +312,6 @@ export const ACTION_HANDLERS = {
     saveDungeonPrefs({ dice3d: state.dice3dEnabled });
   },
 };
-
-function valOf(form, sel, fallback = "") {
-  return String(form?.querySelector?.(sel)?.value ?? fallback).trim();
-}
 
 function submitActionForm(state, form, ctx) {
   const cleanText = valOf(form, "#dungeon-action-input");

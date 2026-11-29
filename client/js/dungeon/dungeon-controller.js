@@ -10,6 +10,7 @@ import {
   dispatchDungeonFormSubmit,
   SUBMIT_FORMS,
 } from "./dungeon-controller-actions.js";
+import { clearItemFormError } from "./item-form-actions.js";
 import {
   NEIGHBOR_FOCUS_RULES,
   captureUiViewState,
@@ -382,8 +383,9 @@ export function wireDungeonView(container, opts = {}) {
   container.addEventListener("click", (ev) => handleDungeonClick(container, viewOpts, ev));
   container.addEventListener("input", (ev) => {
     const target = ev.target;
-    if (target?.dataset?.dungeon !== "slider-fav") return;
     const state = viewOpts.state || getDungeonSession();
+    if (target?.name === "itemLabel") clearItemFormError(state, target);
+    if (target?.dataset?.dungeon !== "slider-fav") return;
     updateFavoriteSlider(state, target.value);
     refreshFavoriteSlider(container, state);
   });

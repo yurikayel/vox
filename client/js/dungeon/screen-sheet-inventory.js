@@ -79,12 +79,25 @@ function renderArmorFields(sheet) {
           <input id="dungeon-item-armor-ac" class="dungeon-input dungeon-input-qty" name="itemArmorAc" type="number" min="0" max="30" placeholder="CA" aria-label="CA da armadura" />`;
 }
 
-function renderAddItemForm(sheet) {
+/** Id do parágrafo de erro sob o campo de nome do novo item, o alvo do `aria-describedby` do campo. */
+export const ITEM_ERROR_ID = "dungeon-item-label-error";
+
+/**
+ * Formulário de novo item. Com `error`, o erro aparece colado sob o campo de nome (no mesmo bloco dele, perto de onde a
+ * pessoa está olhando, mesmo quando a tela de 390 px empilha os campos) e o campo o aponta por `aria-describedby` e
+ * `aria-invalid`.
+ */
+function renderAddItemForm(sheet, error = "") {
+  const invalid = error ? ` aria-invalid="true" aria-describedby="${ITEM_ERROR_ID}"` : "";
+  const alert = error ? `<p id="${ITEM_ERROR_ID}" class="dungeon-alert-warn" role="alert">${escapeHtml(error)}</p>` : "";
   return `
       <form class="dungeon-action-form" data-dungeon="add-item-form">
         <div class="dungeon-input-row">
           <label class="sr-only" for="dungeon-item-label">Nome do novo item</label>
-          <input id="dungeon-item-label" class="dungeon-input" name="itemLabel" maxlength="80" placeholder="Novo item (ex.: Tocha)" autocomplete="off" />
+          <div class="dungeon-item-name-field" style="flex:1;min-width:0;display:flex;flex-direction:column;gap:0.35rem">
+            <input id="dungeon-item-label" class="dungeon-input" name="itemLabel" maxlength="80" placeholder="Novo item (ex.: Tocha)" autocomplete="off"${invalid} />
+            ${alert}
+          </div>
           <label for="dungeon-item-qty">Quantidade</label>
           <input id="dungeon-item-qty" class="dungeon-input dungeon-input-qty" name="itemQty" type="number" min="1" max="99" value="1" aria-label="Quantidade" />
           <label for="dungeon-item-weight">Peso em libras (lb)</label>
@@ -112,7 +125,7 @@ export function renderInventoryPanel(state) {
         <div><span class="dungeon-eyebrow">Inventário compartilhado</span><h2 tabindex="-1" data-focus-heading="mochila">Mochila (${escapeHtml(load.text)})</h2></div>
       </div>
       ${renderLoadIndicator(load)}
-      ${renderAddItemForm(state.sheet)}
+      ${renderAddItemForm(state.sheet, state.itemFormError)}
       <h3 class="dungeon-eyebrow">Equipado</h3>
       ${renderEquipped(items)}
       <h3 class="dungeon-eyebrow">Mochila</h3>

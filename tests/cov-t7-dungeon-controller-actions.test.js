@@ -208,7 +208,7 @@ test("formulários de ficha, token, porta e item chamam a ação certa", async (
   await dispatchDungeonFormSubmit("add-door-form", state, form({ "[name=doorState]": "locked" }), ctx());
   assert.equal(getActiveScene(state).floors[0].doors.length, doors + 1);
   await dispatchDungeonFormSubmit("add-item-form", state, form({ "[name=itemLabel]": "" }), ctx());
-  assert.equal(state.rollError, "Digite o nome do item.");
+  assert.equal(state.itemFormError, "Digite o nome do item.");
   await dispatchDungeonFormSubmit("add-item-form", state, form({ "[name=itemLabel]": "Corda", "[name=itemQty]": "0" }), ctx());
   assert.match(state.campaignNotice, /Item "Corda" adicionado/);
 });
