@@ -10,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { failureOutcome } from "../scripts/red-on-base-reporter.mjs";
+import redOnBaseReporter, { failureOutcome } from "../scripts/red-on-base-reporter.mjs";
 import { parseLabels, pickTests, prKind, pythonOutcome, summaryMarkdown, verdict } from "../scripts/red-on-base.mjs";
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "scripts", "red-on-base.mjs");
@@ -38,6 +38,50 @@ test("red-on-base: só a asserção prova; pai de subteste não conta", () => {
   assert.equal(failureOutcome({ cause: { code: "ERR_ASSERTION" } }), "assert");
   assert.equal(failureOutcome({ cause: new TypeError("x is not a function") }), "other");
   assert.equal(failureOutcome({ failureType: "subtestsFailed" }), null);
+});
+
+/** Passa eventos de falha pelo reporter; devolve as linhas JSON e o erro que ele lançou (nenhum, se estiver certo). */
+async function passaPeloReporter(causas) {
+  const eventos = causas.map((cause, i) => ({ type: "test:fail", data: { name: `t${i}`, file: "f.test.js", details: { error: { cause } } } }));
+  const linhas = [];
+  let erro;
+  try {
+    for await (const linha of redOnBaseReporter((async function* () { yield* eventos; })())) linhas.push(JSON.parse(linha));
+  } catch (e) {
+    erro = e;
+  }
+  return { linhas, erro };
+}
+
+test("red-on-base: o reporter não lança com causa sem protótipo, símbolo ou objeto que lança, e mostra uma linha útil", async () => {
+  const semPrototipo = Object.assign(Object.create(null), { codigo: 7 });
+  const { linhas, erro } = await passaPeloReporter([
+    semPrototipo,
+    Symbol("so-um-simbolo"),
+    { toString() { throw new Error("boom"); } },
+    { get message() { throw new Error("boom"); } },
+    new Error("primeira\nsegunda"),
+    "texto solto",
+    new Error("x".repeat(300)),
+  ]);
+  assert.equal(erro, undefined, `o reporter lançou: ${erro}`);
+  assert.equal(linhas.length, 7, "uma linha por teste: os que vêm depois da causa estranha não somem");
+  const msg = linhas.map((l) => l.message);
+  assert.match(msg[0], /null prototype.*codigo: 7/);
+  assert.match(msg[1], /Symbol\(so-um-simbolo\)/);
+  assert.match(msg[2], /toString/);
+  assert.equal(msg[3], "(causa ilegível)");
+  assert.deepEqual(msg.slice(4, 6), ["primeira", "texto solto"]);
+  assert.equal(msg[6].length, 200);
+  assert.ok(linhas.every((l) => l.outcome === "other"));
+});
+
+test("red-on-base: causa cujo acesso lança conta como inconclusiva, nunca como vermelho", () => {
+  const resultado = (erro) => {
+    try { return failureOutcome(erro); } catch (e) { return `lançou: ${e.message}`; }
+  };
+  assert.equal(resultado({ cause: { get message() { throw new Error("boom"); } } }), "other");
+  assert.equal(resultado({ get cause() { throw new Error("boom"); } }), "other");
 });
 
 test("red-on-base: unittest separa falha de erro", () => {
@@ -100,6 +144,38 @@ test("red-on-base: PR fix com teste que pega o defeito passa", () => {
   assert.equal(run.status, 0, run.stdout + run.stderr);
   assert.match(run.stdout, /vermelho \(asserção\)/);
   assert.equal(sh(dir, "worktree", "list").trim().split("\n").length, 1, "worktree temporário removido");
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+const TESTE_ASSERT = (nome, a, esperado) => `test("${nome}", () => assert.equal(soma(${a}, ${a}), ${esperado}));\n`;
+const CABECALHO = 'import test from "node:test";\nimport assert from "node:assert/strict";\nimport { soma } from "../client/soma.js";\n';
+
+test("red-on-base: um teste que lança objeto sem protótipo não derruba a tabela dos que vêm depois", () => {
+  const { dir, base } = fixtureRepo();
+  write(dir, "client/soma.js", "export const soma = (a, b) => a + b;\n");
+  write(dir, "tests/lancadores.test.js", CABECALHO + TESTE_ASSERT("antes", 2, 4)
+    + 'test("lança sem protótipo", () => { throw Object.assign(Object.create(null), { codigo: 1 }); });\n'
+    + TESTE_ASSERT("depois um", 1, 2) + TESTE_ASSERT("depois dois", 3, 6));
+  sh(dir, "add", "-A");
+  sh(dir, "commit", "-q", "-m", "fix");
+  const run = runScript(dir, base, "fix: soma");
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  for (const nome of ["antes", "lança sem protótipo", "depois um", "depois dois"]) assert.ok(run.stdout.includes(`| ${nome} |`), `${nome} falta na tabela:\n${run.stdout}`);
+  assert.match(run.stdout, /\| lança sem protótipo \| inconclusivo \| .*codigo: 1/);
+  assert.match(run.stdout, /3 teste\(s\) falham por asserção/);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test("red-on-base: se o único vermelho é a causa sem protótipo, o gate continua caindo (red=0)", () => {
+  const { dir, base } = fixtureRepo();
+  write(dir, "client/soma.js", "export const soma = (a, b) => a + b;\n");
+  write(dir, "tests/so-lanca.test.js", CABECALHO + 'test("só lança", () => { throw Object.create(null); });\n' + 'test("passa", () => assert.equal(soma(2, 0), 2));\n');
+  sh(dir, "add", "-A");
+  sh(dir, "commit", "-q", "-m", "fix");
+  const run = runScript(dir, base, "fix: soma");
+  assert.equal(run.status, 1, run.stdout + run.stderr);
+  assert.match(run.stdout, /FALHOU/);
+  assert.ok(run.stdout.includes("| só lança |"), run.stdout);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
