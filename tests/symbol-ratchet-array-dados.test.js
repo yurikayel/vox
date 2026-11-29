@@ -1,8 +1,11 @@
 /**
- * @file Catraca por símbolo: os elementos literais (string, número, template sem expressão) de um array literal não
- * contam como linha de código; o array continua contando as linhas em que abre e fecha, e tudo que é código (instrução,
- * função, chamada, identificador, objeto, spread, regex) conta como sempre. Assim cada caminho novo no `SHELL_ASSETS` do
- * service worker não bate na catraca de módulo legado, e acrescentar código de verdade continua piorando a medição.
+ * @file Catraca por símbolo: os elementos literais de UMA linha (string, número, template sem expressão) de um array
+ * literal não contam como linha de código; o array continua contando as linhas em que abre e fecha, e tudo que é código
+ * (instrução, função, chamada, identificador, objeto, spread, regex, unário de não literal) ou que ocupa mais de uma linha
+ * (template ou string com continuação, que poderia esconder código) conta como sempre. O ESLint reprova `eval`,
+ * `new Function` e `setTimeout` com texto, que seriam o jeito de executar o que se esconde num array. Assim cada caminho
+ * novo no `SHELL_ASSETS` do service worker não bate na catraca de módulo legado, e acrescentar código de verdade continua
+ * piorando a medição.
  */
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -10,6 +13,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { ESLint } from "eslint";
 import { compareSymbols, measureSource } from "../scripts/symbol-metrics-lib.mjs";
 
 const lines = (...l) => l.join("\n");
@@ -36,12 +40,40 @@ test("b) números (com sinal) e template sem expressão também são dado; na me
 test("c) o que não é dado conta linha a linha: identificador, chamada, regex, booleano, null, template com expressão, objeto, spread, função", () => {
   const nao = ["x", "f()", "/re/", "true", "null", "`a${x}`", "{ a: 1 }", "...y", "() => 1"];
   for (const el of nao) assert.equal(lloc(lines("const A = [", `  ${el},`, "];")), 3, el);
+  const unarios = ["-f()", "!x", "-x", "+x", '-"a"', '+"a"', "!0", "typeof 1", "void 0", "~1"];
+  for (const el of unarios) assert.equal(lloc(lines("const A = [", `  ${el},`, "];")), 3, `unário de não número: ${el}`);
   assert.equal(lloc(lines("const A = [", "  () => {", "    return 1;", "  },", "];")), 5, "função multilinha: cada linha dela conta");
 });
 
 test("d) linha mista (dado e código) conta; comentário no fim da linha de dado não muda nada", () => {
   assert.equal(lloc(lines("const A = [", '  "a", f(),', "];")), 3);
+  assert.equal(lloc(lines("const A = [", '  "a", -f(), !x,', "];")), 3, "unário de chamada e de identificador também são código");
   assert.equal(lloc(lines("const A = [", '  "a", // caminho', '  "b", /* outro */', "];")), 2);
+});
+
+test("d2) elemento de mais de uma linha conta linha a linha: template, string com continuação e unário quebrado não escondem código", () => {
+  const tpl = Array.from({ length: 100 }, (_, i) => `  x${i}${i === 99 ? "`," : ""}`);
+  tpl[0] = "  `" + tpl[0].trim();
+  assert.equal(lloc(lines("const A = [", ...tpl, "];")), 102, "template sem expressão de 100 linhas mede 102, não 2");
+  const eco = lines("const SRC = [", "  `", "    let a = 1;", "    let b = 2;", "    return a + b;", "  `,", "];", "const r = 1;");
+  assert.equal(lloc(eco), 8, "eval de template multilinha: as 8 linhas contam");
+  assert.equal(lloc(lines("const A = [", '  "a\\', 'b",', "];")), 4, "string com continuação de linha ocupa duas linhas e conta");
+  assert.equal(lloc(lines("const A = [", "  -", "  1,", "];")), 4, "unário quebrado em duas linhas conta");
+  assert.equal(lloc(lines("const A = [", "  `um`,", "  `dois`,", "];")), 2, "o template de uma linha segue isento");
+});
+
+test("d3) 40 strings de código num array e new Function(SRC.join(';')) não passam: o ESLint reprova o new Function, o eval e o setTimeout com texto", async () => {
+  const eslint = new ESLint();
+  const regras = async (codigo, arquivo) => (await eslint.lintText(codigo, { filePath: path.resolve(arquivo) }))[0].messages.filter((m) => m.severity === 2).map((m) => m.ruleId);
+  const casos = [
+    ["const SRC = ['let a = 1'];\nconst f = new Function(SRC.join(';'));\nf();", "no-new-func"],
+    ["eval('1 + 1');", "no-eval"],
+    ["setTimeout('go()', 10);", "no-implied-eval"],
+  ];
+  for (const arquivo of ["client/js/zz.js", "client/sw.js", "workers/zz.js", "scripts/zz.mjs", "tools/zz.mjs"]) {
+    for (const [codigo, regra] of casos) assert.ok((await regras(codigo, arquivo)).includes(regra), `${regra} em ${arquivo}`);
+  }
+  assert.deepEqual((await regras("const f = () => 1;\nsetTimeout(f, 10);\nf();", "client/js/zz.js")).filter((r) => /^no-(eval|new-func|implied-eval)$/.test(r)), [], "código normal não é pego");
 });
 
 test("e) acrescentar uma instrução depois do array piora; acrescentar elementos de dado não", () => {

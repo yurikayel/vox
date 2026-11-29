@@ -54,9 +54,10 @@ function isDataLiteral(node) {
 }
 
 /**
- * Trechos do código-fonte que são só dado: cada elemento literal de um array literal e a vírgula que o segue. As listas
- * de caminhos de um array de dados (precache do service worker) crescem sem piorar a medição; o array em si (abre e fecha
- * colchete) e todo elemento que é código seguem contando.
+ * Trechos do código-fonte que são só dado: cada elemento literal de UMA linha de um array literal e a vírgula que o
+ * segue. As listas de caminhos de um array de dados (precache do service worker) crescem sem piorar a medição; o array
+ * em si (abre e fecha colchete), todo elemento que é código e todo elemento que ocupa mais de uma linha (template ou
+ * string com continuação de linha, que pode esconder código) seguem contando.
  * @param {object} ast Árvore sintática do módulo.
  * @param {string} source Código-fonte.
  * @returns {[number, number][]} Intervalos `[de, até)` em unidades de código UTF-16, como `node.range`.
@@ -66,7 +67,7 @@ function dataRanges(ast, source) {
   const walk = (node) => {
     if (node.type === "ArrayExpression") {
       for (const el of node.elements) {
-        if (!el || !isDataLiteral(el)) continue;
+        if (!el || !isDataLiteral(el) || el.loc.start.line !== el.loc.end.line) continue;
         out.push(el.range);
         const comma = /^\s*,/.exec(source.slice(el.range[1], node.range[1]));
         if (comma) out.push([el.range[1] + comma[0].length - 1, el.range[1] + comma[0].length]);
