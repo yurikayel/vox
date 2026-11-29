@@ -4,7 +4,7 @@
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), '
-  + 'select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  + 'select:not([disabled]), [tabindex]:not([tabindex="-1"]), summary';
 
 /**
  * O elemento não ocupa lugar na tela (`display: none` nele ou num ancestral) e por isso não recebe foco. Sem layout
@@ -17,6 +17,19 @@ function isNotRendered(el) {
 }
 
 /**
+ * O elemento não recebe Tab por causa de um `<details>`: o conteúdo de um `details` fechado fica de fora (só o seu
+ * `<summary>` é o alvo) e um `<summary>` solto, fora de `details`, não é controle.
+ * @param {HTMLElement} el Elemento candidato.
+ * @returns {boolean}
+ */
+function isOutOfDetails(el) {
+  const isSummary = el.tagName === "SUMMARY";
+  if (isSummary && el.parentNode?.tagName !== "DETAILS") return true;
+  const closed = el.closest?.("details:not([open])");
+  return Boolean(closed) && !(isSummary && el.parentNode === closed);
+}
+
+/**
  * Elementos focáveis visíveis dentro de `root`.
  * @param {ParentNode} root Nó raiz do diálogo ou menu.
  * @returns {HTMLElement[]}
@@ -26,6 +39,7 @@ export function focusableIn(root) {
   return [...root.querySelectorAll(FOCUSABLE)].filter((el) => {
     if (el.hidden || el.closest?.("[hidden]") || el.getAttribute?.("aria-hidden") === "true") return false;
     if (el.hasAttribute?.("disabled")) return false;
+    if (isOutOfDetails(el)) return false;
     return !isNotRendered(el);
   });
 }
