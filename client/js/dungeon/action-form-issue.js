@@ -29,3 +29,20 @@ export function clearActionFormIssue(state, input) {
   }
   form?.querySelector?.(`#${ACTION_ERROR_ID}`)?.remove?.();
 }
+
+/**
+ * Depois de redesenhar a Ficha, traz o erro novo do formulário para a área visível: com o botão "Adicionar ação" perto
+ * do fim da tela o erro (sob o botão) cairia abaixo do limite, ou atrás da faixa de conta. `block: "nearest"` não mexe
+ * em nada se o erro já está à vista, e o foco não muda. Só o erro ainda não mostrado rola; redesenhos seguintes, não.
+ * @param {{querySelector?: Function}} container Raiz da tela, já redesenhada.
+ * @param {{actionFormIssue?: {shown?: boolean}|null}} state Estado da sessão.
+ * @returns {void}
+ */
+export function revealActionFormIssue(container, state) {
+  const issue = state?.actionFormIssue;
+  if (!issue || issue.shown) return;
+  const el = container?.querySelector?.(`#${ACTION_ERROR_ID}`);
+  if (!el) return;
+  issue.shown = true;
+  el.scrollIntoView?.({ block: "nearest" });
+}

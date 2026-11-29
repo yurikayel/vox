@@ -13,7 +13,8 @@ import { renderDungeonView, wireDungeonView } from "../client/js/dungeon/dungeon
 import { dispatchDungeonFormSubmit } from "../client/js/dungeon/dungeon-controller-actions.js";
 import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js";
 import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
-import * as acaoErro from "../client/js/dungeon/action-form-issue.js";
+// Import dinâmico: o módulo não existe na base, e um import estático derrubaria o arquivo inteiro (inconclusivo, não vermelho).
+const acaoErro = await import("../client/js/dungeon/action-form-issue.js").catch(() => ({ clearActionFormIssue() {}, revealActionFormIssue() {} }));
 import { drainMicrotasks } from "./helpers/wait-until.js";
 
 const ERRO_ID = "dungeon-action-error";
@@ -149,4 +150,50 @@ test("i) pelo controlador: enviar vazio mostra o erro sob o formulário, deixa o
   assert.match(formDaAcao(container.innerHTML), new RegExp(`id="${ERRO_ID}"[^>]*>Informe nome e fórmula da ação`));
   assert.doesNotMatch(bannerDeRolagem(container.innerHTML), /dungeon-alert-warn/);
   assert.equal(state.rollError, "");
+});
+
+test("m) pelo controlador: o erro recusado é trazido à vista (block nearest) depois do redesenho, e o foco não é tocado", async () => {
+  const state = novoEstado();
+  const handlers = {};
+  const rolagens = [];
+  const erroEl = { scrollIntoView: (o) => rolagens.push(o), focus: () => assert.fail("o foco não muda") };
+  const container = { dataset: {}, innerHTML: "", addEventListener: (t, fn) => { handlers[t] = fn; }, querySelector: (sel) => (sel === `#${ERRO_ID}` && container.innerHTML.includes(`id="${ERRO_ID}"`) ? erroEl : null), querySelectorAll: () => [] };
+  wireDungeonView(container, { screen: "ficha", state, store: store() });
+  await drainMicrotasks(300);
+  assert.deepEqual(rolagens, [], "sem erro nada rola");
+  await handlers.submit({ target: { ...formulario("", ""), dataset: { dungeon: "add-action-form" } }, preventDefault() {} });
+  assert.deepEqual(rolagens, [{ block: "nearest" }]);
+});
+
+test("j) a mensagem do parser aparece como está: o termo inválido da rolagem e o operador duplicado do dano", async () => {
+  const roll = novoEstado();
+  await enviar(roll, "Arco", "xyz");
+  assert.equal(roll.actionFormIssue?.message, 'Termo de dado inválido: "xyz".');
+  const dano = novoEstado();
+  await enviar(dano, "Arco", "1d20", "1d8+");
+  assert.equal(dano.actionFormIssue?.message, "Operador duplicado ou fórmula incompleta.");
+});
+
+test("k) a mensagem ecoa o que a pessoa digitou, então sai escapada: <b>x</b> vira texto, nunca marcação", async () => {
+  const state = novoEstado();
+  await enviar(state, "Arco", "<b>x</b>");
+  assert.match(state.actionFormIssue?.message ?? "", /<b>x<\/b>/, "o erro guardado traz o texto digitado");
+  const form = formDaAcao(renderDungeonView({ screen: "ficha", state }));
+  assert.doesNotMatch(form, /<b>x<\/b>/, "a marcação digitada não chega ao HTML");
+  assert.match(form, /&lt;b&gt;x&lt;\/b&gt;/, "chega como texto escapado");
+});
+
+test("l) o erro novo é trazido à vista com block nearest uma só vez; sem erro, ou já mostrado, não rola", () => {
+  const chamadas = [];
+  const el = { scrollIntoView: (o) => chamadas.push(o) };
+  const container = { querySelector: (sel) => (sel === `#${ERRO_ID}` ? el : null) };
+  const state = { actionFormIssue: { message: "x", fields: ["label"] } };
+  acaoErro.revealActionFormIssue(container, { actionFormIssue: null });
+  assert.deepEqual(chamadas, [], "sem erro não rola");
+  acaoErro.revealActionFormIssue(container, state);
+  assert.deepEqual(chamadas, [{ block: "nearest" }]);
+  acaoErro.revealActionFormIssue(container, state);
+  assert.equal(chamadas.length, 1, "um redesenho seguinte não rola de novo");
+  acaoErro.revealActionFormIssue({ querySelector: () => null }, { actionFormIssue: { message: "y" } });
+  assert.equal(chamadas.length, 1, "sem o parágrafo na tela não há o que rolar");
 });
