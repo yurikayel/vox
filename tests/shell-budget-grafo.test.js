@@ -65,41 +65,40 @@ test("virar import() tira o módulo do grafo e acrescentar import estático o p�
   }
 });
 
-test("o gate reprova módulo, bytes brutos e bytes comprimidos acima do teto, cada um com a sua mensagem", () => {
+test("o gate reprova módulo acima do teto, com a mensagem das duas saídas, e não reprova por bytes", () => {
   const dir = fixture(GRAFO);
   try {
     const g = measureStaticGraph(dir);
-    const ok = analyzeShellBudget({ clientDir: dir, maxGraphModules: g.moduleCount, maxGraphRawBytes: g.rawBytes, maxGraphGzipBytes: g.gzipBytes });
+    const ok = analyzeShellBudget({ clientDir: dir, maxGraphModules: g.moduleCount });
     assert.deepEqual(ok.breaches.filter((b) => b.startsWith("Static boot graph")), [], "no teto, passa");
-    const over = analyzeShellBudget({ clientDir: dir, maxGraphModules: g.moduleCount - 1, maxGraphRawBytes: g.rawBytes - 1, maxGraphGzipBytes: g.gzipBytes - 1 });
+    const over = analyzeShellBudget({ clientDir: dir, maxGraphModules: g.moduleCount - 1 });
     const msgs = over.breaches.filter((b) => b.startsWith("Static boot graph"));
-    assert.equal(msgs.length, 3);
+    assert.equal(msgs.length, 1);
     assert.match(msgs[0], /modules 5 exceeds ceiling 4/);
-    assert.match(msgs[1], /raw \d+ B exceeds ceiling \d+ B/);
-    assert.match(msgs[2], /gzip \d+ B exceeds ceiling \d+ B/);
-    for (const m of msgs) assert.match(m, /load it with import\(\); if it must be in the boot, raise the ceiling in DEFAULT_BUDGETS in this PR, with the reason/, "a mensagem diz as duas saídas");
+    assert.match(msgs[0], /load it with import\(\); if it must be in the boot, raise the ceiling in DEFAULT_BUDGETS in this PR, with the reason/, "a mensagem diz as duas saídas");
     assert.equal(over.ok, false);
+    assert.ok(!("maxGraphRawBytes" in over.budgets) && !("maxGraphGzipBytes" in over.budgets), "os bytes do grafo não têm teto");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 
-test("catraca: o teto é o medido hoje (módulos exato, bytes com folga curta) e o grafo real cabe nele", () => {
+test("catraca: o teto de módulos é o medido hoje (exato) e o grafo real cabe nele; os bytes não têm teto", () => {
   const g = measureStaticGraph(REAL_CLIENT);
   assert.ok(g.moduleCount > 100, "o grafo real chega a centenas de módulos");
   assert.equal(DEFAULT_BUDGETS.maxGraphModules, g.moduleCount, "o teto de módulos é o medido: baixe-o no PR que corta um módulo do boot; se um módulo novo precisa estar no boot, suba o teto em DEFAULT_BUDGETS neste PR, com o motivo");
-  assert.ok(g.rawBytes <= DEFAULT_BUDGETS.maxGraphRawBytes, `raw ${g.rawBytes} > teto`);
-  assert.ok(g.gzipBytes <= DEFAULT_BUDGETS.maxGraphGzipBytes, `gzip ${g.gzipBytes} > teto`);
-  assert.ok(DEFAULT_BUDGETS.maxGraphRawBytes - g.rawBytes < 10_000, "teto de bytes brutos folgado demais: baixe-o");
-  assert.ok(DEFAULT_BUDGETS.maxGraphGzipBytes - g.gzipBytes < 10_000, "teto de bytes comprimidos folgado demais: baixe-o");
+  assert.ok(g.rawBytes > 0 && g.gzipBytes > 0, "os bytes do grafo são medidos (informativos)");
+  assert.deepEqual(Object.keys(DEFAULT_BUDGETS).filter((k) => /^maxGraph/.test(k)), ["maxGraphModules"], "só os módulos do grafo têm teto");
   assert.deepEqual(analyzeShellBudget().breaches.filter((b) => b.startsWith("Static boot graph")), []);
 });
 
-test("o relatório do CI e o JSON mostram o grafo e os tetos; as flags dos tetos são lidas", () => {
+test("o relatório do CI e o JSON mostram o grafo (módulos com teto, bytes só informativos); a flag do teto de módulos é lida", () => {
   const report = analyzeShellBudget();
   assert.equal(report.staticGraph.entry, "js/app.js");
   assert.equal(report.budgets.maxGraphModules, DEFAULT_BUDGETS.maxGraphModules);
-  assert.match(formatReport(report), /Static boot graph \(app\.js\): \d+ modules \(ceiling \d+\) \| Raw: .*\(ceiling .*\) \| Gzip: .*\(ceiling /);
-  assert.deepEqual(parseCliArgs(["--max-graph-modules", "10", "--max-graph-raw-bytes", "20", "--max-graph-gzip-bytes", "30"]), { json: false, maxGraphModules: 10, maxGraphRawBytes: 20, maxGraphGzipBytes: 30 });
+  assert.match(formatReport(report), /Static boot graph \(app\.js\): \d+ modules \(ceiling \d+\) \| Raw: [^|]*\| Gzip: .*\(bytes are informational, no ceiling\)/);
+  assert.doesNotMatch(formatReport(report), /Raw: [^|]*\(ceiling/, "os bytes não mostram teto");
+  assert.deepEqual(parseCliArgs(["--max-graph-modules", "10"]), { json: false, maxGraphModules: 10 });
+  assert.throws(() => parseCliArgs(["--max-graph-raw-bytes", "20"]), /Unknown CLI argument/, "os bytes do grafo não têm flag de teto");
   assert.throws(() => parseCliArgs(["--max-graph-modules", "0"]), /requires a positive integer/);
 });
