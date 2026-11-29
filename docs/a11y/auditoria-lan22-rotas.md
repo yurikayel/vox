@@ -43,7 +43,7 @@ Passa, falha com o elemento, ou **NOT RUN** (seção 4). "390/1280" diz em qual 
 
 Leitura rápida: **nenhum controle sem nome** e **nenhuma armadilha de Tab** nas 10 rotas; zoom de 200% passa em todas; o reflow a 320 px falha em uma.
 
-"A conferir a olho": botões `btn-primary`, `btn-sm` e o botão "Postar" da barra têm contorno de foco **branco de 3 px** sobre fundo em gradiente. O contraste contra a página (branca) dá 1,06:1 a 1,35:1; contra o próprio botão não é calculável aqui. Numa captura o foco aparece (anel branco sobre o verde do botão), por isso não contei como falha; a decisão de aceitar é de quem olha (candidato a F81 se rejeitado).
+"A conferir a olho": botões `btn-primary`, `btn-sm` e o botão "Postar" da barra têm contorno de foco **branco de 3 px** sobre fundo em gradiente. O contraste contra a página (branca) dá 1,06:1 a 1,35:1; contra o próprio botão não é calculável aqui. Numa captura o foco aparece (anel branco sobre o verde do botão), por isso não contei como falha; a decisão de aceitar é de quem olha (candidato a F85 se rejeitado).
 
 ## 4. NOT RUN (o que esta auditoria não mede)
 
@@ -61,13 +61,13 @@ TalkBack (Android) e VoiceOver (iOS/macOS), nas mesmas 10 rotas: ordem e clareza
 
 ## 6. Falhas reais e os F propostos
 
-Um F por falha, sem correção neste PR. Numeração provisória (a partir de F76, depois do F75); renumere se colidir.
+Um F por falha, sem correção neste PR. Numeração conforme a fila (F76 a F79 já existem).
 
-- **F76 — alvos de toque abaixo de 24 px nos botões de texto discretos:** `btn-post-edit` 44×19 e `btn-post-delete` 51×19 (Ágora), `app-footer-feedback` 96×18 (rodapé, todas as rotas), `vox-toast-undo` 69×21 (toast "Desfazer"). Rotas: Ágora e todas pelo rodapé.
-- **F77 — alvos pequenos na Rede:** `a.participation-link` com 17 px de altura (2 links) e o checkbox `input#net-webrtc` 16×16 (se for o controle nativo sem estilo, vale a exceção do WCAG; conferir).
-- **F78 — foco da dica "Alterações valem já" (`post-local-sync-hint`, 20×20):** o único indicador de foco é uma sombra de 3 px a 20% de opacidade, 1,33:1; sem contorno. Também é alvo de 20×20 (entra no F76 se o botão crescer).
-- **F79 — contraste do texto "0/7 conquistados" no Perfil** (`profile-civic-highlights-meta`): 2,76:1, mínimo 4,5:1.
-- **F80 — reflow a 320 px no Tópico:** a barra `toolbar-secondary` (com `details.toolbar-overflow`) mede 343 px e faz a página rolar de lado; a 390 px e a 640 px passa.
+- **F80 — alvos de toque abaixo de 24 px nos botões de texto discretos:** `btn-post-edit` 44×19 e `btn-post-delete` 51×19 (Ágora), `app-footer-feedback` 96×18 (rodapé, todas as rotas), `vox-toast-undo` 69×21 (toast "Desfazer"). Rotas: Ágora e todas pelo rodapé.
+- **F81 — alvos pequenos na Rede:** `a.participation-link` com 17 px de altura (2 links) e o checkbox `input#net-webrtc` 16×16 (se for o controle nativo sem estilo, vale a exceção do WCAG; conferir).
+- **F82 — foco da dica "Alterações valem já" (`post-local-sync-hint`, 20×20):** o único indicador de foco é uma sombra de 3 px a 20% de opacidade, 1,33:1; sem contorno. Também é alvo de 20×20 (entra no F80 se o botão crescer).
+- **F83 — contraste do texto "0/7 conquistados" no Perfil** (`profile-civic-highlights-meta`): 2,76:1, mínimo 4,5:1.
+- **F84 — reflow a 320 px no Tópico:** a barra `toolbar-secondary` (com `details.toolbar-overflow`) mede 343 px e faz a página rolar de lado; a 390 px e a 640 px passa.
 - **A conferir (sem F ainda):** o contorno branco de foco nos botões com fundo em gradiente (seção 3).
 
 Reprodução de cada um: rodar o script e abrir o JSON (`rotas.<rota>.viewports.<largura>`); o elemento aparece com seletor, tamanho e razão medida.
