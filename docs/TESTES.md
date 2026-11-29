@@ -46,7 +46,7 @@ Stdlib pura. `test_server.py` sobe o handler HTTP em memória e exercita as rota
 
 `npm run test:e2e` abre Chromium real (Playwright para Python: `pip install playwright` e `python -m playwright install chromium`), com o cliente servido localmente e **toda rede de fora bloqueada**. Cobre entrada e recarga com IndexedDB, as rotas principais, os assistentes em etapas e dois navegadores na malha. **Mesa / VTT:** `e2e/test_vox_e2e.py` (fluxo demo campanha→mesa→ficha→mestre) e `e2e/test_mesa_ttrpg_e2e.py` (modo jogador E5, canvas, rolagem por fórmula, acampamento/calendário, mobile). Só mesa: `python -m unittest e2e.test_mesa_ttrpg_e2e -v`. Não roda no CI; a malha de dois navegadores do CI é `scripts/mesh-e2e.mjs`.
 
-`python e2e/auditoria_a11y_rotas.py --out saida.json` (fora do `test:e2e` e do CI) mede a acessibilidade nas 10 rotas principais num Chromium real: nome dos controles na árvore de acessibilidade, ordem de Tab, foco visível, contraste, alvo de 24 px e reflow a 320 px e a 200% de zoom. Resultado e limites em [a11y/auditoria-lan22-rotas.md](./a11y/auditoria-lan22-rotas.md).
+`python e2e/auditoria_a11y_rotas.py --out saida.json` (fora do `test:e2e` e do CI) mede a acessibilidade nas rotas principais (13) num Chromium real: nome dos controles na árvore de acessibilidade, rótulo dos campos, ordem de Tab, foco visível, contraste, alvo de 24 px e reflow a 320 px e a 200% de zoom. Resultado e limites em [a11y/auditoria-lan22-rotas.md](./a11y/auditoria-lan22-rotas.md).
 
 ### 3.1.1 Login no navegador (`scripts/login-e2e.mjs`, LT-08)
 
@@ -131,7 +131,7 @@ Medido em 27/11/2026, na máquina do mantenedor (Windows, Python 3.12 com Playwr
 
 | Arquivo | Cobre | Tempo (mediana de 3) | Estado |
 | --- | --- | --- | --- |
-| `e2e/auditoria_a11y_rotas.py` | auditoria de acessibilidade nas 10 rotas (LAN-22) | NOT RUN: não é teste, mede e escreve um JSON | n/a |
+| `e2e/auditoria_a11y_rotas.py` | auditoria de acessibilidade nas rotas principais (LAN-22) | NOT RUN: não é teste, mede e escreve um JSON | n/a |
 | `e2e/capture_dungeon_ui.py` | captura de telas da Dungeon | NOT RUN: não é teste, só gera imagens | n/a |
 | `e2e/test_diorama_e2e.py` | diorama: o mestre vê e clica tudo, o jogador não clica fora da área revelada, gestos, o estado não carrega nada dentro da névoa (5 testes) | 60,5 s (`python -m unittest e2e.test_diorama_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_fairplay_e2e.py` | selo verificado em três abas, valor errado não verifica, flag desligada não cria ops, mestre aprova e recusa entrada, aba fechada antes do commit (6 testes) | 124,4 s (`python -m unittest e2e.test_fairplay_e2e -v`) | vermelho determinístico (3 de 3, não é flake): `test_01` e `test_02b`; causa no [#698](https://github.com/yurikayel/vox/pull/698) (44f9f721, em develop) |

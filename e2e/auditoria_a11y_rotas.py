@@ -40,6 +40,9 @@ ROTAS = [
     ("rede", "#/settings/network", "Configurar participação na rede"),
     ("status", "#/status", "Saúde do nó"),
     ("voxpedia", "#/voxpedia", "Voxpedia"),
+    ("vote", "#/vote", "Vote"),
+    ("comunidades", "#/communities", "Comunidades"),
+    ("backup", "#/backup", "Backup da Senha Soberana"),
 ]
 
 INTERATIVOS = "a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=link], [role=tab], [role=checkbox], [role=switch], [tabindex]:not([tabindex='-1'])"
@@ -102,12 +105,16 @@ JS_ALVOS = r"""
   });
   const rects = els.map((el) => el.getBoundingClientRect());
   const falhas = [];
+  const cobertos = [];
   els.forEach((el, i) => {
     const r = rects[i];
     if (r.width >= 24 && r.height >= 24) return;
     const cs = getComputedStyle(el);
-    const emTexto = el.tagName === "A" && cs.display === "inline" && el.closest("p, li, span, div") && el.parentElement && el.parentElement.textContent.trim().length > el.textContent.trim().length;
-    if (emTexto) return; // exceção do WCAG: link dentro de frase
+    const pai = el.parentElement;
+    const emFluxo = pai && !/flex|grid/.test(getComputedStyle(pai).display) && pai.textContent.trim().length > el.textContent.trim().length;
+    if ((el.tagName === "A" || el.tagName === "BUTTON") && emFluxo) return; // exceção do WCAG 2.5.8: controle dentro de frase (inline)
+    const topo = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (r.top >= 0 && r.top < innerHeight && topo && topo !== el && !el.contains(topo) && !topo.contains(el)) { cobertos.push(`${el.tagName.toLowerCase()}${typeof el.className === "string" && el.className ? "." + el.className.trim().split(/\s+/)[0] : ""} coberto por ${topo.tagName.toLowerCase()}${typeof topo.className === "string" && topo.className ? "." + topo.className.trim().split(/\s+/)[0] : ""}`); return; }
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     const conflita = rects.some((o, j) => {
       if (j === i) return false;
@@ -116,7 +123,7 @@ JS_ALVOS = r"""
     });
     if (conflita) falhas.push({ el: `${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}${typeof el.className === "string" && el.className ? "." + el.className.trim().split(/\s+/).slice(0, 2).join(".") : ""}`, texto: (el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 30), w: Math.round(r.width), h: Math.round(r.height) });
   });
-  return { total: els.length, falhas };
+  return { total: els.length, falhas, cobertos };
 }
 """
 
@@ -129,11 +136,11 @@ JS_FOCO = r"""
   const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
   const ratio = (a, b) => { const x = lum(a), y = lum(b); return Math.round(((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)) * 100) / 100; };
   const bgOf = (n0) => { const st = []; for (let n = n0; n; n = n.parentElement) { const c = parse(getComputedStyle(n).backgroundColor); if (c && c.a > 0) { st.push(c); if (c.a === 1) break; } } let b = { r: 255, g: 255, b: 255, a: 1 }; for (const c of st.reverse()) b = over(c, b); return b; };
-  const snap = () => { const cs = getComputedStyle(el); return { cs, outline: cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0 ? parse(cs.outlineColor) : null, offset: parseFloat(cs.outlineOffset), sombra: cs.boxShadow && cs.boxShadow !== "none" ? cs.boxShadow : null, borda: parse(cs.borderTopColor), bg: parse(cs.backgroundColor), larguraBorda: parseFloat(cs.borderTopWidth) }; };
+  const snap = () => { const cs = getComputedStyle(el); return { cs, outline: cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0 ? parse(cs.outlineColor) : null, offset: parseFloat(cs.outlineOffset), sombra: cs.boxShadow && cs.boxShadow !== "none" ? cs.boxShadow : null, bordas: ["Top", "Right", "Bottom", "Left"].map((l) => ({ cor: parse(cs["border" + l + "Color"]), largura: parseFloat(cs["border" + l + "Width"]) })), bg: parse(cs.backgroundColor) }; };
   const f = snap();
   const fora = bgOf(el.parentElement || el);
   const dentro = bgOf(el);
-  const foco = { outline: f.outline ? JSON.stringify(f.outline) : null, offset: f.offset, sombra: f.sombra, borda: f.borda, bg: f.bg };
+  const foco = { outline: f.outline ? JSON.stringify(f.outline) : null, offset: f.offset, sombra: f.sombra, bg: f.bg };
   const candidatos = [];
   // contorno com offset >= 0 fica entre o elemento e a página: basta contrastar com um dos dois lados (o outro costuma ser a cor do próprio controle)
   if (f.outline) candidatos.push(["contorno", Math.max(ratio(over(f.outline, dentro), dentro), f.offset < 0 ? 0 : ratio(over(f.outline, fora), fora))]);
@@ -143,9 +150,8 @@ JS_FOCO = r"""
   const rect = { x: r.x, y: r.y, w: r.width, h: r.height };
   el.blur();
   const b = snap();
-  const bCs = { borda: b.borda, bg: b.bg };
   el.focus();
-  if (f.borda && b.borda && f.larguraBorda > 0) candidatos.push(["borda", ratio(over(f.borda, fora), over(b.borda, fora))]);
+  f.bordas.forEach((lado, i) => { if (lado.cor && b.bordas[i].cor && lado.largura > 0) candidatos.push(["borda", ratio(over(lado.cor, fora), over(b.bordas[i].cor, fora))]); });
   if (f.bg && b.bg) candidatos.push(["fundo", ratio(over(f.bg, fora), over(b.bg, fora))]);
   const melhor = candidatos.reduce((m, c) => (c[1] > m[1] ? c : m), ["nenhum", 0]);
   const cs = getComputedStyle(el);
@@ -155,6 +161,17 @@ JS_FOCO = r"""
 
 JS_TABULAVEIS = r"""
 (sel) => [...document.querySelectorAll(sel)].filter((el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && !el.closest("[hidden]") && !el.disabled && el.tabIndex >= 0; }).length
+"""
+
+JS_ROTULOS = r"""
+() => {
+  const campos = [...document.querySelectorAll("input:not([type=hidden]):not([type=button]):not([type=submit]):not([type=checkbox]):not([type=radio]), select, textarea")].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden" && !el.closest("[hidden]"); });
+  const sem = campos.filter((el) => {
+    if (el.getAttribute("aria-label")?.trim() || el.getAttribute("aria-labelledby") || el.closest("label")) return false;
+    return !(el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`));
+  }).map((el) => ({ el: `${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}`, tipo: el.type, placeholder: el.getAttribute("placeholder") || "" }));
+  return { campos: campos.length, semRotuloVisivel: sem };
+}
 """
 
 JS_REFLOW = r"""
@@ -229,6 +246,7 @@ def medir_rota(ctx, page, ro, largura, altura):
         "arvore": arvore_sem_nome(ctx, page),
         "contraste": page.evaluate(JS_CONTRASTE),
         "alvos": page.evaluate(JS_ALVOS, INTERATIVOS),
+        "rotulos": page.evaluate(JS_ROTULOS),
     }
 
 
