@@ -24,7 +24,10 @@ const FORA = new Map([
  * Dívida conhecida: modais reais que ainda não tratam o Esc. A lista só diminui: quando o arquivo passar a tratar o
  * Esc, o teste manda tirá-lo daqui; arquivo novo não entra.
  */
-const PENDENTES = new Map([["explode-ui.js", "folha \"Espalhe esta pauta\": fecha por toque fora e pelo botão, sem Esc ainda (correção própria, fora desta guarda)"]]);
+const PENDENTES = new Map();
+
+/** Modais cujo Esc é tratado por outro arquivo (o ouvinte do documento): modal -> arquivo que o trata. */
+const ESC_EM_OUTRO = new Map([["explode-ui.js", "explode-events.js"]]);
 
 /** Abridores cujo modal tem o HTML em outro arquivo (o do Pix está em oauth-modals.js, da entrada congelada). */
 const ABRIDORES = new Set(["app/zap-modal.js"]);
@@ -88,7 +91,9 @@ function tratouEsc(source) {
  * @returns {string[]}
  */
 function semEsc(arquivos) {
-  return arquivos.filter(([rel, src]) => !FORA.has(rel) && !PENDENTES.has(rel) && (ABRIDORES.has(rel) || montaModal(src)) && !tratouEsc(src)).map(([rel]) => rel);
+  const fonte = new Map(arquivos);
+  const trata = (rel, src) => tratouEsc(src) || (ESC_EM_OUTRO.has(rel) && fonte.has(ESC_EM_OUTRO.get(rel)) && tratouEsc(fonte.get(ESC_EM_OUTRO.get(rel))));
+  return arquivos.filter(([rel, src]) => !FORA.has(rel) && !PENDENTES.has(rel) && (ABRIDORES.has(rel) || montaModal(src)) && !trata(rel, src)).map(([rel]) => rel);
 }
 
 test("todo modal do cliente trata o Esc de fato (PM-111)", () => {
@@ -109,6 +114,19 @@ test("a dívida conhecida só diminui: cada pendente existe, monta modal e ainda
     const src = fs.readFileSync(path.join(JS_ROOT, rel), "utf8");
     assert.ok(montaModal(src), `${rel} já não monta modal: tire da lista`);
     assert.ok(!tratouEsc(src), `${rel} já trata o Esc: tire da lista de pendentes (${motivo})`);
+  }
+});
+
+test("o Esc de um modal tratado por outro arquivo vale só enquanto esse arquivo o trata", () => {
+  for (const [rel, outro] of ESC_EM_OUTRO) {
+    const src = fs.readFileSync(path.join(JS_ROOT, rel), "utf8");
+    const fonteOutro = fs.readFileSync(path.join(JS_ROOT, outro), "utf8");
+    assert.ok(montaModal(src) && !tratouEsc(src), `${rel} trata o Esc sozinho: tire de ESC_EM_OUTRO`);
+    assert.deepEqual(semEsc([[rel, src], [outro, fonteOutro]]), []);
+    const semOuvinte = fonteOutro.replace(/"Escape"/g, '"Enter"');
+    assert.notEqual(semOuvinte, fonteOutro, `${outro} tinha o Escape para tirar`);
+    assert.deepEqual(semEsc([[rel, src], [outro, semOuvinte]]), [rel], "sem o ouvinte do outro arquivo o modal reprova");
+    assert.deepEqual(semEsc([[rel, src]]), [rel], "sem o outro arquivo na varredura o modal reprova");
   }
 });
 
