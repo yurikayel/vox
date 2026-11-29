@@ -2087,7 +2087,7 @@ label:has(+ input.sr-only[type="file"]:focus-visible) {
 }
 
 /* O checkbox mede 1rem; o alvo equivalente é o rótulo que o envolve, com 24 px no mínimo e o clique ligado ao campo. */
-.check-target {
+.form-group .check-target {
   display: inline-flex;
   align-items: center;
   gap: 0.6rem;

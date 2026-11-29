@@ -24,10 +24,11 @@ test("os links de participação têm altura mínima de 24 px, com a margem nega
   assert.match(corpo, /display\s*:\s*inline-flex/, "inline-flex: o min-height vale para um link em linha");
   assert.ok(pxMinimo(corpo, "min-height") >= 24, `min-height ${pxMinimo(corpo, "min-height")}px < 24px`);
   assert.match(corpo, /margin-block\s*:\s*-\d/, "a margem negativa mantém o desenho");
+  assert.ok(Math.abs(Number(corpo.match(/margin-block\s*:\s*(-[0-9.]+)px/)?.[1] ?? -99)) <= 6, "a margem negativa é pequena: só devolve o espaço do mínimo de altura");
 });
 
 test("o rótulo que envolve o checkbox de conexão direta tem 24 px no mínimo", () => {
-  const corpo = regra(".check-target");
+  const corpo = regra(".form-group .check-target"); // `.form-group label` (0,1,1) vence `.check-target` (0,1,0): o seletor precisa de 0,2,0
   assert.ok(pxMinimo(corpo, "min-height") >= 24, `min-height ${pxMinimo(corpo, "min-height")}px < 24px`);
   assert.ok(pxMinimo(corpo, "min-width") >= 24, `min-width ${pxMinimo(corpo, "min-width")}px < 24px`);
 });

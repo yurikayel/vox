@@ -1,6 +1,6 @@
 """E2E Playwright — alvos de toque de pelo menos 24 px na tela da Rede (WCAG 2.5.8, F81).
 
-Mede em 390x844 e 1280x800, com conta nova: os links "participation-link" (altura) e o rótulo que envolve o checkbox de
+Mede em 320x640, 390x844 e 1280x800, com conta nova: os links "participation-link" (altura) e o rótulo que envolve o checkbox de
 conexão direta (24 px de lado, e o clique nele liga e desliga o campo). Os links moram num <details> fechado, que o teste abre. Servidor estático local, sem tráfego externo.
 Execução: `python -m unittest e2e.test_rede_alvos_e2e`.
 """
@@ -24,7 +24,7 @@ _MEDE = """() => ({
     const r = caixa && caixa.closest("label");
     if (!r || !r.checkVisibility()) return null;
     const b = r.getBoundingClientRect();
-    return {w: Math.round(b.width * 10) / 10, h: Math.round(b.height * 10) / 10};
+    return {w: Math.round(b.width * 10) / 10, h: Math.round(b.height * 10) / 10, alinha: getComputedStyle(r).alignItems, margemBaixo: getComputedStyle(r).marginBottom};
   })(),
 })"""
 
@@ -60,10 +60,15 @@ class RedeAlvosE2ETests(PlaywrightE2EHarness):
         self.assertIsNotNone(medidas["rotulo"], f"{onde}: o rótulo do checkbox aparece ({medidas})")
         self.assertGreaterEqual(medidas["rotulo"]["h"], 24, f"{onde}: o rótulo do checkbox tem 24 px de altura ({medidas['rotulo']})")
         self.assertGreaterEqual(medidas["rotulo"]["w"], 24, f"{onde}: o rótulo do checkbox tem 24 px de largura ({medidas['rotulo']})")
+        self.assertEqual(medidas["rotulo"]["alinha"], "center", f"{onde}: o `.form-group label` não pode vencer o `.check-target` ({medidas['rotulo']})")
+        self.assertEqual(medidas["rotulo"]["margemBaixo"], "0px", f"{onde}: o rótulo não ganha a margem de baixo do `.form-group label`")
         self.assertTrue(medidas["alternou"], f"{onde}: clicar no rótulo liga e desliga o checkbox")
 
     def test_01_celular_390(self):
         self._confere(self._medir(390, 844), "390 px")
 
-    def test_02_desktop_1280(self):
+    def test_02_celular_320(self):
+        self._confere(self._medir(320, 640), "320 px")
+
+    def test_03_desktop_1280(self):
         self._confere(self._medir(1280, 800), "1280 px")
