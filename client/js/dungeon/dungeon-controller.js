@@ -10,7 +10,9 @@ import {
   dispatchDungeonFormSubmit,
   SUBMIT_FORMS,
 } from "./dungeon-controller-actions.js";
+import { clearItemFormError } from "./item-form-actions.js";
 import {
+  NEIGHBOR_FOCUS_RULES,
   captureUiViewState,
   restoreUiViewState,
   showDice3dAfterRedraw,
@@ -279,9 +281,10 @@ function handleDungeonClick(container, viewOpts, ev) {
   if (!handler) return undefined;
   const state = viewOpts.state || getDungeonSession();
   const optsWithSync = { ...viewOpts, onSyncUpdate: () => redrawContainer(container, viewOpts) };
+  const focusSelector = FOCUS_AFTER_ACTION[action] ?? NEIGHBOR_FOCUS_RULES[action]?.(target, container);
   const result = handler(state, target, container, optsWithSync);
   redrawContainer(container, viewOpts);
-  return settleAndRedraw(result, container, viewOpts, { showDice3d: DICE3D_CLICK_ACTIONS.has(action), focusSelector: FOCUS_AFTER_ACTION[action] });
+  return settleAndRedraw(result, container, viewOpts, { showDice3d: DICE3D_CLICK_ACTIONS.has(action), focusSelector });
 }
 
 /**
@@ -387,8 +390,9 @@ export function wireDungeonView(container, opts = {}) {
   container.addEventListener("click", (ev) => handleDungeonClick(container, viewOpts, ev));
   container.addEventListener("input", (ev) => {
     const target = ev.target;
-    if (target?.dataset?.dungeon !== "slider-fav") return;
     const state = viewOpts.state || getDungeonSession();
+    if (target?.name === "itemLabel") clearItemFormError(state, target);
+    if (target?.dataset?.dungeon !== "slider-fav") return;
     updateFavoriteSlider(state, target.value);
     refreshFavoriteSlider(container, state);
   });

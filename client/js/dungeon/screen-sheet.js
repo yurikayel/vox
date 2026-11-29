@@ -144,7 +144,7 @@ export function renderAbilitiesPanel(state) {
   return `
     <section class="dungeon-panel" aria-label="Ataques e habilidades da ficha">
       <span class="dungeon-eyebrow">Ficha clicável · Dados justos</span>
-      <h2>Ataques e Habilidades</h2>
+      <h2 tabindex="-1" data-focus-heading="acoes">Ataques e Habilidades</h2>
       <div class="dungeon-brain-grid">${cards || "<p class=\"dungeon-muted\">Nenhuma ação clicável cadastrada nesta ficha.</p>"}</div>
       ${renderAddActionForm()}
     </section>`;
