@@ -7,11 +7,13 @@ import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
+  DEFAULT_BUDGETS,
   analyzeShellBudget,
   classifyAssetCategory,
   estimateSlow3gTransfer,
   extractCriticalBootPaths,
   extractShellAssets,
+  formatReport,
 } from "../scripts/shell-budget-check.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -158,4 +160,54 @@ test("LAN-23 CLI --json outputs valid JSON and exits 1 on budget breach", () => 
   const failParsed = JSON.parse(failRun.stdout);
   assert.equal(failParsed.ok, false);
   assert.ok(failParsed.breaches.length > 0);
+});
+
+function deterministicIncompressibleBytes(byteLength) {
+  const words = new Uint32Array(Math.ceil(byteLength / 4));
+  let state = 0x12345678;
+  for (let i = 0; i < words.length; i += 1) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    words[i] = state;
+  }
+  return Buffer.from(words.buffer, 0, byteLength);
+}
+
+test("PM-02 DEFAULT_BUDGETS deixa o precache sem teto de bytes (só boot crítico bloqueia)", () => {
+  assert.equal(DEFAULT_BUDGETS.maxRawBytes, null);
+  assert.equal(DEFAULT_BUDGETS.maxGzipBytes, null);
+  assert.equal(DEFAULT_BUDGETS.maxBootMs, 3_000);
+});
+
+test("PM-02 precache acima de 3 MiB bruto e 1 MiB gzip passa no gate padrão sem teto", () => {
+  const dir = createSyntheticClient(
+    {
+      "js/app.js": "console.log('ok');\n",
+      "assets/heavy.bin": deterministicIncompressibleBytes(3_000_000),
+    },
+    ["./index.html", "./js/app.js", "./assets/heavy.bin"],
+    '<!doctype html><html><head></head><body><script type="module" src="js/app.js"></script></body></html>',
+  );
+  try {
+    const report = analyzeShellBudget({ clientDir: dir });
+    assert.equal(report.ok, true, `Precache não pode reprovar por bytes: ${report.breaches.join("; ")}`);
+    assert.deepEqual(report.breaches, []);
+    assert.ok(report.totals.rawBytes >= 3_000_000);
+    assert.ok(report.totals.gzipBytes > 1_000_000);
+    const text = formatReport(report);
+    assert.match(text, /Raw: .+\(no cap\)/);
+    assert.match(text, /Gzip: .+\(no cap\)/);
+    assert.doesNotMatch(text, /\b(NaN|undefined)\b/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("PM-02 CI e package.json não impõem flags de teto de bytes ao precache", () => {
+  const ci = fs.readFileSync(path.join(ROOT, ".github", "workflows", "ci.yml"), "utf8");
+  const pkg = fs.readFileSync(path.join(ROOT, "package.json"), "utf8");
+  for (const [label, content] of [["ci.yml", ci], ["package.json", pkg]]) {
+    assert.match(content, /scripts\/shell-budget-check\.mjs/, `${label} deve manter o gate de boot crítico`);
+    assert.doesNotMatch(content, /--max-raw-bytes\b/, `${label} não pode impor teto bruto ao precache`);
+    assert.doesNotMatch(content, /--max-gzip-bytes\b/, `${label} não pode impor teto gzip ao precache`);
+  }
 });
