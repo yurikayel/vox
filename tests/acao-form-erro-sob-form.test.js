@@ -16,6 +16,8 @@ import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt
 // Import dinâmico: o módulo não existe na base, e um import estático derrubaria o arquivo inteiro (inconclusivo, não vermelho).
 const acaoErro = await import("../client/js/dungeon/action-form-issue.js").catch(() => ({ clearActionFormIssue() {}, revealActionFormIssue() {} }));
 import { drainMicrotasks } from "./helpers/wait-until.js";
+import { readFileSync } from "node:fs";
+import { ruleBody } from "./helpers/css-contrato.js";
 
 const ERRO_ID = "dungeon-action-error";
 const novoEstado = () => createDungeonSessionState({ viewerRole: "gm", campaignId: "", syncPeer: null });
@@ -196,4 +198,12 @@ test("l) o erro novo é trazido à vista com block nearest uma só vez; sem erro
   assert.equal(chamadas.length, 1, "um redesenho seguinte não rola de novo");
   acaoErro.revealActionFormIssue({ querySelector: () => null }, { actionFormIssue: { message: "y" } });
   assert.equal(chamadas.length, 1, "sem o parágrafo na tela não há o que rolar");
+});
+
+test("n) CSS: o erro tem margem de rolagem embaixo maior que a barra de baixo do celular (57 px), para não ficar atrás dela", () => {
+  const corpo = ruleBody(readFileSync(new URL("../client/css/sv-ficha.css", import.meta.url), "utf8"), "#dungeon-action-error");
+  const margem = /scroll-margin-bottom:\s*([\d.]+)(rem|px)/.exec(corpo);
+  assert.ok(margem, `sem scroll-margin-bottom na regra do erro: "${corpo}"`);
+  const px = Number(margem[1]) * (margem[2] === "rem" ? 16 : 1);
+  assert.ok(px >= 57, `a margem (${px} px) não cobre a barra de baixo (56 px + borda)`);
 });
