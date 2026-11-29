@@ -8,7 +8,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [2026-11-29] — SW `v7.175-a11y-foco-guardiao` (corte `develop → main`)
 
-*Acessibilidade (foco, teclado, leitor de tela, alvos de toque e reflow), Mesa e Ficha, correção de privacidade no rascunho das conversas (DM), telas de rede sob demanda e as duas primeiras fatias do Guardião na Tomada (ainda sem tela).*
+*Acessibilidade (foco, teclado, leitor de tela e reflow), Mesa e Ficha, correção de privacidade no rascunho das conversas (DM), telas de rede sob demanda e as duas primeiras fatias do Guardião na Tomada (ainda sem tela).*
 
 - Dieta do shell, 6º corte lazy (`PM-01`, [#690](https://github.com/yurikayel/vox/pull/690)): as telas de rede (`#/settings/network` e vizinhas) são carregadas sob demanda.
 - Guardião na Tomada (`REV-15`, F1 e F2, [#819](https://github.com/yurikayel/vox/pull/819) e [#821](https://github.com/yurikayel/vox/pull/821)): controlador do bloqueio de tela (Wake Lock) e a decisão de quando o aparelho pode repassar (Wi-Fi e tomada confirmados quando o navegador não diz, teto de 500 MB). Os módulos ainda não têm tela e ficam fora do precache; a spec registra as decisões do mantenedor de 29/11.
