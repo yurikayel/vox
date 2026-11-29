@@ -60,3 +60,9 @@
     padding-inline: var(--space-md);
   }
 }
+
+/* Mochila: a linha de novo item quebra em duas quando falta largura, e o nome tem uma largura de partida (sem ela o campo do nome fica com 29 px ao lado de quantidade, peso e CA). Abaixo de 1024 px a linha já é uma coluna. */
+@media (min-width: 1024px) {
+  [data-dungeon="add-item-form"] .dungeon-input-row { flex-wrap: wrap; }
+  [data-dungeon="add-item-form"] #dungeon-item-label { flex: 1 1 14rem; }
+}

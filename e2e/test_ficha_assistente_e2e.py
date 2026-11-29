@@ -59,3 +59,33 @@ class FichaAssistentePlaywrightE2ETests(PlaywrightE2EHarness):
             self.assertEqual(errors, [])
         finally:
             _close_ctx(ctx)
+
+    def _largura_do_nome_do_item(self, largura):
+        ctx, page, errors, _ = _new_isolated_page(self.browser, self.base_url, viewport={"width": largura, "height": 900})
+        try:
+            page.goto(f"{self.base_url}/#/", wait_until="domcontentloaded")
+            _complete_onboarding(page, "Largura Item", errors)
+            _goto_ficha(page, self.base_url)
+            page.locator("label[for='sheet-tab-items']").click()
+            page.locator("#dungeon-item-label").wait_for(state="visible")
+            medidas = page.evaluate(
+                "() => { const f = document.getElementById('dungeon-item-label').getBoundingClientRect(); const r = document.querySelector(\"[data-dungeon='add-item-form'] .dungeon-input-row\").getBoundingClientRect(); return {campo: f.width, altura: f.height, linha: r.width, armadura: (document.getElementById('dungeon-item-armor-kind') || {getBoundingClientRect: () => ({width: null})}).getBoundingClientRect().width, estoura: r.scrollWidth > r.clientWidth + 1, pagina: document.documentElement.scrollWidth > innerWidth, rem: parseFloat(getComputedStyle(document.documentElement).fontSize)}; }"
+            )
+            self.assertEqual(errors, [])
+            return medidas
+        finally:
+            _close_ctx(ctx)
+
+    def test_22_nome_do_item_tem_largura_minima_em_1280_e_1024(self):
+        for largura in (1280, 1024):
+            medidas = self._largura_do_nome_do_item(largura)
+            self.assertGreaterEqual(medidas["campo"], 14 * medidas["rem"], f"a {largura} px o campo do nome do item tem 14 rem no mínimo ({medidas})")
+            self.assertIsNotNone(medidas["armadura"], "a ficha de teste tem o seletor de armadura")
+            self.assertGreaterEqual(medidas["armadura"], 9 * medidas["rem"], f"a {largura} px o seletor de armadura também não encolhe ({medidas})")
+            self.assertFalse(medidas["estoura"], f"a {largura} px a linha do novo item não passa da própria largura ({medidas})")
+            self.assertFalse(medidas["pagina"], f"a {largura} px a página não ganha rolagem lateral ({medidas})")
+
+    def test_23_nome_do_item_ocupa_a_linha_toda_em_390(self):
+        medidas = self._largura_do_nome_do_item(390)
+        self.assertGreaterEqual(medidas["campo"], medidas["linha"] - 1, f"no celular a linha é uma coluna e o campo a preenche ({medidas})")
+        self.assertLessEqual(medidas["altura"], 60, f"e o campo não vira uma coluna alta ({medidas})")
