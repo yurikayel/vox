@@ -287,9 +287,6 @@ function ensureExplodeSheet(post) {
         closeExplodeSheet();
       }
     });
-    root.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") closeExplodeSheet();
-    });
     document.body.appendChild(root);
   }
   root.innerHTML = buildExplodeSheetHtml(post);
@@ -305,9 +302,12 @@ let sheetOpener = null;
 export function openExplodeSheet(post) {
   if (!post?.id) return;
   setActiveExplodePost(post);
-  const sheet = ensureExplodeSheet(post);
+  // lê antes de montar a folha: reescrever o innerHTML tira o foco do que estava focado dentro dela
+  const wasOpen = Boolean(document.getElementById(EXPLODE_SHEET_ID)?.classList.contains("is-open"));
   const active = document.activeElement;
-  if (!sheet.contains?.(active)) sheetOpener = active ?? null;
+  const sheet = ensureExplodeSheet(post);
+  // a 2ª abertura (outro ouvinte do mesmo clique) não pode trocar o gatilho pelo body
+  if (!wasOpen && active && active !== document.body) sheetOpener = active;
   sheet.hidden = false;
   sheet.classList.add("is-open");
   sheet.setAttribute("aria-hidden", "false");
