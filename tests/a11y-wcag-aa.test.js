@@ -239,6 +239,34 @@ function findUnsafelySuppressedFocusVisible(css) {
   return bad;
 }
 
+/**
+ * Regras `:focus-visible` que tiram o contorno e deixam só uma sombra cuja cor (token ou hexadecimal) tem menos de 3:1
+ * contra a superfície, em algum tema: o foco existe no CSS mas a pessoa não o vê (SC 1.4.11).
+ * @param {string} css Folha de estilo.
+ * @param {Record<string, Map<string, string>>} temas Mapas de tokens por tema.
+ * @returns {string[]} Seletores reprovados, com o tema e a razão.
+ */
+function findWeakFocusShadows(css, temas) {
+  const bySelector = new Map();
+  for (const blk of collectRuleBlocks(css)) {
+    if (blk.selector.includes(":focus-visible")) bySelector.set(blk.selector, `${bySelector.get(blk.selector) || ""};${blk.body}`);
+  }
+  const bad = [];
+  for (const [sel, body] of bySelector) {
+    const shadow = body.match(/\bbox-shadow\s*:\s*([^;]+)/i)?.[1];
+    const semContorno = /\boutline\s*:\s*(?:none|0)\b/i.test(body) && !/\boutline\s*:\s*(?!none\b|0\b)[^;]+/i.test(body.replace(/\boutline\s*:\s*(?:none|0)\b[^;]*/gi, ""));
+    if (!shadow || !semContorno) continue;
+    const cores = [...shadow.matchAll(/var\(\s*(--[a-z0-9-]+)[^)]*\)|#[0-9a-f]{3,6}\b/gi)].map((m) => m[1] || m[0]);
+    if (cores.length === 0) continue;
+    for (const [tema, tokens] of Object.entries(temas)) {
+      const fundo = resolveColor(tokens, "--surface");
+      const razoes = cores.map((c) => resolveColor(tokens, c)).filter(Boolean).map((hex) => contrastRatio(hex, fundo));
+      if (razoes.length > 0 && Math.max(...razoes) < 3) bad.push(`${sel} (${tema}: ${Math.max(...razoes).toFixed(2)}:1 < 3:1)`);
+    }
+  }
+  return bad;
+}
+
 function extractMediaBlockBody(css, needle) {
   return collectRuleBlocks(stripCssComments(css))
     .filter((b) => b.selector.startsWith("@media") && b.selector.includes(needle))
@@ -296,6 +324,20 @@ describe("WCAG 2.2 AA — Foco de Teclado (:focus-visible)", () => {
   it("nenhuma regra :focus-visible em style.css ou agora.css suprime foco sem substituto visível", () => {
     assert.deepEqual(findUnsafelySuppressedFocusVisible(STYLE_CSS), []);
     assert.deepEqual(findUnsafelySuppressedFocusVisible(AGORA_CSS), []);
+  });
+
+  it("foco só com sombra (sem contorno) tem a sombra com contraste >= 3:1 contra a superfície, nos dois temas", () => {
+    const t = buildThemeMaps();
+    const temas = { "agora claro": t.agoraLight, "agora escuro": t.agoraDark };
+    assert.deepEqual(findWeakFocusShadows(STYLE_CSS, temas), []);
+    assert.deepEqual(findWeakFocusShadows(AGORA_CSS, temas), []);
+  });
+
+  it("a dica 'Alterações valem já' mostra o foco com contorno, não só com a sombra de 1 px", () => {
+    assert.match(STYLE_CSS, /\.post-local-sync-hint:focus-visible\s*\{[^}]*outline:\s*2px\s+solid\s+var\(--accent\)/);
+    const comum = STYLE_CSS.match(/\.post-local-sync-hint:hover,\s*\.post-local-sync-hint:focus-visible\s*\{[^}]*\}/)?.[0] ?? "";
+    assert.ok(comum.length > 0, "a regra de hover e foco da dica existe");
+    assert.doesNotMatch(comum, /outline\s*:\s*none/);
   });
 
   it("compose-textarea-seamless não bloqueia outline de foco com !important", () => {
@@ -370,6 +412,22 @@ describe("WCAG 2.2 AA — Contraste de Cores (SC 1.4.3 & 1.4.11)", () => {
   it("Sovereign Agora Light atende >= 4.5:1 para texto normal e >= 3.0:1 para foco/UI", () => {
     assertContrastPairs(themes.agoraLight, AGORA_LIGHT_TEXT_PAIRS, 4.5, "Sovereign Agora Light");
     assertContrastPairs(themes.agoraLight, AGORA_UI_PAIRS, 3.0, "Sovereign Agora Light UI");
+  });
+
+  it("texto terciário (var(--text-tertiary, reserva)) passa de 4,5:1 nos dois temas, contando a reserva quando o tema não define o token", () => {
+    const themes = buildThemeMaps();
+    const usos = [...(STYLE_CSS + AGORA_CSS).matchAll(/color\s*:\s*var\(\s*--text-tertiary\s*,\s*((?:[^()]|\([^()]*\))+)\)/g)].map((m) => m[1].trim());
+    assert.ok(usos.length > 0, "há texto terciário com cor de reserva");
+    for (const [tema, tokens] of [["Agora claro", themes.agoraLight], ["Agora escuro", themes.agoraDark]]) {
+      for (const reserva of usos) {
+        const efetiva = resolveColor(tokens, "--text-tertiary") ?? resolveColor(new Map([...tokens, ["--reserva", reserva]]), "--reserva");
+        assert.ok(efetiva, `${tema}: a reserva ${reserva} não resolveu para hex`);
+        for (const fundo of ["--surface", "--bg", "--surface-soft"]) {
+          const ratio = contrastRatio(efetiva, resolveColor(tokens, fundo));
+          assert.ok(ratio >= 4.5, `${tema}: texto terciário (${efetiva}, reserva ${reserva}) sobre ${fundo} = ${ratio.toFixed(2)}:1 (< 4.5:1)`);
+        }
+      }
+    }
   });
 
   it("Base legada (style.css claro e escuro) atende >= 4.5:1 para texto semântico", () => {
