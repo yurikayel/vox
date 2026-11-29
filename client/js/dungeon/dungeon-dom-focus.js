@@ -169,9 +169,9 @@ export function neighborFocusSelector(container, el, headingSel) {
 }
 
 /** Título da lista de ações da Ficha (`tabindex="-1"`): para onde vai o foco quando a última ação some. */
-export const ACTIONS_HEADING_SELECTOR = '[data-focus-heading="acoes"]';
+export const ACTIONS_HEADING_SELECTOR = '[data-actions-focus]';
 /** Título da Mochila da Ficha (`tabindex="-1"`): para onde vai o foco quando o último item some. */
-export const BACKPACK_HEADING_SELECTOR = '[data-focus-heading="mochila"]';
+export const BACKPACK_HEADING_SELECTOR = '[data-backpack-focus]';
 
 /**
  * Ações cujo foco depende do que há ao redor do botão: `(botão, contêiner) => seletor`, calculado antes da ação, quando o

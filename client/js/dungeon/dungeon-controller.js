@@ -301,7 +301,7 @@ function handleDungeonClick(container, viewOpts, ev) {
   if (!handler) return undefined;
   const state = viewOpts.state || getDungeonSession();
   const optsWithSync = { ...viewOpts, onSyncUpdate: () => redrawContainer(container, viewOpts) };
-  const focusSelector = FOCUS_AFTER_ACTION[action] ?? NEIGHBOR_FOCUS_RULES[action]?.(target, container);
+  const focusSelector = NEIGHBOR_FOCUS_RULES[action]?.(target, container) ?? FOCUS_AFTER_ACTION[action];
   const result = handler(state, target, container, optsWithSync);
   // Síncrona: redesenha na hora. Promessa: o desenho do próximo quadro (cancelado se ela assentar antes) e o de `settleAndRedraw`.
   let cancelFrame;

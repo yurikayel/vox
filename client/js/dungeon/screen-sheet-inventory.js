@@ -122,7 +122,7 @@ export function renderInventoryPanel(state) {
   return `
     <section class="dungeon-panel" aria-label="Inventário da ficha">
       <div class="dungeon-section-head">
-        <div><span class="dungeon-eyebrow">Inventário compartilhado</span><h2 tabindex="-1" data-focus-heading="mochila">Mochila (${escapeHtml(load.text)})</h2></div>
+        <div><span class="dungeon-eyebrow">Inventário compartilhado</span><h2 tabindex="-1" data-backpack-focus>Mochila (${escapeHtml(load.text)})</h2></div>
       </div>
       ${renderLoadIndicator(load)}
       ${renderAddItemForm(state.sheet, state.itemFormError)}

@@ -3,11 +3,11 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { rodaNode, jsonDoFilho } from "./helpers/processo-filho.mjs";
 import {
   DEFAULT_QUOTA_POLICY,
   formatQuotaReportMarkdown,
@@ -128,12 +128,9 @@ test("REV-11/PM-74: roundtrip CLI com --input, --max-bytes, --video-max-bytes, -
   ];
   try {
     fs.writeFileSync(inputPath, JSON.stringify(payload), "utf8");
-    const stdout = execFileSync(
-      process.execPath,
-      [SCRIPT_PATH, "--input", inputPath, "--max-bytes", "800", "--video-max-bytes", "500", "--now", String(BASE_MS + 5000), "--json"],
-      { encoding: "utf8" },
-    );
-    const parsed = JSON.parse(stdout);
+    const run = rodaNode([SCRIPT_PATH, "--input", inputPath, "--max-bytes", "800", "--video-max-bytes", "500", "--now", String(BASE_MS + 5000), "--json"]);
+    assert.equal(run.status, 0, run.stderr);
+    const parsed = jsonDoFilho(run, "replication-quota-sim --json");
     assert.equal(parsed.ok, true);
     assert.deepEqual(parsed.kept.map((i) => i.id), ["own", "vid1"]);
     assert.deepEqual(parsed.evicted.map((i) => i.id), ["vid2"]);

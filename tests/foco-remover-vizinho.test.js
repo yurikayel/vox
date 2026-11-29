@@ -1,7 +1,8 @@
 /**
  * @file Remover uma ação (×) ou um item da mochila (Remover) na Ficha não perde o foco (WCAG 2.4.3): ele vai ao botão do
  * vizinho seguinte, ao do anterior se o removido era o último, ou ao título da seção quando a lista esvazia. O que foi
- * removido é dito na área de aviso que a Ficha já tem (`role="status"`), sem região viva nova.
+ * removido fica no aviso da Ficha (`<p class="dungeon-inline-status">`, sem `role`) e é anunciado pela região viva fixa
+ * dos avisos da Mesa (`state.noticePending`), sem região viva nova dentro da tela.
  */
 import "./setup.js";
 import test from "node:test";
@@ -102,9 +103,9 @@ test("remover a única ação leva o foco ao título da lista, que aceita foco",
   const { tela, depois, foco } = await remover(await fichaCom({ acoes: ["Arco"] }), "remove-action", 0);
   assert.deepEqual(depois, []);
   assert.equal(foco?.tag, "h2");
-  assert.equal(foco?.attrs["data-focus-heading"], "acoes");
+  assert.ok("data-actions-focus" in foco.attrs, "o título é o alvo do foco das ações");
   assert.equal(foco?.attrs.tabindex, "-1", "o título recebe foco por programa");
-  assert.match(tela.innerHTML, /<h2 [^>]*data-focus-heading="acoes"[^>]*>Ataques e Habilidades<\/h2>/);
+  assert.match(tela.innerHTML, /<h2 [^>]*data-actions-focus[^>]*>Ataques e Habilidades<\/h2>/);
 });
 
 test("remover item do meio leva o foco ao Remover do seguinte; o último, ao do anterior", async () => {
@@ -120,7 +121,7 @@ test("remover o único item leva o foco ao título da Mochila", async () => {
   const { depois, foco } = await remover(await fichaCom({ itens: ["Corda"] }), "inv-remove", 0);
   assert.deepEqual(depois, []);
   assert.equal(foco?.tag, "h2");
-  assert.equal(foco?.attrs["data-focus-heading"], "mochila");
+  assert.ok("data-backpack-focus" in foco.attrs, "o título é o alvo do foco da mochila");
   assert.equal(foco?.attrs.tabindex, "-1");
 });
 
@@ -145,6 +146,8 @@ test("a tela não ganha região viva nova: o aviso desenhado não é região viv
   const { tela } = await remover(state, "remove-action", 0);
   assert.equal((tela.innerHTML.match(/role="status"/g) || []).length, antes + 0, "o aviso desenhado não soma região viva");
   assert.equal((tela.innerHTML.match(/aria-live/g) || []).length, (criarTela(state).innerHTML.match(/aria-live/g) || []).length, "nem aria-live novo");
+  assert.match(state.noticePending, /Ação &quot;|Ação "/, "o aviso espera na região viva fixa dos avisos da Mesa, que o anuncia");
+  assert.match(state.campaignNotice, /removida\./, "e segue visível no <p> da Ficha");
 });
 
 test("as ações de seletor fixo seguem valendo: abrir o assistente leva o foco ao título dele", async () => {
