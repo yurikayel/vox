@@ -287,11 +287,17 @@ function ensureExplodeSheet(post) {
         closeExplodeSheet();
       }
     });
+    root.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeExplodeSheet();
+    });
     document.body.appendChild(root);
   }
   root.innerHTML = buildExplodeSheetHtml(post);
   return root;
 }
+
+/** Quem tinha o foco ao abrir a folha, para devolvê-lo ao fechar. @type {HTMLElement|null} */
+let sheetOpener = null;
 
 /** Abre a folha modal de disparo para uma pauta.
  * @param {object} [post] Post a ser disparado.
@@ -300,6 +306,8 @@ export function openExplodeSheet(post) {
   if (!post?.id) return;
   setActiveExplodePost(post);
   const sheet = ensureExplodeSheet(post);
+  const active = document.activeElement;
+  if (!sheet.contains?.(active)) sheetOpener = active ?? null;
   sheet.hidden = false;
   sheet.classList.add("is-open");
   sheet.setAttribute("aria-hidden", "false");
@@ -317,4 +325,6 @@ export function closeExplodeSheet() {
   sheet.setAttribute("aria-hidden", "true");
   document.body.classList.remove("post-more-sheet-open");
   setActiveExplodePost(null);
+  sheetOpener?.focus?.();
+  sheetOpener = null;
 }
