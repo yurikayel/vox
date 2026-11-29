@@ -60,22 +60,35 @@ function contaMontagens() {
 /**
  * Relay em memória cuja caixa de entrada só responde depois de `soltar()`, como numa rede lenta.
  * @param {object[]} [inbox] Envelopes que a caixa de entrada entrega.
- * @returns {{pedidos: number, soltar: () => void}} Pedidos da caixa de entrada vistos e a chave que libera a resposta.
+ * @returns {{pedidos: number, respondidos: number, apagados: number, soltar: () => void}} Pedidos da caixa de entrada
+ *   vistos, respostas entregues, mensagens apagadas do relay depois de lidas e a chave que libera a resposta.
  */
 function relayLento(inbox = []) {
   installRelay(me, { inbox });
   const rapido = globalThis.fetch;
-  const ctl = { pedidos: 0, soltar: () => {} };
+  const ctl = { pedidos: 0, respondidos: 0, apagados: 0, soltar: () => {} };
   const portao = new Promise((r) => { ctl.soltar = r; });
   globalThis.fetch = async (url, init = {}) => {
-    if (!init.method && String(url).includes(`/inbox/${encodeURIComponent(me)}`)) {
+    const caixa = String(url).includes(`/inbox/${encodeURIComponent(me)}`);
+    if (!init.method && caixa) {
       ctl.pedidos += 1;
       await portao;
     }
-    return rapido(url, init);
+    const resposta = await rapido(url, init);
+    if (!init.method && caixa) ctl.respondidos += 1;
+    if (init.method === "DELETE") ctl.apagados += 1;
+    return resposta;
   };
   return ctl;
 }
+
+/**
+ * Espera a caixa de entrada terminar de ser lida (resposta entregue e, se havia mensagem, ela apagada do relay): o
+ * sinal positivo de que o que vem depois é só a decisão de montar de novo. Os testes de "nada acontece" ainda dão
+ * uma folga curta e fixa depois dele, porque não há evento para "a conversa decidiu não montar"; essa folga só pode
+ * deixar passar um defeito em máquina lenta, nunca reprovar um código certo.
+ */
+const leituraTerminou = (relay, mensagens = 0) => ate(() => relay.pedidos > 0 && relay.respondidos === relay.pedidos && relay.apagados >= mensagens);
 
 /** Peer com chave de DM conhecida e uma mensagem já guardada no aparelho. */
 async function peerComMensagem(texto) {
@@ -117,6 +130,7 @@ test("a mensagem que chega pelo relay aparece depois, e o texto digitado fica", 
   assert.equal(dom.byId.get("dm-message-input").value, "rascunho pela metade", "o texto digitado não se perdeu");
   const ultima = (await cacheNode.getDmMessages(peer)).at(-1);
   assert.ok(dmMsg.getLastReadTs(peer) >= ultima.ts, "a mensagem que acabou de entrar não fica como não lida");
+  await leituraTerminou(relay, 1);
   await settle(60);
   assert.equal(relay.pedidos, 1, "a montagem de novo não pede a caixa de entrada outra vez");
 });
@@ -129,6 +143,7 @@ test("sem mensagem nova a conversa não é montada de novo", async () => {
   await ate(() => relay.pedidos === 1);
   relay.soltar();
   await pronto;
+  await leituraTerminou(relay);
   await settle(60);
   assert.equal(conta.montagens, 1, "uma montagem só: nada chegou");
 });
@@ -144,6 +159,7 @@ test("quem já saiu da conversa não a vê montada de novo por cima da tela nova
   await ate(() => /texto-do-B/.test(conta.html));
   relay.soltar();
   await Promise.all([emA, emB]);
+  await leituraTerminou(relay, 1);
   await settle(120);
   assert.match(conta.html, /texto-do-B/, "a tela é a da conversa aberta por último");
   assert.doesNotMatch(conta.html, /texto-do-A/, "a resposta atrasada do relay não traz a conversa antiga de volta");
@@ -159,6 +175,7 @@ test("a conversa que sumiu da tela também não é montada de novo", async () =>
   const antes = conta.montagens;
   relay.soltar();
   await pronto;
+  await leituraTerminou(relay, 1);
   await settle(120);
   assert.equal(conta.montagens, antes, "a pessoa foi para outra tela: nada é montado por cima");
 });
