@@ -263,6 +263,20 @@ function renderNewSheetSlot(state) {
 }
 
 /**
+ * Aviso da Ficha (`state.campaignNotice`). O aviso NOVO, que a região viva ainda não anunciou (`state.noticePending`),
+ * sai flutuante e fixo na viewport (`dungeon-notice-float`): no topo da Ficha ele ficava centenas de pixels acima da tela
+ * de quem agiu no fim da mochila, e a pessoa não via nada. O mesmo `<p>` volta ao lugar normal no redesenho seguinte sem
+ * aviso novo. Continua sem `role`: quem anuncia é a região viva fixa de `notice-live.js`.
+ * @param {object} state Estado da sessão.
+ * @returns {string} HTML do aviso, ou vazio sem aviso.
+ */
+function renderSheetNotice(state) {
+  if (!state.campaignNotice) return "";
+  const cls = state.noticePending ? "dungeon-inline-status dungeon-notice-float" : "dungeon-inline-status";
+  return `<p class="${cls}">${escapeHtml(state.campaignNotice)}</p>`;
+}
+
+/**
  * Renderiza a Tela 3 (Grimório da Ficha & Crônica @tag) com saldo protegido, mochila unificada e Assistente de Nível.
  *
  * @param {object} state Estado atual da sessão AI Social Dungeon.
@@ -270,7 +284,7 @@ function renderNewSheetSlot(state) {
  */
 export function renderSheetScreen(state) {
   const projected = projectCharacterPools(state.sheet.pools_base, state.sheet.delta_ledger);
-  const noticeHtml = state.campaignNotice ? `<p class="dungeon-inline-status">${escapeHtml(state.campaignNotice)}</p>` : "";
+  const noticeHtml = renderSheetNotice(state);
   const actions = state.sheet?.sheet_meta?.clickable_actions || [];
   const sys = resolveSheetSystem(state.sheet);
   const panels = {

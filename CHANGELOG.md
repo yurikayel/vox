@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Ficha: o aviso de uma operação ("Item "Tocha" adicionado à mochila.", "Mochila atualizada.", "Ficha salva", erros) agora aparece em qualquer ponto da tela: flutua acima da barra de navegação (no mobile) e some sozinho depois de 8 s. Antes ficava no topo da Ficha, e quem apertava Enter no fim da lista (ou no campo de novo item) não via aviso nenhum, porque ele estava mais de mil pixels acima. O leitor de tela continua ouvindo cada aviso uma vez, pela região fixa; o texto não é repetido. Só na Ficha: acampamento, Mesa e Mestre seguem como antes.
 - Mesa: os avisos ("Ficha salva", "Link copiado" e afins) passam a ser anunciados por uma região viva fixa, que não é recriada a cada redesenho: o leitor de tela ouve cada aviso uma vez, em vez de repetir a cada clique ou não dizer nada. O aviso pendente é zerado depois de anunciado, e o mesmo texto repetido de propósito é anunciado de novo. O texto continua visível na tela como antes (o <p> só deixa de ser região viva).
 - Editar ficha: depois de um Salvar recusado por erro de validação, ou de um `.voxchar` recusado, o foco vai para o resumo dos erros, em vez de cair no início da página. O resumo é um grupo nomeado e descrito (não mais `role="alert"`), para o leitor falar uma vez só.
 - Editar ficha: depois de um Salvar aceito o foco volta ao botão Salvar, em vez de cair no início da página, e o aviso passa a dizer "Ficha salva".

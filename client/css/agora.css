@@ -4224,6 +4224,29 @@ body,
 .dungeon-btn-secondary { background: var(--sa-surface-high, #282a2d); color: var(--sa-secondary, #e7c26b); border-color: rgba(231, 194, 107, 0.28); }
 .dungeon-btn-ghost { background: transparent; color: var(--sa-on-surface, #e2e2e6); border-color: rgba(133, 148, 146, 0.3); }
 .dungeon-inline-status { margin: 0.75rem 0 0; font-size: 0.85rem; color: var(--sa-tertiary, #69dba9); }
+/* Aviso novo da Ficha: fixo na viewport (acima do dock no mobile), para aparecer onde a pessoa agiu, e some sozinho depois
+   de 8 s sem movimento (duração 0): o anúncio ao leitor de tela já saiu pela região viva fixa. Não captura toque. */
+.dungeon-notice-float {
+  position: fixed;
+  left: 50%;
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 30;
+  box-sizing: border-box;
+  max-width: min(32rem, calc(100vw - 2rem));
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--radius-sm, 0.25rem);
+  border-left: 3px solid var(--sa-tertiary, #69dba9);
+  background: var(--sa-surface-high, #282a2d);
+  color: var(--sa-on-surface, #e2e2e6);
+  font-size: 0.9rem;
+  pointer-events: none;
+  animation: dungeon-notice-float-out 0s linear 8s forwards;
+}
+@keyframes dungeon-notice-float-out {
+  to { opacity: 0; visibility: hidden; }
+}
 .dungeon-panel {
   background: var(--sa-surface-container, #1e2023);
   border-radius: var(--radius, 0.5rem);
@@ -4452,6 +4475,8 @@ body,
   .dungeon-topnav { display: none; }
   .dungeon-mobile-dock { display: flex; }
   .dungeon-input-row { flex-direction: column; }
+  /* Acima do dock (56 px de alvo + 1 px de borda), que fica fixo na base da tela. */
+  .dungeon-notice-float { bottom: calc(4rem + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* ── F11: Borrão local de post e aviso local consultivo (WCAG 2.2 AA) ── */
