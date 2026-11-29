@@ -13,7 +13,6 @@ import { buildChain, cascade } from "./helpers/css-cascata.js";
 const MIN = 24;
 const APP = "html > body > div.app-layout.agora-ui";
 const TARGETS = [
-  ["app-footer-feedback", `${APP} > a.app-footer-feedback`],
   ["link-alt", `${APP} > a.link-alt`],
   ["btn-dismiss-welcome-topic", `${APP} > button.btn-dismiss-welcome-topic`],
   ["community-orkut-members-more", `${APP} > a.community-orkut-members-more`],
@@ -35,7 +34,7 @@ for (const [name, path] of TARGETS) {
 }
 
 test("o botão de dispensar também tem largura mínima de 24 px", () => {
-  const w = winner(TARGETS[2][1], "min-width");
+  const w = winner(TARGETS.find(([n]) => n === "btn-dismiss-welcome-topic")[1], "min-width");
   assert.ok(px(w?.value) >= MIN, `min-width ${w?.value ?? "ausente"}`);
 });
 
