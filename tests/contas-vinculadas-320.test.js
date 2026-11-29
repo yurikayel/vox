@@ -64,8 +64,8 @@ test("a condição do celular é max-width em em (acompanha a fonte do usuário)
   assert.ok(m, `condição inesperada: ${phoneBlock().media}`);
   assert.equal(m[2], "em", "em px a linha volta a 3 colunas com a fonte raiz grande");
   const em = Number(m[1]);
-  // 18 em: medido em Chromium com fonte raiz de 24 px, o texto ainda quebra letra por letra até 432 px (18 em); 22,5 em é os 360 px de antes
-  assert.ok(em >= 18 && em <= 30, `max-width: ${em}em fora de 18–30em`);
+  // piso 22 em: a 16 px o texto de 88 px só cabe com 352 px; 22,5 em é os 360 px de antes. Com a fonte raiz de 24 px o texto ainda quebrava até 432 px (18 em)
+  assert.ok(em >= 22 && em <= 30, `max-width: ${em}em fora de 22–30em`);
 });
 
 test("no celular a linha com 'Conectar' tem 2 colunas e o botão ocupa a linha de baixo, visível", () => {
@@ -76,4 +76,7 @@ test("no celular a linha com 'Conectar' tem 2 colunas e o botão ocupa a linha d
   const button = inMedia.find((r) => LAST(r.selector) === ".btn-link-connect");
   assert.equal(declOf(button.body, "grid-column"), "1 / -1");
   assert.ok(!inMedia.some((r) => /display\s*:\s*none|visibility\s*:\s*hidden/.test(r.body)), "o botão não some no celular");
+  // CSS morto: nenhuma regra fora do @media (mais forte ou depois do bloco) pode recolocar o botão ou as colunas
+  const forte = rulesMentioning(".btn-link-connect").filter((r) => !r.media && (declOf(r.body, "grid-column") || declOf(r.body, "grid-template-columns")));
+  assert.deepEqual(forte.map((r) => r.selector), [".link-row-main:has(.btn-link-connect)"], "só a regra base de 3 colunas fica fora do @media");
 });
