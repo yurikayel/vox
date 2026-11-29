@@ -28,9 +28,10 @@ export function renderAccountExitBannerHtml() {
   </div>`;
 }
 
-/** Variáveis CSS com o espaço que a faixa fixa ocupa (a folha de estilo as usa para reservar lugar e rolar o foco). */
-const SPACE_HEIGHT_VAR = "--exit-banner-h";
-const SPACE_CLEAR_VAR = "--exit-banner-clear";
+/** Variável CSS com a altura da faixa fixa (a folha de estilo a usa como `padding-bottom` do `body`, para reservar o lugar). */
+export const SPACE_HEIGHT_VAR = "--exit-banner-h";
+/** Variável CSS com a distância da faixa até o fim da janela (a folha de estilo a usa como `scroll-padding-bottom`, para rolar o foco). */
+export const SPACE_CLEAR_VAR = "--exit-banner-clear";
 let stopTracking = null;
 
 /**

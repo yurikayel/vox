@@ -5,6 +5,7 @@
 import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { mockStores } from "./setup.js";
 import * as banner from "../client/js/app/account-exit-banner.js";
 import * as accountExit from "../client/js/identity/account-exit.js";
@@ -14,12 +15,24 @@ import * as localAccount from "../client/js/identity/local-account.js";
 function fakeDoc() {
   const byId = new Map();
   const vars = new Map();
-  const win = { innerHeight: 844, listeners: new Map(), addEventListener(t, fn) { this.listeners.set(t, fn); }, removeEventListener(t) { this.listeners.delete(t); } };
+  const observers = [];
+  class FakeResizeObserver {
+    constructor(callback) {
+      this.callback = callback;
+      this.observed = [];
+      this.disconnected = false;
+      observers.push(this);
+    }
+    observe(el) { this.observed.push(el); }
+    disconnect() { this.disconnected = true; }
+  }
+  const win = { innerHeight: 844, ResizeObserver: FakeResizeObserver, listeners: new Map(), addEventListener(t, fn) { this.listeners.set(t, fn); }, removeEventListener(t) { this.listeners.delete(t); } };
   const box = { top: 700, height: 120 };
   const make = (id) => ({ id, listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; }, remove() { byId.delete(id); }, getBoundingClientRect: () => ({ ...box }) });
   return {
     byId,
     vars,
+    observers,
     box,
     defaultView: win,
     documentElement: { style: { setProperty: (k, v) => vars.set(k, v), removeProperty: (k) => vars.delete(k) } },
@@ -110,4 +123,50 @@ test("faixa de saída — quando a faixa some por outro motivo, o espaço volta 
   assert.equal(doc.vars.size, 2);
   await banner.refreshAccountExitBanner({ doc, hasAccount: () => false });
   assert.equal(doc.vars.size, 0, "sem conta");
+});
+
+test("faixa de saída — o ResizeObserver observa a faixa e mede de novo quando ela cresce sem evento resize (fonte maior)", async () => {
+  await freshAccount();
+  const doc = fakeDoc();
+  await banner.refreshAccountExitBanner({ doc, hasAccount: () => true });
+  assert.equal(doc.observers.length, 1, "um observador por faixa");
+  const [obs] = doc.observers;
+  assert.deepEqual(obs.observed, [doc.getElementById(banner.EXIT_BANNER_ID)], "observa a própria faixa");
+  doc.box.top = 573;
+  doc.box.height = 271;
+  obs.callback();
+  assert.equal(doc.vars.get(banner.SPACE_HEIGHT_VAR), "271px");
+  assert.equal(doc.vars.get(banner.SPACE_CLEAR_VAR), "271px", "844 - 573");
+});
+
+test("faixa de saída — \"Agora não\" e a faixa que some desconectam o ResizeObserver", async () => {
+  await freshAccount();
+  const doc = fakeDoc();
+  await banner.refreshAccountExitBanner({ doc, hasAccount: () => true });
+  doc.getElementById("btnAccountExitLater").listeners.click();
+  assert.equal(doc.observers[0].disconnected, true);
+  await freshAccount();
+  await banner.refreshAccountExitBanner({ doc, hasAccount: () => true });
+  assert.equal(doc.observers.length, 2);
+  await banner.refreshAccountExitBanner({ doc, hasAccount: () => false });
+  assert.equal(doc.observers[1].disconnected, true);
+});
+
+test("faixa de saída — sem ResizeObserver no navegador, o resize da janela segue medindo", async () => {
+  await freshAccount();
+  const doc = fakeDoc();
+  delete doc.defaultView.ResizeObserver;
+  await banner.refreshAccountExitBanner({ doc, hasAccount: () => true });
+  assert.equal(doc.observers.length, 0);
+  doc.box.height = 90;
+  doc.defaultView.listeners.get("resize")();
+  assert.equal(doc.vars.get(banner.SPACE_HEIGHT_VAR), "90px");
+});
+
+test("style.css — a folha reserva o lugar da faixa com as mesmas variáveis que o JS escreve", () => {
+  const css = readFileSync(new URL("../client/css/style.css", import.meta.url), "utf8");
+  const h = banner.SPACE_HEIGHT_VAR;
+  const clear = banner.SPACE_CLEAR_VAR;
+  assert.match(css, new RegExp(String.raw`html\s*\{\s*scroll-padding-bottom:\s*var\(${clear},\s*0px\);\s*\}`), "o campo focado rola para acima da faixa");
+  assert.match(css, new RegExp(String.raw`body\s*\{\s*padding-bottom:\s*var\(${h},\s*0px\);\s*\}`), "o fim da página reserva a altura da faixa");
 });
