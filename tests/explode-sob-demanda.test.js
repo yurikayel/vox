@@ -75,9 +75,7 @@ test("a partir da 2ª falha seguida o aviso pede para recarregar, com o botão, 
   const avisos = [];
   let recarregou = 0;
   globalThis.location = { reload: () => { recarregou += 1; } };
-  let tentativas = 0;
   const restaura = lazy.explodeDispatch.useLoaderForTests(async () => {
-    tentativas += 1;
     throw new Error("sem rede");
   });
   try {
@@ -120,6 +118,25 @@ test("o clique repetido leva Shift e Alt e acontece uma vez só (sem laço), mes
     await waitUntil(() => cliques.length >= 1);
     await drainMicrotasks();
     assert.deepEqual(cliques, [{ shift: true, alt: true, repetido: true }], "só o clique repetido chega (o original foi retido) e com Shift e Alt");
+  } finally {
+    restaura();
+  }
+});
+
+test("abrir a folha várias vezes seguidas no mesmo documento: cada abertura chega ao ouvinte de verdade (o limite não corta uso legítimo)", async () => {
+  const d = installFakeDom();
+  const restaura = lazy.explodeDispatch.useLoaderForTests(async () => ({}));
+  try {
+    lazy.attachExplodeLazyTrigger(d); // ligado uma vez
+    const chegaram = [];
+    d.addEventListener("click", (ev) => chegaram.push(ev.explodeRepetido === true)); // o "ouvinte de verdade", depois do carregamento
+    const botao = mount(d, '<button class="btn-explode-post" data-id="p1">espalhar</button>');
+    for (let vez = 1; vez <= 6; vez += 1) {
+      botao.dispatchEvent({ type: "click", target: botao });
+      // com o contador de repetições que nunca zera, da 4ª vez em diante o clique repetido não sai e a folha não abriria
+      assert.ok(await waitUntil(() => chegaram.length === vez, 500), `a abertura ${vez} não chegou ao ouvinte de verdade (${chegaram.length} chegaram)`);
+    }
+    assert.deepEqual(chegaram, [true, true, true, true, true, true]);
   } finally {
     restaura();
   }
