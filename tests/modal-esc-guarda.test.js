@@ -1,0 +1,134 @@
+/**
+ * @file Guarda de modal sem Esc (PM-111): todo arquivo de `client/js` que monta um modal (`aria-modal="true"` ou a
+ * classe `modal-overlay`) tem de tratar o Esc de fato: passar `onEscape` ao `createFocusTrap`, abrir o modal pelo
+ * hospedeiro (`modalHost`, `openModalHost`, `engageModalHost`) ou comparar a tecla com `"Escape"`. A leitura é pela
+ * árvore sintática, então a palavra num comentário ou num texto de HTML não vale.
+ */
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import * as espree from "espree";
+
+const JS_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "client", "js");
+
+/** Os modais da entrada congelada ficam fora desta guarda, até a entrada voltar a ser mexida. */
+const FORA = new Map([
+  ["render/welcome-pact.js", "pacto de boas-vindas da entrada congelada: sem saída por Esc de propósito, a pessoa precisa responder"],
+  ["render/oauth-modals.js", "modais de entrada por conta externa, na entrada congelada"],
+  ["render/genesis-entry.js", "tela de gênese da entrada congelada"],
+]);
+
+/**
+ * Dívida conhecida: modais reais que ainda não tratam o Esc. A lista só diminui: quando o arquivo passar a tratar o
+ * Esc, o teste manda tirá-lo daqui; arquivo novo não entra.
+ */
+const PENDENTES = new Map([["explode-ui.js", "folha \"Espalhe esta pauta\": fecha por toque fora e pelo botão, sem Esc ainda (correção própria, fora desta guarda)"]]);
+
+/** Abridores cujo modal tem o HTML em outro arquivo (o do Pix está em oauth-modals.js, da entrada congelada). */
+const ABRIDORES = new Set(["app/zap-modal.js"]);
+
+/** Nomes que abrem o modal pelo hospedeiro, que já trata o Esc. */
+const HOSPEDEIROS = new Set(["modalHost", "openModalHost", "engageModalHost"]);
+
+/**
+ * Lista recursivamente os módulos `.js` de um diretório.
+ * @param {string} dir Diretório raiz da busca.
+ * @returns {string[]}
+ */
+function listModules(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) return listModules(full);
+    return e.name.endsWith(".js") ? [full] : [];
+  });
+}
+
+/**
+ * Percorre a árvore e diz se algum nó satisfaz o predicado.
+ * @param {unknown} node Nó da árvore.
+ * @param {(n: any) => boolean} pred Condição.
+ * @returns {boolean}
+ */
+function anyNode(node, pred) {
+  if (!node || typeof node !== "object") return false;
+  if (Array.isArray(node)) return node.some((n) => anyNode(n, pred));
+  if (typeof node.type === "string" && pred(node)) return true;
+  return Object.values(node).some((v) => v && typeof v === "object" && anyNode(v, pred));
+}
+
+/**
+ * O código monta um modal? (`aria-modal="true"` ou `modal-overlay` em texto de HTML.)
+ * @param {string} source Código-fonte.
+ * @returns {boolean}
+ */
+function montaModal(source) {
+  return /aria-modal="true"|setAttribute\(\s*"aria-modal"|class(?:Name)?\s*[=:]\s*["'`][^"'`]*modal-overlay/.test(source);
+}
+
+/**
+ * O código trata o Esc de fato, fora de comentário?
+ * @param {string} source Código-fonte.
+ * @returns {boolean}
+ */
+function tratouEsc(source) {
+  const ast = espree.parse(source, { ecmaVersion: "latest", sourceType: "module" });
+  return anyNode(ast, (n) => {
+    if (n.type === "Literal" && n.value === "Escape") return true;
+    if (n.type === "Property" && ((n.key.type === "Identifier" && n.key.name === "onEscape") || n.key.value === "onEscape")) return true;
+    if (n.type === "CallExpression" && n.callee.type === "Identifier" && HOSPEDEIROS.has(n.callee.name)) return true;
+    return false;
+  });
+}
+
+/**
+ * Arquivos de modal que não tratam o Esc.
+ * @param {Array<[string, string]>} arquivos Pares caminho relativo e código.
+ * @returns {string[]}
+ */
+function semEsc(arquivos) {
+  return arquivos.filter(([rel, src]) => !FORA.has(rel) && !PENDENTES.has(rel) && (ABRIDORES.has(rel) || montaModal(src)) && !tratouEsc(src)).map(([rel]) => rel);
+}
+
+test("todo modal do cliente trata o Esc de fato (PM-111)", () => {
+  const arquivos = listModules(JS_ROOT).map((f) => [path.relative(JS_ROOT, f).split(path.sep).join("/"), fs.readFileSync(f, "utf8")]);
+  assert.deepEqual(semEsc(arquivos), [], "modal sem Esc: passe onEscape ao createFocusTrap, abra pelo modalHost ou trate \"Escape\"");
+});
+
+test("a lista de fora só tem arquivos que existem, cada um com o motivo", () => {
+  for (const [rel, motivo] of FORA) {
+    assert.ok(fs.existsSync(path.join(JS_ROOT, rel)), `${rel} não existe mais: tire da lista`);
+    assert.ok(montaModal(fs.readFileSync(path.join(JS_ROOT, rel), "utf8")), `${rel} já não monta modal: tire da lista`);
+    assert.ok(motivo.length > 20);
+  }
+});
+
+test("a dívida conhecida só diminui: cada pendente existe, monta modal e ainda não trata o Esc", () => {
+  for (const [rel, motivo] of PENDENTES) {
+    const src = fs.readFileSync(path.join(JS_ROOT, rel), "utf8");
+    assert.ok(montaModal(src), `${rel} já não monta modal: tire da lista`);
+    assert.ok(!tratouEsc(src), `${rel} já trata o Esc: tire da lista de pendentes (${motivo})`);
+  }
+});
+
+test("a guarda reprova o que deve: Esc tirado, modal novo sem Esc e Escape só em comentário", () => {
+  const modal = '<div class="modal-overlay" aria-modal="true"></div>';
+  const bom = `const t = createFocusTrap(el, { doc, onEscape: close });\nconst h = \`${modal}\`;`;
+  assert.deepEqual(semEsc([["app/ok.js", bom]]), []);
+  assert.deepEqual(semEsc([["app/ok2.js", `if (e.key === "Escape") close();\nconst h = \`${modal}\`;`]]), []);
+  assert.deepEqual(semEsc([["app/ok3.js", `const el = modalHost("x");\nconst h = \`${modal}\`;`]]), []);
+  assert.deepEqual(semEsc([["app/sem-esc.js", `const t = createFocusTrap(el, { doc });\nconst h = \`${modal}\`;`]]), ["app/sem-esc.js"]);
+  assert.deepEqual(semEsc([["app/comentario.js", `// Esc: "Escape" fecha, onEscape também\n/* "Escape" */\nconst h = \`${modal}\`;`]]), ["app/comentario.js"]);
+  assert.deepEqual(semEsc([["app/so-html.js", `const h = '<p>Escape</p>';\nconst x = \`${modal}\`;`]]), ["app/so-html.js"]);
+  assert.deepEqual(semEsc([["render/welcome-pact.js", `const h = \`${modal}\`;`]]), [], "a entrada congelada fica fora");
+  assert.deepEqual(semEsc([["app/sem-modal.js", "const x = 1;"]]), [], "arquivo sem modal não entra");
+});
+
+test("vote-confirm.js sem o Esc reprova", () => {
+  const src = fs.readFileSync(path.join(JS_ROOT, "app/vote-confirm.js"), "utf8");
+  assert.deepEqual(semEsc([["app/vote-confirm.js", src]]), []);
+  const sem = src.replace(/"Escape"/g, '"Enter"').replace(/onEscape/g, "onClose").replace(/\b(modalHost|openModalHost|engageModalHost)\b/g, "outro");
+  assert.notEqual(sem, src, "o arquivo tinha o Esc para tirar");
+  assert.deepEqual(semEsc([["app/vote-confirm.js", sem]]), ["app/vote-confirm.js"]);
+});
