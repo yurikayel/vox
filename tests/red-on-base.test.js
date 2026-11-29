@@ -70,7 +70,7 @@ test("red-on-base: o reporter não lança com causa sem protótipo, símbolo ou 
   assert.match(msg[0], /null prototype.*codigo: 7/);
   assert.match(msg[1], /Symbol\(so-um-simbolo\)/);
   assert.match(msg[2], /toString/);
-  assert.equal(msg[3], "(causa ilegível)");
+  assert.equal(msg[3], "(mensagem ilegível)");
   assert.deepEqual(msg.slice(4, 6), ["primeira", "texto solto"]);
   assert.equal(msg[6].length, 200);
   assert.ok(linhas.every((l) => l.outcome === "other"));
@@ -82,6 +82,39 @@ test("red-on-base: causa cujo acesso lança conta como inconclusiva, nunca como 
   };
   assert.equal(resultado({ cause: { get message() { throw new Error("boom"); } } }), "other");
   assert.equal(resultado({ get cause() { throw new Error("boom"); } }), "other");
+});
+
+/** Roda o reporter sobre eventos falsos e junta as linhas JSON que ele emite. */
+async function runReporter(events) {
+  const out = [];
+  for await (const line of redOnBaseReporter((async function* () { yield* events; })())) out.push(JSON.parse(line));
+  return out;
+}
+
+const failEvent = (error) => ({ type: "test:fail", data: { file: "tests/x.test.js", name: "t", details: { type: "test", error } } });
+
+test("red-on-base: o reporter emite a primeira linha da mensagem, no máximo 200 caracteres", async () => {
+  const [a, b] = await runReporter([
+    failEvent({ cause: { code: "ERR_ASSERTION", message: "primeira\nsegunda" } }),
+    failEvent({ cause: { code: "ERR_ASSERTION", message: "x".repeat(300) } }),
+  ]);
+  assert.deepEqual([a.outcome, a.message], ["assert", "primeira"]);
+  assert.equal(b.message.length, 200);
+});
+
+test("red-on-base: valor lançado sem toString não derruba o reporter (a linha sai com texto fixo)", async () => {
+  const semToString = Object.create(null);
+  const semMensagem = { cause: { code: "ERR_ASSERTION", message: semToString } };
+  const lancouObjeto = semToString;
+  const toPrimitiveQueLanca = { [Symbol.toPrimitive]() { throw new Error("boom"); } };
+  const events = [failEvent(semMensagem), failEvent(lancouObjeto), failEvent(toPrimitiveQueLanca)];
+  await assert.doesNotReject(() => runReporter(events), "o reporter não pode lançar por causa de uma mensagem ilegível");
+  const out = await runReporter(events);
+  assert.deepEqual(out.map((l) => l.outcome), ["assert", "other", "other"]);
+  assert.ok(out.every((l) => typeof l.message === "string" && l.message.length > 0), JSON.stringify(out));
+  assert.match(out[1].message, /null prototype/, "o objeto sem protótipo mostra o que é, em vez do texto fixo");
+  const [ilegivel] = await runReporter([failEvent({ cause: { get message() { throw new Error("boom"); } } })]);
+  assert.equal(ilegivel.message, "(mensagem ilegível)", "a causa que nem o inspect lê vira o texto fixo");
 });
 
 test("red-on-base: unittest separa falha de erro", () => {

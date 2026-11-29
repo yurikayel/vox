@@ -26,7 +26,8 @@ export function failureOutcome(error) {
 
 /**
  * Texto de uma causa de falha sem nunca lançar: a mensagem quando há uma, senão a descrição do valor (`inspect` não
- * chama `toString`, então objeto sem protótipo, símbolo e objeto cujo `toString` lança viram texto).
+ * chama `toString`, então objeto sem protótipo, símbolo e objeto cujo `toString` lança viram texto). O que nem o acesso
+ * à mensagem nem o `inspect` conseguem ler vira um texto fixo.
  * @param {unknown} cause Valor lançado pelo teste, ou o erro que o embrulha.
  * @returns {string}
  */
@@ -37,18 +38,23 @@ function causeText(cause) {
     if (typeof message === "string" && message) return message;
     return typeof cause === "string" ? cause : inspect(cause, { depth: 0, breakLength: Infinity });
   } catch {
-    return "(causa ilegível)";
+    return "(mensagem ilegível)";
   }
 }
 
 /**
- * Devolve a primeira linha da mensagem do erro, limitada a 200 caracteres. Qualquer causa serve: o reporter não pode
- * lançar, porque a falha dele derruba o fluxo e a tabela some com os testes que vinham depois.
+ * Devolve a primeira linha da mensagem do erro, limitada a 200 caracteres. Qualquer causa serve (objeto sem protótipo,
+ * símbolo, `Symbol.toPrimitive` ou getter que lança): o reporter não pode lançar, porque a falha dele derruba o fluxo e a
+ * tabela some com os testes que vinham depois.
  * @param {Error|unknown} error Erro do teste.
  * @returns {string}
  */
 function firstLine(error) {
-  return causeText(error?.cause ?? error).split("\n")[0].slice(0, 200);
+  try {
+    return causeText(error?.cause ?? error).split("\n")[0].slice(0, 200);
+  } catch {
+    return "(mensagem ilegível)";
+  }
 }
 
 /**
