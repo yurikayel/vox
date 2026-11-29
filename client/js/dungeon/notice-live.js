@@ -2,10 +2,14 @@
  * @file Região viva estável dos avisos da Mesa (`state.campaignNotice`): um único nó `role="status"` fora da área que
  * a Mesa redesenha, que só troca o `textContent`. O aviso desenhado dentro do contêiner é recriado a cada redesenho,
  * e uma região viva recriada repete o texto ou não diz nada nem da 1ª vez; aqui o leitor de tela ouve cada aviso uma vez.
+ * Também cuida do aviso flutuante da Ficha: o prazo de 8 s do informativo (a volta ao fluxo sem pular o conteúdo à vista) e
+ * o botão Fechar do erro (que devolve o foco a quem agiu).
  * @module dungeon/notice-live
  */
+import { buildFocusSelector, withoutFocusZone } from "./dungeon-dom-focus.js";
+
 const LIVE_ID = "dungeon-notice-live";
-const NBSP = "\u00A0";
+const NBSP = " ";
 
 function liveNode(doc) {
   if (!doc?.body) return null;
@@ -25,7 +29,25 @@ function liveNode(doc) {
 export const FLOAT_CLASS = "dungeon-notice-float";
 /** Por quanto tempo o aviso informativo flutua antes de voltar ao lugar normal, no fluxo da tela (WCAG 2.2.1). */
 export const FLOAT_MS = 8000;
+/** Controles que recebem foco por Tab: de onde se tira o vizinho de quem agiu. */
+const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])';
 let floatTimer = null;
+
+/**
+ * Tira o aviso do modo flutuante: o mesmo `<p>` passa a ocupar lugar no fluxo. Se ele fica acima da área visível, o que a
+ * pessoa está lendo desceria pela altura inserida; o scroll compensa essa altura, e o conteúdo à vista não pula.
+ * @param {{querySelector?: Function, ownerDocument?: Document}} container Raiz da tela.
+ * @returns {void}
+ */
+function returnToFlow(container) {
+  const el = container.querySelector(`.${FLOAT_CLASS}`);
+  if (!el) return;
+  const doc = container.ownerDocument ?? globalThis.document;
+  const before = doc?.documentElement?.scrollHeight ?? 0;
+  el.classList.remove(FLOAT_CLASS);
+  const inserted = (doc?.documentElement?.scrollHeight ?? 0) - before;
+  if (inserted > 0 && el.getBoundingClientRect().bottom <= 0) (doc?.defaultView ?? globalThis.window)?.scrollBy?.({ left: 0, top: inserted, behavior: "instant" });
+}
 
 /**
  * Agenda a volta do aviso flutuante ao lugar normal. Só o aviso informativo tem prazo: depois de `FLOAT_MS` ele deixa de
@@ -41,7 +63,7 @@ function scheduleFloatEnd(container, state) {
   if (!container?.querySelector || state.noticeError) return;
   floatTimer = setTimeout(() => {
     floatTimer = null;
-    container.querySelector(`.${FLOAT_CLASS}`)?.classList.remove(FLOAT_CLASS);
+    returnToFlow(container);
   }, FLOAT_MS);
   floatTimer.unref?.();
 }
@@ -65,4 +87,62 @@ export function announceNotice(state, doc = globalThis.document, container = nul
   node.textContent = node.textContent === text ? `${text}${NBSP}` : text;
   state.noticePending = "";
   return true;
+}
+
+/**
+ * Guarda, ANTES do redesenho que mostra um aviso novo, para onde o foco volta quando a pessoa fecha o aviso: o controle
+ * em que ela agiu e, se ele sumir no redesenho, o vizinho anterior e o seguinte (nesta ordem). Sem aviso novo, ou com o foco
+ * fora da tela ou no próprio botão Fechar, não muda o que já estava guardado.
+ * @param {{contains?: Function, querySelectorAll?: Function, ownerDocument?: Document}} container Raiz da tela, ainda não redesenhada.
+ * @param {{noticePending?: string, noticeReturnFocus?: string[]}} state Estado da sessão.
+ * @returns {void}
+ */
+export function rememberNoticeFocus(container, state) {
+  if (!state?.noticePending) return;
+  const active = (container?.ownerDocument ?? globalThis.document)?.activeElement;
+  if (!active || active.dataset?.dungeon === "notice-close" || !container.contains?.(active)) return;
+  const items = [...(container.querySelectorAll?.(FOCUSABLE) ?? [])];
+  const at = items.indexOf(active);
+  const near = at < 0 ? [] : [items[at - 1], items[at + 1]];
+  state.noticeReturnFocus = [active, ...near].map(buildFocusSelector).filter(Boolean);
+}
+
+/**
+ * Devolve o foco a quem agiu: o primeiro dos controles guardados que ainda está na tela, sem rolar a página
+ * (`preventScroll`: fechar o aviso não leva a tela para outro lugar).
+ * @param {{querySelector: Function}} container Raiz da tela.
+ * @param {{noticeReturnFocus?: string[]}} state Estado da sessão.
+ * @returns {boolean} Se algum controle recebeu o foco.
+ */
+function restoreNoticeFocus(container, state) {
+  for (const sel of state.noticeReturnFocus ?? []) {
+    let el = null;
+    try {
+      el = container.querySelector(sel) ?? container.querySelector(withoutFocusZone(sel));
+    } catch {
+      /* seletor guardado que deixou de valer: tenta o próximo */
+    }
+    if (el) {
+      el.focus({ preventScroll: true });
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Fecha o aviso (o botão Fechar do erro flutuante): tira o aviso, redesenha e devolve o foco ao controle em que a pessoa
+ * agiu, ou ao vizinho mais próximo dele, e nunca a um controle sem relação com o que ela fazia.
+ * @param {{querySelector: Function}} container Raiz da tela.
+ * @param {object} state Estado da sessão.
+ * @param {() => void} redraw Redesenha a tela.
+ * @returns {void}
+ */
+export function closeNotice(container, state, redraw) {
+  state.campaignNotice = "";
+  state.noticePending = "";
+  state.noticeError = false;
+  redraw();
+  restoreNoticeFocus(container, state);
+  state.noticeReturnFocus = [];
 }

@@ -269,7 +269,9 @@ function renderNewSheetSlot(state) {
  * de quem agiu no fim da mochila, e a pessoa não via nada. O aviso informativo flutua por 8 s (`notice-live.js`) ou até o
  * redesenho seguinte sem aviso novo, e então o mesmo `<p>` fica no lugar normal, no fluxo, até a próxima operação. O ERRO
  * de operação (`state.noticeError`) flutua sem prazo, até a próxima operação ou o botão Fechar (`notice-close`). Sem
- * `role`: quem anuncia é a região viva fixa de `notice-live.js`.
+ * `role`: quem anuncia é a região viva fixa de `notice-live.js`. O `<p>` fica no FIM da Ficha (ele é `fixed`: onde
+ * aparece não depende do lugar no HTML), então o Fechar está a um Tab de quem agiu no fim da lista, e o aviso que volta ao
+ * fluxo não empurra o que a pessoa lê.
  * @param {object} state Estado da sessão.
  * @returns {string} HTML do aviso, ou vazio sem aviso.
  */
@@ -302,12 +304,12 @@ export function renderSheetScreen(state) {
     about: `${renderSheetEditPanel(state.sheet, { issues: state.sheetEditIssues, draft: state.sheetEditDraft, link: state.voxcharLink, over: state.voxcharOver })}${renderLedgerPanel(state.sheet)}${renderPublicNotesSection(state)}${renderLoreSection(state.loreNodes)}${renderSheetAudit(projected.orderedOpsCount)}`,
   };
   return `
-    ${noticeHtml}
     ${renderNewSheetSlot(state)}
     ${renderLevelUpWizard(state)}
     <section class="dungeon-sheet-roll-controls" aria-label="Modo e resultado das rolagens">${renderRollModes(state)}</section>
     <div class="dungeon-sheet-layout">
       <div class="dungeon-sheet-aside">${renderSheetHero(state.sheet)}${renderResourceMeters(state.sheet, projected)}</div>
       <div class="dungeon-sheet-main">${renderSheetTabs(panels)}</div>
-    </div>`;
+    </div>
+    ${noticeHtml}`;
 }

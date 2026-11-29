@@ -46,7 +46,7 @@ import { renderSheetScreen } from "./screen-sheet.js";
 import { renderTableScreen } from "./screen-table.js";
 import { refreshFairplaySeals } from "./vtt-fairplay-selo.js";
 import { getDefaultVttStore } from "./vtt-store.js";
-import { announceNotice } from "./notice-live.js";
+import { announceNotice, closeNotice, rememberNoticeFocus } from "./notice-live.js";
 
 const SCREEN_RENDERERS = {
   acampamento: renderCampScreen,
@@ -141,6 +141,7 @@ function handleDioramaPick(container, viewOpts, hit) {
 function redrawContainer(container, opts, focusOverride = "", preserveDraft = false) {
   const snap = captureUiViewState(container);
   const state = opts.state || getDungeonSession();
+  rememberNoticeFocus(container, state);
   DIORAMA_OVERLAYS.get(container)?.detach();
   container.innerHTML = renderDungeonView(opts);
   bindActiveCanvas(container, opts);
@@ -171,15 +172,6 @@ function settleAndRedraw(promise, container, viewOpts, extra = {}) {
         showDice3dAfterRedraw(container, settledVal, state.dice3dEnabled ?? DICE3D_PREFS.dice3d);
       }
     });
-}
-
-/** Fechar o aviso (o erro flutua sem prazo): tira o aviso e leva o foco ao controle que vem depois dele na tela. */
-function handleNoticeClose(container, viewOpts) {
-  const state = viewOpts.state || getDungeonSession();
-  state.campaignNotice = "";
-  state.noticePending = "";
-  state.noticeError = false;
-  return redrawContainer(container, viewOpts, '[data-dungeon="wizard-open"]');
 }
 
 /**
@@ -303,7 +295,7 @@ function handleDungeonClick(container, viewOpts, ev) {
   if (!target) return undefined;
   const action = target.dataset.dungeon;
   if (action === "chip") return handleChipClick(container, target);
-  if (action === "notice-close") return handleNoticeClose(container, viewOpts);
+  if (action === "notice-close") return closeNotice(container, viewOpts.state || getDungeonSession(), () => redrawContainer(container, viewOpts));
   if (action === "diorama-mode") return handleDioramaModeClick(container, viewOpts, target);
   const handler = ACTION_HANDLERS[action];
   if (!handler) return undefined;

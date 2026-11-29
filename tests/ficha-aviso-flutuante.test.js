@@ -11,7 +11,8 @@ import "./setup.js";
 import test, { mock } from "node:test";
 import assert from "node:assert/strict";
 import { renderDungeonView, wireDungeonView } from "../client/js/dungeon/dungeon-controller.js";
-import { ACTION_HANDLERS } from "../client/js/dungeon/dungeon-controller-actions.js";
+import { ACTION_HANDLERS, runVoxcharLinkCopy } from "../client/js/dungeon/dungeon-controller-actions.js";
+import { renderSheetScreen } from "../client/js/dungeon/screen-sheet.js";
 import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js";
 import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
 import { drainMicrotasks } from "./helpers/wait-until.js";
@@ -24,27 +25,41 @@ const aviso = (html) => /<p class="dungeon-inline-status[^"]*"[^>]*>([\s\S]*?)<\
 const novoEstado = () => createDungeonSessionState({ viewerRole: "gm", campaignId: "", syncPeer: null });
 
 /**
- * Ficha real num contêiner falso (strings), com a mochila ligada. O contêiner entrega `querySelector` do aviso flutuante e do
- * controle que recebe o foco, e registra o que foi tirado de classe e o que recebeu foco.
+ * Ficha real num contêiner falso (strings), com a mochila ligada. O contêiner entrega `querySelector` do aviso flutuante e dos
+ * controles que recebem o foco, e registra o que foi tirado de classe, as rolagens e o que recebeu foco. A geometria é do
+ * teste: `registro.altura` é a altura do documento, `registro.insere` o quanto o aviso soma ao sair do modo flutuante e
+ * `registro.avisoBottom` onde fica a base dele na janela; `registro.ativo` é o controle focado e `registro.focaveis` a ordem
+ * de Tab; `registro.presentes` mapeia seletor → controle que existe na tela redesenhada.
  */
 async function fichaMontada({ store = createVttStore(createMemoryVttBackend()) } = {}) {
   const state = novoEstado();
   const handlers = {};
-  const registro = { classesTiradas: [], focos: [] };
+  const registro = { classesTiradas: [], focos: [], rolagens: [], altura: 1000, insere: 0, avisoBottom: 900, ativo: null, focaveis: [], presentes: new Map() };
   const container = {
     dataset: {}, innerHTML: "",
+    ownerDocument: {
+      get activeElement() { return registro.ativo; },
+      documentElement: { get scrollHeight() { return registro.altura; } },
+      defaultView: { scrollBy: (o) => registro.rolagens.push(o) },
+    },
+    contains: () => true,
     addEventListener: (type, fn) => { handlers[type] = fn; },
     querySelector(sel) {
-      if (sel === `.${FLUTUANTE}`) return this.innerHTML.includes(FLUTUANTE) ? { classList: { remove: (c) => registro.classesTiradas.push(c) } } : null;
-      if (sel === '[data-dungeon="wizard-open"]') return { focus: () => registro.focos.push(sel) };
-      return null;
+      if (sel === `.${FLUTUANTE}`) {
+        if (!this.innerHTML.includes(FLUTUANTE)) return null;
+        return { classList: { remove: (c) => { registro.classesTiradas.push(c); registro.altura += registro.insere; } }, getBoundingClientRect: () => ({ bottom: registro.avisoBottom }) };
+      }
+      return registro.presentes.get(sel) ?? null;
     },
-    querySelectorAll: () => [],
+    querySelectorAll: () => registro.focaveis,
   };
   wireDungeonView(container, { screen: "ficha", state, store });
   await drainMicrotasks(300);
   return { container, state, handlers, registro };
 }
+
+/** Controle falso da tela: `id` para o seletor e `focus` que registra as chamadas. */
+const controle = (id, registro) => ({ id, dataset: {}, focus: (o) => registro.focos.push([`#${id}`, o]) });
 
 const incluirItem = (handlers, nome) => handlers.submit({
   target: { dataset: { dungeon: "add-item-form" }, querySelector: (sel) => (sel === "[name=itemLabel]" ? { value: nome } : null) },
@@ -163,16 +178,129 @@ test("j2) uma operação que rejeita cai no catch do redesenho: a mensagem vira 
   assert.doesNotMatch(container.innerHTML, /dungeon-notice-erro/);
 });
 
-test("k) Fechar tira o erro, zera o pendente e leva o foco ao controle que vem depois do aviso", async () => {
+const fechar = (handlers) => handlers.click({ target: { closest: () => ({ dataset: { dungeon: "notice-close" } }) } });
+const erroDeBackup = async (handlers) => handlers.click({ target: { closest: () => ({ dataset: { dungeon: "export-voxrpg-enc" } }) } });
+
+test("k) Fechar tira o erro, zera o pendente e devolve o foco ao controle em que a pessoa agiu, sem rolar a página", async () => {
   const { container, state, handlers, registro } = await fichaMontada();
-  state.campaignNotice = "Não foi possível exportar o backup.";
-  state.noticeError = true;
-  handlers.click({ target: { closest: () => ({ dataset: { dungeon: "notice-close" } }) } });
+  const exportar = controle("btn-exportar", registro);
+  registro.ativo = exportar;
+  registro.focaveis = [controle("btn-antes", registro), exportar, controle("btn-depois", registro)];
+  await erroDeBackup(handlers);
+  assert.deepEqual(state.noticeReturnFocus, ["#btn-exportar", "#btn-antes", "#btn-depois"], "guardou o controle e os vizinhos, antes do redesenho");
+  registro.presentes.set("#btn-exportar", exportar);
+  registro.ativo = null;
+  fechar(handlers);
   assert.equal(state.campaignNotice, "", "o aviso saiu");
   assert.equal(state.noticePending, "");
   assert.equal(state.noticeError, false);
   assert.equal(aviso(container.innerHTML), null, "nenhum <p> de aviso depois de fechar");
-  assert.deepEqual(registro.focos, ['[data-dungeon="wizard-open"]'], "o foco vai ao botão que vem depois do aviso na tela");
+  assert.deepEqual(registro.focos, [["#btn-exportar", { preventScroll: true }]], "o foco volta a quem agiu, com preventScroll");
+});
+
+test("k2) se o controle de quem agiu sumiu, o foco vai ao vizinho mais próximo (o anterior primeiro), nunca a um controle sem relação", async () => {
+  const { state, handlers, registro } = await fichaMontada();
+  const exportar = controle("btn-exportar", registro);
+  registro.ativo = exportar;
+  registro.focaveis = [controle("btn-antes", registro), exportar, controle("btn-depois", registro)];
+  await erroDeBackup(handlers);
+  registro.presentes.set("#btn-antes", controle("btn-antes", registro));
+  registro.presentes.set("#btn-depois", controle("btn-depois", registro));
+  registro.presentes.set('[data-dungeon="wizard-open"]', { focus: () => registro.focos.push("NOVA-FICHA") });
+  fechar(handlers);
+  assert.deepEqual(registro.focos.map((f) => f[0]), ["#btn-antes"], "o vizinho anterior");
+  assert.deepEqual(state.noticeReturnFocus, [], "o guardado sai depois de fechar");
+  registro.focos.length = 0;
+  registro.ativo = exportar;
+  await erroDeBackup(handlers);
+  registro.presentes.delete("#btn-antes");
+  fechar(handlers);
+  assert.deepEqual(registro.focos.map((f) => f[0]), ["#btn-depois"], "sem o anterior, o seguinte");
+  assert.equal(registro.focos.some((f) => f === "NOVA-FICHA"), false, "nunca o botão Nova ficha");
+});
+
+test("k3) sem controle guardado (o foco estava fora da tela), Fechar não leva o foco a lugar nenhum", async () => {
+  const { handlers, registro } = await fichaMontada();
+  registro.ativo = null;
+  registro.presentes.set('[data-dungeon="wizard-open"]', { focus: () => registro.focos.push("NOVA-FICHA") });
+  await erroDeBackup(handlers);
+  fechar(handlers);
+  assert.deepEqual(registro.focos, [], "nada recebeu foco, nem a Nova ficha");
+});
+
+test("k4) a memória do foco só muda com aviso novo e não é sobrescrita pelo foco no próprio Fechar nem por redesenho sem aviso", async () => {
+  const { handlers, state, registro } = await fichaMontada();
+  const exportar = controle("btn-exportar", registro);
+  registro.ativo = exportar;
+  registro.focaveis = [exportar];
+  await erroDeBackup(handlers);
+  assert.deepEqual(state.noticeReturnFocus, ["#btn-exportar"]);
+  registro.ativo = { id: "btn-fechar", dataset: { dungeon: "notice-close" } };
+  await erroDeBackup(handlers);
+  assert.deepEqual(state.noticeReturnFocus, ["#btn-exportar"], "com o foco no próprio Fechar o guardado fica");
+  registro.ativo = controle("outro", registro);
+  await handlers.submit({ target: { dataset: { dungeon: "add-item-form" }, querySelector: () => ({ value: "" }) }, preventDefault() {} });
+  assert.deepEqual(state.noticeReturnFocus, ["#btn-exportar"], "um redesenho sem aviso novo não troca o guardado");
+});
+
+test("m) o aviso fica no FIM da Ficha (é fixed: o lugar no HTML não muda onde aparece), então o Fechar está a um Tab de quem agiu", () => {
+  const state = novoEstado();
+  state.campaignNotice = "Falha de teste.";
+  state.noticeError = true;
+  const corpo = renderSheetScreen(state).trim();
+  assert.match(corpo, /<p class="dungeon-inline-status dungeon-notice-float dungeon-notice-erro">Falha de teste\. <button[^>]*notice-close[^>]*>Fechar<\/button><\/p>$/, "o <p> é a última coisa da Ficha");
+  assert.ok(corpo.indexOf("dungeon-sheet-layout") < corpo.indexOf("dungeon-inline-status"), "depois do conteúdo da Ficha, não antes");
+  assert.equal((corpo.match(/dungeon-notice-close/g) ?? []).length, 1);
+  state.noticeError = false;
+  state.noticePending = "";
+  assert.match(renderSheetScreen(state).trim(), /<p class="dungeon-inline-status">Falha de teste\.<\/p>$/, "o aviso já anunciado também fica no fim");
+});
+
+test("n) ao voltar ao fluxo, o aviso que ficaria ACIMA da área visível compensa o scroll pela altura inserida; o que fica à vista ou não soma altura não rola", async () => {
+  const { handlers, registro } = await fichaMontada();
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    registro.insere = 52;
+    registro.avisoBottom = -10;
+    await incluirItem(handlers, "Lanterna Zeta");
+    mock.timers.tick(8000);
+    assert.deepEqual(registro.rolagens, [{ left: 0, top: 52, behavior: "instant" }], "o conteúdo à vista não pula: o scroll desce os 52 px inseridos acima");
+    registro.rolagens.length = 0;
+    registro.avisoBottom = 900;
+    await incluirItem(handlers, "Corda Eta");
+    mock.timers.tick(8000);
+    assert.deepEqual(registro.rolagens, [], "aviso abaixo da área visível: nada a compensar");
+    registro.avisoBottom = -10;
+    registro.insere = 0;
+    await incluirItem(handlers, "Pedra Teta");
+    mock.timers.tick(8000);
+    assert.deepEqual(registro.rolagens, [], "o aviso não somou altura: nada a compensar");
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("o) copiar o link da ficha que falha marca o erro (flutua sem prazo, com Fechar); copiar com sucesso é informativo", async () => {
+  const antes = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const local = globalThis.location;
+  globalThis.location = { origin: "https://vox.test", pathname: "/app/", search: "", hash: "" };
+  const usar = (writeText) => Object.defineProperty(globalThis, "navigator", { value: { clipboard: { writeText } }, configurable: true, writable: true });
+  try {
+    const state = novoEstado();
+    usar(() => Promise.reject(new Error("sem permissão")));
+    state.voxcharLink = { href: "#/ficha/lyra" };
+    await runVoxcharLinkCopy(state);
+    assert.equal(state.campaignNotice, "Não foi possível copiar; use o arquivo .voxchar.");
+    assert.equal(state.noticeError, true, "a falha ao copiar é erro de operação");
+    usar(async () => {});
+    state.voxcharLink = { href: "#/ficha/lyra" };
+    await runVoxcharLinkCopy(state);
+    assert.equal(state.campaignNotice, "Link da ficha copiado.");
+    assert.equal(state.noticeError, false, "copiar com sucesso é informativo");
+  } finally {
+    if (antes) Object.defineProperty(globalThis, "navigator", antes);
+    globalThis.location = local;
+  }
 });
 
 const css = readCss("sv-ficha.css");
@@ -204,23 +332,40 @@ test("f) CSS na folha da Ficha: fixo, sem captura de toque, abaixo do dock (z-in
   assert.equal(readCss("agora.css").includes("dungeon-notice-float"), false, "o CSS do aviso saiu da folha legada (agora.css)");
 });
 
-test("f2) CSS: o aviso nunca passa da largura da tela (max-width), nem a 320 px", () => {
+/** Avalia o `max-width` do aviso para a largura de janela `vw`: `min(a, b)` de `rem` e `calc(100vw - N rem)` (só o que a folha usa). */
+function avaliaMax(valor, vw) {
+  const termo = (t) => {
+    const calc = /^calc\(100vw - (\d*\.?\d+)rem\)$/.exec(t.trim());
+    if (calc) return vw - Number(calc[1]) * REM;
+    const rem = /^(\d*\.?\d+)rem$/.exec(t.trim());
+    assert.ok(rem, `termo que o avaliador entende: ${t}`);
+    return Number(rem[1]) * REM;
+  };
+  const min = /^min\((.+?),\s*(calc\(.+\))\)$/.exec(valor.trim());
+  return min ? Math.min(termo(min[1]), termo(min[2])) : termo(valor);
+}
+
+test("f2) CSS (K11): o aviso nunca passa da largura da janela menos 2 rem, de 280 a 1920 px, e o teto em tela larga é 32 rem", () => {
   const max = /max-width: ([^;]+);/.exec(regraBase)?.[1];
   assert.equal(max, "min(32rem, calc(100vw - 2rem))", "teto de 32 rem ou a largura da tela menos 2 rem, o que for menor");
-  const larguraMax = (vw) => Math.min(32 * REM, vw - 2 * REM);
-  assert.equal(larguraMax(320), 288, "a 320 px sobram 16 px de cada lado");
-  assert.equal(larguraMax(1280), 512, "a 1280 px vale o teto de 32 rem");
-  assert.ok(larguraMax(320) <= 320 - 2 * REM);
+  for (const vw of [280, 320, 360, 390, 768, 1024, 1280, 1920]) {
+    const largura = avaliaMax(max, vw);
+    assert.ok(largura <= vw - 2 * REM, `${vw} px: ${largura}px cabem com 1 rem de cada lado`);
+    assert.ok(largura <= 32 * REM, `${vw} px: ${largura}px não passam do teto de 32 rem`);
+  }
+  assert.equal(avaliaMax(max, 320), 288, "a 320 px sobram 16 px de cada lado");
+  assert.equal(avaliaMax(max, 1920), 512, "em tela larga vale o teto de 32 rem");
 });
 
-test("g) CSS no celular e no tablet: o aviso fica acima da barra de baixo e da faixa de conta local (variáveis do #824, com fallbacks)", () => {
-  const bottom = bottomDe(mediaMobile);
-  assert.equal(bottom, "calc(var(--exit-banner-clear, 4rem) + 0.5rem)");
-  const dock = Number(/min-height: (\d+)px;/.exec(ruleBody(readCss("agora.css"), ".dungeon-dock-link"))?.[1]);
-  assert.ok(avaliaCalc(bottom, {}) >= dock + 1, `sem faixa: ${avaliaCalc(bottom, {})}px passam do dock (${dock}px + borda)`);
-  for (const [cenario, clear] of [["celular, faixa de 96 px sobre a barra de 58 px", 58 + 96], ["tablet, faixa de 70 px na base", 70]]) {
-    assert.ok(avaliaCalc(bottom, { "--exit-banner-clear": clear }) >= clear, `${cenario}: o aviso começa acima do topo da faixa (${clear}px)`);
-  }
+test("g) CSS no celular e no tablet: o aviso fica no TOPO da janela (abaixo da área segura), acima da faixa do modo demonstração e abaixo da faixa de conta local", () => {
+  assert.equal(/top: ([^;]+);/.exec(mediaMobile)?.[1], "calc(env(safe-area-inset-top, 0px) + 0.5rem)");
+  assert.equal(avaliaCalc("calc(env(safe-area-inset-top, 0px) + 0.5rem)", {}), 8, "sem entalhe, 0,5 rem da borda de cima");
+  assert.match(mediaMobile, /bottom: auto;/, "no topo: o bottom da tela larga sai");
+  const z = Number(/z-index: (\d+);/.exec(mediaMobile)?.[1]);
+  const zDemo = Number(/z-index: (\d+);/.exec(ruleBody(readCss("style.css"), ".demo-mode-banner"))?.[1]);
+  const zConta = Number(/z-index: (\d+);/.exec(ruleBody(readCss("style.css"), ".account-exit-banner"))?.[1]);
+  assert.ok(z > zDemo && z < zConta, `z-index ${z}: acima da faixa de demonstração (${zDemo}), abaixo da faixa de conta (${zConta})`);
+  assert.doesNotMatch(css, /--exit-banner-clear/, "o aviso do celular não depende mais da distância da faixa de baixo");
 });
 
 test("g2) CSS em tela larga: o aviso fica acima da faixa de conta local (altura medida) ou a 1 rem da base sem faixa", () => {

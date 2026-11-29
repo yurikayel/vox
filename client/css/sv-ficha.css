@@ -65,10 +65,10 @@
 /* Aviso novo de uma operação (`state.campaignNotice`): fixo na viewport, para aparecer onde a pessoa agiu, em vez de ficar
  * no topo da tela, centenas de pixels acima de quem agiu no fim da lista. O aviso informativo flutua por 8 s e depois o JS
  * tira a classe: o mesmo `<p>` fica no fluxo, até a próxima operação (WCAG 2.2.1, sem prazo que a pessoa não possa estender).
- * O erro (`dungeon-notice-erro`) flutua sem prazo, até a próxima operação ou o botão Fechar. A faixa de conta local (z 60)
- * e a barra de baixo ficam abaixo do aviso: `--exit-banner-h` (altura da faixa, tela larga) e `--exit-banner-clear`
- * (distância da faixa até o fim da janela, com a barra de baixo, no celular) vêm de `account-exit-banner.js`; sem faixa
- * valem os fallbacks. O aviso não captura toque, só o botão Fechar. */
+ * O erro (`dungeon-notice-erro`) flutua sem prazo, até a próxima operação ou o botão Fechar. Em tela larga o aviso fica
+ * embaixo, acima da faixa de conta local (z 60): `--exit-banner-h` (altura da faixa) vem de `account-exit-banner.js`; sem
+ * faixa vale 0. No celular e no tablet ele fica no TOPO da janela: embaixo ele cobria o campo que a pessoa acabou de usar
+ * (o `scroll-padding` da faixa põe o campo logo acima dela). O aviso não captura toque, só o botão Fechar. */
 .dungeon-notice-float {
   position: fixed;
   left: 50%;
@@ -105,10 +105,13 @@
   pointer-events: auto;
 }
 
-/* Mesma fronteira do dock do Subversus (dungeon-layout.css, agora.css): abaixo dela a barra de baixo ocupa o fim da tela e o
- * aviso sobe acima dela e da faixa. */
+/* Mesma fronteira do dock do Subversus (dungeon-layout.css, agora.css): abaixo dela a barra de baixo e a faixa de conta local
+ * ocupam o fim da tela, e o aviso vai para o topo da janela (abaixo da área segura), acima da faixa do modo demonstração
+ * (sticky, z 50) e abaixo da faixa de conta local (z 60). */
 @media (max-width: 1023.98px) {
   .dungeon-notice-float {
-    bottom: calc(var(--exit-banner-clear, 4rem) + 0.5rem);
+    top: calc(env(safe-area-inset-top, 0px) + 0.5rem);
+    bottom: auto;
+    z-index: 55;
   }
 }

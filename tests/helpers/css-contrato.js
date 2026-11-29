@@ -138,7 +138,7 @@ export function assertMinTarget(css, selector, minPx = 44) {
 }
 
 /** Propriedades que nenhuma folha declara: o JS as grava em `<html>` na hora (`account-exit-banner.js` mede a faixa de conta local). */
-const RUNTIME_PROPS = ["--exit-banner-h", "--exit-banner-clear"];
+const RUNTIME_PROPS = ["--exit-banner-h"];
 
 function definedProps() {
   const names = new Set(RUNTIME_PROPS);
