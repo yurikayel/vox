@@ -3,11 +3,11 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { rodaNode, jsonDoFilho } from "./helpers/processo-filho.mjs";
 import {
   BACKPACK_LIMITS,
   MAX_FUTURE_SKEW_MS,
@@ -180,12 +180,9 @@ test("PM-79: CLI executa roundtrip (--input, --guardian, --now, --json) e falha 
   ];
   try {
     fs.writeFileSync(inputPath, JSON.stringify(events), "utf8");
-    const stdout = execFileSync(
-      process.execPath,
-      [SCRIPT_PATH, "--input", inputPath, "--guardian", "--now", String(BASE_MS + 1000), "--json"],
-      { encoding: "utf8" },
-    );
-    const parsed = JSON.parse(stdout);
+    const run = rodaNode([SCRIPT_PATH, "--input", inputPath, "--guardian", "--now", String(BASE_MS + 1000), "--json"]);
+    assert.equal(run.status, 0, run.stderr);
+    const parsed = jsonDoFilho(run, "dm-backpack-sim --json");
     assert.deepEqual(parsed, {
       carriedCount: 1,
       capacity: 200,
