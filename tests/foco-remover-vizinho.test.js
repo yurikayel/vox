@@ -1,7 +1,8 @@
 /**
  * @file Remover uma ação (×) ou um item da mochila (Remover) na Ficha não perde o foco (WCAG 2.4.3): ele vai ao botão do
  * vizinho seguinte, ao do anterior se o removido era o último, ou ao título da seção quando a lista esvazia. O que foi
- * removido é dito na área de aviso que a Ficha já tem (`role="status"`), sem região viva nova.
+ * removido fica no aviso da Ficha (`<p class="dungeon-inline-status">`, sem `role`) e é anunciado pela região viva fixa
+ * dos avisos da Mesa (`state.noticePending`), sem região viva nova dentro da tela.
  */
 import "./setup.js";
 import test from "node:test";
@@ -134,17 +135,19 @@ test("o foco não vai a um botão de outro tipo: só × com ×, Remover com Remo
 
 test("o aviso diz o que saiu, no aviso da Ficha, escapado", async () => {
   const acao = await remover(await fichaCom({ acoes: ["Arco", HOSTIL] }), "remove-action", 1);
-  assert.match(acao.tela.innerHTML, new RegExp(`<p class="dungeon-inline-status" role="status">Ação &quot;${HOSTIL_ESC.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}&quot; removida\\.</p>`));
+  assert.match(acao.tela.innerHTML, new RegExp(`<p class="dungeon-inline-status">Ação &quot;${HOSTIL_ESC.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}&quot; removida\\.</p>`));
   const item = await remover(await fichaCom({ itens: ["Corda", HOSTIL] }), "inv-remove", 1);
-  assert.match(item.tela.innerHTML, new RegExp(`role="status">Item &quot;${HOSTIL_ESC.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}&quot; removido\\.</p>`));
+  assert.match(item.tela.innerHTML, new RegExp(`<p class="dungeon-inline-status">Item &quot;${HOSTIL_ESC.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}&quot; removido\\.</p>`));
 });
 
-test("a tela não ganha região viva nova: a contagem de role=status é a de antes mais o aviso", async () => {
+test("a tela não ganha região viva nova: a contagem de role=status é a de antes (o aviso é anunciado pela região fixa)", async () => {
   const state = await fichaCom({ acoes: ["Arco", "Faca"], itens: ["Corda"] });
   const antes = (criarTela(state).innerHTML.match(/role="status"/g) || []).length;
   const { tela } = await remover(state, "remove-action", 0);
-  assert.equal((tela.innerHTML.match(/role="status"/g) || []).length, antes + 1, "só o aviso que já existe para campaignNotice");
+  assert.equal((tela.innerHTML.match(/role="status"/g) || []).length, antes, "o <p> do aviso não é mais uma região viva");
   assert.equal((tela.innerHTML.match(/aria-live/g) || []).length, (criarTela(state).innerHTML.match(/aria-live/g) || []).length, "nem aria-live novo");
+  assert.match(state.noticePending, /Ação &quot;|Ação "/, "o aviso espera na região viva fixa dos avisos da Mesa, que o anuncia");
+  assert.match(state.campaignNotice, /removida\./, "e segue visível no <p> da Ficha");
 });
 
 test("as ações de seletor fixo seguem valendo: abrir o assistente leva o foco ao título dele", async () => {
