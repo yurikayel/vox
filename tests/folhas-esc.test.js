@@ -1,5 +1,5 @@
 /**
- * @file Esc nas folhas avulsas (marcar pessoa na foto, nota do perfil, Pix e aviso de permanência): a tecla fecha a
+ * @file Esc nas folhas avulsas (marcar pessoa na foto, nota do perfil e aviso de permanência): a tecla fecha a
  * folha e o foco volta ao botão que a abriu. No aviso de permanência, Esc é "só na malha", sem lembrar a escolha.
  * Sobre o DOM de mentira.
  */
@@ -12,7 +12,6 @@ const doc = installFakeDom();
 
 const photo = await import("../client/js/app/photo-tag-picker.js");
 const note = await import("../client/js/app/profile-note-ui.js");
-const zap = await import("../client/js/app/zap-modal.js");
 const permanence = await import("../client/js/permanence-notice.js");
 
 /** Cria o botão que abre a folha e o deixa em foco, como acontece antes do clique. */
@@ -49,17 +48,6 @@ test("nota do perfil: Esc fecha a folha sem gravar e devolve o foco à bolha", (
   pressEscape();
   assert.ok(!sheet.classList.contains("is-open"), "o Esc fecha a folha");
   assert.equal(doc.activeElement, bubble, "o foco volta à bolha");
-});
-
-test("Pix: Esc esvazia o modal e devolve o foco ao botão que o abriu", () => {
-  const trigger = focusedTrigger("abre-zap");
-  zap.openZapModal({ pixKey: "chave@pix.test", authorName: "Ana", title: "Post" });
-  const host = doc.getElementById("zap-modal-container");
-  assert.ok(host.innerHTML.length > 0, "o modal abriu");
-  doc.getElementById("btn-copy-zap-payload").focus();
-  pressEscape();
-  assert.equal(host.innerHTML, "", "o Esc esvazia o modal");
-  assert.equal(doc.activeElement, trigger, "o foco volta ao gatilho");
 });
 
 test("aviso de permanência: Esc resolve só na malha, sem lembrar, remove a folha e devolve o foco", async () => {

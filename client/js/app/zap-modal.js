@@ -4,7 +4,6 @@ import * as render from "../render.js";
 import * as share from "../share.js";
 import * as brcode from "../brcode.js";
 import * as featureFlags from "../feature-flags.js";
-import { createFocusTrap } from "../render/focus-trap.js";
 
 /**
  * Garante o contêiner raiz do modal Pix no `document.body`.
@@ -74,33 +73,13 @@ function bindZapValueButtons(container, customContainer, customInput, onSelectAm
 }
 
 /**
- * Prende o foco no modal Pix e liga o Esc; fechar desliga o preso, o que devolve o foco a quem abriu o modal.
- *
- * @param {HTMLElement} container Raiz do modal.
- * @returns {() => void} Função que fecha o modal (botões, fundo e Esc usam a mesma).
- */
-function armZapClose(container) {
-  const trap = createFocusTrap(container, {
-    doc: container.ownerDocument ?? globalThis.document,
-    onEscape: () => close(),
-  });
-  const close = () => {
-    trap.deactivate();
-    render.closeZapModal(container);
-  };
-  trap.activate();
-  return close;
-}
-
-/**
- * Liga os botões de copiar o código Pix e de fechar, e o Esc.
+ * Liga os botões de copiar o código Pix e de fechar.
  *
  * @param {HTMLElement} container Raiz do modal.
  * @param {HTMLTextAreaElement|null} area Campo com o código.
  * @param {string} pixKey Chave Pix.
  */
 function bindZapCopyAndClose(container, area, pixKey) {
-  const closeZap = armZapClose(container);
   const copyBtn = container.querySelector("#btn-copy-zap-payload");
   if (copyBtn) {
     copyBtn.addEventListener("click", async () => {
@@ -111,18 +90,18 @@ function bindZapCopyAndClose(container, area, pixKey) {
       } catch {
         share.showToast(`Pix: ${text}`);
       }
-      closeZap();
+      render.closeZapModal(container);
     });
   }
 
   const closeBtn = container.querySelector(".btn-close-zap");
   if (closeBtn) {
-    closeBtn.addEventListener("click", closeZap);
+    closeBtn.addEventListener("click", () => render.closeZapModal(container));
   }
   const overlay = container.querySelector("#zap-modal-overlay");
   if (overlay) {
     overlay.addEventListener("click", (e) => {
-      if (e.target === overlay) closeZap();
+      if (e.target === overlay) render.closeZapModal(container);
     });
   }
 }
