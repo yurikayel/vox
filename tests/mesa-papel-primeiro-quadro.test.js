@@ -27,6 +27,15 @@ test("Mesa com papel salvo: o 1º quadro mostra o salvo", () => {
   globalThis.localStorage?.clear();
 });
 
+test("Mesa com papel de jogador salvo: o 1º quadro mostra jogador, não o padrão do estado", () => {
+  globalThis.localStorage?.clear();
+  saveDungeonPrefs({ viewerRole: "player" });
+  const state = createDungeonSessionState();
+  assert.equal(papel(renderDungeonView({ screen: "mesa", state })), "Visão: Jogador");
+  assert.equal(state.viewerRole, "player");
+  globalThis.localStorage?.clear();
+});
+
 test("jogador de convite P2P não recebe o papel das preferências no 1º quadro", () => {
   globalThis.localStorage?.clear();
   saveDungeonPrefs({ viewerRole: "gm" });
