@@ -102,9 +102,9 @@ test("remover a única ação leva o foco ao título da lista, que aceita foco",
   const { tela, depois, foco } = await remover(await fichaCom({ acoes: ["Arco"] }), "remove-action", 0);
   assert.deepEqual(depois, []);
   assert.equal(foco?.tag, "h2");
-  assert.equal(foco?.attrs["data-focus-heading"], "acoes");
+  assert.ok("data-actions-focus" in foco.attrs, "o título é o alvo do foco das ações");
   assert.equal(foco?.attrs.tabindex, "-1", "o título recebe foco por programa");
-  assert.match(tela.innerHTML, /<h2 [^>]*data-focus-heading="acoes"[^>]*>Ataques e Habilidades<\/h2>/);
+  assert.match(tela.innerHTML, /<h2 [^>]*data-actions-focus[^>]*>Ataques e Habilidades<\/h2>/);
 });
 
 test("remover item do meio leva o foco ao Remover do seguinte; o último, ao do anterior", async () => {
@@ -120,7 +120,7 @@ test("remover o único item leva o foco ao título da Mochila", async () => {
   const { depois, foco } = await remover(await fichaCom({ itens: ["Corda"] }), "inv-remove", 0);
   assert.deepEqual(depois, []);
   assert.equal(foco?.tag, "h2");
-  assert.equal(foco?.attrs["data-focus-heading"], "mochila");
+  assert.ok("data-backpack-focus" in foco.attrs, "o título é o alvo do foco da mochila");
   assert.equal(foco?.attrs.tabindex, "-1");
 });
 

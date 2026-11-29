@@ -84,12 +84,20 @@ export function askPermanenceChoice(doc = globalThis.document) {
     /**
      * Fecha o aviso e entrega a escolha com a marca de lembrar.
      * @param {string} choice Escolha da pessoa
+     * @param {boolean} [remember] Lembrar a escolha; por padrão, o que a caixa marcada diz.
      */
-    const finish = (choice) => {
-      const remember = Boolean(holder.querySelector("#permanence-remember")?.checked);
+    const finish = (choice, remember = Boolean(holder.querySelector("#permanence-remember")?.checked)) => {
+      doc.removeEventListener("keydown", onKey, true);
       holder.remove();
+      opener?.focus?.();
       resolve({ choice, remember });
     };
+    // Esc é a saída segura: só na malha, sem lembrar a escolha (nada vira permanente por engano).
+    const onKey = (ev) => {
+      if (ev.key === "Escape") finish(CHOICE_MESH, false);
+    };
+    const opener = doc.activeElement;
+    doc.addEventListener("keydown", onKey, true);
     holder.querySelector("#btn-permanence-permanent")?.addEventListener("click", () => finish(CHOICE_PERMANENT));
     holder.querySelector("#btn-permanence-mesh")?.addEventListener("click", () => finish(CHOICE_MESH));
   });
