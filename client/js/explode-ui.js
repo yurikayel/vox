@@ -293,13 +293,21 @@ function ensureExplodeSheet(post) {
   return root;
 }
 
+/** Quem tinha o foco ao abrir a folha, para devolvê-lo ao fechar. @type {HTMLElement|null} */
+let sheetOpener = null;
+
 /** Abre a folha modal de disparo para uma pauta.
  * @param {object} [post] Post a ser disparado.
  */
 export function openExplodeSheet(post) {
   if (!post?.id) return;
   setActiveExplodePost(post);
+  // lê antes de montar a folha: reescrever o innerHTML tira o foco do que estava focado dentro dela
+  const wasOpen = Boolean(document.getElementById(EXPLODE_SHEET_ID)?.classList.contains("is-open"));
+  const active = document.activeElement;
   const sheet = ensureExplodeSheet(post);
+  // a 2ª abertura (outro ouvinte do mesmo clique) não pode trocar o gatilho pelo body
+  if (!wasOpen && active && active !== document.body) sheetOpener = active;
   sheet.hidden = false;
   sheet.classList.add("is-open");
   sheet.setAttribute("aria-hidden", "false");
@@ -317,4 +325,6 @@ export function closeExplodeSheet() {
   sheet.setAttribute("aria-hidden", "true");
   document.body.classList.remove("post-more-sheet-open");
   setActiveExplodePost(null);
+  sheetOpener?.focus?.();
+  sheetOpener = null;
 }
