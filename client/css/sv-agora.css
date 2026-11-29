@@ -141,3 +141,6 @@
 .dm-inbox-item {
   min-width: 0;
 }
+
+/* Barra de ações do post e do tópico: a 320 px o grupo de ações e o ⋯ não cabem lado a lado e alargavam a página (343 px). A barra quebra em duas linhas só quando o grupo e o ⋯ não cabem no cartão (com 0,25 rem entre eles cabem a partir de 390 px), sem esconder nenhuma ação. */
+.post-toolbar { flex-wrap: wrap; column-gap: 0.25rem; row-gap: 0.25rem; }
