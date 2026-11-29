@@ -7,6 +7,24 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 ## [Não lançado]
 
 - Comunidades: os estados vazios (sem posts, avisos, ofertas, propostas, assembleias, busca sem resultado e "fixados" sem pauta) usam o cartão de estado, com `role="status"`; o "Criar o primeiro post" passa a ser o link do cartão.
+- Acessibilidade: o Esc fecha as folhas de marcar pessoa na foto e de nota do perfil e devolve o foco a quem as abriu; no aviso de permanência, o Esc vale "só na malha desta vez" e nunca lembra a escolha.
+- Mesa: rolar um pedido de teste não desliga mais o chip "Só para o Mestre" que o jogador armou para o próximo teste dele; a visibilidade da rolagem do pedido segue o pedido.
+- Ficha: depois do × de remover uma ação em Ataques e Habilidades o foco vai para o título do painel, em vez de cair no início da página.
+- Menu ⋯ do post (feed e post aberto): Esc fecha o menu e o foco volta ao botão ⋯; o item de Pix passa a ter papel de item de menu.
+- Acessibilidade: no compositor, os filtros Lo-Fi (Padrão, Xerox, VHS, Risógrafo) e as proporções da imagem (Original, 16:9…) dizem qual está escolhido (`aria-pressed`), cada grupo com nome.
+
+- Mesa: com o Fairplay (laboratório) ligado, o painel Rolagens do Escudo do Mestre ganha a coluna "Conferida", com o mesmo selo da Crônica em cada rolagem verificável. Sem a flag, nada muda.
+- Mesa: o 1º quadro já mostra o papel salvo ("Jogador" na Mesa sem preferências); antes nascia "Mestre" e só virava "Jogador" quando a leitura do cofre redesenhava, e um clique nessa janela não mudava o texto. O E2E da Mesa espera a tela ligada e confere a visão-alvo depois do clique.
+- Compositor: a 320 px o rodapé aberto (ferramentas, contador, Ecoar e Postar) quebra de linha em vez de rolar a página de lado, também com a fonte do navegador aumentada (ponto de quebra em `em`); nenhuma ação some e os botões mantêm 44 px.
+- Acessibilidade: os botões de escolher arquivo (foto, áudio e vídeo do compositor, "Restaurar de um arquivo", "Importar Regras" e as duas fotos de comunidade) passam a receber foco pelo teclado; o campo deixa de ser `hidden`/`display:none` e o botão mostra o contorno de foco.
+- Acessibilidade: curtir, estrela e salvar passam a dizer se estão ligados (`aria-pressed`, e `aria-checked` na estrela do menu "mais", que agora é `menuitemcheckbox`) no feed, no post aberto e no cartão de imagem; o valor troca no clique.
+- Ficha: no assistente de criar ficha e em "Editar ficha", o campo recusado passa a sair com `aria-invalid="true"` e `aria-describedby` apontando para a mensagem da lista de avisos (leitor de tela diz qual campo tem erro e por quê). Os campos do sistema (Deslocamento, salvaguardas, especialização) e o seletor de sistema ficam para depois.
+- Spec e changelog: a folha do HUD no celular (até 75% da altura, presa ao rodapé) pode cobrir a barra de painéis e fecha por "Fechar" ou Esc; no computador o painel abre para cima da barra e não a cobre. Corrige a linha do HUD da v7.172, que prometia que o painel nunca cobre a barra
+- Subversus: sem handouts, sem ações clicáveis e sem movimentações, a tela mostra o cartão de estado vazio (com `role="status"`) no lugar de um parágrafo cinza solto.
+- Layout: as abas do perfil (Publicações, Amizades, Voxels, Salvos, Sobre) passam para a linha de baixo quando não cabem, em vez de alargar a página; com a fonte do navegador em 20 px, a 320 px a barra passava da tela em 35 px. Com a fonte padrão nada muda.
+- Mesa: um clique em ação que grava (copiar convite, mudar o grid, rolar, mexer na mochila) redesenhava a tela duas vezes, na hora e de novo ao assentar; agora o desenho da hora vai para o próximo quadro e é cancelado se a gravação assentar antes dele: gravação de até um quadro sai com 1 desenho, e gravação mais longa mostra o resultado no próximo quadro e desenha o estado final ao assentar. A rejeição da gravação também passou a ter teste. Testes em `tests/mesa-um-redesenho-por-clique.test.js`.
+- Acessibilidade: o Esc fecha os modais de apontamento e de denúncia e devolve o foco ao botão que os abriu.
+- Teclado: a gaveta de identidade prende o foco enquanto está aberta (Tab e Shift+Tab circulam dentro dela, sem passar por links escondidos), o Esc fecha com o foco onde estiver e o foco volta ao botão que abriu.
 - Ficha: o pacote de sistema da 5e passa a se chamar `5e` ("5e (SRD 5.2)" no seletor), com aviso de não afiliação; o id antigo deixa de existir (nenhuma ficha o usava). Sai a imagem órfã da cantina e a entrada dela no manifesto. A atribuição CC-BY do SRD 5.2 segue igual.
 - Docs: ROADMAP ganha `SUB-21` a `SUB-28` na frente do Subversus (perícias clicáveis, rolagem só para o Mestre, painel de rolagens, pedir teste, inventário em grade, bandeja de tokens, importar por cima e ping), com prioridade Must/Should/Could/Won't e dependências.
 
