@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Acessibilidade: curtir, estrela e salvar passam a dizer se estão ligados (`aria-pressed`, e `aria-checked` na estrela do menu "mais", que agora é `menuitemcheckbox`) no feed, no post aberto e no cartão de imagem; o valor troca no clique.
 - Ficha: no assistente de criar ficha e em "Editar ficha", o campo recusado passa a sair com `aria-invalid="true"` e `aria-describedby` apontando para a mensagem da lista de avisos (leitor de tela diz qual campo tem erro e por quê). Os campos do sistema (Deslocamento, salvaguardas, especialização) e o seletor de sistema ficam para depois.
 - Spec e changelog: a folha do HUD no celular (até 75% da altura, presa ao rodapé) pode cobrir a barra de painéis e fecha por "Fechar" ou Esc; no computador o painel abre para cima da barra e não a cobre. Corrige a linha do HUD da v7.172, que prometia que o painel nunca cobre a barra
 - Subversus: sem handouts, sem ações clicáveis e sem movimentações, a tela mostra o cartão de estado vazio (com `role="status"`) no lugar de um parágrafo cinza solto.
