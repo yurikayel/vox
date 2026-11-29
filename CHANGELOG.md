@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Layout: as abas do perfil (Publicações, Amizades, Voxels, Salvos, Sobre) passam para a linha de baixo quando não cabem, em vez de alargar a página; com a fonte do navegador em 20 px, a 320 px a barra passava da tela em 35 px. Com a fonte padrão nada muda.
 - Mesa: um clique em ação que grava (copiar convite, mudar o grid, rolar, mexer na mochila) redesenhava a tela duas vezes, na hora e de novo ao assentar; agora o desenho da hora vai para o próximo quadro e é cancelado se a gravação assentar antes dele: gravação de até um quadro sai com 1 desenho, e gravação mais longa mostra o resultado no próximo quadro e desenha o estado final ao assentar. A rejeição da gravação também passou a ter teste. Testes em `tests/mesa-um-redesenho-por-clique.test.js`.
 - Acessibilidade: o Esc fecha os modais de apontamento e de denúncia e devolve o foco ao botão que os abriu.
 - Teclado: a gaveta de identidade prende o foco enquanto está aberta (Tab e Shift+Tab circulam dentro dela, sem passar por links escondidos), o Esc fecha com o foco onde estiver e o foco volta ao botão que abriu.
