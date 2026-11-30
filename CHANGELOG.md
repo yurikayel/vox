@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Acessibilidade (Subversus): os botões repetidos numa lista dizem a que item se referem no nome acessível ("Excluir Vila Nova", "Remover Espada longa", "Revelar Goblin", "Adicionar ao mapa: Lyra"); o texto visível continua no começo do nome.
 - Acessibilidade: na conversa aberta das mensagens, o 📷 recebe foco pelo teclado, os campos de mensagem e de convite ganham nome próprio, a conversa é marcada como registro de mensagens (`role="log"`), a reação diz se está marcada (`aria-pressed`) e, depois de reagir, o foco volta à mesma reação (se a conversa continua aberta) em vez de cair no início da página.
 ## [2026-11-29] — SW `v7.175-a11y-foco-guardiao` (corte `develop → main`)
 
