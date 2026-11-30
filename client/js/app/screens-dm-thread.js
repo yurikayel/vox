@@ -3,6 +3,7 @@
  *
  * @module app/screens-dm-thread
  */
+import { DM_SPLIT_QUERY } from "../breakpoints.js";
 import { honestMessage } from "../honest-errors.js";
 import * as gql from "../graphql.js";
 import * as render from "../render.js";
@@ -194,7 +195,7 @@ function bindDmThreadFormEvents(main, user, peerAddress, peerDmPub) {
 
 /** Desktop largo: lista de conversas ao lado da conversa aberta (tela de referência "Mensagens desktop"). */
 function isDmSplitViewport() {
-  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(min-width: 1100px)").matches;
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(DM_SPLIT_QUERY).matches;
 }
 
 /**

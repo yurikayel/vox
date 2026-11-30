@@ -6,7 +6,9 @@
 import * as render from "../render.js";
 import { normalizeProfileTab } from "../render/profile-tabs.js";
 import * as localAccount from "../identity/index.js";
+import { createViewEpoch } from "../shared/view-epoch.js";
 import { getActiveUser, makeShellProps } from "./context.js";
+import { getRouteScope, routeLeft } from "./navigation.js";
 import { bindIdentityMetaForm } from "./profile-identity-meta-ui.js";
 import { invalidateProfileCache as clearProfileCache, loadProfileData } from "./profile-screen-data.js";
 import {
@@ -68,38 +70,69 @@ function updateProfileTabIndicator(existingLayout, activeTab, isSelf) {
   return shown;
 }
 
+/** Qual `showProfile` vale: duas abas clicadas em sequência são duas chamadas na mesma rota, e só a última desenha. */
+const profileEpoch = createViewEpoch();
+
 /**
- * Monta página de perfil.
+ * Troca só o conteúdo da aba de um perfil que já está na tela, se esta chamada ainda vale depois de a carga voltar.
+ *
+ * @param {object} ctx Perfil, aba e dono da tela.
+ * @param {HTMLElement} ctx.existingLayout Raiz do perfil já desenhada.
+ * @param {HTMLElement} ctx.slot Conteúdo da aba.
+ * @param {string} ctx.targetAddress Endereço do perfil.
+ * @param {boolean} ctx.isSelf Se é o próprio perfil.
+ * @param {string} ctx.user Identidade ativa.
+ * @param {string} ctx.activeTab Aba pedida.
+ * @param {() => boolean} ctx.stale Diz se a pessoa já saiu da rota ou pediu outra aba depois.
+ * @returns {Promise<void>}
+ */
+async function refreshProfileTab({ existingLayout, slot, targetAddress, isSelf, user, activeTab, stale }) {
+  const tab = updateProfileTabIndicator(existingLayout, activeTab, isSelf);
+  const pData = await loadProfileData(targetAddress, isSelf, user, activeTab);
+  if (stale()) return;
+  slot.innerHTML = render.renderProfileTabContent(tab, pData);
+  bindProfileButtons(user, targetAddress, isSelf, pData.dmPub, tab);
+}
+
+/**
+ * Monta a página de perfil inteira (casco, carregando e perfil), se a chamada ainda vale depois de a carga voltar.
+ *
+ * @param {object} ctx Perfil, aba e dono da tela (como em {@link refreshProfileTab}, sem `existingLayout` e `slot`).
+ * @returns {Promise<void>}
+ */
+async function drawProfileScreen({ targetAddress, isSelf, user, activeTab, stale }) {
+  const main = render.renderShell(makeShellProps(user, "profile", "Perfil"));
+  render.renderLoading(main);
+  const pData = await loadProfileData(targetAddress, isSelf, user, activeTab);
+  if (stale()) return;
+  main.innerHTML = "";
+  render.renderProfile(main, targetAddress, pData.memberships, isSelf, pData);
+  bindProfileButtons(user, targetAddress, isSelf, pData.dmPub, activeTab);
+}
+
+/**
+ * Monta página de perfil. O escopo da rota é capturado antes do 1º `await` e, junto com a época das chamadas de perfil,
+ * conferido depois de cada espera: quem já foi para outra rota, ou clicou em outra aba depois, não tem o desenho antigo
+ * por cima.
  *
  * @param {string} address Endereço ou rota do perfil a exibir.
  * @param {string} [activeTab="posts"] Identificador da aba ativa.
  * @returns {Promise<void>}
  */
 export async function showProfile(address, activeTab = "posts") {
+  const scope = getRouteScope();
+  const valid = profileEpoch.next();
+  const stale = () => !valid() || routeLeft(scope);
   const user = await getActiveUser();
+  if (stale()) return;
   const targetAddress = address || user;
   const isSelf = targetAddress === user || targetAddress === (await localAccount.getRouteId());
-
+  if (stale()) return;
   const existingLayout = document.querySelector(`.profile-grid-layout[data-profile-address="${targetAddress}"]`);
   const slot = existingLayout?.querySelector("#profile-tab-content");
-
-  if (existingLayout && slot) {
-    const tab = updateProfileTabIndicator(existingLayout, activeTab, isSelf);
-    const pData = await loadProfileData(targetAddress, isSelf, user, activeTab);
-    slot.innerHTML = render.renderProfileTabContent(tab, pData);
-    bindProfileButtons(user, targetAddress, isSelf, pData.dmPub, tab);
-    return;
-  }
-
-  const main = render.renderShell(makeShellProps(user, "profile", "Perfil"));
-  render.renderLoading(main);
-
-  const pData = await loadProfileData(targetAddress, isSelf, user, activeTab);
-
-  main.innerHTML = "";
-  render.renderProfile(main, targetAddress, pData.memberships, isSelf, pData);
-
-  bindProfileButtons(user, targetAddress, isSelf, pData.dmPub, activeTab);
+  const ctx = { targetAddress, isSelf, user, activeTab, stale };
+  if (existingLayout && slot) return refreshProfileTab({ ...ctx, existingLayout, slot });
+  return drawProfileScreen(ctx);
 }
 
 /**
