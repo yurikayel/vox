@@ -42,7 +42,7 @@
   min-height: 44px;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 48em) {
   .dungeon-token-tray {
     top: 6rem;
     right: auto;
