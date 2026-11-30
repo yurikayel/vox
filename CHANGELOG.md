@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Acessibilidade: na Rede, os links de participação e o rótulo do checkbox "Conectar diretamente a outros aparelhos" passam a ter 24 px de área de toque, sem mudar o desenho; o checkbox fica dentro do rótulo.
 - Mesa: os avisos ("Ficha salva", "Link copiado" e afins) passam a ser anunciados por uma região viva fixa, que não é recriada a cada redesenho: o leitor de tela ouve cada aviso uma vez, em vez de repetir a cada clique ou não dizer nada. O aviso pendente é zerado depois de anunciado, e o mesmo texto repetido de propósito é anunciado de novo. O texto continua visível na tela como antes (o `<p>` só deixa de ser região viva).
 - Ficha: apertar Enter no campo de novo item da mochila com o nome vazio agora avisa "Digite o nome do item." logo abaixo do campo (o campo fica marcado como inválido e ligado ao aviso para o leitor de tela, e o foco continua nele) e apaga o aviso anterior, em vez de não fazer nada e deixar na tela o "Item … adicionado" da vez passada. O aviso some quando a pessoa digita ou envia com nome. Nenhum item é incluído.
 - Ficha (defesa da função, sem mudança visível: o formulário de item já barrava o campo vazio): `mutateSheetInventory` chamada direto para incluir um item sem nome deixa de inventar o nome "item" no aviso e cai em "Mochila atualizada.", como na remoção sem nome; com nome, o aviso cita o nome sem os espaços das pontas. Testes: `tests/aviso-add-sem-rotulo.test.js`.
