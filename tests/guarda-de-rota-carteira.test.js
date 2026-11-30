@@ -100,6 +100,9 @@ test("d) gerar a carteira e sair durante a geração: o recarregamento não rede
     main.innerHTML = AVISO;
     await clique;
     await settle();
+    // O recarregamento (se houvesse) leva cerca de meio segundo para redesenhar: espera mais que isso a tela mudar.
+    const mudou = await waitUntil(() => main.innerHTML !== AVISO, 1500);
+    assert.equal(Boolean(mudou), false, "a tela da outra rota não foi coberta pelo recarregamento");
     assert.equal(wallet.hasWallet(), true, "a carteira foi criada mesmo assim (a ação não é cancelada)");
     assert.equal(main.innerHTML, AVISO, "mas a tela da outra rota não foi coberta pelo recarregamento");
   });
