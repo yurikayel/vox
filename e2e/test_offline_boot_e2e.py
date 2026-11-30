@@ -4,8 +4,8 @@ Sobe o servidor estático de `client/`, deixa o Service Worker instalar e popula
 socket de escuta e todas as conexões abertas, não só "modo offline" do navegador) e recarrega a página. O `SHELL_ASSETS`
 tem de bastar para o boot: sem `pageerror`, sem arquivo do shell que falhou, e com o `#app-root` desenhado. Um módulo
 estático fora do precache aborta a avaliação de `app.js` inteira e o `#app-root` fica vazio.
-Também abre, ainda sem servidor, as telas da lista offline (backup, guardiões, voltar); as telas sob demanda (status,
-Voxpédia, ajuda/teste) mostram o aviso com "Tentar de novo", nunca a página vazia.
+Também abre, ainda sem servidor, as telas da lista offline (backup, guardiões, voltar, frase, status); as telas sob demanda (Voxpédia,
+ajuda/teste) mostram o aviso com "Tentar de novo", nunca a página vazia.
 Execução: `python -m unittest e2e.test_offline_boot_e2e`.
 """
 
@@ -26,8 +26,8 @@ from playwright.sync_api import sync_playwright
 import test_vox_e2e as base
 
 # Telas que abrem sem rede (`OFFLINE_LAZY_ROOTS`) e telas que ficam sob demanda (precisam de rede na 1ª vez).
-_TELAS_OFFLINE = ["#/backup", "#/guardioes", "#/voltar"]
-_TELAS_SOB_DEMANDA = ["#/status", "#/voxpedia", "#/ajuda/teste"]
+_TELAS_OFFLINE = ["#/backup", "#/guardioes", "#/voltar", "#/frase", "#/status"]
+_TELAS_SOB_DEMANDA = ["#/voxpedia", "#/ajuda/teste"]
 
 
 class _ServidorRastreado(base._QuietServer):
@@ -129,6 +129,8 @@ class BootOfflineE2ETests(unittest.TestCase):
         self.page.wait_for_function("Boolean(navigator.serviceWorker.controller)", timeout=15000)
         self._deixa_so_o_precache()
         self.httpd.derruba()
+        # Sem isto, no Windows uma requisição ao servidor derrubado leva ~2 min para falhar; offline ela falha na hora.
+        self.ctx.set_offline(True)
         self.erros.clear()
         self.falhas.clear()
 
@@ -152,6 +154,14 @@ class BootOfflineE2ETests(unittest.TestCase):
             titulos[tela] = self.page.evaluate("(document.querySelector('#app-root h1, #app-root h2') || {}).innerText || ''").strip()
         return titulos
 
+    def _espera_aviso(self, timeout=15.0):
+        """Espera o aviso com "Tentar de novo" aparecer no miolo da tela (a falha do `import()` sem servidor não é imediata)."""
+        limite = time.time() + timeout
+        while time.time() < limite:
+            if self.page.evaluate("Boolean(document.querySelector('#app-main [data-lazy-retry]'))"):
+                return
+            self.page.wait_for_timeout(250)
+
     def _recarrega_offline(self):
         """Instala o SW, derruba o servidor e recarrega: devolve a página no boot offline."""
         self._instala_e_derruba()
@@ -161,7 +171,7 @@ class BootOfflineE2ETests(unittest.TestCase):
         self.erros.clear()
 
     def test_71_telas_offline_abrem_sem_servidor(self):
-        """Backup, guardiões e voltar fazem parte do que abre sem rede (`OFFLINE_LAZY_ROOTS`): mesmo título que com a rede."""
+        """Backup, guardiões, voltar, frase e status fazem parte do que abre sem rede (`OFFLINE_LAZY_ROOTS`): mesmo título que com a rede."""
         self.page.goto(f"{self.url}/", wait_until="load")
         self._espera_texto()
         online = self._titulos(_TELAS_OFFLINE)
@@ -173,14 +183,14 @@ class BootOfflineE2ETests(unittest.TestCase):
         self.assertEqual(offline, online, "cada tela da lista offline abre sem servidor com o mesmo título que tem com a rede")
 
     def test_72_telas_sob_demanda_avisam_em_vez_de_ficar_vazias(self):
-        """Status, Voxpédia e ajuda/teste ficam sob demanda: sem rede na 1ª vez, o certo é o aviso com "Tentar de novo",
-        nunca a página vazia."""
+        """Voxpédia e ajuda/teste ficam sob demanda: sem rede na 1ª vez, o certo é o aviso com "Tentar de novo", nunca a
+        página vazia. A falha do `import()` pode levar alguns segundos, por isso o aviso é esperado, não lido de imediato."""
         self.page.goto(f"{self.url}/", wait_until="load")
         self._espera_texto()
         self._recarrega_offline()
         for tela in _TELAS_SOB_DEMANDA:
             self.page.evaluate("(h) => { location.hash = h; }", tela)
-            self.page.wait_for_timeout(1500)
+            self._espera_aviso()
             texto = self.page.evaluate("document.getElementById('app-root').innerText.trim().length")
             self.assertGreater(texto, 0, f"{tela}: a página não ficou vazia sem a rede")
             aviso = self.page.evaluate("Boolean(document.querySelector('#app-main [data-lazy-retry]'))")
