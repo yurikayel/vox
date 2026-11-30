@@ -89,7 +89,7 @@
 }
 
 /* Celular: o menu ancora na borda esquerda da barra (não do botão, que pode estar na 2ª linha) e nunca passa da tela. */
-@media (max-width: 480px) {
+@media (max-width: 30em) {
   .sv-feedbar {
     position: relative;
   }
@@ -118,6 +118,18 @@
   text-decoration: none;
 }
 
+/* Contas vinculadas em tela estreita: o botão "Conectar" desce para a linha de baixo e o texto da rede ganha a largura.
+   Em `em`, para acompanhar a fonte do usuário: com a raiz em 24 px o texto ainda quebrava letra por letra até 432 px. */
+@media (max-width: 22.5em) {
+  .link-row-main:has(.btn-link-connect) {
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
+
+  .link-row-main .btn-link-connect {
+    grid-column: 1 / -1;
+  }
+}
+
 .sv-seg-btn:focus-visible,
 .sv-filtro > summary:focus-visible,
 .sv-filtro-menu a:focus-visible,
@@ -141,3 +153,6 @@
 .dm-inbox-item {
   min-width: 0;
 }
+
+/* Barra de ações do post e do tópico: a 320 px o grupo de ações e o ⋯ não cabem lado a lado e alargavam a página (343 px). A barra quebra em duas linhas só quando o grupo e o ⋯ não cabem no cartão (com 0,25 rem entre eles cabem a partir de 390 px), sem esconder nenhuma ação. */
+.post-toolbar { flex-wrap: wrap; column-gap: 0.25rem; row-gap: 0.25rem; }
