@@ -275,6 +275,20 @@ export function singleDieSides(rawInput, mode = "normal") {
 }
 
 /**
+ * Torna a rolagem "só para o Mestre": sem prefixo vira `/gmroll …`, `/roll` e `/r` viram `/gmroll`, e `/gmroll`, `/gm`,
+ * `/blindroll` e `/blind` ficam como estão (o cego já é mais restrito). Serve ao chip "Só para o Mestre", que vale para
+ * qualquer rolagem que o consome (teste, ataque, dano, fórmula), não só para os testes de atributo e perícia.
+ * @param {string} rawInput Comando/fórmula como a pessoa digitou ou como o botão a monta.
+ * @returns {string} Comando com visibilidade `gm` (ou `blind`).
+ */
+export function asGmRoll(rawInput) {
+  const trimmed = String(rawInput || "").trim();
+  const cmd = PREFIX_RE.exec(trimmed)?.[1]?.toLowerCase();
+  if (cmd && cmd !== "roll" && cmd !== "r") return trimmed;
+  return `/gmroll ${cmd ? trimmed.replace(PREFIX_RE, "") : trimmed}`;
+}
+
+/**
  * Avalia e sorteia uma fórmula de dados completa usando WebCrypto sem viés.
  * @param {string} rawInput Comando/fórmula (ex.: `/gmroll 2d20kh1+@des # Furtividade`).
  * @param {object} [opts={}] Opções (`sheet`, `vars`, `mode`, `randomBytesFn`, `fairplayValue` valor do dado decidido pela mesa, só para fórmula de um dado).
