@@ -358,8 +358,8 @@ function submitEditSheet(state, form, ctx) {
   const { ok, issues } = validateSheetEdit(patch, { pack: sys?.pack, trainedSkills: sys?.choices.proficientSkills });
   state.sheetEditIssues = issues;
   state.sheetEditDraft = ok ? null : patch;
-  if (!ok) return ctx.settle(Promise.resolve());
-  return ctx.settle(updateSheetBasicInfo(state, patch, { store: ctx.viewOpts.store }));
+  if (!ok) return ctx.settle(Promise.resolve(), { focusSelector: "[data-edit-focus]" });
+  return ctx.settle(updateSheetBasicInfo(state, patch, { store: ctx.viewOpts.store }), { focusSelector: "[data-edit-save]" });
 }
 
 function submitEditToken(state, form, ctx) {
