@@ -7,9 +7,12 @@ import * as localAccount from "../identity/index.js";
 import * as meshProfile from "../mesh-profile.js";
 import * as share from "../share.js";
 import { noteEditorSheetMarkup } from "../render/profile-note-bubble.js";
+import { createFocusTrap } from "../render/focus-trap.js";
 
 const SHEET_ID = "profile-note-sheet";
 let wired = false;
+/** Preso de foco da folha: o Esc fecha e o foco volta à bolha que abriu. @type {ReturnType<typeof createFocusTrap>|null} */
+let trap = null;
 
 /**
  * Cria a folha da nota de perfil se ainda não existe e devolve a raiz.
@@ -28,6 +31,7 @@ function ensureSheet() {
   root.setAttribute("aria-label", "Editar nota do perfil");
   root.innerHTML = noteEditorSheetMarkup();
   document.body.appendChild(root);
+  trap = createFocusTrap(root, { doc: document, onEscape: () => setOpen(root, false) });
   return root;
 }
 
@@ -36,10 +40,13 @@ function ensureSheet() {
  *
  * @param {HTMLElement} sheet Raiz da folha.
  * @param {boolean} open Aberta.
+ * @param {Element|null} [returnFocus] Quem recebe o foco ao fechar (a bolha que abriu a folha).
  */
-function setOpen(sheet, open) {
+function setOpen(sheet, open, returnFocus = null) {
   sheet.hidden = !open;
   sheet.classList.toggle("is-open", open);
+  if (open) trap?.activate({ returnFocus });
+  else trap?.deactivate();
 }
 
 /**
@@ -109,7 +116,7 @@ export function attachProfileNoteHandlers() {
       e.preventDefault();
       const sheet = ensureSheet();
       fillInput(bubble.dataset.noteRoute || "");
-      setOpen(sheet, true);
+      setOpen(sheet, true, bubble);
       document.getElementById("profile-note-input")?.focus();
       return;
     }

@@ -2,6 +2,7 @@
  * @file Tela 3 do AI Social Dungeon: Grimório da Ficha & Crônica @tag (#/dungeon/ficha/:charId).
  */
 import { escapeHtml } from "../shared/html.js";
+import { renderStateCard } from "../shared/state-card.js";
 import { projectCharacterPools } from "../rpg-sheet-and-lore.js";
 import { abilityModifier } from "./dice-engine.js";
 import { dungeonIcon, renderHeroPortraitSvg } from "./rpg-illustrations.js";
@@ -107,7 +108,7 @@ function renderRollStatusBanner(state) {
   return `<p class="dungeon-inline-status" role="status">Última rolagem (${escapeHtml(last.label || last.formula)}): <strong>${last.total}</strong>${secret}</p>`;
 }
 
-/** Chip "Só para o Mestre": a próxima rolagem de atributo ou perícia sai só para o autor e o Mestre. */
+/** Chip "Só para o Mestre": a próxima rolagem (teste, ataque, dano ou fórmula) sai só para o autor e o Mestre. */
 function renderSecretChip(state) {
   const on = Boolean(state.rollSecret);
   return `<button type="button" class="dungeon-chip-btn${on ? " is-selected" : ""}" data-dungeon="roll-secret" aria-pressed="${on}" aria-describedby="dungeon-secret-hint">Só para o Mestre</button>`;
@@ -119,7 +120,7 @@ function renderRollModes(state) {
     const cls = m.id === mode ? " is-selected" : "";
     return `<button type="button" class="dungeon-chip-btn${cls}" data-dungeon="roll-mode" data-mode="${m.id}" aria-pressed="${m.id === mode}">${escapeHtml(m.label)}</button>`;
   }).join("");
-  const hint = `<span id="dungeon-secret-hint" class="dungeon-muted">Vale para testes de atributo e perícia, uma rolagem por vez.</span>`;
+  const hint = `<span id="dungeon-secret-hint" class="dungeon-muted">Vale para a próxima rolagem (teste, ataque, dano ou fórmula), uma por vez.</span>`;
   return `<div class="dungeon-chips-row" role="group" aria-label="Modo de rolagem">${chips}${renderSecretChip(state)}</div>${hint}${renderRollStatusBanner(state)}`;
 }
 
@@ -144,8 +145,8 @@ export function renderAbilitiesPanel(state) {
   return `
     <section class="dungeon-panel" aria-label="Ataques e habilidades da ficha">
       <span class="dungeon-eyebrow">Ficha clicável · Dados justos</span>
-      <h2>Ataques e Habilidades</h2>
-      <div class="dungeon-brain-grid">${cards || "<p class=\"dungeon-muted\">Nenhuma ação clicável cadastrada nesta ficha.</p>"}</div>
+      <h2 tabindex="-1" data-actions-focus>Ataques e Habilidades</h2>
+      <div class="dungeon-brain-grid">${cards || renderStateCard({ kind: "empty", text: "Nenhuma ação clicável cadastrada nesta ficha." })}</div>
       ${renderAddActionForm()}
     </section>`;
 }
@@ -212,7 +213,7 @@ function renderLedgerPanel(sheet) {
     <section class="dungeon-panel">
       <span class="dungeon-eyebrow">Registro Imutável</span>
       <h2>Histórico da Mesa</h2>
-      <ul class="dungeon-clean-list">${ops || "<li class=\"dungeon-muted\">Nenhuma movimentação ainda neste turno.</li>"}</ul>
+      ${ops ? `<ul class="dungeon-clean-list">${ops}</ul>` : renderStateCard({ kind: "empty", text: "Nenhuma movimentação ainda neste turno." })}
     </section>`;
 }
 
