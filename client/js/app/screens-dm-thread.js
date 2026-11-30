@@ -305,6 +305,7 @@ async function refreshDmThreadFromInbox(user, peerAddress, mountId) {
   restoreDmThreadView(view);
 }
 
+/**
  * Carrega o que a conversa mostra: mensagens, se o par esta online por WebRTC e a chave de cifra do par.
  *
  * @param {string} peerAddress Endereco do par.
