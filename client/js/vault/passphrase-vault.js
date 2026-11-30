@@ -8,6 +8,7 @@
 import * as localAccount from "../identity/index.js";
 import * as profileDirectory from "../profile-directory.js";
 import * as cacheNode from "../cache-node.js";
+import { DM_OWNER_UNKNOWN } from "../cache-node-dm.js";
 import {
   VAULT_STORAGE_PREFIX,
   findVaultRecordWithStatus,
@@ -41,8 +42,8 @@ const accountExit = localAccount;
 async function hasLocalData(routeId) {
   try {
     if ((await localAccount.countOwnPosts(routeId)) > 0) return true;
-    const dms = await cacheNode.getAllDmMessages();
-    return dms.some((m) => m.from === routeId || m.to === routeId);
+    const dms = await cacheNode.getAllDmMessagesOnDevice({ strict: true });
+    return dms.some((m) => m.owner === routeId || m.owner === DM_OWNER_UNKNOWN);
   } catch {
     return true;
   }

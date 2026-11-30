@@ -93,29 +93,33 @@ async function adoptOwnerless(db, all) {
 
 /**
  * Lê o armazém inteiro, de todas as contas, dando dono às antigas.
+ * @param {boolean} [strict] Com `true`, a falha de leitura é lançada em vez de virar "nenhuma mensagem".
  * @returns {Promise<object[]>} Mensagens do aparelho, sem ordem.
  */
-async function readDeviceRecords() {
+async function readDeviceRecords(strict = false) {
   try {
     const db = await openDB();
-    const all = await new Promise((resolve) => {
+    const all = await new Promise((resolve, reject) => {
       const req = db.transaction(DM_STORE_NAME, "readonly").objectStore(DM_STORE_NAME).getAll();
       req.onsuccess = () => resolve(req.result || []);
-      req.onerror = () => resolve([]);
+      req.onerror = () => (strict ? reject(req.error) : resolve([]));
     });
     return await adoptOwnerless(db, all);
-  } catch {
+  } catch (err) {
+    if (strict) throw err;
     return [];
   }
 }
 
 /**
- * Todas as DMs do aparelho, de todas as contas. Só serve para conferir id repetido (o id é a chave do armazém inteiro):
- * nunca mostre nem exporte o que sai daqui.
+ * Todas as DMs do aparelho, de todas as contas. Só serve para conferir id repetido (o id é a chave do armazém inteiro) e
+ * para saber se uma conta tem conversa antes de apagá-la: nunca mostre nem exporte o que sai daqui.
+ * @param {{strict?: boolean}} [opts] `strict`: lança se o armazém não puder ser lido (quem decide apagar algo não pode
+ *   tratar "não consegui ler" como "está vazio").
  * @returns {Promise<Array<object>>} Mensagens, sem ordem.
  */
-export async function getAllDmMessagesOnDevice() {
-  return readDeviceRecords();
+export async function getAllDmMessagesOnDevice({ strict = false } = {}) {
+  return readDeviceRecords(strict);
 }
 
 /**
