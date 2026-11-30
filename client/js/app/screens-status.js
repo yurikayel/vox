@@ -5,19 +5,10 @@
  */
 import * as signalingTelemetry from "../signaling-telemetry.js";
 import * as availabilityMetrics from "../availability-metrics.js";
+import { lazyModule } from "./lazy-module.js";
 
-/** @type {Promise<typeof import("./screens-status-view.js")>|null} */
-let viewModulePromise = null;
-
-/**
- * Carrega sob demanda e memoiza a implementação da tela `#/status`.
- *
- * @returns {Promise<typeof import("./screens-status-view.js")>}
- */
-function loadStatusView() {
-  viewModulePromise ??= import("./screens-status-view.js");
-  return viewModulePromise;
-}
+/** Implementação da tela `#/status`: `import()` que lembra só o sucesso; sem rede na 1ª vez mostra "Tentar de novo". */
+export const statusView = lazyModule(() => import("./screens-status-view.js"));
 
 /**
  * Monta o relatório local de diagnóstico (sinalização PM-18 + disponibilidade offline PM-75).
@@ -43,7 +34,6 @@ export function buildStatusDiagnosticReport({
  *
  * @returns {Promise<void>}
  */
-export async function showStatus() {
-  const view = await loadStatusView();
-  return view.showStatus();
+export function showStatus() {
+  return statusView.open((view) => view.showStatus());
 }
