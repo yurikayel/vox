@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Acessibilidade: a senha do backup no e-mail (Rede) e o campo de convite ou contato (Mensagens) ganham rótulo visível, em vez de só o texto de exemplo que some ao escrever.
 - Tópico e busca de handle: sair da tela enquanto ela espera a rede não faz mais o desenho atrasado cobrir a tela nova. Antes, um tópico lento limpava e pintava por cima de onde você estava, e a busca de `@handle`, ao terminar, mandava você de volta para o perfil do dono mesmo depois de você ter ido para outra rota. Agora as duas conferem se a rota continua a mesma depois de cada espera.
 - Acessibilidade (alvos de toque, WCAG 2.5.8): "Editar" e "Apagar" do post, "Algo errado aqui?" do rodapé e "Desfazer" do aviso de publicação passam a ter pelo menos 24 px de altura e de largura (antes 18 a 21 px). Só a área de toque cresce; o tamanho e a cor das letras não mudam.
 - Compositor: publicar e sair da tela antes de a publicação terminar não redesenha mais a tela em que a pessoa está. Antes, o fim da publicação redesenhava a Ágora por cima de outra tela (com o endereço já em outro lugar), apagava o texto do compositor da tela nova, navegava à força na criação de tópico e puxava o foco para o gatilho do compositor. Agora, se a tela do compositor já saiu, o post continua publicado e o aviso aparece, e a tela de agora fica como está.
