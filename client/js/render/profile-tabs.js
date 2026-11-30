@@ -165,16 +165,24 @@ function shouldShowProfileAboutTab(address, isCurrentWallet, finalReadme, starre
   return isCurrentWallet || finalReadme || hasStereotype || isWelcomeRouteId(address) || starredList.length || memberships.length;
 }
 
+/** Abas que o perfil conhece (`followers` é o ramo "Seguidores" da aba Amizades). */
+const KNOWN_PROFILE_TABS = new Set(["posts", "following", "followers", "voxels", "saved", "about"]);
+
 /**
- * Normaliza query `?tab=` do perfil (legado `starred`/`communities` → `about`).
+ * Normaliza query `?tab=` do perfil (legado `starred`/`communities` → `about`). O que o perfil não mostra cai em
+ * Publicações, para a aba marcada e o conteúdo serem sempre os mesmos: aba desconhecida, Salvos em perfil alheio e Sobre
+ * quando a barra não tem a aba Sobre.
  * @param {string} tab Valor da URL.
  * @param {boolean} isCurrentWallet Se é o próprio perfil (permite aba Salvos).
+ * @param {boolean} [showAbout=true] Se a barra tem a aba Sobre neste perfil.
  * @returns {string} Chave canônica da aba.
  */
-export function normalizeProfileTab(tab, isCurrentWallet) {
+export function normalizeProfileTab(tab, isCurrentWallet, showAbout = true) {
   let t = tab || "posts";
-  if (t === "starred" || t === "communities") return "about";
+  if (t === "starred" || t === "communities") t = "about";
+  if (!KNOWN_PROFILE_TABS.has(t)) return "posts";
   if (t === "saved" && !isCurrentWallet) return "posts";
+  if (t === "about" && !showAbout) return "posts";
   return t;
 }
 
@@ -337,7 +345,7 @@ export function renderProfile(main, address, memberships = [], isCurrentWallet =
   const savedList = opts.savedPosts || [];
   const postsCount = authorPostList.length || opts.stats?.posts || 0;
   const showAboutTab = shouldShowProfileAboutTab(address, isCurrentWallet, finalReadme, starredList, memberships);
-  const currentTab = normalizeProfileTab(opts.activeTab, isCurrentWallet);
+  const currentTab = normalizeProfileTab(opts.activeTab, isCurrentWallet, Boolean(showAboutTab));
 
   const headerHtml = renderProfileGridHeader({ address, isCurrentWallet, handle: opts.handle || "", isConflict: opts.isConflict, claimants: opts.claimants, displayName: opts.displayName, profileBio: opts.profileBio, identityMeta, stats: opts.stats, postsCount, pixKeyMasked: opts.pixKeyMasked, pixKeyRaw: opts.pixKey, githubHandle: finalGithub, isBlocked: opts.isBlocked, isMuted: opts.isMuted });
   const tabsHtml = renderProfileGridTabs(address, currentTab, showAboutTab, isCurrentWallet);
