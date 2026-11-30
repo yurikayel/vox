@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Mesa (privacidade): a nota só do Mestre deixa de ir inteira aos jogadores quando é editada ao vivo (título, texto público, desenho e etiquetas chegavam, e ficavam guardados no aparelho deles); a nota privada de outro jogador vai sem o desenho; e o que a Mesa manda ao jogador passa a ser uma lista de tipos permitidos: um tipo de operação sem filtro nem permissão (hoje ou no futuro) faz o jogador pedir um novo resumo da campanha, que já é filtrado, em vez de receber o conteúdo cru.
 - Acessibilidade: a senha do backup no e-mail (Rede) e o campo de convite ou contato (Mensagens) ganham rótulo visível, em vez de só o texto de exemplo que some ao escrever.
 - Tópico e busca de handle: sair da tela enquanto ela espera a rede não faz mais o desenho atrasado cobrir a tela nova. Antes, um tópico lento limpava e pintava por cima de onde você estava, e a busca de `@handle`, ao terminar, mandava você de volta para o perfil do dono mesmo depois de você ter ido para outra rota. Agora as duas conferem se a rota continua a mesma depois de cada espera.
 - Acessibilidade (alvos de toque, WCAG 2.5.8): "Editar" e "Apagar" do post, "Algo errado aqui?" do rodapé e "Desfazer" do aviso de publicação passam a ter pelo menos 24 px de altura e de largura (antes 18 a 21 px). Só a área de toque cresce; o tamanho e a cor das letras não mudam.
