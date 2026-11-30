@@ -9,7 +9,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { addMissingAssets } from "../scripts/sync-shell-assets.mjs";
+import os from "node:os";
+import { addMissingAssets, main } from "../scripts/sync-shell-assets.mjs";
 import { readSwList } from "../scripts/shell-closure-lib.mjs";
 
 const raiz = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -67,4 +68,36 @@ test("o release_line.py fecha o SHELL_ASSETS no corte e o --metadata-only não m
   const py = fs.readFileSync(path.join(raiz, "scripts", "release_line.py"), "utf8");
   assert.match(py, /sync-shell-assets\.mjs", "--write"/);
   assert.match(py, /if not args\.metadata_only and not args\.no_sync_shell:\s*\n\s*sync_shell_assets\(\)/);
+});
+
+test("main: --check sai com 1 se falta, --write grava, --check seguinte sai com 0; sem argumento sai com 2", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vox-sync-"));
+  const sw = path.join(dir, "sw.js");
+  fs.writeFileSync(path.join(dir, "index.html"), '<script type="module" src="js/app.js"></script>');
+  fs.mkdirSync(path.join(dir, "js"));
+  fs.writeFileSync(path.join(dir, "js", "app.js"), 'import "./dentro.js";');
+  fs.writeFileSync(path.join(dir, "js", "dentro.js"), "");
+  fs.writeFileSync(sw, SW);
+  const silencia = (fn) => {
+    const log = console.log;
+    const err = console.error;
+    console.log = () => {};
+    console.error = () => {};
+    try {
+      return fn();
+    } finally {
+      console.log = log;
+      console.error = err;
+    }
+  };
+  try {
+    assert.equal(silencia(() => main([], { client: dir, sw })), 2, "sem --check nem --write");
+    assert.equal(silencia(() => main(["--check"], { client: dir, sw })), 1, "falta ./js/app.js e ./js/dentro.js");
+    assert.equal(fs.readFileSync(sw, "utf8"), SW, "--check não grava");
+    assert.equal(silencia(() => main(["--write"], { client: dir, sw })), 0);
+    assert.deepEqual(readSwList(fs.readFileSync(sw, "utf8"), "SHELL_ASSETS").slice(-2), ["./js/app.js", "./js/dentro.js"]);
+    assert.equal(silencia(() => main(["--check"], { client: dir, sw })), 0, "depois do --write o --check passa");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

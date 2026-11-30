@@ -40,22 +40,23 @@ export function addMissingAssets(swSource, required) {
 /**
  * Ponto de entrada: confere ou grava o `SHELL_ASSETS`.
  * @param {string[]} argv Argumentos (`--check` ou `--write`).
+ * @param {{ client?: string, sw?: string }} [paths] Pasta `client/` e `sw.js` (padrão: os do repositório; os testes passam os seus).
  * @returns {number} Código de saída.
  */
-export function main(argv) {
+export function main(argv, { client = CLIENT, sw = SW } = {}) {
   const write = argv.includes("--write");
   if (!write && !argv.includes("--check")) {
     console.error("Uso: node scripts/sync-shell-assets.mjs --check | --write");
     return 2;
   }
-  const source = fs.readFileSync(SW, "utf8");
-  const { source: next, added } = addMissingAssets(source, requiredAssets(CLIENT).required);
+  const source = fs.readFileSync(sw, "utf8");
+  const { source: next, added } = addMissingAssets(source, requiredAssets(client).required);
   if (added.length === 0) {
     console.log("SHELL_ASSETS já fecha o boot offline: nada a acrescentar.");
     return 0;
   }
   if (write) {
-    fs.writeFileSync(SW, next);
+    fs.writeFileSync(sw, next);
     console.log(`SHELL_ASSETS: ${added.length} arquivo(s) acrescentado(s) em client/sw.js.`);
     return 0;
   }
