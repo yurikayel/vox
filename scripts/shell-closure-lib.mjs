@@ -15,8 +15,7 @@ import { staticModules } from "./shell-graph.mjs";
 /**
  * Telas carregadas por `import()` que abrem offline já na 1ª vez, cada uma com o fechamento estático dela: backup
  * (assistente guiado), guardiões, voltar (devolução pelos guardiões), frase (destino de "Criar minha saída") e status
- * (diagnóstico de quando a rede cai). Decisão de produto do mantenedor. Seguem sob demanda (`import()`, fora do boot); só
- * ficam guardadas no precache. Voxpédia e ajuda/teste ficam FORA (regra PM-01, `tests/depurple-paper.test.js`) e mostram o
+ * (diagnóstico de quando a rede cai). Seguem sob demanda (`import()`, fora do boot); só ficam guardadas no precache. Voxpédia e ajuda/teste ficam FORA (regra PM-01, `tests/depurple-paper.test.js`) e mostram o
  * aviso com "Tentar de novo" sem rede. Os caminhos são dos módulos `*-view` que as fachadas importam.
  */
 export const OFFLINE_LAZY_ROOTS = Object.freeze([
