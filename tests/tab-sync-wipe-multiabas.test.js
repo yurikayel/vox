@@ -9,7 +9,7 @@
 import "./setup.js";
 import test, { afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { drainMicrotasks } from "./helpers/wait-until.js";
+import { drainMicrotasks, waitUntil } from "./helpers/wait-until.js";
 import * as onboarding from "../client/js/app/onboarding.js";
 import * as tabSyncAtual from "../client/js/identity/tab-sync.js";
 
@@ -24,7 +24,8 @@ const moduloDeOutraAba = () => import(`../client/js/identity/tab-sync.js?aba=${(
 function criarBarramento() {
   const abertos = new Set();
   class Canal {
-    constructor(nome) { this.nome = nome; this.fechado = false; this.onmessage = null; this.enviadas = []; abertos.add(this); }
+    static instancias = [];
+    constructor(nome) { this.nome = nome; this.fechado = false; this.onmessage = null; this.enviadas = []; abertos.add(this); Canal.instancias.push(this); }
     postMessage(data) {
       this.enviadas.push(data);
       for (const outro of abertos) {
@@ -148,4 +149,95 @@ test("Apagar chaves deste navegador avisa as outras abas ANTES de apagar a conta
   assert.notEqual(contaNoAviso, null, "o aviso saiu antes de a conta sumir do localStorage");
   assert.equal(winB.location.replaced.length, 1, "a outra aba saiu do app");
   assert.equal(localStorage.getItem(ACCOUNT), null, "e a conta apagada continua apagada");
+});
+
+test("aba que não iniciou a sincronização, mas tem canal na janela: o aviso sai por um canal temporário e é fechado", async () => {
+  const Canal = criarBarramento();
+  const quemApaga = await moduloDeOutraAba(); // sem startTabSync: não tem canal próprio
+  const quemFica = await moduloDeOutraAba();
+  const winA = criarAba(Canal);
+  const winB = criarAba(Canal);
+  quemFica.startTabSync({ win: winB, storage: localStorage, onReload: () => assert.fail("não pode recarregar") });
+  const antes = Canal.instancias.length;
+  quemApaga.announceDeviceWipe(winA);
+  await drainMicrotasks(50);
+  assert.equal(winB.location.replaced.length, 1, "a outra aba recebeu o aviso");
+  const temporario = Canal.instancias[antes];
+  assert.equal(Canal.instancias.length, antes + 1, "um canal temporário foi aberto");
+  assert.equal(temporario.fechado, true, "e fechado depois do aviso");
+});
+
+test("sem canal nenhum (nem iniciado, nem na janela), avisar não faz nada nem lança", async () => {
+  const quemApaga = await moduloDeOutraAba();
+  assert.doesNotThrow(() => quemApaga.announceDeviceWipe(criarAba(null)));
+  assert.doesNotThrow(() => quemApaga.announceDeviceWipe(undefined));
+});
+
+test("mensagens do canal que não valem são ignoradas: vazia, de outra versão, da própria aba, e qualquer uma depois da saída", async () => {
+  const Canal = criarBarramento();
+  const aba = await moduloDeOutraAba();
+  const win = criarAba(Canal);
+  const recargas = [];
+  localStorage.setItem(ACCOUNT, conta());
+  aba.startTabSync({ win, storage: localStorage, onReload: (ctx) => recargas.push(ctx.reason) });
+  const canal = Canal.instancias.at(-1);
+  aba.announceDeviceWipe(win);
+  const meuId = canal.enviadas[0].tabId;
+  assert.ok(meuId, "a aba tem um id");
+  const receber = async (data) => { await canal.onmessage({ data }); await drainMicrotasks(20); };
+  await receber(null);
+  await receber(undefined);
+  await receber({ v: 2, kind: "wipe", tabId: "outra" });
+  await receber({ v: 1, kind: "wipe", tabId: meuId });
+  assert.equal(win.location.replaced.length, 0, "nenhuma dessas faz a aba sair");
+  await receber({ v: 1, kind: "wipe", tabId: "outra" });
+  assert.equal(win.location.replaced.length, 1, "a válida faz");
+  await receber({ v: 1, kind: "route", tabId: "outra", hash: "#/depois-da-saida" });
+  assert.equal(win.location.hash, "#/", "depois de sair a aba não segue mais a rota das outras");
+  assert.deepEqual(recargas, []);
+});
+
+test("mensagem de identidade: com a conta no lugar recarrega a identidade; sem a conta a aba sai", async () => {
+  const Canal = criarBarramento();
+  const aba = await moduloDeOutraAba();
+  const win = criarAba(Canal);
+  const recargas = [];
+  localStorage.setItem(ACCOUNT, conta());
+  aba.startTabSync({ win, storage: localStorage, onReload: (ctx) => recargas.push(ctx.reason) });
+  const canal = Canal.instancias.at(-1);
+  canal.onmessage({ data: { v: 1, kind: "identity", tabId: "outra" } });
+  await waitUntil(() => recargas.length === 1, 3000);
+  assert.equal(recargas.join(","), "identity", "com a conta no lugar, a sincronização normal segue");
+  assert.equal(win.location.replaced.length, 0);
+  localStorage.removeItem(ACCOUNT);
+  canal.onmessage({ data: { v: 1, kind: "identity", tabId: "outra" } });
+  await waitUntil(() => win.location.replaced.length === 1, 3000);
+  assert.equal(win.location.replaced.length, 1, "sem a conta a aba sai");
+  assert.equal(recargas.join(","), "identity", "e não recarrega de novo");
+});
+
+test("evento de storage: de outra área é ignorado; chave da conta com a conta no lugar não faz sair; chave nula com a conta no lugar também não", async () => {
+  const aba = await moduloDeOutraAba();
+  const win = criarAba(criarBarramento());
+  const recargas = [];
+  localStorage.setItem(ACCOUNT, conta());
+  aba.startTabSync({ win, storage: localStorage, onReload: (ctx) => recargas.push(ctx.reason) });
+  localStorage.removeItem(ACCOUNT);
+  win.dispararStorage({ storageArea: { outro: true }, key: ACCOUNT, newValue: null });
+  await drainMicrotasks(50);
+  assert.equal(win.location.replaced.length, 0, "evento de outra área de armazenamento não conta");
+  localStorage.setItem(ACCOUNT, conta());
+  win.dispararStorage({ key: ACCOUNT, newValue: conta() });
+  win.dispararStorage({ key: null, newValue: null });
+  await drainMicrotasks(50);
+  assert.equal(win.location.replaced.length, 0, "com a conta no lugar, mudar a chave dela ou limpar sem apagá-la não faz a aba sair");
+});
+
+test("chave de identidade que não é a da conta, com a conta apagada: não é o apagamento do aparelho e a aba não sai", async () => {
+  const aba = await moduloDeOutraAba();
+  const win = criarAba(criarBarramento());
+  aba.startTabSync({ win, storage: localStorage, onReload: () => {} });
+  win.dispararStorage({ key: "vox-display-name", newValue: "Ana" });
+  await drainMicrotasks(50);
+  assert.equal(win.location.replaced.length, 0);
 });
