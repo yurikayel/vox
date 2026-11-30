@@ -24,7 +24,10 @@ const PENDENTES = new Map([
 /** Condições em px que ficam em folhas já migradas, com o motivo. */
 const EXCECOES_PX = new Map([]);
 /** Pontos de quebra (em px) cujo uso em px numa folha pendente é aceito ao lado do `em` nas outras, com o motivo. */
-const BUCKETS_MISTOS = new Map([[768, "o 768 da bandeja de tokens (sv-token-tray.css, F44) não faz par de layout com o shell"]]);
+const BUCKETS_MISTOS = new Map([
+  [768, "o 768 da bandeja de tokens (sv-token-tray.css, F44) não faz par de layout com o shell"],
+  [360, "o 360 px da ficha (sv-ficha.css, F44) é outra tela: a linha de Contas vinculadas usa 22.5em em sv-agora.css, sem par com a ficha"],
+]);
 /** Pontos de quebra (px) que existiam antes da conversão; todo `em` tem de ser um deles dividido por 16. */
 const PX_CONHECIDOS = new Set([360, 480, 520, 600, 640, 680, 768, 820, 1024, 1100]);
 

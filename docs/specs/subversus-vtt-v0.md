@@ -156,7 +156,7 @@ Uma cena típica (1 mapa + 80 paredes + 20 primitivas + 25 tokens) totaliza **< 
 
 ## 7. Integridade, Fairplay e Limitações de Rede
 
-1. **Dados verificáveis via `rpg-crypto-table.js` (Commit-Reveal²):** reutiliza o duplo compromisso SHA-256 + backup Shamir GF(256) (que neutraliza desconexão oportunista / *Last Revealer Attack*) + *Rejection Sampling* sem viés modular. Na Crônica, aparece apenas um selo discreto `✓` tocável para ver o resumo em linguagem leiga.
+1. **Dados verificáveis via `rpg-crypto-table.js` (Commit-Reveal²):** reutiliza o duplo compromisso SHA-256 + backup Shamir GF(256) (que neutraliza desconexão oportunista / *Last Revealer Attack*) + *Rejection Sampling* sem viés modular. Na Crônica, aparece apenas um selo discreto `✓` tocável para ver o resumo em linguagem leiga. Com a flag `vox.lab.fairplay` ligada, o painel Rolagens do Escudo repete o mesmo selo numa coluna "Conferida" (SUB-33), lido da entrada `turn-<id>` da Crônica; sem a flag a tabela não muda.
 2. **Zero-Spoiler via `projectStateForPlayer`:** o Mestre mantém o estado completo localmente e projeta o subconjunto visível por jogador antes do WebRTC. Tokens `gm`, portas `secret`, `volumes`/`portals` da camada `gm` e `notes_gm` nunca saem da máquina do Mestre.
 3. **Log assinado:** eventos críticos seguem o encadeamento assinado (`sigv: 2`).
 4. **Protocolo de rede do Fairplay:** fases, escopo da v0 e limites (o Mestre-hub pode censurar, não forjar) estão no [ADR-040](../adr/040-fairplay-rolagem-verificavel-na-mesa.md).
@@ -182,6 +182,21 @@ Camada **100% desacoplada** do renderizador Diorama e sujeita integralmente a `A
 4. **Aprovação humana obrigatória:** qualquer patch JSON sugerido passa por validação determinística (`slm-prompts.js`) e só altera a cena após clique explícito do Mestre.
 
 ---
+
+## 8.5 Primeira mesa: roteiro de 5 minutos (`SUB-32`)
+
+O Escudo do Mestre mostra uma lista de seis passos que se marcam sozinhos pelo estado real da mesa. O Mestre não clica em nada para marcar: o passo fica feito quando o dado existe.
+
+| # | Passo | O que o Mestre faz | Marca como feito quando |
+|---|---|---|---|
+| 1 | Criar a campanha | Cria uma campanha no acampamento | a sessão tem `campaignId` |
+| 2 | Pôr um mapa | Envia uma imagem de mapa na Mesa | algum piso da cena ativa tem `mapBlobHash` |
+| 3 | Colocar um token | Adiciona uma ficha ou token simples ao mapa | a cena ativa tem ao menos um token |
+| 4 | Ligar a névoa | Liga a névoa de guerra num piso | algum piso tem `fog.enabled` |
+| 5 | Fazer uma rolagem | Rola um dado na Mesa | a sessão tem ao menos uma rolagem |
+| 6 | Gerar o convite | Gera o convite da mesa e manda aos jogadores | a sessão tem `inviteHref` |
+
+O painel mostra o próximo passo aberto com o texto da ação e some quando os seis estão feitos ou quando `dungeonPrefs.firstTableDismissed` é `true`. Código: `client/js/dungeon/first-table-checklist.js`.
 
 ## 9. Orçamento de Recursos e Conformidade de CI
 
