@@ -428,8 +428,8 @@
     "js/peers-cache-manifest.js": {
       "id": "tx_js/peers-cache-manifest.js"
     },
-    "js/labs/parado/seeder-guardian.js": {
-      "id": "tx_js/labs/parado/seeder-guardian.js"
+    "js/guardian/seeder-guardian.js": {
+      "id": "tx_js/guardian/seeder-guardian.js"
     },
     "js/handles.js": {
       "id": "tx_js/handles.js"
