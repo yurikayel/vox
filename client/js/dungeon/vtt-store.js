@@ -7,9 +7,9 @@ import { sha256Hex } from "../rpg-crypto-table.js";
 import { checkPersistence, estimateStorage, requestPersistence } from "../storage-persistence.js";
 import { reduceCampaign, replayCampaignOps } from "./vtt-reducer.js";
 import { createCampaign, validateCampaignDoc } from "./vtt-schema.js";
+import { VTT_DB_NAME } from "../shared/device-databases.js";
 
-/** Nome canônico do banco IndexedDB dedicado ao VTT. */
-export const VTT_DB_NAME = "vox-vtt-db-v1";
+export { VTT_DB_NAME };
 /** Versão de schema do banco IndexedDB do VTT. */
 export const VTT_DB_VERSION = 1;
 /** Intervalo padrão de compactação automática do log `ops` para `snapshots`. */
@@ -81,11 +81,20 @@ function upgradeVttSchema(db) {
   }
 }
 
-function openVttDb(idb) {
+function openVttDb(idb, onReleased) {
   return new Promise((resolve, reject) => {
     const req = idb.open(VTT_DB_NAME, VTT_DB_VERSION);
     req.onupgradeneeded = () => upgradeVttSchema(req.result);
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      // O navegador avisa quando outro contexto pede para apagar ou atualizar o banco ("Apagar chaves deste navegador"):
+      // soltar a conexão deixa o apagamento andar em vez de ficar preso na própria Mesa; a próxima leitura reabre.
+      db.onversionchange = () => {
+        db.close();
+        onReleased();
+      };
+      resolve(db);
+    };
     req.onerror = () => reject(req.error || new Error("Não foi possível abrir o banco local da Mesa."));
   });
 }
@@ -114,7 +123,7 @@ export function createIdbVttBackend(idb = globalThis.indexedDB) {
     throw new Error("IndexedDB indisponível neste ambiente.");
   }
   let dbPromise = null;
-  const getDb = () => (dbPromise ||= openVttDb(idb));
+  const getDb = () => (dbPromise ||= openVttDb(idb, () => { dbPromise = null; }));
   return {
     get: (storeName, key) => withIdbStore(getDb(), storeName, "readonly", async (s) => (await reqToPromise(s.get(key))) ?? null),
     put: (storeName, value) => withIdbStore(getDb(), storeName, "readwrite", (s) => reqToPromise(s.put(value))),
