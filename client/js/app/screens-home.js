@@ -21,6 +21,7 @@ import { attachPostMoreMenuHandlers } from "./post-more-menu.js";
 import { ensureOnboardingSideEffects } from "./onboarding-side-effects.js";
 import { getCommunityLastSeenTs, computeCommunityUnreadCount } from "../community-unread.js";
 import { resolveCommunityMetadata, checkCommunityMembership } from "./screens-community.js";
+import { getRouteScope, routeLeft } from "./navigation.js";
 
 export { attachBskyManagerHandlers };
 
@@ -360,17 +361,40 @@ async function assembleHomeFeedTopics(remoteItems, commMap, user, activeFeed) {
   return mod.filterFeedPosts(withWelcome);
 }
 
+/** Feeds que a home sabe montar; qualquer outro nome cai em "for-you". */
+const VALID_FEEDS = ["for-you", "civic", "following", "external", "all"];
+
 /**
- * Monta feed principal.
+ * Desenho de emergência do feed (conteúdo de demonstração com o cartão de erro) quando montar o feed de verdade falhou.
+ * Não desenha se a pessoa já foi para outra rota.
+ *
+ * @param {HTMLElement} main Miolo da home.
+ * @param {{activeFeed: string, user: string, externalSubs: string[], failure: string, routeScope: {signal?: AbortSignal}|null}} ctx Contexto da montagem.
+ * @returns {Promise<object[]|null>} Tópicos desenhados, ou `null` se a rota mudou e nada foi desenhado.
+ */
+async function renderFallbackHome(main, { activeFeed, user, externalSubs, failure, routeScope }) {
+  const fallbackItems = mock.mockRecentTopics()?.items || [];
+  const topics = await assembleHomeFeedTopics(fallbackItems, new Map(), user, activeFeed);
+  if (routeLeft(routeScope)) return null;
+  main.innerHTML = "";
+  render.renderFeed(main, topics, { activeFeed, userRouteId: user || "", externalSubs, failure });
+  return topics;
+}
+
+/**
+ * Monta feed principal. Cada `await` abaixo pode durar mais que a permanência na rota: se a pessoa já foi para outra
+ * (o escopo da rota foi descartado), a home não desenha mais nada, nem o casco, nem o feed, nem o cartão de erro, que
+ * cobririam a tela nova ou o aviso dela (como o de uma tela que falhou ao carregar, que escreve no mesmo `#app-main`).
  *
  * @param {string} feed [optional]
  * @returns {void}
  */
 export async function showHome(feed = "for-you") {
-  const validFeeds = ["for-you", "civic", "following", "external", "all"];
-  const activeFeed = validFeeds.includes(feed) ? feed : "for-you";
+  const routeScope = getRouteScope(); // antes do 1º await: depois dele já pode ser a rota seguinte
+  const activeFeed = VALID_FEEDS.includes(feed) ? feed : "for-you";
   const user = await getActiveUser();
   if (user) await ensureOnboardingSideEffects(user);
+  if (routeLeft(routeScope)) return;
   const main = render.renderShell({ ...makeShellProps(user, "home"), activeFeed, showFeedNav: true });
   render.renderLoading(main);
   const externalSubs = bskyFeed.loadBskySubscriptions();
@@ -384,16 +408,14 @@ export async function showHome(feed = "for-you") {
     if (failed && activeFeed !== "external") failure ||= "error";
     const commMap = await buildCommunityTitleMap();
     finalTopics = await assembleHomeFeedTopics(remoteItems, commMap, user, activeFeed);
-
+    if (routeLeft(routeScope)) return;
     main.innerHTML = "";
     if (gateway) render.renderGatewayBanner(main, gateway);
     render.renderFeed(main, finalTopics, { activeFeed, userRouteId: user || "", externalSubs, failure, watching });
   } catch {
     failure ||= "error";
-    main.innerHTML = "";
-    const fallbackItems = mock.mockRecentTopics()?.items || [];
-    finalTopics = await assembleHomeFeedTopics(fallbackItems, new Map(), user, activeFeed);
-    render.renderFeed(main, finalTopics, { activeFeed, userRouteId: user || "", externalSubs, failure });
+    finalTopics = await renderFallbackHome(main, { activeFeed, user, externalSubs, failure, routeScope });
+    if (!finalTopics) return;
   }
 
   wireHomeInteractiveHandlers(activeFeed);

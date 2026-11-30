@@ -21,7 +21,12 @@ let myPub = null;
 let seq = 0;
 
 const freshLocation = () => ({ hash: "#/dm", origin: "https://vox.test", pathname: "/app/", search: "" });
-const nextPeer = () => `vx_cov_thread_${++seq}`;
+/** Peer novo; a rota abre a conversa com ele, porque `showDmThread` só desenha se a rota ainda for a dele. */
+const nextPeer = () => {
+  const peer = `vx_cov_thread_${++seq}`;
+  location.hash = `#/dm/${peer}`;
+  return peer;
+};
 
 before(async () => {
   localStorage.clear();
@@ -235,7 +240,8 @@ test("dm fio — reação com chave inválida fica só no aparelho e a tela remo
   gql.cacheUserDmPub(peer, { kty: "EC", crv: "P-256", x: "x", y: "y" });
   dom.main.innerHTML = "SENTINELA";
   pill.fire("click");
-  await settle(150);
+  const limite = Date.now() + 5000;
+  while (dom.main.innerHTML === "SENTINELA" && Date.now() < limite) await settle(10);
   const target = (await cacheNode.getDmMessages(peer)).find((m) => m.id === "m_react_2");
   assert.deepEqual(target.reactions, { "🔥": [me] });
   assert.notEqual(dom.main.innerHTML, "SENTINELA", "o fio foi remontado");

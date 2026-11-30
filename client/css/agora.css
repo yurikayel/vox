@@ -2993,7 +2993,7 @@ body,
   padding-top: 0;
 }
 
-@media (min-width: 1024px) {
+@media (min-width: 64em) {
   .agora-ui .voxpedia-page.agora-codex { grid-template-columns: 260px minmax(0, 1fr); align-items: start; }
   .agora-codex-aside { position: sticky; top: calc(var(--agora-topbar-h) + 1rem); }
 }
@@ -3820,7 +3820,7 @@ body,
 .link-icon { font-size: 1.4rem; text-align: center; }
 .link-text { display: flex; flex-direction: column; min-width: 0; }
 .link-text strong { color: var(--sa-on-surface); font-size: 0.95rem; }
-.link-sub { font-size: 0.8125rem; color: var(--sa-on-surface-variant); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-sub { font-size: 0.8125rem; color: var(--sa-on-surface-variant); white-space: normal; overflow-wrap: break-word; }
 .link-ok { color: var(--sa-tertiary); }
 .link-warn { color: var(--sa-secondary); }
 .btn-link-connect { min-height: 38px; padding: 0 1.1rem; }
@@ -3896,7 +3896,7 @@ body,
 .agora-citizen-avatar, .agora-community-avatar, .post-media-header-avatar,
 .profile-grid-avatar-wrap, .profile-grid-avatar-img, .profile-grid-avatar-fallback,
 .community-avatar-img, .community-avatar-fallback, .community-avatar-md, .community-avatar-lg,
-.community-vox-card-avatar-wrap, .community-vox-avatar-wrap, .welcome-avatars > * {
+.community-vox-avatar-wrap, .welcome-avatars > * {
   border-radius: 0 !important;
   /* Borda e sombra viram um contorno quebrado nos cantos quando a máscara corta: fora. */
   border: 0 !important;
@@ -4446,8 +4446,8 @@ body,
   border-left: 3px solid var(--sa-tertiary, #69dba9);
 }
 .dungeon-unlocked-banner p { margin: 0.35rem 0 0; font-family: var(--font-epigraphic, Georgia, serif); }
-/* Mobile < 1024px (spec Subversus §3.1): mesma fronteira de dungeon-layout.css. */
-@media (max-width: 1023.98px) {
+/* Mobile < 64em (spec Subversus §3.1): mesma fronteira de dungeon-layout.css. */
+@media (max-width: 63.99em) {
   .dungeon-hero-camp, .dungeon-sheet-hero, .dungeon-table-layout { grid-template-columns: minmax(0, 1fr); }
   .dungeon-topnav { display: none; }
   .dungeon-mobile-dock { display: flex; }
@@ -4627,7 +4627,7 @@ body,
 .dungeon-hud-conditions { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0; padding: 0; }
 .dungeon-hud-condition { padding: 0.15rem 0.5rem; border: 1px solid var(--sa-on-surface-variant, #bbc9c7); border-radius: 999px; font-size: 0.8rem; }
 .dungeon-hud-mobile-line { display: none; margin: 0; font-weight: 600; }
-@media (max-width: 1023.98px) {
+@media (max-width: 63.99em) {
   .dungeon-hud-own, .dungeon-hud-party { display: none; }
   .dungeon-hud-mobile-line { display: block; }
   .dungeon-hud .dungeon-chip-btn { min-height: 44px; }
@@ -4638,7 +4638,7 @@ body,
 .dungeon-hud-belt-slot { min-width: 3rem; min-height: 44px; display: grid; place-items: center; }
 .dungeon-hud-belt-slot.is-empty { border: 1px dashed var(--sa-on-surface-variant, #bbc9c7); border-radius: 0.5rem; font-size: 0.75rem; color: var(--sa-on-surface-variant, #bbc9c7); padding: 0 0.5rem; }
 .dungeon-hud-magic { font-weight: 600; }
-@media (max-width: 1023.98px) {
+@media (max-width: 63.99em) {
   .dungeon-hud.dungeon-chips-row { flex-wrap: nowrap; overflow-x: auto; }
 }
 
@@ -4651,7 +4651,7 @@ body,
 .dungeon-hud-panel-head h3 { margin: 0; }
 .dungeon-hud-panel-bar kbd { margin-left: 0.25rem; font-size: 0.7rem; opacity: 0.8; }
 .dungeon-hud-panel .dungeon-chip-btn { min-height: 44px; }
-@media (max-width: 1023.98px) {
+@media (max-width: 63.99em) {
   .dungeon-hud-panel { position: fixed; top: auto; right: 0; bottom: 0; left: 0; width: auto; max-height: 75dvh; z-index: 50; border-left: 0; border-top: 2px solid var(--sa-on-surface-variant, #bbc9c7); }
   .dungeon-hud-panel-bar { flex-wrap: nowrap; overflow-x: auto; }
   .dungeon-hud-panel-bar kbd { display: none; }

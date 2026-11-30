@@ -11,8 +11,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DM_SPLIT_QUERY, SHELL_DESKTOP_QUERY } from "../client/js/breakpoints.js";
 import * as css from "./helpers/css-contrato.js";
+
+// Import dinâmico: na base o módulo não existe, e um import estático derrubaria o arquivo inteiro (inconclusivo, não vermelho).
+// Sem o módulo as constantes ficam `undefined` e cada teste reprova por asserção.
+const { DM_SPLIT_QUERY, SHELL_DESKTOP_QUERY } = await import("../client/js/breakpoints.js").catch(() => ({}));
 
 const RAIZ = new URL("../client/js/", import.meta.url);
 
