@@ -40,3 +40,5 @@ export {
   LOCAL_ACCOUNT_CREATE_LOCK,
   withLocalAccountCreationLock,
 } from "./tab-sync.js";
+/** Chave de armazenamento com escopo de conta (F108-0): `accountKey`, `activeAccountKey`, lista das chaves que devem ter escopo. */
+export * from "./account-key.js";
