@@ -5,7 +5,7 @@
 [![Preservação](https://img.shields.io/badge/Preserva%C3%A7%C3%A3o-rede%20de%20seguidores-black.svg)](./docs/adr/019-esquecer-por-padrao-e-memoria-civica.md)
 [![License: AGPL v3](https://img.shields.io/badge/License-GNU%20AGPLv3-crimson.svg)](./LICENSE)
 [![Tests](https://img.shields.io/badge/tests-3467%20passing%20%C2%B7%206%20skipped-success.svg)](./docs/TESTES.md)
-[![Service Worker](https://img.shields.io/badge/SW-v7.174--mesa--rede--aperto-informational.svg)](./client/sw.js)
+[![Service Worker](https://img.shields.io/badge/SW-v7.175--a11y--foco--guardiao-informational.svg)](./client/sw.js)
 
 **Vox** é um PWA cívico *local-first* — sem bundler, sem servidor central de login e sem leilão de alcance — para ampliar a participação popular e a autonomia das comunidades. Conta, chaves e dados nascem no aparelho; o conteúdo circula pela **rede de seguidores** (você replica o que segue).
 
@@ -212,9 +212,9 @@ Há um estudo inicial de interoperabilidade aberta com o *Tramitado*, sem integr
 
 | Campo | Valor |
 |---|---|
-| **Commit SHA** | `a9bc98fd` |
-| **Suíte de Testes** | **4394** (`4030` JS + `364` Python) |
-| **Service Worker** | `vox-pwa-v7.174-mesa-rede-aperto` |
+| **Commit SHA** | `5cba3e0a` |
+| **Suíte de Testes** | **5233** (`4868` JS + `365` Python) |
+| **Service Worker** | `vox-pwa-v7.175-a11y-foco-guardiao` |
 
 *Tabela regenerada por `npm run release-line` (grava [docs/release-metadata.json](./docs/release-metadata.json)). Nenhum outro documento deve repetir esses números.*
 
@@ -259,7 +259,7 @@ vox/
 ## 🤝 Participação, licença e governança
 
 - **Licença:** **GNU AGPL-3.0-or-later** ([`LICENSE`](./LICENSE)) — fecha a brecha de SaaS e nuvem privada (Seção 13; [ADR-015](./docs/adr/015-licenciamento-agplv3-e-governanca-de-bem-comum.md) · [licenca-e-contribuicoes.md](./docs/legal/licenca-e-contribuicoes.md)).
-- **Conteúdo de sistemas de RPG (CC-BY-4.0):** o pacote `dnd5e-2024` da ficha usa só nomes e matemática do SRD 5.2. Este trabalho inclui material do System Reference Document 5.2 ("SRD 5.2") da Wizards of the Coast LLC, disponível em https://www.dndbeyond.com/srd. O SRD 5.2 é licenciado sob a Creative Commons Attribution 4.0 International License (https://creativecommons.org/licenses/by/4.0/legalcode). Os pacotes `t20` e `gurps4e` (quando existirem) trarão apenas estrutura e matemática; textos e catálogos ficam com o jogador ([spec](./docs/specs/ficha-personagem-brainstorm-v0.md), §9).
+- **Conteúdo de sistemas de RPG (CC-BY-4.0):** o pacote `5e` da ficha usa só nomes e matemática do SRD 5.2. Este trabalho inclui material do System Reference Document 5.2 ("SRD 5.2") da Wizards of the Coast LLC, disponível em https://www.dndbeyond.com/srd. O SRD 5.2 é licenciado sob a Creative Commons Attribution 4.0 International License (https://creativecommons.org/licenses/by/4.0/legalcode). Os pacotes `t20` e `gurps4e` (quando existirem) trarão apenas estrutura e matemática; textos e catálogos ficam com o jogador ([spec](./docs/specs/ficha-personagem-brainstorm-v0.md), §9).
 - **Contribuição e segurança:** [`AUTHORS.md`](./AUTHORS.md) · [`CONTRIBUTORS.md`](./CONTRIBUTORS.md) (DCO) · [`SECURITY.md`](./SECURITY.md) (divulgação responsável) · PRs sempre para **`develop`** ([CONTRIBUTING.md](./CONTRIBUTING.md)) · **Operação sem o mantenedor:** [pacote anti-bus-factor](./docs/operations/pacote-anti-bus-factor.md).
 - **Apoio voluntário:** [GitHub Sponsors](https://github.com/sponsors/yurikayel) ([`.github/FUNDING.yml`](./.github/FUNDING.yml)) — conta de pessoa física no Brasil (sem CNPJ/OSC), opcional e sem contrapartida de alcance ou prioridade; custos e gatilhos em [INFRA-CUSTOS.md](./docs/INFRA-CUSTOS.md).
 - **Estado real da governança:** a revisão e o controle administrativo estão concentrados em uma pessoa, e proposta pública não garante merge. Para deixar de depender de uma só pessoa (*bus factor* 1):

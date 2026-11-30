@@ -8,6 +8,7 @@ import { isAuthorizedVttOp, projectStateForPlayer } from "./vtt-reducer.js";
 import { collectFairplayOps, limitFairplayOps, normalizeFairplayState } from "./vtt-fairplay-log.js";
 import { rebuildFairplayState } from "./vtt-fairplay-rebuild.js";
 import { isFairplayLabEnabled } from "./vtt-fairplay-selo.js";
+import { isFairplayOp, needsSignature, snapshotFromInvitedGm } from "./vtt-sync-fairplay-guard.js";
 import { createVttOp } from "./vtt-schema.js";
 import { sanitizeDisplayName } from "./vtt-fairplay-nome.js";
 import { isDoorRevealedByFog, isTokenRevealedByFog } from "./vtt-tactics-geometry.js";
@@ -146,6 +147,7 @@ const OP_FILTERS = {
   NOTE_UPSERT: (_c, op) => (op.payload?.note ? { ...op, payload: { ...op.payload, note: { ...op.payload.note, gmSecretMarkdown: "" } } } : op),
   SHEET_UPSERT: (_c, op) => (op.payload?.sheet?.sheet_meta ? { ...op, payload: { ...op.payload, sheet: { ...op.payload.sheet, sheet_meta: { ...op.payload.sheet.sheet_meta, notes_gm: "" } } } } : op),
   ROLL_RECORDED: filterRollOp,
+  CHRONICLE_APPEND: filterRollOp,
 };
 
 /**
@@ -198,10 +200,6 @@ async function handleGmWantBlob(ctx, msg) {
 
 /** Tolerância (ms) entre o relógio do autor de uma op Fairplay e o do Mestre; o prazo das fases não depende de um `ts` livre. */
 export const FAIRPLAY_TS_TOLERANCE_MS = 5000;
-
-function isFairplayOp(op) {
-  return String(op?.type || "").startsWith("FAIRPLAY_");
-}
 
 function tsOutOfRange(ctx, op) {
   return isFairplayOp(op) && !(Math.abs(Number(op.ts) - ctx.now()) <= FAIRPLAY_TS_TOLERANCE_MS);
@@ -346,7 +344,7 @@ function askSnapshotOnce(ctx) {
 }
 
 async function applyCommittedOp(ctx, msg) {
-  if (isFairplayOp(msg.op) && !(await verifyVttOpSignature(msg.op))) return;
+  if (needsSignature(msg.op) && !(await verifyVttOpSignature(msg.op))) return;
   const before = await ctx.store.loadCampaign(ctx.campaignId);
   if (!before) return; // ainda sem campanha: o snapshot do Mestre traz esta op
   const res = await ctx.store.appendOp(ctx.campaignId, msg.op).catch(() => null);
@@ -361,7 +359,7 @@ async function applyCommittedOp(ctx, msg) {
 async function handlePlayerMessage(ctx, msg) {
   const fromGm = msg.from === ctx.gmRouteId;
   if (msg.kind === "SNAPSHOT_FILTERED" && msg.campaign) {
-    if (fromGm) await applySnapshot(ctx, msg);
+    if (fromGm && snapshotFromInvitedGm(ctx, msg)) await applySnapshot(ctx, msg); // estado de outra mesa nunca é salvo
     return;
   }
   if (msg.kind === "COMMIT_OP" && msg.op) {

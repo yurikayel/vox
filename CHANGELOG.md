@@ -6,6 +6,39 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+## [2026-11-29] — SW `v7.175-a11y-foco-guardiao` (corte `develop → main`)
+
+*Acessibilidade (foco, teclado, leitor de tela e reflow), Mesa e Ficha, correção de privacidade no rascunho das conversas (DM), telas de rede sob demanda e as duas primeiras fatias do Guardião na Tomada (ainda sem tela).*
+
+- Dieta do shell, 6º corte lazy (`PM-01`, [#690](https://github.com/yurikayel/vox/pull/690)): as telas de rede (`#/settings/network` e vizinhas) são carregadas sob demanda.
+- Guardião na Tomada (`REV-15`, F1 e F2, [#819](https://github.com/yurikayel/vox/pull/819) e [#821](https://github.com/yurikayel/vox/pull/821)): controlador do bloqueio de tela (Wake Lock) e a decisão de quando o aparelho pode repassar (Wi-Fi e tomada confirmados quando o navegador não diz, teto de 500 MB). Os módulos ainda não têm tela e ficam fora do precache; a spec registra as decisões do mantenedor de 29/11.
+- DM (privacidade): corrige um vazamento de anexo entre conversas. O rascunho (resposta citada, cartão de contexto e foto) era um só para o app inteiro: a foto, a resposta ou o cartão anexados na conversa com A saíam na mensagem enviada na conversa com B (com o envio de A pendente, ou só anexados e não enviados), e a tela de B não mostrava nada anexado. Agora o rascunho é por conversa: cada mensagem leva só o da conversa em que você está, o cartão que chega pelo endereço fica na conversa aberta, ao voltar para uma conversa as barras de resposta e de foto dela reaparecem, e quando o envio de uma conversa termina a tela só é redesenhada se ela ainda é a que está aberta.
+- Faixa "Esta conta só existe neste navegador…": ela deixa de cobrir o fim das telas e o campo focado no celular. O conteúdo passa a reservar a altura dela no fim da página e o campo focado rola para ficar acima da faixa; "Agora não" devolve o espaço. A faixa continua sem se esconder sozinha, porque avisa de perda de dados.
+- Teclado: nos diálogos com um bloco "Mais ..." (`details`) fechado, o Tab para no título do bloco e volta ao primeiro controle em vez de sair do diálogo; o conteúdo escondido do bloco fechado deixa de contar como controle.
+- Comunidades: os estados vazios (sem posts, avisos, ofertas, propostas, assembleias, busca sem resultado e "fixados" sem pauta) usam o cartão de estado, com `role="status"`; o "Criar o primeiro post" passa a ser o link do cartão.
+- Acessibilidade: o Esc fecha as folhas de marcar pessoa na foto e de nota do perfil e devolve o foco a quem as abriu; no aviso de permanência, o Esc vale "só na malha desta vez" e nunca lembra a escolha.
+- Mesa: rolar um pedido de teste não desliga mais o chip "Só para o Mestre" que o jogador armou para o próximo teste dele; a visibilidade da rolagem do pedido segue o pedido.
+- Ficha: depois do × de remover uma ação em Ataques e Habilidades o foco vai para o título do painel, em vez de cair no início da página.
+- Menu ⋯ do post (feed e post aberto): Esc fecha o menu e o foco volta ao botão ⋯; o item de Pix passa a ter papel de item de menu.
+- Acessibilidade: no compositor, os filtros Lo-Fi (Padrão, Xerox, VHS, Risógrafo) e as proporções da imagem (Original, 16:9…) dizem qual está escolhido (`aria-pressed`), cada grupo com nome.
+
+- Mesa: com o Fairplay (laboratório) ligado, o painel Rolagens do Escudo do Mestre ganha a coluna "Conferida", com o mesmo selo da Crônica em cada rolagem verificável. Sem a flag, nada muda.
+- Mesa: o 1º quadro já mostra o papel salvo ("Jogador" na Mesa sem preferências); antes nascia "Mestre" e só virava "Jogador" quando a leitura do cofre redesenhava, e um clique nessa janela não mudava o texto. O E2E da Mesa espera a tela ligada e confere a visão-alvo depois do clique.
+- Compositor: a 320 px o rodapé aberto (ferramentas, contador, Ecoar e Postar) quebra de linha em vez de rolar a página de lado, também com a fonte do navegador aumentada (ponto de quebra em `em`); nenhuma ação some e os botões mantêm 44 px.
+- Acessibilidade: os botões de escolher arquivo (foto, áudio e vídeo do compositor, "Restaurar de um arquivo", "Importar Regras" e as duas fotos de comunidade) passam a receber foco pelo teclado; o campo deixa de ser `hidden`/`display:none` e o botão mostra o contorno de foco.
+- Acessibilidade: curtir, estrela e salvar passam a dizer se estão ligados (`aria-pressed`, e `aria-checked` na estrela do menu "mais", que agora é `menuitemcheckbox`) no feed, no post aberto e no cartão de imagem; o valor troca no clique.
+- Ficha: no assistente de criar ficha e em "Editar ficha", o campo recusado passa a sair com `aria-invalid="true"` e `aria-describedby` apontando para a mensagem da lista de avisos (leitor de tela diz qual campo tem erro e por quê). Os campos do sistema (Deslocamento, salvaguardas, especialização) e o seletor de sistema ficam para depois.
+- Spec e changelog: a folha do HUD no celular (até 75% da altura, presa ao rodapé) pode cobrir a barra de painéis e fecha por "Fechar" ou Esc; no computador o painel abre para cima da barra e não a cobre. Corrige a linha do HUD da v7.172, que prometia que o painel nunca cobre a barra
+- Subversus: sem handouts, sem ações clicáveis e sem movimentações, a tela mostra o cartão de estado vazio (com `role="status"`) no lugar de um parágrafo cinza solto.
+- Layout: as abas do perfil (Publicações, Amizades, Voxels, Salvos, Sobre) passam para a linha de baixo quando não cabem, em vez de alargar a página; com a fonte do navegador em 20 px, a 320 px a barra passava da tela em 35 px. Com a fonte padrão nada muda.
+- Mesa: um clique em ação que grava (copiar convite, mudar o grid, rolar, mexer na mochila) redesenhava a tela duas vezes, na hora e de novo ao assentar; agora o desenho da hora vai para o próximo quadro e é cancelado se a gravação assentar antes dele: gravação de até um quadro sai com 1 desenho, e gravação mais longa mostra o resultado no próximo quadro e desenha o estado final ao assentar. A rejeição da gravação também passou a ter teste. Testes em `tests/mesa-um-redesenho-por-clique.test.js`.
+- Acessibilidade: o Esc fecha os modais de apontamento e de denúncia e devolve o foco ao botão que os abriu.
+- Teclado: a gaveta de identidade prende o foco enquanto está aberta (Tab e Shift+Tab circulam dentro dela, sem passar por links escondidos), o Esc fecha com o foco onde estiver e o foco volta ao botão que abriu.
+- Teclado: a folha "Espalhe esta pauta" prende o foco enquanto está aberta (Tab e Shift+Tab circulam dentro dela, sem sair para a página atrás).
+- Acessibilidade: ao fechar a folha "Espalhe esta pauta" (Esc, Cancelar ou toque fora), o foco volta ao botão que a abriu, e não mais ao início da página.
+- Ficha: o pacote de sistema da 5e passa a se chamar `5e` ("5e (SRD 5.2)" no seletor), com aviso de não afiliação; o id antigo deixa de existir (nenhuma ficha o usava). Sai a imagem órfã da cantina e a entrada dela no manifesto. A atribuição CC-BY do SRD 5.2 segue igual.
+- Docs: ROADMAP ganha `SUB-21` a `SUB-28` na frente do Subversus (perícias clicáveis, rolagem só para o Mestre, painel de rolagens, pedir teste, inventário em grade, bandeja de tokens, importar por cima e ping), com prioridade Must/Should/Could/Won't e dependências.
+
 ## [2026-11-26] — SW `v7.174-mesa-rede-aperto` (corte `develop → main`)
 
 *Correções na Mesa pela rede (laboratório), na malha social, no relay e no pacote Tormenta20.*
@@ -456,7 +489,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 - Sem bump de SW. `main` segue no release #262; o README só chega à `main` no próximo release.
 
 ### Docs: prompt Claude auditoria + MVP técnico (nov/2026)
-- `docs/process/prompt-claude-auditoria-mvp-tecnico-2026-11.md`: missão em 4 fases (README, camadas, FEATURES, spec MVP); indexado em `docs/README.md`. Sem bump de SW.
+- `docs/process/prompt-auditoria-mvp-tecnico-2026-11.md`: missão em 4 fases (README, camadas, FEATURES, spec MVP); indexado em `docs/README.md`. Sem bump de SW.
 
 ### Docs: análise honesta do repositório (nov/2026)
 - `docs/strategy/analise-repositorio-vox-2026-11.md`: retrato versionado (arquitetura, três portões, gatilho INF >50, estado Git pós-#281–#283); indexado em `docs/README.md`.
@@ -614,7 +647,7 @@ Entradas acrescentadas por conferência dos PRs mesclados em `develop` com este 
 - **Plano de testes do login:** LT-02 falhas de rede (`tests/login-network-faults.test.js`, 7 casos, #207), LT-04 propriedades com semente fixa (#208), LT-08 E2E em navegador local, manual do mantenedor (`scripts/login-e2e.mjs`, #198); matriz do plano atualizada (#216).
 - **Testes de rota:** `#/communities` (`tests/route-communities.test.js`, #195).
 - **ADR:** emendas de revisão dos ADR-034, 035 e 036, sem mudar status (#181).
-- **Documentação:** JSDoc do lote 5, `client/js/render` (#215); 9 âncoras `#L` corrigidas no dossiê arquivado (#191); 4 contradições entre specs, ROADMAP e código (embed, moderador natural, mochila, matriz do CI) (#192); escolha de modelo e esforço por tarefa no método de agentes (#199); fluxo de PR para `develop` no `antigravity-operating.md` (#206).
+- **Documentação:** JSDoc do lote 5, `client/js/render` (#215); 9 âncoras `#L` corrigidas no dossiê arquivado (#191); 4 contradições entre specs, ROADMAP e código (embed, moderador natural, mochila, matriz do CI) (#192); escolha de modelo e esforço por tarefa no método de agentes (#199); fluxo de PR para `develop` no `operacao-protocolo-integracao.md` (#206).
 
 ### Documentação: modelo de ameaças com cinco ameaças abertas (T30–T34)
 - [THREAT-MODEL.md](./docs/THREAT-MODEL.md): slowloris no relay, 413 sem drenar o corpo, CORS `*` em GETs sem auth, GitHub Pages sem cabeçalhos de segurança e endereço do cofre v1 sem sal; cada uma com arquivo:linha e mitigação proposta. Só docs; sem bump de SW.
@@ -1348,7 +1381,7 @@ Entradas acrescentadas por conferência dos PRs mesclados em `develop` com este 
 
 ### Segurança e financiamento (SW v7.43)
 - **PM-11 `arweave` vendorizado:** a biblioteca deixa de vir do `esm.sh` em tempo de execução. O bundle autocontido 1.15.7 (o mesmo arquivo, com o mesmo sha384 já anotado no inventário) fica em `client/vendor/` e é carregado por `client/js/arweave-lib.js`, usado por `upload.js` e `wallet.js`. `https://esm.sh` saiu do `script-src` da CSP; `tests/arweave-vendor.test.js` confere o hash, que o bundle não importa nada de fora e que ele assina e verifica uma transação sem rede. Fecha o LAN-20.
-- **PM-42 rascunho da proposta ao NLnet Restack** (prazo 03/01/2027): [proposta-nlnet-restack-2027.md](./docs/strategy/proposta-nlnet-restack-2027.md), com os riscos que decidem a proposta (dimensão europeia eliminatória, política de IA generativa), checklist de submissão, respostas em inglês dentro dos limites do formulário e orçamento por marcos.
+- **PM-42 rascunho da proposta ao NLnet Restack** (prazo 03/01/2027): proposta de financiamento, mantida fora do repositório, com os riscos que decidem a proposta (dimensão europeia eliminatória, política de IA generativa), checklist de submissão, respostas em inglês dentro dos limites do formulário e orçamento por marcos.
 
 ### Qualidade (Perfil Canônico v3.2)
 - **`max-params` zerado e promovido a erro:** as 17 funções com mais de 5 parâmetros passaram a receber um objeto de opções com nomes (`f({ a, b })`), sem mudar comportamento; o 5º parâmetro de `renderProfile` (`_dmPubStr`) não era usado e saiu das 17 chamadas. **PM-62 completo:** `.nvmrc` (22), `engines.node >=22` e `.python-version` (3.12).

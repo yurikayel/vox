@@ -13,6 +13,7 @@ import { rememberVisible } from "../repost-index.js";
 import { renderCivicFeedIntro } from "./civic-block.js";
 import { renderInlineComposer } from "./feed-composer.js";
 import { renderPostItem } from "./feed-post-item.js";
+import { renderStateCard } from "../shared/state-card.js";
 
 /**
  * Faixa horizontal de stories (perfis demo ou lista customizada).
@@ -40,37 +41,46 @@ export function renderStoriesStrip(customProfiles = null) {
   return `<div class="stories-strip" aria-label="Stories em destaque">${items}</div>`;
 }
 
-const FEED_TAB_ICONS = {
-  social: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></svg>`,
-  vox: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V10M9 21V10M15 21V10M19 21V10"/><path d="M2 10 12 3l10 7Z"/></svg>`,
-  external: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>`,
-  all: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>`,
-  following: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg>`,
-};
+const FEED_SEGMENTS = [
+  { key: "for-you", href: "#/", label: "Social" },
+  { key: "civic", href: "#/?feed=civic", label: "Cívico" },
+];
+
+const FEED_FILTERS = [
+  { key: "following", href: "#/?feed=following", label: "Seguindo" },
+  { key: "external", href: "#/?feed=external", label: "Redes externas" },
+  { key: "all", href: "#/?feed=all", label: "Tudo" },
+];
+
+const currentAttr = (on) => (on ? ' aria-current="page"' : "");
+
+function renderFeedSegments(activeFeed) {
+  const links = FEED_SEGMENTS.map((s) => `<a href="${s.href}" class="sv-seg-btn"${currentAttr(activeFeed === s.key)}>${s.label}</a>`).join("");
+  return `<div class="sv-seg">${links}</div>`;
+}
+
+function renderFeedFilter(activeFeed) {
+  const active = FEED_FILTERS.find((f) => f.key === activeFeed);
+  const links = FEED_FILTERS.map((f) => `<a href="${f.href}"${currentAttr(f === active)}>${f.label}</a>`).join("");
+  const clear = active
+    ? `<a href="#/" class="sv-filtro-chip" aria-label="Tirar o filtro ${active.label}">${active.label} <span aria-hidden="true">✕</span></a>`
+    : "";
+  return `<details class="sv-filtro"><summary>${active ? `Filtro: ${active.label}` : "Filtro"}</summary><div class="sv-filtro-menu">${links}</div></details>${clear}`;
+}
 
 /**
- * Chips de filtro de feed no topo da Ágora (mesmas chaves que a query `?feed=`).
+ * Barra de feeds no topo da Ágora (mesmas chaves que a query `?feed=`): 2 segmentos (Social e Cívico) e o menu Filtro
+ * com Seguindo, Redes externas e Tudo. É navegação por links, sem JS: o segmento do feed aberto leva
+ * `aria-current="page"`; com um filtro ativo nenhum segmento leva, e o chip "✕" volta ao Social.
  * @param {string} [activeFeed="for-you"] Feed selecionado.
- * @returns {string} HTML da barra de abas.
+ * @returns {string} HTML da barra `nav.sv-feedbar`.
  */
 export function renderFeedTabsBar(activeFeed = "for-you") {
-  const tabs = [
-    { key: "for-you", href: "#/", icon: FEED_TAB_ICONS.social, label: "Social" },
-    { key: "civic", href: "#/?feed=civic", icon: FEED_TAB_ICONS.vox, label: "Cívico" },
-    { key: "external", href: "#/?feed=external", icon: FEED_TAB_ICONS.external, label: "Redes (Bluesky)" },
-    { key: "all", href: "#/?feed=all", icon: FEED_TAB_ICONS.all, label: "Tudo" },
-    { key: "following", href: "#/?feed=following", icon: FEED_TAB_ICONS.following, label: "Seguindo" },
-  ];
-  const items = tabs
-    .map((t) => {
-      const active = activeFeed === t.key;
-      return `<a href="${t.href}" class="feed-tab-chip ${active ? "active" : ""}" role="tab" aria-selected="${active}">${t.icon}<span>${t.label}</span></a>`;
-    })
-    .join("\n      ");
   return `
-    <div class="feed-tabs-bar" role="tablist" aria-label="Filtro de feeds">
-      ${items}
-    </div>`;
+    <nav class="sv-feedbar" aria-label="Feeds">
+      ${renderFeedSegments(activeFeed)}
+      ${renderFeedFilter(activeFeed)}
+    </nav>`;
 }
 
 /**
@@ -155,45 +165,54 @@ export function renderExternalFeedManagerHtml(subscriptions = []) {
     </div>`;
 }
 
-const CIVIC_EMPTY_HTML = `<div class="empty civic-empty">
-    <p><strong>Nenhum post cívico ainda.</strong></p>
-    <p class="desc">Publique uma pauta, ideia, debate ou enquete com título e argumento — ela aparece aqui para posicionamento assinado.</p>
-  </div>`;
+const COMPOSER_TARGET = "#feed-inline-composer .inline-composer-collapsed";
+
+/** Estado vazio de cada feed: frase, botão primário (`data-*`) e link secundário. Só os feeds que levam a algum lugar têm ação. */
+const EMPTY_STATES = Object.freeze({
+  civic: {
+    text: "Nenhum post cívico ainda. Publique uma pauta, ideia, debate ou enquete com título e argumento: ela aparece aqui para posicionamento assinado.",
+  },
+  external: {
+    text: "Nenhum post de redes externas ainda. Adicione um perfil no campo acima ou confira sua conexão.",
+  },
+  following: {
+    text: "Você ainda não acompanha ninguém. Toque em Acompanhar no perfil de uma pessoa para ver as publicações dela aqui.",
+    action: { label: "Encontrar pessoas", data: { "feed-go": "#/pessoas" } },
+    link: { label: "Ver o feed Social", href: "#/" },
+  },
+  followingQuiet: {
+    text: "As pessoas que você acompanha ainda não publicaram nada por aqui.",
+    action: { label: "Encontrar pessoas", data: { "feed-go": "#/pessoas" } },
+    link: { label: "Ver o feed Social", href: "#/" },
+  },
+  default: {
+    text: "Nenhuma publicação ainda. Seja a primeira pessoa a compartilhar uma ideia, foto, áudio ou vídeo.",
+    action: { label: "Criar publicação", data: { "click-target": COMPOSER_TARGET } },
+    link: { label: "Encontrar pessoas", href: "#/pessoas" },
+  },
+});
+
+/** Falhas do feed: "sem rede" (aparelho offline) e "erro" (a busca falhou); as duas oferecem tentar de novo. */
+const FAILURE_STATES = Object.freeze({
+  offline: { text: "Você está sem conexão. O feed mostra só o que já está neste aparelho." },
+  error: { text: "Não deu para carregar o feed agora." },
+});
 
 /**
- * Estado vazio do feed ativo.
- *
- * @param {string} activeFeed
- * @returns {string}
+ * Cartão do feed sem posts: a falha (`offline` ou `error`) vem antes do vazio, porque lista vazia sem rede ou depois de
+ * erro não quer dizer que ninguém publicou.
+ * @param {string} activeFeed Feed ativo.
+ * @param {"offline"|"error"|""} [failure=""] Falha da carga do feed, se houve.
+ * @param {boolean} [watching=false] Há alguém acompanhado: em "Seguindo", o vazio não é "você não acompanha ninguém".
+ * @returns {string} HTML de `renderStateCard`.
  */
-function renderFeedEmptyState(activeFeed) {
-  if (activeFeed === "civic") return CIVIC_EMPTY_HTML;
-  if (activeFeed === "external") {
-    return `<div class="empty external-empty">
-      <p><strong>Nenhum post externo encontrado.</strong></p>
-      <p class="desc" style="max-width:440px; margin:0.4rem auto 0.8rem;">Adicione um perfil do Bluesky acima ou verifique sua conexão com a internet.</p>
-    </div>`;
+function renderFeedEmptyState(activeFeed, failure = "", watching = false) {
+  if (FAILURE_STATES[failure]) {
+    const { text } = FAILURE_STATES[failure];
+    return renderStateCard({ kind: failure, text, action: { label: "Tentar de novo", data: { "feed-retry": "1" } } });
   }
-  if (activeFeed === "following") {
-    return `<div class="empty following-empty">
-      <div style="font-size:2rem; margin-bottom:0.5rem;">👥</div>
-      <p><strong>Você ainda não acompanha ninguém.</strong></p>
-      <p class="desc" style="max-width:440px; margin:0.4rem auto 0.8rem;">Clique em <strong>👁️ Acompanhar (Watch)</strong> nos perfis de autores para ver as publicações deles reunidas nesta aba.</p>
-      <div style="display:flex; gap:0.5rem; justify-content:center; flex-wrap:wrap;">
-        <a class="btn btn-primary btn-sm" href="#/">Explorar feed "Para você"</a>
-        <a class="btn btn-outline btn-sm" href="#/pessoas">Encontrar pessoas na rede</a>
-      </div>
-    </div>`;
-  }
-  return `<div class="empty">
-    <div style="font-size:2rem; margin-bottom:0.5rem;">🌱</div>
-    <p><strong>Nenhuma publicação no feed ainda.</strong></p>
-    <p class="desc" style="max-width:440px; margin:0.4rem auto 0.8rem;">Seja a primeira voz soberana a compartilhar uma ideia, foto Lo-Fi, áudio ou vídeo nesta rede.</p>
-    <div style="display:flex; gap:0.5rem; justify-content:center; flex-wrap:wrap;">
-      <button type="button" class="btn btn-primary btn-sm" data-click-target="#feed-inline-composer .inline-composer-collapsed">Criar publicação</button>
-      <a class="btn btn-outline btn-sm" href="#/pessoas">Encontrar pessoas</a>
-    </div>
-  </div>`;
+  const key = activeFeed === "following" && watching ? "followingQuiet" : activeFeed;
+  return renderStateCard({ kind: "empty", ...(EMPTY_STATES[key] || EMPTY_STATES.default) });
 }
 
 /**
@@ -204,6 +223,9 @@ function renderFeedEmptyState(activeFeed) {
  * @param {string} [opts.activeFeed] Filtro ativo (`civic`, `external`, etc.).
  * @param {string} [opts.userRouteId] Conta para o composer.
  * @param {string[]} [opts.externalSubs] Handles Bluesky quando `activeFeed === "external"`.
+ * @param {"offline"|"error"} [opts.failure] Falha da carga: sem posts, mostra o cartão "sem rede" ou "erro" no lugar do
+ * vazio; com posts (os que já estão no aparelho), o mesmo cartão vem acima da lista, sem escondê-la.
+ * @param {boolean} [opts.watching] Há alguém acompanhado (muda o texto do vazio em "Seguindo").
  * @returns {void}
  */
 export function renderFeed(main, topics = [], opts = {}) {
@@ -225,12 +247,13 @@ export function renderFeed(main, topics = [], opts = {}) {
     </div>`;
 
   if (!topics.length) {
-    main.innerHTML += html + renderFeedEmptyState(activeFeed);
+    main.innerHTML += html + renderFeedEmptyState(activeFeed, opts.failure, opts.watching);
     return;
   }
 
   const visible = gossipRetract.filterFeedTopicsForGossipRetract(topics);
   rememberVisible(visible, userRouteId);
   const items = visible.map((t) => renderPostItem(t)).join("");
-  main.innerHTML += `${html}<div class="feed-container">${items}</div>`;
+  const notice = FAILURE_STATES[opts.failure] ? renderFeedEmptyState(activeFeed, opts.failure) : "";
+  main.innerHTML += `${html}${notice}<div class="feed-container">${items}</div>`;
 }

@@ -5,7 +5,9 @@
  * @module dungeon/vtt-fairplay-selo
  */
 import { escapeHtml } from "../shared/html.js";
+import { parseDiceCommand, rollDiceFormula, singleDieSides } from "./dice-engine.js";
 import { verifyFairplayRecord } from "./vtt-fairplay-log.js";
+import { fairplayRollFaults, faultText, verdictForFaults } from "./vtt-fairplay-faltas.js";
 
 /** Chave local da flag de laboratório (desligada por padrão). */
 export const FAIRPLAY_LAB_KEY = "vox.lab.fairplay";
@@ -14,7 +16,12 @@ const KNOWN_REASONS = new Set([
   "rolagem desconhecida neste aparelho",
   "rolagem não fechou: faltaram compromissos",
   "o valor registrado não confere com a conta",
+  "o autor do registro não é quem abriu a rolagem",
+  "esta rolagem já foi registrada",
+  "a fórmula registrada não é a da rolagem",
+  "o número mostrado não confere com a conta",
 ]);
+const BONUS_NOTE = "O dado foi conferido; o bônus vem da ficha de quem rolou.";
 const GENERIC_REASON = "a conta não fechou neste aparelho";
 const TABLE_ONLY_DETAIL = "A mesa conferiu esta rolagem, mas você não participou dela, então este aparelho não pode confirmar por conta própria.";
 const SUMMARY = "Cada pessoa da mesa escondeu um número antes de qualquer um abrir o seu. O dado saiu da soma de todos, e este aparelho refez a conta e chegou ao mesmo resultado.";
@@ -57,6 +64,59 @@ function tookPartIn(state, rollId, me) {
   return Boolean(me && roll?.participants?.includes(me) && Object.hasOwn(roll.commits || {}, me));
 }
 
+/** Fórmula normalizada de um comando de dados, ou `null` quando não interpreta. */
+function formulaOf(raw) {
+  try {
+    return parseDiceCommand(raw).formula;
+  } catch {
+    return null;
+  }
+}
+
+/** Mesma fórmula da abertura e mesmo dado; sem `@`, a conta resolvida também é a própria fórmula (sem bônus inventado). */
+function sameFormula(roll, rec) {
+  if (formulaOf(roll.formula) !== rec.formula || singleDieSides(rec.resolvedFormula) !== roll.sides) return false;
+  return String(roll.formula).includes("@") || formulaOf(rec.resolvedFormula) === formulaOf(roll.formula);
+}
+
+const diceKey = (rolls) => (rolls || []).map((d) => `${d.sides}:${d.value}:${d.kept}:${d.exploded}`).join(",");
+
+/** O que a entrada mostra (todos os dados, críticos, falhas críticas e total) é o refeito aqui. */
+function sameNumber(rec, verdict) {
+  const redo = rollDiceFormula(rec.resolvedFormula, { fairplayValue: verdict.value });
+  if (!redo.ok || diceKey(redo.rolls) !== diceKey(rec.rolls)) return false;
+  return redo.total === rec.total && redo.crits === rec.crits && redo.fumbles === rec.fumbles;
+}
+
+/**
+ * Amarra a entrada da Crônica à rolagem Fairplay: autor assinado, um único registro com o id, uma vez só
+ * (contando só quem abriu), mesma fórmula e tudo o que a entrada mostra refeito aqui.
+ * @param {object} state Estado com `fairplay`, `rolls` e a crônica.
+ * @param {object} entry Entrada da crônica com `fairplayRollId`.
+ * @param {object} verdict Veredito local de `verifyFairplayRecord` (já `verified`).
+ * @param {Set<string>} seen Rolagens que já tiveram uma entrada de quem abriu (muda o conjunto).
+ * @returns {string} Motivo da recusa do selo, ou vazio quando a entrada se amarra à rolagem.
+ */
+export function bindsToRoll(state, entry, verdict, seen) {
+  const roll = state.fairplay.rolls[entry.fairplayRollId];
+  const recs = (state.rolls || []).filter((r) => `turn-${r.id}` === entry.id);
+  if (entry.author !== roll.opener) return "o autor do registro não é quem abriu a rolagem";
+  const first = !seen.has(entry.fairplayRollId);
+  seen.add(entry.fairplayRollId);
+  if (!first || recs.length > 1) return "esta rolagem já foi registrada";
+  if (recs.length === 0 || !sameFormula(roll, recs[0])) return "a fórmula registrada não é a da rolagem";
+  return sameNumber(recs[0], verdict) ? "" : "o número mostrado não confere com a conta";
+}
+
+async function sealForEntry(state, entry, me, seen) {
+  const verdict = await verifyFairplayRecord(state, entry.fairplayRollId, entry.fairplayValue);
+  const fault = verdict.status === "verified" ? bindsToRoll(state, entry, verdict, seen) : "";
+  if (fault) return sealFromVerdict({ status: "unverified", reason: fault });
+  const seal = sealFromVerdict(verdict, tookPartIn(state, entry.fairplayRollId, me));
+  const bonus = seal.status === "verified" && String(state.fairplay.rolls[entry.fairplayRollId].formula).includes("@");
+  return bonus ? { ...seal, detail: `${seal.detail} ${BONUS_NOTE}` } : seal;
+}
+
 /**
  * Refaz a conta de cada rolagem Fairplay da crônica neste aparelho.
  * @param {{fairplay?: object, chronicle?: object[]}} state Estado com o bloco `fairplay` e a crônica.
@@ -64,11 +124,10 @@ function tookPartIn(state, rollId, me) {
  */
 export async function computeFairplaySeals(state) {
   const seals = {};
+  const seen = new Set();
   const me = state?.fairplayViewerId || state?.vttKeypair?.routeId || state?.localActor || "";
   for (const entry of state?.chronicle || []) {
-    if (!entry?.fairplayRollId) continue;
-    const verdict = await verifyFairplayRecord(state, entry.fairplayRollId, entry.fairplayValue);
-    seals[entry.id] = sealFromVerdict(verdict, tookPartIn(state, entry.fairplayRollId, me));
+    if (entry?.fairplayRollId && !entry.fairplayFault) seals[entry.id] = await sealForEntry(state, entry, me, seen);
   }
   return seals;
 }
@@ -82,23 +141,34 @@ export async function computeFairplaySeals(state) {
 export async function refreshFairplaySeals(state, storage) {
   if (!state?.fairplayLabEnabled && !isFairplayLabEnabled(storage)) return false;
   const next = await computeFairplaySeals(state);
-  const changed = JSON.stringify(next) !== JSON.stringify(state.fairplaySeals || {});
+  const verdicts = await computeFairplayVerdicts(state);
+  const changed = JSON.stringify([next, verdicts]) !== JSON.stringify([state.fairplaySeals || {}, state.fairplayVerdicts || {}]);
   state.fairplaySeals = next;
+  state.fairplayVerdicts = verdicts;
   return changed;
 }
 
+/** Veredito local (só estado e motivo) de cada rolagem que fechou: base das faltas, refeita neste aparelho. */
+async function computeFairplayVerdicts(state) {
+  const out = {};
+  for (const [rollId, roll] of Object.entries(state?.fairplay?.rolls || {})) {
+    if (roll?.phase !== "done") continue;
+    out[rollId] = await verdictForFaults(state, rollId);
+  }
+  return out;
+}
+
 /**
- * Conta, por pessoa, as rolagens que não fecharam (abortadas por falta de compromisso).
+ * Conta, por pessoa, as rolagens que não fecharam: abortadas por falta de compromisso ou anuladas porque
+ * o par se comprometeu e não revelou (esta, só com o veredito local da rolagem).
  * @param {object} [fairplay] Bloco `fairplay` do estado.
+ * @param {Record<string, {status?: string}>} [verdicts] Vereditos locais por rolagem (`state.fairplayVerdicts`).
  * @returns {Record<string, number>} Contagem por identificador de par.
  */
-export function countUnclosedRolls(fairplay) {
+export function countUnclosedRolls(fairplay, verdicts = {}) {
   const counts = {};
-  for (const roll of Object.values(fairplay?.rolls || {})) {
-    if (roll?.phase !== "aborted") continue;
-    for (const peer of roll.participants || []) {
-      if (!Object.hasOwn(roll.commits || {}, peer)) counts[peer] = (counts[peer] || 0) + 1;
-    }
+  for (const [rollId, roll] of Object.entries(fairplay?.rolls || {})) {
+    for (const r of [...missingReasons(roll || {}), ...fairplayRollFaults(roll, verdicts[rollId])]) counts[r.peer] = (counts[r.peer] || 0) + 1;
   }
   return counts;
 }
@@ -124,7 +194,7 @@ export function renderFairplaySeal(seal) {
  * @returns {string} HTML ou string vazia.
  */
 export function renderFairplayUnclosed(state) {
-  const entries = Object.entries(countUnclosedRolls(state?.fairplay));
+  const entries = Object.entries(countUnclosedRolls(state?.fairplay, state?.fairplayVerdicts));
   if (!entries.length) return "";
   const names = state.fairplayNames || {};
   const list = entries.map(([peer, n]) => `${escapeHtml(names[peer] || peer)}: ${n}`).join(" · ");
@@ -141,6 +211,7 @@ export function renderFairplayUnclosed(state) {
 export function renderEntrySeal(entry, state, storage) {
   if (!entry?.fairplayRollId) return "";
   if (!state?.fairplayLabEnabled && !isFairplayLabEnabled(storage)) return "";
+  if (entry.fairplayFault) return renderFaultEntry(entry, state);
   return renderFairplaySeal(state?.fairplaySeals?.[entry.id]);
 }
 
@@ -148,40 +219,54 @@ function nameOf(state, peer) {
   return state?.fairplayNames?.[peer] || peer;
 }
 
-function committedOf(roll) {
-  return (roll.participants || []).filter((p) => Object.hasOwn(roll.commits || {}, p));
+function missingReasons(roll) {
+  if (roll.phase !== "aborted") return [];
+  return (roll.participants || []).filter((p) => !Object.hasOwn(roll.commits || {}, p)).map((peer) => ({ peer, kind: "commit" }));
 }
 
-function missingReasons(roll) {
-  const out = [];
-  if (roll.phase === "aborted") {
-    for (const p of roll.participants || []) if (!Object.hasOwn(roll.commits || {}, p)) out.push({ peer: p, kind: "commit" });
-  }
-  const afterReveal = ["recovery", "done", "aborted"].includes(roll.phase);
-  if (afterReveal && committedOf(roll).length) {
-    for (const p of committedOf(roll)) if (!Object.hasOwn(roll.reveals || {}, p)) out.push({ peer: p, kind: "reveal" });
-  }
-  return out;
+function faultContext(state, rollId, fault) {
+  const me = viewerOf(state);
+  const driver = state?.fairplayDriver;
+  return { name: nameOf(state, fault.peer), mine: fault.peer === me, sent: Boolean(driver?.revealSent?.(rollId)) };
+}
+
+function localFaults(state, rollId) {
+  const roll = state?.fairplay?.rolls?.[rollId];
+  const local = { invalidShares: state?.fairplayDriver?.invalidShares?.(rollId) || "" };
+  return fairplayRollFaults(roll, state?.fairplayVerdicts?.[rollId], local);
+}
+
+/** Entrada que o Mestre grava ao anular uma rolagem: o texto sai da conta deste aparelho, nunca do payload. */
+function renderFaultEntry(entry, state) {
+  const rollId = entry.fairplayRollId;
+  const faults = localFaults(state, rollId);
+  const text = faults.length
+    ? faults.map((f) => faultText(f, faultContext(state, rollId, f))).join(" ")
+    : "falta registrada pelo Mestre; este aparelho não pôde conferir.";
+  return `<p class="dungeon-fairplay-seal is-unverified" role="status">${escapeHtml(text)}</p>`;
+}
+
+function viewerOf(state) {
+  return state?.fairplayViewerId || state?.vttKeypair?.routeId || state?.localActor || "";
 }
 
 /**
- * Motivos, por pessoa, de uma rolagem não ter corrido limpa, como este aparelho a viu no log.
- * @param {object} [fairplay] Bloco `fairplay` do estado.
- * @param {string} [viewerId] Identidade deste aparelho (para o aviso "segurada no caminho").
- * @returns {Array<{rollId: string, peer: string, kind: "commit"|"reveal", mine: boolean}>} Motivos por rolagem e pessoa.
+ * Motivos, por pessoa, de uma rolagem não ter corrido limpa, como este aparelho a viu no log e na própria conta.
+ * @param {object} [state] Estado com `fairplay`, `fairplayVerdicts`, `fairplayDriver` e identidade local.
+ * @returns {Array<{rollId: string, peer: string, kind: "commit"|"no_reveal"|"invalid_shares", mine: boolean, sent: boolean}>} Motivos por rolagem e pessoa.
  */
-export function fairplayRollReasons(fairplay, viewerId = "") {
+export function fairplayRollReasons(state) {
   const list = [];
-  for (const [rollId, roll] of Object.entries(fairplay?.rolls || {})) {
-    for (const r of missingReasons(roll || {})) list.push({ rollId, ...r, mine: r.peer === viewerId });
+  for (const [rollId, roll] of Object.entries(state?.fairplay?.rolls || {})) {
+    const faults = [...missingReasons(roll || {}), ...localFaults(state, rollId)];
+    for (const r of faults) list.push({ rollId, ...r, ...faultContext(state, rollId, r) });
   }
   return list;
 }
 
-function reasonText(state, r) {
-  if (r.kind === "commit") return `${r.mine ? "Você não entrou" : `${nameOf(state, r.peer)} não entrou`} a tempo na rolagem.`;
-  if (r.mine) return "Sua revelação foi segurada no caminho: ela não aparece no registro da mesa.";
-  return `A revelação de ${nameOf(state, r.peer)} não chegou.`;
+function reasonText(r) {
+  if (r.kind === "commit") return `${r.mine ? "Você não entrou" : `${r.name} não entrou`} a tempo na rolagem.`;
+  return faultText(r, r);
 }
 
 /**
@@ -200,8 +285,7 @@ export function renderFairplayPending(state) {
  * @returns {string} HTML ou vazio.
  */
 export function renderFairplayStatus(state) {
-  const me = state?.fairplayViewerId || state?.vttKeypair?.routeId || state?.localActor || "";
-  const items = fairplayRollReasons(state?.fairplay, me).map((r) => `<li>${escapeHtml(reasonText(state, r))}</li>`).join("");
+  const items = fairplayRollReasons(state).map((r) => `<li>${escapeHtml(reasonText(r))}</li>`).join("");
   const reasons = items ? `<ul class="dungeon-fairplay-reasons">${items}</ul>` : "";
   return `${renderFairplayPending(state)}${renderFairplayUnclosed(state)}${reasons}`;
 }

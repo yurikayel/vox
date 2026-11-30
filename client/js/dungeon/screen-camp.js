@@ -2,9 +2,11 @@
  * @file Tela 1 do AI Social Dungeon: Acampamento — Campanhas Locais no topo, Notas/Backup e bloco demo W-DRF abaixo.
  */
 import { escapeHtml } from "../shared/html.js";
+import { renderStateCard } from "../shared/state-card.js";
 import { dungeonIcon, renderCampfireSceneSvg } from "./rpg-illustrations.js";
 import { renderNotesPanel } from "./screen-notes.js";
 import { renderLootPanel, renderPartyPanel } from "./screen-party-panels.js";
+import { isMesaRedeLabEnabled } from "./vtt-rede-escolha.js";
 
 const ROLE_LABELS_PTBR = {
   STAGE1_JUDGE_RULES: { title: "Juiz de Regras", duty: "Valida acertos e danos", icon: "shield" },
@@ -106,7 +108,7 @@ function renderTablesSection(state) {
           <h3>${escapeHtml(state.tableName)}</h3>
           <p class="dungeon-muted">Investigação e cripta inundada, narrada por roteiro fixo. Sua ficha não sai do seu aparelho.</p>
           <div class="dungeon-card-actions">
-            <a class="dungeon-btn dungeon-btn-primary" href="#/dungeon/mesa/${safeTable}">Entrar na Mesa →</a>
+            <a class="dungeon-btn dungeon-btn-secondary" href="#/dungeon/mesa/${safeTable}">Entrar na Mesa →</a>
             <a class="dungeon-btn dungeon-btn-ghost" href="${sheetHref}">Abrir Grimório</a>
           </div>
         </article>
@@ -120,19 +122,29 @@ function renderTablesSection(state) {
     </section>`;
 }
 
-function renderCampHero(state) {
+/** Botão e aviso do teste de queda de nó: só aparecem com a flag de laboratório da Mesa em rede. */
+function renderFailoverLab() {
+  return `
+          <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="failover">${dungeonIcon("bolt", 16)}<span>Testar Queda de GPU (k-1)</span></button>`;
+}
+
+function renderFailoverNotice(state) {
+  return `
+        <p class="dungeon-inline-status" role="status">${escapeHtml(state.failoverNotice)}</p>`;
+}
+
+function renderCampHero(state, lab) {
   return `
     <section class="dungeon-hero-camp">
       <div class="dungeon-hero-art">${renderCampfireSceneSvg()}</div>
       <div class="dungeon-hero-copy">
         <span class="dungeon-eyebrow">Santuário da Guilda (exemplo)</span>
         <h2>${escapeHtml(state.tableName)}</h2>
-        <p class="dungeon-lead">5 guardiões virtuais dividem o trabalho do Mestre direto nos aparelhos da vizinhança — sem servidores centrais ou mensalidade.</p>
+        <p class="dungeon-lead">A mesa roda no seu aparelho, sem servidor guardando a partida e sem mensalidade.</p>
         <div class="dungeon-hero-actions">
           <a class="dungeon-btn dungeon-btn-primary" href="#/dungeon/mesa/${encodeURIComponent(state.tableId)}">${dungeonIcon("sword", 16)}<span>Entrar na Mesa →</span></a>
-          <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="failover">${dungeonIcon("bolt", 16)}<span>Testar Queda de GPU (k-1)</span></button>
-        </div>
-        <p class="dungeon-inline-status" role="status">${escapeHtml(state.failoverNotice)}</p>
+${lab ? renderFailoverLab() : ""}
+        </div>${lab ? renderFailoverNotice(state) : ""}
       </div>
     </section>`;
 }
@@ -194,7 +206,7 @@ function renderSavedCampaignCard(camp, activeId, pendingDeleteId) {
       <h3>${escapeHtml(camp.name)}</h3>
       <p class="dungeon-muted">${Number(camp.sheetCount) || 1} ficha(s) · ${Number(camp.chronicleCount) || 0} entrada(s) na crônica.</p>
       <div class="dungeon-card-actions">
-        <a class="dungeon-btn dungeon-btn-primary" href="#/dungeon/mesa/${encodeURIComponent(camp.id)}">Jogar na Mesa →</a>
+        <a class="dungeon-btn dungeon-btn-secondary" href="#/dungeon/mesa/${encodeURIComponent(camp.id)}">Jogar na Mesa →</a>
         <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="open-campaign" data-campaign-id="${escapeHtml(camp.id)}">${isActive ? "Recarregar" : "Abrir Campanha"}</button>
         ${deleteControl}
       </div>
@@ -204,7 +216,9 @@ function renderSavedCampaignCard(camp, activeId, pendingDeleteId) {
 function renderCalendarPanel(state) {
   const label = state.worldDateLabel || "Calendário disponível ao abrir uma campanha.";
   return `
-    <div class="dungeon-action-form" aria-label="Calendário do mundo">
+    <details class="sv-camp-details" data-dungeon-details="camp-rest">
+      <summary>Descanso e tempo do mundo</summary>
+      <div class="dungeon-action-form" aria-label="Calendário do mundo">
       <span class="dungeon-eyebrow">Tempo do Mundo</span>
       <p class="dungeon-inline-status" role="status">${escapeHtml(label)}</p>
       <div class="dungeon-card-actions">
@@ -213,10 +227,18 @@ function renderCalendarPanel(state) {
         <button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="calendar-short-rest">Descanso Curto</button>
         <button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="calendar-long-rest">Descanso Longo</button>
       </div>
-    </div>`;
+      </div>
+    </details>`;
 }
 
-function renderBackupControls() {
+function renderPendingRestore() {
+  return `
+      <div class="dungeon-card-actions" role="group" aria-label="Confirmar restauração">
+        <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="confirm-restore">Substituir pela cópia do arquivo</button>
+      </div>`;
+}
+
+function renderBackupControls(state) {
   return `
     <div class="dungeon-action-form">
       <span class="dungeon-eyebrow">Backup Portátil &amp; Obsidian</span>
@@ -226,19 +248,19 @@ function renderBackupControls() {
         <button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="export-voxrpg-enc">Exportar Cifrado (.voxrpg.enc)</button>
       </div>
       <div class="dungeon-input-row">
-        <label class="sr-only" for="dungeon-backup-passphrase">Senha Soberana para backup cifrado</label>
-        <input id="dungeon-backup-passphrase" class="dungeon-input" type="password" autocomplete="off" placeholder="Senha Soberana (mín. 12 caracteres) para cifrar/abrir .voxrpg.enc" />
+        <label class="sr-only" for="dungeon-backup-passphrase">Senha do backup cifrado</label>
+        <input id="dungeon-backup-passphrase" class="dungeon-input" type="password" autocomplete="off" placeholder="Senha do backup (mín. 12 caracteres) para cifrar/abrir .voxrpg.enc" />
       </div>
       <div class="dungeon-input-row dungeon-import-row">
         <label for="dungeon-import-file" class="dungeon-btn dungeon-btn-secondary dungeon-file-trigger">Importar .voxrpg.zip, .voxrpg.enc, .md ou .canvas</label>
         <input id="dungeon-import-file" class="sr-only" type="file" accept=".zip,.enc,.md,.canvas,application/zip,application/json,text/markdown" data-dungeon="import-file" />
-      </div>
+      </div>${state.pendingRestore ? renderPendingRestore() : ""}
     </div>`;
 }
 
 function renderSavedCampaignsGrid(state, list) {
   if (!list.length) {
-    return `<p class="dungeon-muted">Nenhuma campanha salva ainda neste aparelho. Crie sua primeira campanha acima ou importe um pacote <code>.voxrpg.zip</code>, nota <code>.md</code> ou quadro <code>.canvas</code> do Obsidian.</p>`;
+    return renderStateCard({ kind: "empty", text: "Nenhuma campanha salva ainda neste aparelho. Crie sua primeira campanha acima ou importe um pacote .voxrpg.zip, nota .md ou quadro .canvas." });
   }
   return `<div class="dungeon-tables-grid">${list.map((c) => renderSavedCampaignCard(c, state.campaignId, state.pendingDeleteId)).join("")}</div>`;
 }
@@ -262,14 +284,14 @@ function renderCampaignsSection(state) {
           <input id="dungeon-campaign-name" class="dungeon-input" type="text" name="campaignName" maxlength="80" placeholder="Nome da campanha (ex.: Crônicas de Vila Nova)" autocomplete="off" />
           <label class="sr-only" for="dungeon-campaign-system">Sistema / preset da campanha</label>
           <select id="dungeon-campaign-system" class="dungeon-input dungeon-select-preset">${presetOpts}</select>
-          <button type="submit" class="dungeon-btn dungeon-btn-primary">Criar Campanha</button>
+          <button type="submit" class="dungeon-btn dungeon-btn-secondary">Criar Campanha</button>
         </div>
       </form>
       ${noticeHtml}
       ${renderSavedCampaignsGrid(state, list)}
       ${state.campaignId ? renderCalendarPanel(state) : ""}
       ${renderStorageMeter(state.storageUsage)}
-      ${renderBackupControls()}
+      ${renderBackupControls(state)}
     </section>`;
 }
 
@@ -277,15 +299,17 @@ function renderCampaignsSection(state) {
  * Renderiza a Tela 1 (Acampamento): campanhas locais + notas no topo e blocos de demonstração W-DRF abaixo.
  *
  * @param {object} state Estado atual da sessão AI Social Dungeon.
+ * @param {{lab?: boolean}} [opts] `lab`: força o teste de queda de nó ligado ou desligado (padrão: a flag `vox.lab.mesa-rede`).
  * @returns {string} HTML interno para a moldura `.dungeon-sanctum`.
  */
-export function renderCampScreen(state) {
+export function renderCampScreen(state, opts = {}) {
+  const lab = opts.lab ?? isMesaRedeLabEnabled();
   const utilPct = Math.round((state.stability?.utilization || 0.4) * 100);
   return `
     ${renderCampaignsSection(state)}
     ${state.campaignId ? renderNotesPanel(state) : ""}
     ${state.campaignId ? renderPartyPanel(state) + renderLootPanel(state) : ""}
-    ${renderCampHero(state)}
+    ${renderCampHero(state, lab)}
     ${renderTablesSection(state)}
     ${renderGuardiansPanel(state)}
     ${renderFavoriteSliderSection(state)}

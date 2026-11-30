@@ -1,9 +1,24 @@
 # Triagem módulo a módulo de `client/js/labs/parado/` (REV-02)
 
-> **Status:** rascunho (triagem REV-02 dos 21 módulos em `labs/parado/` para decisão do mantenedor) · **Owner:** mantenedor / revisor · **Revisado:** 2026-11-22
+> **Status:** auditoria (triagem REV-02 dos 21 módulos em `labs/parado/`, decidida em 27/11/2026 com o REV-02 fechado) · **Owner:** mantenedor / revisor · **Revisado:** 2026-11-27
 > **Não substitui o [ROADMAP.md](../ROADMAP.md)** ([ADR-017](../adr/017-consolidacao-roadmap-unico.md)). Complementa [client/js/labs/parado/README.md](../../client/js/labs/parado/README.md), [FEATURES.md](../FEATURES.md), [ADR-035](../adr/035-camadas-e-contextos.md) e o orçamento do shell (`LAN-23`, [scripts/shell-budget-check.mjs](../../scripts/shell-budget-check.mjs)).
 
-## 1. Resumo executivo e estado medido
+## 0. Atualização de 27/11/2026 (código real de `develop`)
+
+A triagem abaixo foi escrita em 22/11; o código andou. O que mudou, conferido na árvore:
+
+| Item | Em 22/11 | Hoje |
+|---|---|---|
+| `idb-store.js` e `vox-identity.js` | Arquivar | **Já removidos** de `labs/parado/` (sem importador, sem entrada em `UNPLUGGED_MODULES`). Não há nada a arquivar; a decisão está cumprida. |
+| `kit-genesis.js` | Plugar após fatiar (412 LLOC) | **Fatiado e plugado sob demanda**: `kit-genesis.js` (185 linhas), `kit-genesis-data.js` (237) e `kit-genesis-validate.js` (172), carregado por `import()` em `app/compose-community-kit.js`. Fora de `UNPLUGGED_MODULES`. Ainda mora em `labs/parado/`, pendente de mudar de pasta (ADR-035). |
+| Plugar: `chunked-transfer`, `airgap-webrtc`, `seeder-guardian`, `settings-guardian` | Plugar em T2–T3/2027 | **Sem mudança**: seguem em `UNPLUGGED_MODULES`, sem importador, à espera dos gatilhos (`PM-71`, F2, `REV-15`). |
+| Manter em laboratório (14) | 14 | **14, sem mudança** (gatilhos intactos). |
+
+Estado atual: **21 arquivos** em `labs/parado/` (18 desligados, listados em `UNPLUGGED_MODULES`, mais os 3 do `kit-genesis`, carregados sob demanda). Os números de linhas, LLOC e bytes das seções 1 e 2 são de 22/11 e **não foram remedidos**; o `kit-genesis` mudou de tamanho com o fatiamento.
+
+**REV-02 fechado no ROADMAP em 27/11:** a decisão está tomada e executada no que dependia só dela. Os quatro módulos a plugar e os 14 em laboratório esperam o gatilho de cada um, não trabalho de agora. Fica de fora, por sua conta: mover `kit-genesis*` para a pasta do assunto (ADR-035).
+
+## 1. Resumo executivo e estado medido (de 22/11)
 
 Os **21 módulos** isolados em [`client/js/labs/parado/`](../../client/js/labs/parado/README.md) somam **4.241 linhas totais**, **2.888 LLOC** (tokens AST via `espree`), **139.348 bytes brutos** (**43.377 bytes gzip**). Hoje nenhum ponto de entrada do PWA os importa e todos permanecem listados em `UNPLUGGED_MODULES` em [`client/sw.js`](../../client/sw.js), com **0 byte** de impacto no precache offline.
 
@@ -31,7 +46,7 @@ Os **21 módulos** isolados em [`client/js/labs/parado/`](../../client/js/labs/p
 |---|---|---|---|---|---|---|
 | [`airgap-webrtc.js`](../../client/js/labs/parado/airgap-webrtc.js) | 166 / 112 | 5.616 (1.793) | Compacta SDP WebRTC (`cleanSdp`), serializa/valida envelopes JSON `v:1` (`O`/`A`) e executa `createAirgapOffer`, `createAirgapAnswer` e `completeAirgapHandshake` em canal `vox-airgap-v0`. | **Plugar** | **Marco T3/2027** (feature F2: pareamento presencial por QR sem servidor de sinalização, útil quando Render/Nostr estiverem indisponíveis). | **LAN-23:** `0 B` no boot crítico via `import()` na rota de pareamento QR; `+5.616 B` (`+1.793 B gzip`) se precacheado. **ADR-035:** sem imports externos; mover para `net/` ao criar contexto `net/` e ligar em `app/screens-network.js`. |
 | [`chunked-transfer.js`](../../client/js/labs/parado/chunked-transfer.js) | 237 / 164 | 7.441 (2.463) | Fatia payloads em mensagens `CHUNK` (16 KiB padrão) com checksum FNV-1a 32-bit, remonta via `ChunkReassembler` com rastreio de faltantes e envia com controle de `bufferedAmount` (64 KiB) e `AbortSignal`. | **Plugar** | **Marco T2/T3/2027** (junto ao `PM-71` Mídia v2 / feature F5; hoje `peer-sync.js` usa teto de 128 KiB/blob no `PM-88`, mas `PM-71` exige transporte em pedaços para 720p/áudio/vídeo). | **LAN-23:** `+7.441 B` (`+2.463 B gzip`) no precache de malha quando `PM-71` entrar (`0 B` até lá). **ADR-035:** importa só `../../shared/html.js` (`base`); mover para `net/` ou raiz `base`. |
-| [`seeder-guardian.js`](../../client/js/labs/parado/seeder-guardian.js) | 141 / 81 | 4.826 (1.824) | Persiste preferências do Modo Guardião em `localStorage` (`vox-guardian-config`) com cota fixa de 2 GB de `supporter-mode.js` (`GUARDIAN_LIMITS`) e avalia `isSeedingPermitted()` via Battery Status, Network Information e Storage API. | **Plugar** | **Marco T3/2027** (junto a `REV-15` — F6 redesenhada na tomada + Wake Lock + Wi-Fi — e `PM-74` replicação por grau). | **LAN-23:** `+4.826 B` (`+1.824 B gzip`) em `SHELL_ASSETS` ou `import()` em `#/settings/network`. **ADR-035:** já importa `../../supporter-mode.js` (`base`); mover para `base` e cadastrar `vox-guardian-config` na catraca de `localStorage` (§3.2.4). |
+| [`seeder-guardian.js`](../../client/js/guardian/seeder-guardian.js) (movido para `client/js/guardian/` na F2 do `REV-15`) | 164 / 76 | 7.356 (2.680) | Persiste preferências do Modo Guardião em `localStorage` (`vox-guardian-config`) com teto de 500 MB configurável (decisão de 29/11) e avalia `isSeedingPermitted()` via Battery Status, Network Information e Storage API. | **Plugar** | **Marco T3/2027** (junto a `REV-15` — F6 redesenhada na tomada + Wake Lock + Wi-Fi — e `PM-74` replicação por grau). | **LAN-23:** `+7.356 B` (`+2.680 B gzip`) em `SHELL_ASSETS` ou `import()` em `#/settings/network`. **ADR-035:** já está em `client/js/guardian/` e não importa mais nada (o `../../supporter-mode.js` saiu com o `GUARDIAN_LIMITS`); cadastrar `vox-guardian-config` na catraca de `localStorage` (§3.2.4). |
 | [`settings-guardian.js`](../../client/js/labs/parado/settings-guardian.js) | 75 / 54 | 3.695 (1.543) | Renderiza HTML do cartão `#/settings/network` para Modo Guardião (`renderGuardianSettingsCard`), exibindo checkboxes de Wi-Fi/carregador, cota fixa de 2 GB e selo de estado. | **Plugar** | **Marco T3/2027** (em par com `seeder-guardian.js` no `REV-15` / F6). | **LAN-23:** `+3.695 B` (`+1.543 B gzip`), ou `0 B` se `#/settings/network` migrar para `import()` no `PM-01`. **ADR-035:** importa só `../../shared/html.js`; mover para `render/` e ligar eventos em `app/screens-network.js`. |
 
 ### 2.2 Saúde do nó — cadeia `node-health-*` (6 módulos)

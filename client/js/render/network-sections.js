@@ -51,8 +51,8 @@ export function renderNetworkHeader({ settings, metrics, rtcStatus, gatewayHealt
   const isEnabled = Boolean(settings?.enabled);
   const meshChip = renderMeshStatusChip(renderNetworkChip(metrics, rtcStatus, settings));
   const statusBadge = isEnabled
-    ? `<span class="pill" style="background:var(--success); color:#fff;">🟢 Ajudando a rede</span>`
-    : `<span class="pill" style="background:var(--danger); color:#fff;">⏸️ Ajuda pausada</span>`;
+    ? `<span class="pill" style="background:var(--success); color:var(--on-gradient);">🟢 Ajudando a rede</span>`
+    : `<span class="pill" style="background:var(--danger); color:var(--on-gradient);">⏸️ Ajuda pausada</span>`;
   const peerBadge = renderPeerBadge(rtcStatus);
   const signalingNotice = rtcStatus?.signalingDown
     ? `<p class="desc network-signaling-down" role="status" style="margin-top:0.5rem;">${honestMessage("signalingDown")}</p>`
@@ -240,7 +240,7 @@ export function renderModerationSettingsSection(blockedUsers = [], mutedUsers = 
         <button type="button" id="btn-export-moderation" class="btn btn-sm btn-outline">💾 Exportar Regras</button>
         <label class="btn btn-sm btn-outline" style="margin:0; cursor:pointer;">
           📥 Importar Regras
-          <input type="file" id="file-import-moderation" accept="application/json,.json" style="display:none;" />
+          <input type="file" id="file-import-moderation" class="sr-only" accept="application/json,.json" />
         </label>
         <button type="button" id="btn-export-mod-log" class="btn btn-sm btn-outline">📋 Relatório de Transparência (.md)</button>
       </div>

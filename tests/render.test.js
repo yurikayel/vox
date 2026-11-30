@@ -317,7 +317,7 @@ test("render - renderCommunity header compacto, Entrar e layout", (t) => {
   assert.ok(html.includes("community-vox-feed"));
   assert.ok(html.includes("?tab=members"));
   assert.ok(html.includes("Membros</a>"));
-  // Stitch tela 7: a lateral voltou (só ao lado em telas ≥ 1100px), com vizinhos e primeiros passos;
+  // Design, tela 7: a lateral voltou (só ao lado em telas ≥ 1100px), com vizinhos e primeiros passos;
   // os membros online continuam na aba Membros (decisão de ce34833).
   assert.ok(html.includes('class="community-vox-aside"'));
   assert.ok(!html.includes("Membros online"));
@@ -801,12 +801,16 @@ test("render - feed sem abas duplicadas no chrome", () => {
   assert.ok(!main.innerHTML.includes("feed-segmented-nav"));
   assert.ok(main.innerHTML.includes("feed-chrome"));
 
-  // Aba 'Seguindo' vazia
+  // Aba 'Seguindo' vazia: cartão de estado compartilhado (o markup `.following-empty` e o termo "(Watch)" saíram)
   const mainFollowingEmpty = createContainer();
   render.renderFeed(mainFollowingEmpty, [], { activeFeed: "following" });
-  assert.ok(mainFollowingEmpty.innerHTML.includes("following-empty"));
+  assert.ok(mainFollowingEmpty.innerHTML.includes('class="sv-state sv-state--empty" role="status"'));
+  assert.ok(!mainFollowingEmpty.innerHTML.includes("following-empty"), "o markup antigo não volta");
   assert.ok(mainFollowingEmpty.innerHTML.includes("Você ainda não acompanha ninguém"));
-  assert.ok(mainFollowingEmpty.innerHTML.includes("Acompanhar (Watch)"));
+  assert.ok(mainFollowingEmpty.innerHTML.includes("Toque em Acompanhar no perfil de uma pessoa"));
+  assert.ok(!mainFollowingEmpty.innerHTML.includes("(Watch)"), "sem o termo em inglês");
+  assert.ok(mainFollowingEmpty.innerHTML.includes('data-feed-go="#/pessoas"'), "ação primária: encontrar pessoas");
+  assert.ok(mainFollowingEmpty.innerHTML.includes('href="#/"'), "ação secundária: voltar ao feed Social");
 });
 
 test("render - formatPostMarkdown formata citação padrão com link", (t) => {

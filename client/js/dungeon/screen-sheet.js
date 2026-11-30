@@ -2,6 +2,7 @@
  * @file Tela 3 do AI Social Dungeon: Grimório da Ficha & Crônica @tag (#/dungeon/ficha/:charId).
  */
 import { escapeHtml } from "../shared/html.js";
+import { renderStateCard } from "../shared/state-card.js";
 import { projectCharacterPools } from "../rpg-sheet-and-lore.js";
 import { abilityModifier } from "./dice-engine.js";
 import { dungeonIcon, renderHeroPortraitSvg } from "./rpg-illustrations.js";
@@ -36,11 +37,25 @@ function derivePortraitCode(sheet) {
   return (letters.slice(0, 3) || "AVT").toUpperCase();
 }
 
+/**
+ * O pacote tem algum atributo da lista de botões (GURPS e pacote desconhecido não têm).
+ * @param {{derived: {abilities: object[]}}|null} sys Pacote e derivados da ficha (`resolveSheetSystem`).
+ * @returns {boolean} `true` se o cabeçalho mostra botão de atributo.
+ */
+export function hasAbilityButtons(sys) {
+  const derived = sys?.derived.abilities || [];
+  return ABILITY_META.some((item) => derived.some((a) => a.id === item.key));
+}
+
 function renderAbilityButtons(sheet) {
   const ab = sheet.attributes_lww?.abilities || {};
-  return ABILITY_META.map((item) => {
+  const derived = resolveSheetSystem(sheet)?.derived.abilities || [];
+  const own = ABILITY_META.filter((item) => derived.some((a) => a.id === item.key));
+  return own.map((item) => {
     const score = Number(ab[item.key]) || 10;
-    return `<button type="button" class="dungeon-choice-card dungeon-attr-box" data-dungeon="roll-ability" data-ability="${item.key}" aria-label="Rolar teste de ${item.label}"><strong>${score} (${formatMod(score)})</strong><span>${item.short} · Rolar</span></button>`;
+    const mod = derived.find((a) => a.id === item.key)?.modifier;
+    const shown = mod === undefined ? formatMod(score) : mod >= 0 ? `+${mod}` : String(mod);
+    return `<button type="button" class="dungeon-choice-card dungeon-attr-box" data-dungeon="roll-ability" data-ability="${item.key}" aria-label="Rolar teste de ${item.label}"><strong>${score} (${shown})</strong><span>${item.short} · Rolar</span></button>`;
   }).join("");
 }
 
@@ -54,6 +69,8 @@ export function renderSheetHero(sheet) {
   const level = Number(attrs.level) || 1;
   const sys = resolveSheetSystem(sheet);
   const ac = sys?.derived.armored ? sys.derived.armorClass : Number(attrs.armor_class) || 10;
+  const buttons = renderAbilityButtons(sheet);
+  const hint = buttons ? " — clique em um atributo para rolar direto na crônica." : "";
   const subtitle = sheet.role_title || attrs.class_name || "Aventureiro";
   return `
     <section class="dungeon-sheet-hero">
@@ -61,9 +78,9 @@ export function renderSheetHero(sheet) {
       <div class="dungeon-hero-copy">
         <span class="dungeon-eyebrow">Ficha guardada neste aparelho, funciona sem internet · Nível ${level} · CA ${ac}</span>
         <h1>${escapeHtml(sheet.name)}</h1>
-        <p class="dungeon-muted">${escapeHtml(subtitle)} — clique em um atributo para rolar direto na crônica.</p>
+        <p class="dungeon-muted">${escapeHtml(subtitle)}${hint}</p>
         <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="level-up-open">Subir de Nível</button>
-        <div class="dungeon-attr-row">${renderAbilityButtons(sheet)}</div>
+        <div class="dungeon-attr-row">${buttons}</div>
       </div>
     </section>`;
 }
@@ -87,7 +104,14 @@ function renderRollStatusBanner(state) {
   if (state.rollError) return `<p class="dungeon-alert-warn" role="alert">${escapeHtml(state.rollError)}</p>`;
   const last = state.lastFormulaRoll;
   if (!last?.ok) return "";
-  return `<p class="dungeon-inline-status" role="status">Última rolagem (${escapeHtml(last.label || last.formula)}): <strong>${last.total}</strong></p>`;
+  const secret = last.visibility === "gm" ? ` <span class="dungeon-secret-tag"><span aria-hidden="true">🔒</span> Só para o Mestre</span>` : "";
+  return `<p class="dungeon-inline-status" role="status">Última rolagem (${escapeHtml(last.label || last.formula)}): <strong>${last.total}</strong>${secret}</p>`;
+}
+
+/** Chip "Só para o Mestre": a próxima rolagem de atributo ou perícia sai só para o autor e o Mestre. */
+function renderSecretChip(state) {
+  const on = Boolean(state.rollSecret);
+  return `<button type="button" class="dungeon-chip-btn${on ? " is-selected" : ""}" data-dungeon="roll-secret" aria-pressed="${on}" aria-describedby="dungeon-secret-hint">Só para o Mestre</button>`;
 }
 
 function renderRollModes(state) {
@@ -96,7 +120,8 @@ function renderRollModes(state) {
     const cls = m.id === mode ? " is-selected" : "";
     return `<button type="button" class="dungeon-chip-btn${cls}" data-dungeon="roll-mode" data-mode="${m.id}" aria-pressed="${m.id === mode}">${escapeHtml(m.label)}</button>`;
   }).join("");
-  return `<div class="dungeon-chips-row" role="group" aria-label="Modo de rolagem">${chips}</div>${renderRollStatusBanner(state)}`;
+  const hint = `<span id="dungeon-secret-hint" class="dungeon-muted">Vale para testes de atributo e perícia, uma rolagem por vez.</span>`;
+  return `<div class="dungeon-chips-row" role="group" aria-label="Modo de rolagem">${chips}${renderSecretChip(state)}</div>${hint}${renderRollStatusBanner(state)}`;
 }
 
 function renderActionCard(act) {
@@ -120,8 +145,8 @@ export function renderAbilitiesPanel(state) {
   return `
     <section class="dungeon-panel" aria-label="Ataques e habilidades da ficha">
       <span class="dungeon-eyebrow">Ficha clicável · Dados justos</span>
-      <h2>Ataques e Habilidades</h2>
-      <div class="dungeon-brain-grid">${cards || "<p class=\"dungeon-muted\">Nenhuma ação clicável cadastrada nesta ficha.</p>"}</div>
+      <h2 tabindex="-1" data-actions-focus>Ataques e Habilidades</h2>
+      <div class="dungeon-brain-grid">${cards || renderStateCard({ kind: "empty", text: "Nenhuma ação clicável cadastrada nesta ficha." })}</div>
       ${renderAddActionForm()}
     </section>`;
 }
@@ -188,7 +213,7 @@ function renderLedgerPanel(sheet) {
     <section class="dungeon-panel">
       <span class="dungeon-eyebrow">Registro Imutável</span>
       <h2>Histórico da Mesa</h2>
-      <ul class="dungeon-clean-list">${ops || "<li class=\"dungeon-muted\">Nenhuma movimentação ainda neste turno.</li>"}</ul>
+      ${ops ? `<ul class="dungeon-clean-list">${ops}</ul>` : renderStateCard({ kind: "empty", text: "Nenhuma movimentação ainda neste turno." })}
     </section>`;
 }
 
@@ -248,11 +273,12 @@ export function renderSheetScreen(state) {
   const projected = projectCharacterPools(state.sheet.pools_base, state.sheet.delta_ledger);
   const noticeHtml = state.campaignNotice ? `<p class="dungeon-inline-status" role="status">${escapeHtml(state.campaignNotice)}</p>` : "";
   const actions = state.sheet?.sheet_meta?.clickable_actions || [];
+  const sys = resolveSheetSystem(state.sheet);
   const panels = {
-    play: `${renderDerivedStrip(state.sheet, projected.pools?.hp_current ?? null)}${renderPlayTab(actions)}`,
+    play: `${renderDerivedStrip(state.sheet, projected.pools?.hp_current ?? null)}${renderPlayTab(actions, sys?.derived.skills, hasAbilityButtons(sys), state.sheet?.system?.id)}`,
     abilities: renderAbilitiesPanel(state),
     items: renderInventoryPanel(state),
-    about: `${renderSheetEditPanel(state.sheet, { issues: state.sheetEditIssues, draft: state.sheetEditDraft, link: state.voxcharLink })}${renderLedgerPanel(state.sheet)}${renderPublicNotesSection(state)}${renderLoreSection(state.loreNodes)}${renderSheetAudit(projected.orderedOpsCount)}`,
+    about: `${renderSheetEditPanel(state.sheet, { issues: state.sheetEditIssues, draft: state.sheetEditDraft, link: state.voxcharLink, over: state.voxcharOver })}${renderLedgerPanel(state.sheet)}${renderPublicNotesSection(state)}${renderLoreSection(state.loreNodes)}${renderSheetAudit(projected.orderedOpsCount)}`,
   };
   return `
     ${noticeHtml}

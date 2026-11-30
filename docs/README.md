@@ -35,7 +35,7 @@ Na raiz de `docs/` ficam só os documentos canônicos (tabela "Fonte de verdade"
 | [`process/`](./process/) | Como trabalhamos: mutex de agentes, operação Antigravity, lições |
 | [`legal/`](./legal/) | Conformidade (LGPD, Marco Civil) e licença |
 | [`design/`](./design/) · [`branding/`](./branding/) | Design system Sovereign Agora e arquivos de marca |
-| [`metrics/`](./metrics/) | Baselines de complexidade geradas por `npm run audit:complexity` |
+| `docs/metrics/` | Métricas geradas localmente por `npm run audit:complexity`, fora do git |
 | [`security/`](./security/) | Triagens de CodeQL e notas de release de segurança |
 | [`archive/`](./archive/) | Planos e brainstorms SUPERSEDED, mantidos como histórico |
 | [`agent-reports/`](./agent-reports/) | Relatórios de agentes (template do workspace) |
@@ -59,7 +59,8 @@ Na raiz de `docs/` ficam só os documentos canônicos (tabela "Fonte de verdade"
 | Mutex de agentes | [metodo-agentes-mutex-e-revisor.md](./process/metodo-agentes-mutex-e-revisor.md) |
 | Evidência de testes, falso verde e auditoria | [qualidade-e-evidencia.md](./process/qualidade-e-evidencia.md) |
 | Norma de documentação (código e docs técnicos, `npm run audit:docs`) | [documentacao.md](./process/documentacao.md) |
-| Prompt Claude: auditoria features, docs e MVP técnico (nov/2026) | [prompt-claude-auditoria-mvp-tecnico-2026-11.md](./process/prompt-claude-auditoria-mvp-tecnico-2026-11.md) |
+| O que é interno e o que é público (o que entra no git) | [interno-e-publico.md](./process/interno-e-publico.md) |
+| Prompt de auditoria: features, docs e MVP técnico (nov/2026) | [prompt-auditoria-mvp-tecnico-2026-11.md](./process/prompt-auditoria-mvp-tecnico-2026-11.md) |
 | Plano de testes do login (invariantes, matriz por caminho, lacunas LT-01–LT-10) | [plano-testes-login.md](./process/plano-testes-login.md) |
 | Primeiras tarefas para contribuir (PM-41, rascunho) | [primeiras-tarefas-contribuidor.md](./process/primeiras-tarefas-contribuidor.md) |
 | Segunda pessoa com acesso em etapas (LAN-30, rascunho) | [segunda-pessoa-acesso-gradual.md](./process/segunda-pessoa-acesso-gradual.md) |
@@ -87,13 +88,13 @@ Na raiz de `docs/` ficam só os documentos canônicos (tabela "Fonte de verdade"
 - [guardioes-v0.md](./specs/guardioes-v0.md): guardiões, a comunidade devolve a conta (ADR-032 passo 3; implementada, 3a–3d)
 - [ai-social-dungeon-v0.md](./specs/ai-social-dungeon-v0.md): AI Social Dungeon (lab `#/labs/dungeon`): cota e clock de 2 comunidades favoritas (W-DRF), ficha CRDT com `delta_ledger`, lore bilateral `@tag`, dados Commit-Reveal² e colunas de IA (SLM local + Maritaca). É desenho: a tela atual é demonstração sem IA ([ADR-033](./adr/033-ia-so-no-rpg-local-primeiro.md))
 - [pacote-t20-v0.md](./specs/pacote-t20-v0.md): pacote de sistema `t20` (Tormenta20), só estrutura e matemática, sem texto do livro; limites da tela de derivados e do HUD
-- [derivados-por-sistema-v0.md](./specs/derivados-por-sistema-v0.md): como cada pacote de sistema declara os derivados e o HUD que a ficha mostra (D&D, Tormenta20, GURPS), com fallback, compatibilidade `.voxchar` e decisões D1 a D7 (não implementado)
+- [derivados-por-sistema-v0.md](./specs/derivados-por-sistema-v0.md): como cada pacote de sistema declara os derivados e o HUD que a ficha mostra (5e, Tormenta20, GURPS), com fallback, compatibilidade `.voxchar` e decisões D1 a D7 (não implementado)
 - [pacote-gurps4e-v0.md](./specs/pacote-gurps4e-v0.md): pacote de sistema `gurps4e` (GURPS 4e), só matemática (3d6 sob NH, secundários, níveis de carga), sem texto do livro
-- [ficha-personagem-brainstorm-v0.md](./specs/ficha-personagem-brainstorm-v0.md): brainstorm da ficha de personagem multi-sistema (D&D 2024, GURPS 4e, Tormenta20) para leigos e do HUD de jogo do **Subversus VTT** no estilo Diablo II, com inventário em grade e mapa em grade vista de cima (não implementado)
+- [ficha-personagem-brainstorm-v0.md](./specs/ficha-personagem-brainstorm-v0.md): brainstorm da ficha de personagem multi-sistema (5e, GURPS 4e, Tormenta20) para leigos e do HUD de jogo do **Subversus VTT** no estilo de RPG de ação clássico, com inventário em grade e mapa em grade vista de cima (não implementado)
 - [voxchar-v0.md](./specs/voxchar-v0.md): proposta do arquivo `.voxchar` da ficha portátil (exportar, importar com validação, ameaças do import; link só leitura como opção), aguarda aceite do mantenedor (não implementado)
 - [hud-jogo-v0.md](./specs/hud-jogo-v0.md): HUD de jogo da mesa (`SUB-06`): elementos, origem dos dados, acessibilidade, visão do jogador (lista de permissão para fichas alheias) e decisões D1–D10 aceitas (v0); código ainda não implementado
 - [mesa-rede-v0.md](./specs/mesa-rede-v0.md): proposta da mesa entre aparelhos pela rede (`SUB-08`): o que existe (BroadcastChannel, hub em memória, sinalização, relay cego), opções WebRTC/relay/os dois, segurança e decisões do mantenedor (rascunho, não implementado)
-- [assistente-ficha-v0.md](./specs/assistente-ficha-v0.md): proposta do assistente de criar ficha (Rápido, Guiado em 7 passos e Importar `.voxchar`) no pacote `dnd5e-2024`, aceita (v0), implementada no botão "Nova ficha" da aba Ficha (`sheet-wizard*.js`)
+- [assistente-ficha-v0.md](./specs/assistente-ficha-v0.md): proposta do assistente de criar ficha (Rápido, Guiado em 7 passos e Importar `.voxchar`) no pacote `5e`, aceita (v0), implementada no botão "Nova ficha" da aba Ficha (`sheet-wizard*.js`)
 - [subversus-vtt-v0.md](./specs/subversus-vtt-v0.md): proposta do **Subversus VTT** (rótulo na barra do Vox: **Subversus**) — 3 trilhas independentes: Fairplay 2D (reuso de `rpg-crypto-table.js` + `projectStateForPlayer`), lente opcional Diorama 2.5D/3D (`vox.lab.diorama`) e SLM cooperativa via `127.0.0.1` sob `ADR-033` (`vox.lab.slm`) (rascunho v0.2; trilhas A e B1 em `main`, B2 e ficha fase 2 em `develop`; acompanhamento em [ROADMAP § Subversus](./ROADMAP.md#subversus-vtt-frente-de-produto))
 - [verificacao-idade-e-responsavel-v0.md](./specs/verificacao-idade-e-responsavel-v0.md): proposta de **verificação de idade 13+** (atestado de faixa assinado, vários emissores) e **vínculo com responsável** para 13–15 com supervisão limitada e visível ao adolescente; mapeamento ECA Digital/LGPD (rascunho v0.1, não aprovado; depende de parecer e de destrancar a identidade)
 - [medicao-midia-v2-pm70-2026-11.md](./research/medicao-midia-v2-pm70-2026-11.md): medição da mídia v2 no desktop (AVIF q66, H.264, Opus) e o que muda na implementação
@@ -112,8 +113,8 @@ Na raiz de `docs/` ficam só os documentos canônicos (tabela "Fonte de verdade"
 
 ### Specs de protocolo (malha, cache, módulos)
 
-- [antigravity-gossip-retract-v1.md](./specs/antigravity-gossip-retract-v1.md): retratação no gossip (implementado)
-- [antigravity-blob-soft-priority-v0.md](./specs/antigravity-blob-soft-priority-v0.md): prioridade suave de blobs (flag desligada)
+- [retratacao-gossip-v1.md](./specs/retratacao-gossip-v1.md): retratação no gossip (implementado)
+- [prioridade-suave-blobs-v0.md](./specs/prioridade-suave-blobs-v0.md): prioridade suave de blobs (flag desligada)
 - [cache-manifest-v0.md](./specs/cache-manifest-v0.md): manifestos de cache assinados
 - [profile-card-gossip-v0.md](./specs/profile-card-gossip-v0.md): cartão de perfil na malha (ver ADR-003)
 - [listing-signed-gossip-v1.md](./specs/listing-signed-gossip-v1.md): ofertas da Feira assinadas
@@ -133,13 +134,12 @@ Na raiz de `docs/` ficam só os documentos canônicos (tabela "Fonte de verdade"
 - [estrategia-5-pontos-fracos-90-dias-2026-11.md](./strategy/estrategia-5-pontos-fracos-90-dias-2026-11.md): **plano de 90 dias por ponto fraco**, com as decisões de 10/11 (cunha do piloto: modo assembleia)
 - Radar de ecossistema (interno): tracking de features e anexos de observação — mantido fora do índice público quando o arquivo for aposentado; ver POSITIONING/LESSONS para contraste de produto.
 - [tese-praca-civica-militancia-pro-democratica-2026-10.md](./strategy/tese-praca-civica-militancia-pro-democratica-2026-10.md): praça E+D, T01–T20
-- [antigravity-estrategia-mantenedor-revisor-2026.md](./strategy/antigravity-estrategia-mantenedor-revisor-2026.md): transição mantenedor → revisor
+- [estrategia-mantenedor-revisor-2026.md](./strategy/estrategia-mantenedor-revisor-2026.md): transição mantenedor → revisor
 - [POSITIONING.md](./product/POSITIONING.md) · [garantia-da-praca-pm104.md](./product/garantia-da-praca-pm104.md) (Garantia da Praça — rascunho pré-REV-12 espelhado na Voxpedia) · [LESSONS.md](./process/LESSONS.md) · [../GOVERNANCE.md](../GOVERNANCE.md) · [COMPLIANCE-BR.md](./legal/COMPLIANCE-BR.md) · [briefing-parecer-g1.md](./legal/briefing-parecer-g1.md) (rascunho do pedido de parecer do G1, REV-12/LAN-01)
 
 ### Rede pública (portões G1–G3)
 
 - [backlog-lancamento-publico-2026-11.md](./strategy/backlog-lancamento-publico-2026-11.md): **caminho até a rede pública** — 10 critérios, portões G1–G3, backlog LAN-01…36 por épico, ordem e cortes de escopo
-- [proposta-nlnet-restack-2027.md](./strategy/proposta-nlnet-restack-2027.md): rascunho da proposta ao NLnet Restack (PM-42, prazo 03/01/2027), riscos e checklist
 - [plano-lancamento-ondas.md](./strategy/plano-lancamento-ondas.md): ondas 0–3, quem decide abrir e pausar, gatilhos de pausa (LAN-34, rascunho)
 
 ### Pesquisa verificada
@@ -176,7 +176,7 @@ Na raiz de `docs/` ficam só os documentos canônicos (tabela "Fonte de verdade"
 - [ops-shell-mirrors.md](./operations/ops-shell-mirrors.md): espelhos shell A/B · [ops-dr-drill-checklist.md](./operations/ops-dr-drill-checklist.md) · [ops-pages-rollback.md](./operations/ops-pages-rollback.md)
 - [pacote-anti-bus-factor.md](./operations/pacote-anti-bus-factor.md): release, rollback e plantão para segunda pessoa (LAN-30)
 - [gatilho-infra-50-ativos.md](./operations/gatilho-infra-50-ativos.md): quando abrir TURN, 2º nó e relay de produção (>50 ativos)
-- [antigravity-operating.md](./process/antigravity-operating.md): operação da malha
+- [operacao-protocolo-integracao.md](./process/operacao-protocolo-integracao.md): operação da malha
 - Emergência de **72 h** (relay + TTL do inbox): restaurar ou usar URL alternativa. Se o PWA cair, use o shell A/B. Steward ≠ mod ([GOVERNANCE.md](../GOVERNANCE.md)).
 - Componentes: [relay/README.md](../relay/README.md) · [relay/deploy/README.md](../relay/deploy/README.md) (VPS + TURN) · [vox-populi/README.md](../vox-populi/README.md) · [android/README.md](../android/README.md) · [vox-bridge/README.md](../vox-bridge/README.md)
 - Ferramentas: [desktop-linux](../packaging/desktop-linux/README.md) · [desktop-seeder-windows](../packaging/desktop-seeder-windows/README.md) · [desktop-windows-native](../packaging/desktop-windows-native/README.md) · [node-macos](../packaging/node-macos/README.md) · [node-zero-windows](../packaging/node-zero-windows/README.md) · [steward-kit-windows](../packaging/steward-kit-windows/README.md) · [posse-cli](../tools/posse-cli/README.md)
@@ -192,7 +192,7 @@ Na raiz de `docs/` ficam só os documentos canônicos (tabela "Fonte de verdade"
 ## 5. Desenvolvimento, qualidade e governança do repo
 
 - [../CONTRIBUTING.md](../CONTRIBUTING.md) · [../CONTRIBUTORS.md](../CONTRIBUTORS.md) (DCO) · [../SECURITY.md](../SECURITY.md) · [../AUTHORS.md](../AUTHORS.md)
-- [TESTES.md](./TESTES.md) · [HARDENING.md](./HARDENING.md) · [DEPENDENCIAS.md](./DEPENDENCIAS.md) (inventário e rotina mensal, LAN-20) · métricas de complexidade: `metrics/baseline-AAAA-MM-DD.md`, geradas por `npm run audit:complexity` (a mais recente: [2026-11-10](./metrics/baseline-2026-11-10.md))
+- [TESTES.md](./TESTES.md) · [HARDENING.md](./HARDENING.md) · [DEPENDENCIAS.md](./DEPENDENCIAS.md) (inventário e rotina mensal, LAN-20) · métricas de complexidade: `metrics/baseline-AAAA-MM-DD.md`, geradas por `npm run audit:complexity` (geradas localmente, fora do git)
 - [CONTRIBUTING-DOCS.md](./CONTRIBUTING-DOCS.md) · [documentacao.md](./process/documentacao.md) (norma de documentação no código) · [metodo-agentes-mutex-e-revisor.md](./process/metodo-agentes-mutex-e-revisor.md) · [licenca-e-contribuicoes.md](./legal/licenca-e-contribuicoes.md)
 - Design: [ADR-016](./adr/016-design-system-sovereign-agora-e-democracia-direta.md) · [Sovereign Agora DESIGN.md](design/sovereign-agora.md) · [design/stitch-telas-faltantes.md](./design/stitch-telas-faltantes.md)
 - [proposta-vox.html](./product/proposta-vox.html): proposta em linguagem leiga
@@ -215,6 +215,5 @@ Mantidos para registro; cada um tem banner apontando o sucessor.
 - [brainstorm-proximas-10-tarefas-pos-v82-2026-11.md](./archive/brainstorm-proximas-10-tarefas-pos-v82-2026-11.md) e [brainstorm-dez-tarefas-estrategia-2026-10.md](./archive/brainstorm-dez-tarefas-estrategia-2026-10.md) → ROADMAP
 - [revisao-estado-2026-10-25.md](./archive/revisao-estado-2026-10-25.md): snapshot de 25/out
 - [gateway-honest-fallback-brainstorm.md](./archive/gateway-honest-fallback-brainstorm.md) → ADR-004 · [steward-wizard-brainstorm.md](./archive/steward-wizard-brainstorm.md) → steward-relay-kit
-- Métricas antigas: [10-24](./metrics/baseline-2026-10-24.md) · [10-30](./metrics/baseline-2026-10-30.md) · [10-31](./metrics/baseline-2026-10-31.md) · [11-01](./metrics/baseline-2026-11-01.md) · [11-04](./metrics/baseline-2026-11-04.md) · [11-05](./metrics/baseline-2026-11-05.md) · [11-06](./metrics/baseline-2026-11-06.md) · [11-08](./metrics/baseline-2026-11-08.md) · [11-09](./metrics/baseline-2026-11-09.md)
 
 **Versão:** 2.6 · 2026-11-12 (a mesma do cabeçalho)

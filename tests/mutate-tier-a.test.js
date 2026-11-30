@@ -11,8 +11,9 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { rodaNode, rodaGit, jsonDoFilho } from "./helpers/processo-filho.mjs";
 import {
   aggregateReports,
   applyMutant,
@@ -43,9 +44,7 @@ function writeFile(baseDir, relPath, content) {
 }
 
 function gitIn(cwd, ...args) {
-  return execFileSync("git", ["-c", "core.autocrlf=false", "-c", "user.name=t", "-c", "user.email=t@t", ...args], {
-    cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
-  });
+  return rodaGit(cwd, ["-c", "core.autocrlf=false", ...args]);
 }
 
 test("PM-112 AST: descobre operadores binários, lógicos, if e booleanos sem tocar comentários/strings", () => {
@@ -234,9 +233,9 @@ test("PM-112 CLI --json e --base: executa apenas linhas alteradas em módulo Tie
       "export function changed(n) { return n >= 10 && n < 100; }",
       "",
     ].join("\n"));
-    const run = spawnSync(process.execPath, [SCRIPT, "--base", baseSha, "--json"], { cwd: dir, encoding: "utf8" });
+    const run = rodaNode([SCRIPT, "--base", baseSha, "--json"], { cwd: dir, encoding: "utf8" });
     assert.equal(run.status, 0, run.stdout + run.stderr);
-    const parsed = JSON.parse(run.stdout);
+    const parsed = jsonDoFilho(run, "mutate-tier-a --json");
     assert.equal(parsed.mode, "diff");
     assert.equal(parsed.total, 3, "muta apenas a linha 2 alterada (>=, &&, <), ignorando linha 1");
     assert.ok(parsed.killed >= 2);
@@ -247,16 +246,36 @@ test("PM-112 CLI --json e --base: executa apenas linhas alteradas em módulo Tie
   }
 });
 
+test("PM-112 CLI --base na árvore vazia (rodada semanal): diff de mais de 1 MiB não estoura o buffer e muta o Tier A inteiro", () => {
+  const { dir } = createGitDiffFixture();
+  try {
+    const emptyTree = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+    const filler = Array.from({ length: 60000 }, (_, i) => `export const filler${i} = ${i};`).join("\n");
+    writeFile(dir, "client/js/render/dados-grandes.js", `${filler}\n`);
+    gitIn(dir, "add", "-A");
+    gitIn(dir, "commit", "-q", "-m", "arquivo grande");
+    const sized = spawnSync("git", ["diff", "--unified=0", emptyTree, "--", "client/js/"], { cwd: dir, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    assert.ok(sized.stdout.length > 1024 * 1024, "o diff passa de 1 MiB");
+    const run = rodaNode([SCRIPT, "--base", emptyTree, "--json"], { cwd: dir, encoding: "utf8" });
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+    const parsed = jsonDoFilho(run, "mutate-tier-a --json");
+    assert.equal(parsed.mode, "diff");
+    assert.ok(parsed.total >= 2, "os mutantes do módulo Tier A entram, mesmo sem ele ter mudado no último commit");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("PM-112 CLI --min-score: no-op sem diff Tier A encerra com 0 e grava summary", () => {
   const { dir, baseSha } = createGitDiffFixture();
   try {
     writeFile(dir, "client/js/render/feed.js", "export const feed = (x) => x === 1 && x > 0;\n");
     const summaryPath = path.join(dir, "step-summary.md");
-    const run = spawnSync(process.execPath, [SCRIPT, "--base", baseSha, "--min-score", "70", "--json"], {
+    const run = rodaNode([SCRIPT, "--base", baseSha, "--min-score", "70", "--json"], {
       cwd: dir, encoding: "utf8", env: { ...process.env, GITHUB_STEP_SUMMARY: summaryPath },
     });
     assert.equal(run.status, 0, run.stdout + run.stderr);
-    const parsed = JSON.parse(run.stdout);
+    const parsed = jsonDoFilho(run, "mutate-tier-a --json");
     assert.equal(parsed.total, 0);
     assert.equal(parsed.score, null);
     assert.equal(parsed.gate.status, "noop");
@@ -274,18 +293,18 @@ test("PM-112 CLI --min-score: aprova acima do piso (0) e reprova abaixo do piso 
       "export function changed(n) { return n >= 10 && n < 100; }",
       "",
     ].join("\n"));
-    const passRun = spawnSync(process.execPath, [SCRIPT, "--base", baseSha, "--min-score", "60", "--json"], {
+    const passRun = rodaNode([SCRIPT, "--base", baseSha, "--min-score", "60", "--json"], {
       cwd: dir, encoding: "utf8",
     });
     assert.equal(passRun.status, 0, passRun.stdout + passRun.stderr);
-    assert.equal(JSON.parse(passRun.stdout).gate.status, "pass");
+    assert.equal(jsonDoFilho(passRun, "mutate-tier-a --json").gate.status, "pass");
 
     const summaryPath = path.join(dir, "step-summary-fail.md");
-    const failRun = spawnSync(process.execPath, [SCRIPT, "--base", baseSha, "--min-score", "70", "--json"], {
+    const failRun = rodaNode([SCRIPT, "--base", baseSha, "--min-score", "70", "--json"], {
       cwd: dir, encoding: "utf8", env: { ...process.env, GITHUB_STEP_SUMMARY: summaryPath },
     });
     assert.equal(failRun.status, 1, "score 66.7% < piso 70% deve falhar com código != 0");
-    assert.equal(JSON.parse(failRun.stdout).gate.status, "fail");
+    assert.equal(jsonDoFilho(failRun, "mutate-tier-a --json").gate.status, "fail");
     assert.match(failRun.stderr, /PM-112 gate reprovado:/);
     const summaryMd = fs.readFileSync(summaryPath, "utf8");
     assert.match(summaryMd, /gate: \*\*FAIL\*\*/);

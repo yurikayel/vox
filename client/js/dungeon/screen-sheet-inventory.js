@@ -3,15 +3,16 @@
  * parte e indicador de carga com o motivo por escrito (ficha-personagem-brainstorm §5.4).
  *
  * Só renderização: usa apenas as ações já existentes (`inv-equip`, `inv-remove`, `add-item-form`).
- * A posição de cada item é calculada ao desenhar (`organizeBackpack`), sem guardar nada novo na ficha. Fora daqui
- * ficam o cinto, o boneco de equipamento e o arrastar, que pedem ações novas.
+ * A posição de cada item vem de `layoutBackpack`: a guardada na ficha (`x`, `y`, `rot`) quando vale, first-fit para
+ * o resto. Cada célula leva `data-inv-*` para o arrastar (`inventory-drag-ui.js`); o cinto e o boneco de equipamento
+ * ficam fora daqui.
  * @module dungeon/screen-sheet-inventory
  */
 import { escapeHtml } from "../shared/html.js";
 import { dungeonIcon } from "./rpg-illustrations.js";
 import { resolveSheetSystem } from "./screen-sheet-derived.js";
 import { buildItemWeightView, buildLoadView } from "./sheet-view-model.js";
-import { BACKPACK_COLS, BACKPACK_ROWS, organizeBackpack } from "./vtt-inventory.js";
+import { BACKPACK_COLS, BACKPACK_ROWS, layoutBackpack } from "./vtt-inventory.js";
 
 function itemLabel(it) {
   return `${escapeHtml(it.label)} ×${it.qty}`;
@@ -19,16 +20,19 @@ function itemLabel(it) {
 
 function gridCell(it, spot) {
   const style = `grid-column:${spot.x + 1} / span ${spot.w};grid-row:${spot.y + 1} / span ${spot.h}`;
-  return `<button type="button" class="dungeon-backpack-item" style="${style}" data-dungeon="inv-equip" data-item-id="${escapeHtml(it.id)}" aria-label="Equipar ${escapeHtml(it.label)}, ${it.qty} na mochila" title="${escapeHtml(it.label)} ×${it.qty}">${itemLabel(it)}</button>`;
+  const drag = `data-inv-cell="${escapeHtml(it.id)}" data-inv-w="${spot.w}" data-inv-h="${spot.h}"${spot.rot ? ` data-inv-rot="1"` : ""} aria-keyshortcuts="Enter"`;
+  return `<button type="button" class="dungeon-backpack-item" style="${style}" ${drag} data-dungeon="inv-equip" data-item-id="${escapeHtml(it.id)}" aria-label="Equipar ${escapeHtml(it.label)}, ${it.qty} na mochila" title="${escapeHtml(it.label)} ×${it.qty}">${itemLabel(it)}</button>`;
 }
 
 function renderBackpackGrid(items) {
-  const { placements, overflow } = organizeBackpack(items);
+  const { placements, overflow } = layoutBackpack(items);
   const byId = new Map(items.map((it) => [it.id, it]));
   const cells = placements.map((spot) => gridCell(byId.get(spot.id), spot)).join("");
   const lost = overflow.map((id) => escapeHtml(byId.get(id).label)).join(", ");
   const warn = overflow.length ? `<p class="dungeon-alert-warn" role="status">Não coube na mochila (${BACKPACK_COLS}×${BACKPACK_ROWS}): ${lost}.</p>` : "";
-  return `<div class="dungeon-backpack-grid" role="group" aria-label="Mochila ${BACKPACK_COLS} por ${BACKPACK_ROWS}">${cells}</div>${warn}`;
+  const rotate = `<button type="button" class="dungeon-chip-btn sv-inv-rotate" data-inv-rotate aria-label="Girar item" hidden>Girar item</button>`;
+  const hint = `${rotate}<p class="dungeon-muted" data-inv-hint>Arraste um item (no toque, segure 300 ms) ou foque e aperte Enter: setas movem, R gira, Enter solta, Esc cancela. Ao arrastar, o botão Girar item também gira.</p><p class="sv-inv-notice" data-inv-caption aria-hidden="true"></p><p class="sv-inv-notice" role="status" data-inv-notice></p>`;
+  return `<div class="dungeon-backpack-grid" data-inv-grid role="group" aria-label="Mochila ${BACKPACK_COLS} por ${BACKPACK_ROWS}">${cells}</div>${hint}${warn}`;
 }
 
 function renderEquipped(items) {
@@ -78,9 +82,9 @@ function renderAddItemForm(sheet) {
         <div class="dungeon-input-row">
           <label class="sr-only" for="dungeon-item-label">Nome do novo item</label>
           <input id="dungeon-item-label" class="dungeon-input" name="itemLabel" maxlength="80" placeholder="Novo item (ex.: Tocha)" autocomplete="off" />
-          <label class="sr-only" for="dungeon-item-qty">Quantidade</label>
+          <label for="dungeon-item-qty">Quantidade</label>
           <input id="dungeon-item-qty" class="dungeon-input dungeon-input-qty" name="itemQty" type="number" min="1" max="99" value="1" aria-label="Quantidade" />
-          <label class="sr-only" for="dungeon-item-weight">Peso em libras (lb)</label>
+          <label for="dungeon-item-weight">Peso em libras (lb)</label>
           <input id="dungeon-item-weight" class="dungeon-input dungeon-input-qty" name="itemWeight" type="number" min="0" max="500" step="0.5" value="0.5" aria-label="Peso em libras (lb)" />
           ${renderArmorFields(sheet)}
           <button type="submit" class="dungeon-btn dungeon-btn-secondary">Adicionar</button>
