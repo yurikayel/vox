@@ -10,7 +10,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { installRelay, settle } from "./helpers/cov-t1-dm-env.mjs";
 import * as gql from "../client/js/graphql.js";
-import { showDmThread } from "../client/js/app/screens-dm.js";
+import { showDmThread as montaConversa } from "../client/js/app/screens-dm.js";
+
+/** Abre a conversa com a rota dela na barra: a montagem só desenha se a rota ainda é a conversa com o par. */
+function showDmThread(par) {
+  location.hash = `#/dm/${encodeURIComponent(par)}`;
+  return montaConversa(par);
+}
 import {
   ate, botao, campo, digitaEEnvia, dom, duasConversas, entregas, enviaAEsperaPendente, eu, installPaineis, mensagensDe, par,
   registraAmbienteDm, seguraEntregaPara,

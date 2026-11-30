@@ -14,7 +14,13 @@ import * as cryptoDm from "../client/js/crypto-dm.js";
 import * as dmMsg from "../client/js/dm-messenger.js";
 import * as gql from "../client/js/graphql.js";
 import * as localAccount from "../client/js/identity/local-account.js";
-import { showDmThread } from "../client/js/app/screens-dm.js";
+import { showDmThread as montaConversa } from "../client/js/app/screens-dm.js";
+
+/** Abre a conversa com a rota dela na barra: a montagem só desenha se a rota ainda é a conversa com o par. */
+function showDmThread(par) {
+  location.hash = `#/dm/${encodeURIComponent(par)}`;
+  return montaConversa(par);
+}
 
 const dom = installFakeDom();
 let me = "";
