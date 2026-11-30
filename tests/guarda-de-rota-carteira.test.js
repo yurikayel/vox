@@ -2,11 +2,11 @@
  * @file A carteira não desenha depois de a pessoa já ter ido para outra rota. `showWallet` espera o saldo (rede) e, quando ele
  * voltava, desenhava a carteira e ligava os botões por cima da tela nova; e as ações da carteira (gerar a chave, importar,
  * desconectar) recarregavam a tela ao terminar, mesmo que a pessoa tivesse saído nos segundos que gerar a chave leva. Agora a
- * tela captura o escopo da rota antes do 1º `await`, confere depois de cada espera, e o recarregamento só roda se a pessoa
- * ainda está na rota da carteira.
+ * tela captura o escopo da rota antes do 1º `await`, confere depois de cada espera, e o recarregamento confere a rota de
+ * AGORA: roda se a pessoa ficou na carteira ou voltou a ela (e então redesenha a tela nova), não roda se ela está em outra.
  */
 import "./setup.js";
-import test, { afterEach } from "node:test";
+import test, { afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { installDom, makeEl, withToasts, settle } from "./helpers/cov-t3-dom.mjs";
 import { waitUntil } from "./helpers/wait-until.js";
@@ -22,17 +22,24 @@ const realFetch = globalThis.fetch;
 const RAIZ = "<nav id=\"casco-da-outra-rota\">casco</nav>";
 const AVISO = '<p id="aviso-outra-tela">A tela da outra rota.</p>';
 
+beforeEach(() => { globalThis.location.hash = "#/wallet"; });
+
 afterEach(() => {
   globalThis.fetch = realFetch;
   setRouteScope(null);
   wallet.removeWallet();
+  globalThis.location.hash = "#/";
 });
 
-/** O que `routeImpl` faz ao começar uma rota nova: descarta o escopo da anterior e abre o seguinte. */
-function trocaDeRota() {
+/** O que `routeImpl` faz ao começar uma rota nova: muda o hash, descarta o escopo da anterior e abre o seguinte. */
+function irPara(hash) {
+  globalThis.location.hash = hash;
   getRouteScope()?.dispose();
   setRouteScope(createScope());
 }
+
+/** Sai da carteira para outra rota (a home, ou a que se pedir: o recarregamento só vale na rota da carteira, não em qualquer uma). */
+const trocaDeRota = (hash = "#/") => irPara(hash);
 
 /** `fetch` que registra as chamadas e as segura até `soltar()`, e então falha (o saldo cai em "Indisponível"). */
 function redeTravada() {
@@ -99,7 +106,7 @@ test("d) gerar a carteira e sair durante a geração: o recarregamento não rede
     globalThis.fetch = async () => { throw new Error("sem rede"); };
     await walletUi.showWallet();
     const clique = gen.fire("click"); // a geração da chave começa e leva alguns segundos
-    trocaDeRota(); // a pessoa sai da carteira nesse meio tempo
+    trocaDeRota("#/settings/network"); // a pessoa sai da carteira nesse meio tempo, para uma rota que não é a home
     main.innerHTML = AVISO;
     await clique;
     await settle();
@@ -127,6 +134,71 @@ test("f) desconectar a carteira depois de sair da rota: a carteira é removida, 
     await desconectar.fire("click");
     const mudou = await waitUntil(() => main.innerHTML !== AVISO, 1500);
     assert.equal(Boolean(mudou), false, "o recarregamento da carteira não cobre a tela da outra rota");
+  });
+});
+
+test("g) gerar, sair e voltar durante a geração: a carteira nova mostra a chave", async () => {
+  await withToasts(async () => {
+    await localAccount.ensureLocalAccount();
+    wallet.removeWallet();
+    const main = makeEl({ innerHTML: "" });
+    const gen = makeEl();
+    installDom({ ids: { "app-root": makeEl(), "app-main": main, "btn-generate-wallet": gen } });
+    setRouteScope(createScope());
+    globalThis.fetch = async () => { throw new Error("sem rede"); };
+    await walletUi.showWallet();
+    assert.match(main.innerHTML, /Nenhuma carteira neste aparelho/, "a primeira carteira nasce sem chave");
+    // A chave só fica pronta quando soltamos o portão: a pessoa tem tempo de sair e voltar antes.
+    const subtle = globalThis.crypto.subtle;
+    const geraDeVerdade = subtle.generateKey.bind(subtle);
+    let soltar = () => {};
+    const portao = new Promise((r) => { soltar = r; });
+    subtle.generateKey = async (...args) => { await portao; return geraDeVerdade(...args); };
+    try {
+      const clique = gen.fire("click");
+      irPara("#/");
+      main.innerHTML = AVISO;
+      irPara("#/wallet");
+      main.innerHTML = "";
+      await walletUi.showWallet(); // a carteira nova, montada na volta, ainda não vê a chave
+      assert.match(main.innerHTML, /Nenhuma carteira neste aparelho/);
+      soltar();
+      await clique;
+      await settle();
+      await waitUntil(() => /Endereço:/.test(main.innerHTML), 4000);
+      assert.equal(wallet.hasWallet(), true);
+      assert.match(main.innerHTML, /Endereço:/, "a carteira da volta foi recarregada e mostra a chave");
+      // O casco falso só acrescenta: a tela que vale é a última desenhada, e ela é a que tem a chave.
+      assert.ok(main.innerHTML.lastIndexOf("Endereço:") > main.innerHTML.lastIndexOf("Nenhuma carteira neste aparelho"), "o último desenho é o da carteira com a chave");
+    } finally {
+      delete subtle.generateKey;
+    }
+  });
+});
+
+test("h) gerar com carteira já no aparelho: o botão pergunta antes e, em Cancelar, a chave e a tela ficam como estavam", async () => {
+  await withToasts(async () => {
+    await localAccount.ensureLocalAccount();
+    const antiga = { kty: "RSA", n: "chave-antiga", e: "AQAB" };
+    await wallet.saveJwk(antiga);
+    const main = makeEl({ innerHTML: "" });
+    const gen = makeEl({ textContent: "⚡ Gerar Nova Carteira" });
+    const cancelar = makeEl();
+    installDom({ ids: { "app-root": makeEl(), "app-main": main, "btn-generate-wallet": gen, "btn-wallet-replace-cancel": cancelar } });
+    setRouteScope(createScope());
+    globalThis.fetch = async () => { throw new Error("sem rede"); };
+    await walletUi.showWallet();
+    const antes = main.innerHTML;
+    const clique = gen.fire("click");
+    await waitUntil(() => cancelar.listeners.click?.length > 0);
+    assert.equal(gen.disabled, false, "o botão não vira 'gerando' antes do sim");
+    await cancelar.fire("click");
+    await clique;
+    await settle();
+    assert.equal(wallet.getStoredJwk()?.n, antiga.n, "a chave continua a antiga");
+    assert.equal(gen.disabled, false);
+    assert.equal(gen.textContent, "⚡ Gerar Nova Carteira");
+    assert.equal(main.innerHTML, antes, "a tela não foi recarregada");
   });
 });
 

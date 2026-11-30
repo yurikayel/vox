@@ -11,7 +11,9 @@ import * as handles from "../handles.js";
 import * as featureFlags from "../feature-flags.js";
 import { getActiveUser, makeShellProps } from "./context.js";
 import { getRouteScope, routeLeft } from "./navigation.js";
+import { parseRoute } from "./route-parse.js";
 import { syncIdentity } from "./screens-network.js";
+import { generateWalletAsking } from "./wallet-replace-confirm.js";
 
 /**
  * Valida se upload Arweave está habilitado e se existe carteira configurada.
@@ -115,10 +117,9 @@ function bindWalletGenerateAndDisconnect(address, onReload) {
   const btnGenWallet = document.getElementById("btn-generate-wallet");
   if (btnGenWallet) {
     btnGenWallet.addEventListener("click", async () => {
-      btnGenWallet.disabled = true;
-      btnGenWallet.textContent = "Gerando carteira…";
       try {
-        await wallet.generateNewWallet();
+        const started = () => { btnGenWallet.disabled = true; btnGenWallet.textContent = "Gerando carteira…"; };
+        if (!(await generateWalletAsking(started))) return;
         await syncIdentity();
         share.showToast("Carteira Arweave gerada com sucesso!");
         if (onReload) onReload(address);
@@ -176,10 +177,9 @@ function bindWalletGenerateAction(onReload) {
   const btnGen = document.getElementById("btn-generate-wallet");
   if (!btnGen) return;
   btnGen.addEventListener("click", async () => {
-    btnGen.disabled = true;
-    btnGen.textContent = "Gerando par de chaves Arweave…";
     try {
-      await wallet.generateNewWallet();
+      const started = () => { btnGen.disabled = true; btnGen.textContent = "Gerando par de chaves Arweave…"; };
+      if (!(await generateWalletAsking(started))) return;
       await syncIdentity();
       share.showToast("Carteira criada com sucesso!");
       if (onReload) onReload();
@@ -251,9 +251,10 @@ export async function showWallet() {
   }
 
   render.renderWallet(main, { address: user, balance, hasWallet: wallet.hasWallet() });
-  // Gerar a chave (RSA-4096) e sincronizar a identidade levam segundos: se a pessoa saiu da carteira nesse meio tempo, o
-  // recarregamento não redesenha a carteira por cima da tela em que ela está.
-  const reload = () => { if (!routeLeft(scope)) void showWallet(); };
+  // Gerar a chave (RSA-4096) e sincronizar a identidade levam segundos. O recarregamento confere a rota de AGORA, não a que
+  // esta tela capturou: quem ficou na carteira recarrega; quem saiu não tem a tela coberta; e quem saiu e voltou (a carteira
+  // nova, montada na volta, nasceu sem a chave) recarrega a tela nova, que passa a mostrá-la.
+  const reload = () => { if (parseRoute().name === "wallet") void showWallet(); };
   bindWalletGenerateAction(reload);
   bindWalletImportAndDisconnect(reload);
 }

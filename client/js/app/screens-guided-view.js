@@ -9,6 +9,7 @@ import { renderNetworkWizard, renderBackupWizard, renderWalletWizard, renderMobi
 import { bindComposeStepper } from "./compose-stepper.js";
 import { getActiveUser, makeShellProps } from "./context.js";
 import { syncIdentity } from "./screens-network.js";
+import { generateWalletAsking } from "./wallet-replace-confirm.js";
 import {
   MOBILE_GUIDE_STEPS,
   buildLocalFieldReport,
@@ -172,11 +173,13 @@ function syncWalletHints() {
  * Aplica a opção de carteira do assistente (gerar, importar ou manter).
  *
  * @param {string} mode `gerar`, `importar` ou `manter`.
+ * @returns {Promise<boolean>} `false` se a pessoa recusou trocar a carteira que já existe (o assistente fica onde está).
  */
 async function applyWalletChoice(mode) {
-  if (mode === "gerar") await wallet.generateNewWallet();
+  if (mode === "gerar" && !(await generateWalletAsking())) return false;
   if (mode === "importar") await wallet.saveJwk(JSON.parse(document.getElementById("wg-jwk")?.value.trim() || ""));
   if (mode !== "manter") await syncIdentity();
+  return true;
 }
 
 /**
@@ -213,7 +216,7 @@ export async function showWalletWizard() {
     e.preventDefault();
     if (!applyPix()) return;
     try {
-      await applyWalletChoice(choiceValue("wg-mode") || "manter");
+      if (!(await applyWalletChoice(choiceValue("wg-mode") || "manter"))) return;
       share.showToast("Carteira configurada.");
       location.hash = "#/wallet";
     } catch (err) {

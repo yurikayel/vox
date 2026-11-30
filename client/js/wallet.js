@@ -209,10 +209,22 @@ export async function getBalance(address) {
   }
 }
 
-/** Operação `generateNewWallet` do módulo.
- * @returns {*} Resultado da operação.
+/** Código do erro de {@link generateNewWallet} quando já há uma carteira e a troca não foi confirmada. */
+export const WALLET_REPLACE_REFUSED = "wallet-replace-refused";
+
+/**
+ * Gera uma carteira nova e a guarda. Com uma carteira já no aparelho, só gera se a troca for confirmada: a chave antiga
+ * some daqui e o saldo e as publicações dela só voltam com o backup. Sem a confirmação, a chave não muda.
+ *
+ * @param {object} [opts] Opções.
+ * @param {() => (boolean|Promise<boolean>)} [opts.confirmReplace] Pergunta se pode trocar a carteira que já existe; só é chamada
+ *   quando há uma. Sem ela, ou se devolver falso, a geração é recusada com erro de `code` {@link WALLET_REPLACE_REFUSED}.
+ * @returns {Promise<{jwk: object, address: string}>} A chave nova e o endereço dela.
  */
-export async function generateNewWallet() {
+export async function generateNewWallet({ confirmReplace } = {}) {
+  if (hasWallet() && !(await confirmReplace?.())) {
+    throw Object.assign(new Error("Já existe uma carteira neste aparelho: gerar outra exige confirmação."), { code: WALLET_REPLACE_REFUSED });
+  }
   const pair = await crypto.subtle.generateKey(
     { name: "RSA-PSS", modulusLength: 4096, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
     true,
