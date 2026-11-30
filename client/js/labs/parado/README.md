@@ -1,6 +1,6 @@
 # `labs/parado/` — módulos escritos e não plugados
 
-Dos 21 arquivos desta pasta (todos com teste), 18 **não são carregados por nenhuma tela**. Ficam fora do precache do Service Worker
+Dos 20 arquivos desta pasta (todos com teste), 17 **não são carregados por nenhuma tela**. Ficam fora do precache do Service Worker
 (`UNPLUGGED_MODULES` em `client/sw.js`); o teste `tests/shell-reachability.test.js` (PM-04) reprova quem os puser de volta.
 O `kit-genesis` (3 arquivos) já está plugado: `app/compose-community-kit.js` o carrega sob demanda. A decisão módulo a
 módulo está em [triagem-labs-parado-rev02.md](../../../../docs/strategy/triagem-labs-parado-rev02.md).
@@ -15,7 +15,7 @@ com o que cada um faz está em [FEATURES.md](../../../../docs/FEATURES.md).
 
 | Grupo | Módulos |
 |---|---|
-| Malha e transferência | `airgap-webrtc`, `chunked-transfer`, `seeder-guardian`, `settings-guardian` |
+| Malha e transferência | `airgap-webrtc`, `chunked-transfer`, `settings-guardian` (o `seeder-guardian` saiu para `client/js/guardian/`) |
 | Saúde do nó | `node-health-api`, `node-health-evaluator`, `node-health-model`, `node-health-state`, `node-health-ux`, `node-health-badge` |
 | Confiança e identidade | `civic-credential`, `identity-link`, `testimonials` |
 | Debate | `polis`, `bridging-rank` |

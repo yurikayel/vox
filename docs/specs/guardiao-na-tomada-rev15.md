@@ -41,3 +41,24 @@ Para quem deseja deixar um celular Android antigo como nó contínuo **com tela 
 2. Teste garantindo pausa de replicação pesada em rede móvel (`cellular` / `saveData`) e respeito ao teto de quota local.
 3. Copy revisada contra `DOC-04`: declara explicitamente que iOS e Android encerram o app ao fechar a tela no navegador.
 4. Impacto no orçamento do shell (`LAN-23`) mantido dentro do teto (carregamento sob demanda se necessário).
+
+## 6. Decisões do mantenedor, 29/11/2026
+
+Valem para a implementação (F1 a F4) e prevalecem sobre o texto acima onde diferirem.
+
+| | Decisão |
+|---|---|
+| a | **Sem Wake Lock**, o modo liga com o aviso "a tela vai apagar e o guardião para quando apagar". |
+| b | **Sem a Network Information API** (ou com ela sem o tipo da conexão), a pessoa confirma "estou no Wi-Fi" antes de ligar; o código não supõe nada. Rede móvel (`cellular`) e economia de dados (`saveData`) pausam sempre, mesmo com a confirmação. |
+| c | **Sem `getBattery`**, a pessoa confirma "está na tomada". **Com a API, só roda carregando** (obrigatório); sai o mínimo de 50% de bateria. |
+| d | **Teto de armazenamento de 500 MB, configurável** para menos. Saem o 2 GB fixo e os 4 GB por dia. Os 200 envelopes da mochila de DMs ficam para o PM-79. |
+| e | **Tela escura** com um relógio que muda de lugar a cada minuto (proteção da tela OLED). |
+| f | **Liga só por ação explícita, a cada vez**, sem lembrar: o modo e as confirmações não são guardados. |
+| g | **Os contadores valem só para a sessão.** |
+| h | **No iOS, só liga com o app instalado na tela inicial**; fora disso, a tela explica como instalar. |
+
+### Estado no código
+
+- **F1 (`guardian/wake-lock.js`):** bloqueio de tela, com os estados `idle`, `held`, `released`, `denied` e `unsupported`. A decisão (a) é da tela (F3), que mostra o aviso quando o estado é `unsupported`.
+- **F2 (`guardian/seeder-guardian.js`):** `readNetworkStatus` devolve `wifi`, `cellular` ou `desconhecido` mais `saveData`; `readBatteryStatus` devolve `known: false` sem a API; `isSeedingPermitted(config, { nav, confirmed, usageMb })` aplica (b), (c) e (d) com os motivos `disabled`, `save_data`, `cellular_connection`, `needs_wifi_confirmation`, `not_charging`, `needs_charging_confirmation`, `quota_full` e `ready`. Só o teto vai para o `localStorage` (f).
+- **F3 e F4:** tela, tela escura com relógio (e), contadores (g), instalação no iOS (h), copy do DOC-04 e `periodicSync` oportunista.
