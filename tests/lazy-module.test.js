@@ -32,9 +32,10 @@ function flaky(mod, failures) {
 /** DOM falso com o miolo da tela e o botão "Tentar de novo" já registrado para o `querySelector` do aviso. */
 function domWithRetryButton() {
   const retry = makeEl({ tagName: "BUTTON" });
-  const main = makeEl({ tagName: "MAIN", id: "app-main", kids: { "[data-lazy-retry]": retry } });
+  const reload = makeEl({ tagName: "BUTTON" });
+  const main = makeEl({ tagName: "MAIN", id: "app-main", kids: { "[data-lazy-retry]": retry, "[data-lazy-reload]": reload } });
   installDom({ ids: { "app-main": main } });
-  return { main, retry };
+  return { main, retry, reload };
 }
 
 test("a) a 1ª falha mostra o aviso com 'Tentar de novo'; tocar no botão abre a tela, sem recarregar a página", async () => {
@@ -157,4 +158,64 @@ test("o aviso reaparece a cada falha e o botão novo refaz a abertura", async ()
   await retry.fire("click");
   await settle();
   assert.deepEqual(ran, ["mod"]);
+});
+
+test("1ª falha: só 'Tentar de novo'; 2ª falha seguida: também 'Recarregar a página'; sucesso: abre a tela", async () => {
+  const { main, retry } = domWithRetryButton();
+  const ran = [];
+  const lazy = lazyModule(flaky({ id: "mod" }, 2));
+  await lazy.open((m) => ran.push(m.id));
+  assert.match(main.innerHTML, /data-lazy-retry="1"[^>]*>Tentar de novo</);
+  assert.doesNotMatch(main.innerHTML, /Recarregar a página/, "na 1ª falha não oferece recarregar");
+  assert.doesNotMatch(main.innerHTML, /data-lazy-reload/);
+  await retry.fire("click");
+  await settle();
+  assert.deepEqual(ran, [], "a 2ª falha não abre a tela");
+  assert.match(main.innerHTML, /data-lazy-retry="1"[^>]*>Tentar de novo</, "continua oferecendo tentar de novo");
+  assert.match(main.innerHTML, /data-lazy-reload="1"[^>]*>Recarregar a página</, "e agora também recarregar");
+  assert.match(main.innerHTML, /Se continuar falhando, recarregue a página/);
+  retry.listeners.click = retry.listeners.click.slice(-1);
+  await retry.fire("click");
+  await settle();
+  assert.deepEqual(ran, ["mod"], "com o módulo carregando, a tela abre");
+});
+
+test("'Recarregar a página' recarrega a página uma vez, e 'Tentar de novo' não recarrega", async () => {
+  const { retry, reload } = domWithRetryButton();
+  let recargas = 0;
+  const original = globalThis.location;
+  globalThis.location = { reload: () => (recargas += 1) };
+  try {
+    const lazy = lazyModule(flaky({ id: "mod" }, 2));
+    await lazy.open(() => {});
+    await retry.fire("click");
+    await settle();
+    assert.equal(recargas, 0, "tentar de novo não recarrega a página");
+    assert.ok(reload.listeners.click?.length, "o botão de recarregar tem ouvinte");
+    reload.listeners.click = reload.listeners.click.slice(-1); // o DOM real só tem o botão a partir da 2ª falha
+    await reload.fire("click");
+    assert.equal(recargas, 1);
+  } finally {
+    globalThis.location = original;
+  }
+});
+
+test("a contagem de falhas seguidas zera no sucesso: falha, sucesso, falha volta a só 'Tentar de novo'", async () => {
+  const { main } = domWithRetryButton();
+  let calls = 0;
+  const lazy = lazyModule(async () => {
+    calls += 1;
+    if (calls === 1 || calls === 3) throw new Error("Failed to fetch dynamically imported module");
+    return { id: "mod" };
+  });
+  await lazy.open(() => {});
+  assert.doesNotMatch(main.innerHTML, /Recarregar a página/);
+  await lazy.open(() => {});
+  main.innerHTML = "";
+  lazy.useLoaderForTests(async () => {
+    calls += 1;
+    throw new Error("Failed to fetch dynamically imported module");
+  });
+  await lazy.open(() => {});
+  assert.doesNotMatch(main.innerHTML, /Recarregar a página/, "depois do sucesso a contagem recomeça em 1");
 });
