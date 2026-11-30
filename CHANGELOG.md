@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Denunciar: o Esc também fecha a etapa "Denúncia registrada" quando ela reaparece depois de um Esc durante o envio, e a pergunta "Descartar a denúncia?" passa a ser descrita pelo próprio texto (`aria-describedby`), para o leitor de tela ler a mensagem inteira.
 - Acessibilidade: o Esc fecha os diálogos de Pix e de Denunciar, e o foco volta ao botão que os abriu: o ⋯ do menu, no caso do Denunciar. O Pix passa a ter `role="dialog"`, `aria-modal` e o título que o nomeia. No Denunciar, com texto nos detalhes, o Esc pergunta "Descartar a denúncia?" antes de fechar, a mesma regra do assistente de ficha; com a pergunta aberta, o Esc não faz nada. O Pix fecha direto: não há texto digitado a proteger. `engageModalHost` ganha a opção `onEscape`; sem ela, o Esc não faz nada no modal.
 - Acessibilidade: a senha do backup no e-mail (Rede) e o campo de convite ou contato (Mensagens) ganham rótulo visível, em vez de só o texto de exemplo que some ao escrever.
 - Tópico e busca de handle: sair da tela enquanto ela espera a rede não faz mais o desenho atrasado cobrir a tela nova. Antes, um tópico lento limpava e pintava por cima de onde você estava, e a busca de `@handle`, ao terminar, mandava você de volta para o perfil do dono mesmo depois de você ter ido para outra rota. Agora as duas conferem se a rota continua a mesma depois de cada espera.
