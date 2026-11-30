@@ -116,9 +116,10 @@ test("d) a publicação que termina numa tela já trocada publica o rascunho da 
   } finally {
     toasts.stop();
   }
-  assert.equal(out.length, 1);
-  assert.equal(out[0].audio, "data:audio/webm;base64,QUJD", "o post leva o anexo da montagem que publicou");
-  assert.equal(out[0].video, undefined, "e não o da tela nova");
+  assert.equal(out.length, 0, "a montagem que saiu não chama o onPublished (ver compositor-onpublished-montagem-viva.test.js)");
+  const [salvo] = await cacheNode.getLocalPosts();
+  assert.equal(salvo.audio, "data:audio/webm;base64,QUJD", "o post leva o anexo da montagem que publicou");
+  assert.equal(salvo.video, undefined, "e não o da tela nova");
   assert.equal(rascunho().media.type, "video", "o anexo da tela nova continua no rascunho dela");
   assert.equal(m2.el["feed-inline-composer"].classList.contains("is-collapsed"), false, "a tela nova não foi recolhida");
   assert.equal(antiga.draft?.media.type ?? "sem rascunho", "", "o rascunho da montagem antiga foi zerado");
