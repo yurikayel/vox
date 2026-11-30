@@ -96,11 +96,26 @@ test("c) sem pedir eco, a folha não abre em nenhum caso e o aviso de ecoar depo
   }
 });
 
-test("d) a pessoa sai DURANTE o onPublished (o endereço muda): a folha não abre e o toast diz como ecoar depois", async () => {
+test("b3) o onPublished da criação de tópico é a própria navegação, atribuída de forma síncrona (location.hash = …): não é saída, e a folha abre", async () => {
   await cacheNode.clearLocalPosts();
   const t = tela();
   try {
-    await pub.executeInlinePublish(new FakeEl("form"), async () => { globalThis.location.hash = "#/vote"; }, montagem(true), true);
+    const navega = () => { globalThis.location.hash = "#/c/comunidade-c"; };
+    await pub.executeInlinePublish(new FakeEl("form"), navega, montagem(true), true);
+    assert.equal(globalThis.location.hash, "#/c/comunidade-c", "o callback navegou");
+    assert.equal(folhaAberta(t), true, "a navegação síncrona do próprio callback não conta como sair da tela");
+    assert.notEqual(t.toasts.list().at(-1)?.text, AVISO_ECOAR_DEPOIS);
+  } finally {
+    t.restaura();
+  }
+});
+
+test("d) a pessoa sai DURANTE a parte assíncrona do onPublished (o endereço muda depois): a folha não abre e o toast diz como ecoar depois", async () => {
+  await cacheNode.clearLocalPosts();
+  const t = tela();
+  try {
+    const saiDepois = async () => { await Promise.resolve(); globalThis.location.hash = "#/vote"; };
+    await pub.executeInlinePublish(new FakeEl("form"), saiDepois, montagem(true), true);
     assert.equal(folhaAberta(t), false, "ela já está em outra tela: a folha não abre por cima dela");
     assert.equal(t.toasts.list().at(-1).text, AVISO_ECOAR_DEPOIS);
   } finally {

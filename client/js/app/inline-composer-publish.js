@@ -281,7 +281,8 @@ function readInlineDraftInputs(draft) {
  * recarrega; numa montagem que saiu o post já foi publicado e o toast avisa, e a tela de agora fica como está.
  * A vida da montagem é medida UMA vez, antes do callback: o `onPublished` da Ágora (`showHome`) redesenha a própria tela e
  * troca a raiz `#feed-inline-composer`, e medir depois dele tomaria a montagem que se redesenhou por uma que saiu. Para a
- * pessoa que sai DURANTE o callback, vale o endereço: ele mudou, então ela já está em outra tela.
+ * pessoa que sai DURANTE a parte assíncrona do callback, vale o endereço: lido depois da parte síncrona (o `onPublished` da
+ * criação de tópico é a própria navegação, `location.hash = …`, e ela não é uma saída) e conferido de novo depois do `await`.
  * @param {{ state: object, draft: object, permaResult: object|null, signed: object, onPublished?: Function }} ctx Contexto da publicação.
  * @returns {Promise<boolean>} `true` se a pessoa continua na tela do compositor (a folha de ecoar pode abrir ali).
  */
@@ -293,11 +294,11 @@ async function finishPublishOnScreen({ state, draft, permaResult, signed, onPubl
   }
   showPublishToast(permaResult);
   if (!live) return false;
-  const hashBefore = globalThis.location?.hash;
   focusAfterComposePublish();
-  if (typeof onPublished === "function") await onPublished(signed);
-  else location.reload();
-  return globalThis.location?.hash === hashBefore;
+  const running = typeof onPublished === "function" ? onPublished(signed) : location.reload();
+  const hashAfterSyncPart = globalThis.location?.hash;
+  await running;
+  return globalThis.location?.hash === hashAfterSyncPart;
 }
 
 /**
