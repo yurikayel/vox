@@ -56,7 +56,10 @@ function updateProfileTabIndicator(existingLayout, activeTab) {
       ? "about"
       : (activeTab || "posts");
   nav.querySelectorAll(".profile-grid-tab").forEach((tabEl) => {
-    tabEl.classList.toggle("active", tabEl.dataset.tab === target);
+    const on = tabEl.dataset.tab === target;
+    tabEl.classList.toggle("active", on);
+    if (on) tabEl.setAttribute("aria-current", "page");
+    else tabEl.removeAttribute("aria-current");
   });
 }
 

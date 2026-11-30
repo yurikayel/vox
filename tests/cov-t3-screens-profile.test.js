@@ -55,6 +55,8 @@ test("showProfile: com o layout já montado só troca o conteúdo da aba e o ind
     await screens.showProfile(me, "starred");
     assert.equal(tabAbout.classList.contains("active"), true, "legado starred acende Sobre");
     assert.equal(tabPosts.classList.contains("active"), false);
+    assert.equal(tabAbout.attrs["aria-current"], "page", "a aba ativa anuncia aria-current na troca");
+    assert.equal(tabPosts.attrs["aria-current"], undefined, "a aba que saiu perde aria-current");
     assert.match(slot.innerHTML, /profile-grid-about/);
 
     await screens.showProfile(me, "followers");
@@ -62,6 +64,49 @@ test("showProfile: com o layout já montado só troca o conteúdo da aba e o ind
     assert.match(slot.innerHTML, /Seguidores/);
     await screens.showProfile(me);
     assert.equal(tabPosts.classList.contains("active"), true);
+    assert.equal(tabPosts.attrs["aria-current"], "page");
+    assert.equal(tabAbout.attrs["aria-current"], undefined);
+  } finally {
+    globalThis.fetch = realFetch;
+    screens.invalidateProfileCache();
+  }
+});
+
+/** Perfil já montado com as abas Publicações, Amizades e Sobre; devolve as abas e uma `trocar(aba)` que roda `showProfile`. */
+async function perfilMontadoComAbas() {
+  await localAccount.ensureLocalAccount();
+  const me = await localAccount.getRouteId();
+  screens.invalidateProfileCache();
+  const abas = Object.fromEntries(["posts", "following", "about"].map((tab) => [tab, makeEl({ dataset: { tab } })]));
+  abas.posts.classList.add("active");
+  abas.posts.attrs["aria-current"] = "page";
+  const nav = makeEl();
+  nav.querySelectorAll = () => Object.values(abas);
+  const layout = makeEl();
+  layout.querySelector = (sel) => (sel === "#profile-tab-content" ? makeEl() : sel === ".profile-grid-tabs" ? nav : null);
+  const { document } = installDom({ ids: { "app-root": makeEl(), "app-main": makeEl() } });
+  document.querySelector = (sel) => (sel === `.profile-grid-layout[data-profile-address="${me}"]` ? layout : null);
+  return { abas, trocar: (tab) => screens.showProfile(me, tab) };
+}
+
+/** A aba `tab` é a única ativa e a única com `aria-current="page"`. */
+function soEstaAtiva(abas, tab) {
+  for (const [nome, el] of Object.entries(abas)) {
+    assert.equal(el.classList.contains("active"), nome === tab, `${nome}: classe active`);
+    assert.equal(el.attrs["aria-current"], nome === tab ? "page" : undefined, `${nome}: aria-current`);
+  }
+}
+
+test("showProfile: na troca de aba, Seguidores acende Amizades e Comunidades acende Sobre, com aria-current", async () => {
+  offline();
+  try {
+    const { abas, trocar } = await perfilMontadoComAbas();
+    await trocar("followers");
+    soEstaAtiva(abas, "following");
+    await trocar("communities");
+    soEstaAtiva(abas, "about");
+    await trocar("posts");
+    soEstaAtiva(abas, "posts");
   } finally {
     globalThis.fetch = realFetch;
     screens.invalidateProfileCache();
