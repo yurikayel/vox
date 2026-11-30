@@ -5,7 +5,7 @@
  * sincronização da identidade que falhou, o aviso diz que a carteira foi importada.
  */
 import "./setup.js";
-import test, { afterEach } from "node:test";
+import test, { afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { installFakeDom, click, captureToasts } from "./helpers/cov-t6-dom.mjs";
 import { installDom, makeEl, withToasts } from "./helpers/cov-t3-dom.mjs";
@@ -30,7 +30,12 @@ async function comCarteira() {
 }
 const guardada = () => wallet.getStoredJwk()?.n;
 
-afterEach(() => { wallet.removeWallet(); globalThis.fetch = realFetch; });
+/** Handle referenciado: `withToasts` troca o `setTimeout` por um sem referência e, sem outro handle vivo, o Node 22 encerra o teste com a promessa pendente. */
+let seguraOLaco;
+
+beforeEach(() => { seguraOLaco = setInterval(() => {}, 50); });
+
+afterEach(() => { clearInterval(seguraOLaco); wallet.removeWallet(); globalThis.fetch = realFetch; });
 
 test("com a carteira existente, importar sem confirmar não troca a chave", async () => {
   await comCarteira();
