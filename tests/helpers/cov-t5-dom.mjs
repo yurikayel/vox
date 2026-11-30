@@ -2,7 +2,7 @@
  * @file Mini-DOM programável dos testes de cobertura do lote T5: elementos que guardam ouvintes, `dataset`,
  * `hidden`, `disabled` etc., e um `document` que devolve só o que o teste registrou. Sem parser de HTML.
  */
-import { waitUntil } from "./wait-until.js";
+import { waitUntil, drainMicrotasks } from "./wait-until.js";
 
 /**
  * Cria um elemento falso. `kids` e `kidsAll` respondem a `querySelector(All)` por seletor exato; `up` responde
@@ -90,9 +90,9 @@ export function makeEl(props = {}) {
   return el;
 }
 
-/** Espera `ms` com `setImmediate` em laço, para as promessas soltas dos handlers terminarem. */
+/** Esvazia as microtarefas (sem relógio) para as promessas soltas dos handlers terminarem; quem espera E/S usa `waitUntil` na condição observável. */
 export async function settle(rounds = 30) {
-  for (let i = 0; i < rounds; i++) await new Promise((r) => setImmediate(r));
+  await drainMicrotasks(rounds * 10);
 }
 
 /**

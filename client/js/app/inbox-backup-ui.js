@@ -25,7 +25,8 @@ export function renderInboxBackupSection() {
       <label><input type="checkbox" id="inbox-backup-monthly" ${s.monthly ? "checked" : ""} /> Mensal: o mês inteiro, repetido por segurança</label>
       <p class="meta">Último semanal: ${escapeHtml(fmt(s.lastWeekly))} · último mensal: ${escapeHtml(fmt(s.lastMonthly))}</p>
       <button type="button" class="agora-btn agora-btn--secondary" data-inbox-send="completo">Enviar backup completo agora</button>`
-    : `<input type="password" id="inbox-backup-pass" class="form-control" autocomplete="current-password" placeholder="Senha Soberana (12 ou mais caracteres)" />
+    : `<label for="inbox-backup-pass" class="field-label">Senha Soberana</label>
+      <input type="password" id="inbox-backup-pass" class="form-control" autocomplete="current-password" placeholder="Senha Soberana (12 ou mais caracteres)" />
       <button type="button" class="agora-btn agora-btn--primary" id="btn-inbox-backup-enable">Ligar backups</button>`;
   return `<div class="card inbox-backup-settings" style="margin-top:1.25rem;"><h3>Backup no seu e-mail</h3>${intro}${body}</div>`;
 }
