@@ -1,7 +1,8 @@
 /**
  * @file Contêiner de modal avulso no <body>, para modais que abrem fora do #modal-container
- * (denúncia, apontamento). Criado sob demanda; limpar o conteúdo fecha o modal, e o Esc faz o mesmo e devolve o
- * foco ao elemento que o tinha antes de o modal abrir.
+ * (denúncia, apontamento, Pix). Criado sob demanda; limpar o conteúdo fecha o modal. O Esc segue o tratador do diálogo
+ * ligado por `engageModalHost` (ou não faz nada, se ele não tem tratador); num modal nunca ligado o Esc o fecha, como o
+ * limpar, e devolve o foco ao elemento que o tinha antes de o modal abrir.
  */
 
 import { createFocusTrap, focusableIn } from "./focus-trap.js";
