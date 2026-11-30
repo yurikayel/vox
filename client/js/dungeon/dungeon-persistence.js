@@ -4,7 +4,7 @@
  * ao estado de sessão do `#/dungeon` sem acoplamento circular com `dungeon-state.js`.
  * @module dungeon/dungeon-persistence
  */
-import { parseDiceCommand, rollDiceFormula } from "./dice-engine.js";
+import { asGmRoll, parseDiceCommand, rollDiceFormula } from "./dice-engine.js";
 import {
   buildCampaignFromSession,
   dispatchCampaignOp,
@@ -102,20 +102,27 @@ export async function openSavedCampaign(state, campaignId, store = getDefaultVtt
 
 /**
  * Avalia uma fórmula de dados (`/roll`, `/gmroll`, `2d20kh1+@for`), registra na crônica e persiste/sincroniza.
- * Desliga o chip `state.rollSecret`: ele só vale para o teste de atributo ou perícia da ficha, que lê o chip antes de chamar.
+ * O chip `state.rollSecret` ("Só para o Mestre") vale para esta rolagem, qualquer que seja (teste, ataque, dano, fórmula):
+ * ligado, a rolagem sai com `visibility: "gm"` e o chip desliga, de modo que quem gasta o chip é sempre uma rolagem secreta.
+ * `opts.secret` manda no chip: `true` força o Mestre, `false` rola pública e ignora o chip (que também desliga, como no
+ * painel do HUD, onde ele não aparece).
  * @param {object} state Estado da sessão.
  * @param {string} rawInput Comando ou fórmula de dados.
- * @param {object} [opts={}] Opções (`mode`, `randomBytesFn`, `store`, `requestId` do pedido de teste).
+ * @param {object} [opts={}] Opções (`mode`, `randomBytesFn`, `store`, `requestId` do pedido de teste, `secret`).
  * @returns {Promise<object>} Resultado de `rollDiceFormula`.
  */
 export async function recordFormulaRoll(state, rawInput, opts = {}) {
-  state.rollSecret = false; // o chip "Só para o Mestre" vale só para o teste da ficha, que já o leu; qualquer rolagem o desliga
+  const chip = Boolean(state.rollSecret);
+  const secret = opts.secret ?? chip;
+  state.rollSecret = false;
+  const input = secret ? asGmRoll(rawInput) : rawInput;
   const store = opts.store || getDefaultVttStore();
   const mode = opts.mode || state.rollMode || "normal";
-  const viaTable = await tryStartFairplayRoll(state, rawInput, { ...opts, store, mode });
+  const viaTable = await tryStartFairplayRoll(state, input, { ...opts, store, mode });
   if (viaTable) return viaTable;
-  const result = rollDiceFormula(rawInput, { sheet: state.sheet, mode, randomBytesFn: opts.randomBytesFn });
+  const result = rollDiceFormula(input, { sheet: state.sheet, mode, randomBytesFn: opts.randomBytesFn });
   if (!result.ok) {
+    state.rollSecret = chip; // fórmula inválida não é rolagem: o chip continua armado para a próxima
     state.rollError = result.error;
     return result;
   }
@@ -139,10 +146,11 @@ export async function recordSheetActionRoll(state, actionId, opts = {}) {
     state.rollError = "Ação clicável não encontrada na ficha.";
     return { ok: false, error: state.rollError };
   }
-  const attack = await recordFormulaRoll(state, `${action.roll} # ${action.label}`, opts);
+  const secret = opts.secret ?? Boolean(state.rollSecret); // o chip vale para o ataque e para o dano, que é a segunda rolagem
+  const attack = await recordFormulaRoll(state, `${action.roll} # ${action.label}`, { ...opts, secret });
   if (!attack.ok) return { ok: false, attack, error: attack.error };
   const damage = action.damage
-    ? await recordFormulaRoll(state, `${action.damage} # Dano: ${action.label}`, { ...opts, mode: "normal" })
+    ? await recordFormulaRoll(state, `${action.damage} # Dano: ${action.label}`, { ...opts, mode: "normal", secret })
     : null;
   return { ok: true, attack, damage };
 }
@@ -229,7 +237,7 @@ export async function updateSheetBasicInfo(state, patch = {}, opts = {}) {
     attributes_lww: withSpeed({ ...attrs, name: nextName, class_name: nextClass, armor_class: nextAc, abilities }, patch.speedFt),
   });
   const res = await dispatchCampaignOp(state, "SHEET_UPSERT", { sheet: updated, setActive: true }, { store });
-  state.campaignNotice = `Ficha "${updated.attributes_lww.name}" atualizada.`;
+  state.campaignNotice = `Ficha salva: "${updated.attributes_lww.name}".`;
   return res;
 }
 
