@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Compositor: "Postar & Ecoar" com a publicação demorando e a pessoa já em outra tela não abre mais a folha de ecoar por cima dela (a folha prende o foco). O post sai, e um aviso diz "Publicado. Para ecoar depois, toque em Compartilhar no post." (e o Desfazer continua nele); com a tela do compositor ainda aberta, a folha abre como antes.
 - Acessibilidade: o Esc fecha as folhas de marcar pessoa na foto e de nota do perfil e devolve o foco a quem as abriu; no aviso de permanência, o Esc vale "só na malha desta vez" e nunca lembra a escolha.
 - Denunciar: o Esc também fecha a etapa "Denúncia registrada" quando ela reaparece depois de um Esc durante o envio, e a pergunta "Descartar a denúncia?" passa a ser descrita pelo próprio texto (`aria-describedby`), para o leitor de tela ler a mensagem inteira.
 - Acessibilidade: o Esc fecha os diálogos de Pix e de Denunciar, e o foco volta ao botão que os abriu: o ⋯ do menu, no caso do Denunciar. O Pix passa a ter `role="dialog"`, `aria-modal` e o título que o nomeia. No Denunciar, com texto nos detalhes, o Esc pergunta "Descartar a denúncia?" antes de fechar, a mesma regra do assistente de ficha; com a pergunta aberta, o Esc não faz nada. O Pix fecha direto: não há texto digitado a proteger. `engageModalHost` ganha a opção `onEscape`; sem ela, o Esc não faz nada no modal.
