@@ -167,8 +167,8 @@ export async function saveJwk(jwk) {
   if (!jwk || typeof jwk !== "object") {
     throw new Error("JWK inválido");
   }
-  sessionJwk = jwk;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(await sealJson(jwk)));
+  sessionJwk = jwk; // só depois de gravar: se a gravação lançar, a sessão segue com a chave antiga
 }
 
 /** Operação `removeWallet` do módulo.
@@ -218,8 +218,41 @@ export function hasStoredWallet() {
   return hasWallet() || isWalletEncrypted();
 }
 
-/** Código do erro de {@link generateNewWallet} quando já há uma carteira e a troca não foi confirmada. */
+/** Código do erro de {@link generateNewWallet} e de {@link importJwk} quando já há uma carteira e a troca não foi confirmada. */
 export const WALLET_REPLACE_REFUSED = "wallet-replace-refused";
+
+/**
+ * Confere a forma mínima de uma carteira Arweave: chave privada RSA com módulo, expoente público e expoente privado.
+ * @param {*} jwk Valor lido do arquivo ou colado.
+ * @returns {boolean} `true` se tem `kty` RSA e `n`, `e`, `d` em texto.
+ */
+export function isRsaPrivateJwk(jwk) {
+  if (!jwk || typeof jwk !== "object" || Array.isArray(jwk)) return false;
+  return jwk.kty === "RSA" && ["n", "e", "d"].every((k) => typeof jwk[k] === "string" && jwk[k].length > 0);
+}
+
+/**
+ * Importa uma chave (JWK) como a carteira do aparelho. Com uma carteira já aqui, só importa se a troca for confirmada: a chave
+ * atual some daqui e o saldo e as publicações dela só voltam com o backup. Sem a confirmação, a chave não muda.
+ *
+ * @param {object} jwk Chave da carteira.
+ * @param {object} [opts] Opções.
+ * @param {() => (boolean|Promise<boolean>)} [opts.confirmReplace] Pergunta se pode trocar a carteira que já existe; só é chamada
+ *   quando há uma. Sem ela, ou se devolver falso, a importação é recusada com erro de `code` {@link WALLET_REPLACE_REFUSED}.
+ * @returns {Promise<void>}
+ */
+export async function importJwk(jwk, { confirmReplace } = {}) {
+  if (!isRsaPrivateJwk(jwk)) throw new Error("JWK inválido");
+  try {
+    if (!(await ans104.jwkToAddress(jwk))) throw new Error("sem endereço");
+  } catch {
+    throw new Error("JWK inválido"); // a forma está certa mas o módulo não é base64url: não deriva endereço, não troca a chave boa
+  }
+  if (hasStoredWallet() && !(await confirmReplace?.())) {
+    throw Object.assign(new Error("Já existe uma carteira neste aparelho: importar outra exige confirmação."), { code: WALLET_REPLACE_REFUSED });
+  }
+  await saveJwk(jwk);
+}
 
 /**
  * Gera uma carteira nova e a guarda. Com uma carteira já no aparelho, só gera se a troca for confirmada: a chave antiga
