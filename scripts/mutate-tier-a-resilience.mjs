@@ -6,8 +6,36 @@
 /** Piso padrão de timeout por mutante quando `--timeout` não é informado (30 s). */
 export const DEFAULT_TIMEOUT_MS = 30_000;
 
+/** Orçamento de tempo do modo `--base` (150 s): o job do PR tem 5 min e o setup leva cerca de 40 s. Passado dele não começa mutante novo. */
+export const DEFAULT_DIFF_BUDGET_MS = 150_000;
+
 /** Teto padrão de timeout para a rodada de baseline quando `--timeout` não é informado (120 s). */
 export const BASELINE_TIMEOUT_MS = 120_000;
+
+/**
+ * Instante-limite do modo `--base`: depois dele não começa mutante nem arquivo novo, e o que faltou sai como "não medido".
+ * @param {number|null|undefined} budgetMs Orçamento via `--budget`; `0` desliga o orçamento; `null` usa o padrão.
+ * @param {number} [now] Instante atual em ms (injetável nos testes).
+ * @returns {number|null} Instante-limite em ms, ou `null` sem orçamento.
+ */
+export function diffDeadline(budgetMs, now = Date.now()) {
+  if (budgetMs === 0) return null;
+  return now + (Number.isInteger(budgetMs) && budgetMs > 0 ? budgetMs : DEFAULT_DIFF_BUDGET_MS);
+}
+
+/**
+ * Linha do relatório sobre o que o orçamento de tempo deixou sem medir (vazia quando mediu tudo). Não reprova o gate.
+ * @param {{ unmeasured?: number, skippedFiles?: string[] }} report Relatório consolidado.
+ * @returns {string}
+ */
+export function unmeasuredNote(report) {
+  const files = report.skippedFiles || [];
+  if (!(report.unmeasured > 0) && files.length === 0) return "";
+  const parts = [];
+  if (report.unmeasured > 0) parts.push(`${report.unmeasured} mutante(s)`);
+  if (files.length > 0) parts.push(`${files.length} arquivo(s) inteiro(s): ${files.join(", ")}`);
+  return `Não medido (orçamento de tempo, não reprova): ${parts.join("; ")}.`;
+}
 
 /**
  * Calcula o timeout da execução de baseline.
@@ -111,6 +139,7 @@ export function formatTextReport(report, minScore = null) {
   if (report.errors?.length > 0) {
     lines.push("Erros isolados:", ...report.errors.map((e) => `  - ${e.file}: ${e.message}`));
   }
+  if (unmeasuredNote(report)) lines.push(unmeasuredNote(report));
   return lines.join("\n");
 }
 
@@ -126,7 +155,9 @@ export function formatSummaryMarkdown(report, minScore = null) {
   const gateLabel = gate.minScore === null ? "" : `, piso: **${gate.minScore}%**, gate: **${gate.status.toUpperCase()}**`;
   const cell = (v) => String(v).replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/[\r\n]+/g, " ");
   const header = `## Mutação Tier A (PM-112)\n\nModo \`${report.mode}\`: **${report.killed}** mortos, **${report.survived}** sobreviventes, **${report.timeout}** timeouts / **${report.total}** total (score: **${score}**${gateLabel}, ${report.durationMs}ms).`;
-  if (report.survivors.length === 0) return `${header}\n`;
+  const note = unmeasuredNote(report);
+  const head = note ? `${header}\n\n> ${note}` : header;
+  if (report.survivors.length === 0) return `${head}\n`;
   const rows = report.survivors.map((s) => `| \`${cell(s.location)}\` | \`${cell(s.kind)}\` | \`${cell(s.description)}\` |`);
-  return [header, "", "| Local | Tipo | Mutação |", "|---|---|---|", ...rows, ""].join("\n");
+  return [head, "", "| Local | Tipo | Mutação |", "|---|---|---|", ...rows, ""].join("\n");
 }
