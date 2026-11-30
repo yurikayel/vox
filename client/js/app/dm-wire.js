@@ -113,9 +113,9 @@ function hasContent(parsed) {
   return Boolean(parsed.text || parsed.contextCard || parsed.mediaDataUrl || parsed.replyTo);
 }
 
-/** O id é a chave da mensagem em todas as conversas: reaproveitá-lo reescreveria a mensagem (e as reações) de outro fio. */
+/** O id é a chave da mensagem em todas as conversas de todas as contas do aparelho: reaproveitá-lo reescreveria a mensagem (e as reações) de outro fio. */
 async function isKnownMessageId(id) {
-  return (await cacheNode.getAllDmMessages()).some((m) => m.id === id);
+  return (await cacheNode.getAllDmMessagesOnDevice()).some((m) => m.id === id);
 }
 
 /**
