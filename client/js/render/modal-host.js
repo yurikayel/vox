@@ -60,8 +60,13 @@ export function modalHost(id, doc = globalThis.document) {
   }
   if (!hostTraps.has(el)) {
     // Diálogo ligado por `engageModalHost`: o Esc faz o que o tratador manda (ou nada, se não há). Modal que nunca foi
-    // ligado (o apontamento e a denúncia do fluxo antigo): o Esc o fecha, como antes.
-    const trap = createFocusTrap(el, { doc, onEscape: (e) => (escapeHandlers.has(el) ? escapeHandlers.get(el)?.(e) : clearModalHost(id, doc)) });
+    // ligado (o apontamento e a denúncia do fluxo antigo): o Esc o fecha, como antes. `focusOnActivate`: o foco entra no
+    // diálogo ao abrir (o [autofocus] ou o primeiro controle).
+    const trap = createFocusTrap(el, {
+      doc,
+      onEscape: (e) => (escapeHandlers.has(el) ? escapeHandlers.get(el)?.(e) : clearModalHost(id, doc)),
+      focusOnActivate: true,
+    });
     hostTraps.set(el, trap);
     watchModalContent(el, trap);
   }
