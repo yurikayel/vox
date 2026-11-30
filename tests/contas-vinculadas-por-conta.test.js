@@ -201,3 +201,34 @@ test("hidratar os segredos cifrados abre cada conta com os dela e não mistura",
   assert.equal(linked.loadLinkedAccounts().bsky?.appPassword, "SENHA-DA-A", "a A abre o dela");
   assert.equal(JSON.stringify(linked.loadLinkedAccounts()).includes("SENHA-DA-B"), false, "e não o da B");
 });
+
+test("com duas contas a chave antiga fica intacta byte a byte e nenhuma conta a lê, mesmo depois de gravarem as suas", async () => {
+  const { a, b } = await duasContas();
+  const vinculos = JSON.stringify({ twitter: { handle: "conta_antiga", webhook: "https://hooks.exemplo.test/tw-antigo" } });
+  localStorage.setItem("vox-linked-accounts-v1", vinculos);
+  localStorage.setItem("vox-replication-webhook", "https://hooks.exemplo.test/antigo");
+  localStorage.setItem("vox-auto-replicate-enabled", "true");
+  for (const id of [a, b]) {
+    await localAccount.switchActiveAccount(id);
+    assert.deepEqual(Object.keys(linked.loadLinkedAccounts()), [], "nenhuma conta lê os vínculos antigos");
+    assert.equal(linked.getGeneralWebhookUrl(), "", "nem o webhook geral");
+    assert.equal(linked.isAutoReplicationEnabled(), false, "nem a réplica ligada");
+    linked.setGeneralWebhookUrl(`https://hooks.exemplo.test/geral-${id}`);
+    linked.setAutoReplicationEnabled(true);
+    linked.setAutoReplicationEnabled(false);
+  }
+  assert.equal(localStorage.getItem("vox-linked-accounts-v1"), vinculos, "vínculos antigos intactos");
+  assert.equal(localStorage.getItem("vox-replication-webhook"), "https://hooks.exemplo.test/antigo", "webhook antigo intacto");
+  assert.equal(localStorage.getItem("vox-auto-replicate-enabled"), "true", "réplica antiga intacta");
+});
+
+test("apagar o webhook geral da conta, havendo duas, não apaga a chave antiga e oculta", async () => {
+  const { a } = await duasContas();
+  await localAccount.switchActiveAccount(a);
+  localStorage.setItem("vox-replication-webhook", "https://hooks.exemplo.test/antigo");
+  linked.setGeneralWebhookUrl("https://hooks.exemplo.test/da-conta");
+  linked.setGeneralWebhookUrl("");
+  assert.equal(linked.getGeneralWebhookUrl(), "", "apagado na conta");
+  assert.equal(localStorage.getItem(`vox-replication-webhook:${a}`), null, "a chave da conta saiu");
+  assert.equal(localStorage.getItem("vox-replication-webhook"), "https://hooks.exemplo.test/antigo", "a antiga, oculta, não foi tocada");
+});
