@@ -6,7 +6,7 @@ import * as share from "../share.js";
 import * as cacheNode from "../cache-node.js";
 import { escapeHtml } from "../render/util.js";
 import { getActiveUser } from "./context.js";
-import { modalHost, clearModalHost } from "../render/modal-host.js";
+import { modalHost, clearModalHost, engageModalHost } from "../render/modal-host.js";
 import { sendReportToModerator } from "./report-dm.js";
 import { attachReviewHandlers } from "./report-review-flow.js";
 
@@ -115,6 +115,53 @@ const container = () => modalHost(MODAL_ID);
 const closeReportModal = () => clearModalHost(MODAL_ID);
 
 /**
+ * HTML da pergunta "Descartar a denúncia?", mostrada quando o Esc chega com texto digitado nos detalhes.
+ *
+ * @returns {string}
+ */
+function renderReportDiscardHtml() {
+  return `
+    <div id="report-discard-confirm" role="alertdialog" aria-label="Descartar a denúncia?" aria-describedby="report-discard-text" class="banner-info" style="margin-top:0.75rem;">
+      <p id="report-discard-text" style="margin:0 0 0.5rem;"><strong>Descartar a denúncia?</strong> O que foi digitado será perdido; nada foi enviado.</p>
+      <div style="display:flex; gap:0.5rem;">
+        <button type="button" class="btn btn-primary" id="btn-report-keep">Continuar escrevendo</button>
+        <button type="button" class="btn btn-outline" id="btn-report-discard">Descartar</button>
+      </div>
+    </div>`;
+}
+
+/**
+ * Pergunta se a pessoa quer descartar o que digitou: "Continuar escrevendo" volta ao campo, "Descartar" fecha o modal.
+ *
+ * @returns {void}
+ */
+function askToDiscardReport() {
+  document.getElementById("form-report")?.insertAdjacentHTML("beforeend", renderReportDiscardHtml());
+  document.getElementById("btn-report-discard")?.addEventListener("click", closeReportModal);
+  document.getElementById("btn-report-keep")?.addEventListener("click", () => {
+    document.getElementById("report-discard-confirm")?.remove();
+    document.getElementById("report-detail")?.focus?.();
+  });
+  document.getElementById("btn-report-keep")?.focus?.();
+}
+
+/**
+ * Esc no modal de denúncia: fecha e devolve o foco ao botão que o abriu. Se há texto nos detalhes, pede a confirmação de
+ * descarte antes (a regra do assistente de ficha: Esc nunca apaga o que foi digitado sem perguntar); com a pergunta já
+ * aberta, não faz nada, e quem decide é o botão.
+ *
+ * @param {KeyboardEvent} e Evento de teclado.
+ * @returns {void}
+ */
+function onReportEscape(e) {
+  e.preventDefault?.();
+  if (document.getElementById("report-discard-confirm")) return;
+  const typed = document.getElementById("report-detail")?.value.trim();
+  if (typed) askToDiscardReport();
+  else closeReportModal();
+}
+
+/**
  * Dono da comunidade (moderador conhecido) do post, se houver.
  *
  * @param {string} postId Id da publicação denunciada.
@@ -164,11 +211,13 @@ async function submitReport(ctx, form) {
   const toModerator = entered && Boolean(moderator) && moderator !== self;
   const sent = toModerator ? await sendReportToModerator(self, moderator, rec).catch(() => "pending-retry") : "";
   if (entered && self) void notifyNaturalModerators(self, rec, ctx.authorRoute);
-  container().innerHTML = renderReportDoneHtml({
+  const done = container();
+  done.innerHTML = renderReportDoneHtml({
     grave: report.isGraveReason(reason),
     moderatorHash: toModerator ? report.buildModeratorDmHash(moderator, rec) : "",
     sent,
   });
+  engageModalHost(done, { onEscape: onReportEscape });
   document.getElementById("btn-report-close")?.addEventListener("click", closeReportModal);
   document.getElementById("btn-report-to-mod")?.addEventListener("click", closeReportModal);
 }
@@ -177,12 +226,14 @@ async function submitReport(ctx, form) {
  * Abre o modal de denúncia para um post do menu ⋯.
  *
  * @param {object} [ctx={}] `postId`, `authorRoute`, `communityId`.
+ * @param {{ returnFocus?: Element|null }} [opts] Gatilho para onde o foco volta ao fechar; sem ele vale o foco atual.
  * @returns {void}
  */
-export function openReportFlow(ctx = {}) {
+export function openReportFlow(ctx = {}, { returnFocus = null } = {}) {
   if (!ctx.postId) return;
   const el = container();
   el.innerHTML = renderReportFormHtml();
+  engageModalHost(el, { returnFocus, onEscape: onReportEscape });
   document.getElementById("btn-report-cancel")?.addEventListener("click", closeReportModal);
   document.getElementById("form-report")?.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -210,10 +261,9 @@ export function attachReportHandlers(doc = globalThis.document) {
     const btn = e.target?.closest?.(".btn-report-post");
     if (!btn) return;
     e.preventDefault();
-    // O item some ao fechar o menu: o foco vai antes ao summary, que o preso do modal guarda para devolver.
     const menu = btn.closest("details");
-    menu?.querySelector("summary")?.focus?.();
+    const trigger = menu?.querySelector("summary") ?? null;
     menu?.removeAttribute("open");
-    openReportFlow({ postId: btn.dataset.id || "", authorRoute: btn.dataset.author || "", communityId: btn.dataset.comm || "" });
+    openReportFlow({ postId: btn.dataset.id || "", authorRoute: btn.dataset.author || "", communityId: btn.dataset.comm || "" }, { returnFocus: trigger });
   });
 }

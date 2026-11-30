@@ -3,6 +3,7 @@
  *
  * @module app/screens-dm-thread
  */
+import { DM_SPLIT_QUERY } from "../breakpoints.js";
 import { honestMessage } from "../honest-errors.js";
 import * as gql from "../graphql.js";
 import * as render from "../render.js";
@@ -49,6 +50,27 @@ async function sealAndPersistOutgoingDm(user, peerAddress, peerDmPub, text, draf
 }
 
 /**
+ * Pares com uma mensagem sendo cifrada e entregue agora: barra o segundo envio para o MESMO par mesmo que a conversa seja
+ * montada de novo. A trava é por conversa: um envio pendente para A não impede enviar para B.
+ */
+const sendingTo = new Set();
+
+/**
+ * Liga ou desliga o botão Enviar da conversa com `peerAddress`, se é ela que está na tela agora (e o botão que está lá, não
+ * o que havia quando o envio começou, que pode já ter sido trocado por uma montagem nova). Com outra conversa na tela, o
+ * botão dela não é de quem enviou e não é tocado.
+ *
+ * @param {string} peerAddress Par da conversa a que o botão pertence.
+ * @param {boolean} disabled Se o botão fica desabilitado.
+ * @returns {void}
+ */
+function setSendDmButtonDisabled(peerAddress, disabled) {
+  if (!isDmThreadOnScreen(peerAddress)) return;
+  const btn = document.getElementById("btn-send-dm");
+  if (btn) btn.disabled = disabled;
+}
+
+/**
  * Envia mensagem DM cifrada. O rascunho (resposta, cartão e foto) é por conversa: a mensagem leva só o rascunho do par e só
  * ele sai depois, e quando o envio termina a tela só é redesenhada se a conversa ainda é a que está nela (senão ela
  * cobriria a conversa nova e o que a pessoa digitou ali).
@@ -59,14 +81,15 @@ async function sealAndPersistOutgoingDm(user, peerAddress, peerDmPub, text, draf
  * @returns {void}
  */
 export async function handleSendDmSubmit(user, peerAddress, peerDmPub) {
+  if (sendingTo.has(peerAddress)) return;
   const input = document.getElementById("dm-message-input");
   const rawText = input?.value.trim() || "";
   const draft = getDmDraft(peerAddress);
   const fallback = draft.contextCard ? `💬 ${draft.contextCard.title}` : draft.mediaDataUrl ? "📷 Foto" : "";
   const text = rawText || fallback;
   if (!text) return;
-  const btn = document.getElementById("btn-send-dm");
-  if (btn) btn.disabled = true;
+  sendingTo.add(peerAddress);
+  setSendDmButtonDisabled(peerAddress, true);
 
   try {
     const status = await sealAndPersistOutgoingDm(user, peerAddress, peerDmPub, text, draft);
@@ -79,7 +102,9 @@ export async function handleSendDmSubmit(user, peerAddress, peerDmPub) {
     }
   } catch (err) {
     share.showToast(`Erro ao cifrar: ${err.message}`, "error");
-    if (btn) btn.disabled = false;
+  } finally {
+    sendingTo.delete(peerAddress);
+    setSendDmButtonDisabled(peerAddress, false);
   }
 }
 
@@ -194,7 +219,86 @@ function bindDmThreadFormEvents(main, user, peerAddress, peerDmPub) {
 
 /** Desktop largo: lista de conversas ao lado da conversa aberta (tela de referência "Mensagens desktop"). */
 function isDmSplitViewport() {
-  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(min-width: 1100px)").matches;
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(DM_SPLIT_QUERY).matches;
+}
+
+/** Desfaz a assinatura de `change` da conversa aberta; há uma só por vez. */
+let stopFollowingDmSplit = null;
+
+/**
+ * Guarda o que a pessoa tem na conversa aberta antes de ela ser montada de novo: o texto do campo (mesmo com o envio em
+ * andamento, `#btn-send-dm` desabilitado), se o campo tinha o foco e onde estava o cursor, e a rolagem do histórico.
+ *
+ * @returns {{ typed: string, focused: boolean, start: number|null, end: number|null, scrollTop: number|null, atBottom: boolean }}
+ */
+function captureDmThreadView() {
+  const input = document.getElementById("dm-message-input");
+  const list = document.getElementById("dm-thread-container");
+  return {
+    typed: input?.value || "",
+    focused: Boolean(input) && document.activeElement === input,
+    start: input?.selectionStart ?? null,
+    end: input?.selectionEnd ?? null,
+    scrollTop: list ? list.scrollTop : null,
+    atBottom: !list || list.scrollHeight - list.scrollTop - list.clientHeight <= 2,
+  };
+}
+
+/**
+ * Devolve à conversa montada de novo o que `captureDmThreadView` guardou: o texto, o foco com o cursor no mesmo lugar e a
+ * rolagem (quem lia o topo continua no topo; quem estava no fim continua no fim).
+ *
+ * @param {ReturnType<typeof captureDmThreadView>} view Estado de antes da montagem.
+ * @param {string} peerAddress Par da conversa montada de novo (o botão novo nasce desabilitado se há envio dele em andamento).
+ * @returns {void}
+ */
+function restoreDmThreadView(view, peerAddress) {
+  const input = document.getElementById("dm-message-input");
+  if (input && view.typed) input.value = view.typed;
+  if (sendingTo.has(peerAddress)) setSendDmButtonDisabled(peerAddress, true);
+  if (input && view.focused) {
+    input.focus();
+    if (view.start !== null && view.end !== null) input.setSelectionRange(view.start, view.end);
+  }
+  const list = document.getElementById("dm-thread-container");
+  if (list && view.scrollTop !== null) list.scrollTop = view.atBottom ? list.scrollHeight : view.scrollTop;
+}
+
+/**
+ * Monta a conversa de novo (a divisão em lista e conversa liga ou desliga) sem a pessoa perder o lugar: texto, foco, cursor e rolagem.
+ *
+ * @param {string} peerAddress Par da conversa aberta.
+ * @returns {Promise<void>}
+ */
+async function remountDmThread(peerAddress) {
+  const view = captureDmThreadView();
+  await showDmThread(peerAddress);
+  restoreDmThreadView(view, peerAddress);
+}
+
+/**
+ * Faz a conversa aberta acompanhar a fronteira de `DM_SPLIT_QUERY`: se a largura da janela ou a fonte padrão do navegador
+ * mudam com a tela aberta, a divisão liga ou desliga na hora, sem esperar a próxima navegação. A assinatura sai ao trocar de
+ * rota (`hashchange`) e é trocada a cada nova montagem da conversa, então não se acumula.
+ *
+ * @param {string} peerAddress Par da conversa aberta.
+ * @returns {void}
+ */
+function followDmSplit(peerAddress) {
+  stopFollowingDmSplit?.();
+  stopFollowingDmSplit = null;
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function" || typeof window.addEventListener !== "function") return;
+  const mq = window.matchMedia(DM_SPLIT_QUERY);
+  if (typeof mq?.addEventListener !== "function") return;
+  const onChange = () => remountDmThread(peerAddress);
+  const stop = () => {
+    mq.removeEventListener("change", onChange);
+    window.removeEventListener("hashchange", stop);
+    if (stopFollowingDmSplit === stop) stopFollowingDmSplit = null;
+  };
+  mq.addEventListener("change", onChange);
+  window.addEventListener("hashchange", stop);
+  stopFollowingDmSplit = stop;
 }
 
 /**
@@ -224,18 +328,36 @@ function renderCompactDmList(pane, convs, user, peerAddress, searchQuery = "") {
  * @param {HTMLElement} main Raiz da tela.
  * @param {string} user Rota de quem vê.
  * @param {string} peerAddress Par da conversa aberta.
- * @returns {Promise<HTMLElement>}
+ * @returns {Promise<HTMLElement|null>} Onde desenhar a conversa, ou `null` se a rota mudou enquanto a lista carregava.
  */
 async function mountDmSplitIfWide(main, user, peerAddress) {
   if (!isDmSplitViewport()) return main;
-  main.innerHTML = `<div class="agora-dm-split"><aside class="agora-dm-list-pane" id="dm-list-pane" aria-label="Conversas"></aside><section class="agora-dm-thread-pane" id="dm-thread-pane"></section></div>`;
   const convs = await cacheNode.getDmConversations();
+  if (!isThreadOpen(peerAddress)) return null;
+  main.innerHTML = `<div class="agora-dm-split"><aside class="agora-dm-list-pane" id="dm-list-pane" aria-label="Conversas"></aside><section class="agora-dm-thread-pane" id="dm-thread-pane"></section></div>`;
   renderCompactDmList(main.querySelector("#dm-list-pane"), convs, user, peerAddress);
   return main.querySelector("#dm-thread-pane");
 }
 
 /**
- * Monta fio de conversa com um peer.
+ * Carrega o que a conversa mostra: mensagens, se o par esta online por WebRTC e a chave de cifra do par.
+ *
+ * @param {string} peerAddress Endereco do par.
+ * @returns {Promise<{ messages: object[], isRtcOnline: boolean, peerDmPub: object|null }>}
+ */
+async function loadThreadData(peerAddress) {
+  const messages = await cacheNode.getDmMessages(peerAddress);
+  const isRtcOnline = peers.isAddressConnectedRtc(peerAddress);
+  const peerDmPub =
+    gql.getCachedUserDmPub(peerAddress) ||
+    peers.getPeerDmPub(peerAddress) ||
+    (await gql.fetchUserDmPub(peerAddress));
+  return { messages, isRtcOnline, peerDmPub };
+}
+
+/**
+ * Monta fio de conversa com um peer. Cada espera (conta, cifra, rede, lista) pode durar mais que a permanencia na
+ * tela: depois dela, so desenha se a rota ainda e a conversa com este par, para nao repintar por cima da tela nova.
  *
  * @param {unknown} peerAddress
  * @returns {void}
@@ -243,6 +365,7 @@ async function mountDmSplitIfWide(main, user, peerAddress) {
 export async function showDmThread(peerAddress) {
   setActiveDmThread(peerAddress);
   const user = await getActiveUser();
+  if (!isThreadOpen(peerAddress)) return;
   const main = render.renderShell(makeShellProps(user, "dm", "Conversa"));
   if (!user) {
     main.innerHTML = `<div class="card"><h2>Conversa Direta</h2><div class="error">Não foi possível carregar sua conta local.</div></div>`;
@@ -254,14 +377,11 @@ export async function showDmThread(peerAddress) {
   consumeHashContextForThread(peerAddress);
   await pollInboxMessages(user);
 
-  const messages = await cacheNode.getDmMessages(peerAddress);
-  const isRtcOnline = peers.isAddressConnectedRtc(peerAddress);
-  const peerDmPub =
-    gql.getCachedUserDmPub(peerAddress) ||
-    peers.getPeerDmPub(peerAddress) ||
-    (await gql.fetchUserDmPub(peerAddress));
+  const { messages, isRtcOnline, peerDmPub } = await loadThreadData(peerAddress);
+  if (!isThreadOpen(peerAddress)) return;
 
   const threadTarget = await mountDmSplitIfWide(main, user, peerAddress);
+  if (!threadTarget) return;
   render.renderDmThread(threadTarget, peerAddress, messages, user, {
     isRtcOnline,
     hasDmPub: Boolean(peerDmPub),
@@ -271,4 +391,7 @@ export async function showDmThread(peerAddress) {
   const c = document.getElementById("dm-thread-container");
   if (c) c.scrollTop = c.scrollHeight;
   bindDmThreadFormEvents(main, user, peerAddress, peerDmPub);
+  // Voltar à conversa (pela rota ou por qualquer montagem) com o envio dela ainda pendente: o botão novo nasce desabilitado.
+  if (sendingTo.has(peerAddress)) setSendDmButtonDisabled(peerAddress, true);
+  followDmSplit(peerAddress);
 }
