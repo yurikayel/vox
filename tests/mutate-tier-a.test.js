@@ -28,6 +28,10 @@ import {
   resolveTestsForFile,
   runFileMutation,
 } from "../scripts/mutate-tier-a.mjs";
+import * as mutador from "../scripts/mutate-tier-a.mjs";
+
+// Pelo namespace: na base (sem a constante) o import nomeado quebraria o link do módulo e o arquivo todo ficaria inconclusivo.
+const MAX_RESOLVED_TESTS = mutador.MAX_RESOLVED_TESTS;
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SCRIPT = path.join(ROOT, "scripts", "mutate-tier-a.mjs");
@@ -124,7 +128,57 @@ test("PM-112 resolução: módulo sem teste direto sobe pelos importadores (do m
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
-  assert.deepEqual(resolveTestsForFile("client/js/sig-format.js", ROOT), ["tests/sig-format.test.js"], "teste por nome não muda");
+  const sig = resolveTestsForFile("client/js/sig-format.js", ROOT);
+  assert.ok(sig.includes("tests/sig-format.test.js"), "o teste por nome continua");
+  assert.ok(sig.includes("tests/pm102-sigv2-gate.test.js"), "o teste de outro nome que importa o módulo entra");
+});
+
+test("PM-112 resolução: a união do teste por nome com os que importam o módulo, sem repetir nem contar texto", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "vox-resolve-uniao-"));
+  const write = (rel, body) => {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), body);
+  };
+  try {
+    write("client/js/d/mod.js", "export const a = 1;\n");
+    write("tests/mod.test.js", 'import "../client/js/d/mod.js";\n');
+    write("tests/mod-extra.test.js", 'import "../client/js/d/mod.js";\n');
+    write("tests/outro-nome.test.js", 'import { a } from "../client/js/d/mod.js";\n');
+    write("tests/dinamico.test.js", 'const m = await import("../client/js/d/mod.js");\n');
+    write("tests/so-texto.test.js", '// cita client/js/d/mod.js só num comentário\nconsole.log("client/js/d/mod.js");\n');
+    write("tests/nada.test.js", "// sem imports\n");
+    write("tests/do-mutador.test.js", 'import "../client/js/d/mod.js";\nimport "../scripts/mutate-tier-a.mjs";\n');
+    assert.deepEqual(
+      resolveTestsForFile("client/js/d/mod.js", root),
+      ["tests/dinamico.test.js", "tests/mod-extra.test.js", "tests/mod.test.js", "tests/outro-nome.test.js"],
+      "nome (mod, mod-extra) + importadores (outro-nome, dinamico), cada um uma vez; o que só cita o caminho em texto fica fora",
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("PM-112 resolução: com mais importadores que o teto entram os do nome e os menores, até MAX_RESOLVED_TESTS", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "vox-resolve-teto-"));
+  const write = (rel, body) => {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), body);
+  };
+  try {
+    write("client/js/d/mod.js", "export const a = 1;\n");
+    write("tests/mod.test.js", 'import "../client/js/d/mod.js";\n'.padEnd(5000, " "));
+    for (let i = 0; i < MAX_RESOLVED_TESTS + 5; i += 1) {
+      write(`tests/imp-${String(i).padStart(2, "0")}.test.js`, 'import "../client/js/d/mod.js";\n'.padEnd(100 + i * 10, " "));
+    }
+    const tests = resolveTestsForFile("client/js/d/mod.js", root);
+    assert.equal(tests.length, MAX_RESOLVED_TESTS, "no teto");
+    assert.ok(tests.includes("tests/mod.test.js"), "o teste do nome fica mesmo sendo o maior");
+    assert.ok(tests.includes("tests/imp-00.test.js") && !tests.includes(`tests/imp-${MAX_RESOLVED_TESTS + 4}.test.js`), "entram os menores, saem os maiores");
+    write("tests/mod.test.js", 'import "../client/js/d/mod.js";\n');
+    assert.equal(resolveTestsForFile("client/js/d/mod.js", root).length, MAX_RESOLVED_TESTS, "o do nome não gasta duas vagas quando também é dos menores");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("PM-112 gate: evaluateGate, formatTextReport e formatSummaryMarkdown cobrem noop, pass e fail", () => {

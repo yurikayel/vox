@@ -197,10 +197,47 @@ function testsImporting(norm, root) {
   }).map((f) => `tests/${f}`);
 }
 
+/** Teto de testes por módulo quando há mais que isso: o gate roda a lista inteira a cada mutante (92 testes levavam 19 s por rodada). */
+export const MAX_RESOLVED_TESTS = 12;
+
 /**
- * Resolve arquivos de teste correspondentes a um módulo Tier A em `tests/`: pelo nome (`<stem>.test.js`, `<stem>-*`),
- * senão pelos testes que importam o módulo; se nenhum o importa, sobe pelos importadores (do mais próximo ao mais
- * distante) até achar testes que o exercitam por dentro deles. Nunca remove testes que já eram resolvidos.
+ * Limita os testes que importam o módulo ao teto: os do nome ficam sempre; dos demais entram os menores primeiro (os mais
+ * focados e mais rápidos), até completar `MAX_RESOLVED_TESTS`.
+ * @param {string[]} importers Testes que importam o módulo (`tests/x.test.js`).
+ * @param {string[]} named Testes pelo nome, que não saem.
+ * @param {string} root Diretório raiz do repositório.
+ * @returns {string[]} Os importadores que entram.
+ */
+function capImporters(importers, named, root) {
+  const room = Math.max(0, MAX_RESOLVED_TESTS - named.length);
+  const extra = importers.filter((f) => !named.includes(f));
+  if (extra.length <= room) return extra;
+  return extra
+    .map((f) => ({ f, size: fs.statSync(path.join(root, f)).size }))
+    .sort((x, y) => x.size - y.size || x.f.localeCompare(y.f))
+    .slice(0, room)
+    .map((x) => x.f);
+}
+
+/** Testes do próprio mutador: rodam o `mutate-tier-a.mjs` por dentro, levam segundos e não exercitam o módulo mutado. */
+const MUTATOR_SCRIPT = "mutate-tier-a.mjs";
+
+/** Testes de `tests/` cujo `import` (estático, dinâmico ou de efeito) resolve para `norm`; citar o caminho num texto não conta, e os testes do próprio mutador ficam de fora. */
+function testsImportingModule(norm, root) {
+  const testsDir = path.join(root, "tests");
+  const re = /(?:from\s*|import\s*\(\s*|import\s+)["'](\.{1,2}\/[^"']+)["']/g;
+  return fs.readdirSync(testsDir).filter((f) => f.endsWith(".test.js")).sort().filter((f) => {
+    const body = fs.readFileSync(path.join(testsDir, f), "utf8");
+    if (body.includes(MUTATOR_SCRIPT)) return false;
+    return [...body.matchAll(re)].some((m) => toPosix(path.posix.normalize(path.posix.join("tests", m[1]))) === norm);
+  }).map((f) => `tests/${f}`);
+}
+
+/**
+ * Resolve arquivos de teste correspondentes a um módulo Tier A em `tests/`: a união dos testes pelo nome
+ * (`<stem>.test.js`, `<stem>-*`) com os que importam o módulo diretamente (um teste de outro nome que o exercita também
+ * mata mutantes; só o nome subestimava o escore). Se nenhum dos dois existe, sobe pelos importadores (do mais próximo ao
+ * mais distante) até achar testes que o exercitam por dentro deles. Nunca remove testes que já eram resolvidos.
  * @param {string} relFile Caminho relativo do módulo (ex.: `client/js/sig-format.js`).
  * @param {string} root Diretório raiz do repositório.
  * @returns {string[]} Lista ordenada de caminhos relativos em `tests/*.test.js`.
@@ -211,7 +248,9 @@ export function resolveTestsForFile(relFile, root) {
   const norm = toPosix(relFile);
   const stem = path.basename(norm, ".js");
   const byName = fs.readdirSync(testsDir).filter((f) => f.endsWith(".test.js") && (f === `${stem}.test.js` || f.startsWith(`${stem}-`))).sort();
-  if (byName.length > 0) return byName.map((f) => `tests/${f}`);
+  const named = byName.map((f) => `tests/${f}`);
+  const direct = [...new Set([...named, ...capImporters(testsImportingModule(norm, root), named, root)])].sort();
+  if (direct.length > 0) return direct;
   const seen = new Set([norm]);
   let level = [norm];
   while (level.length > 0) {
