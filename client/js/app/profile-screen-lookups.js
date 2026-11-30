@@ -101,19 +101,23 @@ function resolveProfileByPixKey(cleanQuery, myPix, myRouteId) {
 }
 
 /**
- * Consulta perfil vinculado a uma chave Pix informada.
+ * Consulta perfil vinculado a uma chave Pix informada. O escopo da rota é capturado antes do 1º `await` e conferido depois
+ * de cada espera: quem já foi para outra rota não tem o casco nem o resultado desenhados por cima da tela nova.
  *
  * @param {unknown} query Chave Pix a ser pesquisada.
  * @returns {Promise<void>}
  */
 export async function showPixLookup(query) {
+  const scope = getRouteScope();
   const user = await getActiveUser();
+  if (routeLeft(scope)) return;
   const main = render.renderShell(makeShellProps(user, "profile", "Consulta Pix"));
   render.renderLoading(main);
 
   const cleanQuery = String(query || "").trim();
   const myPix = pixKeyHelper.storedPixValue(localAccount.getPixKey());
   const myRouteId = await localAccount.getRouteId();
+  if (routeLeft(scope)) return;
   const foundProfile = resolveProfileByPixKey(cleanQuery, myPix, myRouteId);
 
   main.innerHTML = "";
