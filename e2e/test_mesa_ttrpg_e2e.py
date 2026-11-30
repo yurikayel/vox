@@ -32,28 +32,23 @@ def _goto_mesa(page, base_url, table_id="vila-nova"):
     page.locator("#dungeon-vtt-canvas").wait_for(state="visible", timeout=10000)
 
 
-def _set_viewer_player(page):
-    """Alterna até a etiqueta de jogador (default mesa sem prefs já é jogador)."""
+def _set_viewer(page, label):
+    """Deixa a Mesa na visão `label` ("Jogador" ou "Mestre"): espera a tela ligada, clica só se preciso e confere o estado-alvo."""
+    page.locator("[data-dungeon-wired='1']").wait_for(state="attached", timeout=10000)
     toggle = page.locator("button[data-dungeon='toggle-viewer-role']")
-    for _ in range(4):
-        current = toggle.inner_text()
-        if "Jogador" in current:
-            return
+    if label not in toggle.inner_text():
         toggle.click()
-        expect(toggle).not_to_have_text(current)
-    raise AssertionError("Não foi possível ativar visão de jogador")
+    expect(toggle).to_contain_text(label)
+
+
+def _set_viewer_player(page):
+    """Visão de jogador (o padrão da Mesa sem preferências)."""
+    _set_viewer(page, "Jogador")
 
 
 def _set_viewer_gm(page):
-    """Alterna até visão de mestre (prefs novas na mesa iniciam como jogador)."""
-    toggle = page.locator("button[data-dungeon='toggle-viewer-role']")
-    for _ in range(4):
-        current = toggle.inner_text()
-        if "Mestre" in current:
-            return
-        toggle.click()
-        expect(toggle).not_to_have_text(current)
-    raise AssertionError("Não foi possível ativar visão de mestre")
+    """Visão de mestre (a Mesa sem preferências começa como jogador)."""
+    _set_viewer(page, "Mestre")
 
 
 def _onboard_and_campaign(page, base_url, display_name, campaign_name="E2E Mesa Audit"):

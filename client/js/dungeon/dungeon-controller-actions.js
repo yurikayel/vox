@@ -34,12 +34,12 @@ import {
   computeFitCamera,
   generateTableInvite,
   getActiveScene,
-  nudgeTokenInScene,
   removeTokenFromScene,
   toggleSceneGridType,
   toggleTokenLayerInScene,
   updateTokenPropsInScene,
 } from "./dungeon-scene-actions.js";
+import { nudgeTokenAnnounced } from "./token-nudge-live.js";
 import {
   applySheetResourceDelta,
   attestLoreNodeInState,
@@ -222,6 +222,7 @@ export const FOCUS_AFTER_ACTION = {
   "wizard-add-item": "[data-wizard-focus]",
   "wizard-cancel": "[data-wizard-focus]",
   "wizard-keep": "[data-wizard-focus]",
+  "remove-action": "[data-actions-focus]",
   "fairplay-approve": `#${FAIRPLAY_ACCESS_ID}`,
   "fairplay-refuse": `#${FAIRPLAY_ACCESS_ID}`,
   "fairplay-retry": `#${FAIRPLAY_ACCESS_ID}`,
@@ -270,7 +271,7 @@ export const ACTION_HANDLERS = {
   "toggle-viewer-role": (state) => toggleViewerRoleSafe(state),
   "select-token": (state, el) => { state.selectedTokenId = el.dataset.tokenId || ""; },
   "tray-add": (state, el, _c, opts) => handleTrayAdd(state, el, { store: opts.store }),
-  "nudge-token": (state, el, _c, opts) => nudgeTokenInScene(state, el.dataset.tokenId, Number(el.dataset.dx), Number(el.dataset.dy), { store: opts.store }),
+  "nudge-token": (state, el, _c, opts) => nudgeTokenAnnounced(state, el.dataset.tokenId, Number(el.dataset.dx), Number(el.dataset.dy), { store: opts.store }),
   "toggle-token-layer": (state, el, _c, opts) => toggleTokenLayerInScene(state, el.dataset.tokenId, { store: opts.store }),
   "remove-token": (state, el, _c, opts) => removeTokenFromScene(state, el.dataset.tokenId, { store: opts.store }),
   "generate-invite": (state, _el, _c, opts) => generateTableInvite(state, { store: opts.store, onSyncUpdate: opts.onSyncUpdate }),
@@ -357,8 +358,8 @@ function submitEditSheet(state, form, ctx) {
   const { ok, issues } = validateSheetEdit(patch, { pack: sys?.pack, trainedSkills: sys?.choices.proficientSkills });
   state.sheetEditIssues = issues;
   state.sheetEditDraft = ok ? null : patch;
-  if (!ok) return ctx.settle(Promise.resolve());
-  return ctx.settle(updateSheetBasicInfo(state, patch, { store: ctx.viewOpts.store }));
+  if (!ok) return ctx.settle(Promise.resolve(), { focusSelector: "[data-edit-focus]" });
+  return ctx.settle(updateSheetBasicInfo(state, patch, { store: ctx.viewOpts.store }), { focusSelector: "[data-edit-save]" });
 }
 
 function submitEditToken(state, form, ctx) {
