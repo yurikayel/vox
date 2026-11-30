@@ -23,7 +23,7 @@ import {
   updateNoteVisibility,
   updateSheetBasicInfo,
 } from "./dungeon-persistence.js";
-import { SHEET_ROLL_HANDLERS } from "./dungeon-sheet-rolls.js";
+import { SHEET_ROLL_HANDLERS, clickOpts } from "./dungeon-sheet-rolls.js";
 import { handleTrayAdd, submitAddToken } from "./token-tray-actions.js";
 import { validateSheetEdit } from "./sheet-edit-validate.js";
 import { resolveSheetSystem } from "./screen-sheet-derived.js";
@@ -250,9 +250,9 @@ export const ACTION_HANDLERS = {
   "cancel-delete-campaign": (state) => { state.pendingDeleteId = ""; },
   "confirm-delete-campaign": (state, el, _c, opts) => deleteSavedCampaign(state, el.dataset.campaignId, opts.store),
   "roll-mode": (state, el) => { state.rollMode = el.dataset.mode || "normal"; },
-  "roll-quick": (state, el, _c, opts) => recordFormulaRoll(state, el.dataset.formula, { store: opts.store }),
+  "roll-quick": (state, el, _c, opts) => recordFormulaRoll(state, el.dataset.formula, clickOpts(el, opts)),
   ...SHEET_ROLL_HANDLERS,
-  "roll-action": (state, el, _c, opts) => recordSheetActionRoll(state, el.dataset.actionId, { store: opts.store }),
+  "roll-action": (state, el, _c, opts) => recordSheetActionRoll(state, el.dataset.actionId, clickOpts(el, opts)),
   "remove-action": (state, el, _c, opts) => removeCustomSheetAction(state, el.dataset.actionId, { store: opts.store }),
   "export-voxchar": (state, _el, _c, opts) => runVoxcharExport(state, opts),
   "share-voxchar-link": (state) => runVoxcharLinkPrepare(state),
