@@ -23,7 +23,7 @@ import {
   updateNoteVisibility,
   updateSheetBasicInfo,
 } from "./dungeon-persistence.js";
-import { SHEET_ROLL_HANDLERS } from "./dungeon-sheet-rolls.js";
+import { SHEET_ROLL_HANDLERS, clickOpts } from "./dungeon-sheet-rolls.js";
 import { handleTrayAdd, submitAddToken } from "./token-tray-actions.js";
 import { validateSheetEdit } from "./sheet-edit-validate.js";
 import { resolveSheetSystem } from "./screen-sheet-derived.js";
@@ -34,12 +34,12 @@ import {
   computeFitCamera,
   generateTableInvite,
   getActiveScene,
-  nudgeTokenInScene,
   removeTokenFromScene,
   toggleSceneGridType,
   toggleTokenLayerInScene,
   updateTokenPropsInScene,
 } from "./dungeon-scene-actions.js";
+import { nudgeTokenAnnounced } from "./token-nudge-live.js";
 import {
   applySheetResourceDelta,
   attestLoreNodeInState,
@@ -69,7 +69,7 @@ import { FAIRPLAY_ACCESS_ID, handleFairplayRequest, handleFairplayRetry } from "
 const SLASH_ROLL_RE = /^\/(gmroll|gm|blindroll|blind|roll|r)\b/i;
 
 /** Ações de clique que disparam overlay 3D após o redesenho quando habilitado. */
-export const DICE3D_CLICK_ACTIONS = new Set(["roll-d20", "roll-quick", "roll-ability", "roll-skill", "roll-action"]);
+export const DICE3D_CLICK_ACTIONS = new Set(["roll-d20", "roll-quick", "roll-ability", "roll-skill", "roll-action", "check-roll"]);
 
 /** Formulários interceptados pelo controlador da Mesa. */
 export const SUBMIT_FORMS = new Set([
@@ -222,6 +222,7 @@ export const FOCUS_AFTER_ACTION = {
   "wizard-add-item": "[data-wizard-focus]",
   "wizard-cancel": "[data-wizard-focus]",
   "wizard-keep": "[data-wizard-focus]",
+  "remove-action": "[data-actions-focus]",
   "fairplay-approve": `#${FAIRPLAY_ACCESS_ID}`,
   "fairplay-refuse": `#${FAIRPLAY_ACCESS_ID}`,
   "fairplay-retry": `#${FAIRPLAY_ACCESS_ID}`,
@@ -249,9 +250,9 @@ export const ACTION_HANDLERS = {
   "cancel-delete-campaign": (state) => { state.pendingDeleteId = ""; },
   "confirm-delete-campaign": (state, el, _c, opts) => deleteSavedCampaign(state, el.dataset.campaignId, opts.store),
   "roll-mode": (state, el) => { state.rollMode = el.dataset.mode || "normal"; },
-  "roll-quick": (state, el, _c, opts) => recordFormulaRoll(state, el.dataset.formula, { store: opts.store }),
+  "roll-quick": (state, el, _c, opts) => recordFormulaRoll(state, el.dataset.formula, clickOpts(el, opts)),
   ...SHEET_ROLL_HANDLERS,
-  "roll-action": (state, el, _c, opts) => recordSheetActionRoll(state, el.dataset.actionId, { store: opts.store }),
+  "roll-action": (state, el, _c, opts) => recordSheetActionRoll(state, el.dataset.actionId, clickOpts(el, opts)),
   "remove-action": (state, el, _c, opts) => removeCustomSheetAction(state, el.dataset.actionId, { store: opts.store }),
   "export-voxchar": (state, _el, _c, opts) => runVoxcharExport(state, opts),
   "share-voxchar-link": (state) => runVoxcharLinkPrepare(state),
@@ -270,7 +271,7 @@ export const ACTION_HANDLERS = {
   "toggle-viewer-role": (state) => toggleViewerRoleSafe(state),
   "select-token": (state, el) => { state.selectedTokenId = el.dataset.tokenId || ""; },
   "tray-add": (state, el, _c, opts) => handleTrayAdd(state, el, { store: opts.store }),
-  "nudge-token": (state, el, _c, opts) => nudgeTokenInScene(state, el.dataset.tokenId, Number(el.dataset.dx), Number(el.dataset.dy), { store: opts.store }),
+  "nudge-token": (state, el, _c, opts) => nudgeTokenAnnounced(state, el.dataset.tokenId, Number(el.dataset.dx), Number(el.dataset.dy), { store: opts.store }),
   "toggle-token-layer": (state, el, _c, opts) => toggleTokenLayerInScene(state, el.dataset.tokenId, { store: opts.store }),
   "remove-token": (state, el, _c, opts) => removeTokenFromScene(state, el.dataset.tokenId, { store: opts.store }),
   "generate-invite": (state, _el, _c, opts) => generateTableInvite(state, { store: opts.store, onSyncUpdate: opts.onSyncUpdate }),
@@ -357,8 +358,8 @@ function submitEditSheet(state, form, ctx) {
   const { ok, issues } = validateSheetEdit(patch, { pack: sys?.pack, trainedSkills: sys?.choices.proficientSkills });
   state.sheetEditIssues = issues;
   state.sheetEditDraft = ok ? null : patch;
-  if (!ok) return ctx.settle(Promise.resolve());
-  return ctx.settle(updateSheetBasicInfo(state, patch, { store: ctx.viewOpts.store }));
+  if (!ok) return ctx.settle(Promise.resolve(), { focusSelector: "[data-edit-focus]" });
+  return ctx.settle(updateSheetBasicInfo(state, patch, { store: ctx.viewOpts.store }), { focusSelector: "[data-edit-save]" });
 }
 
 function submitEditToken(state, form, ctx) {

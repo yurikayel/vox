@@ -46,23 +46,25 @@ function renderProfileGithubBadge(githubHandle) {
  * @returns {string} Fragmento HTML da barra de abas.
  */
 export function renderProfileGridTabs(address, currentTab, showAbout, showSaved) {
+  const href = (tab) => `#/u/${encodeURIComponent(address)}?tab=${tab}`;
   /**
-   * Link da aba do perfil.
+   * Classe `active` e `aria-current="page"` da aba ativa, para o leitor de tela saber em que seção está.
    *
-   * @param {string} tab
+   * @param {boolean} on Se a aba é a ativa.
    * @returns {string}
    */
-  const href = (tab) => `#/u/${encodeURIComponent(address)}?tab=${tab}`;
+  const current = (on) => (on ? ' aria-current="page"' : "");
   const saved = showSaved
-    ? `<a href="${href("saved")}" class="profile-grid-tab ${currentTab === "saved" ? "active" : ""}" data-tab="saved" aria-label="Salvos">${PROFILE_SAVED_TAB_ICON}</a>`
+    ? `<a href="${href("saved")}" class="profile-grid-tab ${currentTab === "saved" ? "active" : ""}" data-tab="saved"${current(currentTab === "saved")} aria-label="Salvos">${PROFILE_SAVED_TAB_ICON}</a>`
     : "";
-  const following = `<a href="${href("following")}" class="profile-grid-tab profile-grid-tab-text ${currentTab === "following" || currentTab === "followers" ? "active" : ""}" data-tab="following">Amizades</a>`;
-  const voxelsTab = `<a href="${href("voxels")}" class="profile-grid-tab profile-grid-tab-text ${currentTab === "voxels" ? "active" : ""}" data-tab="voxels">Voxels</a>`;
+  const followingOn = currentTab === "following" || currentTab === "followers";
+  const following = `<a href="${href("following")}" class="profile-grid-tab profile-grid-tab-text ${followingOn ? "active" : ""}" data-tab="following"${current(followingOn)}>Amizades</a>`;
+  const voxelsTab = `<a href="${href("voxels")}" class="profile-grid-tab profile-grid-tab-text ${currentTab === "voxels" ? "active" : ""}" data-tab="voxels"${current(currentTab === "voxels")}>Voxels</a>`;
   const about = showAbout
-    ? `<a href="${href("about")}" class="profile-grid-tab profile-grid-tab-text ${currentTab === "about" ? "active" : ""}" data-tab="about">Sobre</a>`
+    ? `<a href="${href("about")}" class="profile-grid-tab profile-grid-tab-text ${currentTab === "about" ? "active" : ""}" data-tab="about"${current(currentTab === "about")}>Sobre</a>`
     : "";
   return `<nav class="profile-grid-tabs" aria-label="Seções do perfil">
-      <a href="${href("posts")}" class="profile-grid-tab ${currentTab === "posts" ? "active" : ""}" data-tab="posts" aria-label="Publicações">${PROFILE_GRID_TAB_ICON}</a>
+      <a href="${href("posts")}" class="profile-grid-tab ${currentTab === "posts" ? "active" : ""}" data-tab="posts"${current(currentTab === "posts")} aria-label="Publicações">${PROFILE_GRID_TAB_ICON}</a>
       ${following}
       ${voxelsTab}
       ${saved}
