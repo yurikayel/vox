@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Mapa da mesa: foto de celular tirada de pé (JPEG com a marca de rotação EXIF 5 a 8) deixa de sair deitada ou esticada no mapa importado: o tamanho guardado passa a ser o da imagem já girada, também quando há outros metadados (como XMP de foto editada) depois do EXIF.
 - Acessibilidade: ao abrir a denúncia e o apontamento, o foco entra no modal (no primeiro campo ou botão) em vez de ficar no botão de trás; ao fechar, volta a quem abriu. A entrada, a gaveta de identidade e a folha ⋯ não mudam.
 - Acessibilidade: no tema claro, o texto "0/7 conquistados" do Perfil (e qualquer texto terciário) passa de 2,8:1 para mais de 4,5:1 de contraste, e a dica "Alterações valem já" ganha contorno visível ao receber o foco pelo teclado.
 - Telas raras sem conexão: se "Tentar de novo" falhar outra vez, o aviso passa a oferecer também "Recarregar a página", porque o navegador guarda a falha de rede e a mesma tela não é pedida de novo até a página recarregar. A primeira falha continua só com "Tentar de novo".
