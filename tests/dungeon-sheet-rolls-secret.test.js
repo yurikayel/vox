@@ -1,6 +1,7 @@
 /**
- * @file SUB-22: "Só para o Mestre" na ficha. O chip liga a próxima rolagem de atributo ou perícia como `gm` (só o autor e
- * o Mestre veem), desliga depois de uma rolagem que deu certo e não afeta a rolagem seguinte.
+ * @file SUB-22: "Só para o Mestre" na ficha. O chip liga a próxima rolagem (teste de atributo ou perícia; o ataque, o dano e a
+ * fórmula estão em `chip-so-mestre-toda-rolagem.test.js`) como `gm` (só o autor e o Mestre veem), desliga depois de uma
+ * rolagem que deu certo e não afeta a rolagem seguinte.
  */
 import "./setup.js";
 import test from "node:test";
@@ -10,6 +11,7 @@ import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js
 import { d20Formula, recordAbilityRoll, recordSkillRoll } from "../client/js/dungeon/dungeon-sheet-rolls.js";
 import { recordFormulaRoll } from "../client/js/dungeon/dungeon-persistence.js";
 import { filterOpForPlayer } from "../client/js/dungeon/vtt-sync.js";
+import { createCampaign } from "../client/js/dungeon/vtt-schema.js";
 import { renderSheetScreen } from "../client/js/dungeon/screen-sheet.js";
 import { renderPlayTab } from "../client/js/dungeon/screen-sheet-tabs.js";
 
@@ -68,14 +70,14 @@ test("e) roll-secret alterna o chip e o clique no atributo respeita o estado", a
   assert.equal(state.rollSecret, false);
 });
 
-test("f) a ficha mostra o chip com aria-pressed e a dica de que vale para atributo e perícia", () => {
+test("f) a ficha mostra o chip com aria-pressed e a dica de que vale para a próxima rolagem", () => {
   const state = stateFor();
   assert.match(chip(renderSheetScreen(state)), /aria-pressed="false"/);
   state.rollSecret = true;
   const html = renderSheetScreen(state);
   assert.match(chip(html), /aria-pressed="true"/);
   assert.match(chip(html), /aria-describedby="dungeon-secret-hint"/);
-  assert.match(html, /id="dungeon-secret-hint"[^>]*>Vale para testes de atributo e perícia/);
+  assert.match(html, /id="dungeon-secret-hint"[^>]*>Vale para a próxima rolagem \(teste, ataque, dano ou fórmula\)/);
   assert.match(html, />Só para o Mestre</);
 });
 
@@ -111,36 +113,42 @@ test("i) a op da rolagem do chip não chega a um jogador que não é o autor (fi
   assert.equal(filterOpForPlayer(null, state.sent[1], "outro-jogador"), state.sent[1], "controle: a pública chega");
 });
 
-test("j) ação clicável e fórmula livre ignoram o chip e o desligam: saem públicas e o chip não fica ligado", async () => {
+test("j) ação clicável, rolagem rápida e fórmula livre com o chip ligado saem gm e gastam o chip", async () => {
   const state = stateFor();
   state.sheet.sheet_meta = { clickable_actions: [{ id: "a1", label: "Espada", roll: "1d20+2", damage: "", tag: "ataque" }] };
   state.rollSecret = true;
   await ACTION_HANDLERS["roll-action"](state, { dataset: { actionId: "a1" } }, null, {});
-  assert.equal(state.lastFormulaRoll.visibility, "public");
+  assert.equal(state.lastFormulaRoll.visibility, "gm");
   assert.equal(state.rollSecret, false);
   state.rollSecret = true;
   await recordFormulaRoll(state, "1d6");
-  assert.equal(state.lastFormulaRoll.visibility, "public");
+  assert.equal(state.lastFormulaRoll.visibility, "gm");
   assert.equal(state.rollSecret, false);
   state.rollSecret = true;
   await ACTION_HANDLERS["roll-quick"](state, { dataset: { formula: "1d20" } }, null, {});
+  assert.equal(state.lastFormulaRoll.visibility, "gm");
   assert.equal(state.rollSecret, false);
 });
 
-test("m) rolagem pela mesa de fair-play e fórmula inválida também desligam o chip", async () => {
+test("m) com o chip ligado a rolagem não vai pela mesa de fair-play (que é pública); sem o chip vai; fórmula inválida não gasta o chip", async () => {
   const state = stateFor();
   state.campaignId = "c1";
   state.fairplayDriver = { openRoll: async () => "r1" };
-  const store = { loadCampaign: async () => ({ fairplay: { keys: { a: 1, b: 2 }, rolls: { r1: { phase: "done" } } } }) };
+  const campanha = { fairplay: { keys: { a: 1, b: 2 }, rolls: { r1: { phase: "done" } } } };
+  const store = { loadCampaign: async () => campanha, appendOp: async () => ({ campaign: createCampaign({ name: "Mesa" }) }), listCampaigns: async () => [] };
   const storage = { getItem: () => "1" };
+  const opts = { store, storage, maxWaitMs: 1, pollMs: 1, sleep: async () => {} };
+  const publica = await recordFormulaRoll(state, "1d20", opts);
+  assert.equal(publica.pending, true, "controle: sem o chip, a rolagem foi pela mesa");
   state.rollSecret = true;
-  const viaTable = await recordFormulaRoll(state, "1d20", { store, storage, maxWaitMs: 1, pollMs: 1, sleep: async () => {} });
-  assert.equal(viaTable.pending, true, "a rolagem foi pela mesa");
+  const secreta = await recordFormulaRoll(state, "1d20", opts);
+  assert.equal(secreta.pending, undefined, "com o chip, não vai pela mesa pública");
+  assert.equal(secreta.visibility, "gm");
   assert.equal(state.rollSecret, false);
   state.rollSecret = true;
   const bad = await recordFormulaRoll(state, "isso não é dado", { store });
   assert.equal(bad.ok, false);
-  assert.equal(state.rollSecret, false);
+  assert.equal(state.rollSecret, true, "fórmula inválida não é rolagem e não gasta o chip");
 });
 
 test("k) clique no painel do HUD ignora o chip (que ali não aparece) e o desliga", async () => {

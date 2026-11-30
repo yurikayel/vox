@@ -21,7 +21,7 @@ import { ensureDungeonLayoutStyles } from "./dungeon-layout-style.js";
 import { bindInventoryDrag } from "./inventory-drag-ui.js";
 import {
   bootstrapDungeonPersistence,
-  hasStoredDungeonPrefs,
+  hasStoredViewerRole,
   importCampaignFile,
   loadDungeonPrefs,
   openSavedCampaign,
@@ -47,6 +47,7 @@ import { renderTableScreen } from "./screen-table.js";
 import { refreshFairplaySeals } from "./vtt-fairplay-selo.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { announceNotice, closeNotice, rememberNoticeFocus } from "./notice-live.js";
+import { clearActionFormIssue, revealActionFormIssue } from "./action-form-issue.js";
 
 const SCREEN_RENDERERS = {
   acampamento: renderCampScreen,
@@ -148,6 +149,7 @@ function redrawContainer(container, opts, focusOverride = "", preserveDraft = fa
   rebindDioramaOverlay(container, state);
   restoreUiViewState(container, snap, focusOverride || takeHudPanelFocus(state), preserveDraft);
   announceNotice(state, undefined, container);
+  revealActionFormIssue(container, state);
   refreshSealsAfterDraw(container, opts);
 }
 
@@ -303,10 +305,10 @@ function handleDungeonClick(container, viewOpts, ev) {
   const optsWithSync = { ...viewOpts, onSyncUpdate: () => redrawContainer(container, viewOpts) };
   const focusSelector = NEIGHBOR_FOCUS_RULES[action]?.(target, container) ?? FOCUS_AFTER_ACTION[action];
   const result = handler(state, target, container, optsWithSync);
-  // Síncrona: redesenha na hora. Promessa: o desenho do próximo quadro (cancelado se ela assentar antes) e o de `settleAndRedraw`.
+  // Síncrona: redesenha na hora (e leva o foco ao alvo da ação, se houver). Promessa: o desenho do próximo quadro (cancelado se ela assentar antes) e o de `settleAndRedraw`.
   let cancelFrame;
   if (typeof result?.then === "function") cancelFrame = scheduleFrameRedraw(container, viewOpts);
-  else redrawContainer(container, viewOpts);
+  else redrawContainer(container, viewOpts, focusSelector);
   return settleAndRedraw(result, container, viewOpts, { showDice3d: DICE3D_CLICK_ACTIONS.has(action), focusSelector, cancelFrame });
 }
 
@@ -387,9 +389,9 @@ function hydrateViewPersistence(container, viewOpts) {
 function applyDungeonWirePrefs(sessionState, viewOpts) {
   if (sessionState._dungeonPrefsApplied || sessionState.joinMode === "p2p_player") return;
   const prefs = loadDungeonPrefs();
-  sessionState.dice3dEnabled = prefs.dice3d;
+  Object.assign(sessionState, { dice3dEnabled: prefs.dice3d, dungeonPrefs: { firstTableDismissed: prefs.firstTableDismissed } });
   const screen = viewOpts.screen || "acampamento";
-  const stored = hasStoredDungeonPrefs();
+  const stored = hasStoredViewerRole();
   sessionState.viewerRole = !stored && screen === "mesa"
     ? "player"
     : stored
@@ -420,6 +422,7 @@ export function wireDungeonView(container, opts = {}) {
     const target = ev.target;
     const state = viewOpts.state || getDungeonSession();
     if (target?.name === "itemLabel") clearItemFormError(state, target);
+    if (target?.id?.startsWith("dungeon-action-")) clearActionFormIssue(state, target);
     if (target?.dataset?.dungeon !== "slider-fav") return;
     updateFavoriteSlider(state, target.value);
     refreshFavoriteSlider(container, state);

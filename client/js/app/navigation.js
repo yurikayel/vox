@@ -41,3 +41,14 @@ export function setRouteScope(scope) {
 export function getRouteScope() {
   return _routeScope;
 }
+
+/**
+ * Diz se a pessoa já saiu da rota a que esse escopo pertence (o escopo foi descartado quando a rota seguinte começou).
+ * Tela async confere antes de desenhar depois de um `await`; sem escopo (fora do roteador) nunca é "saiu".
+ *
+ * @param {{ signal?: AbortSignal }|null|undefined} scope Escopo capturado por `getRouteScope()` antes do 1º `await`.
+ * @returns {boolean}
+ */
+export function routeLeft(scope) {
+  return Boolean(scope?.signal?.aborted);
+}

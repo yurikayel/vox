@@ -21,38 +21,19 @@ import { showNotFound } from "./screens-not-found.js";
 import { getActiveUser, makeShellProps } from "./context.js";
 import { renderShell } from "../render/shell.js";
 import { createScope } from "../shared/signals.js";
+import { lazyModule } from "./lazy-module.js";
 
 // Escopo reativo da rota atual (descartado antes de montar a próxima) mora em `navigation.js`, onde as telas o
 // leem sem importar o roteador. Em telas async, capture o 2º argumento do handler (`handler(route, scope)`) ou
 // `getRouteScope()` **antes** de qualquer `await`.
 export { getRouteScope } from "./navigation.js";
 
-/** @type {Promise<typeof import("./screens-voxpedia.js")>|null} */
-let voxpediaRoute = null;
-/** @type {Promise<typeof import("./screens-ajuda-teste.js")>|null} */
-let ajudaTesteRoute = null;
+/** Voxpédia: `import()` que lembra só o sucesso; sem rede na 1ª vez a tela mostra o aviso com "Tentar de novo". */
+export const voxpediaView = lazyModule(() => import("./screens-voxpedia.js"));
+/** Ajuda e teste: igual à Voxpédia (`lazy-module.js`). */
+export const ajudaTesteView = lazyModule(() => import("./screens-ajuda-teste.js"));
 /** @type {Promise<typeof import("./screens-labs.js")>|null} */
 let labsRoute = null;
-
-/**
- * Carrega sob demanda a tela da Voxpédia.
- *
- * @returns {Promise<object>}
- */
-function loadVoxpediaRoute() {
-  voxpediaRoute ??= import("./screens-voxpedia.js");
-  return voxpediaRoute;
-}
-
-/**
- * Carrega sob demanda a tela de ajuda e teste.
- *
- * @returns {Promise<object>}
- */
-function loadAjudaTesteRoute() {
-  ajudaTesteRoute ??= import("./screens-ajuda-teste.js");
-  return ajudaTesteRoute;
-}
 
 /**
  * Carrega sob demanda as telas de laboratório.
@@ -141,11 +122,11 @@ const ROUTE_DISPATCH_TABLE = {
   "handle-lookup": (r) => showHandleLookup(r.slug),
   "dm-list": () => showDmList(),
   "dm-thread": (r) => showDmThread(r.address),
-  voxpedia: async () => { (await loadVoxpediaRoute()).showVoxpedia(); },
+  voxpedia: () => voxpediaView.open((view) => view.showVoxpedia()),
   about: () => showAbout(),
   download: () => { window.location.href = "download.html"; },
   revolucao: () => { window.location.href = "revolucao.html"; },
-  "ajuda-teste": async () => { (await loadAjudaTesteRoute()).showAjudaTeste(); },
+  "ajuda-teste": () => ajudaTesteView.open((view) => view.showAjudaTeste()),
   status: () => showStatus(),
   "labs-frames": async () => { (await loadLabsRoute()).showLabsFrames(); },
   "labs-mofn": async () => { (await loadLabsRoute()).showLabsMofn(); },
