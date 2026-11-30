@@ -149,6 +149,42 @@ test("inline-voice — ao parar, o áudio gravado vira mídia de áudio com pré
   }
 });
 
+test("inline-voice — o áudio que termina de gravar depois da troca de tela vai só para o rascunho da montagem antiga e não mexe na tela nova", async () => {
+  const stream = fakeStream();
+  const { el, state, cleanup } = mount(async () => stream);
+  try {
+    startRecording(state);
+    await flush();
+    const rec = FakeRecorder.last;
+    rec.ondataavailable({ data: new Blob(["abcd"]) });
+    state.root = { isConnected: false };
+    state.stopVoiceRecording();
+    rec.onstop();
+    await flush();
+    assert.equal(state.draft.media.type, "audio", "o áudio ficou no rascunho da montagem que gravou");
+    assert.equal(el["inline-topic-attach-meta"].textContent, "", "a linha de anexo da tela nova não foi escrita");
+    assert.equal(el["inline-topic-preview-audio"].src, undefined, "nem o player de áudio dela");
+    assert.equal(stream.tracks[0].stopped, true, "e o microfone foi liberado");
+    assert.equal(state.voiceMachine.matches("idle"), true);
+  } finally {
+    cleanup();
+  }
+});
+
+test("inline-voice — iniciar a gravação limpa os anexos da própria montagem e não os de outra", () => {
+  const stream = fakeStream();
+  const { state, cleanup } = mount(async () => stream);
+  const outra = voice.createComposerControllerState();
+  outra.draft.media = { type: "image", dataUrl: "data:image/png;base64,AA", byteLength: 2 };
+  outra.draft.photoTags.push({ targetId: "vx_a" });
+  state.draft.media = { type: "image", dataUrl: "data:image/png;base64,BB", byteLength: 2 };
+  voice.startVoiceRecording(state);
+  assert.equal(state.draft.media.type, "", "a montagem que grava perdeu o anexo anterior");
+  assert.equal(outra.draft.media.type, "image", "a outra montagem manteve o dela");
+  assert.equal(outra.draft.photoTags.length, 1, "e as marcações");
+  cleanup();
+});
+
 test("inline-voice — negar o microfone volta a idle e deixa a UI de gravação desligada", async () => {
   const { el, state, cleanup } = mount(async () => { throw new Error("negado"); });
   startRecording(state);

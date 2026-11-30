@@ -160,3 +160,36 @@ test("f) o Esc e o remover limpam o rascunho da montagem ativa (foto, marcação
   assert.equal(rascunho().imageDataUrl, "");
   assert.equal(m.el["btn-inline-submit"].disabled, true, "sem texto, sem anexo: não publica");
 });
+
+test("g) o áudio que termina de ser lido depois da troca de tela vai só para o rascunho da tela antiga e não mexe na tela nova", async () => {
+  const m1 = montar();
+  m1.el["inline-topic-audio"].files = [{ name: "voz.mp3", type: "audio/mp3", size: 3072, __dataUrl: "data:audio/mp3;base64,AA" }];
+  const lendo = m1.el["inline-topic-audio"].fire("change");
+  sair(m1);
+  const m2 = montar();
+  await lendo;
+  assert.equal(rascunho().media.type, "", "o rascunho da tela nova ficou vazio");
+  assert.equal(m2.el["inline-topic-attach-meta"].textContent, "", "a linha de anexo da tela nova não foi escrita");
+  assert.equal(m2.el["inline-topic-preview-audio"].src, undefined, "nem o player de áudio dela");
+});
+
+test("g2) a foto que termina de ser processada depois da troca de tela não escreve a prévia na tela nova", async () => {
+  const m1 = montar();
+  m1.el["inline-topic-file"].files = [{ name: "praca.png", type: "image/png", size: 2048, slice() {}, __dataUrl: "data:image/png;base64,QUJD" }];
+  const processando = m1.el["inline-topic-file"].fire("change");
+  sair(m1);
+  const m2 = montar();
+  await processando;
+  assert.equal(m2.el["inline-topic-preview"].src, undefined, "a miniatura da tela nova não recebeu a foto da antiga");
+  assert.equal(m2.el["lofi-weight-badge"].textContent, "", "nem o rótulo de peso");
+});
+
+test("h) remover uma marcação pelo chip tira do rascunho da montagem ativa e redesenha os chips", async () => {
+  const m = montar();
+  rascunho().photoTags.push({ x: 50, y: 50, targetId: "vx_a", label: "A" }, { x: 50, y: 50, targetId: "vx_b", label: "B" });
+  const botao = new FakeEl("", { dataset: { idx: "0" } });
+  await m.el["inline-composer-tags-chips"].fire("click", { target: new FakeEl().stubClosest(".btn-remove-tag", botao), preventDefault() {} });
+  assert.deepEqual(rascunho().photoTags.map((t) => t.targetId), ["vx_b"], "saiu a marcação A, ficou a B");
+  assert.match(m.el["inline-composer-tags-chips"].innerHTML, /B/);
+  assert.doesNotMatch(m.el["inline-composer-tags-chips"].innerHTML, />A</);
+});
