@@ -137,8 +137,11 @@ export function assertMinTarget(css, selector, minPx = 44) {
   }
 }
 
+/** Propriedades que nenhuma folha declara: o JS as grava em `<html>` na hora (`account-exit-banner.js` mede a faixa de conta local). */
+const RUNTIME_PROPS = ["--exit-banner-clear"];
+
 function definedProps() {
-  const names = new Set();
+  const names = new Set(RUNTIME_PROPS);
   for (const file of ["agora.css", "style.css", "sv-tokens.css"]) for (const m of stripComments(readCss(file)).matchAll(/(--[\w-]+)\s*:/g)) names.add(m[1]);
   return names;
 }
