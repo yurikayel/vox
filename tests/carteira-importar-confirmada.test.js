@@ -37,13 +37,13 @@ beforeEach(() => { seguraOLaco = setInterval(() => {}, 50); });
 
 afterEach(() => { clearInterval(seguraOLaco); wallet.removeWallet(); globalThis.fetch = realFetch; });
 
-test("com a carteira existente, importar sem confirmar não troca a chave", async () => {
+test("com a carteira existente, importar sem confirmar não troca a chave", { timeout: 15000 }, async () => {
   await comCarteira();
   await assert.rejects(() => wallet.importJwk(NOVA), (err) => err.code === wallet.WALLET_REPLACE_REFUSED);
   assert.equal(guardada(), ANTIGA.n, "a chave continua a antiga");
 });
 
-test("com a carteira existente, a confirmação recusada não troca a chave e a aceita troca (e só pergunta uma vez)", async () => {
+test("com a carteira existente, a confirmação recusada não troca a chave e a aceita troca (e só pergunta uma vez)", { timeout: 15000 }, async () => {
   await comCarteira();
   let perguntas = 0;
   await assert.rejects(() => wallet.importJwk(NOVA, { confirmReplace: () => { perguntas += 1; return false; } }), (err) => err.code === wallet.WALLET_REPLACE_REFUSED);
@@ -53,7 +53,7 @@ test("com a carteira existente, a confirmação recusada não troca a chave e a 
   assert.equal(guardada(), NOVA.n, "com o sim a chave é a nova");
 });
 
-test("sem carteira não há o que perguntar, e um valor que não é objeto é recusado antes de qualquer pergunta", async () => {
+test("sem carteira não há o que perguntar, e um valor que não é objeto é recusado antes de qualquer pergunta", { timeout: 15000 }, async () => {
   wallet.removeWallet();
   let perguntas = 0;
   const confirmReplace = () => { perguntas += 1; return true; };
@@ -66,7 +66,7 @@ test("sem carteira não há o que perguntar, e um valor que não é objeto é re
   assert.equal(guardada(), NOVA.n);
 });
 
-test("o diálogo da importação diz 'Importar outra', deixa o foco em Cancelar, e Cancelar mantém a chave e avisa", async () => {
+test("o diálogo da importação diz 'Importar outra', deixa o foco em Cancelar, e Cancelar mantém a chave e avisa", { timeout: 15000 }, async () => {
   await comCarteira();
   const feito = confirmar.importWalletAsking(NOVA);
   await waitUntil(() => Boolean(doc.getElementById("btn-wallet-replace-cancel")));
@@ -79,7 +79,7 @@ test("o diálogo da importação diz 'Importar outra', deixa o foco em Cancelar,
   assert.equal(guardada(), ANTIGA.n);
 });
 
-test("o diálogo da importação, com o sim, troca a chave", async () => {
+test("o diálogo da importação, com o sim, troca a chave", { timeout: 15000 }, async () => {
   await comCarteira();
   const feito = confirmar.importWalletAsking(NOVA);
   await waitUntil(() => Boolean(doc.getElementById("btn-wallet-replace-confirm")));
@@ -88,7 +88,7 @@ test("o diálogo da importação, com o sim, troca a chave", async () => {
   assert.equal(guardada(), NOVA.n);
 });
 
-test("o formulário da tela, com carteira, não troca a chave antes do 'sim' (a pergunta fica aberta)", async () => {
+test("o formulário da tela, com carteira, não troca a chave antes do 'sim' (a pergunta fica aberta)", { timeout: 15000 }, async () => {
   await withToasts(async () => {
     await comCarteira();
     const { form, toasts } = await telaComJwkColado(JSON.stringify(NOVA));
@@ -113,7 +113,7 @@ async function telaComJwkColado(texto) {
   return { form, toasts };
 }
 
-test("carteira cifrada por senha e travada: importar abre a pergunta e, sem o 'sim', o envelope não é destruído", async () => {
+test("carteira cifrada por senha e travada: importar abre a pergunta e, sem o 'sim', o envelope não é destruído", { timeout: 15000 }, async () => {
   await comCarteira();
   await wallet.encryptStoredWallet("senha-da-carteira");
   wallet.lockWallet();
@@ -131,18 +131,19 @@ test("carteira cifrada por senha e travada: importar abre a pergunta e, sem o 's
   assert.equal(localStorage.getItem("vox-wallet-jwk"), envelope, "Cancelar no diálogo também preserva o envelope");
 });
 
-test("a forma da chave é conferida: [], {}, {\"a\":1} e chave sem n, e ou d são recusados antes de qualquer pergunta", async () => {
+test("a forma da chave é conferida: [], {}, {\"a\":1} e chave sem n, e ou d são recusados antes de qualquer pergunta", { timeout: 15000 }, async () => {
   wallet.removeWallet();
   let perguntas = 0;
   const confirmReplace = () => { perguntas += 1; return true; };
-  for (const ruim of [[], {}, { a: 1 }, { kty: "EC", n: "x", e: "AQAB", d: "y" }, { kty: "RSA", n: "x", e: "AQAB" }, { kty: "RSA", e: "AQAB", d: "y" }, { kty: "RSA", n: "x", d: "y" }, { kty: "RSA", n: 1, e: "AQAB", d: "y" }]) {
+  const n = NOVA.n; // n legível: a recusa tem de vir da forma, não de a checagem de endereço falhar
+  for (const ruim of [[], {}, { a: 1 }, { kty: "EC", n, e: "AQAB", d: "y" }, { e: "AQAB", n, d: "y" }, { kty: "RSA", n, e: "AQAB" }, { kty: "RSA", e: "AQAB", d: "y" }, { kty: "RSA", n, d: "y" }, { kty: "RSA", n: 1, e: "AQAB", d: "y" }, { kty: "RSA", n, e: "AQAB", d: "" }, { kty: "RSA", n, e: "", d: "y" }]) {
     await assert.rejects(() => wallet.importJwk(ruim, { confirmReplace }), /JWK inválido/, JSON.stringify(ruim));
   }
   assert.equal(perguntas, 0);
   assert.equal(wallet.hasStoredWallet(), false, "nada foi guardado");
 });
 
-test("a gravação lançou: a sessão mantém a chave antiga (a nova só vale depois de gravada)", async () => {
+test("a gravação lançou: a sessão mantém a chave antiga (a nova só vale depois de gravada)", { timeout: 15000 }, async () => {
   await comCarteira();
   const setItem = localStorage.setItem.bind(localStorage);
   localStorage.setItem = () => { throw new Error("armazenamento cheio"); };
@@ -155,7 +156,7 @@ test("a gravação lançou: a sessão mantém a chave antiga (a nova só vale de
   assert.equal((await wallet.openStoredWallet()).n, ANTIGA.n);
 });
 
-test("o formulário, com carteira: Cancelar não mostra 'importada' nem recarrega a tela; o sim avisa e recarrega", async () => {
+test("o formulário, com carteira: Cancelar não mostra 'importada' nem recarrega a tela; o sim avisa e recarrega", { timeout: 15000 }, async () => {
   await withToasts(async () => {
     await comCarteira();
     globalThis.location = { hash: "#/wallet", search: "", href: "https://vox.exemplo/" };
@@ -192,7 +193,7 @@ test("o formulário, com carteira: Cancelar não mostra 'importada' nem recarreg
   });
 });
 
-test("JSON inválido: avisa que o JSON é inválido e não toca na carteira", async () => {
+test("JSON inválido: avisa que o JSON é inválido e não toca na carteira", { timeout: 15000 }, async () => {
   await withToasts(async () => {
     await comCarteira();
     const { form, toasts } = await telaComJwkColado("não é json");
@@ -202,7 +203,7 @@ test("JSON inválido: avisa que o JSON é inválido e não toca na carteira", as
   });
 });
 
-test("a chave foi guardada e a sincronização da identidade falhou: o aviso diz que a carteira foi importada, não que o JSON é inválido", async () => {
+test("a chave foi guardada e a sincronização da identidade falhou: o aviso diz que a carteira foi importada, não que o JSON é inválido", { timeout: 15000 }, async () => {
   await withToasts(async () => {
     wallet.removeWallet();
     await localAccount.ensureLocalAccount();
@@ -224,7 +225,7 @@ test("a chave foi guardada e a sincronização da identidade falhou: o aviso diz
   });
 });
 
-test("uma chave com a forma certa mas que não deriva endereço é recusada antes de perguntar e não troca a boa", async () => {
+test("uma chave com a forma certa mas que não deriva endereço é recusada antes de perguntar e não troca a boa", { timeout: 15000 }, async () => {
   await comCarteira();
   let perguntou = false;
   const lixo = { kty: "RSA", n: "a", e: "b", d: "c" };
