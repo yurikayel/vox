@@ -64,6 +64,11 @@ export default [
       "no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
       // Nome sem import quebra só quando o caminho roda (escapeHtml, brcode e listing em screens-community, 2026-11-16).
       "no-undef": "error",
+      // Código não nasce de texto: a catraca por símbolo isenta elemento literal de array de uma linha (SHELL_ASSETS), e
+      // `new Function(LISTA.join(";"))` ou `eval` esconderiam código ali. Sem uso hoje (confirmado pelo lint).
+      "no-eval": "error",
+      "no-new-func": "error",
+      "no-implied-eval": "error",
     },
   },
   {
