@@ -9,10 +9,10 @@
  * - Cartões nativos de contexto (Oferta da Feira, Pix, Tópico)
  * - Estado local de não lidas (unread), conversas fixadas (pin) e busca instantânea*/
 
-import { isSafeKey, withEntry } from "./shared/safe-key.js";
+import { getLastReadTs } from "./dm-read-state.js";
 
-/** Chave em `localStorage` (só neste aparelho). @type {string} */
-export const DM_READ_STORAGE_KEY = "vox-dm-read-ts-v1";
+export { DM_READ_STORAGE_KEY, readDmReadMap, getLastReadTs, markThreadRead } from "./dm-read-state.js";
+
 /** Chave em `localStorage` (só neste aparelho). @type {string} */
 export const DM_PINS_STORAGE_KEY = "vox-dm-pins-v1";
 /** Limite numérico do módulo. @type {number} */
@@ -428,34 +428,6 @@ function readJsonStorage(key, fallback) {
   } catch {
     return fallback;
   }
-}
-
-/** Obtém LastReadTs.
- * @param {*} [peerAddress] Parâmetro `peerAddress`.
- * @returns {*} Resultado da operação.
- */
-export function getLastReadTs(peerAddress) {
-  if (!peerAddress) return 0;
-  const map = readJsonStorage(DM_READ_STORAGE_KEY, {});
-  return Number(map[peerAddress]) || 0;
-}
-
-/** Operação `markThreadRead` do módulo.
- * @param {*} [peerAddress] Parâmetro `peerAddress`.
- * @param {*} [ts] Parâmetro `ts`.
- */
-export function markThreadRead(peerAddress, ts = Date.now()) {
-  if (!isSafeKey(peerAddress)) return;
-  const prev = readJsonStorage(DM_READ_STORAGE_KEY, {});
-  const map = withEntry(prev, peerAddress, Math.max(Number(prev[peerAddress]) || 0, Number(ts) || Date.now()));
-  try {
-    localStorage.setItem(DM_READ_STORAGE_KEY, JSON.stringify(map));
-  } catch {}
-  try {
-    if (typeof window !== "undefined" && typeof CustomEvent === "function") {
-      window.dispatchEvent(new CustomEvent("vox:dm-changed"));
-    }
-  } catch {}
 }
 
 /** Calcula UnreadCount.

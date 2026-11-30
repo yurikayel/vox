@@ -38,7 +38,7 @@ test("dm badge — contador no item Mensagens e no ícone móvel, atualizado por
   assert.ok(read("client/js/app/init.js").includes("wireDmBadgeLive"));
   assert.ok(read("client/js/app/init.js").includes("wireSidebarCirclesLive"));
   assert.ok(read("client/js/cache-node.js").includes('new CustomEvent("vox:dm-changed")'));
-  assert.ok(read("client/js/dm-messenger.js").includes('new CustomEvent("vox:dm-changed")'));
+  assert.ok(read("client/js/dm-read-state.js").includes('new CustomEvent("vox:dm-changed")'));
   assert.match(read("client/css/agora.css"), /\.agora-dm-badge \{[\s\S]*background: var\(--sa-secondary\)/);
 });
 
