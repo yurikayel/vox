@@ -15,7 +15,8 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { OFFLINE_LAZY_ROOTS, indexHtmlAssets, isStrictClosure, readSwList, requiredAssets, staticClosure, staticImports } from "../scripts/shell-closure-lib.mjs";
+import { OFFLINE_LAZY_ROOTS, indexHtmlAssets, isStrictClosure, readSwList, requiredAssets } from "../scripts/shell-closure-lib.mjs";
+import { staticModules } from "../scripts/shell-graph.mjs";
 
 const clientRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "client");
 const sw = fs.readFileSync(path.join(clientRoot, "sw.js"), "utf8");
@@ -58,19 +59,6 @@ test("isStrictClosure: branch de corte, PR para main e a variável de controle l
   assert.equal(isStrictClosure({ env: {}, branch: "" }), false);
 });
 
-test("staticImports: import, export-from e import de efeito entram; import() dinâmico, pacote e comentário não", () => {
-  const src = [
-    'import a from "./a.js";',
-    'export { b } from "./b.js";',
-    'export * from "./c.js";',
-    'import "./d.js";',
-    'import pkg from "pacote";',
-    '// import x from "./comentado.js";',
-    'const lazy = () => import("./dinamico.js");',
-  ].join("\n");
-  assert.deepEqual(staticImports(src).sort(), ["./a.js", "./b.js", "./c.js", "./d.js"]);
-});
-
 /** Árvore mínima de `client/` no disco temporário. */
 function arvore(arquivos) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vox-closure-"));
@@ -101,8 +89,8 @@ test("requiredAssets: index.html, imports estáticos e as raízes preguiçosas e
     assert.deepEqual(com.filter((a) => !sem.includes(a)), ["./js/da-tela.js", "./js/tela.js"], "a raiz preguiçosa e o fechamento dela entram");
     assert.equal(com.includes("./js/so-dinamico.js"), false);
     assert.deepEqual([...indexHtmlAssets(dir)].sort(), ["./boot.js", "./css/a.css", "./icons/i.png", "./js/app.js"]);
-    assert.deepEqual([...staticClosure(dir, ["./js/app.js"])].sort(), ["./js/app.js", "./js/estatico.js", "./js/fundo.js"]);
-    assert.deepEqual([...staticClosure(dir, ["./css/a.css", "./js/naoexiste.js"])], [], "só módulo .js que existe entra no fechamento");
+    assert.deepEqual([...staticModules(dir, ["js/app.js"])].sort(), ["js/app.js", "js/estatico.js", "js/fundo.js"]);
+    assert.deepEqual([...staticModules(dir, ["js/naoexiste.js"])], [], "só módulo que existe entra no fechamento");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -111,6 +99,10 @@ test("requiredAssets: index.html, imports estáticos e as raízes preguiçosas e
 test("readSwList lê as duas listas do sw.js e as telas essenciais listadas existem", () => {
   assert.ok(shell.has("./index.html") && shell.has("./"), "SHELL_ASSETS tem a raiz e o index");
   assert.ok(unplugged.size > 0);
-  for (const root of OFFLINE_LAZY_ROOTS) assert.ok(fs.existsSync(path.join(clientRoot, root)), `${root} existe`);
+  assert.equal(OFFLINE_LAZY_ROOTS.length, 6, "as 6 telas essenciais da análise Q1");
+  for (const root of OFFLINE_LAZY_ROOTS) {
+    assert.ok(fs.existsSync(path.join(clientRoot, root)), `${root} existe`);
+    assert.ok(required.includes(root), `${root} entra no fechamento exigido`);
+  }
   assert.throws(() => readSwList(sw, "NAO_EXISTE"), /precisa existir/);
 });
