@@ -192,6 +192,40 @@ function bindWalletGenerateAction(onReload) {
 }
 
 /**
+ * Importa a chave colada no formulário. O aviso diz o que de fato aconteceu: "JSON inválido" só quando o JSON é inválido; se a
+ * chave foi guardada e só a sincronização da identidade falhou, diz que a carteira foi importada. Com uma carteira já no
+ * aparelho, a troca só acontece depois do "sim" na confirmação.
+ *
+ * @param {Function} onReload Recarrega a tela.
+ * @returns {Promise<void>}
+ */
+async function importWalletFromForm(onReload) {
+  const input = document.getElementById("wallet-jwk-input")?.value.trim();
+  let jwk;
+  try {
+    jwk = JSON.parse(input);
+    if (!jwk || typeof jwk !== "object") throw new Error("JWK inválido");
+  } catch {
+    share.showToast("JSON JWK inválido. Verifique o formato.", "error");
+    return;
+  }
+  try {
+    if (!(await importWalletAsking(jwk))) return;
+  } catch {
+    share.showToast("Não deu para guardar a carteira neste aparelho. Nada foi trocado.", "error");
+    return;
+  }
+  // A chave já está guardada: uma falha daqui em diante não pode dizer que o JSON é inválido.
+  try {
+    await syncIdentity();
+    share.showToast("Carteira importada e salva localmente!");
+  } catch {
+    share.showToast("Carteira importada e salva neste aparelho, mas a identidade não sincronizou. Tente de novo mais tarde.", "error");
+  }
+  if (onReload) onReload();
+}
+
+/**
  * Liga o formulário de importar carteira e o botão de desconectar.
  *
  * @param {Function} onReload Recarrega a tela.
@@ -199,31 +233,9 @@ function bindWalletGenerateAction(onReload) {
 function bindWalletImportAndDisconnect(onReload) {
   const formImport = document.getElementById("form-import-wallet");
   if (formImport) {
-    formImport.addEventListener("submit", async (e) => {
+    formImport.addEventListener("submit", (e) => {
       e.preventDefault();
-      const input = document.getElementById("wallet-jwk-input")?.value.trim();
-      let jwk;
-      try {
-        jwk = JSON.parse(input);
-        if (!jwk || typeof jwk !== "object") throw new Error("JWK inválido");
-      } catch {
-        share.showToast("JSON JWK inválido. Verifique o formato.", "error");
-        return;
-      }
-      try {
-        if (!(await importWalletAsking(jwk))) return;
-      } catch {
-        share.showToast("Não deu para guardar a carteira neste aparelho. Nada foi trocado.", "error");
-        return;
-      }
-      // A chave já está guardada: uma falha daqui em diante não pode dizer que o JSON é inválido.
-      try {
-        await syncIdentity();
-        share.showToast("Carteira importada e salva localmente!");
-      } catch {
-        share.showToast("Carteira importada e salva neste aparelho, mas a identidade não sincronizou. Tente de novo mais tarde.", "error");
-      }
-      if (onReload) onReload();
+      return importWalletFromForm(onReload);
     });
   }
 
