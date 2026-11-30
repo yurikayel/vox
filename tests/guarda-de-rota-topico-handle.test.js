@@ -8,6 +8,7 @@ import "./setup.js";
 import test, { afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { installFakeDom } from "./helpers/cov-t1-dom.mjs";
+import { waitUntil } from "./helpers/wait-until.js";
 import * as navegacao from "../client/js/app/navigation.js";
 import { createScope } from "../client/js/shared/signals.js";
 import * as handles from "../client/js/handles.js";
@@ -49,11 +50,6 @@ function redeTravada() {
   return soltar;
 }
 
-/** Espera o `fetch` ser chamado (a tela já está esperando a rede). */
-async function esperaAteChamar(chamadas) {
-  for (let i = 0; i < 200 && !chamadas(); i += 1) await new Promise((r) => setImmediate(r));
-}
-
 test("a) busca de handle: a rota muda enquanto o fetch espera, e a busca não redireciona nem desenha por cima da tela nova", async () => {
   handles.cacheHandleMapping("maria", "vx_dona_da_maria");
   setRouteScope(createScope());
@@ -62,7 +58,7 @@ test("a) busca de handle: a rota muda enquanto o fetch espera, e a busca não re
   const portao = new Promise((r) => { soltar = r; });
   globalThis.fetch = async () => { chamado = true; await portao; throw new Error("rede caiu"); };
   const busca = showHandleLookup("maria");
-  await esperaAteChamar(() => chamado);
+  await waitUntil(() => chamado);
   assert.equal(chamado, true, "a busca está esperando a rede");
   trocaDeRota();
   dom.main.innerHTML = AVISO;
@@ -95,14 +91,16 @@ test("d) tópico: a rota muda enquanto a rede responde, e o tópico não é dese
   let chamado = false;
   let soltar = () => {};
   const portao = new Promise((r) => { soltar = r; });
-  globalThis.fetch = async () => { chamado = true; await portao; throw new Error("rede caiu"); };
+  const urls = [];
+  globalThis.fetch = async (u) => { chamado = true; urls.push(String(u)); await portao; throw new Error("rede caiu"); };
   const montagem = showTopic("top_que_so_existe_na_rede", "geral");
-  await esperaAteChamar(() => chamado);
+  await waitUntil(() => chamado);
   assert.equal(chamado, true, "o tópico está esperando a rede");
   trocaDeRota();
   dom.main.innerHTML = AVISO;
   soltar();
   await montagem;
+  assert.deepEqual(urls, ["./config/gateways.json", "http://127.0.0.1:3920/tx/top_que_so_existe_na_rede", "./config/gateways.json"], "depois de sair, o tópico não busca respostas nem moderação: só terminou o passo que já esperava");
   assert.equal(dom.main.innerHTML, AVISO, "o tópico de uma rota deixada não limpa nem pinta a tela nova");
 });
 
@@ -122,4 +120,25 @@ test("f) tópico sem troca de rota desenha a tela (controle)", async () => {
   await showTopic("top_que_so_existe_na_rede", "geral");
   assert.notEqual(dom.main.innerHTML, "");
   assert.doesNotMatch(dom.main.innerHTML, /aviso-outra-tela/);
+});
+
+test("g) tópico: a rota muda só na última espera (a moderação da comunidade): o tópico pronto não é desenhado", async () => {
+  setRouteScope(createScope());
+  let chamadas = 0;
+  let soltar = () => {};
+  const portao = new Promise((r) => { soltar = r; });
+  // As 4 primeiras idas à rede (conteúdo e respostas) falham na hora; a 5ª, da moderação, fica esperando.
+  globalThis.fetch = async () => {
+    chamadas += 1;
+    if (chamadas >= 5) await portao;
+    throw new Error("rede caiu");
+  };
+  const montagem = showTopic("top_que_so_existe_na_rede", "geral");
+  await waitUntil(() => chamadas >= 5);
+  assert.ok(chamadas >= 5, "o tópico chegou à última espera");
+  trocaDeRota();
+  dom.main.innerHTML = AVISO;
+  soltar();
+  await montagem;
+  assert.equal(dom.main.innerHTML, AVISO, "o tópico que ficou pronto depois de a pessoa sair não é desenhado");
 });
