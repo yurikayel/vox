@@ -20,6 +20,7 @@ import {
   recordSheetActionRoll,
   removeCustomSheetAction,
   saveDungeonPrefs,
+  PREF_ACTION_HANDLERS,
   updateNoteVisibility,
   updateSheetBasicInfo,
 } from "./dungeon-persistence.js";
@@ -226,6 +227,7 @@ export const FOCUS_AFTER_ACTION = {
   "fairplay-approve": `#${FAIRPLAY_ACCESS_ID}`,
   "fairplay-refuse": `#${FAIRPLAY_ACCESS_ID}`,
   "fairplay-retry": `#${FAIRPLAY_ACCESS_ID}`,
+  "dismiss-first-table": '[data-dungeon="toggle-viewer-role"]',
 };
 
 /** Mapa de handlers de clique `data-dungeon="..."`. */
@@ -306,10 +308,7 @@ export const ACTION_HANDLERS = {
   "level-up": (state, _el, _c, opts) => applySheetLevelUp(state, opts.store, state.levelUpPreset),
   "note-toggle-vis": (state, el, _c, opts) => updateNoteVisibility(state, el.dataset.noteId, el.dataset.nextVis || "shared", opts.store),
   "note-pin": (state, el, _c, opts) => pinNoteToScene(state, el.dataset.noteId, {}, opts.store),
-  "toggle-dice3d": (state) => {
-    state.dice3dEnabled = !state.dice3dEnabled;
-    saveDungeonPrefs({ dice3d: state.dice3dEnabled });
-  },
+  ...PREF_ACTION_HANDLERS,
 };
 
 function valOf(form, sel, fallback = "") {

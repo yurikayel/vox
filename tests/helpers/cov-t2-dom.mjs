@@ -3,6 +3,8 @@
  * @module tests/helpers/cov-t2-dom
  */
 
+import { drainMicrotasks } from "./wait-until.js";
+
 /**
  * Converte um seletor composto (`tag#id.cls[attr="v"]`) em predicado.
  *
@@ -192,9 +194,9 @@ export function installFakeDom() {
   return doc;
 }
 
-/** Espera microtarefas e timers curtos assentarem. */
+/** Espera as microtarefas assentarem, sem relógio (medido: 5 rodadas falham, 10 passam; `n * 10` dá folga). */
 export async function settle(n = 10) {
-  for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r));
+  await drainMicrotasks(n * 10);
 }
 
 /**
