@@ -48,9 +48,12 @@ function filterRollOp(_campaign, op, viewerRouteId) {
 }
 
 /**
- * Tipos de op que seguem como estão para o jogador: o payload não leva segredo do Mestre (só ids, contadores, estado já
- * público ou dado da própria ficha) ou a op tem trilha própria (Fairplay). Tipo fora desta lista e sem filtro em
- * `OP_FILTERS` pede um novo snapshot, em vez de ir cru.
+ * Tipos de op que seguem como estão para o jogador. A maioria não leva segredo do Mestre (só ids, contadores e estado já
+ * público) ou tem trilha própria (Fairplay). **Lacuna conhecida (F109):** as ops de ficha (`SHEET_DELTA`,
+ * `SHEET_ACTION_*`, `INVENTORY_MUTATE`, `CURRENCY_DELTA`, `LEVEL_UP_APPLY`) e `TOKEN_CONDITION_*` seguem aqui sem filtro
+ * por dono: levam dado de ficha alheia (ação e item de uma ficha de NPC do Mestre) e a condição de token da camada do
+ * Mestre; elas saem desta lista quando ganharem filtro. Tipo fora desta lista e sem filtro em `OP_FILTERS` pede um novo
+ * snapshot, em vez de ir cru.
  */
 export const PLAYER_PASS_OPS = new Set([
   "INITIATIVE_REMOVE_ENTRY",
