@@ -275,6 +275,27 @@ function readInlineDraftInputs(draft) {
 }
 
 /**
+ * O que a tela faz quando a publicação termina: sincroniza e recolhe o compositor, avisa, move o foco e chama o `onPublished`
+ * (que redesenha a Ágora ou navega) ou recarrega a página. A publicação demora (assina, grava, sobe) e a pessoa pode ter saído
+ * da tela do compositor nesse meio tempo: só uma montagem ainda no documento mexe na tela, move o foco, chama o callback ou
+ * recarrega; numa montagem que saiu o post já foi publicado e o toast avisa, e a tela de agora fica como está.
+ * @param {{ state: object, draft: object, permaResult: object|null, signed: object, onPublished?: Function }} ctx Contexto da publicação.
+ * @returns {Promise<void>}
+ */
+async function finishPublishOnScreen({ state, draft, permaResult, signed, onPublished }) {
+  const live = composerIsLive(state);
+  if (live) {
+    syncInlineComposerUi(draft);
+    collapseInlineComposer();
+  }
+  showPublishToast(permaResult);
+  if (!live) return;
+  focusAfterComposePublish();
+  if (typeof onPublished === "function") await onPublished(signed);
+  else location.reload();
+}
+
+/**
  * Executa publicação de tópico com validação de canal, persistência e reset da UI. Publica só o rascunho da montagem do
  * `state` (`state.draft`); se a tela dela já foi trocada quando a publicação termina, zera o rascunho dela e deixa a tela
  * nova como está.
@@ -302,14 +323,7 @@ export async function executeInlinePublish(form, onPublished, state, shouldEcho 
 
   form.reset();
   clearMedia(state);
-  if (composerIsLive(state)) {
-    syncInlineComposerUi(draft);
-    collapseInlineComposer();
-  }
-  showPublishToast(permaResult);
-  focusAfterComposePublish();
-  if (typeof onPublished === "function") await onPublished(signed);
-  else location.reload();
+  await finishPublishOnScreen({ state, draft, permaResult, signed, onPublished });
 
   const { undo } = scheduleInlineBroadcast({ signed, blob, bodyRaw });
   attachUndoButtonToToast(undo);

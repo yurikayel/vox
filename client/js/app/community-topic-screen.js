@@ -17,7 +17,7 @@ import * as profileDirectory from "../profile-directory.js";
 import { getCachedBskyPostById } from "../bsky-feed.js";
 import { parseRoute } from "./route-parse.js";
 import { getActiveUser, makeShellProps, shareTopicUnlessQuarantined } from "./context.js";
-import { route } from "./navigation.js";
+import { getRouteScope, route, routeLeft } from "./navigation.js";
 import { resolveCommunityMetadata, dispatchCommunityModAction } from "./community-metadata.js";
 
 const MOD_ACTION_LABELS = {
@@ -243,21 +243,45 @@ async function resolveTopicModeration(communityId, user, replies, topic = null) 
 }
 
 /**
- * Monta a tela de visualização e respostas de um tópico.
+ * Junta tudo o que a tela do tópico precisa (conteúdo, respostas, mescla local e moderação). Cada passo espera a rede ou o
+ * aparelho; se a pessoa já foi para outra rota quando um deles volta, para e devolve `null`: nada mais é lido nem desenhado.
+ *
+ * @param {string} topicId Identificador do tópico.
+ * @param {string} commIdParam Comunidade vinda da URL.
+ * @param {string} user Rota de quem vê.
+ * @param {{ signal?: AbortSignal }|null} scope Escopo da rota capturado antes do 1º `await`.
+ * @returns {Promise<object|null>} Dados da tela, ou `null` se a rota mudou.
+ */
+async function loadTopicScreenData(topicId, commIdParam, user, scope) {
+  const { topic, topicData, isOfficial, isLocal } = await resolveTopicContent(topicId, commIdParam, user);
+  if (routeLeft(scope)) return null;
+  const { replies: rawReplies, gateway, demo } = await resolveTopicReplies(topicId, isOfficial);
+  if (routeLeft(scope)) return null;
+  const { merged: mergedReplies, hasLocal: hasLocalReplies } = await mergeTopicReplies(topicId, rawReplies);
+  if (routeLeft(scope)) return null;
+  const finalCommId = topic.communityId || commIdParam;
+  const moderation = await resolveTopicModeration(finalCommId, user, mergedReplies, topic);
+  if (routeLeft(scope)) return null;
+  return { topic, topicData, isLocal, gateway, demo, hasLocalReplies, finalCommId, ...moderation };
+}
+
+/**
+ * Monta a tela de visualização e respostas de um tópico. O escopo da rota é capturado antes do 1º `await` e conferido
+ * depois de cada espera: quem já foi para outra tela não tem o casco, o "carregando" nem o tópico desenhados por cima dela.
  *
  * @param {string} topicId Identificador do tópico.
  * @param {string} [commIdParam=""] Identificador opcional da comunidade.
  * @returns {Promise<void>}
  */
 export async function showTopic(topicId, commIdParam = "") {
+  const scope = getRouteScope();
   const user = await getActiveUser();
+  if (routeLeft(scope)) return;
   const main = render.renderShell(makeShellProps(user, "home", "Tópico"));
   render.renderLoading(main);
-  const { topic, topicData, isOfficial, isLocal } = await resolveTopicContent(topicId, commIdParam, user);
-  const { replies: rawReplies, gateway, demo } = await resolveTopicReplies(topicId, isOfficial);
-  const { merged: mergedReplies, hasLocal: hasLocalReplies } = await mergeTopicReplies(topicId, rawReplies);
-  const finalCommId = topic.communityId || commIdParam;
-  const { filteredReplies, filteredTopic, isUserMod, communityTitle } = await resolveTopicModeration(finalCommId, user, mergedReplies, topic);
+  const data = await loadTopicScreenData(topicId, commIdParam, user, scope);
+  if (!data) return;
+  const { topic, topicData, isLocal, gateway, demo, hasLocalReplies, finalCommId, filteredReplies, filteredTopic, isUserMod, communityTitle } = data;
   const currentTopic = filteredTopic || topic;
 
   main.innerHTML = "";
