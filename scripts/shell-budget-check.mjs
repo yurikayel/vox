@@ -6,7 +6,7 @@
  * `client/index.html` sem usar `eval`, medindo bytes brutos e comprimidos via `zlib.gzipSync`.
  * O precache não tem teto de bytes por padrão (`docs/HARDENING.md`, PM-02): só assets faltantes,
  * o tempo de boot crítico em Slow 3G e o número de módulos do grafo estático de `js/app.js` (PM-01,
- * catraca que só desce; os bytes do grafo são informativos) reprovam o gate.
+ * catraca "não piora": o medido tem de ser menor ou igual ao teto; os bytes do grafo são informativos) reprovam o gate.
  *
  * Modelo Slow 3G (`750 kbps` downlink, `400 ms` RTT):
  * - Boot crítico: `2` RTTs (`1` RTT HTML + `1` RTT paralelo de CSS/JS = `800 ms`) + `(gzipBytes * 8 / 750_000) * 1000` ms.
@@ -32,9 +32,10 @@ export const DEFAULT_BUDGETS = Object.freeze({
   maxRawBytes: null,
   maxGzipBytes: null,
   maxBootMs: 3_000,
-  // Grafo estático de `js/app.js` (PM-01): catraca de módulos que só desce. Cada corte sob demanda baixa o número no mesmo PR;
-  // subi-lo é o sinal de que um módulo novo entrou no boot: o normal é carregá-lo por `import()`; se ele precisa estar no
-  // boot, suba o teto no mesmo PR, com o motivo. Os bytes do grafo são informativos (relatório, sem teto).
+  // Grafo estático de `js/app.js` (PM-01): catraca "não piora" (o medido tem de ser <= o teto, não igual). Um PR que tira módulos
+  // do boot passa sem mexer no teto; apertá-lo para o número medido é um passo periódico. Passar do teto é o sinal de que um
+  // módulo novo entrou no boot: o normal é carregá-lo por `import()`; se ele precisa estar no boot, suba o teto no mesmo PR,
+  // com o motivo. Os bytes do grafo são informativos (relatório, sem teto).
   maxGraphModules: 366,
 });
 
