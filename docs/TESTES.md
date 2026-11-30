@@ -46,6 +46,8 @@ Stdlib pura. `test_server.py` sobe o handler HTTP em memória e exercita as rota
 
 `npm run test:e2e` abre Chromium real (Playwright para Python: `pip install playwright` e `python -m playwright install chromium`), com o cliente servido localmente e **toda rede de fora bloqueada**. Cobre entrada e recarga com IndexedDB, as rotas principais, os assistentes em etapas e dois navegadores na malha. **Mesa / VTT:** `e2e/test_vox_e2e.py` (fluxo demo campanha→mesa→ficha→mestre) e `e2e/test_mesa_ttrpg_e2e.py` (modo jogador E5, canvas, rolagem por fórmula, acampamento/calendário, mobile). Só mesa: `python -m unittest e2e.test_mesa_ttrpg_e2e -v`. Não roda no CI; a malha de dois navegadores do CI é `scripts/mesh-e2e.mjs`.
 
+`python e2e/auditoria_a11y_rotas.py --out saida.json` (fora do `test:e2e` e do CI) mede a acessibilidade nas rotas principais (13) num Chromium real: nome dos controles na árvore de acessibilidade, rótulo dos campos, ordem de Tab, foco visível, contraste, alvo de 24 px e reflow a 320 px e a 200% de zoom. Resultado e limites em [a11y/auditoria-lan22-rotas.md](./a11y/auditoria-lan22-rotas.md).
+
 ### 3.1.1 Login no navegador (`scripts/login-e2e.mjs`, LT-08)
 
 Chromium real contra um servidor estático em loopback, com toda rede de fora abortada e toda tentativa anotada. Cria só com nome e apaga; cria com e-mail + senha + frase, confere o kit (link, código `VOX1:`, arquivo `.txt`), apaga e volta **num aparelho novo** por link, código, arquivo e frase; recusa senha errada, texto sem kit, frase com palavra trocada e e-mail + senha sem cofre (cai na malha: aviso, sem conta). A senha não pode aparecer em nenhuma tentativa de rede nem no storage. Manual do mantenedor (não roda no CI): `npm install --no-save playwright-core` e depois `node scripts/login-e2e.mjs` (`CHROMIUM_EXECUTABLE_PATH` aponta para um Chrome já instalado). Guardiões, QR e malha com dois aparelhos ficam nos testes de fluxo; ver [plano-testes-login.md](./process/plano-testes-login.md) §5.
@@ -103,6 +105,7 @@ Hoje `scripts/mesh-e2e.mjs` roda em todo PR e, dos E2E Python, só `test_fairpla
 
 | Arquivo | Onde roda |
 |---|---|
+| `e2e/auditoria_a11y_rotas.py` | manual (nenhum workflow) |
 | `e2e/capture_dungeon_ui.py` | manual (nenhum workflow) |
 | `e2e/test_conta_local_banner_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_diorama_e2e.py` | nightly (nightly-audit.yml) |
@@ -113,6 +116,7 @@ Hoje `scripts/mesh-e2e.mjs` roda em todo PR e, dos E2E Python, só `test_fairpla
 | `e2e/test_mesa_sync_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_mesa_ttrpg_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_perfil_abas_e2e.py` | nightly (nightly-audit.yml) |
+| `e2e/test_topico_reflow_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_vox_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/verify_mesa_guide_refs.py` | manual (nenhum workflow) |
 | `scripts/login-e2e.mjs` | manual (nenhum workflow) |
@@ -129,6 +133,7 @@ Medido em 28/11/2026, na máquina do mantenedor (Windows, Python 3.12.10 com Pla
 
 | Arquivo | Cobre | Tempo (mediana de 3) | Estado |
 | --- | --- | --- | --- |
+| `e2e/auditoria_a11y_rotas.py` | auditoria de acessibilidade nas rotas principais (LAN-22) | NOT RUN: não é teste, mede e escreve um JSON | n/a |
 | `e2e/capture_dungeon_ui.py` | captura de telas da Dungeon | NOT RUN: não é teste, só gera imagens | n/a |
 | `e2e/test_conta_local_banner_e2e.py` | faixa de conta local a 390×844: nada do conteúdo fica atrás dela no fim de Acampamento, Mesa e Ficha, o campo focado rola para acima dela, "Agora não" devolve o espaço (5 testes) | 17,1 s (`python -m unittest e2e.test_conta_local_banner_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_diorama_e2e.py` | diorama: o mestre vê e clica tudo, o jogador não clica fora da área revelada, gestos, o estado não carrega nada dentro da névoa (5 testes) | 93,7 s (`python -m unittest e2e.test_diorama_e2e -v`; 83,1 a 201,0 s) | estável (3 de 3 verdes, 5 testes OK); o tempo varia muito com a carga |
@@ -139,6 +144,7 @@ Medido em 28/11/2026, na máquina do mantenedor (Windows, Python 3.12.10 com Pla
 | `e2e/test_mesa_sync_e2e.py` | criar campanha, entrar com snapshot, mover o próprio token, não mover o do mestre, camada do mestre nunca chega ao jogador, rolagem pública nas duas crônicas (6 testes) | 58,7 s (`python -m unittest e2e.test_mesa_sync_e2e -v`; 32,2 a 83,0 s) | estável (3 de 3 verdes, `OK (skipped=1)`): 5 dos 6 rodam; o cenário 3 é NOT RUN por `@unittest.skip` (a UI não deixa dar a um jogador um token próprio) |
 | `e2e/test_mesa_ttrpg_e2e.py` | fluxos da Mesa TTRPG, testes 07 a 15 (10 testes) | 56,5 s (`python -m unittest e2e.test_mesa_ttrpg_e2e -v`; 55,6 a 91,4 s) | em observação: verde em 3 de 3 (10 testes OK), tempo varia bastante com a carga |
 | `e2e/test_perfil_abas_e2e.py` | as 5 abas do Perfil cabem em 320 px com a fonte padrão em 20 px e em 16 px, sem a página rolar de lado (2 testes) | 3,8 s (`python -m unittest e2e.test_perfil_abas_e2e -v`) | estável (3 de 3 verdes) |
+| `e2e/test_topico_reflow_e2e.py` | Tópico a 320 px sem rolagem lateral e com as 6 ações da barra visíveis; a 390 px a barra segue em uma linha (2 testes) | 5,7 s (`python -m unittest e2e.test_topico_reflow_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_vox_e2e.py` | onboarding e recarga do IndexedDB, rotas cívicas e tema, telas de demonstração honestas, viewport móvel, malha WebRTC entre dois pares, assistentes e quadros abertos (6 testes) | 87,5 s (`python -m unittest e2e.test_vox_e2e -v`; 42,6 a 98,9 s) | estável (3 de 3 verdes, 6 testes OK). O `test_03` estava vermelho em 27/11 porque o [#679](https://github.com/yurikayel/vox/pull/679) pôs o botão `failover` atrás da flag `vox.lab.mesa-rede` e o E2E clicava sem ligá-la; o [#725](https://github.com/yurikayel/vox/pull/725) liga a flag antes do teste |
 | `e2e/verify_mesa_guide_refs.py` | confere referências do guia da Mesa | NOT RUN: não é teste, é verificação de referências | n/a |
 | `scripts/login-e2e.mjs` | LT-08: login de ponta a ponta | BLOCKED: `playwright` não está instalado para o Node nesta máquina (`node scripts/login-e2e.mjs` sai com código 1 em 0,1 s) | não medido |
