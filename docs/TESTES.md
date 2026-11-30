@@ -117,6 +117,7 @@ Hoje `scripts/mesh-e2e.mjs` roda em todo PR e, dos E2E Python, só `test_fairpla
 | `e2e/test_mesa_sync_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_mesa_ttrpg_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_perfil_abas_e2e.py` | nightly (nightly-audit.yml) |
+| `e2e/test_rede_alvos_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_topico_reflow_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_vox_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/verify_mesa_guide_refs.py` | manual (nenhum workflow) |
@@ -146,6 +147,7 @@ Medido em 28/11/2026, na máquina do mantenedor (Windows, Python 3.12.10 com Pla
 | `e2e/test_mesa_sync_e2e.py` | criar campanha, entrar com snapshot, mover o próprio token, não mover o do mestre, camada do mestre nunca chega ao jogador, rolagem pública nas duas crônicas (6 testes) | 58,7 s (`python -m unittest e2e.test_mesa_sync_e2e -v`; 32,2 a 83,0 s) | estável (3 de 3 verdes, `OK (skipped=1)`): 5 dos 6 rodam; o cenário 3 é NOT RUN por `@unittest.skip` (a UI não deixa dar a um jogador um token próprio) |
 | `e2e/test_mesa_ttrpg_e2e.py` | fluxos da Mesa TTRPG, testes 07 a 15 (10 testes) | 56,5 s (`python -m unittest e2e.test_mesa_ttrpg_e2e -v`; 55,6 a 91,4 s) | em observação: verde em 3 de 3 (10 testes OK), tempo varia bastante com a carga |
 | `e2e/test_perfil_abas_e2e.py` | as 5 abas do Perfil cabem em 320 px com a fonte padrão em 20 px e em 16 px, sem a página rolar de lado (2 testes) | 3,8 s (`python -m unittest e2e.test_perfil_abas_e2e -v`) | estável (3 de 3 verdes) |
+| `e2e/test_rede_alvos_e2e.py` | os links de participação e o rótulo do checkbox da Rede têm 24 px de lado clicável a 320, 390 e 1280 px, o rótulo mantém o alinhamento e a margem do desenho e o clique nele liga e desliga o campo (3 testes) | 13,5 s (`python -m unittest e2e.test_rede_alvos_e2e -v`) | instável (10 de 12 verdes; as 2 falhas foram erros únicos sob carga concorrente, sem causa reproduzida) |
 | `e2e/test_topico_reflow_e2e.py` | Tópico a 320 px sem rolagem lateral e com as 6 ações da barra visíveis; a 390 px a barra segue em uma linha (2 testes) | 5,7 s (`python -m unittest e2e.test_topico_reflow_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_vox_e2e.py` | onboarding e recarga do IndexedDB, rotas cívicas e tema, telas de demonstração honestas, viewport móvel, malha WebRTC entre dois pares, assistentes e quadros abertos (6 testes) | 87,5 s (`python -m unittest e2e.test_vox_e2e -v`; 42,6 a 98,9 s) | estável (3 de 3 verdes, 6 testes OK). O `test_03` estava vermelho em 27/11 porque o [#679](https://github.com/yurikayel/vox/pull/679) pôs o botão `failover` atrás da flag `vox.lab.mesa-rede` e o E2E clicava sem ligá-la; o [#725](https://github.com/yurikayel/vox/pull/725) liga a flag antes do teste |
 | `e2e/verify_mesa_guide_refs.py` | confere referências do guia da Mesa | NOT RUN: não é teste, é verificação de referências | n/a |
