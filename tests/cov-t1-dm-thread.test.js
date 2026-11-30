@@ -88,7 +88,7 @@ test("dm fio — enviar cifra, entrega ao relay, grava a mensagem e limpa o camp
   assert.equal(saved.status, "queued-relay");
   assert.equal(saved.id, relay.pushed[0].env.id);
   assert.equal(f.input.value, "");
-  assert.equal(f.btn.disabled, true);
+  assert.equal(f.btn.disabled, false, "o envio terminou: o botão da tela volta (a conversa remontada traz o seu)");
 });
 
 test("dm fio — campo vazio sem rascunho não envia nada", async () => {

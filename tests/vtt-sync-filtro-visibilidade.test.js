@@ -41,11 +41,12 @@ test("ops que mudam a visão do jogador pedem um novo snapshot, sem carregar dad
   }
 });
 
-test("sem tipo ou sem op: nada segue; tipo sem filtro segue como está", () => {
+test("sem tipo ou sem op: nada segue; tipo permitido segue como está; tipo desconhecido pede novo snapshot", () => {
   assert.equal(filterOpForPlayer(campaign(), null, PLAYER), null);
   assert.equal(filterOpForPlayer(campaign(), {}, PLAYER), null);
-  const op = { type: "TIPO_DESCONHECIDO", payload: { a: 1 } };
-  assert.equal(filter(op), op);
+  const permitido = { type: "DRAWING_CLEAR", payload: { a: 1 } };
+  assert.equal(filter(permitido), permitido);
+  assert.deepEqual(filter({ type: "TIPO_DESCONHECIDO", payload: { a: 1 } }), REFRESH);
 });
 
 test("TOKEN_MOVE: token do Mestre ou inexistente não segue; com névoa ligada pede snapshot; sem névoa segue", () => {

@@ -5,10 +5,11 @@
  */
 
 import { closeKeystore } from "./keystore.js";
+import { VTT_DB_NAME } from "../shared/device-databases.js";
 
 /** O que a limpeza apaga e o que ela não alcança (mostrado no Perfil e nas duas confirmações). */
 export const LOCAL_WIPE_NOTICE =
-  "Apaga chaves JWK DESTE navegador. Posts no permaweb, relay/inbox e arquivo .json/.voxid em disco NÃO são apagados.";
+  "Apaga chaves JWK DESTE navegador e também as campanhas, notas e rolagens da Mesa guardadas nele. Posts no permaweb, relay/inbox e arquivo .json/.voxid em disco NÃO são apagados.";
 
 const SESSION_PASSPHRASE_KEYS = ["vox-sovereignty-passphrase", "vox-backup-passphrase"];
 
@@ -78,8 +79,8 @@ export const DEVICE_KEEP_PREFIXES = ["vox-central-memory-", "vox-demo-seeded-", 
 /** Todo nome de chave do cliente começa com um destes; o que não estiver na lista de "fica" é apagado. */
 export const DEVICE_WIPE_PREFIXES = ["vox-", "vox_", "vox."];
 
-/** Bancos IndexedDB do cliente: posts e DMs locais, chaves travadas e o armazém de laboratório. */
-export const DEVICE_DATABASES = ["vox-cache-db", "vox-keystore", "vox-store-db"];
+/** Bancos IndexedDB do cliente: posts e DMs locais, chaves travadas, o armazém de laboratório e a Mesa (campanhas, notas e rolagens do Mestre, fichas). */
+export const DEVICE_DATABASES = ["vox-cache-db", "vox-keystore", "vox-store-db", VTT_DB_NAME];
 
 /**
  * Diz se uma chave de armazenamento é dado pessoal ou de conta (deve sair).
