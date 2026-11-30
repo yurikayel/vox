@@ -48,10 +48,10 @@
   outline-offset: 2px;
 }
 
-/* Telas estreitas (até 360 px): margens menores, com os tokens de espaçamento, devolvem largura à mochila 10×4; a 320 px
+/* Telas estreitas (até 22,5em, 360 px com a fonte padrão): margens menores, com os tokens de espaçamento, devolvem largura à mochila 10×4; a 320 px
  * cada célula tem de ficar com 24 px ou mais (WCAG 2.5.8). A coluna da ficha é `minmax(0, 1fr)` em dungeon-layout.css, para o
  * texto dos itens não alargar a página. tests/ficha-inventario-320.test.js faz a conta pela cascata. */
-@media (max-width: 360px) {
+@media (max-width: 22.5em) {
   .dungeon-sanctum .dungeon-main {
     padding-inline: var(--space-sm);
   }
@@ -59,4 +59,11 @@
   .dungeon-sheet-main .dungeon-panel {
     padding-inline: var(--space-md);
   }
+}
+
+/* O erro do formulário "Adicionar ação" é trazido à vista por `scrollIntoView({ block: "nearest" })`. O `scroll-padding-bottom`
+ * da página só conta a faixa de conta local; a barra de baixo do celular (`.dungeon-dock-link`, 56 px + borda) também cobre o
+ * fim da janela, e sem esta margem o erro que cai atrás dela é dado como "à vista" e a tela não rola. */
+#dungeon-action-error {
+  scroll-margin-bottom: 4.5rem;
 }
