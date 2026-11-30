@@ -4,6 +4,7 @@
  */
 import "./setup.js";
 import test, { beforeEach, afterEach, mock } from "node:test";
+import { drainMicrotasks } from "./helpers/wait-until.js";
 import assert from "node:assert/strict";
 import * as sig from "../client/js/webrtc-signaling-ws.js";
 import * as state from "../client/js/webrtc-peer-state.js";
@@ -32,11 +33,6 @@ afterEach(() => {
   restore();
 });
 
-/** Deixa as promessas pendentes (carga de config, criação de pares) terminarem. @returns {Promise<void>} */
-const flush = async () => {
-  for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));
-};
-
 /**
  * Liga o WebRTC e devolve o primeiro socket de sinalização criado.
  * @param {string} [peerId] Id local.
@@ -44,14 +40,13 @@ const flush = async () => {
  */
 async function startAndGetSocket(peerId = "peer-m") {
   await sig.initWebRtc(peerId);
-  await flush();
   return FakeWebSocket.all.at(-1);
 }
 
 test("initWebRtc - sem RTCPeerConnection devolve false e não abre socket", async () => {
   delete globalThis.RTCPeerConnection;
   assert.equal(await sig.initWebRtc("peer-m"), false);
-  await flush();
+  await drainMicrotasks(); // prova de ausência (padrão, 50 rodadas): com tudo drenado, nenhum socket nasce
   assert.equal(FakeWebSocket.all.length, 0);
   assert.equal(state.getIsWebRtcEnabled(), true);
 });
@@ -59,7 +54,7 @@ test("initWebRtc - sem RTCPeerConnection devolve false e não abre socket", asyn
 test("initWebRtc - em ambiente de teste a conexão é pulada de propósito", async () => {
   process.env.NODE_ENV = "test";
   assert.equal(await sig.initWebRtc("peer-m"), true);
-  await flush();
+  await drainMicrotasks(); // prova de ausência (padrão, 50 rodadas): com tudo drenado, nenhum socket nasce
   assert.equal(FakeWebSocket.all.length, 0);
 });
 
@@ -77,10 +72,8 @@ test("conexão - abre no primeiro candidato e registra o par ao abrir o socket",
 test("conexão - religar com a mesma URL viva reaproveita o socket; URL nova troca", async () => {
   const first = await startAndGetSocket();
   await sig.initWebRtc("peer-m");
-  await flush();
   assert.equal(FakeWebSocket.all.length, 1);
   await sig.initWebRtc("peer-m", "ws://custom.test");
-  await flush();
   assert.equal(FakeWebSocket.all.length, 2);
   assert.equal(first.readyState, FakeWebSocket.CLOSED);
   assert.equal(first.onopen, null);
@@ -95,7 +88,6 @@ test("conexão - erro do socket fecha; WebSocket que lança agenda nova tentativ
   mock.timers.enable({ apis: ["setTimeout"] });
   globalThis.WebSocket = Object.assign(function Boom() { throw new Error("sem rede"); }, { OPEN: 1, CONNECTING: 0 });
   await sig.initWebRtc("peer-m");
-  await flush();
   assert.notEqual(state.getReconnectTimer(), null);
   assert.equal(state.getActiveSignalingIndex(), 1);
   assert.equal(state.getSignalingState(), "backoff");
@@ -110,7 +102,7 @@ test("reconexão - fechar antes de abrir gira para a próxima URL e tenta em 300
   mock.timers.tick(299);
   assert.equal(FakeWebSocket.all.length, 1);
   mock.timers.tick(1);
-  await flush();
+  await drainMicrotasks(3); // depois do timer, a reconexão cria o socket numa promessa solta
   assert.equal(FakeWebSocket.all.length, 2);
   assert.equal(FakeWebSocket.all[1].url, URLS[1]);
   assert.equal(state.getReconnectTimer(), null);
@@ -126,7 +118,7 @@ test("reconexão - volta ao início da lista, ou com uma só URL, usa recuo expo
   mock.timers.tick(1499);
   assert.equal(FakeWebSocket.all.length, 1);
   mock.timers.tick(1);
-  await flush();
+  await drainMicrotasks(3); // depois do timer, a reconexão cria o socket numa promessa solta
   assert.equal(FakeWebSocket.all.length, 2);
   assert.equal(FakeWebSocket.all[1].url, "ws://solo.test");
 });
@@ -148,7 +140,6 @@ test("mensagens do socket - JSON inválido é ignorado; par registrado vem como 
   const ws = await startAndGetSocket();
   ws.onmessage({ data: "{quebrado" });
   ws.onmessage({ data: JSON.stringify({ type: "peer-joined", peerId: "peer-z", address: "vx_z", dmPub: { k: 1 } }) });
-  await flush();
   assert.equal(state.peerTransport.get("peer-z"), "ws");
   assert.equal(state.addressToPeer.has("vx_z"), false, "anúncio sem prova da conta não mapeia a rota");
   assert.equal(state.dmPubByAddress.has("vx_z"), false, "nem a chave");
@@ -161,7 +152,6 @@ test("registered - mapeia contas e conecta só aos pares válidos até o limite"
     addressMap: { vx_a: { peerId: "pa", dmPub: { k: 1 } }, vx_b: { peerId: "pb" } },
     peers: ["peer-m", "peer_zero_memory_1", "", "pa", "pb", "pc"],
   });
-  await flush();
   assert.deepEqual([...state.peerConnections.keys()], ["pa", "pb"]);
   assert.equal(state.addressToPeer.size, 0, "sem prova da conta, nenhuma rota é mapeada");
   assert.equal(FakePc.all.length, 2);
@@ -174,12 +164,10 @@ test("peer-joined - só o id menor inicia; beacon, repetido e lotação são ign
   await sig.handleSignalingMessage({ type: "peer-joined", peerId: "peer-a" });
   await sig.handleSignalingMessage({ type: "peer-joined", peerId: "peer_zero_memory_x" });
   await sig.handleSignalingMessage({ type: "peer-joined", peerId: "" });
-  await flush();
   assert.equal(state.peerConnections.size, 0);
   await sig.handleSignalingMessage({ type: "peer-joined", peerId: "peer-n" });
   await sig.handleSignalingMessage({ type: "peer-joined", peerId: "peer-n" });
   await sig.handleSignalingMessage({ type: "peer-joined", peerId: "peer-o" });
-  await flush();
   assert.deepEqual([...state.peerConnections.keys()], ["peer-n"]);
 });
 
@@ -205,7 +193,6 @@ test("disconnectWebRtc - fecha socket e pares, zera o rodízio e desliga o WebRT
   const ws = await startAndGetSocket();
   ws.onclose();
   await sig.handleSignalingMessage({ type: "peer-joined", peerId: "peer-n" });
-  await flush();
   const live = FakePc.all[0];
   state.setSignalingWs(ws);
   sig.disconnectWebRtc();
@@ -221,7 +208,6 @@ test("disconnectWebRtc - fecha socket e pares, zera o rodízio e desliga o WebRT
 test("sinalização Nostr - com relays habilitados cria o transporte e o desligamento o remove", async () => {
   state.setConfigCache({ ...CONFIG, nostrSignaling: { enabled: true, room: "sala-t7", maxRelays: 1 }, nostrRelays: ["wss://relay.t7.test"] });
   await sig.initWebRtc("peer-m");
-  await flush();
   assert.notEqual(state.getNostrTransport(), null);
   assert.ok(FakeWebSocket.all.some((w) => w.url === "wss://relay.t7.test"));
   sig.disconnectWebRtc();
@@ -235,7 +221,6 @@ test("initWebRtc - modo só TURN carrega a config e pré-busca credenciais", asy
   state.turn.prefetch = () => { prefetched += 1; };
   try {
     await sig.initWebRtc("peer-m");
-    await flush();
   } finally {
     state.turn.prefetch = orig;
   }

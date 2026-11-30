@@ -175,15 +175,18 @@ test("chamada de ação: assumir papel sem chave da coordenação avisa; publica
 
 test("cancelar: recusar no confirm não publica; confirmar publica o cancelamento e o cartão fecha", async () => {
   await flow.showAvisos(COMM);
-  globalThis.confirm = () => false;
+  let perguntas = 0;
+  globalThis.confirm = () => { perguntas += 1; return false; };
   const before = (await cache.getLocalPosts({ type: "topic", communityId: COMM })).length;
   click(act(card("Reunião de moradores"), "cancelar"));
-  await new Promise((resolve) => setTimeout(resolve, 80));
-  assert.equal((await cache.getLocalPosts({ type: "topic", communityId: COMM })).length, before);
+  await until(() => perguntas === 1, "a pergunta de confirmação");
+  // Sem espera por "nada aconteceu": se a recusa publicasse, o cancelamento sairia duas vezes e o total final não fecharia.
   globalThis.confirm = () => true;
   click(act(card("Reunião de moradores"), "cancelar"));
   await until(() => toastTexts().includes("Aviso cancelado. Avise o grupo no WhatsApp."), "cancelamento");
   await until(() => card("Reunião de moradores")?.classList.contains("is-closed"), "cartão cancelado");
+  assert.equal(toastTexts().filter((t) => t === "Aviso cancelado. Avise o grupo no WhatsApp.").length, 1, "um cancelamento só: a recusa não publicou");
+  assert.equal((await cache.getLocalPosts({ type: "topic", communityId: COMM })).length, before + 1, "só o cancelamento confirmado foi publicado");
   assert.match(card("Reunião de moradores").textContent, /Cancelado/);
   assert.match(card("Cancelado: Reunião de moradores").textContent, /Informe/);
 });

@@ -2,7 +2,8 @@
  * @file Popover do filtro da Ágora dentro da tela no celular. A base ancorava o menu na borda esquerda do botão (157 px a
  * 320 px) e ele passava do viewport; ancorar na direita do botão estreito tirava o menu pela esquerda quando o botão cai
  * na 2ª linha (filtro ativo: de −11 a 181 px, e de −183 a 105 px com texto a 150%). A correção é só de celular
- * (`@media (max-width: 480px)`): a barra vira a âncora, o menu nasce na borda esquerda dela e tem teto de largura.
+ * (`@media (max-width: 30em)`, os mesmos 480 px com a fonte padrão): a barra vira a âncora, o menu nasce na borda esquerda
+ * dela e tem teto de largura.
  * Medido em Chromium: 2–194 px (2–290 com texto a 150%) em 320, 360 e 390 px, com e sem filtro; em 1280 px igual à base.
  *
  * A cascata de `helpers/css-cascata.js` não lê `@media`, então o bloco de celular é lido aqui: o último valor de cada
@@ -34,13 +35,17 @@ function braceBody(css, from) {
   return css.slice(from + 1);
 }
 
-/** Corpos dos `@media (max-width: N)` em px ou em (1em = 16 px) que valem a 320 px (N ≥ 320 px), em ordem de carga. */
+/** Pixels por `em` com a fonte padrão do navegador (a mesma conta da guarda de `media-queries-em.test.js`). */
+const PX_POR_EM = 16;
+
+/** Corpos dos `@media (max-width: N)` em px ou em que valem a 320 px (N ≥ 320 px; `em` × 16), em ordem de carga. */
 function phoneMediaBodies() {
   const out = [];
   for (const href of SHEETS) {
     const css = fs.readFileSync(path.join(CLIENT, href), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-    for (const m of css.matchAll(/@media\s*\(\s*max-width\s*:\s*([\d.]+)(px|em)\s*\)\s*\{/g)) {
-      if (Number(m[1]) * (m[2] === "em" ? 16 : 1) >= 320) out.push(braceBody(css, m.index + m[0].length - 1));
+    for (const m of css.matchAll(/@media\s*\(\s*max-width\s*:\s*(\d+(?:\.\d+)?)(px|em)\s*\)\s*\{/g)) {
+      const px = Number(m[1]) * (m[2] === "em" ? PX_POR_EM : 1);
+      if (px >= 320) out.push(braceBody(css, m.index + m[0].length - 1));
     }
   }
   return out;
