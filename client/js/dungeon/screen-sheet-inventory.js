@@ -21,7 +21,8 @@ function itemLabel(it) {
 function gridCell(it, spot) {
   const style = `grid-column:${spot.x + 1} / span ${spot.w};grid-row:${spot.y + 1} / span ${spot.h}`;
   const drag = `data-inv-cell="${escapeHtml(it.id)}" data-inv-w="${spot.w}" data-inv-h="${spot.h}"${spot.rot ? ` data-inv-rot="1"` : ""} aria-keyshortcuts="Enter"`;
-  return `<button type="button" class="dungeon-backpack-item" style="${style}" ${drag} data-dungeon="inv-equip" data-item-id="${escapeHtml(it.id)}" aria-label="Equipar ${escapeHtml(it.label)}, ${it.qty} na mochila" title="${escapeHtml(it.label)} ×${it.qty}">${itemLabel(it)}</button>`;
+  const visible = itemLabel(it);
+  return `<button type="button" class="dungeon-backpack-item" style="${style}" ${drag} data-dungeon="inv-equip" data-item-id="${escapeHtml(it.id)}" data-focus-zone="mochila" aria-label="${visible}, equipar" title="${visible}">${visible}</button>`;
 }
 
 function renderBackpackGrid(items) {
@@ -38,7 +39,7 @@ function renderBackpackGrid(items) {
 function renderEquipped(items) {
   const equipped = items.filter((it) => it.equipped);
   if (!equipped.length) return `<p class="dungeon-muted">Nada equipado.</p>`;
-  const chips = equipped.map((it) => `<button type="button" class="dungeon-chip-btn is-selected" data-dungeon="inv-equip" data-item-id="${escapeHtml(it.id)}" aria-pressed="true" aria-label="Desequipar ${escapeHtml(it.label)}">${escapeHtml(it.label)}</button>`).join("");
+  const chips = equipped.map((it) => `<button type="button" class="dungeon-chip-btn is-selected" data-dungeon="inv-equip" data-item-id="${escapeHtml(it.id)}" data-focus-zone="equipado" aria-label="${escapeHtml(it.label)}, desequipar">${escapeHtml(it.label)}</button>`).join("");
   return `<div class="dungeon-chips-row" role="group" aria-label="Equipado">${chips}</div>`;
 }
 
@@ -49,18 +50,20 @@ function renderLoadIndicator(load) {
 
 function renderFavoriteToggle(it, favorites) {
   const on = favorites.includes(`item:${it.id}`);
-  return `<button type="button" class="dungeon-chip-btn${on ? " is-selected" : ""}" data-dungeon="hud-op" data-hud-op="favorite" data-favorite-key="item:${escapeHtml(it.id)}" aria-pressed="${on}">${on ? "Tirar dos favoritos" : "Favoritar"}</button>`;
+  const favLabel = on ? "Tirar dos favoritos" : "Favoritar";
+  return `<button type="button" class="dungeon-chip-btn${on ? " is-selected" : ""}" data-dungeon="hud-op" data-hud-op="favorite" data-favorite-key="item:${escapeHtml(it.id)}" aria-label="${favLabel} ${escapeHtml(it.label)}">${favLabel}</button>`;
 }
 
 function renderItemRow(it, favorites = []) {
+  const equipLabel = it.equipped ? "Desequipar" : "Equipar";
   return `
     <li class="dungeon-inventory-row">
       ${dungeonIcon("backpack", 15)}
       <span>${itemLabel(it)} · ${escapeHtml(buildItemWeightView(it).text)}${it.equipped ? " · equipado" : ""}</span>
       <div class="dungeon-card-actions">
-        <button type="button" class="dungeon-chip-btn${it.equipped ? " is-selected" : ""}" data-dungeon="inv-equip" data-item-id="${escapeHtml(it.id)}" aria-pressed="${Boolean(it.equipped)}">${it.equipped ? "Desequipar" : "Equipar"}</button>
+        <button type="button" class="dungeon-chip-btn${it.equipped ? " is-selected" : ""}" data-dungeon="inv-equip" data-item-id="${escapeHtml(it.id)}" data-focus-zone="linha" aria-label="${equipLabel} ${escapeHtml(it.label)}">${equipLabel}</button>
         ${renderFavoriteToggle(it, favorites)}
-        <button type="button" class="dungeon-chip-btn" data-dungeon="inv-remove" data-item-id="${escapeHtml(it.id)}">Remover</button>
+        <button type="button" class="dungeon-chip-btn" data-dungeon="inv-remove" data-item-id="${escapeHtml(it.id)}" aria-label="Remover ${escapeHtml(it.label)}">Remover</button>
       </div>
     </li>`;
 }
@@ -76,12 +79,25 @@ function renderArmorFields(sheet) {
           <input id="dungeon-item-armor-ac" class="dungeon-input dungeon-input-qty" name="itemArmorAc" type="number" min="0" max="30" placeholder="CA" aria-label="CA da armadura" />`;
 }
 
-function renderAddItemForm(sheet) {
+/** Id do parágrafo de erro sob o campo de nome do novo item, o alvo do `aria-describedby` do campo. */
+export const ITEM_ERROR_ID = "dungeon-item-label-error";
+
+/**
+ * Formulário de novo item. Com `error`, o erro aparece colado sob o campo de nome (no mesmo bloco dele, perto de onde a
+ * pessoa está olhando, mesmo quando a tela de 390 px empilha os campos) e o campo o aponta por `aria-describedby` e
+ * `aria-invalid`.
+ */
+function renderAddItemForm(sheet, error = "") {
+  const invalid = error ? ` aria-invalid="true" aria-describedby="${ITEM_ERROR_ID}"` : "";
+  const alert = error ? `<p id="${ITEM_ERROR_ID}" class="dungeon-alert-warn" role="alert">${escapeHtml(error)}</p>` : "";
   return `
       <form class="dungeon-action-form" data-dungeon="add-item-form">
         <div class="dungeon-input-row">
           <label class="sr-only" for="dungeon-item-label">Nome do novo item</label>
-          <input id="dungeon-item-label" class="dungeon-input" name="itemLabel" maxlength="80" placeholder="Novo item (ex.: Tocha)" autocomplete="off" />
+          <div class="dungeon-item-name-field" style="flex:1;min-width:0;display:flex;flex-direction:column;gap:0.35rem">
+            <input id="dungeon-item-label" class="dungeon-input" name="itemLabel" maxlength="80" placeholder="Novo item (ex.: Tocha)" autocomplete="off"${invalid} />
+            ${alert}
+          </div>
           <label for="dungeon-item-qty">Quantidade</label>
           <input id="dungeon-item-qty" class="dungeon-input dungeon-input-qty" name="itemQty" type="number" min="1" max="99" value="1" aria-label="Quantidade" />
           <label for="dungeon-item-weight">Peso em libras (lb)</label>
@@ -106,10 +122,10 @@ export function renderInventoryPanel(state) {
   return `
     <section class="dungeon-panel" aria-label="Inventário da ficha">
       <div class="dungeon-section-head">
-        <div><span class="dungeon-eyebrow">Inventário compartilhado</span><h2>Mochila (${escapeHtml(load.text)})</h2></div>
+        <div><span class="dungeon-eyebrow">Inventário compartilhado</span><h2 tabindex="-1" data-backpack-focus>Mochila (${escapeHtml(load.text)})</h2></div>
       </div>
       ${renderLoadIndicator(load)}
-      ${renderAddItemForm(state.sheet)}
+      ${renderAddItemForm(state.sheet, state.itemFormError)}
       <h3 class="dungeon-eyebrow">Equipado</h3>
       ${renderEquipped(items)}
       <h3 class="dungeon-eyebrow">Mochila</h3>

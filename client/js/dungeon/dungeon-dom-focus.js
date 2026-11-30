@@ -55,6 +55,8 @@ function buildFocusSelector(el) {
     ["data-floor-z", el.dataset.floorZ],
     ["data-note-id", el.dataset.noteId],
     ["data-preset", el.dataset.preset],
+    ["data-favorite-key", el.dataset.favoriteKey],
+    ["data-focus-zone", el.dataset.focusZone],
   ].filter(([, v]) => v !== undefined && v !== "");
   const suffix = attrs.map(([k, v]) => `[${k}="${String(v).replace(/"/g, "")}"]`).join("");
   return `[data-dungeon="${action}"]${suffix}`;
@@ -137,10 +139,51 @@ export function restoreUiViewState(container, snap = {}, focusOverride = "", pre
   const sel = focusOverride || snap.focusSel || "";
   if (!sel) return;
   try {
-    container.querySelector(sel)?.focus?.();
+    (container.querySelector(sel) || container.querySelector(withoutFocusZone(sel)))?.focus?.();
   } catch {
     /* seletor opcional */
   }
+}
+
+/**
+ * Para onde vai o foco quando o botão `el` (um × da lista) some no redesenho: o × do vizinho seguinte; se `el` era o último,
+ * o do anterior; se a lista esvaziou, o título da seção (`headingSel`, com `tabindex="-1"`). Lê o DOM de antes da remoção.
+ * @param {HTMLElement|object} container Contêiner raiz do Dungeon.
+ * @param {HTMLElement|object} el Botão de remover que foi acionado.
+ * @param {string} headingSel Seletor do título da seção, reserva quando não sobra vizinho.
+ * @returns {string} Seletor do próximo foco.
+ */
+export function neighborFocusSelector(container, el, headingSel) {
+  const action = el?.dataset?.dungeon;
+  if (!action || typeof container?.querySelectorAll !== "function") return headingSel;
+  const peers = Array.from(container.querySelectorAll(`[data-dungeon="${action}"]`));
+  const at = peers.indexOf(el);
+  const neighbor = at < 0 ? null : peers[at + 1] || peers[at - 1];
+  return (neighbor && buildFocusSelector(neighbor)) || headingSel;
+}
+
+/** Título da lista de ações da Ficha (`tabindex="-1"`): para onde vai o foco quando a última ação some. */
+export const ACTIONS_HEADING_SELECTOR = '[data-actions-focus]';
+/** Título da Mochila da Ficha (`tabindex="-1"`): para onde vai o foco quando o último item some. */
+export const BACKPACK_HEADING_SELECTOR = '[data-backpack-focus]';
+
+/**
+ * Ações cujo foco depende do que há ao redor do botão: `(botão, contêiner) => seletor`, calculado antes da ação, quando o
+ * botão ainda está na tela. Complementa `FOCUS_AFTER_ACTION` (seletores fixos); o controlador consulta os dois.
+ */
+export const NEIGHBOR_FOCUS_RULES = {
+  "remove-action": (el, container) => neighborFocusSelector(container, el, ACTIONS_HEADING_SELECTOR),
+  "inv-remove": (el, container) => neighborFocusSelector(container, el, BACKPACK_HEADING_SELECTOR),
+};
+
+/**
+ * O mesmo seletor sem a zona (`[data-focus-zone="…"]`): reserva para quando o controle sumiu da zona no redesenho
+ * (equipar tira a célula da grade; desequipar tira o chip) e o foco deve ir ao mesmo item em outra zona, não ao `body`.
+ * @param {string} sel Seletor gravado por `captureUiViewState`.
+ * @returns {string} Seletor sem a zona (igual a `sel` se não havia zona).
+ */
+function withoutFocusZone(sel) {
+  return sel.replace(/\[data-focus-zone="[^"]*"\]/, "");
 }
 
 /**

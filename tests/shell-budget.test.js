@@ -4,14 +4,16 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { rodaNode, jsonDoFilho } from "./helpers/processo-filho.mjs";
 import {
+  DEFAULT_BUDGETS,
   analyzeShellBudget,
   classifyAssetCategory,
   estimateSlow3gTransfer,
   extractCriticalBootPaths,
   extractShellAssets,
+  formatReport,
 } from "../scripts/shell-budget-check.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -56,6 +58,23 @@ test("LAN-23 missing asset in SHELL_ASSETS fails budget gate", () => {
     assert.equal(report.ok, false);
     assert.deepEqual(report.missingAssets, ["js/missing.js"]);
     assert.ok(report.breaches.some((b) => b.includes("Missing precache assets")));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("PM-02 asset crítico do boot ausente continua reprovando, mesmo sem teto de bytes", () => {
+  const dir = createSyntheticClient(
+    { "js/app.js": "console.log('ok');\n" },
+    ["./", "./index.html", "./js/app.js"],
+    '<!doctype html><html><head><link rel="stylesheet" href="css/ausente.css"></head><body><script type="module" src="js/app.js"></script></body></html>',
+  );
+  try {
+    const report = analyzeShellBudget({ clientDir: dir });
+    assert.equal(report.budgets.maxRawBytes, null);
+    assert.equal(report.ok, false);
+    assert.deepEqual(report.criticalBoot.missingAssets, ["css/ausente.css"]);
+    assert.ok(report.breaches.some((b) => b.includes("Missing critical boot assets")));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -139,8 +158,9 @@ test("LAN-23 safe parsing ignores comments and external tags without eval", () =
 });
 
 test("LAN-23 CLI --json outputs valid JSON and exits 1 on budget breach", () => {
-  const stdout = execFileSync(process.execPath, [CLI_PATH, "--json"], { encoding: "utf8" });
-  const parsed = JSON.parse(stdout);
+  const okRun = rodaNode([CLI_PATH, "--json"]);
+  assert.equal(okRun.status, 0, okRun.stderr);
+  const parsed = jsonDoFilho(okRun, "shell-budget --json");
   assert.equal(parsed.ok, true);
   assert.ok(typeof parsed.assetCount === "number" && parsed.assetCount > 0);
   assert.ok(typeof parsed.totals?.rawBytes === "number");
@@ -149,13 +169,59 @@ test("LAN-23 CLI --json outputs valid JSON and exits 1 on budget breach", () => 
   assert.ok(typeof parsed.precacheTransfer?.slow3g?.totalMs === "number");
   assert.ok(Array.isArray(parsed.topAssets) && parsed.topAssets.length === 10);
 
-  const failRun = spawnSync(
-    process.execPath,
-    [CLI_PATH, "--json", "--max-boot-ms", "1"],
-    { encoding: "utf8" },
-  );
+  const failRun = rodaNode([CLI_PATH, "--json", "--max-boot-ms", "1"]);
   assert.equal(failRun.status, 1);
-  const failParsed = JSON.parse(failRun.stdout);
+  const failParsed = jsonDoFilho(failRun, "shell-budget --json --max-boot-ms 1");
   assert.equal(failParsed.ok, false);
   assert.ok(failParsed.breaches.length > 0);
+});
+
+function deterministicIncompressibleBytes(byteLength) {
+  const words = new Uint32Array(Math.ceil(byteLength / 4));
+  let state = 0x12345678;
+  for (let i = 0; i < words.length; i += 1) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    words[i] = state;
+  }
+  return Buffer.from(words.buffer, 0, byteLength);
+}
+
+test("PM-02 DEFAULT_BUDGETS deixa o precache sem teto de bytes (só boot crítico bloqueia)", () => {
+  assert.equal(DEFAULT_BUDGETS.maxRawBytes, null);
+  assert.equal(DEFAULT_BUDGETS.maxGzipBytes, null);
+  assert.equal(DEFAULT_BUDGETS.maxBootMs, 3_000);
+});
+
+test("PM-02 precache acima de 3 MiB bruto e 1 MiB gzip passa no gate padrão sem teto", () => {
+  const dir = createSyntheticClient(
+    {
+      "js/app.js": "console.log('ok');\n",
+      "assets/heavy.bin": deterministicIncompressibleBytes(3_000_000),
+    },
+    ["./index.html", "./js/app.js", "./assets/heavy.bin"],
+    '<!doctype html><html><head></head><body><script type="module" src="js/app.js"></script></body></html>',
+  );
+  try {
+    const report = analyzeShellBudget({ clientDir: dir });
+    assert.equal(report.ok, true, `Precache não pode reprovar por bytes: ${report.breaches.join("; ")}`);
+    assert.deepEqual(report.breaches, []);
+    assert.ok(report.totals.rawBytes >= 3_000_000);
+    assert.ok(report.totals.gzipBytes > 1_000_000);
+    const text = formatReport(report);
+    assert.match(text, /Raw: .+\(no cap\)/);
+    assert.match(text, /Gzip: .+\(no cap\)/);
+    assert.doesNotMatch(text, /\b(NaN|undefined)\b/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("PM-02 CI e package.json não impõem flags de teto de bytes ao precache", () => {
+  const ci = fs.readFileSync(path.join(ROOT, ".github", "workflows", "ci.yml"), "utf8");
+  const pkg = fs.readFileSync(path.join(ROOT, "package.json"), "utf8");
+  for (const [label, content] of [["ci.yml", ci], ["package.json", pkg]]) {
+    assert.match(content, /scripts\/shell-budget-check\.mjs/, `${label} deve manter o gate de boot crítico`);
+    assert.doesNotMatch(content, /--max-raw-bytes\b/, `${label} não pode impor teto bruto ao precache`);
+    assert.doesNotMatch(content, /--max-gzip-bytes\b/, `${label} não pode impor teto gzip ao precache`);
+  }
 });

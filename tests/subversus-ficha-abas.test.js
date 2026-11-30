@@ -112,7 +112,7 @@ test("abas: a aba escolhida sobrevive ao redesenho", () => {
 });
 
 test("abas: CSS com duas colunas no desktop e só o painel da aba marcada visível", () => {
-  assert.match(css, /@media \(min-width: 1024px\) \{\s*\.dungeon-sheet-layout \{[^}]*grid-template-columns/);
+  assert.match(css, /@media \(min-width: 64em\) \{\s*\.dungeon-sheet-layout \{[^}]*grid-template-columns/);
   assert.match(css, /\.dungeon-sheet-tab-panel \{ display: none; \}/);
   for (const t of SHEET_TABS) {
     assert.match(css, new RegExp(String.raw`#sheet-tab-${t.id}:checked ~ \.dungeon-sheet-tab-panels \.is-${t.id}`));

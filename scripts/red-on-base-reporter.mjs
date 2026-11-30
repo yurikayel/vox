@@ -6,6 +6,8 @@
  * `pass` = passou na base. Suítes e pais que só repetem a falha de um subteste ficam de fora.
  */
 
+import { inspect } from "node:util";
+
 /**
  * Classifica uma falha do `node:test` pela causa original.
  * @param {any} error erro de `details.error` do evento `test:fail`.
@@ -13,19 +15,46 @@
  */
 export function failureOutcome(error) {
   if (error?.failureType === "subtestsFailed") return null;
-  const cause = error?.cause ?? error;
-  const isAssert = cause?.code === "ERR_ASSERTION" || cause?.name === "AssertionError";
-  return isAssert ? "assert" : "other";
+  try {
+    const cause = error?.cause ?? error;
+    const isAssert = cause?.code === "ERR_ASSERTION" || cause?.name === "AssertionError";
+    return isAssert ? "assert" : "other";
+  } catch {
+    return "other";
+  }
 }
 
 /**
- * Devolve a primeira linha da mensagem do erro, limitada a 200 caracteres.
+ * Texto de uma causa de falha sem nunca lançar: a mensagem quando há uma, senão a descrição do valor (`inspect` não
+ * chama `toString`, então objeto sem protótipo, símbolo e objeto cujo `toString` lança viram texto). O que nem o acesso
+ * à mensagem nem o `inspect` conseguem ler vira um texto fixo.
+ * @param {unknown} cause Valor lançado pelo teste, ou o erro que o embrulha.
+ * @returns {string}
+ */
+function causeText(cause) {
+  if (cause == null) return "";
+  try {
+    const message = cause.message;
+    if (typeof message === "string" && message) return message;
+    return typeof cause === "string" ? cause : inspect(cause, { depth: 0, breakLength: Infinity });
+  } catch {
+    return "(mensagem ilegível)";
+  }
+}
+
+/**
+ * Devolve a primeira linha da mensagem do erro, limitada a 200 caracteres. Qualquer causa serve (objeto sem protótipo,
+ * símbolo, `Symbol.toPrimitive` ou getter que lança): o reporter não pode lançar, porque a falha dele derruba o fluxo e a
+ * tabela some com os testes que vinham depois.
  * @param {Error|unknown} error Erro do teste.
  * @returns {string}
  */
 function firstLine(error) {
-  const cause = error?.cause ?? error;
-  return String(cause?.message ?? cause ?? "").split("\n")[0].slice(0, 200);
+  try {
+    return causeText(error?.cause ?? error).split("\n")[0].slice(0, 200);
+  } catch {
+    return "(mensagem ilegível)";
+  }
 }
 
 /**

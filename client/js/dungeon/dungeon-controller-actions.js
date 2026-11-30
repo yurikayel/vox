@@ -20,11 +20,14 @@ import {
   recordSheetActionRoll,
   removeCustomSheetAction,
   saveDungeonPrefs,
+  PREF_ACTION_HANDLERS,
   updateNoteVisibility,
   updateSheetBasicInfo,
 } from "./dungeon-persistence.js";
-import { SHEET_ROLL_HANDLERS } from "./dungeon-sheet-rolls.js";
+import { SHEET_ROLL_HANDLERS, clickOpts } from "./dungeon-sheet-rolls.js";
 import { handleTrayAdd, submitAddToken } from "./token-tray-actions.js";
+import { submitAddItem } from "./item-form-actions.js";
+import { valOf } from "./dungeon-form-values.js";
 import { validateSheetEdit } from "./sheet-edit-validate.js";
 import { resolveSheetSystem } from "./screen-sheet-derived.js";
 import { markSheetDeathSave } from "./dungeon-persistence-sheet-system.js";
@@ -34,12 +37,12 @@ import {
   computeFitCamera,
   generateTableInvite,
   getActiveScene,
-  nudgeTokenInScene,
   removeTokenFromScene,
   toggleSceneGridType,
   toggleTokenLayerInScene,
   updateTokenPropsInScene,
 } from "./dungeon-scene-actions.js";
+import { nudgeTokenAnnounced } from "./token-nudge-live.js";
 import {
   applySheetResourceDelta,
   attestLoreNodeInState,
@@ -222,9 +225,11 @@ export const FOCUS_AFTER_ACTION = {
   "wizard-add-item": "[data-wizard-focus]",
   "wizard-cancel": "[data-wizard-focus]",
   "wizard-keep": "[data-wizard-focus]",
+  "remove-action": "[data-actions-focus]",
   "fairplay-approve": `#${FAIRPLAY_ACCESS_ID}`,
   "fairplay-refuse": `#${FAIRPLAY_ACCESS_ID}`,
   "fairplay-retry": `#${FAIRPLAY_ACCESS_ID}`,
+  "dismiss-first-table": '[data-dungeon="toggle-viewer-role"]',
 };
 
 /** Mapa de handlers de clique `data-dungeon="..."`. */
@@ -249,9 +254,9 @@ export const ACTION_HANDLERS = {
   "cancel-delete-campaign": (state) => { state.pendingDeleteId = ""; },
   "confirm-delete-campaign": (state, el, _c, opts) => deleteSavedCampaign(state, el.dataset.campaignId, opts.store),
   "roll-mode": (state, el) => { state.rollMode = el.dataset.mode || "normal"; },
-  "roll-quick": (state, el, _c, opts) => recordFormulaRoll(state, el.dataset.formula, { store: opts.store }),
+  "roll-quick": (state, el, _c, opts) => recordFormulaRoll(state, el.dataset.formula, clickOpts(el, opts)),
   ...SHEET_ROLL_HANDLERS,
-  "roll-action": (state, el, _c, opts) => recordSheetActionRoll(state, el.dataset.actionId, { store: opts.store }),
+  "roll-action": (state, el, _c, opts) => recordSheetActionRoll(state, el.dataset.actionId, clickOpts(el, opts)),
   "remove-action": (state, el, _c, opts) => removeCustomSheetAction(state, el.dataset.actionId, { store: opts.store }),
   "export-voxchar": (state, _el, _c, opts) => runVoxcharExport(state, opts),
   "share-voxchar-link": (state) => runVoxcharLinkPrepare(state),
@@ -270,7 +275,7 @@ export const ACTION_HANDLERS = {
   "toggle-viewer-role": (state) => toggleViewerRoleSafe(state),
   "select-token": (state, el) => { state.selectedTokenId = el.dataset.tokenId || ""; },
   "tray-add": (state, el, _c, opts) => handleTrayAdd(state, el, { store: opts.store }),
-  "nudge-token": (state, el, _c, opts) => nudgeTokenInScene(state, el.dataset.tokenId, Number(el.dataset.dx), Number(el.dataset.dy), { store: opts.store }),
+  "nudge-token": (state, el, _c, opts) => nudgeTokenAnnounced(state, el.dataset.tokenId, Number(el.dataset.dx), Number(el.dataset.dy), { store: opts.store }),
   "toggle-token-layer": (state, el, _c, opts) => toggleTokenLayerInScene(state, el.dataset.tokenId, { store: opts.store }),
   "remove-token": (state, el, _c, opts) => removeTokenFromScene(state, el.dataset.tokenId, { store: opts.store }),
   "generate-invite": (state, _el, _c, opts) => generateTableInvite(state, { store: opts.store, onSyncUpdate: opts.onSyncUpdate }),
@@ -305,15 +310,8 @@ export const ACTION_HANDLERS = {
   "level-up": (state, _el, _c, opts) => applySheetLevelUp(state, opts.store, state.levelUpPreset),
   "note-toggle-vis": (state, el, _c, opts) => updateNoteVisibility(state, el.dataset.noteId, el.dataset.nextVis || "shared", opts.store),
   "note-pin": (state, el, _c, opts) => pinNoteToScene(state, el.dataset.noteId, {}, opts.store),
-  "toggle-dice3d": (state) => {
-    state.dice3dEnabled = !state.dice3dEnabled;
-    saveDungeonPrefs({ dice3d: state.dice3dEnabled });
-  },
+  ...PREF_ACTION_HANDLERS,
 };
-
-function valOf(form, sel, fallback = "") {
-  return String(form?.querySelector?.(sel)?.value ?? fallback).trim();
-}
 
 function submitActionForm(state, form, ctx) {
   const cleanText = valOf(form, "#dungeon-action-input");
@@ -357,8 +355,8 @@ function submitEditSheet(state, form, ctx) {
   const { ok, issues } = validateSheetEdit(patch, { pack: sys?.pack, trainedSkills: sys?.choices.proficientSkills });
   state.sheetEditIssues = issues;
   state.sheetEditDraft = ok ? null : patch;
-  if (!ok) return ctx.settle(Promise.resolve());
-  return ctx.settle(updateSheetBasicInfo(state, patch, { store: ctx.viewOpts.store }));
+  if (!ok) return ctx.settle(Promise.resolve(), { focusSelector: "[data-edit-focus]" });
+  return ctx.settle(updateSheetBasicInfo(state, patch, { store: ctx.viewOpts.store }), { focusSelector: "[data-edit-save]" });
 }
 
 function submitEditToken(state, form, ctx) {
@@ -383,22 +381,6 @@ function submitAddDoor(state, form, ctx) {
     state: valOf(form, "[name=doorState]", "closed"),
   };
   return ctx.settle(addDoorToScene(state, doorSpec, { store: ctx.viewOpts.store }));
-}
-
-/** Campo opcional Armadura do formulário de item: tipo e CA digitados pelo jogador; vazio vira `null`. */
-function armorFromForm(form) {
-  const kind = valOf(form, "[name=itemArmorKind]");
-  const ac = Number(valOf(form, "[name=itemArmorAc]"));
-  return kind && Number.isFinite(ac) ? { kind, ac } : null;
-}
-
-function submitAddItem(state, form, ctx) {
-  const label = valOf(form, "[name=itemLabel]");
-  if (!label) return undefined;
-  const qty = Math.max(1, Math.trunc(Number(valOf(form, "[name=itemQty]", "1")) || 1));
-  const weightLb = Math.max(0, Number(valOf(form, "[name=itemWeight]", "0.5")) || 0);
-  const armor = armorFromForm(form);
-  return ctx.settle(mutateSheetInventory(state, "add", { label, qty, weightLb, ...(armor ? { armor } : {}) }, ctx.viewOpts.store));
 }
 
 const FORM_DISPATCHERS = {
