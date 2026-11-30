@@ -66,7 +66,7 @@ export function confirmWalletReplace() {
  * @returns {Promise<boolean>} `true` se a carteira foi gerada; `false` se a pessoa recusou trocar a que já existe.
  */
 export async function generateWalletAsking(onGenerating) {
-  if (!wallet.hasWallet()) onGenerating?.();
+  if (!wallet.hasStoredWallet()) onGenerating?.();
   try {
     await wallet.generateNewWallet({
       confirmReplace: async () => {

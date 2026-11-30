@@ -23,7 +23,7 @@ test("assistente de carteira: gerar com carteira existente pergunta antes; Cance
   await wallet.saveJwk(antiga);
   const form = makeEl();
   const cancelar = makeEl();
-  installDom({
+  const doc = installDom({
     ids: { "form-wallet-wizard": form, "wg-pix": makeEl({ value: "" }), "wg-mode": makeEl(), "btn-wallet-replace-cancel": cancelar },
     qs: { '#wg-mode input[type="radio"]:checked': makeEl({ value: "gerar" }) },
     all: { "[data-wg-hint]": [] },
@@ -31,6 +31,9 @@ test("assistente de carteira: gerar com carteira existente pergunta antes; Cance
   await guided.showWalletWizard();
   const envio = form.fire("submit");
   await waitUntil(() => cancelar.listeners.click?.length > 0);
+  const dialogo = doc.created.find((e) => e.id === "wallet-replace-modal-container")?.innerHTML || "";
+  assert.match(dialogo, /id="wallet-replace-overlay"/, "o diálogo de troca está aberto no assistente");
+  assert.match(dialogo, /role="alertdialog"/, "e é um alertdialog");
   assert.equal(wallet.getStoredJwk()?.n, antiga.n, "a chave não é trocada antes da resposta");
   await cancelar.fire("click");
   await envio;

@@ -191,6 +191,9 @@ test("h) gerar com carteira já no aparelho: o botão pergunta antes e, em Cance
     const antes = main.innerHTML;
     const clique = gen.fire("click");
     await waitUntil(() => cancelar.listeners.click?.length > 0);
+    const dialogo = globalThis.document.getElementById("wallet-replace-modal-container")?.innerHTML || "";
+    assert.match(dialogo, /id="wallet-replace-overlay"/, "o diálogo de troca está aberto");
+    assert.match(dialogo, /role="alertdialog"/, "e é um alertdialog");
     assert.equal(gen.disabled, false, "o botão não vira 'gerando' antes do sim");
     await cancelar.fire("click");
     await clique;

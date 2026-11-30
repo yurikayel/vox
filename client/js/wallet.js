@@ -209,6 +209,15 @@ export async function getBalance(address) {
   }
 }
 
+/**
+ * Diz se há uma carteira guardada no aparelho, aberta ou não. A cifrada por senha e travada não conta para
+ * {@link hasWallet} (a chave não está acessível), mas está lá: gerar outra por cima a destruiria.
+ * @returns {boolean} `true` se uma carteira seria perdida ao gerar outra.
+ */
+export function hasStoredWallet() {
+  return hasWallet() || isWalletEncrypted();
+}
+
 /** Código do erro de {@link generateNewWallet} quando já há uma carteira e a troca não foi confirmada. */
 export const WALLET_REPLACE_REFUSED = "wallet-replace-refused";
 
@@ -222,7 +231,7 @@ export const WALLET_REPLACE_REFUSED = "wallet-replace-refused";
  * @returns {Promise<{jwk: object, address: string}>} A chave nova e o endereço dela.
  */
 export async function generateNewWallet({ confirmReplace } = {}) {
-  if (hasWallet() && !(await confirmReplace?.())) {
+  if (hasStoredWallet() && !(await confirmReplace?.())) {
     throw Object.assign(new Error("Já existe uma carteira neste aparelho: gerar outra exige confirmação."), { code: WALLET_REPLACE_REFUSED });
   }
   const pair = await crypto.subtle.generateKey(
