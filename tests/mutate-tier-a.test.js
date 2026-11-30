@@ -11,8 +11,9 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { rodaNode, rodaGit, jsonDoFilho } from "./helpers/processo-filho.mjs";
 import {
   aggregateReports,
   applyMutant,
@@ -43,9 +44,7 @@ function writeFile(baseDir, relPath, content) {
 }
 
 function gitIn(cwd, ...args) {
-  return execFileSync("git", ["-c", "core.autocrlf=false", "-c", "user.name=t", "-c", "user.email=t@t", ...args], {
-    cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"],
-  });
+  return rodaGit(cwd, ["-c", "core.autocrlf=false", ...args]);
 }
 
 test("PM-112 AST: descobre operadores binários, lógicos, if e booleanos sem tocar comentários/strings", () => {
@@ -84,7 +83,8 @@ test("PM-112 AST: aplica mutante com exatidão, respeita filtro de linhas/max e 
 
 test("PM-112 CLI/diff: parseArgs, Tier A, parseChangedLines e resolveTestsForFile", () => {
   const opts = parseArgs(["--file", "a.js", "--test", "t1.js", "--test", "t2.js", "--max", "5", "--json"]);
-  assert.deepEqual(opts, { file: "a.js", tests: ["t1.js", "t2.js"], base: null, max: 5, timeoutMs: 10_000, minScore: null, json: true, help: false });
+  assert.deepEqual(opts, { file: "a.js", tests: ["t1.js", "t2.js"], base: null, max: 5, timeoutMs: null, minScore: null, json: true, help: false });
+  assert.equal(parseArgs(["--timeout", "1500"]).timeoutMs, 1500);
   assert.equal(parseArgs(["--base", "origin/develop", "--min-score", "70"]).minScore, 70);
   for (const bad of [["--min-score"], ["--min-score", ""], ["--min-score", "abc"], ["--min-score", "-1"], ["--min-score", "101"]]) {
     assert.throws(() => parseArgs(bad), /Valor inválido para --min-score/);
@@ -234,9 +234,9 @@ test("PM-112 CLI --json e --base: executa apenas linhas alteradas em módulo Tie
       "export function changed(n) { return n >= 10 && n < 100; }",
       "",
     ].join("\n"));
-    const run = spawnSync(process.execPath, [SCRIPT, "--base", baseSha, "--json"], { cwd: dir, encoding: "utf8" });
+    const run = rodaNode([SCRIPT, "--base", baseSha, "--json"], { cwd: dir, encoding: "utf8" });
     assert.equal(run.status, 0, run.stdout + run.stderr);
-    const parsed = JSON.parse(run.stdout);
+    const parsed = jsonDoFilho(run, "mutate-tier-a --json");
     assert.equal(parsed.mode, "diff");
     assert.equal(parsed.total, 3, "muta apenas a linha 2 alterada (>=, &&, <), ignorando linha 1");
     assert.ok(parsed.killed >= 2);
@@ -257,9 +257,9 @@ test("PM-112 CLI --base na árvore vazia (rodada semanal): diff de mais de 1 MiB
     gitIn(dir, "commit", "-q", "-m", "arquivo grande");
     const sized = spawnSync("git", ["diff", "--unified=0", emptyTree, "--", "client/js/"], { cwd: dir, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
     assert.ok(sized.stdout.length > 1024 * 1024, "o diff passa de 1 MiB");
-    const run = spawnSync(process.execPath, [SCRIPT, "--base", emptyTree, "--json"], { cwd: dir, encoding: "utf8" });
+    const run = rodaNode([SCRIPT, "--base", emptyTree, "--json"], { cwd: dir, encoding: "utf8" });
     assert.equal(run.status, 0, run.stdout + run.stderr);
-    const parsed = JSON.parse(run.stdout);
+    const parsed = jsonDoFilho(run, "mutate-tier-a --json");
     assert.equal(parsed.mode, "diff");
     assert.ok(parsed.total >= 2, "os mutantes do módulo Tier A entram, mesmo sem ele ter mudado no último commit");
   } finally {
@@ -272,11 +272,11 @@ test("PM-112 CLI --min-score: no-op sem diff Tier A encerra com 0 e grava summar
   try {
     writeFile(dir, "client/js/render/feed.js", "export const feed = (x) => x === 1 && x > 0;\n");
     const summaryPath = path.join(dir, "step-summary.md");
-    const run = spawnSync(process.execPath, [SCRIPT, "--base", baseSha, "--min-score", "70", "--json"], {
+    const run = rodaNode([SCRIPT, "--base", baseSha, "--min-score", "70", "--json"], {
       cwd: dir, encoding: "utf8", env: { ...process.env, GITHUB_STEP_SUMMARY: summaryPath },
     });
     assert.equal(run.status, 0, run.stdout + run.stderr);
-    const parsed = JSON.parse(run.stdout);
+    const parsed = jsonDoFilho(run, "mutate-tier-a --json");
     assert.equal(parsed.total, 0);
     assert.equal(parsed.score, null);
     assert.equal(parsed.gate.status, "noop");
@@ -294,23 +294,59 @@ test("PM-112 CLI --min-score: aprova acima do piso (0) e reprova abaixo do piso 
       "export function changed(n) { return n >= 10 && n < 100; }",
       "",
     ].join("\n"));
-    const passRun = spawnSync(process.execPath, [SCRIPT, "--base", baseSha, "--min-score", "60", "--json"], {
+    const passRun = rodaNode([SCRIPT, "--base", baseSha, "--min-score", "60", "--json"], {
       cwd: dir, encoding: "utf8",
     });
     assert.equal(passRun.status, 0, passRun.stdout + passRun.stderr);
-    assert.equal(JSON.parse(passRun.stdout).gate.status, "pass");
+    assert.equal(jsonDoFilho(passRun, "mutate-tier-a --json").gate.status, "pass");
 
     const summaryPath = path.join(dir, "step-summary-fail.md");
-    const failRun = spawnSync(process.execPath, [SCRIPT, "--base", baseSha, "--min-score", "70", "--json"], {
+    const failRun = rodaNode([SCRIPT, "--base", baseSha, "--min-score", "70", "--json"], {
       cwd: dir, encoding: "utf8", env: { ...process.env, GITHUB_STEP_SUMMARY: summaryPath },
     });
     assert.equal(failRun.status, 1, "score 66.7% < piso 70% deve falhar com código != 0");
-    assert.equal(JSON.parse(failRun.stdout).gate.status, "fail");
+    assert.equal(jsonDoFilho(failRun, "mutate-tier-a --json").gate.status, "fail");
     assert.match(failRun.stderr, /PM-112 gate reprovado:/);
     const summaryMd = fs.readFileSync(summaryPath, "utf8");
     assert.match(summaryMd, /gate: \*\*FAIL\*\*/);
     assert.match(summaryMd, /client\/js\/sig-format\.js:2/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("PM-112 resiliência: erro num arquivo Tier A fica isolado e não aborta os demais", () => {
+  const { dir, baseSha } = createGitDiffFixture();
+  try {
+    writeFile(dir, ".github/CODEOWNERS", "/client/js/crypto-dm.js @owner\n/client/js/sig-format.js @owner\n");
+    writeFile(dir, "client/js/crypto-dm.js", "export const dm = (x) => x === 1;\n");
+    writeFile(dir, "tests/crypto-dm.test.js", 'import test from "node:test"; import assert from "node:assert/strict"; test("quebra", () => { assert.equal(1, 2); });\n');
+    writeFile(dir, "client/js/sig-format.js", "export function keep(a) { return a === 1; }\nexport function changed(n) { return n >= 10 && n < 100; }\n");
+    gitIn(dir, "add", "client/js/crypto-dm.js");
+    const run = spawnSync(process.execPath, [SCRIPT, "--base", baseSha, "--json"], { cwd: dir, encoding: "utf8" });
+    assert.equal(run.status, 0, `modo informativo não pode abortar: ${run.stderr}`);
+    const parsed = JSON.parse(run.stdout);
+    assert.equal(parsed.errors.length, 1);
+    assert.equal(parsed.errors[0].file, "client/js/crypto-dm.js");
+    assert.ok(parsed.total >= 3 && parsed.killed >= 2, "sig-format.js ainda foi mutado após falha de crypto-dm.js");
+    const gated = spawnSync(process.execPath, [SCRIPT, "--base", baseSha, "--min-score", "60", "--json"], { cwd: dir, encoding: "utf8" });
+    assert.equal(gated.status, 1, "com --min-score, erro de arquivo reprova o gate");
+    assert.equal(JSON.parse(gated.stdout).gate.status, "fail");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("PM-112 resiliência: timeout adaptativo >= 30s por padrão e respeita --timeout explícito", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vox-pm112-timeout-"));
+  try {
+    writeFile(tmpDir, "mod.mjs", "export const ok = (x) => x === 1;\n");
+    writeFile(tmpDir, "mod.test.mjs", 'import test from "node:test"; import assert from "node:assert/strict"; import { ok } from "./mod.mjs"; test("ok", () => { assert.equal(ok(1), true); assert.equal(ok(2), false); });\n');
+    const adaptive = runFileMutation({ file: "mod.mjs", tests: ["mod.test.mjs"], cwd: tmpDir });
+    assert.ok(adaptive.timeoutMs >= 30_000, `esperado timeout adaptativo >= 30000 ms, obtido ${adaptive.timeoutMs}`);
+    const explicit = runFileMutation({ file: "mod.mjs", tests: ["mod.test.mjs"], cwd: tmpDir, timeoutMs: 15_000 });
+    assert.equal(explicit.timeoutMs, 15_000);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

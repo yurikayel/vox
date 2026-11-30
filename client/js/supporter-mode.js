@@ -1,12 +1,12 @@
 /**
- * @file Compromisso de armazenamento do nó: nó leve (padrão), Apoiador (nó pesado, opt-in) e Guardião.
+ * @file Compromisso de armazenamento do nó: nó leve (padrão), Apoiador (nó pesado, opt-in). O Guardião tem teto próprio, em `guardian/seeder-guardian.js`.
  *
  * O disco é fixo por modo e a banda diária repassada é proporcional ao disco ({@link BANDWIDTH_PER_DISK}).
  * A pessoa pode repassar menos que o proporcional, nunca mais.
  *
  * @module supporter-mode
  * @see docs/specs/replicacao-por-grau-v0.md
- * @see client/js/labs/parado/seeder-guardian.js
+ * @see client/js/guardian/seeder-guardian.js
  */
 
 /** Compromisso de banda proporcional ao disco: cada MB guardado rende até 2 MB/dia repassados. */
@@ -17,9 +17,6 @@ export const LIGHT_LIMITS = Object.freeze({ maxMb: 100, dailyCapMb: 100 * BANDWI
 
 /** Nó pesado (Apoiador): disco de 512 a 1024 MB, só no Wi-Fi para não pesar no plano de dados. */
 export const SUPPORTER_LIMITS = Object.freeze({ minMb: 512, maxMb: 1024, dailyCapMb: 1024 * BANDWIDTH_PER_DISK });
-
-/** Modo Guardião: cota fixa de 2 GB, só no Wi-Fi e carregando. */
-export const GUARDIAN_LIMITS = Object.freeze({ quotaMb: 2048, dailyCapMb: 2048 * BANDWIDTH_PER_DISK });
 
 /**
  * Teto diário de banda para um disco: proporcional ({@link BANDWIDTH_PER_DISK}×).
