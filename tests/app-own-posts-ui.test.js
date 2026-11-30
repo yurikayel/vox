@@ -33,10 +33,11 @@ async function freshAccountWithPost() {
   return signed;
 }
 
-test("renderOwnPostsSection: traz botão de baixar e campo de arquivo JSON oculto", () => {
+test("renderOwnPostsSection: traz botão de baixar e campo de arquivo JSON focável pelo teclado", () => {
   const html = ui.renderOwnPostsSection();
   assert.match(html, /id="btn-own-posts-export"/);
-  assert.match(html, /id="own-posts-import"[^>]*accept="\.json,application\/json"[^>]*hidden/);
+  assert.match(html, /id="own-posts-import"[^>]*class="sr-only"[^>]*accept="\.json,application\/json"/);
+  assert.doesNotMatch(html, /id="own-posts-import"[^>]*hidden/);
 });
 
 test("bindOwnPostsSection: sem os elementos no DOM não quebra", () => {
@@ -100,7 +101,7 @@ test("importar: arquivo da própria conta restaura o post apagado e chama onDone
   ui.bindOwnPostsSection(() => { done += 1; });
   input.files = [fileOf(file.text)];
   input.listeners.change();
-  assert.ok(await waitUntil(() => done === 1), "a importação terminou e chamou onDone");
+  await waitUntil(() => done === 1);
   assert.equal(done, 1);
   assert.equal((await cacheNode.getAllLocalPosts()).some((p) => p.id === signed.id), true);
 });
