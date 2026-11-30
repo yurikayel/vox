@@ -34,6 +34,7 @@ export * from "./key-at-rest.js";
 /** Sincronização de conta e rota entre abas do mesmo origin (S30-S5). */
 export {
   startTabSync,
+  announceDeviceWipe,
   reloadIdentityFromStorage,
   readStoredRouteId,
   TAB_SYNC_CHANNEL,

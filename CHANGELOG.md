@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Apagar chaves deste navegador com outra aba do Vox aberta: a outra aba recriava a conta apagada em cerca de 1,5 s (e reabria o cache e o cofre de chaves), e o apagamento não valia. Agora o apagamento avisa as outras abas antes de apagar, e cada uma sai do app para uma página de "dados apagados", sem regravar nada e sem segurar os bancos (o apagamento deixa de ficar preso por outra aba). Sem o canal entre abas, o sumiço da chave da conta faz o mesmo aviso. Novo: `client/dados-apagados.html`.
 - Perfil e consulta Pix: sair da tela enquanto ela espera a rede não faz mais o perfil (ou o resultado do Pix) ser desenhado por cima da tela nova. E clicar em duas abas do perfil em sequência não deixa mais a aba antiga, se terminar por último, aparecer no lugar da nova: só o último pedido desenha.
 - Compositor: "Postar & Ecoar" com a publicação demorando e a pessoa já em outra tela não abre mais a folha de ecoar por cima dela (a folha prende o foco). O post sai, e um aviso diz "Publicado. Para ecoar depois, toque em Compartilhar no post." (e o Desfazer continua nele); com a tela do compositor ainda aberta, a folha abre como antes.
 - Acessibilidade: o Esc fecha as folhas de marcar pessoa na foto e de nota do perfil e devolve o foco a quem as abriu; no aviso de permanência, o Esc vale "só na malha desta vez" e nunca lembra a escolha.
