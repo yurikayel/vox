@@ -302,14 +302,18 @@ export async function executeInlinePublish(form, onPublished, state, shouldEcho 
 
   form.reset();
   clearMedia(state);
-  if (composerIsLive(state)) {
+  // A publicação demora (assina, grava, sobe): a pessoa pode ter saído da tela do compositor nesse meio tempo. Só uma
+  // montagem ainda no documento mexe na tela (sync, recolher, foco) e chama o `onPublished` (que redesenha a Ágora ou
+  // navega); numa montagem que saiu o post já foi publicado e o toast avisa, e a tela de agora fica como está.
+  const live = composerIsLive(state);
+  if (live) {
     syncInlineComposerUi(draft);
     collapseInlineComposer();
   }
   showPublishToast(permaResult);
-  focusAfterComposePublish();
-  if (typeof onPublished === "function") await onPublished(signed);
-  else location.reload();
+  if (live) focusAfterComposePublish();
+  if (live && typeof onPublished === "function") await onPublished(signed);
+  else if (live) location.reload();
 
   const { undo } = scheduleInlineBroadcast({ signed, blob, bodyRaw });
   attachUndoButtonToToast(undo);
