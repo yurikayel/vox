@@ -10,7 +10,9 @@ import {
   dispatchDungeonFormSubmit,
   SUBMIT_FORMS,
 } from "./dungeon-controller-actions.js";
+import { clearItemFormError } from "./item-form-actions.js";
 import {
+  NEIGHBOR_FOCUS_RULES,
   captureUiViewState,
   restoreUiViewState,
   showDice3dAfterRedraw,
@@ -44,6 +46,7 @@ import { renderSheetScreen } from "./screen-sheet.js";
 import { renderTableScreen } from "./screen-table.js";
 import { refreshFairplaySeals } from "./vtt-fairplay-selo.js";
 import { getDefaultVttStore } from "./vtt-store.js";
+import { announceNotice } from "./notice-live.js";
 import { clearActionFormIssue, revealActionFormIssue } from "./action-form-issue.js";
 
 const SCREEN_RENDERERS = {
@@ -144,6 +147,7 @@ function redrawContainer(container, opts, focusOverride = "", preserveDraft = fa
   bindActiveCanvas(container, opts);
   rebindDioramaOverlay(container, state);
   restoreUiViewState(container, snap, focusOverride || takeHudPanelFocus(state), preserveDraft);
+  announceNotice(state);
   revealActionFormIssue(container, state);
   refreshSealsAfterDraw(container, opts);
 }
@@ -297,9 +301,9 @@ function handleDungeonClick(container, viewOpts, ev) {
   if (!handler) return undefined;
   const state = viewOpts.state || getDungeonSession();
   const optsWithSync = { ...viewOpts, onSyncUpdate: () => redrawContainer(container, viewOpts) };
+  const focusSelector = NEIGHBOR_FOCUS_RULES[action]?.(target, container) ?? FOCUS_AFTER_ACTION[action];
   const result = handler(state, target, container, optsWithSync);
   // Síncrona: redesenha na hora (e leva o foco ao alvo da ação, se houver). Promessa: o desenho do próximo quadro (cancelado se ela assentar antes) e o de `settleAndRedraw`.
-  const focusSelector = FOCUS_AFTER_ACTION[action];
   let cancelFrame;
   if (typeof result?.then === "function") cancelFrame = scheduleFrameRedraw(container, viewOpts);
   else redrawContainer(container, viewOpts, focusSelector);
@@ -415,6 +419,7 @@ export function wireDungeonView(container, opts = {}) {
   container.addEventListener("input", (ev) => {
     const target = ev.target;
     const state = viewOpts.state || getDungeonSession();
+    if (target?.name === "itemLabel") clearItemFormError(state, target);
     if (target?.id?.startsWith("dungeon-action-")) clearActionFormIssue(state, target);
     if (target?.dataset?.dungeon !== "slider-fav") return;
     updateFavoriteSlider(state, target.value);
