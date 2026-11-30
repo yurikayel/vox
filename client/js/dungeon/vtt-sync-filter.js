@@ -4,6 +4,7 @@
  * @module dungeon/vtt-sync-filter
  */
 import { isDoorRevealedByFog, isTokenRevealedByFog } from "./vtt-tactics-geometry.js";
+import { ownedSheetIds } from "./vtt-sheet-projection.js";
 
 function findSceneToken(campaign, op) {
   const scene = campaign?.scenesById?.[op.payload?.sceneId || campaign.activeSceneId];
@@ -48,32 +49,21 @@ function filterRollOp(_campaign, op, viewerRouteId) {
 }
 
 /**
- * Tipos de op que seguem como estão para o jogador. A maioria não leva segredo do Mestre (só ids, contadores e estado já
- * público) ou tem trilha própria (Fairplay). **Lacuna conhecida (F109):** as ops de ficha (`SHEET_DELTA`,
- * `SHEET_ACTION_*`, `INVENTORY_MUTATE`, `CURRENCY_DELTA`, `LEVEL_UP_APPLY`) e `TOKEN_CONDITION_*` seguem aqui sem filtro
- * por dono: levam dado de ficha alheia (ação e item de uma ficha de NPC do Mestre) e a condição de token da camada do
- * Mestre; elas saem desta lista quando ganharem filtro. Tipo fora desta lista e sem filtro em `OP_FILTERS` pede um novo
- * snapshot, em vez de ir cru.
+ * Tipos de op que seguem como estão para o jogador: o payload não leva segredo do Mestre (só ids, contadores e estado já
+ * público) ou a op tem trilha própria (Fairplay). As ops de ficha e de condição de token NÃO estão aqui: têm filtro por dono
+ * (`OP_FILTERS`). Tipo fora desta lista e sem filtro em `OP_FILTERS` pede um novo snapshot, em vez de ir cru.
  */
 export const PLAYER_PASS_OPS = new Set([
   "INITIATIVE_REMOVE_ENTRY",
   "INITIATIVE_RESET",
-  "TOKEN_CONDITION_SET",
-  "TOKEN_CONDITION_REMOVE",
   "DRAWING_CLEAR",
   "AOE_REMOVE",
   "AOE_CLEAR",
   "DOOR_REMOVE",
   "FLOOR_ADD",
   "FLOOR_SELECT",
-  "SHEET_DELTA",
-  "SHEET_ACTION_UPSERT",
-  "SHEET_ACTION_REMOVE",
   "CALENDAR_SET",
   "CALENDAR_ADVANCE",
-  "INVENTORY_MUTATE",
-  "CURRENCY_DELTA",
-  "LEVEL_UP_APPLY",
   "CHECK_REQUEST",
   "CHECK_REVEAL",
   "FAIRPLAY_ADMIT",
@@ -103,6 +93,35 @@ function filterNoteUpsert(_campaign, op, viewerRouteId) {
   return { ...op, payload: { ...op.payload, note: { ...note, gmSecretMarkdown: "", ...(foreignPrivate ? { canvasJson: null } : {}) } } };
 }
 
+/** Piscinas da ficha que o jogador enxerga por fora dela: o PV vai ao token (`withForeignSheetHp`). */
+const PUBLIC_SHEET_POOLS = new Set(["hp_current", "hp_max"]);
+
+/** A ficha alvo da op é do jogador (token ligado a ela e a ele), a mesma regra da projeção do snapshot. */
+function isViewerSheet(campaign, op, viewerRouteId) {
+  const sheetId = String(op.payload?.sheetId || campaign?.activeSheetId || "");
+  return Boolean(sheetId) && ownedSheetIds(campaign?.scenesById, viewerRouteId).has(sheetId);
+}
+
+/**
+ * Op de ficha: só o dono da ficha recebe a op inteira. Os outros jogadores veem da ficha alheia só o nome, a CA e o PV pelo
+ * token (`projectStateForPlayer`), então a op não vai (`null`) ou pede o snapshot quando muda o que eles veem.
+ * @param {(op: object) => boolean} changesPublicView Diz se a op mexe no que o jogador de fora enxerga.
+ * @returns {(campaign: object, op: object, viewerRouteId: string) => object|null} Filtro da op.
+ */
+const sheetOwnerFilter = (changesPublicView) => (campaign, op, viewerRouteId) => {
+  if (isViewerSheet(campaign, op, viewerRouteId)) return op;
+  return changesPublicView(op) ? { refreshSnapshot: true } : null;
+};
+
+/** `SHEET_UPSERT`: o dono recebe a ficha sem a nota do Mestre; os outros pedem o snapshot (que traz só nome e CA). */
+function filterSheetUpsert(campaign, op, viewerRouteId) {
+  const sheet = op.payload?.sheet;
+  const own = ownedSheetIds(campaign?.scenesById, viewerRouteId).has(String(sheet?.character_id || ""));
+  if (!own) return { refreshSnapshot: true };
+  if (!sheet?.sheet_meta) return op;
+  return { ...op, payload: { ...op.payload, sheet: { ...sheet, sheet_meta: { ...sheet.sheet_meta, notes_gm: "" } } } };
+}
+
 const OP_FILTERS = {
   TOKEN_LAYER_SET: () => ({ refreshSnapshot: true }),
   TOKEN_UPSERT: filterTokenUpsert,
@@ -117,7 +136,15 @@ const OP_FILTERS = {
   INITIATIVE_SET_ENTRY: () => ({ refreshSnapshot: true }),
   INITIATIVE_NEXT: () => ({ refreshSnapshot: true }),
   NOTE_UPSERT: filterNoteUpsert,
-  SHEET_UPSERT: (_c, op) => (op.payload?.sheet?.sheet_meta ? { ...op, payload: { ...op.payload, sheet: { ...op.payload.sheet, sheet_meta: { ...op.payload.sheet.sheet_meta, notes_gm: "" } } } } : op),
+  SHEET_UPSERT: filterSheetUpsert,
+  SHEET_DELTA: sheetOwnerFilter((op) => PUBLIC_SHEET_POOLS.has(op.payload?.target_pool)),
+  SHEET_ACTION_UPSERT: sheetOwnerFilter(() => false),
+  SHEET_ACTION_REMOVE: sheetOwnerFilter(() => false),
+  INVENTORY_MUTATE: sheetOwnerFilter(() => false),
+  CURRENCY_DELTA: sheetOwnerFilter(() => false),
+  LEVEL_UP_APPLY: sheetOwnerFilter(() => true),
+  TOKEN_CONDITION_SET: filterTokenMove,
+  TOKEN_CONDITION_REMOVE: filterTokenMove,
   ROLL_RECORDED: filterRollOp,
   CHRONICLE_APPEND: filterRollOp,
 };

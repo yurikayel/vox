@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Mesa (privacidade): as operações de ficha (PV, ações, inventário, moedas, subir de nível) passam a ir só ao dono da ficha; os outros jogadores veem da ficha alheia só o nome, a CA e o PV pelo token, como no resumo da campanha. Antes, a ação e o item secretos de uma ficha de NPC do Mestre chegavam a todos os jogadores. A condição de um token da camada do Mestre ("Envenenado") também deixa de ir aos jogadores.
 - Mesa (privacidade): a nota só do Mestre deixa de ir inteira aos jogadores quando é editada ao vivo (título, texto público, desenho e etiquetas chegavam, e ficavam guardados no aparelho deles); a nota privada de outro jogador vai sem o desenho; e o que a Mesa manda ao jogador passa a ser uma lista de tipos permitidos: um tipo de operação sem filtro nem permissão (hoje ou no futuro) faz o jogador pedir um novo resumo da campanha, que já é filtrado, em vez de receber o conteúdo cru.
 - Acessibilidade: a senha do backup no e-mail (Rede) e o campo de convite ou contato (Mensagens) ganham rótulo visível, em vez de só o texto de exemplo que some ao escrever.
 - Tópico e busca de handle: sair da tela enquanto ela espera a rede não faz mais o desenho atrasado cobrir a tela nova. Antes, um tópico lento limpava e pintava por cima de onde você estava, e a busca de `@handle`, ao terminar, mandava você de volta para o perfil do dono mesmo depois de você ter ido para outra rota. Agora as duas conferem se a rota continua a mesma depois de cada espera.
