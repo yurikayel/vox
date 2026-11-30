@@ -29,35 +29,35 @@ function mountComposer() {
     el[id] = new FakeEl(id);
     dom.add(el[id]);
   }
-  st.clearMedia();
-  return { dom, el };
+  const draft = st.createComposerDraft();
+  st.bindComposerDraft(el["feed-inline-composer"], draft);
+  return { dom, el, draft };
 }
 
 test("inline-publish — mídia ativa entra no payload conforme o tipo, sem tags quando não há", () => {
   const dom = installFakeDocument();
-  st.clearMedia();
+  const draft = st.createComposerDraft();
   const empty = {};
-  pub.attachComposerMediaToPayload(empty);
+  pub.attachComposerMediaToPayload(empty, draft);
   assert.deepEqual(empty, {}, "sem mídia, payload intacto");
-  st.setComposerMedia({ type: "image", dataUrl: IMG, byteLength: 7 });
+  draft.media = { type: "image", dataUrl: IMG, byteLength: 7 };
   const img = { title: "Praça" };
-  pub.attachComposerMediaToPayload(img);
+  pub.attachComposerMediaToPayload(img, draft);
   assert.deepEqual(img, { title: "Praça", image: IMG, imageAlt: "Praça", aspectRatio: "original" });
-  st.setComposerImageDataUrl("data:image/webp;base64,Wg==");
-  st.setComposerAspectRatio("1:1");
-  st.setComposerPhotoTags([{ id: "p1" }]);
+  draft.imageDataUrl = "data:image/webp;base64,Wg==";
+  draft.aspectRatio = "1:1";
+  draft.photoTags = [{ id: "p1" }];
   const tagged = {};
-  pub.attachComposerMediaToPayload(tagged);
+  pub.attachComposerMediaToPayload(tagged, draft);
   assert.deepEqual(tagged, { image: "data:image/webp;base64,Wg==", imageAlt: "Foto", aspectRatio: "1:1", photoTags: [{ id: "p1" }] });
-  st.setComposerMedia({ type: "audio", dataUrl: "data:audio/x", byteLength: 1 });
+  draft.media = { type: "audio", dataUrl: "data:audio/x", byteLength: 1 };
   const audio = {};
-  pub.attachComposerMediaToPayload(audio);
+  pub.attachComposerMediaToPayload(audio, draft);
   assert.deepEqual(audio, { audio: "data:audio/x" });
-  st.setComposerMedia({ type: "video", dataUrl: "data:video/x", byteLength: 1 });
+  draft.media = { type: "video", dataUrl: "data:video/x", byteLength: 1 };
   const video = {};
-  pub.attachComposerMediaToPayload(video);
+  pub.attachComposerMediaToPayload(video, draft);
   assert.deepEqual(video, { video: "data:video/x" });
-  st.clearMedia();
   dom.restore();
 });
 
@@ -113,9 +113,10 @@ test("inline-publish — updateSubmitButtonsState desabilita e troca o rótulo d
 test("inline-publish — broadcastAndPersistInlineTopic assina, guarda o post com a mídia local e as tags", async () => {
   await cacheNode.clearLocalPosts();
   await localAccount.ensureLocalAccount();
-  st.setComposerMedia({ type: "image", dataUrl: IMG, byteLength: 9 });
-  st.setComposerPhotoTags([{ targetId: "u1", x: 10, y: 20, label: "Ana" }]);
-  const payload = pub.buildInlineTopicPayload({ title: "Foto", body: "Corpo", commSlug: "geral" });
+  const draft = st.createComposerDraft();
+  draft.media = { type: "image", dataUrl: IMG, byteLength: 9 };
+  draft.photoTags = [{ targetId: "u1", x: 10, y: 20, label: "Ana" }];
+  const payload = pub.buildInlineTopicPayload({ title: "Foto", body: "Corpo", commSlug: "geral", draft });
   const dom = installFakeDocument();
   const { signed, permaResult } = await pub.broadcastAndPersistInlineTopic(payload, "Foto", "Corpo", "geral");
   assert.deepEqual(permaResult, { success: false, skipped: "arweave-disabled" }, "upload Arweave desligado por padrão");
@@ -127,7 +128,6 @@ test("inline-publish — broadcastAndPersistInlineTopic assina, guarda o post co
   const saved = await cacheNode.getLocalPost(payload.id);
   assert.equal(saved.mediaHash, signed.mediaHash);
   assert.equal(saved.image, IMG, "cache local recompõe a mídia");
-  st.clearMedia();
   dom.restore();
   localAccount.wipeLocalAccount();
 });
@@ -159,13 +159,13 @@ test("inline-publish — executeInlinePublish ignora envio vazio e publica texto
 
 test("inline-publish — mídia sozinha basta para publicar", async () => {
   await cacheNode.clearLocalPosts();
-  const { dom } = mountComposer();
-  st.setComposerMedia({ type: "audio", dataUrl: "data:audio/webm;base64,QUJD", byteLength: 3 });
+  const { dom, draft } = mountComposer();
+  draft.media = { type: "audio", dataUrl: "data:audio/webm;base64,QUJD", byteLength: 3 };
   const out = [];
-  await pub.executeInlinePublish(new FakeEl(), (s) => out.push(s), { cleanupRecordingState() {} });
+  await pub.executeInlinePublish(new FakeEl(), (s) => out.push(s), { draft, cleanupRecordingState() {} });
   assert.equal(out.length, 1);
   assert.equal(out[0].audio, "data:audio/webm;base64,QUJD");
-  assert.equal(st.inlineComposerMedia.type, "", "mídia limpa após publicar");
+  assert.equal(draft.media.type, "", "mídia limpa após publicar");
   dom.restore();
 });
 

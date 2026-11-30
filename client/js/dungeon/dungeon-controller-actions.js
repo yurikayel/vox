@@ -20,10 +20,11 @@ import {
   recordSheetActionRoll,
   removeCustomSheetAction,
   saveDungeonPrefs,
+  PREF_ACTION_HANDLERS,
   updateNoteVisibility,
   updateSheetBasicInfo,
 } from "./dungeon-persistence.js";
-import { SHEET_ROLL_HANDLERS } from "./dungeon-sheet-rolls.js";
+import { SHEET_ROLL_HANDLERS, clickOpts } from "./dungeon-sheet-rolls.js";
 import { handleTrayAdd, submitAddToken } from "./token-tray-actions.js";
 import { validateSheetEdit } from "./sheet-edit-validate.js";
 import { resolveSheetSystem } from "./screen-sheet-derived.js";
@@ -226,6 +227,7 @@ export const FOCUS_AFTER_ACTION = {
   "fairplay-approve": `#${FAIRPLAY_ACCESS_ID}`,
   "fairplay-refuse": `#${FAIRPLAY_ACCESS_ID}`,
   "fairplay-retry": `#${FAIRPLAY_ACCESS_ID}`,
+  "dismiss-first-table": '[data-dungeon="toggle-viewer-role"]',
 };
 
 /** Mapa de handlers de clique `data-dungeon="..."`. */
@@ -250,9 +252,9 @@ export const ACTION_HANDLERS = {
   "cancel-delete-campaign": (state) => { state.pendingDeleteId = ""; },
   "confirm-delete-campaign": (state, el, _c, opts) => deleteSavedCampaign(state, el.dataset.campaignId, opts.store),
   "roll-mode": (state, el) => { state.rollMode = el.dataset.mode || "normal"; },
-  "roll-quick": (state, el, _c, opts) => recordFormulaRoll(state, el.dataset.formula, { store: opts.store }),
+  "roll-quick": (state, el, _c, opts) => recordFormulaRoll(state, el.dataset.formula, clickOpts(el, opts)),
   ...SHEET_ROLL_HANDLERS,
-  "roll-action": (state, el, _c, opts) => recordSheetActionRoll(state, el.dataset.actionId, { store: opts.store }),
+  "roll-action": (state, el, _c, opts) => recordSheetActionRoll(state, el.dataset.actionId, clickOpts(el, opts)),
   "remove-action": (state, el, _c, opts) => removeCustomSheetAction(state, el.dataset.actionId, { store: opts.store }),
   "export-voxchar": (state, _el, _c, opts) => runVoxcharExport(state, opts),
   "share-voxchar-link": (state) => runVoxcharLinkPrepare(state),
@@ -306,10 +308,7 @@ export const ACTION_HANDLERS = {
   "level-up": (state, _el, _c, opts) => applySheetLevelUp(state, opts.store, state.levelUpPreset),
   "note-toggle-vis": (state, el, _c, opts) => updateNoteVisibility(state, el.dataset.noteId, el.dataset.nextVis || "shared", opts.store),
   "note-pin": (state, el, _c, opts) => pinNoteToScene(state, el.dataset.noteId, {}, opts.store),
-  "toggle-dice3d": (state) => {
-    state.dice3dEnabled = !state.dice3dEnabled;
-    saveDungeonPrefs({ dice3d: state.dice3dEnabled });
-  },
+  ...PREF_ACTION_HANDLERS,
 };
 
 function valOf(form, sel, fallback = "") {

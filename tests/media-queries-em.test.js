@@ -16,21 +16,6 @@ import * as css from "./helpers/css-contrato.js";
 
 const FOLHAS = readdirSync(new URL("../client/css/", import.meta.url)).filter((f) => f.endsWith(".css"));
 
-/** Folhas que ainda têm query de largura em px, à espera do item que as migra; cada uma diz o motivo. */
-const PENDENTES = new Map([
-  ["dungeon-layout.css", "o 1024 do Subversus é um par com o agora.css (1023.98/1024 em px nas duas); as duas folhas migram juntas no F44"],
-  ["sv-ficha.css", "uma query de 360 px da ficha; migra no F44 junto com o teste ficha-inventario-320"],
-  ["sv-token-tray.css", "uma query min-width de 768 px da bandeja de tokens; migra no F44 junto com o teste subversus-bandeja-tokens"],
-]);
-/** Condições em px que ficam em folhas já migradas, com o motivo. */
-const EXCECOES_PX = new Map([
-  ["agora.css", { condicoes: ["max-width: 1023.98px", "min-width: 1024px"], motivo: "família 1023.98/1024 do Subversus, par com o dungeon-layout.css (F44 migra os dois lados juntos)" }],
-]);
-/** Pontos de quebra (em px) cujo uso em px numa folha pendente é aceito ao lado do `em` nas outras, com o motivo. */
-const BUCKETS_MISTOS = new Map([
-  [768, "o 768 da bandeja de tokens (sv-token-tray.css, F44) não faz par de layout com o shell"],
-  [360, "o 360 px da ficha (sv-ficha.css, F44) é outra tela: a linha de Contas vinculadas usa 22.5em em sv-agora.css, sem par com a ficha"],
-]);
 /** Pontos de quebra (px) que existiam antes da conversão; todo `em` tem de ser um deles dividido por 16. */
 const PX_CONHECIDOS = new Set([360, 480, 520, 600, 640, 680, 768, 820, 1024, 1100]);
 
@@ -50,31 +35,10 @@ function condicoes(folha) {
 
 const TODAS = FOLHAS.flatMap(condicoes);
 
-test("nenhuma query de largura em px fora das folhas pendentes e das exceções listadas", () => {
-  const sobra = TODAS.filter((c) => c.unit === "px" && !PENDENTES.has(c.folha) && !EXCECOES_PX.get(c.folha)?.condicoes.includes(c.texto));
+test("nenhuma query de largura em px, em folha nenhuma", () => {
+  assert.ok(TODAS.length > 40, "a leitura das folhas acha as queries");
+  const sobra = TODAS.filter((c) => c.unit === "px");
   assert.deepEqual(sobra.map((c) => `${c.folha}: ${c.texto}`), [], "cada ponto de quebra em px vira em (px/16)");
-});
-
-test("as folhas pendentes e as exceções ainda têm px (senão a lista envelheceu)", () => {
-  for (const [folha, motivo] of PENDENTES) {
-    assert.ok(motivo.length > 20, `${folha} diz o motivo`);
-    assert.ok(TODAS.some((c) => c.folha === folha && c.unit === "px"), `${folha} já não tem px: tire-a de PENDENTES`);
-  }
-  for (const [folha, { condicoes: lista, motivo }] of EXCECOES_PX) {
-    assert.ok(motivo.length > 20, `${folha} diz o motivo`);
-    for (const texto of lista) assert.ok(TODAS.some((c) => c.folha === folha && c.texto === texto), `${folha}: ${texto} já não existe; tire-a das exceções`);
-  }
-});
-
-test("cada ponto de quebra tem uma unidade só em todas as folhas (o par px/em não volta)", () => {
-  const porPonto = new Map();
-  for (const c of TODAS) {
-    const ponto = Math.ceil(c.px / 8) * 8; // 767, 768 e 1099, 1100 são o mesmo ponto; 1023.98 e 1024 também
-    porPonto.set(ponto, new Map(porPonto.get(ponto)).set(c.unit === "px" ? "px" : "em", [...(porPonto.get(ponto)?.get(c.unit === "px" ? "px" : "em") ?? []), c.folha]));
-  }
-  const mistos = [...porPonto].filter(([ponto, unidades]) => unidades.size > 1 && !BUCKETS_MISTOS.has(ponto)).map(([ponto, u]) => `${ponto}px: px em ${[...new Set(u.get("px"))]} e em em ${[...new Set(u.get("em"))]}`);
-  assert.deepEqual(mistos, [], "px e em no mesmo ponto de quebra fazem cada folha aplicar metade do layout");
-  for (const [ponto, motivo] of BUCKETS_MISTOS) assert.equal(porPonto.get(ponto)?.size, 2, `${ponto}px já não mistura: ${motivo}`);
 });
 
 /** Pares max/min em `em` com o mesmo valor que já se sobrepunham na base (520 px dos dois lados), em regras sem par de layout. */

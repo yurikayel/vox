@@ -57,7 +57,6 @@ function mount(getUserMedia) {
   const prevRecorder = globalThis.MediaRecorder;
   globalThis.MediaRecorder = FakeRecorder;
   Object.defineProperty(globalThis.navigator, "mediaDevices", { value: getUserMedia ? { getUserMedia } : undefined, configurable: true });
-  st.clearMedia();
   return {
     el, tools, state: voice.createComposerControllerState(),
     cleanup: () => {
@@ -136,9 +135,9 @@ test("inline-voice — ao parar, o áudio gravado vira mídia de áudio com pré
     state.stopVoiceRecording();
     rec.onstop();
     await flush();
-    assert.equal(st.inlineComposerMedia.type, "audio");
-    assert.equal(st.inlineComposerMedia.byteLength, 4);
-    assert.equal(st.inlineComposerMedia.dataUrl, "data:audio/webm;base64,QUJD");
+    assert.equal(state.draft.media.type, "audio");
+    assert.equal(state.draft.media.byteLength, 4);
+    assert.equal(state.draft.media.dataUrl, "data:audio/webm;base64,QUJD");
     assert.equal(el["inline-topic-attach-meta"].textContent, "🎙️ Recado de voz · 1 KB");
     assert.equal(el["inline-topic-preview-audio"].src, "data:audio/webm;base64,QUJD");
     assert.equal(el["lofi-weight-badge"].textContent, "⚡ ~1 KB (Voz Gravada Lo-Fi 48k · malha)");
@@ -150,13 +149,51 @@ test("inline-voice — ao parar, o áudio gravado vira mídia de áudio com pré
   }
 });
 
+test("inline-voice — o áudio que termina de gravar depois da troca de tela vai só para o rascunho da montagem antiga e não mexe na tela nova", async () => {
+  const stream = fakeStream();
+  const { el, state, cleanup } = mount(async () => stream);
+  try {
+    startRecording(state);
+    await flush();
+    const rec = FakeRecorder.last;
+    rec.ondataavailable({ data: new Blob(["abcd"]) });
+    state.root = { isConnected: false };
+    state.stopVoiceRecording();
+    rec.onstop();
+    await flush();
+    assert.equal(state.draft.media.type, "audio", "o áudio ficou no rascunho da montagem que gravou");
+    assert.equal(el["inline-topic-attach-meta"].textContent, "", "a linha de anexo da tela nova não foi escrita");
+    assert.equal(el["inline-topic-preview-audio"].src, undefined, "nem o player de áudio dela");
+    assert.equal(stream.tracks[0].stopped, true, "e o microfone foi liberado");
+    assert.equal(state.voiceMachine.matches("idle"), true);
+  } finally {
+    cleanup();
+  }
+});
+
+test("inline-voice — iniciar a gravação limpa os anexos da própria montagem e não os de outra", async () => {
+  const stream = fakeStream();
+  const { state, cleanup } = mount(async () => stream);
+  const outra = voice.createComposerControllerState();
+  outra.draft.media = { type: "image", dataUrl: "data:image/png;base64,AA", byteLength: 2 };
+  outra.draft.photoTags.push({ targetId: "vx_a" });
+  state.draft.media = { type: "image", dataUrl: "data:image/png;base64,BB", byteLength: 2 };
+  voice.startVoiceRecording(state);
+  assert.equal(state.draft.media.type, "", "a montagem que grava perdeu o anexo anterior");
+  assert.equal(outra.draft.media.type, "image", "a outra montagem manteve o dela");
+  assert.equal(outra.draft.photoTags.length, 1, "e as marcações");
+  await flush();
+  state.cleanupRecordingState();
+  cleanup();
+});
+
 test("inline-voice — negar o microfone volta a idle e deixa a UI de gravação desligada", async () => {
   const { el, state, cleanup } = mount(async () => { throw new Error("negado"); });
   startRecording(state);
   await flush();
   assert.equal(state.voiceMachine.matches("idle"), true);
   assert.equal(el["btn-inline-mic"].getAttribute("aria-pressed"), "false");
-  assert.equal(st.inlineComposerMedia.type, "");
+  assert.equal(state.draft.media.type, "");
   cleanup();
 });
 
@@ -225,15 +262,16 @@ test("inline-voice — startVoiceRecording limpa mídia anexada sem zerar a máq
   const { state, cleanup } = mount(async () => stream);
   state.rawSourceFile = { name: "foto.png" };
   state.activeLofiFilter = "vhs";
-  st.setComposerMedia({ type: "image", dataUrl: "data:image/png;base64,AA", byteLength: 2 });
+  state.draft.media = { type: "image", dataUrl: "data:image/png;base64,AA", byteLength: 2 };
   voice.startVoiceRecording(state);
   assert.equal(state.voiceMachine.matches("requesting"), true, "permanece em requesting após limpar mídia prévia");
   assert.equal(state.rawSourceFile, null);
   assert.equal(state.activeLofiFilter, "normal");
-  assert.equal(st.inlineComposerMedia.type, "");
+  assert.equal(state.draft.media.type, "");
   await flush();
   assert.notEqual(state.activeRecorder, null, "MediaRecorder criado ao receber stream");
   assert.equal(state.isRecording, true);
   assert.equal(stream.tracks[0].stopped, false, "microfone permanece aberto durante a gravação");
+  state.cleanupRecordingState();
   cleanup();
 });
