@@ -4,7 +4,8 @@ Sobe o servidor estático de `client/`, deixa o Service Worker instalar e popula
 socket de escuta e todas as conexões abertas, não só "modo offline" do navegador) e recarrega a página. O `SHELL_ASSETS`
 tem de bastar para o boot: sem `pageerror`, sem arquivo do shell que falhou, e com o `#app-root` desenhado. Um módulo
 estático fora do precache aborta a avaliação de `app.js` inteira e o `#app-root` fica vazio.
-Também abre, ainda sem servidor, as telas essenciais carregadas por `import()` (status, Voxpédia, ajuda/teste).
+Também abre, ainda sem servidor, as telas da lista offline (backup, guardiões, voltar); as telas sob demanda (status,
+Voxpédia, ajuda/teste) mostram o aviso com "Tentar de novo", nunca a página vazia.
 Execução: `python -m unittest e2e.test_offline_boot_e2e`.
 """
 
@@ -24,7 +25,9 @@ from playwright.sync_api import sync_playwright
 
 import test_vox_e2e as base
 
-_TELAS = ["#/status", "#/voxpedia", "#/ajuda/teste"]
+# Telas que abrem sem rede (`OFFLINE_LAZY_ROOTS`) e telas que ficam sob demanda (precisam de rede na 1ª vez).
+_TELAS_OFFLINE = ["#/backup", "#/guardioes", "#/voltar"]
+_TELAS_SOB_DEMANDA = ["#/status", "#/voxpedia", "#/ajuda/teste"]
 
 
 class _ServidorRastreado(base._QuietServer):
@@ -140,30 +143,48 @@ class BootOfflineE2ETests(unittest.TestCase):
         desenhado = self.page.evaluate("document.getElementById('app-root').innerText.trim().length")
         self.assertGreater(desenhado, 0, "o #app-root foi desenhado: a página não ficou vazia sem a rede")
 
-    def _titulos(self):
-        """Primeiro título (h1/h2) de cada tela essencial, navegando pela rota."""
+    def _titulos(self, telas):
+        """Primeiro título (h1/h2) de cada tela, navegando pela rota."""
         titulos = {}
-        for tela in _TELAS:
+        for tela in telas:
             self.page.evaluate("(h) => { location.hash = h; }", tela)
             self.page.wait_for_timeout(1500)
             titulos[tela] = self.page.evaluate("(document.querySelector('#app-root h1, #app-root h2') || {}).innerText || ''").strip()
         return titulos
 
-    def test_71_telas_essenciais_abrem_sem_servidor(self):
-        self.page.goto(f"{self.url}/", wait_until="load")
-        self._espera_texto()
-        online = self._titulos()
-        for tela, titulo in online.items():
-            self.assertTrue(titulo, f"{tela}: tem título com a rede (referência da comparação)")
+    def _recarrega_offline(self):
+        """Instala o SW, derruba o servidor e recarrega: devolve a página no boot offline."""
         self._instala_e_derruba()
         self.page.reload(wait_until="load")
         self._espera_texto()
         self.page.wait_for_timeout(1500)
         self.erros.clear()
-        offline = self._titulos()
-        self.assertEqual(self.erros, [], "telas essenciais: sem erro de página offline")
-        self.assertEqual(offline, online, "cada tela essencial abre offline com o mesmo título que tem com a rede (não o aviso de falta de conexão)")
 
+    def test_71_telas_offline_abrem_sem_servidor(self):
+        """Backup, guardiões e voltar fazem parte do que abre sem rede (`OFFLINE_LAZY_ROOTS`): mesmo título que com a rede."""
+        self.page.goto(f"{self.url}/", wait_until="load")
+        self._espera_texto()
+        online = self._titulos(_TELAS_OFFLINE)
+        for tela, titulo in online.items():
+            self.assertTrue(titulo, f"{tela}: tem título com a rede (referência da comparação)")
+        self._recarrega_offline()
+        offline = self._titulos(_TELAS_OFFLINE)
+        self.assertEqual(self.erros, [], "telas offline: sem erro de página")
+        self.assertEqual(offline, online, "cada tela da lista offline abre sem servidor com o mesmo título que tem com a rede")
+
+    def test_72_telas_sob_demanda_avisam_em_vez_de_ficar_vazias(self):
+        """Status, Voxpédia e ajuda/teste ficam sob demanda: sem rede na 1ª vez, o certo é o aviso com "Tentar de novo",
+        nunca a página vazia."""
+        self.page.goto(f"{self.url}/", wait_until="load")
+        self._espera_texto()
+        self._recarrega_offline()
+        for tela in _TELAS_SOB_DEMANDA:
+            self.page.evaluate("(h) => { location.hash = h; }", tela)
+            self.page.wait_for_timeout(1500)
+            texto = self.page.evaluate("document.getElementById('app-root').innerText.trim().length")
+            self.assertGreater(texto, 0, f"{tela}: a página não ficou vazia sem a rede")
+            aviso = self.page.evaluate("Boolean(document.querySelector('#app-main [data-lazy-retry]'))")
+            self.assertTrue(aviso, f"{tela}: sem rede mostra o aviso com o botão \"Tentar de novo\"")
 
 if __name__ == "__main__":
     unittest.main()
