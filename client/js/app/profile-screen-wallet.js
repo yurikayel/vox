@@ -13,7 +13,7 @@ import { getActiveUser, makeShellProps } from "./context.js";
 import { getRouteScope, routeLeft } from "./navigation.js";
 import { parseRoute } from "./route-parse.js";
 import { syncIdentity } from "./screens-network.js";
-import { generateWalletAsking } from "./wallet-replace-confirm.js";
+import { generateWalletAsking, importWalletAsking } from "./wallet-replace-confirm.js";
 
 /**
  * Valida se upload Arweave está habilitado e se existe carteira configurada.
@@ -202,15 +202,28 @@ function bindWalletImportAndDisconnect(onReload) {
     formImport.addEventListener("submit", async (e) => {
       e.preventDefault();
       const input = document.getElementById("wallet-jwk-input")?.value.trim();
+      let jwk;
       try {
-        const jwk = JSON.parse(input);
-        await wallet.saveJwk(jwk);
-        await syncIdentity();
-        share.showToast("Carteira importada e salva localmente!");
-        if (onReload) onReload();
+        jwk = JSON.parse(input);
+        if (!jwk || typeof jwk !== "object") throw new Error("JWK inválido");
       } catch {
         share.showToast("JSON JWK inválido. Verifique o formato.", "error");
+        return;
       }
+      try {
+        if (!(await importWalletAsking(jwk))) return;
+      } catch {
+        share.showToast("Não deu para guardar a carteira neste aparelho. Nada foi trocado.", "error");
+        return;
+      }
+      // A chave já está guardada: uma falha daqui em diante não pode dizer que o JSON é inválido.
+      try {
+        await syncIdentity();
+        share.showToast("Carteira importada e salva localmente!");
+      } catch {
+        share.showToast("Carteira importada e salva neste aparelho, mas a identidade não sincronizou. Tente de novo mais tarde.", "error");
+      }
+      if (onReload) onReload();
     });
   }
 

@@ -209,8 +209,26 @@ export async function getBalance(address) {
   }
 }
 
-/** Código do erro de {@link generateNewWallet} quando já há uma carteira e a troca não foi confirmada. */
+/** Código do erro de {@link generateNewWallet} e de {@link importJwk} quando já há uma carteira e a troca não foi confirmada. */
 export const WALLET_REPLACE_REFUSED = "wallet-replace-refused";
+
+/**
+ * Importa uma chave (JWK) como a carteira do aparelho. Com uma carteira já aqui, só importa se a troca for confirmada: a chave
+ * atual some daqui e o saldo e as publicações dela só voltam com o backup. Sem a confirmação, a chave não muda.
+ *
+ * @param {object} jwk Chave da carteira.
+ * @param {object} [opts] Opções.
+ * @param {() => (boolean|Promise<boolean>)} [opts.confirmReplace] Pergunta se pode trocar a carteira que já existe; só é chamada
+ *   quando há uma. Sem ela, ou se devolver falso, a importação é recusada com erro de `code` {@link WALLET_REPLACE_REFUSED}.
+ * @returns {Promise<void>}
+ */
+export async function importJwk(jwk, { confirmReplace } = {}) {
+  if (!jwk || typeof jwk !== "object") throw new Error("JWK inválido");
+  if (hasWallet() && !(await confirmReplace?.())) {
+    throw Object.assign(new Error("Já existe uma carteira neste aparelho: importar outra exige confirmação."), { code: WALLET_REPLACE_REFUSED });
+  }
+  await saveJwk(jwk);
+}
 
 /**
  * Gera uma carteira nova e a guarda. Com uma carteira já no aparelho, só gera se a troca for confirmada: a chave antiga
