@@ -4,7 +4,8 @@
 import * as share from "../share.js";
 import { createMachine } from "../shared/state-machine.js";
 import {
-  setComposerMedia,
+  composerIsLive,
+  createComposerDraft,
   setAttachmentMeta,
   setPreviewVisible,
   syncInlineComposerUi,
@@ -51,7 +52,11 @@ function setupVoiceRecorderCallbacks(recorder, recordingChunks, onAudioReady) {
  */
 function handleVoiceAudioReady(dataUrl, byteSize, state) {
   const kb = Math.max(1, Math.round(byteSize / 1024));
-  setComposerMedia({ type: "audio", dataUrl, byteLength: byteSize });
+  state.draft.media = { type: "audio", dataUrl, byteLength: byteSize };
+  if (!composerIsLive(state)) {
+    state.cleanupRecordingState();
+    return;
+  }
   setAttachmentMeta("voice", "Recado de voz", byteSize);
   const previewAudio = document.getElementById("inline-topic-preview-audio");
   const previewAudioWrap = document.getElementById("inline-topic-preview-audio-wrap");
@@ -72,7 +77,7 @@ function handleVoiceAudioReady(dataUrl, byteSize, state) {
   if (badge) badge.textContent = `⚡ ~${kb} KB (Voz Gravada Lo-Fi 48k · malha)`;
   setPreviewVisible(previewWrap, true);
   state.cleanupRecordingState();
-  syncInlineComposerUi();
+  syncInlineComposerUi(state.draft);
 }
 
 /**
@@ -132,7 +137,7 @@ export function startVoiceRecording(state) {
   if (!state.voiceMachine.send("REQUEST").changed) return;
   state.rawSourceFile = null;
   state.activeLofiFilter = "normal";
-  clearMedia();
+  clearMedia(state, { stopRecording: false });
   navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
     beginRecorderWithStream(stream, state);
   }).catch((err) => {
@@ -262,12 +267,16 @@ export function cancelVoiceRecording(state) {
 }
 
 /**
- * Cria o objeto de estado reativo e temporizadores do controlador do compositor inline.
+ * Cria o objeto de estado reativo e temporizadores do controlador do compositor inline: um por montagem, com o rascunho de
+ * anexos dela (`draft`, vazio), a trava de publicação (`submitting`) e, depois de ligado ao DOM, a raiz (`root`).
  * @returns {object} Estado do controlador.
  */
 export function createComposerControllerState() {
   const voiceMachine = createVoiceRecordMachine();
   const state = {
+    draft: createComposerDraft(),
+    submitting: false,
+    root: null,
     rawSourceFile: null,
     activeLofiFilter: "normal",
     activeStream: null,

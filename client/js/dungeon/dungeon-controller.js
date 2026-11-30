@@ -71,6 +71,8 @@ const CANVAS_DETACHERS = new WeakMap();
 export function renderDungeonView(opts = {}) {
   const activeTab = SCREEN_RENDERERS[opts.screen] ? opts.screen : "acampamento";
   const state = opts.state || getDungeonSession();
+  // O papel salvo vale já no 1º quadro: sem isto a Mesa nascia como "Mestre" e só virava "Jogador" quando a leitura do cofre redesenhava.
+  applyDungeonWirePrefs(state, opts);
   if (opts.tableId) state.tableId = opts.tableId;
   if (opts.charId) state.sheet.char_id = opts.charId;
   const renderer = SCREEN_RENDERERS[activeTab];
@@ -221,6 +223,11 @@ async function importVoxcharFile(state, file, viewOpts) {
   return undefined;
 }
 
+/** Foco do `.voxchar`: no resumo dos motivos só se a importação foi recusada (lido depois de assentar, não antes). */
+function voxcharFocus(state) {
+  return { get focusSelector() { return state.sheetEditIssues.length ? "[data-edit-focus]" : ""; } };
+}
+
 function handleDungeonChange(container, viewOpts, ev) {
   const target = ev.target;
   const kind = target?.dataset?.dungeon;
@@ -228,7 +235,7 @@ function handleDungeonChange(container, viewOpts, ev) {
   if (!file || (kind !== "import-file" && kind !== "upload-map" && !FILE_CHANGE_ACTIONS.has(kind))) return undefined;
   const state = viewOpts.state || getDungeonSession();
   if (kind === "wizard-import") return settleAndRedraw(import("./sheet-wizard-actions.js").then((m) => m.importInWizard(state, file, { store: viewOpts.store })), container, viewOpts, { focusSelector: "[data-wizard-focus]" });
-  if (kind === "import-voxchar") return settleAndRedraw(importVoxcharFile(state, file, viewOpts), container, viewOpts);
+  if (kind === "import-voxchar") return settleAndRedraw(importVoxcharFile(state, file, viewOpts), container, viewOpts, voxcharFocus(state));
   if (kind === "upload-map") {
     const job = readUploadedBytes(file).then((bytes) => uploadSceneMapBlob(state, { bytes, mime: file.type }, { store: viewOpts.store }));
     return settleAndRedraw(job, container, viewOpts);
@@ -364,7 +371,12 @@ function hydrateViewPersistence(container, viewOpts) {
   }
 }
 
-/** @param {object} sessionState @param {object} viewOpts */
+/**
+ * Aplica à sessão as preferências salvas (dado 3D e papel de quem vê), uma vez só; a Mesa sem preferências começa como jogador.
+ * @param {object} sessionState Estado da sessão.
+ * @param {{screen?: string}} viewOpts Opções da tela.
+ * @returns {void}
+ */
 function applyDungeonWirePrefs(sessionState, viewOpts) {
   if (sessionState._dungeonPrefsApplied || sessionState.joinMode === "p2p_player") return;
   const prefs = loadDungeonPrefs();
