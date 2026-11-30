@@ -9,7 +9,7 @@ import { renderNetworkWizard, renderBackupWizard, renderWalletWizard, renderMobi
 import { bindComposeStepper } from "./compose-stepper.js";
 import { getActiveUser, makeShellProps } from "./context.js";
 import { syncIdentity } from "./screens-network.js";
-import { generateWalletAsking } from "./wallet-replace-confirm.js";
+import { generateWalletAsking, importWalletAsking } from "./wallet-replace-confirm.js";
 import {
   MOBILE_GUIDE_STEPS,
   buildLocalFieldReport,
@@ -177,7 +177,7 @@ function syncWalletHints() {
  */
 async function applyWalletChoice(mode) {
   if (mode === "gerar" && !(await generateWalletAsking())) return false;
-  if (mode === "importar") await wallet.saveJwk(JSON.parse(document.getElementById("wg-jwk")?.value.trim() || ""));
+  if (mode === "importar" && !(await importWalletAsking(JSON.parse(document.getElementById("wg-jwk")?.value.trim() || "")))) return false;
   if (mode !== "manter") await syncIdentity();
   return true;
 }

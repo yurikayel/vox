@@ -167,8 +167,8 @@ export async function saveJwk(jwk) {
   if (!jwk || typeof jwk !== "object") {
     throw new Error("JWK inválido");
   }
-  sessionJwk = jwk;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(await sealJson(jwk)));
+  sessionJwk = jwk; // só depois de gravar: se a gravação lançar, a sessão segue com a chave antiga
 }
 
 /** Operação `removeWallet` do módulo.
@@ -209,8 +209,27 @@ export async function getBalance(address) {
   }
 }
 
+/**
+ * Diz se há uma carteira guardada no aparelho, aberta ou não. A cifrada por senha e travada não conta para
+ * {@link hasWallet} (a chave não está acessível), mas está lá: gerar outra por cima a destruiria.
+ * @returns {boolean} `true` se uma carteira seria perdida ao gerar outra.
+ */
+export function hasStoredWallet() {
+  return hasWallet() || isWalletEncrypted();
+}
+
 /** Código do erro de {@link generateNewWallet} e de {@link importJwk} quando já há uma carteira e a troca não foi confirmada. */
 export const WALLET_REPLACE_REFUSED = "wallet-replace-refused";
+
+/**
+ * Confere a forma mínima de uma carteira Arweave: chave privada RSA com módulo, expoente público e expoente privado.
+ * @param {*} jwk Valor lido do arquivo ou colado.
+ * @returns {boolean} `true` se tem `kty` RSA e `n`, `e`, `d` em texto.
+ */
+export function isRsaPrivateJwk(jwk) {
+  if (!jwk || typeof jwk !== "object" || Array.isArray(jwk)) return false;
+  return jwk.kty === "RSA" && ["n", "e", "d"].every((k) => typeof jwk[k] === "string" && jwk[k].length > 0);
+}
 
 /**
  * Importa uma chave (JWK) como a carteira do aparelho. Com uma carteira já aqui, só importa se a troca for confirmada: a chave
@@ -223,8 +242,8 @@ export const WALLET_REPLACE_REFUSED = "wallet-replace-refused";
  * @returns {Promise<void>}
  */
 export async function importJwk(jwk, { confirmReplace } = {}) {
-  if (!jwk || typeof jwk !== "object") throw new Error("JWK inválido");
-  if (hasWallet() && !(await confirmReplace?.())) {
+  if (!isRsaPrivateJwk(jwk)) throw new Error("JWK inválido");
+  if (hasStoredWallet() && !(await confirmReplace?.())) {
     throw Object.assign(new Error("Já existe uma carteira neste aparelho: importar outra exige confirmação."), { code: WALLET_REPLACE_REFUSED });
   }
   await saveJwk(jwk);
@@ -240,7 +259,7 @@ export async function importJwk(jwk, { confirmReplace } = {}) {
  * @returns {Promise<{jwk: object, address: string}>} A chave nova e o endereço dela.
  */
 export async function generateNewWallet({ confirmReplace } = {}) {
-  if (hasWallet() && !(await confirmReplace?.())) {
+  if (hasStoredWallet() && !(await confirmReplace?.())) {
     throw Object.assign(new Error("Já existe uma carteira neste aparelho: gerar outra exige confirmação."), { code: WALLET_REPLACE_REFUSED });
   }
   const pair = await crypto.subtle.generateKey(

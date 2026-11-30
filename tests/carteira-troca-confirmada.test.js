@@ -50,6 +50,40 @@ test("com a carteira existente, a confirmação recusada não troca a chave", as
   assert.equal(chaveGuardada(), CHAVE_ANTIGA.n);
 });
 
+test("a carteira cifrada por senha e travada também pede confirmação: gerar sem confirmar não a substitui", async () => {
+  wallet.removeWallet();
+  wallet.__resetSessionForTests();
+  await wallet.saveJwk(CHAVE_ANTIGA);
+  await wallet.encryptStoredWallet("senha_secreta_da_carteira");
+  wallet.lockWallet();
+  assert.equal(wallet.hasWallet(), false, "travada, a carteira cifrada não conta para hasWallet (é por isso que a guarda a considera)");
+  const guardada = localStorage.getItem("vox-wallet-jwk");
+  await assert.rejects(() => wallet.generateNewWallet(), (err) => err.code === wallet.WALLET_REPLACE_REFUSED);
+  await assert.rejects(
+    () => wallet.generateNewWallet({ confirmReplace: () => false }),
+    (err) => err.code === wallet.WALLET_REPLACE_REFUSED
+  );
+  assert.equal(localStorage.getItem("vox-wallet-jwk"), guardada, "o envelope cifrado continua o mesmo");
+  assert.equal(wallet.isWalletEncrypted(), true);
+});
+
+test("com a carteira cifrada e travada, o botão só vira 'gerando' depois do sim", async () => {
+  assert.equal(typeof confirmar.generateWalletAsking, "function", "existe a geração com pergunta");
+  wallet.removeWallet();
+  wallet.__resetSessionForTests();
+  await wallet.saveJwk(CHAVE_ANTIGA);
+  await wallet.encryptStoredWallet("senha_secreta_da_carteira");
+  wallet.lockWallet();
+  let comecou = 0;
+  const feito = confirmar.generateWalletAsking(() => { comecou += 1; });
+  await waitUntil(() => Boolean(cancelar()));
+  assert.equal(comecou, 0, "com a pergunta aberta, nada de 'gerando'");
+  click(cancelar());
+  assert.equal(await feito, false);
+  assert.equal(comecou, 0);
+  assert.equal(wallet.isWalletEncrypted(), true, "a carteira cifrada continua lá");
+});
+
 test("sem carteira não há o que perguntar; com a confirmação aceita a chave é trocada", async () => {
   wallet.removeWallet();
   let perguntas = 0;
@@ -128,6 +162,9 @@ test("o botão de gerar da tela de perfil com carteira abre o diálogo e Cancela
   click(botao);
   await waitUntil(() => Boolean(cancelar()));
   assert.ok(dialogo(), "o botão abriu o diálogo antes de gerar");
+  const overlay = dialogo().querySelector("#wallet-replace-overlay");
+  assert.ok(overlay, "o diálogo de troca está aberto (overlay)");
+  assert.equal(overlay.getAttribute("role"), "alertdialog", "e é um alertdialog");
   assert.match(dialogo().textContent, /só voltam com o backup/);
   click(cancelar());
   await waitUntil(() => dialogo().innerHTML === "");

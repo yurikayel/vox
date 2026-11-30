@@ -8,8 +8,8 @@
 import "./setup.js";
 import test, { afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { installDom, makeEl, withToasts, settle } from "./helpers/cov-t3-dom.mjs";
-import { waitUntil } from "./helpers/wait-until.js";
+import { installDom, makeEl, withToasts } from "./helpers/cov-t3-dom.mjs";
+import { waitUntil, drainMicrotasks } from "./helpers/wait-until.js";
 import * as navegacao from "../client/js/app/navigation.js";
 import { createScope } from "../client/js/shared/signals.js";
 
@@ -109,7 +109,7 @@ test("d) gerar a carteira e sair durante a geração: o recarregamento não rede
     trocaDeRota("#/settings/network"); // a pessoa sai da carteira nesse meio tempo, para uma rota que não é a home
     main.innerHTML = AVISO;
     await clique;
-    await settle();
+    await drainMicrotasks();
     // O recarregamento (se houvesse) leva cerca de meio segundo para redesenhar: espera mais que isso a tela mudar.
     const mudou = await waitUntil(() => main.innerHTML !== AVISO, 1500);
     assert.equal(Boolean(mudou), false, "a tela da outra rota não foi coberta pelo recarregamento");
@@ -164,7 +164,7 @@ test("g) gerar, sair e voltar durante a geração: a carteira nova mostra a chav
       assert.match(main.innerHTML, /Nenhuma carteira neste aparelho/);
       soltar();
       await clique;
-      await settle();
+      await drainMicrotasks();
       await waitUntil(() => /Endereço:/.test(main.innerHTML), 4000);
       assert.equal(wallet.hasWallet(), true);
       assert.match(main.innerHTML, /Endereço:/, "a carteira da volta foi recarregada e mostra a chave");
@@ -191,10 +191,13 @@ test("h) gerar com carteira já no aparelho: o botão pergunta antes e, em Cance
     const antes = main.innerHTML;
     const clique = gen.fire("click");
     await waitUntil(() => cancelar.listeners.click?.length > 0);
+    const dialogo = globalThis.document.getElementById("wallet-replace-modal-container")?.innerHTML || "";
+    assert.match(dialogo, /id="wallet-replace-overlay"/, "o diálogo de troca está aberto");
+    assert.match(dialogo, /role="alertdialog"/, "e é um alertdialog");
     assert.equal(gen.disabled, false, "o botão não vira 'gerando' antes do sim");
     await cancelar.fire("click");
     await clique;
-    await settle();
+    await drainMicrotasks();
     assert.equal(wallet.getStoredJwk()?.n, antiga.n, "a chave continua a antiga");
     assert.equal(gen.disabled, false);
     assert.equal(gen.textContent, "⚡ Gerar Nova Carteira");
@@ -214,7 +217,7 @@ test("e) gerar a carteira sem sair recarrega a tela (controle)", async () => {
     await walletUi.showWallet();
     main.innerHTML = "";
     await gen.fire("click");
-    await settle();
+    await drainMicrotasks();
     await waitUntil(() => main.innerHTML !== "");
     assert.match(main.innerHTML, /Carteira Soberana/, "a carteira foi redesenhada depois de gerar");
   });

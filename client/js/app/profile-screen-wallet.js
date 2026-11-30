@@ -204,7 +204,7 @@ async function importWalletFromForm(onReload) {
   let jwk;
   try {
     jwk = JSON.parse(input);
-    if (!jwk || typeof jwk !== "object") throw new Error("JWK inválido");
+    if (!wallet.isRsaPrivateJwk(jwk)) throw new Error("JWK inválido");
   } catch {
     share.showToast("JSON JWK inválido. Verifique o formato.", "error");
     return;
