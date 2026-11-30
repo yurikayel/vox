@@ -118,6 +118,18 @@
   text-decoration: none;
 }
 
+/* Contas vinculadas em tela estreita: o botão "Conectar" desce para a linha de baixo e o texto da rede ganha a largura.
+   Em `em`, para acompanhar a fonte do usuário: com a raiz em 24 px o texto ainda quebrava letra por letra até 432 px. */
+@media (max-width: 22.5em) {
+  .link-row-main:has(.btn-link-connect) {
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
+
+  .link-row-main .btn-link-connect {
+    grid-column: 1 / -1;
+  }
+}
+
 .sv-seg-btn:focus-visible,
 .sv-filtro > summary:focus-visible,
 .sv-filtro-menu a:focus-visible,
