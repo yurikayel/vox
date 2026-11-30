@@ -7,6 +7,7 @@ import test from "node:test";
 
 const layout = readFileSync(new URL("../client/css/dungeon-layout.css", import.meta.url), "utf8");
 const agora = readFileSync(new URL("../client/css/agora.css", import.meta.url), "utf8");
+const svFicha = readFileSync(new URL("../client/css/sv-ficha.css", import.meta.url), "utf8");
 
 function block(css, header) {
   const start = css.indexOf(header);
@@ -35,6 +36,24 @@ test("toque: 44x44 em pointer coarse e em telas estreitas para todos os controle
   assert.match(touch, /min-height: 44px/);
   assert.match(touch, /min-width: 44px/);
   assert.match(touch, /dungeon-field-mini \.dungeon-input \{\s*min-height: 44px/);
+});
+
+test("HUD no celular: o personagem e o grupo somem e a linha móvel aparece só abaixo de 64em (L5)", () => {
+  const celular = block(agora, "@media (max-width: 63.99em) {\n  .dungeon-hud-own");
+  assert.match(celular, /\.dungeon-hud-own, \.dungeon-hud-party \{ display: none; \}/);
+  assert.match(celular, /\.dungeon-hud-mobile-line \{ display: block; \}/);
+});
+
+test("HUD no celular: a fila do HUD rola na horizontal só abaixo de 64em, no desktop quebra linha (L7)", () => {
+  const celular = block(agora, "@media (max-width: 63.99em) {\n  .dungeon-hud.dungeon-chips-row");
+  assert.match(celular, /flex-wrap: nowrap; overflow-x: auto/);
+});
+
+test("ficha estreita: as margens menores valem até 22.5em (360 px com a fonte padrão), nem mais nem menos (G7)", () => {
+  const estreita = block(svFicha, "@media (max-width: 22.5em)");
+  assert.match(estreita, /\.dungeon-sanctum \.dungeon-main \{\s*padding-inline: var\(--space-sm\)/);
+  assert.match(estreita, /\.dungeon-sheet-main \.dungeon-panel \{\s*padding-inline: var\(--space-md\)/);
+  assert.equal(svFicha.match(/@media \(max-width:/g).length, 1, "a ficha tem uma só query de largura");
 });
 
 test("movimento: prefers-reduced-motion zera animação e transição na Mesa", () => {
