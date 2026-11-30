@@ -15,6 +15,7 @@ import * as dmMsg from "../client/js/dm-messenger.js";
 import * as gql from "../client/js/graphql.js";
 import * as localAccount from "../client/js/identity/local-account.js";
 import { showDmThread as montaConversa } from "../client/js/app/screens-dm.js";
+import { isDmThreadOnScreen } from "../client/js/app/dm-thread-view.js";
 
 /** Abre a conversa com a rota dela na barra: a montagem só desenha se a rota ainda é a conversa com o par. */
 function showDmThread(par) {
@@ -169,6 +170,8 @@ test("quem já saiu da conversa não a vê montada de novo por cima da tela nova
   await settle(120);
   assert.match(conta.html, /texto-do-B/, "a tela é a da conversa aberta por último");
   assert.doesNotMatch(conta.html, /texto-do-A/, "a resposta atrasada do relay não traz a conversa antiga de volta");
+  assert.equal(isDmThreadOnScreen(peerB), true, "a conversa na tela segue sendo a de B: a resposta atrasada de A não a troca por A");
+  assert.equal(isDmThreadOnScreen(peerA), false, "A não volta a ser a conversa montada por causa da resposta atrasada da caixa de entrada");
 });
 
 test("a conversa que sumiu da tela também não é montada de novo", async () => {
