@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Acessibilidade (Subversus): na mochila, Equipar/Desequipar e Favoritar/Tirar dos favoritos dizem o estado uma vez só, pelo nome ("Desequipar Espada" quando está equipada); some o `aria-pressed` que repetia a informação.
 - Acessibilidade (Subversus): "Abrir Campanha"/"Recarregar" e "Equipar"/"Desequipar"/"Favoritar"/"Tirar dos favoritos" também dizem a que campanha ou item se referem no nome acessível, com o texto visível no começo.
 - Acessibilidade (Subversus): os botões repetidos numa lista dizem a que item se referem no nome acessível ("Excluir Vila Nova", "Remover Espada longa", "Revelar Goblin", "Adicionar ao mapa: Lyra"); o texto visível continua no começo do nome.
 - Acessibilidade: na conversa aberta das mensagens, o 📷 recebe foco pelo teclado, os campos de mensagem e de convite ganham nome próprio, a conversa é marcada como registro de mensagens (`role="log"`), a reação diz se está marcada (`aria-pressed`) e, depois de reagir, o foco volta à mesma reação (se a conversa continua aberta) em vez de cair no início da página.
