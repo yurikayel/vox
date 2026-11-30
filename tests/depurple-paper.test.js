@@ -31,9 +31,9 @@ test("depurple paper - service worker cache id", () => {
   assert.ok(sw.includes('"./js/contribution-attestation.js"'));
   assert.ok(sw.includes('"./js/app/onboarding-oauth-ui.js"'));
   const shellOnly = sw.split("const SHELL_ASSETS")[1].split("const UNPLUGGED_MODULES")[0];
-  // As telas de ajuda e a Voxpédia (`screens-ajuda-teste.js`, `render/ajuda-teste.js`, `render/voxpedia.js`) saíram daqui
-  // (F95): o barril `js/render.js` reexporta os dois renders por import estático, e as telas essenciais abrem offline já na
-  // 1ª vez (`OFFLINE_LAZY_ROOTS`, `tests/shell-offline-closure.test.js`). Continua fora só o fluxo de aviso.
+  assert.ok(!shellOnly.includes("screens-ajuda-teste.js"), "PM-01: tela ajuda-teste fora do precache");
+  assert.ok(!shellOnly.includes("render/ajuda-teste.js"), "PM-01 passo 2: render ajuda-teste fora do precache");
+  assert.ok(!shellOnly.includes("render/voxpedia.js"), "PM-01 passo 2: render voxpedia fora do precache");
   assert.ok(!shellOnly.includes("aviso-flow.js"), "PM-01 passo 2: aviso-flow fora do precache");
 });
 

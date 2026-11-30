@@ -99,7 +99,7 @@ test("requiredAssets: index.html, imports estáticos e as raízes preguiçosas e
 test("readSwList lê as duas listas do sw.js e as telas essenciais listadas existem", () => {
   assert.ok(shell.has("./index.html") && shell.has("./"), "SHELL_ASSETS tem a raiz e o index");
   assert.ok(unplugged.size > 0);
-  assert.equal(OFFLINE_LAZY_ROOTS.length, 6, "as 6 telas essenciais da análise Q1");
+  assert.deepEqual([...OFFLINE_LAZY_ROOTS], [], "nenhuma tela por import() no precache até o mantenedor decidir quais");
   for (const root of OFFLINE_LAZY_ROOTS) {
     assert.ok(fs.existsSync(path.join(clientRoot, root)), `${root} existe`);
     assert.ok(required.includes(root), `${root} entra no fechamento exigido`);

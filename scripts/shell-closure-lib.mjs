@@ -13,19 +13,12 @@ import { isReleaseBranch } from "./check-sw-release.mjs";
 import { staticModules } from "./shell-graph.mjs";
 
 /**
- * Telas carregadas por `import()` que têm de abrir offline já na 1ª vez, com o fechamento estático de cada uma: núcleo
- * cívico, recuperação de conta e ajuda (análise Q1). Ficam como `import()` no boot, para não pesar
- * na abertura, mas já estão no cache depois da instalação do Service Worker, então abrem sem rede e nunca disparam a
- * falha de rede que o Chromium até a versão 151 guarda no mapa de módulos (F73).
+ * Telas carregadas por `import()` que têm de abrir offline já na 1ª vez, com o fechamento estático de cada uma. Vazio por
+ * decisão do mantenedor: a regra PM-01 (`tests/depurple-paper.test.js`) manda as telas de ajuda e Voxpédia ficarem FORA do
+ * precache, e quais telas por `import()` entram é decisão de produto (candidatas da análise Q1: backup, guardiões e voltar,
+ * as de recuperação; depois status e frase). O mecanismo funciona: basta listar a tela aqui.
  */
-export const OFFLINE_LAZY_ROOTS = Object.freeze([
-  "./js/app/screens-status-view.js",
-  "./js/app/screens-voxpedia.js",
-  "./js/app/screens-ajuda-teste.js",
-  "./js/app/screens-phrase-view.js",
-  "./js/app/screens-guardian-return-view.js",
-  "./js/app/screens-guided.js",
-]);
+export const OFFLINE_LAZY_ROOTS = Object.freeze([]);
 
 /**
  * Caminho `./…` de um arquivo dentro de `client/`.
