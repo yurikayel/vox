@@ -197,8 +197,10 @@ export function renderGeneralPreferencesHtml(settings, meshDiscoverable, customS
     ${renderQuotaAndLimitFieldsHtml(settings)}
     ${renderParticipationLayers(settings, customSignalingUrl)}
     <div class="form-group" style="display:flex; align-items:center; gap:0.6rem;">
-      <input type="checkbox" id="net-webrtc" ${settings?.webrtcEnabled !== false ? "checked" : ""} style="width:1rem; height:1rem;" />
-      <label for="net-webrtc" style="margin:0;">Conectar diretamente a outros aparelhos</label>
+      <label for="net-webrtc" class="check-target">
+        <input type="checkbox" id="net-webrtc" ${settings?.webrtcEnabled !== false ? "checked" : ""} style="width:1rem; height:1rem;" />
+        Conectar diretamente a outros aparelhos
+      </label>
     </div>
     ${renderTurnOnlyHtml(settings)}`;
 }

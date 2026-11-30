@@ -6,7 +6,7 @@ export default [
     ignores: ["client/js/mock.js", "docs/**", "node_modules/**"],
   },
   {
-    files: ["client/js/**/*.js", "client/sw.js", "workers/**/*.js", "scripts/**/*.mjs", "tools/**/*.mjs", "tools/media-bench/**/*.js"],
+    files: ["client/js/**/*.js", "client/sw.js", "client/aviso/**/*.js", "client/embed/**/*.js", "client/boot-frame-guard.js", "workers/**/*.js", "scripts/**/*.mjs", "tools/**/*.mjs", "tools/media-bench/**/*.js"],
     languageOptions: {
       ecmaVersion: 2024,
       sourceType: "module",
@@ -70,6 +70,12 @@ export default [
       "no-new-func": "error",
       "no-implied-eval": "error",
     },
+  },
+  {
+    // client/vendor (código de terceiros, fora das regras de tamanho): só as 3 regras de eval, para código não nascer de texto.
+    files: ["client/vendor/**/*.js"],
+    languageOptions: { ecmaVersion: 2024, sourceType: "module", globals: { ...globals.browser, ...globals.node } },
+    rules: { "no-eval": "error", "no-new-func": "error", "no-implied-eval": "error" },
   },
   {
     // Testes: até 45 linhas por caso de teste (o callback de test/it), como aviso legado.

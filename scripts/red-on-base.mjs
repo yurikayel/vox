@@ -8,7 +8,7 @@
  * porque o teste pode só estar chamando código novo. Em qualquer outro PR o resultado só informa. O rótulo
  * `red-on-base:skip` pula a exigência (PR `fix:` de CI ou documentação, sem defeito de código para provar).
  *
- * Uso: `node scripts/red-on-base.mjs [base]` (padrão `origin/develop`). Variáveis: `BASE_REF`, `PR_TITLE`,
+ * Uso: `node scripts/red-on-base.mjs [base] [--fix]` (padrão `origin/develop`). Variáveis: `BASE_REF`, `PR_TITLE`,
  * `PR_LABELS` (JSON ou lista separada por vírgula), `PYTHON`, `GITHUB_STEP_SUMMARY`. Plano: docs/TESTES.md §3.4.
  */
 
@@ -208,14 +208,28 @@ function runOnBase(baseSha, root, tests) {
 }
 
 /**
+ * Lê a base e o tipo do PR da linha de comando e do ambiente. `--fix` força a regra de `fix:`, para a
+ * execução à mão (`npm run pm111`) rodar os testes contra a base mesmo sem `PR_TITLE`.
+ * @param {string[]} argv argumentos depois do nome do script.
+ * @param {Record<string, string | undefined>} env variáveis de ambiente.
+ * @returns {{ baseRef: string, kind: "fix" | "skip" | "info" }}
+ */
+export function resolveRunOptions(argv, env) {
+  const positional = argv.filter((arg) => !arg.startsWith("--"));
+  const baseRef = env.BASE_REF || positional[0] || "origin/develop";
+  const kind = argv.includes("--fix") ? "fix" : prKind(env.PR_TITLE || "", parseLabels(env.PR_LABELS));
+  return { baseRef, kind };
+}
+
+/**
  * Ponto de entrada: acha os testes novos, roda-os na base e relata os que passam sem a correção.
  */
 function main() {
   const root = git(["rev-parse", "--show-toplevel"], process.cwd());
-  const baseSha = git(["merge-base", process.env.BASE_REF || process.argv[2] || "origin/develop", "HEAD"], root);
+  const { baseRef, kind } = resolveRunOptions(process.argv.slice(2), process.env);
+  const baseSha = git(["merge-base", baseRef, "HEAD"], root);
   const changed = git(["diff", "--name-only", "--diff-filter=AM", baseSha, "HEAD"], root).split("\n").filter(Boolean);
   const tests = pickTests(changed);
-  const kind = prKind(process.env.PR_TITLE || "", parseLabels(process.env.PR_LABELS));
   const results = kind === "fix" ? runOnBase(baseSha, root, tests) : [];
   const result = verdict(kind, results, tests.js.length + tests.py.length);
   const markdown = summaryMarkdown(result, results);
