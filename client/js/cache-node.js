@@ -16,6 +16,7 @@ export {
   saveDmMessage,
   notifyDmChanged,
   getAllDmMessages,
+  getAllDmMessagesOnDevice,
   getDmMessages,
   getDmConversations,
   deleteDmThread,
