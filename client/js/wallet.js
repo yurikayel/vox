@@ -243,6 +243,11 @@ export function isRsaPrivateJwk(jwk) {
  */
 export async function importJwk(jwk, { confirmReplace } = {}) {
   if (!isRsaPrivateJwk(jwk)) throw new Error("JWK inválido");
+  try {
+    if (!(await ans104.jwkToAddress(jwk))) throw new Error("sem endereço");
+  } catch {
+    throw new Error("JWK inválido"); // a forma está certa mas o módulo não é base64url: não deriva endereço, não troca a chave boa
+  }
   if (hasStoredWallet() && !(await confirmReplace?.())) {
     throw Object.assign(new Error("Já existe uma carteira neste aparelho: importar outra exige confirmação."), { code: WALLET_REPLACE_REFUSED });
   }

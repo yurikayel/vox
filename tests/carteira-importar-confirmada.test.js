@@ -179,8 +179,9 @@ test("o formulário, com carteira: Cancelar não mostra 'importada' nem recarreg
     assert.equal(guardada(), ANTIGA.n, "a chave continua a antiga");
     assert.ok(!toasts.some((t) => /importada/.test(t.text)), "Cancelar não diz que importou");
     assert.equal(desenhos, base, "a tela não recarrega");
+    const jaOuvindo = confirmarTroca.listeners.click?.length ?? 0; // o diálogo da 1ª pergunta já ligou o botão: espera o da 2ª
     const envio2 = form.fire("submit");
-    await waitUntil(() => confirmarTroca.listeners.click?.length > 0);
+    await waitUntil(() => confirmarTroca.listeners.click?.length > jaOuvindo);
     await confirmarTroca.fire("click");
     await envio2;
     await waitUntil(() => toasts.some((t) => /Carteira importada/.test(t.text)), 3000);
@@ -221,4 +222,13 @@ test("a chave foi guardada e a sincronização da identidade falhou: o aviso diz
     assert.match(aviso.text, /Carteira importada e salva neste aparelho/);
     assert.equal(aviso.type, "error");
   });
+});
+
+test("uma chave com a forma certa mas que não deriva endereço é recusada antes de perguntar e não troca a boa", async () => {
+  await comCarteira();
+  let perguntou = false;
+  const lixo = { kty: "RSA", n: "a", e: "b", d: "c" };
+  await assert.rejects(() => wallet.importJwk(lixo, { confirmReplace: () => { perguntou = true; return true; } }), /JWK inválido/);
+  assert.equal(perguntou, false, "nem pergunta");
+  assert.equal(guardada(), ANTIGA.n, "a chave boa continua");
 });
