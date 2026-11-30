@@ -33,11 +33,11 @@ export function d20Formula(bonus, label, secret = false) {
  */
 async function rollSheetTest(state, bonus, label, opts) {
   const { secret = Boolean(state.rollSecret), ...rest } = opts;
-  return recordFormulaRoll(state, d20Formula(bonus, label, secret), rest);
+  return recordFormulaRoll(state, d20Formula(bonus, label, secret), { ...rest, secret });
 }
 
 /** Opções do clique: no painel do HUD o chip não aparece, então ali a rolagem nunca é secreta por ele. */
-function clickOpts(el, opts) {
+export function clickOpts(el, opts) {
   return { store: opts.store, secret: el.closest?.("[data-hud-panel]") ? false : undefined };
 }
 
