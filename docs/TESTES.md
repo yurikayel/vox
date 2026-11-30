@@ -112,6 +112,7 @@ Hoje **só `scripts/mesh-e2e.mjs` roda em PR**; os E2E Python (`npm run test:e2e
 | `e2e/test_mesa_rede_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_mesa_sync_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_mesa_ttrpg_e2e.py` | nightly (nightly-audit.yml) |
+| `e2e/test_offline_boot_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_perfil_abas_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_vox_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/verify_mesa_guide_refs.py` | manual (nenhum workflow) |
@@ -138,6 +139,7 @@ Medido em 27/11/2026, na máquina do mantenedor (Windows, Python 3.12 com Playwr
 | `e2e/test_mesa_rede_e2e.py` | dois contextos conectam e o token chega ao jogador por RTC; rolagem verificada pela rede (2 testes) | 48,5 s (`python -m unittest e2e.test_mesa_rede_e2e -v`) | vermelho determinístico (3 de 3, não é flake): `test_02`; causa no [#698](https://github.com/yurikayel/vox/pull/698) (44f9f721, em develop) |
 | `e2e/test_mesa_sync_e2e.py` | criar campanha, entrar com snapshot, mover o próprio token, não mover o do mestre, camada do mestre nunca chega ao jogador, rolagem pública nas duas crônicas (6 testes) | 25,2 s (`python -m unittest e2e.test_mesa_sync_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_mesa_ttrpg_e2e.py` | fluxos da Mesa TTRPG, testes 07 a 15 (10 testes) | 47,0 s (`python -m unittest e2e.test_mesa_ttrpg_e2e -v`; execuções de 34,1 a 53,3 s) | em observação: verde em 3 de 3, tempo varia ±20 s |
+| `e2e/test_offline_boot_e2e.py` | boot offline de verdade (F95): instala o SW, deixa no cache só o `SHELL_ASSETS`, derruba o servidor e recarrega; o app desenha sem erro e sem arquivo do shell falhando, e `#/status`, `#/voxpedia` e `#/ajuda/teste` abrem com o mesmo título de antes (2 testes) | 64,2 s (`python -m unittest e2e.test_offline_boot_e2e -v`; vermelho, com 2 falhas; com o precache fechado leva 13,9 s) | vermelho determinístico (3 de 3) com o precache da `develop` (SW v7.175): é a prova do F95; verde com o `SHELL_ASSETS` gerado por `scripts/sync-shell-assets.mjs` |
 | `e2e/test_perfil_abas_e2e.py` | as 5 abas do Perfil cabem em 320 px com a fonte padrão em 20 px e em 16 px, sem a página rolar de lado (2 testes) | 3,8 s (`python -m unittest e2e.test_perfil_abas_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_vox_e2e.py` | onboarding e recarga do IndexedDB, rotas cívicas e tema, telas de demonstração honestas, viewport móvel, malha WebRTC entre dois pares, assistentes e quadros abertos (6 testes) | 53,2 s (`python -m unittest e2e.test_vox_e2e -v`) | vermelho determinístico (3 de 3, não é flake): `test_03` (erro, não falha). Erro observado: o tempo esgota (30 s) esperando `button[data-dungeon='failover']`. Causa confirmada: o [#679](https://github.com/yurikayel/vox/pull/679) (`2fc50042`) pôs o botão atrás da flag `vox.lab.mesa-rede` (`client/js/dungeon/screen-camp.js`) e o E2E clica sem ligá-la; a nightly em `main` (`fdaf2e81`) passou 39 de 39. O conserto está no [#725](https://github.com/yurikayel/vox/pull/725) |
 | `e2e/verify_mesa_guide_refs.py` | confere referências do guia da Mesa | NOT RUN: não é teste, é verificação de referências | n/a |
