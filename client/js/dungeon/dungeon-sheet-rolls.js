@@ -36,7 +36,13 @@ async function rollSheetTest(state, bonus, label, opts) {
   return recordFormulaRoll(state, d20Formula(bonus, label, secret), { ...rest, secret });
 }
 
-/** Opções do clique: no painel do HUD o chip não aparece, então ali a rolagem nunca é secreta por ele. */
+/**
+ * Opções do clique de uma rolagem: no painel do HUD o chip "Só para o Mestre" não aparece, então ali a rolagem nunca é
+ * secreta por ele (`secret: false` ignora e desliga o chip); fora do HUD o chip decide (`secret` indefinido).
+ * @param {{ closest?: Function }} el Botão clicado.
+ * @param {{ store?: object }} opts Opções do clique do controlador.
+ * @returns {{ store: object|undefined, secret: false|undefined }} Opções para `recordFormulaRoll` e as rolagens da ficha.
+ */
 export function clickOpts(el, opts) {
   return { store: opts.store, secret: el.closest?.("[data-hud-panel]") ? false : undefined };
 }
