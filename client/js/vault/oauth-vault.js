@@ -110,7 +110,7 @@ async function tryLegacyOAuthRestore(profile, provider) {
   await localAccount.importLocalAccountBundle(bundle);
   const name = profile.name || bundle.displayName;
   enrichAccountFromProfile(provider, { ...profile, name, picture: profile.picture || bundle.avatarUrl });
-  cleanupSupersededIdentity(prevId, bundle.routeId, name, profile.picture || bundle.avatarUrl);
+  await cleanupSupersededIdentity(prevId, bundle.routeId, name, profile.picture || bundle.avatarUrl);
   revokeLegacyVaults([lookupKey], { saveRemote: saveRemoteVaultRecord });
   markLegacyRevokedNotice();
   return { restored: true, routeId: bundle.routeId, displayName: name, legacyVault: true };
@@ -132,7 +132,7 @@ async function bindLocalAccountToLogin(profile, provider) {
   }
   const routeId = localBundle?.routeId || (await localAccount.ensureLocalAccount()).routeId;
   enrichAccountFromProfile(provider, profile);
-  cleanupSupersededIdentity(prevId, routeId, name, picture);
+  await cleanupSupersededIdentity(prevId, routeId, name, picture);
   return { restored: Boolean(localBundle), routeId, displayName: name };
 }
 

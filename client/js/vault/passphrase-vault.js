@@ -7,6 +7,7 @@
 
 import * as localAccount from "../identity/index.js";
 import * as profileDirectory from "../profile-directory.js";
+import * as cacheNode from "../cache-node.js";
 import {
   VAULT_STORAGE_PREFIX,
   findVaultRecordWithStatus,
@@ -32,14 +33,33 @@ import { rememberMine } from "./mesh-vault.js";
 const accountExit = localAccount;
 
 /**
- * Depois de trocar de conta: apaga a conta descartável anterior e deixa um só cartão de perfil para a conta aberta.
+ * A conta já tem algo seu neste aparelho (um post ou uma conversa)? Na dúvida, diz que sim: apagar a chave de quem tem dado
+ * é o erro que não se desfaz, e deixar uma conta vazia na lista se remove depois pelo Perfil.
+ * @param {string} routeId conta (`vx_…`)
+ * @returns {Promise<boolean>}
+ */
+async function hasLocalData(routeId) {
+  try {
+    if ((await localAccount.countOwnPosts(routeId)) > 0) return true;
+    const dms = await cacheNode.getAllDmMessages();
+    return dms.some((m) => m.from === routeId || m.to === routeId);
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Depois de trocar de conta: apaga a conta anterior só se ela for descartável (nome padrão, sem Pix nem login social) E
+ * estiver vazia (sem post nem conversa neste aparelho); do contrário ela fica na lista de contas, com a chave e a frase. Deixa
+ * um só cartão de perfil para a conta aberta.
  * @param {string|null} prevId routeId da conta que estava aberta
  * @param {string} canonicalId routeId da conta que ficou
  * @param {string} [displayName]
  * @param {string} [avatarUrl]
+ * @returns {Promise<void>}
  */
-export function cleanupSupersededIdentity(prevId, canonicalId, displayName, avatarUrl) {
-  if (prevId && prevId !== canonicalId && localAccount.isAccountDisposable(prevId)) {
+export async function cleanupSupersededIdentity(prevId, canonicalId, displayName, avatarUrl) {
+  if (prevId && prevId !== canonicalId && localAccount.isAccountDisposable(prevId) && !(await hasLocalData(prevId))) {
     localAccount.removeVaultAccount(prevId);
     profileDirectory.removeProfileCard(prevId);
   }
@@ -332,7 +352,7 @@ export async function restoreFromPassphraseVault(passphrase, lookupKeyOverride =
   if (!(await localAccount.importLocalAccountBundle(bundle))) {
     return { ok: false, reason: "Dados do cofre inválidos ou corrompidos." };
   }
-  cleanupSupersededIdentity(prevId, bundle.routeId, bundle.displayName, bundle.avatarUrl || bundle.enrichment?.avatarUrl);
+  await cleanupSupersededIdentity(prevId, bundle.routeId, bundle.displayName, bundle.avatarUrl || bundle.enrichment?.avatarUrl);
   await localAccount.lockAfterPasswordBackup(clean);
   const upgraded = await finalizeVaultUpgrade(clean, located, args.email);
   return { ok: true, routeId: bundle.routeId, displayName: bundle.displayName || "", upgraded };

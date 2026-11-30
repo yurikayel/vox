@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Cofre e login social: ao restaurar o cofre ou entrar por um login social, a conta que estava aberta antes só é apagada do aparelho (com a chave e a frase) se estiver vazia. Antes bastava ela ter o nome padrão `vx_` e nenhum Pix, mesmo com post ou conversa nela, e a chave sumia sem pergunta. Agora, com post ou conversa neste aparelho, ela fica na lista de contas, e a remoção segue pelo Perfil, que confirma.
 - Acessibilidade: a senha do backup no e-mail (Rede) e o campo de convite ou contato (Mensagens) ganham rótulo visível, em vez de só o texto de exemplo que some ao escrever.
 - Tópico e busca de handle: sair da tela enquanto ela espera a rede não faz mais o desenho atrasado cobrir a tela nova. Antes, um tópico lento limpava e pintava por cima de onde você estava, e a busca de `@handle`, ao terminar, mandava você de volta para o perfil do dono mesmo depois de você ter ido para outra rota. Agora as duas conferem se a rota continua a mesma depois de cada espera.
 - Acessibilidade (alvos de toque, WCAG 2.5.8): "Editar" e "Apagar" do post, "Algo errado aqui?" do rodapé e "Desfazer" do aviso de publicação passam a ter pelo menos 24 px de altura e de largura (antes 18 a 21 px). Só a área de toque cresce; o tamanho e a cor das letras não mudam.
