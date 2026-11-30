@@ -13,7 +13,7 @@ const rule = (selector, from = 0) => {
   const at = css.indexOf(`${selector} {`, from);
   return at === -1 ? "" : css.slice(at, css.indexOf("}", at));
 };
-const mobileAt = () => css.indexOf("@media (max-width: 1023.98px)", css.indexOf(".dungeon-hud-panel-head {"));
+const mobileAt = () => css.indexOf("@media (max-width: 63.99em)", css.indexOf(".dungeon-hud-panel-head {"));
 
 test("painel do HUD no desktop: abre para cima da doca, com teto de altura e rolagem própria", () => {
   const panel = rule(".dungeon-hud-panel");
