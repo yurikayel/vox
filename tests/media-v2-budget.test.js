@@ -3,11 +3,11 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { rodaNode, jsonDoFilho } from "./helpers/processo-filho.mjs";
 import {
   MEDIA_V2_LIMITS,
   planTransportChunks,
@@ -151,16 +151,16 @@ test("PM-70/71/77: CLI executa roundtrip (--input, --json) e retorna exit 0/1 co
     fs.writeFileSync(validPath, JSON.stringify({ items: [makePhoto(), makePhoto({ layer: "full", height: 720 })] }), "utf8");
     fs.writeFileSync(invalidPath, JSON.stringify({ items: [makePhoto(), makeVideo()] }), "utf8");
 
-    const okProc = spawnSync(process.execPath, [SCRIPT_PATH, "--input", validPath, "--json"], { encoding: "utf8" });
+    const okProc = rodaNode([SCRIPT_PATH, "--input", validPath, "--json"]);
     assert.equal(okProc.status, 0);
-    const okPayload = JSON.parse(okProc.stdout);
+    const okPayload = jsonDoFilho(okProc, "media-v2-budget --json (válido)");
     assert.equal(okPayload.ok, true);
     assert.equal(okPayload.mode, "carousel");
     assert.equal(okPayload.itemCount, 2);
 
-    const failProc = spawnSync(process.execPath, [SCRIPT_PATH, "--input", invalidPath, "--json"], { encoding: "utf8" });
+    const failProc = rodaNode([SCRIPT_PATH, "--input", invalidPath, "--json"]);
     assert.equal(failProc.status, 1);
-    const failPayload = JSON.parse(failProc.stdout);
+    const failPayload = jsonDoFilho(failProc, "media-v2-budget --json (inválido)");
     assert.equal(failPayload.ok, false);
     assert.ok(failPayload.errors.length > 0);
 
