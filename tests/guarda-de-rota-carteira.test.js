@@ -19,6 +19,7 @@ const localAccount = await import("../client/js/identity/index.js");
 
 const { getRouteScope, setRouteScope } = navegacao;
 const realFetch = globalThis.fetch;
+const RAIZ = "<nav id=\"casco-da-outra-rota\">casco</nav>";
 const AVISO = '<p id="aviso-outra-tela">A tela da outra rota.</p>';
 
 afterEach(() => {
@@ -63,7 +64,8 @@ test("a) a rota muda enquanto o saldo espera a rede: a carteira não é desenhad
 test("b) a rota já mudou quando a carteira sai do 1º await: nem o casco nem o saldo são desenhados", async () => {
   await localAccount.ensureLocalAccount();
   const main = makeEl({ innerHTML: "" });
-  installDom({ ids: { "app-root": makeEl(), "app-main": main } });
+  const raiz = makeEl({ innerHTML: RAIZ });
+  installDom({ ids: { "app-root": raiz, "app-main": main } });
   setRouteScope(createScope());
   globalThis.fetch = async () => { throw new Error("sem rede"); };
   const montagem = walletUi.showWallet();
@@ -71,6 +73,7 @@ test("b) a rota já mudou quando a carteira sai do 1º await: nem o casco nem o 
   main.innerHTML = AVISO;
   await montagem;
   assert.equal(main.innerHTML, AVISO);
+  assert.equal(raiz.innerHTML, RAIZ, "o casco da outra rota não é refeito");
 });
 
 test("c) sem troca de rota a carteira desenha e liga os botões (controle)", async () => {
@@ -105,6 +108,25 @@ test("d) gerar a carteira e sair durante a geração: o recarregamento não rede
     assert.equal(Boolean(mudou), false, "a tela da outra rota não foi coberta pelo recarregamento");
     assert.equal(wallet.hasWallet(), true, "a carteira foi criada mesmo assim (a ação não é cancelada)");
     assert.equal(main.innerHTML, AVISO, "mas a tela da outra rota não foi coberta pelo recarregamento");
+  });
+});
+
+test("f) desconectar a carteira depois de sair da rota: a carteira é removida, mas a tela da outra rota não é recarregada por cima", async () => {
+  await withToasts(async () => {
+    await localAccount.ensureLocalAccount();
+    wallet.removeWallet();
+    const main = makeEl({ innerHTML: "" });
+    const desconectar = makeEl();
+    installDom({ ids: { "app-root": makeEl(), "app-main": main, "btn-disconnect-wallet": desconectar } });
+    setRouteScope(createScope());
+    globalThis.fetch = async () => { throw new Error("sem rede"); };
+    await walletUi.showWallet();
+    trocaDeRota();
+    main.innerHTML = AVISO;
+    globalThis.confirm = () => true;
+    await desconectar.fire("click");
+    const mudou = await waitUntil(() => main.innerHTML !== AVISO, 1500);
+    assert.equal(Boolean(mudou), false, "o recarregamento da carteira não cobre a tela da outra rota");
   });
 });
 
