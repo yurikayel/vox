@@ -45,6 +45,22 @@ function actionButton(action) {
   return `<button type="button" class="sv-state-action" ${dataAttributes(action.data)}>${escapeHtml(label)}</button>`;
 }
 
+function secondaryActionButton(secondaryAction, action) {
+  if (!secondaryAction) return "";
+  if (!action) throw new Error("Segundo botão de estado sem o botão principal.");
+  return actionButton(secondaryAction);
+}
+
+/**
+ * Codifica um valor para a rota de um link do cartão: além do `encodeURIComponent`, troca `! ' ( ) *` (que ele deixa
+ * passar e que o cartão recusa no `href`) pelos códigos de porcentagem.
+ * @param {string} value Valor a pôr na rota (id de comunidade, por exemplo).
+ * @returns {string} Valor seguro para o `href` do link do cartão.
+ */
+export function encodeRouteParam(value) {
+  return encodeURIComponent(value).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+}
+
 function secondaryLink(link) {
   if (!link) return "";
   const label = String(link.label || "").trim();
@@ -67,18 +83,21 @@ function loadingCard({ text, rows }) {
 /**
  * Desenha o cartão de um dos 4 estados de tela.
  * - `loading`: `aria-busy`, `rows` barras de esqueleto (padrão 3) e "Carregando…" só para leitor de tela, ou o `text` visível.
- * - `empty`, `error`, `offline`: ícone decorativo, uma frase, no máximo 1 botão e no máximo 1 link secundário.
+ * - `empty`, `error`, `offline`: ícone decorativo, uma frase, no máximo 2 botões (o principal e um segundo, que só existe
+ * com o principal) e no máximo 1 link secundário.
  * @param {object} spec Descrição do cartão.
  * @param {"loading"|"empty"|"error"|"offline"} spec.kind Estado; qualquer outro valor lança erro.
  * @param {string} [spec.text] Frase do estado (escapada); nos 3 últimos kinds é o corpo do cartão.
  * @param {{label: string, data: Object<string, string>}} [spec.action] Botão único; `data` vira `data-*` escapado e
  * não pode ser vazio. Sem `action` não há `<button>`.
+ * @param {{label: string, data: Object<string, string>}} [spec.secondaryAction] Segundo botão, depois do principal (por exemplo
+ * "Recarregar a página" ao lado de "Tentar de novo"); mesmas regras de `action`, e sem `action` lança erro.
  * @param {{label: string, href: string}} [spec.link] Link secundário para uma rota interna (`#/…`); outro endereço lança erro.
  * @param {number} [spec.rows=3] Barras do esqueleto (de 1 a 8), só em `loading`.
  * @returns {string} HTML do cartão, com `role="status"`.
  */
-export function renderStateCard({ kind, text = "", action = null, link = null, rows = DEFAULT_ROWS } = {}) {
+export function renderStateCard({ kind, text = "", action = null, secondaryAction = null, link = null, rows = DEFAULT_ROWS } = {}) {
   if (!STATE_KINDS.includes(kind)) throw new Error(`Estado de tela desconhecido: ${kind}`);
   if (kind === "loading") return loadingCard({ text, rows });
-  return `<div class="sv-state sv-state--${kind}" role="status">${iconSvg(kind)}<p class="sv-state-text">${escapeHtml(text)}</p>${actionButton(action)}${secondaryLink(link)}</div>`;
+  return `<div class="sv-state sv-state--${kind}" role="status">${iconSvg(kind)}<p class="sv-state-text">${escapeHtml(text)}</p>${actionButton(action)}${secondaryActionButton(secondaryAction, action)}${secondaryLink(link)}</div>`;
 }

@@ -7,6 +7,7 @@ import {
   populateCommunityDatalist,
   expandInlineComposer,
   clearMedia,
+  bindComposerDraft,
 } from "./inline-composer-state.js";
 import {
   createVoiceRecordMachine,
@@ -62,6 +63,8 @@ export function attachInlineComposerHandlers(onPublished) {
   const removeBtn = document.getElementById("btn-inline-remove-img");
   const textarea = document.getElementById("inline-topic-body");
   const state = createComposerControllerState();
+  state.root = root;
+  bindComposerDraft(root, state.draft);
 
   collapsed?.addEventListener("click", () => expandInlineComposer());
   collapsed?.addEventListener("keydown", (e) => {
@@ -70,17 +73,17 @@ export function attachInlineComposerHandlers(onPublished) {
   removeBtn?.addEventListener("click", (e) => {
     e.preventDefault();
     clearMedia(state);
-    syncInlineComposerUi();
+    syncInlineComposerUi(state.draft);
   });
-  textarea?.addEventListener("input", syncInlineComposerUi);
+  textarea?.addEventListener("input", () => syncInlineComposerUi(state.draft));
   form?.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { e.preventDefault(); form.reset(); clearMedia(state); syncInlineComposerUi(); collapseInlineComposer(); }
+    if (e.key === "Escape") { e.preventDefault(); form.reset(); clearMedia(state); syncInlineComposerUi(state.draft); collapseInlineComposer(); }
   });
 
   bindEditPanels(root);
   bindVoiceButtons(state);
   bindMediaFileInputs(state);
   bindFilterAndAspectBars(state);
-  bindPhotoTagging();
+  bindPhotoTagging(state);
   bindFormSubmit(form, onPublished, state);
 }

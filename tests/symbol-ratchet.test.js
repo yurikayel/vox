@@ -7,7 +7,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
+import { exigeFilhoQueRespondeu, jsonDoFilho, rodaGit } from "./helpers/processo-filho.mjs";
 import { classifyFile, compareSymbols, LIMITS, measureSource } from "../scripts/symbol-metrics-lib.mjs";
 
 const lines = (...l) => l.join("\n");
@@ -172,20 +173,28 @@ const SCRIPT = path.resolve("scripts/symbol-ratchet.mjs");
 
 function repo(files, change) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ratchet-"));
-  const run = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir, stdio: "ignore" });
+  const run = (...args) => rodaGit(dir, args);
   const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), text); };
-  run("init", "-q", "-b", "base");
-  for (const [rel, text] of Object.entries(files)) put(rel, text);
-  run("add", "-A");
-  run("commit", "-q", "-m", "base");
-  run("checkout", "-q", "-b", "work");
-  change(put, run);
+  try {
+    run("init", "-q", "-b", "base");
+    for (const [rel, text] of Object.entries(files)) put(rel, text);
+    run("add", "-A");
+    run("commit", "-q", "-m", "base");
+    run("checkout", "-q", "-b", "work");
+    change(put, run);
+  } catch (e) {
+    fs.rmSync(dir, { recursive: true, force: true });
+    throw e;
+  }
   return dir;
 }
 
 function cli(dir, ...args) {
-  return spawnSync(process.execPath, [SCRIPT, "--base", "base", ...args], { encoding: "utf8", env: { ...process.env, SYMBOL_RATCHET_ROOT: dir } });
+  const r = spawnSync(process.execPath, [SCRIPT, "--base", "base", ...args], { encoding: "utf8", env: { ...process.env, SYMBOL_RATCHET_ROOT: dir } });
+  return exigeFilhoQueRespondeu(r, "catraca (scripts/symbol-ratchet.mjs)");
 }
+
+const cliJson = (dir) => jsonDoFilho(cli(dir, "--json"), "catraca --json");
 
 const big = (name, n) => `function ${name}() {\n${"  work();\n".repeat(n)}}\n`;
 
@@ -196,7 +205,7 @@ test("p) CLI: função nova acima do máximo reprova com saída 1 e a mensagem; 
     assert.equal(r.status, 1);
     assert.match(r.stdout, /scripts\/new\.mjs/);
     assert.match(r.stdout, /grande: lloc 33 > 30/);
-    const j = JSON.parse(cli(dir, "--json").stdout);
+    const j = cliJson(dir);
     assert.equal(j.files, 1);
     assert.equal(Object.keys(j.violations)[0], "scripts/new.mjs");
   } finally {
@@ -231,10 +240,11 @@ test("r) CLI: arquivo novo commitado acima do máximo e legado que piora reprova
   });
   try {
     const out = cli(dir, "--json");
-    const v = JSON.parse(out.stdout).violations;
+    const json = jsonDoFilho(out, "catraca --json");
+    const v = json.violations;
     assert.deepEqual(Object.keys(v).sort(), ["scripts/added.mjs", "scripts/loose.mjs", "scripts/old.mjs"]);
     assert.match(v["scripts/old.mjs"].join(), /legado: lloc 42 → 43 \(legado acima do máximo piorou\)|lloc \d+ → \d+/);
-    assert.equal(JSON.parse(out.stdout).files, 3, "docs/ fica de fora da conta");
+    assert.equal(json.files, 3, "docs/ fica de fora da conta");
     assert.equal(out.status, 1);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -267,7 +277,7 @@ test("u) CLI: o que a base mudou depois do desvio não conta contra a branch (co
     run("commit", "-q", "-m", "work");
   });
   try {
-    const out = JSON.parse(cli(dir, "--json").stdout);
+    const out = cliJson(dir);
     assert.deepEqual(out.violations, {});
     assert.equal(out.files, 1, "só b.mjs; a.mjs não foi tocado pela branch");
   } finally {

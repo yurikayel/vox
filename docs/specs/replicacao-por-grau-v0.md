@@ -36,7 +36,7 @@ Cada pessoa guarda a própria mídia no aparelho ("traga seu próprio armazename
 - **Subcota de vídeo (proposta, a decidir no piloto):** no máximo 40% do teto (40 MB no nó leve, até 410 MB no apoiador), para os vídeos não expulsarem as fotos. Pode baixar para 25% se vídeo for raro no piloto.
 - **Quando enche, sai primeiro** o grau mais distante e o mais antigo; o que a pessoa guardou ou fixou não sai.
 - Pedir ao navegador que não apague os dados (`navigator.storage.persist`, `storage-persistence.js`).
-- Os tetos ficam em `supporter-mode.js` (`LIGHT_LIMITS`, `SUPPORTER_LIMITS`, `GUARDIAN_LIMITS`, `BANDWIDTH_PER_DISK`).
+- Os tetos ficam em `supporter-mode.js` (`LIGHT_LIMITS`, `SUPPORTER_LIMITS`, `BANDWIDTH_PER_DISK`); o Guardião na Tomada tem teto próprio de 500 MB, configurável ([REV-15](./guardiao-na-tomada-rev15.md)).
 
 Com a mídia v2 retrô medida (imagem com mediana de 43 KiB; vídeo de 10 s entre 0,5 e 1,0 MiB; áudio de 60 s ≈ 237 KiB): no apoiador com 1 GB, os ≈ 614 MB fora da subcota de vídeo guardam ≈ 14 mil imagens, e os ≈ 410 MB da subcota, ≈ 400 a 800 vídeos; no nó leve, ≈ 1.400 imagens e 40 a 80 vídeos (conta com a versão única antiga; refazer com as camadas do ADR-029). Texto e miniaturas praticamente não pesam.
 

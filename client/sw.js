@@ -4,7 +4,7 @@
 
 // O Service Worker atua no cache offline do shell e notificações de status, sem abrir WebRTC.
 
-const CACHE_NAME = "vox-pwa-v7.174-mesa-rede-aperto";
+const CACHE_NAME = "vox-pwa-v7.175-a11y-foco-guardiao";
 
 const SHELL_ASSETS = [
 
@@ -105,6 +105,8 @@ const SHELL_ASSETS = [
   "./js/app/screens-home.js",
 
   "./js/app/screens-network.js",
+  "./js/app/screens-network-view.js",
+  "./js/export-html-backup.js",
   "./js/app/network-screen-linked.js",
   "./js/app/network-screen-moderation.js",
   "./js/app/network-screen-settings.js",
@@ -529,7 +531,8 @@ const UNPLUGGED_MODULES = [
   "./js/labs/parado/polis.js",
   "./js/labs/parado/node-health-badge.js",
   "./js/labs/parado/settings-guardian.js",
-  "./js/labs/parado/seeder-guardian.js",
+  "./js/guardian/seeder-guardian.js",
+  "./js/guardian/wake-lock.js",
   "./js/labs/parado/testimonials.js",
   "./js/labs/parado/webxdc-crdt.js",
   "./js/labs/parado/webxdc-host.js",
