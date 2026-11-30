@@ -4,6 +4,7 @@
  */
 
 import * as render from "../render.js";
+import { normalizeProfileTab } from "../render/profile-tabs.js";
 import * as localAccount from "../identity/index.js";
 import { getActiveUser, makeShellProps } from "./context.js";
 import { bindIdentityMetaForm } from "./profile-identity-meta-ui.js";
@@ -42,25 +43,29 @@ export function invalidateProfileCache() {
 }
 
 /**
- * Marca a aba ativa na navegação do perfil.
+ * Marca a aba ativa na navegação do perfil e diz qual aba vale: a pedida, ou Publicações quando a barra não tem a aba
+ * pedida (aba desconhecida, Salvos em perfil alheio, Sobre ausente). O conteúdo usa a mesma aba que ficou marcada.
  *
  * @param {HTMLElement} existingLayout Raiz do perfil.
- * @param {string} activeTab Aba ativa.
+ * @param {string} activeTab Aba pedida.
+ * @param {boolean} isSelf Se é o próprio perfil.
+ * @returns {string} Aba que vale (`followers` fica, e marca Amizades).
  */
-function updateProfileTabIndicator(existingLayout, activeTab) {
+function updateProfileTabIndicator(existingLayout, activeTab, isSelf) {
+  const wanted = normalizeProfileTab(activeTab, isSelf);
   const nav = existingLayout.querySelector(".profile-grid-tabs");
-  if (!nav) return;
-  const target = (activeTab === "followers")
-    ? "following"
-    : (activeTab === "starred" || activeTab === "communities")
-      ? "about"
-      : (activeTab || "posts");
-  nav.querySelectorAll(".profile-grid-tab").forEach((tabEl) => {
+  if (!nav) return wanted;
+  const tabEls = [...nav.querySelectorAll(".profile-grid-tab")];
+  const inBar = (key) => tabEls.some((tabEl) => tabEl.dataset.tab === key);
+  const shown = inBar(wanted === "followers" ? "following" : wanted) ? wanted : "posts";
+  const target = shown === "followers" ? "following" : shown;
+  tabEls.forEach((tabEl) => {
     const on = tabEl.dataset.tab === target;
     tabEl.classList.toggle("active", on);
     if (on) tabEl.setAttribute("aria-current", "page");
     else tabEl.removeAttribute("aria-current");
   });
+  return shown;
 }
 
 /**
@@ -79,10 +84,10 @@ export async function showProfile(address, activeTab = "posts") {
   const slot = existingLayout?.querySelector("#profile-tab-content");
 
   if (existingLayout && slot) {
-    updateProfileTabIndicator(existingLayout, activeTab);
+    const tab = updateProfileTabIndicator(existingLayout, activeTab, isSelf);
     const pData = await loadProfileData(targetAddress, isSelf, user, activeTab);
-    slot.innerHTML = render.renderProfileTabContent(activeTab, pData);
-    bindProfileButtons(user, targetAddress, isSelf, pData.dmPub, activeTab);
+    slot.innerHTML = render.renderProfileTabContent(tab, pData);
+    bindProfileButtons(user, targetAddress, isSelf, pData.dmPub, tab);
     return;
   }
 
