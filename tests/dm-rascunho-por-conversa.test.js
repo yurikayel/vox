@@ -13,10 +13,9 @@ import { settle } from "./helpers/cov-t1-dm-env.mjs";
 import * as cacheNode from "../client/js/cache-node.js";
 import * as cryptoDm from "../client/js/crypto-dm.js";
 import * as dmMsg from "../client/js/dm-messenger.js";
-import { showDmThread } from "../client/js/app/screens-dm.js";
 import { bindDmThreadDraftAndCardActions } from "../client/js/app/screens-dm-draft.js";
 import {
-  ate, campo, digitaEEnvia, dom, duasConversas, enviaAEsperaPendente, getDraft, installPaineis, mensagensDe, oQueSaiu,
+  abreConversa, ate, campo, digitaEEnvia, dom, duasConversas, enviaAEsperaPendente, getDraft, installPaineis, mensagensDe, oQueSaiu,
   registraAmbienteDm, seguraEntregaPara, setDraft, vazio,
 } from "./helpers/dm-conversas-env.mjs";
 
@@ -35,7 +34,7 @@ test("d) o rascunho de B (texto, resposta, cartão e foto) sobrevive ao fim do e
   const { a, b } = duasConversas();
   const ctl = seguraEntregaPara(a);
   await enviaAEsperaPendente(a, ctl);
-  await showDmThread(b);
+  await abreConversa(b);
   campo().value = "rascunho de B";
   const resposta = { id: "m1", author: "b", snippet: "oi" };
   const cartao = { title: "Cartão de B" };
@@ -56,7 +55,7 @@ test("e) a mensagem de A leva o rascunho que A tinha ao começar, não o que a p
   const respostaA = { id: "ma", author: "a", snippet: "pergunta de A" };
   setDraft(a, { replyTo: respostaA });
   await enviaAEsperaPendente(a, ctl);
-  await showDmThread(b);
+  await abreConversa(b);
   const respostaB = { id: "mb", author: "b", snippet: "pergunta de B" };
   setDraft(b, { replyTo: respostaB });
   ctl.soltar();
@@ -89,7 +88,7 @@ test("k) com A pendente e com rascunho de A, abrir B e enviar: a mensagem de B n
   const ctl = seguraEntregaPara(a);
   setDraft(a, anexosDeA());
   await enviaAEsperaPendente(a, ctl);
-  await showDmThread(b);
+  await abreConversa(b);
   digitaEEnvia("para B");
   const { noFio, salva } = await oQueSaiu(relay, b);
   assert.equal(noFio.text, "para B");
@@ -105,7 +104,7 @@ test("l) foto, resposta e cartão anexados em A sem enviar: enviar em B não lev
   const { a, b, relay } = duasConversas();
   const anexos = anexosDeA();
   setDraft(a, anexos);
-  await showDmThread(b);
+  await abreConversa(b);
   digitaEEnvia("para B");
   const { noFio, salva } = await oQueSaiu(relay, b);
   semAnexo(noFio, "no fio de B");
@@ -119,11 +118,11 @@ test("m) cada tela mostra só o rascunho da sua conversa: B sem barras nem cart�
   installPaineis();
   const { a, b } = duasConversas();
   setDraft(a, anexosDeA());
-  await showDmThread(b);
+  await abreConversa(b);
   assert.equal(dom.byId.get("dm-reply-draft-bar").hidden, true, "B: sem barra de resposta");
   assert.equal(dom.byId.get("dm-media-draft-bar").hidden, true, "B: sem barra de foto");
   assert.doesNotMatch(dom.main.innerHTML, /dm-context-draft-bar/, "B: sem cartão de A");
-  await showDmThread(a);
+  await abreConversa(a);
   assert.equal(dom.byId.get("dm-reply-draft-bar").hidden, false, "A: a barra de resposta volta");
   assert.match(dom.byId.get("dm-reply-draft-text").textContent, /pergunta de A/);
   assert.equal(dom.byId.get("dm-media-draft-bar").hidden, false, "A: a barra de foto volta");
@@ -153,11 +152,11 @@ test("o) o cartão que chega pelo endereço (#/dm/A?ctxTitle=…) é do rascunho
   installPaineis();
   const { a, b, relay } = duasConversas();
   globalThis.location = { hash: `#/dm/${a}?ctxTitle=Anuncio%20da%20loja`, origin: "https://vox.test", pathname: "/app/", search: "" };
-  await showDmThread(a);
+  await abreConversa(a);
   assert.equal(getDraft(a).contextCard?.title, "Anuncio da loja", "o cartão ficou no rascunho de A");
   assert.match(dom.main.innerHTML, /dm-context-draft-bar/);
   globalThis.location = { hash: `#/dm/${b}`, origin: "https://vox.test", pathname: "/app/", search: "" };
-  await showDmThread(b);
+  await abreConversa(b);
   assert.doesNotMatch(dom.main.innerHTML, /dm-context-draft-bar/, "B não mostra o cartão de A");
   digitaEEnvia("para B");
   const { noFio, salva } = await oQueSaiu(relay, b);
@@ -171,10 +170,10 @@ test("p) cancelar a foto de A com B na tela não mexe na barra nem no rascunho d
   setDraft(a, { replyTo: { id: "ma", author: "a", snippet: "x" } });
   setDraft(a, { mediaDataUrl: "data:image/png;base64,QUE=" });
   assert.equal(getDraft(a).replyTo?.id, "ma", "pôr a foto não apagou a resposta citada");
-  await showDmThread(a);
+  await abreConversa(a);
   const cancelarFotoDeA = dom.byId.get("btn-cancel-dm-media");
   setDraft(b, { mediaDataUrl: "data:image/png;base64,QkI=" });
-  await showDmThread(b);
+  await abreConversa(b);
   assert.equal(dom.byId.get("dm-media-draft-bar").hidden, false, "B mostra a foto dela");
   cancelarFotoDeA.fire("click");
   assert.equal(getDraft(a).mediaDataUrl, "", "a foto de A saiu");
@@ -188,7 +187,7 @@ test("q) cancelar a resposta limpa o rascunho e esconde a barra; a mensagem segu
   const { a, relay } = duasConversas();
   const anexos = anexosDeA();
   setDraft(a, { replyTo: anexos.replyTo });
-  await showDmThread(a);
+  await abreConversa(a);
   assert.equal(dom.byId.get("dm-reply-draft-bar").hidden, false, "com resposta citada a barra aparece");
   dom.byId.get("btn-cancel-dm-reply").fire("click");
   assert.equal(getDraft(a).replyTo, null, "cancelar tira a resposta do rascunho");
@@ -204,7 +203,7 @@ test("r) tirar o cartão anexado (×) limpa o rascunho de A e a mensagem seguint
   installPaineis();
   const { a, relay } = duasConversas();
   setDraft(a, { contextCard: anexosDeA().contextCard });
-  await showDmThread(a);
+  await abreConversa(a);
   dom.byId.get("btn-clear-dm-context").fire("click");
   assert.equal(getDraft(a).contextCard, null, "tirar o cartão o tira do rascunho");
   digitaEEnvia("sem cartão");
@@ -217,7 +216,7 @@ test("r) tirar o cartão anexado (×) limpa o rascunho de A e a mensagem seguint
 test("s) responder a uma mensagem de A guarda a resposta no rascunho de A e mostra a barra dela", async () => {
   installPaineis();
   const { a, b } = duasConversas();
-  await showDmThread(a);
+  await abreConversa(a);
   const botaoResponder = { dataset: { msgId: "m9", msgAuthor: "a", msgSnippet: "oi" }, handler: null, addEventListener(_t, fn) { this.handler = fn; } };
   bindDmThreadDraftAndCardActions({ querySelectorAll: (sel) => (sel === ".btn-dm-reply-msg" ? [botaoResponder] : []) }, a);
   botaoResponder.handler();
@@ -230,11 +229,11 @@ test("s) responder a uma mensagem de A guarda a resposta no rascunho de A e most
 test("t) a foto de A que termina de comprimir com B na tela vai ao rascunho de A e não acende a barra de B", async () => {
   installPaineis();
   const { a, b } = duasConversas();
-  await showDmThread(a);
+  await abreConversa(a);
   const entrada = { files: [{ type: "image/png" }], handlers: [], addEventListener(_t, fn) { this.handlers.push(fn); } };
   dom.byId.set("dm-media-input", entrada);
   bindDmThreadDraftAndCardActions({ querySelectorAll: () => [] }, a);
-  await showDmThread(b);
+  await abreConversa(b);
   const antes = { FileReader: globalThis.FileReader, Image: globalThis.Image, criar: dom.document.createElement };
   globalThis.FileReader = class { readAsDataURL() { this.result = "data:image/png;base64,QQ=="; queueMicrotask(() => this.onload()); } };
   globalThis.Image = class { set src(_v) { this.width = 10; this.height = 10; queueMicrotask(() => this.onload()); } };

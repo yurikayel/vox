@@ -60,3 +60,12 @@
     padding-inline: var(--space-md);
   }
 }
+
+/* O erro do formulário "Adicionar ação" é trazido à vista por `scrollIntoView({ block: "nearest" })`. O `scroll-padding-bottom`
+ * da página só conta a faixa de conta local; a barra de baixo do celular (`.dungeon-dock-link`, 56 px + borda) também cobre o
+ * fim da janela, e sem esta margem o erro que cai atrás dela é dado como "à vista" e a tela não rola. Com a faixa, o
+ * `scroll-padding-bottom` (`--exit-banner-clear`, que já inclui a barra de baixo) cobre isso; a margem só completa o que falta
+ * até 4.5rem, senão as duas somariam e a tela rolaria a mais com o erro já à vista. */
+#dungeon-action-error {
+  scroll-margin-bottom: max(0px, calc(4.5rem - var(--exit-banner-clear, 0px)));
+}
