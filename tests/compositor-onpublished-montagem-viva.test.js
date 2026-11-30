@@ -19,11 +19,11 @@ const IDS = ["inline-topic-body", "inline-topic-comm", "btn-inline-submit", "btn
  * Documento com o compositor da tela de AGORA (recolhido, com o gatilho visível) e um `location` que conta os recarregamentos.
  * @returns {{ el: Record<string, FakeEl>, raiz: FakeEl, gatilho: FakeEl, toasts: object, recargas: number[], restaura: () => void }} Cenário.
  */
-function tela() {
+function tela({ recolhida = true } = {}) {
   const dom = installFakeDocument();
   const el = {};
   for (const id of IDS) dom.add((el[id] = new FakeEl(id)));
-  const raiz = new FakeEl("feed-inline-composer", { classes: ["is-collapsed"] });
+  const raiz = new FakeEl("feed-inline-composer", { classes: recolhida ? ["is-collapsed"] : [] });
   const gatilho = new FakeEl("", { classes: ["inline-composer-collapsed"] });
   raiz.stub(".inline-composer-collapsed", gatilho);
   dom.add(raiz);
@@ -51,7 +51,21 @@ test("a) montagem que saiu da tela: o post sai e o toast avisa, mas o onPublishe
     assert.equal((await cacheNode.getLocalPosts()).length, 1, "o post saiu e está no aparelho");
     assert.equal(t.toasts.list().at(-1).text, "Post publicado na rede de seguidores!", "a pessoa é avisada de que publicou");
     assert.equal(t.gatilho.focusCalls, 0, "o foco da tela nova não é puxado para o gatilho");
-    assert.equal(t.raiz.classList.contains("is-collapsed"), true, "a tela nova não é recolhida nem aberta");
+    assert.equal(t.raiz.classList.contains("is-collapsed"), true, "a tela nova recolhida segue recolhida");
+  } finally {
+    t.restaura();
+  }
+});
+
+test("a2) o compositor aberto da tela de agora não é recolhido pelo fim da publicação de uma montagem que saiu", async () => {
+  await cacheNode.clearLocalPosts();
+  const t = tela({ recolhida: false });
+  try {
+    await pub.executeInlinePublish(new FakeEl("form"), () => {}, montagem(false));
+    assert.equal(t.raiz.classList.contains("is-collapsed"), false, "a tela nova, aberta, segue aberta");
+    t.el["inline-topic-body"].value = "outro texto";
+    await pub.executeInlinePublish(new FakeEl("form"), () => {}, montagem(true));
+    assert.equal(t.raiz.classList.contains("is-collapsed"), true, "controle: a montagem viva recolhe depois de publicar");
   } finally {
     t.restaura();
   }
