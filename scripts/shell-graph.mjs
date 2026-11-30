@@ -1,0 +1,60 @@
+/**
+ * @file Grafo estático de módulos a partir de `js/app.js` (PM-01): quanto de JavaScript o boot carrega de fato.
+ *
+ * O gate de orçamento do shell mede o precache (tudo o que fica offline) e os assets do `index.html`, mas não o grafo de
+ * `import` estático: um módulo trocado por `import()` continua no precache e no `SHELL_ASSETS`, e só sai do boot. Esta
+ * medida mostra esse corte. Segue as importações estáticas e as reexportações (`import()` não conta) e soma bytes brutos e
+ * comprimidos de cada módulo, como o resto do gate.
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+import zlib from "node:zlib";
+import { importSpecifiers, resolveSpecifier } from "./layers-lib.mjs";
+
+/** Módulo de entrada do boot, relativo a `client/`. */
+export const GRAPH_ENTRY = "js/app.js";
+
+/** Teto de passos do percurso: o grafo real faz cerca de 1.400 passos (376 módulos); passar de 5.000 é laço (módulo visitado de novo e de novo). */
+export const MAX_GRAPH_STEPS = 5_000;
+
+/**
+ * Módulos que um arquivo importa de forma estática e que existem em disco (import de arquivo ausente é ignorado: o gate de
+ * precache já reprova arquivo faltando). Resolve contra `client/`, então `js/aviso.js` que importa `../aviso/aviso-link.js`
+ * chega a `aviso/aviso-link.js`; só o que sai de `client/` fica de fora.
+ * @param {string} clientDir Pasta `client`.
+ * @param {string} rel Módulo, relativo a `clientDir`.
+ * @param {string} code Código-fonte do módulo.
+ * @returns {string[]} Módulos importados, relativos a `clientDir`.
+ */
+function staticDeps(clientDir, rel, code) {
+  return importSpecifiers(code, { dynamic: false })
+    .map((spec) => resolveSpecifier(rel, spec))
+    .filter((dep) => dep && fs.existsSync(path.join(clientDir, dep)));
+}
+
+/**
+ * Mede o grafo estático de módulos a partir de um módulo de entrada.
+ * @param {string} clientDir Pasta `client`.
+ * @param {string} [entry] Módulo de entrada, relativo a `clientDir`.
+ * @returns {{ entry: string, moduleCount: number, rawBytes: number, gzipBytes: number }} Módulos alcançados e seus bytes.
+ * @throws {Error} Quando o percurso passa de `MAX_GRAPH_STEPS` passos.
+ */
+export function measureStaticGraph(clientDir, entry = GRAPH_ENTRY) {
+  const seen = new Set();
+  const stack = [entry];
+  let rawBytes = 0;
+  let gzipBytes = 0;
+  let steps = 0;
+  while (stack.length) {
+    if (++steps > MAX_GRAPH_STEPS) throw new Error(`Grafo estático: mais de ${MAX_GRAPH_STEPS} passos a partir de ${entry}; o percurso não termina (módulo visitado de novo?)`);
+    const rel = stack.pop();
+    if (seen.has(rel) || !fs.existsSync(path.join(clientDir, rel))) continue;
+    seen.add(rel);
+    const code = fs.readFileSync(path.join(clientDir, rel), "utf8");
+    rawBytes += Buffer.byteLength(code);
+    gzipBytes += zlib.gzipSync(code).length;
+    stack.push(...staticDeps(clientDir, rel, code));
+  }
+  return { entry, moduleCount: seen.size, rawBytes, gzipBytes };
+}

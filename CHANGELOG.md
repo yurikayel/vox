@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+<<<<<<< HEAD
 ## [2026-11-29] — SW `v7.175-a11y-foco-guardiao` (corte `develop → main`)
 
 *Acessibilidade (foco, teclado, leitor de tela e reflow), Mesa e Ficha, correção de privacidade no rascunho das conversas (DM), telas de rede sob demanda e as duas primeiras fatias do Guardião na Tomada (ainda sem tela).*
@@ -13,6 +14,9 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 - Dieta do shell, 6º corte lazy (`PM-01`, [#690](https://github.com/yurikayel/vox/pull/690)): as telas de rede (`#/settings/network` e vizinhas) são carregadas sob demanda.
 - Guardião na Tomada (`REV-15`, F1 e F2, [#819](https://github.com/yurikayel/vox/pull/819) e [#821](https://github.com/yurikayel/vox/pull/821)): controlador do bloqueio de tela (Wake Lock) e a decisão de quando o aparelho pode repassar (Wi-Fi e tomada confirmados quando o navegador não diz, teto de 500 MB). Os módulos ainda não têm tela e ficam fora do precache; a spec registra as decisões do mantenedor de 29/11.
 - DM (privacidade): corrige um vazamento de anexo entre conversas. O rascunho (resposta citada, cartão de contexto e foto) era um só para o app inteiro: a foto, a resposta ou o cartão anexados na conversa com A saíam na mensagem enviada na conversa com B (com o envio de A pendente, ou só anexados e não enviados), e a tela de B não mostrava nada anexado. Agora o rascunho é por conversa: cada mensagem leva só o da conversa em que você está, o cartão que chega pelo endereço fica na conversa aberta, ao voltar para uma conversa as barras de resposta e de foto dela reaparecem, e quando o envio de uma conversa termina a tela só é redesenhada se ela ainda é a que está aberta.
+=======
+- CI: o orçamento do shell passa a medir o grafo estático de módulos de `app.js` (376 módulos hoje), com teto de módulos que só desce (os bytes do grafo aparecem no relatório, sem teto); cortar uma tela para carregar sob demanda agora aparece num número.
+>>>>>>> origin/feat/shell-budget-grafo
 - Faixa "Esta conta só existe neste navegador…": ela deixa de cobrir o fim das telas e o campo focado no celular. O conteúdo passa a reservar a altura dela no fim da página e o campo focado rola para ficar acima da faixa; "Agora não" devolve o espaço. A faixa continua sem se esconder sozinha, porque avisa de perda de dados.
 - Teclado: nos diálogos com um bloco "Mais ..." (`details`) fechado, o Tab para no título do bloco e volta ao primeiro controle em vez de sair do diálogo; o conteúdo escondido do bloco fechado deixa de contar como controle.
 - Comunidades: os estados vazios (sem posts, avisos, ofertas, propostas, assembleias, busca sem resultado e "fixados" sem pauta) usam o cartão de estado, com `role="status"`; o "Criar o primeiro post" passa a ser o link do cartão.
