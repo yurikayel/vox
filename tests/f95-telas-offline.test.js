@@ -1,5 +1,5 @@
 /**
- * @file F99: as cinco telas que abrem offline na 1ª vez (backup, guardiões, voltar, frase e status) estão em
+ * @file F95: as cinco telas que abrem offline na 1ª vez (backup, guardiões, voltar, frase e status) estão em
  * `OFFLINE_LAZY_ROOTS` com o fechamento estático inteiro; a frase abre por `lazyModule` (aviso e "Tentar de novo") e a
  * falha não fica guardada. As raízes são os módulos `*-view` que as fachadas importam por `import()`.
  */
