@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Offline: as telas de backup, guardiões, voltar, frase de recuperação e status passam a abrir sem rede já na primeira vez (o precache guarda o que elas carregam; seguem sob demanda, fora do boot). Voxpédia e ajuda/teste continuam fora do precache e mostram o aviso com "Tentar de novo". A frase passa a abrir pelo mesmo carregador das outras telas raras, e uma falha de carga não fica guardada.
 ## [2026-11-29] — SW `v7.175-a11y-foco-guardiao` (corte `develop → main`)
 
 *Acessibilidade (foco, teclado, leitor de tela e reflow), Mesa e Ficha, correção de privacidade no rascunho das conversas (DM), telas de rede sob demanda e as duas primeiras fatias do Guardião na Tomada (ainda sem tela).*

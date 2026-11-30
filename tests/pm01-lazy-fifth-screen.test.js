@@ -12,6 +12,7 @@ import * as localAccount from "../client/js/identity/index.js";
 import * as signalingTelemetry from "../client/js/signaling-telemetry.js";
 import * as availabilityMetrics from "../client/js/availability-metrics.js";
 import { buildStatusDiagnosticReport, showStatus } from "../client/js/app/screens-status.js";
+import { OFFLINE_CLOSURE } from "./helpers/offline-closure.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "client");
 const STATIC_IMPORT_RE = /(?:import|export)\s[^'"`]*?from\s*["']([^"']+)["']|import\s*["']([^"']+)["']/g;
@@ -106,7 +107,7 @@ test("PM-01 passo 6: módulos sob demanda ficam fora de SHELL_ASSETS e fora de U
   const unpluggedSection = sw.split("const UNPLUGGED_MODULES")[1].split("];")[0];
   assert.ok(shellSection.includes('"./js/app/screens-status.js"'), "fachada continua no SHELL_ASSETS");
   for (const rel of [...LAZY_ONLY_MODULES, "./js/availability-metrics.js"]) {
-    assert.ok(!shellSection.includes(`"${rel}"`), `${rel} deve ficar fora do precache SHELL_ASSETS`);
+    assert.ok(OFFLINE_CLOSURE.has(rel) || !shellSection.includes(`"${rel}"`), `${rel} deve ficar fora do precache SHELL_ASSETS`);
     assert.ok(!unpluggedSection.includes(`"${rel}"`), `${rel} é alcançável sob demanda, não UNPLUGGED`);
   }
 });
