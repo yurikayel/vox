@@ -167,3 +167,37 @@ test("apagar o webhook geral na conta única não o deixa voltar do valor antigo
   linked.setGeneralWebhookUrl("");
   assert.equal(linked.getGeneralWebhookUrl(), "", "apagado, continua apagado");
 });
+
+test("trocar de conta no meio da cifra não grava os segredos de uma na chave da outra", async () => {
+  const { a, b } = await duasContas();
+  await localAccount.switchActiveAccount(a);
+  linked.saveLinkedAccount("bsky", { handle: "a.bsky.social", appPassword: "SENHA-DA-A-NA-CIFRA" }); // a cifra começa e não é esperada
+  await localAccount.switchActiveAccount(b); // a conta ativa muda enquanto a cifra da A está no ar
+  await waitUntil(() => localStorage.getItem(`vox-linked-secrets:${a}`), 500); // a A pode ou não gravar, mas só na chave dela
+  const gravado = Object.keys(localStorage).filter((k) => k.startsWith("vox-linked-secrets"));
+  assert.equal(localStorage.getItem(`vox-linked-secrets:${b}`), null, "nada da A na chave da B");
+  assert.equal(localStorage.getItem("vox-linked-secrets"), null, "nem na chave do aparelho");
+  assert.ok(gravado.every((k) => k === `vox-linked-secrets:${a}`), `só a chave da A pode existir: ${gravado}`);
+});
+
+test("hidratar os segredos cifrados abre cada conta com os dela e não mistura", async () => {
+  const { a, b } = await duasContas();
+  await localAccount.switchActiveAccount(a);
+  linked.saveLinkedAccount("bsky", { handle: "a.bsky.social", appPassword: "SENHA-DA-A" });
+  await waitUntil(() => localStorage.getItem(`vox-linked-secrets:${a}`));
+  const seladoA = localStorage.getItem(`vox-linked-secrets:${a}`);
+  await localAccount.switchActiveAccount(b);
+  linked.saveLinkedAccount("bsky", { handle: "b.bsky.social", appPassword: "SENHA-DA-B" });
+  await waitUntil(() => localStorage.getItem(`vox-linked-secrets:${b}`));
+  const seladoB = localStorage.getItem(`vox-linked-secrets:${b}`);
+  clearLinkedSecrets(); // esquece a memória de todas as contas
+  localStorage.setItem(`vox-linked-secrets:${a}`, seladoA);
+  localStorage.setItem(`vox-linked-secrets:${b}`, seladoB);
+  await linked.hydrateLinkedAccounts(); // conta ativa: B
+  assert.equal(linked.loadLinkedAccounts().bsky?.appPassword, "SENHA-DA-B", "a B abre o dela");
+  assert.equal(JSON.stringify(linked.loadLinkedAccounts()).includes("SENHA-DA-A"), false, "e não o da A");
+  await localAccount.switchActiveAccount(a);
+  await linked.hydrateLinkedAccounts();
+  assert.equal(linked.loadLinkedAccounts().bsky?.appPassword, "SENHA-DA-A", "a A abre o dela");
+  assert.equal(JSON.stringify(linked.loadLinkedAccounts()).includes("SENHA-DA-B"), false, "e não o da B");
+});
