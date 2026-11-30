@@ -171,7 +171,7 @@ test("inline-voice — o áudio que termina de gravar depois da troca de tela va
   }
 });
 
-test("inline-voice — iniciar a gravação limpa os anexos da própria montagem e não os de outra", () => {
+test("inline-voice — iniciar a gravação limpa os anexos da própria montagem e não os de outra", async () => {
   const stream = fakeStream();
   const { state, cleanup } = mount(async () => stream);
   const outra = voice.createComposerControllerState();
@@ -182,6 +182,8 @@ test("inline-voice — iniciar a gravação limpa os anexos da própria montagem
   assert.equal(state.draft.media.type, "", "a montagem que grava perdeu o anexo anterior");
   assert.equal(outra.draft.media.type, "image", "a outra montagem manteve o dela");
   assert.equal(outra.draft.photoTags.length, 1, "e as marcações");
+  await flush();
+  state.cleanupRecordingState();
   cleanup();
 });
 
@@ -270,5 +272,6 @@ test("inline-voice — startVoiceRecording limpa mídia anexada sem zerar a máq
   assert.notEqual(state.activeRecorder, null, "MediaRecorder criado ao receber stream");
   assert.equal(state.isRecording, true);
   assert.equal(stream.tracks[0].stopped, false, "microfone permanece aberto durante a gravação");
+  state.cleanupRecordingState();
   cleanup();
 });
