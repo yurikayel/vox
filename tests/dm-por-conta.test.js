@@ -41,6 +41,12 @@ async function duasContas() {
 const guarda = (id, de, para, text, extra = {}) =>
   cacheNode.saveDmMessage({ id, peerAddress: X, from: de, to: para, text, ts: Date.now(), status: de === X ? "received" : "delivered", ...extra });
 
+/** Todas as DMs do aparelho (de todas as contas); na base essa leitura não existe, e o teste cai aqui por asserção. */
+const noAparelho = async () => {
+  assert.equal(typeof cacheNode.getAllDmMessagesOnDevice, "function", "existe a leitura do aparelho inteiro, só para conferir id");
+  return cacheNode.getAllDmMessagesOnDevice();
+};
+
 /** Textos das mensagens da conversa com X que a conta ativa lê. */
 const textosDeX = async () => (await cacheNode.getDmMessages(X)).map((m) => m.text);
 
@@ -78,7 +84,7 @@ test("com a carteira conectada, from e to são o endereço dela (do aparelho): a
   assert.deepEqual(await textosDeX(), ["enviada pela A com a carteira"], "a A a lê");
   await localAccount.switchActiveAccount(b);
   assert.deepEqual(await textosDeX(), [], "a B não");
-  assert.equal((await cacheNode.getAllDmMessagesOnDevice()).find((m) => m.id === "dm-carteira").owner, a, "o dono é a conta, não a carteira");
+  assert.equal((await noAparelho()).find((m) => m.id === "dm-carteira").owner, a, "o dono é a conta, não a carteira");
 });
 
 test("apagar a conversa na B não apaga a da A", async () => {
@@ -99,7 +105,7 @@ test("o id é único no aparelho: uma mensagem da B com o id de uma da A é dupl
   await guarda("dm-repetido", a, X, "original da A");
   await localAccount.switchActiveAccount(b);
   assert.equal(typeof cacheNode.getAllDmMessagesOnDevice, "function", "existe a leitura do aparelho inteiro, só para conferir id");
-  assert.equal((await cacheNode.getAllDmMessagesOnDevice()).length, 1, "ela vê o aparelho todo");
+  assert.equal((await noAparelho()).length, 1, "ela vê o aparelho todo");
   const raw = dmMsg.serializeDmPayload({ text: "tentativa da B" });
   assert.equal(await ingestDecryptedEnvelope({ id: "dm-repetido", from: X, to: b, ts: Date.now() }, raw), "duplicate");
   assert.deepEqual(await textosDeX(), [], "a B não ganhou a mensagem");
@@ -130,7 +136,7 @@ test("restaurar o backup guarda as DMs na conta que restaura, com dono", async (
   wipeDevice();
   const restored = await backup.restoreInboxBackup(built.text, SENHA);
   assert.deepEqual(await textosDeX(), ["oi X"], "a conta restaurada lê as DMs");
-  const doAparelho = await cacheNode.getAllDmMessagesOnDevice();
+  const doAparelho = await noAparelho();
   assert.deepEqual(doAparelho.map((m) => m.owner), [restored.routeId], "e elas têm a conta dona");
 });
 
@@ -148,7 +154,7 @@ test("restaurar um arquivo cujas DMs trazem outro dono guarda-as na conta que re
   wipeDevice();
   const restored = await backup.restoreInboxBackup(JSON.stringify(file), SENHA);
   assert.deepEqual(await textosDeX(), ["oi X"], "a conta restaurada lê as DMs do arquivo");
-  assert.deepEqual((await cacheNode.getAllDmMessagesOnDevice()).map((m) => m.owner), [restored.routeId]);
+  assert.deepEqual((await noAparelho()).map((m) => m.owner), [restored.routeId]);
 });
 
 test("DMs antigas, sem dono, com uma só conta no aparelho: são dela e passam a ter dono", async () => {
@@ -157,7 +163,7 @@ test("DMs antigas, sem dono, com uma só conta no aparelho: são dela e passam a
   await guarda("velha-1", WALLET, X, "enviada com a carteira", { owner: "" });
   await guarda("velha-2", X, WALLET, "recebida na carteira", { owner: "" });
   assert.deepEqual(await textosDeX(), ["enviada com a carteira", "recebida na carteira"], "a única conta as lê");
-  assert.deepEqual((await cacheNode.getAllDmMessagesOnDevice()).map((m) => m.owner), [a, a], "e o dono foi gravado");
+  assert.deepEqual((await noAparelho()).map((m) => m.owner), [a, a], "e o dono foi gravado");
 });
 
 test("DMs antigas com duas contas: a que cita uma só conta vai para ela; as outras ficam guardadas e ocultas para todas", async () => {
@@ -172,9 +178,9 @@ test("DMs antigas com duas contas: a que cita uma só conta vai para ela; as out
   assert.deepEqual(daA, ["velha-da-a"], "a A lê só a que cita só ela");
   await localAccount.switchActiveAccount(b);
   assert.deepEqual((await cacheNode.getAllDmMessages()).map((m) => m.id), ["velha-da-b"], "a B lê só a que cita só ela");
-  const noAparelho = await cacheNode.getAllDmMessagesOnDevice();
-  assert.equal(noAparelho.length, 4, "nenhuma foi apagada");
-  const ocultas = noAparelho.filter((m) => m.owner === "?").map((m) => m.id).sort();
+  const todas = await noAparelho();
+  assert.equal(todas.length, 4, "nenhuma foi apagada");
+  const ocultas = todas.filter((m) => m.owner === "?").map((m) => m.id).sort();
   assert.deepEqual(ocultas, ["velha-carteira", "velha-das-duas"], "a da carteira e a que cita as duas ficam ocultas");
 });
 
@@ -218,7 +224,7 @@ test("a boas-vindas é de cada conta: a B ganha a sua, e a da A não é reescrit
   assert.equal(await welcome.ensureWelcomeDmSeed(a), false, "a mesma conta não a ganha duas vezes");
   await localAccount.switchActiveAccount(b);
   assert.equal(await welcome.ensureWelcomeDmSeed(b), true, "a B ainda não tinha a sua");
-  const doAparelho = await cacheNode.getAllDmMessagesOnDevice();
+  const doAparelho = await noAparelho();
   const boasVindas = doAparelho.filter((m) => m.peerAddress === welcome.WELCOME_ROUTE_ID);
   assert.equal(boasVindas.length, 2, "uma por conta, em vez de uma que se reescreve");
   assert.deepEqual(boasVindas.map((m) => m.owner).sort(), [a, b].sort());
