@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Acessibilidade: no tema claro, o texto "0/7 conquistados" do Perfil (e qualquer texto terciário) passa de 2,8:1 para mais de 4,5:1 de contraste, e a dica "Alterações valem já" ganha contorno visível ao receber o foco pelo teclado.
 - Telas raras sem conexão: se "Tentar de novo" falhar outra vez, o aviso passa a oferecer também "Recarregar a página", porque o navegador guarda a falha de rede e a mesma tela não é pedida de novo até a página recarregar. A primeira falha continua só com "Tentar de novo".
 - Modais Pix e Denunciar: fechar o Pix pelo ✕ devolve o foco ao botão que o abriu, e o Denunciar aberto pelo menu ⋯ leva o foco para dentro do diálogo e, ao fechar, de volta ao ⋯, em vez de deixá-lo no início da página. Usa o preso de foco e o hospedeiro de modal que já existiam.
 - Tópico e posts a 320 px: a barra de ações (curtir, comentar, repostar, compartilhar, salvar e o ⋯) quebra em duas linhas quando não cabe no cartão, em vez de alargar a página e fazer a tela rolar de lado. Nenhuma ação some; a 390 px nada muda.
