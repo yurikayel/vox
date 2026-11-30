@@ -21,14 +21,14 @@ function block(css, header) {
 }
 
 test("breakpoint: desktop a partir de 1024px e mobile abaixo, sem restos de 820/960 na Mesa", () => {
-  assert.match(block(layout, "@media (min-width: 1024px)"), /dungeon-z3-drawer/);
-  assert.match(block(layout, "@media (max-width: 1023.98px)"), /dungeon-tactics-tools/);
+  assert.match(block(layout, "@media (min-width: 64em)"), /dungeon-z3-drawer/);
+  assert.match(block(layout, "@media (max-width: 63.99em)"), /dungeon-tactics-tools/);
   assert.doesNotMatch(layout, /min-width: 960px|max-width: 820px/);
-  assert.match(block(agora, "@media (max-width: 1023.98px) {\n  .dungeon-hero-camp"), /dungeon-mobile-dock \{ display: flex/);
+  assert.match(block(agora, "@media (max-width: 63.99em) {\n  .dungeon-hero-camp"), /dungeon-mobile-dock \{ display: flex/);
 });
 
 test("toque: 44x44 em pointer coarse e em telas estreitas para todos os controles da Mesa", () => {
-  const touch = block(layout, "@media (pointer: coarse), (max-width: 1023.98px)");
+  const touch = block(layout, "@media (pointer: coarse), (max-width: 63.99em)");
   for (const cls of [".dungeon-chip-btn", ".dungeon-grid-cell", ".dungeon-action-remove", ".dungeon-file-trigger"]) {
     assert.ok(touch.includes(cls), `${cls} sem alvo de toque`);
   }
