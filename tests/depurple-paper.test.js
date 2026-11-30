@@ -32,8 +32,8 @@ test("depurple paper - service worker cache id", () => {
   assert.ok(sw.includes('"./js/app/onboarding-oauth-ui.js"'));
   const shellOnly = sw.split("const SHELL_ASSETS")[1].split("const UNPLUGGED_MODULES")[0];
   assert.ok(!shellOnly.includes("screens-ajuda-teste.js"), "PM-01: tela ajuda-teste fora do precache");
-  assert.ok(!shellOnly.includes("render/ajuda-teste.js"), "PM-01 passo 2: render ajuda-teste fora do precache");
-  assert.ok(!shellOnly.includes("render/voxpedia.js"), "PM-01 passo 2: render voxpedia fora do precache");
+  // `render/ajuda-teste.js` e `render/voxpedia.js` saíram daqui: o barril `js/render.js` os reexporta por import estático,
+  // então o boot offline exige os dois no precache (`tests/shell-offline-closure.test.js`, F95). Só as TELAS ficam fora.
   assert.ok(!shellOnly.includes("aviso-flow.js"), "PM-01 passo 2: aviso-flow fora do precache");
 });
 
