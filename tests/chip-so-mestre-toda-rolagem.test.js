@@ -62,7 +62,9 @@ test("b) o botão de ação pelo tratador do clique, e a rolagem rápida, també
 test("c) fórmula livre com o chip ligado sai gm, mesmo com /roll explícito; /gmroll segue gm e /blind segue cego", async () => {
   for (const [entrada, esperado] of [["1d6", "gm"], ["/roll 1d6", "gm"], ["/r 1d6 # x", "gm"], ["/gmroll 1d6", "gm"], ["/blind 1d6", "blind"],
     // O prefixo não distingue maiúsculas (PREFIX_RE é /i): com o chip ligado, `/R` e `/ROLL` também saem gm.
-    ["/R 1d6", "gm"], ["/ROLL 1d6 # x", "gm"], ["/GMROLL 1d6", "gm"], ["/Blind 1d6", "blind"]]) {
+    ["/R 1d6", "gm"], ["/ROLL 1d6 # x", "gm"], ["/GMROLL 1d6", "gm"], ["/Blind 1d6", "blind"],
+    // As formas longas dos dois prefixos que ficam como estão: `/blindroll` segue cego e `/gm` segue gm.
+    ["/blindroll 1d6", "blind"], ["/gm 1d6", "gm"]]) {
     const state = mesa();
     state.rollSecret = true;
     const r = await recordFormulaRoll(state, entrada);
