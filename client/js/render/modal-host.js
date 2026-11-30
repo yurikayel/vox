@@ -55,7 +55,7 @@ export function modalHost(id, doc = globalThis.document) {
     doc.body.appendChild(el);
   }
   if (!hostTraps.has(el)) {
-    const trap = createFocusTrap(el, { doc, onEscape: () => clearModalHost(id, doc) });
+    const trap = createFocusTrap(el, { doc, onEscape: () => clearModalHost(id, doc), focusOnActivate: true });
     hostTraps.set(el, trap);
     watchModalContent(el, trap);
   }
