@@ -10,9 +10,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeEl, installDom, settle, unrefLongTimers } from "./helpers/cov-t5-dom.mjs";
-import { statusView, showStatus } from "../client/js/app/screens-status.js";
 
 unrefLongTimers();
+
+// Import dinâmico: na base (sem `statusView`) um `import { statusView }` estático quebraria o link do ESM e o arquivo
+// inteiro ficaria inconclusivo; assim os testes falham por asserção.
+const { statusView, showStatus } = await import("../client/js/app/screens-status.js");
 
 const appDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "client", "js", "app");
 const lerApp = (nome) => fs.readFileSync(path.join(appDir, nome), "utf8");
@@ -37,6 +40,7 @@ function domWithRetryButton() {
 }
 
 test("status: sem rede na 1ª vez mostra o aviso com 'Tentar de novo'; o botão abre a tela", async () => {
+  assert.ok(statusView, "screens-status.js exporta statusView (lazyModule)");
   const { main, retry } = domWithRetryButton();
   const calls = [];
   const restore = statusView.useLoaderForTests(flaky({ showStatus: () => calls.push("status") }, 1));
@@ -54,6 +58,7 @@ test("status: sem rede na 1ª vez mostra o aviso com 'Tentar de novo'; o botão 
 });
 
 test("status: a falha não fica guardada, a próxima visita abre; o que a tela devolve chega a quem chamou", async () => {
+  assert.ok(statusView, "screens-status.js exporta statusView (lazyModule)");
   domWithRetryButton();
   const loader = flaky({ showStatus: () => "painel" }, 1);
   const restore = statusView.useLoaderForTests(loader);
