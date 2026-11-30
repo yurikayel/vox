@@ -14,7 +14,7 @@ const FORM = '[data-dungeon="add-item-form"]';
 
 /** Corpo do `@media (min-width: <px>px)` pedido, ou `null`. */
 function mediaMinWidth(px) {
-  const m = css.match(new RegExp(String.raw`@media \(min-width: ${px}px\) \{\n([\s\S]*?)\n\}`));
+  const m = css.match(new RegExp(String.raw`@media \(min-width: ${px / 16}em\) \{\n([\s\S]*?)\n\}`));
   return m ? m[1] : null;
 }
 
@@ -50,5 +50,12 @@ test("o envoltório do nome é uma coluna que o campo preenche, em qualquer larg
 test("a regra do computador não invade 768 a 1023 px", () => {
   assert.equal(mediaMinWidth(768), null);
   assert.equal(mediaMinWidth(1023), null);
-  assert.equal(css.includes("min-width: 1024px"), true);
+  assert.equal(css.includes("min-width: 64em"), true, "1024 px = 64em");
+});
+
+test("o envoltório do nome no markup não leva style inline: o CSS da folha é quem manda na largura", () => {
+  const fonte = readFileSync(new URL("../client/js/dungeon/screen-sheet-inventory.js", import.meta.url), "utf8");
+  const tag = fonte.match(/<div class="dungeon-item-name-field"[^>]*>/);
+  assert.ok(tag, "o envoltório existe no markup");
+  assert.equal(/\sstyle=/.test(tag[0]), false, "um style= inline venceria o CSS sem !important");
 });
