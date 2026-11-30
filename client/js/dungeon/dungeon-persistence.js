@@ -4,7 +4,7 @@
  * ao estado de sessão do `#/dungeon` sem acoplamento circular com `dungeon-state.js`.
  * @module dungeon/dungeon-persistence
  */
-import { parseDiceCommand, rollDiceFormula } from "./dice-engine.js";
+import { asGmRoll, parseDiceCommand, rollDiceFormula } from "./dice-engine.js";
 import {
   buildCampaignFromSession,
   dispatchCampaignOp,
@@ -102,20 +102,27 @@ export async function openSavedCampaign(state, campaignId, store = getDefaultVtt
 
 /**
  * Avalia uma fórmula de dados (`/roll`, `/gmroll`, `2d20kh1+@for`), registra na crônica e persiste/sincroniza.
- * Desliga o chip `state.rollSecret`: ele só vale para o teste de atributo ou perícia da ficha, que lê o chip antes de chamar.
+ * O chip `state.rollSecret` ("Só para o Mestre") vale para esta rolagem, qualquer que seja (teste, ataque, dano, fórmula):
+ * ligado, a rolagem sai com `visibility: "gm"` e o chip desliga, de modo que quem gasta o chip é sempre uma rolagem secreta.
+ * `opts.secret` manda no chip: `true` força o Mestre, `false` rola pública e ignora o chip (que também desliga, como no
+ * painel do HUD, onde ele não aparece).
  * @param {object} state Estado da sessão.
  * @param {string} rawInput Comando ou fórmula de dados.
- * @param {object} [opts={}] Opções (`mode`, `randomBytesFn`, `store`, `requestId` do pedido de teste).
+ * @param {object} [opts={}] Opções (`mode`, `randomBytesFn`, `store`, `requestId` do pedido de teste, `secret`).
  * @returns {Promise<object>} Resultado de `rollDiceFormula`.
  */
 export async function recordFormulaRoll(state, rawInput, opts = {}) {
-  state.rollSecret = false; // o chip "Só para o Mestre" vale só para o teste da ficha, que já o leu; qualquer rolagem o desliga
+  const chip = Boolean(state.rollSecret);
+  const secret = opts.secret ?? chip;
+  state.rollSecret = false;
+  const input = secret ? asGmRoll(rawInput) : rawInput;
   const store = opts.store || getDefaultVttStore();
   const mode = opts.mode || state.rollMode || "normal";
-  const viaTable = await tryStartFairplayRoll(state, rawInput, { ...opts, store, mode });
+  const viaTable = await tryStartFairplayRoll(state, input, { ...opts, store, mode });
   if (viaTable) return viaTable;
-  const result = rollDiceFormula(rawInput, { sheet: state.sheet, mode, randomBytesFn: opts.randomBytesFn });
+  const result = rollDiceFormula(input, { sheet: state.sheet, mode, randomBytesFn: opts.randomBytesFn });
   if (!result.ok) {
+    state.rollSecret = chip; // fórmula inválida não é rolagem: o chip continua armado para a próxima
     state.rollError = result.error;
     return result;
   }
@@ -139,10 +146,11 @@ export async function recordSheetActionRoll(state, actionId, opts = {}) {
     state.rollError = "Ação clicável não encontrada na ficha.";
     return { ok: false, error: state.rollError };
   }
-  const attack = await recordFormulaRoll(state, `${action.roll} # ${action.label}`, opts);
+  const secret = opts.secret ?? Boolean(state.rollSecret); // o chip vale para o ataque e para o dano, que é a segunda rolagem
+  const attack = await recordFormulaRoll(state, `${action.roll} # ${action.label}`, { ...opts, secret });
   if (!attack.ok) return { ok: false, attack, error: attack.error };
   const damage = action.damage
-    ? await recordFormulaRoll(state, `${action.damage} # Dano: ${action.label}`, { ...opts, mode: "normal" })
+    ? await recordFormulaRoll(state, `${action.damage} # Dano: ${action.label}`, { ...opts, mode: "normal", secret })
     : null;
   return { ok: true, attack, damage };
 }
@@ -162,18 +170,25 @@ export async function persistSheetDeltaIfActive(state, poolKey, delta, reason, s
   return dispatchCampaignOp(state, "SHEET_DELTA", { sheetId: state.sheet?.character_id, target_pool: targetPool, delta, reason }, { store });
 }
 
-function validateCustomAction(action) {
-  const label = String(action?.label || "").trim();
-  const roll = String(action?.roll || "").trim();
-  const damage = String(action?.damage || "").trim();
-  if (!label || !roll) return { ok: false, error: "Informe nome e fórmula da ação (ex.: Arco Longo · 1d20+@des)." };
+/** Falha da validação da ação: a mensagem e quais campos do formulário (`label`, `roll`, `damage`) estão inválidos. */
+const refuse = (error, fields) => ({ ok: false, error, fields });
+
+/** Confere uma fórmula de dados: `null` se vale, ou a falha apontando o campo `field`. */
+function checkFormula(text, field) {
   try {
-    parseDiceCommand(roll);
-    if (damage) parseDiceCommand(damage);
-    return { ok: true, action: { label, roll, damage, tag: action?.tag || "acao" } };
+    parseDiceCommand(text);
+    return null;
   } catch (err) {
-    return { ok: false, error: err?.message || "Fórmula inválida para a ação." };
+    return refuse(err?.message || "Fórmula inválida para a ação.", [field]);
   }
+}
+
+function validateCustomAction(action) {
+  const text = (key) => String(action?.[key] || "").trim();
+  const [label, roll, damage] = [text("label"), text("roll"), text("damage")];
+  if (!label || !roll) return refuse("Informe nome e fórmula da ação (ex.: Arco Longo · 1d20+@des).", ["label", "roll"].filter((key) => !text(key)));
+  const bad = checkFormula(roll, "roll") ?? (damage ? checkFormula(damage, "damage") : null);
+  return bad ?? { ok: true, action: { label, roll, damage, tag: action?.tag || "acao" } };
 }
 
 /**
@@ -187,9 +202,10 @@ export async function addCustomSheetAction(state, action, opts = {}) {
   const store = opts.store || getDefaultVttStore();
   const check = validateCustomAction(action);
   if (!check.ok) {
-    state.rollError = check.error;
+    state.actionFormIssue = { message: check.error, fields: check.fields };
     return check;
   }
+  state.actionFormIssue = null;
   state.rollError = "";
   await dispatchCampaignOp(state, "SHEET_ACTION_UPSERT", { sheetId: state.sheet?.character_id, action: check.action }, { store });
   state.campaignNotice = `Ação "${check.action.label}" adicionada à ficha.`;
@@ -356,29 +372,17 @@ export async function importCampaignFile(state, fileSpec, opts = {}) {
 }
 
 /**
- * Indica se já existe objeto de prefs da Mesa persistido no aparelho.
- * @returns {boolean}
- */
-export function hasStoredDungeonPrefs() {
-  try {
-    return globalThis.localStorage?.getItem(DUNGEON_PREFS_KEY) != null;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Lê preferências locais da Mesa (dados 3D e papel visual) do `localStorage`.
- * @returns {{ dice3d: boolean, viewerRole: "gm"|"player" }}
+ * Lê preferências locais da Mesa (dados 3D, papel visual e roteiro da primeira mesa dispensado) do `localStorage`.
+ * @returns {{ dice3d: boolean, viewerRole: "gm"|"player", firstTableDismissed: boolean }}
  */
 export function loadDungeonPrefs() {
   try {
     const raw = globalThis.localStorage?.getItem(DUNGEON_PREFS_KEY);
     const parsed = raw ? JSON.parse(raw) : {};
     const role = parsed.viewerRole === "player" ? "player" : "gm";
-    return { dice3d: parsed.dice3d !== false, viewerRole: role };
+    return { dice3d: parsed.dice3d !== false, viewerRole: role, firstTableDismissed: parsed.firstTableDismissed === true };
   } catch {
-    return { dice3d: true, viewerRole: "gm" };
+    return { dice3d: true, viewerRole: "gm", firstTableDismissed: false };
   }
 }
 
@@ -387,9 +391,53 @@ export function loadDungeonPrefs() {
  * @param {object} prefs Preferências parciais.
  */
 export function saveDungeonPrefs(prefs = {}) {
-  const current = loadDungeonPrefs();
-  const next = { ...current, ...prefs };
+  const next = { ...readStoredDungeonPrefs(), ...prefs };
   globalThis.localStorage?.setItem(DUNGEON_PREFS_KEY, JSON.stringify(next));
+}
+
+/**
+ * Liga ou desliga os dados 3D na sessão e grava só essa preferência, sem tocar no papel visual.
+ * @param {{ dice3dEnabled: boolean }} state Estado da sessão.
+ */
+export function toggleDice3dPref(state) {
+  state.dice3dEnabled = !state.dice3dEnabled;
+  saveDungeonPrefs({ dice3d: state.dice3dEnabled });
+}
+
+/**
+ * Dispensa o roteiro "Primeira mesa" na sessão e grava só essa preferência, sem tocar no papel visual.
+ * @param {{ dungeonPrefs?: object }} state Estado da sessão.
+ */
+export function dismissFirstTablePref(state) {
+  state.dungeonPrefs = { ...state.dungeonPrefs, firstTableDismissed: true };
+  saveDungeonPrefs({ firstTableDismissed: true });
+}
+
+/** Ações de clique (`data-dungeon`) que só mexem nas preferências do aparelho. */
+export const PREF_ACTION_HANDLERS = Object.freeze({
+  "toggle-dice3d": toggleDice3dPref,
+  "dismiss-first-table": dismissFirstTablePref,
+});
+
+/**
+ * Lê só o que já está gravado no aparelho, sem completar com padrões (gravar um campo não grava os outros).
+ * @returns {object} Objeto gravado; vazio se não há nada ou se o JSON está corrompido.
+ */
+function readStoredDungeonPrefs() {
+  try {
+    const parsed = JSON.parse(globalThis.localStorage?.getItem(DUNGEON_PREFS_KEY) || "{}");
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Indica se o papel visual (mestre ou jogador) já foi gravado no aparelho.
+ * @returns {boolean}
+ */
+export function hasStoredViewerRole() {
+  return "viewerRole" in readStoredDungeonPrefs();
 }
 
 /**

@@ -46,7 +46,8 @@ test("showProfile: com o layout já montado só troca o conteúdo da aba e o ind
     const tabAbout = makeEl({ dataset: { tab: "about" } });
     tabPosts.classList.add("active");
     const nav = makeEl();
-    nav.querySelectorAll = () => [tabPosts, tabAbout];
+    const tabFollowing = makeEl({ dataset: { tab: "following" } });
+    nav.querySelectorAll = () => [tabPosts, tabFollowing, tabAbout];
     const layout = makeEl();
     layout.querySelector = (sel) => (sel === "#profile-tab-content" ? slot : sel === ".profile-grid-tabs" ? nav : null);
     const { document } = installDom({ ids: { "app-root": makeEl(), "app-main": makeEl() } });

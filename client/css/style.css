@@ -1876,8 +1876,12 @@ label:has(+ input.sr-only[type="file"]:focus-visible) {
 .post-local-sync-hint:focus-visible {
   opacity: 1;
   color: var(--text);
-  outline: none;
   box-shadow: 0 0 0 1px var(--border);
+}
+
+.post-local-sync-hint:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .post-owner-menu {
@@ -8529,6 +8533,15 @@ blockquote.repost-cite {
   text-decoration: none;
 }
 
+/* Rótulo visível de campo isolado (3.3.2): fica acima do campo; o placeholder segue só como exemplo. */
+.field-label {
+  display: block;
+  margin: 0.5rem 0 0.25rem;
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
 .community-avatar-box {
   position: relative;
   border-radius: 14px;
@@ -9042,7 +9055,7 @@ blockquote.repost-cite {
 
 .profile-civic-highlights-meta {
   font-size: 0.74rem;
-  color: var(--text-tertiary, #8b929d);
+  color: var(--text-tertiary, var(--muted));
   font-feature-settings: "tnum" 1, "zero" 1;
 }
 

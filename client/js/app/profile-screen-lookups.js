@@ -10,6 +10,7 @@ import * as handles from "../handles.js";
 import * as localAccount from "../identity/index.js";
 import * as pixKeyHelper from "../pix-key.js";
 import { getActiveUser, makeShellProps } from "./context.js";
+import { getRouteScope, routeLeft } from "./navigation.js";
 
 /**
  * Mostra o resultado da busca por handle ou volta para a Ágora quando é um `vox-` sem dono.
@@ -41,13 +42,17 @@ function renderHandleLookupResult(main, slug, result) {
 }
 
 /**
- * Busca perfil por handle e redireciona ou renderiza erro/conflito.
+ * Busca perfil por handle e redireciona ou renderiza erro/conflito. O escopo da rota é capturado antes do 1º `await` e
+ * conferido depois de cada espera: quem já foi para outra rota não tem a tela desenhada por cima e, principalmente, não é
+ * redirecionado à força (`location.hash`) de uma busca que ele já deixou.
  *
  * @param {unknown} rawSlug Slug ou handle a ser consultado.
  * @returns {Promise<void>}
  */
 export async function showHandleLookup(rawSlug) {
+  const scope = getRouteScope();
   const user = await getActiveUser();
+  if (routeLeft(scope)) return;
   const slug = handles.normalizeSlug(rawSlug);
   const main = render.renderShell(makeShellProps(user, "profile", `@${slug || "handle"}`));
   render.renderLoading(main, `Buscando perfil de @${slug}…`);
@@ -60,6 +65,7 @@ export async function showHandleLookup(rawSlug) {
   }
 
   const result = await gql.fetchHandle(slug);
+  if (routeLeft(scope)) return;
   renderHandleLookupResult(main, slug, result);
 }
 

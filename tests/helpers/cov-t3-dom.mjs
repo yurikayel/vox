@@ -50,11 +50,6 @@ export function makeEl(props = {}) {
 /** `setTimeout` original: `withToasts` o troca por uma versão sem referência, que não pode segurar as esperas dos testes. */
 const realSetTimeout = globalThis.setTimeout;
 
-/** Espera os manipuladores assíncronos pendentes (cadeia de promessas curtas) terminarem. */
-export async function settle() {
-  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
-}
-
 /**
  * Espera uma condição ficar verdadeira (até `ms`), sem depender de contar turnos do loop de eventos.
  * @param {() => boolean} cond Condição.
