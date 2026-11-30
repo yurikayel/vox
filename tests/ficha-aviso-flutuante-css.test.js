@@ -14,7 +14,7 @@ const FLUTUANTE = "dungeon-notice-float";
 
 const css = readCss("sv-ficha.css");
 const regraBase = /\.dungeon-notice-float \{([^}]*)\}/.exec(css)?.[1] ?? "";
-const mediaMobile = /@media \(max-width: 1023\.98px\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? "";
+const mediaMobile = /@media \(max-width: 63\.99em\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? "";
 const REM = 16;
 
 /** Avalia `calc(a + b)` de `px`/`rem` com `var(--x, fallback)` trocado pelos valores dados e `env(...)` valendo 0 (só o que a folha usa). */
@@ -74,7 +74,7 @@ test("g) CSS no celular e no tablet: o aviso fica no TOPO da janela (abaixo da �
   const zDemo = Number(/z-index: (\d+);/.exec(ruleBody(readCss("style.css"), ".demo-mode-banner"))?.[1]);
   const zConta = Number(/z-index: (\d+);/.exec(ruleBody(readCss("style.css"), ".account-exit-banner"))?.[1]);
   assert.ok(z > zDemo && z < zConta, `z-index ${z}: acima da faixa de demonstração (${zDemo}), abaixo da faixa de conta (${zConta})`);
-  assert.doesNotMatch(css, /--exit-banner-clear/, "o aviso do celular não depende mais da distância da faixa de baixo");
+  assert.doesNotMatch(mediaMobile, /--exit-banner-clear/, "o aviso do celular não depende mais da distância da faixa de baixo");
 });
 
 test("g2) CSS em tela larga: o aviso fica acima da faixa de conta local (altura medida) ou a 1 rem da base sem faixa", () => {

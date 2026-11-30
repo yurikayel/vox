@@ -108,7 +108,7 @@
 /* Mesma fronteira do dock do Subversus (dungeon-layout.css, agora.css): abaixo dela a barra de baixo e a faixa de conta local
  * ocupam o fim da tela, e o aviso vai para o topo da janela (abaixo da área segura), acima da faixa do modo demonstração
  * (sticky, z 50) e abaixo da faixa de conta local (z 60). */
-@media (max-width: 1023.98px) {
+@media (max-width: 63.99em) {
   .dungeon-notice-float {
     top: calc(env(safe-area-inset-top, 0px) + 0.5rem);
     bottom: auto;
