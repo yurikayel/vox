@@ -14,6 +14,7 @@ import { canonicalString, withSigv } from "../sig-format.js";
 import { bytesToB64Url, computeRouteId, verifyPayload } from "../signed-verify.js";
 import { computeAccountSocialKey, detectSocialAvatarType, matchesOAuthEnrichment } from "../account-social-match.js";
 import { withLocalAccountCreationLock } from "./tab-sync.js";
+import { registerDmOwnerSource } from "../dm-owner.js";
 
 export { computeRouteId, verifyPayload };
 export { LOCAL_WIPE_NOTICE, confirmLocalWipe, dropAllPersonalStorage, dropDatabases } from "./local-wipe.js";
@@ -793,3 +794,6 @@ export function removeVaultAccount(targetRouteId) {
   identitySeed.forgetSeed(targetRouteId);
   return true;
 }
+
+// As DMs têm conta dona: quem as guarda e lê (módulos de base, que não importam a conta) pergunta aqui qual é a conta ativa.
+registerDmOwnerSource({ activeId: getCachedRouteIdSync, accountIds: () => listVaultAccountsSync().map((a) => a.routeId) });
