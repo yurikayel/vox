@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Acessibilidade: na conversa aberta das mensagens, o 📷 recebe foco pelo teclado, os campos de mensagem e de convite ganham nome próprio, a conversa é marcada como registro de mensagens (`role="log"`), a reação diz se está marcada (`aria-pressed`) e, depois de reagir, o foco volta à mesma reação (se a conversa continua aberta) em vez de cair no início da página.
 ## [2026-11-29] — SW `v7.175-a11y-foco-guardiao` (corte `develop → main`)
 
 *Acessibilidade (foco, teclado, leitor de tela e reflow), Mesa e Ficha, correção de privacidade no rascunho das conversas (DM), telas de rede sob demanda e as duas primeiras fatias do Guardião na Tomada (ainda sem tela).*
