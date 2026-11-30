@@ -18,6 +18,9 @@ import * as welcome from "../client/js/vox-welcome-profile.js";
 import { decryptVaultRecord } from "../client/js/vault/envelope.js";
 import { ingestDecryptedEnvelope } from "../client/js/app/dm-wire.js";
 
+// Liga a conta ao dono das DMs. Módulo novo: na base ele não existe, e o teste cai por asserção, não por erro de importação.
+await import("../client/js/identity/dm-owner-source.js").catch(() => null);
+
 const SENHA = "senha soberana de teste 2026";
 const X = "vx_amigo_externo_x";
 const WALLET = "carteira_do_aparelho_abcdefghijklmnopqrstuvwxyz0123456";
