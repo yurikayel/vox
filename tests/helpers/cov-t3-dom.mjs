@@ -6,6 +6,8 @@
  * @module tests/helpers/cov-t3-dom
  */
 
+import { drainMicrotasks } from "./wait-until.js";
+
 /**
  * Cria um elemento falso com o que as telas de perfil usam (classes, dataset, ouvintes, estilo).
  * @param {object} [props={}] Propriedades iniciais (id, value, dataset, files, className…).
@@ -28,6 +30,7 @@ export function makeEl(props = {}) {
     },
     addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); },
     setAttribute(k, v) { this.attrs[k] = String(v); },
+    removeAttribute(k) { delete this.attrs[k]; },
     appendChild(child) { this.children.push(child); return child; },
     replaceChildren(...nodes) { this.children = nodes; },
     focus() { this.focused += 1; },
@@ -51,7 +54,7 @@ const realSetTimeout = globalThis.setTimeout;
 
 /** Espera os manipuladores assíncronos pendentes (cadeia de promessas curtas) terminarem. */
 export async function settle() {
-  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+  await drainMicrotasks(60); // sem relógio: medido, os usuários passam até com 0 rodadas
 }
 
 /**

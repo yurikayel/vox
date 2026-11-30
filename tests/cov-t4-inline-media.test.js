@@ -30,9 +30,8 @@ function mount(imageCfg) {
   }
   const restoreImg = installFakeImage(imageCfg);
   const restoreReader = installFakeFileReader();
-  st.clearMedia();
   el["lofi-weight-badge"].textContent = "";
-  const state = { rawSourceFile: null, activeLofiFilter: "normal", cleanupRecordingState() {} };
+  const state = { draft: st.createComposerDraft(), rawSourceFile: null, activeLofiFilter: "normal", cleanupRecordingState() {} };
   return { el, state, cleanup: () => { dom.restore(); restoreImg(); restoreReader(); } };
 }
 
@@ -49,12 +48,12 @@ test("inline-media — renderLofiPreview não faz nada sem arquivo ou sem foto a
 test("inline-media — renderLofiPreview grava o resultado e o rótulo de peso quando comprime", async () => {
   const { el, state, cleanup } = mount();
   state.rawSourceFile = { slice() {}, type: "image/png", __dataUrl: "data:image/png;base64,QUJD" };
-  st.setComposerMedia({ type: "image", dataUrl: "", byteLength: 10 });
+  state.draft.media = { type: "image", dataUrl: "", byteLength: 10 };
   await media.renderLofiPreview(state);
-  assert.ok(st.inlineComposerImageDataUrl.startsWith("data:image/webp;base64,"));
-  assert.equal(st.inlineComposerMedia.dataUrl, st.inlineComposerImageDataUrl);
-  assert.equal(st.inlineComposerMedia.type, "image");
-  assert.equal(el["inline-topic-preview"].src, st.inlineComposerImageDataUrl);
+  assert.ok(state.draft.imageDataUrl.startsWith("data:image/webp;base64,"));
+  assert.equal(state.draft.media.dataUrl, state.draft.imageDataUrl);
+  assert.equal(state.draft.media.type, "image");
+  assert.equal(el["inline-topic-preview"].src, state.draft.imageDataUrl);
   assert.equal(el["lofi-weight-badge"].textContent, "⚡ ~1 KB (95% qualidade · mídia leve para a malha)");
   cleanup();
 });
@@ -62,9 +61,9 @@ test("inline-media — renderLofiPreview grava o resultado e o rótulo de peso q
 test("inline-media — renderLofiPreview deixa o rótulo de espera e a prévia intacta se a compressão falha", async () => {
   const { el, state, cleanup } = mount({ failDecode: true });
   state.rawSourceFile = { slice() {}, type: "image/png", __dataUrl: "data:image/png;base64,QUJD" };
-  st.setComposerMedia({ type: "image", dataUrl: "", byteLength: 10 });
+  state.draft.media = { type: "image", dataUrl: "", byteLength: 10 };
   await media.renderLofiPreview(state);
-  assert.equal(st.inlineComposerImageDataUrl, "");
+  assert.equal(state.draft.imageDataUrl, "");
   assert.equal(el["lofi-weight-badge"].textContent, "⚡ Otimizando qualidade (~100 KB)…");
   cleanup();
 });
@@ -76,32 +75,32 @@ test("inline-media — foto válida vira mídia de imagem com metadados e prévi
   el["inline-topic-file"].files = [file];
   await el["inline-topic-file"].fire("change");
   assert.equal(state.rawSourceFile, file);
-  assert.equal(st.inlineComposerMedia.type, "image");
-  assert.equal(st.inlineComposerMedia.byteLength, 2048);
+  assert.equal(state.draft.media.type, "image");
+  assert.equal(state.draft.media.byteLength, 2048);
   assert.equal(el["inline-topic-attach-meta"].textContent, "🖼️ praca.png · 2 KB");
   assert.equal(el["inline-topic-preview-wrap"].hidden, false);
-  assert.ok(st.inlineComposerImageDataUrl.length > 0);
+  assert.ok(state.draft.imageDataUrl.length > 0);
   cleanup();
 });
 
 test("inline-media — arquivos inválidos ou ausentes limpam a mídia e não anexam nada", async () => {
   const { el, state, cleanup } = mount();
   media.bindMediaFileInputs(state);
-  st.setComposerMedia({ type: "audio", dataUrl: "data:old", byteLength: 1 });
+  state.draft.media = { type: "audio", dataUrl: "data:old", byteLength: 1 };
   el["inline-topic-file"].files = [];
   await el["inline-topic-file"].fire("change");
-  assert.equal(st.inlineComposerMedia.dataUrl, "data:old", "sem arquivo: nada muda");
+  assert.equal(state.draft.media.dataUrl, "data:old", "sem arquivo: nada muda");
   el["inline-topic-file"].files = [{ name: "x.bmp", type: "image/bmp", size: 10 }];
   await el["inline-topic-file"].fire("change");
-  assert.equal(st.inlineComposerMedia.type, "", "imagem inválida limpa a mídia anterior");
-  st.setComposerMedia({ type: "video", dataUrl: "data:old", byteLength: 1 });
+  assert.equal(state.draft.media.type, "", "imagem inválida limpa a mídia anterior");
+  state.draft.media = { type: "video", dataUrl: "data:old", byteLength: 1 };
   el["inline-topic-audio"].files = [{ name: "x.mp4", type: "video/mp4", size: 10 }];
   await el["inline-topic-audio"].fire("change");
-  assert.equal(st.inlineComposerMedia.type, "");
-  st.setComposerMedia({ type: "audio", dataUrl: "data:old", byteLength: 1 });
+  assert.equal(state.draft.media.type, "");
+  state.draft.media = { type: "audio", dataUrl: "data:old", byteLength: 1 };
   el["inline-topic-video"].files = [{ name: "x.mp3", type: "audio/mp3", size: 10 }];
   await el["inline-topic-video"].fire("change");
-  assert.equal(st.inlineComposerMedia.type, "");
+  assert.equal(state.draft.media.type, "");
   cleanup();
 });
 
@@ -110,12 +109,12 @@ test("inline-media — áudio e vídeo válidos viram mídia com prévia, peso e
   media.bindMediaFileInputs(state);
   el["inline-topic-audio"].files = [{ name: "voz.mp3", type: "audio/mp3", size: 3072, __dataUrl: "data:audio/mp3;base64,AA" }];
   await el["inline-topic-audio"].fire("change");
-  assert.deepEqual(st.inlineComposerMedia, { type: "audio", dataUrl: "data:audio/mp3;base64,AA", byteLength: 3072 });
+  assert.deepEqual(state.draft.media, { type: "audio", dataUrl: "data:audio/mp3;base64,AA", byteLength: 3072 });
   assert.equal(el["inline-topic-attach-meta"].textContent, "🎵 voz.mp3 · 3 KB");
   assert.equal(el["lofi-weight-badge"].textContent, "⚡ ~3 KB (Áudio Lo-Fi 48k · malha)");
   el["inline-topic-video"].files = [{ name: "clip.mp4", type: "video/mp4", size: 5120, __dataUrl: "data:video/mp4;base64,BB" }];
   await el["inline-topic-video"].fire("change");
-  assert.equal(st.inlineComposerMedia.type, "video");
+  assert.equal(state.draft.media.type, "video");
   assert.equal(el["inline-topic-preview-video"].src, "data:video/mp4;base64,BB");
   assert.equal(el["lofi-weight-badge"].textContent, "⚡ ~5 KB (Vídeo Lo-Fi 360p)");
   cleanup();
@@ -125,7 +124,7 @@ test("inline-media — barras de filtro e proporção trocam o botão ativo e re
   const { el, state, cleanup } = mount();
   media.bindFilterAndAspectBars(state);
   state.rawSourceFile = { slice() {}, type: "image/png", __dataUrl: "data:image/png;base64,QUJD" };
-  st.setComposerMedia({ type: "image", dataUrl: "", byteLength: 10 });
+  state.draft.media = { type: "image", dataUrl: "", byteLength: 10 };
   const vhs = new FakeEl("", { dataset: { filter: "vhs" } });
   const other = new FakeEl("", { dataset: { filter: "normal" } });
   el["lofi-filter-bar"].stub(".lofi-filter-btn", [other, vhs]);
@@ -137,11 +136,11 @@ test("inline-media — barras de filtro e proporção trocam o botão ativo e re
   assert.equal(state.activeLofiFilter, "vhs");
   assert.equal(vhs.classList.contains("active"), true);
   assert.equal(other.classList.contains("active"), false);
-  assert.ok(st.inlineComposerImageDataUrl.length > 0, "foto reprocessada");
+  assert.ok(state.draft.imageDataUrl.length > 0, "foto reprocessada");
   const wide = new FakeEl("", { dataset: { aspect: "16:9" } });
   el["composer-aspect-bar"].stub(".composer-aspect-btn", [wide]);
   await el["composer-aspect-bar"].fire("click", { target: new FakeEl().stubClosest(".composer-aspect-btn", wide), preventDefault: () => prevented++ });
-  assert.equal(st.inlineComposerAspectRatio, "16:9");
+  assert.equal(state.draft.aspectRatio, "16:9");
   assert.equal(el["inline-topic-preview"].classList.contains("composer-aspect-16-9"), true);
   assert.equal(wide.classList.contains("active"), true);
   cleanup();
