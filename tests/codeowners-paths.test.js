@@ -42,8 +42,8 @@ test("codeowners: pasta e arquivo batem com a forma da linha", () => {
   assert.deepEqual(wrong, [], "pasta precisa terminar em / e arquivo não");
 });
 
-test("codeowners: identidade, cofre, assinatura e DM estão marcados (Tier A)", () => {
-  for (const required of ["/client/js/identity/", "/client/js/vault/", "/client/js/sig-format.js", "/client/js/crypto-dm.js"]) {
+test("codeowners: identidade, cofre, assinatura, DM, relay e núcleo Rust estão marcados", () => {
+  for (const required of ["/client/js/identity/", "/client/js/vault/", "/client/js/sig-format.js", "/client/js/crypto-dm.js", "/relay/", "/rust/"]) {
     assert.ok(patterns.includes(required), `${required} precisa estar no CODEOWNERS`);
   }
 });

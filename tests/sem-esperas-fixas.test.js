@@ -33,22 +33,24 @@ const EXCLUDED = new Set(["sem-esperas-fixas.test.js", "helpers/wait-until.js"])
  * Fatia 4: 16 → 14. `cov-t7-labs-webxdc` zerou: cada ação do laboratório repinta uma vez, no fim, e o clique espera essa
  * repintura (`waitUntil` sobre a contagem de pinturas) em vez de dormir 120 ms. `app-own-posts-ui` trocou o `waitFor` caseiro
  * (cópia do `waitUntil`) pelo `waitUntil` de `helpers/wait-until.js`.
- * Teto final, 14, medido por AST. Seguem contadas, cada uma com o seu motivo:
+ * Fatia 5: 14 → 11. `cov-t7-webrtc-signaling` (`flush`), `cov-t3-dom` e `cov-t2-dom` (`settle`) passaram a `drainMicrotasks`, com folga
+ * sobre o mínimo medido (1 rodada no WebRTC; 0 no t3; 10 no t2, que falha com 5). `cov-t5-dom` ficou: com rodadas de microtarefa
+ * 2 testes seguem falhando, ele precisa do laço de turnos.
+ * Teto final, 11, medido por AST. Seguem contadas, cada uma com o seu motivo:
  * - `vox-populi` (2): laço de retry esperando um processo real subir, e a limpeza ao fim.
  * - `node-health-api` (1): tempo virtual sob `mock.timers` (`tick(320)`), sem espera real; só a AST o conta.
  * - `cov-t6-aviso-flow` (1): prova de ausência depois de cancelar (80 ms): não há evento a esperar para "nada foi gravado".
- * - `cov-t7-webrtc-signaling` (1): 4 voltas de `setImmediate` para drenar a sinalização simulada (config e criação de pares).
  * - `login-rede-ruim` (1): guarda de 4,8 s que devolve "hung" se a restauração travar na rede ruim simulada.
  * - `signals` (1): o recurso lento (40 ms) contra o rápido (5 ms): a ordem de chegada é o objeto do teste.
  * - `webrtc` (1): a oferta que aborta depois de 20 ms simula o aborto de uma negociação em curso.
  * - `subversus-fairplay-rede` (1): `realSleep(4)` deixa a cripto assíncrona (WebCrypto) terminar em tempo real, enquanto o
  *   relógio das fases é virtual.
- * - `app-own-posts-ui` (1): um laço de `setImmediate` (`settle`) para drenar promessas soltas.
- * - `cov-t2-dom` (2): um laço de `setImmediate` (`settle`) e a janela de silêncio de 80 ms de `settleToasts` (laço de
- *   `setTimeout(10)`), prova de ausência de toast novo.
- * - `cov-t3-dom` (1) e `cov-t5-dom` (1): laços de `setImmediate` que drenam promessas soltas do DOM simulado.
+ * - `app-own-posts-ui` (1): o laço de `setImmediate` (`settle`) das provas de ausência (nada chamado, nada restaurado) sobre
+ *   o armazenamento simulado; não há evento a esperar.
+ * - `cov-t2-dom` (1): a janela de silêncio de 80 ms de `settleToasts` (laço de `setTimeout(10)`), prova de ausência de toast novo.
+ * - `cov-t5-dom` (1): laço de `setImmediate` que drena promessas soltas do DOM simulado.
  */
-const CEILING = 14;
+const CEILING = 11;
 
 function listSources(dir = DIR, rel = "") {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

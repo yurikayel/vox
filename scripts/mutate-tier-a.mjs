@@ -20,8 +20,9 @@ import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as espree from "espree";
+import { collectFileErrors, evaluateGate, formatSummaryMarkdown, formatTextReport, resolveBaselineTimeout, resolveMutantTimeout, runFileSafely } from "./mutate-tier-a-resilience.mjs";
+export { evaluateGate, formatSummaryMarkdown, formatTextReport };
 
-const DEFAULT_TIMEOUT_MS = 10_000;
 const DEFAULT_TIER_A = Object.freeze(["client/js/identity/", "client/js/vault/", "client/js/crypto-dm.js", "client/js/sig-format.js", "client/js/inbox.js"]);
 
 const OPERATOR_SWAPS = Object.freeze({
@@ -84,17 +85,17 @@ const VALUE_FLAGS = Object.freeze({
   "--test": (opts, v) => { if (v) opts.tests.push(v); },
   "--base": (opts, v) => { opts.base = v ?? null; },
   "--max": (opts, v) => { opts.max = Number.parseInt(v, 10); },
-  "--timeout": (opts, v) => { opts.timeoutMs = Number.parseInt(v, 10) || DEFAULT_TIMEOUT_MS; },
+  "--timeout": (opts, v) => { opts.timeoutMs = Number.parseInt(v, 10) || null; },
   "--min-score": (opts, v) => { opts.minScore = parseMinScore(v); },
 });
 
 /**
  * Faz o parse dos argumentos de linha de comando do mutador.
  * @param {string[]} argv Lista de argumentos (sem `node` e caminho do script).
- * @returns {{ file: string|null, tests: string[], base: string|null, max: number|null, timeoutMs: number, minScore: number|null, json: boolean, help: boolean }} Opções normalizadas.
+ * @returns {{ file: string|null, tests: string[], base: string|null, max: number|null, timeoutMs: number|null, minScore: number|null, json: boolean, help: boolean }} Opções normalizadas.
  */
 export function parseArgs(argv) {
-  const opts = { file: null, tests: [], base: null, max: null, timeoutMs: DEFAULT_TIMEOUT_MS, minScore: null, json: false, help: false };
+  const opts = { file: null, tests: [], base: null, max: null, timeoutMs: null, minScore: null, json: false, help: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (Object.hasOwn(VALUE_FLAGS, arg)) VALUE_FLAGS[arg](opts, argv[++i]);
@@ -458,7 +459,6 @@ export function runFileMutation(options) {
   const relFile = toPosix(path.relative(cwd, absFile));
   const absTests = options.tests.map((t) => path.resolve(cwd, t));
   const relTests = absTests.map((t) => toPosix(path.relative(cwd, t)));
-  const timeoutMs = options.timeoutMs || DEFAULT_TIMEOUT_MS;
   const originalBuf = fs.readFileSync(absFile);
   const originalHash = sha256(originalBuf);
   const source = originalBuf.toString("utf8");
@@ -467,12 +467,13 @@ export function runFileMutation(options) {
   if (mutants.length === 0) return buildFileReport(relFile, relTests, [], started);
   const sandbox = createSandbox();
   try {
-    const baseline = runTestSuite({ tests: absTests, cwd, timeoutMs });
+    const baseline = runTestSuite({ tests: absTests, cwd, timeoutMs: resolveBaselineTimeout(options.timeoutMs) });
     if (baseline.status !== "survived") {
       throw new Error(`Baseline falhou para ${relTests.join(", ")} (status: ${baseline.status}); mutação abortada.`);
     }
+    const timeoutMs = resolveMutantTimeout(baseline.durationMs, options.timeoutMs);
     const evaluated = evaluateMutants({ source, absFile, relFile, absTests, cwd, timeoutMs, mutants, sandbox });
-    return buildFileReport(relFile, relTests, evaluated, started);
+    return { ...buildFileReport(relFile, relTests, evaluated, started), timeoutMs };
   } finally {
     fs.rmSync(sandbox.dir, { recursive: true, force: true });
     if (sha256(fs.readFileSync(absFile)) !== originalHash) {
@@ -497,58 +498,8 @@ export function aggregateReports(mode, fileReports) {
     file: s.file, line: s.line, column: s.column, location: s.location,
     kind: s.kind, original: s.original, replacement: s.replacement, description: s.description,
   })));
-  return { mode, total, killed, survived, timeout, score: computeScore(killed, total), durationMs, survivors, files: fileReports };
-}
-
-/**
- * Avalia se o relatório de mutação atende ao piso mínimo configurado.
- * Sem mutantes (`total === 0` ou `score === null`) ou sem piso (`minScore === null`),
- * o gate aprova de forma determinística (no-op seguro para PRs fora do Tier A).
- * @param {{ total: number, score: number|null }} report Relatório consolidado.
- * @param {number|null} [minScore=null] Piso percentual mínimo (`0` a `100`) ou `null`.
- * @returns {{ passed: boolean, status: "pass"|"fail"|"noop", minScore: number|null, reason: string }} Veredito do gate.
- */
-export function evaluateGate(report, minScore = null) {
-  if (minScore === null || minScore === undefined) return { passed: true, status: "noop", minScore: null, reason: "Sem piso configurado." };
-  if (report.total === 0 || report.score === null) return { passed: true, status: "noop", minScore, reason: "Nenhum mutante Tier A no diff." };
-  if (report.score >= minScore) return { passed: true, status: "pass", minScore, reason: `Score ${report.score}% >= piso ${minScore}%.` };
-  return { passed: false, status: "fail", minScore, reason: `Score ${report.score}% abaixo do piso mínimo de ${minScore}%.` };
-}
-
-/**
- * Formata o relatório consolidado em texto legível para terminal.
- * @param {object} report Relatório retornado por `aggregateReports`.
- * @param {number|null} [minScore=null] Piso mínimo opcional exibido no resumo.
- * @returns {string} Saída formatada.
- */
-export function formatTextReport(report, minScore = null) {
-  const scoreLabel = report.score === null ? "n/a" : `${report.score}%`;
-  const floorPart = minScore === null || minScore === undefined ? "" : `, min: ${minScore}%`;
-  const lines = [
-    `PM-112 AST Mutator (${report.mode}): ${report.killed} killed, ${report.survived} survived, ${report.timeout} timeout / ${report.total} total (score: ${scoreLabel}${floorPart}, ${report.durationMs}ms)`,
-  ];
-  if (report.survivors.length > 0) {
-    lines.push("Sobreviventes:");
-    for (const s of report.survivors) lines.push(`  - ${s.location} [${s.kind}] ${s.description}`);
-  }
-  return lines.join("\n");
-}
-
-/**
- * Formata o relatório consolidado em Markdown para `$GITHUB_STEP_SUMMARY`.
- * @param {object} report Relatório retornado por `aggregateReports`.
- * @param {number|null} [minScore=null] Piso mínimo opcional para exibir status do gate.
- * @returns {string} Resumo em Markdown.
- */
-export function formatSummaryMarkdown(report, minScore = null) {
-  const score = report.score === null ? "n/a" : `${report.score}%`;
-  const gate = evaluateGate(report, minScore);
-  const gateLabel = gate.minScore === null ? "" : `, piso: **${gate.minScore}%**, gate: **${gate.status.toUpperCase()}**`;
-  const cell = (v) => String(v).replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/[\r\n]+/g, " ");
-  const header = `## Mutação Tier A (PM-112)\n\nModo \`${report.mode}\`: **${report.killed}** mortos, **${report.survived}** sobreviventes, **${report.timeout}** timeouts / **${report.total}** total (score: **${score}**${gateLabel}, ${report.durationMs}ms).`;
-  if (report.survivors.length === 0) return `${header}\n`;
-  const rows = report.survivors.map((s) => `| \`${cell(s.location)}\` | \`${cell(s.kind)}\` | \`${cell(s.description)}\` |`);
-  return [header, "", "| Local | Tipo | Mutação |", "|---|---|---|", ...rows, ""].join("\n");
+  const errors = collectFileErrors(fileReports);
+  return { mode, total, killed, survived, timeout, score: computeScore(killed, total), durationMs, survivors, errors, files: fileReports };
 }
 
 /**
@@ -583,7 +534,7 @@ function runDiffMode(opts, root) {
     if (remaining !== null && remaining <= 0) break;
     const tests = opts.tests.length > 0 ? opts.tests : resolveTestsForFile(relFile, root);
     if (tests.length === 0) continue;
-    const report = runFileMutation({ file: relFile, tests, cwd: root, lines, max: remaining, timeoutMs: opts.timeoutMs });
+    const report = runFileSafely(() => runFileMutation({ file: relFile, tests, cwd: root, lines, max: remaining, timeoutMs: opts.timeoutMs }), relFile, tests);
     reports.push(report);
     if (remaining !== null) remaining -= report.total;
   }
