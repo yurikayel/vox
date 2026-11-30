@@ -119,8 +119,6 @@ export { renderDmList, renderDmThread } from "./render/dm.js";
 
 export { renderTagFeed, renderPolisReportHtml } from "./render/tag-polis.js";
 
-export { renderVoxpedia } from "./render/voxpedia.js";
-export { renderAjudaTeste, VOX_GITHUB_ISSUES } from "./render/ajuda-teste.js";
 
 export { renderStatusPage, hydrateStatusStorage } from "./render/status.js";
 export { renderLinkedAccountsPage, renderLinkedAccountsHtml } from "./render/linked-accounts-ui.js";
