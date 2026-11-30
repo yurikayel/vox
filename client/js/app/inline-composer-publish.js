@@ -296,6 +296,20 @@ async function finishPublishOnScreen({ state, draft, permaResult, signed, onPubl
 }
 
 /**
+ * Abre a folha de ecoar do post que acabou de sair ("Postar & Ecoar"), se a tela do compositor ainda existe. A folha prende o
+ * foco e abre por cima da tela de agora: com a pessoa já em outra tela (a publicação demorou e ela saiu), abri-la ali seria
+ * um diálogo que ela não pediu naquela tela. Nesse caso o post continua publicado e um aviso diz como ecoar depois.
+ * @param {object} state Estado do controlador da montagem que publicou.
+ * @param {object} signed Post assinado que acabou de ser publicado.
+ * @returns {Promise<void>}
+ */
+async function openEchoSheetIfOnScreen(state, signed) {
+  const { openExplodeSheet } = await import("../explode-dispatch.js");
+  if (composerIsLive(state)) openExplodeSheet(signed);
+  else share.showToast("Publicado. Para ecoar depois, use o menu ⋯ do post.");
+}
+
+/**
  * Executa publicação de tópico com validação de canal, persistência e reset da UI. Publica só o rascunho da montagem do
  * `state` (`state.draft`); se a tela dela já foi trocada quando a publicação termina, zera o rascunho dela e deixa a tela
  * nova como está.
@@ -328,10 +342,7 @@ export async function executeInlinePublish(form, onPublished, state, shouldEcho 
   const { undo } = scheduleInlineBroadcast({ signed, blob, bodyRaw });
   attachUndoButtonToToast(undo);
 
-  if (shouldEcho) {
-    const { openExplodeSheet } = await import("../explode-dispatch.js");
-    openExplodeSheet(signed);
-  }
+  if (shouldEcho) await openEchoSheetIfOnScreen(state, signed);
 }
 
 const SUBMIT_BUTTON_LABELS = { "btn-inline-submit": "Postar", "btn-inline-echo": "🚀 Postar & Ecoar" };
