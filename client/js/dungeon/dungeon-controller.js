@@ -19,7 +19,7 @@ import { ensureDungeonLayoutStyles } from "./dungeon-layout-style.js";
 import { bindInventoryDrag } from "./inventory-drag-ui.js";
 import {
   bootstrapDungeonPersistence,
-  hasStoredDungeonPrefs,
+  hasStoredViewerRole,
   importCampaignFile,
   loadDungeonPrefs,
   openSavedCampaign,
@@ -225,6 +225,11 @@ async function importVoxcharFile(state, file, viewOpts) {
   return undefined;
 }
 
+/** Foco do `.voxchar`: no resumo dos motivos só se a importação foi recusada (lido depois de assentar, não antes). */
+function voxcharFocus(state) {
+  return { get focusSelector() { return state.sheetEditIssues.length ? "[data-edit-focus]" : ""; } };
+}
+
 function handleDungeonChange(container, viewOpts, ev) {
   const target = ev.target;
   const kind = target?.dataset?.dungeon;
@@ -232,7 +237,7 @@ function handleDungeonChange(container, viewOpts, ev) {
   if (!file || (kind !== "import-file" && kind !== "upload-map" && !FILE_CHANGE_ACTIONS.has(kind))) return undefined;
   const state = viewOpts.state || getDungeonSession();
   if (kind === "wizard-import") return settleAndRedraw(import("./sheet-wizard-actions.js").then((m) => m.importInWizard(state, file, { store: viewOpts.store })), container, viewOpts, { focusSelector: "[data-wizard-focus]" });
-  if (kind === "import-voxchar") return settleAndRedraw(importVoxcharFile(state, file, viewOpts), container, viewOpts);
+  if (kind === "import-voxchar") return settleAndRedraw(importVoxcharFile(state, file, viewOpts), container, viewOpts, voxcharFocus(state));
   if (kind === "upload-map") {
     const job = readUploadedBytes(file).then((bytes) => uploadSceneMapBlob(state, { bytes, mime: file.type }, { store: viewOpts.store }));
     return settleAndRedraw(job, container, viewOpts);
@@ -293,11 +298,12 @@ function handleDungeonClick(container, viewOpts, ev) {
   const state = viewOpts.state || getDungeonSession();
   const optsWithSync = { ...viewOpts, onSyncUpdate: () => redrawContainer(container, viewOpts) };
   const result = handler(state, target, container, optsWithSync);
-  // Síncrona: redesenha na hora. Promessa: o desenho do próximo quadro (cancelado se ela assentar antes) e o de `settleAndRedraw`.
+  // Síncrona: redesenha na hora (e leva o foco ao alvo da ação, se houver). Promessa: o desenho do próximo quadro (cancelado se ela assentar antes) e o de `settleAndRedraw`.
+  const focusSelector = FOCUS_AFTER_ACTION[action];
   let cancelFrame;
   if (typeof result?.then === "function") cancelFrame = scheduleFrameRedraw(container, viewOpts);
-  else redrawContainer(container, viewOpts);
-  return settleAndRedraw(result, container, viewOpts, { showDice3d: DICE3D_CLICK_ACTIONS.has(action), focusSelector: FOCUS_AFTER_ACTION[action], cancelFrame });
+  else redrawContainer(container, viewOpts, focusSelector);
+  return settleAndRedraw(result, container, viewOpts, { showDice3d: DICE3D_CLICK_ACTIONS.has(action), focusSelector, cancelFrame });
 }
 
 /**
@@ -377,9 +383,9 @@ function hydrateViewPersistence(container, viewOpts) {
 function applyDungeonWirePrefs(sessionState, viewOpts) {
   if (sessionState._dungeonPrefsApplied || sessionState.joinMode === "p2p_player") return;
   const prefs = loadDungeonPrefs();
-  sessionState.dice3dEnabled = prefs.dice3d;
+  Object.assign(sessionState, { dice3dEnabled: prefs.dice3d, dungeonPrefs: { firstTableDismissed: prefs.firstTableDismissed } });
   const screen = viewOpts.screen || "acampamento";
-  const stored = hasStoredDungeonPrefs();
+  const stored = hasStoredViewerRole();
   sessionState.viewerRole = !stored && screen === "mesa"
     ? "player"
     : stored
