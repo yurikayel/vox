@@ -24,12 +24,12 @@ export function renderComposerStrip(displayName = "") {
  */
 function renderComposerFilterBar() {
   return `
-    <div class="lofi-filter-bar" id="lofi-filter-bar">
+    <div class="lofi-filter-bar" id="lofi-filter-bar" role="group" aria-label="Estilo Lo-Fi">
       <span class="meta lofi-filter-label">Estilo Lo-Fi:</span>
-      <button type="button" class="lofi-filter-btn active" data-filter="normal">Padrão</button>
-      <button type="button" class="lofi-filter-btn" data-filter="xerox">📰 Xerox</button>
-      <button type="button" class="lofi-filter-btn" data-filter="vhs">📼 VHS 90s</button>
-      <button type="button" class="lofi-filter-btn" data-filter="risograph">🎨 Risógrafo</button>
+      <button type="button" class="lofi-filter-btn active" aria-pressed="true" data-filter="normal">Padrão</button>
+      <button type="button" class="lofi-filter-btn" aria-pressed="false" data-filter="xerox">📰 Xerox</button>
+      <button type="button" class="lofi-filter-btn" aria-pressed="false" data-filter="vhs">📼 VHS 90s</button>
+      <button type="button" class="lofi-filter-btn" aria-pressed="false" data-filter="risograph">🎨 Risógrafo</button>
     </div>`;
 }
 
@@ -40,14 +40,14 @@ function renderComposerFilterBar() {
  */
 function renderComposerAspectBar() {
   return `
-    <div class="composer-aspect-bar" id="composer-aspect-bar" style="display:none;">
+    <div class="composer-aspect-bar" id="composer-aspect-bar" role="group" aria-label="Proporção da imagem" style="display:none;">
       <span class="meta composer-aspect-label">Proporção:</span>
-      <button type="button" class="composer-aspect-btn active" data-aspect="original">Original (padrão)</button>
-      <button type="button" class="composer-aspect-btn" data-aspect="16:9">16:9</button>
-      <button type="button" class="composer-aspect-btn" data-aspect="9:16">9:16</button>
-      <button type="button" class="composer-aspect-btn" data-aspect="4:3">4:3</button>
-      <button type="button" class="composer-aspect-btn" data-aspect="3:4">3:4</button>
-      <button type="button" class="composer-aspect-btn" data-aspect="1:1">1:1</button>
+      <button type="button" class="composer-aspect-btn active" aria-pressed="true" data-aspect="original">Original (padrão)</button>
+      <button type="button" class="composer-aspect-btn" aria-pressed="false" data-aspect="16:9">16:9</button>
+      <button type="button" class="composer-aspect-btn" aria-pressed="false" data-aspect="9:16">9:16</button>
+      <button type="button" class="composer-aspect-btn" aria-pressed="false" data-aspect="4:3">4:3</button>
+      <button type="button" class="composer-aspect-btn" aria-pressed="false" data-aspect="3:4">3:4</button>
+      <button type="button" class="composer-aspect-btn" aria-pressed="false" data-aspect="1:1">1:1</button>
     </div>`;
 }
 
@@ -139,7 +139,7 @@ function iconCommunity() {
 function renderMediaTools() {
   return `
     <label class="inline-composer-tool" title="Foto (até 99 KB)" aria-label="Anexar foto">
-      <input type="file" id="inline-topic-file" accept="image/jpeg,image/png,image/webp,image/gif" hidden />
+      <input type="file" id="inline-topic-file" class="sr-only" aria-label="Anexar foto" accept="image/jpeg,image/png,image/webp,image/gif" />
       ${iconMediaPhoto()}
     </label>
     <div class="inline-mic-wrapper">
@@ -154,11 +154,11 @@ function renderMediaTools() {
       <button type="button" id="btn-inline-cancel-rec" class="btn-rec-cancel hidden" title="Cancelar gravação" aria-label="Cancelar gravação">✕</button>
     </div>
     <label class="inline-composer-tool" title="Áudio (até 60s)" aria-label="Anexar áudio">
-      <input type="file" id="inline-topic-audio" accept="audio/mpeg,audio/mp3,audio/wav,audio/ogg,audio/webm,audio/aac,audio/m4a" hidden />
+      <input type="file" id="inline-topic-audio" accept="audio/mpeg,audio/mp3,audio/wav,audio/ogg,audio/webm,audio/aac,audio/m4a" class="sr-only" aria-label="Anexar áudio" />
       ${iconMediaAudio()}
     </label>
     <label class="inline-composer-tool" title="Vídeo (até 10s)" aria-label="Anexar vídeo">
-      <input type="file" id="inline-topic-video" accept="video/mp4,video/webm,video/ogg" hidden />
+      <input type="file" id="inline-topic-video" accept="video/mp4,video/webm,video/ogg" class="sr-only" aria-label="Anexar vídeo" />
       ${iconMediaVideo()}
     </label>`;
 }
