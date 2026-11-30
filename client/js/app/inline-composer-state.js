@@ -4,63 +4,52 @@
 import * as cacheNode from "../cache-node.js";
 
 /**
- * DataURL da imagem selecionada no compositor inline.
- * @type {string}
+ * Rascunho de anexos de UMA montagem do compositor inline: foto (data URL), mídia ativa (tipo, dataUrl e tamanho), proporção
+ * da foto e marcações de pessoas. O compositor é desenhado de novo a cada montagem de tela (Ágora, criação de tópico, perfil)
+ * e o DOM novo nasce sem prévia nem chips; o rascunho nasce vazio junto com ele. Antes eram variáveis de módulo que
+ * sobreviviam à troca de tela, e a foto e a marcação anexadas numa tela saíam, invisíveis, no post publicado em outra.
+ * @typedef {{ imageDataUrl: string, media: { type: string, dataUrl: string, byteLength: number }, aspectRatio: string, photoTags: Array<object> }} ComposerDraft
  */
-export let inlineComposerImageDataUrl = "";
 
 /**
- * Mídia ativa (tipo, dataUrl e tamanho) no compositor inline.
- * @type {{ type: string, dataUrl: string, byteLength: number }}
+ * Cria um rascunho vazio.
+ * @returns {ComposerDraft}
  */
-export let inlineComposerMedia = { type: "", dataUrl: "", byteLength: 0 };
+export function createComposerDraft() {
+  return { imageDataUrl: "", media: { type: "", dataUrl: "", byteLength: 0 }, aspectRatio: "original", photoTags: [] };
+}
+
+/** Rascunho de cada compositor montado, pela raiz `#feed-inline-composer` dele: sai da memória com o DOM. @type {WeakMap<object, ComposerDraft>} */
+const draftsByRoot = new WeakMap();
 
 /**
- * Proporção de aspecto selecionada para a foto no compositor inline.
- * @type {string}
- */
-export let inlineComposerAspectRatio = "original";
-
-/**
- * Lista de tags de pessoas associadas à foto no compositor inline.
- * @type {Array<object>}
- */
-export let inlineComposerPhotoTags = [];
-
-/**
- * Define o dataUrl da imagem do compositor inline.
- * @param {string} val DataURL da imagem.
+ * Liga o rascunho à raiz do compositor montado (chamado na montagem, com um rascunho vazio).
+ * @param {object} root Raiz `#feed-inline-composer` desta montagem.
+ * @param {ComposerDraft} draft Rascunho da montagem.
  * @returns {void}
  */
-export function setComposerImageDataUrl(val) {
-  inlineComposerImageDataUrl = val;
+export function bindComposerDraft(root, draft) {
+  draftsByRoot.set(root, draft);
 }
 
 /**
- * Define o objeto de mídia ativa do compositor inline.
- * @param {{ type: string, dataUrl: string, byteLength: number }} val Dados da mídia.
- * @returns {void}
+ * Rascunho do compositor que está no documento agora (vazio se não há compositor montado ou ele não foi ligado).
+ * @returns {ComposerDraft}
  */
-export function setComposerMedia(val) {
-  inlineComposerMedia = val;
+export function currentDraft() {
+  const root = globalThis.document?.getElementById?.("feed-inline-composer");
+  return (root && draftsByRoot.get(root)) || createComposerDraft();
 }
 
 /**
- * Define a proporção (aspect ratio) da foto no compositor inline.
- * @param {string} val Proporção (ex.: "original", "1:1", "16:9").
- * @returns {void}
+ * Diz se a montagem do compositor do `state` ainda está no documento. Uma tarefa assíncrona dela (processar foto, ler áudio,
+ * terminar a gravação, publicar) que termina depois da troca de tela escreve só no rascunho dela e não mexe no DOM, que a
+ * essa altura é de outra montagem. Sem raiz registrada (testes, controlador solto) conta como montada.
+ * @param {{ root?: { isConnected?: boolean } }|undefined} state Estado do controlador da montagem.
+ * @returns {boolean}
  */
-export function setComposerAspectRatio(val) {
-  inlineComposerAspectRatio = val;
-}
-
-/**
- * Define a lista de tags de foto do compositor inline.
- * @param {Array<object>} val Lista de tags.
- * @returns {void}
- */
-export function setComposerPhotoTags(val) {
-  inlineComposerPhotoTags = val;
+export function composerIsLive(state) {
+  return !state?.root || state.root.isConnected !== false;
 }
 
 /**
@@ -172,20 +161,23 @@ export function resetMediaControlBars() {
 }
 
 /**
- * Limpa toda a mídia anexada e reseta controles visuais e de gravação.
- * @param {object} [state] Estado do controlador de gravação/mídia.
+ * Limpa toda a mídia anexada do rascunho da montagem (a do `state`, ou a do compositor que está no documento) e reseta os
+ * controles visuais e de gravação. Se a montagem do `state` já saiu do documento, zera só o rascunho dela: o DOM que existe
+ * agora é de outra montagem e não é tocado.
+ * @param {object} [state] Estado do controlador de gravação/mídia da montagem.
+ * @param {{ stopRecording?: boolean }} [options] `stopRecording: false` limpa só os anexos e deixa a gravação em andamento
+ * (quem acabou de pedir o microfone limpa a mídia anterior sem derrubar a própria gravação).
  * @returns {void}
  */
-export function clearMedia(state) {
-  state?.cleanupRecordingState?.();
+export function clearMedia(state, { stopRecording = true } = {}) {
+  if (stopRecording) state?.cleanupRecordingState?.();
   if (state) {
     state.rawSourceFile = null;
     state.activeLofiFilter = "normal";
   }
-  inlineComposerAspectRatio = "original";
-  inlineComposerPhotoTags = [];
-  inlineComposerMedia = { type: "", dataUrl: "", byteLength: 0 };
-  inlineComposerImageDataUrl = "";
+  const draft = state?.draft ?? currentDraft();
+  Object.assign(draft, createComposerDraft());
+  if (!composerIsLive(state)) return;
   resetMediaDomElements();
   resetMediaControlBars();
 }
@@ -232,10 +224,12 @@ export function hideComposerImageOptionBars() {
 }
 
 /**
- * Atualiza contadores e estado do botão publicar do compositor inline.
+ * Atualiza contadores e estado do botão publicar do compositor inline. O botão só habilita com texto ou com anexo do rascunho
+ * da montagem que está na tela.
+ * @param {ComposerDraft} [draft] Rascunho da montagem (padrão: o do compositor que está no documento).
  * @returns {void}
  */
-export function syncInlineComposerUi() {
+export function syncInlineComposerUi(draft = currentDraft()) {
   const root = document.getElementById("feed-inline-composer");
   if (!root) return;
   const textarea = document.getElementById("inline-topic-body");
@@ -244,7 +238,7 @@ export function syncInlineComposerUi() {
   const text = textarea ? textarea.value : "";
   const len = text.length;
   if (charEl) charEl.textContent = `${len} / 2000`;
-  const hasContent = Boolean(text.trim() || inlineComposerImageDataUrl || inlineComposerMedia.dataUrl);
+  const hasContent = Boolean(text.trim() || draft.imageDataUrl || draft.media.dataUrl);
   if (submitBtn) submitBtn.disabled = !hasContent;
   const echoBtn = document.getElementById("btn-inline-echo");
   if (echoBtn) echoBtn.disabled = !hasContent;
@@ -255,9 +249,10 @@ export function syncInlineComposerUi() {
  * @param {"audio"|"video"} type Tipo da mídia.
  * @param {string} dataUrl Conteúdo em formato dataURL.
  * @param {string} weightLabel Texto do badge de peso estimado.
+ * @param {ComposerDraft} [draft] Rascunho da montagem (padrão: o do compositor que está no documento).
  * @returns {void}
  */
-export function updateComposerMediaPreview(type, dataUrl, weightLabel) {
+export function updateComposerMediaPreview(type, dataUrl, weightLabel, draft = currentDraft()) {
   const isAudio = type === "audio";
   const mediaEl = document.getElementById(isAudio ? "inline-topic-preview-audio" : "inline-topic-preview-video");
   const wrap = document.getElementById(isAudio ? "inline-topic-preview-audio-wrap" : "inline-topic-preview-video-wrap");
@@ -271,7 +266,7 @@ export function updateComposerMediaPreview(type, dataUrl, weightLabel) {
   const bg = document.getElementById("lofi-weight-badge");
   if (bg) bg.textContent = weightLabel;
   setPreviewVisible(document.getElementById("inline-topic-preview-wrap"), true);
-  syncInlineComposerUi();
+  syncInlineComposerUi(draft);
 }
 
 /**
