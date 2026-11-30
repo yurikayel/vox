@@ -1,4 +1,4 @@
-/** @file Armazenamento local e ciclo de vida soberano de contas vinculadas. */
+/** @file Armazenamento local e ciclo de vida soberano de contas vinculadas, por conta do aparelho (`linked-accounts-scope.js`). */
 
 import { addBskySubscription } from "./bsky-feed.js";
 import { clearBskySession } from "./bsky-oauth.js";
@@ -10,6 +10,7 @@ import {
   getNetworkAuthUrl,
 } from "./linked-accounts-format.js";
 import { hydrateLinkedSecrets, publicFields, recallSecrets, rememberSecrets, secretFields } from "./linked-accounts-secrets.js";
+import { readScoped, removeScoped, writeScoped } from "./linked-accounts-scope.js";
 
 /**
  * Reabre os segredos das contas (App Password, webhook) cifrados neste aparelho.
@@ -19,7 +20,7 @@ export const hydrateLinkedAccounts = hydrateLinkedSecrets;
 
 /** Lê os vínculos como estão no storage, migrando segredos legados em claro para a memória cifrada. */
 function readStoredAccounts() {
-  const raw = localStorage.getItem(LINKED_ACCOUNTS_KEY);
+  const raw = readScoped(LINKED_ACCOUNTS_KEY);
   const parsed = raw ? JSON.parse(raw) : {};
   const clean = sanitizeLinkedAccounts(parsed);
   let dirty = Object.keys(clean).length !== Object.keys(parsed).length;
@@ -30,7 +31,7 @@ function readStoredAccounts() {
     clean[netId] = publicFields(acc);
     dirty = true;
   }
-  if (dirty) localStorage.setItem(LINKED_ACCOUNTS_KEY, JSON.stringify(clean));
+  if (dirty) writeScoped(LINKED_ACCOUNTS_KEY, JSON.stringify(clean));
   return clean;
 }
 
@@ -100,7 +101,7 @@ function persistAccounts(accounts) {
     rememberSecrets(netId, secretFields(acc));
     stored[netId] = publicFields(acc);
   }
-  localStorage.setItem(LINKED_ACCOUNTS_KEY, JSON.stringify(stored));
+  writeScoped(LINKED_ACCOUNTS_KEY, JSON.stringify(stored));
 }
 
 /**
@@ -157,7 +158,7 @@ export function removeLinkedAccount(netId) {
  */
 export function isAutoReplicationEnabled() {
   if (typeof localStorage === "undefined") return false;
-  return localStorage.getItem(AUTO_REPLICATE_KEY) === "true";
+  return readScoped(AUTO_REPLICATE_KEY) === "true";
 }
 
 /**
@@ -166,7 +167,7 @@ export function isAutoReplicationEnabled() {
  */
 export function setAutoReplicationEnabled(enabled) {
   if (typeof localStorage === "undefined") return;
-  localStorage.setItem(AUTO_REPLICATE_KEY, enabled ? "true" : "false");
+  writeScoped(AUTO_REPLICATE_KEY, enabled ? "true" : "false");
 }
 
 /**
@@ -175,7 +176,7 @@ export function setAutoReplicationEnabled(enabled) {
  */
 export function getGeneralWebhookUrl() {
   if (typeof localStorage === "undefined") return "";
-  return localStorage.getItem(GENERAL_WEBHOOK_KEY) || "";
+  return readScoped(GENERAL_WEBHOOK_KEY) || "";
 }
 
 /**
@@ -185,8 +186,8 @@ export function getGeneralWebhookUrl() {
 export function setGeneralWebhookUrl(url) {
   if (typeof localStorage === "undefined") return;
   const clean = String(url || "").trim();
-  if (clean) localStorage.setItem(GENERAL_WEBHOOK_KEY, clean);
-  else localStorage.removeItem(GENERAL_WEBHOOK_KEY);
+  if (clean) writeScoped(GENERAL_WEBHOOK_KEY, clean);
+  else removeScoped(GENERAL_WEBHOOK_KEY);
 }
 
 /**
