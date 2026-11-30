@@ -42,14 +42,6 @@ function trocaDeRota() {
   setRouteScope(createScope());
 }
 
-/** Rede que não responde até `soltar()`, e então falha (as telas caem no cache ou no que têm de reserva). */
-function redeTravada() {
-  let soltar = () => {};
-  const portao = new Promise((r) => { soltar = r; });
-  globalThis.fetch = async () => { await portao; throw new Error("rede caiu"); };
-  return soltar;
-}
-
 test("a) busca de handle: a rota muda enquanto o fetch espera, e a busca não redireciona nem desenha por cima da tela nova", async () => {
   handles.cacheHandleMapping("maria", "vx_dona_da_maria");
   setRouteScope(createScope());
@@ -141,4 +133,26 @@ test("g) tópico: a rota muda só na última espera (a moderação da comunidade
   soltar();
   await montagem;
   assert.equal(dom.main.innerHTML, AVISO, "o tópico que ficou pronto depois de a pessoa sair não é desenhado");
+});
+
+test("h) tópico: a rota muda enquanto as respostas esperam, e depois delas o tópico não vai à rede da moderação", async () => {
+  setRouteScope(createScope());
+  let chamadas = 0;
+  let soltar = () => {};
+  const portao = new Promise((r) => { soltar = r; });
+  // As 3 primeiras idas à rede (conteúdo) falham na hora; a 4ª, das respostas, fica esperando.
+  globalThis.fetch = async () => {
+    chamadas += 1;
+    if (chamadas === 4) await portao;
+    throw new Error("rede caiu");
+  };
+  const montagem = showTopic("top_que_so_existe_na_rede", "geral");
+  await waitUntil(() => chamadas >= 4);
+  assert.equal(chamadas, 4, "o tópico está esperando as respostas");
+  trocaDeRota();
+  dom.main.innerHTML = AVISO;
+  soltar();
+  await montagem;
+  assert.equal(chamadas, 4, "saiu durante as respostas: a moderação não é buscada e nada é desenhado");
+  assert.equal(dom.main.innerHTML, AVISO);
 });
