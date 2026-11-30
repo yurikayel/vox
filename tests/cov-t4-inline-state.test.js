@@ -24,15 +24,30 @@ function mountIds(ids) {
   return { dom, el };
 }
 
-test("inline-state — setters atualizam os bindings exportados", () => {
-  st.setComposerImageDataUrl("data:image/png;base64,AA");
-  st.setComposerMedia({ type: "image", dataUrl: "data:x", byteLength: 3 });
-  st.setComposerAspectRatio("16:9");
-  st.setComposerPhotoTags([{ id: "a" }]);
-  assert.equal(st.inlineComposerImageDataUrl, "data:image/png;base64,AA");
-  assert.deepEqual(st.inlineComposerMedia, { type: "image", dataUrl: "data:x", byteLength: 3 });
-  assert.equal(st.inlineComposerAspectRatio, "16:9");
-  assert.deepEqual(st.inlineComposerPhotoTags, [{ id: "a" }]);
+test("inline-state — o rascunho nasce vazio e sem array compartilhado; currentDraft devolve o ligado à raiz do documento", () => {
+  const vazio = { imageDataUrl: "", media: { type: "", dataUrl: "", byteLength: 0 }, aspectRatio: "original", photoTags: [] };
+  assert.deepEqual(st.createComposerDraft(), vazio);
+  assert.notEqual(st.createComposerDraft().photoTags, st.createComposerDraft().photoTags, "cada rascunho tem o seu array");
+  const { dom, el } = mountIds(["feed-inline-composer"]);
+  assert.deepEqual(st.currentDraft(), vazio, "compositor ainda não ligado: vazio");
+  const draft = st.createComposerDraft();
+  draft.media = { type: "image", dataUrl: "data:x", byteLength: 3 };
+  st.bindComposerDraft(el["feed-inline-composer"], draft);
+  assert.equal(st.currentDraft(), draft, "o rascunho da raiz do documento");
+  const outra = new FakeEl("feed-inline-composer");
+  dom.add(outra);
+  assert.deepEqual(st.currentDraft(), vazio, "uma raiz nova (outra montagem) não herda o rascunho da anterior");
+  dom.restore();
+  const semRaiz = installFakeDocument();
+  assert.deepEqual(st.currentDraft(), vazio, "sem compositor no documento: vazio");
+  semRaiz.restore();
+});
+
+test("inline-state — composerIsLive: montagem sem raiz ou com raiz no documento está viva; raiz fora do documento, não", () => {
+  assert.equal(st.composerIsLive(undefined), true);
+  assert.equal(st.composerIsLive({}), true);
+  assert.equal(st.composerIsLive({ root: { isConnected: true } }), true);
+  assert.equal(st.composerIsLive({ root: { isConnected: false } }), false);
 });
 
 test("inline-state — setPreviewVisible sincroniza classe hidden e atributo, e ignora nulo", () => {
@@ -81,14 +96,14 @@ test("inline-state — clearMedia zera estado, limpa inputs, prévias e barras",
   el["inline-topic-preview"].classList.add("composer-aspect-1-1");
   el["inline-topic-preview-wrap"].dataset.open = "style";
   el["inline-composer-tags-chips"].innerHTML = "<b>t</b>";
-  const state = { rawSourceFile: {}, activeLofiFilter: "vhs", cleaned: 0, cleanupRecordingState() { this.cleaned++; } };
-  st.setComposerMedia({ type: "image", dataUrl: "d", byteLength: 1 });
+  const draft = st.createComposerDraft();
+  Object.assign(draft, { imageDataUrl: "data:i", aspectRatio: "16:9", photoTags: [{ targetId: "vx_a" }], media: { type: "image", dataUrl: "d", byteLength: 1 } });
+  const state = { draft, rawSourceFile: {}, activeLofiFilter: "vhs", cleaned: 0, cleanupRecordingState() { this.cleaned++; } };
   st.clearMedia(state);
   assert.equal(state.cleaned, 1);
   assert.equal(state.rawSourceFile, null);
   assert.equal(state.activeLofiFilter, "normal");
-  assert.deepEqual(st.inlineComposerMedia, { type: "", dataUrl: "", byteLength: 0 });
-  assert.equal(st.inlineComposerImageDataUrl, "");
+  assert.deepEqual(state.draft, st.createComposerDraft(), "o rascunho da montagem voltou a vazio (foto, mídia, proporção e marcações)");
   assert.equal(el["inline-topic-file"].value, "");
   assert.equal(el["inline-topic-preview"].getAttribute("src"), null);
   assert.equal(el["inline-topic-preview"].classList.contains("composer-aspect-original"), true);
@@ -98,7 +113,20 @@ test("inline-state — clearMedia zera estado, limpa inputs, prévias e barras",
   assert.equal(el["composer-aspect-bar"].style.display, "none");
   assert.equal(el["inline-composer-tags-chips"].innerHTML, "");
   assert.match(el["lofi-weight-badge"].textContent, /~45 KB/);
-  st.clearMedia();
+  dom.restore();
+});
+
+test("inline-state — clearMedia de uma montagem que já saiu do documento zera o rascunho dela e não toca o DOM da montagem nova", () => {
+  const { dom, el } = mountIds(["inline-topic-file", "inline-topic-preview-wrap", "inline-topic-preview", "inline-composer-tags-chips"]);
+  el["inline-topic-file"].value = "foto-da-montagem-nova.png";
+  el["inline-composer-tags-chips"].innerHTML = "<b>marca da montagem nova</b>";
+  const draft = st.createComposerDraft();
+  draft.media = { type: "image", dataUrl: "d", byteLength: 1 };
+  const antiga = { draft, root: { isConnected: false }, cleanupRecordingState() {} };
+  st.clearMedia(antiga);
+  assert.deepEqual(antiga.draft, st.createComposerDraft(), "o rascunho da montagem antiga zerou");
+  assert.equal(el["inline-topic-file"].value, "foto-da-montagem-nova.png", "o campo de arquivo da montagem nova ficou");
+  assert.equal(el["inline-composer-tags-chips"].innerHTML, "<b>marca da montagem nova</b>", "e os chips dela também");
   dom.restore();
 });
 
@@ -123,7 +151,8 @@ test("inline-state — setupImagePreviewBars mostra imagem, marca filtro e propo
 
 test("inline-state — syncInlineComposerUi conta caracteres e habilita enviar só com conteúdo", () => {
   const { dom, el } = mountIds(["feed-inline-composer", "inline-topic-body", "inline-topic-char", "btn-inline-submit", "btn-inline-echo"]);
-  st.clearMedia();
+  const draft = st.createComposerDraft();
+  st.bindComposerDraft(el["feed-inline-composer"], draft);
   el["inline-topic-body"].value = "   ";
   st.syncInlineComposerUi();
   assert.equal(el["inline-topic-char"].textContent, "3 / 2000");
@@ -133,10 +162,13 @@ test("inline-state — syncInlineComposerUi conta caracteres e habilita enviar s
   assert.equal(el["btn-inline-submit"].disabled, false);
   assert.equal(el["btn-inline-echo"].disabled, false);
   el["inline-topic-body"].value = "";
-  st.setComposerMedia({ type: "audio", dataUrl: "data:a", byteLength: 1 });
+  draft.media = { type: "audio", dataUrl: "data:a", byteLength: 1 };
   st.syncInlineComposerUi();
   assert.equal(el["btn-inline-submit"].disabled, false, "mídia sozinha basta");
-  st.clearMedia();
+  const outraMontagem = new FakeEl("feed-inline-composer");
+  dom.add(outraMontagem);
+  st.syncInlineComposerUi();
+  assert.equal(el["btn-inline-submit"].disabled, true, "numa montagem nova, o anexo da anterior não habilita o botão");
   dom.restore();
 });
 
