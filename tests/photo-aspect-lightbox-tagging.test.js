@@ -74,7 +74,7 @@ test("composer aspect selector - renders selection flow in preview wrap", () => 
   assert.ok(feedJs.includes('data-aspect="1:1"'));
   assert.ok(feedJs.includes('data-aspect="4:3"'));
   assert.ok(feedJs.includes('data-aspect="16:9"'));
-  assert.ok(composerJs.includes("inlineComposerAspectRatio"));
+  assert.ok(composerJs.includes("draft.aspectRatio"));
   assert.ok(composerJs.includes("composer-aspect-btn"));
 });
 
@@ -101,7 +101,7 @@ test("photo tagging - long press detection and composer tagging present in code"
 
   assert.ok(feedJs.includes('id="btn-inline-tag-people"'));
   assert.ok(feedJs.includes('id="inline-composer-tags-chips"'));
-  assert.ok(composerJs.includes("inlineComposerPhotoTags"));
+  assert.ok(composerJs.includes("draft.photoTags"));
   assert.ok(composerJs.includes("openPhotoTagPicker"));
 });
 
