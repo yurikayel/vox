@@ -57,7 +57,6 @@ function mount(getUserMedia) {
   const prevRecorder = globalThis.MediaRecorder;
   globalThis.MediaRecorder = FakeRecorder;
   Object.defineProperty(globalThis.navigator, "mediaDevices", { value: getUserMedia ? { getUserMedia } : undefined, configurable: true });
-  st.clearMedia();
   return {
     el, tools, state: voice.createComposerControllerState(),
     cleanup: () => {
@@ -136,9 +135,9 @@ test("inline-voice — ao parar, o áudio gravado vira mídia de áudio com pré
     state.stopVoiceRecording();
     rec.onstop();
     await flush();
-    assert.equal(st.inlineComposerMedia.type, "audio");
-    assert.equal(st.inlineComposerMedia.byteLength, 4);
-    assert.equal(st.inlineComposerMedia.dataUrl, "data:audio/webm;base64,QUJD");
+    assert.equal(state.draft.media.type, "audio");
+    assert.equal(state.draft.media.byteLength, 4);
+    assert.equal(state.draft.media.dataUrl, "data:audio/webm;base64,QUJD");
     assert.equal(el["inline-topic-attach-meta"].textContent, "🎙️ Recado de voz · 1 KB");
     assert.equal(el["inline-topic-preview-audio"].src, "data:audio/webm;base64,QUJD");
     assert.equal(el["lofi-weight-badge"].textContent, "⚡ ~1 KB (Voz Gravada Lo-Fi 48k · malha)");
@@ -156,7 +155,7 @@ test("inline-voice — negar o microfone volta a idle e deixa a UI de gravação
   await flush();
   assert.equal(state.voiceMachine.matches("idle"), true);
   assert.equal(el["btn-inline-mic"].getAttribute("aria-pressed"), "false");
-  assert.equal(st.inlineComposerMedia.type, "");
+  assert.equal(state.draft.media.type, "");
   cleanup();
 });
 
@@ -225,12 +224,12 @@ test("inline-voice — startVoiceRecording limpa mídia anexada sem zerar a máq
   const { state, cleanup } = mount(async () => stream);
   state.rawSourceFile = { name: "foto.png" };
   state.activeLofiFilter = "vhs";
-  st.setComposerMedia({ type: "image", dataUrl: "data:image/png;base64,AA", byteLength: 2 });
+  state.draft.media = { type: "image", dataUrl: "data:image/png;base64,AA", byteLength: 2 };
   voice.startVoiceRecording(state);
   assert.equal(state.voiceMachine.matches("requesting"), true, "permanece em requesting após limpar mídia prévia");
   assert.equal(state.rawSourceFile, null);
   assert.equal(state.activeLofiFilter, "normal");
-  assert.equal(st.inlineComposerMedia.type, "");
+  assert.equal(state.draft.media.type, "");
   await flush();
   assert.notEqual(state.activeRecorder, null, "MediaRecorder criado ao receber stream");
   assert.equal(state.isRecording, true);

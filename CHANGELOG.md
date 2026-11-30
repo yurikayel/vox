@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Compositor (privacidade): corrige uma foto e uma marcação de pessoa publicadas sem a pessoa ver. Quem anexava uma foto (ou áudio, ou vídeo) e marcava alguém no compositor da Ágora, da criação de tópico ou do perfil e saía da tela sem publicar encontrava, ao voltar, um compositor sem prévia e sem marcas, mas o anexo e a marcação continuavam guardados: o botão Publicar habilitava com o texto vazio, e um post de só texto, em outra comunidade, saía com a foto e com a pessoa marcada. Agora o anexo é do compositor da tela em que foi feito: o compositor novo começa vazio, a publicação leva só o anexo da tela que publicou, e uma publicação que termina depois de a tela ser trocada não mexe no compositor novo. A trava de "publicando" também passou a ser de cada tela, e iniciar uma gravação de voz limpa só os anexos da própria tela.
 ## [2026-11-29] — SW `v7.175-a11y-foco-guardiao` (corte `develop → main`)
 
 *Acessibilidade (foco, teclado, leitor de tela e reflow), Mesa e Ficha, correção de privacidade no rascunho das conversas (DM), telas de rede sob demanda e as duas primeiras fatias do Guardião na Tomada (ainda sem tela).*
