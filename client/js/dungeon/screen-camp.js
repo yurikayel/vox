@@ -197,9 +197,10 @@ function renderSavedCampaignCard(camp, activeId, pendingDeleteId) {
   const badge = isActive
     ? `<span class="dungeon-badge-ok">Ativa neste aparelho</span>`
     : `<span class="dungeon-code-tag">Salva localmente</span>`;
+  const openLabel = isActive ? "Recarregar" : "Abrir Campanha";
   const deleteControl = isConfirming
-    ? `<button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="confirm-delete-campaign" data-campaign-id="${escapeHtml(camp.id)}">Confirmar exclusão</button><button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="cancel-delete-campaign">Cancelar</button>`
-    : `<button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="arm-delete-campaign" data-campaign-id="${escapeHtml(camp.id)}">Excluir</button>`;
+    ? `<button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="confirm-delete-campaign" data-campaign-id="${escapeHtml(camp.id)}" aria-label="Confirmar exclusão de ${escapeHtml(camp.name)}">Confirmar exclusão</button><button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="cancel-delete-campaign">Cancelar</button>`
+    : `<button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="arm-delete-campaign" data-campaign-id="${escapeHtml(camp.id)}" aria-label="Excluir ${escapeHtml(camp.name)}">Excluir</button>`;
   return `
     <article class="dungeon-table-card${isActive ? " is-featured" : ""}">
       <div class="dungeon-table-meta">${badge}<span class="dungeon-code-tag">${escapeHtml(camp.system || "d20_fantasy")}</span></div>
@@ -207,7 +208,7 @@ function renderSavedCampaignCard(camp, activeId, pendingDeleteId) {
       <p class="dungeon-muted">${Number(camp.sheetCount) || 1} ficha(s) · ${Number(camp.chronicleCount) || 0} entrada(s) na crônica.</p>
       <div class="dungeon-card-actions">
         <a class="dungeon-btn dungeon-btn-secondary" href="#/dungeon/mesa/${encodeURIComponent(camp.id)}">Jogar na Mesa →</a>
-        <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="open-campaign" data-campaign-id="${escapeHtml(camp.id)}">${isActive ? "Recarregar" : "Abrir Campanha"}</button>
+        <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="open-campaign" data-campaign-id="${escapeHtml(camp.id)}" aria-label="${openLabel} ${escapeHtml(camp.name)}">${openLabel}</button>
         ${deleteControl}
       </div>
     </article>`;
@@ -231,7 +232,14 @@ function renderCalendarPanel(state) {
     </details>`;
 }
 
-function renderBackupControls() {
+function renderPendingRestore() {
+  return `
+      <div class="dungeon-card-actions" role="group" aria-label="Confirmar restauração">
+        <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="confirm-restore">Substituir pela cópia do arquivo</button>
+      </div>`;
+}
+
+function renderBackupControls(state) {
   return `
     <div class="dungeon-action-form">
       <span class="dungeon-eyebrow">Backup Portátil &amp; Obsidian</span>
@@ -247,7 +255,7 @@ function renderBackupControls() {
       <div class="dungeon-input-row dungeon-import-row">
         <label for="dungeon-import-file" class="dungeon-btn dungeon-btn-secondary dungeon-file-trigger">Importar .voxrpg.zip, .voxrpg.enc, .md ou .canvas</label>
         <input id="dungeon-import-file" class="sr-only" type="file" accept=".zip,.enc,.md,.canvas,application/zip,application/json,text/markdown" data-dungeon="import-file" />
-      </div>
+      </div>${state.pendingRestore ? renderPendingRestore() : ""}
     </div>`;
 }
 
@@ -284,7 +292,7 @@ function renderCampaignsSection(state) {
       ${renderSavedCampaignsGrid(state, list)}
       ${state.campaignId ? renderCalendarPanel(state) : ""}
       ${renderStorageMeter(state.storageUsage)}
-      ${renderBackupControls()}
+      ${renderBackupControls(state)}
     </section>`;
 }
 

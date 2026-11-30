@@ -21,7 +21,8 @@ function itemLabel(it) {
 function gridCell(it, spot) {
   const style = `grid-column:${spot.x + 1} / span ${spot.w};grid-row:${spot.y + 1} / span ${spot.h}`;
   const drag = `data-inv-cell="${escapeHtml(it.id)}" data-inv-w="${spot.w}" data-inv-h="${spot.h}"${spot.rot ? ` data-inv-rot="1"` : ""} aria-keyshortcuts="Enter"`;
-  return `<button type="button" class="dungeon-backpack-item" style="${style}" ${drag} data-dungeon="inv-equip" data-item-id="${escapeHtml(it.id)}" aria-label="Equipar ${escapeHtml(it.label)}, ${it.qty} na mochila" title="${escapeHtml(it.label)} ×${it.qty}">${itemLabel(it)}</button>`;
+  const visible = itemLabel(it);
+  return `<button type="button" class="dungeon-backpack-item" style="${style}" ${drag} data-dungeon="inv-equip" data-item-id="${escapeHtml(it.id)}" data-focus-zone="mochila" aria-label="${visible}, equipar" title="${visible}">${visible}</button>`;
 }
 
 function renderBackpackGrid(items) {
@@ -31,14 +32,14 @@ function renderBackpackGrid(items) {
   const lost = overflow.map((id) => escapeHtml(byId.get(id).label)).join(", ");
   const warn = overflow.length ? `<p class="dungeon-alert-warn" role="status">Não coube na mochila (${BACKPACK_COLS}×${BACKPACK_ROWS}): ${lost}.</p>` : "";
   const rotate = `<button type="button" class="dungeon-chip-btn sv-inv-rotate" data-inv-rotate aria-label="Girar item" hidden>Girar item</button>`;
-  const hint = `${rotate}<p class="dungeon-muted" data-inv-hint>Arraste um item (no toque, segure 300 ms) ou foque e aperte Enter: setas movem, R gira, Enter solta, Esc cancela. Ao arrastar, o botão Girar item também gira.</p><p class="sv-inv-notice" role="status" data-inv-notice></p>`;
+  const hint = `${rotate}<p class="dungeon-muted" data-inv-hint>Arraste um item (no toque, segure 300 ms) ou foque e aperte Enter: setas movem, R gira, Enter solta, Esc cancela. Ao arrastar, o botão Girar item também gira.</p><p class="sv-inv-notice" data-inv-caption aria-hidden="true"></p><p class="sv-inv-notice" role="status" data-inv-notice></p>`;
   return `<div class="dungeon-backpack-grid" data-inv-grid role="group" aria-label="Mochila ${BACKPACK_COLS} por ${BACKPACK_ROWS}">${cells}</div>${hint}${warn}`;
 }
 
 function renderEquipped(items) {
   const equipped = items.filter((it) => it.equipped);
   if (!equipped.length) return `<p class="dungeon-muted">Nada equipado.</p>`;
-  const chips = equipped.map((it) => `<button type="button" class="dungeon-chip-btn is-selected" data-dungeon="inv-equip" data-item-id="${escapeHtml(it.id)}" aria-pressed="true" aria-label="Desequipar ${escapeHtml(it.label)}">${escapeHtml(it.label)}</button>`).join("");
+  const chips = equipped.map((it) => `<button type="button" class="dungeon-chip-btn is-selected" data-dungeon="inv-equip" data-item-id="${escapeHtml(it.id)}" data-focus-zone="equipado" aria-label="${escapeHtml(it.label)}, desequipar">${escapeHtml(it.label)}</button>`).join("");
   return `<div class="dungeon-chips-row" role="group" aria-label="Equipado">${chips}</div>`;
 }
 
@@ -49,18 +50,20 @@ function renderLoadIndicator(load) {
 
 function renderFavoriteToggle(it, favorites) {
   const on = favorites.includes(`item:${it.id}`);
-  return `<button type="button" class="dungeon-chip-btn${on ? " is-selected" : ""}" data-dungeon="hud-op" data-hud-op="favorite" data-favorite-key="item:${escapeHtml(it.id)}" aria-pressed="${on}">${on ? "Tirar dos favoritos" : "Favoritar"}</button>`;
+  const favLabel = on ? "Tirar dos favoritos" : "Favoritar";
+  return `<button type="button" class="dungeon-chip-btn${on ? " is-selected" : ""}" data-dungeon="hud-op" data-hud-op="favorite" data-favorite-key="item:${escapeHtml(it.id)}" aria-label="${favLabel} ${escapeHtml(it.label)}">${favLabel}</button>`;
 }
 
 function renderItemRow(it, favorites = []) {
+  const equipLabel = it.equipped ? "Desequipar" : "Equipar";
   return `
     <li class="dungeon-inventory-row">
       ${dungeonIcon("backpack", 15)}
       <span>${itemLabel(it)} · ${escapeHtml(buildItemWeightView(it).text)}${it.equipped ? " · equipado" : ""}</span>
       <div class="dungeon-card-actions">
-        <button type="button" class="dungeon-chip-btn${it.equipped ? " is-selected" : ""}" data-dungeon="inv-equip" data-item-id="${escapeHtml(it.id)}" aria-pressed="${Boolean(it.equipped)}">${it.equipped ? "Desequipar" : "Equipar"}</button>
+        <button type="button" class="dungeon-chip-btn${it.equipped ? " is-selected" : ""}" data-dungeon="inv-equip" data-item-id="${escapeHtml(it.id)}" data-focus-zone="linha" aria-label="${equipLabel} ${escapeHtml(it.label)}">${equipLabel}</button>
         ${renderFavoriteToggle(it, favorites)}
-        <button type="button" class="dungeon-chip-btn" data-dungeon="inv-remove" data-item-id="${escapeHtml(it.id)}">Remover</button>
+        <button type="button" class="dungeon-chip-btn" data-dungeon="inv-remove" data-item-id="${escapeHtml(it.id)}" aria-label="Remover ${escapeHtml(it.label)}">Remover</button>
       </div>
     </li>`;
 }

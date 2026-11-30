@@ -55,6 +55,8 @@ function buildFocusSelector(el) {
     ["data-floor-z", el.dataset.floorZ],
     ["data-note-id", el.dataset.noteId],
     ["data-preset", el.dataset.preset],
+    ["data-favorite-key", el.dataset.favoriteKey],
+    ["data-focus-zone", el.dataset.focusZone],
   ].filter(([, v]) => v !== undefined && v !== "");
   const suffix = attrs.map(([k, v]) => `[${k}="${String(v).replace(/"/g, "")}"]`).join("");
   return `[data-dungeon="${action}"]${suffix}`;
@@ -137,10 +139,20 @@ export function restoreUiViewState(container, snap = {}, focusOverride = "", pre
   const sel = focusOverride || snap.focusSel || "";
   if (!sel) return;
   try {
-    container.querySelector(sel)?.focus?.();
+    (container.querySelector(sel) || container.querySelector(withoutFocusZone(sel)))?.focus?.();
   } catch {
     /* seletor opcional */
   }
+}
+
+/**
+ * O mesmo seletor sem a zona (`[data-focus-zone="…"]`): reserva para quando o controle sumiu da zona no redesenho
+ * (equipar tira a célula da grade; desequipar tira o chip) e o foco deve ir ao mesmo item em outra zona, não ao `body`.
+ * @param {string} sel Seletor gravado por `captureUiViewState`.
+ * @returns {string} Seletor sem a zona (igual a `sel` se não havia zona).
+ */
+function withoutFocusZone(sel) {
+  return sel.replace(/\[data-focus-zone="[^"]*"\]/, "");
 }
 
 /**
@@ -159,4 +171,23 @@ export async function showDice3dAfterRedraw(container, rollResult, enabled) {
   } catch {
     /* overlay opcional */
   }
+}
+
+/**
+ * Entrega o artefato exportado: pelo callback do chamador, ou baixando por um link temporário.
+ * @param {{ bytes: Uint8Array, mime: string, filename: string }} artifact Arquivo pronto.
+ * @param {Function} [onDownload] Callback que assume a entrega (testes e janelas sem DOM).
+ * @returns {*} Retorno do callback, ou `undefined` ao baixar.
+ */
+export function triggerBrowserDownload(artifact, onDownload) {
+  if (typeof onDownload === "function") return onDownload(artifact);
+  if (typeof document === "undefined" || typeof URL?.createObjectURL !== "function") return undefined;
+  const blob = new Blob([artifact.bytes], { type: artifact.mime });
+  const href = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = href;
+  a.download = artifact.filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(href), 1500);
+  return undefined;
 }
