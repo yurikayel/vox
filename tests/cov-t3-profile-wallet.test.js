@@ -5,7 +5,7 @@
 import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { installDom, makeEl, settle, withToasts } from "./helpers/cov-t3-dom.mjs";
+import { installDom, makeEl, withToasts } from "./helpers/cov-t3-dom.mjs";
 
 const walletUi = await import("../client/js/app/profile-screen-wallet.js");
 const renderWallet = await import("../client/js/render/profile-wallet.js");
@@ -198,7 +198,6 @@ test("showWallet: gerar nova carteira grava no aparelho e remover pede confirmaÃ
     });
     await walletUi.showWallet();
     await gen.fire("click");
-    await settle();
     assert.equal(wallet.hasWallet(), true);
     assert.equal(toasts.some((t) => t.text === "Carteira criada com sucesso!"), true);
     globalThis.confirm = () => true;

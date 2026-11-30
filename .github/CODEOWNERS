@@ -27,6 +27,7 @@
 /client/sw.js                       @yurikayel
 /client/_headers                    @yurikayel
 /relay/                             @yurikayel
+/rust/                              @yurikayel
 /packaging/zero-central-memory-windows/  @yurikayel
 /.github/                           @yurikayel
 /scripts/secrets-audit.mjs          @yurikayel
