@@ -22,9 +22,16 @@ const realFetch = globalThis.fetch;
 const RAIZ = "<nav id=\"casco-da-outra-rota\">casco</nav>";
 const AVISO = '<p id="aviso-outra-tela">A tela da outra rota.</p>';
 
-beforeEach(() => { globalThis.location.hash = "#/wallet"; });
+/** Handle referenciado: `withToasts` troca o `setTimeout` por um sem referência e, sem outro handle vivo, o Node 22 encerra o teste com a promessa pendente. */
+let seguraOLaco;
+
+beforeEach(() => {
+  seguraOLaco = setInterval(() => {}, 50);
+  globalThis.location.hash = "#/wallet";
+});
 
 afterEach(() => {
+  clearInterval(seguraOLaco);
   globalThis.fetch = realFetch;
   setRouteScope(null);
   wallet.removeWallet();
