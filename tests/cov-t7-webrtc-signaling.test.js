@@ -4,6 +4,7 @@
  */
 import "./setup.js";
 import test, { beforeEach, afterEach, mock } from "node:test";
+import { drainMicrotasks } from "./helpers/wait-until.js";
 import assert from "node:assert/strict";
 import * as sig from "../client/js/webrtc-signaling-ws.js";
 import * as state from "../client/js/webrtc-peer-state.js";
@@ -34,7 +35,7 @@ afterEach(() => {
 
 /** Deixa as promessas pendentes (carga de config, criação de pares) terminarem. @returns {Promise<void>} */
 const flush = async () => {
-  for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));
+  await drainMicrotasks(20); // medido: 1 rodada basta; 20 dá folga sem relógio
 };
 
 /**

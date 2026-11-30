@@ -118,12 +118,50 @@
   text-decoration: none;
 }
 
+/* Contas vinculadas em tela estreita: o botão "Conectar" desce para a linha de baixo e o texto da rede ganha a largura.
+   Em `em`, para acompanhar a fonte do usuário: com a raiz em 24 px o texto ainda quebrava letra por letra até 432 px. */
+@media (max-width: 22.5em) {
+  .link-row-main:has(.btn-link-connect) {
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
+
+  .link-row-main .btn-link-connect {
+    grid-column: 1 / -1;
+  }
+}
+
 .sv-seg-btn:focus-visible,
 .sv-filtro > summary:focus-visible,
 .sv-filtro-menu a:focus-visible,
 .sv-filtro-chip:focus-visible {
   outline: 2px solid var(--sa-primary);
   outline-offset: 2px;
+}
+
+/* Alvos de toque de pelo menos 24 px (WCAG 2.5.8): controles que mediam 16 a 21 px de altura em Chromium. */
+.link-alt,
+.btn-dismiss-welcome-topic,
+.community-orkut-members-more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+
+/* Fora do grupo: `inline-flex` mataria o `text-overflow: ellipsis` do autor no cabeçalho do feed. */
+.post-author {
+  display: inline-block;
+  min-height: 24px;
+}
+
+.btn-dismiss-welcome-topic {
+  min-width: 24px;
+  justify-content: center;
+}
+
+.dungeon-range,
+.aviso-skills input[type="text"],
+summary {
+  min-height: 24px;
 }
 
 /* Tabela larga: rolagem própria no contêiner, a página não rola de lado. */
@@ -141,3 +179,6 @@
 .dm-inbox-item {
   min-width: 0;
 }
+
+/* Barra de ações do post e do tópico: a 320 px o grupo de ações e o ⋯ não cabem lado a lado e alargavam a página (343 px). A barra quebra em duas linhas só quando o grupo e o ⋯ não cabem no cartão (com 0,25 rem entre eles cabem a partir de 390 px), sem esconder nenhuma ação. */
+.post-toolbar { flex-wrap: wrap; column-gap: 0.25rem; row-gap: 0.25rem; }
