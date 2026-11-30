@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Mesa: com o token parado (na borda do mapa, ou a mesma seta de novo), o aviso repetido agora é relido pelo leitor de tela: a região viva alterna um espaço sem quebra no fim, que não é falado. Testes do fluxo PV → seta → redesenho em `tests/hud-live-anuncio-repetido.test.js`.
 - Editar ficha: depois de um Salvar recusado por erro de validação, ou de um `.voxchar` recusado, o foco vai para o resumo dos erros, em vez de cair no início da página. O resumo é um grupo nomeado e descrito (não mais `role="alert"`), para o leitor falar uma vez só.
 - Editar ficha: depois de um Salvar aceito o foco volta ao botão Salvar, em vez de cair no início da página, e o aviso passa a dizer "Ficha salva" na região de status que a tela já tem.
 - Fairplay (laboratório): quem teve a entrada recusada vê o botão "Tentar de novo" ao lado do aviso; o pedido segue recusado enquanto o Mestre não mudar de ideia
