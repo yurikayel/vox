@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Fairplay (laboratório): quem teve a entrada recusada vê o botão "Tentar de novo" ao lado do aviso; o pedido segue recusado enquanto o Mestre não mudar de ideia
 - Acessibilidade: o nome acessível de cada célula da mochila passa a começar pelo texto que ela mostra, com a quantidade ("Corda ×3, equipar"), em vez de "Equipar Corda, 3 na mochila", que não trazia o texto visível; quem comanda por voz ("clicar Corda ×3") agora acerta o botão (WCAG 2.5.3). O `title` repete o mesmo texto.
 - Acessibilidade (Subversus): na mochila, depois de Equipar, Desequipar ou Favoritar o foco volta ao mesmo botão, e não ao item do "Equipado" ou da grade nem ao primeiro Favoritar da tela; se o botão some no redesenho (a célula da grade ao equipar, o item do "Equipado" ao desequipar), o foco vai ao mesmo item em outra zona, e não ao início da página; o item do "Equipado" passa a se chamar "<item>, desequipar" (o nome visível primeiro).
 - Acessibilidade (Subversus): na mochila, Equipar/Desequipar e Favoritar/Tirar dos favoritos dizem o estado uma vez só, pelo nome ("Desequipar Espada" quando está equipada); some o `aria-pressed` que repetia a informação.
