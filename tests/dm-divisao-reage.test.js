@@ -296,6 +296,24 @@ test("com o envio pendente, virar a janela e enviar de novo não duplica a mensa
   assert.equal(entrega.posts, 2, "a bandeira não fica presa: o envio seguinte sai");
 });
 
+test("voltar à conversa pela rota com o envio pendente: o botão novo nasce desabilitado e, ao terminar, volta", async () => {
+  installJanela();
+  installPaineis();
+  const peer = setupPeer();
+  await abre(peer);
+  const entrega = seguraEntrega();
+  digitaEEnvia("oi");
+  await ate(() => entrega.posts === 1);
+  assert.equal(entrega.posts, 1, "o envio saiu e está pendente");
+  await abre(peer); // a pessoa sai e volta: montagem nova, sem passar pela divisão
+  const botaoNovo = dom.byId.get("btn-send-dm");
+  assert.equal(botaoNovo.disabled, true, "o botão da conversa montada de novo continua desabilitado enquanto o envio dura");
+  painel.congelaBotao = true;
+  entrega.soltar();
+  await ate(() => botaoNovo.disabled === false);
+  assert.equal(botaoNovo.disabled, false, "terminado o envio, o botão volta");
+});
+
 test("um envio que falha ao cifrar solta a trava e o botão: o próximo envio sai", async () => {
   installJanela();
   installPaineis();

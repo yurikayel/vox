@@ -391,5 +391,7 @@ export async function showDmThread(peerAddress) {
   const c = document.getElementById("dm-thread-container");
   if (c) c.scrollTop = c.scrollHeight;
   bindDmThreadFormEvents(main, user, peerAddress, peerDmPub);
+  // Voltar à conversa (pela rota ou por qualquer montagem) com o envio dela ainda pendente: o botão novo nasce desabilitado.
+  if (sendingTo.has(peerAddress)) setSendDmButtonDisabled(peerAddress, true);
   followDmSplit(peerAddress);
 }
