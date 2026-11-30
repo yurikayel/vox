@@ -49,17 +49,23 @@ async function sealAndPersistOutgoingDm(user, peerAddress, peerDmPub, text, draf
   return status;
 }
 
-/** Vale enquanto uma mensagem está sendo cifrada e entregue: barra o segundo envio mesmo que a conversa seja montada de novo. */
-let sendingDm = false;
+/**
+ * Pares com uma mensagem sendo cifrada e entregue agora: barra o segundo envio para o MESMO par mesmo que a conversa seja
+ * montada de novo. A trava é por conversa: um envio pendente para A não impede enviar para B.
+ */
+const sendingTo = new Set();
 
 /**
- * Liga ou desliga o botão Enviar da conversa que está na tela agora (não o que estava quando o envio começou, que pode
- * já ter sido trocado por uma montagem nova).
+ * Liga ou desliga o botão Enviar da conversa com `peerAddress`, se é ela que está na tela agora (e o botão que está lá, não
+ * o que havia quando o envio começou, que pode já ter sido trocado por uma montagem nova). Com outra conversa na tela, o
+ * botão dela não é de quem enviou e não é tocado.
  *
+ * @param {string} peerAddress Par da conversa a que o botão pertence.
  * @param {boolean} disabled Se o botão fica desabilitado.
  * @returns {void}
  */
-function setSendDmButtonDisabled(disabled) {
+function setSendDmButtonDisabled(peerAddress, disabled) {
+  if (!isDmThreadOnScreen(peerAddress)) return;
   const btn = document.getElementById("btn-send-dm");
   if (btn) btn.disabled = disabled;
 }
@@ -75,15 +81,15 @@ function setSendDmButtonDisabled(disabled) {
  * @returns {void}
  */
 export async function handleSendDmSubmit(user, peerAddress, peerDmPub) {
-  if (sendingDm) return;
+  if (sendingTo.has(peerAddress)) return;
   const input = document.getElementById("dm-message-input");
   const rawText = input?.value.trim() || "";
   const draft = getDmDraft(peerAddress);
   const fallback = draft.contextCard ? `💬 ${draft.contextCard.title}` : draft.mediaDataUrl ? "📷 Foto" : "";
   const text = rawText || fallback;
   if (!text) return;
-  sendingDm = true;
-  setSendDmButtonDisabled(true);
+  sendingTo.add(peerAddress);
+  setSendDmButtonDisabled(peerAddress, true);
 
   try {
     const status = await sealAndPersistOutgoingDm(user, peerAddress, peerDmPub, text, draft);
@@ -97,8 +103,8 @@ export async function handleSendDmSubmit(user, peerAddress, peerDmPub) {
   } catch (err) {
     share.showToast(`Erro ao cifrar: ${err.message}`, "error");
   } finally {
-    sendingDm = false;
-    setSendDmButtonDisabled(false);
+    sendingTo.delete(peerAddress);
+    setSendDmButtonDisabled(peerAddress, false);
   }
 }
 
@@ -243,12 +249,13 @@ function captureDmThreadView() {
  * rolagem (quem lia o topo continua no topo; quem estava no fim continua no fim).
  *
  * @param {ReturnType<typeof captureDmThreadView>} view Estado de antes da montagem.
+ * @param {string} peerAddress Par da conversa montada de novo (o botão novo nasce desabilitado se há envio dele em andamento).
  * @returns {void}
  */
-function restoreDmThreadView(view) {
+function restoreDmThreadView(view, peerAddress) {
   const input = document.getElementById("dm-message-input");
   if (input && view.typed) input.value = view.typed;
-  if (sendingDm) setSendDmButtonDisabled(true);
+  if (sendingTo.has(peerAddress)) setSendDmButtonDisabled(peerAddress, true);
   if (input && view.focused) {
     input.focus();
     if (view.start !== null && view.end !== null) input.setSelectionRange(view.start, view.end);
@@ -266,7 +273,7 @@ function restoreDmThreadView(view) {
 async function remountDmThread(peerAddress) {
   const view = captureDmThreadView();
   await showDmThread(peerAddress);
-  restoreDmThreadView(view);
+  restoreDmThreadView(view, peerAddress);
 }
 
 /**

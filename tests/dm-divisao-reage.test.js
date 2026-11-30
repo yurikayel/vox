@@ -100,6 +100,17 @@ function installPaineis() {
   delete dom.document.activeElement;
 }
 
+/**
+ * Abre a conversa com `peer` como o app faz: a rota passa a ser a dela e só então a tela é montada (a tela só desenha se a
+ * rota ainda é a da conversa, F52). A rota fica até o fim do teste, e as remontagens da divisão precisam dela.
+ * @param {string} peer Par da conversa.
+ * @returns {Promise<void>}
+ */
+async function abre(peer) {
+  globalThis.location = { ...globalThis.location, hash: `#/dm/${encodeURIComponent(peer)}` };
+  await showDmThread(peer);
+}
+
 /** Peer com chave de DM conhecida e relay em memória. */
 function setupPeer() {
   const peer = `vx_dm_divisao_${++seq}`;
@@ -113,7 +124,7 @@ const dividido = () => /agora-dm-split/.test(dom.main.innerHTML);
 test("a conversa liga a divisão quando a janela passa a fronteira e desliga quando volta", async () => {
   const j = installJanela();
   installPaineis();
-  await showDmThread(setupPeer());
+  await abre(setupPeer());
   assert.equal(dividido(), false, "estreita: sem divisão");
   await j.setLargo(true);
   assert.equal(dividido(), true, "a janela ficou larga com a conversa aberta: a divisão liga na hora");
@@ -125,7 +136,7 @@ test("a conversa liga a divisão quando a janela passa a fronteira e desliga qua
 test("o texto que estava sendo digitado fica depois de remontar a conversa", async () => {
   const j = installJanela();
   installPaineis();
-  await showDmThread(setupPeer());
+  await abre(setupPeer());
   dom.byId.get("dm-message-input").value = "texto pela metade";
   await j.setLargo(true);
   assert.equal(dom.byId.get("dm-message-input").value, "texto pela metade");
@@ -135,7 +146,7 @@ test("remontar não acumula assinaturas: uma só por vez, na consulta e no hashc
   const j = installJanela();
   installPaineis();
   const peer = setupPeer();
-  for (let i = 0; i < 4; i += 1) await showDmThread(peer);
+  for (let i = 0; i < 4; i += 1) await abre(peer);
   assert.equal(j.mq.listeners.size, 1);
   assert.equal(j.hash.size, 1);
   await j.setLargo(true);
@@ -146,7 +157,7 @@ test("remontar não acumula assinaturas: uma só por vez, na consulta e no hashc
 test("ao trocar de rota a assinatura sai e uma mudança de largura não mexe mais na tela", async () => {
   const j = installJanela();
   installPaineis();
-  await showDmThread(setupPeer());
+  await abre(setupPeer());
   [...j.hash].forEach((fn) => fn({ type: "hashchange" }));
   assert.equal(j.mq.listeners.size, 0, "o ouvinte de change saiu");
   assert.equal(j.hash.size, 0, "o ouvinte de hashchange saiu");
@@ -158,14 +169,14 @@ test("ao trocar de rota a assinatura sai e uma mudança de largura não mexe mai
 test("sem addEventListener na consulta (navegador antigo) a conversa monta sem assinar nada", async () => {
   installPaineis();
   globalThis.matchMedia = () => ({ matches: false });
-  await showDmThread(setupPeer());
+  await abre(setupPeer());
   assert.equal(dividido(), false);
 });
 
 test("o campo que tinha o foco volta a tê-lo, com o cursor e a seleção no mesmo lugar", async () => {
   const j = installJanela();
   installPaineis();
-  await showDmThread(setupPeer());
+  await abre(setupPeer());
   const antes = dom.byId.get("dm-message-input");
   Object.assign(antes, { value: "texto pela metade", selectionStart: 3, selectionEnd: 9 });
   dom.document.activeElement = antes;
@@ -179,7 +190,7 @@ test("o campo que tinha o foco volta a tê-lo, com o cursor e a seleção no mes
 test("sem o foco no campo, a remontagem não puxa o foco para ele", async () => {
   const j = installJanela();
   installPaineis();
-  await showDmThread(setupPeer());
+  await abre(setupPeer());
   const antes = dom.byId.get("dm-message-input");
   antes.value = "rascunho";
   dom.document.activeElement = { id: "outro-botao" };
@@ -193,7 +204,7 @@ test("sem o foco no campo, a remontagem não puxa o foco para ele", async () => 
 test("quem lia o topo do histórico continua no topo depois de remontar", async () => {
   const j = installJanela();
   installPaineis();
-  await showDmThread(setupPeer());
+  await abre(setupPeer());
   const lista = dom.byId.get("dm-thread-container");
   lista.scrollTop = 120;
   await j.setLargo(true);
@@ -203,7 +214,7 @@ test("quem lia o topo do histórico continua no topo depois de remontar", async 
 test("quem estava no fim do histórico continua no fim, mesmo com a altura nova", async () => {
   const j = installJanela();
   installPaineis();
-  await showDmThread(setupPeer());
+  await abre(setupPeer());
   dom.byId.get("dm-thread-container").scrollTop = 800;
   historico.scrollHeight = 1500;
   await j.setLargo(true);
@@ -215,7 +226,7 @@ test("quem estava no fim do histórico continua no fim, mesmo com a altura nova"
 test("o texto volta também com o envio em andamento (botão Enviar desabilitado)", async () => {
   const j = installJanela();
   installPaineis();
-  await showDmThread(setupPeer());
+  await abre(setupPeer());
   dom.add("btn-send-dm").disabled = true;
   dom.byId.get("dm-message-input").value = "mensagem saindo";
   await j.setLargo(true);
@@ -260,7 +271,7 @@ test("com o envio pendente, virar a janela e enviar de novo não duplica a mensa
   const j = installJanela();
   installPaineis();
   const peer = setupPeer();
-  await showDmThread(peer);
+  await abre(peer);
   const entrega = seguraEntrega();
   const botaoAntigo = dom.byId.get("btn-send-dm");
   digitaEEnvia("oi");
@@ -291,13 +302,13 @@ test("um envio que falha ao cifrar solta a trava e o botão: o próximo envio sa
   const peer = `vx_dm_divisao_falha_${++seq}`;
   gql.cacheUserDmPub(peer, { kty: "EC", crv: "P-256", x: "invalida", y: "invalida" });
   const relay = installRelay(me);
-  await showDmThread(peer);
+  await abre(peer);
   digitaEEnvia("não cifra");
   await ate(() => dom.byId.get("btn-send-dm").disabled === false);
   assert.equal(relay.pushed.length, 0, "a chave do par é inválida: nada saiu");
   assert.equal(dom.byId.get("btn-send-dm").disabled, false, "o botão volta depois do erro");
   gql.cacheUserDmPub(peer, myPub);
-  await showDmThread(peer);
+  await abre(peer);
   digitaEEnvia("agora vai");
   await ate(() => relay.pushed.length === 1);
   assert.equal(relay.pushed.length, 1, "a falha anterior não deixou o envio travado");
