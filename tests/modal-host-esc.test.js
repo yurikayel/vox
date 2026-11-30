@@ -84,3 +84,21 @@ test("denúncia aberta pelo menu ⋯: o Esc devolve o foco ao summary, não ao b
   assert.equal(host.innerHTML, "", "o Esc fecha a denúncia");
   assert.equal(doc.activeElement, menu.querySelector("summary"), "o foco volta ao summary que ficou visível");
 });
+
+test("o registro do Esc é do diálogo aberto: esvaziado o contêiner, um modal nunca ligado fecha com o Esc e o tratador do anterior não roda", async () => {
+  const { engageModalHost, modalHost } = await import("../client/js/render/modal-host.js");
+  const host = modalHost("registro-esc-test");
+  let rodouA = 0;
+  for (const ligaA of [(h) => engageModalHost(h, { onEscape: () => { rodouA += 1; } }), (h) => engageModalHost(h)]) {
+    host.innerHTML = '<div role="dialog"><button id="registro-a">a</button></div>';
+    ligaA(host); // A: ligado com tratador (1ª volta) e sem tratador (2ª); o Esc não é apertado
+    host.innerHTML = "";
+    flush(); // o contêiner esvaziou: o diálogo A fechou
+    host.innerHTML = '<div role="dialog"><button id="registro-b">b</button></div>';
+    flush(); // B abre sem passar por engageModalHost
+    doc.getElementById("registro-b").focus();
+    pressEscape();
+    assert.equal(host.innerHTML, "", "o modal B, nunca ligado, fecha com o Esc: o registro de A não vale para ele");
+  }
+  assert.equal(rodouA, 0, "o tratador de A não roda para um Esc dado em B");
+});
