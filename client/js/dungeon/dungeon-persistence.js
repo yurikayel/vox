@@ -221,7 +221,10 @@ export async function addCustomSheetAction(state, action, opts = {}) {
  */
 export async function removeCustomSheetAction(state, actionId, opts = {}) {
   const store = opts.store || getDefaultVttStore();
-  return dispatchCampaignOp(state, "SHEET_ACTION_REMOVE", { sheetId: state.sheet?.character_id, actionId }, { store });
+  const label = (state.sheet?.sheet_meta?.clickable_actions || []).find((a) => a.id === actionId)?.label;
+  const res = await dispatchCampaignOp(state, "SHEET_ACTION_REMOVE", { sheetId: state.sheet?.character_id, actionId }, { store });
+  if (label) state.campaignNotice = `Ação "${label}" removida.`;
+  return res;
 }
 
 /**
@@ -465,9 +468,26 @@ export async function advanceCampaignCalendar(state, delta, store = getDefaultVt
  * @returns {Promise<object>} Campanha atualizada após `INVENTORY_MUTATE`.
  */
 export async function mutateSheetInventory(state, kind, payload, store = getDefaultVttStore()) {
+  const removed = kind === "remove" ? (state.sheet?.inventoryItems || []).find((it) => it.id === payload.itemId)?.label : "";
   const res = await dispatchCampaignOp(state, "INVENTORY_MUTATE", { sheetId: state.sheet?.character_id, kind, ...payload }, { store });
-  state.campaignNotice = kind === "add" ? `Item "${payload.label || "item"}" adicionado à mochila.` : "Mochila atualizada.";
+  state.campaignNotice = inventoryNotice(kind, payload, removed);
   return res;
+}
+
+/**
+ * Texto do aviso depois de mexer na mochila: diz qual item entrou ou saiu; as demais mudanças (equipar, quantidade,
+ * posição), uma remoção cujo item não foi achado e uma inclusão sem rótulo (o item sem nome não entra na mochila)
+ * ficam no aviso genérico, nunca com um nome vazio ou inventado.
+ * @param {string} kind Tipo da mutação (`add`, `remove`, `toggle_equip`, ...).
+ * @param {{label?: string}} payload Dados do item (o rótulo vale só no `add`).
+ * @param {string|undefined} removedLabel Rótulo do item removido, lido antes da mutação (só no `remove`).
+ * @returns {string} Aviso para `state.campaignNotice`.
+ */
+function inventoryNotice(kind, payload, removedLabel) {
+  const added = String(payload?.label ?? "").trim();
+  if (kind === "add" && added) return `Item "${added}" adicionado à mochila.`;
+  if (kind === "remove" && removedLabel) return `Item "${removedLabel}" removido.`;
+  return "Mochila atualizada.";
 }
 
 /**
