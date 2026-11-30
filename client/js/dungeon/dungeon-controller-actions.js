@@ -26,6 +26,8 @@ import {
 } from "./dungeon-persistence.js";
 import { SHEET_ROLL_HANDLERS, clickOpts } from "./dungeon-sheet-rolls.js";
 import { handleTrayAdd, submitAddToken } from "./token-tray-actions.js";
+import { submitAddItem } from "./item-form-actions.js";
+import { valOf } from "./dungeon-form-values.js";
 import { validateSheetEdit } from "./sheet-edit-validate.js";
 import { resolveSheetSystem } from "./screen-sheet-derived.js";
 import { markSheetDeathSave } from "./dungeon-persistence-sheet-system.js";
@@ -311,10 +313,6 @@ export const ACTION_HANDLERS = {
   ...PREF_ACTION_HANDLERS,
 };
 
-function valOf(form, sel, fallback = "") {
-  return String(form?.querySelector?.(sel)?.value ?? fallback).trim();
-}
-
 function submitActionForm(state, form, ctx) {
   const cleanText = valOf(form, "#dungeon-action-input");
   if (!cleanText) return undefined;
@@ -383,22 +381,6 @@ function submitAddDoor(state, form, ctx) {
     state: valOf(form, "[name=doorState]", "closed"),
   };
   return ctx.settle(addDoorToScene(state, doorSpec, { store: ctx.viewOpts.store }));
-}
-
-/** Campo opcional Armadura do formulário de item: tipo e CA digitados pelo jogador; vazio vira `null`. */
-function armorFromForm(form) {
-  const kind = valOf(form, "[name=itemArmorKind]");
-  const ac = Number(valOf(form, "[name=itemArmorAc]"));
-  return kind && Number.isFinite(ac) ? { kind, ac } : null;
-}
-
-function submitAddItem(state, form, ctx) {
-  const label = valOf(form, "[name=itemLabel]");
-  if (!label) return undefined;
-  const qty = Math.max(1, Math.trunc(Number(valOf(form, "[name=itemQty]", "1")) || 1));
-  const weightLb = Math.max(0, Number(valOf(form, "[name=itemWeight]", "0.5")) || 0);
-  const armor = armorFromForm(form);
-  return ctx.settle(mutateSheetInventory(state, "add", { label, qty, weightLb, ...(armor ? { armor } : {}) }, ctx.viewOpts.store));
 }
 
 const FORM_DISPATCHERS = {
