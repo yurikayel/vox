@@ -28,6 +28,7 @@ export function makeEl(props = {}) {
     },
     addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); },
     setAttribute(k, v) { this.attrs[k] = String(v); },
+    removeAttribute(k) { delete this.attrs[k]; },
     appendChild(child) { this.children.push(child); return child; },
     replaceChildren(...nodes) { this.children = nodes; },
     focus() { this.focused += 1; },
@@ -48,11 +49,6 @@ export function makeEl(props = {}) {
 
 /** `setTimeout` original: `withToasts` o troca por uma versão sem referência, que não pode segurar as esperas dos testes. */
 const realSetTimeout = globalThis.setTimeout;
-
-/** Espera os manipuladores assíncronos pendentes (cadeia de promessas curtas) terminarem. */
-export async function settle() {
-  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
-}
 
 /**
  * Espera uma condição ficar verdadeira (até `ms`), sem depender de contar turnos do loop de eventos.

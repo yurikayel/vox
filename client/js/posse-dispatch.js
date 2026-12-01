@@ -1,6 +1,7 @@
 /** @file POSSE — link canônico, intents, texto de compartilhar e webhooks Discord/Slack (Ecoe). */
 
 import { adaptWebhookPayloadForUrl } from "./chat-bridge.js";
+import { readScopedItem, writeScopedItem } from "./linked-accounts-scope.js";
 
 export { SHARE_HONEST_LIMITS_SHORT } from "./share.js";
 
@@ -181,7 +182,7 @@ export function buildProposalPossePayload(proposal, tally = null, opts = {}) {
 export function loadPosseWebhooks() {
   if (typeof localStorage === "undefined") return [];
   try {
-    const raw = localStorage.getItem(POSSE_WEBHOOKS_STORAGE_KEY);
+    const raw = readScopedItem(POSSE_WEBHOOKS_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -202,7 +203,7 @@ export function savePosseWebhooks(urls) {
     .map((u) => String(u || "").trim())
     .filter(Boolean)
     .slice(0, 8);
-  localStorage.setItem(POSSE_WEBHOOKS_STORAGE_KEY, JSON.stringify(clean));
+  writeScopedItem(POSSE_WEBHOOKS_STORAGE_KEY, JSON.stringify(clean));
 }
 
 /**

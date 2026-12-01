@@ -5,7 +5,7 @@
 import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { installDom, makeEl, settle, withToasts } from "./helpers/cov-t3-dom.mjs";
+import { installDom, makeEl, withToasts } from "./helpers/cov-t3-dom.mjs";
 
 const settings = await import("../client/js/app/profile-screen-settings.js");
 const localAccount = await import("../client/js/identity/index.js");
@@ -153,7 +153,6 @@ test("Nome: salva o nome local e recarrega só com o endereço", async () => {
     assert.equal(localAccount.getDisplayName(), "Ana Teste");
     assert.equal(toasts[0].text, "Nome local atualizado!");
     assert.deepEqual(r.calls, [[ROUTE]]);
-    await settle();
   });
 });
 
@@ -169,7 +168,6 @@ test("Malha e OAuth: alternar descoberta grava a preferência; limpar enriquecim
     await clear.fire("click");
     assert.equal(toasts.at(-1).text, "Nome/foto importados removidos.");
     assert.ok(r.calls.length >= 1);
-    await settle();
   });
 });
 
