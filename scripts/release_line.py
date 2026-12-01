@@ -7,6 +7,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -38,11 +39,11 @@ def git_branch() -> str:
     return branch if branch != "HEAD" else "detached"
 
 
-def parse_cache_name() -> str:
-    text = SW_JS.read_text(encoding="utf-8")
+def parse_cache_name(sw_js: Path = SW_JS) -> str:
+    text = sw_js.read_text(encoding="utf-8")
     m = re.search(r'const\s+CACHE_NAME\s*=\s*"([^"]+)"', text)
     if not m:
-        raise SystemExit(f"CACHE_NAME not found in {SW_JS}")
+        raise SystemExit(f"CACHE_NAME not found in {sw_js}")
     return m.group(1)
 
 
@@ -177,6 +178,135 @@ def sync_shell_assets() -> None:
         raise SystemExit("sync-shell-assets failed")
 
 
+FRAGMENT_DIR = "changelog.d"
+ENTRY_RE = re.compile(r"^- ([^:\n]{2,80}): (\S.{0,1599})$")
+UNRELEASED = "## [Não lançado]"
+
+
+def list_fragments(root: Path) -> list[Path]:
+    """Fragmentos `changelog.d/*.md`, sem o README da pasta."""
+    folder = root / FRAGMENT_DIR
+    if not folder.is_dir():
+        return []
+    return sorted(p for p in folder.glob("*.md") if p.name != "README.md")
+
+
+def read_fragment(path: Path) -> tuple[list[str], list[str]]:
+    """Entradas e erros (`arquivo:linha: motivo`) de um fragmento."""
+    raw = path.read_bytes().decode("utf-8")
+    entries: list[str] = []
+    errors: list[str] = []
+    if raw.startswith("﻿"):
+        errors.append(f"{path.name}:1: o arquivo começa com BOM")
+        raw = raw.lstrip("﻿")
+    for n, line in enumerate(re.split(r"\r?\n", raw), 1):
+        if line == "":
+            continue
+        if ENTRY_RE.match(line):
+            entries.append(line)
+        else:
+            errors.append(f"{path.name}:{n}: fora do formato `- área: texto`")
+    if not entries and not errors:
+        errors.append(f"{path.name}:1: o fragmento não tem entrada")
+    return entries, errors
+
+
+def added_at(root: Path, path: Path, now: float) -> float:
+    """Quando o fragmento entrou no git (`%ct` do commit que o adicionou); sem commit, agora."""
+    try:
+        out = _run(
+            ["git", "log", "-1", "--diff-filter=A", "--format=%ct", "--", path.relative_to(root).as_posix()],
+            cwd=root,
+        )
+    except (subprocess.CalledProcessError, OSError):
+        return now
+    return float(out) if out else now
+
+
+def unreleased_bounds(lines: list[str]) -> tuple[int, int]:
+    """Índice do cabeçalho *Não lançado* e do próximo `## `, ou o fim."""
+    if UNRELEASED not in lines:
+        raise SystemExit(f"CHANGELOG.md sem a seção `{UNRELEASED}`")
+    start = lines.index(UNRELEASED)
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+    return start, end
+
+
+def unreleased_items(lines: list[str], start: int, end: int) -> list[str]:
+    """Itens `- ` já escritos em *Não lançado*; texto solto na seção é recusado para não se perder."""
+    stray = [ln for ln in lines[start + 1 : end] if ln.strip() and not ln.startswith("- ")]
+    if stray:
+        raise SystemExit(f"Não lançado tem linha que não é item e não pode ser compilada: {stray[0][:80]}")
+    return [ln for ln in lines[start + 1 : end] if ln.startswith("- ")]
+
+
+def dedup(entries: list[str]) -> list[str]:
+    """Tira repetição exata, mantendo a primeira ocorrência."""
+    seen: set[str] = set()
+    return [e for e in entries if not (e in seen or seen.add(e))]
+
+
+def collect_fragments(root: Path) -> tuple[list[Path], list[str]]:
+    """Lê todos os fragmentos; qualquer erro aborta com a lista, sem escrever nada. Ordem: do mais novo ao mais velho."""
+    paths = list_fragments(root)
+    errors: list[str] = []
+    entries: dict[Path, list[str]] = {}
+    for path in paths:
+        got, errs = read_fragment(path)
+        entries[path] = got
+        errors.extend(errs)
+    if errors:
+        sys.stderr.write("\n".join(errors) + "\n")
+        raise SystemExit(2)
+    now = time.time()
+    ordered = sorted(paths, key=lambda p: (-added_at(root, p, now), p.name))
+    return ordered, [e for p in ordered for e in entries[p]]
+
+
+def build_section(date: str, line: str, summary: str, entries: list[str]) -> list[str]:
+    """Linhas da seção datada nova."""
+    out = [f"## [{date}] — SW `{line}` (corte `develop → main`)", ""]
+    if summary:
+        out += [f"*{summary}*", ""]
+    return out + entries
+
+
+def compile_changelog(root: Path, date: str, cache_name: str, summary: str = "", dry_run: bool = False) -> bool:
+    """Junta os fragmentos e os itens de *Não lançado* numa seção datada; devolve se escreveu algo."""
+    changelog = root / "CHANGELOG.md"
+    fragments, from_fragments = collect_fragments(root)
+    lines = changelog.read_bytes().decode("utf-8").replace("\r\n", "\n").split("\n")
+    start, end = unreleased_bounds(lines)
+    entries = dedup(from_fragments + unreleased_items(lines, start, end))
+    if not entries:
+        print("nada a compilar")
+        return False
+    line = re.sub(r"^vox-pwa-", "", cache_name)
+    if any(ln.startswith("## [") and f"SW `{line}`" in ln for ln in lines):
+        sys.stderr.write(f"CHANGELOG.md já tem a seção do SW `{line}`; não se corta duas vezes\n")
+        raise SystemExit(2)
+    section = build_section(date, line, summary, entries)
+    if dry_run:
+        print("\n".join(section))
+        print(f"(dry-run) consumiria {len(fragments)} fragmento(s): " + ", ".join(p.name for p in fragments))
+        return False
+    merged = lines[: start + 1] + [""] + section + [""] + lines[end:]
+    changelog.write_bytes("\n".join(merged).encode("utf-8"))
+    for path in fragments:
+        path.unlink()
+    print(f"CHANGELOG.md: seção {date} com {len(entries)} entrada(s); {len(fragments)} fragmento(s) consumido(s)")
+    return True
+
+
+def run_changelog(args: argparse.Namespace) -> None:
+    """Fluxo `--changelog`: só compila; não roda testes nem mexe no README e no metadata."""
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
+    root = Path(args.root).resolve() if args.root else ROOT
+    date = args.date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    compile_changelog(root, date, parse_cache_name(root / "client" / "sw.js"), args.summary, args.dry_run)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -194,7 +324,21 @@ def main() -> None:
         action="store_true",
         help="Do not close SHELL_ASSETS in client/sw.js (the cut closes it by default)",
     )
+    parser.add_argument(
+        "--changelog",
+        action="store_true",
+        help="Compila changelog.d/*.md numa seção datada do CHANGELOG.md (só isso: sem testes, README nem metadata)",
+    )
+    parser.add_argument("--summary", default="", help="Linha-resumo em itálico da seção nova (com --changelog)")
+    parser.add_argument("--dry-run", action="store_true", help="Com --changelog: mostra a seção e não escreve nada")
+    parser.add_argument("--root", default=None, help="Raiz do repositório (com --changelog; para os testes)")
+    parser.add_argument("--date", default=None, help="Data da seção, AAAA-MM-DD (com --changelog; padrão hoje, UTC)")
     args = parser.parse_args()
+    if args.changelog:
+        run_changelog(args)
+        return
+    if args.root or args.summary or args.dry_run or args.date:
+        raise SystemExit("--root, --summary, --dry-run e --date só valem com --changelog")
     if not args.metadata_only and not args.no_sync_shell:
         sync_shell_assets()
     meta = build_metadata(count=not args.no_test_run)
