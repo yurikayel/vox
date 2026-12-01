@@ -2,7 +2,7 @@
 import pathlib
 
 root = pathlib.Path(SPECPATH).resolve().parents[1]
-node_zero_tools = root / "packaging" / "node-zero-windows"
+node_zero_tools = root / "packaging" / "vox-memoria-bandeja-windows"
 icon_path = root / "packaging" / "desktop-seeder-windows" / "vox.ico"
 
 a = Analysis(
@@ -11,7 +11,7 @@ a = Analysis(
     binaries=[],
     datas=[(str(icon_path), ".")],
     hiddenimports=[
-        "node_zero",
+        "vox_memoria_bandeja",
         "windows_host",
         "relay.blind_relay",
         "relay.central_memory",
