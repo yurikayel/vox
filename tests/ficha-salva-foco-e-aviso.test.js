@@ -62,7 +62,7 @@ test("Salvar aceito: 'Ficha salva' é anunciado na região fixa, e o aviso desen
   assert.equal(viva().className, "sr-only", "a região fica só para o leitor de tela");
   assert.equal(viva().parentNode ?? viva().parent, doc.body, "a região fica no body, fora do contêiner redesenhado");
   assert.equal((container.innerHTML.match(/Ficha salva/g) ?? []).length, 1, "o aviso visível aparece em um só lugar");
-  assert.ok(container.innerHTML.includes(`<p class="dungeon-inline-status">${escapeHtml('Ficha salva: "Kael".')}</p>`));
+  assert.ok(container.innerHTML.includes(`<p class="dungeon-inline-status dungeon-notice-float">${escapeHtml('Ficha salva: "Kael".')}</p>`), "o aviso novo sai flutuante (visível em qualquer rolagem)");
   assert.equal(container.innerHTML.match(/role="alert"/g), null, "nenhum role=alert novo");
   assert.equal(container.innerHTML.includes('role="status">Ficha salva'), false, "o aviso dentro do contêiner não é região viva");
 });

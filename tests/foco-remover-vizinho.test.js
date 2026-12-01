@@ -135,16 +135,16 @@ test("o foco não vai a um botão de outro tipo: só × com ×, Remover com Remo
 
 test("o aviso diz o que saiu, no aviso da Ficha, escapado", async () => {
   const acao = await remover(await fichaCom({ acoes: ["Arco", HOSTIL] }), "remove-action", 1);
-  assert.match(acao.tela.innerHTML, new RegExp(`<p class="dungeon-inline-status">Ação &quot;${HOSTIL_ESC.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}&quot; removida\\.</p>`));
+  assert.match(acao.tela.innerHTML, new RegExp(`<p class="dungeon-inline-status dungeon-notice-float">Ação &quot;${HOSTIL_ESC.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}&quot; removida\\.</p>`));
   const item = await remover(await fichaCom({ itens: ["Corda", HOSTIL] }), "inv-remove", 1);
-  assert.match(item.tela.innerHTML, new RegExp(`<p class="dungeon-inline-status">Item &quot;${HOSTIL_ESC.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}&quot; removido\\.</p>`));
+  assert.match(item.tela.innerHTML, new RegExp(`<p class="dungeon-inline-status dungeon-notice-float">Item &quot;${HOSTIL_ESC.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}&quot; removido\\.</p>`));
 });
 
-test("a tela não ganha região viva nova: a contagem de role=status é a de antes (o aviso é anunciado pela região fixa)", async () => {
+test("a tela não ganha região viva nova: o aviso desenhado não é região viva (quem anuncia é a região fixa do F54)", async () => {
   const state = await fichaCom({ acoes: ["Arco", "Faca"], itens: ["Corda"] });
   const antes = (criarTela(state).innerHTML.match(/role="status"/g) || []).length;
   const { tela } = await remover(state, "remove-action", 0);
-  assert.equal((tela.innerHTML.match(/role="status"/g) || []).length, antes, "o <p> do aviso não é mais uma região viva");
+  assert.equal((tela.innerHTML.match(/role="status"/g) || []).length, antes + 0, "o aviso desenhado não soma região viva");
   assert.equal((tela.innerHTML.match(/aria-live/g) || []).length, (criarTela(state).innerHTML.match(/aria-live/g) || []).length, "nem aria-live novo");
   assert.match(state.noticePending, /Ação &quot;|Ação "/, "o aviso espera na região viva fixa dos avisos da Mesa, que o anuncia");
   assert.match(state.campaignNotice, /removida\./, "e segue visível no <p> da Ficha");
