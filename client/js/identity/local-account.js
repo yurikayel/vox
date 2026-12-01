@@ -620,30 +620,24 @@ export async function syncActiveAccountToVault() {
 }
 
 /**
- * Remove da lista de contas as duplicadas pelo mesmo login social, mantendo a ativa.
- * @returns {void}
+ * Contas da lista sem as duplicadas pelo mesmo login social, mantendo a ativa. Só esconde na visão: não grava nem apaga nada
+ * (apagar conta é decisão da pessoa ou de `cleanupSupersededIdentity`, que confere se a conta está vazia).
+ * @param {Record<string, object>} vault cofre lido
+ * @returns {Array<object>} entradas a mostrar
  */
-export function deduplicateVaultAccounts() {
-  const vault = readVaultMap();
+function visibleVaultAccounts(vault) {
   const seenSocial = new Map();
-  let changed = false;
   const currentId = getCachedRouteIdSync();
-
   for (const [id, acc] of Object.entries(vault)) {
     const socialKey = computeAccountSocialKey(acc);
     if (!socialKey) continue;
-
-    if (seenSocial.has(socialKey)) {
-      const canonicalId = seenSocial.get(socialKey);
-      const toRemove = id === currentId ? canonicalId : id;
-      delete vault[toRemove];
-      changed = true;
-      if (toRemove === canonicalId) seenSocial.set(socialKey, id);
-    } else {
-      seenSocial.set(socialKey, id);
-    }
+    const canonicalId = seenSocial.get(socialKey);
+    if (!canonicalId || id === currentId) seenSocial.set(socialKey, id);
   }
-  if (changed) writeVaultMap(vault);
+  const shown = new Set(seenSocial.values());
+  return Object.entries(vault)
+    .filter(([id, acc]) => !computeAccountSocialKey(acc) || shown.has(id))
+    .map(([, acc]) => acc);
 }
 
 /**
@@ -687,10 +681,8 @@ export function isAccountDisposable(routeId) {
  * @returns {Array<object>} resumo de cada conta (`routeId`, nome, foto, se é a ativa…)
  */
 export function listVaultAccountsSync() {
-  deduplicateVaultAccounts();
-  const vault = readVaultMap();
   const currentId = getCachedRouteIdSync();
-  return Object.values(vault).map((item) => ({
+  return visibleVaultAccounts(readVaultMap()).map((item) => ({
     routeId: item.routeId,
     displayName: item.displayName || item.enrichment?.displayName || "",
     avatarUrl: item.enrichment?.avatarUrl || "",
@@ -730,9 +722,10 @@ function writeOrRemove(key, value) {
  */
 async function restoreTargetAccountSettings(target) {
   await cryptoDm.setDmKeypair(target.dmKeypair || (await cryptoDm.generateDmKeypair()));
-  setDisplayName(target.displayName || target.enrichment?.displayName || "");
+  // Perfil e Pix antes do nome: gravar o nome sincroniza o cofre com o que está no aparelho, que ainda seria o da conta anterior.
   writeOrRemove(ENRICHMENT_STORAGE, target.enrichment);
   writeOrRemove(PIX_STORAGE, target.pixKey);
+  setDisplayName(target.displayName || target.enrichment?.displayName || "");
   setMeshDiscoverable(target.meshDiscoverable !== false);
 }
 
@@ -769,9 +762,10 @@ export async function switchActiveAccount(targetRouteId) {
 export async function createAdditionalAccount({ displayName = "" } = {}) {
   await syncActiveAccountToVault();
   storeActiveAccount(await generateNewAccountKeys());
-  setDisplayName(displayName);
+  // Limpa o login e o Pix da anterior antes de gravar o nome (que sincroniza o cofre com o que está no aparelho).
   localStorage.removeItem(ENRICHMENT_STORAGE);
   localStorage.removeItem(PIX_STORAGE);
+  setDisplayName(displayName);
 
   await syncActiveAccountToVault();
   return cachedAccount;
