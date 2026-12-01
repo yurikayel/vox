@@ -17,7 +17,15 @@ import { parseRoute } from "./route-parse.js";
 import { getActiveUser, makeShellProps } from "./context.js";
 import { ensureOnboardingSideEffects } from "./onboarding-side-effects.js";
 import { applyBubbleReaction, dispatchSealedEnvelope } from "./dm-wire.js";
-import { isDmThreadOnScreen, setActiveDmThread } from "./dm-thread-view.js";
+import {
+  captureDmThreadView,
+  isDmThreadOnScreen,
+  isSendingDm,
+  lockSendButtonIfSending,
+  restoreDmThreadView,
+  setActiveDmThread,
+  setSendingDm,
+} from "./dm-thread-view.js";
 import { pollInboxMessages } from "./screens-dm-inbox.js";
 import { bindDmThreadDraftAndCardActions, clearSentDmDraft, consumeHashContextForThread, getDmDraft } from "./screens-dm-draft.js";
 
@@ -28,8 +36,8 @@ import { bindDmThreadDraftAndCardActions, clearSentDmDraft, consumeHashContextFo
  * @param {string} peerAddress Endereço do par.
  * @param {object|null} peerDmPub Chave pública do par.
  * @param {string} text Texto.
- * @param {{ replyTo: object|null, contextCard: object|null, mediaDataUrl: string }} draft Rascunho da conversa de quando o
- * envio começou (a pessoa pode ter aberto outra conversa e mexido nos rascunhos enquanto a mensagem é cifrada e entregue).
+ * @param {{ replyTo: object|null, contextCard: object|null, mediaDataUrl: string }} draft Rascunho de quando o envio começou
+ * (a pessoa pode ter aberto outra conversa e mexido no rascunho global enquanto a mensagem é cifrada e entregue).
  * @returns {Promise<object>}
  */
 async function sealAndPersistOutgoingDm(user, peerAddress, peerDmPub, text, draft) {
@@ -50,30 +58,9 @@ async function sealAndPersistOutgoingDm(user, peerAddress, peerDmPub, text, draf
 }
 
 /**
- * Pares com uma mensagem sendo cifrada e entregue agora: barra o segundo envio para o MESMO par mesmo que a conversa seja
- * montada de novo. A trava é por conversa: um envio pendente para A não impede enviar para B.
- */
-const sendingTo = new Set();
-
-/**
- * Liga ou desliga o botão Enviar da conversa com `peerAddress`, se é ela que está na tela agora (e o botão que está lá, não
- * o que havia quando o envio começou, que pode já ter sido trocado por uma montagem nova). Com outra conversa na tela, o
- * botão dela não é de quem enviou e não é tocado.
- *
- * @param {string} peerAddress Par da conversa a que o botão pertence.
- * @param {boolean} disabled Se o botão fica desabilitado.
- * @returns {void}
- */
-function setSendDmButtonDisabled(peerAddress, disabled) {
-  if (!isDmThreadOnScreen(peerAddress)) return;
-  const btn = document.getElementById("btn-send-dm");
-  if (btn) btn.disabled = disabled;
-}
-
-/**
- * Envia mensagem DM cifrada. O rascunho (resposta, cartão e foto) é por conversa: a mensagem leva só o rascunho do par e só
- * ele sai depois, e quando o envio termina a tela só é redesenhada se a conversa ainda é a que está nela (senão ela
- * cobriria a conversa nova e o que a pessoa digitou ali).
+ * Envia mensagem DM cifrada. A trava e o rascunho (resposta, cartão e foto) são por conversa: enviar para um par não impede
+ * enviar para outro, a mensagem leva só o rascunho do par e só ele sai depois, e quando o envio termina a tela só é
+ * redesenhada se a conversa ainda é a que está nela (senão ela cobriria a conversa nova e o que a pessoa digitou ali).
  *
  * @param {string} user
  * @param {unknown} peerAddress
@@ -81,15 +68,14 @@ function setSendDmButtonDisabled(peerAddress, disabled) {
  * @returns {void}
  */
 export async function handleSendDmSubmit(user, peerAddress, peerDmPub) {
-  if (sendingTo.has(peerAddress)) return;
+  if (isSendingDm(peerAddress)) return;
   const input = document.getElementById("dm-message-input");
   const rawText = input?.value.trim() || "";
   const draft = getDmDraft(peerAddress);
   const fallback = draft.contextCard ? `💬 ${draft.contextCard.title}` : draft.mediaDataUrl ? "📷 Foto" : "";
   const text = rawText || fallback;
   if (!text) return;
-  sendingTo.add(peerAddress);
-  setSendDmButtonDisabled(peerAddress, true);
+  setSendingDm(peerAddress, true);
 
   try {
     const status = await sealAndPersistOutgoingDm(user, peerAddress, peerDmPub, text, draft);
@@ -103,8 +89,7 @@ export async function handleSendDmSubmit(user, peerAddress, peerDmPub) {
   } catch (err) {
     share.showToast(`Erro ao cifrar: ${err.message}`, "error");
   } finally {
-    sendingTo.delete(peerAddress);
-    setSendDmButtonDisabled(peerAddress, false);
+    setSendingDm(peerAddress, false);
   }
 }
 
@@ -226,45 +211,6 @@ function isDmSplitViewport() {
 let stopFollowingDmSplit = null;
 
 /**
- * Guarda o que a pessoa tem na conversa aberta antes de ela ser montada de novo: o texto do campo (mesmo com o envio em
- * andamento, `#btn-send-dm` desabilitado), se o campo tinha o foco e onde estava o cursor, e a rolagem do histórico.
- *
- * @returns {{ typed: string, focused: boolean, start: number|null, end: number|null, scrollTop: number|null, atBottom: boolean }}
- */
-function captureDmThreadView() {
-  const input = document.getElementById("dm-message-input");
-  const list = document.getElementById("dm-thread-container");
-  return {
-    typed: input?.value || "",
-    focused: Boolean(input) && document.activeElement === input,
-    start: input?.selectionStart ?? null,
-    end: input?.selectionEnd ?? null,
-    scrollTop: list ? list.scrollTop : null,
-    atBottom: !list || list.scrollHeight - list.scrollTop - list.clientHeight <= 2,
-  };
-}
-
-/**
- * Devolve à conversa montada de novo o que `captureDmThreadView` guardou: o texto, o foco com o cursor no mesmo lugar e a
- * rolagem (quem lia o topo continua no topo; quem estava no fim continua no fim).
- *
- * @param {ReturnType<typeof captureDmThreadView>} view Estado de antes da montagem.
- * @param {string} peerAddress Par da conversa montada de novo (o botão novo nasce desabilitado se há envio dele em andamento).
- * @returns {void}
- */
-function restoreDmThreadView(view, peerAddress) {
-  const input = document.getElementById("dm-message-input");
-  if (input && view.typed) input.value = view.typed;
-  if (sendingTo.has(peerAddress)) setSendDmButtonDisabled(peerAddress, true);
-  if (input && view.focused) {
-    input.focus();
-    if (view.start !== null && view.end !== null) input.setSelectionRange(view.start, view.end);
-  }
-  const list = document.getElementById("dm-thread-container");
-  if (list && view.scrollTop !== null) list.scrollTop = view.atBottom ? list.scrollHeight : view.scrollTop;
-}
-
-/**
  * Monta a conversa de novo (a divisão em lista e conversa liga ou desliga) sem a pessoa perder o lugar: texto, foco, cursor e rolagem.
  *
  * @param {string} peerAddress Par da conversa aberta.
@@ -273,7 +219,7 @@ function restoreDmThreadView(view, peerAddress) {
 async function remountDmThread(peerAddress) {
   const view = captureDmThreadView();
   await showDmThread(peerAddress);
-  restoreDmThreadView(view, peerAddress);
+  restoreDmThreadView(view);
 }
 
 /**
@@ -339,6 +285,26 @@ async function mountDmSplitIfWide(main, user, peerAddress) {
   return main.querySelector("#dm-thread-pane");
 }
 
+/** Conta as montagens da conversa: a resposta atrasada da caixa de entrada só vale para a montagem que a pediu. */
+let threadMountSeq = 0;
+
+/**
+ * Puxa a caixa de entrada depois de a conversa já estar na tela e, se chegou mensagem, monta a conversa de novo sem a
+ * pessoa perder texto, foco nem rolagem. Não monta nada se a pessoa já abriu outra conversa ou saiu da tela.
+ *
+ * @param {string} user Rota de quem vê.
+ * @param {string} peerAddress Par da conversa aberta.
+ * @param {number} mountId Montagem que pediu a caixa de entrada.
+ * @returns {Promise<void>}
+ */
+async function refreshDmThreadFromInbox(user, peerAddress, mountId) {
+  const pulled = await pollInboxMessages(user);
+  if (!pulled || mountId !== threadMountSeq || !document.getElementById("dm-thread-container")) return;
+  const view = captureDmThreadView();
+  await mountDmThread(peerAddress, false);
+  restoreDmThreadView(view);
+}
+
 /**
  * Carrega o que a conversa mostra: mensagens, se o par esta online por WebRTC e a chave de cifra do par.
  *
@@ -356,13 +322,38 @@ async function loadThreadData(peerAddress) {
 }
 
 /**
- * Monta fio de conversa com um peer. Cada espera (conta, cifra, rede, lista) pode durar mais que a permanencia na
- * tela: depois dela, so desenha se a rota ainda e a conversa com este par, para nao repintar por cima da tela nova.
+ * Monta fio de conversa com um peer, com o que o aparelho já tem: a caixa de entrada é puxada depois (a rede lenta não
+ * deixa a tela em branco). Cada espera (conta, cifra, rede, lista) pode durar mais que a permanência na tela: depois dela,
+ * só desenha se a rota ainda é a conversa com este par, para não repintar por cima da tela nova.
  *
  * @param {unknown} peerAddress
  * @returns {void}
  */
 export async function showDmThread(peerAddress) {
+  await mountDmThread(peerAddress, true);
+}
+
+/**
+ * Marca a conversa como vista (introdução de boas-vindas, mensagens lidas) e junta o cartão de contexto que veio no endereço.
+ *
+ * @param {string} peerAddress Par da conversa que vai ser mostrada.
+ * @returns {void}
+ */
+function markThreadSeen(peerAddress) {
+  if (welcomeProfile.isWelcomeRouteId(peerAddress)) welcomeProfile.markWelcomeIntroSeen();
+  dmMsg.markThreadRead(peerAddress);
+  consumeHashContextForThread(peerAddress);
+}
+
+/**
+ * Desenha a conversa a partir do aparelho e, com `pullInbox`, pede a caixa de entrada em segundo plano.
+ *
+ * @param {string} peerAddress Par da conversa.
+ * @param {boolean} pullInbox Se a caixa de entrada é puxada depois de desenhar.
+ * @returns {Promise<void>}
+ */
+async function mountDmThread(peerAddress, pullInbox) {
+  const mountId = ++threadMountSeq;
   setActiveDmThread(peerAddress);
   const user = await getActiveUser();
   if (!isThreadOpen(peerAddress)) return;
@@ -372,10 +363,7 @@ export async function showDmThread(peerAddress) {
     return;
   }
   await ensureOnboardingSideEffects(user);
-  if (welcomeProfile.isWelcomeRouteId(peerAddress)) welcomeProfile.markWelcomeIntroSeen();
-  dmMsg.markThreadRead(peerAddress);
-  consumeHashContextForThread(peerAddress);
-  await pollInboxMessages(user);
+  markThreadSeen(peerAddress);
 
   const { messages, isRtcOnline, peerDmPub } = await loadThreadData(peerAddress);
   if (!isThreadOpen(peerAddress)) return;
@@ -391,7 +379,7 @@ export async function showDmThread(peerAddress) {
   const c = document.getElementById("dm-thread-container");
   if (c) c.scrollTop = c.scrollHeight;
   bindDmThreadFormEvents(main, user, peerAddress, peerDmPub);
-  // Voltar à conversa (pela rota ou por qualquer montagem) com o envio dela ainda pendente: o botão novo nasce desabilitado.
-  if (sendingTo.has(peerAddress)) setSendDmButtonDisabled(peerAddress, true);
+  lockSendButtonIfSending();
   followDmSplit(peerAddress);
+  if (pullInbox) void refreshDmThreadFromInbox(user, peerAddress, mountId);
 }
