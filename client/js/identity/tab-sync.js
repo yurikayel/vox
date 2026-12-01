@@ -23,9 +23,14 @@ const IDENTITY_KEYS = new Set([
   "vox-dm-keypair",
 ]);
 
+/** Página estática (sem script do app) para onde uma aba vai quando outra apagou os dados do aparelho. */
+export const DEVICE_WIPED_PAGE = "dados-apagados.html";
+
 let tabId = "";
 let channel = null;
 let started = false;
+/** Esta aba já soube que os dados do aparelho foram apagados: não grava, não reabre bancos e não reage a mais nada. */
+let deviceWiped = false;
 let onReload = null;
 let applyingRemoteRoute = false;
 /** @type {Window} */
@@ -89,6 +94,43 @@ export async function reloadIdentityFromStorage(deps = {}) {
 }
 
 /**
+ * Esta aba deixa o app porque outra apagou os dados do aparelho. Sai para uma página estática: o documento do app (e com ele os
+ * temporizadores, o gossip e as conexões abertas com o cache e o cofre de chaves) deixa de existir, então nada é regravado nem
+ * reaberto, e o apagamento da outra aba não fica preso por uma conexão nossa. Não recarrega o app: o início recriaria a conta.
+ *
+ * @param {Window} win janela desta aba
+ */
+function leaveAfterDeviceWipe(win) {
+  deviceWiped = true;
+  try {
+    channel?.close();
+  } catch {}
+  channel = null;
+  try {
+    win.location.replace(new URL(DEVICE_WIPED_PAGE, win.location.href).href);
+  } catch {}
+}
+
+/**
+ * Avisa as outras abas, antes de apagar qualquer coisa, de que os dados do aparelho vão ser apagados: elas saem do app em vez de
+ * regravar a conta que acabou de sair. Sem BroadcastChannel, o apagamento da chave da conta no `localStorage` faz o mesmo aviso.
+ *
+ * @param {Window} [win] janela desta aba
+ * @returns {void}
+ */
+export function announceDeviceWipe(win = globalThis.window) {
+  const message = { v: MSG_VERSION, kind: "wipe", tabId };
+  try {
+    if (channel) return channel.postMessage(message);
+    const BC = win?.BroadcastChannel;
+    if (!BC) return;
+    const temp = new BC(CHANNEL_NAME);
+    temp.postMessage(message);
+    temp.close();
+  } catch {}
+}
+
+/**
  * Gera o identificador desta aba.
  *
  * @returns {string}
@@ -135,13 +177,18 @@ function applyRemoteHash(hash, win) {
  * @returns {Promise<void>}
  */
 async function onChannelMessage(data) {
-  if (!data || data.v !== MSG_VERSION || data.tabId === tabId) return;
+  if (!data || data.v !== MSG_VERSION || data.tabId === tabId || deviceWiped) return;
+  if (data.kind === "wipe") {
+    leaveAfterDeviceWipe(boundWin);
+    return;
+  }
   if (data.kind === "route" && data.hash) {
     applyRemoteHash(data.hash, boundWin);
     onReload?.({ reason: "route" });
     return;
   }
   if (data.kind === "identity") {
+    if (!readStoredRouteId()) return leaveAfterDeviceWipe(boundWin);
     await reloadIdentityFromStorage();
     onReload?.({ reason: "identity" });
   }
@@ -154,7 +201,12 @@ async function onChannelMessage(data) {
  * @param {Storage} storage
  */
 function onStorageEvent(ev, storage) {
-  if (ev.storageArea !== storage) return;
+  if (ev.storageArea !== storage || deviceWiped) return;
+  // A conta só sai do `localStorage` quando outra aba apagou os dados do aparelho (`storage.clear()` traz a chave nula).
+  if ((ev.key === ACCOUNT_STORAGE || ev.key === null) && !readStoredRouteId(storage)) {
+    leaveAfterDeviceWipe(boundWin);
+    return;
+  }
   if (ev.key && !IDENTITY_KEYS.has(ev.key)) return;
   void reloadIdentityFromStorage({ storage }).then(() => onReload?.({ reason: "identity" }));
 }
