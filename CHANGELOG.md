@@ -7,6 +7,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 ## [Não lançado]
 
 - Segurança: o id de uma comunidade vindo de outro aparelho não vira HTML no compositor (sugestões de comunidade só aceitam letras, números, `.`, `_` e `-`), e o dono em um conflito de handle é codificado no link.
+- Corrigido: criar ou restaurar uma conta no aparelho não herda mais o login social da anterior, e a lista de contas deixou de apagar contas ao ser lida (duas contas com o mesmo login aparecem as duas; nada é apagado).
 
 ## [2026-12-01] — SW `v7.176-boot-offline` (corte `develop → main`)
 
