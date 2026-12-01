@@ -7,6 +7,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 ## [Não lançado]
 
 - Segurança: uma lápide assinada por outra pessoa não apaga mais o cartão de perfil de ninguém e não bloqueia mais o post de quem o escreveu; só a autora apaga o que é dela, e a lápide recusada não é repassada à malha.
+- Corrigido: criar ou restaurar uma conta no aparelho não herda mais o login social da anterior, e a lista de contas deixou de apagar contas ao ser lida (duas contas com o mesmo login aparecem as duas; nada é apagado).
 
 ## [2026-12-01] — SW `v7.176-boot-offline` (corte `develop → main`)
 
