@@ -28,10 +28,11 @@ async function duasContas() {
 /** Remove a conta pelo botão do Perfil, confirmando. */
 async function removePeloPerfil(ativa, alvo) {
   const rm = makeEl({ dataset: { route: alvo } });
-  installDom({ all: { ".btn-remove-vault-account": [rm] } });
+  const { toasts } = installDom({ all: { ".btn-remove-vault-account": [rm] } });
   globalThis.confirm = () => true;
   account.bindVaultAccountButtons(ativa, true, async () => {});
   await rm.fire("click");
+  return toasts;
 }
 
 test("remover a conta dona: o registro some e as conversas readotadas voltam a escondidas", async () => {
@@ -60,5 +61,28 @@ test("remover outra conta (não a dona) não mexe no registro nem nas conversas"
     const m = (await dm.getAllDmMessagesOnDevice()).find((x) => x.id === "c1");
     assert.equal(m.owner, ativa);
     assert.equal(m.ownerVia, "carteira");
+  });
+});
+
+test("a devolução das conversas falha: a conta dona NÃO é removida, o erro aparece e o registro continua apontando para ela", async () => {
+  await withToasts(async () => {
+    const [ativa, outra] = await duasContas();
+    await dm.saveDmMessage({ id: "c1", owner: "?", peerAddress: PAR, from: W, to: PAR, text: "c1", ts: 1 });
+    assert.equal(owner.setWalletOwner(W, outra, "asked"), true);
+    assert.equal(await dm.readoptWalletDms(W, outra), 1);
+    const store = mockStores.get("dm-threads");
+    const original = store.put;
+    store.put = () => { throw new Error("disco cheio"); };
+    let toasts;
+    try {
+      toasts = await removePeloPerfil(ativa, outra);
+    } finally {
+      store.put = original;
+    }
+    assert.equal(localAccount.listVaultAccountsSync().some((c) => c.routeId === outra), true, "a conta continua no cofre");
+    assert.equal(owner.registeredWalletOwnerRoute(), outra, "o registro continua apontando para ela");
+    assert.ok(toasts.some((t) => t.type === "error" && /A conta não foi removida/.test(t.text)), "o erro aparece");
+    const m = (await dm.getAllDmMessagesOnDevice()).find((x) => x.id === "c1");
+    assert.equal(m.owner, outra, "a conversa continua readotada (nada pela metade)");
   });
 });

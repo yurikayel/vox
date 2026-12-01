@@ -600,7 +600,6 @@ const UNPLUGGED_MODULES = [
   "./js/labs/parado/settings-guardian.js",
   "./js/guardian/seeder-guardian.js",
   "./js/guardian/wake-lock.js",
-  "./js/identity/wallet-owner.js",
   "./js/labs/parado/testimonials.js",
   "./js/labs/parado/webxdc-crdt.js",
   "./js/labs/parado/webxdc-host.js",
