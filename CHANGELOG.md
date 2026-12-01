@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- CI: o orçamento do shell passa a medir o grafo estático de módulos de `app.js` (372 módulos hoje), com teto de módulos "não piora" (o medido não pode passar do teto; os bytes do grafo aparecem no relatório, sem teto); cortar uma tela para carregar sob demanda agora aparece num número.
 - Ficha, aba Itens: no computador o campo do nome do novo item deixa de ficar com 29 px ao lado de quantidade, peso e CA; a linha quebra em duas e o nome ganha largura (mais de 14 rem), e o aviso de erro, quando houver, preenche a largura do campo. No celular nada muda.
 - Dependências de desenvolvimento: o `cross-spawn` sobe de 7.0.6 para 7.1.2, que corrige uma injeção de comando no Windows ao abrir arquivos em lote (GHSA-ghv9-86vm-4v8m). Ele entra só pelo ESLint e pelo Stryker, que rodam em desenvolvimento e no CI; nada muda no que vai para o navegador.
 - DM: o envio de uma mensagem em rede lenta não trava mais as outras conversas: enquanto a mensagem para uma pessoa sai, dá para abrir outra conversa e enviar para ela (o segundo envio na mesma conversa segue barrado, com o botão desabilitado). Quando o envio termina, a tela não volta para a conversa antiga por cima da que você abriu, e o texto e o rascunho que você deixou na outra conversa ficam onde estavam; a mensagem leva o rascunho que a conversa tinha ao enviar.
