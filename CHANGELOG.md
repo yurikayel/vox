@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Testes: o teste da importação da carteira falhava de vez em quando no CI porque, depois do primeiro caso, voltava a usar a rede de verdade (o saldo ia a arweave.net) e a tela demorava mais que a espera. Agora todos os casos rodam sem rede e as esperas pelo recarregamento têm folga.
 - Desempenho: a folha "Espalhe esta pauta" (6 módulos, 57 KiB) deixou de carregar na abertura do app: carrega no primeiro clique em Compartilhar ou ao publicar com ecoar, e depois abre normalmente, inclusive sem rede (os arquivos seguem no pacote offline). Sem rede e antes da primeira instalação completa, avisa que precisa de conexão na primeira vez.
 - Offline: as telas de backup, guardiões, voltar, frase de recuperação e status passam a abrir sem rede já na primeira vez (o precache guarda o que elas carregam; seguem sob demanda, fora do boot). Voxpédia e ajuda/teste continuam fora do precache e mostram o aviso com "Tentar de novo". A frase passa a abrir pelo mesmo carregador das outras telas raras, e uma falha de carga não fica guardada.
 - CI: o orçamento do shell passa a medir o grafo estático de módulos de `app.js` (372 módulos hoje), com teto de módulos "não piora" (o medido não pode passar do teto; os bytes do grafo aparecem no relatório, sem teto); cortar uma tela para carregar sob demanda agora aparece num número.

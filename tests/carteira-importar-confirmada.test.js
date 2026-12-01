@@ -5,7 +5,7 @@
  * sincronização da identidade que falhou, o aviso diz que a carteira foi importada.
  */
 import "./setup.js";
-import test, { afterEach, beforeEach } from "node:test";
+import test, { after, afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { installFakeDom, click, captureToasts } from "./helpers/cov-t6-dom.mjs";
 import { installDom, makeEl, withToasts } from "./helpers/cov-t3-dom.mjs";
@@ -14,7 +14,9 @@ import { waitUntil, drainMicrotasks } from "./helpers/wait-until.js";
 const doc = installFakeDom();
 captureToasts(doc);
 const realFetch = globalThis.fetch;
-globalThis.fetch = async () => { throw new Error("offline"); };
+/** Sem rede em todos os testes: o saldo da carteira (`getBalance`) não pode depender da rede do CI para a tela recarregar a tempo. */
+const semRede = async () => { throw new Error("offline"); };
+globalThis.fetch = semRede;
 
 const wallet = await import("../client/js/wallet.js");
 const confirmar = await import("../client/js/app/wallet-replace-confirm.js");
@@ -33,9 +35,14 @@ const guardada = () => wallet.getStoredJwk()?.n;
 /** Handle referenciado: `withToasts` troca o `setTimeout` por um sem referência e, sem outro handle vivo, o Node 22 encerra o teste com a promessa pendente. */
 let seguraOLaco;
 
-beforeEach(() => { seguraOLaco = setInterval(() => {}, 50); });
+beforeEach(() => {
+  seguraOLaco = setInterval(() => {}, 50);
+  globalThis.fetch = semRede;
+});
 
-afterEach(() => { clearInterval(seguraOLaco); wallet.removeWallet(); globalThis.fetch = realFetch; });
+afterEach(() => { clearInterval(seguraOLaco); wallet.removeWallet(); });
+
+after(() => { globalThis.fetch = realFetch; });
 
 test("com a carteira existente, importar sem confirmar não troca a chave", { timeout: 15000 }, async () => {
   await comCarteira();
@@ -185,10 +192,10 @@ test("o formulário, com carteira: Cancelar não mostra 'importada' nem recarreg
     await waitUntil(() => confirmarTroca.listeners.click?.length > jaOuvindo);
     await confirmarTroca.fire("click");
     await envio2;
-    await waitUntil(() => toasts.some((t) => /Carteira importada/.test(t.text)), 3000);
+    await waitUntil(() => toasts.some((t) => /Carteira importada/.test(t.text)), 10000);
     assert.equal(guardada(), NOVA.n, "com o sim a chave é a nova");
     assert.ok(toasts.some((t) => /Carteira importada/.test(t.text)), "o sucesso avisa");
-    await waitUntil(() => desenhos > base, 3000);
+    await waitUntil(() => desenhos > base, 10000);
     assert.ok(desenhos > base, "e a tela recarrega");
   });
 });
