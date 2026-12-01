@@ -148,3 +148,25 @@ test("a adoção de DMs sem dono não usa a carteira: com 2 contas, a DM antiga 
   assert.equal(dm.legacyDmOwner({ from: W, to: PAR }, [A, B]), "?");
   assert.equal(dm.legacyDmOwner({ from: B, to: W }, [A, B]), B);
 });
+
+test("a marca sobrevive à regravação da DM (leitura do par, reação, status): depois, desfazer ainda a devolve", async () => {
+  await escondida("c1", W, PAR);
+  await escondida("c2", PAR, W);
+  assert.equal(await readopt(W, B), 2);
+  owner.registerDmOwnerSource({ activeId: () => B, accountIds: () => [A, B] });
+  for (const m of await dm.getDmMessages(PAR)) {
+    m.status = "read";
+    m.reactions = { "👍": [PAR] };
+    await dm.saveDmMessage(m);
+  }
+  const regravadas = (await todas()).filter((m) => m.owner === B);
+  assert.equal(regravadas.length, 2);
+  assert.ok(regravadas.every((m) => m.ownerVia === "carteira" && m.status === "read"), "a marca e a mudança ficaram");
+  assert.equal(await release(B), 2, "as regravadas ainda voltam");
+  assert.equal(await conta("?"), 2);
+});
+
+test("DM nova guardada sem marca continua sem marca", async () => {
+  await dm.saveDmMessage({ id: "nova", owner: B, peerAddress: PAR, from: PAR, to: W, text: "oi", ts: 2 });
+  assert.equal((await todas()).find((m) => m.id === "nova").ownerVia, undefined);
+});

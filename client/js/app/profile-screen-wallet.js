@@ -279,7 +279,11 @@ async function confirmAndReadopt(address, routeId, citing) {
     share.showToast("Não deu para passar as conversas à conta. Nada foi alterado.", "error");
     return false;
   }
-  if (!setWalletOwner(address, routeId, "asked")) return false;
+  if (!setWalletOwner(address, routeId, "asked")) {
+    await releaseWalletDms(routeId).catch(() => 0); // sem dono registrado não haveria "Trocar dono": devolve o que acabou de passar
+    share.showToast("Não deu para registrar a dona da carteira. Nada foi alterado.", "error");
+    return false;
+  }
   share.showToast(citing > 0 ? `Carteira ligada a ${name}; ${citing} conversa(s) voltaram a aparecer.` : `Carteira ligada a ${name}.`);
   return true;
 }
@@ -361,7 +365,7 @@ function bindWalletOwnerCard(box, { address, state, counts }, onReload) {
  * @param {Function} onReload Recarrega a tela.
  * @returns {Promise<void>}
  */
-async function mountWalletOwnerCard(main, scope, onReload) {
+export async function mountWalletOwnerCard(main, scope, onReload) {
   const address = wallet.hasWallet() ? await wallet.getAddress().catch(() => null) : null;
   if (!address || routeLeft(scope)) return;
   const counts = await countHiddenDms(address).catch(() => null); // sem leitura estrita: sem dono automático nem readoção

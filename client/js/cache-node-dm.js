@@ -49,6 +49,8 @@ export async function saveDmMessage(msg) {
         contextCard: msg.contextCard || null,
         reactions: msg.reactions || {},
         mediaDataUrl: msg.mediaDataUrl || "",
+        // a marca da readoção sobrevive a quem regrava a DM (leitura, reação, status): sem ela "Trocar dono" não a devolveria
+        ...(msg.ownerVia ? { ownerVia: msg.ownerVia } : {}),
       });
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
