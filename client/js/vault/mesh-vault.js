@@ -460,6 +460,9 @@ export function pickHolders(mine, candidates) {
 
 // ---- Avisos (aparelho da dona) ----
 
+/** Formato aceito de `requestId` (o real tem 24 hex): só letras, dígitos, `_` e `-`; nunca aspas nem `<`. */
+const REQUEST_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
 /**
  * Diz se o objeto tem a forma de um aviso de pedido de guarda.
  *
@@ -467,7 +470,7 @@ export function pickHolders(mine, candidates) {
  * @returns {boolean}
  */
 function isNotice(n) {
-  return Boolean(n) && typeof n.holder === "string" && typeof n.requestId === "string" && Number.isFinite(n.firstSeen);
+  return Boolean(n) && typeof n.holder === "string" && typeof n.requestId === "string" && REQUEST_ID_RE.test(n.requestId) && Number.isFinite(n.firstSeen);
 }
 
 /**
@@ -485,9 +488,10 @@ const MAX_NOTICES = 50;
 /**
  * Guarda um aviso (sem repetir pedido do mesmo guarda e sem descartar pedido antigo ainda não decidido).
  * @param {{ holder: string, requestId: string, firstSeen: number }} notice
- * @returns {boolean} se era novo
+ * @returns {boolean} se era novo; falso para aviso malformado (inclusive `requestId` fora do formato)
  */
 export function addNotice(notice) {
+  if (!isNotice(notice)) return false;
   const list = loadNotices();
   if (list.some((n) => n.holder === notice.holder && n.requestId === notice.requestId)) return false;
   if (list.length >= MAX_NOTICES || list.filter((n) => n.holder === notice.holder).length >= MAX_NOTICES_PER_HOLDER) {

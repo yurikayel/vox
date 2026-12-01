@@ -1,0 +1,21 @@
+[
+  "compose-inline-replies.js :: parentId",
+  "compose-stepper.js :: k",
+  "feedback-flow.js :: k.id",
+  "init-network-sync.js :: item.replyTo",
+  "inline-composer-tags.js :: idx",
+  "natural-case-flow.js :: action",
+  "natural-case-flow.js :: id",
+  "natural-case-flow.js :: c.side",
+  "network-screen-linked.js :: netId",
+  "network-screen-linked.js :: res.profileUrl",
+  "post-more-actions.js :: postId",
+  "post-more-actions.js :: postId",
+  "post-more-actions.js :: ctx.postId",
+  "post-more-actions.js :: ctx.postId",
+  "report-flow.js :: r.id",
+  "screens-community.js :: communityId",
+  "screens-profile.js :: targetAddress",
+  "sorteio-flow.js :: action",
+  "vote-confirm.js :: key"
+]
