@@ -59,3 +59,7 @@ test("o envoltório do nome no markup não leva style inline: o CSS da folha é 
   assert.ok(tag, "o envoltório existe no markup");
   assert.equal(/\sstyle=/.test(tag[0]), false, "um style= inline venceria o CSS sem !important");
 });
+
+test("o seletor de armadura tem piso de 9 rem e não encolhe: a linha quebra antes de espremê-lo", () => {
+  assert.ok(css.includes("> #dungeon-item-armor-kind { flex-shrink: 0; min-width: 9rem; }"), "piso do seletor de armadura na regra do computador");
+});

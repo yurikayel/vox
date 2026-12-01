@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Ficha, aba Itens: no computador o seletor de armadura do novo item ganha piso de 9 rem e deixa de encolher para ~109 px quando a fonte é mais larga; a linha quebra antes de espremê-lo (corrige a falha do teste de largura do nightly).
 ## [2026-12-01] — SW `v7.176-boot-offline` (corte `develop → main`)
 
 *Boot offline de verdade (o precache fecha o que o app abre na primeira vez sem rede), privacidade por conta (mensagens diretas, contas vinculadas, carteira, apagar chaves, Mesa), fichas e notas da Mesa só para quem pode ver, e correções de acessibilidade e de telas que redesenhavam depois de a pessoa sair.*
