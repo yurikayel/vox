@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Ficha, aba Itens: no computador o seletor de armadura do novo item ganha piso de 9 rem e deixa de encolher para ~109 px quando a fonte é mais larga; a linha quebra antes de espremê-lo (corrige a falha do teste de largura do nightly).
 - Corrigido: restaurar um backup da caixa de e-mail não traz mais a marca de conversa readotada pela carteira, e só devolve lápides assinadas por esta conta com assinatura válida (arquivo adulterado não apaga post).
 
 - Segurança: o id de uma comunidade vindo de outro aparelho não vira HTML no compositor (sugestões de comunidade só aceitam letras, números, `.`, `_` e `-`), e o dono em um conflito de handle é codificado no link.

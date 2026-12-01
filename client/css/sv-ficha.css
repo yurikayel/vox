@@ -124,6 +124,8 @@
 @media (min-width: 64em) {
   [data-dungeon="add-item-form"] .dungeon-input-row { flex-wrap: wrap; }
   [data-dungeon="add-item-form"] .dungeon-input-row > :is(#dungeon-item-label, .dungeon-item-name-field) { flex: 1 1 14rem; min-width: 0; }
+  /* O seletor de armadura não encolhe abaixo de 9 rem: sem piso, em fonte mais larga ele cedia a largura ao nome e ficava com ~109 px; a linha quebra antes de espremê-lo. */
+  [data-dungeon="add-item-form"] .dungeon-input-row > #dungeon-item-armor-kind { flex-shrink: 0; min-width: 9rem; }
 }
 
 /* O erro do formulário "Adicionar ação" é trazido à vista por `scrollIntoView({ block: "nearest" })`. O `scroll-padding-bottom`
