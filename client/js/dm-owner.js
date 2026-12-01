@@ -37,3 +37,92 @@ export function deviceAccountIds() {
   if (active) ids.add(active);
   return [...ids].filter(Boolean);
 }
+
+/** Chave do registro "de quem é a carteira deste aparelho" (`{ address, routeId, how }`). Sai no apagamento do aparelho (prefixo `vox-`). */
+export const WALLET_OWNER_KEY = "vox-wallet-owner-v1";
+
+/** Endereços cuja pergunta "de qual conta é esta carteira?" a pessoa respondeu "não sei" nesta sessão: não se pergunta de novo até recarregar. */
+const askedNotSure = new Set();
+
+/**
+ * Lê o registro do dono da carteira.
+ * @returns {{address: string, routeId: string, how: string}|null} Registro bem formado, ou `null`.
+ */
+function readWalletOwnerRecord() {
+  try {
+    const rec = JSON.parse(globalThis.localStorage?.getItem(WALLET_OWNER_KEY) || "null");
+    return rec && typeof rec.address === "string" && typeof rec.routeId === "string" ? rec : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Conta dona de uma carteira. O registro vale só para o endereço em que foi feito e só enquanto a conta ainda existe neste
+ * aparelho: carteira trocada ou conta removida voltam a "sem dono".
+ * @param {string} address Endereço da carteira (o `from`/`to` das DMs enviadas com ela).
+ * @returns {string} Rota (`vx_…`) da dona, ou "" se não há dono registrado.
+ */
+export function getWalletOwner(address) {
+  const rec = readWalletOwnerRecord();
+  if (!address || !rec || rec.address !== address) return "";
+  return deviceAccountIds().includes(rec.routeId) ? rec.routeId : "";
+}
+
+/**
+ * Registra a dona da carteira. Conta que o aparelho não tem não é registrada.
+ * @param {string} address Endereço da carteira.
+ * @param {string} routeId Rota (`vx_…`) da conta dona.
+ * @param {"auto"|"asked"} [how] Como se soube: sozinho (uma só conta) ou pela resposta da pessoa.
+ * @returns {boolean} `true` se gravou.
+ */
+export function setWalletOwner(address, routeId, how = "asked") {
+  if (!address || !deviceAccountIds().includes(routeId)) return false;
+  try {
+    globalThis.localStorage.setItem(WALLET_OWNER_KEY, JSON.stringify({ address, routeId, how }));
+    askedNotSure.delete(address);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Esquece o dono registrado da carteira. */
+export function clearWalletOwner() {
+  try {
+    globalThis.localStorage?.removeItem(WALLET_OWNER_KEY);
+  } catch {
+    /* armazenamento indisponível: nada a esquecer */
+  }
+}
+
+/**
+ * Anota que a pessoa respondeu "não sei": a pergunta não volta nesta sessão (volta ao abrir a carteira numa sessão nova).
+ * @param {string} address Endereço da carteira.
+ */
+export function markWalletOwnerNotSure(address) {
+  if (address) askedNotSure.add(address);
+}
+
+/**
+ * Descobre o dono da carteira e diz se ainda é preciso perguntar. Com uma só conta no aparelho, a dona é ela (registro
+ * "auto"). Com duas ou mais e sem registro, a pessoa é quem diz.
+ * @param {string} address Endereço da carteira, ou "" se não há carteira aberta.
+ * @returns {{routeId: string, ask: boolean}} Dona (ou "") e se a tela deve perguntar.
+ */
+export function resolveWalletOwner(address) {
+  if (!address) return { routeId: "", ask: false };
+  const known = getWalletOwner(address);
+  if (known) return { routeId: known, ask: false };
+  const accounts = deviceAccountIds();
+  if (accounts.length === 1 && setWalletOwner(address, accounts[0], "auto")) return { routeId: accounts[0], ask: false };
+  return { routeId: "", ask: accounts.length > 1 && !askedNotSure.has(address) };
+}
+
+/**
+ * Reinicia o que só vive na sessão (para testes).
+ * @returns {void}
+ */
+export function __resetWalletOwnerSession() {
+  askedNotSure.clear();
+}

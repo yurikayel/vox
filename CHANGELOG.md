@@ -6,6 +6,8 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- **Dono da carteira**: a carteira é do aparelho e a conta é da pessoa. Com uma só conta, a carteira passa a ser dela sozinha; com duas ou mais, a tela da carteira pergunta de qual conta ela é ("Não sei" não pergunta de novo na sessão e volta na próxima abertura). Registrada a dona, as conversas antigas escondidas que citam o endereço dessa carteira voltam para ela; nada é apagado nem migrado, e as que não citam a carteira seguem escondidas. O registro (`vox-wallet-owner-v1`) vale só para aquele endereço e só enquanto a conta existe, e sai ao apagar o aparelho.
+
 ## [2026-12-01] — SW `v7.176-boot-offline` (corte `develop → main`)
 
 *Boot offline de verdade (o precache fecha o que o app abre na primeira vez sem rede), privacidade por conta (mensagens diretas, contas vinculadas, carteira, apagar chaves, Mesa), fichas e notas da Mesa só para quem pode ver, e correções de acessibilidade e de telas que redesenhavam depois de a pessoa sair.*

@@ -14,6 +14,9 @@ import { getRouteScope, routeLeft } from "./navigation.js";
 import { parseRoute } from "./route-parse.js";
 import { syncIdentity } from "./screens-network.js";
 import { generateWalletAsking, importWalletAsking } from "./wallet-replace-confirm.js";
+import { listVaultAccountsSync } from "../identity/index.js";
+import { markWalletOwnerNotSure, resolveWalletOwner, setWalletOwner } from "../dm-owner.js";
+import { escapeHtml } from "../shared/html.js";
 
 /**
  * Valida se upload Arweave está habilitado e se existe carteira configurada.
@@ -252,6 +255,41 @@ function bindWalletImportAndDisconnect(onReload) {
 }
 
 /**
+ * Mostra, acima da carteira, a pergunta "de qual conta é esta carteira?" (só quando o aparelho tem mais de uma conta e ainda
+ * não se sabe). Responder grava a dona e devolve à pessoa as conversas escondidas que citam esta carteira; "Não sei" some a
+ * pergunta nesta sessão e ela volta na próxima vez que a carteira for aberta.
+ *
+ * @param {HTMLElement} main Área principal da tela.
+ * @param {string} address Endereço da carteira.
+ * @param {Function} onReload Recarrega a tela.
+ */
+function showWalletOwnerQuestion(main, address, onReload) {
+  const options = listVaultAccountsSync()
+    .map((a) => `<option value="${escapeHtml(a.routeId)}">${escapeHtml(a.displayName || a.routeId)}</option>`)
+    .join("");
+  const box = document.createElement("section");
+  box.id = "wallet-owner-question";
+  box.className = "card";
+  box.innerHTML = `<h3>De qual conta é esta carteira?</h3>
+    <p>Este aparelho tem mais de uma conta. Dizer a dona devolve a ela as conversas que usam esta carteira.</p>
+    <select id="wallet-owner-select">${options}</select>
+    <button type="button" id="wallet-owner-save">Esta conta</button>
+    <button type="button" id="wallet-owner-unsure">Não sei</button>`;
+  main.prepend(box);
+  document.getElementById("wallet-owner-save")?.addEventListener("click", () => {
+    const routeId = document.getElementById("wallet-owner-select")?.value || "";
+    if (setWalletOwner(address, routeId, "asked")) {
+      share.showToast("Carteira ligada à conta.");
+      if (onReload) onReload();
+    }
+  });
+  document.getElementById("wallet-owner-unsure")?.addEventListener("click", () => {
+    markWalletOwnerNotSure(address);
+    box.remove();
+  });
+}
+
+/**
  * Monta e renderiza tela da carteira Arweave. O escopo da rota é capturado antes do 1º `await` e conferido depois de cada
  * espera (a identidade e, principalmente, o saldo, que vai à rede): quem já foi para outra rota não tem a carteira, o casco
  * nem os botões ligados por cima da tela nova. As ações da carteira (gerar, importar, desconectar) recarregam a tela por um
@@ -280,6 +318,7 @@ export async function showWallet() {
   // esta tela capturou: quem ficou na carteira recarrega; quem saiu não tem a tela coberta; e quem saiu e voltou (a carteira
   // nova, montada na volta, nasceu sem a chave) recarrega a tela nova, que passa a mostrá-la.
   const reload = () => { if (parseRoute().name === "wallet") void showWallet(); };
+  if (user && wallet.hasWallet() && resolveWalletOwner(user).ask) showWalletOwnerQuestion(main, user, reload);
   bindWalletGenerateAction(reload);
   bindWalletImportAndDisconnect(reload);
 }

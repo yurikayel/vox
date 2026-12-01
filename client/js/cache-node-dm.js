@@ -6,7 +6,7 @@
 
 import { openDB, DM_STORE_NAME } from "./cache-node-db.js";
 import { readDmReadMap } from "./dm-messenger.js";
-import { activeDmOwner, deviceAccountIds } from "./dm-owner.js";
+import { activeDmOwner, deviceAccountIds, getWalletOwner } from "./dm-owner.js";
 
 /**
  * Dono de uma DM antiga que nenhuma conta reconhece. Fica guardada, mas nenhuma conta a lê: nem a mostra, nem a leva no backup.
@@ -59,8 +59,9 @@ export async function saveDmMessage(msg) {
 
 /**
  * De quem é uma DM guardada antes de ela ter dono. Com uma só conta no aparelho, é dela. Com mais de uma, só se a mensagem
- * cita (`from` ou `to`) exatamente uma delas; qualquer outro caso (nenhuma, as duas, ou o endereço da carteira, que é do
- * aparelho e não de uma conta) fica {@link DM_OWNER_UNKNOWN}: oculta para todas, em vez de mostrar a conversa de uma pessoa a outra.
+ * cita (`from` ou `to`) exatamente uma delas, ou o endereço de uma carteira cuja dona está registrada; qualquer outro caso
+ * (nenhuma, as duas, ou a carteira sem dona, que é do aparelho e não de uma conta) fica {@link DM_OWNER_UNKNOWN}: oculta
+ * para todas, em vez de mostrar a conversa de uma pessoa a outra.
  * @param {{from?: string, to?: string}} m Mensagem sem dono.
  * @param {string[]} accounts Contas do aparelho.
  * @returns {string} Rota da dona, {@link DM_OWNER_UNKNOWN}, ou "" se o aparelho ainda não tem conta.
@@ -68,20 +69,43 @@ export async function saveDmMessage(msg) {
 export function legacyDmOwner(m, accounts) {
   if (accounts.length === 0) return "";
   if (accounts.length === 1) return accounts[0];
-  const cited = accounts.filter((id) => id === m.from || id === m.to);
-  return cited.length === 1 ? cited[0] : DM_OWNER_UNKNOWN;
+  const cited = new Set(accounts.filter((id) => id === m.from || id === m.to));
+  for (const address of [m.from, m.to]) {
+    const walletOwner = getWalletOwner(address);
+    if (walletOwner) cited.add(walletOwner);
+  }
+  return cited.size === 1 ? [...cited][0] : DM_OWNER_UNKNOWN;
 }
 
 /**
- * Dá dono às DMs que ainda não têm (guardadas por versões antigas) e grava o dono no armazém.
+ * Dona de uma DM escondida ({@link DM_OWNER_UNKNOWN}) que cita o endereço de uma carteira com dona registrada. Só esse
+ * caso reaproveita a mensagem: citar uma conta, ou citar carteiras de donas diferentes, não basta.
+ * @param {{from?: string, to?: string}} m Mensagem escondida.
+ * @returns {string} Rota da dona, ou "" se a mensagem não se reaproveita.
+ */
+function walletOwnerOfHidden(m) {
+  const owners = new Set([getWalletOwner(m.from), getWalletOwner(m.to)].filter(Boolean));
+  return owners.size === 1 ? [...owners][0] : "";
+}
+
+/**
+ * Dá dono às DMs que ainda não têm (guardadas por versões antigas) e grava o dono no armazém. As escondidas que citam o
+ * endereço de uma carteira com dona registrada passam a ser dela.
  * @param {IDBDatabase} db Banco aberto.
  * @param {object[]} all Todas as mensagens do aparelho.
  * @returns {Promise<object[]>} As mesmas mensagens, as antigas já com dono.
  */
 async function adoptOwnerless(db, all) {
   const accounts = deviceAccountIds();
-  if (!accounts.length || all.every((m) => m.owner)) return all;
-  const adopted = all.map((m) => (m.owner ? m : { ...m, owner: legacyDmOwner(m, accounts) }));
+  const needsOwner = all.some((m) => !m.owner || (m.owner === DM_OWNER_UNKNOWN && walletOwnerOfHidden(m)));
+  if (!accounts.length || !needsOwner) return all;
+  const adopted = all.map((m) => {
+    if (m.owner === DM_OWNER_UNKNOWN) {
+      const owner = walletOwnerOfHidden(m);
+      return owner ? { ...m, owner } : m;
+    }
+    return m.owner ? m : { ...m, owner: legacyDmOwner(m, accounts) };
+  });
   await new Promise((resolve) => {
     const tx = db.transaction(DM_STORE_NAME, "readwrite");
     adopted.forEach((m, i) => { if (m !== all[i]) tx.objectStore(DM_STORE_NAME).put(m); });
