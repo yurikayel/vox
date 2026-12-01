@@ -69,7 +69,7 @@ Referência completa (limites, TTLs, variáveis de ambiente, testes): **[docs/sp
 
 ---
 
-## 💾 Nó Windows System Tray Modo 3 (`VoxPopuli-ZeroMemory.exe`)
+## 💾 Nó Windows System Tray Modo 3 (`VoxPopuli-VoxMemoria.exe`, antes `VoxPopuli-ZeroMemory.exe`)
 
 Para sustentar a memória da rede durante Alpha e Beta sem depender de janela de terminal aberta:
 

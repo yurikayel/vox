@@ -4,7 +4,7 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Vox.ZeroMemory {
+namespace Vox.VoxMemoria {
     /// <summary>
     /// Cofres de recuperação neste nó, com as mesmas regras do relay Python (`relay/vault_store.py`).
     /// PM-90: só cofre v2 (sal e iterações no envelope) ou a marca de revogado entra e sai daqui.

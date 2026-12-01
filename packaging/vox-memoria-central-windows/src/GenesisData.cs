@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Vox.ZeroMemory {
+namespace Vox.VoxMemoria {
     public static class GenesisData {
         public const long GenesisMs = 1794452400000L;
 

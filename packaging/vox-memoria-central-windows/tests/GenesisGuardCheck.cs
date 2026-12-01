@@ -1,5 +1,5 @@
 // Corte da gênese no nó (GenesisGuard.cs): regra, limpeza ao carregar e recusa na entrada. Roda em test-genesis-guard.ps1.
-using System; using System.Collections.Generic; using System.IO; using Vox.ZeroMemory;
+using System; using System.Collections.Generic; using System.IO; using Vox.VoxMemoria;
 class H {
   static int fails = 0;
   static void Eq(object a, object b, string m) { if (!Equals(a, b)) { fails++; Console.WriteLine("FAIL " + m + ": " + a + " != " + b); } else Console.WriteLine("ok   " + m); }

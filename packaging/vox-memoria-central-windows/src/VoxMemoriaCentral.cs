@@ -17,14 +17,14 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: AssemblyTitle("Vox Populi • Zero-Central-Memory (Dev Alpha/Beta)")]
+[assembly: AssemblyTitle("Vox Populi • Vox Memoria (Dev Alpha/Beta)")]
 [assembly: AssemblyDescription("Vox Populi Dev Node — Sustentação de Memória Central para Alpha e Beta")]
 [assembly: AssemblyCompany("Vox Populi")]
 [assembly: AssemblyProduct("Vox Memoria")]
 [assembly: AssemblyVersion("0.5.0.0")]
 [assembly: AssemblyFileVersion("0.5.0.0")]
 
-namespace Vox.ZeroMemory {
+namespace Vox.VoxMemoria {
     public sealed partial class MemoryStore {
         private static readonly Regex Hex64 = new Regex("^[0-9a-fA-F]{64}$", RegexOptions.Compiled);
         private static readonly Regex SafeId = new Regex("^[A-Za-z0-9._:-]{1,160}$", RegexOptions.Compiled);
@@ -1324,7 +1324,9 @@ namespace Vox.ZeroMemory {
 
     public static class NodeProbe {
         private const string RunRegistryKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        private const string RunValueName = "VoxPopuliZeroCentralMemory";
+        private const string RunValueName = "VoxPopuliVoxMemoriaCentral";
+        // LEGADO: valor de início automático de quem já instalou; migrado só se existir (nunca toca o da bandeja).
+        private const string LegacyRunValueName = "VoxPopuliZeroCentralMemory";
 
         public static string FetchGet(string url) {
             try {
@@ -1363,11 +1365,21 @@ namespace Vox.ZeroMemory {
         public static bool IsAutostartEnabled() {
             try {
                 using (var key = Registry.CurrentUser.OpenSubKey(RunRegistryKey, false)) {
-                    return key != null && key.GetValue(RunValueName) != null;
+                    return key != null && (key.GetValue(RunValueName) != null || key.GetValue(LegacyRunValueName) != null);
                 }
             } catch {
                 return false;
             }
+        }
+
+        /// <summary>Troca o valor antigo pelo novo só se o antigo existir: quem desligou continua desligado.</summary>
+        public static void MigrateAutostart() {
+            try {
+                using (var key = Registry.CurrentUser.OpenSubKey(RunRegistryKey, false)) {
+                    if (key == null || key.GetValue(LegacyRunValueName) == null) return;
+                }
+                SetAutostart(true);
+            } catch { }
         }
 
         public static void SetAutostart(bool enabled) {
@@ -1380,6 +1392,7 @@ namespace Vox.ZeroMemory {
                     } else {
                         key.DeleteValue(RunValueName, false);
                     }
+                    key.DeleteValue(LegacyRunValueName, false);
                 }
             } catch { }
         }
@@ -1401,7 +1414,7 @@ namespace Vox.ZeroMemory {
         }
 
         private void BuildForm() {
-            Text = "Vox Populi • Zero-Central-Memory (Dev Alpha/Beta)";
+            Text = "Vox Populi • Vox Memoria (Dev Alpha/Beta)";
             Size = new Size(460, 325);
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
@@ -1416,7 +1429,7 @@ namespace Vox.ZeroMemory {
             } catch { }
 
             var header = new Label {
-                Text = "VOX POPULI • ZERO-CENTRAL-MEMORY",
+                Text = "VOX POPULI • VOX MEMORIA",
                 Font = new Font("Segoe UI", 11.5f, FontStyle.Bold),
                 ForeColor = ColorTranslator.FromHtml("#58A6FF"),
                 Location = new Point(18, 14),
@@ -1545,7 +1558,7 @@ namespace Vox.ZeroMemory {
                 var counts = store.GetCounts();
                 trayIcon.ShowBalloonTip(
                     3000,
-                    "Vox Populi • Zero-Central-Memory (Alpha/Beta)",
+                    "Vox Populi • Vox Memoria (Alpha/Beta)",
                     string.Format("Sustentando a rede na bandeja (127.0.0.1:3921 / 3920). Memória carregada: {0} posts, {1} perfis.", counts["posts"], counts["profiles"]),
                     ToolTipIcon.Info);
             } catch { }
@@ -1564,7 +1577,7 @@ namespace Vox.ZeroMemory {
         private void InitializeTray() {
             var menu = new ContextMenuStrip();
 
-            var headerItem = new ToolStripMenuItem("Vox Populi • Zero-Central-Memory [Alpha/Beta]") { Enabled = false };
+            var headerItem = new ToolStripMenuItem("Vox Populi • Vox Memoria [Alpha/Beta]") { Enabled = false };
             headerItem.Font = new Font(headerItem.Font, FontStyle.Bold);
             menu.Items.Add(headerItem);
 
@@ -1610,7 +1623,7 @@ namespace Vox.ZeroMemory {
 
             trayIcon = new NotifyIcon {
                 Icon = LoadAppIcon(),
-                Text = "Vox Populi [Alpha/Beta] • Zero-Central-Memory",
+                Text = "Vox Populi [Alpha/Beta] • Vox Memoria",
                 ContextMenuStrip = menu,
                 Visible = true
             };
@@ -1731,8 +1744,10 @@ namespace Vox.ZeroMemory {
     }
 
     public static class Program {
+        // LEGADO, não renomear: trava de instância compartilhada com a bandeja (Python); outro nome deixaria dois nós na mesma pasta.
         private const string SingleInstanceMutexName = @"Local\VoxPopuli.NodeZero.Tray";
 
+        // LEGADO, não renomear: a pasta de dados é a de quem já instalou (estado, chaves, token, log).
         public static string DefaultDataDir() {
             string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             return Path.Combine(local, "VoxPopuli", "NodeZero");
@@ -1772,6 +1787,8 @@ namespace Vox.ZeroMemory {
                     return 0;
                 }
 
+                NodeProbe.MigrateAutostart();
+
                 try {
                     Application.EnableVisualStyles();
                     Application.SetCompatibleTextRenderingDefault(false);
@@ -1796,7 +1813,7 @@ namespace Vox.ZeroMemory {
         }
 
         private static int RunCheck(MemoryStore store) {
-            Console.WriteLine("--- [Autoteste Vox Populi • Zero-Central-Memory (Dev Alpha/Beta)] ---");
+            Console.WriteLine("--- [Autoteste Vox Populi • Vox Memoria (Dev Alpha/Beta)] ---");
             Console.WriteLine("[OK] Diretório de persistência: " + store.MemoryDir);
             var counts = store.GetCounts();
             Console.WriteLine(string.Format("[OK] Estado carregado (posts={0}, profiles={1}, tombstones={2}, blobs={3})",
