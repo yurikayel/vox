@@ -11,6 +11,7 @@ import * as postOwnership from "../post-ownership.js";
 import * as mediaBlob from "../media-blob.js";
 import * as photoTags from "../photo-tags.js";
 import { randomBase36 } from "../shared/html.js";
+import { explodeDispatch } from "./lazy-module.js";
 import { scheduleCommit } from "../shared/schedule-commit.js";
 import {
   analyzePrePublishAdvisory,
@@ -311,7 +312,7 @@ async function finishPublishOnScreen({ state, draft, permaResult, signed, onPubl
  * @returns {Promise<void>}
  */
 async function openEchoSheetIfOnScreen(onScreen, signed) {
-  const { openExplodeSheet } = await import("../explode-dispatch.js");
+  const { openExplodeSheet } = await explodeDispatch.load();
   if (onScreen) openExplodeSheet(signed);
   else share.showToast("Publicado. Para ecoar depois, toque em Compartilhar no post.");
 }

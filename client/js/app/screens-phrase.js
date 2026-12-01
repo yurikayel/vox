@@ -1,31 +1,22 @@
 /**
  * @file Fachada sob demanda (PM-01) para a tela `#/frase` (ADR-032 §3.3).
  * Mantém a pilha rara da frase de recuperação (`screens-phrase-view.js`, `phrase-print.js`
- * e `render/recovery-phrase.js`) fora do grafo estático de boot e do precache (`SHELL_ASSETS`).
+ * e `render/recovery-phrase.js`) fora do grafo estático de boot. A tela está entre as que abrem offline na 1ª vez
+ * (`OFFLINE_LAZY_ROOTS`), então o precache a guarda; a carga segue por `import()`, que lembra só o sucesso.
  */
+import { lazyModule } from "./lazy-module.js";
 
-/** @type {Promise<typeof import("./screens-phrase-view.js")>|null} */
-let viewModulePromise = null;
-
-/**
- * Carrega sob demanda e memoiza a implementação da tela `#/frase`.
- *
- * @returns {Promise<typeof import("./screens-phrase-view.js")>}
- */
-function loadPhraseView() {
-  viewModulePromise ??= import("./screens-phrase-view.js");
-  return viewModulePromise;
-}
+/** Implementação da tela `#/frase`: `import()` que lembra só o sucesso; na falha de carga mostra "Tentar de novo". */
+export const phraseView = lazyModule(() => import("./screens-phrase-view.js"));
 
 /**
  * Imprime o cartão da frase de recuperação sob demanda.
  *
  * @param {object} [opts] Opções do documento/janela.
- * @returns {Promise<boolean>} Se o diálogo de impressão foi disparado.
+ * @returns {Promise<boolean|void>} Se o diálogo de impressão foi disparado (nada quando a tela não carregou).
  */
-export async function printCard(opts) {
-  const view = await loadPhraseView();
-  return view.printCard(opts);
+export function printCard(opts) {
+  return phraseView.open((view) => view.printCard(opts));
 }
 
 /**
@@ -33,7 +24,6 @@ export async function printCard(opts) {
  *
  * @returns {Promise<void>}
  */
-export async function showRecoveryPhrase() {
-  const view = await loadPhraseView();
-  return view.showRecoveryPhrase();
+export function showRecoveryPhrase() {
+  return phraseView.open((view) => view.showRecoveryPhrase());
 }

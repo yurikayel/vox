@@ -53,7 +53,7 @@ test("ficha estreita: as margens menores valem até 22.5em (360 px com a fonte p
   const estreita = block(svFicha, "@media (max-width: 22.5em)");
   assert.match(estreita, /\.dungeon-sanctum \.dungeon-main \{\s*padding-inline: var\(--space-sm\)/);
   assert.match(estreita, /\.dungeon-sheet-main \.dungeon-panel \{\s*padding-inline: var\(--space-md\)/);
-  assert.equal(svFicha.match(/@media \(max-width:/g).length, 1, "a ficha tem uma só query de largura");
+  assert.equal(svFicha.match(/@media \(max-width:/g).length, 2, "a ficha tem duas queries de largura: as margens estreitas e o aviso flutuante");
 });
 
 test("movimento: prefers-reduced-motion zera animação e transição na Mesa", () => {
