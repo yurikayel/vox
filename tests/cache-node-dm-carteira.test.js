@@ -1,6 +1,7 @@
 /**
- * Dono da carteira (F108-3a), re-adoção: DMs antigas escondidas ("?") que citam o endereço da carteira passam a ser da conta
- * dona quando ela é registrada. Só essas: a contagem antes e depois é exata, e nada é apagado nem migrado para outro lugar.
+ * Dono da carteira (F108-3a), readoção: as DMs escondidas ("?") que citam o endereço ATUAL da carteira passam à conta dona só
+ * quando a pessoa confirma, numa transação só, cada uma com a marca `ownerVia: "carteira"` para poder desfazer. Contagem
+ * exata antes e depois; nada é apagado nem migrado; a falha de gravação aparece e não deixa nada pela metade.
  */
 import { mockStores } from "./setup.js";
 import test, { beforeEach } from "node:test";
@@ -23,74 +24,127 @@ beforeEach(() => {
 
 /** Guarda uma DM escondida (dono "?"). */
 const escondida = (id, from, to) => dm.saveDmMessage({ id, owner: dm.DM_OWNER_UNKNOWN, peerAddress: PAR, from, to, text: id, ts: 1 });
-const conta = async (dono) => (await dm.getAllDmMessagesOnDevice()).filter((m) => m.owner === dono).length;
+const todas = () => dm.getAllDmMessagesOnDevice();
+const conta = async (dono) => (await todas()).filter((m) => m.owner === dono).length;
+const ids = async (filtro) => (await todas()).filter(filtro).map((m) => m.id).sort();
+/** Chamada tolerante: na base a função não existe e o teste precisa falhar por asserção. */
+const readopt = async (...a) => (await dm.readoptWalletDms?.(...a)) ?? -1;
+const release = async (...a) => (await dm.releaseWalletDms?.(...a)) ?? -1;
 
-/** 3 citam a carteira (de/para), 1 cita só a conta A, 1 cita a outra carteira, 1 não cita nada. */
+/** 3 citam a carteira (de/para/ambos), 1 cita só a conta A, 1 cita a carteira antiga, 1 não cita nada. */
 async function semeia() {
   await escondida("c1", W, PAR);
   await escondida("c2", PAR, W);
   await escondida("c3", W, W);
   await escondida("so-conta", A, PAR);
-  await escondida("outra-carteira", W2, PAR);
+  await escondida("carteira-antiga", W2, PAR);
   await escondida("nada", PAR, PAR);
 }
 
-test("sem dona registrada, as 6 escondidas seguem escondidas e nenhuma some", async () => {
+test("a contagem mostrada antes de confirmar: 3 citam a carteira, 6 escondidas no total; nada muda ao contar", async () => {
   await semeia();
+  assert.deepEqual(await dm.countHiddenDms?.(W), { citing: 3, hidden: 6 });
   assert.equal(await conta("?"), 6);
-  assert.equal((await dm.getAllDmMessagesOnDevice()).length, 6);
 });
 
-test("registrada a dona (B): exatamente as 3 que citam a carteira passam a ser de B; 3 seguem escondidas; total intacto", async () => {
+test("sem endereço, a contagem de quem cita a carteira é zero", async () => {
   await semeia();
-  assert.equal(await conta("?"), 6, "antes: 6 escondidas, 0 de B");
+  assert.deepEqual(await dm.countHiddenDms?.(""), { citing: 0, hidden: 6 });
+});
+
+test("sem confirmar nada muda: a escolha do dono, sozinha, não readota (a readoção é uma chamada à parte)", async () => {
+  await semeia();
+  owner.setWalletOwner(W, B, "asked");
+  assert.equal(await conta("?"), 6);
   assert.equal(await conta(B), 0);
-  assert.equal(owner.setWalletOwner?.(W, B, "asked") ?? false, true);
-  assert.equal(await conta(B), 3, "depois: 3 de B");
-  assert.equal(await conta("?"), 3, "depois: 3 escondidas");
-  assert.equal((await dm.getAllDmMessagesOnDevice()).length, 6, "nenhuma foi apagada");
-  const deB = (await dm.getAllDmMessagesOnDevice()).filter((m) => m.owner === B).map((m) => m.id).sort();
-  assert.deepEqual(deB, ["c1", "c2", "c3"]);
-  const escondidas = (await dm.getAllDmMessagesOnDevice()).filter((m) => m.owner === "?").map((m) => m.id).sort();
-  assert.deepEqual(escondidas, ["nada", "outra-carteira", "so-conta"]);
 });
 
-test("a re-adoção fica gravada: apagar o registro depois não devolve as DMs a '?'", async () => {
+test("confirmada: exatamente as 3 que citam o endereço atual passam a B, todas com a marca; 3 seguem escondidas; total intacto", async () => {
   await semeia();
-  owner.setWalletOwner?.(W, B, "asked");
+  assert.equal(await readopt(W, B), 3);
   assert.equal(await conta(B), 3);
-  owner.clearWalletOwner?.();
-  assert.equal(await conta(B), 3);
+  assert.equal(await conta("?"), 3);
+  assert.equal((await todas()).length, 6, "nenhuma foi apagada");
+  assert.deepEqual(await ids((m) => m.owner === B), ["c1", "c2", "c3"]);
+  assert.ok((await todas()).filter((m) => m.owner === B).every((m) => m.ownerVia === "carteira"), "todas as readotadas têm a marca");
+  assert.deepEqual(await ids((m) => m.owner === "?"), ["carteira-antiga", "nada", "so-conta"]);
+  assert.ok((await todas()).filter((m) => m.owner === "?").every((m) => m.ownerVia === undefined), "as que ficaram não ganham marca");
 });
 
-test("a conta ativa só vê as suas: com A ativa, as de B não aparecem; com B ativa, aparecem as 3", async () => {
+test("rodar duas vezes não muda nada (idempotente)", async () => {
   await semeia();
-  owner.setWalletOwner?.(W, B, "asked");
-  assert.equal((await dm.getAllDmMessages()).length, 0);
-  owner.registerDmOwnerSource({ activeId: () => B, accountIds: () => [A, B] });
-  assert.equal((await dm.getAllDmMessages()).length, 3);
+  assert.equal(await readopt(W, B), 3);
+  assert.equal(await readopt(W, B), 0);
+  assert.equal(await conta(B), 3);
+  assert.equal(await conta("?"), 3);
 });
 
-test("DM antiga SEM dono que cita a carteira registrada nasce da dona; sem registro, nasce escondida", () => {
-  const m = { from: W, to: PAR };
-  assert.equal(dm.legacyDmOwner(m, [A, B]), "?");
-  owner.setWalletOwner?.(W, B, "asked");
-  assert.equal(dm.legacyDmOwner(m, [A, B]), B);
-  assert.equal(dm.legacyDmOwner({ from: A, to: W }, [A, B]), "?", "cita a conta A e a carteira de B: duas donas, fica escondida");
-  assert.equal(dm.legacyDmOwner({ from: B, to: W }, [A, B]), B, "a conta citada e a dona da carteira são a mesma");
-});
-
-test("a carteira registrada vale por exato: endereço parecido não adota", async () => {
+test("endereço parecido (mas não igual) não adota; endereço vazio ou conta vazia não fazem nada", async () => {
   await escondida("parecida", `${W}x`, PAR);
-  owner.setWalletOwner?.(W, B, "asked");
-  assert.equal(await conta(B), 0);
-  assert.equal(await conta("?"), 1);
+  await escondida("sem-enderecos", "", "");
+  await escondida("cita", W, PAR);
+  assert.equal(await readopt(W, B), 1, "só a que cita a carteira por inteiro");
+  await escondida("cita2", W, PAR);
+  assert.equal(await readopt("", B), 0, "endereço vazio não casa com DM de from/to vazios");
+  assert.equal(await readopt(W, ""), 0, "sem conta, nada se grava");
+  assert.deepEqual(await ids((m) => m.owner === "?"), ["cita2", "parecida", "sem-enderecos"]);
 });
 
-test("uma só conta: nada muda para quem já tinha tudo adotado (sem escrita nova)", async () => {
-  owner.registerDmOwnerSource({ activeId: () => A, accountIds: () => [A] });
-  await dm.saveDmMessage({ id: "x", owner: A, peerAddress: PAR, from: A, to: PAR, text: "x", ts: 1 });
-  owner.resolveWalletOwner?.(W);
-  assert.equal(await conta(A), 1);
-  assert.equal(await conta("?"), 0);
+test("só as escondidas: a DM que a conta B já tinha e cita a carteira não é tocada nem marcada", async () => {
+  await dm.saveDmMessage({ id: "de-b", owner: B, peerAddress: PAR, from: W, to: PAR, text: "de-b", ts: 1 });
+  await escondida("c1", W, PAR);
+  assert.equal(await readopt(W, B), 1);
+  const deB = (await todas()).find((m) => m.id === "de-b");
+  assert.equal(deB.ownerVia, undefined, "a que B recebeu de fato não ganha marca");
+});
+
+test("desfazer: só as marcadas voltam a escondidas; a que a conta recebeu de fato continua dela", async () => {
+  await semeia();
+  await dm.saveDmMessage({ id: "de-b", owner: B, peerAddress: PAR, from: W, to: PAR, text: "de-b", ts: 1 });
+  assert.equal(await readopt(W, B), 3);
+  assert.equal(await release(B), 3);
+  assert.deepEqual(await ids((m) => m.owner === B), ["de-b"], "só a recebida de fato fica com B");
+  assert.equal(await conta("?"), 6);
+  assert.ok((await todas()).every((m) => m.ownerVia === undefined), "a marca sai ao desfazer");
+  assert.equal(await release(B), 0, "desfazer de novo não muda nada");
+  assert.equal(await release(""), 0);
+});
+
+test("falha na gravação: lança, nada fica pela metade (nenhuma DM muda)", async () => {
+  await semeia();
+  const store = mockStores.get("dm-threads");
+  const original = store.put;
+  let puts = 0;
+  store.put = function (...a) {
+    puts += 1;
+    if (puts === 1) throw new Error("disco cheio");
+    return original.apply(this, a);
+  };
+  try {
+    await assert.rejects(() => dm.readoptWalletDms(W, B));
+  } finally {
+    store.put = original;
+  }
+  assert.equal(await conta(B), 0, "nenhuma passou a B");
+  assert.equal(await conta("?"), 6);
+});
+
+test("a leitura estrita falha alto: sem ler o armazém não se conta nem se readota", async () => {
+  await semeia();
+  const store = mockStores.get("dm-threads");
+  const original = store.getAll;
+  store.getAll = () => { throw new Error("armazém indisponível"); };
+  try {
+    await assert.rejects(() => dm.countHiddenDms(W));
+    await assert.rejects(() => dm.readoptWalletDms(W, B));
+    await assert.rejects(() => dm.releaseWalletDms(B));
+  } finally {
+    store.getAll = original;
+  }
+});
+
+test("a adoção de DMs sem dono não usa a carteira: com 2 contas, a DM antiga que só cita a carteira nasce escondida", () => {
+  owner.setWalletOwner(W, B, "asked");
+  assert.equal(dm.legacyDmOwner({ from: W, to: PAR }, [A, B]), "?");
+  assert.equal(dm.legacyDmOwner({ from: B, to: W }, [A, B]), B);
 });

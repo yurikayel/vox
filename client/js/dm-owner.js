@@ -70,6 +70,14 @@ export function getWalletOwner(address) {
 }
 
 /**
+ * Conta registrada como dona da carteira, sem conferir o endereço (serve para limpar o registro quando a conta é removida).
+ * @returns {string} Rota (`vx_…`) registrada, ou "".
+ */
+export function registeredWalletOwnerRoute() {
+  return readWalletOwnerRecord()?.routeId || "";
+}
+
+/**
  * Registra a dona da carteira. Conta que o aparelho não tem não é registrada.
  * @param {string} address Endereço da carteira.
  * @param {string} routeId Rota (`vx_…`) da conta dona.
@@ -105,18 +113,20 @@ export function markWalletOwnerNotSure(address) {
 }
 
 /**
- * Descobre o dono da carteira e diz se ainda é preciso perguntar. Com uma só conta no aparelho, a dona é ela (registro
- * "auto"). Com duas ou mais e sem registro, a pessoa é quem diz.
- * @param {string} address Endereço da carteira, ou "" se não há carteira aberta.
+ * Descobre o dono da carteira e diz se ainda é preciso perguntar. Com uma só conta no aparelho e nenhuma conversa escondida,
+ * a dona é ela (registro "auto"). Com escondidas, o aparelho já teve outra conta: quem sobrou não herda sozinha o que era de
+ * outra, então pergunta. Com duas ou mais contas e sem registro, a pessoa é quem diz.
+ * @param {string} address Endereço da carteira atual, ou "" se não há carteira legível (sem carteira, ou cifrada e travada).
+ * @param {number} hiddenDms Quantas DMs escondidas ("?") o aparelho tem; sem número (leitura falhou), não há dono automático.
  * @returns {{routeId: string, ask: boolean}} Dona (ou "") e se a tela deve perguntar.
  */
-export function resolveWalletOwner(address) {
+export function resolveWalletOwner(address, hiddenDms) {
   if (!address) return { routeId: "", ask: false };
   const known = getWalletOwner(address);
   if (known) return { routeId: known, ask: false };
   const accounts = deviceAccountIds();
-  if (accounts.length === 1 && setWalletOwner(address, accounts[0], "auto")) return { routeId: accounts[0], ask: false };
-  return { routeId: "", ask: accounts.length > 1 && !askedNotSure.has(address) };
+  if (accounts.length === 1 && hiddenDms === 0 && setWalletOwner(address, accounts[0], "auto")) return { routeId: accounts[0], ask: false };
+  return { routeId: "", ask: (accounts.length > 1 || hiddenDms > 0) && !askedNotSure.has(address) };
 }
 
 /**

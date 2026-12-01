@@ -22,7 +22,7 @@ function contas(...ids) {
 /** Chamada tolerante: na base a função não existe e o teste precisa falhar por asserção. */
 const set = (...args) => owner.setWalletOwner?.(...args) ?? false;
 const get = (address) => owner.getWalletOwner?.(address) ?? "NÃO EXISTE";
-const resolve = (address) => owner.resolveWalletOwner?.(address) ?? { routeId: "NÃO EXISTE", ask: null };
+const resolve = (address, hidden = 0) => owner.resolveWalletOwner?.(address, hidden) ?? { routeId: "NÃO EXISTE", ask: null };
 
 beforeEach(() => {
   localStorage.clear();
@@ -41,6 +41,31 @@ test("uma só conta: a dona é ela, gravada como 'auto', e não pergunta", () =>
   assert.deepEqual(resolve(W), { routeId: A, ask: false });
   assert.deepEqual(JSON.parse(localStorage.getItem("vox-wallet-owner-v1")), { address: W, routeId: A, how: "auto" });
   assert.equal(get(W), A);
+});
+
+test("uma só conta mas com conversa escondida (o aparelho já teve outra conta): sem dono automático, pergunta", () => {
+  contas(A);
+  assert.deepEqual(resolve(W, 2), { routeId: "", ask: true });
+  assert.equal(localStorage.getItem("vox-wallet-owner-v1"), null);
+});
+
+test("sem a contagem de escondidas (leitura falhou) não há dono automático nem pergunta", () => {
+  contas(A);
+  assert.deepEqual(owner.resolveWalletOwner?.(W, undefined), { routeId: "", ask: false });
+  assert.equal(localStorage.getItem("vox-wallet-owner-v1"), null);
+});
+
+test("duas contas com escondidas: nenhuma escondida muda antes da resposta (o registro continua vazio)", () => {
+  contas(A, B);
+  assert.deepEqual(resolve(W, 5), { routeId: "", ask: true });
+  assert.equal(localStorage.getItem("vox-wallet-owner-v1"), null);
+});
+
+test("a conta registrada é lida sem conferir o endereço (para limpar na remoção da conta)", () => {
+  contas(A, B);
+  assert.equal(owner.registeredWalletOwnerRoute?.(), "");
+  set(W, B);
+  assert.equal(owner.registeredWalletOwnerRoute?.(), B);
 });
 
 test("sem carteira (endereço vazio) nada é gravado nem perguntado", () => {

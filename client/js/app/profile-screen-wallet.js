@@ -15,7 +15,8 @@ import { parseRoute } from "./route-parse.js";
 import { syncIdentity } from "./screens-network.js";
 import { generateWalletAsking, importWalletAsking } from "./wallet-replace-confirm.js";
 import { listVaultAccountsSync } from "../identity/index.js";
-import { markWalletOwnerNotSure, resolveWalletOwner, setWalletOwner } from "../dm-owner.js";
+import { clearWalletOwner, markWalletOwnerNotSure, resolveWalletOwner, setWalletOwner } from "../dm-owner.js";
+import { countHiddenDms, readoptWalletDms, releaseWalletDms } from "../cache-node.js";
 import { escapeHtml } from "../shared/html.js";
 
 /**
@@ -254,39 +255,127 @@ function bindWalletImportAndDisconnect(onReload) {
   }
 }
 
+/** Nome da conta para mostrar na tela da carteira. */
+function accountLabel(routeId) {
+  const found = listVaultAccountsSync().find((a) => a.routeId === routeId);
+  return found?.displayName || routeId;
+}
+
 /**
- * Mostra, acima da carteira, a pergunta "de qual conta é esta carteira?" (só quando o aparelho tem mais de uma conta e ainda
- * não se sabe). Responder grava a dona e devolve à pessoa as conversas escondidas que citam esta carteira; "Não sei" some a
- * pergunta nesta sessão e ela volta na próxima vez que a carteira for aberta.
+ * Passa à conta as conversas escondidas que citam a carteira, depois de a pessoa confirmar o número. Só depois de gravar todas
+ * (uma transação) o dono fica registrado; se a gravação falhar, nada muda e o erro aparece.
  *
- * @param {HTMLElement} main Área principal da tela.
- * @param {string} address Endereço da carteira.
- * @param {Function} onReload Recarrega a tela.
+ * @param {string} address Endereço da carteira atual.
+ * @param {string} routeId Conta escolhida.
+ * @param {number} citing Quantas conversas escondidas citam a carteira.
+ * @returns {Promise<boolean>} `true` se a conta virou dona (e as conversas passaram a ela).
  */
-function showWalletOwnerQuestion(main, address, onReload) {
-  const options = listVaultAccountsSync()
-    .map((a) => `<option value="${escapeHtml(a.routeId)}">${escapeHtml(a.displayName || a.routeId)}</option>`)
-    .join("");
-  const box = document.createElement("section");
-  box.id = "wallet-owner-question";
-  box.className = "card";
-  box.innerHTML = `<h3>De qual conta é esta carteira?</h3>
-    <p>Este aparelho tem mais de uma conta. Dizer a dona devolve a ela as conversas que usam esta carteira.</p>
+async function confirmAndReadopt(address, routeId, citing) {
+  const name = accountLabel(routeId);
+  if (citing > 0 && !confirm(`${citing} conversa(s) antiga(s) feita(s) com esta carteira passam a aparecer na conta ${name}. Com mais de uma conta no aparelho isso é um palpite: dá para desfazer em "Trocar dono". Confirmar?`)) return false;
+  try {
+    await readoptWalletDms(address, routeId);
+  } catch {
+    share.showToast("Não deu para passar as conversas à conta. Nada foi alterado.", "error");
+    return false;
+  }
+  if (!setWalletOwner(address, routeId, "asked")) return false;
+  share.showToast(citing > 0 ? `Carteira ligada a ${name}; ${citing} conversa(s) voltaram a aparecer.` : `Carteira ligada a ${name}.`);
+  return true;
+}
+
+/**
+ * Texto do cartão do dono da carteira: a dona e as ações, ou a pergunta de qual conta é.
+ *
+ * @param {{routeId: string, ask: boolean}} state Dono resolvido.
+ * @param {{citing: number, hidden: number}|null} counts Conversas escondidas (`null` se a leitura falhou).
+ * @returns {string} HTML do cartão, ou "" se não há o que mostrar.
+ */
+function walletOwnerCardHtml(state, counts) {
+  if (state.routeId) {
+    const pending = counts?.citing || 0;
+    return `<h3>Dona da carteira</h3><p>Esta carteira é da conta ${escapeHtml(accountLabel(state.routeId))}.</p>
+      ${pending > 0 ? `<button type="button" id="wallet-owner-readopt">Passar ${pending} conversa(s) antiga(s) a esta conta</button>` : ""}
+      <button type="button" id="wallet-owner-change">Trocar dono</button>`;
+  }
+  if (!state.ask || !counts) return "";
+  const options = listVaultAccountsSync().map((a) => `<option value="${escapeHtml(a.routeId)}">${escapeHtml(a.displayName || a.routeId)}</option>`).join("");
+  return `<h3>De qual conta é esta carteira?</h3>
+    <p>${counts.citing} conversa(s) antiga(s) escondida(s) citam esta carteira. Dizer a dona as passa a ela.</p>
     <select id="wallet-owner-select">${options}</select>
     <button type="button" id="wallet-owner-save">Esta conta</button>
     <button type="button" id="wallet-owner-unsure">Não sei</button>`;
-  main.prepend(box);
-  document.getElementById("wallet-owner-save")?.addEventListener("click", () => {
+}
+
+/**
+ * "Trocar dono": devolve a escondidas só as conversas que a dona recebeu pela carteira e esquece a dona. Se a devolução falhar,
+ * o dono continua o mesmo.
+ *
+ * @param {string} routeId Dona atual.
+ * @returns {Promise<boolean>} `true` se o dono foi esquecido.
+ */
+async function changeWalletOwner(routeId) {
+  try {
+    await releaseWalletDms(routeId);
+  } catch {
+    share.showToast("Não deu para devolver as conversas. O dono não foi trocado.", "error");
+    return false;
+  }
+  clearWalletOwner();
+  return true;
+}
+
+/**
+ * Liga os botões do cartão do dono da carteira.
+ *
+ * @param {HTMLElement} box Cartão.
+ * @param {{address: string, state: {routeId: string}, counts: {citing: number}|null}} ctx Carteira, dono e contagem.
+ * @param {Function} onReload Recarrega a tela.
+ */
+function bindWalletOwnerCard(box, { address, state, counts }, onReload) {
+  const on = (id, fn) => document.getElementById(id)?.addEventListener("click", fn);
+  const citing = counts?.citing || 0;
+  on("wallet-owner-save", async () => {
     const routeId = document.getElementById("wallet-owner-select")?.value || "";
-    if (setWalletOwner(address, routeId, "asked")) {
-      share.showToast("Carteira ligada à conta.");
-      if (onReload) onReload();
-    }
+    if (await confirmAndReadopt(address, routeId, citing)) onReload();
   });
-  document.getElementById("wallet-owner-unsure")?.addEventListener("click", () => {
+  on("wallet-owner-readopt", async () => {
+    if (await confirmAndReadopt(address, state.routeId, citing)) onReload();
+  });
+  on("wallet-owner-unsure", () => {
     markWalletOwnerNotSure(address);
     box.remove();
   });
+  on("wallet-owner-change", async () => {
+    if (await changeWalletOwner(state.routeId)) onReload();
+  });
+}
+
+/**
+ * Cartão do dono da carteira: pergunta de qual conta ela é (duas ou mais contas, ou conversas escondidas no aparelho), oferece
+ * passar à dona as conversas escondidas que citam a carteira, ou mostra a dona com "Trocar dono". Só aparece com a carteira
+ * legível (a cifrada e travada não tem endereço, então não tem dono automático nem cartão).
+ *
+ * @param {HTMLElement} main Área principal da tela.
+ * @param {object} scope Escopo da rota capturado antes dos `await`.
+ * @param {Function} onReload Recarrega a tela.
+ * @returns {Promise<void>}
+ */
+async function mountWalletOwnerCard(main, scope, onReload) {
+  const address = wallet.hasWallet() ? await wallet.getAddress().catch(() => null) : null;
+  if (!address || routeLeft(scope)) return;
+  const counts = await countHiddenDms(address).catch(() => null); // sem leitura estrita: sem dono automático nem readoção
+  if (routeLeft(scope)) return;
+  const state = resolveWalletOwner(address, counts?.hidden);
+  const html = walletOwnerCardHtml(state, counts);
+  if (!html) return;
+  const box = document.createElement("section");
+  box.id = "wallet-owner-card";
+  box.className = "card";
+  box.innerHTML = html;
+  if (main.prepend) main.prepend(box);
+  else main.appendChild?.(box);
+  bindWalletOwnerCard(box, { address, state, counts }, onReload);
 }
 
 /**
@@ -318,7 +407,8 @@ export async function showWallet() {
   // esta tela capturou: quem ficou na carteira recarrega; quem saiu não tem a tela coberta; e quem saiu e voltou (a carteira
   // nova, montada na volta, nasceu sem a chave) recarrega a tela nova, que passa a mostrá-la.
   const reload = () => { if (parseRoute().name === "wallet") void showWallet(); };
-  if (user && wallet.hasWallet() && resolveWalletOwner(user).ask) showWalletOwnerQuestion(main, user, reload);
+  await mountWalletOwnerCard(main, scope, reload);
+  if (routeLeft(scope)) return;
   bindWalletGenerateAction(reload);
   bindWalletImportAndDisconnect(reload);
 }

@@ -6,7 +6,7 @@
 
 import { openDB, DM_STORE_NAME } from "./cache-node-db.js";
 import { readDmReadMap } from "./dm-messenger.js";
-import { activeDmOwner, deviceAccountIds, getWalletOwner } from "./dm-owner.js";
+import { activeDmOwner, deviceAccountIds } from "./dm-owner.js";
 
 /**
  * Dono de uma DM antiga que nenhuma conta reconhece. Fica guardada, mas nenhuma conta a lê: nem a mostra, nem a leva no backup.
@@ -59,9 +59,9 @@ export async function saveDmMessage(msg) {
 
 /**
  * De quem é uma DM guardada antes de ela ter dono. Com uma só conta no aparelho, é dela. Com mais de uma, só se a mensagem
- * cita (`from` ou `to`) exatamente uma delas, ou o endereço de uma carteira cuja dona está registrada; qualquer outro caso
- * (nenhuma, as duas, ou a carteira sem dona, que é do aparelho e não de uma conta) fica {@link DM_OWNER_UNKNOWN}: oculta
- * para todas, em vez de mostrar a conversa de uma pessoa a outra.
+ * cita (`from` ou `to`) exatamente uma delas; qualquer outro caso (nenhuma, as duas, ou o endereço da carteira, que é do
+ * aparelho e não de uma conta) fica {@link DM_OWNER_UNKNOWN}: oculta para todas, em vez de mostrar a conversa de uma
+ * pessoa a outra. As escondidas só voltam a uma conta por {@link readoptWalletDms}, que a pessoa confirma.
  * @param {{from?: string, to?: string}} m Mensagem sem dono.
  * @param {string[]} accounts Contas do aparelho.
  * @returns {string} Rota da dona, {@link DM_OWNER_UNKNOWN}, ou "" se o aparelho ainda não tem conta.
@@ -69,42 +69,23 @@ export async function saveDmMessage(msg) {
 export function legacyDmOwner(m, accounts) {
   if (accounts.length === 0) return "";
   if (accounts.length === 1) return accounts[0];
-  const cited = new Set(accounts.filter((id) => id === m.from || id === m.to));
-  for (const address of [m.from, m.to]) {
-    const walletOwner = getWalletOwner(address);
-    if (walletOwner) cited.add(walletOwner);
-  }
-  return cited.size === 1 ? [...cited][0] : DM_OWNER_UNKNOWN;
+  const cited = accounts.filter((id) => id === m.from || id === m.to);
+  return cited.length === 1 ? cited[0] : DM_OWNER_UNKNOWN;
 }
 
-/**
- * Dona de uma DM escondida ({@link DM_OWNER_UNKNOWN}) que cita o endereço de uma carteira com dona registrada. Só esse
- * caso reaproveita a mensagem: citar uma conta não basta. O aparelho guarda uma só carteira, então há no máximo uma dona.
- * @param {{from?: string, to?: string}} m Mensagem escondida.
- * @returns {string} Rota da dona, ou "" se a mensagem não se reaproveita.
- */
-function walletOwnerOfHidden(m) {
-  return getWalletOwner(m.from) || getWalletOwner(m.to);
-}
+/** Marca da DM escondida que uma conta recebeu pela carteira (permite desfazer só ela). */
+export const OWNER_VIA_WALLET = "carteira";
 
 /**
- * Dá dono às DMs que ainda não têm (guardadas por versões antigas) e grava o dono no armazém. As escondidas que citam o
- * endereço de uma carteira com dona registrada passam a ser dela.
+ * Dá dono às DMs que ainda não têm (guardadas por versões antigas) e grava o dono no armazém.
  * @param {IDBDatabase} db Banco aberto.
  * @param {object[]} all Todas as mensagens do aparelho.
  * @returns {Promise<object[]>} As mesmas mensagens, as antigas já com dono.
  */
 async function adoptOwnerless(db, all) {
   const accounts = deviceAccountIds();
-  const needsOwner = all.some((m) => !m.owner || (m.owner === DM_OWNER_UNKNOWN && walletOwnerOfHidden(m)));
-  if (!accounts.length || !needsOwner) return all;
-  const adopted = all.map((m) => {
-    if (m.owner === DM_OWNER_UNKNOWN) {
-      const owner = walletOwnerOfHidden(m);
-      return owner ? { ...m, owner } : m;
-    }
-    return m.owner ? m : { ...m, owner: legacyDmOwner(m, accounts) };
-  });
+  if (!accounts.length || all.every((m) => m.owner)) return all;
+  const adopted = all.map((m) => (m.owner ? m : { ...m, owner: legacyDmOwner(m, accounts) }));
   await new Promise((resolve) => {
     const tx = db.transaction(DM_STORE_NAME, "readwrite");
     adopted.forEach((m, i) => { if (m !== all[i]) tx.objectStore(DM_STORE_NAME).put(m); });
@@ -143,6 +124,77 @@ async function readDeviceRecords(strict = false) {
  */
 export async function getAllDmMessagesOnDevice({ strict = false } = {}) {
   return readDeviceRecords(strict);
+}
+
+/**
+ * Regrava várias DMs numa transação só: ou todas entram, ou nenhuma (falha lança, não vira "ok").
+ * @param {IDBDatabase} db Banco aberto.
+ * @param {object[]} records Mensagens já alteradas.
+ * @returns {Promise<void>} Resolve ao confirmar; rejeita se a transação falhar ou for abortada.
+ */
+function putAllAtomically(db, records) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(DM_STORE_NAME, "readwrite");
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error("gravação das conversas falhou"));
+    tx.onabort = () => reject(tx.error || new Error("gravação das conversas cancelada"));
+    try {
+      for (const m of records) tx.objectStore(DM_STORE_NAME).put(m);
+    } catch (err) {
+      try { tx.abort(); } catch { /* a transação já terminou */ }
+      reject(err);
+    }
+  });
+}
+
+/**
+ * Escondidas que citam o endereço da carteira (`from` ou `to` igual ao endereço, exato) e ainda não foram readotadas.
+ * @param {object[]} all Mensagens do aparelho (leitura estrita).
+ * @param {string} address Endereço da carteira atual.
+ * @returns {object[]} As escondidas que a carteira cita.
+ */
+function hiddenCitingWallet(all, address) {
+  return all.filter((m) => m.owner === DM_OWNER_UNKNOWN && (m.from === address || m.to === address));
+}
+
+/**
+ * Quantas conversas escondidas citam o endereço da carteira (o número que a tela mostra antes de a pessoa confirmar), e
+ * quantas escondidas existem no aparelho no total. A leitura é estrita: falha lança.
+ * @param {string} address Endereço da carteira atual.
+ * @returns {Promise<{citing: number, hidden: number}>} Contagens.
+ */
+export async function countHiddenDms(address) {
+  const all = await readDeviceRecords(true);
+  return { citing: address ? hiddenCitingWallet(all, address).length : 0, hidden: all.filter((m) => m.owner === DM_OWNER_UNKNOWN).length };
+}
+
+/**
+ * Passa à conta dona as escondidas que citam o endereço da carteira, numa transação só, deixando em cada uma a marca
+ * {@link OWNER_VIA_WALLET} para poder desfazer. Rodar de novo não muda nada. Falha lança e nada é gravado pela metade.
+ * @param {string} address Endereço da carteira atual.
+ * @param {string} routeId Conta dona.
+ * @returns {Promise<number>} Quantas passaram à conta.
+ */
+export async function readoptWalletDms(address, routeId) {
+  if (!address || !routeId) return 0;
+  const picked = hiddenCitingWallet(await readDeviceRecords(true), address);
+  if (!picked.length) return 0;
+  await putAllAtomically(await openDB(), picked.map((m) => ({ ...m, owner: routeId, ownerVia: OWNER_VIA_WALLET })));
+  return picked.length;
+}
+
+/**
+ * Desfaz a readoção: as DMs que a conta recebeu pela carteira (e só elas, pela marca) voltam a escondidas. As que a conta
+ * recebeu de fato ficam como estão.
+ * @param {string} routeId Conta que as recebeu pela carteira.
+ * @returns {Promise<number>} Quantas voltaram a escondidas.
+ */
+export async function releaseWalletDms(routeId) {
+  if (!routeId) return 0;
+  const marked = (await readDeviceRecords(true)).filter((m) => m.owner === routeId && m.ownerVia === OWNER_VIA_WALLET);
+  if (!marked.length) return 0;
+  await putAllAtomically(await openDB(), marked.map(({ ownerVia: _via, ...m }) => ({ ...m, owner: DM_OWNER_UNKNOWN })));
+  return marked.length;
 }
 
 /**
