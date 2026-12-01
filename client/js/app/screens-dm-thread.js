@@ -248,13 +248,46 @@ async function mountDmSplitIfWide(main, user, peerAddress) {
   return main.querySelector("#dm-thread-pane");
 }
 
+/** Conta as montagens da conversa: a resposta atrasada da caixa de entrada só vale para a montagem que a pediu. */
+let threadMountSeq = 0;
+
 /**
- * Monta fio de conversa com um peer.
+ * Puxa a caixa de entrada depois de a conversa já estar na tela e, se chegou mensagem, monta a conversa de novo sem a
+ * pessoa perder texto, foco nem rolagem. Não monta nada se a pessoa já abriu outra conversa ou saiu da tela.
+ *
+ * @param {string} user Rota de quem vê.
+ * @param {string} peerAddress Par da conversa aberta.
+ * @param {number} mountId Montagem que pediu a caixa de entrada.
+ * @returns {Promise<void>}
+ */
+async function refreshDmThreadFromInbox(user, peerAddress, mountId) {
+  const pulled = await pollInboxMessages(user);
+  if (!pulled || mountId !== threadMountSeq || !document.getElementById("dm-thread-container")) return;
+  const view = captureDmThreadView();
+  await mountDmThread(peerAddress, false);
+  restoreDmThreadView(view);
+}
+
+/**
+ * Monta fio de conversa com um peer, com o que o aparelho já tem: a caixa de entrada é puxada depois (a rede lenta não
+ * deixa a tela em branco).
  *
  * @param {unknown} peerAddress
  * @returns {void}
  */
 export async function showDmThread(peerAddress) {
+  await mountDmThread(peerAddress, true);
+}
+
+/**
+ * Desenha a conversa a partir do aparelho e, com `pullInbox`, pede a caixa de entrada em segundo plano.
+ *
+ * @param {string} peerAddress Par da conversa.
+ * @param {boolean} pullInbox Se a caixa de entrada é puxada depois de desenhar.
+ * @returns {Promise<void>}
+ */
+async function mountDmThread(peerAddress, pullInbox) {
+  const mountId = ++threadMountSeq;
   const user = await getActiveUser();
   const main = render.renderShell(makeShellProps(user, "dm", "Conversa"));
   if (!user) {
@@ -265,7 +298,6 @@ export async function showDmThread(peerAddress) {
   if (welcomeProfile.isWelcomeRouteId(peerAddress)) welcomeProfile.markWelcomeIntroSeen();
   dmMsg.markThreadRead(peerAddress);
   consumeHashContextForThread(peerAddress);
-  await pollInboxMessages(user);
 
   const messages = await cacheNode.getDmMessages(peerAddress);
   const isRtcOnline = peers.isAddressConnectedRtc(peerAddress);
@@ -285,4 +317,5 @@ export async function showDmThread(peerAddress) {
   if (c) c.scrollTop = c.scrollHeight;
   bindDmThreadFormEvents(main, user, peerAddress, peerDmPub);
   followDmSplit(peerAddress);
+  if (pullInbox) void refreshDmThreadFromInbox(user, peerAddress, mountId);
 }
