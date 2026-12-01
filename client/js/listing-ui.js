@@ -5,6 +5,7 @@ import * as listing from "./listing.js";
 import * as postOwnership from "./post-ownership.js";
 import * as gossipRetract from "./gossip-retract-ui.js";
 import * as i18n from "./i18n-pt-br.js";
+import { tombstoneAppliesTo } from "./cache-node-tombstones.js";
 
 /**
  * Filtra ofertas marcadas como excluídas por retratação via gossip quando habilitado.
@@ -28,7 +29,7 @@ export function prepareListingsForTab(listings, routeId) {
 }
 
 /**
- * Remove ofertas que possuem tombstone salvo localmente no aparelho.
+ * Remove ofertas que possuem tombstone salvo localmente no aparelho (lápide de outro autor não esconde a oferta).
  * @param {object[]} listings Ofertas a filtrar.
  * @param {(id: string) => Promise<object|null>} getTombstoneFn Consulta de tombstone por ID.
  * @returns {Promise<object[]>} Ofertas sem tombstone armazenado.
@@ -38,7 +39,7 @@ export async function filterListingsByStoredTombstones(listings, getTombstoneFn)
   const out = [];
   for (const item of listings) {
     const tomb = await getTombstoneFn(item.id);
-    if (tomb) continue;
+    if (tomb && tombstoneAppliesTo(tomb, item)) continue;
     out.push(item);
   }
   return out;

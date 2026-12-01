@@ -193,7 +193,7 @@ export async function handleGossipUpdateMessage(item, source = "rtc") {
 async function isTombstoneSuperseded(tombstone) {
   const deleteTime = tombstone.editedAt || tombstone.ts || 0;
   const existingTombstone = await cacheNode.getTombstone(tombstone.id);
-  if (existingTombstone) {
+  if (existingTombstone && tombstoneAppliesTo(existingTombstone, tombstone)) {
     const existingDeleteTime = existingTombstone.editedAt || existingTombstone.ts || 0;
     if (existingDeleteTime >= deleteTime) return true;
   }
