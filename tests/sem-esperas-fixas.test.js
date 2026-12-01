@@ -36,10 +36,15 @@ const EXCLUDED = new Set(["sem-esperas-fixas.test.js", "helpers/wait-until.js"])
  * Fatia 5: 14 → 11. `cov-t7-webrtc-signaling` (`flush`), `cov-t3-dom` e `cov-t2-dom` (`settle`) passaram a `drainMicrotasks`, com folga
  * sobre o mínimo medido (1 rodada no WebRTC; 0 no t3; 10 no t2, que falha com 5). `cov-t5-dom` ficou: com rodadas de microtarefa
  * 2 testes seguem falhando, ele precisa do laço de turnos.
- * Teto final, 11, medido por AST. Seguem contadas, cada uma com o seu motivo:
- * - `vox-populi` (2): laço de retry esperando um processo real subir, e a limpeza ao fim.
+ * Fatia 6: 11 → 8 (o #766 já tinha tirado o laço de retry do `vox-populi`: 11 → 10 na develop; a fatia leva 10 → 8). `cov-t5-dom`: `settle` passou a `drainMicrotasks` (mínimo medido: 2 a 3 vezes o parâmetro; usa 10×); os 2 testes que falhavam
+ * mesmo com 1000 rodadas precisavam de E/S real do armazenamento simulado (um sync em voo e uma gravação), e agora esperam a
+ * condição com `waitUntil`. `cov-t6-aviso-flow`: a prova de ausência de 80 ms virou prova pelo total (a recusa do confirm não
+ * publica: o cancelamento confirmado depois sai uma vez só, um toast e um post a mais). Nits da fatia 5: o `settle` do `cov-t3-dom`
+ * e a maior parte do `flush` do `cov-t7-webrtc-signaling` não sustentavam nada (medido sítio a sítio: passam sem eles) e saíram;
+ * ficam 4 esperas de microtarefa no WebRTC, cada uma com o motivo no código (2 provas de ausência e 2 depois do timer simulado).
+ * Teto final, 8, medido por AST na develop com o #823 e o #766. Seguem contadas, cada uma com o seu motivo:
+ * - `vox-populi` (1): a janela de 300 ms da limpeza, esperando o processo filho sair (o `exit` é o caminho normal).
  * - `node-health-api` (1): tempo virtual sob `mock.timers` (`tick(320)`), sem espera real; só a AST o conta.
- * - `cov-t6-aviso-flow` (1): prova de ausência depois de cancelar (80 ms): não há evento a esperar para "nada foi gravado".
  * - `login-rede-ruim` (1): guarda de 4,8 s que devolve "hung" se a restauração travar na rede ruim simulada.
  * - `signals` (1): o recurso lento (40 ms) contra o rápido (5 ms): a ordem de chegada é o objeto do teste.
  * - `webrtc` (1): a oferta que aborta depois de 20 ms simula o aborto de uma negociação em curso.
@@ -48,9 +53,8 @@ const EXCLUDED = new Set(["sem-esperas-fixas.test.js", "helpers/wait-until.js"])
  * - `app-own-posts-ui` (1): o laço de `setImmediate` (`settle`) das provas de ausência (nada chamado, nada restaurado) sobre
  *   o armazenamento simulado; não há evento a esperar.
  * - `cov-t2-dom` (1): a janela de silêncio de 80 ms de `settleToasts` (laço de `setTimeout(10)`), prova de ausência de toast novo.
- * - `cov-t5-dom` (1): laço de `setImmediate` que drena promessas soltas do DOM simulado.
  */
-const CEILING = 11;
+const CEILING = 8;
 
 function listSources(dir = DIR, rel = "") {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

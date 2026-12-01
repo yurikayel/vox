@@ -5,6 +5,7 @@
  * @module app/lazy-module
  */
 import { renderStateCard } from "../shared/state-card.js";
+import { createFocusTrap } from "../render/focus-trap.js";
 
 const FAILURE_TEXT = "Esta tela precisa de conexão na primeira vez. Confira a internet e tente de novo.";
 const RELOAD_TEXT = " Se continuar falhando, recarregue a página.";
@@ -98,4 +99,84 @@ export function lazyModule(loader) {
     };
   }
   return { load: memo.load, open, useLoaderForTests };
+}
+
+/**
+ * A folha "Espalhe esta pauta" (`explode-dispatch.js` e o que só ela puxa) sai do boot: carrega no primeiro uso, liga a
+ * fábrica do preso de foco (a camada base não importa a de renderização) e os ouvintes de clique e Esc uma vez só.
+ * Os módulos seguem no `SHELL_ASSETS`, então a folha abre offline depois da instalação.
+ */
+export const explodeDispatch = lazyModule(async () => {
+  const ui = await import("../explode-ui.js");
+  ui.setExplodeSheetTrapFactory((root) => createFocusTrap(root, { doc: document }));
+  const dispatch = await import("../explode-dispatch.js");
+  dispatch.attachExplodeHandlers();
+  return dispatch;
+});
+
+/** Gatilhos que abrem a folha; os mesmos que o ouvinte de `explode-events.js` trata depois de carregada. */
+const EXPLODE_TRIGGERS = ".btn-share-post, #btn-share-topic, .btn-explode-post";
+
+/**
+ * Acrescenta ao aviso visível o botão "Recarregar a página" (`location.reload`, sem mexer na URL do módulo, que quebraria o
+ * precache offline). Mesmo padrão do botão "Desfazer" do aviso de publicação.
+ * @param {Document} doc Documento do aviso.
+ * @returns {void}
+ */
+function addReloadButtonToToast(doc) {
+  const toast = doc.querySelector?.(".vox-toast");
+  if (!toast || typeof toast.appendChild !== "function") return;
+  const btn = doc.createElement("button");
+  btn.type = "button";
+  btn.className = "vox-toast-reload";
+  btn.textContent = "Recarregar a página";
+  btn.style.cssText = "margin-left: 0.75rem; min-height: 24px;";
+  toast.style.pointerEvents = "auto";
+  toast.removeAttribute?.("aria-hidden");
+  btn.addEventListener("click", () => globalThis.location.reload());
+  toast.appendChild(btn);
+}
+
+/** Cliques repetidos por rodada do navegador: o normal é 1; passar disso é laço. */
+const MAX_REPETICOES = 3;
+
+/** Texto do aviso quando a falha de carga se repete: o navegador guarda a falha de rede e só recarregar resolve (mesmo caso do F73). */
+const EXPLODE_RELOAD_TEXT = "Ainda não deu para carregar. Recarregue a página.";
+
+/**
+ * Liga o ouvinte que carrega a folha no primeiro clique num gatilho e repete o clique, uma vez, para o ouvinte de verdade,
+ * já ligado, tratá-lo (inclusive Shift e Alt, que pedem o disparo rápido). Sem rede e fora do cache, avisa e deixa tentar de
+ * novo; a partir da 2ª falha seguida o aviso pede para recarregar a página, porque o navegador guarda a falha de rede no mapa
+ * de módulos e a mesma URL não é pedida de novo.
+ * @param {Document} [doc=globalThis.document] Documento que recebe o ouvinte.
+ * @param {(texto: string, opcoes?: { recarregar?: boolean }) => void} [avisar] Mostra o aviso de falha de carga;
+ *   `recarregar` pede o botão "Recarregar a página" no aviso.
+ * @returns {void}
+ */
+export function attachExplodeLazyTrigger(doc = globalThis.document, avisar = () => {}) {
+  let falhas = 0;
+  let repeticoes = 0; // cliques repetidos na mesma rodada do navegador: o limite corta qualquer laço, mesmo que a marca se perca
+  doc.addEventListener("click", (e) => {
+    const gatilho = e.target?.closest?.(EXPLODE_TRIGGERS);
+    if (!gatilho || e.explodeRepetido) return; // o clique repetido não volta para este ouvinte: sem laço, mesmo que o de verdade falhe em tratá-lo
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    explodeDispatch.load().then(
+      () => {
+        falhas = 0;
+        if (++repeticoes > MAX_REPETICOES) return;
+        setTimeout(() => { repeticoes = 0; }, 0);
+        const repetido = new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: e.shiftKey, altKey: e.altKey });
+        repetido.explodeRepetido = true;
+        gatilho.dispatchEvent(repetido);
+      },
+      () => {
+        falhas += 1;
+        if (falhas >= 2) {
+          avisar(EXPLODE_RELOAD_TEXT, { recarregar: true });
+          addReloadButtonToToast(doc);
+        } else avisar(FAILURE_TEXT);
+      },
+    );
+  }, true);
 }

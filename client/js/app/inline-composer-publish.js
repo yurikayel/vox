@@ -11,6 +11,7 @@ import * as postOwnership from "../post-ownership.js";
 import * as mediaBlob from "../media-blob.js";
 import * as photoTags from "../photo-tags.js";
 import { randomBase36 } from "../shared/html.js";
+import { explodeDispatch } from "./lazy-module.js";
 import { scheduleCommit } from "../shared/schedule-commit.js";
 import {
   analyzePrePublishAdvisory,
@@ -275,6 +276,48 @@ function readInlineDraftInputs(draft) {
 }
 
 /**
+ * O que a tela faz quando a publicação termina: sincroniza e recolhe o compositor, avisa, move o foco e chama o `onPublished`
+ * (que redesenha a Ágora ou navega) ou recarrega a página. A publicação demora (assina, grava, sobe) e a pessoa pode ter saído
+ * da tela do compositor nesse meio tempo: só uma montagem ainda no documento mexe na tela, move o foco, chama o callback ou
+ * recarrega; numa montagem que saiu o post já foi publicado e o toast avisa, e a tela de agora fica como está.
+ * A vida da montagem é medida UMA vez, antes do callback: o `onPublished` da Ágora (`showHome`) redesenha a própria tela e
+ * troca a raiz `#feed-inline-composer`, e medir depois dele tomaria a montagem que se redesenhou por uma que saiu. Para a
+ * pessoa que sai DURANTE a parte assíncrona do callback, vale o endereço: lido depois da parte síncrona (o `onPublished` da
+ * criação de tópico é a própria navegação, `location.hash = …`, e ela não é uma saída) e conferido de novo depois do `await`.
+ * @param {{ state: object, draft: object, permaResult: object|null, signed: object, onPublished?: Function }} ctx Contexto da publicação.
+ * @returns {Promise<boolean>} `true` se a pessoa continua na tela do compositor (a folha de ecoar pode abrir ali).
+ */
+async function finishPublishOnScreen({ state, draft, permaResult, signed, onPublished }) {
+  const live = composerIsLive(state);
+  if (live) {
+    syncInlineComposerUi(draft);
+    collapseInlineComposer();
+  }
+  showPublishToast(permaResult);
+  if (!live) return false;
+  focusAfterComposePublish();
+  const running = typeof onPublished === "function" ? onPublished(signed) : location.reload();
+  const hashAfterSyncPart = globalThis.location?.hash;
+  await running;
+  return globalThis.location?.hash === hashAfterSyncPart;
+}
+
+/**
+ * Abre a folha de ecoar do post que acabou de sair ("Postar & Ecoar"), se a pessoa ainda está na tela do compositor. A folha
+ * prende o foco e abre por cima da tela de agora: com a pessoa já em outra tela (a publicação demorou e ela saiu), abri-la ali
+ * seria um diálogo que ela não pediu naquela tela. Nesse caso o post continua publicado e um aviso diz como ecoar depois (o
+ * botão Compartilhar do post). O `onScreen` vem de `finishPublishOnScreen`, medido antes do callback.
+ * @param {boolean} onScreen Se a pessoa continua na tela do compositor.
+ * @param {object} signed Post assinado que acabou de ser publicado.
+ * @returns {Promise<void>}
+ */
+async function openEchoSheetIfOnScreen(onScreen, signed) {
+  const { openExplodeSheet } = await explodeDispatch.load();
+  if (onScreen) openExplodeSheet(signed);
+  else share.showToast("Publicado. Para ecoar depois, toque em Compartilhar no post.");
+}
+
+/**
  * Executa publicação de tópico com validação de canal, persistência e reset da UI. Publica só o rascunho da montagem do
  * `state` (`state.draft`); se a tela dela já foi trocada quando a publicação termina, zera o rascunho dela e deixa a tela
  * nova como está.
@@ -302,22 +345,12 @@ export async function executeInlinePublish(form, onPublished, state, shouldEcho 
 
   form.reset();
   clearMedia(state);
-  if (composerIsLive(state)) {
-    syncInlineComposerUi(draft);
-    collapseInlineComposer();
-  }
-  showPublishToast(permaResult);
-  focusAfterComposePublish();
-  if (typeof onPublished === "function") await onPublished(signed);
-  else location.reload();
+  const onScreen = await finishPublishOnScreen({ state, draft, permaResult, signed, onPublished });
 
   const { undo } = scheduleInlineBroadcast({ signed, blob, bodyRaw });
+  // O aviso de "ecoar depois" troca o toast da publicação: o Desfazer vai para o toast que estiver na tela depois dele.
+  if (shouldEcho) await openEchoSheetIfOnScreen(onScreen, signed);
   attachUndoButtonToToast(undo);
-
-  if (shouldEcho) {
-    const { openExplodeSheet } = await import("../explode-dispatch.js");
-    openExplodeSheet(signed);
-  }
 }
 
 const SUBMIT_BUTTON_LABELS = { "btn-inline-submit": "Postar", "btn-inline-echo": "🚀 Postar & Ecoar" };

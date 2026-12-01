@@ -207,7 +207,8 @@ test("formulários de ficha, token, porta e item chamam a ação certa", async (
   const doors = getActiveScene(state).floors[0].doors.length;
   await dispatchDungeonFormSubmit("add-door-form", state, form({ "[name=doorState]": "locked" }), ctx());
   assert.equal(getActiveScene(state).floors[0].doors.length, doors + 1);
-  assert.equal(dispatchDungeonFormSubmit("add-item-form", state, form({ "[name=itemLabel]": "" }), ctx()), undefined);
+  await dispatchDungeonFormSubmit("add-item-form", state, form({ "[name=itemLabel]": "" }), ctx());
+  assert.equal(state.itemFormError, "Digite o nome do item.");
   await dispatchDungeonFormSubmit("add-item-form", state, form({ "[name=itemLabel]": "Corda", "[name=itemQty]": "0" }), ctx());
   assert.match(state.campaignNotice, /Item "Corda" adicionado/);
 });
@@ -216,7 +217,7 @@ test("formulários de ação clicável, token, campanha e rolagem", async () => 
   await dispatchDungeonFormSubmit("add-action-form", state, form({ "#dungeon-action-label": "Arco", "#dungeon-action-formula": "1d20+3", "#dungeon-action-damage": "1d8" }), ctx());
   assert.match(state.campaignNotice, /Ação "Arco" adicionada/);
   await dispatchDungeonFormSubmit("add-action-form", state, form({ "#dungeon-action-label": "", "#dungeon-action-formula": "" }), ctx());
-  assert.match(state.rollError, /Informe nome e fórmula/);
+  assert.match(state.actionFormIssue?.message ?? "", /Informe nome e fórmula/);
   assert.equal(dispatchDungeonFormSubmit("add-token-form", state, form({}), ctx()), undefined);
   await dispatchDungeonFormSubmit("add-token-form", state, form({ "#dungeon-token-name": "Troll", "#dungeon-token-layer": "gm" }), ctx());
   assert.equal(getActiveScene(state).tokens.find((t) => t.name === "Troll").layer, "gm");

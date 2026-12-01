@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeEl, installDom, unrefLongTimers } from "./helpers/cov-t5-dom.mjs";
+import { OFFLINE_CLOSURE } from "./helpers/offline-closure.mjs";
 
 unrefLongTimers();
 
@@ -54,7 +55,7 @@ test("PM-01 passo 3: pilha rara sob demanda não ocupa SHELL_ASSETS nem entra em
     "./js/render/guided-setup.js",
     "./js/app/mobile-test-guide.js",
   ]) {
-    assert.ok(!shellSection.includes(`"${rel}"`), `${rel} deve ficar fora do precache SHELL_ASSETS`);
+    assert.ok(OFFLINE_CLOSURE.has(rel) || !shellSection.includes(`"${rel}"`), `${rel} deve ficar fora do precache SHELL_ASSETS`);
     assert.ok(!unpluggedSection.includes(`"${rel}"`), `${rel} é alcançável sob demanda, não UNPLUGGED`);
   }
 });

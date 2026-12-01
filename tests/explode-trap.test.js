@@ -80,9 +80,9 @@ test("aberta duas vezes pelo mesmo clique, ainda há um preso só e o foco volta
   assert.equal(doc.activeElement?.id, trigger.id);
 });
 
-test("o app liga o preso à folha na partida (a fábrica é injetada porque a camada base não importa a de renderização)", async () => {
+test("o carregador sob demanda liga o preso à folha (a fábrica é injetada porque a camada base não importa a de renderização)", async () => {
   const { readFileSync } = await import("node:fs");
-  const app = readFileSync(new URL("../client/js/app.js", import.meta.url), "utf8");
-  assert.match(app, /import \{ createFocusTrap \} from "\.\/render\/focus-trap\.js";/);
-  assert.match(app, /setExplodeSheetTrapFactory\(\(root\) => createFocusTrap\(root, \{ doc: document \}\)\);/);
+  const carregador = readFileSync(new URL("../client/js/app/lazy-module.js", import.meta.url), "utf8");
+  assert.match(carregador, /import \{ createFocusTrap \} from "\.\.\/render\/focus-trap\.js";/);
+  assert.match(carregador, /setExplodeSheetTrapFactory\(\(root\) => createFocusTrap\(root, \{ doc: document \}\)\);/);
 });

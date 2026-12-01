@@ -10,7 +10,9 @@ import {
   dispatchDungeonFormSubmit,
   SUBMIT_FORMS,
 } from "./dungeon-controller-actions.js";
+import { clearItemFormError } from "./item-form-actions.js";
 import {
+  NEIGHBOR_FOCUS_RULES,
   captureUiViewState,
   restoreUiViewState,
   showDice3dAfterRedraw,
@@ -44,19 +46,15 @@ import { renderSheetScreen } from "./screen-sheet.js";
 import { renderTableScreen } from "./screen-table.js";
 import { refreshFairplaySeals } from "./vtt-fairplay-selo.js";
 import { getDefaultVttStore } from "./vtt-store.js";
+import { announceNotice, closeNotice, rememberNoticeFocus } from "./notice-live.js";
+import { activeFloor, dioramaScene } from "./diorama-scene.js";
+import { clearActionFormIssue, revealActionFormIssue } from "./action-form-issue.js";
 
 const SCREEN_RENDERERS = {
   acampamento: renderCampScreen,
   mesa: renderTableScreen,
   ficha: renderSheetScreen,
   mestre: renderDmScreen,
-};
-
-const ARROW_DELTAS = {
-  ArrowUp: [0, -1],
-  ArrowDown: [0, 1],
-  ArrowLeft: [-1, 0],
-  ArrowRight: [1, 0],
 };
 
 const DICE3D_PREFS = loadDungeonPrefs();
@@ -104,17 +102,6 @@ function bindActiveCanvas(container, opts) {
 /** Overlay Diorama vivo por container (o `innerHTML` do redesenho apaga o DOM, não o overlay). */
 const DIORAMA_OVERLAYS = new WeakMap();
 
-function activeFloor(state) {
-  const scene = state.campaignDoc?.scenesById?.[state.campaignDoc?.activeSceneId];
-  return scene?.floors?.find((f) => f.z === scene.activeFloorZ) || scene?.floors?.[0];
-}
-
-/** Cena que o overlay precisa: papel, tokens do mapa e seleção atuais. */
-function dioramaScene(state) {
-  const scene = state.campaignDoc?.scenesById?.[state.campaignDoc?.activeSceneId];
-  return { role: state.viewerRole, tokens: scene?.tokens || [], selectedId: state.selectedTokenId || "" };
-}
-
 function rebindDioramaOverlay(container, state) {
   const canvas = container.querySelector("#dungeon-vtt-canvas");
   const floor = activeFloor(state);
@@ -138,11 +125,14 @@ function handleDioramaPick(container, viewOpts, hit) {
 function redrawContainer(container, opts, focusOverride = "", preserveDraft = false) {
   const snap = captureUiViewState(container);
   const state = opts.state || getDungeonSession();
+  rememberNoticeFocus(container, state);
   DIORAMA_OVERLAYS.get(container)?.detach();
   container.innerHTML = renderDungeonView(opts);
   bindActiveCanvas(container, opts);
   rebindDioramaOverlay(container, state);
   restoreUiViewState(container, snap, focusOverride || takeHudPanelFocus(state), preserveDraft);
+  announceNotice(state, undefined, container);
+  revealActionFormIssue(container, state);
   refreshSealsAfterDraw(container, opts);
 }
 
@@ -159,7 +149,7 @@ function settleAndRedraw(promise, container, viewOpts, extra = {}) {
   let settledVal = null;
   return promise
     .then((val) => { settledVal = val; return val; })
-    .catch((err) => { state.campaignNotice = err?.message || "Erro na operação local."; })
+    .catch((err) => { state.campaignNotice = err?.message || "Erro na operação local."; state.noticeError = true; })
     .finally(() => {
       extra.cancelFrame?.();
       redrawContainer(container, viewOpts, extra.focusSelector || "");
@@ -290,14 +280,15 @@ function handleDungeonClick(container, viewOpts, ev) {
   if (!target) return undefined;
   const action = target.dataset.dungeon;
   if (action === "chip") return handleChipClick(container, target);
+  if (action === "notice-close") return closeNotice(container, viewOpts.state || getDungeonSession(), () => redrawContainer(container, viewOpts));
   if (action === "diorama-mode") return handleDioramaModeClick(container, viewOpts, target);
   const handler = ACTION_HANDLERS[action];
   if (!handler) return undefined;
   const state = viewOpts.state || getDungeonSession();
   const optsWithSync = { ...viewOpts, onSyncUpdate: () => redrawContainer(container, viewOpts) };
+  const focusSelector = NEIGHBOR_FOCUS_RULES[action]?.(target, container) ?? FOCUS_AFTER_ACTION[action];
   const result = handler(state, target, container, optsWithSync);
   // Síncrona: redesenha na hora (e leva o foco ao alvo da ação, se houver). Promessa: o desenho do próximo quadro (cancelado se ela assentar antes) e o de `settleAndRedraw`.
-  const focusSelector = FOCUS_AFTER_ACTION[action];
   let cancelFrame;
   if (typeof result?.then === "function") cancelFrame = scheduleFrameRedraw(container, viewOpts);
   else redrawContainer(container, viewOpts, focusSelector);
@@ -333,7 +324,7 @@ function handleWizardEscape(container, viewOpts, ev, settle = settleAndRedraw) {
  */
 export function handleCanvasKeydown(container, viewOpts, ev, settle = settleAndRedraw) {
   if (ev?.key === "Escape" || (viewOpts.screen === "mesa" && isHudPanelKey(ev))) return handleWizardEscape(container, viewOpts, ev, settle);
-  const delta = ARROW_DELTAS[ev?.key];
+  const delta = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[ev?.key];
   if (!delta || ev.target?.id !== "dungeon-vtt-canvas") return undefined;
   const state = viewOpts.state || getDungeonSession();
   if (!state.selectedTokenId) return undefined;
@@ -412,8 +403,10 @@ export function wireDungeonView(container, opts = {}) {
   container.addEventListener("click", (ev) => handleDungeonClick(container, viewOpts, ev));
   container.addEventListener("input", (ev) => {
     const target = ev.target;
-    if (target?.dataset?.dungeon !== "slider-fav") return;
     const state = viewOpts.state || getDungeonSession();
+    if (target?.name === "itemLabel") clearItemFormError(state, target);
+    if (target?.id?.startsWith("dungeon-action-")) clearActionFormIssue(state, target);
+    if (target?.dataset?.dungeon !== "slider-fav") return;
     updateFavoriteSlider(state, target.value);
     refreshFavoriteSlider(container, state);
   });
