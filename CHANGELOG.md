@@ -6,6 +6,11 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+## [2026-12-01] — SW `v7.176-boot-offline` (corte `develop → main`)
+
+*Boot offline de verdade (o precache fecha o que o app abre na primeira vez sem rede), privacidade por conta (mensagens diretas, contas vinculadas, carteira, apagar chaves, Mesa), fichas e notas da Mesa só para quem pode ver, e correções de acessibilidade e de telas que redesenhavam depois de a pessoa sair.*
+
+- Shell offline (`PM-01`, F95): o `SHELL_ASSETS` do service worker passa a ser gerado do fechamento estático do boot (`scripts/sync-shell-assets.mjs`) e a página `dados-apagados.html` entra à mão. Medido no corte: precache de 2,59 para 3,15 MiB bruto (1,07 MiB gzip, 428 arquivos), boot crítico de 1535 ms no Slow 3G (teto 3000 ms) e 366 módulos no grafo estático de `app.js` (teto 366).
 - Testes: o teste da importação da carteira falhava de vez em quando no CI porque, depois do primeiro caso, voltava a usar a rede de verdade (o saldo ia a arweave.net) e a tela demorava mais que a espera. Agora todos os casos rodam sem rede e as esperas pelo recarregamento têm folga.
 - Desempenho: a folha "Espalhe esta pauta" (6 módulos, 57 KiB) deixou de carregar na abertura do app: carrega no primeiro clique em Compartilhar ou ao publicar com ecoar, e depois abre normalmente, inclusive sem rede (os arquivos seguem no pacote offline). Sem rede e antes da primeira instalação completa, avisa que precisa de conexão na primeira vez.
 - Offline: as telas de backup, guardiões, voltar, frase de recuperação e status passam a abrir sem rede já na primeira vez (o precache guarda o que elas carregam; seguem sob demanda, fora do boot). Voxpédia e ajuda/teste continuam fora do precache e mostram o aviso com "Tentar de novo". A frase passa a abrir pelo mesmo carregador das outras telas raras, e uma falha de carga não fica guardada.
