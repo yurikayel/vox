@@ -48,10 +48,10 @@
   outline-offset: 2px;
 }
 
-/* Telas estreitas (até 360 px): margens menores, com os tokens de espaçamento, devolvem largura à mochila 10×4; a 320 px
+/* Telas estreitas (até 22,5em, 360 px com a fonte padrão): margens menores, com os tokens de espaçamento, devolvem largura à mochila 10×4; a 320 px
  * cada célula tem de ficar com 24 px ou mais (WCAG 2.5.8). A coluna da ficha é `minmax(0, 1fr)` em dungeon-layout.css, para o
  * texto dos itens não alargar a página. tests/ficha-inventario-320.test.js faz a conta pela cascata. */
-@media (max-width: 360px) {
+@media (max-width: 22.5em) {
   .dungeon-sanctum .dungeon-main {
     padding-inline: var(--space-sm);
   }
@@ -59,4 +59,23 @@
   .dungeon-sheet-main .dungeon-panel {
     padding-inline: var(--space-md);
   }
+}
+
+/* Mochila, novo item: o campo do nome (e o aviso de erro, quando houver, dentro do envoltório) preenche a largura que a linha lhe dá. */
+[data-dungeon="add-item-form"] .dungeon-item-name-field { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+[data-dungeon="add-item-form"] .dungeon-item-name-field > .dungeon-input { width: 100%; }
+
+/* No computador a linha de novo item quebra em duas quando falta largura, e o nome (ou o envoltório dele) tem uma largura de partida: sem ela o campo fica com 29 px ao lado de quantidade, peso e CA. Abaixo de 1024 px a linha já é uma coluna. A regra mira o filho direto da linha, seja o campo ou o envoltório. */
+@media (min-width: 64em) {
+  [data-dungeon="add-item-form"] .dungeon-input-row { flex-wrap: wrap; }
+  [data-dungeon="add-item-form"] .dungeon-input-row > :is(#dungeon-item-label, .dungeon-item-name-field) { flex: 1 1 14rem; min-width: 0; }
+}
+
+/* O erro do formulário "Adicionar ação" é trazido à vista por `scrollIntoView({ block: "nearest" })`. O `scroll-padding-bottom`
+ * da página só conta a faixa de conta local; a barra de baixo do celular (`.dungeon-dock-link`, 56 px + borda) também cobre o
+ * fim da janela, e sem esta margem o erro que cai atrás dela é dado como "à vista" e a tela não rola. Com a faixa, o
+ * `scroll-padding-bottom` (`--exit-banner-clear`, que já inclui a barra de baixo) cobre isso; a margem só completa o que falta
+ * até 4.5rem, senão as duas somariam e a tela rolaria a mais com o erro já à vista. */
+#dungeon-action-error {
+  scroll-margin-bottom: max(0px, calc(4.5rem - var(--exit-banner-clear, 0px)));
 }

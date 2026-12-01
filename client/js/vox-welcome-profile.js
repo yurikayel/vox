@@ -4,6 +4,7 @@
 
 import * as cacheNode from "./cache-node.js";
 import * as social from "./social.js";
+import { activeDmOwner } from "./dm-owner.js";
 
 /** Export `WELCOME_ROUTE_ID` do módulo. @type {string} */
 export const WELCOME_ROUTE_ID = "vx_voxbrasil_welcome";
@@ -117,9 +118,13 @@ export function isWelcomeRouteId(routeId) {
  * @returns {*} Resultado da operação.
  */
 export async function ensureWelcomeDmSeed(myRouteId) {
-  if (!myRouteId || localStorage.getItem(WELCOME_DM_SEED_KEY)) return false;
+  if (!myRouteId) return false;
+  // A boas-vindas é de cada conta: o aparelho todo marcar "já semeei" deixava as outras contas sem ela, e o id fixo fazia a
+  // da conta nova reescrever a da antiga. Quem já a tem (lida só entre as DMs da conta ativa) não ganha outra.
+  if ((await cacheNode.getDmMessages(WELCOME_ROUTE_ID)).length) return false;
+  // `myRouteId` pode ser o endereço da carteira (do aparelho, igual para todas as contas): o id leva a conta ativa.
   await cacheNode.saveDmMessage({
-    id: "welcome-dm-vox-brasil-v3",
+    id: `welcome-dm-vox-brasil-v3:${activeDmOwner() || myRouteId}`,
     peerAddress: WELCOME_ROUTE_ID,
     from: WELCOME_ROUTE_ID,
     to: myRouteId,

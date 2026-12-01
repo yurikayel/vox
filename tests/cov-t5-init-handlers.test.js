@@ -154,11 +154,11 @@ test("memória central: rotas de pessoas, comunidade, tópico, proposta e tag ta
     memory = { status: "ok", revision: 10 + i, posts: [await ana.sign({ id: `mc_r${i}`, type: "topic", communityId: "praca", title: "Novo", body: "x", ts: Date.now() + i })], tombstones: [], blobs: [], profiles: [] };
     installDom();
     // O redesenho da rota anterior pode ter um sync em voo: espera ele terminar em vez de contar com a velocidade da máquina.
-    let res = await syncWithCentralMemory();
-    for (let k = 0; res.skipped && k < 200; k++) {
-      await settle(5);
+    let res;
+    await waitUntil(async () => {
       res = await syncWithCentralMemory();
-    }
+      return !res.skipped;
+    });
     assert.equal(res.ok, true, `${hash} ${JSON.stringify(res)}`);
     await settle(10);
   }
@@ -381,11 +381,11 @@ test("editar post: 'remover imagem' apaga imagem e texto alternativo", async () 
   await mutation.openPostEditModal("post_edit_2");
   await dom.form.fire("submit");
   // A gravação é assíncrona: lê de novo até ela aparecer (ou o prazo acabar e a asserção acusar).
-  let saved = await cacheNode.getLocalPost("post_edit_2");
-  for (let k = 0; saved.image !== "" && k < 200; k++) {
-    await settle(5);
+  let saved;
+  await waitUntil(async () => {
     saved = await cacheNode.getLocalPost("post_edit_2");
-  }
+    return saved.image === "";
+  });
   assert.equal(saved.image, "");
   assert.equal(saved.imageAlt, "");
 });

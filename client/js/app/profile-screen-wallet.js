@@ -10,7 +10,10 @@ import * as share from "../share.js";
 import * as handles from "../handles.js";
 import * as featureFlags from "../feature-flags.js";
 import { getActiveUser, makeShellProps } from "./context.js";
+import { getRouteScope, routeLeft } from "./navigation.js";
+import { parseRoute } from "./route-parse.js";
 import { syncIdentity } from "./screens-network.js";
+import { generateWalletAsking, importWalletAsking } from "./wallet-replace-confirm.js";
 
 /**
  * Valida se upload Arweave está habilitado e se existe carteira configurada.
@@ -114,10 +117,9 @@ function bindWalletGenerateAndDisconnect(address, onReload) {
   const btnGenWallet = document.getElementById("btn-generate-wallet");
   if (btnGenWallet) {
     btnGenWallet.addEventListener("click", async () => {
-      btnGenWallet.disabled = true;
-      btnGenWallet.textContent = "Gerando carteira…";
       try {
-        await wallet.generateNewWallet();
+        const started = () => { btnGenWallet.disabled = true; btnGenWallet.textContent = "Gerando carteira…"; };
+        if (!(await generateWalletAsking(started))) return;
         await syncIdentity();
         share.showToast("Carteira Arweave gerada com sucesso!");
         if (onReload) onReload(address);
@@ -175,10 +177,9 @@ function bindWalletGenerateAction(onReload) {
   const btnGen = document.getElementById("btn-generate-wallet");
   if (!btnGen) return;
   btnGen.addEventListener("click", async () => {
-    btnGen.disabled = true;
-    btnGen.textContent = "Gerando par de chaves Arweave…";
     try {
-      await wallet.generateNewWallet();
+      const started = () => { btnGen.disabled = true; btnGen.textContent = "Gerando par de chaves Arweave…"; };
+      if (!(await generateWalletAsking(started))) return;
       await syncIdentity();
       share.showToast("Carteira criada com sucesso!");
       if (onReload) onReload();
@@ -191,6 +192,40 @@ function bindWalletGenerateAction(onReload) {
 }
 
 /**
+ * Importa a chave colada no formulário. O aviso diz o que de fato aconteceu: "JSON inválido" só quando o JSON é inválido; se a
+ * chave foi guardada e só a sincronização da identidade falhou, diz que a carteira foi importada. Com uma carteira já no
+ * aparelho, a troca só acontece depois do "sim" na confirmação.
+ *
+ * @param {Function} onReload Recarrega a tela.
+ * @returns {Promise<void>}
+ */
+async function importWalletFromForm(onReload) {
+  const input = document.getElementById("wallet-jwk-input")?.value.trim();
+  let jwk;
+  try {
+    jwk = JSON.parse(input);
+    if (!wallet.isRsaPrivateJwk(jwk)) throw new Error("JWK inválido");
+  } catch {
+    share.showToast("JSON JWK inválido. Verifique o formato.", "error");
+    return;
+  }
+  try {
+    if (!(await importWalletAsking(jwk))) return;
+  } catch {
+    share.showToast("Não deu para guardar a carteira neste aparelho. Nada foi trocado.", "error");
+    return;
+  }
+  // A chave já está guardada: uma falha daqui em diante não pode dizer que o JSON é inválido.
+  try {
+    await syncIdentity();
+    share.showToast("Carteira importada e salva localmente!");
+  } catch {
+    share.showToast("Carteira importada e salva neste aparelho, mas a identidade não sincronizou. Tente de novo mais tarde.", "error");
+  }
+  if (onReload) onReload();
+}
+
+/**
  * Liga o formulário de importar carteira e o botão de desconectar.
  *
  * @param {Function} onReload Recarrega a tela.
@@ -198,18 +233,9 @@ function bindWalletGenerateAction(onReload) {
 function bindWalletImportAndDisconnect(onReload) {
   const formImport = document.getElementById("form-import-wallet");
   if (formImport) {
-    formImport.addEventListener("submit", async (e) => {
+    formImport.addEventListener("submit", (e) => {
       e.preventDefault();
-      const input = document.getElementById("wallet-jwk-input")?.value.trim();
-      try {
-        const jwk = JSON.parse(input);
-        await wallet.saveJwk(jwk);
-        await syncIdentity();
-        share.showToast("Carteira importada e salva localmente!");
-        if (onReload) onReload();
-      } catch {
-        share.showToast("JSON JWK inválido. Verifique o formato.", "error");
-      }
+      return importWalletFromForm(onReload);
     });
   }
 
@@ -226,12 +252,17 @@ function bindWalletImportAndDisconnect(onReload) {
 }
 
 /**
- * Monta e renderiza tela da carteira Arweave.
+ * Monta e renderiza tela da carteira Arweave. O escopo da rota é capturado antes do 1º `await` e conferido depois de cada
+ * espera (a identidade e, principalmente, o saldo, que vai à rede): quem já foi para outra rota não tem a carteira, o casco
+ * nem os botões ligados por cima da tela nova. As ações da carteira (gerar, importar, desconectar) recarregam a tela por um
+ * `reload` que só roda se a pessoa ainda está na rota da carteira.
  *
  * @returns {Promise<void>}
  */
 export async function showWallet() {
+  const scope = getRouteScope();
   const user = await getActiveUser();
+  if (routeLeft(scope)) return;
   const main = render.renderShell(makeShellProps(user, "profile", "Carteira"));
 
   let balance = "0.000";
@@ -241,9 +272,14 @@ export async function showWallet() {
     } catch {
       balance = "Indisponível";
     }
+    if (routeLeft(scope)) return;
   }
 
   render.renderWallet(main, { address: user, balance, hasWallet: wallet.hasWallet() });
-  bindWalletGenerateAction(showWallet);
-  bindWalletImportAndDisconnect(showWallet);
+  // Gerar a chave (RSA-4096) e sincronizar a identidade levam segundos. O recarregamento confere a rota de AGORA, não a que
+  // esta tela capturou: quem ficou na carteira recarrega; quem saiu não tem a tela coberta; e quem saiu e voltou (a carteira
+  // nova, montada na volta, nasceu sem a chave) recarrega a tela nova, que passa a mostrá-la.
+  const reload = () => { if (parseRoute().name === "wallet") void showWallet(); };
+  bindWalletGenerateAction(reload);
+  bindWalletImportAndDisconnect(reload);
 }

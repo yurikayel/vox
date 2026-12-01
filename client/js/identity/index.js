@@ -13,6 +13,8 @@
 
 /** Conta local: criar, trocar, assinar, nome, Pix, contas guardadas neste aparelho. */
 export * from "./local-account.js";
+/** Diz às DMs (módulos de base) qual é a conta ativa e quais o aparelho tem: cada DM tem a conta dona. */
+import "./dm-owner-source.js";
 /** Saídas soberanas da conta (frase, guardiões, Senha Soberana) e o aviso de conta provisória (ADR-032). */
 export * from "./account-exit.js";
 /** Frase de 12 palavras da conta ativa: mostrar, conferir e entrar por ela. */
@@ -34,6 +36,7 @@ export * from "./key-at-rest.js";
 /** Sincronização de conta e rota entre abas do mesmo origin (S30-S5). */
 export {
   startTabSync,
+  announceDeviceWipe,
   reloadIdentityFromStorage,
   readStoredRouteId,
   TAB_SYNC_CHANNEL,

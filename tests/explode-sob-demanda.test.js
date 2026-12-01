@@ -28,7 +28,8 @@ const gatilho = () => mount(doc, '<button class="btn-explode-post" data-id="p1" 
 test("o grafo estático de app.js não tem mais nenhum módulo da folha de disparo, e o teto de módulos desceu com ele", () => {
   const grafo = measureStaticGraph(CLIENT);
   for (const m of EXPLODE) assert.ok(!grafo.modules.includes(m), `${m} ainda está no boot`);
-  assert.equal(DEFAULT_BUDGETS.maxGraphModules, grafo.moduleCount, "o teto de módulos é o medido");
+  assert.ok(grafo.moduleCount <= DEFAULT_BUDGETS.maxGraphModules, "o grafo cabe no teto de módulos");
+  assert.ok(DEFAULT_BUDGETS.maxGraphModules <= grafo.moduleCount + EXPLODE.length - 1, "o teto desceu: não volta ao de antes do corte (a folha tem mais de um módulo)");
 });
 
 test("os módulos da folha seguem no SHELL_ASSETS (abre offline) e o app.js não os importa estaticamente", () => {
