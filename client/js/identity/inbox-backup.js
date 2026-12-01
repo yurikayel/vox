@@ -204,6 +204,7 @@ async function collectContent(from, to) {
   // PM-72: forma assinada e mídia à parte, para o post voltar conferido e seguir valendo na rede.
   const postEntries = await (await loadOwnPosts()).collectOwnPostEntries(me, { filter: inRange });
   const tombstones = (await cacheNode.getAllTombstones()).filter(mine);
+  // `getAllDmMessages` já lê só as DMs da conta ativa: o backup de uma conta não leva as conversas de outra do aparelho.
   const dms = (await cacheNode.getAllDmMessages()).filter(inRange).map((m) => ({ ...m, mediaDataUrl: "" }));
   const profile = {
     displayName: localAccount.getDisplayName(),
@@ -279,7 +280,8 @@ async function applyContent(c, me) {
   if (Array.isArray(c.followedCommunities)) mergeStoredFollowedCommunities(c.followedCommunities);
   if (Array.isArray(c.localLists)) mergeStoredLocalLists(c.localLists);
   // O arquivo vem de fora: cartão, citação e foto da DM passam pelo crivo do fio antes de ir para o aparelho.
-  for (const m of c.dms || []) await cacheNode.saveDmMessage(sanitizeStoredDm(m));
+  // As DMs do arquivo são da conta que restaura (`me`), mesmo que o arquivo traga um `owner` de outra ou nenhum.
+  for (const m of c.dms || []) await cacheNode.saveDmMessage({ ...sanitizeStoredDm(m), owner: me });
   // PM-72: só volta o post que confere (autor, assinatura, versão, hash da mídia); sem `postEntries`, nada.
   await (await loadOwnPosts()).restoreOwnPostEntries(c.postEntries, me);
   // Backup de antes do PM-72 (posts na forma de tela): volta como voltava.
