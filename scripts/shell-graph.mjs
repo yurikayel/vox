@@ -72,17 +72,18 @@ export function staticModules(clientDir, entries = [GRAPH_ENTRY]) {
  * Mede o grafo estático de módulos a partir de um módulo de entrada.
  * @param {string} clientDir Pasta `client`.
  * @param {string} [entry] Módulo de entrada, relativo a `clientDir`.
- * @returns {{ entry: string, moduleCount: number, rawBytes: number, gzipBytes: number }} Módulos alcançados e seus bytes.
+ * @returns {{ entry: string, moduleCount: number, modules: string[], rawBytes: number, gzipBytes: number }} Módulos alcançados
+ *   (caminhos relativos a `clientDir`, em ordem alfabética) e seus bytes.
  * @throws {Error} Quando o percurso passa de `MAX_GRAPH_STEPS` passos.
  */
 export function measureStaticGraph(clientDir, entry = GRAPH_ENTRY) {
-  let moduleCount = 0;
+  const modules = [];
   let rawBytes = 0;
   let gzipBytes = 0;
-  walkStaticGraph(clientDir, [entry], (_rel, code) => {
-    moduleCount += 1;
+  walkStaticGraph(clientDir, [entry], (rel, code) => {
+    modules.push(rel);
     rawBytes += Buffer.byteLength(code);
     gzipBytes += zlib.gzipSync(code).length;
   });
-  return { entry, moduleCount, rawBytes, gzipBytes };
+  return { entry, moduleCount: modules.length, modules: modules.sort(), rawBytes, gzipBytes };
 }
