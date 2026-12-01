@@ -9,6 +9,7 @@ import {
   validateHandle,
   getNetworkAuthUrl,
 } from "./linked-accounts-format.js";
+import { readScopedItem, writeScopedItem, removeScopedItem } from "./linked-accounts-scope.js";
 import { hydrateLinkedSecrets, publicFields, recallSecrets, rememberSecrets, secretFields } from "./linked-accounts-secrets.js";
 
 /**
@@ -19,7 +20,7 @@ export const hydrateLinkedAccounts = hydrateLinkedSecrets;
 
 /** Lê os vínculos como estão no storage, migrando segredos legados em claro para a memória cifrada. */
 function readStoredAccounts() {
-  const raw = localStorage.getItem(LINKED_ACCOUNTS_KEY);
+  const raw = readScopedItem(LINKED_ACCOUNTS_KEY);
   const parsed = raw ? JSON.parse(raw) : {};
   const clean = sanitizeLinkedAccounts(parsed);
   let dirty = Object.keys(clean).length !== Object.keys(parsed).length;
@@ -30,7 +31,7 @@ function readStoredAccounts() {
     clean[netId] = publicFields(acc);
     dirty = true;
   }
-  if (dirty) localStorage.setItem(LINKED_ACCOUNTS_KEY, JSON.stringify(clean));
+  if (dirty) writeScopedItem(LINKED_ACCOUNTS_KEY, JSON.stringify(clean));
   return clean;
 }
 
@@ -100,7 +101,7 @@ function persistAccounts(accounts) {
     rememberSecrets(netId, secretFields(acc));
     stored[netId] = publicFields(acc);
   }
-  localStorage.setItem(LINKED_ACCOUNTS_KEY, JSON.stringify(stored));
+  writeScopedItem(LINKED_ACCOUNTS_KEY, JSON.stringify(stored));
 }
 
 /**
@@ -157,7 +158,7 @@ export function removeLinkedAccount(netId) {
  */
 export function isAutoReplicationEnabled() {
   if (typeof localStorage === "undefined") return false;
-  return localStorage.getItem(AUTO_REPLICATE_KEY) === "true";
+  return readScopedItem(AUTO_REPLICATE_KEY) === "true";
 }
 
 /**
@@ -166,7 +167,7 @@ export function isAutoReplicationEnabled() {
  */
 export function setAutoReplicationEnabled(enabled) {
   if (typeof localStorage === "undefined") return;
-  localStorage.setItem(AUTO_REPLICATE_KEY, enabled ? "true" : "false");
+  writeScopedItem(AUTO_REPLICATE_KEY, enabled ? "true" : "false");
 }
 
 /**
@@ -175,7 +176,7 @@ export function setAutoReplicationEnabled(enabled) {
  */
 export function getGeneralWebhookUrl() {
   if (typeof localStorage === "undefined") return "";
-  return localStorage.getItem(GENERAL_WEBHOOK_KEY) || "";
+  return readScopedItem(GENERAL_WEBHOOK_KEY) || "";
 }
 
 /**
@@ -185,8 +186,8 @@ export function getGeneralWebhookUrl() {
 export function setGeneralWebhookUrl(url) {
   if (typeof localStorage === "undefined") return;
   const clean = String(url || "").trim();
-  if (clean) localStorage.setItem(GENERAL_WEBHOOK_KEY, clean);
-  else localStorage.removeItem(GENERAL_WEBHOOK_KEY);
+  if (clean) writeScopedItem(GENERAL_WEBHOOK_KEY, clean);
+  else removeScopedItem(GENERAL_WEBHOOK_KEY);
 }
 
 /**
