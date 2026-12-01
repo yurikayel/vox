@@ -6,6 +6,8 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Segurança: uma lápide assinada por outra pessoa não apaga mais o cartão de perfil de ninguém e não bloqueia mais o post de quem o escreveu; só a autora apaga o que é dela, e a lápide recusada não é repassada à malha.
+
 ## [2026-12-01] — SW `v7.176-boot-offline` (corte `develop → main`)
 
 *Boot offline de verdade (o precache fecha o que o app abre na primeira vez sem rede), privacidade por conta (mensagens diretas, contas vinculadas, carteira, apagar chaves, Mesa), fichas e notas da Mesa só para quem pode ver, e correções de acessibilidade e de telas que redesenhavam depois de a pessoa sair.*

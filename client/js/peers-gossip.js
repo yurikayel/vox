@@ -14,6 +14,7 @@ import * as gossipProfile from "./peers-gossip-profile.js";
 import * as profileDirectory from "./profile-directory.js";
 import { isBeforeGenesisMs, isTestRouteId } from "./genesis.js";
 import { isSupersededLocally } from "./post-supersede.js";
+import { tombstoneAppliesTo } from "./cache-node-tombstones.js";
 import {
   MAX_GOSSIP_ITEM_BYTES,
   MAX_PROFILE_CARD_BYTES,
@@ -141,7 +142,7 @@ export async function handleGossipMessage(item, source = "rtc", sentBlob = null)
  */
 async function isGossipUpdateSuperseded(item) {
   const tombstone = await cacheNode.getTombstone(item.id);
-  if (tombstone && (tombstone.editedAt || 0) >= item.editedAt) return true;
+  if (tombstone && tombstoneAppliesTo(tombstone, item) && (tombstone.editedAt || 0) >= item.editedAt) return true;
 
   const existing = await cacheNode.getLocalPost(item.id);
   if (existing) {
@@ -230,6 +231,7 @@ export async function handleGossipDeleteMessage(tombstone, source = "rtc") {
 
   const cardRoute = gossipProfile.routeIdFromProfileCardId(tombstone.id);
   if (cardRoute) {
+    if (tombstone.author !== cardRoute) return; // só a dona apaga o seu cartão; a assinatura válida de outra pessoa não basta
     profileDirectory.removeProfileCard(cardRoute);
     relayToMesh(
       { type: "GOSSIP_DELETE", item: tombstone, tombstone, fromPeer: myPeerId },

@@ -30,6 +30,16 @@ export async function saveTombstone(tombstone) {
 }
 
 /**
+ * Diz se a lápide vale para o post: lápide de outra pessoa não apaga nem bloqueia o post de quem o escreveu.
+ * @param {object} tombstone Lápide guardada para o id.
+ * @param {{ author?: string }} post Post ou atualização que chega.
+ * @returns {boolean} Falso só quando os dois trazem autor e os autores diferem.
+ */
+export function tombstoneAppliesTo(tombstone, post) {
+  return !(tombstone.author && post.author && tombstone.author !== post.author);
+}
+
+/**
  * Lápide guardada com este id.
  * @param {string} id Id do post.
  * @returns {Promise<object|null>} A lápide na forma assinada, ou null se o registro não for uma lápide.

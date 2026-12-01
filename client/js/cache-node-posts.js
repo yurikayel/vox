@@ -4,7 +4,7 @@
 
 import { openDB, LOCAL_POSTS_STORE } from "./cache-node-db.js";
 import { dispatchCentralMemory } from "./cache-node-sink.js";
-import { getTombstone } from "./cache-node-tombstones.js";
+import { getTombstone, tombstoneAppliesTo } from "./cache-node-tombstones.js";
 import { normalizeLocalPost, toStoredRecord, toWireForm } from "./post-wire.js";
 
 let cachedReplyCountsMap = null;
@@ -29,7 +29,7 @@ export async function saveLocalPost(post) {
   post = sanitizeCommunityGossipImages(post);
   const tombstone = await getTombstone(post.id);
   const postTime = post.editedAt || post.ts || 0;
-  if (tombstone && (tombstone.editedAt || 0) >= postTime) return false;
+  if (tombstone && tombstoneAppliesTo(tombstone, post) && (tombstone.editedAt || 0) >= postTime) return false;
 
   const record = toStoredRecord(post);
   try {
