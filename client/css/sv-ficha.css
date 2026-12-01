@@ -1,4 +1,5 @@
-/* @file Ficha, aba Jogar (UI v4, V1b): os descansos (Dados de Vida, descanso curto e longo) ficam num `<details>` fechado.
+/* @file Ficha (UI v4): os descansos (Dados de Vida, descanso curto e longo) ficam num `<details>` fechado na aba Jogar, e o
+ * aviso novo de uma operação flutua na viewport (`.dungeon-notice-float`, no fim da folha).
  * Injetada sob demanda por `ensureSvSheets`; só tokens `--sa-*`, alvos de 44 px e foco visível.
  */
 
@@ -58,6 +59,60 @@
 
   .dungeon-sheet-main .dungeon-panel {
     padding-inline: var(--space-md);
+  }
+}
+
+/* Aviso novo de uma operação (`state.campaignNotice`): fixo na viewport, para aparecer onde a pessoa agiu, em vez de ficar
+ * como primeiro bloco da Ficha, centenas de pixels acima de quem agiu no fim da lista (o `<p>` agora é o último da Ficha no DOM). O aviso informativo flutua por 8 s e depois o JS
+ * tira a classe: o mesmo `<p>` fica no fluxo, até a próxima operação (WCAG 2.2.1, sem prazo que a pessoa não possa estender).
+ * O erro (`dungeon-notice-erro`) flutua sem prazo, até a próxima operação ou o botão Fechar. Em tela larga o aviso fica
+ * embaixo, acima da faixa de conta local (z 60): `--exit-banner-h` (altura da faixa) vem de `account-exit-banner.js`; sem
+ * faixa vale 0. No celular e no tablet ele fica no TOPO da janela: embaixo ele cobria o campo que a pessoa acabou de usar
+ * (o `scroll-padding` da faixa põe o campo logo acima dela). O aviso não captura toque, só o botão Fechar. */
+.dungeon-notice-float {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--exit-banner-h, 0px) + 1rem);
+  transform: translateX(-50%);
+  z-index: 30;
+  box-sizing: border-box;
+  max-width: min(32rem, calc(100vw - 2rem));
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--radius-sm, 0.25rem);
+  border-left: 3px solid var(--sa-tertiary);
+  background: var(--sa-surface-high);
+  color: var(--sa-on-surface);
+  font-size: 0.9rem;
+  pointer-events: none;
+}
+
+.dungeon-notice-erro {
+  border-left-color: var(--sa-error);
+}
+
+.dungeon-notice-close {
+  min-width: 44px;
+  min-height: 44px;
+  margin-inline-start: 0.5rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--sa-outline);
+  border-radius: var(--radius-sm, 0.25rem);
+  background: transparent;
+  color: var(--sa-on-surface);
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+/* Mesma fronteira do dock do Subversus (dungeon-layout.css, agora.css): abaixo dela a barra de baixo e a faixa de conta local
+ * ocupam o fim da tela, e o aviso vai para o topo da janela (abaixo da área segura), acima da faixa do modo demonstração
+ * (sticky, z 50) e abaixo da faixa de conta local (z 60). */
+@media (max-width: 63.99em) {
+  .dungeon-notice-float {
+    top: calc(env(safe-area-inset-top, 0px) + 0.5rem);
+    bottom: auto;
+    z-index: 55;
   }
 }
 
