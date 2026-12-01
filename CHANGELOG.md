@@ -7,6 +7,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 ## [Não lançado]
 
 - **Dono da carteira**: a carteira é do aparelho e a conta é da pessoa. Gerar ou importar a carteira a liga à conta ativa. Com uma só conta e nenhuma conversa escondida no aparelho, a carteira já aberta passa a ser dela sozinha; com duas ou mais contas, ou com conversas escondidas, a tela da carteira pergunta de qual conta ela é ("Não sei" não pergunta de novo na sessão e volta na próxima abertura). As conversas antigas escondidas que citam o endereço da carteira só passam à dona depois de a pessoa confirmar, com o número na tela, numa gravação única; cada uma ganha uma marca e "Trocar dono" desfaz só as marcadas. Nada é apagado nem migrado. O registro (`vox-wallet-owner-v1`) vale só para o endereço da carteira atual, some ao remover ou trocar a carteira, ao remover a conta dona pelo Perfil e ao apagar o aparelho.
+- Segurança: uma lápide assinada por outra pessoa não apaga mais o cartão de perfil de ninguém e não bloqueia mais o post de quem o escreveu; só a autora apaga o que é dela, e a lápide recusada não é repassada à malha.
 - Corrigido: criar ou restaurar uma conta no aparelho não herda mais o login social da anterior, e a lista de contas deixou de apagar contas ao ser lida (duas contas com o mesmo login aparecem as duas; nada é apagado).
 
 ## [2026-12-01] — SW `v7.176-boot-offline` (corte `develop → main`)
