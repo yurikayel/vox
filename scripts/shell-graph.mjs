@@ -15,7 +15,7 @@ import { importSpecifiers, resolveSpecifier } from "./layers-lib.mjs";
 /** Módulo de entrada do boot, relativo a `client/`. */
 export const GRAPH_ENTRY = "js/app.js";
 
-/** Teto de passos do percurso: o grafo real faz cerca de 1.400 passos (366 módulos); passar de 5.000 é laço (módulo visitado de novo e de novo). */
+/** Teto de passos do percurso: o grafo real faz cerca de 1.400 passos (372 módulos); passar de 5.000 é laço (módulo visitado de novo e de novo). */
 export const MAX_GRAPH_STEPS = 5_000;
 
 /**

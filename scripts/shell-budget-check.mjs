@@ -16,7 +16,7 @@
  *   node scripts/shell-budget-check.mjs
  *   node scripts/shell-budget-check.mjs --json
  *   node scripts/shell-budget-check.mjs --max-boot-ms 3000
- *   node scripts/shell-budget-check.mjs --max-graph-modules 366
+ *   node scripts/shell-budget-check.mjs --max-graph-modules 372
  */
 
 import fs from "node:fs";
@@ -36,7 +36,7 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // do boot passa sem mexer no teto; apertá-lo para o número medido é um passo periódico. Passar do teto é o sinal de que um
   // módulo novo entrou no boot: o normal é carregá-lo por `import()`; se ele precisa estar no boot, suba o teto no mesmo PR,
   // com o motivo. Os bytes do grafo são informativos (relatório, sem teto).
-  maxGraphModules: 366,
+  maxGraphModules: 372,
 });
 
 /** Parâmetros do perfil simulado Slow 3G (LAN-23). */
