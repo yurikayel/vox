@@ -12,7 +12,7 @@ if (-not (Test-Path $CSC)) {
     throw "Compilador C# (csc.exe) não encontrado em: $CSC"
 }
 
-$SRC = "$ScriptDir\src\ZeroCentralMemory.cs"
+$SRC = "$ScriptDir\src\VoxMemoriaCentral.cs"
 $SRC_GUARD = "$ScriptDir\src\VaultOwnerGuard.cs"
 $SRC_GENESIS = "$ScriptDir\src\GenesisGuard.cs"
 $SRC_GENESIS_DATA = "$ScriptDir\src\GenesisData.cs"

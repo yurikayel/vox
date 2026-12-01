@@ -44,8 +44,8 @@ test("fixtures de tests/ não usam e-mail de provedor de conta real (usam exampl
 });
 
 test("o painel do ZeroCentralMemory acha o dashboard a partir do executável em dist, sem VOX_ROOT", () => {
-  const source = read("packaging/zero-central-memory-windows/src/ZeroCentralMemory.cs");
+  const source = read("packaging/vox-memoria-central-windows/src/VoxMemoriaCentral.cs");
   const body = source.slice(source.indexOf("GetDashboardHtml()"));
   const candidates = body.slice(0, body.indexOf("foreach"));
-  assert.match(candidates, /AppDomain\.CurrentDomain\.BaseDirectory, "\.\.", "packaging", "zero-central-memory-windows", "dashboard\.html"/);
+  assert.match(candidates, /AppDomain\.CurrentDomain\.BaseDirectory, "\.\.", "packaging", "vox-memoria-central-windows", "dashboard\.html"/);
 });

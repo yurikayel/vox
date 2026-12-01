@@ -31,24 +31,24 @@ O aplicativo não abre janela, não mostra balões periódicos, não altera fire
 No PowerShell, na raiz de `vox/`:
 
 ```powershell
-python .\packaging\node-zero-windows\tray_app.py
+python .\packaging\vox-memoria-bandeja-windows\tray_app.py
 ```
 
 Para iniciar o runner sem bandeja durante desenvolvimento:
 
 ```powershell
-python .\packaging\node-zero-windows\node_zero.py start
-python .\packaging\node-zero-windows\node_zero.py status
-python .\packaging\node-zero-windows\node_zero.py health
-python .\packaging\node-zero-windows\node_zero.py pause
-python .\packaging\node-zero-windows\node_zero.py resume
-python .\packaging\node-zero-windows\node_zero.py stop
+python .\packaging\vox-memoria-bandeja-windows\vox_memoria_bandeja.py start
+python .\packaging\vox-memoria-bandeja-windows\vox_memoria_bandeja.py status
+python .\packaging\vox-memoria-bandeja-windows\vox_memoria_bandeja.py health
+python .\packaging\vox-memoria-bandeja-windows\vox_memoria_bandeja.py pause
+python .\packaging\vox-memoria-bandeja-windows\vox_memoria_bandeja.py resume
+python .\packaging\vox-memoria-bandeja-windows\vox_memoria_bandeja.py stop
 ```
 
 ## Compilar
 
 ```powershell
-.\packaging\node-zero-windows\build.ps1
+.\packaging\vox-memoria-bandeja-windows\build.ps1
 ```
 
 O build produz `dist\VoxPopuli.exe` como executável único sem console e com metadados de versão do produto. O desktop WebView do Vox é empacotado separadamente como `dist\VoxPopuliDesktop.exe`.
@@ -59,7 +59,7 @@ Com Python 3.12 e PyInstaller 6.22.3 instalados, execute:
 
 ```powershell
 python -m pip install pyinstaller==6.22.3
-.\packaging\node-zero-windows\smoke-test.ps1
+.\packaging\vox-memoria-bandeja-windows\smoke-test.ps1
 ```
 
 O teste compila em diretório temporário, verifica os metadados e exercita health, bind loopback e parada autenticada. Ele recusa iniciar se as portas `3921` ou `3922` já estiverem ocupadas; não encerra uma instância existente nem grava em `dist/`.
@@ -67,7 +67,7 @@ O teste compila em diretório temporário, verifica os metadados e exercita heal
 O caso de colisão de portas pode ser validado separadamente, sem build nem uso das portas do produto:
 
 ```powershell
-.\packaging\node-zero-windows\test-smoke-preflight.ps1
+.\packaging\vox-memoria-bandeja-windows\test-smoke-preflight.ps1
 ```
 
 Esse teste ocupa portas temporárias de loopback, confere as colisões HTTP e de controle separadas e simultâneas, verifica que os listeners continuam ativos após a recusa e repete o preflight depois de liberá-los.
@@ -75,7 +75,7 @@ Esse teste ocupa portas temporárias de loopback, confere as colisões HTTP e de
 O contrato de rede do runner Windows também tem testes Python que abrem sockets HTTP reais em loopback e verificam que configuração ausente, inválida ou com campos legados (`listenHost` e `enableLanDiscovery`) não muda o endereço de bind:
 
 ```powershell
-python -m unittest discover -s packaging/node-zero-windows -p test_network_contract.py -v
+python -m unittest discover -s packaging/vox-memoria-bandeja-windows -p test_network_contract.py -v
 ```
 
 ## Limites conhecidos

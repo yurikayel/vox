@@ -41,7 +41,7 @@ try {
     python -m PyInstaller --clean --noconfirm `
         --workpath $workRoot `
         --distpath $distRoot `
-        packaging/node-zero-windows/VoxPopuli.spec
+        packaging/vox-memoria-bandeja-windows/VoxPopuli.spec
     if ($LASTEXITCODE -ne 0) {
         throw "PyInstaller falhou com exit code $LASTEXITCODE"
     }

@@ -21,7 +21,7 @@ Basta baixar e dar duplo clique em:
 ## 📦 Executável Dedicado do Nó (Sem o Client)
 
 Se o objetivo for **somente executar o nó de infraestrutura comunitária sem abrir a interface de usuário do cliente**, utilize o executável dedicado:
-👉 **`dist/VoxPopuli.exe`** em [`packaging/node-zero-windows`](../node-zero-windows/README.md).
+👉 **`dist/VoxPopuli.exe`** em [`packaging/vox-memoria-bandeja-windows`](../vox-memoria-bandeja-windows/README.md).
 
 ---
 

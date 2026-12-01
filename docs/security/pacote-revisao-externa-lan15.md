@@ -24,7 +24,7 @@ Este documento organiza o briefing técnico para a revisão independente exigida
 Além da tabela `T1`–`T34` em [THREAT-MODEL.md](../THREAT-MODEL.md), o revisor externo deve contestar especificamente:
 
 1. **Ameaças abertas já confirmadas (`T32`–`T34`):**
-   - `T32`: `Allow-Origin: *` residual em `relay/signaling.py` (saúde) e `ZeroCentralMemory.cs`.
+   - `T32`: `Allow-Origin: *` residual em `relay/signaling.py` (saúde) e `VoxMemoriaCentral.cs`.
    - `T33`: ausência de cabeçalhos `frame-ancestors` / `X-Frame-Options` / `nosniff` no GitHub Pages (vs. Cloudflare Pages com `client/_headers`).
    - `T34`: sondagem de `legacyLookupKey` SHA-256 sem sal do cofre v1 em servidores de memória.
 2. **Cofre na malha (`ADR-037`):** teto contra flood de pedidos (`MAX_NOTICES_PER_HOLDER` / `MAX_REQUESTS_PER_OWNER`), comportamento em `remote=0` e corrida entre abas (`tests/mesh-vault*.test.js`).
