@@ -49,3 +49,30 @@ class NetworkContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EnvFallbackTests(unittest.TestCase):
+    """Variáveis de ambiente: nova, depois a antiga (antes do padrão), depois o padrão."""
+
+    def _lê(self, ambiente: dict[str, str]) -> int:
+        import os
+        from unittest import mock
+
+        from vox_memoria_bandeja import positive_env
+
+        with mock.patch.dict(os.environ, ambiente, clear=False):
+            for chave in ("VOX_X_NOVA", "VOX_X_ANTIGA"):
+                if chave not in ambiente:
+                    os.environ.pop(chave, None)
+            return positive_env("VOX_X_NOVA", 100, 10, "VOX_X_ANTIGA")
+
+    def test_ordem_nova_antiga_padrao(self) -> None:
+        self.assertEqual(self._lê({}), 100)
+        self.assertEqual(self._lê({"VOX_X_ANTIGA": "50"}), 50)
+        self.assertEqual(self._lê({"VOX_X_NOVA": "60"}), 60)
+        self.assertEqual(self._lê({"VOX_X_NOVA": "60", "VOX_X_ANTIGA": "50"}), 60)
+
+    def test_nova_invalida_cai_na_antiga_antes_do_padrao(self) -> None:
+        self.assertEqual(self._lê({"VOX_X_NOVA": "abc", "VOX_X_ANTIGA": "50"}), 50)
+        self.assertEqual(self._lê({"VOX_X_NOVA": "5", "VOX_X_ANTIGA": "50"}), 50)
+        self.assertEqual(self._lê({"VOX_X_NOVA": "abc"}), 100)
