@@ -41,11 +41,12 @@ test("ops que mudam a visão do jogador pedem um novo snapshot, sem carregar dad
   }
 });
 
-test("sem tipo ou sem op: nada segue; tipo sem filtro segue como está", () => {
+test("sem tipo ou sem op: nada segue; tipo permitido segue como está; tipo desconhecido pede novo snapshot", () => {
   assert.equal(filterOpForPlayer(campaign(), null, PLAYER), null);
   assert.equal(filterOpForPlayer(campaign(), {}, PLAYER), null);
-  const op = { type: "TIPO_DESCONHECIDO", payload: { a: 1 } };
-  assert.equal(filter(op), op);
+  const permitido = { type: "DRAWING_CLEAR", payload: { a: 1 } };
+  assert.equal(filter(permitido), permitido);
+  assert.deepEqual(filter({ type: "TIPO_DESCONHECIDO", payload: { a: 1 } }), REFRESH);
 });
 
 test("TOKEN_MOVE: token do Mestre ou inexistente não segue; com névoa ligada pede snapshot; sem névoa segue", () => {
@@ -126,12 +127,15 @@ test("NOTE_UPSERT e SHEET_UPSERT: o segredo do Mestre sai da cópia e o original
   const outNote = filter(note);
   assert.deepEqual(outNote.payload.note, { id: "n", publicMarkdown: "pista", gmSecretMarkdown: "" });
   assert.equal(note.payload.note.gmSecretMarkdown, "SEGREDO");
-  const sheet = { type: "SHEET_UPSERT", payload: { sheet: { id: "f", sheet_meta: { notes_gm: "SEGREDO", notes: "ok" } } } };
-  const outSheet = filter(sheet);
+  const doJogador = campaign();
+  doJogador.scenesById.s1.tokens.push({ tokenId: "tk", layer: "player", floorZ: 0, x: 1, y: 1, sheetId: "f", ownerRouteId: PLAYER });
+  const sheet = { type: "SHEET_UPSERT", payload: { sheet: { id: "f", character_id: "f", sheet_meta: { notes_gm: "SEGREDO", notes: "ok" } } } };
+  const outSheet = filter(sheet, doJogador);
   assert.deepEqual(outSheet.payload.sheet.sheet_meta, { notes_gm: "", notes: "ok" });
   assert.equal(sheet.payload.sheet.sheet_meta.notes_gm, "SEGREDO");
-  const semMeta = { type: "SHEET_UPSERT", payload: { sheet: { id: "f" } } };
-  assert.equal(filter(semMeta), semMeta);
+  assert.deepEqual(filter(sheet), REFRESH, "ficha de outro: o jogador pede o snapshot (só nome e CA)");
+  const semMeta = { type: "SHEET_UPSERT", payload: { sheet: { id: "f", character_id: "f" } } };
+  assert.equal(filter(semMeta, doJogador), semMeta);
   const semNota = { type: "NOTE_UPSERT", payload: {} };
   assert.equal(filter(semNota), semNota);
 });

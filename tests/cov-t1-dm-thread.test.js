@@ -21,7 +21,12 @@ let myPub = null;
 let seq = 0;
 
 const freshLocation = () => ({ hash: "#/dm", origin: "https://vox.test", pathname: "/app/", search: "" });
-const nextPeer = () => `vx_cov_thread_${++seq}`;
+/** Peer novo; a rota abre a conversa com ele, porque `showDmThread` só desenha se a rota ainda for a dele. */
+const nextPeer = () => {
+  const peer = `vx_cov_thread_${++seq}`;
+  location.hash = `#/dm/${peer}`;
+  return peer;
+};
 
 before(async () => {
   localStorage.clear();
@@ -83,7 +88,7 @@ test("dm fio — enviar cifra, entrega ao relay, grava a mensagem e limpa o camp
   assert.equal(saved.status, "queued-relay");
   assert.equal(saved.id, relay.pushed[0].env.id);
   assert.equal(f.input.value, "");
-  assert.equal(f.btn.disabled, true);
+  assert.equal(f.btn.disabled, false, "o envio terminou: o botão da tela volta (a conversa remontada traz o seu)");
 });
 
 test("dm fio — campo vazio sem rascunho não envia nada", async () => {
