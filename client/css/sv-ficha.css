@@ -116,6 +116,16 @@
   }
 }
 
+/* Mochila, novo item: o campo do nome (e o aviso de erro, quando houver, dentro do envoltório) preenche a largura que a linha lhe dá. */
+[data-dungeon="add-item-form"] .dungeon-item-name-field { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+[data-dungeon="add-item-form"] .dungeon-item-name-field > .dungeon-input { width: 100%; }
+
+/* No computador a linha de novo item quebra em duas quando falta largura, e o nome (ou o envoltório dele) tem uma largura de partida: sem ela o campo fica com 29 px ao lado de quantidade, peso e CA. Abaixo de 1024 px a linha já é uma coluna. A regra mira o filho direto da linha, seja o campo ou o envoltório. */
+@media (min-width: 64em) {
+  [data-dungeon="add-item-form"] .dungeon-input-row { flex-wrap: wrap; }
+  [data-dungeon="add-item-form"] .dungeon-input-row > :is(#dungeon-item-label, .dungeon-item-name-field) { flex: 1 1 14rem; min-width: 0; }
+}
+
 /* O erro do formulário "Adicionar ação" é trazido à vista por `scrollIntoView({ block: "nearest" })`. O `scroll-padding-bottom`
  * da página só conta a faixa de conta local; a barra de baixo do celular (`.dungeon-dock-link`, 56 px + borda) também cobre o
  * fim da janela, e sem esta margem o erro que cai atrás dela é dado como "à vista" e a tela não rola. Com a faixa, o
