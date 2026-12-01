@@ -79,13 +79,12 @@ export function legacyDmOwner(m, accounts) {
 
 /**
  * Dona de uma DM escondida ({@link DM_OWNER_UNKNOWN}) que cita o endereço de uma carteira com dona registrada. Só esse
- * caso reaproveita a mensagem: citar uma conta, ou citar carteiras de donas diferentes, não basta.
+ * caso reaproveita a mensagem: citar uma conta não basta. O aparelho guarda uma só carteira, então há no máximo uma dona.
  * @param {{from?: string, to?: string}} m Mensagem escondida.
  * @returns {string} Rota da dona, ou "" se a mensagem não se reaproveita.
  */
 function walletOwnerOfHidden(m) {
-  const owners = new Set([getWalletOwner(m.from), getWalletOwner(m.to)].filter(Boolean));
-  return owners.size === 1 ? [...owners][0] : "";
+  return getWalletOwner(m.from) || getWalletOwner(m.to);
 }
 
 /**

@@ -73,6 +73,19 @@ test("'não sei' não pergunta de novo na sessão, e pergunta de novo na sessão
   assert.equal(resolve(W).ask, true, "sessão nova: pergunta de novo");
 });
 
+test("responder à pergunta limpa o 'não sei' da sessão: se o registro some depois, a pergunta volta", () => {
+  contas(A, B);
+  owner.markWalletOwnerNotSure?.(W);
+  assert.equal(set(W, B), true);
+  owner.clearWalletOwner?.();
+  assert.equal(resolve(W).ask, true);
+});
+
+test("sem endereço e com duas contas, não se pergunta", () => {
+  contas(A, B);
+  assert.deepEqual(resolve(""), { routeId: "", ask: false });
+});
+
 test("carteira nova (outro endereço) não herda a dona da carteira antiga", () => {
   contas(A, B);
   assert.equal(set(W, B), true);
