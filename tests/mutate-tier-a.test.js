@@ -83,7 +83,7 @@ test("PM-112 AST: aplica mutante com exatidão, respeita filtro de linhas/max e 
 
 test("PM-112 CLI/diff: parseArgs, Tier A, parseChangedLines e resolveTestsForFile", () => {
   const opts = parseArgs(["--file", "a.js", "--test", "t1.js", "--test", "t2.js", "--max", "5", "--json"]);
-  assert.deepEqual(opts, { file: "a.js", tests: ["t1.js", "t2.js"], base: null, max: 5, timeoutMs: null, minScore: null, json: true, help: false });
+  assert.deepEqual(opts, { file: "a.js", tests: ["t1.js", "t2.js"], base: null, max: 5, timeoutMs: null, budgetMs: null, minScore: null, json: true, help: false });
   assert.equal(parseArgs(["--timeout", "1500"]).timeoutMs, 1500);
   assert.equal(parseArgs(["--base", "origin/develop", "--min-score", "70"]).minScore, 70);
   for (const bad of [["--min-score"], ["--min-score", ""], ["--min-score", "abc"], ["--min-score", "-1"], ["--min-score", "101"]]) {
@@ -124,7 +124,9 @@ test("PM-112 resolução: módulo sem teste direto sobe pelos importadores (do m
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
-  assert.deepEqual(resolveTestsForFile("client/js/sig-format.js", ROOT), ["tests/sig-format.test.js"], "teste por nome não muda");
+  const sig = resolveTestsForFile("client/js/sig-format.js", ROOT);
+  assert.ok(sig.includes("tests/sig-format.test.js"), "o teste por nome continua");
+  assert.ok(sig.includes("tests/pm102-sigv2-gate.test.js"), "o teste de outro nome que importa o módulo entra");
 });
 
 test("PM-112 gate: evaluateGate, formatTextReport e formatSummaryMarkdown cobrem noop, pass e fail", () => {
