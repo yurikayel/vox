@@ -4,7 +4,7 @@
 
 import { openDB, LOCAL_POSTS_STORE } from "./cache-node-db.js";
 import { dispatchCentralMemory } from "./cache-node-sink.js";
-import { getTombstone, tombstoneAppliesTo } from "./cache-node-tombstones.js";
+import { getTombstone, isTombstoneShaped, tombstoneAppliesTo } from "./cache-node-tombstones.js";
 import { normalizeLocalPost, toStoredRecord, toWireForm } from "./post-wire.js";
 
 let cachedReplyCountsMap = null;
@@ -20,10 +20,10 @@ export function invalidateReplyCountsCache() {
  * Guarda (ou substitui) um post local e repassa à memória central, se houver. Post com lápide igual ou mais nova
  * não volta.
  * @param {object} post Post com `id` e `type`.
- * @returns {Promise<boolean>} Falso sem `id`/`type`, se uma lápide vence ou se a gravação falhar.
+ * @returns {Promise<boolean>} Falso sem `id`/`type`, se for lápide ou trouxer `outros`, se uma lápide vence ou se a gravação falhar.
  */
 export async function saveLocalPost(post) {
-  if (!post?.id || !post?.type) return false;
+  if (!post?.id || !post?.type || isTombstoneShaped(post)) return false;
   const { sanitizeCommunityGossipImages, communityGossipHasRejectedImages } = await import("./shared/community-avatar-image.js");
   if (communityGossipHasRejectedImages(post)) return false;
   post = sanitizeCommunityGossipImages(post);

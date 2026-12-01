@@ -13,6 +13,13 @@ export const MAX_TOMBSTONES_PER_ID = 16;
 
 const isTombstoneRecord = (rec) => Boolean(rec) && (rec.type === "tombstone" || rec.kind === "post-tombstone");
 
+/**
+ * Diz se o item é lápide (ou traz o campo reservado das lápides por autor): só `saveTombstone` grava a vaga delas.
+ * @param {object} item Item recebido.
+ * @returns {boolean} `true` se tem forma de lápide.
+ */
+export const isTombstoneShaped = (item) => item.type === "tombstone" || item.kind === "post-tombstone" || "outros" in item;
+
 /** Lápide que chega de fora: com `id`, sem o campo reservado `outros` e sem tipo que a faça passar por outra coisa. */
 function isStorableTombstone(t) {
   if (!t?.id || "outros" in t) return false;

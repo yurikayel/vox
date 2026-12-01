@@ -14,7 +14,7 @@ import * as gossipProfile from "./peers-gossip-profile.js";
 import * as profileDirectory from "./profile-directory.js";
 import { isBeforeGenesisMs, isTestRouteId } from "./genesis.js";
 import { isSupersededLocally } from "./post-supersede.js";
-import { tombstoneAppliesTo } from "./cache-node-tombstones.js";
+import { isTombstoneShaped, tombstoneAppliesTo } from "./cache-node-tombstones.js";
 import {
   MAX_GOSSIP_ITEM_BYTES,
   MAX_PROFILE_CARD_BYTES,
@@ -108,13 +108,22 @@ function isOutsideLiveNetwork(item) {
 }
 
 /**
+ * Diz se o item não serve para GOSSIP: sem id ou assinatura, grande demais ou com forma de lápide (lápide só entra por GOSSIP_DELETE).
+ * @param {object} item Item recebido.
+ * @returns {boolean} `true` se deve ser descartado.
+ */
+function isUnusableGossipItem(item) {
+  return !item?.id || !item?.sig || isOversizedItem(item) || isTombstoneShaped(item);
+}
+
+/**
  * Trata o recebimento de um novo item assinado via gossip.
  * @param {object} item Item assinado recebido.
  * @param {string} [source="rtc"] Origem da mensagem.
  * @param {object|null} [sentBlob=null] Blob opcional que viaja adjacente ao item.
  */
 export async function handleGossipMessage(item, source = "rtc", sentBlob = null) {
-  if (!item?.id || !item?.sig || isOversizedItem(item)) return;
+  if (isUnusableGossipItem(item)) return;
   if (moderation.shouldDropGossip(item.author) || isOutsideLiveNetwork(item)) return;
   if (await isSupersededLocally(item)) return;
   if (!(await localAccount.verifyPayload(item))) return;
@@ -159,7 +168,7 @@ async function isGossipUpdateSuperseded(item) {
  * @returns {boolean} `true` se deve ser descartada.
  */
 function isMalformedOrBlockedUpdate(item) {
-  if (!item?.id || !item?.sig || !item?.author) return true;
+  if (!item?.id || !item?.sig || !item?.author || isTombstoneShaped(item)) return true;
   if (moderation.shouldDropGossip(item.author) || isOutsideLiveNetwork(item)) return true;
   return !(item.editedAt > 0);
 }

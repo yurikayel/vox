@@ -303,3 +303,35 @@ test("lápide - entrada de `outros` com id ou autor que não bate com a chave é
   assert.equal((await cacheNode.getAllTombstones()).filter((x) => x.id === id).length, 1);
   assert.equal(await cacheNode.saveTombstone({ id: novoId(), author: alice.routeId, type: "post" }), false);
 });
+
+test("lápide - item de tipo lápide forjado por GOSSIP ou GOSSIP_UPDATE não vira lápide guardada e o post de Alice entra", async () => {
+  liga();
+  const alice = await person();
+  const mallory = await person();
+  for (const tipo of ["GOSSIP", "GOSSIP_UPDATE"]) {
+    const post = await postAssinado(alice, { ts: Date.now() - 5000 });
+    const forjada = { id: post.id, author: alice.routeId, editedAt: Date.now() + 1e9, sig: "x" };
+    const item = await mallory.sign({ id: post.id, type: "tombstone", ts: Date.now(), editedAt: Date.now(), outros: { [alice.routeId]: forjada } });
+    await entrega({ type: tipo, item });
+    assert.equal((await cacheNode.getAllTombstones()).some((x) => x.author === alice.routeId && x.id === post.id), false, `${tipo}: sem lápide de Alice`);
+    assert.equal(await cacheNode.getTombstone(post.id, alice.routeId), null);
+    assert.equal((await entrega({ type: "GOSSIP", item: post })).vistos.length, 1, `${tipo}: o post de Alice entra`);
+  }
+  const simples = await mallory.sign({ id: novoId(), type: "tombstone", ts: Date.now(), editedAt: Date.now() });
+  for (const tipo of ["GOSSIP", "GOSSIP_UPDATE"]) await entrega({ type: tipo, item: simples });
+  assert.equal(await cacheNode.getTombstone(simples.id, mallory.routeId), null, "lápide só entra por GOSSIP_DELETE");
+  assert.equal(await cacheNode.saveLocalPost({ id: novoId(), type: "post", kind: "post-tombstone", author: alice.routeId }), false);
+  assert.equal(await cacheNode.saveLocalPost({ id: novoId(), type: "post", author: alice.routeId, outros: {} }), false);
+});
+
+test("lápide - item de tipo lápide com `outros` forjado pela memória central não é gravado e o post de Alice entra", async () => {
+  liga();
+  const alice = await person();
+  const mallory = await person();
+  const post = await postAssinado(alice, { ts: Date.now() - 5000 });
+  const forjada = { id: post.id, author: alice.routeId, editedAt: Date.now() + 1e9, sig: "x" };
+  const item = await mallory.sign({ id: post.id, type: "tombstone", ts: Date.now(), editedAt: Date.now(), outros: { [alice.routeId]: forjada } });
+  assert.equal(await hydrate.hydratePosts([item]), 0);
+  assert.equal(await cacheNode.getTombstone(post.id, alice.routeId), null);
+  assert.equal(await hydrate.hydratePosts([post]), 1, "o post de Alice entra");
+});
