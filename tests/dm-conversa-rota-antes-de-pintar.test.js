@@ -89,7 +89,7 @@ test("foi ao feed enquanto a rede esperava: a conversa velha não é repintada",
   solta();
   await job;
   assert.equal(w.length, antes, "nada escrito depois da troca de tela");
-  assert.ok(!w.some((h) => h.includes(`texto-${seq}`)), "o fio não chegou à tela");
+  assert.ok(w.slice(0, antes).some((h) => h.includes(`texto-${seq}`)), "o fio já estava na tela antes da troca: a conversa abre com o que o aparelho tem, sem esperar a rede");
 });
 
 test("foi a outra conversa enquanto a rede esperava: a conversa velha não é repintada", async () => {
