@@ -94,7 +94,7 @@ function renderAddItemForm(sheet, error = "") {
       <form class="dungeon-action-form" data-dungeon="add-item-form">
         <div class="dungeon-input-row">
           <label class="sr-only" for="dungeon-item-label">Nome do novo item</label>
-          <div class="dungeon-item-name-field" style="flex:1;min-width:0;display:flex;flex-direction:column;gap:0.35rem">
+          <div class="dungeon-item-name-field">
             <input id="dungeon-item-label" class="dungeon-input" name="itemLabel" maxlength="80" placeholder="Novo item (ex.: Tocha)" autocomplete="off"${invalid} />
             ${alert}
           </div>
