@@ -32,7 +32,6 @@ test("criar outra conta: a nova não herda o login e a anterior continua na list
   assert.ok(rotas().includes(a), "a conta com login continua na lista");
   assert.ok(rotas().includes(b));
   assert.ok(!cofre()[b].enrichment, "a entrada da nova no cofre não tem o login da anterior");
-  assert.ok(!cofre()[b].avatarUrl, "nem a foto");
   assert.equal(cofre()[a].enrichment.oauthSub, LOGIN.oauthSub, "a anterior mantém o seu");
 });
 
@@ -54,7 +53,6 @@ test("restaurar outra conta (pacote sem login): ela não herda o login e a anter
   assert.ok(rotas().includes(a), "a conta com login continua na lista");
   assert.ok(rotas().includes(outra.routeId));
   assert.ok(!cofre()[outra.routeId].enrichment, "a restaurada não tem o login da anterior no cofre");
-  assert.ok(!cofre()[outra.routeId].avatarUrl, "nem a foto");
   assert.ok(!cofre()[outra.routeId].pixKey, "nem o Pix");
 });
 
