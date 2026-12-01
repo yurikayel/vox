@@ -294,7 +294,7 @@ function renderProfileGridActionRow({ address, isCurrentWallet, isBlocked, isMut
  */
 function renderProfileConflictBanner(isConflict, claimants, handle) {
   if (!isConflict || !claimants?.length) return "";
-  const claimantItems = claimants.map((c) => `<div>• <a href="#/u/${c.owner}">${escapeHtml(shortId(c.owner))}</a></div>`).join("");
+  const claimantItems = claimants.map((c) => `<div>• <a href="#/u/${encodeURIComponent(c.owner)}">${escapeHtml(shortId(c.owner))}</a></div>`).join("");
   return `
     <div class="card error profile-grid-conflict">
       ⚠️ <strong>Conflito de Handle:</strong> <code>@${escapeHtml(handle)}</code> reivindicado por mais de uma conta.

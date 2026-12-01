@@ -6,6 +6,8 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Segurança: o id de uma comunidade vindo de outro aparelho não vira HTML no compositor (sugestões de comunidade só aceitam letras, números, `.`, `_` e `-`), e o dono em um conflito de handle é codificado no link.
+
 ## [2026-12-01] — SW `v7.176-boot-offline` (corte `develop → main`)
 
 *Boot offline de verdade (o precache fecha o que o app abre na primeira vez sem rede), privacidade por conta (mensagens diretas, contas vinculadas, carteira, apagar chaves, Mesa), fichas e notas da Mesa só para quem pode ver, e correções de acessibilidade e de telas que redesenhavam depois de a pessoa sair.*
