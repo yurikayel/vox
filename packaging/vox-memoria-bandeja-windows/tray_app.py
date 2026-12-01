@@ -16,7 +16,9 @@ import vox_memoria_bandeja
 
 APP_TITLE = "Vox Populi — Nó de Apoio"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-RUN_VALUE = "VoxPopuliNodeZero"
+RUN_VALUE = "VoxPopuliVoxMemoriaBandeja"
+# LEGADO: valor de início automático de quem já instalou; migrado para RUN_VALUE só se existir (nunca apaga o do outro pacote).
+LEGACY_RUN_VALUE = "VoxPopuliNodeZero"
 WM_APP = 0x8000
 WM_TRAY = WM_APP + 1
 WM_COMMAND = 0x0111
@@ -127,13 +129,33 @@ def resource_path(name: str) -> Path:
     return Path(__file__).resolve().parent.parent / "desktop-seeder-windows" / name
 
 
-def autostart_enabled() -> bool:
+def _run_value_exists(name: str) -> bool:
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as key:
-            winreg.QueryValueEx(key, RUN_VALUE)
+            winreg.QueryValueEx(key, name)
         return True
     except FileNotFoundError:
         return False
+
+
+def autostart_enabled() -> bool:
+    """Ligado se o valor novo existe ou, até migrar, o antigo."""
+    return _run_value_exists(RUN_VALUE) or _run_value_exists(LEGACY_RUN_VALUE)
+
+
+def _delete_run_value(key, name: str) -> None:
+    try:
+        winreg.DeleteValue(key, name)
+    except FileNotFoundError:
+        pass
+
+
+def _autostart_command() -> str:
+    executable = Path(sys.executable).resolve()
+    command = f'"{executable}"'
+    if not getattr(sys, "frozen", False):
+        command += f' "{Path(__file__).resolve()}"'
+    return command
 
 
 def set_autostart(enabled: bool) -> None:
@@ -141,16 +163,16 @@ def set_autostart(enabled: bool) -> None:
         winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE
     ) as key:
         if enabled:
-            executable = Path(sys.executable).resolve()
-            command = f'"{executable}"'
-            if not getattr(sys, "frozen", False):
-                command += f' "{Path(__file__).resolve()}"'
-            winreg.SetValueEx(key, RUN_VALUE, 0, winreg.REG_SZ, command)
+            winreg.SetValueEx(key, RUN_VALUE, 0, winreg.REG_SZ, _autostart_command())
         else:
-            try:
-                winreg.DeleteValue(key, RUN_VALUE)
-            except FileNotFoundError:
-                pass
+            _delete_run_value(key, RUN_VALUE)
+        _delete_run_value(key, LEGACY_RUN_VALUE)
+
+
+def migrate_autostart() -> None:
+    """Troca o valor antigo pelo novo só se o antigo existir: quem tinha desligado continua desligado."""
+    if _run_value_exists(LEGACY_RUN_VALUE):
+        set_autostart(True)
 
 
 class TrayApp:
@@ -250,6 +272,7 @@ class TrayApp:
         self.shell32.Shell_NotifyIconW.restype = wintypes.BOOL
 
     def _claim_single_instance(self) -> bool:
+        # LEGADO, não renomear: trava de instância compartilhada com o nó central (C#); outro nome deixaria dois nós na mesma pasta.
         name = "Local\\VoxPopuli.NodeZero.Tray"
         ctypes.set_last_error(0)
         self.mutex = self.kernel.CreateMutexW(None, False, name)
@@ -583,7 +606,8 @@ def main() -> int:
         print("O Vox Populi Tray só pode ser executado no Windows.", file=sys.stderr)
         return 2
     if "--node-service" in sys.argv[1:]:
-        return vox_memoria_bandeja.NodeZero(vox_memoria_bandeja.app_data_dir()).run()
+        return vox_memoria_bandeja.VoxMemoriaBandeja(vox_memoria_bandeja.app_data_dir()).run()
+    migrate_autostart()
     return TrayApp().run()
 
 
