@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Vox.ZeroMemory {
+namespace Vox.VoxMemoria {
     /// <summary>
     /// Corte da gênese no nó, com as mesmas regras do relay Python (`relay/genesis_guard.py`).
     /// Os aparelhos novos já apagam e recusam contas de teste e posts anteriores à gênese, mas um aparelho

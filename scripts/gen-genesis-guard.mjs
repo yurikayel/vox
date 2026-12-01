@@ -5,7 +5,7 @@
  * Fonte: `client/js/genesis.js` (`GENESIS_MS`) e `client/js/data/test-route-ids.js` (`TEST_ROUTE_IDS`).
  * Saídas (não editar à mão):
  * - `relay/genesis_data.py` — lido por `relay/genesis_guard.py` (relay Python e Vox Populi empacotado);
- * - `packaging/vox-memoria-central-windows/src/GenesisData.cs` — compilado no `ZeroCentralMemory.exe`.
+ * - `packaging/vox-memoria-central-windows/src/GenesisData.cs` — compilado no `VoxMemoriaCentral.exe`.
  *
  * Uso: `node scripts/gen-genesis-guard.mjs` regrava as saídas; `--check` só confere e sai com 1 se alguma
  * estiver diferente (o teste `tests/genesis-guard-sync.test.js` roda esta conferência).
@@ -54,7 +54,7 @@ export function renderCSharp({ genesisMs, ids }) {
 using System;
 using System.Collections.Generic;
 
-namespace Vox.ZeroMemory {
+namespace Vox.VoxMemoria {
     public static class GenesisData {
         public const long GenesisMs = ${genesisMs}L;
 
