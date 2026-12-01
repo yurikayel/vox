@@ -3,7 +3,6 @@
  * e autor do post. A mídia do `mediaRef` fica no registro, fora da forma assinada (`MEDIA_FIELD`).
  */
 import * as cacheNode from "./cache-node.js";
-import { tombstoneAppliesTo } from "./cache-node-tombstones.js";
 import * as localAccount from "./identity/index.js";
 import * as mediaBlob from "./media-blob.js";
 import * as moderation from "./moderation.js";
@@ -53,9 +52,7 @@ export async function hydrateBlobs(blobs) {
  * @returns {Promise<boolean>} `true` se foi aplicada.
  */
 async function hydrateSingleTombstone(tomb) {
-  if (!(await isTrustedItem(tomb))) return false;
-  const stored = await cacheNode.getTombstone(tomb.id);
-  if (stored && tombstoneAppliesTo(stored, tomb)) return false;
+  if (!(await isTrustedItem(tomb)) || (await cacheNode.getTombstone(tomb.id))) return false;
   const post = await cacheNode.getLocalPost(tomb.id);
   if (post?.author && post.author !== tomb.author) return false;
   await cacheNode.saveTombstone(tomb);
