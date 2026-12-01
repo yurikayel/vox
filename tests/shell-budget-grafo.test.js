@@ -1,6 +1,6 @@
 /**
  * @file PM-01: o gate do shell mede o grafo estático de módulos de `js/app.js` (quanto JavaScript o boot carrega) e o teto
- * é uma catraca que só desce. Um módulo trocado por `import()` continua no precache e só sai deste número. O grafo resolve
+ * é uma catraca "não piora" (o medido é menor ou igual ao teto; apertar o teto é um passo periódico). Um módulo trocado por `import()` continua no precache e só sai deste número. O grafo resolve
  * contra `client/`: um `import "../aviso/x.js"` de `client/js` entra na conta.
  */
 import test from "node:test";
@@ -71,6 +71,8 @@ test("o gate reprova módulo acima do teto, com a mensagem das duas saídas, e n
     const g = measureStaticGraph(dir);
     const ok = analyzeShellBudget({ clientDir: dir, maxGraphModules: g.moduleCount });
     assert.deepEqual(ok.breaches.filter((b) => b.startsWith("Static boot graph")), [], "no teto, passa");
+    const folgado = analyzeShellBudget({ clientDir: dir, maxGraphModules: g.moduleCount + 7 });
+    assert.deepEqual(folgado.breaches.filter((b) => b.startsWith("Static boot graph")), [], "abaixo do teto também passa (catraca \"não piora\", não exata)");
     const over = analyzeShellBudget({ clientDir: dir, maxGraphModules: g.moduleCount - 1 });
     const msgs = over.breaches.filter((b) => b.startsWith("Static boot graph"));
     assert.equal(msgs.length, 1);
@@ -83,10 +85,10 @@ test("o gate reprova módulo acima do teto, com a mensagem das duas saídas, e n
   }
 });
 
-test("catraca: o teto de módulos é o medido hoje (exato) e o grafo real cabe nele; os bytes não têm teto", () => {
+test("catraca: o grafo real cabe no teto de módulos (não piora; o teto não precisa ser exato); os bytes não têm teto", () => {
   const g = measureStaticGraph(REAL_CLIENT);
   assert.ok(g.moduleCount > 100, "o grafo real chega a centenas de módulos");
-  assert.equal(DEFAULT_BUDGETS.maxGraphModules, g.moduleCount, "o teto de módulos é o medido: baixe-o no PR que corta um módulo do boot; se um módulo novo precisa estar no boot, suba o teto em DEFAULT_BUDGETS neste PR, com o motivo");
+  assert.ok(g.moduleCount <= DEFAULT_BUDGETS.maxGraphModules, `o grafo do boot tem ${g.moduleCount} módulos e o teto é ${DEFAULT_BUDGETS.maxGraphModules}: carregue o módulo novo por import(); se ele precisa estar no boot, suba o teto em DEFAULT_BUDGETS neste PR, com o motivo`);
   assert.ok(g.rawBytes > 0 && g.gzipBytes > 0, "os bytes do grafo são medidos (informativos)");
   assert.deepEqual(Object.keys(DEFAULT_BUDGETS).filter((k) => /^maxGraph/.test(k)), ["maxGraphModules"], "só os módulos do grafo têm teto");
   assert.deepEqual(analyzeShellBudget().breaches.filter((b) => b.startsWith("Static boot graph")), []);

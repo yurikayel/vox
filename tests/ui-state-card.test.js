@@ -74,6 +74,18 @@ test("sem action não há botão; com action há 1 botão com data-* escapado", 
   assert.match(html, /<button type="button" class="sv-state-action" data-dungeon="retry-camp" data-alvo-id="a&quot;b&lt;c">Tentar de novo<\/button>/);
 });
 
+test("segundo botão: sai depois do principal, com as mesmas regras; sem o principal é recusado", () => {
+  const principal = { label: "Tentar de novo", data: { "lazy-retry": "1" } };
+  const segundo = { label: "Recarregar a página", data: { "lazy-reload": "1" } };
+  const html = render({ kind: "offline", text: "x", action: principal, secondaryAction: segundo });
+  assert.equal((html.match(/<button/g) || []).length, 2);
+  assert.ok(html.indexOf("Tentar de novo") < html.indexOf("Recarregar a página"), "o principal vem primeiro");
+  assert.match(html, /<button type="button" class="sv-state-action" data-lazy-reload="1">Recarregar a página<\/button>/);
+  assert.equal((render({ kind: "offline", text: "x", action: principal, secondaryAction: null }).match(/<button/g) || []).length, 1);
+  assert.throws(() => render({ kind: "offline", text: "x", secondaryAction: segundo }), /sem o botão principal/);
+  assert.throws(() => render({ kind: "offline", action: principal, secondaryAction: { label: "Ok" } }), /sem data-\*/);
+});
+
 test("botão sem data-*, sem rótulo ou com chave inválida é recusado (nenhum botão morto)", () => {
   assert.throws(() => render({ kind: "error", action: { label: "Tentar de novo" } }), /sem data-\*/);
   assert.throws(() => render({ kind: "error", action: { label: "Tentar de novo", data: {} } }), /sem data-\*/);
