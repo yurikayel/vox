@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from node_zero import (  # noqa: E402
+from vox_memoria_bandeja import (  # noqa: E402
     CONTROL_HOST,
     RELAY_HOST,
     load_node_config,

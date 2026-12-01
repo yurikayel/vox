@@ -5,7 +5,7 @@
  * Fonte: `client/js/genesis.js` (`GENESIS_MS`) e `client/js/data/test-route-ids.js` (`TEST_ROUTE_IDS`).
  * Saídas (não editar à mão):
  * - `relay/genesis_data.py` — lido por `relay/genesis_guard.py` (relay Python e Vox Populi empacotado);
- * - `packaging/zero-central-memory-windows/src/GenesisData.cs` — compilado no `ZeroCentralMemory.exe`.
+ * - `packaging/vox-memoria-central-windows/src/GenesisData.cs` — compilado no `ZeroCentralMemory.exe`.
  *
  * Uso: `node scripts/gen-genesis-guard.mjs` regrava as saídas; `--check` só confere e sai com 1 se alguma
  * estiver diferente (o teste `tests/genesis-guard-sync.test.js` roda esta conferência).
@@ -16,7 +16,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PY_OUT = path.join(ROOT, "relay", "genesis_data.py");
-const CS_OUT = path.join(ROOT, "packaging", "zero-central-memory-windows", "src", "GenesisData.cs");
+const CS_OUT = path.join(ROOT, "packaging", "vox-memoria-central-windows", "src", "GenesisData.cs");
 const NOTICE = "Gerado por scripts/gen-genesis-guard.mjs a partir de client/js/genesis.js e client/js/data/test-route-ids.js. Não editar.";
 
 /**

@@ -7,7 +7,7 @@ Write-Host "1. Compilando VoxPopuli.exe (Nó Dedicado Vox Populi em bandeja)..."
 python -m PyInstaller --clean --noconfirm `
     --workpath build/node-zero `
     --distpath dist `
-    packaging/node-zero-windows/VoxPopuli.spec
+    packaging/vox-memoria-bandeja-windows/VoxPopuli.spec
 if ($LASTEXITCODE -ne 0) {
     throw "PyInstaller falhou com exit code $LASTEXITCODE ao compilar VoxPopuli.exe"
 }

@@ -12,7 +12,7 @@ import winreg
 from ctypes import wintypes
 from pathlib import Path
 
-import node_zero
+import vox_memoria_bandeja
 
 APP_TITLE = "Vox Populi — Nó de Apoio"
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -298,7 +298,7 @@ class TrayApp:
     def _status(self) -> dict | None:
         try:
             with urllib.request.urlopen(
-                f"http://{node_zero.CONTROL_HOST}:{node_zero.CONTROL_PORT}/api/status",
+                f"http://{vox_memoria_bandeja.CONTROL_HOST}:{vox_memoria_bandeja.CONTROL_PORT}/api/status",
                 timeout=1,
             ) as response:
                 return json.loads(response.read())
@@ -343,9 +343,9 @@ class TrayApp:
             )
             return
 
-        data_dir = node_zero.app_data_dir()
+        data_dir = vox_memoria_bandeja.app_data_dir()
         status = self._status() or {}
-        initial = status.get("settings") or node_zero.load_node_config(data_dir / "settings.json")
+        initial = status.get("settings") or vox_memoria_bandeja.load_node_config(data_dir / "settings.json")
         fields = (
             ("cpuIdleSharePercent", "CPU quando o PC está ocioso (%)", 1, 70),
             ("cpuActiveSharePercent", "CPU durante uso ativo (%)", 1, 20),
@@ -396,7 +396,7 @@ class TrayApp:
     def _save_settings(self, entries, window, messagebox, data_dir) -> None:
         try:
             values = {key: int(value.get()) for key, value in entries.items()}
-            config = node_zero.validate_node_config(values)
+            config = vox_memoria_bandeja.validate_node_config(values)
         except (ValueError, TypeError) as error:
             messagebox.showerror(APP_TITLE, str(error), parent=window)
             return
@@ -411,10 +411,10 @@ class TrayApp:
 
     def _persist_settings(self, config, data_dir):
         if self._status():
-            saved = node_zero.request_config(config, data_dir) == 0
+            saved = vox_memoria_bandeja.request_config(config, data_dir) == 0
             return saved, "Preferências salvas e aplicadas ao nó local."
         try:
-            node_zero.save_node_config(data_dir, config)
+            vox_memoria_bandeja.save_node_config(data_dir, config)
         except OSError:
             return False, ""
         return True, "Preferências salvas para a próxima inicialização do nó."
@@ -476,7 +476,7 @@ class TrayApp:
 
     def _start_node(self) -> None:
         try:
-            node_zero.start_background(node_zero.app_data_dir())
+            vox_memoria_bandeja.start_background(vox_memoria_bandeja.app_data_dir())
             self._refresh_tip()
         except OSError:
             self._set_tip("Vox Populi — erro ao iniciar o nó")
@@ -484,7 +484,7 @@ class TrayApp:
     def _stop_node(self) -> bool:
         if not self._status():
             return True
-        stopped = node_zero.request_control("stop", node_zero.app_data_dir()) == 0
+        stopped = vox_memoria_bandeja.request_control("stop", vox_memoria_bandeja.app_data_dir()) == 0
         self._refresh_tip()
         if not stopped:
             self.user32.MessageBoxW(
@@ -506,7 +506,7 @@ class TrayApp:
                 self._start_node()
             else:
                 action = "resume" if status.get("state") == "PAUSED" else "pause"
-                node_zero.request_control(action, node_zero.app_data_dir())
+                vox_memoria_bandeja.request_control(action, vox_memoria_bandeja.app_data_dir())
             self._refresh_tip()
         elif selected == ID_START_STOP:
             if self._status():
@@ -583,7 +583,7 @@ def main() -> int:
         print("O Vox Populi Tray só pode ser executado no Windows.", file=sys.stderr)
         return 2
     if "--node-service" in sys.argv[1:]:
-        return node_zero.NodeZero(node_zero.app_data_dir()).run()
+        return vox_memoria_bandeja.NodeZero(vox_memoria_bandeja.app_data_dir()).run()
     return TrayApp().run()
 
 
