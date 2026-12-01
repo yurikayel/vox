@@ -34,6 +34,41 @@ function staticDeps(clientDir, rel, code) {
 }
 
 /**
+ * Percorre o grafo estático a partir das entradas e chama `visit` uma vez por módulo alcançado.
+ * @param {string} clientDir Pasta `client`.
+ * @param {string[]} entries Módulos de entrada, relativos a `clientDir`.
+ * @param {(rel: string, code: string) => void} visit Chamada em cada módulo, com o caminho e o código.
+ * @returns {void}
+ * @throws {Error} Quando o percurso passa de `MAX_GRAPH_STEPS` passos.
+ */
+function walkStaticGraph(clientDir, entries, visit) {
+  const seen = new Set();
+  const stack = [...entries];
+  let steps = 0;
+  while (stack.length) {
+    if (++steps > MAX_GRAPH_STEPS) throw new Error(`Grafo estático: mais de ${MAX_GRAPH_STEPS} passos a partir de ${entries.join(", ")}; o percurso não termina (módulo visitado de novo e de novo).`);
+    const rel = stack.pop();
+    if (seen.has(rel) || !fs.existsSync(path.join(clientDir, rel))) continue;
+    seen.add(rel);
+    const code = fs.readFileSync(path.join(clientDir, rel), "utf8");
+    visit(rel, code);
+    stack.push(...staticDeps(clientDir, rel, code));
+  }
+}
+
+/**
+ * Módulos alcançados por import estático a partir das entradas (as próprias entradas incluídas).
+ * @param {string} clientDir Pasta `client`.
+ * @param {string[]} [entries] Módulos de entrada, relativos a `clientDir`.
+ * @returns {Set<string>} Módulos relativos a `clientDir` (ex.: `js/app.js`, `aviso/aviso-link.js`).
+ */
+export function staticModules(clientDir, entries = [GRAPH_ENTRY]) {
+  const modules = new Set();
+  walkStaticGraph(clientDir, entries, (rel) => modules.add(rel));
+  return modules;
+}
+
+/**
  * Mede o grafo estático de módulos a partir de um módulo de entrada.
  * @param {string} clientDir Pasta `client`.
  * @param {string} [entry] Módulo de entrada, relativo a `clientDir`.
@@ -41,20 +76,13 @@ function staticDeps(clientDir, rel, code) {
  * @throws {Error} Quando o percurso passa de `MAX_GRAPH_STEPS` passos.
  */
 export function measureStaticGraph(clientDir, entry = GRAPH_ENTRY) {
-  const seen = new Set();
-  const stack = [entry];
+  let moduleCount = 0;
   let rawBytes = 0;
   let gzipBytes = 0;
-  let steps = 0;
-  while (stack.length) {
-    if (++steps > MAX_GRAPH_STEPS) throw new Error(`Grafo estático: mais de ${MAX_GRAPH_STEPS} passos a partir de ${entry}; o percurso não termina (módulo visitado de novo?)`);
-    const rel = stack.pop();
-    if (seen.has(rel) || !fs.existsSync(path.join(clientDir, rel))) continue;
-    seen.add(rel);
-    const code = fs.readFileSync(path.join(clientDir, rel), "utf8");
+  walkStaticGraph(clientDir, [entry], (_rel, code) => {
+    moduleCount += 1;
     rawBytes += Buffer.byteLength(code);
     gzipBytes += zlib.gzipSync(code).length;
-    stack.push(...staticDeps(clientDir, rel, code));
-  }
-  return { entry, moduleCount: seen.size, rawBytes, gzipBytes };
+  });
+  return { entry, moduleCount, rawBytes, gzipBytes };
 }

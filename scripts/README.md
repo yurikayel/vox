@@ -5,6 +5,7 @@ Scripts de **manutenção do repositório** (desenvolvimento, CI e release). Nad
 | Script | Para quê | Como rodar |
 |---|---|---|
 | `release_line.py` | Gera `docs/release-metadata.json` (SHA, testes, `CACHE_NAME`) e atualiza a tabela do README | `npm run release-line` · `npm run release-metadata` |
+| `sync-shell-assets.mjs` (+ `shell-closure-lib.mjs`) | Fecha o `SHELL_ASSETS` do `client/sw.js` sobre o que o boot offline exige (o que o `index.html` pede e o fechamento estático de `app.js`); só acrescenta, em ordem alfabética, e roda no corte pelo `release_line.py` | `node scripts/sync-shell-assets.mjs --check` · `--write` |
 | `shell-budget-check.mjs` | Gate do boot crítico Slow 3G e integridade do `SHELL_ASSETS`; mede o precache sem teto de bytes e o grafo estático de módulos de `app.js`, com catraca de módulos "não piora" (medido <= teto) e bytes informativos (`LAN-23`, `PM-02`, `PM-01`) | `node scripts/shell-budget-check.mjs` · `--json` |
 | `complexity-audit.mjs` | Mede LLOC, aninhamento e complexidade cognitiva; grava `docs/metrics/baseline-AAAA-MM-DD.*` | `npm run audit:complexity` |
 | `layers-audit.mjs` (+ `layers-lib.mjs`) | Confere as camadas do cliente pela árvore sintática: `base` não importa `render`/`app`/`labs`, `render` não importa `app`/`labs`, só `app` carrega o laboratório; dívida antiga em `layers-debt.json` (catraca). Decisão: `docs/adr/035-camadas-e-contextos.md` | `npm run audit:layers` · `npm run audit:layers -- --prune` |
