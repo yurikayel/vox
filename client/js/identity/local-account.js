@@ -12,7 +12,7 @@ import { dropSessionPassphrase, dropStorageKeys } from "./local-wipe.js";
 import * as keyLock from "./key-lock.js";
 import { canonicalString, withSigv } from "../sig-format.js";
 import { bytesToB64Url, computeRouteId, verifyPayload } from "../signed-verify.js";
-import { computeAccountSocialKey, detectSocialAvatarType, matchesOAuthEnrichment } from "../account-social-match.js";
+import { detectSocialAvatarType, matchesOAuthEnrichment } from "../account-social-match.js";
 import { withLocalAccountCreationLock } from "./tab-sync.js";
 
 export { computeRouteId, verifyPayload };
@@ -620,27 +620,6 @@ export async function syncActiveAccountToVault() {
 }
 
 /**
- * Contas da lista sem as duplicadas pelo mesmo login social, mantendo a ativa. Só esconde na visão: não grava nem apaga nada
- * (apagar conta é decisão da pessoa ou de `cleanupSupersededIdentity`, que confere se a conta está vazia).
- * @param {Record<string, object>} vault cofre lido
- * @returns {Array<object>} entradas a mostrar
- */
-function visibleVaultAccounts(vault) {
-  const seenSocial = new Map();
-  const currentId = getCachedRouteIdSync();
-  for (const [id, acc] of Object.entries(vault)) {
-    const socialKey = computeAccountSocialKey(acc);
-    if (!socialKey) continue;
-    const canonicalId = seenSocial.get(socialKey);
-    if (!canonicalId || id === currentId) seenSocial.set(socialKey, id);
-  }
-  const shown = new Set(seenSocial.values());
-  return Object.entries(vault)
-    .filter(([id, acc]) => !computeAccountSocialKey(acc) || shown.has(id))
-    .map(([, acc]) => acc);
-}
-
-/**
  * Conta guardada que já foi vinculada a este login (por `sub`, e-mail ou foto do Google).
  * @param {{ oauthProvider?: string, oauthSub?: string, oauthEmail?: string, avatarUrl?: string }} [login] dados do login
  * @returns {object|null} a entrada da lista, ou null
@@ -682,7 +661,7 @@ export function isAccountDisposable(routeId) {
  */
 export function listVaultAccountsSync() {
   const currentId = getCachedRouteIdSync();
-  return visibleVaultAccounts(readVaultMap()).map((item) => ({
+  return Object.values(readVaultMap()).map((item) => ({
     routeId: item.routeId,
     displayName: item.displayName || item.enrichment?.displayName || "",
     avatarUrl: item.enrichment?.avatarUrl || "",

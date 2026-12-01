@@ -48,9 +48,9 @@ test("ler a lista não grava no cofre nem apaga conta, mesmo com duas contas no 
   await localAccount.syncActiveAccountToVault();
   const antes = localStorage.getItem("vox-accounts-vault-v1");
   const lista = rotas();
-  assert.deepEqual(lista, [b], "mesmo login: só a ativa aparece na lista");
+  assert.deepEqual(lista.sort(), [a, b].sort(), "mesmo login: as duas aparecem (a leitura não prova que a outra está vazia)");
   assert.equal(localStorage.getItem("vox-accounts-vault-v1"), antes, "a leitura não regravou o cofre");
   assert.ok(Object.keys(JSON.parse(antes || "{}")).includes(a), "a outra conta continua guardada");
   await localAccount.switchActiveAccount(a);
-  assert.deepEqual(rotas(), [a], "trocando de ativa, é a outra que aparece");
+  assert.deepEqual(rotas().sort(), [a, b].sort(), "trocando de ativa, continuam as duas");
 });
