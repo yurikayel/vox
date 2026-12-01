@@ -15,9 +15,13 @@ async function contaComLogin() {
   localStorage.clear();
   const a = (await localAccount.ensureLocalAccount()).routeId;
   localAccount.setProfileEnrichment(LOGIN);
+  localAccount.setPixKey(PIX);
   await localAccount.syncActiveAccountToVault();
   return a;
 }
+
+const cofre = () => JSON.parse(localStorage.getItem("vox-accounts-vault-v1") || "{}");
+const PIX = { normalized: "11999990000", type: "phone", masked: "(11) *****-0000" };
 
 const rotas = () => localAccount.listVaultAccountsSync().map((c) => c.routeId);
 
@@ -27,6 +31,16 @@ test("criar outra conta: a nova não herda o login e a anterior continua na list
   assert.equal(localAccount.getProfileEnrichment(), null);
   assert.ok(rotas().includes(a), "a conta com login continua na lista");
   assert.ok(rotas().includes(b));
+  assert.ok(!cofre()[b].enrichment, "a entrada da nova no cofre não tem o login da anterior");
+  assert.ok(!cofre()[b].avatarUrl, "nem a foto");
+  assert.equal(cofre()[a].enrichment.oauthSub, LOGIN.oauthSub, "a anterior mantém o seu");
+});
+
+test("criar outra conta: o Pix da anterior não vai para a nova no cofre", async () => {
+  const a = await contaComLogin();
+  const b = (await localAccount.createAdditionalAccount({ displayName: "Sem Pix" })).routeId;
+  assert.ok(!cofre()[b].pixKey, "a nova não tem Pix no cofre");
+  assert.equal(cofre()[a].pixKey.normalized, PIX.normalized, "a anterior mantém o seu");
 });
 
 test("restaurar outra conta (pacote sem login): ela não herda o login e a anterior continua na lista", async () => {
@@ -39,6 +53,9 @@ test("restaurar outra conta (pacote sem login): ela não herda o login e a anter
   assert.equal(localAccount.getProfileEnrichment(), null);
   assert.ok(rotas().includes(a), "a conta com login continua na lista");
   assert.ok(rotas().includes(outra.routeId));
+  assert.ok(!cofre()[outra.routeId].enrichment, "a restaurada não tem o login da anterior no cofre");
+  assert.ok(!cofre()[outra.routeId].avatarUrl, "nem a foto");
+  assert.ok(!cofre()[outra.routeId].pixKey, "nem o Pix");
 });
 
 test("ler a lista não grava no cofre nem apaga conta, mesmo com duas contas no mesmo login", async () => {
@@ -53,4 +70,13 @@ test("ler a lista não grava no cofre nem apaga conta, mesmo com duas contas no 
   assert.ok(Object.keys(JSON.parse(antes || "{}")).includes(a), "a outra conta continua guardada");
   await localAccount.switchActiveAccount(a);
   assert.deepEqual(rotas().sort(), [a, b].sort(), "trocando de ativa, continuam as duas");
+});
+
+test("trocar para a conta com login: o login e o Pix dela voltam ao aparelho", async () => {
+  const a = await contaComLogin();
+  await localAccount.createAdditionalAccount({ displayName: "Outra" });
+  assert.equal(localAccount.getProfileEnrichment(), null);
+  assert.equal(await localAccount.switchActiveAccount(a), true);
+  assert.equal(localAccount.getProfileEnrichment()?.oauthSub, LOGIN.oauthSub);
+  assert.equal(localAccount.getPixKey()?.normalized, PIX.normalized);
 });

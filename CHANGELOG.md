@@ -6,7 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
-- Corrigido: criar ou restaurar uma conta no aparelho não herda mais o login social da anterior, e a lista de contas deixou de apagar contas ao ser lida (duplicatas pelo mesmo login só ficam escondidas; nada é apagado).
+- Corrigido: criar ou restaurar uma conta no aparelho não herda mais o login social da anterior, e a lista de contas deixou de apagar contas ao ser lida (duas contas com o mesmo login aparecem as duas; nada é apagado).
 
 ## [2026-12-01] — SW `v7.176-boot-offline` (corte `develop → main`)
 

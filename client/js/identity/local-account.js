@@ -700,10 +700,11 @@ function writeOrRemove(key, value) {
  * @returns {Promise<void>}
  */
 async function restoreTargetAccountSettings(target) {
-  await cryptoDm.setDmKeypair(target.dmKeypair || (await cryptoDm.generateDmKeypair()));
-  // Perfil e Pix antes do nome: gravar o nome sincroniza o cofre com o que está no aparelho, que ainda seria o da conta anterior.
+  // Perfil e Pix antes de qualquer espera e do nome: a conta ativa já é a de destino, e uma sincronização com o cofre no meio
+  // (ou ao gravar o nome) copiaria para ela o login e o Pix que ainda estão no aparelho, os da conta anterior.
   writeOrRemove(ENRICHMENT_STORAGE, target.enrichment);
   writeOrRemove(PIX_STORAGE, target.pixKey);
+  await cryptoDm.setDmKeypair(target.dmKeypair || (await cryptoDm.generateDmKeypair()));
   setDisplayName(target.displayName || target.enrichment?.displayName || "");
   setMeshDiscoverable(target.meshDiscoverable !== false);
 }
