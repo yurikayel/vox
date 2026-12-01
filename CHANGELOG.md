@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Ficha, aba Itens: no computador o seletor de armadura do novo item ganha piso de 9 rem e deixa de encolher para ~109 px quando a fonte é mais larga; a linha quebra antes de espremê-lo (corrige a falha do teste de largura do nightly).
 - Vox Memoria (nó central do Windows): o painel, a bandeja e o autoteste passam a se chamar Vox Memoria; o executável vira `VoxMemoriaCentral.exe` (antes `ZeroCentralMemory.exe`) e a cópia de desenvolvimento `VoxPopuli-VoxMemoria.exe`. O início automático ganha o valor `VoxPopuliVoxMemoriaCentral`; o antigo é trocado por ele só se já existia (quem desligou continua desligado). Pasta de dados, trava de instância, id de beacon e os campos `mode`/`service` não mudam.
 - Corrigido: restaurar um backup da caixa de e-mail não traz mais a marca de conversa readotada pela carteira, e só devolve lápides assinadas por esta conta com assinatura válida (arquivo adulterado não apaga post).
 
