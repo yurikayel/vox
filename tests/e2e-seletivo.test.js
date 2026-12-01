@@ -17,18 +17,18 @@ const FAIRPLAY = "client/js/dungeon/vtt-fairplay-selo.js";
 const REDE = "client/js/dungeon/vtt-rtc-transport.js";
 
 test("e2e-seletivo: módulo do Fairplay, da Mesa em rede ou E2E deles dispara", () => {
-  for (const file of [FAIRPLAY, REDE, "client/js/dungeon/vtt-sync-fairplay-guard.js", "client/js/dungeon/dice-engine.js", "relay/signaling.py", "e2e/test_fairplay_e2e.py", "e2e/test_mesa_rede_e2e.py"]) {
+  for (const file of [FAIRPLAY, REDE, "client/js/dungeon/vtt-sync-fairplay-guard.js", "client/js/dungeon/dice-engine.js", "relay/signaling.py", "e2e/test_fairplay_e2e.py", "e2e/test_mesa_rede_e2e.py", "client/sw.js", "client/index.html", "client/js/app.js", "e2e/test_offline_boot_e2e.py"]) {
     assert.deepEqual(touched([file]), [file], file);
   }
 });
 
 test("e2e-seletivo: o que não é deles não dispara", () => {
-  const other = ["client/js/dungeon/screen-sheet-tabs.js", "docs/HARDENING.md", "tests/e2e-seletivo.test.js", "e2e/test_diorama_e2e.py", "client/js/dungeon/vtt-fairplay-x.css"];
+  const other = ["client/js/dungeon/screen-sheet-tabs.js", "docs/HARDENING.md", "tests/e2e-seletivo.test.js", "e2e/test_diorama_e2e.py", "client/js/dungeon/vtt-fairplay-x.css", "client/css/sv-tokens.css", "client/js/app/route.js"];
   assert.deepEqual(touched(other), []);
 });
 
 test("e2e-seletivo: só o caminho exato conta (sem sufixo, sem prefixo, sem subpasta)", () => {
-  assert.deepEqual(touched(["x/relay/signaling.py", "relay/signaling.py.bak", "client/js/dungeon/vtt-fairplay-selo.js.bak", "docs/client/js/dungeon/vtt-fairplay-selo.js", "client/js/dungeon/sub/vtt-fairplay-selo.js", "client/js/dungeon/vtt-fairplay-sub/x.js"]), []);
+  assert.deepEqual(touched(["x/relay/signaling.py", "relay/signaling.py.bak", "client/sw.js.map", "docs/client/sw.js", "client/js/app.js.bak", "client/sub/index.html", "client/js/dungeon/vtt-fairplay-selo.js.bak", "docs/client/js/dungeon/vtt-fairplay-selo.js", "client/js/dungeon/sub/vtt-fairplay-selo.js", "client/js/dungeon/vtt-fairplay-sub/x.js"]), []);
 });
 
 test("e2e-seletivo: devolve só os que casam, na ordem recebida", () => {
@@ -36,7 +36,7 @@ test("e2e-seletivo: devolve só os que casam, na ordem recebida", () => {
 });
 
 test("e2e-seletivo: os caminhos de exemplo existem no repositório (lista não ficou velha)", () => {
-  for (const file of [FAIRPLAY, REDE, "client/js/dungeon/vtt-sync-fairplay-guard.js", "client/js/dungeon/dice-engine.js", "client/js/dungeon/dungeon-state.js", "client/js/rpg-crypto-table.js", "client/js/dungeon/vtt-rede-escolha.js", "client/js/dungeon/vtt-sync.js", "client/js/dungeon/vtt-host-wire.js", "client/js/dungeon/dungeon-sync-bridge.js", "client/js/dungeon/dungeon-vtt-join.js", "client/js/dungeon/vtt-signaling-client.js", "client/js/dungeon/vtt-rtc-auth.js", "client/js/dungeon/vtt-sync-codec.js", "relay/signaling.py", "e2e/test_fairplay_e2e.py", "e2e/test_mesa_rede_e2e.py", "e2e/test_mesa_sync_e2e.py", "e2e/test_mesa_ttrpg_e2e.py", "e2e/test_vox_e2e.py"]) {
+  for (const file of [FAIRPLAY, REDE, "client/js/dungeon/vtt-sync-fairplay-guard.js", "client/js/dungeon/dice-engine.js", "client/js/dungeon/dungeon-state.js", "client/js/rpg-crypto-table.js", "client/js/dungeon/vtt-rede-escolha.js", "client/js/dungeon/vtt-sync.js", "client/js/dungeon/vtt-host-wire.js", "client/js/dungeon/dungeon-sync-bridge.js", "client/js/dungeon/dungeon-vtt-join.js", "client/js/dungeon/vtt-signaling-client.js", "client/js/dungeon/vtt-rtc-auth.js", "client/js/dungeon/vtt-sync-codec.js", "relay/signaling.py", "e2e/test_fairplay_e2e.py", "e2e/test_mesa_rede_e2e.py", "e2e/test_mesa_sync_e2e.py", "e2e/test_mesa_ttrpg_e2e.py", "e2e/test_vox_e2e.py", "client/sw.js", "client/index.html", "client/js/app.js", "e2e/test_offline_boot_e2e.py"]) {
     assert.equal(fs.existsSync(path.join(ROOT, file)), true, file);
     assert.deepEqual(touched([file]), [file], `${file} existe mas o padrão não o pega`);
   }
