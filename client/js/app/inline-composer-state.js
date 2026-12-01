@@ -2,6 +2,10 @@
  * @file Estado e controles de visualização/DOM do compositor inline.
  */
 import * as cacheNode from "../cache-node.js";
+import { escapeHtml } from "../shared/html.js";
+
+/** Formato aceito para o id de uma comunidade vinda de fora (mesmo de `COMMUNITY_ID_PATTERN` do espelho). @type {RegExp} */
+const COMMUNITY_SLUG_RE = /^[a-zA-Z0-9._-]{1,128}$/;
 
 /**
  * Rascunho de anexos de UMA montagem do compositor inline: foto (data URL), mídia ativa (tipo, dataUrl e tamanho), proporção
@@ -295,11 +299,11 @@ export async function populateCommunityDatalist() {
   try {
     const locals = await cacheNode.getLocalCommunities();
     for (const c of locals || []) {
-      if (c?.id) set.add(c.id);
+      if (typeof c?.id === "string" && COMMUNITY_SLUG_RE.test(c.id)) set.add(c.id);
     }
   } catch {}
   datalist.innerHTML = Array.from(set)
-    .map((slug) => `<option value="${slug}"></option>`)
+    .map((slug) => `<option value="${escapeHtml(slug)}"></option>`)
     .join("");
 }
 
