@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Ficha, aba Itens: no computador o seletor de armadura do novo item ganha piso de 9 rem e deixa de encolher para ~109 px quando a fonte é mais larga; a linha quebra antes de espremê-lo (corrige a falha do teste de largura do nightly).
 - Vox Memoria (bandeja do Windows): os limites de cache e memória passam a vir de `VOX_MEMORIA_CACHE_MB` e `VOX_MEMORIA_MEMORY_MB`, com os nomes antigos como reserva; o início automático ganha o valor `VoxPopuliVoxMemoriaBandeja` e o antigo é trocado por ele só se já existia (quem desligou continua desligado). A pasta de dados e a trava de instância não mudam.
 - Corrigido: restaurar um backup da caixa de e-mail não traz mais a marca de conversa readotada pela carteira, e só devolve lápides assinadas por esta conta com assinatura válida (arquivo adulterado não apaga post).
 
