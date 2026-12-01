@@ -52,7 +52,7 @@ export async function hydrateBlobs(blobs) {
  * @returns {Promise<boolean>} `true` se foi aplicada.
  */
 async function hydrateSingleTombstone(tomb) {
-  if (!(await isTrustedItem(tomb)) || (await cacheNode.getTombstone(tomb.id))) return false;
+  if (!(await isTrustedItem(tomb)) || (await cacheNode.getTombstone(tomb.id, tomb.author))) return false;
   const post = await cacheNode.getLocalPost(tomb.id);
   if (post?.author && post.author !== tomb.author) return false;
   await cacheNode.saveTombstone(tomb);

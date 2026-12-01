@@ -20,6 +20,9 @@ export {
   getDmMessages,
   getDmConversations,
   deleteDmThread,
+  countHiddenDms,
+  readoptWalletDms,
+  releaseWalletDms,
 } from "./cache-node-dm.js";
 
 export {
