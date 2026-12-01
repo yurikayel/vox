@@ -29,13 +29,17 @@ CONTROL_HOST = "127.0.0.1"
 CONTROL_PORT = 3922
 
 
-def positive_env(name: str, fallback: int, minimum: int) -> int:
-    value = os.environ.get(name, "").strip()
-    return int(value) if value.isdigit() and int(value) >= minimum else fallback
+def positive_env(name: str, fallback: int, minimum: int, legacy_name: str = "") -> int:
+    """Lê um inteiro do ambiente: `name`; se ausente ou inválido, `legacy_name` (nome antigo); só então o padrão."""
+    for key in (name, legacy_name):
+        value = os.environ.get(key, "").strip() if key else ""
+        if value.isdigit() and int(value) >= minimum:
+            return int(value)
+    return fallback
 
 
-MAX_CACHE_MB = positive_env("VOX_NODE_ZERO_CACHE_MB", 2048, 64)
-MAX_MEMORY_MB = positive_env("VOX_NODE_ZERO_MEMORY_MB", 4096, 512)
+MAX_CACHE_MB = positive_env("VOX_MEMORIA_CACHE_MB", 2048, 64, "VOX_NODE_ZERO_CACHE_MB")
+MAX_MEMORY_MB = positive_env("VOX_MEMORIA_MEMORY_MB", 4096, 512, "VOX_NODE_ZERO_MEMORY_MB")
 DEFAULT_CONFIG = {
     "cpuIdleSharePercent": 70,
     "cpuActiveSharePercent": 20,
@@ -47,12 +51,16 @@ IDLE_SECONDS = 300
 SYSTEM_RESERVE_BYTES = 4 * 1024**3
 
 
+# LEGADO, não renomear: o nome da pasta de dados é o de quem já instalou (estado, chaves, token, log).
+LEGACY_DATA_DIR_NAME = "NodeZero"
+
+
 def app_data_dir() -> Path:
     local_app_data = os.environ.get("LOCALAPPDATA")
     if local_app_data:
-        return Path(local_app_data) / "VoxPopuli" / "NodeZero"
+        return Path(local_app_data) / "VoxPopuli" / LEGACY_DATA_DIR_NAME
     profile = os.environ.get("USERPROFILE") or str(Path.home())
-    return Path(profile) / "AppData" / "Local" / "VoxPopuli" / "NodeZero"
+    return Path(profile) / "AppData" / "Local" / "VoxPopuli" / LEGACY_DATA_DIR_NAME
 
 
 def write_json(path: Path, payload: dict) -> None:
@@ -223,7 +231,7 @@ class NodeControlHandler(BaseHTTPRequestHandler):
         self._reply(200, {"status": "accepted", "action": self.path})
 
 
-class NodeZero:
+class VoxMemoriaBandeja:
     def __init__(self, data_dir: Path) -> None:
         self.data_dir = data_dir
         self.cache_dir = data_dir / "cache"
@@ -635,7 +643,7 @@ def main() -> int:
         if os.name != "nt":
             print("O Nó Zero para Windows só pode ser iniciado no Windows.", file=sys.stderr)
             return 2
-        return start_background(data_dir) if args.background else NodeZero(data_dir).run()
+        return start_background(data_dir) if args.background else VoxMemoriaBandeja(data_dir).run()
     if args.command == "status":
         return print_status(data_dir)
     if args.command == "health":
