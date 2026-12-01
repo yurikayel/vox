@@ -31,14 +31,14 @@ export function prepareListingsForTab(listings, routeId) {
 /**
  * Remove ofertas que possuem tombstone salvo localmente no aparelho (lápide de outro autor não esconde a oferta).
  * @param {object[]} listings Ofertas a filtrar.
- * @param {(id: string) => Promise<object|null>} getTombstoneFn Consulta de tombstone por ID.
+ * @param {(id: string, author?: string) => Promise<object|null>} getTombstoneFn Consulta de tombstone por ID e autor.
  * @returns {Promise<object[]>} Ofertas sem tombstone armazenado.
  */
 export async function filterListingsByStoredTombstones(listings, getTombstoneFn) {
   if (typeof getTombstoneFn !== "function") return listings;
   const out = [];
   for (const item of listings) {
-    const tomb = await getTombstoneFn(item.id);
+    const tomb = await getTombstoneFn(item.id, item.author);
     if (tomb && tombstoneAppliesTo(tomb, item)) continue;
     out.push(item);
   }

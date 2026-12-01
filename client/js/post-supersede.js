@@ -25,7 +25,7 @@ function tombstoneWins(tombstone, item, incomingTime) {
  */
 export async function isSupersededLocally(item, store = cacheNode) {
   const incomingTime = item.editedAt || item.ts || 0;
-  const tombstone = await store.getTombstone(item.id);
+  const tombstone = await store.getTombstone(item.id, item.author);
   if (tombstoneWins(tombstone, item, incomingTime)) return true;
 
   const existing = await store.getLocalPost(item.id);

@@ -8,7 +8,11 @@ import assert from "node:assert/strict";
 import * as peers from "../client/js/peers.js";
 import * as cacheNode from "../client/js/cache-node.js";
 import * as profileDirectory from "../client/js/profile-directory.js";
+import * as hydrate from "../client/js/central-memory-hydrate.js";
+import * as listingUi from "../client/js/listing-ui.js";
 import { setBroadcastChannel } from "../client/js/peers-transport.js";
+import * as localAccount from "../client/js/identity/index.js";
+import { openDB, LOCAL_POSTS_STORE } from "../client/js/cache-node-db.js";
 import { person } from "./signer.js";
 
 function liga() {
@@ -105,8 +109,6 @@ test("lápide - saveLocalPost grava o post de Alice mesmo com lápide guardada d
   assert.ok(await cacheNode.getLocalPost(post.id));
 });
 
-const listingUi = await import("../client/js/listing-ui.js");
-const hydrate = await import("../client/js/central-memory-hydrate.js");
 
 /** Entrega um GOSSIP_UPDATE e devolve o que os ouvintes de post viram. */
 const entregaUpdate = async (item) => {
@@ -144,31 +146,48 @@ test("lápide - lápide legada sem autor continua bloqueando o post de mesmo id 
   assert.equal(profileDirectory.getProfileCard(alice.routeId)?.name, "Alice da Silva");
 });
 
-test("lápide - a lápide de Alice guardada não é trocada pela de Mallory, e o post de Alice não ressuscita", async () => {
+const lapideDe = (autor, id, t, extra = {}) => autor.sign({ id, type: "tombstone", kind: "post-tombstone", ts: 1000, editedAt: t, ...extra });
+const entregaLapide = (tombstone) => peers.handleVoxMessage({ type: "GOSSIP_DELETE", tombstone }, () => {}, "rtc");
+
+test("lápide - Alice apaga, Mallory manda a dela: a de Alice fica e o post não volta", async () => {
   liga();
   const alice = await person();
   const mallory = await person();
   const t = Date.now();
   const post = await postAssinado(alice, { ts: t - 5000 });
-  await peers.handleVoxMessage({ type: "GOSSIP_DELETE", tombstone: await alice.sign({ id: post.id, type: "tombstone", ts: t - 5000, editedAt: t }) }, () => {}, "rtc");
-  for (const quando of [t - 1000, t + 60000]) {
-    await peers.handleVoxMessage({ type: "GOSSIP_DELETE", tombstone: await mallory.sign({ id: post.id, type: "tombstone", ts: quando, editedAt: quando }) }, () => {}, "rtc");
-  }
-  assert.equal((await cacheNode.getTombstone(post.id)).author, alice.routeId, "a lápide de Alice continua");
+  await entregaLapide(await lapideDe(alice, post.id, t));
+  for (const quando of [t - 1000, t + 60000]) await entregaLapide(await lapideDe(mallory, post.id, quando));
+  assert.equal((await cacheNode.getTombstone(post.id, alice.routeId)).author, alice.routeId);
   assert.equal((await entrega({ type: "GOSSIP", item: post })).vistos.length, 0, "o post não volta");
   assert.equal(await cacheNode.getLocalPost(post.id), null);
 });
 
-test("lápide - a lápide de Mallory guardada primeiro não é trocada pela de Alice (primeira vence), mas não esconde o post de Alice", async () => {
+test("lápide - Mallory manda a dela primeiro, a de Alice chega depois e é guardada: o post não volta", async () => {
   liga();
   const alice = await person();
   const mallory = await person();
   const t = Date.now();
   const post = await postAssinado(alice, { ts: t - 5000 });
-  await cacheNode.saveTombstone(await mallory.sign({ id: post.id, type: "tombstone", ts: t, editedAt: t }));
-  await peers.handleVoxMessage({ type: "GOSSIP_DELETE", tombstone: await alice.sign({ id: post.id, type: "tombstone", ts: t - 5000, editedAt: t + 5 }) }, () => {}, "rtc");
-  assert.equal((await cacheNode.getTombstone(post.id)).author, mallory.routeId);
+  await entregaLapide(await lapideDe(mallory, post.id, t));
+  const { repassado, fim } = observaRepasse();
+  try {
+    await entregaLapide(await lapideDe(alice, post.id, t - 100));
+  } finally {
+    fim();
+  }
+  assert.equal(repassado.length, 1, "a lápide verdadeira é aceita e repassada");
+  assert.equal((await cacheNode.getTombstone(post.id, mallory.routeId)).author, mallory.routeId, "a de Mallory segue guardada, sem efeito");
+  assert.equal((await entrega({ type: "GOSSIP", item: post })).vistos.length, 0, "o post não volta");
+});
+
+test("lápide - só a lápide de Mallory guardada: o post de Alice entra", async () => {
+  liga();
+  const alice = await person();
+  const mallory = await person();
+  const post = await postAssinado(alice, { ts: Date.now() - 5000 });
+  await entregaLapide(await lapideDe(mallory, post.id, Date.now()));
   assert.equal((await entrega({ type: "GOSSIP", item: post })).vistos.length, 1);
+  assert.ok(await cacheNode.getLocalPost(post.id));
 });
 
 test("lápide - a lista de ofertas não some com a lápide de Mallory, e some com a de Alice", async () => {
@@ -176,21 +195,70 @@ test("lápide - a lista de ofertas não some com a lápide de Mallory, e some co
   const alice = await person();
   const mallory = await person();
   const oferta = { id: novoId(), author: alice.routeId, type: "listing" };
-  await cacheNode.saveTombstone(await mallory.sign({ id: oferta.id, type: "tombstone", ts: Date.now(), editedAt: Date.now() }));
+  await cacheNode.saveTombstone(await lapideDe(mallory, oferta.id, Date.now()));
   assert.equal((await listingUi.filterListingsByStoredTombstones([oferta], cacheNode.getTombstone)).length, 1);
-  await cacheNode.saveTombstone(await alice.sign({ id: oferta.id, type: "tombstone", ts: Date.now(), editedAt: Date.now() }));
+  await cacheNode.saveTombstone(await lapideDe(alice, oferta.id, Date.now()));
   assert.equal((await listingUi.filterListingsByStoredTombstones([oferta], cacheNode.getTombstone)).length, 0);
 });
 
-test("lápide - memória central: a lápide de Alice guardada não é trocada pela de Mallory e o post de Alice não volta", async () => {
+test("lápide - memória central, nas duas ordens: a de Alice vale mesmo com a de Mallory guardada, e só a de Mallory não esconde o post", async () => {
   liga();
   const alice = await person();
   const mallory = await person();
   const post = await postAssinado(alice, { ts: 1000 });
-  const doDona = await alice.sign({ id: post.id, type: "tombstone", kind: "post-tombstone", ts: 1000, editedAt: 5000 });
-  assert.equal(await hydrate.hydrateTombstones([doDona]), 1);
-  const rival = await mallory.sign({ id: post.id, type: "tombstone", kind: "post-tombstone", ts: 1000, editedAt: 9000 });
-  assert.equal(await hydrate.hydrateTombstones([rival]), 0);
-  assert.equal((await cacheNode.getTombstone(post.id)).author, alice.routeId);
-  assert.equal(await cacheNode.saveLocalPost(post), false, "o post de Alice segue apagado");
+  assert.equal(await hydrate.hydrateTombstones([await lapideDe(alice, post.id, 5000), await lapideDe(mallory, post.id, 9000)]), 2);
+  assert.equal(await cacheNode.saveLocalPost(post), false, "Alice, depois Mallory: o post segue apagado");
+  const outro = await postAssinado(alice, { ts: 1000 });
+  assert.equal(await hydrate.hydrateTombstones([await lapideDe(mallory, outro.id, 9000)]), 1);
+  assert.equal(await hydrate.hydrateTombstones([await lapideDe(alice, outro.id, 5000)]), 1, "a verdadeira entra depois da falsa");
+  assert.equal(await cacheNode.saveLocalPost(outro), false, "Mallory, depois Alice: o post segue apagado");
+  const livre = await postAssinado(alice, { ts: 1000 });
+  await hydrate.hydrateTombstones([await lapideDe(mallory, livre.id, 9000)]);
+  assert.equal(await cacheNode.saveLocalPost(livre), true, "só a de Mallory: o post entra");
+});
+
+test("lápide - registro antigo de um autor só continua sendo lido", async () => {
+  liga();
+  const alice = await person();
+  const id = novoId();
+  const velha = await alice.sign({ id, type: "tombstone", kind: "post-tombstone", ts: 1000, editedAt: 5000 });
+  const db = await openDB();
+  await new Promise((ok) => {
+    const tx = db.transaction(LOCAL_POSTS_STORE, "readwrite");
+    tx.objectStore(LOCAL_POSTS_STORE).put({ ...velha, _wire: 1 });
+    tx.oncomplete = ok;
+  });
+  assert.equal((await cacheNode.getTombstone(id, alice.routeId)).editedAt, 5000);
+  assert.equal((await cacheNode.getAllTombstones()).filter((x) => x.id === id).length, 1);
+});
+
+test("lápide - getAllTombstones devolve as duas lápides na forma assinada e cada uma verifica", async () => {
+  liga();
+  const alice = await person();
+  const mallory = await person();
+  const id = novoId();
+  await cacheNode.saveTombstone(await lapideDe(mallory, id, 7000));
+  await cacheNode.saveTombstone(await lapideDe(alice, id, 5000));
+  const todas = (await cacheNode.getAllTombstones()).filter((x) => x.id === id);
+  assert.deepEqual(todas.map((x) => x.author).sort(), [alice.routeId, mallory.routeId].sort());
+  for (const x of todas) {
+    assert.equal("outros" in x || "_wire" in x, false, "sem campos locais");
+    assert.equal(await localAccount.verifyPayload(x), true);
+  }
+});
+
+test("lápide - teto por id: a 17ª lápide de autor desconhecido é recusada e as guardadas ficam", async () => {
+  liga();
+  const id = novoId();
+  const donos = [];
+  for (let i = 0; i < 16; i += 1) {
+    const p = await person();
+    donos.push(p);
+    assert.equal(await cacheNode.saveTombstone(await lapideDe(p, id, 5000 + i)), true, `lápide ${i}`);
+  }
+  const extra = await person();
+  assert.equal(await cacheNode.saveTombstone(await lapideDe(extra, id, 9000)), false);
+  assert.equal(await cacheNode.getTombstone(id, extra.routeId), null);
+  assert.equal((await cacheNode.getAllTombstones()).filter((x) => x.id === id).length, 16);
+  assert.equal(await cacheNode.saveTombstone(await lapideDe(donos[3], id, 9999)), true, "quem já tem lápide ainda pode atualizá-la");
 });

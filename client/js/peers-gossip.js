@@ -141,7 +141,7 @@ export async function handleGossipMessage(item, source = "rtc", sentBlob = null)
  * @returns {Promise<boolean>} `true` se superada.
  */
 async function isGossipUpdateSuperseded(item) {
-  const tombstone = await cacheNode.getTombstone(item.id);
+  const tombstone = await cacheNode.getTombstone(item.id, item.author);
   if (tombstone && tombstoneAppliesTo(tombstone, item) && (tombstone.editedAt || 0) >= item.editedAt) return true;
 
   const existing = await cacheNode.getLocalPost(item.id);
@@ -192,9 +192,8 @@ export async function handleGossipUpdateMessage(item, source = "rtc") {
  */
 async function isTombstoneSuperseded(tombstone) {
   const deleteTime = tombstone.editedAt || tombstone.ts || 0;
-  const existingTombstone = await cacheNode.getTombstone(tombstone.id);
+  const existingTombstone = await cacheNode.getTombstone(tombstone.id, tombstone.author);
   if (existingTombstone) {
-    if (!tombstoneAppliesTo(existingTombstone, tombstone)) return true; // lápide guardada de outro autor não é trocada (primeira vence)
     const existingDeleteTime = existingTombstone.editedAt || existingTombstone.ts || 0;
     if (existingDeleteTime >= deleteTime) return true;
   }

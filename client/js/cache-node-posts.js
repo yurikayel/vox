@@ -27,7 +27,7 @@ export async function saveLocalPost(post) {
   const { sanitizeCommunityGossipImages, communityGossipHasRejectedImages } = await import("./shared/community-avatar-image.js");
   if (communityGossipHasRejectedImages(post)) return false;
   post = sanitizeCommunityGossipImages(post);
-  const tombstone = await getTombstone(post.id);
+  const tombstone = await getTombstone(post.id, post.author);
   const postTime = post.editedAt || post.ts || 0;
   if (tombstone && tombstoneAppliesTo(tombstone, post) && (tombstone.editedAt || 0) >= postTime) return false;
 
