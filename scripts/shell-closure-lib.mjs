@@ -13,12 +13,18 @@ import { isReleaseBranch } from "./check-sw-release.mjs";
 import { staticModules } from "./shell-graph.mjs";
 
 /**
- * Telas carregadas por `import()` que têm de abrir offline já na 1ª vez, com o fechamento estático de cada uma. Vazio por
- * decisão do mantenedor: a regra PM-01 (`tests/depurple-paper.test.js`) manda as telas de ajuda e Voxpédia ficarem FORA do
- * precache, e quais telas por `import()` entram é decisão de produto (candidatas da análise Q1: backup, guardiões e voltar,
- * as de recuperação; depois status e frase). O mecanismo funciona: basta listar a tela aqui.
+ * Telas carregadas por `import()` que abrem offline já na 1ª vez, cada uma com o fechamento estático dela: backup
+ * (assistente guiado), guardiões, voltar (devolução pelos guardiões), frase (destino de "Criar minha saída") e status
+ * (diagnóstico de quando a rede cai). Seguem sob demanda (`import()`, fora do boot); só ficam guardadas no precache. Voxpédia e ajuda/teste ficam FORA (regra PM-01, `tests/depurple-paper.test.js`) e mostram o
+ * aviso com "Tentar de novo" sem rede. Os caminhos são dos módulos `*-view` que as fachadas importam.
  */
-export const OFFLINE_LAZY_ROOTS = Object.freeze([]);
+export const OFFLINE_LAZY_ROOTS = Object.freeze([
+  "./js/app/screens-guided-view.js",
+  "./js/app/screens-guardians-view.js",
+  "./js/app/screens-guardian-return-view.js",
+  "./js/app/screens-phrase-view.js",
+  "./js/app/screens-status-view.js",
+]);
 
 /**
  * Caminho `./…` de um arquivo dentro de `client/`.
