@@ -262,3 +262,44 @@ test("lápide - teto por id: a 17ª lápide de autor desconhecido é recusada e 
   assert.equal((await cacheNode.getAllTombstones()).filter((x) => x.id === id).length, 16);
   assert.equal(await cacheNode.saveTombstone(await lapideDe(donos[3], id, 9999)), true, "quem já tem lápide ainda pode atualizá-la");
 });
+
+test("lápide - com a lápide de Mallory guardada primeiro, a edição antiga de Alice é recusada depois que ela apaga", async () => {
+  liga();
+  const alice = await person();
+  const mallory = await person();
+  const t = Date.now();
+  const id = novoId();
+  await entregaLapide(await lapideDe(mallory, id, t));
+  await entregaLapide(await lapideDe(alice, id, t - 100));
+  const edicao = await alice.sign({ id, type: "post", body: "editado", ts: t - 5000, editedAt: t - 200 });
+  assert.equal((await entregaUpdate(edicao)).length, 0, "a lápide de Alice vence a edição mais velha");
+});
+
+test("lápide - lápide de Mallory com `outros` forjado é recusada e o post de Alice entra", async () => {
+  liga();
+  const alice = await person();
+  const mallory = await person();
+  const post = await postAssinado(alice, { ts: Date.now() - 5000 });
+  const forjada = { id: post.id, author: alice.routeId, type: "tombstone", ts: 1, editedAt: Date.now() + 1e9 };
+  const lapide = await lapideDe(mallory, post.id, Date.now(), { outros: { [alice.routeId]: forjada } });
+  assert.equal(await cacheNode.saveTombstone(lapide), false, "o campo reservado não entra");
+  await entregaLapide(lapide);
+  assert.equal(await cacheNode.getTombstone(post.id, alice.routeId), null);
+  assert.equal((await entrega({ type: "GOSSIP", item: post })).vistos.length, 1, "o post de Alice entra");
+});
+
+test("lápide - entrada de `outros` com id ou autor que não bate com a chave é ignorada na leitura; tipo estranho é recusado", async () => {
+  liga();
+  const alice = await person();
+  const id = novoId();
+  const db = await openDB();
+  const falsa = { id, author: alice.routeId, editedAt: Date.now() + 1e9 };
+  await new Promise((ok) => {
+    const tx = db.transaction(LOCAL_POSTS_STORE, "readwrite");
+    tx.objectStore(LOCAL_POSTS_STORE).put({ id, type: "tombstone", author: "vx_outro", editedAt: 1, _wire: 1, outros: { [alice.routeId]: { ...falsa, id: "outro" }, vx_x: falsa } });
+    tx.oncomplete = ok;
+  });
+  assert.equal(await cacheNode.getTombstone(id, alice.routeId), null);
+  assert.equal((await cacheNode.getAllTombstones()).filter((x) => x.id === id).length, 1);
+  assert.equal(await cacheNode.saveTombstone({ id: novoId(), author: alice.routeId, type: "post" }), false);
+});

@@ -13,6 +13,12 @@ export const MAX_TOMBSTONES_PER_ID = 16;
 
 const isTombstoneRecord = (rec) => Boolean(rec) && (rec.type === "tombstone" || rec.kind === "post-tombstone");
 
+/** Lápide que chega de fora: com `id`, sem o campo reservado `outros` e sem tipo que a faça passar por outra coisa. */
+function isStorableTombstone(t) {
+  if (!t?.id || "outros" in t) return false;
+  return (!t.type || t.type === "tombstone") && (!t.kind || t.kind === "post-tombstone");
+}
+
 /**
  * Lápides de um registro, na forma assinada: a principal e as de `outros`.
  * @param {object|null|undefined} record Registro da vaga.
@@ -21,7 +27,10 @@ const isTombstoneRecord = (rec) => Boolean(rec) && (rec.type === "tombstone" || 
 function tombstonesOf(record) {
   if (!isTombstoneRecord(record)) return [];
   const { outros, ...main } = toWireForm(record);
-  return [main, ...Object.values(outros || {})];
+  const others = Object.entries(outros && typeof outros === "object" ? outros : {})
+    .filter(([key, t]) => t && t.id === main.id && (t.author || "") === key)
+    .map(([, t]) => t);
+  return [main, ...others];
 }
 
 /** Monta o registro da vaga: a primeira lápide como principal, as demais em `outros` por autor. */
@@ -42,10 +51,10 @@ function mergeTombstone(list, tombstone) {
 /**
  * Guarda a lápide de um post removido (na vaga do post, junto das de outros autores) e repassa à memória central.
  * @param {object} tombstone Lápide assinada.
- * @returns {Promise<boolean>} Falso sem `id`, se o teto por id for atingido ou se a gravação falhar.
+ * @returns {Promise<boolean>} Falso sem `id`, com o campo reservado `outros` ou tipo estranho, se o teto por id for atingido ou se a gravação falhar.
  */
 export async function saveTombstone(tombstone) {
-  if (!tombstone?.id) return false;
+  if (!isStorableTombstone(tombstone)) return false;
   const wire = { type: "tombstone", kind: "post-tombstone", ...tombstone };
   try {
     const db = await openDB();
