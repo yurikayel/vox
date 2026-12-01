@@ -39,7 +39,13 @@ export async function copyInviteLinkToClipboard(state) {
   return false;
 }
 
-function buildFocusSelector(el) {
+/**
+ * Seletor estável do controle que tem o foco (`#id`, ou `[data-dungeon=…]` com os atributos que o identificam e a zona),
+ * para reencontrá-lo depois que a tela é redesenhada.
+ * @param {HTMLElement|object|null} el Controle com o foco.
+ * @returns {string} Seletor CSS, ou `""` se o elemento não tem como ser reencontrado.
+ */
+export function buildFocusSelector(el) {
   if (!el || typeof el !== "object") return "";
   if (el.id) return `#${el.id}`;
   const action = el.dataset?.dungeon;
@@ -182,7 +188,7 @@ export const NEIGHBOR_FOCUS_RULES = {
  * @param {string} sel Seletor gravado por `captureUiViewState`.
  * @returns {string} Seletor sem a zona (igual a `sel` se não havia zona).
  */
-function withoutFocusZone(sel) {
+export function withoutFocusZone(sel) {
   return sel.replace(/\[data-focus-zone="[^"]*"\]/, "");
 }
 
