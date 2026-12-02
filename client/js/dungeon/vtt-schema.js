@@ -258,6 +258,21 @@ export function createVttOp(opts = {}) {
   };
 }
 
+/**
+ * Normaliza o mapa de pedidos de teste do Mestre (`CHECK_REQUEST`): só objetos simples sob chave de texto; o resto é ignorado.
+ * Cada pedido é copiado como está, porque o redutor já o normalizou (a CD oculta continua sem `dc`).
+ * @param {unknown} map Candidato a `checkRequestsById`.
+ * @returns {Record<string, object>} Mapa novo, sem lixo.
+ */
+function normalizeCheckRequestMap(map) {
+  const out = {};
+  if (!map || typeof map !== "object" || Array.isArray(map)) return out;
+  for (const [key, val] of Object.entries(map)) {
+    if (val && typeof val === "object" && !Array.isArray(val)) out[key] = structuredClone(val);
+  }
+  return out;
+}
+
 function normalizeRecordMap(map, normalizer) {
   const out = {};
   for (const [key, val] of Object.entries(map || {})) {
@@ -307,6 +322,7 @@ function pickActiveKey(map, preferred) {
 function campaignMetaFields(opts) {
   return {
     calendar: createDefaultCalendar(opts.calendar),
+    checkRequestsById: normalizeCheckRequestMap(opts.checkRequestsById),
     dungeonPrefs: {
       dice3d: opts.dungeonPrefs?.dice3d !== false,
       preset: String(opts.dungeonPrefs?.preset || opts.system || "libre").slice(0, 24),
