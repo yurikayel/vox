@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Corrigido: os pedidos de teste do Mestre não somem mais ao salvar, recarregar, importar um `.voxrpg` ou restaurar um snapshot da campanha (o botão Rolar do jogador e a revelação da CD voltam a funcionar); um teste de guarda reprova campo novo do redutor sem normalizador.
 - Segurança: o código do pedido de abertura do cofre vindo de outro aparelho não pode mais fechar o atributo da faixa "Foi você?" nem abrir marcação; o formato é conferido ao guardar o aviso e o texto sai escapado. Novo teste de guarda falha se aparecer valor sem escape em atributo de `client/js/app` (a dívida atual está listada e só encolhe).
 - Ficha, aba Itens: no computador o seletor de armadura do novo item ganha piso de 9 rem e deixa de encolher para ~109 px quando a fonte é mais larga; a linha quebra antes de espremê-lo (corrige a falha do teste de largura do nightly).
 - Vox Memoria (bandeja do Windows): os limites de cache e memória passam a vir de `VOX_MEMORIA_CACHE_MB` e `VOX_MEMORIA_MEMORY_MB`, com os nomes antigos como reserva; o início automático ganha o valor `VoxPopuliVoxMemoriaBandeja` e o antigo é trocado por ele só se já existia (quem desligou continua desligado). A pasta de dados e a trava de instância não mudam.
