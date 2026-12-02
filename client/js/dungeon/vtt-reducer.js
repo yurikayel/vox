@@ -20,7 +20,7 @@ import {
   projectTacticsFloorForPlayer,
   TACTICS_OP_HANDLERS,
 } from "./vtt-tactics-reducer.js";
-import { CAMPAIGN_OP_HANDLERS, isPlayerAuthorizedForCampaignOp } from "./vtt-campaign-reducer.js";
+import { CAMPAIGN_OP_HANDLERS, isPlayerAuthorizedForCampaignOp, isPlayerAuthorizedForNoteUpsert } from "./vtt-campaign-reducer.js";
 import { projectSheetsForPlayer, withForeignSheetHp } from "./vtt-sheet-projection.js";
 import { FAIRPLAY_OP_HANDLERS } from "./vtt-fairplay-log.js";
 import { activeSheetAfterUpsert, isPlayerAuthorizedForSheetOp, isSheetOp, ownerForUpsert } from "./vtt-sheet-auth.js";
@@ -40,6 +40,37 @@ const GM_ONLY_OPS = new Set([
   "NOTE_PIN",
   "NOTE_VISIBILITY",
 ]);
+
+/**
+ * Ops que qualquer jogador pode assinar sem autorizador dedicado (comportamento histórico, agora explícito).
+ * Op nova do redutor precisa constar aqui, em `GM_ONLY_OPS` ou ter autorizador; senão é recusada.
+ */
+export const PLAYER_FREE_OPS = new Set([
+  "CHRONICLE_APPEND",
+  "ROLL_RECORDED",
+  "FAIRPLAY_KEY",
+  "FAIRPLAY_OPEN",
+  "FAIRPLAY_COMMIT",
+  "FAIRPLAY_SHARES",
+  "FAIRPLAY_REVEAL",
+  "FAIRPLAY_SHARE",
+  "FAIRPLAY_CLOSE",
+]);
+
+/** Ops com autorizador explícito de jogador além de tática e campanha. */
+export const PLAYER_GUARDED_OPS = new Set(["TOKEN_MOVE", "NOTE_UPSERT"]);
+
+/**
+ * Classifica um tipo de op quanto à autorização de jogador.
+ * @param {string} type Tipo da op.
+ * @returns {"gm_only"|"guarded"|"player_free"|null} Classe, ou `null` quando não classificada.
+ */
+export function classifyVttOpType(type) {
+  if (GM_ONLY_OPS.has(type)) return "gm_only";
+  if (type in TACTICS_OP_HANDLERS || type in CAMPAIGN_OP_HANDLERS || isSheetOp(type) || PLAYER_GUARDED_OPS.has(type)) return "guarded";
+  if (PLAYER_FREE_OPS.has(type)) return "player_free";
+  return null;
+}
 
 function isGmActor(state, actor) {
   const gmId = String(state?.gmRouteId || "");
@@ -67,7 +98,8 @@ export function isAuthorizedVttOp(state, op) {
   if (op.type in CAMPAIGN_OP_HANDLERS) return isPlayerAuthorizedForCampaignOp(state, op, false);
   if (op.type === "TOKEN_MOVE") return canPlayerMoveToken(state, op);
   if (isSheetOp(op.type)) return isPlayerAuthorizedForSheetOp(state, op);
-  return true;
+  if (op.type === "NOTE_UPSERT") return isPlayerAuthorizedForNoteUpsert(state, op);
+  return PLAYER_FREE_OPS.has(op.type);
 }
 
 function formatRollSummary(roll) {
@@ -166,7 +198,9 @@ function applySheetActionRemove(state, op) {
 }
 
 function applyNoteUpsert(state, op) {
-  const note = createNoteDoc({ ...op.payload?.note, updatedAt: op.ts });
+  const raw = op.payload?.note || {};
+  const ownerRouteId = raw.ownerRouteId || (raw.visibility === "player_private" ? op.actor : "");
+  const note = createNoteDoc({ ...raw, ownerRouteId, updatedAt: op.ts });
   return { ...state, notesById: { ...state.notesById, [note.id]: note } };
 }
 
@@ -250,6 +284,14 @@ function applyTokenRemove(state, op) {
     ...scene,
     tokens: scene.tokens.filter((t) => t.tokenId !== op.payload?.tokenId),
   }));
+}
+
+/**
+ * Lista os tipos de op que o redutor sabe aplicar (base da guarda de classificação).
+ * @returns {string[]} Tipos de op.
+ */
+export function listVttOpTypes() {
+  return Object.keys(OP_HANDLERS);
 }
 
 const OP_HANDLERS = {

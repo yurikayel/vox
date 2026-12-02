@@ -110,7 +110,7 @@ const PV_ATUAL = 7391;
 const PV_MAX = 8642;
 const tokenComPv = (extra) => ({ tokenId: "t1", layer: "player", floorZ: 0, x: 1, y: 1, ownerRouteId: JOGADOR_A, hpVisible: "status", hpCurrent: PV_ATUAL, hpMax: PV_MAX, ...extra });
 const cenaCom = (token) => ({ activeSceneId: "s", scenesById: { s: { sceneId: "s", floors: [{ z: 0 }], tokens: [token] } } });
-const upsertToken = (token) => createVttOp({ opId: "op-tok", type: "TOKEN_UPSERT", lamport: 1, actor: MESTRE, payload: { sceneId: "s", token } });
+const upsertToken = (token) => createVttOp({ opId: "op-tok", type: "TOKEN_UPSERT", lamport: 1, ts: 1700000000000, actor: MESTRE, payload: { sceneId: "s", token } });
 
 test("TOKEN_UPSERT de token visível com PV em status: outro jogador não recebe o PV numérico; o dono recebe", () => {
   const token = tokenComPv({ hpCurrent: 13, hpMax: 20 });

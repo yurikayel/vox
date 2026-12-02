@@ -231,6 +231,7 @@ export function createNoteDoc(opts = {}) {
     title,
     folder: String(opts.folder || "Notas").trim().slice(0, 48),
     visibility,
+    ownerRouteId: String(opts.ownerRouteId || ""),
     publicMarkdown: String(opts.publicMarkdown || ""),
     gmSecretMarkdown: String(opts.gmSecretMarkdown || ""),
     canvasJson,

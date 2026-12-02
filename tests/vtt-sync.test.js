@@ -117,3 +117,25 @@ test("vtt-sync: mesa P2P 2 pares com Zero-Spoiler, WANT_BLOB, bloqueio de op nã
   gmPeer.close();
   p1Peer.close();
 });
+
+test("vtt-sync: COMMIT_OP de jogador com NOTE_UPSERT sobre nota gm_only é rejeitado como unauthorized", async () => {
+  const { gmKeys, p1Keys, roomKey, gmStore, p1Store } = await setupP2pTable();
+  const camp = await gmStore.loadCampaign("mesa-p2p");
+  camp.notesById.cofre = { id: "cofre", title: "Cofre", visibility: "gm_only", publicMarkdown: "", gmSecretMarkdown: "SENHA", tags: [], links: [], updatedAt: 1 };
+  await gmStore.saveCampaign(camp);
+  const hub = createInMemorySyncHub();
+  const rejected = [];
+  const gmPeer = createVttSyncPeer({ role: "gm", campaignId: "mesa-p2p", keypair: gmKeys, store: gmStore, transport: hub.connect(gmKeys.routeId), roomKey });
+  const p1Peer = createVttSyncPeer({ role: "player", campaignId: "mesa-p2p", keypair: p1Keys, store: p1Store, transport: hub.connect(p1Keys.routeId), roomKey, gmRouteId: gmKeys.routeId, onRejected: (m) => rejected.push(m) });
+  p1Peer.join();
+  await settlePeers(gmPeer, p1Peer);
+  await p1Peer.dispatchOp({ type: "NOTE_UPSERT", payload: { note: { id: "cofre", title: "Cofre", visibility: "shared", publicMarkdown: "revelado" } } });
+  await settlePeers(gmPeer, p1Peer);
+  assert.equal(rejected.length, 1);
+  assert.equal(rejected[0].reason, "unauthorized");
+  const stored = (await gmStore.loadCampaign("mesa-p2p")).notesById.cofre;
+  assert.equal(stored.visibility, "gm_only");
+  assert.equal(stored.gmSecretMarkdown, "SENHA");
+  gmPeer.close();
+  p1Peer.close();
+});
