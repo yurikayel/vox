@@ -1,9 +1,9 @@
 {
-  "git_sha": "97e21c83",
-  "branch": "chore/release-pwa-v7.176",
-  "test_js": 5414,
+  "git_sha": "319d268b",
+  "branch": "chore/release-v7.176-fechamento",
+  "test_js": 5537,
   "test_python": 365,
-  "test_total": 5779,
+  "test_total": 5902,
   "cache_name": "vox-pwa-v7.176-boot-offline",
-  "generated_at": "2026-12-01T06:12:46Z"
+  "generated_at": "2026-12-02T22:52:08Z"
 }

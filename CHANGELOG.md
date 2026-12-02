@@ -6,6 +6,10 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+## [2026-12-01] — SW `v7.176-boot-offline` (corte `develop → main`)
+
+*Boot offline de verdade (o precache fecha o que o app abre na primeira vez sem rede), privacidade por conta (mensagens diretas, contas vinculadas, carteira, apagar chaves, Mesa), fichas, notas e PV de tokens da Mesa só para quem pode ver, o Mestre pedindo teste pela tela, e correções de acessibilidade e de telas que redesenhavam depois de a pessoa sair.*
+
 ### Segurança: Mesa — autorização de `NOTE_UPSERT` e classificação explícita das ops
 - `vtt-campaign-reducer.js`: `isPlayerAuthorizedForNoteUpsert` — jogador só grava nota `player_private` própria (`ownerRouteId` = autor), sem `gmSecretMarkdown`, e não toca nota `gm_only`, compartilhada ou de outro dono; o Mestre segue livre.
 - `vtt-reducer.js`: o `return true` implícito virou `PLAYER_FREE_OPS` (as ops de crônica, rolagem e fair play antes liberadas, sem mudança de comportamento; as de ficha seguem na autorização de ficha); op sem classe é recusada. `vtt-schema.js`: `createNoteDoc` passa a guardar `ownerRouteId`.
@@ -24,10 +28,10 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 - **Dono da carteira**: a carteira é do aparelho e a conta é da pessoa. Gerar ou importar a carteira a liga à conta ativa. Com uma só conta e nenhuma conversa escondida no aparelho, a carteira já aberta passa a ser dela sozinha; com duas ou mais contas, ou com conversas escondidas, a tela da carteira pergunta de qual conta ela é ("Não sei" não pergunta de novo na sessão e volta na próxima abertura). As conversas antigas escondidas que citam o endereço da carteira só passam à dona depois de a pessoa confirmar, com o número na tela, numa gravação única; cada uma ganha uma marca e "Trocar dono" desfaz só as marcadas. Nada é apagado nem migrado. O registro (`vox-wallet-owner-v1`) vale só para o endereço da carteira atual, some ao remover ou trocar a carteira, ao remover a conta dona pelo Perfil e ao apagar o aparelho.
 - Segurança: uma lápide assinada por outra pessoa não apaga mais o cartão de perfil de ninguém e não bloqueia mais o post de quem o escreveu; só a autora apaga o que é dela, e a lápide recusada não é repassada à malha.
 - Corrigido: criar ou restaurar uma conta no aparelho não herda mais o login social da anterior, e a lista de contas deixou de apagar contas ao ser lida (duas contas com o mesmo login aparecem as duas; nada é apagado).
-
-## [2026-12-01] — SW `v7.176-boot-offline` (corte `develop → main`)
-
-*Boot offline de verdade (o precache fecha o que o app abre na primeira vez sem rede), privacidade por conta (mensagens diretas, contas vinculadas, carteira, apagar chaves, Mesa), fichas e notas da Mesa só para quem pode ver, e correções de acessibilidade e de telas que redesenhavam depois de a pessoa sair.*
+- Segurança: o `TOKEN_UPSERT` não leva mais o PV exato (`hpCurrent` e `hpMax`) de um token com `hpVisible: "status"` a quem não é o dono; o filtro da op aplica a mesma projeção do snapshot, e o dono e os tokens sem esse modo seguem como antes. Um teste de guarda confere que nenhuma op filtrada deixa passar o valor sentinela (#896).
+- Segurança: a nota privada de um jogador não chega mais a outro jogador, nem pelo snapshot nem pela op `NOTE_UPSERT`; só o dono e o Mestre a veem, e notas antigas sem dono gravado passam a ficar só com o Mestre (#902).
+- Mesa: o Mestre pede teste aos jogadores pela tela (escolhe jogadores, perícia e CD; a CD vem oculta até a revelação, e o jogador vê "CD oculta" e o botão Rolar) (#900).
+- Testes: E2E da mesa presencial (Atos 1 a 3 do roteiro de playtest, sem nenhuma flag `vox.lab.*`), que roda na nightly completa (#898).
 
 - Shell offline (`PM-01`, F95): o `SHELL_ASSETS` do service worker passa a ser gerado do fechamento estático do boot (`scripts/sync-shell-assets.mjs`) e a página `dados-apagados.html` entra à mão. Medido no corte: precache de 2,59 para 3,15 MiB bruto (1,07 MiB gzip, 428 arquivos), boot crítico de 1535 ms no Slow 3G (teto 3000 ms) e 366 módulos no grafo estático de `app.js` (teto 366).
 - Testes: o teste da importação da carteira falhava de vez em quando no CI porque, depois do primeiro caso, voltava a usar a rede de verdade (o saldo ia a arweave.net) e a tela demorava mais que a espera. Agora todos os casos rodam sem rede e as esperas pelo recarregamento têm folga.
