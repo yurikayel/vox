@@ -312,7 +312,14 @@ function canPlayerSeeEntry(entry, viewerRouteId) {
   return false;
 }
 
-function projectTokenForPlayer(tok, viewerRouteId) {
+/**
+ * Projeção do token para o jogador: com `hpVisible: "status"` e dono diferente do destinatário, o PV numérico sai e fica só o rótulo.
+ * Usada no snapshot e no delta `TOKEN_UPSERT` (`vtt-sync-filter.js`), para os dois darem a mesma visão.
+ * @param {object} tok Token completo.
+ * @param {string} viewerRouteId Identidade do jogador destinatário.
+ * @returns {object} Cópia do token segura para o jogador.
+ */
+export function projectTokenForPlayer(tok, viewerRouteId) {
   if (tok.hpVisible === "status" && tok.ownerRouteId !== viewerRouteId) {
     return { ...tok, hpCurrent: null, hpMax: null, hpStatus: hpStatusLabel(tok.hpCurrent, tok.hpMax) };
   }

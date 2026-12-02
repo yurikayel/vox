@@ -4,6 +4,7 @@
  * @module dungeon/vtt-sync-filter
  */
 import { isDoorRevealedByFog, isTokenRevealedByFog } from "./vtt-tactics-geometry.js";
+import { projectTokenForPlayer } from "./vtt-reducer.js";
 import { ownedSheetIds } from "./vtt-sheet-projection.js";
 
 function findSceneToken(campaign, op) {
@@ -27,10 +28,14 @@ function filterTokenChangeFloor(campaign, op) {
   return tok?.layer === "gm" ? null : { refreshSnapshot: true };
 }
 
-function filterTokenUpsert(campaign, op) {
-  if (op.payload?.token?.layer === "gm") return null;
+/** Token do jogador revelado segue com a mesma projeção do snapshot: PV numérico só para o dono (`hpVisible: "status"`). */
+function filterTokenUpsert(campaign, op, viewerRouteId) {
+  const token = op.payload?.token;
+  if (token?.layer === "gm") return null;
   const { tok, floor } = findSceneToken(campaign, op);
-  return !tok || isTokenRevealedByFog(tok, floor) ? op : { refreshSnapshot: true };
+  if (tok && !isTokenRevealedByFog(tok, floor)) return { refreshSnapshot: true };
+  if (!token || token.hpVisible !== "status" || token.ownerRouteId === viewerRouteId) return op;
+  return { ...op, payload: { ...op.payload, token: projectTokenForPlayer(token, viewerRouteId) } };
 }
 
 function filterDoorUpsert(campaign, op) {
