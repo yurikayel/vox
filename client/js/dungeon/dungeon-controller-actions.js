@@ -24,6 +24,7 @@ import {
   updateNoteVisibility,
   updateSheetBasicInfo,
 } from "./dungeon-persistence.js";
+import { submitCheckRequest, submitCheckReveal } from "./check-request-ui.js";
 import { SHEET_ROLL_HANDLERS, clickOpts } from "./dungeon-sheet-rolls.js";
 import { handleTrayAdd, submitAddToken } from "./token-tray-actions.js";
 import { submitAddItem } from "./item-form-actions.js";
@@ -84,6 +85,8 @@ export const SUBMIT_FORMS = new Set([
   "add-item-form",
   "edit-token-form",
   "add-door-form",
+  "check-request-form",
+  "check-reveal-form",
   "edit-sheet-form",
 ]);
 
@@ -383,11 +386,24 @@ function submitAddDoor(state, form, ctx) {
   return ctx.settle(addDoorToScene(state, doorSpec, { store: ctx.viewOpts.store }));
 }
 
+function submitCheckRequestForm(state, form, ctx) {
+  const targets = [...(form?.querySelectorAll?.("[name=checkTarget]:checked") ?? [])].map((el) => el.value);
+  const dcHidden = Boolean(form?.querySelector?.("[name=checkDcHidden]")?.checked);
+  const fields = { targets, dcHidden, skillId: valOf(form, "[name=checkSkill]"), dc: valOf(form, "[name=checkDc]") };
+  return ctx.settle(submitCheckRequest(state, fields, { store: ctx.viewOpts.store }));
+}
+
+function submitCheckRevealForm(state, form, ctx) {
+  return ctx.settle(submitCheckReveal(state, form?.dataset?.requestId, valOf(form, "[name=revealDc]"), { store: ctx.viewOpts.store }));
+}
+
 const FORM_DISPATCHERS = {
   "action-form": submitActionForm,
   "edit-sheet-form": submitEditSheet,
   "edit-token-form": submitEditToken,
   "add-door-form": submitAddDoor,
+  "check-request-form": submitCheckRequestForm,
+  "check-reveal-form": submitCheckRevealForm,
   "add-item-form": submitAddItem,
   "add-action-form": (state, form, ctx) => ctx.settle(addCustomSheetAction(state, {
     label: valOf(form, "#dungeon-action-label"),
