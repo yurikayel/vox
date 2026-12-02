@@ -204,7 +204,9 @@ async function collectContent(from, to) {
   // PM-72: forma assinada e mídia à parte, para o post voltar conferido e seguir valendo na rede.
   const postEntries = await (await loadOwnPosts()).collectOwnPostEntries(me, { filter: inRange });
   const tombstones = (await cacheNode.getAllTombstones()).filter(mine);
-  const dms = (await cacheNode.getAllDmMessages()).filter(inRange).map((m) => ({ ...m, mediaDataUrl: "" }));
+  // `getAllDmMessages` já lê só as DMs da conta ativa: o backup de uma conta não leva as conversas de outra do aparelho.
+  // `ownerVia` é marca deste aparelho (a carteira readotou a conversa); não viaja no arquivo.
+  const dms = (await cacheNode.getAllDmMessages()).filter(inRange).map(({ ownerVia: _via, ...m }) => ({ ...m, mediaDataUrl: "" }));
   const profile = {
     displayName: localAccount.getDisplayName(),
     enrichment: localAccount.getProfileEnrichment(),
@@ -279,12 +281,31 @@ async function applyContent(c, me) {
   if (Array.isArray(c.followedCommunities)) mergeStoredFollowedCommunities(c.followedCommunities);
   if (Array.isArray(c.localLists)) mergeStoredLocalLists(c.localLists);
   // O arquivo vem de fora: cartão, citação e foto da DM passam pelo crivo do fio antes de ir para o aparelho.
-  for (const m of c.dms || []) await cacheNode.saveDmMessage(sanitizeStoredDm(m));
+  // As DMs do arquivo são da conta que restaura (`me`), mesmo que o arquivo traga um `owner` de outra ou nenhum.
+  // A marca `ownerVia` é de quem a gravou neste aparelho; vinda do arquivo, não vale (sairia da conta ao trocar o dono da carteira).
+  for (const m of c.dms || []) {
+    const { ownerVia: _via, ...clean } = sanitizeStoredDm(m) || {};
+    await cacheNode.saveDmMessage({ ...clean, owner: me });
+  }
   // PM-72: só volta o post que confere (autor, assinatura, versão, hash da mídia); sem `postEntries`, nada.
   await (await loadOwnPosts()).restoreOwnPostEntries(c.postEntries, me);
   // Backup de antes do PM-72 (posts na forma de tela): volta como voltava.
   for (const p of c.posts || []) await cacheNode.saveLocalPost(p);
-  for (const t of c.tombstones || []) await cacheNode.saveTombstone(t);
+  for (const t of c.tombstones || []) await restoreTombstone(t, me);
+}
+
+/**
+ * Devolve uma lápide do arquivo só se for desta conta e a assinatura conferir; do contrário fica de fora (um arquivo adulterado
+ * não apaga post de ninguém).
+ *
+ * @param {object} t Lápide do arquivo.
+ * @param {string} me Rota da conta que restaura.
+ * @returns {Promise<void>}
+ */
+async function restoreTombstone(t, me) {
+  if (!t?.id || t.author !== me) return;
+  if (!(await localAccount.verifyPayload(t))) return;
+  await cacheNode.saveTombstone(t);
 }
 
 /**

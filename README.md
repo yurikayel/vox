@@ -5,7 +5,7 @@
 [![Preservação](https://img.shields.io/badge/Preserva%C3%A7%C3%A3o-rede%20de%20seguidores-black.svg)](./docs/adr/019-esquecer-por-padrao-e-memoria-civica.md)
 [![License: AGPL v3](https://img.shields.io/badge/License-GNU%20AGPLv3-crimson.svg)](./LICENSE)
 [![Tests](https://img.shields.io/badge/tests-3467%20passing%20%C2%B7%206%20skipped-success.svg)](./docs/TESTES.md)
-[![Service Worker](https://img.shields.io/badge/SW-v7.175--a11y--foco--guardiao-informational.svg)](./client/sw.js)
+[![Service Worker](https://img.shields.io/badge/SW-v7.176--boot--offline-informational.svg)](./client/sw.js)
 
 **Vox** é um PWA cívico *local-first* — sem bundler, sem servidor central de login e sem leilão de alcance — para ampliar a participação popular e a autonomia das comunidades. Conta, chaves e dados nascem no aparelho; o conteúdo circula pela **rede de seguidores** (você replica o que segue).
 
@@ -61,7 +61,7 @@ flowchart LR
 
 | Plataforma | `Vox` | `Vox Populi` | `Vox Memoria` | Como funciona |
 |---|---|---|---|---|
-| 🪟 **Windows** 10/11 | [`Vox.exe`](https://github.com/yurikayel/vox/releases/latest/download/Vox.exe) | [`VoxPopuli.exe`](https://github.com/yurikayel/vox/releases/latest/download/VoxPopuli.exe) | [`build.ps1`](./packaging/zero-central-memory-windows/) (build local, fora da Release) | WebView2 nativo (~40 MB de RAM); nós na bandeja do sistema. |
+| 🪟 **Windows** 10/11 | [`Vox.exe`](https://github.com/yurikayel/vox/releases/latest/download/Vox.exe) | [`VoxPopuli.exe`](https://github.com/yurikayel/vox/releases/latest/download/VoxPopuli.exe) | [`build.ps1`](./packaging/vox-memoria-central-windows/) (build local, fora da Release) | WebView2 nativo (~40 MB de RAM); nós na bandeja do sistema. |
 | 🤖 **Android** 7.0+ | [`vox.apk`](https://github.com/yurikayel/vox/releases/latest/download/vox.apk) | [`vox-populi.apk`](https://github.com/yurikayel/vox/releases/latest/download/vox-populi.apk) | — (desktop, placa ou VPS) | APKs `< 100 KiB`; o nó roda como serviço em primeiro plano no Wi-Fi. |
 | 🐧 **Linux e Raspberry Pi** | [guia WebKitGTK](./packaging/desktop-linux/) | [guia `systemd`](./vox-populi/) | `relay/server.py` + [Kit steward](./docs/operations/steward-relay-kit.md) | Serviço leve (~15 MB de RAM em repouso) para Pi e servidor doméstico. |
 | 🍎 **iOS e macOS** | [PWA no Safari](https://yurikayel.github.io/vox/) (espelho opcional: [vox-9df.pages.dev](https://vox-9df.pages.dev/)) | [guia `launchd`](./packaging/node-macos/) | `relay/server.py` | No iOS, *Compartilhar → Tela de Início* evita a limpeza de 7 dias do Safari (ITP). |
@@ -90,7 +90,7 @@ npm start                         # sinalização WebRTC (relay/signaling.py, :3
 cd relay && python server.py      # relay completo (:3920): cache, inbox, espelho, memória, OAuth
 ```
 
-O `Vox Memoria` para Windows compila com `packaging/zero-central-memory-windows/build.ps1` e usa apenas loopback (`127.0.0.1:3920`/`:3921`). O `Vox Populi` para Linux está em [`vox-populi/`](./vox-populi/). Endpoints em [relay-api.md](./docs/specs/relay-api.md); tiers e CI em [TESTES.md](./docs/TESTES.md); fluxo de contribuição em [CONTRIBUTING.md](./CONTRIBUTING.md).
+O `Vox Memoria` para Windows compila com `packaging/vox-memoria-central-windows/build.ps1` e usa apenas loopback (`127.0.0.1:3920`/`:3921`). O `Vox Populi` para Linux está em [`vox-populi/`](./vox-populi/). Endpoints em [relay-api.md](./docs/specs/relay-api.md); tiers e CI em [TESTES.md](./docs/TESTES.md); fluxo de contribuição em [CONTRIBUTING.md](./CONTRIBUTING.md).
 
 ## 🛠️ O que já funciona
 
@@ -212,9 +212,9 @@ Há um estudo inicial de interoperabilidade aberta com o *Tramitado*, sem integr
 
 | Campo | Valor |
 |---|---|
-| **Commit SHA** | `5cba3e0a` |
-| **Suíte de Testes** | **5233** (`4868` JS + `365` Python) |
-| **Service Worker** | `vox-pwa-v7.175-a11y-foco-guardiao` |
+| **Commit SHA** | `97e21c83` |
+| **Suíte de Testes** | **5779** (`5414` JS + `365` Python) |
+| **Service Worker** | `vox-pwa-v7.176-boot-offline` |
 
 *Tabela regenerada por `npm run release-line` (grava [docs/release-metadata.json](./docs/release-metadata.json)). Nenhum outro documento deve repetir esses números.*
 

@@ -160,6 +160,23 @@ def patch_readme(meta: dict) -> bool:
     return True
 
 
+def sync_shell_assets() -> None:
+    """Fecha o SHELL_ASSETS do client/sw.js sobre o grafo do boot offline (F95), antes de medir o corte."""
+    out = subprocess.run(
+        ["node", "scripts/sync-shell-assets.mjs", "--write"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        shell=sys.platform == "win32",
+    )
+    sys.stdout.write(out.stdout)
+    if out.returncode != 0:
+        sys.stderr.write(out.stdout + out.stderr)
+        raise SystemExit("sync-shell-assets failed")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -172,7 +189,14 @@ def main() -> None:
         action="store_true",
         help="Reuse test counts from existing metadata if present",
     )
+    parser.add_argument(
+        "--no-sync-shell",
+        action="store_true",
+        help="Do not close SHELL_ASSETS in client/sw.js (the cut closes it by default)",
+    )
     args = parser.parse_args()
+    if not args.metadata_only and not args.no_sync_shell:
+        sync_shell_assets()
     meta = build_metadata(count=not args.no_test_run)
     write_metadata(meta)
     print(json.dumps(meta, indent=2))

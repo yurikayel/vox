@@ -11,6 +11,7 @@ import * as postOwnership from "../post-ownership.js";
 import * as mediaBlob from "../media-blob.js";
 import * as photoTags from "../photo-tags.js";
 import { randomBase36 } from "../shared/html.js";
+import { explodeDispatch } from "./lazy-module.js";
 import { scheduleCommit } from "../shared/schedule-commit.js";
 import {
   analyzePrePublishAdvisory,
@@ -22,42 +23,41 @@ import { attachPowIfWanted } from "../new-key-guard.js";
 import { assertCanPostTopic } from "./community-channel-flow.js";
 import { focusAfterComposePublish } from "../render/compose-chrome.js";
 import {
-  inlineComposerMedia,
-  inlineComposerImageDataUrl,
-  inlineComposerAspectRatio,
-  inlineComposerPhotoTags,
   clearMedia,
+  composerIsLive,
+  currentDraft,
   syncInlineComposerUi,
   collapseInlineComposer,
 } from "./inline-composer-state.js";
 
 /**
- * Anexa a mídia ativa do compositor ao payload do tópico.
+ * Anexa a mídia ativa do rascunho ao payload do tópico.
  * @param {object} payload Payload do tópico sendo montado.
+ * @param {import("./inline-composer-state.js").ComposerDraft} [draft] Rascunho da montagem que publica (padrão: o do compositor no documento).
  * @returns {void}
  */
-export function attachComposerMediaToPayload(payload) {
-  const mtype = inlineComposerMedia.type;
-  if (mtype === "image" && (inlineComposerImageDataUrl || inlineComposerMedia.dataUrl)) {
-    payload.image = inlineComposerImageDataUrl || inlineComposerMedia.dataUrl;
+export function attachComposerMediaToPayload(payload, draft = currentDraft()) {
+  const { media, imageDataUrl, aspectRatio, photoTags: tags } = draft;
+  if (media.type === "image" && (imageDataUrl || media.dataUrl)) {
+    payload.image = imageDataUrl || media.dataUrl;
     payload.imageAlt = payload.title || "Foto";
-    payload.aspectRatio = inlineComposerAspectRatio || "original";
-    if (inlineComposerPhotoTags.length > 0) {
-      payload.photoTags = [...inlineComposerPhotoTags];
+    payload.aspectRatio = aspectRatio || "original";
+    if (tags.length > 0) {
+      payload.photoTags = [...tags];
     }
-  } else if (mtype === "audio" && inlineComposerMedia.dataUrl) {
-    payload.audio = inlineComposerMedia.dataUrl;
-  } else if (mtype === "video" && inlineComposerMedia.dataUrl) {
-    payload.video = inlineComposerMedia.dataUrl;
+  } else if (media.type === "audio" && media.dataUrl) {
+    payload.audio = media.dataUrl;
+  } else if (media.type === "video" && media.dataUrl) {
+    payload.video = media.dataUrl;
   }
 }
 
 /**
  * Constrói payload de tópico para envio pelo compositor inline.
- * @param {{ title: string, body: string, commSlug: string }} params Parâmetros do tópico.
+ * @param {{ title: string, body: string, commSlug: string, draft?: import("./inline-composer-state.js").ComposerDraft }} params Parâmetros do tópico e o rascunho da montagem que publica (padrão: o do compositor no documento).
  * @returns {object} Payload estruturado do tópico.
  */
-export function buildInlineTopicPayload({ title, body, commSlug }) {
+export function buildInlineTopicPayload({ title, body, commSlug, draft = currentDraft() }) {
   const topicId = "top_" + randomBase36(8);
   const enrichment = localAccount.getProfileEnrichment();
   const myDisplayName = localAccount.getDisplayName() || enrichment?.displayName || "";
@@ -71,7 +71,7 @@ export function buildInlineTopicPayload({ title, body, commSlug }) {
     authorDisplay: myDisplayName,
     authorAvatar: myAvatar,
   };
-  attachComposerMediaToPayload(payload);
+  attachComposerMediaToPayload(payload, draft);
   return payload;
 }
 
@@ -117,7 +117,7 @@ export async function broadcastAndPersistInlineTopic(payload, title, body, commS
   await cacheNode.saveLocalPost(mediaBlob.withLocalMedia(signed, blob));
   if (payload.photoTags?.length) photoTags.setLocalTags(signed.id, payload.photoTags);
   if (!deferBroadcast) peers.broadcastGossip(signed, blob);
-  const permaResult = await uploadTopicToPermaweb({ topicId: payload.id, commSlug, title, body, blob, aspectRatio: inlineComposerAspectRatio });
+  const permaResult = await uploadTopicToPermaweb({ topicId: payload.id, commSlug, title, body, blob, aspectRatio: payload.aspectRatio || "original" });
   return { signed, permaResult, blob };
 }
 
@@ -265,25 +265,71 @@ function resolveAdvisorySlot(form) {
 
 /**
  * Lê corpo, slug de comunidade e presença de mídia do compositor inline.
+ * @param {import("./inline-composer-state.js").ComposerDraft} draft Rascunho da montagem que publica.
  * @returns {{ bodyRaw: string, commSlug: string, hasMedia: boolean }} Dados atuais do formulário.
  */
-function readInlineDraftInputs() {
+function readInlineDraftInputs(draft) {
   const bodyRaw = document.getElementById("inline-topic-body")?.value?.trim() || "";
   const commSlug = document.getElementById("inline-topic-comm")?.value?.trim().toLowerCase() || "geral";
-  const hasMedia = Boolean(inlineComposerImageDataUrl || inlineComposerMedia.dataUrl);
+  const hasMedia = Boolean(draft.imageDataUrl || draft.media.dataUrl);
   return { bodyRaw, commSlug, hasMedia };
 }
 
 /**
- * Executa publicação de tópico com validação de canal, persistência e reset da UI.
+ * O que a tela faz quando a publicação termina: sincroniza e recolhe o compositor, avisa, move o foco e chama o `onPublished`
+ * (que redesenha a Ágora ou navega) ou recarrega a página. A publicação demora (assina, grava, sobe) e a pessoa pode ter saído
+ * da tela do compositor nesse meio tempo: só uma montagem ainda no documento mexe na tela, move o foco, chama o callback ou
+ * recarrega; numa montagem que saiu o post já foi publicado e o toast avisa, e a tela de agora fica como está.
+ * A vida da montagem é medida UMA vez, antes do callback: o `onPublished` da Ágora (`showHome`) redesenha a própria tela e
+ * troca a raiz `#feed-inline-composer`, e medir depois dele tomaria a montagem que se redesenhou por uma que saiu. Para a
+ * pessoa que sai DURANTE a parte assíncrona do callback, vale o endereço: lido depois da parte síncrona (o `onPublished` da
+ * criação de tópico é a própria navegação, `location.hash = …`, e ela não é uma saída) e conferido de novo depois do `await`.
+ * @param {{ state: object, draft: object, permaResult: object|null, signed: object, onPublished?: Function }} ctx Contexto da publicação.
+ * @returns {Promise<boolean>} `true` se a pessoa continua na tela do compositor (a folha de ecoar pode abrir ali).
+ */
+async function finishPublishOnScreen({ state, draft, permaResult, signed, onPublished }) {
+  const live = composerIsLive(state);
+  if (live) {
+    syncInlineComposerUi(draft);
+    collapseInlineComposer();
+  }
+  showPublishToast(permaResult);
+  if (!live) return false;
+  focusAfterComposePublish();
+  const running = typeof onPublished === "function" ? onPublished(signed) : location.reload();
+  const hashAfterSyncPart = globalThis.location?.hash;
+  await running;
+  return globalThis.location?.hash === hashAfterSyncPart;
+}
+
+/**
+ * Abre a folha de ecoar do post que acabou de sair ("Postar & Ecoar"), se a pessoa ainda está na tela do compositor. A folha
+ * prende o foco e abre por cima da tela de agora: com a pessoa já em outra tela (a publicação demorou e ela saiu), abri-la ali
+ * seria um diálogo que ela não pediu naquela tela. Nesse caso o post continua publicado e um aviso diz como ecoar depois (o
+ * botão Compartilhar do post). O `onScreen` vem de `finishPublishOnScreen`, medido antes do callback.
+ * @param {boolean} onScreen Se a pessoa continua na tela do compositor.
+ * @param {object} signed Post assinado que acabou de ser publicado.
+ * @returns {Promise<void>}
+ */
+async function openEchoSheetIfOnScreen(onScreen, signed) {
+  const { openExplodeSheet } = await explodeDispatch.load();
+  if (onScreen) openExplodeSheet(signed);
+  else share.showToast("Publicado. Para ecoar depois, toque em Compartilhar no post.");
+}
+
+/**
+ * Executa publicação de tópico com validação de canal, persistência e reset da UI. Publica só o rascunho da montagem do
+ * `state` (`state.draft`); se a tela dela já foi trocada quando a publicação termina, zera o rascunho dela e deixa a tela
+ * nova como está.
  * @param {HTMLFormElement} form Elemento do formulário.
  * @param {((signed: object) => Promise<void>|void)|undefined} onPublished Callback pós publicação.
- * @param {object} state Estado do controlador.
+ * @param {object} state Estado do controlador da montagem.
  * @param {boolean} [shouldEcho=false] Se deve abrir a folha de ecoar em seguida.
  * @returns {Promise<void>}
  */
 export async function executeInlinePublish(form, onPublished, state, shouldEcho = false) {
-  const { bodyRaw, commSlug, hasMedia } = readInlineDraftInputs();
+  const draft = state?.draft ?? currentDraft();
+  const { bodyRaw, commSlug, hasMedia } = readInlineDraftInputs(draft);
   if (!bodyRaw && !hasMedia) return;
   if (!(await assertCanPostTopic(commSlug))) return;
 
@@ -294,25 +340,17 @@ export async function executeInlinePublish(form, onPublished, state, shouldEcho 
   });
   if (!advisory.proceed) return;
 
-  const payload = buildInlineTopicPayload({ title, body, commSlug });
+  const payload = buildInlineTopicPayload({ title, body, commSlug, draft });
   const { signed, permaResult, blob } = await broadcastAndPersistInlineTopic(payload, title, body, commSlug, { deferBroadcast: true });
 
   form.reset();
   clearMedia(state);
-  syncInlineComposerUi();
-  collapseInlineComposer();
-  showPublishToast(permaResult);
-  focusAfterComposePublish();
-  if (typeof onPublished === "function") await onPublished(signed);
-  else location.reload();
+  const onScreen = await finishPublishOnScreen({ state, draft, permaResult, signed, onPublished });
 
   const { undo } = scheduleInlineBroadcast({ signed, blob, bodyRaw });
+  // O aviso de "ecoar depois" troca o toast da publicação: o Desfazer vai para o toast que estiver na tela depois dele.
+  if (shouldEcho) await openEchoSheetIfOnScreen(onScreen, signed);
   attachUndoButtonToToast(undo);
-
-  if (shouldEcho) {
-    const { openExplodeSheet } = await import("../explode-dispatch.js");
-    openExplodeSheet(signed);
-  }
 }
 
 const SUBMIT_BUTTON_LABELS = { "btn-inline-submit": "Postar", "btn-inline-echo": "🚀 Postar & Ecoar" };
@@ -331,13 +369,12 @@ export function updateSubmitButtonsState(isSubmitting) {
   }
 }
 
-let isInlineSubmitting = false;
-
 /**
- * Conecta o evento de submissão do formulário do compositor inline.
+ * Conecta o evento de submissão do formulário do compositor inline. A trava de "publicando" é da montagem (`state.submitting`):
+ * uma publicação que não terminou numa tela já trocada não impede a publicação da tela nova.
  * @param {HTMLFormElement|null} form Formulário do compositor.
  * @param {((signed: object) => Promise<void>|void)|undefined} onPublished Callback pós publicação.
- * @param {object} state Estado do controlador.
+ * @param {object} state Estado do controlador da montagem.
  * @returns {void}
  */
 export function bindFormSubmit(form, onPublished, state) {
@@ -348,18 +385,18 @@ export function bindFormSubmit(form, onPublished, state) {
 
   form?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (isInlineSubmitting) return;
+    if (state.submitting) return;
     const isEcho = shouldEchoNext;
     shouldEchoNext = false;
-    isInlineSubmitting = true;
+    state.submitting = true;
     updateSubmitButtonsState(true);
     try {
       await executeInlinePublish(form, onPublished, state, isEcho);
     } catch (err) {
       share.showToast(`Erro ao publicar: ${err.message}`, "error");
     } finally {
-      isInlineSubmitting = false;
-      updateSubmitButtonsState(false);
+      state.submitting = false;
+      if (composerIsLive(state)) updateSubmitButtonsState(false);
     }
   });
 }

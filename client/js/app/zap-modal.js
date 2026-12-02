@@ -4,6 +4,7 @@ import * as render from "../render.js";
 import * as share from "../share.js";
 import * as brcode from "../brcode.js";
 import * as featureFlags from "../feature-flags.js";
+import { modalHost, engageModalHost } from "../render/modal-host.js";
 
 /**
  * Garante o contêiner raiz do modal Pix no `document.body`.
@@ -11,13 +12,7 @@ import * as featureFlags from "../feature-flags.js";
  * @returns {HTMLElement}
  */
 export function getOrCreateZapModalContainer() {
-  let container = document.getElementById("zap-modal-container");
-  if (!container) {
-    container = document.createElement("div");
-    container.id = "zap-modal-container";
-    document.body.appendChild(container);
-  }
-  return container;
+  return modalHost("zap-modal-container");
 }
 
 /**
@@ -39,6 +34,20 @@ export function openZapModal({ pixKey, authorName = "Autor", title = "", default
   const container = getOrCreateZapModalContainer();
   render.renderZapModal(container, { authorName, pixKey, title, defaultAmount });
   bindZapModalEvents(container, { pixKey, authorName });
+  engageModalHost(container, { onEscape: (e) => closeZapOnEscape(e, container) });
+}
+
+/**
+ * Esc no modal Pix: fecha e o foco volta ao botão que o abriu, inclusive com o foco no campo de valor livre. Não há texto
+ * a proteger: o código sai do post e o valor livre é só uma escolha de valor, nada é salvo nem enviado.
+ *
+ * @param {KeyboardEvent} e Evento de teclado.
+ * @param {HTMLElement} container Raiz do modal.
+ * @returns {void}
+ */
+function closeZapOnEscape(e, container) {
+  e.preventDefault?.();
+  render.closeZapModal(container);
 }
 
 /**
