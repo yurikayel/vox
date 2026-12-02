@@ -6,6 +6,11 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+### Segurança: Mesa — autorização de `NOTE_UPSERT` e classificação explícita das ops
+- `vtt-campaign-reducer.js`: `isPlayerAuthorizedForNoteUpsert` — jogador só grava nota `player_private` própria (`ownerRouteId` = autor), sem `gmSecretMarkdown`, e não toca nota `gm_only`, compartilhada ou de outro dono; o Mestre segue livre.
+- `vtt-reducer.js`: o `return true` implícito virou `PLAYER_FREE_OPS` (as ops de crônica, rolagem e fair play antes liberadas, sem mudança de comportamento; as de ficha seguem na autorização de ficha); op sem classe é recusada. `vtt-schema.js`: `createNoteDoc` passa a guardar `ownerRouteId`.
+- `tests/vtt-note-upsert-autorizacao.test.js` (inclui guarda de classe sobre `listVttOpTypes`) e caso de integração em `tests/vtt-sync.test.js`.
+
 - Segurança: o código do pedido de abertura do cofre vindo de outro aparelho não pode mais fechar o atributo da faixa "Foi você?" nem abrir marcação; o formato é conferido ao guardar o aviso e o texto sai escapado. Novo teste de guarda falha se aparecer valor sem escape em atributo de `client/js/app` (a dívida atual está listada e só encolhe).
 - Ficha, aba Itens: no computador o seletor de armadura do novo item ganha piso de 9 rem e deixa de encolher para ~109 px quando a fonte é mais larga; a linha quebra antes de espremê-lo (corrige a falha do teste de largura do nightly).
 - Vox Memoria (bandeja do Windows): os limites de cache e memória passam a vir de `VOX_MEMORIA_CACHE_MB` e `VOX_MEMORIA_MEMORY_MB`, com os nomes antigos como reserva; o início automático ganha o valor `VoxPopuliVoxMemoriaBandeja` e o antigo é trocado por ele só se já existia (quem desligou continua desligado). A pasta de dados e a trava de instância não mudam.
