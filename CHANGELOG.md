@@ -11,6 +11,8 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 - `vtt-reducer.js`: o `return true` implícito virou `PLAYER_FREE_OPS` (as ops de crônica, rolagem e fair play antes liberadas, sem mudança de comportamento; as de ficha seguem na autorização de ficha); op sem classe é recusada. `vtt-schema.js`: `createNoteDoc` passa a guardar `ownerRouteId`.
 - `tests/vtt-note-upsert-autorizacao.test.js` (inclui guarda de classe sobre `listVttOpTypes`) e caso de integração em `tests/vtt-sync.test.js`.
 
+- Corrigido: o teste de colar e contar do aviso falhava por acaso porque o nome curto "Ana" podia aparecer num id ou numa assinatura aleatória do JSON; passa a usar um nome longo e único. Não há guarda de classe no `validate` (a busca por `includes` curto sobre `JSON.stringify` não distingue o que é aleatório); os demais casos do tipo usam textos com 5 letras ou mais.
+
 - Corrigido: os pedidos de teste do Mestre não somem mais ao salvar, recarregar, importar um `.voxrpg` ou restaurar um snapshot da campanha (o botão Rolar do jogador e a revelação da CD voltam a funcionar); um teste de guarda reprova campo novo do redutor sem normalizador.
 - Segurança: o código do pedido de abertura do cofre vindo de outro aparelho não pode mais fechar o atributo da faixa "Foi você?" nem abrir marcação; o formato é conferido ao guardar o aviso e o texto sai escapado. Novo teste de guarda falha se aparecer valor sem escape em atributo de `client/js/app` (a dívida atual está listada e só encolhe).
 - Ficha, aba Itens: no computador o seletor de armadura do novo item ganha piso de 9 rem e deixa de encolher para ~109 px quando a fonte é mais larga; a linha quebra antes de espremê-lo (corrige a falha do teste de largura do nightly).

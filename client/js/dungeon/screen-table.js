@@ -8,6 +8,7 @@ import { resolveSessionMode, SESSION_MODES } from "./dungeon-ui-contract.js";
 import { dungeonIcon, renderCavernArchSvg } from "./rpg-illustrations.js";
 import { renderMapHud } from "./screen-map-hud.js";
 import { renderZ3SessionBlock } from "./screen-table-layout.js";
+import { renderCheckRequestForm } from "./check-request-ui.js";
 import { renderAddDoorForm, renderCompactWorldClock, renderSelectedTokenEditor } from "./screen-table-panels.js";
 import { renderInitiativePanel, renderTacticalToolbar } from "./screen-table-tactics.js";
 import { buildCoinsView, buildVitalsView } from "./sheet-view-model.js";
@@ -115,7 +116,7 @@ function renderMapControlsBar(scene, floor, state, isGm) {
     </div>`;
 }
 
-function renderMapFormsRow(isGm) {
+function renderMapFormsRow(isGm, state) {
   if (!isGm) return "";
   const layerSelect = `<label class="sr-only" for="dungeon-token-layer">Camada do token</label><select id="dungeon-token-layer" class="dungeon-input"><option value="player">Camada Jogadores</option><option value="gm">Camada Mestre (oculto)</option></select>`;
   return `
@@ -134,7 +135,8 @@ function renderMapFormsRow(isGm) {
         <input id="dungeon-map-upload" class="sr-only" type="file" accept="image/*" data-dungeon="upload-map" />
       </div>
     </div>
-    ${renderAddDoorForm(isGm)}`;
+    ${renderAddDoorForm(isGm)}
+    ${renderCheckRequestForm(state, isGm)}`;
 }
 
 function shouldShowInitiative(state, scene, isGm) {
@@ -160,7 +162,7 @@ function renderInteractiveMapSection(state, scene) {
       <ul class="dungeon-clean-list dungeon-token-roster">${rosterHtml}</ul>
       ${renderSelectedTokenEditor(scene, state.selectedTokenId, isGm)}
       ${renderTokenTray(state, scene)}
-      ${renderMapFormsRow(isGm)}
+      ${renderMapFormsRow(isGm, state)}
     </section>
     ${initHtml}`;
 }

@@ -38,7 +38,10 @@ Para cada alvo vale a PRIMEIRA rolagem pública dele com esse `requestId` até a
 
 A entrada "O Mestre pede X · CD n" da Crônica mostra, ao jogador que é alvo, o botão "Rolar" (`data-dungeon="check-roll"`, `data-request-id`). `rollableRequest` (`check-roll-ui.js`) decide por uma regra só, para mostrar e para aceitar o clique: o pedido existe, está `open` e a rota do leitor (`vttKeypair.routeId`) está em `targets`. Não aparece para quem não é alvo, para o Mestre, para leitor sem chave nem depois da revelação.
 
-O clique rola a perícia do pedido (`recordSkillRoll` com `skillId`) com `requestId` na rolagem, o vínculo da seção anterior. Com `rollVisibility: "gm"` a rolagem sai `gm`; senão, pública (o chip "Só para o Mestre" não entra). Pedido revelado ou que não é do leitor: não rola, e `rollError` avisa. A tela do Mestre para criar o pedido segue em SUB-24b.
+O clique rola a perícia do pedido (`recordSkillRoll` com `skillId`) com `requestId` na rolagem, o vínculo da seção anterior. Com `rollVisibility: "gm"` a rolagem sai `gm`; senão, pública (o chip "Só para o Mestre" não entra). Pedido revelado ou que não é do leitor: não rola, e `rollError` avisa. 
+## Tela do Mestre (SUB-24d)
+
+Na Mesa, em visão Mestre, o painel "Pedir teste aos jogadores" (`check-request-ui.js`, abaixo de "Adicionar Porta") tem os jogadores (a rota dona de cada ficha da campanha, inclusive a do Mestre na mesa de um aparelho só), a perícia do pacote de sistema e a CD. A caixa "CD oculta até revelar" vem marcada: o pedido sai sem `dc`, o jogador só vê "CD oculta" e a CD entra no log com a revelação. O envio monta a op com `buildCheckRequestOp` e a aplica por `dispatchCampaignOp`, o caminho normal do redutor e da sincronização. Cada pedido aberto ganha um formulário "Revelar" (`check-reveal-form`) que lança `CHECK_REVEAL`; com CD oculta pede o número (1 a 60). Entrada inválida (nenhum jogador, CD fora de 1 a 60) só mostra um aviso e não grava nada. Fora desta etapa: pedido só com rolagem do Mestre e atributo (só perícia por ora).
 
 ## Limites conhecidos
 
