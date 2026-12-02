@@ -151,6 +151,7 @@ class MesaMvpAtos1a3E2ETests(PlaywrightE2EHarness):
             gm.locator("button[data-dungeon='move-token-floor']").first.click()
             _aguardar(gm, lambda e: any(t["name"] == "Kael" and t["z"] == 1 for t in e["tokens"]))
             snap = _session(gm)
+            _aguardar(kael, lambda e: e["floors"][0]["fog"])  # a névoa chega à visão do jogador
             self.assertEqual(len(snap["floors"]), 2)
             self.assertEqual(next(t["z"] for t in snap["tokens"] if t["name"] == "Kael"), 1)
             self.assertEqual(snap["flags"], [])
@@ -164,7 +165,10 @@ class MesaMvpAtos1a3E2ETests(PlaywrightE2EHarness):
             _add_token(gm, "Kael", "player")
             _add_token(gm, "Guardião da Cripta", "gm")
             gm.locator("button[data-dungeon='roll-initiative']").click()
+            painel = gm.locator("[aria-label='Rastreador de Iniciativa']")
+            turno = painel.locator("li", has_text="TURNO").inner_text()
             gm.locator("button[data-dungeon='next-turn']").click()
+            expect(painel.locator("li", has_text="TURNO")).not_to_have_text(turno)  # a vez passou
             for nome in ("Kael", "Guardião da Cripta"):
                 gm.locator("button[data-dungeon='select-token']", has_text=nome).click()
                 botao = gm.locator("button[data-dungeon='toggle-condition']", has_text="Envenenado")
