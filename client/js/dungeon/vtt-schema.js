@@ -207,6 +207,9 @@ export function createDiceRollEntry(opts = {}) {
   };
 }
 
+/** Visibilidades válidas de uma nota; cada uma precisa de caso de projeção testado (`tests/vtt-notas-visibilidade-projecao.test.js`). */
+export const NOTE_VISIBILITIES = Object.freeze(["shared", "gm_only", "player_private"]);
+
 /**
  * Cria um documento de nota/pista com separação explícita entre texto público e segredo do Mestre.
  * @param {object} [opts={}] Campos (`id`, `title`, `publicMarkdown`, `gmSecretMarkdown`, `tags`, `links`, `updatedAt`).
@@ -224,7 +227,7 @@ function normalizeNotePin(pin) {
  */
 export function createNoteDoc(opts = {}) {
   const title = String(opts.title || "Nota sem título").trim().slice(0, 120);
-  const visibility = ["shared", "gm_only", "player_private"].includes(opts.visibility) ? opts.visibility : "shared";
+  const visibility = NOTE_VISIBILITIES.includes(opts.visibility) ? opts.visibility : "shared";
   const canvasJson = opts.canvasJson && typeof opts.canvasJson === "object" ? opts.canvasJson : null;
   return {
     id: isValidVttId(opts.id) ? opts.id : sanitizeVttId(title, "nota"),

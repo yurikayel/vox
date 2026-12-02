@@ -33,11 +33,9 @@ test("NOTE_UPSERT de nota gm_only não vai ao jogador, nem pelo título, nem pel
   assert.equal(out, null);
 });
 
-test("NOTE_UPSERT de nota privada de outro jogador vai sem o desenho e sem o segredo; a do próprio jogador mantém o desenho", () => {
+test("NOTE_UPSERT de nota privada de outro jogador não vai; a do próprio jogador vai com o desenho e sem o segredo", () => {
   const privada = nota({ visibility: "player_private", ownerRouteId: JOGADOR_A });
-  const paraB = filterOpForPlayer({}, upsert(privada), JOGADOR_B).payload.note;
-  assert.equal(paraB.canvasJson, null);
-  assert.equal(paraB.gmSecretMarkdown, "");
+  assert.equal(filterOpForPlayer({}, upsert(privada), JOGADOR_B), null);
   const paraA = filterOpForPlayer({}, upsert(privada), JOGADOR_A).payload.note;
   assert.equal(paraA.canvasJson, '{"x":1}');
   assert.equal(paraA.gmSecretMarkdown, "");

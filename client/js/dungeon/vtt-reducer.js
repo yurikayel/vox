@@ -377,18 +377,24 @@ function projectSceneForPlayer(scene, viewerRouteId) {
   return { ...scene, floors, tokens: visibleTokens };
 }
 
+/**
+ * Diz se um jogador pode receber a nota. Fail-closed: `gm_only` nunca sai; `player_private` só para o dono gravado
+ * (sem dono, só o Mestre a vê).
+ * @param {object} note Nota (`NoteDoc`) ou `undefined`.
+ * @param {string} viewerRouteId Identidade de quem recebe.
+ * @returns {boolean} `true` quando a nota pode chegar a esse jogador.
+ */
+export function canPlayerSeeNote(note, viewerRouteId) {
+  if (note?.visibility === "gm_only") return false;
+  if (note?.visibility === "player_private") return Boolean(viewerRouteId) && note.ownerRouteId === viewerRouteId;
+  return true;
+}
+
 function projectNotesForPlayer(notesById, viewerRouteId) {
   return Object.fromEntries(
     Object.entries(notesById || {})
-      .filter(([, n]) => n.visibility !== "gm_only")
-      .map(([id, n]) => [
-        id,
-        {
-          ...n,
-          gmSecretMarkdown: "",
-          canvasJson: n.visibility === "player_private" && n.ownerRouteId && n.ownerRouteId !== viewerRouteId ? null : n.canvasJson,
-        },
-      ]),
+      .filter(([, n]) => canPlayerSeeNote(n, viewerRouteId))
+      .map(([id, n]) => [id, { ...n, gmSecretMarkdown: "" }]),
   );
 }
 

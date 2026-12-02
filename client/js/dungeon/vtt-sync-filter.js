@@ -4,7 +4,7 @@
  * @module dungeon/vtt-sync-filter
  */
 import { isDoorRevealedByFog, isTokenRevealedByFog } from "./vtt-tactics-geometry.js";
-import { projectTokenForPlayer } from "./vtt-reducer.js";
+import { canPlayerSeeNote, projectTokenForPlayer } from "./vtt-reducer.js";
 import { ownedSheetIds } from "./vtt-sheet-projection.js";
 
 function findSceneToken(campaign, op) {
@@ -90,12 +90,12 @@ export const PLAYER_PASS_OPS = new Set([
  * @param {string} viewerRouteId Identidade do jogador destinatário.
  * @returns {object|null} A op com a nota segura, a op sem nota, ou `null` quando a nota é só do Mestre.
  */
-function filterNoteUpsert(_campaign, op, viewerRouteId) {
+function filterNoteUpsert(campaign, op, viewerRouteId) {
   const note = op.payload?.note;
   if (!note) return op;
-  if (note.visibility === "gm_only") return null;
-  const foreignPrivate = note.visibility === "player_private" && note.ownerRouteId !== viewerRouteId;
-  return { ...op, payload: { ...op.payload, note: { ...note, gmSecretMarkdown: "", ...(foreignPrivate ? { canvasJson: null } : {}) } } };
+  // Visibilidade e dono valem os do estado já aplicado; o payload da op não é confiável para decidir quem vê.
+  if (!canPlayerSeeNote(campaign?.notesById?.[note.id] || note, viewerRouteId)) return null;
+  return { ...op, payload: { ...op.payload, note: { ...note, gmSecretMarkdown: "" } } };
 }
 
 /** Piscinas da ficha que o jogador enxerga por fora dela: o PV vai ao token (`withForeignSheetHp`). */
