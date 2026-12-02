@@ -113,17 +113,18 @@ const cenaCom = (token) => ({ activeSceneId: "s", scenesById: { s: { sceneId: "s
 const upsertToken = (token) => createVttOp({ opId: "op-tok", type: "TOKEN_UPSERT", lamport: 1, ts: 1700000000000, actor: MESTRE, payload: { sceneId: "s", token } });
 
 test("TOKEN_UPSERT de token visível com PV em status: outro jogador não recebe o PV numérico; o dono recebe", () => {
-  const token = tokenComPv({ hpCurrent: 13, hpMax: 20 });
+  const token = tokenComPv({ hpCurrent: PV_ATUAL, hpMax: PV_MAX });
   const op = upsertToken(token);
   const paraB = filterOpForPlayer(cenaCom(token), op, JOGADOR_B);
-  assert.ok(!JSON.stringify(paraB).includes("13"), "o PV exato não vai ao outro jogador");
+  const texto = JSON.stringify(paraB);
+  assert.ok(!texto.includes(String(PV_ATUAL)) && !texto.includes(String(PV_MAX)), "o PV exato não vai ao outro jogador");
   assert.equal(paraB.payload.token.hpCurrent, null);
   assert.equal(paraB.payload.token.hpMax, null);
   assert.equal(typeof paraB.payload.token.hpStatus, "string");
   const paraA = filterOpForPlayer(cenaCom(token), op, JOGADOR_A);
-  assert.equal(paraA.payload.token.hpCurrent, 13);
-  assert.equal(paraA.payload.token.hpMax, 20);
-  assert.equal(op.payload.token.hpCurrent, 13, "a op do Mestre não é alterada");
+  assert.equal(paraA.payload.token.hpCurrent, PV_ATUAL);
+  assert.equal(paraA.payload.token.hpMax, PV_MAX);
+  assert.equal(op.payload.token.hpCurrent, PV_ATUAL, "a op do Mestre não é alterada");
 });
 
 test("TOKEN_UPSERT com hpVisible diferente de status segue como está para qualquer jogador", () => {
