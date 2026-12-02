@@ -4,7 +4,7 @@
  * verificação ECDSA P-256 (`INV-7`) e replicação sob demanda de blobs (`WANT_BLOB`).
  * @module dungeon/vtt-sync
  */
-import { isAuthorizedVttOp, projectStateForPlayer } from "./vtt-reducer.js";
+import { canPlayerSeeNote, isAuthorizedVttOp, projectStateForPlayer } from "./vtt-reducer.js";
 import { collectFairplayOps, limitFairplayOps, normalizeFairplayState } from "./vtt-fairplay-log.js";
 import { rebuildFairplayState } from "./vtt-fairplay-rebuild.js";
 import { isFairplayLabEnabled } from "./vtt-fairplay-selo.js";
@@ -131,6 +131,15 @@ function filterRollOp(_campaign, op, viewerRouteId) {
   return op;
 }
 
+function filterNoteUpsert(campaign, op, viewerRouteId) {
+  const note = op.payload?.note;
+  if (!note) return op;
+  // A visibilidade e o dono valem os do estado já aplicado; o payload da op não é confiável.
+  const applied = campaign?.notesById?.[note.id];
+  if (!canPlayerSeeNote(applied || note, viewerRouteId)) return null;
+  return { ...op, payload: { ...op.payload, note: { ...note, gmSecretMarkdown: "" } } };
+}
+
 const OP_FILTERS = {
   TOKEN_LAYER_SET: () => ({ refreshSnapshot: true }),
   TOKEN_UPSERT: filterTokenUpsert,
@@ -144,7 +153,9 @@ const OP_FILTERS = {
   AOE_UPSERT: (_c, op) => (op.payload?.aoe?.layer === "gm" ? null : op),
   INITIATIVE_SET_ENTRY: () => ({ refreshSnapshot: true }),
   INITIATIVE_NEXT: () => ({ refreshSnapshot: true }),
-  NOTE_UPSERT: (_c, op) => (op.payload?.note ? { ...op, payload: { ...op.payload, note: { ...op.payload.note, gmSecretMarkdown: "" } } } : op),
+  NOTE_UPSERT: filterNoteUpsert,
+  NOTE_VISIBILITY: () => ({ refreshSnapshot: true }),
+  NOTE_PIN: (_c, op, viewer) => (canPlayerSeeNote(_c?.notesById?.[op.payload?.noteId], viewer) ? op : null),
   SHEET_UPSERT: (_c, op) => (op.payload?.sheet?.sheet_meta ? { ...op, payload: { ...op.payload, sheet: { ...op.payload.sheet, sheet_meta: { ...op.payload.sheet.sheet_meta, notes_gm: "" } } } } : op),
   ROLL_RECORDED: filterRollOp,
   CHRONICLE_APPEND: filterRollOp,

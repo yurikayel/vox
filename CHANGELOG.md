@@ -6,6 +6,8 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Mesa (privacidade): uma nota privada de um jogador deixa de chegar aos outros jogadores. Cada jogador recebe só as notas compartilhadas e as próprias privadas, no snapshot e nas operações em tempo real; o Mestre segue vendo tudo o que a regra permite. O dono da nota passa a ser gravado pelo autor da operação, nunca pelo conteúdo dela. Notas privadas antigas, sem dono gravado, ficam só com o Mestre.
+
 ## [2026-11-29] — SW `v7.175-a11y-foco-guardiao` (corte `develop → main`)
 
 *Acessibilidade (foco, teclado, leitor de tela e reflow), Mesa e Ficha, correção de privacidade no rascunho das conversas (DM), telas de rede sob demanda e as duas primeiras fatias do Guardião na Tomada (ainda sem tela).*
