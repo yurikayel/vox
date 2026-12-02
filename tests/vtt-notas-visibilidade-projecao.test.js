@@ -61,10 +61,12 @@ test("op NOTE_UPSERT: o dono vem do estado aplicado, não do payload forjado", (
   assert.equal(filterOpForPlayer(s, { type: "NOTE_VISIBILITY", payload: { noteId: "priv" } }, A).refreshSnapshot, true);
 });
 
-test("redutor: nota privada criada por B carimba B como dono e não vaza para A", () => {
-  const op = createVttOp({ opId: "n1", type: "NOTE_UPSERT", lamport: 1, actor: B, payload: { note: { id: "plano-b", title: "Meu plano", visibility: "player_private", ownerRouteId: A, publicMarkdown: "segredo-b" } } });
+test("redutor: nota privada criada por B tem B como dono e não vaza para A", () => {
+  const op = createVttOp({ opId: "n1", type: "NOTE_UPSERT", lamport: 1, actor: B, payload: { note: { id: "plano-b", title: "Meu plano", visibility: "player_private", ownerRouteId: B, publicMarkdown: "segredo-b" } } });
   const next = reduceCampaign(createCampaign({ id: "c", name: "C", gmRouteId: GM }), op);
-  assert.equal(next.notesById["plano-b"].ownerRouteId, B, "o dono é o autor, não o valor do payload");
+  assert.equal(next.notesById["plano-b"].ownerRouteId, B, "o dono gravado é o autor");
+  const forjada = createVttOp({ opId: "n2", type: "NOTE_UPSERT", lamport: 2, actor: B, payload: { note: { id: "forjada", visibility: "player_private", ownerRouteId: A } } });
+  assert.equal(reduceCampaign(next, forjada).notesById.forjada, undefined, "jogador não grava nota privada em nome de outro");
   assert.equal(projectStateForPlayer(next, "player", A).notesById["plano-b"], undefined);
   assert.equal(projectStateForPlayer(next, "player", B).notesById["plano-b"].publicMarkdown, "segredo-b");
   assert.equal(projectStateForPlayer(next, "gm", GM).notesById["plano-b"].publicMarkdown, "segredo-b");

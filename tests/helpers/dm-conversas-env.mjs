@@ -153,9 +153,22 @@ export function digitaEEnvia(texto) {
   dom.byId.get("form-send-dm").fire("submit");
 }
 
+/**
+ * Abre a conversa com `par_` como o app faz: a rota passa a ser a dela (`#/dm/<par>`, mantendo a consulta se o teste já a pôs) e só então a tela é montada. A tela só
+ * desenha a conversa se a rota ainda for a dela (F52), então o ambiente falso tem de fixar a rota antes.
+ * @param {string} par_ Par da conversa.
+ * @returns {Promise<void>}
+ */
+export async function abreConversa(par_) {
+  const rota = `#/dm/${encodeURIComponent(par_)}`;
+  const atual = String(globalThis.location?.hash || "");
+  if (atual !== rota && !atual.startsWith(`${rota}?`)) globalThis.location = { ...globalThis.location, hash: rota };
+  await showDmThread(par_);
+}
+
 /** Abre A, envia "para A" e espera a entrega de A ficar pendente no relay. */
 export async function enviaAEsperaPendente(a, ctl) {
-  await showDmThread(a);
+  await abreConversa(a);
   digitaEEnvia("para A");
   await ate(() => entregas(ctl, a) === 1);
   assert.equal(entregas(ctl, a), 1, "o envio para A saiu e está pendente");

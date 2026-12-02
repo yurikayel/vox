@@ -39,7 +39,7 @@ const PKG_VERSION: &str = env!("CARGO_PKG_VERSION");
 const MAX_CONTROL_BODY_BYTES: usize = 16 * 1024;
 const MAX_RECENT_LOGS: usize = 200;
 const DASHBOARD_HTML: &str =
-    include_str!("../../../packaging/zero-central-memory-windows/dashboard.html");
+    include_str!("../../../packaging/vox-memoria-central-windows/dashboard.html");
 
 /// Runtime configuration for the local Vox Memoria server (`--mode memoria`).
 #[derive(Debug, Clone)]

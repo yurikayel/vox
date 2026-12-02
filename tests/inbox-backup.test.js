@@ -6,6 +6,7 @@ import * as backup from "../client/js/identity/inbox-backup.js";
 import * as cacheNode from "../client/js/cache-node.js";
 import * as contacts from "../client/js/contacts.js";
 import * as localAccount from "../client/js/identity/local-account.js";
+import { createPostTombstone } from "../client/js/post-ownership.js";
 import * as keyLock from "../client/js/identity/key-lock.js";
 
 const SENHA = "senha soberana de teste 2026";
@@ -96,7 +97,7 @@ test("backup no e-mail - post editado e post apagado no período entram no seman
   const later = Date.now() + 1000;
   await publishSigned({ id: "t_backup_1", title: "Editado", ts: Date.now() - DAY, editedAt: later });
   await publishSigned({ id: "t_backup_2", title: "Vai sumir", ts: Date.now() - DAY });
-  await cacheNode.saveTombstone({ id: "t_backup_2", author: acc.routeId, ts: later, deleted: true });
+  await cacheNode.saveTombstone(await createPostTombstone({ id: "t_backup_2", author: acc.routeId, ts: later }));
   const built = await backup.buildInboxBackup("semana", later + 1000);
   wipeDevice();
   await backup.restoreInboxBackup(built.text, SENHA);

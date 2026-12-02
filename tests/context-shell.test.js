@@ -28,6 +28,7 @@ globalThis.document = {
   querySelectorAll: () => [],
   getElementById: () => null,
   createElement: () => stubEl(),
+  addEventListener() {}, // a folha de ecoar liga os ouvintes de clique e Esc na primeira abertura
   body: stubEl(),
 };
 

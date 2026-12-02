@@ -4,6 +4,18 @@
  */
 
 import * as cacheNode from "./cache-node.js";
+import { tombstoneAppliesTo } from "./cache-node-tombstones.js";
+
+/**
+ * A lápide guardada vale para o item que chega e é igual ou mais nova que ele?
+ * @param {object|null} tombstone Lápide guardada para o id.
+ * @param {{ author?: string }} item Item que chega.
+ * @param {number} incomingTime Horário do item que chega.
+ * @returns {boolean}
+ */
+function tombstoneWins(tombstone, item, incomingTime) {
+  return Boolean(tombstone) && tombstoneAppliesTo(tombstone, item) && (tombstone.editedAt || tombstone.ts || 0) >= incomingTime;
+}
 
 /**
  * O post que chega já foi superado pelo que está guardado?
@@ -13,8 +25,8 @@ import * as cacheNode from "./cache-node.js";
  */
 export async function isSupersededLocally(item, store = cacheNode) {
   const incomingTime = item.editedAt || item.ts || 0;
-  const tombstone = await store.getTombstone(item.id);
-  if (tombstone && (tombstone.editedAt || tombstone.ts || 0) >= incomingTime) return true;
+  const tombstone = await store.getTombstone(item.id, item.author);
+  if (tombstoneWins(tombstone, item, incomingTime)) return true;
 
   const existing = await store.getLocalPost(item.id);
   if (existing) {

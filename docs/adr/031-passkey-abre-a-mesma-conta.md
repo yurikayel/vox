@@ -30,7 +30,7 @@ A passkey (WebAuthn) resolve o "mesma conta em outro aparelho" sem senha: o gere
    - a prova do dono ([ADR-027](./027-autorizacao-no-relay-dono-e-origem.md)), com o servidor guardando só o hash.
 
    O segredo já tem 256 bits de entropia, então não precisa de PBKDF2 com 600 mil iterações. Abrir pela passkey é instantâneo, e quem opera o servidor não tem senha para adivinhar.
-4. **Formato do envelope:** `v: 2`, `kdf: "webauthn-prf"`, `iv` e `ciphertext`, além do `credId` em claro, para o aparelho novo pedir a passkey certa. `relay/vault_store.py` e `ZeroCentralMemory.cs` passam a aceitar esse `kdf`, com as mesmas regras de dono do ADR-027.
+4. **Formato do envelope:** `v: 2`, `kdf: "webauthn-prf"`, `iv` e `ciphertext`, além do `credId` em claro, para o aparelho novo pedir a passkey certa. `relay/vault_store.py` e `VoxMemoriaCentral.cs` passam a aceitar esse `kdf`, com as mesmas regras de dono do ADR-027.
 5. **Achar o cofre num aparelho novo:** "Entrar com passkey" chama `navigator.credentials.get` sem lista de credenciais (passkey descobrível). O sistema mostra as passkeys do Vox; a pessoa escolhe com digital ou rosto. O PRF devolve o segredo, dele sai o endereço e o envelope é buscado no servidor de memória padrão, ou nos que a pessoa escolheu ([ADR-022](./022-memoria-central-por-consentimento.md)). É a mesma busca da recuperação pela Senha.
 6. **Onde aparece:**
    - na entrada (primeira ação que escreve), um botão "Guardar com passkey" ao lado de "Nome e foto do Google";

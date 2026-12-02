@@ -5,6 +5,7 @@
 import * as ans104 from "./ans104.js";
 import { loadArweave } from "./arweave-lib.js";
 import { isSealed, openSealed, sealJson } from "./identity/keys.js";
+import { activeDmOwner, clearWalletOwner, setWalletOwner } from "./dm-owner.js";
 
 const STORAGE_KEY = "vox-wallet-jwk";
 /** Export `WALLET_KIND_ENCRYPTED` do módulo. @type {string} */
@@ -167,8 +168,24 @@ export async function saveJwk(jwk) {
   if (!jwk || typeof jwk !== "object") {
     throw new Error("JWK inválido");
   }
-  sessionJwk = jwk;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(await sealJson(jwk)));
+  sessionJwk = jwk; // só depois de gravar: se a gravação lançar, a sessão segue com a chave antiga
+  await claimWalletForActiveAccount(jwk);
+}
+
+/**
+ * Carteira nova (gerada ou importada) é um ato da conta ativa: a dona antiga deixa de valer e a ativa passa a ser a dona,
+ * sem pergunta. As conversas escondidas que a carteira cita só passam à conta depois da confirmação na tela da carteira.
+ * @param {object} jwk Chave recém-guardada.
+ * @returns {Promise<void>}
+ */
+async function claimWalletForActiveAccount(jwk) {
+  clearWalletOwner();
+  try {
+    setWalletOwner(await ans104.jwkToAddress(jwk), activeDmOwner(), "auto");
+  } catch {
+    /* sem endereço legível não há dono a registrar */
+  }
 }
 
 /** Operação `removeWallet` do módulo.
@@ -176,6 +193,7 @@ export async function saveJwk(jwk) {
 export function removeWallet() {
   sessionJwk = null;
   localStorage.removeItem(STORAGE_KEY);
+  clearWalletOwner();
 }
 
 /** Verifica Wallet.
@@ -209,10 +227,64 @@ export async function getBalance(address) {
   }
 }
 
-/** Operação `generateNewWallet` do módulo.
- * @returns {*} Resultado da operação.
+/**
+ * Diz se há uma carteira guardada no aparelho, aberta ou não. A cifrada por senha e travada não conta para
+ * {@link hasWallet} (a chave não está acessível), mas está lá: gerar outra por cima a destruiria.
+ * @returns {boolean} `true` se uma carteira seria perdida ao gerar outra.
  */
-export async function generateNewWallet() {
+export function hasStoredWallet() {
+  return hasWallet() || isWalletEncrypted();
+}
+
+/** Código do erro de {@link generateNewWallet} e de {@link importJwk} quando já há uma carteira e a troca não foi confirmada. */
+export const WALLET_REPLACE_REFUSED = "wallet-replace-refused";
+
+/**
+ * Confere a forma mínima de uma carteira Arweave: chave privada RSA com módulo, expoente público e expoente privado.
+ * @param {*} jwk Valor lido do arquivo ou colado.
+ * @returns {boolean} `true` se tem `kty` RSA e `n`, `e`, `d` em texto.
+ */
+export function isRsaPrivateJwk(jwk) {
+  if (!jwk || typeof jwk !== "object" || Array.isArray(jwk)) return false;
+  return jwk.kty === "RSA" && ["n", "e", "d"].every((k) => typeof jwk[k] === "string" && jwk[k].length > 0);
+}
+
+/**
+ * Importa uma chave (JWK) como a carteira do aparelho. Com uma carteira já aqui, só importa se a troca for confirmada: a chave
+ * atual some daqui e o saldo e as publicações dela só voltam com o backup. Sem a confirmação, a chave não muda.
+ *
+ * @param {object} jwk Chave da carteira.
+ * @param {object} [opts] Opções.
+ * @param {() => (boolean|Promise<boolean>)} [opts.confirmReplace] Pergunta se pode trocar a carteira que já existe; só é chamada
+ *   quando há uma. Sem ela, ou se devolver falso, a importação é recusada com erro de `code` {@link WALLET_REPLACE_REFUSED}.
+ * @returns {Promise<void>}
+ */
+export async function importJwk(jwk, { confirmReplace } = {}) {
+  if (!isRsaPrivateJwk(jwk)) throw new Error("JWK inválido");
+  try {
+    if (!(await ans104.jwkToAddress(jwk))) throw new Error("sem endereço");
+  } catch {
+    throw new Error("JWK inválido"); // a forma está certa mas o módulo não é base64url: não deriva endereço, não troca a chave boa
+  }
+  if (hasStoredWallet() && !(await confirmReplace?.())) {
+    throw Object.assign(new Error("Já existe uma carteira neste aparelho: importar outra exige confirmação."), { code: WALLET_REPLACE_REFUSED });
+  }
+  await saveJwk(jwk);
+}
+
+/**
+ * Gera uma carteira nova e a guarda. Com uma carteira já no aparelho, só gera se a troca for confirmada: a chave antiga
+ * some daqui e o saldo e as publicações dela só voltam com o backup. Sem a confirmação, a chave não muda.
+ *
+ * @param {object} [opts] Opções.
+ * @param {() => (boolean|Promise<boolean>)} [opts.confirmReplace] Pergunta se pode trocar a carteira que já existe; só é chamada
+ *   quando há uma. Sem ela, ou se devolver falso, a geração é recusada com erro de `code` {@link WALLET_REPLACE_REFUSED}.
+ * @returns {Promise<{jwk: object, address: string}>} A chave nova e o endereço dela.
+ */
+export async function generateNewWallet({ confirmReplace } = {}) {
+  if (hasStoredWallet() && !(await confirmReplace?.())) {
+    throw Object.assign(new Error("Já existe uma carteira neste aparelho: gerar outra exige confirmação."), { code: WALLET_REPLACE_REFUSED });
+  }
   const pair = await crypto.subtle.generateKey(
     { name: "RSA-PSS", modulusLength: 4096, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
     true,

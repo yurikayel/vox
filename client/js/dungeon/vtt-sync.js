@@ -4,20 +4,22 @@
  * verificação ECDSA P-256 (`INV-7`) e replicação sob demanda de blobs (`WANT_BLOB`).
  * @module dungeon/vtt-sync
  */
-import { canPlayerSeeNote, isAuthorizedVttOp, projectStateForPlayer } from "./vtt-reducer.js";
+import { isAuthorizedVttOp, projectStateForPlayer } from "./vtt-reducer.js";
 import { collectFairplayOps, limitFairplayOps, normalizeFairplayState } from "./vtt-fairplay-log.js";
 import { rebuildFairplayState } from "./vtt-fairplay-rebuild.js";
 import { isFairplayLabEnabled } from "./vtt-fairplay-selo.js";
 import { isFairplayOp, needsSignature, snapshotFromInvitedGm } from "./vtt-sync-fairplay-guard.js";
 import { createVttOp } from "./vtt-schema.js";
 import { sanitizeDisplayName } from "./vtt-fairplay-nome.js";
-import { isDoorRevealedByFog, isTokenRevealedByFog } from "./vtt-tactics-geometry.js";
+import { filterOpForPlayer } from "./vtt-sync-filter.js";
 import {
   createBlobAssembler,
   signVttOp,
   splitBlobIntoChunks,
   verifyVttOpSignature,
 } from "./vtt-sync-codec.js";
+
+export { PLAYER_FILTERED_OPS, PLAYER_PASS_OPS, filterOpForPlayer } from "./vtt-sync-filter.js";
 
 /**
  * Cria um barramento em memória para conectar 2+ pares P2P em testes determinísticos sem rede.
@@ -87,92 +89,6 @@ function collectReferencedBlobHashes(campaign) {
     for (const t of scene.tokens || []) if (t.avatarBlobHash) hashes.add(t.avatarBlobHash);
   }
   return hashes;
-}
-
-function findSceneToken(campaign, op) {
-  const scene = campaign?.scenesById?.[op.payload?.sceneId || campaign.activeSceneId];
-  const tokenId = op.payload?.tokenId || op.payload?.token?.tokenId;
-  const tok = scene?.tokens?.find((t) => t.tokenId === tokenId);
-  const floor = scene?.floors?.find((f) => f.z === tok?.floorZ);
-  return { tok, floor };
-}
-
-/** Token fora da névoa revelada não segue como delta: quem já o via recebe um novo snapshot sem ele. */
-function filterTokenMove(campaign, op) {
-  const { tok, floor } = findSceneToken(campaign, op);
-  if (!tok || tok.layer !== "player") return null;
-  if (floor?.fog?.enabled) return { refreshSnapshot: true };
-  return isTokenRevealedByFog(tok, floor) ? op : { refreshSnapshot: true };
-}
-
-function filterTokenChangeFloor(campaign, op) {
-  const { tok } = findSceneToken(campaign, op);
-  return tok?.layer === "gm" ? null : { refreshSnapshot: true };
-}
-
-function filterTokenUpsert(campaign, op) {
-  if (op.payload?.token?.layer === "gm") return null;
-  const { tok, floor } = findSceneToken(campaign, op);
-  return !tok || isTokenRevealedByFog(tok, floor) ? op : { refreshSnapshot: true };
-}
-
-function filterDoorUpsert(campaign, op) {
-  const door = op.payload?.door;
-  if (door?.state === "secret") return null;
-  const scene = campaign?.scenesById?.[op.payload?.sceneId || campaign.activeSceneId];
-  const floor = scene?.floors?.find((f) => f.z === (op.payload?.floorZ ?? scene.activeFloorZ));
-  return !door || !floor || isDoorRevealedByFog(door, floor) ? op : { refreshSnapshot: true };
-}
-
-function filterRollOp(_campaign, op, viewerRouteId) {
-  const vis = op.payload?.rollResult?.visibility || op.payload?.visibility || "public";
-  if (vis === "blind") return null;
-  if (vis === "gm" && op.actor !== viewerRouteId) return null;
-  return op;
-}
-
-function filterNoteUpsert(campaign, op, viewerRouteId) {
-  const note = op.payload?.note;
-  if (!note) return op;
-  // A visibilidade e o dono valem os do estado já aplicado; o payload da op não é confiável.
-  const applied = campaign?.notesById?.[note.id];
-  if (!canPlayerSeeNote(applied || note, viewerRouteId)) return null;
-  return { ...op, payload: { ...op.payload, note: { ...note, gmSecretMarkdown: "" } } };
-}
-
-const OP_FILTERS = {
-  TOKEN_LAYER_SET: () => ({ refreshSnapshot: true }),
-  TOKEN_UPSERT: filterTokenUpsert,
-  TOKEN_MOVE: filterTokenMove,
-  TOKEN_REMOVE: () => ({ refreshSnapshot: true }),
-  TOKEN_CHANGE_FLOOR: filterTokenChangeFloor,
-  DOOR_UPSERT: filterDoorUpsert,
-  FOG_SET: () => ({ refreshSnapshot: true }),
-  DOOR_STATE_SET: () => ({ refreshSnapshot: true }),
-  DRAWING_ADD: (_c, op) => (op.payload?.drawing?.layer === "gm" ? null : op),
-  AOE_UPSERT: (_c, op) => (op.payload?.aoe?.layer === "gm" ? null : op),
-  INITIATIVE_SET_ENTRY: () => ({ refreshSnapshot: true }),
-  INITIATIVE_NEXT: () => ({ refreshSnapshot: true }),
-  NOTE_UPSERT: filterNoteUpsert,
-  NOTE_VISIBILITY: () => ({ refreshSnapshot: true }),
-  NOTE_PIN: (_c, op, viewer) => (canPlayerSeeNote(_c?.notesById?.[op.payload?.noteId], viewer) ? op : null),
-  SHEET_UPSERT: (_c, op) => (op.payload?.sheet?.sheet_meta ? { ...op, payload: { ...op.payload, sheet: { ...op.payload.sheet, sheet_meta: { ...op.payload.sheet.sheet_meta, notes_gm: "" } } } } : op),
-  ROLL_RECORDED: filterRollOp,
-  CHRONICLE_APPEND: filterRollOp,
-};
-
-/**
- * Filtra ou sanitiza uma operação `VttOp` antes do envio a um jogador (Zero-Spoiler).
- * Retorna `null` se a operação não deve ser enviada diretamente (ou `{ refreshSnapshot: true }`).
- * @param {object} campaign Estado completo da campanha no Mestre.
- * @param {object} op Operação já aplicada no Mestre.
- * @param {string} viewerRouteId Identidade do jogador destinatário.
- * @returns {object|null} Operação segura para envio, `{ refreshSnapshot: true }`, ou `null`.
- */
-export function filterOpForPlayer(campaign, op, viewerRouteId) {
-  if (!op?.type) return null;
-  const fn = OP_FILTERS[op.type];
-  return fn ? fn(campaign, op, viewerRouteId) : op;
 }
 
 function isAdmittedIn(ctx, campaign, actor) {

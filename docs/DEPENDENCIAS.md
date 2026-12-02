@@ -70,8 +70,8 @@ Desde o PM-95 toda action é fixada pelo **SHA do commit**, com a versão em com
 | `actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346` | v5.0.1 | `deploy-pages.yml` | Oficial do GitHub. |
 | `actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333` | v8.0.2 | `release-binarios.yml` | Oficial do GitHub. Leva os binários do job de build ao job `publicar`. |
 | `actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8` | v4.2.2 | `release-binarios.yml` | Oficial do GitHub. Gera a atestação de origem dos binários (PM-45). |
-| `github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066` | v4.39.3 | `codeql.yml` | Oficial do GitHub. SAST (PM-95). |
-| `github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066` | v4.39.3 | `codeql.yml` | Oficial do GitHub. SAST (PM-95). |
+| `github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934` | v4.39.5 | `codeql.yml` | Oficial do GitHub. SAST (PM-95). |
+| `github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934` | v4.39.5 | `codeql.yml` | Oficial do GitHub. SAST (PM-95). |
 | `cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0` | v4.1.3 | `deploy-shell-b.yml` | **De terceiro** e com acesso ao token da Cloudflare: o SHA impede que uma tag movida troque o código. Desde a v4 instala o Wrangler v4 por padrão. |
 
 ## 6. Binários no repositório
