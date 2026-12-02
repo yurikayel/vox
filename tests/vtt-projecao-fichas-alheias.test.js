@@ -28,7 +28,7 @@ const token = (tokenId, sheetId, ownerRouteId, hpVisible) => ({
 
 function campaign(hpVisible = "exact") {
   return {
-    sheetsById: { ana: sheet("ana", 30), bia: sheet("bia", 22) },
+    sheetsById: { ana: sheet("ana", 30), bia: sheet("bia", 7822) },
     scenesById: {
       s1: {
         floors: [{ z: 0 }],
@@ -67,27 +67,27 @@ test("sem identidade, nenhuma ficha vem completa", () => {
 
 test("o Mestre vê tudo, como antes", () => {
   const view = projectStateForPlayer(campaign(), "gm", "vx_gm");
-  assert.equal(view.sheetsById.bia.pools_base.hp_max, 22);
+  assert.equal(view.sheetsById.bia.pools_base.hp_max, 7822);
   assert.deepEqual(view.sheetsById.bia.delta_ledger, []);
   assert.ok(view.sheetsById.bia.inventory_orset.adaga);
 });
 
 test("PV alheio vem pelo token: número com hpVisible exact, só rótulo com status", () => {
   const exact = projectStateForPlayer(campaign("exact"), "player", "vx_ana").scenesById.s1.tokens[1];
-  assert.equal(exact.hpCurrent, 22);
-  assert.equal(exact.hpMax, 22);
+  assert.equal(exact.hpCurrent, 7822);
+  assert.equal(exact.hpMax, 7822);
   const status = projectStateForPlayer(campaign("status"), "player", "vx_ana").scenesById.s1.tokens[1];
   assert.equal(status.hpCurrent, null);
   assert.equal(status.hpMax, null);
   assert.equal(status.hpStatus, "Ileso");
-  assert.ok(!JSON.stringify(status).includes("22"));
+  assert.ok(!JSON.stringify(status).includes("7822"));
 });
 
 test("painel do grupo e tokenHp mostram o PV certo com a projeção", () => {
   const camp = projectStateForPlayer(campaign("exact"), "player", "vx_ana");
   const view = buildPartyView({ campaign: camp });
-  assert.deepEqual(view.map((m) => m.hp), ["30 / 30 PV", "22 / 22 PV"]);
-  assert.deepEqual(tokenHp(camp.scenesById.s1.tokens[1], camp.sheetsById.bia), { hpCurrent: 22, hpMax: 22 });
+  assert.deepEqual(view.map((m) => m.hp), ["30 / 30 PV", "7822 / 7822 PV"]);
+  assert.deepEqual(tokenHp(camp.scenesById.s1.tokens[1], camp.sheetsById.bia), { hpCurrent: 7822, hpMax: 7822 });
 });
 
 test("painel do grupo mostra só o rótulo quando o PV alheio está em status", () => {
@@ -122,7 +122,7 @@ test("ficha ligada a token do viewer é própria, mesmo sendo a de outro persona
   const camp = campaign();
   camp.scenesById.s1.tokens[1] = token("t-bia", "bia", "vx_ana", "exact");
   const view = projectStateForPlayer(camp, "player", "vx_ana");
-  assert.equal(view.sheetsById.bia.pools_base.hp_max, 22);
+  assert.equal(view.sheetsById.bia.pools_base.hp_max, 7822);
 });
 
 test("sem identidade e token com dono vazio, nenhuma ficha vem completa", () => {
