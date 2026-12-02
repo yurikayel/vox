@@ -45,9 +45,13 @@ test("o formulário está registrado e só aparece para o Mestre", async () => {
   assert.equal(renderCheckRequestForm(state, false), "");
 });
 
-test("lista os jogadores pela ficha e não inclui o Mestre", async () => {
+test("lista os donos de ficha; a rota do Mestre conta (mesa de um aparelho só)", async () => {
   const { state } = await gmSession();
   assert.deepEqual(listCheckTargets(state).map((t) => t.routeId), [PLAYER]);
+  const sheets = state.campaignDoc.sheetsById;
+  const gmSheet = { ...Object.values(sheets)[0], character_id: "sheet-gm", owner_pubkey_p256: GM };
+  const solo = { campaignDoc: { sheetsById: { ...sheets, "sheet-gm": gmSheet } } };
+  assert.deepEqual(listCheckTargets(solo).map((t) => t.routeId), [PLAYER, GM]);
 });
 
 test("Mestre pede, jogador vê Rolar sem a CD, rola na Crônica e a revelação mostra a CD", async () => {

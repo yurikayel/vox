@@ -1,6 +1,6 @@
 /**
  * @file Formulário "Pedir teste" do Mestre (SUB-24d): escolhe jogadores, perícia e CD e lança a op `CHECK_REQUEST` pelo
- * caminho normal da campanha. A CD sai pública no pedido; o botão "Rolar" do jogador está em `check-roll-ui.js`.
+ * caminho normal da campanha. A CD sai oculta por padrão (só entra no log com a revelação) e pode ser pública; o botão "Rolar" do jogador está em `check-roll-ui.js`.
  * @module dungeon/check-request-ui
  */
 import { escapeHtml } from "../shared/html.js";
@@ -11,21 +11,20 @@ import { buildCheckRequestOp } from "./vtt-check-request.js";
 const DEFAULT_DC = 12;
 
 /**
- * Jogadores que o Mestre pode escolher: o dono de cada ficha da campanha, menos o próprio Mestre.
+ * Alvos possíveis: um por rota dona de ficha. A rota do Mestre também conta (mesa presencial com um aparelho só: as fichas
+ * dos jogadores ficam na conta do Mestre, e o Mestre rola trocando para a visão Jogador). Fichas da mesma rota viram um item só, com os nomes juntos.
  * @param {object} state Estado da sessão.
- * @returns {Array<{ routeId: string, name: string }>} Um item por jogador, na ordem das fichas.
+ * @returns {Array<{ routeId: string, name: string }>} Um item por rota, na ordem das fichas.
  */
 export function listCheckTargets(state) {
-  const doc = state.campaignDoc || {};
-  const seen = new Set();
-  const out = [];
-  for (const sheet of Object.values(doc.sheetsById || {})) {
+  const byRoute = new Map();
+  for (const sheet of Object.values(state.campaignDoc?.sheetsById || {})) {
     const routeId = sheet?.owner_pubkey_p256;
-    if (!routeId || routeId === doc.gmRouteId || seen.has(routeId)) continue;
-    seen.add(routeId);
-    out.push({ routeId, name: String(sheet.attributes_lww?.name || "Aventureiro") });
+    if (!routeId) continue;
+    const names = byRoute.get(routeId) || [];
+    byRoute.set(routeId, [...names, String(sheet.attributes_lww?.name || "Aventureiro")]);
   }
-  return out;
+  return [...byRoute].map(([routeId, names]) => ({ routeId, name: names.join(", ") }));
 }
 
 /**
