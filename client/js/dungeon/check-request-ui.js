@@ -12,14 +12,15 @@ const DEFAULT_DC = 12;
 
 /**
  * Alvos possíveis: um por rota dona de ficha. A rota do Mestre também conta (mesa presencial com um aparelho só: as fichas
- * dos jogadores ficam na conta do Mestre, e o Mestre rola trocando para a visão Jogador). Fichas da mesma rota viram um item só, com os nomes juntos.
+ * dos jogadores ficam na conta do Mestre, e o Mestre rola trocando para a visão Jogador). Ficha sem dono (campanha nova, antes de salvar) pertence à rota do Mestre, que é quem a criou. Fichas da mesma rota viram um item só, com os nomes juntos.
  * @param {object} state Estado da sessão.
  * @returns {Array<{ routeId: string, name: string }>} Um item por rota, na ordem das fichas.
  */
 export function listCheckTargets(state) {
   const byRoute = new Map();
+  const gmRouteId = String(state.campaignDoc?.gmRouteId || "");
   for (const sheet of Object.values(state.campaignDoc?.sheetsById || {})) {
-    const routeId = sheet?.owner_pubkey_p256;
+    const routeId = sheet?.owner_pubkey_p256 || gmRouteId;
     if (!routeId) continue;
     const names = byRoute.get(routeId) || [];
     byRoute.set(routeId, [...names, String(sheet.attributes_lww?.name || "Aventureiro")]);
