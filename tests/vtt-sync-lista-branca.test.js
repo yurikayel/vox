@@ -105,3 +105,56 @@ test("nenhum tipo do redutor vai cru ao jogador sem estar na lista de permitidos
     assert.notEqual(out, op, `${type} não pode ir cru: ou tem filtro, ou entra em PLAYER_PASS_OPS depois de revisado`);
   }
 });
+
+const PV_ATUAL = 7391;
+const PV_MAX = 8642;
+const tokenComPv = (extra) => ({ tokenId: "t1", layer: "player", floorZ: 0, x: 1, y: 1, ownerRouteId: JOGADOR_A, hpVisible: "status", hpCurrent: PV_ATUAL, hpMax: PV_MAX, ...extra });
+const cenaCom = (token) => ({ activeSceneId: "s", scenesById: { s: { sceneId: "s", floors: [{ z: 0 }], tokens: [token] } } });
+const upsertToken = (token) => createVttOp({ opId: "op-tok", type: "TOKEN_UPSERT", lamport: 1, actor: MESTRE, payload: { sceneId: "s", token } });
+
+test("TOKEN_UPSERT de token visível com PV em status: outro jogador não recebe o PV numérico; o dono recebe", () => {
+  const token = tokenComPv({ hpCurrent: 13, hpMax: 20 });
+  const op = upsertToken(token);
+  const paraB = filterOpForPlayer(cenaCom(token), op, JOGADOR_B);
+  assert.ok(!JSON.stringify(paraB).includes("13"), "o PV exato não vai ao outro jogador");
+  assert.equal(paraB.payload.token.hpCurrent, null);
+  assert.equal(paraB.payload.token.hpMax, null);
+  assert.equal(typeof paraB.payload.token.hpStatus, "string");
+  const paraA = filterOpForPlayer(cenaCom(token), op, JOGADOR_A);
+  assert.equal(paraA.payload.token.hpCurrent, 13);
+  assert.equal(paraA.payload.token.hpMax, 20);
+  assert.equal(op.payload.token.hpCurrent, 13, "a op do Mestre não é alterada");
+});
+
+test("TOKEN_UPSERT com hpVisible diferente de status segue como está para qualquer jogador", () => {
+  const token = tokenComPv({ hpVisible: "full" });
+  const paraB = filterOpForPlayer(cenaCom(token), upsertToken(token), JOGADOR_B);
+  assert.equal(paraB.payload.token.hpCurrent, PV_ATUAL);
+});
+
+/** Payloads de teste de cada op com sentinelas (PV, segredo do Mestre) só nos campos que o tipo de op define. */
+function payloadsSentinela(type) {
+  const token = tokenComPv();
+  const ficha = { character_id: "f1", name: "Alheia", sheet_meta: { notes_gm: MARCA }, hp_current: PV_ATUAL, hp_max: PV_MAX };
+  if (type === "TOKEN_UPSERT") return [{ sceneId: "s", token }];
+  if (type.startsWith("TOKEN_")) return [{ sceneId: "s", tokenId: "t1", x: 2, y: 2, condition: "prone" }];
+  if (type === "NOTE_UPSERT") return [{ note: nota({ visibility: "shared" }) }];
+  if (!/^(SHEET_|INVENTORY_|CURRENCY_|LEVEL_UP)/.test(type)) return [{ sceneId: "s", door: { id: "d1", state: "open" }, drawing: { layer: "player" }, aoe: { layer: "player" } }];
+  const base = { sheetId: "f1", sheet: ficha };
+  if (type === "SHEET_DELTA") return [{ ...base, target_pool: "hp_current", delta: -PV_ATUAL }];
+  if (type === "ROLL_RECORDED" || type === "CHRONICLE_APPEND") return [{ rollResult: { visibility: "gm", total: PV_ATUAL }, text: MARCA }];
+  return [base];
+}
+
+test("guarda de classe: nenhuma op filtrada leva ao outro jogador o PV exato nem o segredo do Mestre", () => {
+  const sentinelas = [String(PV_ATUAL), String(PV_MAX), MARCA];
+  const campanha = cenaCom(tokenComPv());
+  campanha.scenesById.s.tokens[0].ownerRouteId = JOGADOR_A;
+  for (const type of sync.PLAYER_FILTERED_OPS) {
+    for (const payload of payloadsSentinela(type)) {
+      const out = filterOpForPlayer(campanha, createVttOp({ opId: "op-g", type, lamport: 1, actor: MESTRE, payload }), JOGADOR_B);
+      const texto = JSON.stringify(out);
+      for (const s of sentinelas) assert.ok(!texto.includes(s), `${type} vaza ${s} ao outro jogador`);
+    }
+  }
+});
