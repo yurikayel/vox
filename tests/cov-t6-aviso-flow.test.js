@@ -105,7 +105,7 @@ test("colar e contar: só os números são publicados e o cartão mostra a conta
   click(act(informe, "colar"));
   const sheet = main().querySelector('[data-aviso-sheet="avi_informe"]');
   const paste = sheet.querySelector("[data-aviso-paste]");
-  paste.value = "[22/11/26 10:00] Ana: ok ciente\n[22/11/26 10:01] Beto: ✅\n[22/11/26 10:02] Caio: bom dia";
+  paste.value = "[22/11/26 10:00] Ana-Teste-Zq7: ok ciente\n[22/11/26 10:01] Beto: ✅\n[22/11/26 10:02] Caio: bom dia";
   click(act(sheet, "contar"));
   await until(() => toastTexts().some((t) => /respostas contadas/.test(t)), "contagem publicada");
   assert.match(lastToast(), /2 respostas contadas, 1 linhas ignoradas\./);
@@ -114,7 +114,7 @@ test("colar e contar: só os números são publicados e o cartão mostra a conta
   const counts = await cache.getLocalPosts({ type: "aviso-contagem", communityId: COMM });
   assert.equal(counts.length, 1);
   assert.equal(counts[0].countCiente, 2);
-  assert.ok(!JSON.stringify(counts[0]).includes("Ana"), "nome de quem respondeu não é guardado");
+  assert.ok(!JSON.stringify(counts[0]).includes("Ana-Teste-Zq7"), "nome de quem respondeu não é guardado");
 });
 
 test("agenda: o botão .ics baixa o calendário do evento; aviso sem item conhecido é ignorado", async () => {
