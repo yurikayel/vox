@@ -11,6 +11,7 @@ import * as cryptoDm from "../client/js/crypto-dm.js";
 import * as dmMsg from "../client/js/dm-messenger.js";
 import * as localAccount from "../client/js/identity/local-account.js";
 import { pollInboxMessages, showDmList } from "../client/js/app/screens-dm.js";
+import { newPeerRoute, sealAsPeer } from "./helpers/dm-auth.js";
 
 const dom = installFakeDom();
 let me = "";
@@ -32,7 +33,7 @@ afterEach(() => {
   globalThis.location = freshLocation();
 });
 
-const sealToMe = (text, from) => cryptoDm.seal(myPub, text, { from, to: me });
+const sealToMe = (text, from) => sealAsPeer(myPub, text, { from, to: me });
 const saveMsg = (peer, over = {}) =>
   cacheNode.saveDmMessage({ id: `cov_t1_list_${++seq}`, peerAddress: peer, from: peer, to: me, text: "oi", status: "received", ts: 5000 + seq, ...over });
 
@@ -48,13 +49,14 @@ test("dm lista — relay fora do ar devolve 0", async () => {
 });
 
 test("dm lista — ignora selada para outra conta e envelope que não abre; só conta o que entrou", async () => {
-  const good = await sealToMe("mensagem boa", "vx_cov_list_a");
-  const other = { ...(await sealToMe("x", "vx_cov_list_b")), to: "vx_outra_conta" };
+  const goodPeer = await newPeerRoute();
+  const good = await sealToMe("mensagem boa", goodPeer);
+  const other = { ...(await sealToMe("x", await newPeerRoute())), to: "vx_outra_conta" };
   const broken = { id: "cov_broken", from: "vx_cov_list_c", to: me, ct: "lixo" };
   const relay = installRelay(me, { inbox: [other, broken, good] });
   assert.equal(await pollInboxMessages(me), 1);
   assert.deepEqual(relay.deleted, [good.id]);
-  assert.deepEqual((await cacheNode.getDmMessages("vx_cov_list_a")).map((m) => m.text), ["mensagem boa"]);
+  assert.deepEqual((await cacheNode.getDmMessages(goodPeer)).map((m) => m.text), ["mensagem boa"]);
 });
 
 test("dm lista — showDmList monta a lista com as conversas do aparelho", async () => {
@@ -100,11 +102,12 @@ test("dm lista — botão de buscar caixa puxa o que há no relay e remonta a li
   const relay = installRelay(me);
   const btn = dom.add("btn-pull-inbox");
   await showDmList();
-  relay.inbox.push(await sealToMe("chegou-pelo-botao-q", "vx_cov_list_pull"));
+  const puller = await newPeerRoute();
+  relay.inbox.push(await sealToMe("chegou-pelo-botao-q", puller));
   dom.main.innerHTML = "";
   btn.fire("click");
   await settle(150);
-  assert.equal((await cacheNode.getDmMessages("vx_cov_list_pull")).length, 1);
+  assert.equal((await cacheNode.getDmMessages(puller)).length, 1);
   assert.match(dom.main.innerHTML, /chegou-pelo-botao-q/);
 });
 

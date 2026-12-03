@@ -10,6 +10,7 @@ import * as localAccount from "../client/js/identity/local-account.js";
 import * as identitySeed from "../client/js/identity/identity-seed.js";
 import * as cryptoDm from "../client/js/crypto-dm.js";
 import * as keystore from "../client/js/identity/keystore.js";
+import { sealDm } from "../client/js/app/dm-seal.js";
 
 const NON_OBJECT_JSON = ["42", "[0.1,0.2]", '"texto"', "true", "null"];
 const BAD_HELD_ENTRIES = ['{"vx_x":42}', '{"vx_x":null}', '{"vx_x":[1]}'];
@@ -24,7 +25,7 @@ function flowDeps(me) {
     getDmPub: async () => ({ kty: "EC" }),
     sign: (body) => localAccount.signPayload(body),
     verify: (signed) => localAccount.verifyPayload(signed),
-    seal: (pub, text, meta) => cryptoDm.seal(pub, text, meta),
+    seal: (pub, text, meta) => sealDm(pub, text, meta),
     open: (env, priv) => cryptoDm.open(env, priv),
     newKeypair: () => cryptoDm.generateDmKeypair(),
     sealKey: (v) => keystore.sealJsonStrict(v),

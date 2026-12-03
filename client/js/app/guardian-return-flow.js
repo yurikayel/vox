@@ -28,7 +28,7 @@ async function defaultDeps() {
     getMe: () => localAccount.getRouteId(),
     openHeld: (owner) => guardians.openHeldShare(owner),
     newKeypair: () => cryptoDm.generateDmKeypair(),
-    seal: (pub, text, meta) => cryptoDm.seal(pub, text, meta),
+    seal: async (pub, text, meta) => (await import("./dm-seal.js")).sealDm(pub, text, meta),
     open: (env, priv) => cryptoDm.open(env, priv),
     sealKey: (value) => keystore.sealJsonStrict(value),
     openKey: (value) => keystore.openSealed(value),
