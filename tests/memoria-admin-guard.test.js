@@ -22,8 +22,8 @@ test('nenhum servidor responde Access-Control-Allow-Origin: *', () => {
 });
 
 test('Allow-Private-Network só sai dentro do ramo de origem permitida (C#)', () => {
-  const at = csharp.indexOf('Access-Control-Allow-Private-Network');
-  const gate = csharp.lastIndexOf('if (allowOrigin != null)', at);
+  const at = guardCs.indexOf('Access-Control-Allow-Private-Network');
+  const gate = guardCs.lastIndexOf('if (allowOrigin != null)', at);
   assert.ok(at > 0 && gate > 0 && at - gate < 800, 'cabeçalho de rede privada precisa estar sob allowOrigin');
 });
 
@@ -35,7 +35,8 @@ test('rotas de admin exigem token nos dois servidores', () => {
     assert.ok(rust.includes(`"${p}"`), `Rust precisa listar ${p}`);
   }
   assert.match(guardCs, /FixedTimeEquals\(presented, expected\)/);
-  assert.match(csharp, /IsAdminRoute\(method, path\) && !NodeRequestGuard\.TokenValid/);
+  assert.match(guardCs, /return 401;[\s\S]*return TokenValid\(headers, expected\) \? 0 : 403;/, 'C# devolve 401 sem token e 403 com token errado, como o Rust');
+  assert.match(csharp, /AdminStatus\(method, path, headers, controlToken\)/);
   assert.match(rust, /is_admin_get_route\(clean_path\)/);
 });
 

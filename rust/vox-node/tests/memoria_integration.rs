@@ -260,3 +260,32 @@ fn admin_get_routes_require_token_and_cors_never_wildcard() {
     assert!(!head.contains("Access-Control-Allow-Private-Network"));
     srv.shutdown();
 }
+
+#[test]
+fn preflight_announces_both_token_headers_and_control_token_is_private() {
+    let dir = TempDir::new("preflight");
+    let srv = spawn_test_server(dir.path.clone());
+    let port = srv.port();
+    let (code, head, _) = send_http(
+        port,
+        "OPTIONS",
+        "/memory/logs",
+        &[("Origin", "https://vox-9df.pages.dev")],
+        "",
+    );
+    assert_eq!(code, 204);
+    assert!(head.contains("Access-Control-Allow-Origin: https://vox-9df.pages.dev"));
+    assert!(head.contains("X-Vox-Node-Token"));
+    assert!(head.contains("X-Vox-Control-Token"));
+    assert!(head.contains("Vary: Origin"));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(dir.path.join("control.token"))
+            .expect("control.token")
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
+    srv.shutdown();
+}

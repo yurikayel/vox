@@ -24,6 +24,19 @@ class A {
     Eq(NodeRequestGuard.CorsAllowOrigin(""), null, "sem Origin sem CORS");
     Eq(NodeRequestGuard.CorsAllowOrigin("https://vox-9df.pages.dev"), "https://vox-9df.pages.dev", "origem do app ecoada");
     Eq(NodeRequestGuard.CorsAllowOrigin("http://127.0.0.1:3921"), "http://127.0.0.1:3921", "loopback ecoado");
+    Eq(NodeRequestGuard.AdminStatus("GET", "/memory/logs", H(null), "abc"), 401, "gate: sem token 401");
+    Eq(NodeRequestGuard.AdminStatus("GET", "/memory/logs", H("X-Vox-Node-Token: x"), "abc"), 403, "gate: token errado 403");
+    Eq(NodeRequestGuard.AdminStatus("GET", "/memory/logs", H("X-Vox-Node-Token: abc"), "abc"), 0, "gate: token certo passa");
+    Eq(NodeRequestGuard.AdminStatus("POST", "/memory/pause", H(null), "abc"), 401, "gate: pause sem token");
+    Eq(NodeRequestGuard.AdminStatus("GET", "/health", H(null), "abc"), 0, "gate: rota publica passa");
+    string good = NodeRequestGuard.ResponseHead(200, "OK", "application/json", 2, "https://vox-9df.pages.dev");
+    Eq(good.Contains("Vary: Origin"), true, "cabecalho: Vary sempre");
+    Eq(good.Contains("Access-Control-Allow-Origin: https://vox-9df.pages.dev"), true, "cabecalho: origem permitida ecoada");
+    Eq(good.Contains("X-Vox-Node-Token") && good.Contains("X-Vox-Control-Token"), true, "cabecalho: preflight anuncia os dois tokens");
+    string evil = NodeRequestGuard.ResponseHead(200, "OK", "application/json", 2, "https://evil.example");
+    Eq(evil.Contains("Vary: Origin"), true, "cabecalho: Vary tambem para origem alheia");
+    Eq(evil.Contains("Access-Control-Allow-Origin") || evil.Contains("Allow-Private-Network"), false, "cabecalho: origem alheia sem CORS");
+    Eq(NodeRequestGuard.ResponseHead(200, "OK", "application/json", 2, null).Contains("Access-Control-Allow-Origin"), false, "cabecalho: sem Origin sem CORS");
     Console.WriteLine(fails == 0 ? "ALL OK" : fails + " FAILED");
     return fails;
   }
