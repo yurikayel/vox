@@ -99,6 +99,14 @@ export class MockIndexedDBStore {
     queueMicrotask(() => req.onsuccess && req.onsuccess());
     return req;
   }
+  add(entry) {
+    const req = { onsuccess: null, onerror: null, error: null };
+    const dup = this.map.has(entry.id);
+    if (!dup) this.map.set(entry.id, entry);
+    else req.error = Object.assign(new Error("Key already exists"), { name: "ConstraintError" });
+    queueMicrotask(() => (dup ? req.onerror && req.onerror() : req.onsuccess && req.onsuccess()));
+    return req;
+  }
   getAll() {
     const req = { onsuccess: null, onerror: null, result: Array.from(this.map.values()) };
     queueMicrotask(() => req.onsuccess && req.onsuccess());

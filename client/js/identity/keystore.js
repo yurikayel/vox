@@ -176,11 +176,38 @@ export async function removeKey(id) {
  *
  * @returns {Promise<CryptoKey>}
  */
+/** Web Lock entre abas: só uma cria a chave do aparelho por vez. */
+export const DEVICE_KEY_LOCK = "vox-device-key-create-v0";
+
+/** Roda `work` sob Web Lock exclusivo; sem a API, executa direto. */
+async function withWebLock(name, work) {
+  const locks = globalThis.navigator?.locks;
+  if (!locks?.request) return work();
+  return locks.request(name, { mode: "exclusive" }, () => work());
+}
+
+/** Grava com `add` (nunca sobrescreve): false se outra aba já gravou a chave; null sem IndexedDB. */
+function addKeyIfAbsent(id, key) {
+  return inStore("readwrite", (store) =>
+    requestToPromise(store.add({ id, key, createdAt: Date.now() })).then(
+      () => true,
+      (err) => {
+        if (err?.name === "ConstraintError") return false;
+        throw err;
+      },
+    ),
+  );
+}
+
 async function loadOrCreateDeviceKey() {
-  const existing = await loadKey(DEVICE_KEY_ID);
-  if (existing) return existing;
-  const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
-  return storeKey(DEVICE_KEY_ID, key);
+  return withWebLock(DEVICE_KEY_LOCK, async () => {
+    const existing = await loadKey(DEVICE_KEY_ID);
+    if (existing) return existing;
+    const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    const added = await addKeyIfAbsent(DEVICE_KEY_ID, key);
+    // Quem perdeu a corrida (ou gravou sem trava) descarta a sua e usa a que ficou no banco.
+    return added === null ? null : loadKey(DEVICE_KEY_ID);
+  });
 }
 
 /**
