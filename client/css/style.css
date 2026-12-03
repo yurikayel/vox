@@ -5373,7 +5373,7 @@ p.profile-grid-handle {
   line-height: 1;
   cursor: pointer;
 }
-.vox-toast-close::before { content: " d7"; }
+.vox-toast-close::before { content: "\00d7"; }
 
 .vox-toast.error {
   background: var(--danger);

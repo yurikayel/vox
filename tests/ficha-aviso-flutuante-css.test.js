@@ -82,7 +82,7 @@ test("g2) CSS em tela larga: o aviso fica no canto superior direito, abaixo das 
   assert.equal(/right: ([^;]+);/.exec(regraBase)?.[1], "1rem");
   assert.equal(bottomDe(regraBase), "", "sem bottom: não encosta na faixa de conta de baixo");
   assert.match(regraBase, /max-height: [\d.]+rem;\s*overflow: hidden;/, "texto longo é cortado, não cresce sobre a tela");
-  assert.match(css, /\.dungeon-notice-float:not\(\.dungeon-notice-erro\)::after \{\s*content: "\00d7";/, "× de dispensa no aviso informativo");
+  assert.match(css, /\.dungeon-notice-float:not\(\.dungeon-notice-erro\)::after \{\s*content: "\\00d7";/, "× de dispensa no aviso informativo");
 });
 
 test("h) CSS: texto e fundo do aviso têm contraste AA nos dois temas, e a borda do erro passa de 3:1 (componente de interface)", () => {

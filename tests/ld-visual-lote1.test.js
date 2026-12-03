@@ -71,6 +71,8 @@ test("LD-02: o toast sai do centro de baixo, tem largura máxima, corta o excess
   assert.match(body, /max-width: min\(24rem/);
   assert.match(body, /max-height:/);
   assert.match(css, /\.vox-toast-close \{/);
+  assert.ok(css.includes('.vox-toast-close::before { content: "\\00d7"; }'), "o × do toast é o caractere U+00D7, sem byte nulo");
+  assert.ok(!css.includes(String.fromCharCode(0)), "style.css sem byte nulo");
   assert.match(readFileSync(new URL("../client/js/share.js", import.meta.url), "utf8"), /vox-toast-close/);
 });
 
