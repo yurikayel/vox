@@ -19,7 +19,7 @@ O ADR-014 criou o cofre de recuperação: a identidade (`routeId`, chave P-256, 
    - **Na abertura do app:** o aparelho revoga os cofres v1 que conhece, os guardados nele e o do login social vinculado. A cópia local sai, e o servidor de memória escolhido recebe, no mesmo endereço, uma marca `revoked` no lugar do conteúdo. A pessoa é avisada uma vez para criar a Senha Soberana de novo. Se ela trocar de servidor depois, a revogação chega também ao servidor novo.
    - **Cofre v1 de senha** (busca pela senha ou link antigo): abre uma última vez, é cifrado de novo em v2 e o v1 é revogado.
    - **Cofre v1 de login social:** abre uma última vez, só onde o servidor ainda o serve, e é revogado. Isso evita deixar sem conta quem perdeu o aparelho.
-6. **Servidores de memória atualizados** (`relay/vault_store.py` e o nó Windows `ZeroCentralMemory.cs`):
+6. **Servidores de memória atualizados** (`relay/vault_store.py` e o nó Windows `VoxMemoriaCentral.cs`):
    - aceitam e servem **só** cofre v2 ou a marca de revogado, com iterações entre 100 mil e 5 milhões;
    - registros v1 ficam no disco, mas não são mais servidos nem aceitos;
    - desde o SW v7.65 (PM-94), só regravam um cofre com a prova do dono, derivada da mesma senha com outro sal ([ADR-027](./027-autorizacao-no-relay-dono-e-origem.md)).

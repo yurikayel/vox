@@ -135,7 +135,7 @@ Na raiz de `docs/` ficam só os documentos canônicos (tabela "Fonte de verdade"
 - Radar de ecossistema (interno): tracking de features e anexos de observação — mantido fora do índice público quando o arquivo for aposentado; ver POSITIONING/LESSONS para contraste de produto.
 - [tese-praca-civica-militancia-pro-democratica-2026-10.md](./strategy/tese-praca-civica-militancia-pro-democratica-2026-10.md): praça E+D, T01–T20
 - [estrategia-mantenedor-revisor-2026.md](./strategy/estrategia-mantenedor-revisor-2026.md): transição mantenedor → revisor
-- [POSITIONING.md](./product/POSITIONING.md) · [garantia-da-praca-pm104.md](./product/garantia-da-praca-pm104.md) (Garantia da Praça — rascunho pré-REV-12 espelhado na Voxpedia) · [LESSONS.md](./process/LESSONS.md) · [../GOVERNANCE.md](../GOVERNANCE.md) · [COMPLIANCE-BR.md](./legal/COMPLIANCE-BR.md) · [briefing-parecer-g1.md](./legal/briefing-parecer-g1.md) (rascunho do pedido de parecer do G1, REV-12/LAN-01)
+- [nota-lancamento-mvp-presencial.md](./product/nota-lancamento-mvp-presencial.md): nota de lançamento do MVP presencial do subVersus · [POSITIONING.md](./product/POSITIONING.md) · [garantia-da-praca-pm104.md](./product/garantia-da-praca-pm104.md) (Garantia da Praça — rascunho pré-REV-12 espelhado na Voxpedia) · [LESSONS.md](./process/LESSONS.md) · [../GOVERNANCE.md](../GOVERNANCE.md) · [COMPLIANCE-BR.md](./legal/COMPLIANCE-BR.md) · [briefing-parecer-g1.md](./legal/briefing-parecer-g1.md) (rascunho do pedido de parecer do G1, REV-12/LAN-01)
 
 ### Rede pública (portões G1–G3)
 
@@ -179,7 +179,7 @@ Na raiz de `docs/` ficam só os documentos canônicos (tabela "Fonte de verdade"
 - [operacao-protocolo-integracao.md](./process/operacao-protocolo-integracao.md): operação da malha
 - Emergência de **72 h** (relay + TTL do inbox): restaurar ou usar URL alternativa. Se o PWA cair, use o shell A/B. Steward ≠ mod ([GOVERNANCE.md](../GOVERNANCE.md)).
 - Componentes: [relay/README.md](../relay/README.md) · [relay/deploy/README.md](../relay/deploy/README.md) (VPS + TURN) · [vox-populi/README.md](../vox-populi/README.md) · [android/README.md](../android/README.md) · [vox-bridge/README.md](../vox-bridge/README.md)
-- Ferramentas: [desktop-linux](../packaging/desktop-linux/README.md) · [desktop-seeder-windows](../packaging/desktop-seeder-windows/README.md) · [desktop-windows-native](../packaging/desktop-windows-native/README.md) · [node-macos](../packaging/node-macos/README.md) · [node-zero-windows](../packaging/node-zero-windows/README.md) · [steward-kit-windows](../packaging/steward-kit-windows/README.md) · [posse-cli](../tools/posse-cli/README.md)
+- Ferramentas: [desktop-linux](../packaging/desktop-linux/README.md) · [desktop-seeder-windows](../packaging/desktop-seeder-windows/README.md) · [desktop-windows-native](../packaging/desktop-windows-native/README.md) · [node-macos](../packaging/node-macos/README.md) · [vox-memoria-bandeja-windows](../packaging/vox-memoria-bandeja-windows/README.md) · [steward-kit-windows](../packaging/steward-kit-windows/README.md) · [posse-cli](../tools/posse-cli/README.md)
 - [vox-populi-task-order-004-hardware-validation.md](./operations/vox-populi-task-order-004-hardware-validation.md): validação de hardware do nó
 
 ## 4. Piloto e teste aberto

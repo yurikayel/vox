@@ -7,6 +7,7 @@ import * as peers from "../peers.js";
 import * as localAccount from "../identity/index.js";
 import * as share from "../share.js";
 import * as mod from "../moderation.js";
+import { explodeDispatch } from "./lazy-module.js";
 
 /**
  * Identidade ativa no aparelho: carteira conectada ou rota da conta local.
@@ -67,7 +68,7 @@ export function shareTopicUnlessQuarantined(opts = {}) {
     share.showToast(mod.QUARANTINE_HINT);
     return false;
   }
-  import("../explode-dispatch.js").then((m) => {
+  explodeDispatch.load().then((m) => {
     m.openExplodeSheet({
       id: opts.topicId,
       title: opts.title || "Post no Vox",

@@ -8,6 +8,7 @@ import { resolveSessionMode, SESSION_MODES } from "./dungeon-ui-contract.js";
 import { dungeonIcon, renderCavernArchSvg } from "./rpg-illustrations.js";
 import { renderMapHud } from "./screen-map-hud.js";
 import { renderZ3SessionBlock } from "./screen-table-layout.js";
+import { renderCheckRequestForm } from "./check-request-ui.js";
 import { renderAddDoorForm, renderCompactWorldClock, renderSelectedTokenEditor } from "./screen-table-panels.js";
 import { renderInitiativePanel, renderTacticalToolbar } from "./screen-table-tactics.js";
 import { buildCoinsView, buildVitalsView } from "./sheet-view-model.js";
@@ -70,8 +71,10 @@ function renderTokenRosterRow(tok, isGm, selectedId) {
   const sel = tok.tokenId === selectedId;
   const selCls = sel ? " is-selected" : "";
   const layerTag = tok.layer === "gm" ? " [GM]" : "";
+  const tokName = escapeHtml(tok.name);
+  const layerLabel = tok.layer === "gm" ? "Revelar" : "Ocultar GM";
   const gmBtns = isGm
-    ? `<button type="button" class="dungeon-chip-btn" data-dungeon="toggle-token-layer" data-token-id="${escapeHtml(tok.tokenId)}">${tok.layer === "gm" ? "Revelar" : "Ocultar GM"}</button><button type="button" class="dungeon-chip-btn" data-dungeon="remove-token" data-token-id="${escapeHtml(tok.tokenId)}">Remover</button>`
+    ? `<button type="button" class="dungeon-chip-btn" data-dungeon="toggle-token-layer" data-token-id="${escapeHtml(tok.tokenId)}" aria-label="${layerLabel} ${tokName}">${layerLabel}</button><button type="button" class="dungeon-chip-btn" data-dungeon="remove-token" data-token-id="${escapeHtml(tok.tokenId)}" aria-label="Remover ${tokName}">Remover</button>`
     : "";
   return `<li><button type="button" class="dungeon-chip-btn${selCls}" data-dungeon="select-token" data-token-id="${escapeHtml(tok.tokenId)}" aria-pressed="${sel}">${escapeHtml(tok.name)}${layerTag} (${tok.x},${tok.y})</button>${gmBtns}</li>`;
 }
@@ -113,7 +116,7 @@ function renderMapControlsBar(scene, floor, state, isGm) {
     </div>`;
 }
 
-function renderMapFormsRow(isGm) {
+function renderMapFormsRow(isGm, state) {
   if (!isGm) return "";
   const layerSelect = `<label class="sr-only" for="dungeon-token-layer">Camada do token</label><select id="dungeon-token-layer" class="dungeon-input"><option value="player">Camada Jogadores</option><option value="gm">Camada Mestre (oculto)</option></select>`;
   return `
@@ -132,7 +135,8 @@ function renderMapFormsRow(isGm) {
         <input id="dungeon-map-upload" class="sr-only" type="file" accept="image/*" data-dungeon="upload-map" />
       </div>
     </div>
-    ${renderAddDoorForm(isGm)}`;
+    ${renderAddDoorForm(isGm)}
+    ${renderCheckRequestForm(state, isGm)}`;
 }
 
 function shouldShowInitiative(state, scene, isGm) {
@@ -158,7 +162,7 @@ function renderInteractiveMapSection(state, scene) {
       <ul class="dungeon-clean-list dungeon-token-roster">${rosterHtml}</ul>
       ${renderSelectedTokenEditor(scene, state.selectedTokenId, isGm)}
       ${renderTokenTray(state, scene)}
-      ${renderMapFormsRow(isGm)}
+      ${renderMapFormsRow(isGm, state)}
     </section>
     ${initHtml}`;
 }
@@ -205,7 +209,7 @@ export function renderTableScreen(state) {
   const playerLayout = resolveSessionMode("mesa", state.viewerRole || "player") === SESSION_MODES.PLAYER_SESSION;
   const isGm = state.viewerRole === "gm";
   const noticeBanner = state.campaignNotice
-    ? `<p class="dungeon-inline-status dungeon-table-notice" role="status">${escapeHtml(state.campaignNotice)}</p>`
+    ? `<p class="dungeon-inline-status dungeon-table-notice">${escapeHtml(state.campaignNotice)}</p>`
     : "";
   const clockHtml = state.campaignId || isGm ? renderCompactWorldClock(state, isGm) : "";
   return `

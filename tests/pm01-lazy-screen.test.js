@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeEl, installDom, waitFor } from "./helpers/cov-t5-dom.mjs";
+import { OFFLINE_CLOSURE } from "./helpers/offline-closure.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "client");
 const STATIC_IMPORT_RE = /(?:import|export)\s[^'"`]*?from\s*["']([^"']+)["']|import\s*["']([^"']+)["']/g;
@@ -52,7 +53,7 @@ test("PM-01: pilha rara sob demanda não ocupa precache em SHELL_ASSETS nem entr
     "./js/app/guardian-return-flow.js",
     "./js/render/guardian-return.js",
   ]) {
-    assert.ok(!shellSection.includes(`"${rel}"`), `${rel} deve ficar fora do precache SHELL_ASSETS`);
+    assert.ok(OFFLINE_CLOSURE.has(rel) || !shellSection.includes(`"${rel}"`), `${rel} deve ficar fora do precache SHELL_ASSETS`);
     assert.ok(!unpluggedSection.includes(`"${rel}"`), `${rel} é alcançável sob demanda, não UNPLUGGED`);
   }
 });

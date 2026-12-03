@@ -10,6 +10,7 @@ import { renderLevelUpWizard, renderSheetEditPanel } from "./screen-sheet-levelu
 import { renderDerivedStrip, resolveSheetSystem } from "./screen-sheet-derived.js";
 import { renderPlayTab, renderSheetTabs, splitSheetActions } from "./screen-sheet-tabs.js";
 import { renderInventoryPanel } from "./screen-sheet-inventory.js";
+import { ACTION_ERROR_ID } from "./action-form-issue.js";
 
 const ABILITY_META = [
   { key: "str", short: "FOR", label: "Força" },
@@ -85,18 +86,27 @@ export function renderSheetHero(sheet) {
     </section>`;
 }
 
-function renderAddActionForm() {
+/**
+ * Formulário "Adicionar ação". Com `issue`, o erro aparece logo abaixo dos campos (dentro do formulário, onde a pessoa está
+ * olhando) e cada campo inválido o aponta por `aria-describedby` e `aria-invalid`.
+ * @param {{ message: string, fields?: string[] }|null} [issue] Erro da última tentativa de adicionar.
+ * @returns {string} HTML do formulário.
+ */
+function renderAddActionForm(issue = null) {
+  const bad = (field) => (issue?.fields?.includes(field) ? ` aria-invalid="true" aria-describedby="${ACTION_ERROR_ID}"` : "");
+  const alert = issue ? `<p id="${ACTION_ERROR_ID}" class="dungeon-alert-warn" role="alert">${escapeHtml(issue.message)}</p>` : "";
   return `
     <form class="dungeon-action-form" data-dungeon="add-action-form">
       <div class="dungeon-input-row">
         <label class="sr-only" for="dungeon-action-label">Nome da ação</label>
-        <input id="dungeon-action-label" class="dungeon-input" type="text" maxlength="60" placeholder="Nova ação (ex.: Arco Longo)" autocomplete="off" />
+        <input id="dungeon-action-label" class="dungeon-input" type="text" maxlength="60" placeholder="Nova ação (ex.: Arco Longo)" autocomplete="off"${bad("label")} />
         <label class="sr-only" for="dungeon-action-formula">Fórmula da rolagem</label>
-        <input id="dungeon-action-formula" class="dungeon-input" type="text" maxlength="80" placeholder="Rolagem (ex.: 1d20+@des+@prof)" autocomplete="off" />
+        <input id="dungeon-action-formula" class="dungeon-input" type="text" maxlength="80" placeholder="Rolagem (ex.: 1d20+@des+@prof)" autocomplete="off"${bad("roll")} />
         <label class="sr-only" for="dungeon-action-damage">Fórmula de dano opcional</label>
-        <input id="dungeon-action-damage" class="dungeon-input" type="text" maxlength="80" placeholder="Dano opcional (ex.: 1d8+@des)" autocomplete="off" />
+        <input id="dungeon-action-damage" class="dungeon-input" type="text" maxlength="80" placeholder="Dano opcional (ex.: 1d8+@des)" autocomplete="off"${bad("damage")} />
         <button type="submit" class="dungeon-btn dungeon-btn-secondary">Adicionar Ação</button>
       </div>
+      ${alert}
     </form>`;
 }
 
@@ -108,7 +118,7 @@ function renderRollStatusBanner(state) {
   return `<p class="dungeon-inline-status" role="status">Última rolagem (${escapeHtml(last.label || last.formula)}): <strong>${last.total}</strong>${secret}</p>`;
 }
 
-/** Chip "Só para o Mestre": a próxima rolagem de atributo ou perícia sai só para o autor e o Mestre. */
+/** Chip "Só para o Mestre": a próxima rolagem (teste, ataque, dano ou fórmula) sai só para o autor e o Mestre. */
 function renderSecretChip(state) {
   const on = Boolean(state.rollSecret);
   return `<button type="button" class="dungeon-chip-btn${on ? " is-selected" : ""}" data-dungeon="roll-secret" aria-pressed="${on}" aria-describedby="dungeon-secret-hint">Só para o Mestre</button>`;
@@ -120,7 +130,7 @@ function renderRollModes(state) {
     const cls = m.id === mode ? " is-selected" : "";
     return `<button type="button" class="dungeon-chip-btn${cls}" data-dungeon="roll-mode" data-mode="${m.id}" aria-pressed="${m.id === mode}">${escapeHtml(m.label)}</button>`;
   }).join("");
-  const hint = `<span id="dungeon-secret-hint" class="dungeon-muted">Vale para testes de atributo e perícia, uma rolagem por vez.</span>`;
+  const hint = `<span id="dungeon-secret-hint" class="dungeon-muted">Vale para a próxima rolagem (teste, ataque, dano ou fórmula), uma por vez.</span>`;
   return `<div class="dungeon-chips-row" role="group" aria-label="Modo de rolagem">${chips}${renderSecretChip(state)}</div>${hint}${renderRollStatusBanner(state)}`;
 }
 
@@ -147,7 +157,7 @@ export function renderAbilitiesPanel(state) {
       <span class="dungeon-eyebrow">Ficha clicável · Dados justos</span>
       <h2 tabindex="-1" data-actions-focus>Ataques e Habilidades</h2>
       <div class="dungeon-brain-grid">${cards || renderStateCard({ kind: "empty", text: "Nenhuma ação clicável cadastrada nesta ficha." })}</div>
-      ${renderAddActionForm()}
+      ${renderAddActionForm(state.actionFormIssue)}
     </section>`;
 }
 
@@ -264,6 +274,29 @@ function renderNewSheetSlot(state) {
 }
 
 /**
+ * Aviso da Ficha (`state.campaignNotice`). O aviso NOVO, que a região viva ainda não anunciou (`state.noticePending`),
+ * sai flutuante e fixo na viewport (`dungeon-notice-float`): no topo da Ficha ele ficava centenas de pixels acima da tela
+ * de quem agiu no fim da mochila, e a pessoa não via nada. O aviso informativo flutua por 8 s (`notice-live.js`) ou até o
+ * redesenho seguinte sem aviso novo, e então o mesmo `<p>` fica no lugar normal, no fluxo, até a próxima operação. O ERRO
+ * de operação (`state.noticeError`) flutua sem prazo, até a próxima operação ou o botão Fechar (`notice-close`). Sem
+ * `role`: quem anuncia é a região viva fixa de `notice-live.js`. O `<p>` fica no FIM da Ficha (ele é `fixed`: onde
+ * aparece não depende do lugar no HTML), então o Fechar está a um Tab de quem agiu no fim da lista, e o aviso que volta ao
+ * fluxo não empurra o que a pessoa lê.
+ * @param {object} state Estado da sessão.
+ * @returns {string} HTML do aviso, ou vazio sem aviso.
+ */
+function renderSheetNotice(state) {
+  if (!state.campaignNotice) return "";
+  const text = escapeHtml(state.campaignNotice);
+  if (state.noticeError) {
+    const close = `<button type="button" class="dungeon-notice-close" data-dungeon="notice-close" aria-label="Fechar aviso">Fechar</button>`;
+    return `<p class="dungeon-inline-status dungeon-notice-float dungeon-notice-erro">${text} ${close}</p>`;
+  }
+  const cls = state.noticePending ? "dungeon-inline-status dungeon-notice-float" : "dungeon-inline-status";
+  return `<p class="${cls}">${text}</p>`;
+}
+
+/**
  * Renderiza a Tela 3 (Grimório da Ficha & Crônica @tag) com saldo protegido, mochila unificada e Assistente de Nível.
  *
  * @param {object} state Estado atual da sessão AI Social Dungeon.
@@ -271,7 +304,7 @@ function renderNewSheetSlot(state) {
  */
 export function renderSheetScreen(state) {
   const projected = projectCharacterPools(state.sheet.pools_base, state.sheet.delta_ledger);
-  const noticeHtml = state.campaignNotice ? `<p class="dungeon-inline-status" role="status">${escapeHtml(state.campaignNotice)}</p>` : "";
+  const noticeHtml = renderSheetNotice(state);
   const actions = state.sheet?.sheet_meta?.clickable_actions || [];
   const sys = resolveSheetSystem(state.sheet);
   const panels = {
@@ -281,12 +314,12 @@ export function renderSheetScreen(state) {
     about: `${renderSheetEditPanel(state.sheet, { issues: state.sheetEditIssues, draft: state.sheetEditDraft, link: state.voxcharLink, over: state.voxcharOver })}${renderLedgerPanel(state.sheet)}${renderPublicNotesSection(state)}${renderLoreSection(state.loreNodes)}${renderSheetAudit(projected.orderedOpsCount)}`,
   };
   return `
-    ${noticeHtml}
     ${renderNewSheetSlot(state)}
     ${renderLevelUpWizard(state)}
     <section class="dungeon-sheet-roll-controls" aria-label="Modo e resultado das rolagens">${renderRollModes(state)}</section>
     <div class="dungeon-sheet-layout">
       <div class="dungeon-sheet-aside">${renderSheetHero(state.sheet)}${renderResourceMeters(state.sheet, projected)}</div>
       <div class="dungeon-sheet-main">${renderSheetTabs(panels)}</div>
-    </div>`;
+    </div>
+    ${noticeHtml}`;
 }

@@ -69,11 +69,11 @@ Referência completa (limites, TTLs, variáveis de ambiente, testes): **[docs/sp
 
 ---
 
-## 💾 Nó Windows System Tray Modo 3 (`VoxPopuli-ZeroMemory.exe`)
+## 💾 Nó Windows System Tray Modo 3 (`VoxPopuli-VoxMemoria.exe`, antes `VoxPopuli-ZeroMemory.exe`)
 
 Para sustentar a memória da rede durante Alpha e Beta sem depender de janela de terminal aberta:
 
-* **Código-fonte e compilador:** [`../packaging/zero-central-memory-windows/`](../packaging/zero-central-memory-windows/) (`build.ps1`, usa `csc.exe` nativo do Windows, gerando binário standalone de **~170 KB**).
+* **Código-fonte e compilador:** [`../packaging/vox-memoria-central-windows/`](../packaging/vox-memoria-central-windows/) (`build.ps1`, usa `csc.exe` nativo do Windows, gerando binário standalone de **~170 KB**).
 * **Arquitetura Modo 3:**
   * **WAL append-only (`< 0,2 ms`):** grava cada evento imediatamente em `central_memory.journal.ndjson`.
   * **Batch Snapshot (2s):** consolida atomicamente em `central_memory.state.json` + `.bak` a cada 2 segundos se houver alterações.

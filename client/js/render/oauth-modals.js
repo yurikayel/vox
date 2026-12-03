@@ -14,6 +14,7 @@ import * as localAccount from "../identity/index.js";
 import { hasChosenName } from "../people-index.js";
 import { escapeHtml, shortId, renderAvatarHtml, formatTimeAgo, renderInviteFriendsCard } from "./util.js";
 import { renderPageHead } from "./shell.js";
+import { closeModalHost } from "./modal-host.js";
 
 export { renderOAuthEnrich, renderEmailKitCardHtml, showGenesisStep, closeOAuthEnrich } from "./genesis-entry.js";
 
@@ -302,7 +303,7 @@ function renderZapModalHeaderHtml(authorName, title) {
     ? `<p class="desc" style="font-size:0.82rem; margin:0 0 0.75rem; color:var(--muted);">${escapeHtml(title.slice(0, 60))}${title.length > 60 ? "…" : ""}</p>`
     : "";
   return `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
-    <h3 style="margin:0; font-size:1.15rem; display:flex; align-items:center; gap:6px;">
+    <h3 id="zap-modal-title" style="margin:0; font-size:1.15rem; display:flex; align-items:center; gap:6px;">
       <span>⚡</span> Pix Zap para ${escapeHtml(authorName)}
     </h3>
     <button class="btn btn-sm btn-outline btn-close-zap" style="border:none; padding:4px 8px; font-size:1.1rem; cursor:pointer;" aria-label="Fechar">✕</button>
@@ -354,7 +355,7 @@ export function renderZapModal(container, { author: _author = "", authorName = "
   const initialPayload = buildInitialPixPayload(pixKey, authorName, initialAmount);
 
   container.innerHTML = `
-    <div class="modal-overlay modal-sheet" id="zap-modal-overlay">
+    <div class="modal-overlay modal-sheet" id="zap-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="zap-modal-title">
       <div class="modal-dialog modal-card zap-modal-dialog">
         ${renderZapModalHeaderHtml(authorName, title)}
         ${renderZapAmountButtonsHtml(initialAmount)}
@@ -379,7 +380,7 @@ export function renderZapModal(container, { author: _author = "", authorName = "
  * @returns {void}
  */
 export function closeZapModal(container) {
-  if (container) container.innerHTML = "";
+  closeModalHost(container);
 }
 
 /**

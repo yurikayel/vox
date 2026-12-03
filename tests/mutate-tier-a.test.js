@@ -83,7 +83,8 @@ test("PM-112 AST: aplica mutante com exatidão, respeita filtro de linhas/max e 
 
 test("PM-112 CLI/diff: parseArgs, Tier A, parseChangedLines e resolveTestsForFile", () => {
   const opts = parseArgs(["--file", "a.js", "--test", "t1.js", "--test", "t2.js", "--max", "5", "--json"]);
-  assert.deepEqual(opts, { file: "a.js", tests: ["t1.js", "t2.js"], base: null, max: 5, timeoutMs: 10_000, minScore: null, json: true, help: false });
+  assert.deepEqual(opts, { file: "a.js", tests: ["t1.js", "t2.js"], base: null, max: 5, timeoutMs: null, budgetMs: null, minScore: null, json: true, help: false });
+  assert.equal(parseArgs(["--timeout", "1500"]).timeoutMs, 1500);
   assert.equal(parseArgs(["--base", "origin/develop", "--min-score", "70"]).minScore, 70);
   for (const bad of [["--min-score"], ["--min-score", ""], ["--min-score", "abc"], ["--min-score", "-1"], ["--min-score", "101"]]) {
     assert.throws(() => parseArgs(bad), /Valor inválido para --min-score/);
@@ -123,7 +124,9 @@ test("PM-112 resolução: módulo sem teste direto sobe pelos importadores (do m
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
-  assert.deepEqual(resolveTestsForFile("client/js/sig-format.js", ROOT), ["tests/sig-format.test.js"], "teste por nome não muda");
+  const sig = resolveTestsForFile("client/js/sig-format.js", ROOT);
+  assert.ok(sig.includes("tests/sig-format.test.js"), "o teste por nome continua");
+  assert.ok(sig.includes("tests/pm102-sigv2-gate.test.js"), "o teste de outro nome que importa o módulo entra");
 });
 
 test("PM-112 gate: evaluateGate, formatTextReport e formatSummaryMarkdown cobrem noop, pass e fail", () => {
@@ -311,5 +314,41 @@ test("PM-112 CLI --min-score: aprova acima do piso (0) e reprova abaixo do piso 
     assert.match(summaryMd, /client\/js\/sig-format\.js:2/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("PM-112 resiliência: erro num arquivo Tier A fica isolado e não aborta os demais", () => {
+  const { dir, baseSha } = createGitDiffFixture();
+  try {
+    writeFile(dir, ".github/CODEOWNERS", "/client/js/crypto-dm.js @owner\n/client/js/sig-format.js @owner\n");
+    writeFile(dir, "client/js/crypto-dm.js", "export const dm = (x) => x === 1;\n");
+    writeFile(dir, "tests/crypto-dm.test.js", 'import test from "node:test"; import assert from "node:assert/strict"; test("quebra", () => { assert.equal(1, 2); });\n');
+    writeFile(dir, "client/js/sig-format.js", "export function keep(a) { return a === 1; }\nexport function changed(n) { return n >= 10 && n < 100; }\n");
+    gitIn(dir, "add", "client/js/crypto-dm.js");
+    const run = spawnSync(process.execPath, [SCRIPT, "--base", baseSha, "--json"], { cwd: dir, encoding: "utf8" });
+    assert.equal(run.status, 0, `modo informativo não pode abortar: ${run.stderr}`);
+    const parsed = JSON.parse(run.stdout);
+    assert.equal(parsed.errors.length, 1);
+    assert.equal(parsed.errors[0].file, "client/js/crypto-dm.js");
+    assert.ok(parsed.total >= 3 && parsed.killed >= 2, "sig-format.js ainda foi mutado após falha de crypto-dm.js");
+    const gated = spawnSync(process.execPath, [SCRIPT, "--base", baseSha, "--min-score", "60", "--json"], { cwd: dir, encoding: "utf8" });
+    assert.equal(gated.status, 1, "com --min-score, erro de arquivo reprova o gate");
+    assert.equal(JSON.parse(gated.stdout).gate.status, "fail");
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("PM-112 resiliência: timeout adaptativo >= 30s por padrão e respeita --timeout explícito", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "vox-pm112-timeout-"));
+  try {
+    writeFile(tmpDir, "mod.mjs", "export const ok = (x) => x === 1;\n");
+    writeFile(tmpDir, "mod.test.mjs", 'import test from "node:test"; import assert from "node:assert/strict"; import { ok } from "./mod.mjs"; test("ok", () => { assert.equal(ok(1), true); assert.equal(ok(2), false); });\n');
+    const adaptive = runFileMutation({ file: "mod.mjs", tests: ["mod.test.mjs"], cwd: tmpDir });
+    assert.ok(adaptive.timeoutMs >= 30_000, `esperado timeout adaptativo >= 30000 ms, obtido ${adaptive.timeoutMs}`);
+    const explicit = runFileMutation({ file: "mod.mjs", tests: ["mod.test.mjs"], cwd: tmpDir, timeoutMs: 15_000 });
+    assert.equal(explicit.timeoutMs, 15_000);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

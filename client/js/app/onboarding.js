@@ -349,6 +349,7 @@ function acceptPact() {
  * @returns {Promise<{ complete: boolean, pending: string[] }>} `pending` lista os bancos que ficaram
  */
 export async function wipeLocalDevice() {
+  localAccount.announceDeviceWipe(); // as outras abas saem do app antes de a conta sumir, em vez de regravá-la
   const accountGone = localAccount.wipeLocalAccount();
   forgetAllMesh();
   localAccount.dropAllPersonalStorage();

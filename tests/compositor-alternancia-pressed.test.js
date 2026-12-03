@@ -41,13 +41,12 @@ function mount() {
   for (const id of IDS) dom.add((el[id] = new FakeEl(id)));
   const restoreImg = installFakeImage();
   const restoreReader = installFakeFileReader();
-  st.clearMedia();
   const filtros = ["normal", "xerox", "vhs"].map((filter) => new FakeEl("", { dataset: { filter } }));
   const aspectos = ["original", "16:9"].map((aspect) => new FakeEl("", { dataset: { aspect } }));
   el["lofi-filter-bar"].stub(".lofi-filter-btn", filtros);
   el["composer-aspect-bar"].stub(".composer-aspect-btn", aspectos);
-  const state = { rawSourceFile: { slice() {}, type: "image/png", __dataUrl: "data:image/png;base64,QUJD" }, activeLofiFilter: "normal", cleanupRecordingState() {} };
-  st.setComposerMedia({ type: "image", dataUrl: "", byteLength: 10 });
+  const state = { draft: st.createComposerDraft(), rawSourceFile: { slice() {}, type: "image/png", __dataUrl: "data:image/png;base64,QUJD" }, activeLofiFilter: "normal", cleanupRecordingState() {} };
+  state.draft.media = { type: "image", dataUrl: "", byteLength: 10 };
   return { el, state, filtros, aspectos, cleanup: () => { dom.restore(); restoreImg(); restoreReader(); } };
 }
 

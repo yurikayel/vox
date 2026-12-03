@@ -20,8 +20,12 @@ import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as espree from "espree";
+import { collectFileErrors, diffDeadline, evaluateGate, formatSummaryMarkdown, formatTextReport, resolveBaselineTimeout, resolveMutantTimeout, runFileSafely } from "./mutate-tier-a-resilience.mjs";
+import { resolveTestsForFile } from "./mutate-tier-a-resolve.mjs";
 
-const DEFAULT_TIMEOUT_MS = 10_000;
+export { MAX_RESOLVED_TESTS, resolveTestsForFile } from "./mutate-tier-a-resolve.mjs";
+export { evaluateGate, formatSummaryMarkdown, formatTextReport };
+
 const DEFAULT_TIER_A = Object.freeze(["client/js/identity/", "client/js/vault/", "client/js/crypto-dm.js", "client/js/sig-format.js", "client/js/inbox.js"]);
 
 const OPERATOR_SWAPS = Object.freeze({
@@ -84,17 +88,18 @@ const VALUE_FLAGS = Object.freeze({
   "--test": (opts, v) => { if (v) opts.tests.push(v); },
   "--base": (opts, v) => { opts.base = v ?? null; },
   "--max": (opts, v) => { opts.max = Number.parseInt(v, 10); },
-  "--timeout": (opts, v) => { opts.timeoutMs = Number.parseInt(v, 10) || DEFAULT_TIMEOUT_MS; },
+  "--timeout": (opts, v) => { opts.timeoutMs = Number.parseInt(v, 10) || null; },
+  "--budget": (opts, v) => { opts.budgetMs = Number.isInteger(Number.parseInt(v, 10)) ? Number.parseInt(v, 10) : null; },
   "--min-score": (opts, v) => { opts.minScore = parseMinScore(v); },
 });
 
 /**
  * Faz o parse dos argumentos de linha de comando do mutador.
  * @param {string[]} argv Lista de argumentos (sem `node` e caminho do script).
- * @returns {{ file: string|null, tests: string[], base: string|null, max: number|null, timeoutMs: number, minScore: number|null, json: boolean, help: boolean }} Opções normalizadas.
+ * @returns {{ file: string|null, tests: string[], base: string|null, max: number|null, timeoutMs: number|null, budgetMs: number|null, minScore: number|null, json: boolean, help: boolean }} Opções normalizadas.
  */
 export function parseArgs(argv) {
-  const opts = { file: null, tests: [], base: null, max: null, timeoutMs: DEFAULT_TIMEOUT_MS, minScore: null, json: false, help: false };
+  const opts = { file: null, tests: [], base: null, max: null, timeoutMs: null, budgetMs: null, minScore: null, json: false, help: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (Object.hasOwn(VALUE_FLAGS, arg)) VALUE_FLAGS[arg](opts, argv[++i]);
@@ -155,71 +160,6 @@ export function parseChangedLines(diffText) {
     for (let n = 0; n < count; n += 1) changed.get(current).add(start + n);
   }
   return changed;
-}
-
-/**
- * Módulos de `client/js/` que importam `relFile` diretamente (import estático ou dinâmico com caminho relativo).
- * @param {string} relFile Caminho relativo do módulo importado.
- * @param {string} root Diretório raiz do repositório.
- * @returns {string[]} Caminhos relativos (POSIX) dos importadores diretos.
- */
-function directImporters(relFile, root) {
-  const found = [];
-  const walk = (dir) => {
-    for (const entry of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
-      const rel = `${dir}/${entry.name}`;
-      if (entry.isDirectory()) walk(rel);
-      else if (entry.name.endsWith(".js") && rel !== relFile && importsFile(rel, relFile, root)) found.push(rel);
-    }
-  };
-  walk("client/js");
-  return found;
-}
-
-/** `fromRel` tem um `from "./x.js"` ou `import("./x.js")` que resolve para `targetRel`? */
-function importsFile(fromRel, targetRel, root) {
-  const body = fs.readFileSync(path.join(root, fromRel), "utf8");
-  const re = /(?:from\s*|import\s*\(\s*)["'](\.{1,2}\/[^"']+)["']/g;
-  for (const m of body.matchAll(re)) {
-    if (toPosix(path.posix.normalize(path.posix.join(path.posix.dirname(fromRel), m[1]))) === targetRel) return true;
-  }
-  return false;
-}
-
-/** Testes que citam o módulo pelo caminho (import direto), em ordem alfabética. */
-function testsImporting(norm, root) {
-  const testsDir = path.join(root, "tests");
-  const suffix = `/${path.basename(norm)}`;
-  return fs.readdirSync(testsDir).filter((f) => f.endsWith(".test.js")).sort().filter((f) => {
-    const body = fs.readFileSync(path.join(testsDir, f), "utf8");
-    return body.includes(norm) || body.includes(suffix);
-  }).map((f) => `tests/${f}`);
-}
-
-/**
- * Resolve arquivos de teste correspondentes a um módulo Tier A em `tests/`: pelo nome (`<stem>.test.js`, `<stem>-*`),
- * senão pelos testes que importam o módulo; se nenhum o importa, sobe pelos importadores (do mais próximo ao mais
- * distante) até achar testes que o exercitam por dentro deles. Nunca remove testes que já eram resolvidos.
- * @param {string} relFile Caminho relativo do módulo (ex.: `client/js/sig-format.js`).
- * @param {string} root Diretório raiz do repositório.
- * @returns {string[]} Lista ordenada de caminhos relativos em `tests/*.test.js`.
- */
-export function resolveTestsForFile(relFile, root) {
-  const testsDir = path.join(root, "tests");
-  if (!fs.existsSync(testsDir)) return [];
-  const norm = toPosix(relFile);
-  const stem = path.basename(norm, ".js");
-  const byName = fs.readdirSync(testsDir).filter((f) => f.endsWith(".test.js") && (f === `${stem}.test.js` || f.startsWith(`${stem}-`))).sort();
-  if (byName.length > 0) return byName.map((f) => `tests/${f}`);
-  const seen = new Set([norm]);
-  let level = [norm];
-  while (level.length > 0) {
-    const tests = [...new Set(level.flatMap((m) => testsImporting(m, root)))].sort();
-    if (tests.length > 0) return tests;
-    level = [...new Set(level.flatMap((m) => directImporters(m, root)))].filter((m) => !seen.has(m));
-    level.forEach((m) => seen.add(m));
-  }
-  return [];
 }
 
 /**
@@ -412,11 +352,13 @@ const computeScore = (killed, total) => (total === 0 ? null : Number(((killed / 
  * @param {number} options.timeoutMs Limite de tempo por mutante, em ms.
  * @param {object[]} options.mutants Mutantes a avaliar.
  * @param {object} options.sandbox Sandbox com os ganchos.
- * @returns {object[]}
+ * @param {number|null} [options.deadline] Instante (ms) a partir do qual não começa mutante novo; `null` sem orçamento.
+ * @returns {object[]} Resultados dos mutantes medidos (os que o orçamento deixou de fora não entram).
  */
-function evaluateMutants({ source, absFile, relFile, absTests, cwd, timeoutMs, mutants, sandbox }) {
+function evaluateMutants({ source, absFile, relFile, absTests, cwd, timeoutMs, mutants, sandbox, deadline = null }) {
   const results = [];
   for (const mutant of mutants) {
+    if (deadline !== null && Date.now() >= deadline) break;
     fs.writeFileSync(sandbox.mutatedPath, applyMutant(source, mutant), "utf8");
     const outcome = runTestSuite({
       tests: absTests, cwd, timeoutMs,
@@ -458,7 +400,6 @@ export function runFileMutation(options) {
   const relFile = toPosix(path.relative(cwd, absFile));
   const absTests = options.tests.map((t) => path.resolve(cwd, t));
   const relTests = absTests.map((t) => toPosix(path.relative(cwd, t)));
-  const timeoutMs = options.timeoutMs || DEFAULT_TIMEOUT_MS;
   const originalBuf = fs.readFileSync(absFile);
   const originalHash = sha256(originalBuf);
   const source = originalBuf.toString("utf8");
@@ -467,12 +408,13 @@ export function runFileMutation(options) {
   if (mutants.length === 0) return buildFileReport(relFile, relTests, [], started);
   const sandbox = createSandbox();
   try {
-    const baseline = runTestSuite({ tests: absTests, cwd, timeoutMs });
+    const baseline = runTestSuite({ tests: absTests, cwd, timeoutMs: resolveBaselineTimeout(options.timeoutMs) });
     if (baseline.status !== "survived") {
       throw new Error(`Baseline falhou para ${relTests.join(", ")} (status: ${baseline.status}); mutação abortada.`);
     }
-    const evaluated = evaluateMutants({ source, absFile, relFile, absTests, cwd, timeoutMs, mutants, sandbox });
-    return buildFileReport(relFile, relTests, evaluated, started);
+    const timeoutMs = resolveMutantTimeout(baseline.durationMs, options.timeoutMs);
+    const evaluated = evaluateMutants({ source, absFile, relFile, absTests, cwd, timeoutMs, mutants, sandbox, deadline: options.deadline ?? null });
+    return { ...buildFileReport(relFile, relTests, evaluated, started), timeoutMs, unmeasured: mutants.length - evaluated.length };
   } finally {
     fs.rmSync(sandbox.dir, { recursive: true, force: true });
     if (sha256(fs.readFileSync(absFile)) !== originalHash) {
@@ -485,9 +427,10 @@ export function runFileMutation(options) {
  * Agrega resultados de um ou mais arquivos no formato estruturado de relatório.
  * @param {"file"|"diff"} mode Modo de execução.
  * @param {object[]} fileReports Relatórios individuais devolvidos por `runFileMutation`.
- * @returns {{ mode: string, total: number, killed: number, survived: number, timeout: number, score: number|null, durationMs: number, survivors: object[], files: object[] }} Relatório consolidado.
+ * @param {string[]} [skippedFiles] Arquivos que o orçamento de tempo deixou sem medir.
+ * @returns {{ mode: string, total: number, killed: number, survived: number, timeout: number, score: number|null, durationMs: number, survivors: object[], unmeasured: number, skippedFiles: string[], files: object[] }} Relatório consolidado.
  */
-export function aggregateReports(mode, fileReports) {
+export function aggregateReports(mode, fileReports, skippedFiles = []) {
   const total = fileReports.reduce((n, r) => n + r.total, 0);
   const killed = fileReports.reduce((n, r) => n + r.killed, 0);
   const survived = fileReports.reduce((n, r) => n + r.survived, 0);
@@ -497,58 +440,9 @@ export function aggregateReports(mode, fileReports) {
     file: s.file, line: s.line, column: s.column, location: s.location,
     kind: s.kind, original: s.original, replacement: s.replacement, description: s.description,
   })));
-  return { mode, total, killed, survived, timeout, score: computeScore(killed, total), durationMs, survivors, files: fileReports };
-}
-
-/**
- * Avalia se o relatório de mutação atende ao piso mínimo configurado.
- * Sem mutantes (`total === 0` ou `score === null`) ou sem piso (`minScore === null`),
- * o gate aprova de forma determinística (no-op seguro para PRs fora do Tier A).
- * @param {{ total: number, score: number|null }} report Relatório consolidado.
- * @param {number|null} [minScore=null] Piso percentual mínimo (`0` a `100`) ou `null`.
- * @returns {{ passed: boolean, status: "pass"|"fail"|"noop", minScore: number|null, reason: string }} Veredito do gate.
- */
-export function evaluateGate(report, minScore = null) {
-  if (minScore === null || minScore === undefined) return { passed: true, status: "noop", minScore: null, reason: "Sem piso configurado." };
-  if (report.total === 0 || report.score === null) return { passed: true, status: "noop", minScore, reason: "Nenhum mutante Tier A no diff." };
-  if (report.score >= minScore) return { passed: true, status: "pass", minScore, reason: `Score ${report.score}% >= piso ${minScore}%.` };
-  return { passed: false, status: "fail", minScore, reason: `Score ${report.score}% abaixo do piso mínimo de ${minScore}%.` };
-}
-
-/**
- * Formata o relatório consolidado em texto legível para terminal.
- * @param {object} report Relatório retornado por `aggregateReports`.
- * @param {number|null} [minScore=null] Piso mínimo opcional exibido no resumo.
- * @returns {string} Saída formatada.
- */
-export function formatTextReport(report, minScore = null) {
-  const scoreLabel = report.score === null ? "n/a" : `${report.score}%`;
-  const floorPart = minScore === null || minScore === undefined ? "" : `, min: ${minScore}%`;
-  const lines = [
-    `PM-112 AST Mutator (${report.mode}): ${report.killed} killed, ${report.survived} survived, ${report.timeout} timeout / ${report.total} total (score: ${scoreLabel}${floorPart}, ${report.durationMs}ms)`,
-  ];
-  if (report.survivors.length > 0) {
-    lines.push("Sobreviventes:");
-    for (const s of report.survivors) lines.push(`  - ${s.location} [${s.kind}] ${s.description}`);
-  }
-  return lines.join("\n");
-}
-
-/**
- * Formata o relatório consolidado em Markdown para `$GITHUB_STEP_SUMMARY`.
- * @param {object} report Relatório retornado por `aggregateReports`.
- * @param {number|null} [minScore=null] Piso mínimo opcional para exibir status do gate.
- * @returns {string} Resumo em Markdown.
- */
-export function formatSummaryMarkdown(report, minScore = null) {
-  const score = report.score === null ? "n/a" : `${report.score}%`;
-  const gate = evaluateGate(report, minScore);
-  const gateLabel = gate.minScore === null ? "" : `, piso: **${gate.minScore}%**, gate: **${gate.status.toUpperCase()}**`;
-  const cell = (v) => String(v).replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/[\r\n]+/g, " ");
-  const header = `## Mutação Tier A (PM-112)\n\nModo \`${report.mode}\`: **${report.killed}** mortos, **${report.survived}** sobreviventes, **${report.timeout}** timeouts / **${report.total}** total (score: **${score}**${gateLabel}, ${report.durationMs}ms).`;
-  if (report.survivors.length === 0) return `${header}\n`;
-  const rows = report.survivors.map((s) => `| \`${cell(s.location)}\` | \`${cell(s.kind)}\` | \`${cell(s.description)}\` |`);
-  return [header, "", "| Local | Tipo | Mutação |", "|---|---|---|", ...rows, ""].join("\n");
+  const errors = collectFileErrors(fileReports);
+  const unmeasured = fileReports.reduce((n, r) => n + (r.unmeasured || 0), 0);
+  return { mode, total, killed, survived, timeout, score: computeScore(killed, total), durationMs, survivors, unmeasured, skippedFiles, errors, files: fileReports };
 }
 
 /**
@@ -577,17 +471,20 @@ function runDiffMode(opts, root) {
   const diffText = git(["diff", "--unified=0", "--diff-filter=AM", baseSha, "--", "client/js/"], root);
   const changed = parseChangedLines(diffText);
   const reports = [];
+  const skipped = [];
+  const deadline = diffDeadline(opts.budgetMs);
   let remaining = Number.isInteger(opts.max) && opts.max > 0 ? opts.max : null;
   for (const [relFile, lines] of changed.entries()) {
     if (!relFile.endsWith(".js") || !isTierAFile(relFile, patterns)) continue;
     if (remaining !== null && remaining <= 0) break;
     const tests = opts.tests.length > 0 ? opts.tests : resolveTestsForFile(relFile, root);
     if (tests.length === 0) continue;
-    const report = runFileMutation({ file: relFile, tests, cwd: root, lines, max: remaining, timeoutMs: opts.timeoutMs });
+    if (deadline !== null && Date.now() >= deadline) { skipped.push(relFile); continue; }
+    const report = runFileSafely(() => runFileMutation({ file: relFile, tests, cwd: root, lines, max: remaining, timeoutMs: opts.timeoutMs, deadline }), relFile, tests);
     reports.push(report);
     if (remaining !== null) remaining -= report.total;
   }
-  return aggregateReports("diff", reports);
+  return aggregateReports("diff", reports, skipped);
 }
 
 /**
@@ -622,7 +519,7 @@ function main() {
   const root = process.cwd();
   const baseRef = opts.base || (!opts.file && !opts.help ? defaultBaseRef(root) : null);
   if (opts.help || (!opts.file && !baseRef)) {
-    console.log("Uso: node scripts/mutate-tier-a.mjs (--file <caminho> [--test <teste>] | --base <gitRef>) [--max <N>] [--min-score <0-100>] [--timeout <ms>] [--json]");
+    console.log("Uso: node scripts/mutate-tier-a.mjs (--file <caminho> [--test <teste>] | --base <gitRef>) [--max <N>] [--min-score <0-100>] [--timeout <ms>] [--budget <ms>] [--json]");
     process.exit(opts.help ? 0 : 1);
   }
   const report = baseRef ? runDiffMode({ ...opts, base: baseRef }, root) : runSingleFileMode(opts, root);

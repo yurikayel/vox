@@ -182,6 +182,7 @@ export function installFakeDocument() {
     querySelectorAll: (sel) => [...(queries.get(sel) || [])],
     stub: (sel, els) => queries.set(sel, Array.isArray(els) ? els : [els]),
     createElement: (tag) => new FakeEl("", { tag: tag.toUpperCase() }),
+    addEventListener() {}, // a folha de ecoar liga os ouvintes de clique e Esc na primeira abertura
     body: { appended: [], appendChild(el) { this.appended.push(el); byId.set(el.id, el); } },
   };
   globalThis.document = doc;

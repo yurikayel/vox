@@ -4,12 +4,7 @@
 import * as composerMedia from "../composer-media.js";
 import * as share from "../share.js";
 import {
-  inlineComposerMedia,
-  inlineComposerAspectRatio,
-  setComposerMedia,
-  setComposerImageDataUrl,
-  setComposerAspectRatio,
-  setComposerPhotoTags,
+  composerIsLive,
   clearMedia,
   setupImagePreviewBars,
   setAttachmentMeta,
@@ -19,21 +14,24 @@ import {
 } from "./inline-composer-state.js";
 
 /**
- * Renderiza a prévia de imagem Lo-Fi aplicando filtro e proporção ativos.
- * @param {object} state Estado do controlador.
+ * Renderiza a prévia de imagem Lo-Fi aplicando filtro e proporção ativos. O resultado vai para o rascunho da montagem do
+ * `state`; se a tela dela já foi trocada quando o processamento termina, o DOM (que é de outra montagem) não é tocado.
+ * @param {object} state Estado do controlador da montagem.
  * @returns {Promise<void>}
  */
 export async function renderLofiPreview(state) {
-  if (!state.rawSourceFile || inlineComposerMedia.type !== "image") return;
+  const draft = state.draft;
+  if (!state.rawSourceFile || draft.media.type !== "image") return;
   const badge = document.getElementById("lofi-weight-badge");
   if (badge) badge.textContent = "⚡ Otimizando qualidade (~100 KB)…";
   const result = await composerMedia.processComposerLofiImage(state.rawSourceFile, {
     filter: state.activeLofiFilter,
-    aspect: inlineComposerAspectRatio,
+    aspect: draft.aspectRatio,
   });
   if (result.ok) {
-    setComposerImageDataUrl(result.dataUrl);
-    setComposerMedia({ ...inlineComposerMedia, dataUrl: result.dataUrl });
+    draft.imageDataUrl = result.dataUrl;
+    draft.media = { ...draft.media, dataUrl: result.dataUrl };
+    if (!composerIsLive(state)) return;
     const previewImg = document.getElementById("inline-topic-preview");
     if (previewImg) previewImg.src = result.dataUrl;
     const kb = Math.max(1, Math.round((result.byteLength || 0) / 1024));
@@ -58,14 +56,14 @@ export function bindImageFileInput(state) {
     if (!check.ok) { share.showToast(check.message, "error"); clearMedia(state); return; }
     clearMedia(state);
     state.rawSourceFile = file;
-    setComposerMedia({ type: "image", dataUrl: "", byteLength: file.size });
+    state.draft.media = { type: "image", dataUrl: "", byteLength: file.size };
     state.activeLofiFilter = "normal";
-    setComposerAspectRatio("original");
-    setComposerPhotoTags([]);
+    state.draft.aspectRatio = "original";
+    state.draft.photoTags = [];
     setupImagePreviewBars();
     setAttachmentMeta("image", file.name, file.size);
     await renderLofiPreview(state);
-    syncInlineComposerUi();
+    if (composerIsLive(state)) syncInlineComposerUi(state.draft);
   });
 }
 
@@ -85,9 +83,10 @@ export function bindAudioFileInput(state) {
     state.rawSourceFile = file;
     const dataUrl = await composerMedia.readComposerMediaFile(file);
     const kb = Math.max(1, Math.round(file.size / 1024));
-    setComposerMedia({ type: "audio", dataUrl, byteLength: file.size });
+    state.draft.media = { type: "audio", dataUrl, byteLength: file.size };
+    if (!composerIsLive(state)) return;
     setAttachmentMeta("audio", file.name, file.size);
-    updateComposerMediaPreview("audio", dataUrl, `⚡ ~${kb} KB (Áudio Lo-Fi 48k · malha)`);
+    updateComposerMediaPreview("audio", dataUrl, `⚡ ~${kb} KB (Áudio Lo-Fi 48k · malha)`, state.draft);
   });
 }
 
@@ -107,9 +106,10 @@ export function bindVideoFileInput(state) {
     state.rawSourceFile = file;
     const dataUrl = await composerMedia.readComposerMediaFile(file);
     const kb = Math.max(1, Math.round(file.size / 1024));
-    setComposerMedia({ type: "video", dataUrl, byteLength: file.size });
+    state.draft.media = { type: "video", dataUrl, byteLength: file.size };
+    if (!composerIsLive(state)) return;
     setAttachmentMeta("video", file.name, file.size);
-    updateComposerMediaPreview("video", dataUrl, `⚡ ~${kb} KB (Vídeo Lo-Fi 360p)`);
+    updateComposerMediaPreview("video", dataUrl, `⚡ ~${kb} KB (Vídeo Lo-Fi 360p)`, state.draft);
   });
 }
 
@@ -133,7 +133,7 @@ export function bindFilterAndAspectBars(state) {
   const filterBar = document.getElementById("lofi-filter-bar");
   filterBar?.addEventListener("click", async (e) => {
     const btn = e.target.closest(".lofi-filter-btn");
-    if (!btn || !state.rawSourceFile || inlineComposerMedia.type !== "image") return;
+    if (!btn || !state.rawSourceFile || state.draft.media.type !== "image") return;
     e.preventDefault();
     markChoice(filterBar.querySelectorAll(".lofi-filter-btn"), (b) => b === btn);
     state.activeLofiFilter = btn.dataset.filter || "normal";
@@ -143,14 +143,14 @@ export function bindFilterAndAspectBars(state) {
   const aspectBar = document.getElementById("composer-aspect-bar");
   aspectBar?.addEventListener("click", async (e) => {
     const btn = e.target.closest(".composer-aspect-btn");
-    if (!btn || inlineComposerMedia.type !== "image") return;
+    if (!btn || state.draft.media.type !== "image") return;
     e.preventDefault();
     markChoice(aspectBar.querySelectorAll(".composer-aspect-btn"), (b) => b === btn);
-    setComposerAspectRatio(btn.dataset.aspect || "original");
+    state.draft.aspectRatio = btn.dataset.aspect || "original";
     const previewImg = document.getElementById("inline-topic-preview");
     if (previewImg) {
       previewImg.classList.remove("composer-aspect-original", "composer-aspect-16-9", "composer-aspect-9-16", "composer-aspect-4-3", "composer-aspect-3-4", "composer-aspect-1-1");
-      previewImg.classList.add(`composer-aspect-${inlineComposerAspectRatio.replace(":", "-")}`);
+      previewImg.classList.add(`composer-aspect-${state.draft.aspectRatio.replace(":", "-")}`);
     }
     await renderLofiPreview(state);
   });
