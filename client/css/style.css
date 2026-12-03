@@ -5326,16 +5326,25 @@ p.profile-grid-handle {
 /* Toast */
 .vox-toast {
   position: fixed;
-  bottom: 4.5rem;
-  left: 50%;
-  transform: translateX(-50%) translateY(20px);
+  /* Canto superior direito, abaixo da barra do topo: não cobre formulário, ficha nem a faixa fixa de baixo. */
+  top: 4.5rem;
+  right: 1rem;
+  left: auto;
+  max-width: min(24rem, calc(100vw - 2rem));
+  transform: translateY(-20px);
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
-  padding: 0.5rem 1rem;
-  border-radius: 999px;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  border-radius: var(--radius-sm, 8px);
   font-size: 0.84rem;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+  max-height: 6rem;
+  overflow: hidden;
   opacity: 0;
   pointer-events: none;
   transition: all 0.2s ease;
@@ -5345,8 +5354,26 @@ p.profile-grid-handle {
 
 .vox-toast.visible {
   opacity: 1;
-  transform: translateX(-50%) translateY(0);
+  transform: translateY(0);
+  pointer-events: auto;
 }
+
+/* Texto longo (nome de item) corta em 3 linhas; o × dispensa o aviso. */
+.vox-toast-close {
+  flex: none;
+  min-width: 28px;
+  min-height: 28px;
+  margin-left: auto;
+  border: 0;
+  border-radius: var(--radius-sm, 8px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.vox-toast-close::before { content: " d7"; }
 
 .vox-toast.error {
   background: var(--danger);
@@ -9229,13 +9256,19 @@ blockquote.repost-cite {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 0.75rem;
-  padding: 0.6rem 1rem calc(0.6rem + env(safe-area-inset-bottom, 0px));
+  padding: 0.3rem 1rem calc(0.3rem + env(safe-area-inset-bottom, 0px));
   border-top: 2px solid var(--danger);
   background: var(--surface-soft);
   color: var(--text);
   font-size: 0.85rem;
 }
 .account-exit-banner .banner-text { flex: 1 1 16rem; margin: 0; }
+/* Desktop: faixa fina de uma linha (a explicação inteira fica no `title` e na tela da saída). */
+@media (min-width: 48em) {
+  .account-exit-banner { flex-wrap: nowrap; }
+  .account-exit-banner .banner-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .account-exit-banner .banner-actions > * { min-height: 32px; padding-top: 0.2rem; padding-bottom: 0.2rem; }
+}
 .account-exit-banner .banner-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .account-exit-banner .banner-dismiss {
   padding: 0.35rem 0.7rem;
@@ -9259,8 +9292,9 @@ body { padding-bottom: var(--exit-banner-h, 0px); }
   .account-exit-banner {
     left: 0;
     bottom: calc(58px + env(safe-area-inset-bottom, 0px));
-    padding-bottom: 0.6rem;
-    gap: 0.4rem 0.75rem;
+    padding-top: 0.35rem;
+    padding-bottom: 0.35rem;
+    gap: 0.3rem 0.75rem;
   }
   /* Faixa compacta: só a frase-chave e os dois botões lado a lado (a explicação longa fica na tela da saída). */
   .account-exit-banner .banner-detail { display: none; }
