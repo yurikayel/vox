@@ -360,6 +360,7 @@ struct HttpReply {
     reason: &'static str,
     content_type: &'static str,
     body: Vec<u8>,
+    csp: Option<String>,
 }
 
 impl HttpReply {
@@ -369,6 +370,7 @@ impl HttpReply {
             reason,
             content_type: "application/json; charset=utf-8",
             body: body.into_bytes(),
+            csp: None,
         }
     }
 
@@ -378,6 +380,7 @@ impl HttpReply {
             reason,
             content_type: "text/html; charset=utf-8",
             body: body.as_bytes().to_vec(),
+            csp: Some(dashboard_csp(body)),
         }
     }
 
@@ -387,6 +390,7 @@ impl HttpReply {
             reason,
             content_type: "application/json; charset=utf-8",
             body: Vec::new(),
+            csp: None,
         }
     }
 
@@ -394,6 +398,47 @@ impl HttpReply {
         self.body.clear();
         self
     }
+}
+
+/// Policy for answers that are not the dashboard: nothing loads, nothing frames.
+const CSP_API: &str = "default-src 'none'; frame-ancestors 'none'";
+
+/// Builds the dashboard Content-Security-Policy: scripts only by hash of the inline `<script>` blocks
+/// found in `html` (no `unsafe-inline` for scripts), images limited to `data:` and `https:`, and
+/// connections to the node itself, `https:` tunnels or loopback. Same contract as the C# node.
+pub fn dashboard_csp(html: &str) -> String {
+    let mut hashes = String::new();
+    let mut rest = html;
+    while let Some(open) = rest.find("<script") {
+        let after = &rest[open..];
+        let Some(tag_end) = after.find('>') else {
+            break;
+        };
+        let tag = &after[..tag_end];
+        let body_start = tag_end + 1;
+        let Some(close) = after[body_start..].find("</script>") else {
+            break;
+        };
+        if !tag.contains("src=") {
+            let body = &after[body_start..body_start + close];
+            let digest = hex_to_bytes(&sha256_hex(body.as_bytes()));
+            hashes.push_str(&format!(
+                " 'sha256-{}'",
+                crate::sha1::base64_encode(&digest)
+            ));
+        }
+        rest = &after[body_start + close..];
+    }
+    format!(
+        "default-src 'none'; script-src{hashes}; style-src 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+    )
+}
+
+fn hex_to_bytes(hex: &str) -> Vec<u8> {
+    hex.as_bytes()
+        .chunks(2)
+        .filter_map(|pair| u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok())
+        .collect()
 }
 
 fn handle_connection(mut stream: TcpStream, ctx: &MemoriaContext) {
@@ -1015,6 +1060,10 @@ fn format_http_response(reply: &HttpReply, origin: Option<&str>, guard: &GuardPo
     if let Some(allowed) = guard.cors_allow_origin(origin) {
         head.push_str(&format!("Access-Control-Allow-Origin: {allowed}\r\n"));
     }
+    head.push_str(&format!(
+        "Content-Security-Policy: {}\r\n",
+        reply.csp.as_deref().unwrap_or(CSP_API)
+    ));
     head.push_str("\r\n");
     let mut out = head.into_bytes();
     out.extend_from_slice(&reply.body);

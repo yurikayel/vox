@@ -1165,6 +1165,7 @@ namespace Vox.VoxMemoria {
                 sb.Append("Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, X-Vox-Node-Token, X-Vox-Control-Token\r\n");
                 sb.Append("Access-Control-Allow-Private-Network: true\r\n");
             }
+            sb.AppendFormat("Content-Security-Policy: {0}\r\n", contentType.StartsWith("text/html", StringComparison.Ordinal) ? NodeRequestGuard.DashboardCsp(body) : NodeRequestGuard.ApiCsp);
             sb.Append("X-Content-Type-Options: nosniff\r\n");
             sb.Append("X-Frame-Options: SAMEORIGIN\r\n");
             sb.Append("Connection: close\r\n");

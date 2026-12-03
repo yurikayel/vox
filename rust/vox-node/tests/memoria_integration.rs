@@ -260,3 +260,30 @@ fn admin_get_routes_require_token_and_cors_never_wildcard() {
     assert!(!head.contains("Access-Control-Allow-Private-Network"));
     srv.shutdown();
 }
+
+#[test]
+fn dashboard_csp_pins_inline_script_hash_and_api_replies_lock_down() {
+    let dir = TempDir::new("csp");
+    let srv = spawn_test_server(dir.path.clone());
+    let port = srv.port();
+
+    let (code, head, html) = send_http(port, "GET", "/", &[], "");
+    assert_eq!(code, 200);
+    let csp = head
+        .lines()
+        .find(|l| l.starts_with("Content-Security-Policy:"))
+        .expect("dashboard sends a CSP");
+    assert!(csp.contains("script-src 'sha256-"));
+    assert!(!csp.contains("script-src 'unsafe-inline'"));
+    assert!(csp.contains("default-src 'none'"));
+    assert!(csp.contains("frame-ancestors 'self'"));
+    assert_eq!(
+        csp.trim_start_matches("Content-Security-Policy: ").trim(),
+        vox_node::memoria::dashboard_csp(&html)
+    );
+
+    let (code_h, head_h, _) = send_http(port, "GET", "/health", &[], "");
+    assert_eq!(code_h, 200);
+    assert!(head_h.contains("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'"));
+    srv.shutdown();
+}

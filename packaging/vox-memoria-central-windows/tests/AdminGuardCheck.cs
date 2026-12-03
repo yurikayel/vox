@@ -24,6 +24,13 @@ class A {
     Eq(NodeRequestGuard.CorsAllowOrigin(""), null, "sem Origin sem CORS");
     Eq(NodeRequestGuard.CorsAllowOrigin("https://vox-9df.pages.dev"), "https://vox-9df.pages.dev", "origem do app ecoada");
     Eq(NodeRequestGuard.CorsAllowOrigin("http://127.0.0.1:3921"), "http://127.0.0.1:3921", "loopback ecoado");
+    string csp = NodeRequestGuard.DashboardCsp("<html><script>alert(1)</script><script src=\"x.js\"></script></html>");
+    string hash = Convert.ToBase64String(System.Security.Cryptography.SHA256.Create().ComputeHash(System.Text.Encoding.UTF8.GetBytes("alert(1)")));
+    Eq(csp.Contains("script-src 'sha256-" + hash + "';"), true, "CSP: hash do script inline, sem unsafe-inline");
+    Eq(csp.Contains("script-src 'unsafe-inline'"), false, "CSP: script sem unsafe-inline");
+    Eq(csp.Contains("default-src 'none'") && csp.Contains("frame-ancestors 'self'") && csp.Contains("base-uri 'none'"), true, "CSP: base restritiva");
+    Eq(NodeRequestGuard.DashboardCsp("<p>sem script</p>").Contains("script-src;"), true, "CSP: sem script, nenhum script");
+    Eq(NodeRequestGuard.ApiCsp, "default-src 'none'; frame-ancestors 'none'", "CSP da API");
     Console.WriteLine(fails == 0 ? "ALL OK" : fails + " FAILED");
     return fails;
   }
