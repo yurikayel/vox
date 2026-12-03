@@ -171,11 +171,6 @@ export async function removeKey(id) {
   await inStore("readwrite", (store) => requestToPromise(store.delete(id)));
 }
 
-/**
- * Carrega a chave AES do aparelho, criando-a não extraível se ainda não existe.
- *
- * @returns {Promise<CryptoKey>}
- */
 /** Web Lock entre abas: só uma cria a chave do aparelho por vez. */
 export const DEVICE_KEY_LOCK = "vox-device-key-create-v0";
 
@@ -199,6 +194,11 @@ function addKeyIfAbsent(id, key) {
   );
 }
 
+/**
+ * Carrega a chave AES do aparelho, criando-a não extraível se ainda não existe (sob Web Lock, sem sobrescrever).
+ *
+ * @returns {Promise<CryptoKey|null>}
+ */
 async function loadOrCreateDeviceKey() {
   return withWebLock(DEVICE_KEY_LOCK, async () => {
     const existing = await loadKey(DEVICE_KEY_ID);
