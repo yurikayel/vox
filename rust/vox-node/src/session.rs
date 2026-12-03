@@ -11,7 +11,7 @@ use crate::http::{
     read_handshake_request,
 };
 use crate::json::JsonValue;
-use crate::registry::{PeerRegistry, PeerSender};
+use crate::registry::{PeerRegistry, PeerSender, Registered};
 use crate::sha1::compute_accept_key;
 use crate::signaling::ServerContext;
 use crate::ws::{
@@ -77,20 +77,35 @@ impl<'a> PeerSession<'a> {
             .filter(|v| !matches!(v, JsonValue::Null))
             .cloned();
 
+        let resume_token = msg.get("resumeToken").and_then(JsonValue::as_str);
+
         self.unregister_previous_if_changed(clean_id);
-        self.peer_id = Some(clean_id.to_string());
-        let others = self.ctx.registry.register(
+        let registered = self.ctx.registry.register(
             clean_id.to_string(),
             self.conn_id,
             self.sender.clone(),
-            address.clone(),
-            dm_pub.clone(),
+            address,
+            dm_pub,
+            resume_token,
         );
+        let Ok(registered) = registered else {
+            // A live connection owns this peerId and no proof was given: leave it untouched.
+            self.peer_id = None;
+            let _ = self.sender.send_json(&build_peer_id_in_use_msg(clean_id));
+            return;
+        };
+        self.peer_id = Some(clean_id.to_string());
         let addr_map = self.ctx.registry.address_map_json(clean_id);
         let _ = self
             .sender
-            .send_json(&build_registered_msg(clean_id, others, addr_map));
-        broadcast_peer_joined(&self.ctx.registry, clean_id, &address, dm_pub);
+            .send_json(&build_registered_msg(clean_id, &registered, addr_map));
+        // Only what the relay accepted is relayed; a claim held by another live owner is dropped.
+        broadcast_peer_joined(
+            &self.ctx.registry,
+            clean_id,
+            &registered.address,
+            registered.dm_pub,
+        );
     }
 
     fn unregister_previous_if_changed(&self, new_id: &str) {
@@ -131,7 +146,18 @@ impl<'a> PeerSession<'a> {
     }
 }
 
-fn build_registered_msg(peer_id: &str, others: Vec<String>, addr_map: JsonValue) -> JsonValue {
+fn build_peer_id_in_use_msg(peer_id: &str) -> JsonValue {
+    JsonValue::Object(vec![
+        ("type".to_string(), JsonValue::String("error".to_string())),
+        (
+            "error".to_string(),
+            JsonValue::String("peer_id_in_use".to_string()),
+        ),
+        ("peerId".to_string(), JsonValue::String(peer_id.to_string())),
+    ])
+}
+
+fn build_registered_msg(peer_id: &str, registered: &Registered, addr_map: JsonValue) -> JsonValue {
     JsonValue::Object(vec![
         (
             "type".to_string(),
@@ -140,9 +166,20 @@ fn build_registered_msg(peer_id: &str, others: Vec<String>, addr_map: JsonValue)
         ("peerId".to_string(), JsonValue::String(peer_id.to_string())),
         (
             "peers".to_string(),
-            JsonValue::Array(others.into_iter().map(JsonValue::String).collect()),
+            JsonValue::Array(
+                registered
+                    .existing
+                    .iter()
+                    .cloned()
+                    .map(JsonValue::String)
+                    .collect(),
+            ),
         ),
         ("addressMap".to_string(), addr_map),
+        (
+            "resumeToken".to_string(),
+            JsonValue::String(registered.resume_token.clone()),
+        ),
     ])
 }
 
