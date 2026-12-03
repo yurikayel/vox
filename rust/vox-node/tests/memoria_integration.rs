@@ -287,3 +287,41 @@ fn dashboard_csp_pins_inline_script_hash_and_api_replies_lock_down() {
     assert!(head_h.contains("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'"));
     srv.shutdown();
 }
+
+#[test]
+fn preflight_announces_both_token_headers_and_control_token_is_private() {
+    let dir = TempDir::new("preflight");
+    let srv = spawn_test_server(dir.path.clone());
+    let port = srv.port();
+    let (code, head, _) = send_http(
+        port,
+        "OPTIONS",
+        "/memory/logs",
+        &[("Origin", "https://vox-9df.pages.dev")],
+        "",
+    );
+    assert_eq!(code, 204);
+    assert!(head.contains("Access-Control-Allow-Origin: https://vox-9df.pages.dev"));
+    assert!(head.contains("X-Vox-Node-Token"));
+    assert!(head.contains("X-Vox-Control-Token"));
+    assert!(head.contains("Vary: Origin"));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(dir.path.join("control.token"))
+            .expect("control.token")
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
+    srv.shutdown();
+}
+
+#[test]
+fn dashboard_csp_matches_shared_golden_with_csharp_node() {
+    let html = include_str!("../../../packaging/vox-memoria-central-windows/dashboard.html");
+    let golden = include_str!(
+        "../../../packaging/vox-memoria-central-windows/tests/dashboard-csp.golden.txt"
+    );
+    assert_eq!(vox_node::memoria::dashboard_csp(html), golden.trim());
+}

@@ -1,0 +1,1 @@
+default-src 'none'; script-src 'sha256-+huzx6V/ZtzEum5uHuhQw/vqOjtw1e19zlgb5/N8y3Q='; style-src 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://*.trycloudflare.com http://127.0.0.1:* http://localhost:*; base-uri 'none'; form-action 'none'; frame-ancestors 'self'

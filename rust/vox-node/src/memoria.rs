@@ -344,7 +344,7 @@ fn generate_control_token() -> String {
 fn write_token_atomic(path: &Path, token: &str) -> io::Result<()> {
     let dir = path.parent().unwrap_or_else(|| Path::new("."));
     let tmp = dir.join(format!(".control-token-{}.tmp", std::process::id()));
-    fs::write(&tmp, token.as_bytes())?;
+    write_private_file(&tmp, token.as_bytes())?;
     if fs::rename(&tmp, path).is_err() {
         let _ = fs::remove_file(path);
         if let Err(err) = fs::rename(&tmp, path) {
@@ -353,6 +353,25 @@ fn write_token_atomic(path: &Path, token: &str) -> io::Result<()> {
         }
     }
     Ok(())
+}
+
+/// Writes `bytes` to `path` readable only by the owner (`0600` on Unix; Windows keeps the folder ACL).
+fn write_private_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(path)?;
+        file.write_all(bytes)
+    }
+    #[cfg(not(unix))]
+    {
+        fs::write(path, bytes)
+    }
 }
 
 struct HttpReply {
@@ -430,7 +449,7 @@ pub fn dashboard_csp(html: &str) -> String {
         rest = &after[body_start + close..];
     }
     format!(
-        "default-src 'none'; script-src{hashes}; style-src 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+        "default-src 'none'; script-src{hashes}; style-src 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://*.trycloudflare.com http://127.0.0.1:* http://localhost:*; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
     )
 }
 
@@ -1048,7 +1067,7 @@ fn format_http_response(reply: &HttpReply, origin: Option<&str>, guard: &GuardPo
          Content-Length: {}\r\n\
          Vary: Origin\r\n\
          Access-Control-Allow-Methods: GET, POST, OPTIONS, HEAD\r\n\
-         Access-Control-Allow-Headers: Content-Type, Authorization, X-Vox-Control-Token\r\n\
+         Access-Control-Allow-Headers: Content-Type, Authorization, X-Vox-Control-Token, X-Vox-Node-Token\r\n\
          X-Content-Type-Options: nosniff\r\n\
          X-Frame-Options: SAMEORIGIN\r\n\
          Connection: close\r\n",

@@ -1470,6 +1470,16 @@
 
       // URL de imagem segura: data:image raster em base64 ou https. Nada de svg em data:, javascript:, http: ou aspas.
       const IMG_FALLBACK = 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22%23888%22><circle cx=%2212%22 cy=%228%22 r=%224%22/><path d=%22M4 20c0-4 4-6 8-6s8 2 8 6%22/></svg>';
+      // Link seguro: só https, sem aspas, <, > nem espaço. Qualquer outra coisa (javascript:, data:, http:) vira ''.
+      function safeHttpsUrl(u) {
+        if (typeof u !== 'string') return '';
+        const v = u.trim();
+        try {
+          const parsed = new URL(v);
+          if (parsed.protocol === 'https:' && !/["'<>\s]/.test(v)) return parsed.href;
+        } catch (e) { /* URL inválida */ }
+        return '';
+      }
       function safeImageUrl(u) {
         if (typeof u !== 'string') return '';
         const v = u.trim();
@@ -1708,7 +1718,7 @@
           document.getElementById('infoMemoryDir').textContent = state.memoryDir;
         }
 
-        const tunUrl = state.tunnelUrl || '';
+        const tunUrl = safeHttpsUrl(state.tunnelUrl);
         if (tunUrl) {
           infoTunnelUrl.href = tunUrl;
           infoTunnelUrl.textContent = tunUrl;
@@ -1718,7 +1728,7 @@
           topoTunnelShort.textContent = 'Sem túnel externo';
         }
 
-        const invUrl = state.inviteUrl || (tunUrl ? `https://vox-9df.pages.dev/?memory=${encodeURIComponent(tunUrl)}` : `https://vox-9df.pages.dev/?memory=${encodeURIComponent(currentEndpoint)}`);
+        const invUrl = safeHttpsUrl(state.inviteUrl) || (tunUrl ? `https://vox-9df.pages.dev/?memory=${encodeURIComponent(tunUrl)}` : `https://vox-9df.pages.dev/?memory=${encodeURIComponent(currentEndpoint)}`);
         btnOpenApp.href = invUrl;
 
         // Render Tabs Content

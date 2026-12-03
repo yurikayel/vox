@@ -18,5 +18,5 @@ if ($LASTEXITCODE -ne 0) { throw "Corte da gênese no nó: $LASTEXITCODE caso(s)
 $Admin = Join-Path $Out "AdminGuardCheck.exe"
 & $CSC /nologo "/r:$Exe" /r:System.Web.Extensions.dll "/out:$Admin" (Join-Path $Here "AdminGuardCheck.cs")
 if ($LASTEXITCODE -ne 0) { throw "Falha ao compilar a conferência de admin (ExitCode: $LASTEXITCODE)" }
-& $Admin
+& $Admin (Join-Path (Split-Path -Parent $Here) "dashboard.html") (Join-Path $Here "dashboard-csp.golden.txt")
 if ($LASTEXITCODE -ne 0) { throw "Rotas de admin do nó: $LASTEXITCODE caso(s) falharam" }

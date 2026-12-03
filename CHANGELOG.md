@@ -6,6 +6,10 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Segurança (painel do Vox Memoria, nós C# e Rust): o painel deixa de montar HTML com URL de imagem e datas do estado sem escape; imagens só `data:image` raster em base64 ou `https:`, e os links de túnel e convite só `https:`; os dois nós enviam `Content-Security-Policy` (script só pelo hash do bloco inline, conexões só ao próprio nó, `*.trycloudflare.com` e loopback; API com `default-src 'none'`). O nó C# deixa de servir uma cópia de `dashboard.html` da pasta de dados (usa só a que vem com o programa). Limite: um painel apontado para um nó `http://` fora de loopback, ou `https://` fora de `*.trycloudflare.com` e do próprio nó, fica bloqueado pela CSP. Testes: `tests/memoria-dashboard-xss.test.js` (inclui o golden compartilhado da CSP), `AdminGuardCheck.cs`, `memoria_integration.rs`.
+
+- Segurança (Vox Memoria, nós C# e Rust): pausar, retomar, checkpoint e os GET de logs, vaults e telemetria passam a exigir o token do nó (`X-Vox-Node-Token`, `X-Vox-Control-Token` ou `Authorization: Bearer`, comparação em tempo constante; 401 sem token, 403 com token errado nos dois nós); o CORS deixa de ser `*` e só ecoa origem permitida, com `Allow-Private-Network` só nesse caso; o Rust anuncia `X-Vox-Node-Token` no preflight e grava `control.token` com 0600 em Unix. O painel aberto sem o token mostra telemetria, vaults e logs vazios até o token ser informado (guardado só na sessão da aba). Testes: `tests/memoria-admin-guard.test.js`, `AdminGuardCheck.cs`, `memoria_integration.rs`.
+
 ## [2026-12-01] — SW `v7.176-boot-offline` (corte `develop → main`)
 
 *Boot offline de verdade (o precache fecha o que o app abre na primeira vez sem rede), privacidade por conta (mensagens diretas, contas vinculadas, carteira, apagar chaves, Mesa), fichas, notas e PV de tokens da Mesa só para quem pode ver, o Mestre pedindo teste pela tela, e correções de acessibilidade e de telas que redesenhavam depois de a pessoa sair.*

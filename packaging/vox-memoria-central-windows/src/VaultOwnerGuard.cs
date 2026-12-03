@@ -188,6 +188,34 @@ namespace Vox.VoxMemoria {
             return FixedTimeEquals(presented, expected);
         }
 
+        /// <summary>0 se o pedido pode seguir; 401 sem token em rota de admin; 403 com token errado (igual ao nó Rust).</summary>
+        public static int AdminStatus(string method, string path, NodeRequestHeaders headers, string expected) {
+            if (!IsAdminRoute(method, path)) return 0;
+            if (string.IsNullOrEmpty(PresentedToken(headers))) return 401;
+            return TokenValid(headers, expected) ? 0 : 403;
+        }
+
+        /// <summary>Linha de status e cabeçalhos da resposta (CORS só para origem permitida, nunca "*", sempre Vary: Origin).</summary>
+        public static string ResponseHead(int code, string reason, string contentType, int bodyLength, string origin, string body = null) {
+            var sb = new StringBuilder();
+            sb.AppendFormat("HTTP/1.1 {0} {1}\r\n", code, reason);
+            sb.AppendFormat("Content-Type: {0}\r\n", contentType);
+            string allowOrigin = CorsAllowOrigin(origin);
+            sb.Append("Vary: Origin\r\n");
+            if (allowOrigin != null) {
+                sb.AppendFormat("Access-Control-Allow-Origin: {0}\r\n", allowOrigin);
+                sb.Append("Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS, HEAD\r\n");
+                sb.Append("Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, X-Vox-Node-Token, X-Vox-Control-Token\r\n");
+                sb.Append("Access-Control-Allow-Private-Network: true\r\n");
+            }
+            sb.AppendFormat("Content-Security-Policy: {0}\r\n", (contentType ?? "").StartsWith("text/html", StringComparison.Ordinal) ? DashboardCsp(body) : ApiCsp);
+            sb.Append("X-Content-Type-Options: nosniff\r\n");
+            sb.Append("X-Frame-Options: SAMEORIGIN\r\n");
+            sb.Append("Connection: close\r\n");
+            sb.AppendFormat("Content-Length: {0}\r\n\r\n", bodyLength);
+            return sb.ToString();
+        }
+
         /// <summary>Origem a ecoar em Access-Control-Allow-Origin, ou null (nunca "*"). Sem Origin, sem CORS.</summary>
         public static string CorsAllowOrigin(string origin) {
             string text = (origin ?? "").Trim();
@@ -223,7 +251,7 @@ namespace Vox.VoxMemoria {
                 }
             }
             return "default-src 'none'; script-src" + hashes + "; style-src 'unsafe-inline'; img-src 'self' data: https:; "
-                + "connect-src 'self' https: http://127.0.0.1:* http://localhost:*; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+                + "connect-src 'self' https://*.trycloudflare.com http://127.0.0.1:* http://localhost:*; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
         }
 
         public static string OwnerHash(string token) {
