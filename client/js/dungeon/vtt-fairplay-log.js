@@ -170,7 +170,7 @@ function applyFairplayShares(state, op) {
 function applyFairplayReveal(state, op) {
   const roll = rollFor(state, op);
   const seedHex = String(op.payload?.seedHex || "");
-  if (!roll || roll.phase !== "reveal" || !Object.hasOwn(roll.commits, op.actor) || Object.hasOwn(roll.reveals, op.actor)) return state;
+  if (!roll || roll.phase !== "reveal" || !committedPeers(roll).includes(op.actor) || Object.hasOwn(roll.reveals, op.actor)) return state;
   if (!HEX64.test(seedHex)) return state;
   const reveals = withEntry(roll.reveals, op.actor, seedHex);
   const next = touched(roll, op, { reveals });
@@ -215,9 +215,15 @@ function sharesStaySafe(roll) {
   return peers.every((p) => Math.ceil(Number(roll.commits[p].totalPeers) / (peers.length - 1)) < Number(roll.commits[p].threshold));
 }
 
+/** Quem entregou as partes de backup da própria semente (só esses têm semente recuperável). */
+function sharedPeers(roll) {
+  return committedPeers(roll).filter((p) => Object.hasOwn(roll.shares, p));
+}
+
 function phaseAfterClose(roll) {
   if (roll.phase === "commit") return committedPeers(roll).length >= 2 && sharesStaySafe(roll) ? "shares" : "aborted";
-  if (roll.phase === "shares") return "reveal";
+  // Quem não entregou partes sai da rolagem: sem partes, sumir na revelação não teria recuperação (F-03).
+  if (roll.phase === "shares") return sharedPeers(roll).length >= 2 && sharesStaySafe({ ...roll, participants: sharedPeers(roll) }) ? "reveal" : "aborted";
   if (roll.phase === "reveal") return missingRevealers(roll).length ? "recovery" : "done";
   return roll.phase === "recovery" ? "done" : "";
 }
@@ -233,7 +239,8 @@ function applyFairplayClose(state, op) {
   if (!roll || !canClose(state, roll, op)) return state;
   const phase = phaseAfterClose(roll);
   if (!phase) return state;
-  const closed = phase === "shares" ? { ...roll, participants: committedPeers(roll) } : roll;
+  const kept = { commit: committedPeers, shares: sharedPeers }[roll.phase];
+  const closed = kept && phase !== "aborted" ? { ...roll, participants: kept(roll) } : roll;
   return withRoll(state, enterPhase(closed, op, phase));
 }
 
