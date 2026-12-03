@@ -13,6 +13,8 @@
 
 /** Conta local: criar, trocar, assinar, nome, Pix, contas guardadas neste aparelho. */
 export * from "./local-account.js";
+/** Assinante de DM da conta ativa (envelope v2 assinado). */
+export { getDmSigner } from "./dm-signer.js";
 /** Diz às DMs (módulos de base) qual é a conta ativa e quais o aparelho tem: cada DM tem a conta dona. */
 import "./dm-owner-source.js";
 /** Saídas soberanas da conta (frase, guardiões, Senha Soberana) e o aviso de conta provisória (ADR-032). */
