@@ -115,7 +115,7 @@ function renderRollStatusBanner(state) {
   const last = state.lastFormulaRoll;
   if (!last?.ok) return "";
   const secret = last.visibility === "gm" ? ` <span class="dungeon-secret-tag"><span aria-hidden="true">🔒</span> Só para o Mestre</span>` : "";
-  return `<p class="dungeon-inline-status" role="status">Última rolagem (${escapeHtml(last.label || last.formula)}): <strong>${last.total}</strong>${secret}</p>`;
+  return `<p class="dungeon-inline-status" role="status">Última rolagem (${escapeHtml(last.label || last.formula)}): <strong>${escapeHtml(String(last.total))}</strong>${secret}</p>`;
 }
 
 /** Chip "Só para o Mestre": a próxima rolagem (teste, ataque, dano ou fórmula) sai só para o autor e o Mestre. */

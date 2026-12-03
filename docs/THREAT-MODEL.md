@@ -32,7 +32,7 @@
 
 | # | Ameaça | Mitigação existente | Lacuna / item |
 |---|---|---|---|
-| T1 | XSS rouba a chave do `localStorage` | `escapeHtml` nos templates; **CSP sem script inline** e sem `unsafe-eval` (LAN-16); iframes de cartucho sem `allow-same-origin` | CSP ainda permite os SDKs Google/Meta; chave não fica em armazenamento não-extraível (WebCrypto `extractable:false`) → **revisão LAN-18** |
+| T1 | XSS rouba a chave do `localStorage` | `escapeHtml` nos templates (no subVersus, o valor dos dados é número normalizado no schema e escapado na tela, com guarda em `tests/subversus-seguranca-p0-mesa.test.js`); **CSP sem script inline** e sem `unsafe-eval` (LAN-16); iframes de cartucho sem `allow-same-origin` | CSP ainda permite os SDKs Google/Meta; chave não fica em armazenamento não-extraível (WebCrypto `extractable:false`) → **revisão LAN-18** |
 | T2 | CDN/dependência comprometida | sem build, poucas dependências; inventário em [DEPENDENCIAS.md](./DEPENDENCIAS.md) com teste que quebra o CI e rotina mensal que confere hash de CDN (LAN-20) | O `arweave` é vendorizado em `client/vendor/` com hash conferido em teste (PM-11); nenhum código de CDN roda no caminho de upload. SDKs do Google e da Meta não têm versão fixa (só carregam com login configurado e no toque) |
 | T3 | Conta de deploy (GitHub/Cloudflare) comprometida | — | **bus factor 1** e sem 2FA documentado → LAN-30 |
 | T4 | Leitura de DM por relay | DM cifrada ponta a ponta (ECDH P-256 + AES-GCM); relay cego com TTL | sem forward secrecy; metadados (quem fala com quem, quando) visíveis ao relay → registrar como risco aceito ou planejar |

@@ -46,7 +46,7 @@ function pickRecord(map, preferredId) {
 function syncLastD20(state) {
   const lastRoll = state.rolls[state.rolls.length - 1];
   const keptD20 = lastRoll?.rolls?.find((d) => d.kept && d.sides === 20);
-  if (keptD20) state.lastRoll = { dieSides: 20, value: keptD20.value, committed: false };
+  if (keptD20 && Number.isFinite(Number(keptD20.value))) state.lastRoll = { dieSides: 20, value: Number(keptD20.value), committed: false };
 }
 
 /** Id da ficha que esta tela mostra: jogador remoto vê a própria (a ativa é decisão do Mestre); os demais, a ativa. */

@@ -4,6 +4,7 @@
  * @module dungeon/dungeon-restore
  */
 import { hydrateStateFromCampaign } from "./dungeon-sync-bridge.js";
+import { getDefaultVttStore } from "./vtt-store.js";
 
 /**
  * Atualiza a lista de campanhas, o medidor de disco e o selo de persistência do estado. Abrir ou excluir uma campanha
@@ -73,13 +74,14 @@ export function dropPendingRestore(state) {
  * aparelho: se a campanha local avançou depois da recusa, recusa de novo (o mestre confirmou trocar a versão que viu,
  * não uma mais nova).
  * @param {object} state Estado da sessão.
- * @param {{ store: object }} opts Opções do controlador.
+ * @param {{ store?: object }} opts Opções do controlador (sem `store`, vale o armazenamento padrão do aparelho).
  * @returns {Promise<object|undefined>} Resultado da gravação, ou `undefined` sem restauração pendente.
  */
 export async function confirmPendingRestore(state, opts) {
   const pending = state.pendingRestore;
   if (!pending) return undefined;
-  const local = await restoreConflict(opts.store, pending.unpacked.campaign);
+  const store = opts?.store || getDefaultVttStore();
+  const local = await restoreConflict(store, pending.unpacked.campaign);
   if (local && local.lamport > pending.seenLamport) return refuseRestore(state, pending, local);
-  return saveRestoredPackage(state, pending.unpacked, opts.store, pending.label, { overwrite: true });
+  return saveRestoredPackage(state, pending.unpacked, store, pending.label, { overwrite: true });
 }
