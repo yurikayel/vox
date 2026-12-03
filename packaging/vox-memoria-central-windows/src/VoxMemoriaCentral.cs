@@ -748,6 +748,7 @@ namespace Vox.VoxMemoria {
         private volatile bool running;
         private volatile bool paused;
         private long requestCounter = 0;
+        [ThreadStatic] private static string requestOrigin;
 
         public LoopbackNodeServer(MemoryStore memoryStore) {
             store = memoryStore;
@@ -867,8 +868,10 @@ namespace Vox.VoxMemoria {
                     var stream = client.GetStream();
                     string method, path;
                     var headers = new NodeRequestHeaders();
+                    requestOrigin = null;
                     string body = ReadHttpRequest(stream, out method, out path, headers);
                     if (string.IsNullOrEmpty(method)) return;
+                    requestOrigin = headers.Origin;
                     if (method == "OPTIONS") {
                         WriteHttpResponse(stream, 204, "No Content", "");
                         return;
@@ -878,8 +881,13 @@ namespace Vox.VoxMemoria {
                         WriteHttpResponse(stream, rejected, "Rejected", "{\"error\":\"request_rejected\"}");
                         return;
                     }
-                    if (isControl) HandleControlRequest(stream, method, path, headers.Token);
-                    else HandleRelayRequest(stream, method, path, body);
+                    if (isControl) HandleControlRequest(stream, method, path, NodeRequestGuard.PresentedToken(headers));
+                    else {
+                        int denied = NodeRequestGuard.AdminStatus(method, path, headers, controlToken);
+                        if (denied == 401) WriteHttpResponse(stream, 401, "Unauthorized", "{\"error\":\"unauthorized\"}");
+                        else if (denied == 403) WriteHttpResponse(stream, 403, "Forbidden", "{\"error\":\"forbidden\"}");
+                        else HandleRelayRequest(stream, method, path, body);
+                    }
                 } catch { }
             }
         }
@@ -926,7 +934,7 @@ namespace Vox.VoxMemoria {
                 return;
             }
             if (method == "POST") {
-                if (token != controlToken) {
+                if (!NodeRequestGuard.FixedTimeEquals(token ?? "", controlToken)) {
                     WriteHttpResponse(stream, 401, "Unauthorized", "{\"error\":\"unauthorized\"}");
                     return;
                 }
@@ -1149,18 +1157,8 @@ namespace Vox.VoxMemoria {
 
         private static void WriteHttpResponse(NetworkStream stream, int code, string reason, string body, string contentType = "application/json; charset=utf-8", bool isHead = false) {
             byte[] bodyBytes = Encoding.UTF8.GetBytes(body ?? "");
-            var sb = new StringBuilder();
-            sb.AppendFormat("HTTP/1.1 {0} {1}\r\n", code, reason);
-            sb.AppendFormat("Content-Type: {0}\r\n", contentType);
-            sb.Append("Access-Control-Allow-Origin: *\r\n");
-            sb.Append("Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS, HEAD\r\n");
-            sb.Append("Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With\r\n");
-            sb.Append("Access-Control-Allow-Private-Network: true\r\n");
-            sb.Append("X-Content-Type-Options: nosniff\r\n");
-            sb.Append("X-Frame-Options: SAMEORIGIN\r\n");
-            sb.Append("Connection: close\r\n");
-            sb.AppendFormat("Content-Length: {0}\r\n\r\n", bodyBytes.Length);
-            byte[] hdrBytes = Encoding.ASCII.GetBytes(sb.ToString());
+            string head = NodeRequestGuard.ResponseHead(code, reason, contentType, bodyBytes.Length, requestOrigin);
+            byte[] hdrBytes = Encoding.ASCII.GetBytes(head);
             stream.Write(hdrBytes, 0, hdrBytes.Length);
             if (!isHead && bodyBytes.Length > 0) stream.Write(bodyBytes, 0, bodyBytes.Length);
             stream.Flush();

@@ -1538,8 +1538,8 @@
               return r.json();
             }),
             fetch(`${currentEndpoint}/health`).then(r => r.ok ? r.json() : null).catch(() => null),
-            fetch(`${currentEndpoint}/memory/telemetry`).then(r => r.ok ? r.json() : null).catch(() => null),
-            fetch(`${currentEndpoint}/memory/vaults`).then(r => r.ok ? r.json() : null).catch(() => null)
+            adminFetch(`${currentEndpoint}/memory/telemetry`).then(r => r.ok ? r.json() : null).catch(() => null),
+            adminFetch(`${currentEndpoint}/memory/vaults`).then(r => r.ok ? r.json() : null).catch(() => null)
           ]);
 
           const latency = Math.round(performance.now() - startTime);
@@ -1565,10 +1565,34 @@
         }
       }
 
+      // Token do nó (control.token): só na sessão da aba, nunca em localStorage nem no HTML servido.
+      function nodeToken() {
+        try { return sessionStorage.getItem('vox-node-token') || ''; } catch (e) { return ''; }
+      }
+      async function adminFetch(url, opts, askToken) {
+        const run = () => {
+          const o = Object.assign({}, opts || {});
+          o.headers = Object.assign({}, o.headers || {});
+          const t = nodeToken();
+          if (t) o.headers['X-Vox-Node-Token'] = t;
+          if (o.method === 'POST') { o.headers['Content-Type'] = 'application/json'; o.body = o.body || '{}'; }
+          return fetch(url, o);
+        };
+        let res = await run();
+        if ((res.status === 401 || res.status === 403) && askToken) {
+          const t = window.prompt('Token do nó (arquivo control.token na pasta de dados):');
+          if (t && t.trim()) {
+            try { sessionStorage.setItem('vox-node-token', t.trim()); } catch (e) { /* sem storage */ }
+            res = await run();
+          }
+        }
+        return res;
+      }
+
       // Fetch Logs
       async function fetchLogs() {
         try {
-          const res = await fetch(`${currentEndpoint}/memory/logs`);
+          const res = await adminFetch(`${currentEndpoint}/memory/logs`);
           if (res.ok) {
             const data = await res.json();
             if (data.logs && Array.isArray(data.logs)) {
@@ -2197,7 +2221,7 @@
 
       btnCheckpoint.addEventListener('click', async () => {
         try {
-          const res = await fetch(`${currentEndpoint}/memory/checkpoint`, { method: 'POST' });
+          const res = await adminFetch(`${currentEndpoint}/memory/checkpoint`, { method: 'POST' }, true);
           if (res.ok) {
             const d = await res.json();
             showToast(`Checkpoint salvo com sucesso! ${d.checkpointFile || ''}`, 'success');
@@ -2214,7 +2238,7 @@
         btnTogglePause.addEventListener('click', async () => {
           const action = isNodePaused ? 'resume' : 'pause';
           try {
-            const res = await fetch(`${currentEndpoint}/memory/${action}`, { method: 'POST' });
+            const res = await adminFetch(`${currentEndpoint}/memory/${action}`, { method: 'POST' }, true);
             if (res.ok) {
               showToast(isNodePaused ? 'Sustentação da rede retomada!' : 'Ingestão da rede pausada!', isNodePaused ? 'success' : 'info');
               pollNetwork();

@@ -6,6 +6,8 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Segurança (Vox Memoria, nós C# e Rust): pausar, retomar, checkpoint e os GET de logs, vaults e telemetria passam a exigir o token do nó (`X-Vox-Node-Token`, `X-Vox-Control-Token` ou `Authorization: Bearer`, comparação em tempo constante; 401 sem token, 403 com token errado nos dois nós); o CORS deixa de ser `*` e só ecoa origem permitida, com `Allow-Private-Network` só nesse caso; o Rust anuncia `X-Vox-Node-Token` no preflight e grava `control.token` com 0600 em Unix. O painel aberto sem o token mostra telemetria, vaults e logs vazios até o token ser informado (guardado só na sessão da aba). Testes: `tests/memoria-admin-guard.test.js`, `AdminGuardCheck.cs`, `memoria_integration.rs`.
+
 ### Segurança: DM com remetente provado (envelope v2 assinado)
 - Antes, quem tivesse a chave de DM de alguém forjava mensagem, reação, recibo de leitura e aviso de contato em nome de um contato (o `from` não era provado). Agora todo envio é um envelope v2 assinado pela conta (mesma chave dos posts), com a assinatura e o remetente dentro do texto cifrado; o `from` só vale depois de verificar, e falha descarta sem gravar.
 - DMs v1 antigas continuam legíveis, marcadas "não verificada", sem efeito colateral, por 30 dias (`DM_V1_WINDOW_MS`) contados de `DM_V2_RELEASE_MS`, que o PR de corte do release atualiza (se o release atrasar sem isso, a janela encolhe). O v1 é guardado sob (remetente declarado, id) e não ocupa o id de uma v2. O relay passa a aceitar envelopes `v: 2` (implantar o relay antes do app). Um app antigo que receba um envelope v2 lança "Envelope DM inválido" e perde a mensagem. Envio por endereço de carteira falha em vez de sair sem prova.

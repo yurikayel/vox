@@ -344,7 +344,7 @@ fn generate_control_token() -> String {
 fn write_token_atomic(path: &Path, token: &str) -> io::Result<()> {
     let dir = path.parent().unwrap_or_else(|| Path::new("."));
     let tmp = dir.join(format!(".control-token-{}.tmp", std::process::id()));
-    fs::write(&tmp, token.as_bytes())?;
+    write_private_file(&tmp, token.as_bytes())?;
     if fs::rename(&tmp, path).is_err() {
         let _ = fs::remove_file(path);
         if let Err(err) = fs::rename(&tmp, path) {
@@ -353,6 +353,25 @@ fn write_token_atomic(path: &Path, token: &str) -> io::Result<()> {
         }
     }
     Ok(())
+}
+
+/// Writes `bytes` to `path` readable only by the owner (`0600` on Unix; Windows keeps the folder ACL).
+fn write_private_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(path)?;
+        file.write_all(bytes)
+    }
+    #[cfg(not(unix))]
+    {
+        fs::write(path, bytes)
+    }
 }
 
 struct HttpReply {
@@ -429,6 +448,11 @@ fn dispatch_request(
     let clean_path = normalize_path(&req.path);
     match req.method.as_str() {
         "GET" | "HEAD" => {
+            if is_admin_get_route(clean_path) {
+                if let Some(auth_err) = verify_control_token(req, &ctx.control_token) {
+                    return auth_err;
+                }
+            }
             let reply = route_get(clean_path, &req.path, ctx);
             if req.method == "HEAD" && reply.status == 200 {
                 reply.into_head()
@@ -533,6 +557,20 @@ fn route_post(
     }
 }
 
+/// GET routes that expose logs, vault inventory or telemetry: same token as the control POSTs.
+fn is_admin_get_route(path: &str) -> bool {
+    matches!(
+        path,
+        "/api/telemetry"
+            | "/memory/telemetry"
+            | "/memory/logs"
+            | "/api/logs"
+            | "/memory/vaults"
+            | "/api/vaults"
+            | "/memory/checkpoint"
+    )
+}
+
 fn is_control_route(path: &str) -> bool {
     matches!(
         path,
@@ -618,12 +656,10 @@ fn verify_control_token(req: &HttpRequest, expected: &str) -> Option<HttpReply> 
 }
 
 fn extract_control_token(req: &HttpRequest) -> Option<&str> {
-    if let Some(hdr) = req
-        .header("x-vox-control-token")
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
-        return Some(hdr);
+    for name in ["x-vox-control-token", "x-vox-node-token"] {
+        if let Some(hdr) = req.header(name).map(str::trim).filter(|s| !s.is_empty()) {
+            return Some(hdr);
+        }
     }
     let auth = req.header("authorization")?.trim();
     let (scheme, token) = auth.split_once(' ')?;
@@ -986,7 +1022,7 @@ fn format_http_response(reply: &HttpReply, origin: Option<&str>, guard: &GuardPo
          Content-Length: {}\r\n\
          Vary: Origin\r\n\
          Access-Control-Allow-Methods: GET, POST, OPTIONS, HEAD\r\n\
-         Access-Control-Allow-Headers: Content-Type, Authorization, X-Vox-Control-Token\r\n\
+         Access-Control-Allow-Headers: Content-Type, Authorization, X-Vox-Control-Token, X-Vox-Node-Token\r\n\
          X-Content-Type-Options: nosniff\r\n\
          X-Frame-Options: SAMEORIGIN\r\n\
          Connection: close\r\n",

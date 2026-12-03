@@ -109,7 +109,14 @@ fn serves_dashboard_health_status_telemetry_and_cors_allowlist() {
     assert_eq!(code, 200);
     assert!(status.contains("\"state\":\"ACTIVE\""));
 
-    let (code, _, telem) = send_http(port, "GET", "/api/telemetry", &[], "");
+    let token = srv.control_token().to_string();
+    let (code, _, telem) = send_http(
+        port,
+        "GET",
+        "/api/telemetry",
+        &[("X-Vox-Control-Token", &token)],
+        "",
+    );
     assert_eq!(code, 200);
     assert!(telem.contains("\"requestsServed\""));
 
@@ -213,4 +220,72 @@ fn control_token_protects_pause_resume_and_shutdown() {
     assert!(body.contains("\"action\":\"shutdown\""));
     srv.wait_for_exit();
     assert!(!srv.is_running());
+}
+
+#[test]
+fn admin_get_routes_require_token_and_cors_never_wildcard() {
+    let dir = TempDir::new("admin-get");
+    let srv = spawn_test_server(dir.path.clone());
+    let port = srv.port();
+    let token = srv.control_token().to_string();
+    let routes = [
+        "/memory/logs",
+        "/api/logs",
+        "/memory/vaults",
+        "/api/vaults",
+        "/memory/telemetry",
+        "/api/telemetry",
+    ];
+    for route in routes {
+        let (code, _, _) = send_http(port, "GET", route, &[], "");
+        assert_eq!(code, 401, "{route} sem token");
+        let (code, _, _) = send_http(port, "GET", route, &[("X-Vox-Node-Token", "errado")], "");
+        assert_eq!(code, 403, "{route} token errado");
+        let (code, _, _) = send_http(port, "GET", route, &[("X-Vox-Node-Token", &token)], "");
+        assert_eq!(code, 200, "{route} com X-Vox-Node-Token");
+        let bearer = format!("Bearer {token}");
+        let (code, _, _) = send_http(port, "GET", route, &[("Authorization", &bearer)], "");
+        assert_eq!(code, 200, "{route} com Bearer");
+    }
+
+    let (code, head, _) = send_http(
+        port,
+        "GET",
+        "/health",
+        &[("Origin", "https://evil.example")],
+        "",
+    );
+    assert_eq!(code, 200);
+    assert!(!head.contains("Access-Control-Allow-Origin"));
+    assert!(!head.contains("Access-Control-Allow-Private-Network"));
+    srv.shutdown();
+}
+
+#[test]
+fn preflight_announces_both_token_headers_and_control_token_is_private() {
+    let dir = TempDir::new("preflight");
+    let srv = spawn_test_server(dir.path.clone());
+    let port = srv.port();
+    let (code, head, _) = send_http(
+        port,
+        "OPTIONS",
+        "/memory/logs",
+        &[("Origin", "https://vox-9df.pages.dev")],
+        "",
+    );
+    assert_eq!(code, 204);
+    assert!(head.contains("Access-Control-Allow-Origin: https://vox-9df.pages.dev"));
+    assert!(head.contains("X-Vox-Node-Token"));
+    assert!(head.contains("X-Vox-Control-Token"));
+    assert!(head.contains("Vary: Origin"));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(dir.path.join("control.token"))
+            .expect("control.token")
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
+    srv.shutdown();
 }
