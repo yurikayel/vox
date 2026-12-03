@@ -429,6 +429,11 @@ fn dispatch_request(
     let clean_path = normalize_path(&req.path);
     match req.method.as_str() {
         "GET" | "HEAD" => {
+            if is_admin_get_route(clean_path) {
+                if let Some(auth_err) = verify_control_token(req, &ctx.control_token) {
+                    return auth_err;
+                }
+            }
             let reply = route_get(clean_path, &req.path, ctx);
             if req.method == "HEAD" && reply.status == 200 {
                 reply.into_head()
@@ -533,6 +538,20 @@ fn route_post(
     }
 }
 
+/// GET routes that expose logs, vault inventory or telemetry: same token as the control POSTs.
+fn is_admin_get_route(path: &str) -> bool {
+    matches!(
+        path,
+        "/api/telemetry"
+            | "/memory/telemetry"
+            | "/memory/logs"
+            | "/api/logs"
+            | "/memory/vaults"
+            | "/api/vaults"
+            | "/memory/checkpoint"
+    )
+}
+
 fn is_control_route(path: &str) -> bool {
     matches!(
         path,
@@ -618,12 +637,10 @@ fn verify_control_token(req: &HttpRequest, expected: &str) -> Option<HttpReply> 
 }
 
 fn extract_control_token(req: &HttpRequest) -> Option<&str> {
-    if let Some(hdr) = req
-        .header("x-vox-control-token")
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
-        return Some(hdr);
+    for name in ["x-vox-control-token", "x-vox-node-token"] {
+        if let Some(hdr) = req.header(name).map(str::trim).filter(|s| !s.is_empty()) {
+            return Some(hdr);
+        }
     }
     let auth = req.header("authorization")?.trim();
     let (scheme, token) = auth.split_once(' ')?;

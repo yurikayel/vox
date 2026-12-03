@@ -748,6 +748,7 @@ namespace Vox.VoxMemoria {
         private volatile bool running;
         private volatile bool paused;
         private long requestCounter = 0;
+        [ThreadStatic] private static string requestOrigin;
 
         public LoopbackNodeServer(MemoryStore memoryStore) {
             store = memoryStore;
@@ -869,6 +870,7 @@ namespace Vox.VoxMemoria {
                     var headers = new NodeRequestHeaders();
                     string body = ReadHttpRequest(stream, out method, out path, headers);
                     if (string.IsNullOrEmpty(method)) return;
+                    requestOrigin = headers.Origin;
                     if (method == "OPTIONS") {
                         WriteHttpResponse(stream, 204, "No Content", "");
                         return;
@@ -878,7 +880,10 @@ namespace Vox.VoxMemoria {
                         WriteHttpResponse(stream, rejected, "Rejected", "{\"error\":\"request_rejected\"}");
                         return;
                     }
-                    if (isControl) HandleControlRequest(stream, method, path, headers.Token);
+                    if (isControl) HandleControlRequest(stream, method, path, NodeRequestGuard.PresentedToken(headers));
+                    else if (NodeRequestGuard.IsAdminRoute(method, path) && !NodeRequestGuard.TokenValid(headers, controlToken)) {
+                        WriteHttpResponse(stream, 401, "Unauthorized", "{\"error\":\"unauthorized\"}");
+                    }
                     else HandleRelayRequest(stream, method, path, body);
                 } catch { }
             }
@@ -926,7 +931,7 @@ namespace Vox.VoxMemoria {
                 return;
             }
             if (method == "POST") {
-                if (token != controlToken) {
+                if (!NodeRequestGuard.FixedTimeEquals(token ?? "", controlToken)) {
                     WriteHttpResponse(stream, 401, "Unauthorized", "{\"error\":\"unauthorized\"}");
                     return;
                 }
@@ -1152,10 +1157,14 @@ namespace Vox.VoxMemoria {
             var sb = new StringBuilder();
             sb.AppendFormat("HTTP/1.1 {0} {1}\r\n", code, reason);
             sb.AppendFormat("Content-Type: {0}\r\n", contentType);
-            sb.Append("Access-Control-Allow-Origin: *\r\n");
-            sb.Append("Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS, HEAD\r\n");
-            sb.Append("Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With\r\n");
-            sb.Append("Access-Control-Allow-Private-Network: true\r\n");
+            string allowOrigin = NodeRequestGuard.CorsAllowOrigin(requestOrigin);
+            sb.Append("Vary: Origin\r\n");
+            if (allowOrigin != null) {
+                sb.AppendFormat("Access-Control-Allow-Origin: {0}\r\n", allowOrigin);
+                sb.Append("Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS, HEAD\r\n");
+                sb.Append("Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, X-Vox-Node-Token, X-Vox-Control-Token\r\n");
+                sb.Append("Access-Control-Allow-Private-Network: true\r\n");
+            }
             sb.Append("X-Content-Type-Options: nosniff\r\n");
             sb.Append("X-Frame-Options: SAMEORIGIN\r\n");
             sb.Append("Connection: close\r\n");

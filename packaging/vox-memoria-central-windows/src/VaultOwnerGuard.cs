@@ -85,6 +85,8 @@ namespace Vox.VoxMemoria {
         public string Host = "";
         public string Origin = "";
         public string ContentType = "";
+        public string ControlToken = "";
+        public string Authorization = "";
 
         public void Read(string line) {
             int colon = line.IndexOf(':');
@@ -92,6 +94,8 @@ namespace Vox.VoxMemoria {
             string name = line.Substring(0, colon).Trim().ToLowerInvariant();
             string value = line.Substring(colon + 1).Trim();
             if (name == "x-vox-node-token") Token = value;
+            else if (name == "x-vox-control-token") ControlToken = value;
+            else if (name == "authorization") Authorization = value;
             else if (name == "host") Host = value;
             else if (name == "origin") Origin = value;
             else if (name == "content-type") ContentType = value;
@@ -155,6 +159,40 @@ namespace Vox.VoxMemoria {
             string mediaType = headers.ContentType.Split(';')[0].Trim().ToLowerInvariant();
             if (method == "POST" && mediaType != "application/json") return 415;
             return 0;
+        }
+
+        /// <summary>Rotas de administração do relay: exigem o token do nó (X-Vox-Node-Token, X-Vox-Control-Token ou Bearer).</summary>
+        public static bool IsAdminRoute(string method, string path) {
+            string p = (path ?? "").TrimEnd('/');
+            if (method == "GET" || method == "HEAD") {
+                return p == "/memory/logs" || p == "/api/logs" || p == "/memory/vaults" || p == "/api/vaults"
+                    || p == "/memory/telemetry" || p == "/api/telemetry" || p == "/memory/checkpoint";
+            }
+            if (method == "POST") return p == "/memory/pause" || p == "/memory/resume" || p == "/memory/checkpoint";
+            return false;
+        }
+
+        /// <summary>Token apresentado pelo cliente, na ordem: X-Vox-Node-Token, X-Vox-Control-Token, Authorization: Bearer.</summary>
+        public static string PresentedToken(NodeRequestHeaders headers) {
+            if (!string.IsNullOrEmpty(headers.Token)) return headers.Token;
+            if (!string.IsNullOrEmpty(headers.ControlToken)) return headers.ControlToken;
+            string auth = (headers.Authorization ?? "").Trim();
+            if (auth.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) return auth.Substring(7).Trim();
+            return "";
+        }
+
+        /// <summary>Token válido? Comparação em tempo constante; token vazio nunca vale.</summary>
+        public static bool TokenValid(NodeRequestHeaders headers, string expected) {
+            string presented = PresentedToken(headers);
+            if (string.IsNullOrEmpty(presented) || string.IsNullOrEmpty(expected)) return false;
+            return FixedTimeEquals(presented, expected);
+        }
+
+        /// <summary>Origem a ecoar em Access-Control-Allow-Origin, ou null (nunca "*"). Sem Origin, sem CORS.</summary>
+        public static string CorsAllowOrigin(string origin) {
+            string text = (origin ?? "").Trim();
+            if (text.Length == 0 || text.IndexOfAny(new char[] { (char)13, (char)10 }) >= 0) return null;
+            return OriginAllowed(text) ? text : null;
         }
 
         public static string OwnerHash(string token) {
