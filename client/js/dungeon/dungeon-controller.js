@@ -80,6 +80,7 @@ export function renderDungeonView(opts = {}) {
     charId: state.sheet.char_id,
     guardiansOnline: state.leases.length,
     viewerRole: state.viewerRole || "player",
+    networked: state.vttConnection?.transport === "rede",
     bodyHtml: renderer(state),
   });
 }
