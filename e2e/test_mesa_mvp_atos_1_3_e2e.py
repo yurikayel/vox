@@ -59,6 +59,22 @@ def _aguardar(page, condicao, tentativas=60):
     raise AssertionError(f"estado não chegou lá: {_session(page)}")
 
 
+def _enviar_ate_crescer(page, enviar, medir, rodadas=5):
+    """Roda `enviar()` e espera `medir(estado)` crescer; se a tela redesenhou no meio e o envio se perdeu, reenvia.
+
+    O formulário é refeito a cada redesenho assíncrono (mapa, névoa, rolagem anterior): um `fill`/`requestSubmit`
+    que cai nessa janela some sem erro. Só reenvia quando o valor não mudou, então um envio perdido não duplica.
+    """
+    antes = medir(_session(page))
+    for _ in range(rodadas):
+        enviar()
+        for _ in range(40):  # até 6 s por rodada
+            if medir(_session(page)) > antes:
+                return
+            page.wait_for_timeout(150)
+    raise AssertionError(f"o envio não surtiu efeito após {rodadas} tentativas: {_session(page)}")
+
+
 def _open_gm_and_player(test, name):
     """Mestre na mesa em visão de Mestre + aba do Kael já dentro (convite gerado na tela do Mestre)."""
     ctx, gm, errors, _ = _new_isolated_page(test.browser, test.base_url)
@@ -139,10 +155,12 @@ class MesaMvpAtos1a3E2ETests(PlaywrightE2EHarness):
             gm.locator("button[data-dungeon='toggle-fog']").click()
             expect(gm.locator("button[data-dungeon='toggle-fog']")).to_contain_text("Névoa: ON")
             gm.locator("button[data-dungeon='reset-fog']").click()
-            gm.locator("details[data-dungeon-details='add-door']").evaluate("el => { el.open = true; }")
-            portas = _session(gm)["floors"][0]["doors"]
-            gm.locator("form[data-dungeon='add-door-form']").evaluate("f => f.requestSubmit()")
-            _aguardar(gm, lambda e: e["floors"][0]["doors"] > portas)
+
+            def _enviar_porta():
+                gm.locator("details[data-dungeon-details='add-door']").evaluate("el => { el.open = true; }")
+                gm.locator("form[data-dungeon='add-door-form']").evaluate("f => f.requestSubmit()")
+
+            _enviar_ate_crescer(gm, _enviar_porta, lambda e: e["floors"][0]["doors"])
             _add_token(gm, "Kael", "player")
             gm.locator("button[data-dungeon='add-floor']").click()
             expect(gm.locator("button[data-dungeon='select-floor']")).to_have_count(2)
@@ -202,9 +220,8 @@ class MesaMvpAtos1a3E2ETests(PlaywrightE2EHarness):
             chip.click()  # arma o chip na ficha e rola a fórmula livre na Mesa (o chip não aparece lá)
             _goto_mesa(gm, self.base_url, table_id)
             _set_viewer_gm(gm)
-            _submit_roll(gm, "1d20 # Livre")
-            _submit_roll(gm, "/gmroll 1d20 # Segredo")
-            _aguardar(gm, lambda e: len(e["rolls"]) >= 5)
+            for formula in ("1d20 # Livre", "/gmroll 1d20 # Segredo"):
+                _enviar_ate_crescer(gm, lambda f=formula: _submit_roll(gm, f), lambda e: len(e["rolls"]))
             rolls = _session(gm)["rolls"]
             self.assertTrue(all(r["v"] == "gm" for r in rolls), rolls)
             self.assertEqual(
