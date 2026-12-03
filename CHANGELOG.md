@@ -32,6 +32,9 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 - Segurança: a nota privada de um jogador não chega mais a outro jogador, nem pelo snapshot nem pela op `NOTE_UPSERT`; só o dono e o Mestre a veem, e notas antigas sem dono gravado passam a ficar só com o Mestre (#902).
 - Mesa: o Mestre pede teste aos jogadores pela tela (escolhe jogadores, perícia e CD; a CD vem oculta até a revelação, e o jogador vê "CD oculta" e o botão Rolar) (#900).
 - Testes: E2E da mesa presencial (Atos 1 a 3 do roteiro de playtest, sem nenhuma flag `vox.lab.*`), que roda na nightly completa (#898).
+- Mesa: o painel "Pedir teste aos jogadores" passa a montar também em campanha recém-criada, sem pedidos anteriores (#905).
+- Testes: o E2E da mesa presencial deixa de perder a porta e a rolagem quando a tela é redesenhada no meio do passo (#906).
+- Docs: nota de lançamento do MVP presencial em `docs/product` (#903).
 
 - Shell offline (`PM-01`, F95): o `SHELL_ASSETS` do service worker passa a ser gerado do fechamento estático do boot (`scripts/sync-shell-assets.mjs`) e a página `dados-apagados.html` entra à mão. Medido no corte: precache de 2,59 para 3,15 MiB bruto (1,07 MiB gzip, 428 arquivos), boot crítico de 1535 ms no Slow 3G (teto 3000 ms) e 366 módulos no grafo estático de `app.js` (teto 366).
 - Testes: o teste da importação da carteira falhava de vez em quando no CI porque, depois do primeiro caso, voltava a usar a rede de verdade (o saldo ia a arweave.net) e a tela demorava mais que a espera. Agora todos os casos rodam sem rede e as esperas pelo recarregamento têm folga.
