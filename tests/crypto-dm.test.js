@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import "./setup.js";
 import { newSigner } from "./helpers/dm-auth.js";
+import { legacyV1 } from "./helpers/dm-forge.js";
 import * as cryptoDm from "../client/js/crypto-dm.js";
 
 test("crypto-dm - gera e persiste par ECDH P-256 local", async () => {
@@ -82,4 +83,15 @@ test("PM-94 - só quem abre a mensagem tira a chave de apagar do relay", async (
   await cryptoDm.ensureDmKeys();
   await assert.rejects(() => cryptoDm.openDeleteToken(env), "outra pessoa não abre");
   assert.equal(await cryptoDm.openDeleteToken({ ...env, del: undefined }), null, "envelope antigo não tem chave");
+});
+
+test("crypto-dm - cabeçalho desconhecido ou campo faltando é recusado como envelope inválido, antes de qualquer decifragem", async () => {
+  const bobK = await cryptoDm.ensureDmKeys();
+  const alice = await newSigner();
+  const env = await cryptoDm.seal(bobK.publicJwk, "oi", { from: alice.routeId, to: "bob", signer: alice.signer });
+  const casos = [{ v: 3 }, { v: undefined }, { kem: "x" }, { kem: undefined }, { sigAlg: "x" }, { sigAlg: undefined }, { ephPub: undefined }, { iv: undefined }, { ct: undefined }];
+  for (const c of casos) await assert.rejects(() => cryptoDm.openVerified({ ...env, ...c }, { privateJwk: bobK.privateJwk }), /Envelope DM inválido/, JSON.stringify(c));
+  for (const c of [null, undefined, {}]) await assert.rejects(() => cryptoDm.openVerified(c, { privateJwk: bobK.privateJwk }), /inválido|Cannot read/);
+  const v1 = await legacyV1(bobK.publicJwk, "x", { from: alice.routeId, to: "bob" });
+  for (const c of [{ ephPub: undefined }, { iv: undefined }, { ct: undefined }]) await assert.rejects(() => cryptoDm.open({ ...v1, ...c }, bobK.privateJwk), /Envelope DM inválido/);
 });
