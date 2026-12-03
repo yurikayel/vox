@@ -15,10 +15,12 @@ import * as dmMsg from "../client/js/dm-messenger.js";
 import * as guardians from "../client/js/identity/guardians.js";
 import * as localAccount from "../client/js/identity/local-account.js";
 import * as mesh from "../client/js/vault/mesh-vault.js";
-import { ingestDecryptedEnvelope } from "../client/js/app/dm-wire.js";
+import { ingestVerified as ingestDecryptedEnvelope } from "./helpers/dm-auth.js";
 import { pollInboxMessages } from "../client/js/app/screens-dm.js";
 import { renderDmThread } from "../client/js/render/dm.js";
 import { person } from "./signer.js";
+import { newPeerRoute, newSigner, sealAsPeer } from "./helpers/dm-auth.js";
+import { forgeSigned } from "./helpers/dm-forge.js";
 
 let me = "";
 let myPub = null;
@@ -56,7 +58,7 @@ function mockRelay(envelopes) {
 }
 
 /** Envelope de DM selado de verdade para a chave de DM deste aparelho. */
-const sealToMe = (text, meta) => cryptoDm.seal(myPub, text, meta);
+const sealToMe = (text, meta) => sealAsPeer(myPub, text, meta);
 const envOf = (from, over = {}) => ({ id: nextId(), from, to: me, ts: Date.now(), ...over });
 const textsOf = async (peer) => (await cacheNode.getDmMessages(peer)).map((m) => m.text);
 
@@ -71,7 +73,7 @@ const cardPayload = (url) => JSON.stringify({ __vox_dm_v2: 1, kind: "message", t
 // ---- caminho feliz (controle) ----
 
 test("dm adversarial - controle: DM válida pelo relay vira mensagem e sai da caixa", async () => {
-  const peer = nextPeer();
+  const peer = await newPeerRoute();
   const env = await sealToMe("oi, tudo bem?", { from: peer, to: me });
   const relay = mockRelay([env]);
   assert.equal(await pollInboxMessages(me), 1);
@@ -81,19 +83,20 @@ test("dm adversarial - controle: DM válida pelo relay vira mensagem e sai da ca
 
 // ---- envelope adulterado, cortado ou malformado ----
 
-test("dm adversarial - relay não troca from nem to: o AAD derruba o envelope", async () => {
-  const mallory = nextPeer();
+test("dm adversarial - relay não troca to, id nem ts: assinatura e AAD derrubam o envelope; o from de fora é ignorado", async () => {
+  const mallory = await newPeerRoute();
   const alice = nextPeer();
   const original = await sealToMe("quem manda sou eu", { from: mallory, to: me });
-  const relay = mockRelay([{ ...original, from: alice }, { ...(await sealToMe("x", { from: mallory, to: me })), to: "vx_outro" }]);
-  assert.equal(await pollInboxMessages(me), 0);
-  assert.deepEqual(await textsOf(alice), []);
-  assert.deepEqual(await textsOf(mallory), []);
-  assert.deepEqual(relay.deleted, []);
+  const trocado = async (over) => ({ ...(await sealToMe("x", { from: mallory, to: me })), ...over });
+  const relay = mockRelay([await trocado({ to: "vx_outro" }), await trocado({ id: "dm_trocado" }), await trocado({ ts: 1 }), { ...original, from: alice }]);
+  assert.equal(await pollInboxMessages(me), 1, "só o original conta, e conta como de quem o assinou");
+  assert.deepEqual(await textsOf(alice), [], "o `from` de fora não leva a mensagem para o fio da Alice");
+  assert.deepEqual(await textsOf(mallory), ["quem manda sou eu"]);
+  assert.deepEqual(relay.deleted, [original.id]);
 });
 
 test("dm adversarial - envelope cortado, sem campos ou lixo não derruba o poll nem vira mensagem", async () => {
-  const peer = nextPeer();
+  const peer = await newPeerRoute();
   const good = await sealToMe("inteira", { from: peer, to: me });
   const cut = { ...good, id: nextId(), ct: good.ct.slice(0, Math.floor(good.ct.length / 2)) };
   const noIv = { ...good, id: nextId(), iv: undefined };
@@ -111,7 +114,7 @@ test("dm adversarial - resposta do relay que não é lista de envelopes é ignor
 });
 
 test("dm adversarial - texto decifrado com JSON cortado aparece como texto, sem virar cartão nem derrubar", async () => {
-  const peer = nextPeer();
+  const peer = await newPeerRoute();
   const cutJson = '{"__vox_dm_v2":1,"kind":"message","text":"oi","contextCard":{"type":"topic","title":"T';
   assert.equal(await ingestDecryptedEnvelope(envOf(peer), cutJson), true);
   const [msg] = await cacheNode.getDmMessages(peer);
@@ -122,7 +125,7 @@ test("dm adversarial - texto decifrado com JSON cortado aparece como texto, sem 
 // ---- destinatário ----
 
 test("dm adversarial - DM selada para outra conta, largada na minha caixa, não entra nos meus fios", async () => {
-  const peer = nextPeer();
+  const peer = await newPeerRoute();
   const stray = await sealToMe("era para outra pessoa", { from: peer, to: "vx_outra_conta" });
   mockRelay([stray]);
   assert.equal(await pollInboxMessages(me), 0);
@@ -186,12 +189,14 @@ test("dm adversarial - replay de reação liga e desliga a reação", async () =
 
 // ---- remetente forjado ----
 
-test("dm adversarial - quem sabe só a chave pública de DM não deve se passar por outra pessoa", { skip: "sem fix pequeno: o envelope de DM comum não é assinado (só o `from`/`to` entram no AAD); assinar a DM é a RFC 0002 / revisão externa LAN-18; anotado no PR" }, async () => {
-  const alice = nextPeer();
-  const forged = await sealToMe("Alice aqui, manda o Pix", { from: alice, to: me });
-  mockRelay([forged]);
+test("dm adversarial - quem sabe só a chave pública de DM não se passa por outra pessoa", async () => {
+  const alice = await newSigner();
+  const mallory = await newSigner();
+  const semAssinatura = await cryptoDm.seal(myPub, "Alice aqui, manda o Pix", { to: me });
+  const forjadaComChaveDela = await forgeSigned(myPub, "Alice aqui, manda o Pix", { from: alice.routeId, to: me, signer: mallory.signer });
+  mockRelay([semAssinatura, forjadaComChaveDela]);
   await pollInboxMessages(me);
-  assert.deepEqual(await textsOf(alice), [], "mensagem forjada não pode entrar no fio da Alice");
+  assert.deepEqual(await textsOf(alice.routeId), [], "mensagem forjada não entra no fio da Alice");
 });
 
 test("dm adversarial - reação e leitura vindas de outro remetente não mexem no fio alheio", async () => {

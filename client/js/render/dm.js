@@ -315,7 +315,7 @@ function renderDmMessageBubbles(messages, myAddress) {
           ${renderBubbleContextCard(card)}
           ${mediaHtml}
           <div class="dm-bubble-text">${escapeHtml(m.text)}</div>
-          <div class="dm-bubble-meta">${timeStr} · ${statusLabel}</div>
+          <div class="dm-bubble-meta">${timeStr} · ${statusLabel}${m.unverified ? " · ⚠ não verificada" : ""}</div>
           ${renderBubbleReactions(m, myAddress)}
         </div>`;
     })
