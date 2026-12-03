@@ -68,7 +68,7 @@ test("PM-93 etapa 2 - cofre com a Senha Soberana trava; assinatura e DM seguem f
   await assertSignsAs(acc.routeId);
   const { publicJwk } = await cryptoDm.ensureDmKeys();
   const envelope = await sealDm(publicJwk, "oi travado", { from: acc.routeId, to: "b" });
-  assert.deepEqual(await cryptoDm.openVerified(envelope), { text: "oi travado", from: acc.routeId, level: "verified" });
+  assert.deepEqual(await cryptoDm.openVerified(envelope, { expectedTo: "b" }), { text: "oi travado", from: acc.routeId, level: "verified" });
 });
 
 test("PM-93 etapa 2 - conta travada só exporta com a mesma senha, e a chave não fica em claro nem cifrada pelo aparelho", async () => {

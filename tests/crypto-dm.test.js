@@ -37,7 +37,7 @@ test("crypto-dm - roundtrip seal e open entre Alice e Bob (v2 assinado)", async 
   assert.ok(!envelope.ct.includes("Olá Bob"));
   const opened = await cryptoDm.openVerified(envelope, { privateJwk: bobKeys.privateJwk, expectedTo: "bob_addr" });
   assert.deepEqual(opened, { text: secretText, from: alice.routeId, level: "verified" });
-  await assert.rejects(() => cryptoDm.openVerified(envelope, { privateJwk: aliceKeys.privateJwk }));
+  await assert.rejects(() => cryptoDm.openVerified(envelope, { privateJwk: aliceKeys.privateJwk, expectedTo: "bob_addr" }));
 });
 
 test("crypto-dm - rejeita adulteração de ciphertext ou cabeçalho (AAD)", async () => {
@@ -47,7 +47,7 @@ test("crypto-dm - rejeita adulteração de ciphertext ou cabeçalho (AAD)", asyn
   const env = await cryptoDm.seal(bobKeys.publicJwk, "Mensagem íntegra", { from: alice.routeId, to: "bob", signer: alice.signer });
   const badCt = env.ct.slice(0, -2) + (env.ct.endsWith("AA") ? "BB" : "AA");
   for (const tampered of [{ ...env, ct: badCt }, { ...env, to: "outro" }, { ...env, id: "dm_outro" }, { ...env, ts: env.ts + 1 }, { ...env, sigAlg: "none" }, { ...env, kem: "x" }, { ...env, v: 3 }]) {
-    await assert.rejects(() => cryptoDm.openVerified(tampered, { privateJwk: bobKeys.privateJwk }));
+    await assert.rejects(() => cryptoDm.openVerified(tampered, { privateJwk: bobKeys.privateJwk, expectedTo: tampered.to }));
   }
 });
 
@@ -60,7 +60,7 @@ test("crypto-dm - seal com remetente exige assinante que o prove; sem remetente 
   await assert.rejects(() => cryptoDm.seal(bob.publicJwk, "x", { from: alice.routeId, to: "b", signer: mallory.signer }));
   const anon = await cryptoDm.seal(bob.publicJwk, "anônimo", { to: "b" });
   assert.equal(anon.sigAlg, "none");
-  assert.deepEqual(await cryptoDm.openVerified(anon, { privateJwk: bob.privateJwk }), { text: "anônimo", from: "", level: "anonymous" });
+  assert.deepEqual(await cryptoDm.openVerified(anon, { privateJwk: bob.privateJwk, expectedTo: "b" }), { text: "anônimo", from: "", level: "anonymous" });
 });
 
 const sha256Hex = async (hex) => {
@@ -90,8 +90,8 @@ test("crypto-dm - cabeçalho desconhecido ou campo faltando é recusado como env
   const alice = await newSigner();
   const env = await cryptoDm.seal(bobK.publicJwk, "oi", { from: alice.routeId, to: "bob", signer: alice.signer });
   const casos = [{ v: 3 }, { v: undefined }, { kem: "x" }, { kem: undefined }, { sigAlg: "x" }, { sigAlg: undefined }, { ephPub: undefined }, { iv: undefined }, { ct: undefined }];
-  for (const c of casos) await assert.rejects(() => cryptoDm.openVerified({ ...env, ...c }, { privateJwk: bobK.privateJwk }), /Envelope DM inválido/, JSON.stringify(c));
-  for (const c of [null, undefined, {}]) await assert.rejects(() => cryptoDm.openVerified(c, { privateJwk: bobK.privateJwk }), /inválido|Cannot read/);
+  for (const c of casos) await assert.rejects(() => cryptoDm.openVerified({ ...env, ...c }, { privateJwk: bobK.privateJwk, expectedTo: "bob" }), /Envelope DM inválido/, JSON.stringify(c));
+  for (const c of [null, undefined, {}]) await assert.rejects(() => cryptoDm.openVerified(c, { privateJwk: bobK.privateJwk, expectedTo: "bob" }), /destinatário/);
   const v1 = await legacyV1(bobK.publicJwk, "x", { from: alice.routeId, to: "bob" });
   for (const c of [{ ephPub: undefined }, { iv: undefined }, { ct: undefined }]) await assert.rejects(() => cryptoDm.open({ ...v1, ...c }, bobK.privateJwk), /Envelope DM inválido/);
 });

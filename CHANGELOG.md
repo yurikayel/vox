@@ -8,7 +8,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ### Segurança: DM com remetente provado (envelope v2 assinado)
 - Antes, quem tivesse a chave de DM de alguém forjava mensagem, reação, recibo de leitura e aviso de contato em nome de um contato (o `from` não era provado). Agora todo envio é um envelope v2 assinado pela conta (mesma chave dos posts), com a assinatura e o remetente dentro do texto cifrado; o `from` só vale depois de verificar, e falha descarta sem gravar.
-- DMs v1 antigas continuam legíveis, marcadas "não verificada", sem efeito colateral, até a data de corte `DM_UNVERIFIED_ACCEPT_UNTIL_MS` (a confirmar). O relay passa a aceitar envelopes `v: 2` (implantar o relay antes do app). Envio por endereço de carteira falha em vez de sair sem prova.
+- DMs v1 antigas continuam legíveis, marcadas "não verificada", sem efeito colateral, por 30 dias (`DM_V1_WINDOW_MS`) contados de `DM_V2_RELEASE_MS`, que o PR de corte do release atualiza (se o release atrasar sem isso, a janela encolhe). O v1 é guardado sob (remetente declarado, id) e não ocupa o id de uma v2. O relay passa a aceitar envelopes `v: 2` (implantar o relay antes do app). Um app antigo que receba um envelope v2 lança "Envelope DM inválido" e perde a mensagem. Envio por endereço de carteira falha em vez de sair sem prova.
 - Testes: `tests/dm-v2-assinada.test.js` (forja, troca de `to`/`id`/`ts`, replay, v1 sem efeito, ponta a ponta e guarda de classe).
 
 ## [2026-12-01] — SW `v7.176-boot-offline` (corte `develop → main`)

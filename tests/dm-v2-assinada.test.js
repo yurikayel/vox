@@ -53,9 +53,11 @@ test("(b) trocar to, id ou ts invalida a assinatura; o replay para outra conta n
   const { verifyEnvelope } = await import("../client/js/dm-envelope-v2.js");
   const body = { from: alice.routeId, text: "oi", ephPub: env.ephPub, pubKey: alice.signer.pubKey, sig: (await readInner(env, bob.privateJwk)).s };
   assert.equal(await verifyEnvelope(env, body), true);
-  for (const campo of [{ to: "vx_outra" }, { id: "dm_outro" }, { ts: env.ts + 1 }, { v: 3 }, { sigAlg: "none" }]) {
+  for (const campo of [{ to: "vx_outra" }, { id: "dm_outro" }, { ts: env.ts + 1 }, { v: 3 }, { sigAlg: "none" }, { kem: "ecdh-p256+outro" }]) {
     assert.equal(await verifyEnvelope({ ...env, ...campo }, body), false, JSON.stringify(campo));
   }
+  const outraEfemera = (await cryptoDm.generateDmKeypair()).publicJwk;
+  assert.equal(await verifyEnvelope(env, { ...body, ephPub: { x: outraEfemera.x, y: outraEfemera.y } }), false, "ephPub");
   assert.equal(await verifyEnvelope(env, { ...body, text: "outro texto" }), false, "texto");
   assert.equal(await verifyEnvelope(env, { ...body, from: "vx_outra_conta" }), false, "from");
   // Bob (destinatário legítimo) reenvia a mensagem da Alice a Carol, copiando a assinatura: não valida em Carol.
@@ -92,7 +94,7 @@ test("(c) v1 antigo abre como não verificada e não dispara efeito colateral; d
   assert.deepEqual(avisos, [false, false, false, false], "nenhum efeito: nada vira reação, leitura, aviso nem guardião");
   assert.equal(JSON.stringify(await cacheNode.getDmMessages(alice.routeId)), antes, "o fio não mudou");
   assert.equal(localStorage.getItem("vox-contact-notices"), before);
-  await assert.rejects(() => cryptoDm.openVerified(msg, { privateJwk: bob.privateJwk, now: DM_UNVERIFIED_ACCEPT_UNTIL_MS }), /janela/);
+  await assert.rejects(() => cryptoDm.openVerified(msg, { privateJwk: bob.privateJwk, expectedTo: ME, now: DM_UNVERIFIED_ACCEPT_UNTIL_MS }), /janela/);
 });
 
 test("(d) v2 legítimo de ponta a ponta com a conta real: entra no fio, sem marca, e reação e leitura valem", async () => {
@@ -130,9 +132,23 @@ test("(e) guarda de classe: nenhum caminho de efeito colateral lê o from sem pa
   for (const [f, s] of readers) assert.match(s, /cryptoDm\.openVerified\(/, `${f}: abre sem provar o remetente`);
   const semProva = new Set(["app/guardian-return-flow.js", "app/mesh-vault-flow.js", "identity/inbox-backup.js"]);
   for (const [f, s] of files) {
+    for (const call of s.match(/openVerified\([^)]*\)/g) || []) assert.match(call, /expectedTo/, `${f}: openVerified sem expectedTo (qualquer envelope abriria)`);
+  }
+  for (const [f, s] of files) {
     if (/cryptoDm\.open\(/.test(s)) assert.ok(semProva.has(f.replace(/^client[\\/]js[\\/]/, "").replaceAll("\\", "/")), `${f} abre DM sem provar o remetente: use openVerified`);
   }
   for (const [f, s] of files) {
     if (/cryptoDm\.seal\(/.test(s)) assert.ok(/dm-seal\.js$|inbox-backup\.js$/.test(f), `${f} sela direto: envio com remetente passa por sealDm (assinado)`);
   }
+});
+
+test("(f) um v1 não consome o id que um v2 usaria: o v1 é guardado sob (from declarado, id)", async () => {
+  const alice = await newSigner();
+  const id = "dm_id_disputado";
+  const v1 = { ...(await legacyV1(bob.publicJwk, "falso, v1", { from: alice.routeId, to: ME })), id };
+  assert.equal((await receive(v1)).out, true);
+  const real = await forgeSigned(bob.publicJwk, "verdadeiro, v2", { from: alice.routeId, to: ME, signer: alice.signer, id });
+  assert.equal((await receive(real)).out, true, "o v2 com o mesmo id entra");
+  assert.deepEqual((await texts(alice.routeId)).sort(), ["falso, v1", "verdadeiro, v2"]);
+  assert.equal((await receive(v1)).out, "duplicate", "o próprio v1 repetido ainda deduplica");
 });

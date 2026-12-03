@@ -25,12 +25,15 @@ export const DM_SIG_ECDSA = "ecdsa-p256-sha256";
 export const DM_SIG_NONE = "none";
 
 /**
- * Fim da janela em que envelopes v1 antigos (sem prova de remetente) ainda
- * são abertos, em ms desde a época. Constante única e configurável: 30 dias após o release que traz a v2
- * (valor inicial; o mantenedor confirma a data). Passada a data, esses envelopes são descartados.
+ * Data de referência do release que traz a v2, em ms desde a época. A janela dos envelopes v1 conta a partir daqui:
+ * quem cortar o release atualiza esta constante no PR de corte, senão a janela encolhe se o release atrasar.
  * @type {number}
  */
-export const DM_UNVERIFIED_ACCEPT_UNTIL_MS = Date.UTC(2027, 0, 2);
+export const DM_V2_RELEASE_MS = Date.UTC(2026, 11, 3);
+/** Duração da janela em que envelopes v1 antigos (sem prova de remetente) ainda são abertos: 30 dias. @type {number} */
+export const DM_V1_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+/** Fim da janela dos envelopes v1: `DM_V2_RELEASE_MS` + `DM_V1_WINDOW_MS`. Depois disso são descartados. @type {number} */
+export const DM_UNVERIFIED_ACCEPT_UNTIL_MS = DM_V2_RELEASE_MS + DM_V1_WINDOW_MS;
 
 const ECDSA = { name: "ECDSA", namedCurve: "P-256" };
 const ECDSA_SIG = { name: "ECDSA", hash: "SHA-256" };

@@ -274,13 +274,13 @@ export async function open(envelope, privateJwkOverride = null) {
  * @param {object} envelope Envelope recebido.
  * @param {object} [options={}]
  * @param {JsonWebKey|null} [options.privateJwk=null] Chave privada alternativa.
- * @param {string} [options.expectedTo=""] Rota deste aparelho; se vier e o envelope for de outra, recusa.
+ * @param {string} options.expectedTo Rota deste aparelho (obrigatória); envelope de outra rota é recusado.
  * @param {number} [options.now=Date.now()] Instante (janela de aceitação do sem prova).
  * @returns {Promise<{text: string, from: string, level: "verified"|"unverified"|"anonymous"}>}
- * @throws {Error} Envelope inválido, assinatura que não confere, destinatário trocado ou fora da janela.
+ * @throws {Error} Envelope inválido, sem `expectedTo`, para outro destinatário, assinatura que não confere ou fora da janela.
  */
-export async function openVerified(envelope, { privateJwk = null, expectedTo = "", now = Date.now() } = {}) {
-  if (expectedTo && envelope?.to !== expectedTo) throw new Error("Envelope DM de outro destinatário");
+export async function openVerified(envelope, { privateJwk = null, expectedTo, now = Date.now() } = {}) {
+  if (!expectedTo || envelope?.to !== expectedTo) throw new Error("Envelope DM de outro destinatário");
   const d = await decryptEnvelope(envelope, privateJwk);
   if (envelope.v === 2 && envelope.sigAlg === v2.DM_SIG_ECDSA) {
     if (!(await v2.verifyEnvelope(envelope, { ...d, ephPub: envelope.ephPub }))) throw new Error("Assinatura do remetente não confere");

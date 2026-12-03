@@ -164,8 +164,10 @@ function isOtherJsonPayload(rawText) {
 async function ingestUnverifiedEnvelope(env, rawText) {
   const parsed = dmMsg.parseDmPayload(rawText);
   if (!env.from || parsed.kind !== "message" || isOtherJsonPayload(rawText) || !hasContent(parsed)) return false;
-  if (await isKnownMessageId(env.id)) return "duplicate";
-  await saveIncomingMessage(env, parsed, true);
+  // Id próprio da v1: ela não pode ocupar o id que uma v2 legítima usaria (o id é a chave da mensagem em todos os fios).
+  const v1 = { ...env, id: `v1_${env.from}_${env.id}` };
+  if (await isKnownMessageId(v1.id)) return "duplicate";
+  await saveIncomingMessage(v1, parsed, true);
   return true;
 }
 
