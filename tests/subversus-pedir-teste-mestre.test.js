@@ -54,6 +54,23 @@ test("lista os donos de ficha; a rota do Mestre conta (mesa de um aparelho só)"
   assert.deepEqual(listCheckTargets(solo).map((t) => t.routeId), [PLAYER, GM]);
 });
 
+test("campanha nova, ficha sem dono: o formulário monta e o alvo é a rota do Mestre", async () => {
+  const store = createVttStore(createMemoryVttBackend());
+  const saved = await store.saveCampaign(createCampaign({ id: "camp-nova", name: "Mesa", gmRouteId: GM }));
+  assert.equal(Object.values(saved.sheetsById)[0].owner_pubkey_p256 || "", "");
+  const state = createDungeonSessionState({ viewerRole: "gm", campaignId: saved.id, syncPeer: null });
+  Object.assign(state.sheet, { system: { id: "t20", version: 1 }, attributes_lww: { level: 3, abilities: { dex: 14 } }, pools_base: { hp_max: 20, hp_current: 20 }, inventory_orset: {} });
+  state.vttKeypair = { routeId: GM };
+  hydrateStateFromCampaign(state, saved);
+  assert.deepEqual(listCheckTargets(state).map((t) => t.routeId), [GM]);
+  assert.match(renderCheckRequestForm(state, true), /data-dungeon="check-request-form"/);
+  const skill = renderCheckRequestForm(state, true).match(/<option value="([^"]+)"/)[1];
+  await dispatchDungeonFormSubmit("check-request-form", state, formOf({ "[name=checkSkill]": skill, "[name=checkDc]": "15", "[name=checkDcHidden]": "on" }, [GM]), ctx(store));
+  const [req] = Object.values(state.campaignDoc.checkRequestsById);
+  assert.deepEqual(req.targets, [GM]);
+  assert.equal(req.dc, undefined);
+});
+
 test("Mestre pede, jogador vê Rolar sem a CD, rola na Crônica e a revelação mostra a CD", async () => {
   const { state, store } = await gmSession();
   const skill = state.sheet && renderCheckRequestForm(state, true).match(/<option value="([^"]+)"/)[1];
