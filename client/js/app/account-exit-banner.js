@@ -20,9 +20,9 @@ const EXIT_SCREENS = [EXIT_ROUTE, "#/backup", "#/guardioes", "#/guardiao", "#/vo
  */
 export function renderAccountExitBannerHtml() {
   return `<div class="account-exit-banner" id="${EXIT_BANNER_ID}" role="region" aria-label="Sua conta ainda não tem saída">
-    <p class="banner-text" title="Se você limpar os dados ou perder o aparelho, a conta some — e entrar com Google não traz de volta."><strong>Esta conta só existe neste navegador.</strong><span class="banner-detail"> Se você limpar os dados ou perder o aparelho, ela some — e entrar com Google não traz de volta.</span></p>
+    <p class="banner-text" title="Se você limpar os dados ou perder o aparelho, a conta some — e entrar com Google não traz de volta."><strong>Esta conta só existe neste navegador.</strong><span class="banner-detail"> Se você limpar os dados ou perder o aparelho, ela some — e entrar com Google não traz de volta. Salvar a cópia cria uma frase de recuperação só sua.</span></p>
     <div class="banner-actions">
-      <a class="agora-btn agora-btn--primary" id="btnAccountExitCreate" href="${EXIT_ROUTE}">Criar minha saída</a>
+      <a class="agora-btn agora-btn--primary" id="btnAccountExitCreate" href="${EXIT_ROUTE}">Salvar cópia de segurança</a>
       <button type="button" class="banner-dismiss" id="btnAccountExitLater">Agora não</button>
     </div>
   </div>`;
