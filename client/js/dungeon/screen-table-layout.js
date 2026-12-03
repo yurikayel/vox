@@ -175,7 +175,7 @@ export function renderDiceAside(state, opts = {}) {
         <span class="dungeon-eyebrow">Dado deste aparelho</span>
         <h2>Bandeja de Dados</h2>
         <div class="dungeon-d20-stage">${renderD20DieSvg(state.lastRoll.value, state.lastRoll.committed)}</div>
-        <p class="dungeon-muted">Resultado atual: <strong>d20 = ${state.lastRoll.value}</strong> · sorteado neste aparelho, sem viés.</p>
+        <p class="dungeon-muted">Resultado atual: <strong>d20 = ${escapeHtml(String(state.lastRoll.value))}</strong> · sorteado neste aparelho, sem viés.</p>
         <div class="dungeon-card-actions">
           <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="roll-d20">${dungeonIcon("casino", 16)}<span>Rolar d20</span></button>
         </div>

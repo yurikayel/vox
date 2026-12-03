@@ -96,7 +96,7 @@ test("CSS: alvos de toque de 44 px, bottom sheet no celular e gaveta à esquerda
   const block = readFileSync(new URL("../client/css/sv-token-tray.css", import.meta.url), "utf8");
   assert.match(block, /\.dungeon-token-tray summary[^{]*\{[^}]*min-height:\s*44px/);
   assert.match(block, /\.dungeon-token-tray \.dungeon-chip-btn[^{]*\{[^}]*min-height:\s*44px/);
-  assert.match(block, /bottom:\s*0/);
+  assert.match(block, /bottom:\s*57px/); // acima da barra de baixo do celular (56 px + borda)
   assert.match(block, /@media \(min-width:\s*48em\)[\s\S]*left:\s*0/);
 });
 
