@@ -402,7 +402,11 @@ export function wireDungeonView(container, opts = {}) {
   sessionState.pendingRestore = null;
   applyDungeonWirePrefs(sessionState, viewOpts);
   bindInventoryDrag(container, viewOpts, (job, extra) => settleAndRedraw(job, container, viewOpts, extra));
-  container.addEventListener("click", (ev) => handleDungeonClick(container, viewOpts, ev));
+  container.addEventListener("click", (ev) => {
+    const cls = ev.target?.classList;
+    if (cls?.contains?.("dungeon-notice-float") && !cls.contains("dungeon-notice-erro")) return closeNotice(container, viewOpts.state || getDungeonSession(), () => redrawContainer(container, viewOpts));
+    return handleDungeonClick(container, viewOpts, ev);
+  });
   container.addEventListener("input", (ev) => {
     const target = ev.target;
     const state = viewOpts.state || getDungeonSession();

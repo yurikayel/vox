@@ -52,6 +52,17 @@ test("LD-05/06: 'Jogar na Mesa' tem destaque próprio (o primário único do Aca
   assert.match(readCss("sv-camp.css"), /\.dungeon-btn-danger \{[^}]*var\(--sa-error-container\)/);
 });
 
+test("LD-02: o aviso da Ficha (mochila) fica no canto superior, limitado a 22 rem e 6,5 rem de altura, com × que o dispensa", () => {
+  const css = readCss("sv-ficha.css");
+  const body = /\.dungeon-notice-float \{([^}]*)\}/.exec(css)[1];
+  assert.match(body, /top: 9rem;/);
+  assert.doesNotMatch(body.replace(/\/\*[\s\S]*?\*\//g, ""), /bottom:|left: 50%/);
+  assert.match(body, /max-width: min\(22rem/);
+  assert.match(body, /max-height: 6\.5rem;/);
+  assert.match(css, /\.dungeon-notice-float:not\(\.dungeon-notice-erro\) \{[^}]*pointer-events: auto;/);
+  assert.match(readFileSync(new URL("../client/js/dungeon/dungeon-controller.js", import.meta.url), "utf8"), /contains\?\.\("dungeon-notice-float"\)/);
+});
+
 test("LD-02: o toast sai do centro de baixo, tem largura máxima, corta o excesso e tem ×", () => {
   const css = readCss("style.css");
   const body = ruleBody(css, ".vox-toast");
