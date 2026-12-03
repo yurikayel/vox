@@ -1,5 +1,5 @@
 /**
- * @file Criptografia E2E de DMs (ECDH P-256 efêmero + AES-GCM-256 via WebCrypto).
+ * @file Criptografia E2E de DMs (ECDH P-256 efêmero + AES-GCM-256 via WebCrypto; envelope v2 assinado, ver `dm-envelope-v2.js`).
  *
  * Par de chaves de DM separado da chave JWK RSA de autoria Arweave.
  * @module crypto-dm
@@ -7,6 +7,8 @@
 
 import { openSealed, sealJson } from "./identity/keys.js";
 import { dmPrivateKey } from "./identity/keys.js";
+import * as v2 from "./dm-envelope-v2.js";
+import { computeRouteId } from "./signed-verify.js";
 
 const DM_KEYPAIR_STORAGE = "vox-dm-keypair";
 const ECDH_ALGO = { name: "ECDH", namedCurve: "P-256" };
@@ -140,12 +142,12 @@ async function deriveAesKey(privateKey, publicKey, usages) {
 }
 
 /**
- * Monta os dados autenticados (AAD) ligados a remetente e destinatário.
+ * Dados autenticados dos envelopes v1 (só leitura de legado): remetente e destinatário.
  * @param {string} from Remetente
  * @param {string} to Destinatário
  * @returns {Uint8Array} AAD.
  */
-function buildAad(from, to) {
+function buildAadV1(from, to) {
   return new TextEncoder().encode(`v1|${from || ""}|${to || ""}`);
 }
 
@@ -194,42 +196,34 @@ function sanitizeEcPublicJwk(toPubInput) {
 }
 
 /**
- * Cifra texto para o destinatário (envelope DM v1 com token de apagar PM-94).
+ * Cifra texto para o destinatário num envelope DM v2 (token de apagar PM-94 incluído).
+ *
+ * Com `from`, o remetente tem de assinar: `signer` precisa existir e a rota `from` tem de derivar da chave dele,
+ * senão lança (não existe mais envio com remetente só declarado). Sem `from` o envelope é anônimo (caixas
+ * temporárias e backup para si). O `from` nunca vai em claro: fica dentro do texto cifrado.
  * @param {JsonWebKey|string} toPubInput JWK pública ECDH do destinatário.
  * @param {string} plaintext Conteúdo em texto claro.
  * @param {object} [options={}]
- * @param {string} [options.from=""] Identificador da origem (AAD).
- * @param {string} [options.to=""] Identificador do destino (AAD).
- * @returns {Promise<object>} Envelope com `ephPub`, `iv`, `ct`, `del`, etc.
- * @throws {Error} Se a chave pública for inválida.
+ * @param {string} [options.from=""] Rota de quem envia.
+ * @param {string} [options.to=""] Rota de quem recebe (assinada e autenticada).
+ * @param {{pubKey: object, sign: Function}|null} [options.signer=null] Assinante da conta (ver `identity/dm-signer.js`).
+ * @returns {Promise<object>} Envelope com `v`, `kem`, `sigAlg`, `id`, `to`, `ts`, `ephPub`, `iv`, `ct`, `del`.
+ * @throws {Error} Se a chave pública for inválida, ou se há `from` sem assinante que o prove.
  */
-export async function seal(toPubInput, plaintext, { from = "", to = "" } = {}) {
-  const cleanJwk = sanitizeEcPublicJwk(toPubInput);
-  const recipientPubKey = await crypto.subtle.importKey("jwk", cleanJwk, ECDH_ALGO, false, []);
+export async function seal(toPubInput, plaintext, { from = "", to = "", signer = null } = {}) {
+  const recipientPubKey = await crypto.subtle.importKey("jwk", sanitizeEcPublicJwk(toPubInput), ECDH_ALGO, false, []);
   const ephPair = await crypto.subtle.generateKey(ECDH_ALGO, true, ["deriveKey"]);
   const ephPub = await crypto.subtle.exportKey("jwk", ephPair.publicKey);
   const aesKey = await deriveAesKey(ephPair.privateKey, recipientPubKey, ["encrypt"]);
 
+  const signs = Boolean(signer && from && (await computeRouteId(signer.pubKey)) === from);
+  if (from && !signs) throw new Error("Remetente sem assinante que o prove");
+  const head = { v: v2.DM_V2, kem: v2.DM_KEM, sigAlg: signs ? v2.DM_SIG_ECDSA : v2.DM_SIG_NONE, id: "dm_" + bytesToB64Url(crypto.getRandomValues(new Uint8Array(9))), ts: Date.now(), to };
+  const sig = signs ? await v2.signEnvelope(signer, head, { from, text: plaintext, ephPub }) : "";
+  const inner = v2.packInner({ text: plaintext, from, pubKey: signs ? signer.pubKey : undefined, sig });
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const encoded = new TextEncoder().encode(String(plaintext));
-  const ctBuffer = await crypto.subtle.encrypt(
-    { name: "AES-GCM", iv, additionalData: buildAad(from, to) },
-    aesKey,
-    encoded
-  );
-
-  const msgId = "dm_" + bytesToB64Url(crypto.getRandomValues(new Uint8Array(9)));
-  return {
-    v: 1,
-    id: msgId,
-    from,
-    to,
-    ts: Date.now(),
-    ephPub,
-    iv: bytesToB64Url(iv),
-    ct: bytesToB64Url(ctBuffer),
-    del: await sealDeleteToken(aesKey, msgId),
-  };
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: v2.aadV2(head) }, aesKey, new TextEncoder().encode(inner));
+  return { ...head, from: "", ephPub, iv: bytesToB64Url(iv), ct: bytesToB64Url(ct), del: await sealDeleteToken(aesKey, head.id) };
 }
 
 /**
@@ -245,28 +239,60 @@ async function recipientAesKey(envelope, privateJwkOverride) {
 }
 
 /**
- * Abre envelope DM v1 e devolve o texto plano.
- * @param {object} envelope Envelope produzido por {@link seal}.
+ * Decifra o envelope (v1 ou v2) e devolve o texto e, na v2, as partes declaradas dentro dele. Não prova ninguém.
+ * @param {object} envelope Envelope recebido.
+ * @param {JsonWebKey|null} privateJwkOverride Chave privada alternativa.
+ * @returns {Promise<{text: string, from: string, pubKey: object|null, sig: string}>}
+ * @throws {Error} Envelope inválido, versão ou algoritmo desconhecido, ou falha de decifragem.
+ */
+async function decryptEnvelope(envelope, privateJwkOverride) {
+  const known = envelope && (envelope.v === 1 || (envelope.v === v2.DM_V2 && envelope.kem === v2.DM_KEM && (envelope.sigAlg === v2.DM_SIG_ECDSA || envelope.sigAlg === v2.DM_SIG_NONE)));
+  if (!known || !envelope.ephPub || !envelope.iv || !envelope.ct) throw new Error("Envelope DM inválido");
+  const aad = envelope.v === 1 ? buildAadV1(envelope.from, envelope.to) : v2.aadV2(envelope);
+  const aesKey = await recipientAesKey(envelope, privateJwkOverride);
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64UrlToBytes(envelope.iv), additionalData: aad }, aesKey, b64UrlToBytes(envelope.ct));
+  const text = new TextDecoder().decode(pt);
+  return envelope.v === 1 ? { text, from: envelope.from || "", pubKey: null, sig: "" } : v2.unpackInner(text);
+}
+
+/**
+ * Abre envelope DM e devolve só o texto plano, SEM provar o remetente. Para caixas temporárias e backup para si,
+ * onde o `from` não é usado. DM de pessoa para pessoa abre com {@link openVerified}.
+ * @param {object} envelope Envelope produzido por {@link seal} (ou v1 antigo).
  * @param {JsonWebKey|null} [privateJwkOverride=null] Chave privada alternativa (fora do armazenamento).
  * @returns {Promise<string>}
  * @throws {Error} Envelope inválido ou falha de descriptografia.
  */
 export async function open(envelope, privateJwkOverride = null) {
-  if (!envelope || envelope.v !== 1 || !envelope.ephPub || !envelope.iv || !envelope.ct) {
-    throw new Error("Envelope DM inválido");
+  return (await decryptEnvelope(envelope, privateJwkOverride)).text;
+}
+
+/**
+ * Abre envelope DM provando (ou não) o remetente. O único `from` em que se pode confiar é o devolvido aqui, com
+ * `level: "verified"`: `"unverified"` é só o que um envelope v1 antigo diz de si e não pode disparar efeito
+ * colateral; `"anonymous"` não tem remetente. Envelope v2 que declara `from` sem assinatura é recusado.
+ * @param {object} envelope Envelope recebido.
+ * @param {object} [options={}]
+ * @param {JsonWebKey|null} [options.privateJwk=null] Chave privada alternativa.
+ * @param {string} options.expectedTo Rota deste aparelho (obrigatória); envelope de outra rota é recusado.
+ * @param {number} [options.now=Date.now()] Instante (janela de aceitação do sem prova).
+ * @returns {Promise<{text: string, from: string, level: "verified"|"unverified"|"anonymous"}>}
+ * @throws {Error} Envelope inválido, sem `expectedTo`, para outro destinatário, assinatura que não confere ou fora da janela.
+ */
+export async function openVerified(envelope, { privateJwk = null, expectedTo, now = Date.now() } = {}) {
+  if (!expectedTo || envelope?.to !== expectedTo) throw new Error("Envelope DM de outro destinatário");
+  const d = await decryptEnvelope(envelope, privateJwk);
+  if (envelope.v === 2 && envelope.sigAlg === v2.DM_SIG_ECDSA) {
+    if (!(await v2.verifyEnvelope(envelope, { ...d, ephPub: envelope.ephPub }))) throw new Error("Assinatura do remetente não confere");
+    return { text: d.text, from: d.from, level: "verified" };
   }
-
-  const aesKey = await recipientAesKey(envelope, privateJwkOverride);
-
-  const iv = b64UrlToBytes(envelope.iv);
-  const ct = b64UrlToBytes(envelope.ct);
-  const ptBuffer = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv, additionalData: buildAad(envelope.from, envelope.to) },
-    aesKey,
-    ct
-  );
-
-  return new TextDecoder().decode(ptBuffer);
+  if (envelope.v === 2) {
+    if (d.from) throw new Error("Envelope v2 com remetente sem assinatura");
+    return { text: d.text, from: "", level: "anonymous" };
+  }
+  if (!d.from) return { text: d.text, from: "", level: "anonymous" };
+  if (!v2.unverifiedAllowed(now)) throw new Error("Envelope sem prova de remetente fora da janela de aceitação");
+  return { text: d.text, from: d.from, level: "unverified" };
 }
 
 /**

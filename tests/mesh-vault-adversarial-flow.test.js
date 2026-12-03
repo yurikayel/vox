@@ -10,6 +10,7 @@ import "./setup.js";
 import * as mesh from "../client/js/vault/mesh-vault.js";
 import * as flow from "../client/js/app/mesh-vault-flow.js";
 import * as cryptoDm from "../client/js/crypto-dm.js";
+import { sealDm } from "../client/js/app/dm-seal.js";
 
 const HOUR = 60 * 60 * 1000;
 const A1 = "a".repeat(64);
@@ -47,7 +48,7 @@ function deps(w, me) {
     getDmPub: async () => ({ kty: "EC" }),
     sign: async (body) => signAs(me, body),
     verify: async (signed) => verifySigned(signed),
-    seal: (pub, text, meta) => (isRelay(meta.to) ? cryptoDm.seal(pub, text, meta) : { ...meta, text }),
+    seal: (pub, text, meta) => (isRelay(meta.to) ? sealDm(pub, text, meta) : { ...meta, text }),
     open: (env, priv) => cryptoDm.open(env, priv),
     newKeypair: () => cryptoDm.generateDmKeypair(),
     sealKey: async (v) => v,

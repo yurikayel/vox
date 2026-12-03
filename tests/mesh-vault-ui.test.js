@@ -13,7 +13,7 @@ import "./setup.js";
 import * as render from "../client/js/render.js";
 import { tryMeshRestoreOnce } from "../client/js/app/onboarding-email.js";
 import { NOTICE_BANNER_ID, refreshNoticeBanner, renderNoticeBannerHtml, startMeshVault } from "../client/js/app/mesh-vault-ui.js";
-import { ingestDecryptedEnvelope } from "../client/js/app/dm-wire.js";
+import { ingestVerified as ingestDecryptedEnvelope } from "./helpers/dm-auth.js";
 import * as mesh from "../client/js/vault/mesh-vault.js";
 
 function haveHtml() {
