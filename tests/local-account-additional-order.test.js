@@ -11,18 +11,21 @@ import * as localAccount from "../client/js/identity/local-account.js";
 const ACCOUNT = "vox-local-account-v1";
 const ENRICHMENT = "vox-profile-enrichment-v1";
 const PIX = "vox-pix-key-v1";
+const NAME = "vox-display-name";
+const VAULT = "vox-accounts-vault-v1";
 
-test("conta adicional: ao gravar a conta ativa, enriquecimento e Pix da anterior já saíram", async () => {
+test("conta adicional: ao gravar a conta ativa, enriquecimento, Pix e nome da anterior já saíram", async () => {
   localStorage.clear();
   const first = await localAccount.ensureLocalAccount();
   localStorage.setItem(ENRICHMENT, JSON.stringify({ displayName: "Anterior", oauthSub: "sub-1" }));
   localStorage.setItem(PIX, JSON.stringify({ key: "pix-da-anterior" }));
+  localStorage.setItem(NAME, "Nome Anterior");
 
   const seenAtAccountWrite = [];
   const realSet = localStorage.setItem.bind(localStorage);
   localStorage.setItem = (k, v) => {
     if (k === ACCOUNT && JSON.parse(v).routeId !== first.routeId) {
-      seenAtAccountWrite.push({ enrichment: localStorage.getItem(ENRICHMENT), pix: localStorage.getItem(PIX) });
+      seenAtAccountWrite.push({ enrichment: localStorage.getItem(ENRICHMENT), pix: localStorage.getItem(PIX), name: localStorage.getItem(NAME) });
     }
     realSet(k, v);
   };
@@ -33,7 +36,54 @@ test("conta adicional: ao gravar a conta ativa, enriquecimento e Pix da anterior
     localStorage.setItem = realSet;
   }
   assert.equal(seenAtAccountWrite.length, 1, "a conta nova é gravada uma vez");
-  assert.deepEqual(seenAtAccountWrite[0], { enrichment: null, pix: null }, "estado já limpo no momento da gravação");
+  assert.deepEqual(seenAtAccountWrite[0], { enrichment: null, pix: null, name: null }, "estado já limpo no momento da gravação");
+});
+
+test("janela entre abas: outra aba sincroniza o cofre com a conta antiga ainda ativa e sem perfil/Pix; o cofre não perde o perfil", async () => {
+  localStorage.clear();
+  const first = await localAccount.ensureLocalAccount();
+  localStorage.setItem(ENRICHMENT, JSON.stringify({ displayName: "Perfil Anterior", oauthSub: "sub-1" }));
+  localStorage.setItem(NAME, "Nome Anterior");
+  await localAccount.syncActiveAccountToVault(); // o cofre da anterior guarda perfil e nome
+
+  // A "outra aba" reage ao `removeItem` do perfil recarregando a identidade (conta antiga ainda é a ativa no storage).
+  const realRemove = localStorage.removeItem.bind(localStorage);
+  const reloads = [];
+  localStorage.removeItem = (k) => {
+    realRemove(k);
+    if (k === ENRICHMENT || k === NAME) {
+      assert.equal(JSON.parse(localStorage.getItem(ACCOUNT)).routeId, first.routeId, "conta antiga ainda ativa na janela");
+      localAccount.__resetEnsureLocalAccountInflightForTests();
+      reloads.push(localAccount.ensureLocalAccount());
+    }
+  };
+  try {
+    await localAccount.createAdditionalAccount({ displayName: "Nova" });
+  } finally {
+    localStorage.removeItem = realRemove;
+  }
+  await Promise.all(reloads);
+  assert.ok(reloads.length >= 1, "a outra aba recarregou na janela");
+  const old = JSON.parse(localStorage.getItem(VAULT))[first.routeId];
+  assert.equal(old.enrichment?.displayName, "Perfil Anterior", "perfil vazio não é gravado no cofre da anterior");
+  assert.equal(old.displayName, "Nome Anterior");
+});
+
+test("falha parcial: se gravar a conta lança, o cache em memória segue a conta anterior", async () => {
+  localStorage.clear();
+  const first = await localAccount.ensureLocalAccount();
+  const realSet = localStorage.setItem.bind(localStorage);
+  localStorage.setItem = (k, v) => {
+    if (k === ACCOUNT && JSON.parse(v).routeId !== first.routeId) throw new DOMException("cheio", "QuotaExceededError");
+    realSet(k, v);
+  };
+  try {
+    await assert.rejects(localAccount.createAdditionalAccount({ displayName: "Nova" }), /cheio/);
+  } finally {
+    localStorage.setItem = realSet;
+  }
+  assert.equal(localAccount.getCachedRouteIdSync(), first.routeId, "cache não adotou a conta que não foi gravada");
+  assert.equal(JSON.parse(localStorage.getItem(ACCOUNT)).routeId, first.routeId);
 });
 
 test("guarda de classe: em createAdditionalAccount nenhuma limpeza de estado vem depois de storeActiveAccount", async () => {
