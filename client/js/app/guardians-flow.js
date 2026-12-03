@@ -16,8 +16,8 @@ import { clearAccountExit, markAccountExit } from "../identity/index.js";
  * @returns {Promise<object>}
  */
 async function defaultDeps() {
-  const [gql, peers, cryptoDm, localAccount, wire, phrase, contacts, social, notice, share] = await Promise.all([
-    import("../graphql.js"), import("../peers.js"), import("../crypto-dm.js"), import("../identity/index.js"),
+  const [gql, peers, localAccount, wire, phrase, contacts, social, notice, share] = await Promise.all([
+    import("../graphql.js"), import("../peers.js"), import("../identity/index.js"),
     import("./dm-wire.js"), import("../identity/index.js"), import("../contacts.js"), import("../social.js"),
     import("../contact-notify.js"), import("../share.js"),
   ]);
@@ -27,7 +27,7 @@ async function defaultDeps() {
     getDmPub: async (addr) => gql.getCachedUserDmPub(addr) || peers.getPeerDmPub(addr) || (await gql.fetchUserDmPub(addr)),
     sign: (body) => localAccount.signPayload(body),
     verify: (signed) => localAccount.verifyPayload(signed),
-    seal: (pub, text, meta) => cryptoDm.seal(pub, text, meta),
+    seal: async (pub, text, meta) => (await import("./dm-seal.js")).sealDm(pub, text, meta),
     dispatch: (addr, env) => wire.dispatchSealedEnvelope(addr, env),
     openSecret: (pass) => phrase.openRecoverySecret(pass),
     follows: (id) => contacts.hasContact(id) || social.isWatching(id),
