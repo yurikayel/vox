@@ -124,6 +124,12 @@ A meta e a forma de medir estão no [brainstorm §1](./brainstorms/brainstorm-ro
 - nenhum byte novo em `SHELL_ASSETS`;
 - nenhuma dependência nova (`LAN-20`).
 
+**Decisões do mantenedor (03/12/2026):**
+- **Coluna do piloto:** a mesa de RPG presencial é a coluna do piloto (`V-P09`); o núcleo P2P segue genérico por baixo. O piloto principal continua dependendo do OK de abertura do mantenedor.
+- **Formato único de assinatura:** o `F-01` (bytes assinados das operações da mesa) e a DM v2 ([#910](https://github.com/yurikayel/vox/pull/910)) usam um só formato de assinatura, decidido uma vez e antes de qualquer revisão externa de cripto (`LAN-18`).
+- **Janela das DMs v1:** 30 dias, em constante configurável; a v1 segue lida como "não verificada" e sem efeitos colaterais.
+- **Pré-piloto fechado de UX:** 1 ou 2 mesas com voluntários, logo depois de [#915](https://github.com/yurikayel/vox/pull/915), do lote visual 2 e da "primeira mesa em 10 minutos", avisando que o formato do protocolo ainda vai migrar. O piloto principal vem depois do formato único.
+
 Arquitetura e critérios: [subversus-vtt-v0.md](./specs/subversus-vtt-v0.md) (trilhas A, B1, B2 e C) e [ficha-personagem-brainstorm-v0.md](./specs/ficha-personagem-brainstorm-v0.md). A ordem abaixo é a de menor risco. O que já está em `main` fica em [Concluído](#concluído) (`SUB-A`, `SUB-B1` e `SUB-F1`).
 
 ### Código (feito por máquina)
