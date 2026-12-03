@@ -4,7 +4,7 @@
 use std::net::{TcpListener, TcpStream};
 
 use vox_node::json::JsonValue;
-use vox_node::registry::{PeerIdInUse, PeerRegistry, PeerSender, Registered};
+use vox_node::registry::{PeerRegistry, PeerSender, RegisterError, Registered};
 
 /// Remetente real ligado a um socket local; nenhum quadro é lido nestes testes.
 fn remetente() -> (PeerSender, TcpListener) {
@@ -36,7 +36,7 @@ fn registrar_com_token(
     address: &str,
     dm_pub: &str,
     token: Option<&str>,
-) -> Result<Registered, PeerIdInUse> {
+) -> Result<Registered, RegisterError> {
     let (sender, _listener) = remetente();
     registry.register(
         peer.to_string(),

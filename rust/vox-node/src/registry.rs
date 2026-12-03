@@ -5,11 +5,13 @@ use std::collections::HashMap;
 use std::hash::{BuildHasher, Hasher};
 use std::io::Write;
 use std::net::{Shutdown, TcpStream};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
 use std::sync::{Arc, RwLock};
 use std::thread;
 
 use crate::json::JsonValue;
+use crate::relay_store::sha256_hex;
 use crate::ws::{make_frame, OP_TEXT};
 
 /// Default per-peer outbound frame queue capacity (`VOX_SIGNAL_MAX_OUTBOUND_QUEUE`).
@@ -90,24 +92,45 @@ pub struct Registered {
     pub dm_pub: Option<JsonValue>,
 }
 
-/// Returned when a live connection already owns the `peerId` and no valid token was given.
+/// Why a registration was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct PeerIdInUse;
+pub enum RegisterError {
+    /// A live connection already owns the `peerId` and no valid token was given.
+    PeerIdInUse,
+    /// The registry lock was poisoned: an internal fault, not a claim on the `peerId`.
+    Poisoned,
+}
 
-/// Builds a fresh 128-bit hex token from the OS-seeded hasher state.
+/// Builds a fresh 128-bit hex token: OS CSPRNG when readable, mixed through SHA-256 with
+/// OS-keyed hasher state, a clock reading and a process-wide counter.
 fn new_resume_token() -> String {
-    let mut out = String::with_capacity(32);
-    for _ in 0..2 {
-        let mut hasher = RandomState::new().build_hasher();
-        hasher.write_u128(
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_nanos())
-                .unwrap_or(0),
-        );
-        out.push_str(&format!("{:016x}", hasher.finish()));
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let mut seed = Vec::with_capacity(96);
+    #[cfg(unix)]
+    {
+        use std::io::Read;
+        let mut os = [0u8; 32];
+        if std::fs::File::open("/dev/urandom")
+            .and_then(|mut f| f.read_exact(&mut os))
+            .is_ok()
+        {
+            seed.extend_from_slice(&os);
+        }
     }
-    out
+    let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    for i in 0u64..4 {
+        let mut hasher = RandomState::new().build_hasher();
+        hasher.write_u64(i ^ n);
+        hasher.write_u128(now);
+        seed.extend_from_slice(&hasher.finish().to_le_bytes());
+    }
+    seed.extend_from_slice(&n.to_le_bytes());
+    seed.extend_from_slice(&std::process::id().to_le_bytes());
+    sha256_hex(&seed)[..32].to_string()
 }
 
 /// Compares two tokens without stopping at the first differing byte.
@@ -153,14 +176,14 @@ impl PeerRegistry {
         address: String,
         dm_pub: Option<JsonValue>,
         resume_token: Option<&str>,
-    ) -> Result<Registered, PeerIdInUse> {
+    ) -> Result<Registered, RegisterError> {
         let Ok(mut guard) = self.peers.write() else {
-            return Err(PeerIdInUse);
+            return Err(RegisterError::Poisoned);
         };
         if let Some(current) = guard.get(&peer_id) {
             let proven = resume_token.is_some_and(|t| tokens_match(t, &current.resume_token));
             if current.conn_id != conn_id && !proven {
-                return Err(PeerIdInUse);
+                return Err(RegisterError::PeerIdInUse);
             }
         }
         let existing: Vec<String> = guard.keys().cloned().collect();

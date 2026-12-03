@@ -298,7 +298,7 @@ class PeerRegistry:
             current = self.peers.get(peer_id)
             if current is not None and current is not handler:
                 if not resume_token or not secrets.compare_digest(
-                    str(resume_token), self.tokens.get(peer_id, "")
+                    str(resume_token).encode("utf-8"), self.tokens.get(peer_id, "").encode("utf-8")
                 ):
                     return None
             existing = list(self.peers.keys())

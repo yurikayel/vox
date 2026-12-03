@@ -55,6 +55,10 @@ class TestPosseDoPeerId(unittest.TestCase):
         self.assertIs(self.registry.get("alvo"), novo)
         self.assertNotEqual(self.registry.token_for("alvo"), self.token, "o token roda a cada registro")
 
+    def test_token_nao_ascii_e_recusado_sem_excecao(self):
+        self.assertIsNone(self.registry.register("alvo", Handler(), resume_token="chave-ção"))
+        self.assertIs(self.registry.get("alvo"), self.dono)
+
     def test_token_antigo_nao_vale_depois_da_retomada(self):
         self.registry.register("alvo", Handler(), resume_token=self.token)
         self.assertIsNone(self.registry.register("alvo", Handler(), resume_token=self.token))

@@ -3,7 +3,7 @@
 
 use std::net::{TcpListener, TcpStream};
 
-use vox_node::registry::{PeerIdInUse, PeerRegistry, PeerSender, Registered};
+use vox_node::registry::{PeerRegistry, PeerSender, RegisterError, Registered};
 
 /// Remetente real ligado a um socket local; nenhum quadro é lido nestes testes.
 fn remetente() -> (PeerSender, TcpListener) {
@@ -16,7 +16,7 @@ fn registrar(
     registry: &PeerRegistry,
     conn_id: u64,
     token: Option<&str>,
-) -> Result<Registered, PeerIdInUse> {
+) -> Result<Registered, RegisterError> {
     let (sender, _listener) = remetente();
     registry.register(
         "alvo".to_string(),
@@ -39,7 +39,10 @@ fn com_dono() -> (PeerRegistry, String) {
 #[test]
 fn outra_conexao_nao_sobrescreve_peer_ativo() {
     let (registry, _token) = com_dono();
-    assert_eq!(registrar(&registry, 2, None), Err(PeerIdInUse));
+    assert_eq!(
+        registrar(&registry, 2, None),
+        Err(RegisterError::PeerIdInUse)
+    );
     assert!(
         registry.unregister("alvo", 1),
         "a conexão do dono segue registrada"
@@ -49,7 +52,10 @@ fn outra_conexao_nao_sobrescreve_peer_ativo() {
 #[test]
 fn token_errado_nao_vale() {
     let (registry, _token) = com_dono();
-    assert_eq!(registrar(&registry, 2, Some("chute")), Err(PeerIdInUse));
+    assert_eq!(
+        registrar(&registry, 2, Some("chute")),
+        Err(RegisterError::PeerIdInUse)
+    );
     assert!(registry.unregister("alvo", 1));
 }
 
@@ -62,7 +68,10 @@ fn dono_retoma_com_o_token_e_o_token_roda() {
         !registry.unregister("alvo", 1),
         "a conexão antiga perdeu o par"
     );
-    assert_eq!(registrar(&registry, 3, Some(&token)), Err(PeerIdInUse));
+    assert_eq!(
+        registrar(&registry, 3, Some(&token)),
+        Err(RegisterError::PeerIdInUse)
+    );
 }
 
 #[test]
@@ -94,4 +103,17 @@ fn registro_devolve_so_a_identidade_aceita() {
         "o endereço do dono vivo não é repassado"
     );
     assert!(intruso.dm_pub.is_none());
+}
+
+#[test]
+fn token_tem_128_bits_em_hex_e_nao_se_repete() {
+    let (registry, primeiro) = com_dono();
+    let segundo = registrar(&registry, 2, Some(&primeiro))
+        .expect("retoma")
+        .resume_token;
+    for token in [&primeiro, &segundo] {
+        assert_eq!(token.len(), 32);
+        assert!(token.bytes().all(|b| b.is_ascii_hexdigit()));
+    }
+    assert_ne!(primeiro, segundo);
 }

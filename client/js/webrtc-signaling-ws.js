@@ -61,7 +61,9 @@ let resumeToken = "";
 function noteRegisterReply(raw, ws) {
   try {
     const msg = JSON.parse(raw);
-    if (msg.type === "registered" && typeof msg.resumeToken === "string") resumeToken = msg.resumeToken;
+    if (msg.type === "registered" && typeof msg.resumeToken === "string" && msg.peerId === getCurrentPeerId()) {
+      resumeToken = msg.resumeToken;
+    }
     else if (msg.type === "error" && msg.error === "peer_id_in_use") ws.close();
   } catch {}
 }

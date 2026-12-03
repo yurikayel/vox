@@ -11,7 +11,7 @@ use crate::http::{
     read_handshake_request,
 };
 use crate::json::JsonValue;
-use crate::registry::{PeerRegistry, PeerSender, Registered};
+use crate::registry::{PeerRegistry, PeerSender, RegisterError, Registered};
 use crate::sha1::compute_accept_key;
 use crate::signaling::ServerContext;
 use crate::ws::{
@@ -88,11 +88,16 @@ impl<'a> PeerSession<'a> {
             dm_pub,
             resume_token,
         );
-        let Ok(registered) = registered else {
-            // A live connection owns this peerId and no proof was given: leave it untouched.
-            self.peer_id = None;
-            let _ = self.sender.send_json(&build_peer_id_in_use_msg(clean_id));
-            return;
+        let registered = match registered {
+            Ok(registered) => registered,
+            Err(error) => {
+                // Refused: leave the owner untouched and never claim the id on this connection.
+                self.peer_id = None;
+                let _ = self
+                    .sender
+                    .send_json(&build_register_error_msg(clean_id, error));
+                return;
+            }
         };
         self.peer_id = Some(clean_id.to_string());
         let addr_map = self.ctx.registry.address_map_json(clean_id);
@@ -146,13 +151,14 @@ impl<'a> PeerSession<'a> {
     }
 }
 
-fn build_peer_id_in_use_msg(peer_id: &str) -> JsonValue {
+fn build_register_error_msg(peer_id: &str, error: RegisterError) -> JsonValue {
+    let code = match error {
+        RegisterError::PeerIdInUse => "peer_id_in_use",
+        RegisterError::Poisoned => "internal_error",
+    };
     JsonValue::Object(vec![
         ("type".to_string(), JsonValue::String("error".to_string())),
-        (
-            "error".to_string(),
-            JsonValue::String("peer_id_in_use".to_string()),
-        ),
+        ("error".to_string(), JsonValue::String(code.to_string())),
         ("peerId".to_string(), JsonValue::String(peer_id.to_string())),
     ])
 }
