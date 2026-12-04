@@ -12,7 +12,7 @@ import { isSafeKey, withEntry } from "../shared/safe-key.js";
 import { FAIRPLAY_SHARE_ALG, fairplayShareHash, isFairplayPublicKeyOnCurve, isFairplayShareEnvelope } from "./vtt-fairplay-cipher.js";
 import { FAIRPLAY_COMMIT_ALG } from "../rpg-crypto-table.js";
 import { resolveFairplayRoll } from "./vtt-fairplay-roll.js";
-import { MAX_ADMIT_EVENTS_PER_ACTOR, MAX_KEYS, MAX_KEY_OPS_PER_ACTOR, MAX_LOGGED_ROLLS, fairplayOf, normalizeFairplayState, seal } from "./vtt-fairplay-state.js";
+import { MAX_ADMIT_EVENTS_PER_ACTOR, MAX_KEYS, MAX_KEY_OPS_PER_ACTOR, MAX_LOGGED_ROLLS, MAX_ROLL_PARTICIPANTS, fairplayOf, normalizeFairplayState, seal } from "./vtt-fairplay-state.js";
 import { applyFairplayAdmit, applyFairplayRevoke, isAdmitted, isRevokedAt } from "./vtt-fairplay-admission.js";
 
 export { MAX_LOGGED_ROLLS, normalizeFairplayState };
@@ -118,7 +118,7 @@ function applyFairplayOpen(state, op) {
   if (!isSafeKey(rollId) || Object.hasOwn(fp.rolls, rollId)) return state;
   if (Math.trunc(Number(op.payload?.sides) || 20) > MAX_SIDES) return state;
   const participants = Object.keys(fp.keys).filter((p) => Number(fp.keys[p].keyLamport) < Number(op.lamport)).sort();
-  if (participants.length < 2 || !participants.includes(op.actor)) return state;
+  if (participants.length < 2 || participants.length > MAX_ROLL_PARTICIPANTS || !participants.includes(op.actor)) return state;
   return withRoll(state, openRollDoc(op, participants));
 }
 

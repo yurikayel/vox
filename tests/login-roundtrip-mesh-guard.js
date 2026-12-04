@@ -13,6 +13,7 @@ import * as sendFlow from "../client/js/app/guardians-flow.js";
 import * as gFlow from "../client/js/app/guardian-return-flow.js";
 import * as cryptoDm from "../client/js/crypto-dm.js";
 import * as keystore from "../client/js/identity/keystore.js";
+import { sealDm } from "../client/js/app/dm-seal.js";
 
 const DEVICE_KEYS = [mesh.HELD_STORAGE, mesh.MINE_STORAGE, mesh.NOTICES_STORAGE, mesh.PENDING_STORAGE];
 
@@ -170,7 +171,7 @@ function guardianReturnDeps(me, pushed) {
   return {
     getMe: () => me,
     openHeld: (owner) => onGuardianDevice(me, () => guardians.openHeldShare(owner)),
-    seal: (pub, text, meta) => cryptoDm.seal(pub, text, meta),
+    seal: (pub, text, meta) => sealDm(pub, text, meta),
     push: async (addr, env) => {
       pushed.push({ addr, env });
     },
@@ -191,7 +192,7 @@ async function guardianFlowDeps() {
     getMe: () => localAccount.getRouteId(),
     openHeld: (o) => guardians.openHeldShare(o),
     newKeypair: () => cryptoDm.generateDmKeypair(),
-    seal: (p, t, m) => cryptoDm.seal(p, t, m),
+    seal: (p, t, m) => sealDm(p, t, m),
     open: (e, k) => cryptoDm.open(e, k),
     sealKey: (v) => keystore.sealJsonStrict(v),
     openKey: (v) => keystore.openSealed(v),

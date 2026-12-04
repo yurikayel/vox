@@ -30,7 +30,7 @@ async function defaultDeps() {
     getDmPub: async (addr) => gql.getCachedUserDmPub(addr) || peers.getPeerDmPub(addr) || (await gql.fetchUserDmPub(addr)),
     sign: (body) => account.signPayload(body),
     verify: (signed) => account.verifyPayload(signed),
-    seal: (pub, text, meta) => cryptoDm.seal(pub, text, meta),
+    seal: async (pub, text, meta) => (await import("./dm-seal.js")).sealDm(pub, text, meta),
     open: (env, priv) => cryptoDm.open(env, priv),
     newKeypair: () => cryptoDm.generateDmKeypair(),
     sealKey: (value) => account.sealJsonStrict(value),

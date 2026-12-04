@@ -344,7 +344,7 @@ fn generate_control_token() -> String {
 fn write_token_atomic(path: &Path, token: &str) -> io::Result<()> {
     let dir = path.parent().unwrap_or_else(|| Path::new("."));
     let tmp = dir.join(format!(".control-token-{}.tmp", std::process::id()));
-    fs::write(&tmp, token.as_bytes())?;
+    write_private_file(&tmp, token.as_bytes())?;
     if fs::rename(&tmp, path).is_err() {
         let _ = fs::remove_file(path);
         if let Err(err) = fs::rename(&tmp, path) {
@@ -355,11 +355,31 @@ fn write_token_atomic(path: &Path, token: &str) -> io::Result<()> {
     Ok(())
 }
 
+/// Writes `bytes` to `path` readable only by the owner (`0600` on Unix; Windows keeps the folder ACL).
+fn write_private_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(path)?;
+        file.write_all(bytes)
+    }
+    #[cfg(not(unix))]
+    {
+        fs::write(path, bytes)
+    }
+}
+
 struct HttpReply {
     status: u16,
     reason: &'static str,
     content_type: &'static str,
     body: Vec<u8>,
+    csp: Option<String>,
 }
 
 impl HttpReply {
@@ -369,6 +389,7 @@ impl HttpReply {
             reason,
             content_type: "application/json; charset=utf-8",
             body: body.into_bytes(),
+            csp: None,
         }
     }
 
@@ -378,6 +399,7 @@ impl HttpReply {
             reason,
             content_type: "text/html; charset=utf-8",
             body: body.as_bytes().to_vec(),
+            csp: Some(dashboard_csp(body)),
         }
     }
 
@@ -387,6 +409,7 @@ impl HttpReply {
             reason,
             content_type: "application/json; charset=utf-8",
             body: Vec::new(),
+            csp: None,
         }
     }
 
@@ -394,6 +417,47 @@ impl HttpReply {
         self.body.clear();
         self
     }
+}
+
+/// Policy for answers that are not the dashboard: nothing loads, nothing frames.
+const CSP_API: &str = "default-src 'none'; frame-ancestors 'none'";
+
+/// Builds the dashboard Content-Security-Policy: scripts only by hash of the inline `<script>` blocks
+/// found in `html` (no `unsafe-inline` for scripts), images limited to `data:` and `https:`, and
+/// connections to the node itself, `https:` tunnels or loopback. Same contract as the C# node.
+pub fn dashboard_csp(html: &str) -> String {
+    let mut hashes = String::new();
+    let mut rest = html;
+    while let Some(open) = rest.find("<script") {
+        let after = &rest[open..];
+        let Some(tag_end) = after.find('>') else {
+            break;
+        };
+        let tag = &after[..tag_end];
+        let body_start = tag_end + 1;
+        let Some(close) = after[body_start..].find("</script>") else {
+            break;
+        };
+        if !tag.contains("src=") {
+            let body = &after[body_start..body_start + close];
+            let digest = hex_to_bytes(&sha256_hex(body.as_bytes()));
+            hashes.push_str(&format!(
+                " 'sha256-{}'",
+                crate::sha1::base64_encode(&digest)
+            ));
+        }
+        rest = &after[body_start + close..];
+    }
+    format!(
+        "default-src 'none'; script-src{hashes}; style-src 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://*.trycloudflare.com http://127.0.0.1:* http://localhost:*; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+    )
+}
+
+fn hex_to_bytes(hex: &str) -> Vec<u8> {
+    hex.as_bytes()
+        .chunks(2)
+        .filter_map(|pair| u8::from_str_radix(std::str::from_utf8(pair).ok()?, 16).ok())
+        .collect()
 }
 
 fn handle_connection(mut stream: TcpStream, ctx: &MemoriaContext) {
@@ -429,6 +493,11 @@ fn dispatch_request(
     let clean_path = normalize_path(&req.path);
     match req.method.as_str() {
         "GET" | "HEAD" => {
+            if is_admin_get_route(clean_path) {
+                if let Some(auth_err) = verify_control_token(req, &ctx.control_token) {
+                    return auth_err;
+                }
+            }
             let reply = route_get(clean_path, &req.path, ctx);
             if req.method == "HEAD" && reply.status == 200 {
                 reply.into_head()
@@ -533,6 +602,20 @@ fn route_post(
     }
 }
 
+/// GET routes that expose logs, vault inventory or telemetry: same token as the control POSTs.
+fn is_admin_get_route(path: &str) -> bool {
+    matches!(
+        path,
+        "/api/telemetry"
+            | "/memory/telemetry"
+            | "/memory/logs"
+            | "/api/logs"
+            | "/memory/vaults"
+            | "/api/vaults"
+            | "/memory/checkpoint"
+    )
+}
+
 fn is_control_route(path: &str) -> bool {
     matches!(
         path,
@@ -618,12 +701,10 @@ fn verify_control_token(req: &HttpRequest, expected: &str) -> Option<HttpReply> 
 }
 
 fn extract_control_token(req: &HttpRequest) -> Option<&str> {
-    if let Some(hdr) = req
-        .header("x-vox-control-token")
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
-        return Some(hdr);
+    for name in ["x-vox-control-token", "x-vox-node-token"] {
+        if let Some(hdr) = req.header(name).map(str::trim).filter(|s| !s.is_empty()) {
+            return Some(hdr);
+        }
     }
     let auth = req.header("authorization")?.trim();
     let (scheme, token) = auth.split_once(' ')?;
@@ -986,7 +1067,7 @@ fn format_http_response(reply: &HttpReply, origin: Option<&str>, guard: &GuardPo
          Content-Length: {}\r\n\
          Vary: Origin\r\n\
          Access-Control-Allow-Methods: GET, POST, OPTIONS, HEAD\r\n\
-         Access-Control-Allow-Headers: Content-Type, Authorization, X-Vox-Control-Token\r\n\
+         Access-Control-Allow-Headers: Content-Type, Authorization, X-Vox-Control-Token, X-Vox-Node-Token\r\n\
          X-Content-Type-Options: nosniff\r\n\
          X-Frame-Options: SAMEORIGIN\r\n\
          Connection: close\r\n",
@@ -998,6 +1079,10 @@ fn format_http_response(reply: &HttpReply, origin: Option<&str>, guard: &GuardPo
     if let Some(allowed) = guard.cors_allow_origin(origin) {
         head.push_str(&format!("Access-Control-Allow-Origin: {allowed}\r\n"));
     }
+    head.push_str(&format!(
+        "Content-Security-Policy: {}\r\n",
+        reply.csp.as_deref().unwrap_or(CSP_API)
+    ));
     head.push_str("\r\n");
     let mut out = head.into_bytes();
     out.extend_from_slice(&reply.body);

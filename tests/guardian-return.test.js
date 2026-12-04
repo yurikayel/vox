@@ -23,6 +23,7 @@ import { parseRoute } from "../client/js/app/route-parse.js";
 import { BIP39_PT } from "../client/js/data/bip39-pt.js";
 import * as screen from "../client/js/render/guardian-return.js";
 import { isReadFirstRoute, submitNeedsEntry } from "../client/js/app/read-first.js";
+import { sealDm } from "../client/js/app/dm-seal.js";
 
 if (!globalThis.sessionStorage) {
   const data = new Map();
@@ -88,7 +89,7 @@ function guardianDeps(me, pushed, overrides = {}) {
   return {
     getMe: () => me,
     openHeld: (owner) => onDevice(me, () => guardians.openHeldShare(owner)),
-    seal: (pub, text, meta) => cryptoDm.seal(pub, text, meta),
+    seal: (pub, text, meta) => sealDm(pub, text, meta),
     push: async (addr, env) => pushed.push({ addr, env }),
     now: () => Date.now(),
     ...overrides,
@@ -140,7 +141,7 @@ async function flowDeps() {
   const [inbox, phrase] = [await import("../client/js/inbox.js"), await import("../client/js/identity/account-phrase.js")];
   return {
     getMe: () => localAccount.getRouteId(), openHeld: (o) => guardians.openHeldShare(o),
-    newKeypair: () => cryptoDm.generateDmKeypair(), seal: (p, t, m) => cryptoDm.seal(p, t, m), open: (e, k) => cryptoDm.open(e, k),
+    newKeypair: () => cryptoDm.generateDmKeypair(), seal: (p, t, m) => sealDm(p, t, m), open: (e, k) => cryptoDm.open(e, k),
     sealKey: (v) => keystore.sealJsonStrict(v), openKey: (v) => keystore.openSealed(v),
     push: (a, e) => inbox.pushSealed(a, e), pull: (a) => inbox.pullMine(a),
     verify: (s) => localAccount.verifyPayload(s), restore: (j, o) => phrase.restoreFromSecret(j, o), now: () => Date.now(),
