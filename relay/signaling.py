@@ -31,6 +31,7 @@ MAX_WS_MESSAGE_SIZE = MAX_WS_FRAME_SIZE  # teto da mensagem remontada (todos os 
 HANDSHAKE_TIMEOUT = 10.0  # segundos para o handshake HTTP chegar inteiro
 FRAME_TIMEOUT = 30.0  # segundos para o resto de um quadro depois do cabeçalho
 DEFAULT_MAX_CONNECTIONS = 64
+DEFAULT_MAX_PER_IP = 8  # conexões simultâneas por IP (um IP não ocupa todas as vagas)
 CONTROL_OPCODES = frozenset({0x8, 0x9, 0xA})
 DATA_OPCODES = frozenset({0x0, 0x1, 0x2})  # continuação, texto, binário
 MAX_CONTROL_PAYLOAD = 125
@@ -183,6 +184,48 @@ def resolve_max_connections(env=None) -> int:
     """
     raw = (env if env is not None else os.environ).get("VOX_SIGNAL_MAX_CONNECTIONS")
     return _positive_int(raw, DEFAULT_MAX_CONNECTIONS)
+
+
+def resolve_max_per_ip(env=None) -> int:
+    """Conexões WebSocket simultâneas por IP (`VOX_SIGNAL_MAX_PER_IP`); inválido usa o padrão."""
+    raw = (env if env is not None else os.environ).get("VOX_SIGNAL_MAX_PER_IP")
+    return _positive_int(raw, DEFAULT_MAX_PER_IP)
+
+
+class IpConnectionCounter:
+    """Conta conexões abertas por IP e recusa acima do teto (thread-safe)."""
+
+    def __init__(self, limit: int):
+        """Cria o contador com o teto `limit` por IP."""
+        self.limit = limit
+        self._counts = {}
+        self._lock = threading.Lock()
+
+    def acquire(self, ip) -> bool:
+        """Reserva uma vaga para `ip`; False se ele já está no teto."""
+        with self._lock:
+            held = self._counts.get(ip, 0)
+            if held >= self.limit:
+                return False
+            self._counts[ip] = held + 1
+            return True
+
+    def release(self, ip) -> None:
+        """Devolve uma vaga de `ip`; some do mapa ao chegar a zero."""
+        with self._lock:
+            held = self._counts.get(ip, 0)
+            if held <= 1:
+                self._counts.pop(ip, None)
+            else:
+                self._counts[ip] = held - 1
+
+    def tracked(self) -> int:
+        """Quantos IPs têm conexão aberta (para teste e métrica)."""
+        with self._lock:
+            return len(self._counts)
+
+
+IP_CONNECTIONS = IpConnectionCounter(resolve_max_per_ip())
 
 
 def resolve_port(cli_port=None, default: int = DEFAULT_PORT) -> int:
@@ -355,6 +398,7 @@ registry = PeerRegistry()
 class WebSocketHandler(socketserver.BaseRequestHandler):
     """Atende uma conexão WebSocket de sinalização: handshake, registro do par e repasse de mensagens."""
     peer_ip = None  # IP usado no limite de taxa; definido no handshake
+    ip_slot_held = False  # True enquanto a conexão ocupa vaga do teto por IP
 
     def setup(self):
         """Inicializa o estado da conexão (sem par, aberta)."""
@@ -364,12 +408,17 @@ class WebSocketHandler(socketserver.BaseRequestHandler):
     def handle(self):
         """Ponto de entrada da conexão: handshake, laço de leitura e limpeza ao final."""
         try:
-            if not self.perform_handshake():
+            try:
+                if not self.perform_handshake():
+                    return
+            except OSError:  # inclui socket.timeout: handshake lento ou conexão caída
                 return
-        except OSError:  # inclui socket.timeout: handshake lento ou conexão caída
-            return
-        self.request.settimeout(None)
-        self.receive_loop()
+            self.request.settimeout(None)
+            self.receive_loop()
+        finally:
+            if self.ip_slot_held:
+                IP_CONNECTIONS.release(self.peer_ip)
+                self.ip_slot_held = False
 
     def _parse_headers(self, lines: list) -> dict:
         """Converte as linhas de cabeçalho HTTP em dicionário."""
@@ -418,7 +467,7 @@ class WebSocketHandler(socketserver.BaseRequestHandler):
             return False
 
         self.peer_ip = self.resolve_peer_ip(headers)
-        if self.reject_if_throttled():
+        if self.reject_if_throttled() or self.reject_if_ip_full():
             return False
 
         accept_val = compute_accept_key(sec_key)
@@ -451,6 +500,25 @@ class WebSocketHandler(socketserver.BaseRequestHandler):
         if not address:
             return None
         return rate_limit.client_ip(address[0], headers.get("x-forwarded-for"))
+
+    def reject_if_ip_full(self) -> bool:
+        """Recusa com 429 quando o IP já tem o máximo de conexões abertas; senão reserva a vaga."""
+        if not self.peer_ip:
+            return False
+        if IP_CONNECTIONS.acquire(self.peer_ip):
+            self.ip_slot_held = True
+            return False
+        resp = make_http_response(
+            429,
+            "Too Many Requests",
+            body=b'{"error":"too_many_connections"}',
+            extra_headers=("Retry-After: 30",),
+        )
+        try:
+            self.request.sendall(resp)
+        except OSError:
+            pass
+        return True
 
     def reject_if_throttled(self) -> bool:
         """Recusa a conexão com 429 + `Retry-After` quando o IP abriu WebSockets demais."""
