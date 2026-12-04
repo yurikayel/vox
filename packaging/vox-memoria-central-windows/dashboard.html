@@ -1468,11 +1468,38 @@
           .replace(/'/g, '&#39;');
       }
 
+      // URL de imagem segura: data:image raster em base64 ou https. Nada de svg em data:, javascript:, http: ou aspas.
+      const IMG_FALLBACK = 'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22%23888%22><circle cx=%2212%22 cy=%228%22 r=%224%22/><path d=%22M4 20c0-4 4-6 8-6s8 2 8 6%22/></svg>';
+      // Link seguro: só https, sem aspas, <, > nem espaço. Qualquer outra coisa (javascript:, data:, http:) vira ''.
+      function safeHttpsUrl(u) {
+        if (typeof u !== 'string') return '';
+        const v = u.trim();
+        try {
+          const parsed = new URL(v);
+          if (parsed.protocol === 'https:' && !/["'<>\s]/.test(v)) return parsed.href;
+        } catch (e) { /* URL inválida */ }
+        return '';
+      }
+      function safeImageUrl(u) {
+        if (typeof u !== 'string') return '';
+        const v = u.trim();
+        if (/^data:image\/(png|jpe?g|gif|webp|avif);base64,[A-Za-z0-9+/=]+$/i.test(v)) return v;
+        try {
+          const parsed = new URL(v);
+          if (parsed.protocol === 'https:' && !/["'<>\s]/.test(v)) return parsed.href;
+        } catch (e) { /* URL inválida */ }
+        return '';
+      }
+      document.addEventListener('error', (ev) => {
+        const el = ev.target;
+        if (el && el.tagName === 'IMG' && el.classList.contains('avatar') && el.src !== IMG_FALLBACK) el.src = IMG_FALLBACK;
+      }, true);
+
       // Format Date
       function formatDate(ts) {
         if (!ts) return 'Indisponível';
         const d = new Date(Number(ts));
-        if (isNaN(d.getTime())) return String(ts);
+        if (isNaN(d.getTime())) return esc(ts);
         return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR');
       }
 
@@ -1538,8 +1565,8 @@
               return r.json();
             }),
             fetch(`${currentEndpoint}/health`).then(r => r.ok ? r.json() : null).catch(() => null),
-            fetch(`${currentEndpoint}/memory/telemetry`).then(r => r.ok ? r.json() : null).catch(() => null),
-            fetch(`${currentEndpoint}/memory/vaults`).then(r => r.ok ? r.json() : null).catch(() => null)
+            adminFetch(`${currentEndpoint}/memory/telemetry`).then(r => r.ok ? r.json() : null).catch(() => null),
+            adminFetch(`${currentEndpoint}/memory/vaults`).then(r => r.ok ? r.json() : null).catch(() => null)
           ]);
 
           const latency = Math.round(performance.now() - startTime);
@@ -1565,10 +1592,34 @@
         }
       }
 
+      // Token do nó (control.token): só na sessão da aba, nunca em localStorage nem no HTML servido.
+      function nodeToken() {
+        try { return sessionStorage.getItem('vox-node-token') || ''; } catch (e) { return ''; }
+      }
+      async function adminFetch(url, opts, askToken) {
+        const run = () => {
+          const o = Object.assign({}, opts || {});
+          o.headers = Object.assign({}, o.headers || {});
+          const t = nodeToken();
+          if (t) o.headers['X-Vox-Node-Token'] = t;
+          if (o.method === 'POST') { o.headers['Content-Type'] = 'application/json'; o.body = o.body || '{}'; }
+          return fetch(url, o);
+        };
+        let res = await run();
+        if ((res.status === 401 || res.status === 403) && askToken) {
+          const t = window.prompt('Token do nó (arquivo control.token na pasta de dados):');
+          if (t && t.trim()) {
+            try { sessionStorage.setItem('vox-node-token', t.trim()); } catch (e) { /* sem storage */ }
+            res = await run();
+          }
+        }
+        return res;
+      }
+
       // Fetch Logs
       async function fetchLogs() {
         try {
-          const res = await fetch(`${currentEndpoint}/memory/logs`);
+          const res = await adminFetch(`${currentEndpoint}/memory/logs`);
           if (res.ok) {
             const data = await res.json();
             if (data.logs && Array.isArray(data.logs)) {
@@ -1667,7 +1718,7 @@
           document.getElementById('infoMemoryDir').textContent = state.memoryDir;
         }
 
-        const tunUrl = state.tunnelUrl || '';
+        const tunUrl = safeHttpsUrl(state.tunnelUrl);
         if (tunUrl) {
           infoTunnelUrl.href = tunUrl;
           infoTunnelUrl.textContent = tunUrl;
@@ -1677,7 +1728,7 @@
           topoTunnelShort.textContent = 'Sem túnel externo';
         }
 
-        const invUrl = state.inviteUrl || (tunUrl ? `https://vox-9df.pages.dev/?memory=${encodeURIComponent(tunUrl)}` : `https://vox-9df.pages.dev/?memory=${encodeURIComponent(currentEndpoint)}`);
+        const invUrl = safeHttpsUrl(state.inviteUrl) || (tunUrl ? `https://vox-9df.pages.dev/?memory=${encodeURIComponent(tunUrl)}` : `https://vox-9df.pages.dev/?memory=${encodeURIComponent(currentEndpoint)}`);
         btnOpenApp.href = invUrl;
 
         // Render Tabs Content
@@ -1714,16 +1765,17 @@
           const isReply = !!(p.replyTo || p.parentId || p.type === 'reply');
           card.className = isReply ? 'post-card reply' : 'post-card';
 
-          const hasImg = p.image && (p.image.startsWith('data:image/') || p.image.startsWith('https://'));
-          const authorAvatar = (p.authorAvatar && (p.authorAvatar.startsWith('data:image/') || p.authorAvatar.startsWith('https://')))
-            ? p.authorAvatar
+          const safeImg = safeImageUrl(p.image);
+          const hasImg = !!safeImg;
+          const authorAvatar = safeImageUrl(p.authorAvatar)
+            ? safeImageUrl(p.authorAvatar)
             : 'https://api.dicebear.com/7.x/identicon/svg?seed=' + encodeURIComponent(p.author || 'user');
           const isMembership = p.type === 'membership';
 
           card.innerHTML = `
             <div class="post-header">
               <div class="post-author-wrap">
-                <img class="avatar" src="${esc(authorAvatar)}" alt="Avatar" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22%23888%22><circle cx=%2212%22 cy=%228%22 r=%224%22/><path d=%22M4 20c0-4 4-6 8-6s8 2 8 6%22/></svg>'">
+                <img class="avatar" src="${esc(authorAvatar)}" alt="Avatar">
                 <div class="post-author-info">
                   <span class="post-author-name">${esc(p.authorDisplay || (isMembership ? 'Membro Comunitário' : 'Anônimo Soberano'))}</span>
                   <span class="post-author-route">${esc(p.author || p.routeId || p.id)}</span>
@@ -1740,10 +1792,10 @@
 
             <div class="post-body">${isMembership ? `<em>Adesão comunitária à guilda / comunidade oficial <strong>#${esc(p.communityId)}</strong></em>` : esc(p.body || p.title || '')}</div>
 
-            ${hasImg ? `<div><img class="post-img-preview" src="${p.image}" alt="Anexo"></div>` : ''}
+            ${hasImg ? `<div><img class="post-img-preview" src="${esc(safeImg)}" alt="Anexo"></div>` : ''}
 
             <div class="post-footer">
-              <span>Publicado: ${formatDate(p.ts)} (${formatRelTime(p.ts)})</span>
+              <span>Publicado: ${esc(formatDate(p.ts))} (${esc(formatRelTime(p.ts))})</span>
               <button class="btn btn-sm btn-inspect-post">Ver Payload Criptográfico</button>
             </div>
           `;
@@ -1775,20 +1827,20 @@
         filtered.forEach(pr => {
           const card = document.createElement('div');
           card.className = 'profile-card';
-          const avatar = (pr.avatarUrl && (pr.avatarUrl.startsWith('data:image/') || pr.avatarUrl.startsWith('https://')))
-            ? pr.avatarUrl
+          const avatar = safeImageUrl(pr.avatarUrl)
+            ? safeImageUrl(pr.avatarUrl)
             : 'https://api.dicebear.com/7.x/identicon/svg?seed=' + encodeURIComponent(pr.routeId || pr.name || 'user');
 
           card.innerHTML = `
             <div class="profile-top">
-              <img class="avatar" src="${esc(avatar)}" alt="Avatar" onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22%23888%22><circle cx=%2212%22 cy=%228%22 r=%224%22/><path d=%22M4 20c0-4 4-6 8-6s8 2 8 6%22/></svg>'">
+              <img class="avatar" src="${esc(avatar)}" alt="Avatar">
               <div class="profile-info">
                 <span class="profile-name">${esc(pr.name || 'Sem nome (Soberano)')}</span>
                 <span class="profile-route" title="${esc(pr.routeId)}">${esc(pr.routeId)}</span>
               </div>
             </div>
             <div style="font-size:11px; color:var(--text-muted); display:flex; justify-content:space-between; align-items:center;">
-              <span>Atualizado: ${formatRelTime(pr.updatedAt)}</span>
+              <span>Atualizado: ${esc(formatRelTime(pr.updatedAt))}</span>
               <span class="badge ${pr.discoverable ? 'badge-sig' : ''}">${pr.discoverable ? 'Público' : 'Privado'}</span>
             </div>
             <div style="display:flex; gap:6px; margin-top:4px;">
@@ -1823,15 +1875,16 @@
           const card = document.createElement('div');
           card.className = 'blob-card';
 
-          const hasData = b.data && b.data.startsWith('data:image/');
+          const blobImg = safeImageUrl(b.data);
+          const hasData = !!blobImg;
           card.innerHTML = `
             <div class="blob-preview">
-              ${hasData ? `<img src="${b.data}" alt="Blob Preview">` : '<span style="color:var(--text-muted);">Arquivo Binário</span>'}
+              ${hasData ? `<img src="${esc(blobImg)}" alt="Blob Preview">` : '<span style="color:var(--text-muted);">Arquivo Binário</span>'}
             </div>
             <div class="blob-info">
               <div style="display:flex; justify-content:space-between; align-items:center;">
                 <span class="badge">${esc(b.mime || 'application/octet-stream')}</span>
-                <span style="font-family:var(--font-mono); color:var(--cyan);">${((b.byteLength || 0) / 1024).toFixed(1)} KB</span>
+                <span style="font-family:var(--font-mono); color:var(--cyan);">${esc(((Number(b.byteLength) || 0) / 1024).toFixed(1))} KB</span>
               </div>
               <div style="font-family:var(--font-mono); color:var(--text-muted); font-size:10px; word-break:break-all;">
                 SHA-256: ${esc(b.hash)}
@@ -1882,7 +1935,7 @@
         list.forEach(v => {
           const item = document.createElement('div');
           item.className = 'post-card';
-          const sizeKb = ((v.sizeBytes || 1213) / 1024).toFixed(1);
+          const sizeKb = ((Number(v.sizeBytes) || 1213) / 1024).toFixed(1);
           const alg = v.algorithm || 'AES-256-GCM / PBKDF2';
           const shortKey = v.key ? `${v.key.substring(0, 16)}...${v.key.substring(v.key.length - 8)}` : 'Chave Indisponível';
 
@@ -1900,7 +1953,7 @@
             <div style="font-size:11px; color:var(--text-muted); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
               <span>Algoritmo: <code>${esc(alg)}</code></span>
               <span>Tamanho: ${sizeKb} KB</span>
-              <span>Atualizado: ${formatDate(v.updatedAt)}</span>
+              <span>Atualizado: ${esc(formatDate(v.updatedAt))}</span>
             </div>
             <div style="display:flex; gap:8px; margin-top:8px;">
               <button class="btn btn-sm btn-copy-vkey" style="flex:1;">Copiar Hash ZK</button>
@@ -1914,7 +1967,7 @@
 
           item.querySelector('.btn-inspect-vault').addEventListener('click', async () => {
             try {
-              const res = await fetch(`${currentEndpoint}/memory/vault/${v.key}`);
+              const res = await fetch(`${currentEndpoint}/memory/vault/${encodeURIComponent(v.key)}`);
               if (res.ok) {
                 const data = await res.json();
                 openInspector(`Cofre ZK Cifrado: ${v.key}`, data.record || data);
@@ -2197,7 +2250,7 @@
 
       btnCheckpoint.addEventListener('click', async () => {
         try {
-          const res = await fetch(`${currentEndpoint}/memory/checkpoint`, { method: 'POST' });
+          const res = await adminFetch(`${currentEndpoint}/memory/checkpoint`, { method: 'POST' }, true);
           if (res.ok) {
             const d = await res.json();
             showToast(`Checkpoint salvo com sucesso! ${d.checkpointFile || ''}`, 'success');
@@ -2214,7 +2267,7 @@
         btnTogglePause.addEventListener('click', async () => {
           const action = isNodePaused ? 'resume' : 'pause';
           try {
-            const res = await fetch(`${currentEndpoint}/memory/${action}`, { method: 'POST' });
+            const res = await adminFetch(`${currentEndpoint}/memory/${action}`, { method: 'POST' }, true);
             if (res.ok) {
               showToast(isNodePaused ? 'Sustentação da rede retomada!' : 'Ingestão da rede pausada!', isNodePaused ? 'success' : 'info');
               pollNetwork();
