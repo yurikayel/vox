@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Interface geral (2º lote): no celular (até 47,99 em), botões, campos de texto, resumos "Opções avançadas", botões do Perfil, links do rodapé e o × do aviso passam a ter 44 px de alvo; nas telas Início, Mensagens, Rede, Backup e Perfil o que restava abaixo disso cai de 4–45 para 2–17 por tela (restam links no meio de frases e caixas de marcar, tratados no lote seguinte). Desktop não muda, então as capturas do README seguem valendo.
 - Interface geral (1º lote): escala de espaçamento, texto, elevação e movimento compartilhada (`--ui-*`, em `style.css`; sem mudança visual por si só); a faixa "Esta conta só existe neste navegador" ganha botões de 44 px, ações lado a lado e menos altura no celular. Capturas do README (início, mensagens, rede e backup) refeitas no tema escuro.
 - Corrigido: o valor de um Pix com milhar em pt-BR ("1.000", "1.000.000") deixa de virar R$ 1,00; "1.000,50" e "10,5" seguem corretos e texto com lixo é recusado. Testes: `tests/brcode.test.js`.
 

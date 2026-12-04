@@ -9495,3 +9495,39 @@ body { padding-bottom: var(--exit-banner-h, 0px); }
   .account-exit-banner .banner-actions { flex: 1 1 100%; flex-wrap: nowrap; }
   .account-exit-banner .banner-actions .agora-btn { flex: 1 1 auto; }
 }
+
+/* Alvos de toque de 44px no celular (lote 2 da UI geral): botões, campos, resumos, links de rodapé e fechar de aviso. */
+@media (max-width: 47.99em) {
+  .btn,
+  .btn-sm,
+  .profile-grid-btn,
+  body .app-footer-feedback,
+  body .btn-dismiss-welcome-topic,
+  .profile-note-bubble,
+  .form-control,
+  .dm-search-input,
+  details > summary {
+    min-height: var(--ui-target-min);
+  }
+  body .btn-dismiss-welcome-topic,
+  .vox-toast-close {
+    min-width: var(--ui-target-min);
+    min-height: var(--ui-target-min);
+  }
+  .btn,
+  .btn-sm,
+  .profile-grid-btn,
+  .profile-note-bubble,
+  details > summary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  details > summary { display: flex; justify-content: flex-start; }
+  .app-footer a,
+  body .app-footer-feedback {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--ui-target-min);
+  }
+}
