@@ -1,212 +1,234 @@
-# 📣 Vox — Rede Cívica Local-First de Participação Popular
+# 🎲 Vox — Mesa de RPG e comunidade local-first
 
 [![Client](https://img.shields.io/badge/PWA-Vanilla%20ES%20Modules-orange.svg)](./client)
-[![Identity](https://img.shields.io/badge/Identity-WebCrypto%20P--256-blueviolet.svg)](./client/js/identity/local-account.js)
-[![Preservação](https://img.shields.io/badge/Preserva%C3%A7%C3%A3o-rede%20de%20seguidores-black.svg)](./docs/adr/019-esquecer-por-padrao-e-memoria-civica.md)
 [![License: AGPL v3](https://img.shields.io/badge/License-GNU%20AGPLv3-crimson.svg)](./LICENSE)
-[![Tests](https://img.shields.io/badge/tests-3467%20passing%20%C2%B7%206%20skipped-success.svg)](./docs/TESTES.md)
 [![Service Worker](https://img.shields.io/badge/SW-v7.176--boot--offline-informational.svg)](./client/sw.js)
 
-**Vox** é um PWA cívico *local-first* — sem bundler, sem servidor central de login e sem leilão de alcance — para ampliar a participação popular e a autonomia das comunidades. Conta, chaves e dados nascem no aparelho; o conteúdo circula pela **rede de seguidores** (você replica o que segue).
+**Vox** é um aplicativo web instalável (PWA) *local-first*: sua conta, suas chaves e seus dados nascem no seu aparelho, sem servidor central de login e sem build. Ele reúne duas coisas no mesmo cliente:
 
-A ambição é ser um **bem comum aberto**: transparente, copiável, modificável e maior que qualquer fundador, mantenedor, empresa ou plataforma. Hoje o controle administrativo ainda está concentrado em uma pessoa — e nenhuma funcionalidade planejada é anunciada como pronta.
-
-## 🚨 Estado atual (nov/2026)
+- **A Mesa (subVersus):** uma mesa virtual de RPG de mesa para mestres e jogadores, com mapa, névoa, iniciativa, condições, fichas, notas e rolagem de dados. Sistemas suportados: **Tormenta20**, **GURPS** e **5e**.
+- **A Praça:** feed, comunidades, enquetes e mensagens diretas cifradas, sem leilão de alcance.
 
 > [!IMPORTANT]
-> - **Laboratório:** o piloto humano (V-P09) não começou e a rede não está aberta ao público (faltam parecer jurídico, resposta a conteúdo grave e *bus factor* ≥ 2).
-> - **Sem gravação no Arweave** (`arweaveUpload: false`, REV-07): a preservação passa pela rede de seguidores e pelo nó opcional **Vox Memoria**.
-> - **Sinalização frágil:** 1 nó Render mais o caminho Nostr em paralelo; sem TURN.
-> - **Infra extra adiada** até passar de 50 usuários ativos (INF-01…04).
-> - **`main` atrás de `develop`:** a `main` pública está no release de 20/11 (#372); a Onda 3 e o hardening **#373–#430** aguardam o release `develop` → `main` (#407).
->
-> Detalhes em [ROADMAP.md](./docs/ROADMAP.md) e no [retrato do repositório](./docs/strategy/analise-repositorio-vox-2026-11.md).
+> **Estado honesto (dez/2026).** A Mesa é um **MVP presencial**: funciona sem servidor, em um aparelho compartilhado ou em duas abas do mesmo navegador. Sincronizar mesas entre aparelhos, rolagem verificável (Fair Play) e a visão 2.5D existem como **recursos experimentais, desligados por padrão**. A rede ainda é um laboratório: o piloto com público não começou. Detalhes em [Status e limitações](#-status-e-limitações-conhecidas).
 
-## 🧭 Navegação rápida
+## 📑 Índice
 
-- **Usar o app:** [yurikayel.github.io/vox](https://yurikayel.github.io/vox/) · [guia de testes](https://yurikayel.github.io/vox/#/ajuda/teste)
-- **Baixar:** [Downloads](https://yurikayel.github.io/vox/download) · [matriz de plataformas](#-downloads-e-plataformas)
-- **Documentação:** [índice docs/README.md](./docs/README.md) · [GLOSSARIO.md](./docs/GLOSSARIO.md) · [SECURITY.md](./SECURITY.md)
-- **Roadmap:** [ROADMAP.md](./docs/ROADMAP.md) — único plano vivo ([ADR-017](./docs/adr/017-consolidacao-roadmap-unico.md))
-- **Features:** [FEATURES.md](./docs/FEATURES.md) — o que existe de fato, com rotas, módulos e testes
-- **Changelog:** [CHANGELOG.md](./CHANGELOG.md)
-- **Retrato do repositório:** [análise nov/2026](./docs/strategy/analise-repositorio-vox-2026-11.md) · [auditoria nov/2026](./docs/audits/auditoria-features-arquitetura-2026-11.md)
-- **MVP técnico:** [spec do MVP técnico](./docs/strategy/mvp-tecnico-vox-2026-11.md)
+[O que é](#-o-que-é-o-vox) · [Funcionalidades](#-funcionalidades) · [Telas](#-telas) · [Como rodar](#-como-rodar) · [Como usar](#-como-usar-passo-a-passo) · [Segurança](#-segurança-e-privacidade-em-linguagem-simples) · [Arquitetura](#-arquitetura) · [Estrutura](#-estrutura-do-repositório) · [Contribuir](#-como-contribuir) · [Licença](#-licença) · [Status](#-status-e-limitações-conhecidas)
 
-## 🧩 Um app, dois nós opcionais
+## 🧭 O que é o Vox
 
-Todo mundo usa **o mesmo cliente, `Vox`**. Quem quiser sustentar a rede escolhe **um** nó local, com painel simples só em loopback (`127.0.0.1`) — [ADR-011](./docs/adr/011-taxonomia-tripartite-produtos-vox.md):
+**Para quem:** mestres e jogadores de RPG de mesa que querem uma mesa virtual que funcione no próprio aparelho, sem conta em serviço de terceiros e sem mensalidade; e comunidades locais que querem conversar sem depender de uma plataforma central.
 
-```mermaid
-flowchart LR
-  Vox["Vox - cliente único"] -->|"Conexão local 127.0.0.1"| NoUnico{"Um nó por aparelho"}
-  NoUnico -->|"ou"| Populi["Vox Populi - apoio leve"]
-  NoUnico -->|"ou"| Memoria["Vox Memoria - memória perene"]
-```
+**Princípios**
 
-| Papel | Produto | Para quem | O que faz |
-|---|---|---|---|
-| **Só usar** | **`Vox`** (cliente) | Qualquer pessoa | PWA, `Vox.exe` ou `vox.apk`: feed, comunidades, enquetes, votações, Feira, diretório e DMs cifradas de ponta a ponta — sem configurar servidor. |
-| **Apoiar** | **`Vox Populi`** (nó de apoio) | Quem apoia no dia a dia | Serviço leve em segundo plano: cache SHA-256, relay cego local (`blind_relay.py`) e painel simples (ligar/pausar, só Wi-Fi, cota leve). |
-| **Manter memória** | **`Vox Memoria`** (nó de memória) | Quem mantém a rede | Cede CPU, disco e banda à memória perene (`relay/central_memory.py`): log de escrita (WAL) `< 0,2 ms`, snapshot a cada 2 s, sincronização incremental e painel de cotas. |
+1. **Local-first.** Conta, chaves, campanhas e fichas ficam no aparelho (IndexedDB e armazenamento do navegador). O app abre sem rede depois da primeira visita.
+2. **Permaweb e rede de seguidores.** O conteúdo público é assinado e circula entre aparelhos (você replica o que segue). Nenhum servidor central é obrigatório para usar o app.
+3. **Sem servidor central de login.** A identidade é uma chave criada no aparelho.
+4. **Honestidade.** O que é laboratório é dito como laboratório; o que é limite é dito como limite ([FEATURES.md](./docs/FEATURES.md) é o catálogo do que existe de fato).
+5. **Código aberto (AGPL-3.0-or-later).**
 
-- **Conexão local (*Usando seu nó*):** com `Vox Populi` ou `Vox Memoria` rodando na mesma máquina, o `Vox` se conecta sozinho em `127.0.0.1:3920` / `:3921`.
-- **Nó local único:** só um nó roda por vez. Abrir um com o outro ativo oferece encerramento limpo (grava WAL e snapshot) e troca sem conflito de portas.
-- **Kit steward não é um 4º produto:** [`packaging/steward-kit-*`](./packaging/) e [`relay/deploy/`](./relay/deploy/) implantam o **`Vox Memoria` em VPS** para coletivos (HTTPS/WSS com Caddy e cotas — [steward-relay-kit.md](./docs/operations/steward-relay-kit.md)).
+## 🛠️ Funcionalidades
 
-## 📥 Downloads e plataformas
+Legenda: ✅ no app sem flag · 🧪 experimental, desligado por padrão.
 
-> [!NOTE]
-> `.exe` e `.apk` não ficam no git: são compilados no GitHub Actions ([`release-binarios.yml`](./.github/workflows/release-binarios.yml)) a cada tag `v*`, com `SHA256SUMS` e atestação de proveniência (`actions/attest-build-provenance`). A última Release é a **`v7.40` (09/11/2026)**; os binários não acompanham cada versão do PWA.
+### Mesa de RPG (`#/dungeon`)
 
-| Plataforma | `Vox` | `Vox Populi` | `Vox Memoria` | Como funciona |
-|---|---|---|---|---|
-| 🪟 **Windows** 10/11 | [`Vox.exe`](https://github.com/yurikayel/vox/releases/latest/download/Vox.exe) | [`VoxPopuli.exe`](https://github.com/yurikayel/vox/releases/latest/download/VoxPopuli.exe) | [`build.ps1`](./packaging/vox-memoria-central-windows/) (build local, fora da Release) | WebView2 nativo (~40 MB de RAM); nós na bandeja do sistema. |
-| 🤖 **Android** 7.0+ | [`vox.apk`](https://github.com/yurikayel/vox/releases/latest/download/vox.apk) | [`vox-populi.apk`](https://github.com/yurikayel/vox/releases/latest/download/vox-populi.apk) | — (desktop, placa ou VPS) | APKs `< 100 KiB`; o nó roda como serviço em primeiro plano no Wi-Fi. |
-| 🐧 **Linux e Raspberry Pi** | [guia WebKitGTK](./packaging/desktop-linux/) | [guia `systemd`](./vox-populi/) | `relay/server.py` + [Kit steward](./docs/operations/steward-relay-kit.md) | Serviço leve (~15 MB de RAM em repouso) para Pi e servidor doméstico. |
-| 🍎 **iOS e macOS** | [PWA no Safari](https://yurikayel.github.io/vox/) (espelho opcional: [vox-9df.pages.dev](https://vox-9df.pages.dev/)) | [guia `launchd`](./packaging/node-macos/) | `relay/server.py` | No iOS, *Compartilhar → Tela de Início* evita a limpeza de 7 dias do Safari (ITP). |
+| Recurso | Estado | O que faz |
+|---|---|---|
+| Primeira mesa | ✅ | Campanhas salvas no navegador e checklist guiado ("Primeira mesa") para criar campanha, pôr mapa, gerar convite e começar. Apagar uma campanha pede confirmação em duas etapas. |
+| Mapa | ✅ | Imagem de fundo, tokens, vários andares (**+ Andar**), portas e áreas de efeito. |
+| Névoa de guerra | ✅ | **Cobrir Névoa** esconde o mapa dos jogadores; o Mestre revela. |
+| Iniciativa e turnos | ✅ | **Rolar Iniciativa** e **Próximo Turno →**, com rastreador na tela. |
+| Condições | ✅ | Marcar condições (ex.: Envenenado) em cada token. |
+| Fichas | ✅ | Tormenta20, 5e e GURPS; criação **Rápida**, **Guiada em 7 passos** ou **importada** de `.voxchar`; inventário com carga, equipamentos e subida de nível. |
+| Notas | ✅ | Notas só do Mestre, notas privadas de cada jogador e notas compartilhadas. |
+| Dados | ✅ | Fórmulas como `1d20`, `2d20kh1`; **Só para o Mestre** e `/gmroll` para rolagens secretas; **Pedir teste** aos jogadores com CD pública ou oculta. |
+| Escudo do Mestre | ✅ | **Papel atual** alterna entre *Mestre* (vê a camada do Mestre) e *Prévia Jogador* (o que o jogador vê). NPCs ocultos e o PV exato de tokens em modo "status" não chegam ao jogador. |
+| Calendário e lore | ✅ | Rodadas, descansos, importação de `.md` e `.canvas`, cofre de lore com divisão de segredo. |
+| Backup | ✅ | Exportar `.voxrpg.zip`, `.voxrpg.enc` (cifrado) e crônica em `.md`; importar de volta. |
+| Mesa pela rede | 🧪 | Sincronização entre aparelhos (`vox.lab.mesa-rede`, [spec](./docs/specs/mesa-rede-v0.md)). |
+| Dados verificáveis (Fair Play) | 🧪 | `vox.lab.fairplay`. |
+| Visão 2.5D | 🧪 | `vox.lab.diorama`. |
 
-## 🚀 Começando
+Lista de rotas, módulos e testes: [FEATURES.md](./docs/FEATURES.md) · nota do MVP: [nota-lancamento-mvp-presencial.md](./docs/product/nota-lancamento-mvp-presencial.md).
 
-**Requisitos:** Node.js ≥ 22 (`engines` do `package.json`) e Python 3.11+ (o CI roda 3.11, 3.12 e 3.15). O cliente não tem build.
+### Comunidade, identidade e segurança
+
+- **Praça:** feeds Social e Cívico, comunidades, fórum, enquetes e hashtags.
+- **Mensagens diretas (DM)** cifradas de ponta a ponta; cada mensagem leva o remetente provado por assinatura.
+- **Identidade:** conta criada no aparelho (ECDSA P-256 via WebCrypto), cofre protegido por senha, frase de recuperação e arquivo `.voxid`; **guardiões** (divisão de segredo de Shamir) estão parciais.
+- **Backup e saída da conta:** tela `#/backup`; o app avisa que a conta só existe no navegador até você criar uma saída.
+- **Rede:** tela `#/settings/network` e nós locais opcionais (veja [Arquitetura](#-arquitetura)).
+
+## 🖼️ Telas
+
+Capturas reais do app rodando localmente, com dados fictícios.
+
+| | |
+|---|---|
+| ![Tela de boas-vindas: "Sua voz. Sua chave." com o botão de entrar](./docs/img/readme/01-boas-vindas.png) **Boas-vindas** | ![Passo de criar conta: escolha de um nome de exibição](./docs/img/readme/02-criar-conta-nome.png) **Criar conta** (só um nome; a chave nasce no aparelho) |
+| ![Pacto de convivência com confirmação de maioridade](./docs/img/readme/03-pacto-de-convivencia.png) **Pacto de convivência** | ![Início com o feed Social e a barra lateral](./docs/img/readme/04-inicio-feed.png) **Início / feed** |
+| ![Acampamento da Mesa com a lista de campanhas do aparelho](./docs/img/readme/05-mesa-acampamento.png) **Mesa: acampamento** | ![Escudo do Mestre com o checklist Primeira mesa](./docs/img/readme/06-mesa-primeira-mesa-mestre.png) **Mesa: Primeira mesa (Mestre)** |
+| ![Convite para os jogadores entrarem na mesa](./docs/img/readme/07-mesa-convite-jogadores.png) **Mesa: convite** | ![Mapa tático com tokens e névoa de guerra ligada](./docs/img/readme/08-mesa-mapa-e-nevoa.png) **Mesa: mapa, tokens e névoa** |
+| ![Rastreador de iniciativa e condições aplicadas a um token](./docs/img/readme/12-mesa-iniciativa-e-condicoes.png) **Mesa: iniciativa e condições** | ![Ficha de personagem com atributos e perícias](./docs/img/readme/13-ficha-de-personagem.png) **Ficha de personagem** |
+| ![Tela de mensagens diretas cifradas](./docs/img/readme/09-mensagens-diretas.png) **Mensagens diretas** | ![Tela de rede e ajustes com o estado do nó](./docs/img/readme/10-rede-e-ajustes.png) **Rede e ajustes** |
+| ![Tela de backup e criação da senha soberana](./docs/img/readme/11-backup-e-recuperacao.png) **Backup e recuperação** | ![Mesa em tela de celular de 390 pixels de largura](./docs/img/readme/14-mesa-celular-390.png) **Mesa no celular (390 px)** |
+
+## 🚀 Como rodar
+
+**Pré-requisitos:** Node.js ≥ 22 e Python 3.11+. O cliente não tem etapa de build. Para os testes de navegador (E2E) você também precisa do Playwright para Python e do Chromium (`pip install playwright` e `playwright install chromium`).
 
 ```bash
-# 1. Cliente PWA (ES Modules exigem HTTP, não file://)
+git clone https://github.com/yurikayel/vox.git
+cd vox
+npm ci                          # dependências de desenvolvimento (lint, testes de mutação)
+```
+
+**1. Abrir o app (modo desenvolvimento).** Os módulos ES exigem HTTP, não `file://`:
+
+```bash
 cd client
-python -m http.server 8080        # abra http://127.0.0.1:8080/
-
-# 2. Dependências de desenvolvimento e testes
-npm ci
-npm test                          # suíte JS (node:test) + relay Python (unittest)
-
-# 3. Antes de abrir PR (sempre para develop)
-npm run validate                  # lint + lint:relay + complexidade + docs + camadas + testes
+python -m http.server 8080      # abra http://127.0.0.1:8080/
 ```
 
-Opcional — sinalização, relay e nós locais:
+Depois de uma atualização o Service Worker pode servir a versão antiga em cache: recarregue com `Ctrl+Shift+R`. Guia completo para quem desenvolve: [client/DEV.md](./client/DEV.md).
+
+**2. Comandos do `package.json` (na raiz do repositório)**
+
+| Comando | Para quê |
+|---|---|
+| `npm test` | Suíte JS (`node:test`) e testes do relay (`unittest`). |
+| `npm run test:client` / `npm run test:relay` | Só o cliente / só o relay Python. |
+| `npm run test:e2e` | Testes de navegador com Playwright (`e2e/`). |
+| `npm run lint` · `npm run lint:all` | ESLint do cliente / do repositório todo. |
+| `npm run validate` | **Antes de abrir PR:** lint, lint do relay, orçamento do shell, segredos, complexidade, documentação, camadas, símbolos e testes. |
+| `npm run audit:docs` | Confere JSDoc, links relativos e índice dos docs. |
+| `npm run coverage` | Cobertura JS e Python. |
+| `npm start` | Sinalização WebRTC (`relay/signaling.py`, porta 3921). |
+
+**3. Relay e nós opcionais (Python, só biblioteca padrão)**
 
 ```bash
-npm start                         # sinalização WebRTC (relay/signaling.py, :3921)
-cd relay && python server.py      # relay completo (:3920): cache, inbox, espelho, memória, OAuth
+cd relay
+python server.py                # relay completo em http://127.0.0.1:3920 (cache, inbox, memória)
 ```
 
-O `Vox Memoria` para Windows compila com `packaging/vox-memoria-central-windows/build.ps1` e usa apenas loopback (`127.0.0.1:3920`/`:3921`). O `Vox Populi` para Linux está em [`vox-populi/`](./vox-populi/). Endpoints em [relay-api.md](./docs/specs/relay-api.md); tiers e CI em [TESTES.md](./docs/TESTES.md); fluxo de contribuição em [CONTRIBUTING.md](./CONTRIBUTING.md).
+Com o relay ligado, a tela `#/settings/network` mostra o estado do nó. Endpoints: [relay/README.md](./relay/README.md). Nós de apoio e de memória: [vox-populi/](./vox-populi/) e [steward-relay-kit.md](./docs/operations/steward-relay-kit.md).
 
-## 🛠️ O que já funciona
+**4. Android.** O wrapper nativo está em [android/](./android/) (Java puro). Para compilar e assinar localmente são necessários JDK 21+ e Android SDK Build-Tools 35; no PowerShell: `powershell -ExecutionPolicy Bypass -File android/build.ps1`. Detalhes em [android/README.md](./android/README.md). Binários de release: [Releases](https://github.com/yurikayel/vox/releases).
 
-Legenda: ✅ no ar · 🧪 laboratório (escrito, fora das telas ou atrás de flag) · 🚧 parcial · ⏸️ pausado. Lista canônica, com rotas, módulos e testes, em [FEATURES.md](./docs/FEATURES.md).
+## 📖 Como usar, passo a passo
 
-- **Praça e comunidades:** ✅ feeds Social e Cívico, comunidades, fórum, Canal, enquetes, hashtags, modo eleitoral e moderação local · 🧪 Pol.is não plugado e moderador natural atrás de flag (`vox.lab.moderador`).
-- **Identidade e recuperação:** ✅ conta ECDSA P-256, cofre v2, frase de 12 palavras, cofre na malha, `.voxid` e apagar dados locais · 🚧 Guardiões Shamir · 🧪 perfil coletivo M-de-N.
-- **Mensagens:** ✅ DMs cifradas de ponta a ponta e caixa de saída com reenvio por 7 dias · 🚧 entrega offline depende de relay de steward; "Esconder meu IP" depende de TURN.
-- **Mídia e distribuição:** ✅ áudio e vídeo ≤ 320p, deduplicação SHA-256, sync por inventário, Notas de Perfil, republicar e `EXPLODE!` (POSSE) · ⏸️ gravação no Arweave · 🧪 Webxdc + CRDT (`client/js/labs/parado/`, 21 módulos fora do precache).
-- **Economia local e rede:** ✅ Feira, Pix Zaps, Voxels locais, diretório e Bluesky · 🚧 outras redes exigem `/oauth/exchange` · ⏸️ Cartório Cívico (só hash local) · 🧪 AI Social Dungeon.
+### 1. Primeiro acesso e conta
 
-Recuperação soberana: [ADR-025](./docs/adr/025-cofre-v2-so-a-senha-abre.md) (cofre v2), [ADR-032](./docs/adr/032-login-perene-a-conta-nasce-com-saida.md) (frase e guardiões) e [ADR-037](./docs/adr/037-cofre-na-malha.md) (cofre na malha). Laboratórios: [ADR-005](./docs/adr/005-collective-profile-m-of-n.md) (M-de-N), [ADR-012](./docs/adr/012-soberania-digital-cintura-fina-cartuchos-webxdc.md) (Webxdc) e [ADR-033](./docs/adr/033-ia-so-no-rpg-local-primeiro.md) (RPG local).
+1. Abra o app e toque em **Entrar no Vox**.
+2. Escolha um **nome de exibição**. Nenhum e-mail ou senha de serviço de terceiros é exigido: a chave da conta é criada no seu aparelho.
+3. Confirme a maioridade e aceite o pacto de convivência.
+4. Você cai no **início (feed)**. Uma faixa avisa que *a conta só existe neste navegador*: vá em `#/backup` e crie sua saída (senha soberana, frase de recuperação ou arquivo `.voxid`) antes de confiar nela para algo importante.
 
-## 🆕 Novidades de novembro/2026
+### 2. Criar uma mesa
 
-- **Qualidade medida (23/11):** cobertura de testes de **95,3%** no cliente e **91,9%** no relay, com piso em catraca ([`scripts/coverage-floor.json`](./scripts/coverage-floor.json), [TESTES.md](./docs/TESTES.md)); JSDoc em todo export (`npm run audit:docs` sem achados).
-- **Módulos grandes viram fachadas:** `render/shell.js`, `app/screens-dm.js` e `central-memory.js` passam a reexportar a mesma API e dividem o código em módulos menores, sem ciclo de imports.
-- **Assinatura v2 vira padrão em 24/11/2026** (`SIGV2_FROM`, PM-85): `sigv: 2` cobre campos aninhados.
-- **Recuperação soberana:** frase de recuperação, guardiões e cofre na malha ([ADR-032](./docs/adr/032-login-perene-a-conta-nasce-com-saida.md), [ADR-037](./docs/adr/037-cofre-na-malha.md)).
-- **Cofre v2 e chaves em repouso** (PM-90, PM-93): Google e Meta não abrem cofre; abas sincronizam com segurança (`identity/tab-sync.js`).
-- **Relay mais estrito** (PM-94, PM-95, #281): autorização por dono e origem ([ADR-027](./docs/adr/027-autorizacao-no-relay-dono-e-origem.md)) e snapshot do relay cego em modo `compat` ([RFC 0002](./docs/rfc/0002-snapshot-autenticado-do-relay-cego.md)).
-- **Malha mais barata:** sync por inventário (≈157 KB → ≈7 KB, PM-80) e caixa de saída de DMs (PM-78).
-- **Um app, dois nós:** taxonomia `Vox` / `Vox Populi` / `Vox Memoria` ([ADR-011](./docs/adr/011-taxonomia-tripartite-produtos-vox.md)).
+1. Abra **Mesa** (`#/dungeon`) no menu; é o **acampamento**.
+2. Dê um nome à campanha e toque em **Criar Campanha**.
+3. Siga o checklist **Primeira mesa** no escudo do Mestre: criar a campanha, pôr um mapa, ligar a névoa, gerar o convite.
+4. Em **Papel atual**, escolha *Mestre* para ver tudo ou *Prévia Jogador* para conferir o que os jogadores veem.
 
-<details>
-<summary>Lista completa de novembro/2026</summary>
+### 3. Convidar jogadores
 
-Histórico integral em [CHANGELOG.md](./CHANGELOG.md) e [client/DEV.md §42–§44](./client/DEV.md#42-postar-em-etapas--social-ou-cívico).
+1. No escudo do Mestre, toque em **Gerar Convite da Mesa (P2P)**; o link tem o formato `#/dungeon/entrar/...`.
+2. No MVP presencial, o jogador entra **no mesmo navegador** (outra aba) ou você passa o aparelho com *Prévia Jogador* ligada. Convite entre aparelhos diferentes depende do recurso experimental de mesa pela rede.
 
-- **Experiência e produto:** design system *Sovereign Agora* ([ADR-016](./docs/adr/016-design-system-sovereign-agora-e-democracia-direta.md)); feeds Social e Cívico; fluxos em etapas (entrada, compositor, proposta, comunidade, Feira); assistentes (`#/settings/network/guia`, `#/backup`, `#/wallet/guia`); modo Canal (PM-81); modo eleitoral automático (REV-24); contas vinculadas Bluesky e OAuth via `/oauth/exchange` quando configurado.
-- **Identidade, recuperação e segurança:** cofre v2 e chaves em repouso; frase de 12/24 palavras, guardiões e cofre na malha; assinatura v2 e integridade de mídia; relay autorizado por dono e origem; snapshot `compat`; CodeQL, Dependabot e catraca de camadas ([revisão DevSecOps](./docs/audits/revisao-devsecops-2026-11-10.md), [ADR-035](./docs/adr/035-camadas-e-contextos.md)).
-- **Malha e resiliência:** sync por inventário (PM-80); caixa de saída de DMs com reenvio por 7 dias (PM-78); denúncia assinada arquivada até a revisão de 48 h (PM-69); quarentena de chave nova com prova de trabalho de 14 bits (LAN-14); nó leve (100 MB) ou de apoio (512 MB a 1 GB no Wi-Fi); mensagens de erro honestas (LAN-21); convite com vínculo assinado (PM-82) e moderador natural em laboratório (PM-83).
-- **Qualidade e manutenção:** cobertura com piso em catraca (cliente 95,3%, relay 91,9%); JSDoc completo; fachadas para `render/shell.js`, `app/screens-dm.js` e `central-memory.js`; chave Pix do Perfil volta a salvar (#425); teste do relay isolado da rede (#423); orçamento de orquestração de agentes ([metodo-agentes-mutex-e-revisor.md](./docs/process/metodo-agentes-mutex-e-revisor.md)).
-- **Taxonomia:** um cliente (`Vox`) e dois nós opcionais, um por aparelho (`Vox Populi` ou `Vox Memoria`), com Kit steward como implantação do `Vox Memoria` em VPS (ADR-011, #289).
+### 4. Rodar um combate
 
-</details>
+1. Na **Mesa**, carregue o mapa e **Cobrir Névoa** onde os jogadores ainda não foram.
+2. Adicione tokens: jogadores na camada de jogadores, monstros na camada do Mestre (ficam ocultos até **Revelar**).
+3. **Rolar Iniciativa**, depois **Próximo Turno →** a cada vez.
+4. Selecione um token e marque condições (ex.: Envenenado).
+5. Role dados pela bandeja (`1d20`, `2d20kh1`); use **Só para o Mestre** ou `/gmroll` para segredos, e **Pedir teste** para pedir perícias com CD oculta.
+6. Ao encerrar, use **Exportar .voxrpg.zip** para guardar uma cópia fora do navegador.
+
+### 5. Ficha
+
+Em `#/dungeon/ficha/<id>`: crie pelo assistente (**Rápido**, **Guiado** ou **Importar** `.voxchar`), edite atributos, itens e habilidades, e exporte para levar a outra mesa.
+
+## 🔐 Segurança e privacidade em linguagem simples
+
+- **Quem manda na sua conta é uma chave guardada no seu aparelho.** Não existe "esqueci minha senha" num servidor: se você perder o aparelho sem backup, a conta some. Por isso o app insiste em criar uma saída (backup, frase, `.voxid`).
+- **Posts e mensagens são assinados.** Isso prova quem escreveu; não prova que a pessoa é "uma só".
+- **DMs são cifradas de ponta a ponta.** Quem retransmite não lê o conteúdo.
+- **O Mestre vê mais do que o jogador, de verdade.** Camada do Mestre, notas do Mestre, NPCs ocultos e PV exato de tokens em modo "status" não são enviados ao jogador; o teste automático confere isso.
+- **O que circula na rede pode ser replicado** por quem a segue. Publicar é sempre ato seu; o app não publica sozinho.
+- **Sem alcance comprado nem ranking opaco.**
+
+Para o detalhe: [SECURITY.md](./SECURITY.md) (como reportar uma falha com responsabilidade), [modelo de ameaças](./docs/THREAT-MODEL.md) e [IDENTITY.md](./docs/IDENTITY.md). Conformidade com a lei brasileira: [COMPLIANCE-BR.md](./docs/legal/COMPLIANCE-BR.md).
 
 ## ⚙️ Arquitetura
 
 ```mermaid
 flowchart LR
-  subgraph cliente [Cliente Vox - PWA estático]
-    Leitura["Leitura em cascata"]
-    Autoria["Autoria: assinatura ECDSA P-256"]
+  subgraph Aparelho["Seu aparelho"]
+    PWA["Vox (PWA estático)"]
+    DB[("IndexedDB: conta, campanhas, fichas")]
+    SW["Service Worker (boot offline)"]
+    PWA --- DB
+    PWA --- SW
   end
-  Local["1. RAM e IndexedDB"]
-  Seguidores["2. Rede de seguidores - malha WebRTC"]
-  NoLocal["3. Conexão local - Vox Populi ou Vox Memoria"]
-  Gateways["4. Gateways Arweave - só leitura"]
-  Sinal["Sinalização: 1 nó Render + Nostr"]
-  RelaySteward["Relay de steward - DM offline e cofre remoto"]
-  Arweave[("Arweave")]
-  Leitura --> Local --> Seguidores --> NoLocal --> Gateways
-  Autoria -->|"gossip + sync por inventário"| Seguidores
-  Seguidores -.->|"descoberta de pares"| Sinal
-  Autoria -.->|"DM cifrada"| RelaySteward
-  Autoria -.->|"gravação pausada (REV-07)"| Arweave
+  PWA <-->|"malha WebRTC entre pares"| Pares["Aparelhos de quem você segue"]
+  PWA -.->|"descoberta de pares"| Sinal["Sinalização (relay/signaling.py)"]
+  PWA -.->|"opcional, 127.0.0.1"| No["Nó local: Vox Populi ou Vox Memoria"]
+  PWA -.->|"opcional"| Relay["Relay (relay/server.py): cache, inbox de DM"]
 ```
 
-Camadas do cliente (`app` → `render` → `base`, mais `labs`) e portas de identidade e cofre em [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) e [ADR-035](./docs/adr/035-camadas-e-contextos.md). Protocolo e tags em [ARCHITECTURE.md](./ARCHITECTURE.md).
+- **Cliente** (`client/`): JavaScript puro em módulos ES, sem bundler. Camadas `app` → `render` → `base`, mais `labs` ([docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md), [ADR-035](./docs/adr/035-camadas-e-contextos.md)). A Mesa mora em `client/js/dungeon/`.
+- **Relay** (`relay/`): Python com biblioteca padrão; sinalização WebRTC e relay completo são dois processos.
+- **Nós opcionais:** `Vox Populi` (apoio leve) e `Vox Memoria` (memória perene), um por aparelho, só em loopback ([ADR-011](./docs/adr/011-taxonomia-tripartite-produtos-vox.md)).
+- Protocolo e tags: [ARCHITECTURE.md](./ARCHITECTURE.md).
 
-<details>
-<summary>Esquema de tags e dados públicos</summary>
+## 📁 Estrutura do repositório
 
-Nem todo estado é transação pública: parte vive em IndexedDB e no armazenamento local, e não há banco SQL global. **Denúncias (`report.js`, LAN-12) nunca são públicas:** ficam no aparelho e seguem por DM cifrada à moderação.
+```text
+vox/
+├── client/       PWA (JS puro sem build): js/app, js/render, js/identity, js/dungeon (Mesa), sw.js
+├── relay/        Backend Python: signaling.py, server.py, blind_relay.py, deploy/
+├── android/      Wrapper Android (Java puro) e build.ps1
+├── vox-populi/   Serviço systemd para Linux / Raspberry Pi
+├── packaging/    Instaladores desktop, Vox Memoria para Windows e kits de steward
+├── workers/      Cloudflare Workers (ex.: credenciais TURN)
+├── rust/         Nós em Rust
+├── tools/        Utilitários de desenvolvimento
+├── scripts/      Qualidade e CI: complexidade, camadas, docs-audit, release-line
+├── tests/        Suíte do cliente (node:test); testes do relay em relay/test_*.py
+├── e2e/          Testes de navegador (Playwright, Python)
+└── docs/         Documentação canônica; índice em docs/README.md; capturas em docs/img/readme/
+```
 
-| Ação | Tag `Type` | Campos e tags-chave | Finalidade |
-|---|---|---|---|
-| **Comunidade** | `community` | `Community-Id`, `Title`, `Description`, `Category` | Funda espaço de debate |
-| **Adesão** | `membership` | `Community-Id` | Registra vínculo no perfil |
-| **Tópico / Resposta** | `topic` / `reply` | `Community-Id`, `Topic-Title`, `Reply-To` | Fórum e árvore de respostas |
-| **Moderação** | `mod-action` | `Community-Id`, `Action` (`hide`/`ban`), `Target` | Filtro interpretado no cliente |
-| **Chave DM / Handle** | `profile-key` / `handle` | `Dm-Pub` (JWK P-256), `Handle`, `Owner-Addr` | DMs cifradas e `@slug` sem cartório central |
-| **Governança / Feira** | `governance-proposal` / `listing` | `Community-Id`, `Proposal-Id`, `Diff` | Propostas com diff e classificados assinados |
-| **Update / Posicionamento** | `community_update` / `civic-vote` | foto, título, descrição (PM-09) · voto cívico | Só dono ou moderação altera a comunidade; 1 voto por conta |
+Índice completo da documentação: [docs/README.md](./docs/README.md) · [GLOSSARIO.md](./docs/GLOSSARIO.md) · [ROADMAP.md](./docs/ROADMAP.md) · [CHANGELOG.md](./CHANGELOG.md).
 
-</details>
+## 🤝 Como contribuir
 
-## 🔎 Transparência técnica
+1. Leia [CONTRIBUTING.md](./CONTRIBUTING.md) e [GOVERNANCE.md](./GOVERNANCE.md).
+2. Parta de `develop`: crie uma branch (`feat/...` ou `fix/...`) e abra o PR **para `develop`** (`develop` vai para `main` por PR no fechamento de cada lote). Não faça commit direto nelas.
+3. Assine os commits com **DCO** (`git commit -s`, linha `Signed-off-by`), conforme [CONTRIBUTORS.md](./CONTRIBUTORS.md).
+4. Rode **`npm run validate`** antes de pedir revisão.
+5. Atualize a documentação junto com a mudança ([norma de documentação](./docs/process/documentacao.md)) e acrescente uma linha em **Não lançado** no [CHANGELOG.md](./CHANGELOG.md).
+6. Falha de segurança: não abra issue pública; siga [SECURITY.md](./SECURITY.md).
 
-O que o diagrama não desenha:
+## 📜 Licença
 
-- **Sinalização em dois caminhos:** 1 nó Render (`wss://vox-sentinel.onrender.com`) e **Nostr efêmero cifrado** (`kind 25050`, reconexão com backoff; REV-09, PM-17), ainda sem medição de campo. Sem TURN e sem 2º nó abaixo de 50 usuários ativos (INF-01).
-- **Malha:** troca de `WANT`/`HAVE`/`BLOB` entre aparelhos; sem relay completo público (REV-04) e com Deno Deploy pausado.
-- **Nós locais só em loopback:** `Vox Populi` e `Vox Memoria` escutam apenas em `127.0.0.1`; descoberta automática na rede local e semeadura WebTorrent não estão implementadas.
-- **Leitura multi-gateway:** 4 gateways com timeout de 8 s; 3 servem de testemunha GraphQL ([ADR-009](./docs/adr/009-multi-gateway-graphql-corroboration.md), `proposed`).
-- **Grafo de convites visível na malha** ([THREAT-MODEL T19](./docs/THREAT-MODEL.md)).
+**GNU AGPL-3.0-or-later** ([`LICENSE`](./LICENSE); [ADR-015](./docs/adr/015-licenciamento-agplv3-e-governanca-de-bem-comum.md)).
 
-## 🎯 Visão e compromissos
+- **Conteúdo de sistemas de RPG (CC-BY-4.0):** o pacote `5e` da ficha usa só nomes e matemática do SRD 5.2. Este trabalho inclui material do System Reference Document 5.2 ("SRD 5.2") da Wizards of the Coast LLC, disponível em https://www.dndbeyond.com/srd. O SRD 5.2 é licenciado sob a Creative Commons Attribution 4.0 International License (https://creativecommons.org/licenses/by/4.0/legalcode). Os pacotes `t20` e `gurps4e` (quando existirem) trarão apenas estrutura e matemática; textos e catálogos ficam com o jogador ([spec](./docs/specs/ficha-personagem-brainstorm-v0.md), §9).
 
-### A voz do povo
+## ⚠️ Status e limitações conhecidas
 
-**Vox populi** — *a voz do povo* — é o propósito: comunidades constroem e mantêm os espaços digitais que usam. O nó de apoio herdou o nome porque é o jeito mais direto de uma pessoa sustentar a rede com o próprio aparelho. O Vox não fala em nome do povo, não substitui organização humana e não trata plataformas centralizadas ou o Fediverso como inferiores ([LESSONS.md](./docs/process/LESSONS.md) · [POSITIONING.md](./docs/product/POSITIONING.md)).
-
-### Três lógicas de rede
-
-| Modelo | Como opera | Trade-off | Foco do Vox |
-|---|---|---|---|
-| **Centralizado** | Uma empresa controla serviço, identidade e alcance. | Conveniência vs concentração de poder e dados. | Reduzir dependência central; formatos públicos auditáveis. |
-| **Federado** | Instâncias independentes interoperam por protocolo. | Distribui poder, mas exige administrar servidores. | Aprender e interoperar sem competir com o Fediverso. |
-| **Local-first** | Chaves, dados e operação começam no aparelho. | Depende de pares, implementação e manutenção real. | Uso local, portabilidade e infraestrutura substituível. |
-
-### Compromissos de transparência
-
-Auditados na [revisão de copy de 23/10](./docs/audits/honest-copy-audit-2026-10-23.md):
-
-1. **Sem alcance comprado:** sem venda de visibilidade nem ranking opaco.
-2. **Sem falsa prova de identidade humana:** uma chave `vx_…` identifica uma conta, não prova "uma pessoa, um voto".
-3. **Sem P2P mágico:** descoberta e sync ainda dependem de sinalização WebRTC/Nostr e de nós voluntários.
-4. **Sem imunidade judicial:** o que já foi gravado no Arweave é permanente, e o que circula na rede de seguidores pode ser replicado por outros aparelhos. Hoje o cliente não grava no Arweave. Marco Civil da Internet e LGPD aplicam-se integralmente ([COMPLIANCE-BR.md](./docs/legal/COMPLIANCE-BR.md)).
-5. **Sem publicação automática:** POSSE só gera rascunhos e intents; quem publica é sempre a pessoa.
-6. **Repositório ≠ comunidades:** o código não governa comunidades; votos em comunidades valem localmente e não alteram o código canônico.
-
-### Ecossistema cívico (exploratório)
-
-Há um estudo inicial de interoperabilidade aberta com o *Tramitado*, sem integração nem parceria formalizada ([brainstorm](./docs/brainstorms/brainstorm-sinergia-tramitado-vox-2026-11.md)).
+- **Laboratório:** sem público aberto; o piloto humano não começou ([ROADMAP.md](./docs/ROADMAP.md)).
+- **Campanhas sem filtro por dono:** a lista lê todas as campanhas salvas no navegador, sem separar por conta.
+- **Recarga totalmente offline:** os módulos da Mesa (`client/js/dungeon/`) não estão no cache do Service Worker; sem internet, recarregar a página pode impedir a Mesa de abrir. Mantenha a aba aberta durante a sessão.
+- **Mesa entre aparelhos, Fair Play e 2.5D:** experimentais e desligados por padrão.
+- **Conta provisória:** sem backup ou saída, perder o aparelho é perder a conta.
+- **Sinalização frágil:** poucos nós e sem TURN; a malha entre aparelhos distantes pode não conectar.
+- **Governança concentrada** em uma pessoa (*bus factor* 1): proposta pública não garante merge.
 
 ## 📊 Releases e validação
 
@@ -222,53 +244,3 @@ Há um estudo inicial de interoperabilidade aberta com o *Tramitado*, sem integr
 
 O Service Worker pode manter a versão anterior em cache: depois de uma atualização, recarregue ou use `Ctrl+Shift+R`. Antes de tratar um build como validado, confira os checks do CI no commit exato.
 
-## 📁 Estrutura do repositório
-
-```text
-vox/
-├── client/       PWA (JS puro sem build): app/, render/, identity/, vault/, labs/, sw.js
-├── relay/        Backend Python stdlib: signaling.py, server.py, blind_relay.py, deploy/
-├── workers/      Cloudflare Workers (ex.: credenciais TURN)
-├── android/      APKs Android (vox.apk e vox-populi.apk)
-├── vox-populi/   Serviço systemd para Linux / Raspberry Pi
-├── vox-bridge/   Extensão de navegador MV3 (esboço)
-├── packaging/    Instaladores desktop, Vox Memoria para Windows e kits de steward
-├── tools/        Utilitários (posse-cli, userscript auto-explode, media-bench)
-├── scripts/      Qualidade e CI: release-line, complexidade, camadas, docs-audit, e2e-mesh
-├── tests/        Suíte do cliente (node:test); testes do relay em relay/test_*.py
-├── docs/         Documentação canônica — índice único em docs/README.md
-└── .github/      CI, CodeQL, builds de binários e templates
-```
-
-## 📚 Documentação
-
-| Documento | Finalidade |
-|---|---|
-| **[docs/README.md](./docs/README.md)** · **[GLOSSARIO.md](./docs/GLOSSARIO.md)** | Índice mestre · termos da interface em português claro |
-| **[ROADMAP.md](./docs/ROADMAP.md)** · **[FEATURES.md](./docs/FEATURES.md)** | Único checklist vivo `[ ]` ([ADR-017](./docs/adr/017-consolidacao-roadmap-unico.md)) · catálogo real |
-| **[MVP técnico](./docs/strategy/mvp-tecnico-vox-2026-11.md)** · **[análise](./docs/strategy/analise-repositorio-vox-2026-11.md)** · **[auditoria](./docs/audits/auditoria-features-arquitetura-2026-11.md)** | Spec do MVP técnico · retrato do repositório · auditoria empírica de nov/2026 |
-| **[ARCHITECTURE.md](./ARCHITECTURE.md)** · **[docs/IDENTITY.md](./docs/IDENTITY.md)** | Protocolo e tags, camadas do cliente ([docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)) e WebCrypto |
-| **[HARDENING.md](./docs/HARDENING.md)** · **[TESTES.md](./docs/TESTES.md)** | Métricas de qualidade (LLOC, complexidade, aninhamento) · suíte e CI |
-| **[THREAT-MODEL.md](./docs/THREAT-MODEL.md)** · **[DEPENDENCIAS.md](./docs/DEPENDENCIAS.md)** | Modelo de ameaças (LAN-15) · cadeia de suprimentos (LAN-20) |
-| **[INFRA-CUSTOS.md](./docs/INFRA-CUSTOS.md)** · **[steward-relay-kit.md](./docs/operations/steward-relay-kit.md)** | Planos gratuitos e pontos únicos de falha · `Vox Memoria` em VPS |
-| **[CONTRIBUTING.md](./CONTRIBUTING.md)** · **[CONTRIBUTING-DOCS.md](./docs/CONTRIBUTING-DOCS.md)** | Fluxo de PR para `develop`, testes e mutex de docs |
-| **[GOVERNANCE.md](./GOVERNANCE.md)** · **[COMPLIANCE-BR.md](./docs/legal/COMPLIANCE-BR.md)** | Regras de comunidades · Marco Civil e LGPD |
-
-**ADRs (39 decisões — índice e status em [docs/adr/README.md](./docs/adr/README.md)):** destaques em [ADR-011](./docs/adr/011-taxonomia-tripartite-produtos-vox.md) (`Vox` / `Vox Populi` / `Vox Memoria`), [ADR-017](./docs/adr/017-consolidacao-roadmap-unico.md) (ROADMAP único), [ADR-019](./docs/adr/019-esquecer-por-padrao-e-memoria-civica.md) (rede de seguidores), [ADR-025](./docs/adr/025-cofre-v2-so-a-senha-abre.md) (cofre v2), [ADR-035](./docs/adr/035-camadas-e-contextos.md) (camadas e contextos) e [ADR-037](./docs/adr/037-cofre-na-malha.md) (cofre na malha). Decisões institucionais numa página: [docs/DECISOES.md](./docs/DECISOES.md).
-
-## 🤝 Participação, licença e governança
-
-- **Licença:** **GNU AGPL-3.0-or-later** ([`LICENSE`](./LICENSE)) — fecha a brecha de SaaS e nuvem privada (Seção 13; [ADR-015](./docs/adr/015-licenciamento-agplv3-e-governanca-de-bem-comum.md) · [licenca-e-contribuicoes.md](./docs/legal/licenca-e-contribuicoes.md)).
-- **Conteúdo de sistemas de RPG (CC-BY-4.0):** o pacote `5e` da ficha usa só nomes e matemática do SRD 5.2. Este trabalho inclui material do System Reference Document 5.2 ("SRD 5.2") da Wizards of the Coast LLC, disponível em https://www.dndbeyond.com/srd. O SRD 5.2 é licenciado sob a Creative Commons Attribution 4.0 International License (https://creativecommons.org/licenses/by/4.0/legalcode). Os pacotes `t20` e `gurps4e` (quando existirem) trarão apenas estrutura e matemática; textos e catálogos ficam com o jogador ([spec](./docs/specs/ficha-personagem-brainstorm-v0.md), §9).
-- **Contribuição e segurança:** [`AUTHORS.md`](./AUTHORS.md) · [`CONTRIBUTORS.md`](./CONTRIBUTORS.md) (DCO) · [`SECURITY.md`](./SECURITY.md) (divulgação responsável) · PRs sempre para **`develop`** ([CONTRIBUTING.md](./CONTRIBUTING.md)) · **Operação sem o mantenedor:** [pacote anti-bus-factor](./docs/operations/pacote-anti-bus-factor.md).
-- **Apoio voluntário:** [GitHub Sponsors](https://github.com/sponsors/yurikayel) ([`.github/FUNDING.yml`](./.github/FUNDING.yml)) — conta de pessoa física no Brasil (sem CNPJ/OSC), opcional e sem contrapartida de alcance ou prioridade; custos e gatilhos em [INFRA-CUSTOS.md](./docs/INFRA-CUSTOS.md).
-- **Estado real da governança:** a revisão e o controle administrativo estão concentrados em uma pessoa, e proposta pública não garante merge. Para deixar de depender de uma só pessoa (*bus factor* 1):
-  1. ~~Publicar licença livre (AGPL-3.0-or-later) + `AUTHORS.md`, `CONTRIBUTORS.md`, `SECURITY.md` e ADR-015.~~ **Concluído.**
-  2. Definir critérios públicos para adicionar, remover e substituir mantenedores (com sucessão).
-  3. Distribuir custódia do repositório, releases, domínios e credenciais entre ≥ 2 pessoas confiáveis.
-  4. Manter builds, protocolos e dados portáveis para continuidade via fork.
-  5. Separar governança de código de decisões das comunidades, publicando conflitos de interesse.
-
----
-
-*Vox — Soberania de dados, bem comum digital e comunicação comunitária livre.*
