@@ -6,6 +6,8 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Mesa (tokens e iniciativa): os tokens do mapa viram uma faixa de chips com avatar de iniciais (tom diferente para a camada do Mestre) e coordenadas discretas; na iniciativa cada linha ganha número, avatar, nome, selo "TURNO" em pílula e PV à direita, e o estado vazio vira uma caixa tracejada. Alvos de 44 px em toque. Captura 12 do README refeita. Testes: `tests/mesa-token-iniciativa.test.js`, `e2e/test_mesa_mapa_e2e.py` (test_03).
+
 - Mesa (mapa primeiro): o mapa ganha altura (até 64% da janela no computador) e o cabeçalho passa a ter uma linha só, com a instrução de arrastar e dar zoom numa dica abaixo do mapa; as ferramentas ficam em grupos (Navegar, Medir, Marcar, Áreas, Névoa), cada uma com ícone e nome; no celular o ícone fica sobre o nome, com alvo de 44 px, e os grupos rolam na horizontal dentro da folha de baixo. Movimento só para quem não pediu redução. Capturas 08 e 14 do README refeitas no tema escuro. Testes: `tests/mesa-mapa-primeiro.test.js`, `e2e/test_mesa_mapa_e2e.py`.
 
 - Interface geral (3º lote): quando o feed não carrega, o aviso "Não deu para carregar o feed agora" (ou "sem conexão") vira uma linha com ícone, frase e "Tentar de novo" de 44 px, em vez de um cartão alto que empurrava o post fixado e o resto do feed no celular; o menu Filtro vai para o fim da linha das abas Social e Cívico.

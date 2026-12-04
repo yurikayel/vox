@@ -136,7 +136,7 @@ class MesaTTRPGPlaywrightE2ETests(PlaywrightE2EHarness):
             page.mouse.up()
             expect(page.locator(".dungeon-token-roster")).not_to_have_text(before)
             after = page.locator(".dungeon-token-roster").inner_text()
-            self.assertIn("Lyra (", after)
+            self.assertRegex(after, r"Lyra\s+\(\d+,\d+\)")
             self.assertNotEqual(before, after)
             page.locator("button[data-dungeon='calendar-round']").click()
             expect(page.locator(".dungeon-clock-readout")).to_contain_text("08:00:06")
