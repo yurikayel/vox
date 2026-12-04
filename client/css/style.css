@@ -9531,3 +9531,26 @@ body { padding-bottom: var(--exit-banner-h, 0px); }
     min-height: var(--ui-target-min);
   }
 }
+
+/* Feed (lote 3 da UI geral): a falha da carga vira um aviso em linha (ícone, frase, "Tentar de novo"), em vez de um cartão alto
+   que empurra o conteúdo; a lista que já está no aparelho continua à vista. O Filtro vai para o fim da linha das abas. */
+.feed-chrome ~ .sv-state--error,
+.feed-chrome ~ .sv-state--offline {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-2) var(--ui-space-3);
+  margin: 0 0 var(--ui-space-4);
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border: 1px solid var(--outline);
+}
+.feed-chrome ~ .sv-state--error .sv-state-text,
+.feed-chrome ~ .sv-state--offline .sv-state-text {
+  flex: 1 1 12rem;
+  font-size: var(--ui-text-sm);
+}
+.feed-chrome ~ .sv-state--error .sv-state-action,
+.feed-chrome ~ .sv-state--offline .sv-state-action {
+  margin-inline-start: auto;
+}
+.sv-feedbar .sv-filtro { margin-inline-start: auto; }
