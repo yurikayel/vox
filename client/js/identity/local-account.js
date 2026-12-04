@@ -50,8 +50,9 @@ let accountPersistIssue = null;
  * @returns {object} a mesma conta
  */
 export function storeActiveAccount(acc) {
-  cachedAccount = acc;
   localStorage.setItem(ACCOUNT_STORAGE, JSON.stringify(acc));
+  // O cache só muda depois da gravação: se `setItem` lançar, a conta em memória segue a que está guardada.
+  cachedAccount = acc;
   accountPersistIssue = null;
   return acc;
 }
@@ -741,10 +742,11 @@ export async function switchActiveAccount(targetRouteId) {
  */
 export async function createAdditionalAccount({ displayName = "" } = {}) {
   await syncActiveAccountToVault();
-  storeActiveAccount(await generateNewAccountKeys());
-  // Limpa o login e o Pix da anterior antes de gravar o nome (que sincroniza o cofre com o que está no aparelho).
-  localStorage.removeItem(ENRICHMENT_STORAGE);
-  localStorage.removeItem(PIX_STORAGE);
+  const keys = await generateNewAccountKeys();
+  // Limpa o login, o Pix e o nome da anterior ANTES de gravar a conta ativa: outra aba recarrega a identidade no evento de
+  // `storage` da conta e não pode ler a nova junto do perfil/Pix da anterior. O cofre da anterior já foi salvo acima.
+  [ENRICHMENT_STORAGE, PIX_STORAGE, DISPLAY_NAME_STORAGE].forEach((k) => localStorage.removeItem(k));
+  storeActiveAccount(keys);
   setDisplayName(displayName);
 
   await syncActiveAccountToVault();

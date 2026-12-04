@@ -1,13 +1,17 @@
 //! Thread-safe peer registry with non-blocking bounded fan-out (LAN-09 mitigation).
 
+use std::collections::hash_map::RandomState;
 use std::collections::HashMap;
+use std::hash::{BuildHasher, Hasher};
 use std::io::Write;
 use std::net::{Shutdown, TcpStream};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
 use std::sync::{Arc, RwLock};
 use std::thread;
 
 use crate::json::JsonValue;
+use crate::relay_store::sha256_hex;
 use crate::ws::{make_frame, OP_TEXT};
 
 /// Default per-peer outbound frame queue capacity (`VOX_SIGNAL_MAX_OUTBOUND_QUEUE`).
@@ -72,6 +76,70 @@ struct PeerEntry {
     sender: PeerSender,
     address: String,
     dm_pub: Option<JsonValue>,
+    resume_token: String,
+}
+
+/// Outcome of an accepted registration.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Registered {
+    /// Peer IDs that were already connected.
+    pub existing: Vec<String>,
+    /// Token the owner must present to take this `peerId` over from another connection.
+    pub resume_token: String,
+    /// Address the relay actually holds for the peer (empty if none was accepted).
+    pub address: String,
+    /// Public DM key the relay actually holds for the peer.
+    pub dm_pub: Option<JsonValue>,
+}
+
+/// Why a registration was refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RegisterError {
+    /// A live connection already owns the `peerId` and no valid token was given.
+    PeerIdInUse,
+    /// The registry lock was poisoned: an internal fault, not a claim on the `peerId`.
+    Poisoned,
+}
+
+/// Builds a fresh 128-bit hex token: OS CSPRNG when readable, mixed through SHA-256 with
+/// OS-keyed hasher state, a clock reading and a process-wide counter.
+fn new_resume_token() -> String {
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let mut seed = Vec::with_capacity(96);
+    #[cfg(unix)]
+    {
+        use std::io::Read;
+        let mut os = [0u8; 32];
+        if std::fs::File::open("/dev/urandom")
+            .and_then(|mut f| f.read_exact(&mut os))
+            .is_ok()
+        {
+            seed.extend_from_slice(&os);
+        }
+    }
+    let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    for i in 0u64..4 {
+        let mut hasher = RandomState::new().build_hasher();
+        hasher.write_u64(i ^ n);
+        hasher.write_u128(now);
+        seed.extend_from_slice(&hasher.finish().to_le_bytes());
+    }
+    seed.extend_from_slice(&n.to_le_bytes());
+    seed.extend_from_slice(&std::process::id().to_le_bytes());
+    sha256_hex(&seed)[..32].to_string()
+}
+
+/// Compares two tokens without stopping at the first differing byte.
+fn tokens_match(a: &str, b: &str) -> bool {
+    a.len() == b.len()
+        && a.bytes()
+            .zip(b.bytes())
+            .fold(0u8, |acc, (x, y)| acc | (x ^ y))
+            == 0
 }
 
 /// Tells whether a peer other than `peer_id` is connected and already answers for `address`.
@@ -99,7 +167,7 @@ impl PeerRegistry {
         self.peers.read().map(|g| g.len()).unwrap_or(0)
     }
 
-    /// Registers a peer and returns the list of peer IDs that were already connected.
+    /// Registers a peer; a `peer_id` live on another connection is taken over only with its token.
     pub fn register(
         &self,
         peer_id: String,
@@ -107,10 +175,17 @@ impl PeerRegistry {
         sender: PeerSender,
         address: String,
         dm_pub: Option<JsonValue>,
-    ) -> Vec<String> {
+        resume_token: Option<&str>,
+    ) -> Result<Registered, RegisterError> {
         let Ok(mut guard) = self.peers.write() else {
-            return Vec::new();
+            return Err(RegisterError::Poisoned);
         };
+        if let Some(current) = guard.get(&peer_id) {
+            let proven = resume_token.is_some_and(|t| tokens_match(t, &current.resume_token));
+            if current.conn_id != conn_id && !proven {
+                return Err(RegisterError::PeerIdInUse);
+            }
+        }
         let existing: Vec<String> = guard.keys().cloned().collect();
         let (address, dm_pub) = if address_held_by_other(&guard, &address, &peer_id) {
             // The connected owner keeps the address and key; the newcomer still joins the room.
@@ -121,16 +196,23 @@ impl PeerRegistry {
         } else {
             (address, dm_pub)
         };
+        let resume_token = new_resume_token();
         guard.insert(
             peer_id,
             PeerEntry {
                 conn_id,
                 sender,
-                address,
-                dm_pub,
+                address: address.clone(),
+                dm_pub: dm_pub.clone(),
+                resume_token: resume_token.clone(),
             },
         );
-        existing
+        Ok(Registered {
+            existing,
+            resume_token,
+            address,
+            dm_pub,
+        })
     }
 
     /// Removes `peer_id` only if it is still owned by `conn_id`.

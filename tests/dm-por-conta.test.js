@@ -16,7 +16,7 @@ import * as localAccount from "../client/js/identity/local-account.js";
 import * as backup from "../client/js/identity/inbox-backup.js";
 import * as welcome from "../client/js/vox-welcome-profile.js";
 import { decryptVaultRecord } from "../client/js/vault/envelope.js";
-import { ingestDecryptedEnvelope } from "../client/js/app/dm-wire.js";
+import { ingestVerified as ingestDecryptedEnvelope } from "./helpers/dm-auth.js";
 
 // Liga a conta ao dono das DMs. Módulo novo: na base ele não existe, e o teste cai por asserção, não por erro de importação.
 await import("../client/js/identity/dm-owner-source.js").catch(() => null);
