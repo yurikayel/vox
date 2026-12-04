@@ -27,6 +27,29 @@ export const OFFLINE_LAZY_ROOTS = Object.freeze([
 ]);
 
 /**
+ * Mesa subVersus (`#/dungeon`): a rota carrega `screens-labs.js` por `import()` e a mesa linka folhas de estilo em
+ * tempo de execução; sem eles no precache a mesa não reabre sem rede. Além da fachada da rota, entram os módulos que a mesa
+ * carrega sob demanda e que só mexem em dados locais (ficha, importação/exportação `.voxchar`, HUD, mapa, dado 3D e a lente
+ * do diorama). Ficam FORA o transporte WebRTC e o cliente de sinalização (`vtt-rtc-transport.js`, `vtt-signaling-client.js`):
+ * precisam de rede de qualquer forma.
+ */
+export const OFFLINE_MESA_ROOTS = Object.freeze([
+  "./js/app/screens-labs.js",
+  "./js/dungeon/dice-3d.js",
+  "./js/dungeon/diorama/diorama-extras.js",
+  "./js/dungeon/diorama/diorama-input.js",
+  "./js/dungeon/diorama/diorama-pick.js",
+  "./js/dungeon/diorama/diorama-view.js",
+  "./js/dungeon/dungeon-hud-actions.js",
+  "./js/dungeon/map-image-size.js",
+  "./js/dungeon/sheet-wizard-actions.js",
+  "./js/dungeon/voxchar-check.js",
+  "./js/dungeon/voxchar-link.js",
+  "./js/dungeon/voxchar-over.js",
+  "./js/dungeon/voxchar.js",
+]);
+
+/**
  * Caminho `./…` de um arquivo dentro de `client/`.
  * @param {string} root Pasta `client/` (absoluta).
  * @param {string} abs Caminho absoluto.
@@ -65,17 +88,35 @@ export function indexHtmlAssets(root) {
 }
 
 /**
- * Tudo o que o boot offline exige: o que o `index.html` pede (inclusive o `app.js`), o fechamento estático dos scripts dele e das telas essenciais.
+ * Folhas de estilo que os módulos injetam em tempo de execução (`"css/….css"` literal no código, como em
+ * `dungeon-layout-style.js`): a varredura evita uma lista paralela que se esqueça de uma folha nova.
  * @param {string} root Pasta `client/`.
- * @param {{ lazyRoots?: readonly string[] }} [opts] Telas essenciais (padrão: `OFFLINE_LAZY_ROOTS`).
- * @returns {{ required: string[], html: string[], modules: string[] }} `required` em ordem alfabética.
+ * @param {string[]} modules Módulos `./js/…` a varrer.
+ * @returns {string[]} Caminhos `./css/…` que existem em disco.
  */
-export function requiredAssets(root, { lazyRoots = OFFLINE_LAZY_ROOTS } = {}) {
+export function runtimeStyles(root, modules) {
+  const found = new Set();
+  for (const mod of modules) {
+    const code = fs.readFileSync(path.join(root, mod), "utf8");
+    for (const m of code.matchAll(/["'](css\/[\w.-]+\.css)["']/g)) found.add(`./${m[1]}`);
+  }
+  return [...found].filter((css) => fs.existsSync(path.join(root, css)));
+}
+
+/**
+ * Tudo o que o boot offline exige: o que o `index.html` pede (inclusive o `app.js`), o fechamento estático dos scripts dele,
+ * das telas essenciais e da mesa (módulos e folhas de estilo injetadas).
+ * @param {string} root Pasta `client/`.
+ * @param {{ lazyRoots?: readonly string[], mesaRoots?: readonly string[] }} [opts] Telas essenciais (padrão: `OFFLINE_LAZY_ROOTS`) e raízes da mesa (padrão: `OFFLINE_MESA_ROOTS`).
+ * @returns {{ required: string[], html: string[], modules: string[], styles: string[] }} `required` em ordem alfabética.
+ */
+export function requiredAssets(root, { lazyRoots = OFFLINE_LAZY_ROOTS, mesaRoots = OFFLINE_MESA_ROOTS } = {}) {
   const html = indexHtmlAssets(root);
-  const moduleRoots = [...new Set([...html.filter((a) => a.endsWith(".js")), ...lazyRoots])].map((a) => a.slice(2));
+  const moduleRoots = [...new Set([...html.filter((a) => a.endsWith(".js")), ...lazyRoots, ...mesaRoots])].map((a) => a.slice(2));
   const modules = [...staticModules(root, moduleRoots)].map((rel) => `./${rel}`).sort();
-  const required = [...new Set(["./", "./index.html", ...html, ...modules])].sort();
-  return { required, html, modules };
+  const styles = runtimeStyles(root, modules);
+  const required = [...new Set(["./", "./index.html", ...html, ...modules, ...styles])].sort();
+  return { required, html, modules, styles };
 }
 
 /**
