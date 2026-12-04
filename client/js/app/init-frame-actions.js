@@ -32,7 +32,7 @@ export async function executeFrameAction(frame, postId, index, label) {
   frames.saveUserFrameAction(postId, signed);
   peers.broadcastGossipUpdate(signed);
   await refreshFrameContent(document, postId, frame, signed);
-  share.showToast(i18n.frameActionRecordedToast || "Ação registrada no mini-app!");
+  share.showToast(i18n.frameActionRecordedToast);
 }
 
 /**

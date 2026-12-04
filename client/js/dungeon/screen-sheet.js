@@ -217,7 +217,7 @@ function renderLedgerPanel(sheet) {
   const ops = (sheet.delta_ledger || []).slice(-6).reverse().map((op) => {
     const sign = op.delta >= 0 ? "+" : "";
     const label = op.target_pool === "currency_gp" ? "moedas" : op.target_pool === "hp_current" ? "PV" : (op.target_pool || "recurso");
-    return `<li><strong>${sign}${op.delta} ${escapeHtml(label)}</strong> — ${escapeHtml(op.reason || "Ação em mesa")}</li>`;
+    return `<li><strong>${escapeHtml(`${sign}${op.delta}`)} ${escapeHtml(label)}</strong> — ${escapeHtml(op.reason || "Ação em mesa")}</li>`;
   }).join("");
   return `
     <section class="dungeon-panel">
