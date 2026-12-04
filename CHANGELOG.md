@@ -7,6 +7,24 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 ## [Não lançado]
 
 - Segurança (relay): (1) data de criação absurda (inteiro de centenas de dígitos, `1e400`) não derruba mais a memória central: valia `OverflowError`, que dava 500 no `ingest`/`sync` e quebrava a carga do estado do disco; passa a valer "sem data" (teto 2^53 ms). (2) post com autor só é sobrescrito, e só é apagado por lápide, do mesmo autor; item ou lápide sem autor deixa de passar. (3) a caixa de DM tem teto de 500 envelopes vivos por endereço (`507` ao passar; reenviar o mesmo id e expirados não contam). (4) `GET /tx/<id>` que vai ao gateway ganha cache negativo de 60 s, teto de 8 buscas externas simultâneas (`503` com `Retry-After`) e limite por IP (`429`), sem cobrar acerto de cache em disco. (5) sinalização: a conexão sem nenhum quadro por 10 min (`VOX_SIGNAL_IDLE_TIMEOUT`) é encerrada.
+- Corrigido: vantagem e desvantagem agora só trocam um `d20` isolado; `2d20`, `11d20`, `1d20kh1` e `1d20!` dão erro claro em vez de ignorar o modo em silêncio ou gerar `2d20kh1kh1`, e `dh`/`dl` que descartam todos os dados são rejeitados.
+
+- Corrigido: ao decidir um pedido de abertura do cofre, o aviso só sai da lista se a decisão foi enviada; se o envio falha, o aviso volta e a dona pode decidir de novo.
+
+- Corrigido: restaurar um backup `.voxrpg` pede confirmação também quando a campanha local tem alterações ainda não consolidadas ou conteúdo diferente com o mesmo lamport (antes só pedia quando a local era mais nova), em vez de apagar o log em silêncio.
+
+- Corrigido: o id de item do inventário mantém as letras acentuadas (`Pó` vira `po`, não `p`), então "Pó", "Pé" e "Pão" não colidem; ids já gravados, e a chave de itens antigos sem id, continuam como estavam.
+
+
+- Idade e responsável (desligado por padrão): `age-gate.js` ganha a faixa 13-17 (`vox-age-tier-v2`, lê o registro antigo de 18+), o pedido, o vínculo e a revogação assinados pela chave de uma conta 18+, e os estados de acesso. Menor sem responsável válido fica só em leitura; menor vinculado não usa Pix, Feira nem recebe DM de quem não é contato. O pacto mostra a escolha 18+/13-17 só quando `MINORS_ENABLED` for ligado, o que depende de parecer jurídico. Nada da faixa vai à rede. Falta a tela do responsável, a faixa por conta e o vínculo no backup. Spec: [política 13+](./docs/product/politica-13-parental.md).
+- Corrigido: o valor de um Pix com milhar em pt-BR ("1.000", "1.000.000") deixa de virar R$ 1,00; "1.000,50" e "10,5" seguem corretos e texto com lixo é recusado. Testes: `tests/brcode.test.js`.
+
+- Corrigido: um endereço com percent-encoding malformado (`#/c/%E0%A4%A`) deixa de quebrar a leitura da rota e vira "página não encontrada". Testes: `tests/route-parse.test.js`.
+
+- Corrigido: entrar numa comunidade, sair dela e registrar uma ação de mini-app mostravam "undefined" no aviso; as três mensagens passam a existir em pt-BR, e um teste de guarda reprova chave `i18n.*` usada sem existir. Testes: `tests/i18n-pt-br.test.js`.
+
+- Segurança: o histórico de recursos da ficha escapa o `delta` do ledger antes de montar o HTML. Testes: `tests/dungeon-ficha-ledger-escape.test.js`.
+
 - Mesa (2º lote de interface): as ferramentas do mapa ficam num cartão recolhível (no celular, uma folha na parte de baixo que começa recolhida e não cobre o mapa); Revelar/Ocultar e Remover de cada token ficam num menu "Ações"; o Rastreador de Iniciativa pode ser recolhido e mostra o PV na linha (o jogador só vê o número com "Número exato", uma barra com "Barra" e nada com "Só status"); em Mensagens e no Pacto, só a ação principal fica preenchida e as demais viram botões discretos. O estado aberto/fechado de dock, iniciativa e menus sobrevive aos redesenhos da Mesa. Capturas do README refeitas no tema escuro.
 
 - Mesa (visual): o mapa ganha altura (até 700 px) e o nome dos tokens fica legível (12 px com contorno escuro); a lista de tokens e a iniciativa viram linhas, com o turno atual destacado (`is-turn`); condições em chips compactos; botões de ação em duas colunas no celular; "Excluir" campanha em tom de perigo; o ✓ do roteiro "Primeira mesa" deixa de aparecer como texto quebrado. Falha do feed vira uma linha discreta; o aviso de erro usa o fundo do tema com filete de perigo e, na Mesa, sobe do canto inferior para não cobrir as abas; combatente oculto fica esmaecido na iniciativa. README com capturas no tema escuro, legendas das telas 01 e 02 corrigidas e o parágrafo de contagem de testes desatualizado removido.
@@ -14,6 +32,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 - Docs: README reescrito (o que é, funcionalidades, passo a passo da Mesa, como rodar, segurança em linguagem simples, arquitetura, limitações) com 14 capturas reais em `docs/img/readme/`.
 
 - Segurança (parcial, P0-7): nos relays de sinalização (Python, Rust e Deno), registrar um `peerId` que está vivo em outra conexão exige o `resumeToken` entregue ao dono (`peer_id_in_use` sem ele), e o `peer-joined` só repassa o endereço e a chave que o relay aceitou. O cliente guarda o token e o reenvia ao reconectar. Não fecha o P0-7: quem registrar o `peerId` livre antes do dono ainda o ocupa (ver THREAT-MODEL T35 e RFC 0003).
+
 - Correção (boot offline): `js/identity/dm-signer.js` e `js/dm-envelope-v2.js`, da DM v2 assinada, entram no precache (`SHELL_ASSETS`); sem eles o app não abria sem rede. Teste: `tests/precache-dm-v2.test.js`.
 
 - Segurança (painel do Vox Memoria, nós C# e Rust): o painel deixa de montar HTML com URL de imagem e datas do estado sem escape; imagens só `data:image` raster em base64 ou `https:`, e os links de túnel e convite só `https:`; os dois nós enviam `Content-Security-Policy` (script só pelo hash do bloco inline, conexões só ao próprio nó, `*.trycloudflare.com` e loopback; API com `default-src 'none'`). O nó C# deixa de servir uma cópia de `dashboard.html` da pasta de dados (usa só a que vem com o programa). Limite: um painel apontado para um nó `http://` fora de loopback, ou `https://` fora de `*.trycloudflare.com` e do próprio nó, fica bloqueado pela CSP. Testes: `tests/memoria-dashboard-xss.test.js` (inclui o golden compartilhado da CSP), `AdminGuardCheck.cs`, `memoria_integration.rs`.
