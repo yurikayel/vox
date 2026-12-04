@@ -96,6 +96,13 @@ function extractCommandMeta(rawInput) {
   return { visibility, formula, label };
 }
 
+/** Rejeita filtro de manter/descartar fora da faixa ou que descartaria todos os dados. */
+function assertKeepFilter(keepMode, keepCount, count) {
+  if (!keepMode) return;
+  if (keepCount < 1 || keepCount > count) throw new Error(`Filtro ${keepMode}${keepCount} excede ${count} dado(s).`);
+  if ((keepMode === "dh" || keepMode === "dl") && keepCount >= count) throw new Error(`Filtro ${keepMode}${keepCount} descartaria todos os ${count} dado(s).`);
+}
+
 function parseSingleTerm(rawToken, sign) {
   if (INT_TERM_RE.test(rawToken)) return { kind: "const", sign, value: Number.parseInt(rawToken, 10) };
   const refMatch = rawToken.match(REF_TERM_RE);
@@ -108,8 +115,7 @@ function parseSingleTerm(rawToken, sign) {
   if (sides < 2 || sides > MAX_DIE_SIDES) throw new Error(`Faces do dado fora da faixa (2..${MAX_DIE_SIDES}).`);
   const keepMode = dm[3] ? dm[3].toLowerCase() : null;
   const keepCount = dm[4] ? Number.parseInt(dm[4], 10) : null;
-  if (keepMode && (keepCount < 1 || keepCount > count)) throw new Error(`Filtro ${keepMode}${keepCount} excede ${count} dado(s).`);
-  if ((keepMode === "dh" || keepMode === "dl") && keepCount >= count) throw new Error(`Filtro ${keepMode}${keepCount} descartaria todos os ${count} dado(s).`);
+  assertKeepFilter(keepMode, keepCount, count);
   return { kind: "dice", sign, count, sides, keepMode, keepCount, explode: Boolean(dm[5]) };
 }
 
