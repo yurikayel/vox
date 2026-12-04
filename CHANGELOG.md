@@ -6,6 +6,8 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Mesa (mapa primeiro): o mapa ganha altura (até 64% da janela no computador) e o cabeçalho passa a ter uma linha só, com a instrução de arrastar e dar zoom numa dica abaixo do mapa; as ferramentas ficam em grupos (Navegar, Medir, Marcar, Áreas, Névoa), cada uma com ícone e nome; no celular o ícone fica sobre o nome, com alvo de 44 px, e os grupos rolam na horizontal dentro da folha de baixo. Movimento só para quem não pediu redução. Capturas 08 e 14 do README refeitas no tema escuro. Testes: `tests/mesa-mapa-primeiro.test.js`, `e2e/test_mesa_mapa_e2e.py`.
+
 - Corrigido: o valor de um Pix com milhar em pt-BR ("1.000", "1.000.000") deixa de virar R$ 1,00; "1.000,50" e "10,5" seguem corretos e texto com lixo é recusado. Testes: `tests/brcode.test.js`.
 
 - Corrigido: um endereço com percent-encoding malformado (`#/c/%E0%A4%A`) deixa de quebrar a leitura da rota e vira "página não encontrada". Testes: `tests/route-parse.test.js`.

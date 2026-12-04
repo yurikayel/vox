@@ -99,10 +99,9 @@ function renderMapControlsBar(scene, floor, state, isGm) {
     ? `<button type="button" class="dungeon-chip-btn" data-dungeon="toggle-grid-type" aria-pressed="${floor?.grid?.type === "hex"}">Grade: ${gridLabel}</button>`
     : "";
   return `
-    <div class="dungeon-section-head">
+    <div class="dungeon-section-head sv-map-head">
       <div>
-        <span class="dungeon-eyebrow">Subversus · Arraste Tokens · Ctrl+Roda ou Pinça para Zoom</span>
-        <h2>${escapeHtml(scene.name)} (${gridLabel} · <span data-dungeon-zoom-label>${zoomPct}%</span>)</h2>
+        <h2 title="Arraste tokens; Ctrl+roda ou pinça para zoom">${escapeHtml(scene.name)} (${gridLabel} · <span data-dungeon-zoom-label>${zoomPct}%</span>)</h2>
       </div>
       <div class="dungeon-chips-row">
         ${renderDioramaLensStrip(state)}
@@ -159,7 +158,8 @@ function renderInteractiveMapSection(state, scene) {
       ${renderMapControlsBar(scene, floor, state, isGm)}
       ${emptyHtml}
       ${renderTacticalToolbar(state, scene, floor, isGm)}
-      <canvas id="dungeon-vtt-canvas" class="dungeon-vtt-canvas" width="768" height="480" tabindex="0" aria-label="Tabuleiro 2D da cena"></canvas>
+      <canvas id="dungeon-vtt-canvas" class="dungeon-vtt-canvas" width="768" height="480" tabindex="0" aria-label="Tabuleiro 2D da cena" aria-describedby="sv-map-hint"></canvas>
+      <p id="sv-map-hint" class="sv-map-hint">Arraste tokens para mover · Ctrl+roda ou pinça para zoom</p>
       ${renderMapHud(state, scene)}
       ${notice}
       <ul class="dungeon-clean-list dungeon-token-roster">${rosterHtml}</ul>
