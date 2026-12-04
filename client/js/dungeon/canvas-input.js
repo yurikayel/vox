@@ -138,12 +138,22 @@ function finishPan(st, opts) {
   if (!st.didDrag && !st.keepSelection) opts.onSelectCommitted?.("");
 }
 
+/** Limpa todo preview ao vivo (arraste, névoa, gabarito, traço, régua) sem confirmar nada. */
+function clearPreviews(opts) {
+  opts.onDragPreview?.(null);
+  opts.onFogPreview?.(null);
+  opts.onAoePreview?.(null);
+  opts.onDraftStroke?.(null);
+  opts.onRulerChange?.(null);
+}
+
 function beginGesture(st, canvas, ev, opts) {
   const pt = pointerLocalPoint(canvas, ev);
   st.pointers.set(ev.pointerId ?? 1, pt);
   canvas.setPointerCapture?.(ev.pointerId);
   if (st.pointers.size === 2) {
     const m = twoPointerMetrics(st.pointers);
+    clearPreviews(opts);
     st.mode = "pinch";
     st.pinchStartDist = m.dist;
     st.pinchStartZoom = opts.getCamera().zoom;
@@ -217,6 +227,8 @@ function commitDrawOrFog(st, opts) {
   if (st.mode === "fog-reveal" && st.originWorld && st.lastWorld) {
     opts.onFogPreview?.(null);
     opts.onFogReveal?.(normalizedRect(st.originWorld, st.lastWorld));
+  } else if (st.mode === "fog-reveal") {
+    opts.onFogPreview?.(null);
   }
 }
 
@@ -261,6 +273,15 @@ function finishGesture(st, canvas, ev, opts) {
   if (st.pointers.size === 0) resetGestureState(st);
 }
 
+/** `pointercancel`: aborta o gesto (limpa previews e estado) sem chamar nenhum commit. */
+function abortGesture(st, canvas, ev, opts) {
+  const id = ev.pointerId ?? 1;
+  st.pointers.delete(id);
+  canvas.releasePointerCapture?.(id);
+  clearPreviews(opts);
+  if (st.pointers.size === 0) resetGestureState(st);
+}
+
 /**
  * Conecta interações de mouse e toque (`PointerEvents` + `Ctrl+roda` para zoom) em um `<canvas>` 2D da mesa.
  * @param {HTMLCanvasElement|object} canvas Elemento `<canvas>`.
@@ -288,7 +309,7 @@ export function attachCanvasInput(canvas, opts) {
   /**
    * Conclui o gesto do ponteiro.
    *
-   * @param {PointerEvent} ev Evento `pointerup`/`pointercancel`.
+   * @param {PointerEvent} ev Evento `pointerup`.
    * @returns {void}
    */
   const onUp = (ev) => finishGesture(st, canvas, ev, opts);
@@ -298,6 +319,7 @@ export function attachCanvasInput(canvas, opts) {
    * @param {WheelEvent} ev Evento `wheel`.
    * @returns {void}
    */
+  const onCancel = (ev) => abortGesture(st, canvas, ev, opts);
   const onWheel = (ev) => {
     if (!ev.ctrlKey && !ev.metaKey && !opts.wheelZoomAlways) return;
     ev.preventDefault?.();
@@ -310,14 +332,14 @@ export function attachCanvasInput(canvas, opts) {
   canvas.addEventListener("dblclick", onDblClick);
   canvas.addEventListener("pointermove", onMove);
   canvas.addEventListener("pointerup", onUp);
-  canvas.addEventListener("pointercancel", onUp);
+  canvas.addEventListener("pointercancel", onCancel);
   canvas.addEventListener("wheel", onWheel, { passive: false });
   return () => {
     canvas.removeEventListener?.("pointerdown", onDown);
     canvas.removeEventListener?.("dblclick", onDblClick);
     canvas.removeEventListener?.("pointermove", onMove);
     canvas.removeEventListener?.("pointerup", onUp);
-    canvas.removeEventListener?.("pointercancel", onUp);
+    canvas.removeEventListener?.("pointercancel", onCancel);
     canvas.removeEventListener?.("wheel", onWheel);
   };
 }
