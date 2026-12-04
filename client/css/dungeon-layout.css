@@ -53,7 +53,7 @@
 
 .dungeon-vtt-canvas {
   width: 100%;
-  height: clamp(300px, 52vh, 520px);
+  height: clamp(340px, 62vh, 700px);
   display: block;
   border-radius: 6px;
   background: #0c0e11;

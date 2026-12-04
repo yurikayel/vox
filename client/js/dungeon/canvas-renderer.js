@@ -1,4 +1,27 @@
 /**
+ * Desenha o nome do token abaixo dele, com contorno escuro para ler sobre qualquer mapa.
+ *
+ * @param {CanvasRenderingContext2D} ctx Contexto 2D.
+ * @param {{name: string}} token Token.
+ * @param {{cx: number, top: number, height: number}} b Limites do token no mundo.
+ * @param {boolean} isGmTok `true` para token da camada do Mestre (prefixo `[GM]`).
+ * @returns {void}
+ */
+function drawTokenLabel(ctx, token, b, isGmTok) {
+  ctx.fillStyle = "#e2e2e6";
+  ctx.font = "600 12px sans-serif";
+  const label = isGmTok ? `[GM] ${token.name}` : token.name;
+  const y = b.top + b.height + 10;
+  if (typeof ctx.strokeText === "function") {
+    ctx.lineWidth = 3;
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "rgba(12, 14, 17, 0.9)";
+    ctx.strokeText(label, b.cx, y);
+  }
+  ctx.fillText(label, b.cx, y);
+}
+
+/**
  * @file Renderizador `<canvas>` 2D sob demanda da Mesa Soberana (E2): mapa de fundo, grade quadrada/hex,
  * tokens de jogadores, barras/status de vida e Camada do Mestre translúcida (fail-closed).
  * @module dungeon/canvas-renderer
@@ -122,9 +145,7 @@ function drawSingleToken(ctx, token, floor, opts) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   if (!portrait) ctx.fillText(token.initials || "TK", b.cx, b.cy);
-  ctx.fillStyle = "#e2e2e6";
-  ctx.font = "600 11px sans-serif";
-  ctx.fillText(isGmTok ? `[GM] ${token.name}` : token.name, b.cx, b.top + b.height + 10);
+  drawTokenLabel(ctx, token, b, isGmTok);
   drawTokenHpBar(ctx, token, b);
   drawTokenConditionBadges(ctx, token, b);
   if (opts.turnTokenId && opts.turnTokenId === token.tokenId) drawTurnBadge(ctx, b);
