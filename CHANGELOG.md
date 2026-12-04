@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Interface geral (1º lote): escala de espaçamento, texto, elevação e movimento compartilhada (`--ui-*`, em `style.css`; sem mudança visual por si só); a faixa "Esta conta só existe neste navegador" ganha botões de 44 px, ações lado a lado e menos altura no celular. Capturas do README (início, mensagens, rede e backup) refeitas no tema escuro.
 - Corrigido: vantagem e desvantagem agora só trocam um `d20` isolado; `2d20`, `11d20`, `1d20kh1` e `1d20!` dão erro claro em vez de ignorar o modo em silêncio ou gerar `2d20kh1kh1`, e `dh`/`dl` que descartam todos os dados são rejeitados.
 
 - Corrigido: ao decidir um pedido de abertura do cofre, o aviso só sai da lista se a decisão foi enviada; se o envio falha, o aviso volta e a dona pode decidir de novo.
