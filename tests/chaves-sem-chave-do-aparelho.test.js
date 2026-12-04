@@ -93,3 +93,35 @@ test("migração: sem chave não regrava nada; em claro antigo continua legível
   assert.equal(await sealKeysAtRest(), 1);
   assert.equal(keystore.isSealed(JSON.parse(localStorage.getItem("vox-dm-keypair")).privateJwk), true);
 });
+
+test("dropDmKeypairOf: remove só o par com a mesma chave pública", () => {
+  reset();
+  const pair = { publicJwk: { ...JWK, x: "um" }, privateJwk: JWK };
+  localStorage.setItem("vox-dm-keypair", JSON.stringify(pair));
+  cryptoDm.dropDmKeypairOf({ ...JWK, x: "outro" });
+  assert.ok(localStorage.getItem("vox-dm-keypair"), "par de outra conta fica");
+  cryptoDm.dropDmKeypairOf(pair.publicJwk);
+  assert.equal(localStorage.getItem("vox-dm-keypair"), null);
+});
+
+test("conta em memória não vence conta gravada por outra aba durante a criação", async () => {
+  reset();
+  const other = { routeId: "vx_outraaba", publicJwk: JWK, privateJwk: JWK, createdAt: 1 };
+  await withoutKeystore(async () => {
+    // A outra aba grava no instante em que a chave do aparelho é pedida (depois da checagem de corrida, antes de gravar).
+    Object.defineProperty(globalThis, "indexedDB", {
+      configurable: true,
+      get() {
+        localStorage.setItem("vox-local-account-v1", JSON.stringify(other));
+        localStorage.setItem("vox-dm-keypair", JSON.stringify({ publicJwk: JWK, privateJwk: JWK }));
+        Object.defineProperty(globalThis, "indexedDB", { value: undefined, writable: true, configurable: true });
+        return undefined;
+      },
+      set(v) { Object.defineProperty(globalThis, "indexedDB", { value: v, writable: true, configurable: true }); },
+    });
+    keystore.__resetKeystoreForTests();
+    const acc = await localAccount.ensureLocalAccount();
+    assert.equal(acc.routeId, "vx_outraaba");
+    assert.equal(localAccount.getAccountStorageIssue(), null);
+  });
+});
