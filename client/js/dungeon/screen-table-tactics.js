@@ -53,10 +53,36 @@ export function renderTacticalToolbar(state, scene, floor, isGm) {
       </div>`
     : "";
   return `
-    <span class="dungeon-eyebrow dungeon-toolbar-title">Ferramentas</span>
-    <div class="dungeon-chips-row dungeon-tactics-tools" role="group" aria-label="Ferramentas do mapa">${toolBtns}</div>
-    ${gmActionRow}
-    ${renderFloorPills(scene, isGm)}`;
+    <details class="sv-dock" data-dungeon-details="sv-dock" data-sv-dock${dockOpenAttr()}>
+      <summary class="sv-dock-handle"><span class="dungeon-eyebrow dungeon-toolbar-title">Ferramentas</span></summary>
+      <div class="sv-dock-body">
+        <div class="dungeon-chips-row dungeon-tactics-tools" role="group" aria-label="Ferramentas do mapa">${toolBtns}</div>
+        ${gmActionRow}
+        ${renderFloorPills(scene, isGm)}
+      </div>
+    </details>`;
+}
+
+/** Dock aberto por padrão; no celular começa recolhido para não cobrir o mapa. */
+function dockOpenAttr() {
+  const narrow = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 40em)").matches;
+  return narrow ? "" : " open";
+}
+
+/**
+ * Monta o PV da linha de iniciativa sem vazar o que o jogador não pode ver: o Mestre vê o número;
+ * o jogador vê número só com `hpVisible: "exact"`, barra com `"bar"` e nada com `"status"`.
+ * @param {object|undefined} tok Token da cena ligado à entrada.
+ * @param {boolean} isGm `true` na visão do Mestre.
+ * @returns {string} HTML do PV ou vazio.
+ */
+export function renderInitiativeHp(tok, isGm) {
+  if (!tok || tok.hpCurrent === null || tok.hpCurrent === undefined) return "";
+  const cur = Number(tok.hpCurrent);
+  const max = Math.max(1, Number(tok.hpMax) || cur || 1);
+  if (isGm || tok.hpVisible === "exact") return `<span class="sv-init-hp" aria-label="PV ${cur} de ${max}">${cur}/${max}</span>`;
+  if (tok.hpVisible === "bar") return `<progress class="sv-init-hp-bar" value="${Math.min(cur, max)}" max="${max}" aria-label="Vitalidade"></progress>`;
+  return "";
 }
 
 function renderConditionControls(scene, selectedId, isGm) {
@@ -77,6 +103,16 @@ function renderConditionControls(scene, selectedId, isGm) {
     </div>`;
 }
 
+function renderInitiativeRows(init, scene, isGm) {
+  return init.entries.map((entry, idx) => {
+    const activeTag = idx === init.turnIndex && init.active ? " <strong>◀ TURNO</strong>" : "";
+    const hiddenTag = isGm && entry.hidden ? " <span class=\"dungeon-code-tag\">[GM]</span>" : "";
+    const turnCls = activeTag ? " class=\"is-turn\"" : (isGm && entry.hidden ? " class=\"is-hidden\"" : "");
+    const tok = (scene.tokens || []).find((t) => t.tokenId === entry.tokenId);
+    return `<li${turnCls}><span class="dungeon-code-tag">${escapeHtml(String(entry.roll))}</span> <span class="sv-init-name">${escapeHtml(entry.name)}${hiddenTag}${activeTag}</span>${renderInitiativeHp(tok, isGm)}</li>`;
+  }).join("");
+}
+
 /**
  * Renderiza o Rastreador de Iniciativa (ocultando combatentes secretos na visão jogador) e condições do token selecionado.
  * @param {object} state Estado da sessão.
@@ -87,12 +123,7 @@ function renderConditionControls(scene, selectedId, isGm) {
 export function renderInitiativePanel(state, scene, isGm) {
   const rawInit = createInitiativeState(state.initiative);
   const init = isGm ? rawInit : projectInitiativeForPlayer(rawInit, { [scene.sceneId]: scene });
-  const rows = init.entries.map((entry, idx) => {
-    const activeTag = idx === init.turnIndex && init.active ? " <strong>◀ TURNO</strong>" : "";
-    const hiddenTag = isGm && entry.hidden ? " <span class=\"dungeon-code-tag\">[GM]</span>" : "";
-    const turnCls = activeTag ? " class=\"is-turn\"" : (isGm && entry.hidden ? " class=\"is-hidden\"" : "");
-    return `<li${turnCls}><span class="dungeon-code-tag">${escapeHtml(String(entry.roll))}</span> <span>${escapeHtml(entry.name)}${hiddenTag}${activeTag}</span></li>`;
-  }).join("");
+  const rows = renderInitiativeRows(init, scene, isGm);
   const gmControls = isGm
     ? `<div class="dungeon-card-actions">
         <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="roll-initiative">Rolar Iniciativa</button>
@@ -102,15 +133,17 @@ export function renderInitiativePanel(state, scene, isGm) {
     : "";
   return `
     <section class="dungeon-panel" aria-label="Rastreador de Iniciativa">
-      <div class="dungeon-section-head">
-        <div>
-          <span class="dungeon-eyebrow">Combate · Rodada ${init.round}</span>
-          <h2>Rastreador de Iniciativa</h2>
-        </div>
-        <span class="dungeon-code-tag">${init.entries.length} combatente(s)</span>
-      </div>
-      ${gmControls}
-      <ul class="dungeon-clean-list">${rows || "<li class=\"dungeon-muted\">Nenhuma iniciativa ativa. Clique em Rolar Iniciativa para iniciar o combate.</li>"}</ul>
-      ${renderConditionControls(scene, state.selectedTokenId, isGm)}
+      <details class="sv-collapsible" data-dungeon-details="sv-initiative" data-sv-initiative open>
+        <summary class="dungeon-section-head">
+          <div>
+            <span class="dungeon-eyebrow">Combate · Rodada ${init.round}</span>
+            <h2>Rastreador de Iniciativa</h2>
+          </div>
+          <span class="dungeon-code-tag">${init.entries.length} combatente(s)</span>
+        </summary>
+        ${gmControls}
+        <ul class="dungeon-clean-list">${rows || "<li class=\"dungeon-muted\">Nenhuma iniciativa ativa. Clique em Rolar Iniciativa para iniciar o combate.</li>"}</ul>
+        ${renderConditionControls(scene, state.selectedTokenId, isGm)}
+      </details>
     </section>`;
 }
