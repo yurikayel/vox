@@ -7,6 +7,8 @@
  * de Pagamento (PSP). Nenhuma custódia, split ou liquidação financeira ocorre no app.
  */
 
+import { isAllowed } from "./age-gate.js";
+
 /**
  * Remove acentos, caracteres diacríticos e caracteres não compatíveis com o padrão EMV.
  
@@ -122,6 +124,7 @@ export function buildPixPayload({ key, name = "VOX MEMBRO", city = "BRASIL", amo
   if (!key || typeof key !== "string" || !key.trim()) {
     throw new Error("Chave Pix é obrigatória para gerar o BR Code");
   }
+  if (!isAllowed("pix")) throw new Error("Pix indisponível para esta conta.");
 
   const pFormat = formatTlv(0, "01");
   const pInitiation = formatTlv(1, "11");

@@ -6,6 +6,7 @@
  * @module render/oauth-modals
  */
 import { renderPactModalHtml } from "./welcome-pact.js";
+export { renderGuardianWaitHtml } from "./welcome-pact.js";
 import * as brcode from "../brcode.js";
 import { PIX_PAYER_CHECK_NOTICE_PT } from "../pix-key.js";
 import * as i18n from "../i18n-pt-br.js";

@@ -24,6 +24,8 @@ import { receiveContactAddedDm } from "./contact-notify-flow.js";
 import { receiveGuardianDm } from "./guardians-flow.js";
 import { receiveMeshDm } from "./mesh-vault-flow.js";
 import { isSeenDmEnvelopeId, markSeenDmEnvelopeId } from "../dm-envelope-ledger.js";
+import { isAllowed } from "../age-gate.js";
+import { listContacts } from "../contacts.js";
 
 /**
  * Liga ou desliga a reação de alguém numa mensagem do fio.
@@ -108,6 +110,11 @@ function arrivalTs(ts, now = Date.now()) {
   return valid ? ts : now;
 }
 
+/** Conta de adolescente só recebe DM de contato salvo; do resto, descarte local sem recibo nem aviso ao remetente. */
+function isStrangerBlocked(from) {
+  return !isAllowed("strangerDm") && !listContacts().some((c) => c.routeId === from);
+}
+
 /** Texto, cartão, foto ou citação: sem nenhum dos quatro (tipo desconhecido ou vazio) não há o que mostrar. */
 function hasContent(parsed) {
   return Boolean(parsed.text || parsed.contextCard || parsed.mediaDataUrl || parsed.replyTo);
@@ -171,6 +178,7 @@ export async function ingestDecryptedEnvelope(env, rawText) {
     return updated;
   }
   if (!hasContent(parsed)) return false;
+  if (isStrangerBlocked(env.from)) return false;
   if (await isKnownMessageId(env.id)) return "duplicate";
   await saveIncomingMessage(env, parsed);
   await handleReportPayload(env, rawText);
