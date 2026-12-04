@@ -14,12 +14,17 @@ A lista e data vêm de `relay/genesis_data.py` (de `scripts/gen-genesis-guard.mj
 
 from __future__ import annotations
 
-import math
 from typing import Any, Dict
 
 from relay.genesis_data import GENESIS_MS, TEST_ROUTE_IDS
 
 _CREATED_FIELDS = ("ts", "timestamp", "createdAt")
+
+# Maior data aceita, em ms: o maior inteiro exato de um número JS (2**53, ano ~287000).
+# O que passa disso (inteiro gigante, `1e400`/`Infinity`, NaN) não é relógio de ninguém e
+# vale como "sem data". Comparar com este teto não converte o inteiro para float,
+# então um inteiro de 400 dígitos não levanta `OverflowError`.
+MAX_TIMESTAMP_MS = 2**53
 
 
 def is_test_route_id(route_id: Any) -> bool:
@@ -27,17 +32,19 @@ def is_test_route_id(route_id: Any) -> bool:
     return isinstance(route_id, str) and route_id.strip() in TEST_ROUTE_IDS
 
 
+def positive_ms(val: Any) -> int:
+    """Converte `val` em ms inteiros; 0 se não for número positivo até `MAX_TIMESTAMP_MS`."""
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        return 0
+    return int(val) if 0 < val <= MAX_TIMESTAMP_MS else 0
+
+
 def _created_ms(item: Dict[str, Any]) -> int:
     """Devolve o primeiro campo de criação do item como milissegundos válidos, ou 0."""
     for field in _CREATED_FIELDS:
-        val = item.get(field)
-        if (
-            isinstance(val, (int, float))
-            and not isinstance(val, bool)
-            and math.isfinite(val)
-            and val > 0
-        ):
-            return int(val)
+        ms = positive_ms(item.get(field))
+        if ms:
+            return ms
     return 0
 
 

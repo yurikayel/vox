@@ -236,12 +236,26 @@ class TestSignalingPeerRegistryHardening(unittest.TestCase):
         handler.cleanup()
         self.assertEqual(self.reg.peers, {})
 
-    def test_cleanup_de_conexao_antiga_nao_remove_nova_conexao_mesmo_peer_id(self):
+    def test_troca_para_id_ocupado_e_recusada_e_mantem_o_id_atual(self):
+        mine, other = _DummyWsHandler(), _DummyWsHandler()
+        mine.on_register("peer_meu")
+        other.on_register("peer_ocupado")
+        mine.on_register("peer_ocupado")
+        self.assertEqual(mine.sent[-1], {"type": "error", "error": "peer_id_in_use"})
+        self.assertEqual(mine.peer_id, "peer_meu")
+        self.assertIs(self.reg.get("peer_meu"), mine)
+        self.assertIs(self.reg.get("peer_ocupado"), other)
+
+    def test_segunda_conexao_com_o_mesmo_peer_id_nao_toma_o_lugar_nem_o_remove(self):
         old_handler, new_handler = _DummyWsHandler(), _DummyWsHandler()
         old_handler.on_register("peer_dup", address="vx_old")
         new_handler.on_register("peer_dup", address="vx_new")
+        self.assertIs(self.reg.get("peer_dup"), old_handler)
+        self.assertIsNone(new_handler.peer_id)
+        new_handler.cleanup()
+        self.assertIs(self.reg.get("peer_dup"), old_handler)
         old_handler.cleanup()
-        self.assertIs(self.reg.get("peer_dup"), new_handler)
+        self.assertIsNone(self.reg.get("peer_dup"))
 
 
 if __name__ == "__main__":

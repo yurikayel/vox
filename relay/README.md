@@ -41,10 +41,10 @@ Ao abrir o Vox no navegador (`http://127.0.0.1:8080`), o cliente consulta automa
 | Rota | Método | Descrição |
 |---|---|---|
 | `/health` | `GET` | Status, `communityIndexes`, `cacheBytes`, `maxCacheBytes` e resumo `centralMemory`. |
-| `/tx/<txId>` | `GET` | Retorna o payload da transação (Cache HIT se local; busca em `arweave.net` se MISS). |
+| `/tx/<txId>` | `GET` | Retorna o payload da transação (Cache HIT se local; busca em `arweave.net` se MISS, com cache negativo de 60 s, no máximo 8 buscas simultâneas e limite por IP: `404`/`503`/`429`). |
 | `/vox/index/<commId>.json` | `GET` | Retorna índice consolidado da comunidade armazenado localmente. |
 | `/vox/mirror` | `POST` | Salva espelho local de comunidade recebido pelo cliente. |
-| `/inbox/<address>` | `GET` / `POST` / `DELETE` | Inbox efêmero com TTL para envelopes E2E cifrados de DM (`inbox.py`). O `DELETE` de envelope com chave de apagar exige `X-Vox-Delete-Token` (PM-94). |
+| `/inbox/<address>` | `GET` / `POST` / `DELETE` | Inbox efêmero com TTL para envelopes E2E cifrados de DM (`inbox.py`). O `DELETE` de envelope com chave de apagar exige `X-Vox-Delete-Token` (PM-94). Até 500 envelopes vivos por endereço (`507` acima). |
 | `/relay/envelope/<room>` | `GET` / `POST` | Relay cego (*Blind Relay* — `blind_relay.py`) para pacotes opacos sem inspeção de conteúdo. |
 | `/memory/status` | `GET` | Status e contadores da memória central (`posts`, `profiles`, `tombstones`, `manifests`, `blobs`, `tunnelUrl`). |
 | `/memory/state` | `GET` | Exportação completa do estado persistido localmente (`central_memory.py`). |

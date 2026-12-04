@@ -180,5 +180,121 @@ class TestSignalingRobustez(unittest.TestCase):
             s.close()
 
 
+class TestSignalingDonoDoPeerId(unittest.TestCase):
+    """Peer conectado não perde o peerId para um segundo `register`."""
+
+    def setUp(self):
+        self.registry = signaling.PeerRegistry()
+        self.owner, self.intruder = object(), object()
+
+    def test_segundo_handler_nao_sobrescreve_peer_conectado(self):
+        self.registry.register("p", self.owner, address="addr_dono", dm_pub={"k": 1})
+        self.assertIsNone(self.registry.register("p", self.intruder, address="addr_x"))
+        self.assertIs(self.registry.get("p"), self.owner)
+        self.assertEqual(self.registry.get_address_map()["addr_dono"]["peerId"], "p")
+        self.assertNotIn("addr_x", self.registry.get_address_map())
+
+    def test_mesmo_handler_pode_registrar_de_novo_e_atualizar(self):
+        self.registry.register("p", self.owner, address="a1")
+        others = self.registry.register("p", self.owner, address="a2")
+        self.assertEqual(others, ["p"])
+        self.assertEqual(list(self.registry.get_address_map()), ["a2"])
+
+    def test_depois_que_o_dono_sai_o_id_fica_livre(self):
+        self.registry.register("p", self.owner)
+        self.assertFalse(self.registry.unregister("p", handler=self.intruder))
+        self.assertIs(self.registry.get("p"), self.owner, "intruso não remove o peer do dono")
+        self.assertTrue(self.registry.unregister("p", handler=self.owner))
+        self.assertEqual(self.registry.register("p", self.intruder), [])
+
+    def test_register_devolve_os_outros_pares(self):
+        self.registry.register("a", self.owner)
+        self.assertEqual(self.registry.register("b", self.intruder), ["a"])
+
+
+class TestSignalingDonoEIdleNaConexao(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.saved = (signaling.HANDSHAKE_TIMEOUT, signaling.FRAME_TIMEOUT, signaling.IDLE_TIMEOUT)
+        signaling.HANDSHAKE_TIMEOUT = 1.0
+        signaling.FRAME_TIMEOUT = 1.0
+        signaling.IDLE_TIMEOUT = 0.6
+        cls.server = ThreadedTCPServer(("127.0.0.1", 0), WebSocketHandler)
+        cls.port = cls.server.server_address[1]
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        signaling.HANDSHAKE_TIMEOUT, signaling.FRAME_TIMEOUT, signaling.IDLE_TIMEOUT = cls.saved
+
+    setUp = TestSignalingRobustez.setUp
+    _raw = TestSignalingRobustez._raw
+    _upgrade = TestSignalingRobustez._upgrade
+    assert_closed_by_server = TestSignalingRobustez.assert_closed_by_server
+
+    def _register(self, s, peer_id):
+        s.sendall(
+            masked_frame(json.dumps({"type": "register", "peerId": peer_id}).encode(), 0x1)
+        )
+        return json.loads(read_ws_frame(s)[1])
+
+    def test_segundo_register_do_mesmo_peer_id_e_recusado_e_dono_segue(self):
+        owner, intruder = self._raw(), self._raw()
+        try:
+            self._upgrade(owner)
+            self._upgrade(intruder)
+            self.assertEqual(self._register(owner, "peer_dono")["type"], "registered")
+            refusal = self._register(intruder, "peer_dono")
+            self.assertEqual(refusal, {"type": "error", "error": "peer_id_in_use"})
+            self.assertIs(signaling.registry.get("peer_dono") is not None, True)
+            owner_handler = signaling.registry.get("peer_dono")
+            intruder.close()
+            time.sleep(0.2)
+            self.assertIs(signaling.registry.get("peer_dono"), owner_handler)
+        finally:
+            owner.close()
+            intruder.close()
+
+    def test_conexao_sem_nenhum_quadro_alem_do_prazo_e_encerrada_e_sai_do_registro(self):
+        s = self._raw()
+        try:
+            self._upgrade(s)
+            self.assertEqual(self._register(s, "peer_ocioso")["type"], "registered")
+            s.settimeout(3)
+            self.assert_closed_by_server(s)
+            time.sleep(0.1)
+            self.assertIsNone(signaling.registry.get("peer_ocioso"))
+        finally:
+            s.close()
+
+    def test_ping_mantem_a_conexao_viva_alem_do_prazo(self):
+        s = self._raw()
+        try:
+            self._upgrade(s)
+            self._register(s, "peer_vivo")
+            for _ in range(4):
+                time.sleep(0.3)
+                s.sendall(masked_frame(b"", 0x9))
+                self.assertEqual(read_ws_frame(s)[0], 0xA)
+            self.assertIsNotNone(signaling.registry.get("peer_vivo"))
+        finally:
+            s.close()
+
+    def test_prazo_de_ociosidade_padrao_e_resolvido_do_ambiente(self):
+        self.assertEqual(signaling.resolve_idle_timeout({}), signaling.DEFAULT_IDLE_TIMEOUT)
+        self.assertEqual(signaling.resolve_idle_timeout({"VOX_SIGNAL_IDLE_TIMEOUT": "42"}), 42.0)
+        self.assertEqual(
+            signaling.resolve_idle_timeout({"VOX_SIGNAL_IDLE_TIMEOUT": "0"}),
+            signaling.DEFAULT_IDLE_TIMEOUT,
+        )
+        self.assertEqual(
+            signaling.resolve_idle_timeout({"VOX_SIGNAL_IDLE_TIMEOUT": "x"}),
+            signaling.DEFAULT_IDLE_TIMEOUT,
+        )
+        self.assertEqual(signaling.DEFAULT_IDLE_TIMEOUT, 600.0)
+
+
 if __name__ == "__main__":
     unittest.main()
