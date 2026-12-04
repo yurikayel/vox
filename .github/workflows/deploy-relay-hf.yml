@@ -26,6 +26,8 @@ jobs:
     steps:
       - name: Checkout do repositório
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Verificar secrets Hugging Face (no-op se faltarem)
         env:
@@ -69,5 +71,5 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git checkout -b main
           git add .
-          git commit -m "Deploy relay buddy via GitHub Actions: ${{ github.sha }}"
+          git commit -m "Deploy relay buddy via GitHub Actions: $GITHUB_SHA"
           git push -f "https://user:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE}" main
