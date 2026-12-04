@@ -14,6 +14,7 @@ import * as localAccount from "../client/js/identity/local-account.js";
 import { OUTBOX_KEY } from "../client/js/dm-outbox.js";
 import { dispatchDirectMessage } from "../client/js/peers-events.js";
 import { handleSendDmSubmit, showDmThread, initDmListeners } from "../client/js/app/screens-dm.js";
+import { newPeerRoute, sealAsPeer } from "./helpers/dm-auth.js";
 
 const dom = installFakeDom();
 let me = "";
@@ -195,15 +196,15 @@ test("dm extras — em tela larga a lista compacta aparece ao lado e a busca fil
 });
 
 test("dm extras — DM direta chega: ignora a de outra conta, grava a minha e remonta o fio aberto", async () => {
-  const peer = nextPeer();
+  const peer = await newPeerRoute();
   setupPeer();
   initDmListeners();
   const f = addSendForm();
-  const foreign = { ...(await cryptoDm.seal(myPub, "alheia", { from: peer, to: "vx_outra" })), to: "vx_outra" };
+  const foreign = { ...(await sealAsPeer(myPub, "alheia", { from: peer, to: "vx_outra" })), to: "vx_outra" };
   dispatchDirectMessage(foreign);
   await settle(80);
   assert.equal((await cacheNode.getDmMessages(peer)).length, 0);
-  const mine = await cryptoDm.seal(myPub, "direta-para-mim", { from: peer, to: me });
+  const mine = await sealAsPeer(myPub, "direta-para-mim", { from: peer, to: me });
   globalThis.location = { ...freshLocation(), hash: `#/dm/${encodeURIComponent(peer)}` };
   dom.main.innerHTML = "SENTINELA";
   dispatchDirectMessage(mine);
@@ -214,8 +215,8 @@ test("dm extras — DM direta chega: ignora a de outra conta, grava a minha e re
 });
 
 test("dm extras — DM direta de outro fio é gravada sem remontar a tela; ilegível não grava nada", async () => {
-  const peer = nextPeer();
-  const mine = await cryptoDm.seal(myPub, "outro-fio", { from: peer, to: me });
+  const peer = await newPeerRoute();
+  const mine = await sealAsPeer(myPub, "outro-fio", { from: peer, to: me });
   globalThis.location = { ...freshLocation(), hash: "#/dm/vx_alguem_diferente" };
   dom.main.innerHTML = "SENTINELA";
   dispatchDirectMessage(mine);

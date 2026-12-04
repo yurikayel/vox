@@ -12,6 +12,7 @@ import * as cryptoDm from "../client/js/crypto-dm.js";
 import { exportAccountBundle, importAccountBundle } from "../client/js/identity/account-backup.js";
 import { restoreFromPassphraseVault, savePassphraseVault } from "../client/js/vault/index.js";
 import { sealKeysAtRest } from "../client/js/identity/key-at-rest.js";
+import { sealDm } from "../client/js/app/dm-seal.js";
 
 const PASS = "quatro palavras de teste soberano";
 const read = (key) => JSON.parse(localStorage.getItem(key));
@@ -66,8 +67,8 @@ test("PM-93 etapa 2 - cofre com a Senha Soberana trava; assinatura e DM seguem f
   keyLock.__resetKeyLockForTests();
   await assertSignsAs(acc.routeId);
   const { publicJwk } = await cryptoDm.ensureDmKeys();
-  const envelope = await cryptoDm.seal(publicJwk, "oi travado", { from: "a", to: "b" });
-  assert.equal(await cryptoDm.open(envelope), "oi travado");
+  const envelope = await sealDm(publicJwk, "oi travado", { from: acc.routeId, to: "b" });
+  assert.deepEqual(await cryptoDm.openVerified(envelope, { expectedTo: "b" }), { text: "oi travado", from: acc.routeId, level: "verified" });
 });
 
 test("PM-93 etapa 2 - conta travada só exporta com a mesma senha, e a chave não fica em claro nem cifrada pelo aparelho", async () => {

@@ -26,7 +26,7 @@ function renderFloorPills(scene, isGm) {
     return `<button type="button" class="dungeon-chip-btn${active ? " is-selected" : ""}" data-dungeon="select-floor" data-floor-z="${f.z}" aria-pressed="${active}">${escapeHtml(f.name)} (z=${f.z})</button>`;
   }).join("");
   const addBtn = isGm ? `<button type="button" class="dungeon-chip-btn" data-dungeon="add-floor">+ Andar</button>` : "";
-  return `<div class="dungeon-chips-row" role="group" aria-label="Andares da cena">${pills}${addBtn}</div>`;
+  return `<span class="dungeon-eyebrow dungeon-toolbar-title">Andares</span><div class="dungeon-chips-row" role="group" aria-label="Andares da cena">${pills}${addBtn}</div>`;
 }
 
 /**
@@ -45,7 +45,7 @@ export function renderTacticalToolbar(state, scene, floor, isGm) {
   }).join("");
   const fogOn = Boolean(floor?.fog?.enabled);
   const gmActionRow = isGm
-    ? `<div class="dungeon-chips-row">
+    ? `<span class="dungeon-eyebrow dungeon-toolbar-title">Névoa e limpeza</span><div class="dungeon-chips-row">
         <button type="button" class="dungeon-chip-btn${fogOn ? " is-selected" : ""}" data-dungeon="toggle-fog" aria-pressed="${fogOn}">Névoa: ${fogOn ? "ON" : "OFF"}</button>
         <button type="button" class="dungeon-chip-btn" data-dungeon="reset-fog">Cobrir Névoa</button>
         <button type="button" class="dungeon-chip-btn" data-dungeon="clear-drawings">Limpar Desenhos</button>
@@ -53,6 +53,7 @@ export function renderTacticalToolbar(state, scene, floor, isGm) {
       </div>`
     : "";
   return `
+    <span class="dungeon-eyebrow dungeon-toolbar-title">Ferramentas</span>
     <div class="dungeon-chips-row dungeon-tactics-tools" role="group" aria-label="Ferramentas do mapa">${toolBtns}</div>
     ${gmActionRow}
     ${renderFloorPills(scene, isGm)}`;

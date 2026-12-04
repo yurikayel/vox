@@ -14,7 +14,7 @@ const DEFAULT_DC = 12;
  * Alvos possíveis: um por rota dona de ficha. A rota do Mestre também conta (mesa presencial com um aparelho só: as fichas
  * dos jogadores ficam na conta do Mestre, e o Mestre rola trocando para a visão Jogador). Ficha sem dono (campanha nova, antes de salvar) pertence à rota do Mestre, que é quem a criou. Fichas da mesma rota viram um item só, com os nomes juntos.
  * @param {object} state Estado da sessão.
- * @returns {Array<{ routeId: string, name: string }>} Um item por rota, na ordem das fichas.
+ * @returns {Array<{ routeId: string, name: string, sheetCount: number }>} Um item por rota, na ordem das fichas.
  */
 export function listCheckTargets(state) {
   const byRoute = new Map();
@@ -25,7 +25,7 @@ export function listCheckTargets(state) {
     const names = byRoute.get(routeId) || [];
     byRoute.set(routeId, [...names, String(sheet.attributes_lww?.name || "Aventureiro")]);
   }
-  return [...byRoute].map(([routeId, names]) => ({ routeId, name: names.join(", ") }));
+  return [...byRoute].map(([routeId, names]) => ({ routeId, name: names.join(", "), sheetCount: names.length }));
 }
 
 /**
@@ -37,8 +37,30 @@ export function listCheckSkills(state) {
   return (resolveSheetSystem(state.sheet)?.derived.skills || []).map((s) => ({ id: s.id, label: s.label }));
 }
 
+/**
+ * Mantém o formulário coerente: com CD oculta o campo de CD pública fica desativado (um único valor de CD por vez, o da
+ * revelação) e "Todos" marca ou desmarca cada jogador.
+ * @param {HTMLElement} target Campo que mudou.
+ * @returns {boolean} `true` se o campo era do formulário de pedido.
+ */
+export function syncCheckRequestForm(target) {
+  const form = target?.closest?.('[data-dungeon="check-request-form"]');
+  if (!form) return false;
+  if (target.name === "checkDcHidden") {
+    const dc = form.querySelector("[name=checkDc]");
+    if (dc) dc.disabled = Boolean(target.checked);
+  }
+  if (target.dataset && "checkAll" in target.dataset) {
+    for (const box of form.querySelectorAll("[name=checkTarget]")) box.checked = Boolean(target.checked);
+  }
+  return true;
+}
+
 function targetsHtml(targets) {
-  return targets.map((t) => `<label class="dungeon-field-mini"><input type="checkbox" name="checkTarget" value="${escapeHtml(t.routeId)}" /> <span>${escapeHtml(t.name)}</span></label>`).join("");
+  const all = targets.length > 1
+    ? `<label class="dungeon-field-mini"><input type="checkbox" data-check-all /> <span>Todos</span></label>`
+    : "";
+  return all + targets.map((t) => `<label class="dungeon-field-mini"><input type="checkbox" name="checkTarget" value="${escapeHtml(t.routeId)}" /> <span>${escapeHtml(t.name)}${t.sheetCount > 1 ? ` <small class="dungeon-muted">(${t.sheetCount} fichas na mesma conta: recebem juntas)</small>` : ""}</span></label>`).join("");
 }
 
 function openRequestsHtml(state) {
@@ -69,7 +91,7 @@ export function renderCheckRequestForm(state, isGm) {
         <fieldset class="dungeon-field-mini"><legend>Jogadores</legend>${targetsHtml(targets)}</fieldset>
         <label class="dungeon-field-mini"><span>Perícia</span><select class="dungeon-input" name="checkSkill">${skills.map((s) => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.label)}</option>`).join("")}</select></label>
         <label class="dungeon-field-mini"><input type="checkbox" name="checkDcHidden" checked /> <span>CD oculta até revelar</span></label>
-        <label class="dungeon-field-mini"><span>CD (só vale se não for oculta)</span><input class="dungeon-input" name="checkDc" type="number" min="1" max="60" value="${DEFAULT_DC}" inputmode="numeric" /></label>
+        <label class="dungeon-field-mini"><span>CD pública (desligada com CD oculta)</span><input class="dungeon-input" name="checkDc" type="number" min="1" max="60" value="${DEFAULT_DC}" inputmode="numeric" disabled /></label>
         <button type="submit" class="dungeon-btn dungeon-btn-secondary">Pedir teste</button>
       </form>`;
   return `

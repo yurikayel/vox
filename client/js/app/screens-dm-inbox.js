@@ -21,8 +21,8 @@ export async function pollInboxMessages(user) {
     for (const env of sealedList) {
       if (env?.to && env.to !== user) continue; // selada para outra conta: não é minha
       try {
-        const rawText = await cryptoDm.open(env);
-        await ingestDecryptedEnvelope(env, rawText);
+        const opened = await cryptoDm.openVerified(env, { expectedTo: user });
+        await ingestDecryptedEnvelope(env, opened.text, opened);
         await inbox.deleteSealed(user, env.id, await cryptoDm.openDeleteToken(env).catch(() => null));
         count++;
       } catch {}
