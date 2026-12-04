@@ -267,17 +267,23 @@ export function parseRoute() {
 
   if (!parts.length) return { name: "home", feed: (query.get("feed") || "for-you").toLowerCase() };
 
-  return (
-    parseStaticRoute(parts, query) ||
-    parseDungeonRoute(parts) ||
-    parseSettingsRoute(parts) ||
-    parseEntityRoute(parts, query) ||
-    parseCommunityRoute(parts, query) ||
-    parseLabsHash(parts) ||
-    parseComposeRoute(parts, query) ||
-    parseHandleShortcut(parts) ||
-    { name: "not-found" }
-  );
+  try {
+    return (
+      parseStaticRoute(parts, query) ||
+      parseDungeonRoute(parts) ||
+      parseSettingsRoute(parts) ||
+      parseEntityRoute(parts, query) ||
+      parseCommunityRoute(parts, query) ||
+      parseLabsHash(parts) ||
+      parseComposeRoute(parts, query) ||
+      parseHandleShortcut(parts) ||
+      { name: "not-found" }
+    );
+  } catch (err) {
+    // `decodeURIComponent` lança URIError em percent-encoding malformado (ex.: `%E0%A4%A`).
+    if (err instanceof URIError) return { name: "not-found" };
+    throw err;
+  }
 }
 
 const TITLE_SUFFIX = "Vox";
