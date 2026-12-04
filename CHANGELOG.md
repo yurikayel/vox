@@ -6,6 +6,8 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Mesa (2º lote de interface): as ferramentas do mapa ficam num cartão recolhível (no celular, uma folha na parte de baixo que começa recolhida e não cobre o mapa); Revelar/Ocultar e Remover de cada token ficam num menu "Ações"; o Rastreador de Iniciativa pode ser recolhido e mostra o PV na linha (o jogador só vê o número com "Número exato", uma barra com "Barra" e nada com "Só status"); em Mensagens e no Pacto, só a ação principal fica preenchida e as demais viram botões discretos. O estado aberto/fechado de dock, iniciativa e menus sobrevive aos redesenhos da Mesa. Capturas do README refeitas no tema escuro.
+
 - Mesa (visual): o mapa ganha altura (até 700 px) e o nome dos tokens fica legível (12 px com contorno escuro); a lista de tokens e a iniciativa viram linhas, com o turno atual destacado (`is-turn`); condições em chips compactos; botões de ação em duas colunas no celular; "Excluir" campanha em tom de perigo; o ✓ do roteiro "Primeira mesa" deixa de aparecer como texto quebrado. Falha do feed vira uma linha discreta; o aviso de erro usa o fundo do tema com filete de perigo e, na Mesa, sobe do canto inferior para não cobrir as abas; combatente oculto fica esmaecido na iniciativa. README com capturas no tema escuro, legendas das telas 01 e 02 corrigidas e o parágrafo de contagem de testes desatualizado removido.
 
 - Docs: README reescrito (o que é, funcionalidades, passo a passo da Mesa, como rodar, segurança em linguagem simples, arquitetura, limitações) com 14 capturas reais em `docs/img/readme/`.

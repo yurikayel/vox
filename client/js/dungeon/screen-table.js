@@ -74,7 +74,7 @@ function renderTokenRosterRow(tok, isGm, selectedId) {
   const tokName = escapeHtml(tok.name);
   const layerLabel = tok.layer === "gm" ? "Revelar" : "Ocultar GM";
   const gmBtns = isGm
-    ? `<button type="button" class="dungeon-chip-btn" data-dungeon="toggle-token-layer" data-token-id="${escapeHtml(tok.tokenId)}" aria-label="${layerLabel} ${tokName}">${layerLabel}</button><button type="button" class="dungeon-chip-btn" data-dungeon="remove-token" data-token-id="${escapeHtml(tok.tokenId)}" aria-label="Remover ${tokName}">Remover</button>`
+    ? `<details class="sv-token-menu" data-dungeon-details="sv-token-menu-${escapeHtml(tok.tokenId)}"><summary class="dungeon-chip-btn" aria-label="Ações de ${tokName}">Ações</summary><div class="sv-token-menu-list" role="group" aria-label="Ações de ${tokName}"><button type="button" class="dungeon-chip-btn" data-dungeon="toggle-token-layer" data-token-id="${escapeHtml(tok.tokenId)}" aria-label="${layerLabel} ${tokName}">${layerLabel}</button><button type="button" class="dungeon-chip-btn sv-danger" data-dungeon="remove-token" data-token-id="${escapeHtml(tok.tokenId)}" aria-label="Remover ${tokName}">Remover</button></div></details>`
     : "";
   return `<li><button type="button" class="dungeon-chip-btn${selCls}" data-dungeon="select-token" data-token-id="${escapeHtml(tok.tokenId)}" aria-pressed="${sel}">${escapeHtml(tok.name)}${layerTag} (${tok.x},${tok.y})</button>${gmBtns}</li>`;
 }
