@@ -101,6 +101,7 @@ export {
   renderPeopleSearch,
   renderConnectPreview,
   renderPactModal,
+  renderGuardianWaitHtml,
   closePactModal,
   renderZapModal,
   closeZapModal,
