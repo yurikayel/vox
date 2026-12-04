@@ -290,7 +290,6 @@ namespace Vox.VoxMemoria {
         public string GetDashboardHtml() {
             string root = Environment.GetEnvironmentVariable("VOX_ROOT") ?? "";
             string[] candidates = new string[] {
-                Path.Combine(dataDir, "dashboard.html"),
                 Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "dashboard.html"),
                 Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location) ?? "", "dashboard.html"),
                 Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "packaging", "vox-memoria-central-windows", "dashboard.html"),
@@ -1157,7 +1156,7 @@ namespace Vox.VoxMemoria {
 
         private static void WriteHttpResponse(NetworkStream stream, int code, string reason, string body, string contentType = "application/json; charset=utf-8", bool isHead = false) {
             byte[] bodyBytes = Encoding.UTF8.GetBytes(body ?? "");
-            string head = NodeRequestGuard.ResponseHead(code, reason, contentType, bodyBytes.Length, requestOrigin);
+            string head = NodeRequestGuard.ResponseHead(code, reason, contentType, bodyBytes.Length, requestOrigin, body);
             byte[] hdrBytes = Encoding.ASCII.GetBytes(head);
             stream.Write(hdrBytes, 0, hdrBytes.Length);
             if (!isHead && bodyBytes.Length > 0) stream.Write(bodyBytes, 0, bodyBytes.Length);

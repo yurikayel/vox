@@ -262,6 +262,33 @@ fn admin_get_routes_require_token_and_cors_never_wildcard() {
 }
 
 #[test]
+fn dashboard_csp_pins_inline_script_hash_and_api_replies_lock_down() {
+    let dir = TempDir::new("csp");
+    let srv = spawn_test_server(dir.path.clone());
+    let port = srv.port();
+
+    let (code, head, html) = send_http(port, "GET", "/", &[], "");
+    assert_eq!(code, 200);
+    let csp = head
+        .lines()
+        .find(|l| l.starts_with("Content-Security-Policy:"))
+        .expect("dashboard sends a CSP");
+    assert!(csp.contains("script-src 'sha256-"));
+    assert!(!csp.contains("script-src 'unsafe-inline'"));
+    assert!(csp.contains("default-src 'none'"));
+    assert!(csp.contains("frame-ancestors 'self'"));
+    assert_eq!(
+        csp.trim_start_matches("Content-Security-Policy: ").trim(),
+        vox_node::memoria::dashboard_csp(&html)
+    );
+
+    let (code_h, head_h, _) = send_http(port, "GET", "/health", &[], "");
+    assert_eq!(code_h, 200);
+    assert!(head_h.contains("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'"));
+    srv.shutdown();
+}
+
+#[test]
 fn preflight_announces_both_token_headers_and_control_token_is_private() {
     let dir = TempDir::new("preflight");
     let srv = spawn_test_server(dir.path.clone());
@@ -288,4 +315,13 @@ fn preflight_announces_both_token_headers_and_control_token_is_private() {
         assert_eq!(mode & 0o777, 0o600);
     }
     srv.shutdown();
+}
+
+#[test]
+fn dashboard_csp_matches_shared_golden_with_csharp_node() {
+    let html = include_str!("../../../packaging/vox-memoria-central-windows/dashboard.html");
+    let golden = include_str!(
+        "../../../packaging/vox-memoria-central-windows/tests/dashboard-csp.golden.txt"
+    );
+    assert_eq!(vox_node::memoria::dashboard_csp(html), golden.trim());
 }
