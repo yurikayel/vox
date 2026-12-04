@@ -1,10 +1,22 @@
-# Changelog — Vox
+﻿# Changelog — Vox
 
 Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O projeto ainda não publica versões semânticas: cada entrada é identificada pela **linha do Service Worker** (`CACHE_NAME` em `client/sw.js`) e pelos PRs/commits. Números de testes e SHA da release atual: [docs/release-metadata.json](./docs/release-metadata.json).
 
 Como manter: todo PR com mudança visível acrescenta uma linha em **Não lançado**. Ao fazer merge em `main` com bump de SW, a seção *Não lançado* vira a nova entrada datada.
 
 ## [Não lançado]
+
+- Segurança (parcial, P0-7): nos relays de sinalização (Python, Rust e Deno), registrar um `peerId` que está vivo em outra conexão exige o `resumeToken` entregue ao dono (`peer_id_in_use` sem ele), e o `peer-joined` só repassa o endereço e a chave que o relay aceitou. O cliente guarda o token e o reenvia ao reconectar. Não fecha o P0-7: quem registrar o `peerId` livre antes do dono ainda o ocupa (ver THREAT-MODEL T35 e RFC 0003).
+- Correção (boot offline): `js/identity/dm-signer.js` e `js/dm-envelope-v2.js`, da DM v2 assinada, entram no precache (`SHELL_ASSETS`); sem eles o app não abria sem rede. Teste: `tests/precache-dm-v2.test.js`.
+
+- Segurança (painel do Vox Memoria, nós C# e Rust): o painel deixa de montar HTML com URL de imagem e datas do estado sem escape; imagens só `data:image` raster em base64 ou `https:`, e os links de túnel e convite só `https:`; os dois nós enviam `Content-Security-Policy` (script só pelo hash do bloco inline, conexões só ao próprio nó, `*.trycloudflare.com` e loopback; API com `default-src 'none'`). O nó C# deixa de servir uma cópia de `dashboard.html` da pasta de dados (usa só a que vem com o programa). Limite: um painel apontado para um nó `http://` fora de loopback, ou `https://` fora de `*.trycloudflare.com` e do próprio nó, fica bloqueado pela CSP. Testes: `tests/memoria-dashboard-xss.test.js` (inclui o golden compartilhado da CSP), `AdminGuardCheck.cs`, `memoria_integration.rs`.
+
+- Segurança (Vox Memoria, nós C# e Rust): pausar, retomar, checkpoint e os GET de logs, vaults e telemetria passam a exigir o token do nó (`X-Vox-Node-Token`, `X-Vox-Control-Token` ou `Authorization: Bearer`, comparação em tempo constante; 401 sem token, 403 com token errado nos dois nós); o CORS deixa de ser `*` e só ecoa origem permitida, com `Allow-Private-Network` só nesse caso; o Rust anuncia `X-Vox-Node-Token` no preflight e grava `control.token` com 0600 em Unix. O painel aberto sem o token mostra telemetria, vaults e logs vazios até o token ser informado (guardado só na sessão da aba). Testes: `tests/memoria-admin-guard.test.js`, `AdminGuardCheck.cs`, `memoria_integration.rs`.
+
+### Segurança: DM com remetente provado (envelope v2 assinado)
+- Antes, quem tivesse a chave de DM de alguém forjava mensagem, reação, recibo de leitura e aviso de contato em nome de um contato (o `from` não era provado). Agora todo envio é um envelope v2 assinado pela conta (mesma chave dos posts), com a assinatura e o remetente dentro do texto cifrado; o `from` só vale depois de verificar, e falha descarta sem gravar.
+- DMs v1 antigas continuam legíveis, marcadas "não verificada", sem efeito colateral, por 30 dias (`DM_V1_WINDOW_MS`) contados de `DM_V2_RELEASE_MS`, que o PR de corte do release atualiza (se o release atrasar sem isso, a janela encolhe). O v1 é guardado sob (remetente declarado, id) e não ocupa o id de uma v2. O relay passa a aceitar envelopes `v: 2` (implantar o relay antes do app). Um app antigo que receba um envelope v2 lança "Envelope DM inválido" e perde a mensagem. Envio por endereço de carteira falha em vez de sair sem prova.
+- Testes: `tests/dm-v2-assinada.test.js` (forja, troca de `to`/`id`/`ts`, replay, v1 sem efeito, ponta a ponta e guarda de classe).
 
 ## [2026-12-01] — SW `v7.176-boot-offline` (corte `develop → main`)
 

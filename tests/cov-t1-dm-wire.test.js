@@ -17,7 +17,9 @@ import * as natural from "../client/js/natural-mod.js";
 import { NATURAL_MOD_LAB_KEY } from "../client/js/app/natural-mod-flow.js";
 import { CASES_KEY } from "../client/js/app/natural-case-flow.js";
 import { RECEIVED_KEY } from "../client/js/app/aviso-roles-dm.js";
-import { applyBubbleReaction, ingestDecryptedEnvelope, dispatchSealedEnvelope, flushDmOutbox, startDmOutbox } from "../client/js/app/dm-wire.js";
+import { sealDm } from "../client/js/app/dm-seal.js";
+import { ingestVerified as ingestDecryptedEnvelope } from "./helpers/dm-auth.js";
+import { applyBubbleReaction, dispatchSealedEnvelope, flushDmOutbox, startDmOutbox } from "../client/js/app/dm-wire.js";
 
 let me = "";
 let myPub = null;
@@ -149,14 +151,14 @@ test("dm-wire — aviso de caso natural só entra com a flag de laboratório lig
 test("dm-wire — despacho cai na caixa de saída e, com a caixa cheia, a mais antiga é marcada como falha", async () => {
   const peer = nextPeer();
   installRelay(me, { failPush: true });
-  const oldest = await cryptoDm.seal(myPub, "a mais antiga", { from: me, to: peer });
+  const oldest = await sealDm(myPub, "a mais antiga", { from: me, to: peer });
   await cacheNode.saveDmMessage({ id: oldest.id, peerAddress: peer, from: me, to: peer, text: "a mais antiga", status: "pending-retry", ts: 1 });
   outbox.enqueueEnvelope(peer, oldest, { now: 1 });
   const fill = [];
   for (let i = 1; i < outbox.OUTBOX_MAX_ITEMS; i += 1) fill.push({ to: peer, envelope: { id: `fill_${i}`, ct: "x" }, queuedAt: 2 + i, relayAttempts: 1, nextRelayAt: 9e15 });
   const stored = JSON.parse(localStorage.getItem(outbox.OUTBOX_KEY));
   localStorage.setItem(outbox.OUTBOX_KEY, JSON.stringify([...stored, ...fill]));
-  const next = await cryptoDm.seal(myPub, "nova", { from: me, to: peer });
+  const next = await sealDm(myPub, "nova", { from: me, to: peer });
   assert.equal(await dispatchSealedEnvelope(peer, next), "pending-retry");
   await settle(80);
   assert.equal((await cacheNode.getDmMessages(peer)).find((m) => m.id === oldest.id).status, "failed");
@@ -165,7 +167,7 @@ test("dm-wire — despacho cai na caixa de saída e, com a caixa cheia, a mais a
 test("dm-wire — despacho com relay no ar entrega à caixa do destinatário", async () => {
   const peer = nextPeer();
   const relay = installRelay(me);
-  const env = await cryptoDm.seal(myPub, "ola", { from: me, to: peer });
+  const env = await sealDm(myPub, "ola", { from: me, to: peer });
   assert.equal(await dispatchSealedEnvelope(peer, env), "queued-relay");
   assert.deepEqual(relay.pushed.map((p) => p.to), [peer]);
 });

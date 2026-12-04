@@ -113,8 +113,8 @@ def _store_envelope_locked(to_address: str, envelope: dict, ttl_seconds: int) ->
         raise ValueError("Envelope inválido")
 
     msg_id = envelope.get("id") or f"dm_{int(time.time() * 1000)}"
-    if envelope.get("v") != 1 or not envelope.get("ephPub") or not envelope.get("ct"):
-        raise ValueError("Envelope deve conter formato v:1 com ephPub e ct")
+    if envelope.get("v") not in (1, 2) or not envelope.get("ephPub") or not envelope.get("ct"):
+        raise ValueError("Envelope deve conter formato v:1 ou v:2 com ephPub e ct")
 
     raw_bytes = json.dumps(envelope).encode("utf-8")
     if len(raw_bytes) > MAX_ENVELOPE_SIZE:

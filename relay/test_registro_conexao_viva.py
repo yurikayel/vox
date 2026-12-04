@@ -36,13 +36,19 @@ class TestRegistroConexaoViva(unittest.TestCase):
 
     def test_dono_que_registra_de_novo_continua_no_mapa(self):
         self.registry.register("intruso", Handler(), address="vx_a", dm_pub=PUB_ALHEIA)
-        self.registry.register("dono", Handler(), address="vx_a", dm_pub=PUB_DONO)
+        self.registry.register(
+            "dono", Handler(), address="vx_a", dm_pub=PUB_DONO,
+            resume_token=self.registry.token_for("dono"),
+        )
         entrada = self.mapa()["vx_a"]
         self.assertEqual(entrada["peerId"], "dono")
         self.assertEqual(entrada["dmPub"], PUB_DONO)
 
     def test_o_dono_se_registra_de_novo_com_chave_nova(self):
-        self.registry.register("dono", Handler(), address="vx_a", dm_pub=PUB_NOVA)
+        self.registry.register(
+            "dono", Handler(), address="vx_a", dm_pub=PUB_NOVA,
+            resume_token=self.registry.token_for("dono"),
+        )
         entrada = self.mapa()["vx_a"]
         self.assertEqual(entrada["peerId"], "dono")
         self.assertEqual(entrada["dmPub"], PUB_NOVA)

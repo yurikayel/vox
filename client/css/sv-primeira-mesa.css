@@ -14,6 +14,10 @@
 }
 
 .dungeon-first-table-step.is-done {
-  color: var(--sa-on-surface-variant);
   text-decoration: line-through;
+}
+
+.dungeon-first-table-step.is-done::before {
+  content: "¹3  ";
+  font-weight: 700;
 }
