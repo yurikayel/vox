@@ -282,6 +282,15 @@ function abortGesture(st, canvas, ev, opts) {
   if (st.pointers.size === 0) resetGestureState(st);
 }
 
+/** Zoom da câmera na roda do mouse (com Ctrl/Meta, ou sempre se `wheelZoomAlways`). */
+function zoomOnWheel(canvas, ev, opts) {
+  if (!ev.ctrlKey && !ev.metaKey && !opts.wheelZoomAlways) return;
+  ev.preventDefault?.();
+  const pt = pointerLocalPoint(canvas, ev);
+  const cam = opts.getCamera();
+  opts.onCameraChange?.(zoomCameraAt(cam, pt.sx, pt.sy, cam.zoom * ((Number(ev.deltaY) || 0) < 0 ? 1.12 : 0.89)));
+}
+
 /**
  * Conecta interações de mouse e toque (`PointerEvents` + `Ctrl+roda` para zoom) em um `<canvas>` 2D da mesa.
  * @param {HTMLCanvasElement|object} canvas Elemento `<canvas>`.
@@ -313,20 +322,8 @@ export function attachCanvasInput(canvas, opts) {
    * @returns {void}
    */
   const onUp = (ev) => finishGesture(st, canvas, ev, opts);
-  /**
-   * Aplica zoom da câmera na roda do mouse (com Ctrl/Meta, ou sempre se `wheelZoomAlways`).
-   *
-   * @param {WheelEvent} ev Evento `wheel`.
-   * @returns {void}
-   */
+  const onWheel = (ev) => zoomOnWheel(canvas, ev, opts);
   const onCancel = (ev) => abortGesture(st, canvas, ev, opts);
-  const onWheel = (ev) => {
-    if (!ev.ctrlKey && !ev.metaKey && !opts.wheelZoomAlways) return;
-    ev.preventDefault?.();
-    const pt = pointerLocalPoint(canvas, ev);
-    const cam = opts.getCamera();
-    opts.onCameraChange?.(zoomCameraAt(cam, pt.sx, pt.sy, cam.zoom * ((Number(ev.deltaY) || 0) < 0 ? 1.12 : 0.89)));
-  };
   const onDblClick = (ev) => toggleDoorOnDoubleClick(canvas, ev, opts);
   canvas.addEventListener("pointerdown", onDown);
   canvas.addEventListener("dblclick", onDblClick);

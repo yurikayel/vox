@@ -60,11 +60,10 @@ function indexOfActive(entries, activeId, fallback) {
   return idx >= 0 ? idx : fallback;
 }
 
-function applyInitiativeSetEntry(state, op) {
-  const init = createInitiativeState(state.initiative);
+function buildInitiativeEntry(state, op) {
   const raw = op.payload?.entry || {};
   const tok = raw.tokenId ? findTokenById(state, raw.tokenId) : null;
-  const entry = {
+  return {
     id: raw.id || (raw.tokenId ? `init-${raw.tokenId}` : `init-${op.opId}`),
     tokenId: String(raw.tokenId || ""),
     name: String(raw.name || tok?.name || "Combatente").trim().slice(0, 48),
@@ -72,6 +71,11 @@ function applyInitiativeSetEntry(state, op) {
     tieBreak: Number(raw.tieBreak) || 0,
     hidden: Boolean(raw.hidden || tok?.layer === "gm"),
   };
+}
+
+function applyInitiativeSetEntry(state, op) {
+  const init = createInitiativeState(state.initiative);
+  const entry = buildInitiativeEntry(state, op);
   const rest = init.entries.filter((e) => e.id !== entry.id && (!entry.tokenId || e.tokenId !== entry.tokenId));
   const activeOld = init.entries[init.turnIndex];
   const activeId = activeOld && !rest.some((e) => e.id === activeOld.id) ? entry.id : activeOld?.id;

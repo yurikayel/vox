@@ -179,21 +179,15 @@ export function drawTokenConditionBadges(ctx, token, bounds) {
  * @returns {Array<{ x: number, y: number, w: number, h: number }>} Retângulos disjuntos cobrindo a união.
  */
 export function unionRevealedRects(rects) {
-  const norm = [];
-  for (const r of rects || []) {
-    const x = Math.min(r?.x + r?.w, r?.x);
-    const y = Math.min(r?.y + r?.h, r?.y);
-    const w = Math.abs(r?.w);
-    const h = Math.abs(r?.h);
-    if ([x, y, w, h].every(Number.isFinite) && w > 0 && h > 0) norm.push({ x, y, w, h });
-  }
-  const xs = [...new Set(norm.flatMap((r) => [r.x, r.x + r.w]))].sort((a, b) => a - b);
-  const ys = [...new Set(norm.flatMap((r) => [r.y, r.y + r.h]))].sort((a, b) => a - b);
+  const norm = (rects || []).map(normalizeRect).filter(Boolean);
+  const xs = sortedUnique(norm.flatMap((r) => [r.x, r.x + r.w]));
+  const ys = sortedUnique(norm.flatMap((r) => [r.y, r.y + r.h]));
   const out = [];
   for (let j = 0; j < ys.length - 1; j += 1) {
+    const covers = (i) => norm.some((r) => r.x <= xs[i] && r.x + r.w >= xs[i + 1] && r.y <= ys[j] && r.y + r.h >= ys[j + 1]);
     let runStart = null;
     for (let i = 0; i < xs.length; i += 1) {
-      const covered = i < xs.length - 1 && norm.some((r) => r.x <= xs[i] && r.x + r.w >= xs[i + 1] && r.y <= ys[j] && r.y + r.h >= ys[j + 1]);
+      const covered = i < xs.length - 1 && covers(i);
       if (covered && runStart === null) runStart = xs[i];
       if (!covered && runStart !== null) {
         out.push({ x: runStart, y: ys[j], w: xs[i] - runStart, h: ys[j + 1] - ys[j] });
@@ -202,6 +196,19 @@ export function unionRevealedRects(rects) {
     }
   }
   return out;
+}
+
+/** Retângulo com `w`/`h` positivos, ou `null` quando inválido ou vazio. */
+function normalizeRect(r) {
+  const x = Math.min(r?.x + r?.w, r?.x);
+  const y = Math.min(r?.y + r?.h, r?.y);
+  const w = Math.abs(r?.w);
+  const h = Math.abs(r?.h);
+  return [x, y, w, h].every(Number.isFinite) && w > 0 && h > 0 ? { x, y, w, h } : null;
+}
+
+function sortedUnique(values) {
+  return [...new Set(values)].sort((a, b) => a - b);
 }
 
 /**
