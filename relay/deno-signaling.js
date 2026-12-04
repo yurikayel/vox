@@ -10,6 +10,7 @@ const channel = new BroadcastChannel("vox-mesh-signaling");
 const peers = new Map(); // peerId -> WebSocket
 const addresses = new Map(); // peerId -> Arweave address
 const dmPubs = new Map(); // peerId -> public JWK
+const resumeTokens = new Map(); // peerId -> token de retomada, entregue só ao dono da conexão
 
 Deno.serve((req) => {
   const url = new URL(req.url);
@@ -52,8 +53,16 @@ Deno.serve((req) => {
       const mtype = msg.type;
 
       if (mtype === "register" && msg.peerId) {
-        currentPeerId = msg.peerId;
+        const claimed = String(msg.peerId);
+        const holder = peers.get(claimed);
+        if (holder && holder !== socket && !tokenMatches(claimed, msg.resumeToken)) {
+          // peerId ativo em outra conexão e sem prova de posse: o dono segue intocado.
+          socket.send(JSON.stringify({ type: "error", error: "peer_id_in_use", peerId: claimed }));
+          return;
+        }
+        currentPeerId = claimed;
         peers.set(currentPeerId, socket);
+        resumeTokens.set(currentPeerId, newResumeToken());
         recordIdentity(currentPeerId, msg);
 
         const otherPeers = Array.from(peers.keys()).filter((id) => id !== currentPeerId);
@@ -70,14 +79,16 @@ Deno.serve((req) => {
             peerId: currentPeerId,
             peers: otherPeers,
             addressMap,
+            resumeToken: resumeTokens.get(currentPeerId),
           })
         );
 
         const joinMsg = {
           type: "peer-joined",
           peerId: currentPeerId,
-          address: msg.address || "",
-          dmPub: msg.dmPub,
+          // Só o que o relay aceitou: o que outro dono vivo já segura não é repassado.
+          address: addresses.get(currentPeerId) || "",
+          dmPub: dmPubs.get(currentPeerId) ?? null,
         };
         broadcastLocal(currentPeerId, joinMsg);
         channel.postMessage({ kind: "broadcast", from: currentPeerId, data: joinMsg });
@@ -97,14 +108,14 @@ Deno.serve((req) => {
 
   socket.onclose = () => {
     if (currentPeerId) {
-      cleanupPeer(currentPeerId);
+      cleanupPeer(currentPeerId, socket);
       currentPeerId = null;
     }
   };
 
   socket.onerror = () => {
     if (currentPeerId) {
-      cleanupPeer(currentPeerId);
+      cleanupPeer(currentPeerId, socket);
       currentPeerId = null;
     }
   };
@@ -124,6 +135,21 @@ channel.onmessage = (event) => {
   }
 };
 
+/** Token aleatório de 128 bits em hexadecimal. */
+function newResumeToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Diz se `token` é o de retomada vigente do par (comparação sem parar no primeiro byte diferente). */
+function tokenMatches(peerId, token) {
+  const expected = resumeTokens.get(peerId);
+  if (typeof token !== "string" || !expected || token.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i += 1) diff |= token.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
+
 /** Diz se outro par conectado já responde por `address`. */
 function addressHeldByOther(address, peerId) {
   for (const [id, held] of addresses.entries()) {
@@ -140,12 +166,14 @@ function recordIdentity(peerId, msg) {
   if (msg.dmPub) dmPubs.set(peerId, msg.dmPub);
 }
 
-function cleanupPeer(peerId) {
+function cleanupPeer(peerId, socket) {
   if (!peerId) return;
+  if (socket && peers.get(peerId) !== socket) return; // conexão já substituída pelo dono: não derruba a nova
   const ws = peers.get(peerId);
   peers.delete(peerId);
   addresses.delete(peerId);
   dmPubs.delete(peerId);
+  resumeTokens.delete(peerId);
   if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
     try { ws.close(); } catch {}
   }
