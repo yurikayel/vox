@@ -72,3 +72,35 @@
   color: var(--sa-error);
   border-color: var(--sa-error);
 }
+
+/* Na Mesa o cabeçalho é mais alto que a barra do topo: o aviso sobe do canto inferior, acima da faixa de backup, e não cobre as abas. */
+body:has(.dungeon-sanctum) .vox-toast {
+  top: auto;
+  bottom: calc(var(--exit-banner-h, 0px) + 1rem);
+  transform: translateY(20px);
+}
+
+body:has(.dungeon-sanctum) .vox-toast.visible {
+  transform: translateY(0);
+}
+
+/* Barras de ferramentas do mapa: cada grupo vira um painel com rótulo, em vez de botões soltos. */
+.dungeon-toolbar-title {
+  color: var(--sa-on-surface-variant);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* "Nova ficha" e "Excluir" não competem com a ação principal da tela. */
+[data-dungeon="wizard-open"] {
+  border-color: var(--sa-outline-variant);
+  color: var(--sa-on-surface-variant);
+}
+
+
+/* Combatente oculto (só o Mestre vê a linha): esmaecido, como quem não está à vista dos jogadores. */
+[aria-label="Rastreador de Iniciativa"] li.is-hidden {
+  color: var(--sa-on-surface-variant);
+  font-style: italic;
+}
