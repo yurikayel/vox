@@ -31,7 +31,7 @@ export class KeystoreUnavailableError extends Error {
    * Erro de chaves guardadas indisponíveis (IndexedDB não abriu).
    */
   constructor() {
-    super("Não foi possível abrir as chaves guardadas neste aparelho. Recarregue a página e tente de novo.");
+    super("Não foi possível abrir as chaves guardadas neste aparelho. Se estiver em aba privada, use uma aba normal; senão, recarregue a página e tente de novo.");
     this.name = "KeystoreUnavailableError";
   }
 }
@@ -280,7 +280,7 @@ export async function sealJsonStrict(value) {
  * @returns {Promise<unknown>} envelope `{ sealed, iv, ct }`, ou o envelope cifrado/travado recebido
  * @throws {KeystoreUnavailableError} sem chave do aparelho
  */
-export async function sealSecret(value) {
+export async function sealAtRest(value) {
   if (value == null || isSealed(value) || isLocked(value)) return value;
   return sealJsonStrict(value);
 }

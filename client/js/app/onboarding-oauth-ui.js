@@ -27,7 +27,7 @@ export const ACCOUNT_NOT_PERSISTED_WARN =
 
 /** Aviso quando o aparelho não guarda a chave: nada de segredo é gravado, então a conta some ao fechar o app. */
 export const ACCOUNT_KEYSTORE_WARN =
-  "Este navegador não guarda as chaves com segurança (armazenamento bloqueado ou modo privado). Por isso não gravamos a conta: ela some se você fechar o app. Saia do modo privado ou salve o arquivo de acesso antes de sair.";
+  "Este navegador não guarda as chaves com segurança (armazenamento bloqueado ou aba privada). Por isso não gravamos a conta: ela some se você fechar o app. Use uma aba normal do navegador e recarregue antes de continuar.";
 
 /**
  * Mostra em `#oauth-enrich-error` se a conta ativa não foi gravada no aparelho; não bloqueia o fluxo.

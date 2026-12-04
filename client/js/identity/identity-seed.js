@@ -1,14 +1,14 @@
 /**
  * @file ADR-032 §3.3 — a semente de onde nascem as chaves das contas novas, guardada por `routeId`.
  *
- * - **Conta destravada:** a semente fica cifrada pela chave do aparelho (`keystore.sealSecret`, que nunca grava em claro), como a chave privada.
+ * - **Conta destravada:** a semente fica cifrada pela chave do aparelho (`keystore.sealAtRest`, que nunca grava em claro), como a chave privada.
  * - **Conta travada (ADR-026):** a semente entra na cópia cifrada pela Senha Soberana (`key-lock.js`) e aqui fica só
  *   a marca `{ locked }`. Assim continua valendo que a única cópia exportável é a da senha.
  * - **Sem semente** (conta de antes do ADR-032, ou restaurada por cofre ou `.voxid`): a frase é a de 24 palavras,
  *   tirada da própria chave de assinatura.
  */
 
-import { KeystoreUnavailableError, LOCKED_TAG, isLocked, openSealed, readStoredRecord, sealSecret } from "./keystore.js";
+import { KeystoreUnavailableError, LOCKED_TAG, isLocked, openSealed, readStoredRecord, sealAtRest } from "./keystore.js";
 import * as keyLock from "./key-lock.js";
 import { identityFromSeed, newSeed } from "./recovery-phrase.js";
 import { bytesToB64Url, computeRouteId } from "../signed-verify.js";
@@ -48,7 +48,7 @@ function writeSeed(routeId, value) {
  * @param {Uint8Array} seed
  */
 export async function storeSeed(routeId, seed) {
-  writeSeed(routeId, await sealSecret({ seed: bytesToB64Url(seed) }));
+  writeSeed(routeId, await sealAtRest({ seed: bytesToB64Url(seed) }));
 }
 
 /**

@@ -25,15 +25,15 @@ const reset = () => { localStorage.clear(); localAccount.wipeLocalAccount(); };
 const unavailable = keystore.KeystoreUnavailableError;
 const JWK = { kty: "EC", crv: "P-256", x: "x", y: "y", d: "SEGREDO" };
 
-test("sealSecret: sem chave lança; nulo, cifrado e travado passam", async () => {
-  const sealed = await keystore.sealSecret(JWK);
+test("sealAtRest: sem chave lança; nulo, cifrado e travado passam", async () => {
+  const sealed = await keystore.sealAtRest(JWK);
   assert.equal(keystore.isSealed(sealed), true);
   await withoutKeystore(async () => {
-    await assert.rejects(() => keystore.sealSecret(JWK), unavailable);
-    assert.equal(await keystore.sealSecret(null), null);
-    assert.equal(await keystore.sealSecret(sealed), sealed);
+    await assert.rejects(() => keystore.sealAtRest(JWK), unavailable);
+    assert.equal(await keystore.sealAtRest(null), null);
+    assert.equal(await keystore.sealAtRest(sealed), sealed);
     const locked = { locked: keystore.LOCKED_TAG, kid: "k" };
-    assert.equal(await keystore.sealSecret(locked), locked);
+    assert.equal(await keystore.sealAtRest(locked), locked);
   });
 });
 
@@ -67,7 +67,46 @@ test("conta nova sem chave: nada em claro no armazenamento e aviso de não persi
   assert.equal(localStorage.getItem("vox-local-account-v1"), null);
   assert.equal(localStorage.getItem("vox-dm-keypair"), null);
   assert.equal(localStorage.getItem(identitySeed.SEED_STORAGE), null);
-  assert.equal(JSON.stringify(Object.entries(localStorage)).includes("\"d\":"), false);
+  assert.equal(localStorage.getItem("vox-accounts-vault-v1"), null, "conta em memória não entra no cofre");
+  assert.equal(localStorage.store.size, 0, "nada foi gravado");
+});
+
+test("sem chave: várias chamadas de ensureLocalAccount devolvem a mesma conta e o cofre segue vazio", async () => {
+  reset();
+  await withoutKeystore(async () => {
+    const a = await localAccount.ensureLocalAccount();
+    const b = await localAccount.ensureLocalAccount();
+    const c = await localAccount.getRouteId();
+    assert.equal(b.routeId, a.routeId);
+    assert.equal(c, a.routeId);
+    assert.equal(localAccount.getCachedRouteIdSync(), a.routeId);
+    assert.equal(await localAccount.syncActiveAccountToVault(), null);
+    localAccount.setDisplayName("Ana");
+    assert.deepEqual([...localStorage.store.keys()].filter((k) => k.includes("vault")), []);
+  });
+  assert.equal(JSON.stringify([...localStorage.store.values()]).includes("\"d\""), false);
+});
+
+test("conta antiga em claro, sem par de DM e sem chave do aparelho, ainda carrega", async () => {
+  reset();
+  const legacy = { routeId: "vx_antiga", publicJwk: JWK, privateJwk: JWK, createdAt: 1 };
+  localStorage.setItem("vox-local-account-v1", JSON.stringify(legacy));
+  await withoutKeystore(async () => {
+    const acc = await localAccount.ensureLocalAccount();
+    assert.equal(acc.routeId, "vx_antiga");
+  });
+});
+
+test("troca de conta sem chave não deixa a troca pela metade", async () => {
+  reset();
+  const first = await localAccount.ensureLocalAccount();
+  const vault = { vx_alvo: { routeId: "vx_alvo", publicJwk: JWK, privateJwk: JWK, createdAt: 2 } };
+  const mid = JSON.parse(localStorage.getItem("vox-accounts-vault-v1") || "{}");
+  localStorage.setItem("vox-accounts-vault-v1", JSON.stringify({ ...mid, ...vault }));
+  await withoutKeystore(async () => {
+    await assert.rejects(() => localAccount.switchActiveAccount("vx_alvo"), unavailable);
+  });
+  assert.equal(JSON.parse(localStorage.getItem("vox-local-account-v1")).routeId, first.routeId);
 });
 
 test("conta adicional, import e troca sem chave lançam e não gravam em claro", async () => {
@@ -76,7 +115,7 @@ test("conta adicional, import e troca sem chave lançam e não gravam em claro",
   const before = localStorage.getItem("vox-local-account-v1");
   await withoutKeystore(async () => {
     await assert.rejects(() => localAccount.createAdditionalAccount({ displayName: "x" }), unavailable);
-    await assert.rejects(() => localAccount.importLocalAccountBundle({ routeId: "vx_zz", publicJwk: JWK, privateJwk: JWK }), (e) => e instanceof unavailable || e instanceof Error);
+    await assert.rejects(() => localAccount.importLocalAccountBundle({ routeId: "vx_zz", publicJwk: JWK, privateJwk: JWK }), unavailable);
   });
   assert.equal(localStorage.getItem("vox-local-account-v1"), before);
   assert.equal(JSON.parse(before).routeId, first.routeId);
