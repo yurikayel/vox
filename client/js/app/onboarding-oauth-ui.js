@@ -25,12 +25,17 @@ export function setOAuthEnrichError(message, focusId) {
 export const ACCOUNT_NOT_PERSISTED_WARN =
   "Não deu para salvar a conta neste aparelho (armazenamento cheio ou bloqueado). Ela some se você fechar o app: libere espaço ou salve o arquivo de acesso antes de sair.";
 
+/** Aviso quando o aparelho não guarda a chave: nada de segredo é gravado, então a conta some ao fechar o app. */
+export const ACCOUNT_KEYSTORE_WARN =
+  "Este navegador não guarda as chaves com segurança (armazenamento bloqueado ou modo privado). Por isso não gravamos a conta: ela some se você fechar o app. Saia do modo privado ou salve o arquivo de acesso antes de sair.";
+
 /**
  * Mostra em `#oauth-enrich-error` se a conta ativa não foi gravada no aparelho; não bloqueia o fluxo.
  * @returns {void}
  */
 export function warnIfAccountNotPersisted() {
-  if (localAccount.getAccountStorageIssue()) setOAuthEnrichError(ACCOUNT_NOT_PERSISTED_WARN);
+  const issue = localAccount.getAccountStorageIssue();
+  if (issue) setOAuthEnrichError(issue.reason === "KeystoreUnavailableError" ? ACCOUNT_KEYSTORE_WARN : ACCOUNT_NOT_PERSISTED_WARN);
 }
 
 /**

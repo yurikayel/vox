@@ -274,6 +274,18 @@ export async function sealJsonStrict(value) {
 }
 
 /**
+ * Cifra um segredo para gravar: já cifrado ou travado passa como está; em claro exige a chave do aparelho.
+ * Nunca devolve segredo em claro: sem a chave, lança `KeystoreUnavailableError` e quem chama não grava nada.
+ * @param {unknown} value segredo serializável em JSON (ou envelope já cifrado/travado)
+ * @returns {Promise<unknown>} envelope `{ sealed, iv, ct }`, ou o envelope cifrado/travado recebido
+ * @throws {KeystoreUnavailableError} sem chave do aparelho
+ */
+export async function sealSecret(value) {
+  if (value == null || isSealed(value) || isLocked(value)) return value;
+  return sealJsonStrict(value);
+}
+
+/**
  * Abre um valor cifrado pelo aparelho; valor em claro passa direto; chave travada não abre aqui.
  * @param {unknown} value valor guardado (envelope ou em claro)
  * @returns {Promise<unknown>} valor aberto

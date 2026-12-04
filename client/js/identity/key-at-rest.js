@@ -5,7 +5,7 @@
  * nesse meio-tempo; se mudou, fica para a próxima abertura. Nada é apagado.
  */
 
-import { getDeviceKey, isLocked, isSealed, requestPersistentStorage, sealJson } from "./keystore.js";
+import { getDeviceKey, isLocked, isSealed, requestPersistentStorage, sealSecret } from "./keystore.js";
 
 /** Onde há chave privada e como achá-la dentro do JSON guardado. */
 const TARGETS = [
@@ -24,7 +24,7 @@ const TARGETS = [
  */
 async function sealPrivateField(record) {
   if (!record?.privateJwk || isSealed(record.privateJwk) || isLocked(record.privateJwk)) return null;
-  return { ...record, privateJwk: await sealJson(record.privateJwk) };
+  return { ...record, privateJwk: await sealSecret(record.privateJwk) };
 }
 
 /**
@@ -61,7 +61,7 @@ async function sealVaultMap(map) {
 /** Carteira em claro é o próprio JWK RSA; a cifrada por senha (`kind`) fica como está. */
 async function sealWalletJwk(jwk) {
   if (!jwk?.kty || jwk.kind || isSealed(jwk)) return null;
-  return sealJson(jwk);
+  return sealSecret(jwk);
 }
 
 /**
@@ -80,7 +80,7 @@ async function sealBskySession(record) {
     accessToken: record.accessToken || "",
     refreshToken: record.refreshToken || "",
   };
-  const sealed = await sealJson(secrets);
+  const sealed = await sealSecret(secrets);
   if (!isSealed(sealed)) return null;
   const { keys: _k, nonce: _n, accessToken: _a, refreshToken: _r, ...rest } = record;
   return { ...rest, sealed };
