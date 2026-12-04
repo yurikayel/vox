@@ -16,3 +16,4 @@ Não bloqueia entregas P0–P2 de incubação.
 |---|---|---|
 | [0001](./0001-posse-export.md) | Exportação POSSE | ver o próprio arquivo |
 | [0002](./0002-snapshot-autenticado-do-relay-cego.md) | Snapshot autenticado no relay cego | **accepted** (opção A, `compat`); relay implementado, cliente pendente |
+| [0003](./0003-posse-do-peer-id-na-sinalizacao.md) | Posse do `peerId` na sinalização | **proposed** (parcial implementada; desafio assinado pendente) |

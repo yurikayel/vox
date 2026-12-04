@@ -49,6 +49,25 @@ import {
   handleIncomingIce,
 } from "./webrtc-connection.js";
 
+/** Token de retomada que o relay entregou a este par; prova a posse do `peerId` ao reconectar. */
+let resumeToken = "";
+
+/**
+ * Guarda o token de retomada do `registered` e, se o relay recusar o `peerId` por já estar em uso, fecha o socket
+ * para que a reconexão com espera tente de novo (o relay solta o `peerId` quando a conexão antiga cai).
+ * @param {string} raw Texto recebido
+ * @param {WebSocket} ws Socket de origem
+ */
+function noteRegisterReply(raw, ws) {
+  try {
+    const msg = JSON.parse(raw);
+    if (msg.type === "registered" && typeof msg.resumeToken === "string" && msg.peerId === getCurrentPeerId()) {
+      resumeToken = msg.resumeToken;
+    }
+    else if (msg.type === "error" && msg.error === "peer_id_in_use") ws.close();
+  } catch {}
+}
+
 /**
  * Liga o WebRTC: conecta à sinalização WebSocket e à Nostr em paralelo.
  * @param {string} peerId
@@ -56,6 +75,7 @@ import {
  * @returns {Promise<boolean>}
  */
 export async function initWebRtc(peerId, customUrl = null) {
+  if (peerId !== getCurrentPeerId()) resumeToken = "";
   setCurrentPeerId(peerId);
   setCustomSignalingUrl(customUrl);
   setIsWebRtcEnabled(true);
@@ -235,9 +255,13 @@ function bindSignalingSocket(ws, config, startedAt = Date.now()) {
       peerId: getCurrentPeerId(),
       address: getCurrentAddress(),
       dmPub: getCurrentDmPub(),
+      ...(resumeToken ? { resumeToken } : {}),
     }));
   };
-  ws.onmessage = (event) => handleWsSignalingPayload(event.data);
+  ws.onmessage = (event) => {
+    noteRegisterReply(event.data, ws);
+    handleWsSignalingPayload(event.data);
+  };
   ws.onerror = () => {
     try {
       ws.close();

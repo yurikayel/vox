@@ -124,6 +124,12 @@ A meta e a forma de medir estão no [brainstorm §1](./brainstorms/brainstorm-ro
 - nenhum byte novo em `SHELL_ASSETS`;
 - nenhuma dependência nova (`LAN-20`).
 
+**Decisões do mantenedor (03/12/2026):**
+- **Coluna do piloto:** a mesa de RPG presencial é a coluna do piloto (`V-P09`); o núcleo P2P segue genérico por baixo. O piloto principal continua dependendo do OK de abertura do mantenedor.
+- **Formato único de assinatura:** o `F-01` (bytes assinados das operações da mesa) e a DM v2 ([#910](https://github.com/yurikayel/vox/pull/910)) usam um só formato de assinatura, decidido uma vez e antes de qualquer revisão externa de cripto (`LAN-18`).
+- **Janela das DMs v1:** 30 dias, em constante configurável; a v1 segue lida como "não verificada" e sem efeitos colaterais.
+- **Pré-piloto fechado de UX:** 1 ou 2 mesas com voluntários, logo depois de [#915](https://github.com/yurikayel/vox/pull/915), do lote visual 2 e da "primeira mesa em 10 minutos", avisando que o formato do protocolo ainda vai migrar. O piloto principal vem depois do formato único.
+
 Arquitetura e critérios: [subversus-vtt-v0.md](./specs/subversus-vtt-v0.md) (trilhas A, B1, B2 e C) e [ficha-personagem-brainstorm-v0.md](./specs/ficha-personagem-brainstorm-v0.md). A ordem abaixo é a de menor risco. O que já está em `main` fica em [Concluído](#concluído) (`SUB-A`, `SUB-B1` e `SUB-F1`).
 
 ### Código (feito por máquina)
@@ -325,6 +331,18 @@ Achados de código sem caixa (29 e 30/11), à espera de DoD e responsável:
 - **F91, testes do Tier A pelas lacunas reais:** testes de guarda escritos a partir dos mutantes que sobrevivem na rodada de mutação do `PM-112`, não por meta de cobertura.
 - **Resolvedor de testes do `mutate-tier-a`:** a escolha de quais testes rodam contra cada arquivo do Tier A, a acertar depois do [#845](https://github.com/yurikayel/vox/pull/845) (já em `develop`), para nenhum arquivo do Tier A ficar sem teste medido.
 - **Checagem automática de acessibilidade no CI (`LAN-22`):** rodar no CI, como checagem, a auditoria automatizada das rotas que hoje roda à mão (`e2e/auditoria_a11y_rotas.py`, do [#837](https://github.com/yurikayel/vox/pull/837)).
+- **Desafio assinado para o `peerId` da sinalização:** o [#915](https://github.com/yurikayel/vox/pull/915) exige prova de posse por token, mas deixa em aberto a ocupação do `peerId` de quem caiu (o relay não checa que o endereço corresponde à chave). O desafio assinado com a chave de identidade fecha isso, é mudança de protocolo e será decidido junto com o formato único de assinatura (`F-01` + DM v2), para não migrar o protocolo duas vezes.
+
+Ideias de produto e de engenharia da leitura de uma referência pública de VTT local-first (03/12/2026), à espera de DoD e responsável. A leitura foi parcial e não foi conferida no código do Vox; vale só estudo de fluxos, sem copiar código nem assets (a licença da referência é copyleft forte). Ordem sugerida, sem caixa: fila P0 → lote visual 2 do Subversus → condições e pinos → pesquisa de segunda tela e mixer.
+
+- **Condições com contador no token (Subversus):** valor numérico por condição (ex.: "Amedrontado 2") preso ao token e à linha da iniciativa, com limite de selos no cartão. Primeiro conferir o que o canvas tático já faz.
+- **Pinos de sala com cartão flutuante no mapa:** ao tocar no pino, o Mestre vê o texto para ler em voz alta, as notas e as criaturas da sala sem sair do mapa. Parte de `screen-notes.js` e do esquema de pinos já existente.
+- **Visão por polígonos de visibilidade, com paredes, portas (porta secreta nunca aparece) e cache por token:** comparar com a névoa atual; encaixa na faixa de fairplay e no que o jogador recebe.
+- **Mixer de ambiência:** uma música e até N camadas com nível e troca suave, por Web Audio, tocando no aparelho do Mestre; a malha leva só o gatilho, não o áudio. Depende de decidir a origem dos arquivos de áudio e de não pôr byte novo em `SHELL_ASSETS` fora do corte.
+- **Segunda tela do Mestre no celular, como par autenticado do mesmo Mestre na malha, pareado por QR:** só pesquisa e ADR; mexe em identidade e transporte (Tier A) e espera a revisão externa de cripto (`LAN-18`).
+- **Importação de mapa em formato aberto com paredes e luzes:** confirmar o formato antes de qualquer tarefa.
+- **Guarda anti-afrouxamento nos PRs:** falhar quando sobem supressões de lint, tetos de tamanho, orçamento de bundle ou os arquivos de checagem, sem justificativa. Complementa as catracas e o "Vermelho na base"; o desenho não deve rodar código do PR com permissões de escrita.
+- **Teste contra saída gravada em módulos puros:** visão do mapa e política de fairplay; a mutação (`PM-112`) segue como a prova.
 
 ## Concluído
 
