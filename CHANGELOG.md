@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Interface geral (1º lote): escala de espaçamento, texto, elevação e movimento compartilhada (`--ui-*`, em `style.css`; sem mudança visual por si só); a faixa "Esta conta só existe neste navegador" ganha botões de 44 px, ações lado a lado e menos altura no celular. Capturas do README (início, mensagens, rede e backup) refeitas no tema escuro.
 - Corrigido: o valor de um Pix com milhar em pt-BR ("1.000", "1.000.000") deixa de virar R$ 1,00; "1.000,50" e "10,5" seguem corretos e texto com lixo é recusado. Testes: `tests/brcode.test.js`.
 
 - Corrigido: um endereço com percent-encoding malformado (`#/c/%E0%A4%A`) deixa de quebrar a leitura da rota e vira "página não encontrada". Testes: `tests/route-parse.test.js`.
