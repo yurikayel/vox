@@ -3,6 +3,7 @@
  * com backend em memória injetável para testes unitários sem dependências extras.
  * @module dungeon/vtt-store
  */
+import { getCachedRouteIdSync } from "../identity/local-account.js";
 import { sha256Hex } from "../rpg-crypto-table.js";
 import { checkPersistence, estimateStorage, requestPersistence } from "../storage-persistence.js";
 import { reduceCampaign, replayCampaignOps } from "./vtt-reducer.js";
@@ -137,9 +138,10 @@ export function createIdbVttBackend(idb = globalThis.indexedDB) {
   };
 }
 
-function toCampaignMeta(doc) {
+function toCampaignMeta(doc, holderRouteId = "") {
   return {
     id: doc.id,
+    holderRouteId,
     name: doc.name,
     system: doc.system,
     activeSheetId: doc.activeSheetId,
@@ -151,9 +153,23 @@ function toCampaignMeta(doc) {
   };
 }
 
-async function listCampaignsWithBackend(backend) {
+/**
+ * Campanhas da conta ativa. O banco é do aparelho, mas cada campanha pertence à conta que a guardou (`holderRouteId`):
+ * outra conta do mesmo aparelho não a lista. Campanha sem dono (gravada antes deste campo) é da primeira conta que lista,
+ * que a reivindica sem perder nada. Sem conta ativa (`""`), lista tudo e não reivindica.
+ */
+async function listCampaignsWithBackend(backend, accountRouteId) {
   const rows = await backend.getAll(STORES.campaigns);
-  return rows.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  const mine = [];
+  for (const row of rows) {
+    if (!accountRouteId || row.holderRouteId === accountRouteId) mine.push(row);
+    else if (!row.holderRouteId) {
+      const claimed = { ...row, holderRouteId: accountRouteId };
+      await backend.put(STORES.campaigns, claimed);
+      mine.push(claimed);
+    }
+  }
+  return mine.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 }
 
 async function saveCampaignWithBackend(backend, cfg, rawDoc) {
@@ -162,8 +178,10 @@ async function saveCampaignWithBackend(backend, cfg, rawDoc) {
   const existing = await backend.getAll(STORES.campaigns);
   if (existing.length === 0) await cfg.requestPersistenceFn().catch(() => null);
   const doc = createCampaign(rawDoc);
+  const prior = await backend.get(STORES.campaigns, doc.id);
+  const holder = prior?.holderRouteId || cfg.accountRouteIdFn();
   await backend.put(STORES.snapshots, { campaignId: doc.id, doc, lamport: doc.lamport, updatedAt: doc.updatedAt });
-  await backend.put(STORES.campaigns, toCampaignMeta(doc));
+  await backend.put(STORES.campaigns, toCampaignMeta(doc, holder));
   await backend.deleteOpsByCampaign(doc.id);
   return doc;
 }
@@ -253,7 +271,7 @@ function createCampaignQueue() {
 /**
  * Instancia o repositório local-first da Mesa Soberana sobre um backend (IndexedDB ou memória).
  * @param {object} [backend] Backend de persistência; usa IndexedDB quando disponível, ou memória em fallback.
- * @param {object} [opts={}] Opções (`snapshotInterval`, `requestPersistenceFn`, `estimateStorageFn`, `checkPersistenceFn`).
+ * @param {object} [opts={}] Opções (`snapshotInterval`, `requestPersistenceFn`, `estimateStorageFn`, `checkPersistenceFn`, `accountRouteIdFn`: conta ativa, que passa a ser a dona das campanhas novas).
  * @returns {object} API completa do `VttStore`.
  */
 export function createVttStore(backend, opts = {}) {
@@ -264,9 +282,10 @@ export function createVttStore(backend, opts = {}) {
     requestPersistenceFn: opts.requestPersistenceFn || requestPersistence,
     estimateStorageFn: opts.estimateStorageFn || estimateStorage,
     checkPersistenceFn: opts.checkPersistenceFn || checkPersistence,
+    accountRouteIdFn: opts.accountRouteIdFn || (() => ""),
   };
   return {
-    listCampaigns: () => listCampaignsWithBackend(b),
+    listCampaigns: () => listCampaignsWithBackend(b, cfg.accountRouteIdFn()),
     saveCampaign: (doc) => enqueue(doc?.id || "__new__", () => saveCampaignWithBackend(b, cfg, doc)),
     loadCampaign: (id) => loadCampaignWithBackend(b, id),
     countPendingOps: async (id) => (await b.getOpsByCampaign(id)).length,
@@ -288,6 +307,6 @@ let defaultStore = null;
  * @returns {object} Instância padrão do `VttStore`.
  */
 export function getDefaultVttStore(reset = false) {
-  if (!defaultStore || reset) defaultStore = createVttStore();
+  if (!defaultStore || reset) defaultStore = createVttStore(undefined, { accountRouteIdFn: getCachedRouteIdSync });
   return defaultStore;
 }
