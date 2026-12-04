@@ -1,0 +1,115 @@
+/* @file Mesa, lote 5: bandeja de dados compacta (dado e resultado lado a lado, modo de rolagem segmentado) e crônica
+ * em lista com rolagem própria, avatar no autor e compositor em faixa. Só tokens do tema, sem prioridade forçada;
+ * alvos >= 44 px em toque; movimento só sem `prefers-reduced-motion`.
+ */
+
+/* Bandeja: cabeçalho em linha, alinhado à esquerda (antes tudo centralizado em coluna alta). */
+.sv-dice {
+  text-align: left;
+}
+
+.sv-dice-head {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.sv-dice .dungeon-d20-stage {
+  flex: none;
+  width: 4.5rem;
+  margin: 0;
+}
+
+.sv-dice .dungeon-d20-stage svg {
+  width: 100%;
+  height: auto;
+}
+
+.sv-dice-result h2 {
+  margin: 0.1rem 0 0.25rem;
+  font-size: 1.05rem;
+}
+
+.sv-dice-result p {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+/* Modo de rolagem: controle segmentado, um só bloco em vez de três chips soltos. */
+.sv-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--sa-outline-variant);
+  border-radius: var(--sv-radius);
+  background: var(--sa-surface-container);
+}
+
+.sv-seg .dungeon-chip-btn {
+  border-color: transparent;
+  background: transparent;
+}
+
+.sv-seg .dungeon-chip-btn.is-selected {
+  border-color: var(--sa-primary);
+  background: var(--sa-primary);
+  color: var(--sv-on-primary);
+}
+
+/* Crônica: a lista rola dentro do painel e o compositor fica sempre à vista. */
+.dungeon-chronicle-col .dungeon-chronicle-list {
+  max-height: clamp(260px, 42vh, 520px);
+  padding-right: 0.25rem;
+  overflow-y: auto;
+}
+
+.dungeon-chronicle-col .dungeon-turn-card {
+  padding: 0.7rem 0.9rem;
+}
+
+.dungeon-chronicle-col .dungeon-turn-prose {
+  margin: 0.35rem 0 0;
+  line-height: 1.55;
+}
+
+.sv-turn-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.dungeon-chronicle-col .sv-avatar {
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: 0.62rem;
+}
+
+/* Atalhos de ação: faixa que rola na horizontal, sem empilhar três botões altos. */
+.dungeon-chronicle-col [data-dungeon="action-form"] > .dungeon-chips-row {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+}
+
+.dungeon-chronicle-col [data-dungeon="action-form"] > .dungeon-chips-row .dungeon-chip-btn {
+  flex: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sv-seg .dungeon-chip-btn {
+    transition: background-color 120ms ease, border-color 120ms ease;
+  }
+}
+
+/* Modo de rolagem e interruptor de dados 3D na mesma linha. */
+.sv-dice-modes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.sv-dice-modes .sv-seg {
+  margin-top: 0;
+}
