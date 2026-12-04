@@ -239,7 +239,10 @@ class TestSignalingPeerRegistryHardening(unittest.TestCase):
     def test_cleanup_de_conexao_antiga_nao_remove_nova_conexao_mesmo_peer_id(self):
         old_handler, new_handler = _DummyWsHandler(), _DummyWsHandler()
         old_handler.on_register("peer_dup", address="vx_old")
-        new_handler.on_register("peer_dup", address="vx_new")
+        recusado = _DummyWsHandler()
+        recusado.on_register("peer_dup", address="vx_new")  # sem token: não toma o par ativo
+        self.assertIs(self.reg.get("peer_dup"), old_handler)
+        new_handler.on_register("peer_dup", address="vx_new", resume_token=self.reg.token_for("peer_dup"))
         old_handler.cleanup()
         self.assertIs(self.reg.get("peer_dup"), new_handler)
 

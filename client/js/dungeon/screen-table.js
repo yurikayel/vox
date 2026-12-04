@@ -74,7 +74,7 @@ function renderTokenRosterRow(tok, isGm, selectedId) {
   const tokName = escapeHtml(tok.name);
   const layerLabel = tok.layer === "gm" ? "Revelar" : "Ocultar GM";
   const gmBtns = isGm
-    ? `<button type="button" class="dungeon-chip-btn" data-dungeon="toggle-token-layer" data-token-id="${escapeHtml(tok.tokenId)}" aria-label="${layerLabel} ${tokName}">${layerLabel}</button><button type="button" class="dungeon-chip-btn" data-dungeon="remove-token" data-token-id="${escapeHtml(tok.tokenId)}" aria-label="Remover ${tokName}">Remover</button>`
+    ? `<details class="sv-token-menu" data-dungeon-details="sv-token-menu-${escapeHtml(tok.tokenId)}"><summary class="dungeon-chip-btn" aria-label="Ações de ${tokName}">Ações</summary><div class="sv-token-menu-list" role="group" aria-label="Ações de ${tokName}"><button type="button" class="dungeon-chip-btn" data-dungeon="toggle-token-layer" data-token-id="${escapeHtml(tok.tokenId)}" aria-label="${layerLabel} ${tokName}">${layerLabel}</button><button type="button" class="dungeon-chip-btn sv-danger" data-dungeon="remove-token" data-token-id="${escapeHtml(tok.tokenId)}" aria-label="Remover ${tokName}">Remover</button></div></details>`
     : "";
   return `<li><button type="button" class="dungeon-chip-btn${selCls}" data-dungeon="select-token" data-token-id="${escapeHtml(tok.tokenId)}" aria-pressed="${sel}">${escapeHtml(tok.name)}${layerTag} (${tok.x},${tok.y})</button>${gmBtns}</li>`;
 }
@@ -150,11 +150,14 @@ function renderInteractiveMapSection(state, scene) {
   const isGm = state.viewerRole === "gm";
   const visibleTokens = (scene.tokens || []).filter((t) => t.floorZ === floor.z && (isGm || t.layer === "player"));
   const rosterHtml = visibleTokens.map((t) => renderTokenRosterRow(t, isGm, state.selectedTokenId)).join("");
+  const emptyHint = isGm ? "Use Adicionar Token abaixo do mapa." : "O Mestre ainda não colocou ninguém aqui.";
+  const emptyHtml = visibleTokens.length ? "" : `<p class="dungeon-map-empty" role="status">Nenhum token neste andar. ${emptyHint}</p>`;
   const notice = isGm && state.mapNotice ? `<p class="dungeon-inline-status" role="status">${escapeHtml(state.mapNotice)}</p>` : "";
   const initHtml = shouldShowInitiative(state, scene, isGm) ? renderInitiativePanel(state, scene, isGm) : "";
   return `
     <section class="dungeon-panel dungeon-map-hero" aria-label="Mapa tático 2D" data-dungeon-zone="mapHero">
       ${renderMapControlsBar(scene, floor, state, isGm)}
+      ${emptyHtml}
       ${renderTacticalToolbar(state, scene, floor, isGm)}
       <canvas id="dungeon-vtt-canvas" class="dungeon-vtt-canvas" width="768" height="480" tabindex="0" aria-label="Tabuleiro 2D da cena"></canvas>
       ${renderMapHud(state, scene)}

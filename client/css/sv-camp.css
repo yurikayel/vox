@@ -75,3 +75,27 @@
   color: var(--sa-tertiary);
   white-space: nowrap;
 }
+
+/* "Jogar na Mesa": ação principal do cartão da campanha (classe própria: o botão primário único do Acampamento é o "Entrar"). */
+.dungeon-btn-play {
+  background: var(--sa-primary);
+  color: var(--sv-on-primary);
+  border-color: var(--sa-primary);
+  font-weight: 700;
+}
+
+/* Exclusão armada: aviso e botão em vermelho, bem distintos de "Recarregar" e "Jogar na Mesa". */
+.dungeon-delete-warning {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--sa-error);
+}
+
+.dungeon-btn-danger {
+  background: var(--sa-error-container);
+  color: var(--sv-on-error-container);
+  border-color: var(--sa-error-container);
+  font-weight: 700;
+}

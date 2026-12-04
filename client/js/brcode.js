@@ -43,6 +43,27 @@ export function formatTlv(tag, value) {
 }
 
 /**
+ * Normaliza separadores de milhar e decimal para um número com ponto decimal.
+ * Com os dois separadores, o último é o decimal. Só com vírgula, ela é o decimal (pt-BR).
+ * Só com ponto, grupos de 3 dígitos ("1.000", "1.000.000") são milhar; senão é decimal ("5.00").
+ * @param {string} str Texto do valor, sem o prefixo R$.
+ * @returns {string} Texto com no máximo um ponto decimal e sem separador de milhar.
+ */
+function normalizeAmountSeparators(str) {
+  const lastDot = str.lastIndexOf(".");
+  const lastComma = str.lastIndexOf(",");
+  if (lastDot >= 0 && lastComma >= 0) {
+    const decimalIsComma = lastComma > lastDot;
+    const thousands = decimalIsComma ? /\./g : /,/g;
+    const withoutThousands = str.replace(thousands, "");
+    return decimalIsComma ? withoutThousands.replace(",", ".") : withoutThousands;
+  }
+  if (lastComma >= 0) return str.replace(",", ".");
+  if (/^\d{1,3}(\.\d{3})+$/.test(str)) return str.replace(/\./g, "");
+  return str;
+}
+
+/**
  * Converte entradas numéricas ou em texto (ex: 5, "5.00", "R$ 28", "28,50") em formato monetário decimal.
  
  * @param {*} [raw] Parâmetro `raw`.
@@ -56,11 +77,8 @@ export function parseNumericAmount(raw) {
   let str = String(raw).replace(/^R\$\s*/i, "").trim();
   if (!str) return null;
 
-  if (str.includes(".") && str.includes(",")) {
-    str = str.replace(/\./g, "").replace(",", ".");
-  } else if (str.includes(",")) {
-    str = str.replace(",", ".");
-  }
+  str = normalizeAmountSeparators(str);
+  if (!/^\d+(\.\d+)?$/.test(str)) return null;
 
   const num = parseFloat(str);
   return !Number.isNaN(num) && num > 0 ? num.toFixed(2) : null;

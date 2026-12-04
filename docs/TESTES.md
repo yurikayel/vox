@@ -49,6 +49,8 @@ Stdlib pura. `test_server.py` sobe o handler HTTP em memória e exercita as rota
 
 `python e2e/auditoria_a11y_rotas.py --out saida.json` (fora do `test:e2e` e do CI) mede a acessibilidade nas rotas principais (13) num Chromium real: nome dos controles na árvore de acessibilidade, rótulo dos campos, ordem de Tab, foco visível, contraste, alvo de 24 px e reflow a 320 px e a 200% de zoom. Resultado e limites em [a11y/auditoria-lan22-rotas.md](./a11y/auditoria-lan22-rotas.md).
 
+`python e2e/relatorio_alvos_de_toque.py --out saida/` (fora do `test:e2e` e do CI, **modo relatório**: sempre sai com 0) mede alvos de toque abaixo de 44 px (`boundingBox()`) e texto com `font-size` abaixo de 12 px no Acampamento, na Mesa, na Ficha e na tela do Mestre, como Mestre e como jogador, a 390×844 e a 1280×800, e grava `alvos-de-toque.json` e `alvos-de-toque.md`. `VOX_TOUCH_STRICT=1` faz o script sair com 1 se houver algum alvo abaixo do mínimo (uso futuro; nada o liga hoje). A medição é do helper `e2e/touch_targets.py`, coberto por `e2e/test_touch_targets_helper.py`. Mede só o estado inicial de cada tela: painéis que abrem por toque não entram.
+
 ### 3.1.1 Login no navegador (`scripts/login-e2e.mjs`, LT-08)
 
 Chromium real contra um servidor estático em loopback, com toda rede de fora abortada e toda tentativa anotada. Cria só com nome e apaga; cria com e-mail + senha + frase, confere o kit (link, código `VOX1:`, arquivo `.txt`), apaga e volta **num aparelho novo** por link, código, arquivo e frase; recusa senha errada, texto sem kit, frase com palavra trocada e e-mail + senha sem cofre (cai na malha: aviso, sem conta). A senha não pode aparecer em nenhuma tentativa de rede nem no storage. Manual do mantenedor (não roda no CI): `npm install --no-save playwright-core` e depois `node scripts/login-e2e.mjs` (`CHROMIUM_EXECUTABLE_PATH` aponta para um Chrome já instalado). Guardiões, QR e malha com dois aparelhos ficam nos testes de fluxo; ver [plano-testes-login.md](./process/plano-testes-login.md) §5.
@@ -108,12 +110,14 @@ Hoje `scripts/mesh-e2e.mjs` roda em todo PR e, dos E2E Python, só `test_fairpla
 |---|---|
 | `e2e/auditoria_a11y_rotas.py` | manual (nenhum workflow) |
 | `e2e/capture_dungeon_ui.py` | manual (nenhum workflow) |
+| `e2e/relatorio_alvos_de_toque.py` | manual (nenhum workflow) |
 | `e2e/test_alvos_24px_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_conta_local_banner_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_diorama_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_fairplay_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_ficha_assistente_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_hud_painel_e2e.py` | nightly (nightly-audit.yml) |
+| `e2e/test_mesa_lote2_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_mesa_mvp_atos_1_3_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_mesa_rede_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_mesa_sync_e2e.py` | nightly (nightly-audit.yml) |
@@ -122,7 +126,9 @@ Hoje `scripts/mesh-e2e.mjs` roda em todo PR e, dos E2E Python, só `test_fairpla
 | `e2e/test_perfil_abas_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_rede_alvos_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_topico_reflow_e2e.py` | nightly (nightly-audit.yml) |
+| `e2e/test_touch_targets_helper.py` | nightly (nightly-audit.yml) |
 | `e2e/test_vox_e2e.py` | nightly (nightly-audit.yml) |
+| `e2e/touch_targets.py` | manual (nenhum workflow) |
 | `e2e/verify_mesa_guide_refs.py` | manual (nenhum workflow) |
 | `scripts/login-e2e.mjs` | manual (nenhum workflow) |
 | `scripts/mesh-e2e.mjs` | PR (ci.yml) |
@@ -140,12 +146,14 @@ Medido em 28/11/2026, na máquina do mantenedor (Windows, Python 3.12.10 com Pla
 | --- | --- | --- | --- |
 | `e2e/auditoria_a11y_rotas.py` | auditoria de acessibilidade nas rotas principais (LAN-22) | NOT RUN: não é teste, mede e escreve um JSON | n/a |
 | `e2e/capture_dungeon_ui.py` | captura de telas da Dungeon | NOT RUN: não é teste, só gera imagens | n/a |
+| `e2e/relatorio_alvos_de_toque.py` | relatório de alvos de toque abaixo de 44 px e texto abaixo de 12 px no Acampamento, Mesa, Ficha e tela do Mestre, nos papéis Mestre e jogador, a 390×844 e 1280×800 | NOT RUN: não é teste, mede e escreve um JSON e uma tabela Markdown | n/a |
 | `e2e/test_alvos_24px_e2e.py` | Editar e Apagar do post, "Algo errado aqui?" do rodapé e Desfazer do toast com 24 px de altura e de largura no mínimo, a 390 e a 1280 px (2 testes) | 6,1 s (`python -m unittest e2e.test_alvos_24px_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_conta_local_banner_e2e.py` | faixa de conta local a 390×844: nada do conteúdo fica atrás dela no fim de Acampamento, Mesa e Ficha, o campo focado rola para acima dela, "Agora não" devolve o espaço (5 testes) | 17,1 s (`python -m unittest e2e.test_conta_local_banner_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_diorama_e2e.py` | diorama: o mestre vê e clica tudo, o jogador não clica fora da área revelada, gestos, o estado não carrega nada dentro da névoa (5 testes) | 93,7 s (`python -m unittest e2e.test_diorama_e2e -v`; 83,1 a 201,0 s) | estável (3 de 3 verdes, 5 testes OK); o tempo varia muito com a carga |
 | `e2e/test_fairplay_e2e.py` | selo verificado em três abas, valor errado não verifica, flag desligada não cria ops, mestre aprova e recusa entrada, aba fechada antes do commit (6 testes) | 69,7 s (`python -m unittest e2e.test_fairplay_e2e -v`; 68,9 a 114,0 s) | estável (3 de 3 verdes, 6 testes OK) desde o [#698](https://github.com/yurikayel/vox/pull/698) |
 | `e2e/test_ficha_assistente_e2e.py` | F5 no meio do modo guiado descarta o rascunho; modo rápido cria ficha só com o nome; o nome do item tem largura mínima a 1280, 1024 e 390 px, com e sem o envoltório do erro (4 testes) | 28,7 s (`python -m unittest e2e.test_ficha_assistente_e2e -v`; execuções de 25,9 a 69,2 s, com outra rodada pesada ocupando a máquina) | estável (3 de 3 verdes), tempo varia |
 | `e2e/test_hud_painel_e2e.py` | painel alto em 1280×840 e em 390×844 (2 testes) | 17,7 s (`python -m unittest e2e.test_hud_painel_e2e -v`; 13,1 a 20,5 s) | intermitente: 6 de 6 vermelhos na medição e 5 de 6 verdes num reteste posterior; `test_31_painel_alto_em_390x844` é o teste que oscila (1 de 2 testes); também intermitente em commits anteriores, causa não confirmada (detalhe na §4.1) |
+| `e2e/test_mesa_lote2_e2e.py` | Mesa, lote 2 de polimento: dock de ferramentas recolhível, menu de ações do token, iniciativa recolhível com PV na linha e dock como bottom sheet recolhido em 390 px (4 testes) | 10,4 s (`python -m unittest e2e.test_mesa_lote2_e2e -v`; uma medição em 04/12) | estável na medição de 04/12 (OK em 3 execuções), sem histórico longo |
 | `e2e/test_mesa_mvp_atos_1_3_e2e.py` | MVP da mesa presencial, Atos 1 a 3 do roteiro de playtest, sem flag `vox.lab.*`: roteiro "Primeira mesa", convite e entrada do jogador, NPC da camada do Mestre fora da visão do jogador, mapa (névoa, porta, andares), iniciativa e condição sem vazar, chip "Só para o Mestre" nas rolagens, 390 px sem estouro (9 testes) | 33,0 s (`python -m unittest e2e.test_mesa_mvp_atos_1_3_e2e -v`; 32,1 a 34,3 s) | estável (3 de 3 verdes, `OK (skipped=2)`): 7 dos 9 rodam; 2 são NOT RUN por `@unittest.skip`: o passo 1.3 (bloqueado pelos PRs #896 e #897) e o pedido de teste 3.3 (bloqueado pelo PR #895 e sem tela do Mestre que envie `CHECK_REQUEST`) |
 | `e2e/test_mesa_rede_e2e.py` | dois contextos conectam e o token chega ao jogador por RTC; rolagem verificada pela rede (2 testes) | 25,6 s (`python -m unittest e2e.test_mesa_rede_e2e -v`; 17,2 a 43,7 s) | estável (3 de 3 verdes, 2 testes OK) desde o [#698](https://github.com/yurikayel/vox/pull/698) |
 | `e2e/test_mesa_sync_e2e.py` | criar campanha, entrar com snapshot, mover o próprio token, não mover o do mestre, camada do mestre nunca chega ao jogador, rolagem pública nas duas crônicas (6 testes) | 58,7 s (`python -m unittest e2e.test_mesa_sync_e2e -v`; 32,2 a 83,0 s) | estável (3 de 3 verdes, `OK (skipped=1)`): 5 dos 6 rodam; o cenário 3 é NOT RUN por `@unittest.skip` (a UI não deixa dar a um jogador um token próprio) |
@@ -154,7 +162,9 @@ Medido em 28/11/2026, na máquina do mantenedor (Windows, Python 3.12.10 com Pla
 | `e2e/test_perfil_abas_e2e.py` | as 5 abas do Perfil cabem em 320 px com a fonte padrão em 20 px e em 16 px, sem a página rolar de lado (2 testes) | 3,8 s (`python -m unittest e2e.test_perfil_abas_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_rede_alvos_e2e.py` | os links de participação e o rótulo do checkbox da Rede têm 24 px de lado clicável a 320, 390 e 1280 px, o rótulo mantém o alinhamento e a margem do desenho e o clique nele liga e desliga o campo (3 testes) | 13,5 s (`python -m unittest e2e.test_rede_alvos_e2e -v`) | instável (10 de 12 verdes; as 2 falhas foram erros únicos sob carga concorrente, sem causa reproduzida) |
 | `e2e/test_topico_reflow_e2e.py` | Tópico a 320 px sem rolagem lateral e com as 6 ações da barra visíveis; a 390 px a barra segue em uma linha (2 testes) | 5,7 s (`python -m unittest e2e.test_topico_reflow_e2e -v`) | estável (3 de 3 verdes) |
+| `e2e/test_touch_targets_helper.py` | o helper de alvos de toque aponta só o botão de 30 px (não o de 48 px), mede largura e altura, ignora oculto, desabilitado, `hidden`, canvas, `sr-only` e atalho fora da tela, vê texto de 10 px e não deixa marca na página, numa página estática (6 testes) | 1,2 s (`python -m unittest e2e.test_touch_targets_helper -v`; 1,1 a 1,3 s) | estável (3 de 3 verdes, 6 testes OK); também roda no `npm test` por `tests/e2e-touch-targets-helper.test.js` |
 | `e2e/test_vox_e2e.py` | onboarding e recarga do IndexedDB, rotas cívicas e tema, telas de demonstração honestas, viewport móvel, malha WebRTC entre dois pares, assistentes e quadros abertos (6 testes) | 87,5 s (`python -m unittest e2e.test_vox_e2e -v`; 42,6 a 98,9 s) | estável (3 de 3 verdes, 6 testes OK). O `test_03` estava vermelho em 27/11 porque o [#679](https://github.com/yurikayel/vox/pull/679) pôs o botão `failover` atrás da flag `vox.lab.mesa-rede` e o E2E clicava sem ligá-la; o [#725](https://github.com/yurikayel/vox/pull/725) liga a flag antes do teste |
+| `e2e/touch_targets.py` | helper de medição de alvos de toque (usado pelo relatório e pelo teste acima) | NOT RUN: não é teste, é biblioteca | n/a |
 | `e2e/verify_mesa_guide_refs.py` | confere referências do guia da Mesa | NOT RUN: não é teste, é verificação de referências | n/a |
 | `scripts/login-e2e.mjs` | LT-08: login de ponta a ponta | BLOCKED: `playwright` não está instalado para o Node nesta máquina (`node scripts/login-e2e.mjs` sai com código 1 em 0,1 s) | não medido |
 | `scripts/mesh-e2e.mjs` | PM-113: smokes da malha, mais rodadas P2P por WebSocket e Nostr | BLOCKED: mesmo motivo (`node scripts/mesh-e2e.mjs`); a §4.1 diz que roda no PR (`ci.yml`) | não medido aqui |

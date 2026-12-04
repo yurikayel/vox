@@ -101,7 +101,7 @@ async function handleNaturalCasePayload(env, rawText) {
 const MAX_CLOCK_SKEW_MS = 10 * 60 * 1000;
 
 /**
- * Hora da mensagem no fio. O `ts` do envelope não é assinado nem entra no AAD: quem manda (ou o relay) pode pôr
+ * Hora da mensagem no fio. Na v2 o `ts` é assinado; na v1 não era, e quem manda (ou o relay) podia pôr
  * qualquer valor. Número positivo e não além da folga vale; o resto vira a hora de chegada. Sem isso, um `ts` no
  * futuro prende a mensagem no fim do fio e a conversa no topo, e ela nunca sai de "não lida".
  */
@@ -128,11 +128,12 @@ async function isKnownMessageId(id) {
 /**
  * Guarda no aparelho uma mensagem recebida já aberta.
  *
- * @param {object} env Envelope recebido.
+ * @param {object} env Envelope recebido, com o `from` já conferido (ou só declarado, se `unverified`).
  * @param {object} parsed Conteúdo já interpretado.
+ * @param {boolean} [unverified=false] `true` quando o remetente não foi provado (a interface avisa).
  * @returns {Promise<*>}
  */
-function saveIncomingMessage(env, parsed) {
+function saveIncomingMessage(env, parsed, unverified = false) {
   return cacheNode.saveDmMessage({
     id: env.id,
     peerAddress: env.from,
@@ -144,39 +145,64 @@ function saveIncomingMessage(env, parsed) {
     mediaDataUrl: parsed.mediaDataUrl,
     ts: arrivalTs(env.ts),
     status: "received",
+    ...(unverified ? { unverified: true } : {}),
   });
+}
+
+/** JSON de objeto que não é DM de conversa (aviso de contato, guardião, malha...): sem remetente provado, não vira texto no fio. */
+function isOtherJsonPayload(rawText) {
+  try {
+    const o = JSON.parse(rawText);
+    return Boolean(o) && typeof o === "object" && !o.__vox_dm_v2;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Mensagem cujo remetente não foi provado (envelope v1 antigo): vira texto no fio, marcada
+ * "não verificada", e nada mais. Reação, leitura, aviso de contato, guardião, malha, denúncia, papel e caso
+ * mexem em estado de alguém e exigem remetente provado, então aqui são ignorados.
+ *
+ * @param {object} env Envelope recebido, com o `from` apenas declarado.
+ * @param {string} rawText Texto decifrado.
+ * @returns {Promise<boolean|string>} `false` se não há remetente declarado, conteúdo ou o fio não é de mensagem; `"duplicate"` se o `id` já existe; `true` se guardou.
+ */
+async function ingestUnverifiedEnvelope(env, rawText) {
+  const parsed = dmMsg.parseDmPayload(rawText);
+  if (!env.from || parsed.kind !== "message" || isOtherJsonPayload(rawText) || !hasContent(parsed)) return false;
+  // Id próprio da v1: ela não pode ocupar o id que uma v2 legítima usaria (o id é a chave da mensagem em todos os fios).
+  const v1 = { ...env, id: `v1_${env.from}_${env.id}` };
+  if (await isKnownMessageId(v1.id)) return "duplicate";
+  await saveIncomingMessage(v1, parsed, true);
+  return true;
 }
 
 /**
  * Processa um envelope recebido e já decifrado.
  *
- * Reação, confirmação de leitura e aviso de contato só atualizam o estado local sem abrir conversa.
- * Mensagem é guardada; se trouxer denúncia ou resposta de papel, o tratamento especial roda em seguida.
+ * Só com remetente provado (`auth.level === "verified"`, vindo de `crypto-dm.openVerified`) a reação, a confirmação
+ * de leitura e o aviso de contato atualizam o estado local, e a denúncia, a resposta de papel e o caso rodam o
+ * tratamento especial. O `from` usado é sempre o provado, nunca o do envelope. Sem prova (v1 antigo), ou sem `auth`, só o texto
+ * entra no fio, marcado "não verificada" ({@link ingestUnverifiedEnvelope}).
  * Mensagem sem conteúdo, ou com um `id` que já existe em qualquer fio, não é guardada (replay não reescreve nada).
  *
- * @param {{id: string, from: string, to: string, ts?: number}} env Envelope.
+ * @param {{id: string, from?: string, to: string, ts?: number}} envelope Envelope.
  * @param {string} rawText Texto decifrado.
+ * @param {{level: string, from: string}|null} [auth=null] Resultado de `crypto-dm.openVerified`.
  * @returns {Promise<boolean|string>} `false` quando reação/leitura não acham mensagem ou a mensagem vem vazia; `"contact_added"` para aviso de contato; `"guardian"` para mensagem de guardião (não vai para o fio); `"duplicate"` quando o `id` já estava guardado.
  */
-export async function ingestDecryptedEnvelope(env, rawText) {
+export async function ingestDecryptedEnvelope(envelope, rawText, auth = null) {
+  if (auth?.level !== "verified" || !auth.from) return ingestUnverifiedEnvelope({ ...envelope, from: auth?.from || "" }, rawText);
+  const env = { ...envelope, from: auth.from };
   if ((await receiveGuardianDm(env, rawText)) || (await receiveMeshDm(env, rawText))) return "guardian";
   if (parseContactAddedDm(rawText)) {
     await receiveContactAddedDm(env, rawText);
     return "contact_added";
   }
   const parsed = dmMsg.parseDmPayload(rawText);
-  if (parsed.kind === "react") {
-    if (isSeenDmEnvelopeId(env.id)) return "duplicate";
-    const applied = await applyBubbleReaction(env.from, env.from, parsed.targetId, parsed.emoji);
-    if (applied) markSeenDmEnvelopeId(env.id);
-    return applied;
-  }
-  if (parsed.kind === "read") {
-    if (isSeenDmEnvelopeId(env.id)) return "duplicate";
-    const updated = await applyReadReceipt(env.from, parsed.upToTs);
-    markSeenDmEnvelopeId(env.id);
-    return updated;
-  }
+  if (parsed.kind === "react") return ingestReaction(env, parsed);
+  if (parsed.kind === "read") return ingestReadReceipt(env, parsed);
   if (!hasContent(parsed)) return false;
   if (isStrangerBlocked(env.from)) return false;
   if (await isKnownMessageId(env.id)) return "duplicate";
@@ -185,6 +211,22 @@ export async function ingestDecryptedEnvelope(env, rawText) {
   await handleRoleClaimPayload(rawText);
   await handleNaturalCasePayload(env, rawText);
   return true;
+}
+
+/** Reação de remetente provado: aplica uma vez por `id` de envelope. */
+async function ingestReaction(env, parsed) {
+  if (isSeenDmEnvelopeId(env.id)) return "duplicate";
+  const applied = await applyBubbleReaction(env.from, env.from, parsed.targetId, parsed.emoji);
+  if (applied) markSeenDmEnvelopeId(env.id);
+  return applied;
+}
+
+/** Confirmação de leitura de remetente provado: aplica uma vez por `id` de envelope. */
+async function ingestReadReceipt(env, parsed) {
+  if (isSeenDmEnvelopeId(env.id)) return "duplicate";
+  const updated = await applyReadReceipt(env.from, parsed.upToTs);
+  markSeenDmEnvelopeId(env.id);
+  return updated;
 }
 
 /**

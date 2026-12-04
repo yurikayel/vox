@@ -4,9 +4,15 @@
  * @module dungeon/vtt-fairplay-state
  */
 import { isSafeKey } from "../shared/safe-key.js";
+import { MAX_N } from "../shamir-gf256.js";
 
 /** Máximo de pares com chave ou admissão na campanha. */
 export const MAX_KEYS = 64;
+/**
+ * Máximo de participantes de uma rolagem: cada um divide a semente em `N − 1` partes Shamir, e a divisão aceita
+ * no máximo `MAX_N`. Acima disso o aparelho não consegue montar o compromisso e a rolagem travaria (F-04).
+ */
+export const MAX_ROLL_PARTICIPANTS = MAX_N + 1;
 /** Rolagens mais recentes cujas ops assinadas o log guarda para refazer o estado (as mais antigas saem primeiro). */
 export const MAX_LOGGED_ROLLS = 50;
 /** Ops de chave guardadas por par. */

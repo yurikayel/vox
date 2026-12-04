@@ -51,6 +51,8 @@ export async function saveDmMessage(msg) {
         mediaDataUrl: msg.mediaDataUrl || "",
         // a marca da readoção sobrevive a quem regrava a DM (leitura, reação, status): sem ela "Trocar dono" não a devolveria
         ...(msg.ownerVia ? { ownerVia: msg.ownerVia } : {}),
+        // remetente não provado (DM v1 antiga): a conversa mostra "não verificada"; nunca vira `true` depois
+        ...(msg.unverified ? { unverified: true } : {}),
       });
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();

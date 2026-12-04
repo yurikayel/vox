@@ -14,6 +14,7 @@ import * as keyLock from "../client/js/identity/key-lock.js";
 import * as keystore from "../client/js/identity/keystore.js";
 import * as cryptoDm from "../client/js/crypto-dm.js";
 import { restoreFromPassphraseVault, savePassphraseVault } from "../client/js/vault/passphrase-vault.js";
+import { sealDm } from "../client/js/app/dm-seal.js";
 
 const HOUR = 60 * 60 * 1000;
 const EMAIL = "ana@exemplo.com";
@@ -48,7 +49,7 @@ function deps(w, me) {
     getDmPub: async () => ({ kty: "EC" }),
     sign: (body) => localAccount.signPayload(body),
     verify: (signed) => localAccount.verifyPayload(signed),
-    seal: (pub, text, meta) => (isRelayAddr(meta.to) ? cryptoDm.seal(pub, text, meta) : { ...meta, text }),
+    seal: (pub, text, meta) => (isRelayAddr(meta.to) ? sealDm(pub, text, meta) : { ...meta, text }),
     open: (env, priv) => cryptoDm.open(env, priv),
     newKeypair: () => cryptoDm.generateDmKeypair(),
     sealKey: (v) => keystore.sealJsonStrict(v),
