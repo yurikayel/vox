@@ -173,7 +173,46 @@ export function drawTokenConditionBadges(ctx, token, bounds) {
 }
 
 /**
- * Desenha a máscara de Névoa de Guerra usando regra `evenodd` (opaca p/ jogadores, 48% translúcida p/ GM).
+ * Une retângulos revelados em retângulos disjuntos (normaliza w/h negativos e descarta inválidos),
+ * para que a regra `evenodd` não devolva névoa às áreas sobrepostas.
+ * @param {Array<{ x: number, y: number, w: number, h: number }>} rects Retângulos revelados.
+ * @returns {Array<{ x: number, y: number, w: number, h: number }>} Retângulos disjuntos cobrindo a união.
+ */
+export function unionRevealedRects(rects) {
+  const norm = (rects || []).map(normalizeRect).filter(Boolean);
+  const xs = sortedUnique(norm.flatMap((r) => [r.x, r.x + r.w]));
+  const ys = sortedUnique(norm.flatMap((r) => [r.y, r.y + r.h]));
+  const out = [];
+  for (let j = 0; j < ys.length - 1; j += 1) {
+    const covers = (i) => norm.some((r) => r.x <= xs[i] && r.x + r.w >= xs[i + 1] && r.y <= ys[j] && r.y + r.h >= ys[j + 1]);
+    let runStart = null;
+    for (let i = 0; i < xs.length; i += 1) {
+      const covered = i < xs.length - 1 && covers(i);
+      if (covered && runStart === null) runStart = xs[i];
+      if (!covered && runStart !== null) {
+        out.push({ x: runStart, y: ys[j], w: xs[i] - runStart, h: ys[j + 1] - ys[j] });
+        runStart = null;
+      }
+    }
+  }
+  return out;
+}
+
+/** Retângulo com `w`/`h` positivos, ou `null` quando inválido ou vazio. */
+function normalizeRect(r) {
+  const x = Math.min(r?.x + r?.w, r?.x);
+  const y = Math.min(r?.y + r?.h, r?.y);
+  const w = Math.abs(r?.w);
+  const h = Math.abs(r?.h);
+  return [x, y, w, h].every(Number.isFinite) && w > 0 && h > 0 ? { x, y, w, h } : null;
+}
+
+function sortedUnique(values) {
+  return [...new Set(values)].sort((a, b) => a - b);
+}
+
+/**
+ * Desenha a máscara de Névoa de Guerra usando regra `evenodd` sobre a união disjunta dos retângulos revelados (opaca p/ jogadores, 48% translúcida p/ GM).
  * @param {CanvasRenderingContext2D} ctx Contexto 2D.
  * @param {object} floor Documento `FloorDoc`.
  * @param {"gm"|"player"} viewerRole Papel do observador.
@@ -186,7 +225,7 @@ export function drawFogLayer(ctx, floor, viewerRole, draftRect = null) {
   ctx.fillStyle = viewerRole === "gm" ? "rgba(7, 9, 13, 0.48)" : "rgba(7, 9, 13, 0.97)";
   ctx.beginPath();
   ctx.rect(0, 0, floor.widthPx, floor.heightPx);
-  for (const r of floor.fog.revealedRects || []) ctx.rect(r.x, r.y, r.w, r.h);
+  for (const r of unionRevealedRects(floor.fog.revealedRects)) ctx.rect(r.x, r.y, r.w, r.h);
   ctx.fill("evenodd");
   if (draftRect && viewerRole === "gm") {
     ctx.strokeStyle = "#e7c26b";
