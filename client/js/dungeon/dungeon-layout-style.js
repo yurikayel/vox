@@ -18,6 +18,7 @@ export const SV_SHEETS = Object.freeze([
   { id: "sv-rolagens-stylesheet", href: "css/sv-rolagens.css" },
   { id: "sv-ficha-stylesheet", href: "css/sv-ficha.css" },
   { id: "sv-primeira-mesa-stylesheet", href: "css/sv-primeira-mesa.css" },
+  { id: "sv-mesa-visual-stylesheet", href: "css/sv-mesa-visual.css" },
 ]);
 
 function linkSheet(doc, id, href) {
