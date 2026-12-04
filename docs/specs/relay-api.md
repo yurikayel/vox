@@ -28,7 +28,7 @@ Todas as respostas são JSON com **CORS por origem**: `Access-Control-Allow-Orig
 
 **Origem e CORS:** mesma política do `server.py` (`request_guard.cors_allow_origin`, lista do app + `localhost` + `VOX_RELAY_ALLOWED_ORIGINS`). As respostas HTTP mandam `Vary: Origin` e só trazem `Access-Control-Allow-*` (valor tirado da lista, nunca eco do cabeçalho) para origem permitida; nunca `*`. No handshake do WebSocket, `Origin` fora da lista (ou com caractere de controle) → `403` `{"error":"origin_not_allowed"}`; sem `Origin` (cliente nativo, nó Linux) passa.
 
-**Dono do `peerId` e ociosidade:** enquanto uma conexão está registrada com um `peerId`, outro `register` com o mesmo id é recusado com `{"type":"error","error":"peer_id_in_use"}` e o dono não muda; a mesma conexão pode registrar de novo (atualiza endereço e chave) e o id só volta a ficar livre quando o dono sai. Conexão sem nenhum quadro (ping vale) por `VOX_SIGNAL_IDLE_TIMEOUT` segundos (padrão 600) é encerrada. Não há prova de posse do `peerId`: o desafio assinado é decisão adiada; até lá, quem reconecta com o mesmo id com a conexão antiga ainda de pé espera ela cair.
+**Ociosidade:** conexão sem nenhum quadro (ping vale) por `VOX_SIGNAL_IDLE_TIMEOUT` segundos (padrão 600) é encerrada e o `peerId` sai do registro. Trocar o `peerId` de uma conexão para um id ocupado é recusado (`peer_id_in_use`) e a conexão mantém o id atual.
 
 Testes: `relay/test_signaling.py`, `relay/test_signaling_origem.py`, `relay/test_signaling_robustez.py`.
 

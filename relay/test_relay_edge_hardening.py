@@ -241,7 +241,7 @@ class TestSignalingPeerRegistryHardening(unittest.TestCase):
         mine.on_register("peer_meu")
         other.on_register("peer_ocupado")
         mine.on_register("peer_ocupado")
-        self.assertEqual(mine.sent[-1], {"type": "error", "error": "peer_id_in_use"})
+        self.assertEqual(mine.sent[-1], {"type": "error", "error": "peer_id_in_use", "peerId": "peer_ocupado"})
         self.assertEqual(mine.peer_id, "peer_meu")
         self.assertIs(self.reg.get("peer_meu"), mine)
         self.assertIs(self.reg.get("peer_ocupado"), other)
@@ -249,12 +249,14 @@ class TestSignalingPeerRegistryHardening(unittest.TestCase):
     def test_segunda_conexao_com_o_mesmo_peer_id_nao_toma_o_lugar_nem_o_remove(self):
         old_handler, new_handler = _DummyWsHandler(), _DummyWsHandler()
         old_handler.on_register("peer_dup", address="vx_old")
-        new_handler.on_register("peer_dup", address="vx_new")
+        recusado = _DummyWsHandler()
+        recusado.on_register("peer_dup", address="vx_new")  # sem token: não toma o par ativo
         self.assertIs(self.reg.get("peer_dup"), old_handler)
-        self.assertIsNone(new_handler.peer_id)
-        new_handler.cleanup()
-        self.assertIs(self.reg.get("peer_dup"), old_handler)
+        new_handler.on_register("peer_dup", address="vx_new", resume_token=self.reg.token_for("peer_dup"))
+        self.assertIs(self.reg.get("peer_dup"), new_handler)
         old_handler.cleanup()
+        self.assertIs(self.reg.get("peer_dup"), new_handler)
+        new_handler.cleanup()
         self.assertIsNone(self.reg.get("peer_dup"))
 
 

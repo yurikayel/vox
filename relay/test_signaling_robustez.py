@@ -247,7 +247,7 @@ class TestSignalingDonoEIdleNaConexao(unittest.TestCase):
             self._upgrade(intruder)
             self.assertEqual(self._register(owner, "peer_dono")["type"], "registered")
             refusal = self._register(intruder, "peer_dono")
-            self.assertEqual(refusal, {"type": "error", "error": "peer_id_in_use"})
+            self.assertEqual(refusal, {"type": "error", "error": "peer_id_in_use", "peerId": "peer_dono"})
             self.assertIs(signaling.registry.get("peer_dono") is not None, True)
             owner_handler = signaling.registry.get("peer_dono")
             intruder.close()
