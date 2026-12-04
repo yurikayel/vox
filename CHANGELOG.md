@@ -6,6 +6,15 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Corrigido: vantagem e desvantagem agora só trocam um `d20` isolado; `2d20`, `11d20`, `1d20kh1` e `1d20!` dão erro claro em vez de ignorar o modo em silêncio ou gerar `2d20kh1kh1`, e `dh`/`dl` que descartam todos os dados são rejeitados.
+
+- Corrigido: ao decidir um pedido de abertura do cofre, o aviso só sai da lista se a decisão foi enviada; se o envio falha, o aviso volta e a dona pode decidir de novo.
+
+- Corrigido: restaurar um backup `.voxrpg` pede confirmação também quando a campanha local tem alterações ainda não consolidadas ou conteúdo diferente com o mesmo lamport (antes só pedia quando a local era mais nova), em vez de apagar o log em silêncio.
+
+- Corrigido: o id de item do inventário mantém as letras acentuadas (`Pó` vira `po`, não `p`), então "Pó", "Pé" e "Pão" não colidem; ids já gravados, e a chave de itens antigos sem id, continuam como estavam.
+
+
 - Idade e responsável (desligado por padrão): `age-gate.js` ganha a faixa 13-17 (`vox-age-tier-v2`, lê o registro antigo de 18+), o pedido, o vínculo e a revogação assinados pela chave de uma conta 18+, e os estados de acesso. Menor sem responsável válido fica só em leitura; menor vinculado não usa Pix, Feira nem recebe DM de quem não é contato. O pacto mostra a escolha 18+/13-17 só quando `MINORS_ENABLED` for ligado, o que depende de parecer jurídico. Nada da faixa vai à rede. Falta a tela do responsável, a faixa por conta e o vínculo no backup. Spec: [política 13+](./docs/product/politica-13-parental.md).
 - Corrigido: o valor de um Pix com milhar em pt-BR ("1.000", "1.000.000") deixa de virar R$ 1,00; "1.000,50" e "10,5" seguem corretos e texto com lixo é recusado. Testes: `tests/brcode.test.js`.
 

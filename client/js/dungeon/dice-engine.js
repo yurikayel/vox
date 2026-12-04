@@ -96,6 +96,13 @@ function extractCommandMeta(rawInput) {
   return { visibility, formula, label };
 }
 
+/** Rejeita filtro de manter/descartar fora da faixa ou que descartaria todos os dados. */
+function assertKeepFilter(keepMode, keepCount, count) {
+  if (!keepMode) return;
+  if (keepCount < 1 || keepCount > count) throw new Error(`Filtro ${keepMode}${keepCount} excede ${count} dado(s).`);
+  if ((keepMode === "dh" || keepMode === "dl") && keepCount >= count) throw new Error(`Filtro ${keepMode}${keepCount} descartaria todos os ${count} dado(s).`);
+}
+
 function parseSingleTerm(rawToken, sign) {
   if (INT_TERM_RE.test(rawToken)) return { kind: "const", sign, value: Number.parseInt(rawToken, 10) };
   const refMatch = rawToken.match(REF_TERM_RE);
@@ -108,7 +115,7 @@ function parseSingleTerm(rawToken, sign) {
   if (sides < 2 || sides > MAX_DIE_SIDES) throw new Error(`Faces do dado fora da faixa (2..${MAX_DIE_SIDES}).`);
   const keepMode = dm[3] ? dm[3].toLowerCase() : null;
   const keepCount = dm[4] ? Number.parseInt(dm[4], 10) : null;
-  if (keepMode && (keepCount < 1 || keepCount > count)) throw new Error(`Filtro ${keepMode}${keepCount} excede ${count} dado(s).`);
+  assertKeepFilter(keepMode, keepCount, count);
   return { kind: "dice", sign, count, sides, keepMode, keepCount, explode: Boolean(dm[5]) };
 }
 
@@ -154,17 +161,31 @@ export function parseDiceCommand(rawInput) {
   return { visibility, formula, label, terms };
 }
 
+const D20_TERM_RE = /^(\d*)d20(.*)$/i;
+
 /**
- * Ajusta o primeiro `1d20` da fórmula para vantagem (`2d20kh1`) ou desvantagem (`2d20kl1`).
+ * Ajusta o d20 isolado da fórmula para vantagem (`2d20kh1`) ou desvantagem (`2d20kl1`).
+ * Sem d20 na fórmula devolve o texto igual; se o d20 já tem quantidade, filtro ou explosão, lança erro claro.
  * @param {string} formula Expressão original.
  * @param {"normal"|"advantage"|"disadvantage"} [mode="normal"] Modo de rolagem.
  * @returns {string} Fórmula ajustada.
+ * @throws {Error} Quando o primeiro termo d20 não é um `d20`/`1d20` simples.
  */
 export function applyRollMode(formula, mode = "normal") {
   const text = String(formula || "").trim();
   if (mode !== "advantage" && mode !== "disadvantage") return text;
   const replacement = mode === "advantage" ? "2d20kh1" : "2d20kl1";
-  return text.replace(/\b1?d20\b/i, replacement);
+  const pieces = text.split(/([+-])/);
+  for (let i = 0; i < pieces.length; i += 2) {
+    const m = pieces[i].trim().match(D20_TERM_RE);
+    if (!m) continue;
+    if ((m[1] !== "" && m[1] !== "1") || m[2] !== "") {
+      throw new Error(`Vantagem e desvantagem só valem para um d20 isolado (1d20); "${pieces[i].trim()}" já define quantidade ou filtro.`);
+    }
+    pieces[i] = replacement;
+    return pieces.join("");
+  }
+  return text;
 }
 
 function defaultRandomBytes() {
