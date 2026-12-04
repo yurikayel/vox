@@ -57,3 +57,11 @@ export const meshDiscoverableHint =
 
 /** Export `peopleSectionMesh` do módulo. @type {string} */
 export const peopleSectionMesh = "🔗🟢";
+/** Aviso ao entrar numa comunidade. @type {string} */
+export const joinedToast = "Você entrou na comunidade.";
+
+/** Aviso ao sair de uma comunidade. @type {string} */
+export const leftToast = "Você saiu da comunidade.";
+
+/** Aviso quando um mini-app registra uma ação. @type {string} */
+export const frameActionRecordedToast = "Ação registrada no mini-app!";
