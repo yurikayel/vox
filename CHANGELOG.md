@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Segurança (relay): (1) data de criação absurda (inteiro de centenas de dígitos, `1e400`) não derruba mais a memória central: valia `OverflowError`, que dava 500 no `ingest`/`sync` e quebrava a carga do estado do disco; passa a valer "sem data" (teto 2^53 ms). (2) post com autor só é sobrescrito, e só é apagado por lápide, do mesmo autor; item ou lápide sem autor deixa de passar. (3) a caixa de DM tem teto de 500 envelopes vivos por endereço (`507` ao passar; reenviar o mesmo id e expirados não contam). (4) `GET /tx/<id>` que vai ao gateway ganha cache negativo de 60 s, teto de 8 buscas externas simultâneas (`503` com `Retry-After`) e limite por IP (`429`), sem cobrar acerto de cache em disco. (5) sinalização: a conexão sem nenhum quadro por 10 min (`VOX_SIGNAL_IDLE_TIMEOUT`) é encerrada.
 - Corrigido: vantagem e desvantagem agora só trocam um `d20` isolado; `2d20`, `11d20`, `1d20kh1` e `1d20!` dão erro claro em vez de ignorar o modo em silêncio ou gerar `2d20kh1kh1`, e `dh`/`dl` que descartam todos os dados são rejeitados.
 
 - Corrigido: ao decidir um pedido de abertura do cofre, o aviso só sai da lista se a decisão foi enviada; se o envio falha, o aviso volta e a dona pode decidir de novo.

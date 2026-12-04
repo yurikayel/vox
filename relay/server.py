@@ -35,6 +35,7 @@ from relay import (
     rate_limit,
     request_guard,
     snapshot_auth,
+    tx_guard,
     vault_store,
 )
 from relay.safe_path import SAFE_CHARS, child_of, only_chars
@@ -679,7 +680,9 @@ class VoxRelayHandler(BaseHTTPRequestHandler):
             self._reply_transaction(data, "HIT")
             return
 
-        data = self._fetch_transaction(tx_id)
+        data = self._guarded_fetch(tx_id)
+        if data is TX_BUSY:
+            return
         if data is TX_TOO_LARGE:
             self._reply_not_found(b"Transacao acima do teto do relay", 413)
             return
@@ -689,6 +692,28 @@ class VoxRelayHandler(BaseHTTPRequestHandler):
         if cache_file is not None:
             self._cache_transaction(cache_file, data)
         self._reply_transaction(data, "MISS")
+
+    def _guarded_fetch(self, tx_id):
+        """Busca no gateway sob os freios de `tx_guard`; responde 404/429/503 e devolve `TX_BUSY` se negou."""
+        guard = tx_guard.GUARD
+        if guard.known_missing(tx_id):
+            self._reply_not_found(b"Transacao nao encontrada nos gateways upstream")
+            return TX_BUSY
+        ip = rate_limit.client_ip(self.client_address[0], self.headers.get("X-Forwarded-For"))
+        wait = rate_limit.LIMITER.check("tx_fetch", ip)
+        if wait:
+            self._send_json({"error": rate_limit.LIMITED_MESSAGE}, 429, {"Retry-After": str(wait)})
+            return TX_BUSY
+        if not guard.try_acquire():
+            self._send_json({"error": "relay ocupado"}, 503, {"Retry-After": "1"})
+            return TX_BUSY
+        try:
+            data = self._fetch_transaction(tx_id)
+        finally:
+            guard.release()
+        if data is None:
+            guard.remember_missing(tx_id)
+        return data
 
     def _fetch_transaction(self, tx_id):
         """Busca a transação nos gateways, respeitando o teto de bytes; None se nenhum entregar."""
@@ -920,6 +945,8 @@ class VoxRelayHandler(BaseHTTPRequestHandler):
             body = self.rfile.read(content_length)
             envelope = json.loads(body.decode("utf-8"))
             self._send_json(inbox.store_envelope(to_addr, envelope))
+        except inbox.InboxFull as error:
+            self._send_json({"error": str(error)}, 507)
         except Exception as error:
             self._send_json({"error": str(error)}, 400)
 
@@ -984,6 +1011,7 @@ class VoxRelayHandler(BaseHTTPRequestHandler):
 
 
 TX_TOO_LARGE = object()
+TX_BUSY = object()  # `_guarded_fetch` já respondeu (404 lembrado, 429 ou 503)
 
 
 def _read_capped(response, limit):
