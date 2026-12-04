@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Interface geral (3º lote): quando o feed não carrega, o aviso "Não deu para carregar o feed agora" (ou "sem conexão") vira uma linha com ícone, frase e "Tentar de novo" de 44 px, em vez de um cartão alto que empurrava o post fixado e o resto do feed no celular; o menu Filtro vai para o fim da linha das abas Social e Cívico.
 - Interface geral (2º lote): no celular (até 47,99 em), botões, campos de texto, resumos "Opções avançadas", botões do Perfil, links do rodapé e o × do aviso passam a ter 44 px de alvo; nas telas Início, Mensagens, Rede, Backup e Perfil o que restava abaixo disso cai de 4–45 para 2–17 por tela (restam links no meio de frases e caixas de marcar, tratados no lote seguinte). Desktop não muda, então as capturas do README seguem valendo.
 - Interface geral (1º lote): escala de espaçamento, texto, elevação e movimento compartilhada (`--ui-*`, em `style.css`; sem mudança visual por si só); a faixa "Esta conta só existe neste navegador" ganha botões de 44 px, ações lado a lado e menos altura no celular. Capturas do README (início, mensagens, rede e backup) refeitas no tema escuro.
 - Corrigido: vantagem e desvantagem agora só trocam um `d20` isolado; `2d20`, `11d20`, `1d20kh1` e `1d20!` dão erro claro em vez de ignorar o modo em silêncio ou gerar `2d20kh1kh1`, e `dh`/`dl` que descartam todos os dados são rejeitados.
