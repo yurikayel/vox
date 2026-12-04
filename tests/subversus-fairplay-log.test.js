@@ -9,6 +9,7 @@ import { createCampaign, createVttOp } from "../client/js/dungeon/vtt-schema.js"
 import { reduceCampaign, replayCampaignOps } from "../client/js/dungeon/vtt-reducer.js";
 import { createFairplayRollOffer } from "../client/js/dungeon/vtt-fairplay-roll.js";
 import { fairplayQuorum, verifyFairplayRecord } from "../client/js/dungeon/vtt-fairplay-log.js";
+import { MAX_N } from "../client/js/shamir-gf256.js";
 import { createFairplaySessionKey, fairplayShareHash, openFairplayShare, sealFairplayShare } from "../client/js/dungeon/vtt-fairplay-cipher.js";
 
 const ROLL = "roll-a";
@@ -217,4 +218,14 @@ test("fairplay log: compromisso sem alg ou com alg desconhecido não entra no lo
   assert.ok(commitV && splitId);
   assert.equal(t.push("FAIRPLAY_COMMIT", "bia", { rollId: ROLL, commit: minimo }), true);
   assert.deepEqual([t.roll().commits.bia.commitV, t.roll().commits.bia.splitId], ["", ""], "campos ausentes viram texto vazio");
+});
+
+test("fairplay log (F-04): rolagem com mais pares do que a divisão Shamir comporta é recusada na abertura", async () => {
+  const many = Array.from({ length: 9 }, (_, i) => `p${i}`);
+  const t = await makeTable(many);
+  assert.equal(t.push("FAIRPLAY_OPEN", "p0", { rollId: ROLL, sides: 20 }, 1000), false, "9 pares pediriam 8 partes por semente");
+  const ok = await makeTable(many.slice(0, 8));
+  assert.ok(ok.push("FAIRPLAY_OPEN", "p0", { rollId: ROLL, sides: 20 }, 1000), "8 pares (7 partes) é o limite");
+  const { totalPeers } = fairplayQuorum(8);
+  assert.equal(totalPeers, MAX_N);
 });

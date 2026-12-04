@@ -31,6 +31,23 @@ export const SHARE_CLIPBOARD_SUCCESS_TOAST = "Link copiado — cole onde quiser 
 export const SHARE_CLIPBOARD_RICH_TOAST = "Texto formatado copiado — cole no Zap ou onde quiser.";
 
 /**
+ * Botão × do toast: o texto longo não pode ficar preso na tela até o tempo acabar. O toast é só visual (o anúncio sai pela
+ * região `aria-live`), então o botão fica fora da árvore de acessibilidade e do foco; o teclado dispensa pelo tempo.
+ * @param {HTMLElement} toast Toast já com o texto.
+ */
+function attachToastClose(toast) {
+  if (typeof toast.appendChild !== "function") return;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "vox-toast-close";
+  btn.tabIndex = -1;
+  btn.title = "Fechar aviso"; // o × vem do CSS (::before): assim o texto do toast continua sendo só a mensagem
+  btn.setAttribute?.("aria-label", "Fechar aviso");
+  btn.addEventListener?.("click", () => toast.remove());
+  toast.appendChild(btn);
+}
+
+/**
  * Exibe toast visual e anuncia o texto numa região `aria-live` (sem mover o foco).
  * @param {string} message Texto do aviso.
  * @param {string} [type="info"] `error` usa região assertiva; demais tipos são `polite`.
@@ -52,6 +69,7 @@ export function showToast(message, type = "info") {
   toast.className = `vox-toast ${type}`;
   toast.setAttribute("aria-hidden", "true");
   toast.textContent = message;
+  attachToastClose(toast);
   document.body.appendChild(toast);
 
   setTimeout(() => {

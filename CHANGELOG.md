@@ -1,4 +1,4 @@
-# Changelog — Vox
+﻿# Changelog — Vox
 
 Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O projeto ainda não publica versões semânticas: cada entrada é identificada pela **linha do Service Worker** (`CACHE_NAME` em `client/sw.js`) e pelos PRs/commits. Números de testes e SHA da release atual: [docs/release-metadata.json](./docs/release-metadata.json).
 
@@ -13,6 +13,8 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 - Corrigido: entrar numa comunidade, sair dela e registrar uma ação de mini-app mostravam "undefined" no aviso; as três mensagens passam a existir em pt-BR, e um teste de guarda reprova chave `i18n.*` usada sem existir. Testes: `tests/i18n-pt-br.test.js`.
 
 - Segurança: o histórico de recursos da ficha escapa o `delta` do ledger antes de montar o HTML. Testes: `tests/dungeon-ficha-ledger-escape.test.js`.
+
+- Segurança (parcial, P0-7): nos relays de sinalização (Python, Rust e Deno), registrar um `peerId` que está vivo em outra conexão exige o `resumeToken` entregue ao dono (`peer_id_in_use` sem ele), e o `peer-joined` só repassa o endereço e a chave que o relay aceitou. O cliente guarda o token e o reenvia ao reconectar. Não fecha o P0-7: quem registrar o `peerId` livre antes do dono ainda o ocupa (ver THREAT-MODEL T35 e RFC 0003).
 
 - Correção (boot offline): `js/identity/dm-signer.js` e `js/dm-envelope-v2.js`, da DM v2 assinada, entram no precache (`SHELL_ASSETS`); sem eles o app não abria sem rede. Teste: `tests/precache-dm-v2.test.js`.
 
