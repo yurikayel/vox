@@ -5,10 +5,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import "./setup.js";
 import * as keystore from "../client/js/identity/keystore.js";
-import { sealKeysAtRest } from "../client/js/identity/key-at-rest.js";
 import * as localAccount from "../client/js/identity/local-account.js";
 import * as identitySeed from "../client/js/identity/identity-seed.js";
-import * as cryptoDm from "../client/js/crypto-dm.js";
 
 async function withoutKeystore(fn) {
   const saved = globalThis.indexedDB;
@@ -24,38 +22,6 @@ async function withoutKeystore(fn) {
 const reset = () => { localStorage.clear(); localAccount.wipeLocalAccount(); };
 const unavailable = keystore.KeystoreUnavailableError;
 const JWK = { kty: "EC", crv: "P-256", x: "x", y: "y", d: "SEGREDO" };
-
-test("sealAtRest: sem chave lança; nulo, cifrado e travado passam", async () => {
-  const sealed = await keystore.sealAtRest(JWK);
-  assert.equal(keystore.isSealed(sealed), true);
-  await withoutKeystore(async () => {
-    await assert.rejects(() => keystore.sealAtRest(JWK), unavailable);
-    assert.equal(await keystore.sealAtRest(null), null);
-    assert.equal(await keystore.sealAtRest(sealed), sealed);
-    const locked = { locked: keystore.LOCKED_TAG, kid: "k" };
-    assert.equal(await keystore.sealAtRest(locked), locked);
-  });
-});
-
-test("crypto-dm: sem chave não grava o par de DM", async () => {
-  reset();
-  await withoutKeystore(async () => {
-    await assert.rejects(() => cryptoDm.ensureDmKeys(), unavailable);
-    await assert.rejects(() => cryptoDm.setDmKeypair({ publicJwk: JWK, privateJwk: JWK }), unavailable);
-  });
-  assert.equal(localStorage.getItem("vox-dm-keypair"), null);
-});
-
-test("identity-seed: sem chave a semente não é gravada e a conta nasce 'não persistida'", async () => {
-  reset();
-  await withoutKeystore(async () => {
-    await assert.rejects(() => identitySeed.storeSeed("vx_a", new Uint8Array(32)), unavailable);
-    const born = await identitySeed.createSeededAccount();
-    assert.equal(born.persisted, false);
-    assert.equal(identitySeed.hasSeed(born.routeId), false);
-  });
-  assert.equal(localStorage.getItem(identitySeed.SEED_STORAGE), null);
-});
 
 test("conta nova sem chave: nada em claro no armazenamento e aviso de não persistida", async () => {
   reset();
@@ -119,28 +85,6 @@ test("conta adicional, import e troca sem chave lançam e não gravam em claro",
   });
   assert.equal(localStorage.getItem("vox-local-account-v1"), before);
   assert.equal(JSON.parse(before).routeId, first.routeId);
-});
-
-test("migração: sem chave não regrava nada; em claro antigo continua legível e é cifrado depois", async () => {
-  reset();
-  localStorage.setItem("vox-dm-keypair", JSON.stringify({ publicJwk: JWK, privateJwk: JWK }));
-  await withoutKeystore(async () => {
-    assert.equal(await sealKeysAtRest(), -1);
-  });
-  assert.deepEqual(JSON.parse(localStorage.getItem("vox-dm-keypair")).privateJwk, JWK);
-  assert.deepEqual((await cryptoDm.getDmKeypair()).privateJwk, JWK, "leitura retrocompatível");
-  assert.equal(await sealKeysAtRest(), 1);
-  assert.equal(keystore.isSealed(JSON.parse(localStorage.getItem("vox-dm-keypair")).privateJwk), true);
-});
-
-test("dropDmKeypairOf: remove só o par com a mesma chave pública", () => {
-  reset();
-  const pair = { publicJwk: { ...JWK, x: "um" }, privateJwk: JWK };
-  localStorage.setItem("vox-dm-keypair", JSON.stringify(pair));
-  cryptoDm.dropDmKeypairOf({ ...JWK, x: "outro" });
-  assert.ok(localStorage.getItem("vox-dm-keypair"), "par de outra conta fica");
-  cryptoDm.dropDmKeypairOf(pair.publicJwk);
-  assert.equal(localStorage.getItem("vox-dm-keypair"), null);
 });
 
 test("conta em memória não vence conta gravada por outra aba durante a criação", async () => {

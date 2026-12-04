@@ -1,0 +1,49 @@
+/**
+ * Sem chave do aparelho (IndexedDB indisponível) nenhum segredo pode ser gravado em claro nem parecer gravado.
+ */
+import test from "node:test";
+import assert from "node:assert/strict";
+import "./setup.js";
+import * as keystore from "../client/js/identity/keystore.js";
+import { sealKeysAtRest } from "../client/js/identity/key-at-rest.js";
+import * as localAccount from "../client/js/identity/local-account.js";
+import * as cryptoDm from "../client/js/crypto-dm.js";
+
+async function withoutKeystore(fn) {
+  const saved = globalThis.indexedDB;
+  globalThis.indexedDB = undefined;
+  keystore.__resetKeystoreForTests();
+  try {
+    return await fn();
+  } finally {
+    globalThis.indexedDB = saved;
+    keystore.__resetKeystoreForTests();
+  }
+}
+const reset = () => { localStorage.clear(); localAccount.wipeLocalAccount(); };
+const unavailable = keystore.KeystoreUnavailableError;
+const JWK = { kty: "EC", crv: "P-256", x: "x", y: "y", d: "SEGREDO" };
+
+test("sealAtRest: sem chave lança; nulo, cifrado e travado passam", async () => {
+  const sealed = await keystore.sealAtRest(JWK);
+  assert.equal(keystore.isSealed(sealed), true);
+  await withoutKeystore(async () => {
+    await assert.rejects(() => keystore.sealAtRest(JWK), unavailable);
+    assert.equal(await keystore.sealAtRest(null), null);
+    assert.equal(await keystore.sealAtRest(sealed), sealed);
+    const locked = { locked: keystore.LOCKED_TAG, kid: "k" };
+    assert.equal(await keystore.sealAtRest(locked), locked);
+  });
+});
+
+test("migração: sem chave não regrava nada; em claro antigo continua legível e é cifrado depois", async () => {
+  reset();
+  localStorage.setItem("vox-dm-keypair", JSON.stringify({ publicJwk: JWK, privateJwk: JWK }));
+  await withoutKeystore(async () => {
+    assert.equal(await sealKeysAtRest(), -1);
+  });
+  assert.deepEqual(JSON.parse(localStorage.getItem("vox-dm-keypair")).privateJwk, JWK);
+  assert.deepEqual((await cryptoDm.getDmKeypair()).privateJwk, JWK, "leitura retrocompatível");
+  assert.equal(await sealKeysAtRest(), 1);
+  assert.equal(keystore.isSealed(JSON.parse(localStorage.getItem("vox-dm-keypair")).privateJwk), true);
+});

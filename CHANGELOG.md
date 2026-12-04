@@ -15,7 +15,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 - A conta só em memória não entra no cofre local e é reaproveitada na sessão (uma identidade só). A troca de conta cifra antes de gravar. Conta antiga sem par de DM e sem chave do aparelho segue carregando. Os helpers de Pix foram para `pix-key.js` (a API continua exportada por `local-account.js`).
 - Valores já em claro de versões anteriores continuam legíveis (`openSealed` aceita claro) e são cifrados na próxima abertura em que a chave do aparelho existir (`sealKeysAtRest`).
 - Fora deste PR: `wallet.js` (`saveJwk`) ainda grava a carteira em claro sem a chave do aparelho.
-- Testes: `tests/chaves-sem-chave-do-aparelho.test.js`; `tests/key-lock.test.js` passa a afirmar o novo contrato.
+- Testes: `tests/*-sem-chave.test.js` (local-account, crypto-dm, identity-seed, keystore); `tests/key-lock.test.js` passa a afirmar o novo contrato.
 
 ### Segurança: DM com remetente provado (envelope v2 assinado)
 - Antes, quem tivesse a chave de DM de alguém forjava mensagem, reação, recibo de leitura e aviso de contato em nome de um contato (o `from` não era provado). Agora todo envio é um envelope v2 assinado pela conta (mesma chave dos posts), com a assinatura e o remetente dentro do texto cifrado; o `from` só vale depois de verificar, e falha descarta sem gravar.
