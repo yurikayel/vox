@@ -104,3 +104,101 @@ body:has(.dungeon-sanctum) .vox-toast.visible {
   color: var(--sa-on-surface-variant);
   font-style: italic;
 }
+
+/* Dock de ferramentas do mapa: cartão flutuante que acompanha a rolagem; no celular vira bottom sheet. */
+.sv-dock {
+  margin: 0.5rem 0;
+  border: 1px solid var(--sa-outline-variant);
+  border-radius: var(--sv-radius);
+  background: var(--sa-surface-high);
+}
+
+.sv-dock-handle {
+  display: flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 0.75rem;
+  cursor: pointer;
+}
+
+.sv-dock-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  padding: 0 0.75rem 0.75rem;
+}
+
+@media (max-width: 40em) {
+  .sv-dock {
+    position: fixed;
+    right: 0;
+    bottom: calc(3.5rem + var(--exit-banner-h, 0px));
+    left: 0;
+    z-index: 20;
+    margin: 0;
+    border-bottom: 0;
+    border-radius: var(--sv-radius) var(--sv-radius) 0 0;
+  }
+
+  .sv-dock-body {
+    max-height: 45vh;
+    overflow-y: auto;
+  }
+
+  .sv-dock .dungeon-chip-btn {
+    min-height: 2.75rem;
+  }
+}
+
+/* Menu de ações do token: ações comuns à vista (selecionar), as raras num menu recolhido. */
+.sv-token-menu {
+  position: relative;
+}
+
+.sv-token-menu > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.sv-token-menu-list {
+  position: absolute;
+  right: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 9rem;
+  margin-top: 0.25rem;
+  padding: 0.4rem;
+  border: 1px solid var(--sa-outline-variant);
+  border-radius: var(--sv-radius-sm);
+  background: var(--sa-surface-highest);
+}
+
+.sv-token-menu-list .sv-danger {
+  border-color: var(--sa-error);
+  color: var(--sa-error);
+}
+
+/* Iniciativa recolhível, com o PV alinhado à direita da linha. */
+.sv-collapsible > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.sv-init-name {
+  flex: 1;
+}
+
+.sv-init-hp {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.sv-init-hp-bar {
+  width: 5rem;
+  height: 0.5rem;
+  margin-left: auto;
+}
