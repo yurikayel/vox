@@ -4,6 +4,7 @@
  * @module dungeon/screen-table-tactics
  */
 import { escapeHtml } from "../shared/html.js";
+import { renderAvatar } from "./sv-avatar.js";
 import { projectInitiativeForPlayer } from "./vtt-tactics-reducer.js";
 import { CONDITION_CATALOG, createInitiativeState, normalizeTokenConditions } from "./vtt-tactics-schema.js";
 
@@ -119,11 +120,11 @@ function renderConditionControls(scene, selectedId, isGm) {
 
 function renderInitiativeRows(init, scene, isGm) {
   return init.entries.map((entry, idx) => {
-    const activeTag = idx === init.turnIndex && init.active ? " <strong>◀ TURNO</strong>" : "";
+    const activeTag = idx === init.turnIndex && init.active ? " <strong class=\"sv-turn-pill\">◀ TURNO</strong>" : "";
     const hiddenTag = isGm && entry.hidden ? " <span class=\"dungeon-code-tag\">[GM]</span>" : "";
     const turnCls = activeTag ? " class=\"is-turn\"" : (isGm && entry.hidden ? " class=\"is-hidden\"" : "");
     const tok = (scene.tokens || []).find((t) => t.tokenId === entry.tokenId);
-    return `<li${turnCls}><span class="dungeon-code-tag">${escapeHtml(String(entry.roll))}</span> <span class="sv-init-name">${escapeHtml(entry.name)}${hiddenTag}${activeTag}</span>${renderInitiativeHp(tok, isGm)}</li>`;
+    return `<li${turnCls}><span class="dungeon-code-tag sv-init-roll" title="Iniciativa">${escapeHtml(String(entry.roll))}</span> ${renderAvatar(entry.name, Boolean(entry.hidden))}<span class="sv-init-name">${escapeHtml(entry.name)}${hiddenTag}${activeTag}</span>${renderInitiativeHp(tok, isGm)}</li>`;
   }).join("");
 }
 

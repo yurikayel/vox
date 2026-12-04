@@ -54,3 +54,19 @@ class MesaMapaE2ETests(PlaywrightE2EHarness):
             self.assertEqual(errors, [])
         finally:
             _close_ctx(ctx)
+
+    def test_03_roster_com_avatar_e_iniciativa_com_selo_de_turno(self):
+        ctx, page, errors = self._page("Roster", {"width": 1280, "height": 840})
+        try:
+            chips = page.locator(".dungeon-token-roster button[data-dungeon='select-token']")
+            self.assertGreaterEqual(chips.count(), 1)
+            expect(chips.first.locator(".sv-avatar")).to_be_visible()
+            chips.first.click()
+            expect(chips.first).to_have_attribute("aria-pressed", "true")
+            expect(page.locator("[aria-label='Rastreador de Iniciativa'] li.dungeon-muted")).to_be_visible()
+            page.locator("button[data-dungeon='roll-initiative']").click()
+            expect(page.locator(".sv-turn-pill")).to_have_count(1)
+            expect(page.locator("[aria-label='Rastreador de Iniciativa'] li .sv-avatar").first).to_be_visible()
+            self.assertEqual(errors, [])
+        finally:
+            _close_ctx(ctx)
