@@ -16,8 +16,20 @@ import { SV_SHEETS } from "../client/js/dungeon/dungeon-layout-style.js";
 
 const clientRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "client");
 const shell = new Set(readSwList(fs.readFileSync(path.join(clientRoot, "sw.js"), "utf8"), "SHELL_ASSETS"));
-/** Só rede: o transporte WebRTC e a sinalização não funcionam offline, então ficam fora do precache de propósito. */
+/**
+ * Sob demanda de propósito, fora do precache: rede (WebRTC e sinalização) e a dieta PM-01 (diorama 3D, assistente de
+ * ficha e `.voxchar`, cada um com teste próprio que os proíbe no `SHELL_ASSETS`).
+ */
 const SO_COM_REDE = new Set(["./js/dungeon/vtt-rtc-transport.js", "./js/dungeon/vtt-signaling-client.js"]);
+const DIETA_PM01 = new Set([
+  "./js/dungeon/sheet-wizard-actions.js",
+  "./js/dungeon/voxchar.js",
+  "./js/dungeon/voxchar-check.js",
+  "./js/dungeon/voxchar-link.js",
+  "./js/dungeon/voxchar-over.js",
+  "./js/dungeon/diorama/diorama-view.js",
+  "./js/dungeon/diorama/diorama-extras.js",
+]);
 
 test("o precache traz todos os módulos do fechamento estático da mesa", () => {
   const mesa = [...staticModules(clientRoot, OFFLINE_MESA_ROOTS.map((r) => r.slice(2)))].map((rel) => `./${rel}`);
@@ -55,11 +67,11 @@ test("todo import() da pasta da mesa está no precache, salvo o que só funciona
     for (const spec of importSpecifiers(code, { dynamic: true })) {
       const alvo = resolveSpecifier(mod.slice(2), spec);
       const rel = alvo && `./${alvo}`;
-      if (rel?.startsWith("./js/dungeon/") && !shell.has(rel) && !SO_COM_REDE.has(rel)) soltos.push(`${mod} -> ${rel}`);
+      if (rel?.startsWith("./js/dungeon/") && !shell.has(rel) && !SO_COM_REDE.has(rel) && !DIETA_PM01.has(rel)) soltos.push(`${mod} -> ${rel}`);
     }
   }
-  assert.deepEqual(soltos, [], "import() da mesa fora do SHELL_ASSETS: ponha o módulo em OFFLINE_MESA_ROOTS (ou em SO_COM_REDE se exige rede)");
-  for (const f of SO_COM_REDE) assert.equal(shell.has(f), false, `${f} exige rede e fica fora do precache`);
+  assert.deepEqual(soltos, [], "import() da mesa fora do SHELL_ASSETS: ponha o módulo em OFFLINE_MESA_ROOTS (ou em SO_COM_REDE / DIETA_PM01 se fica sob demanda de propósito)");
+  for (const f of [...SO_COM_REDE, ...DIETA_PM01]) assert.equal(shell.has(f), false, `${f} fica sob demanda, fora do precache`);
 });
 
 test("cada raiz da mesa existe em disco e está no precache", () => {

@@ -28,25 +28,16 @@ export const OFFLINE_LAZY_ROOTS = Object.freeze([
 
 /**
  * Mesa subVersus (`#/dungeon`): a rota carrega `screens-labs.js` por `import()` e a mesa linka folhas de estilo em
- * tempo de execução; sem eles no precache a mesa não reabre sem rede. Além da fachada da rota, entram os módulos que a mesa
- * carrega sob demanda e que só mexem em dados locais (ficha, importação/exportação `.voxchar`, HUD, mapa, dado 3D e a lente
- * do diorama). Ficam FORA o transporte WebRTC e o cliente de sinalização (`vtt-rtc-transport.js`, `vtt-signaling-client.js`):
- * precisam de rede de qualquer forma.
+ * tempo de execução; sem eles no precache a mesa não reabre sem rede. Além da fachada da rota entram os módulos locais
+ * que a mesa carrega sob demanda no uso comum (dado 3D, ações do HUD, medida da imagem do mapa). Ficam FORA, por decisão
+ * já travada em testes (dieta PM-01): o diorama 3D, o assistente de ficha e o `.voxchar` (importar/exportar/link);
+ * e, por exigirem rede, o transporte WebRTC e a sinalização. Esses seguem sob demanda e só funcionam com rede na 1ª vez.
  */
 export const OFFLINE_MESA_ROOTS = Object.freeze([
   "./js/app/screens-labs.js",
   "./js/dungeon/dice-3d.js",
-  "./js/dungeon/diorama/diorama-extras.js",
-  "./js/dungeon/diorama/diorama-input.js",
-  "./js/dungeon/diorama/diorama-pick.js",
-  "./js/dungeon/diorama/diorama-view.js",
   "./js/dungeon/dungeon-hud-actions.js",
   "./js/dungeon/map-image-size.js",
-  "./js/dungeon/sheet-wizard-actions.js",
-  "./js/dungeon/voxchar-check.js",
-  "./js/dungeon/voxchar-link.js",
-  "./js/dungeon/voxchar-over.js",
-  "./js/dungeon/voxchar.js",
 ]);
 
 /**
