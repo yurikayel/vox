@@ -269,6 +269,7 @@ export function createVttStore(backend, opts = {}) {
     listCampaigns: () => listCampaignsWithBackend(b),
     saveCampaign: (doc) => enqueue(doc?.id || "__new__", () => saveCampaignWithBackend(b, cfg, doc)),
     loadCampaign: (id) => loadCampaignWithBackend(b, id),
+    countPendingOps: async (id) => (await b.getOpsByCampaign(id)).length,
     appendOp: (id, op) => enqueue(id, () => appendOpWithBackend(b, cfg, id, op)),
     deleteCampaign: (id) => enqueue(id, () => deleteCampaignWithBackend(b, id)),
     putBlob: (bytes, mime) => putBlobWithBackend(b, bytes, mime),
