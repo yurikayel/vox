@@ -90,7 +90,8 @@ export function renderInitiativePanel(state, scene, isGm) {
   const rows = init.entries.map((entry, idx) => {
     const activeTag = idx === init.turnIndex && init.active ? " <strong>◀ TURNO</strong>" : "";
     const hiddenTag = isGm && entry.hidden ? " <span class=\"dungeon-code-tag\">[GM]</span>" : "";
-    return `<li><span class="dungeon-code-tag">${escapeHtml(String(entry.roll))}</span> <span>${escapeHtml(entry.name)}${hiddenTag}${activeTag}</span></li>`;
+    const turnCls = activeTag ? " class=\"is-turn\"" : "";
+    return `<li${turnCls}><span class="dungeon-code-tag">${escapeHtml(String(entry.roll))}</span> <span>${escapeHtml(entry.name)}${hiddenTag}${activeTag}</span></li>`;
   }).join("");
   const gmControls = isGm
     ? `<div class="dungeon-card-actions">

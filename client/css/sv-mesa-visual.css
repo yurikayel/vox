@@ -1,0 +1,74 @@
+/* @file Polimento visual da Mesa: mapa como herói, lista de tokens e iniciativa em linhas com o turno atual em destaque,
+ * condições em chips e botões em duas colunas no celular. Só tokens do tema (`--sa-*`, `--sv-*`), sem `!important`.
+ */
+
+/* Polimento visual da Mesa: o mapa é o herói, listas viram linhas e o turno atual se destaca. */
+.dungeon-token-roster {
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.dungeon-token-roster li {
+  align-items: center;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--sa-outline-variant);
+  border-radius: var(--sv-radius-sm);
+  background: var(--sa-surface-container);
+}
+
+[aria-label="Rastreador de Iniciativa"] ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0.6rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+[aria-label="Rastreador de Iniciativa"] li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.6rem;
+  border-left: 3px solid transparent;
+  border-radius: var(--sv-radius-sm);
+  background: var(--sa-surface-container);
+}
+
+[aria-label="Rastreador de Iniciativa"] li.is-turn {
+  border-left-color: var(--sa-primary);
+  background: var(--sa-surface-high);
+  font-weight: 600;
+}
+
+/* Condições: chips compactos que quebram em linhas regulares. */
+.dungeon-conditions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.dungeon-conditions button {
+  min-height: 2rem;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 30em) {
+  .dungeon-card-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .dungeon-card-actions > .dungeon-btn {
+    min-height: 2.75rem;
+  }
+}
+
+/* "Excluir" começa como ação fantasma de perigo: a confirmação em duas etapas continua igual. */
+.dungeon-btn-ghost[data-dungeon="arm-delete-campaign"] {
+  color: var(--sa-error);
+  border-color: var(--sa-error);
+}

@@ -6,6 +6,8 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Mesa (visual): o mapa ganha altura (até 700 px) e o nome dos tokens fica legível (12 px com contorno escuro); a lista de tokens e a iniciativa viram linhas, com o turno atual destacado (`is-turn`); condições em chips compactos; botões de ação em duas colunas no celular; "Excluir" campanha em tom de perigo; o ✓ do roteiro "Primeira mesa" deixa de aparecer como texto quebrado. README com capturas no tema escuro.
+
 - Docs: README reescrito (o que é, funcionalidades, passo a passo da Mesa, como rodar, segurança em linguagem simples, arquitetura, limitações) com 14 capturas reais em `docs/img/readme/`.
 
 - Segurança (parcial, P0-7): nos relays de sinalização (Python, Rust e Deno), registrar um `peerId` que está vivo em outra conexão exige o `resumeToken` entregue ao dono (`peer_id_in_use` sem ele), e o `peer-joined` só repassa o endereço e a chave que o relay aceitou. O cliente guarda o token e o reenvia ao reconectar. Não fecha o P0-7: quem registrar o `peerId` livre antes do dono ainda o ocupa (ver THREAT-MODEL T35 e RFC 0003).

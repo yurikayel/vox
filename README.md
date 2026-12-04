@@ -63,7 +63,7 @@ Lista de rotas, módulos e testes: [FEATURES.md](./docs/FEATURES.md) · nota do 
 
 ## 🖼️ Telas
 
-Capturas reais do app rodando localmente, com dados fictícios.
+Capturas reais do app (tema escuro) rodando localmente, com dados fictícios.
 
 | | |
 |---|---|
