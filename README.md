@@ -63,17 +63,17 @@ Lista de rotas, módulos e testes: [FEATURES.md](./docs/FEATURES.md) · nota do 
 
 ## 🖼️ Telas
 
-Capturas reais do app rodando localmente, com dados fictícios.
+Capturas reais do app (tema escuro) rodando localmente, com dados fictícios.
 
 | | |
 |---|---|
-| ![Tela de boas-vindas: "Sua voz. Sua chave." com o botão de entrar](./docs/img/readme/01-boas-vindas.png) **Boas-vindas** | ![Passo de criar conta: escolha de um nome de exibição](./docs/img/readme/02-criar-conta-nome.png) **Criar conta** (só um nome; a chave nasce no aparelho) |
-| ![Pacto de convivência com confirmação de maioridade](./docs/img/readme/03-pacto-de-convivencia.png) **Pacto de convivência** | ![Início com o feed Social e a barra lateral](./docs/img/readme/04-inicio-feed.png) **Início / feed** |
+| ![Visitante vendo o feed, com a faixa convidando a entrar no Vox](./docs/img/readme/01-boas-vindas.png) **Boas-vindas** (visitante) | ![Tela "Sua voz. Sua chave." para entrar no Vox escolhendo um nome](./docs/img/readme/02-criar-conta-nome.png) **Criar conta** (só um nome; a chave nasce no aparelho) |
+| ![Último passo: pacto de convivência com confirmação de maioridade](./docs/img/readme/03-pacto-de-convivencia.png) **Pacto de convivência** | ![Início com o feed Social e a barra lateral](./docs/img/readme/04-inicio-feed.png) **Início / feed** |
 | ![Acampamento da Mesa com a lista de campanhas do aparelho](./docs/img/readme/05-mesa-acampamento.png) **Mesa: acampamento** | ![Escudo do Mestre com o checklist Primeira mesa](./docs/img/readme/06-mesa-primeira-mesa-mestre.png) **Mesa: Primeira mesa (Mestre)** |
-| ![Convite para os jogadores entrarem na mesa](./docs/img/readme/07-mesa-convite-jogadores.png) **Mesa: convite** | ![Mapa tático com tokens e névoa de guerra ligada](./docs/img/readme/08-mesa-mapa-e-nevoa.png) **Mesa: mapa, tokens e névoa** |
-| ![Rastreador de iniciativa e condições aplicadas a um token](./docs/img/readme/12-mesa-iniciativa-e-condicoes.png) **Mesa: iniciativa e condições** | ![Ficha de personagem com atributos e perícias](./docs/img/readme/13-ficha-de-personagem.png) **Ficha de personagem** |
+| ![Convite para os jogadores entrarem na mesa](./docs/img/readme/07-mesa-convite-jogadores.png) **Mesa: convite** | ![Mapa tático com a barra de ferramentas em cartão acima do mapa, tokens e névoa de guerra ligada](./docs/img/readme/08-mesa-mapa-e-nevoa.png) **Mesa: ferramentas, mapa e névoa** |
+| ![Rastreador de iniciativa recolhível, com a vitalidade de cada combatente na linha, e condições aplicadas a um token](./docs/img/readme/12-mesa-iniciativa-e-condicoes.png) **Mesa: iniciativa com PV e condições** | ![Ficha de personagem com atributos e perícias](./docs/img/readme/13-ficha-de-personagem.png) **Ficha de personagem** |
 | ![Tela de mensagens diretas cifradas](./docs/img/readme/09-mensagens-diretas.png) **Mensagens diretas** | ![Tela de rede e ajustes com o estado do nó](./docs/img/readme/10-rede-e-ajustes.png) **Rede e ajustes** |
-| ![Tela de backup e criação da senha soberana](./docs/img/readme/11-backup-e-recuperacao.png) **Backup e recuperação** | ![Mesa em tela de celular de 390 pixels de largura](./docs/img/readme/14-mesa-celular-390.png) **Mesa no celular (390 px)** |
+| ![Tela de backup e criação da senha soberana](./docs/img/readme/11-backup-e-recuperacao.png) **Backup e recuperação** | ![Mesa em tela de celular de 390 pixels com as ferramentas do mapa abertas numa folha na parte de baixo](./docs/img/readme/14-mesa-celular-390.png) **Mesa no celular (390 px)** |
 
 ## 🚀 Como rodar
 
@@ -240,7 +240,7 @@ vox/
 
 *Tabela regenerada por `npm run release-line` (grava [docs/release-metadata.json](./docs/release-metadata.json)). Nenhum outro documento deve repetir esses números.*
 
-*Medido em `develop`. O total **3473** inclui **6** testes pulados (5 JS + 1 Python) — testes que efetivamente passam: **3467** (3116 JS + 351 Python). Última Release de binários no GitHub: `v7.40` (09/11/2026), anterior ao Service Worker atual.*
+*Os números da tabela são atualizados só no corte de release e podem ficar atrás de `develop`; a contagem atual está em [release-metadata.json](./docs/release-metadata.json). Binários (`.exe`, `.apk`) só saem em tag `v*` e não acompanham cada versão do PWA.*
 
 O Service Worker pode manter a versão anterior em cache: depois de uma atualização, recarregue ou use `Ctrl+Shift+R`. Antes de tratar um build como validado, confira os checks do CI no commit exato.
 

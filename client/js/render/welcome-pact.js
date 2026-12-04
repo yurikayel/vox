@@ -86,7 +86,7 @@ export function renderPactStepHtml() {
     ${renderAdultCheckHtml()}
     <div class="modal-actions modal-actions--stack">
       <button id="btn-pact-accept" class="agora-btn agora-btn--primary agora-btn--block btn-pact-continue">Entrar na roda</button>
-      <button id="btn-pact-settings" class="agora-btn agora-btn--secondary agora-btn--block btn-pact-settings">Ajustar rede depois</button>
+      <button id="btn-pact-settings" class="agora-btn agora-btn--ghost agora-btn--block btn-pact-settings">Ajustar rede depois</button>
     </div>`;
 }
 

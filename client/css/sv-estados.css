@@ -111,3 +111,38 @@
   border-radius: var(--radius-sm, 0.25rem);
   font-size: 0.85rem;
 }
+
+/* Falha do feed (erro ou sem rede): uma linha discreta, não um cartão que vira o bloco mais forte da tela. */
+.sv-state--error,
+.sv-state--offline {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--sa-outline-variant);
+  background: transparent;
+}
+
+.sv-state--error .sv-state-text,
+.sv-state--offline .sv-state-text {
+  flex: 1 1 14rem;
+  font-size: 0.85rem;
+  color: var(--sa-on-surface-variant);
+}
+
+.sv-state--error .sv-state-icon,
+.sv-state--offline .sv-state-icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* Aviso de erro: fundo do tema com filete de perigo, sem o fundo saturado que gritava mais que o conteúdo. */
+.vox-toast.error {
+  background: var(--sa-surface-high);
+  color: var(--sa-on-surface);
+  border: 1px solid var(--sa-outline-variant);
+  border-left: 3px solid var(--sa-error);
+  text-shadow: none;
+}
+
