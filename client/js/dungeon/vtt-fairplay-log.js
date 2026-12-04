@@ -16,8 +16,14 @@ import { MAX_ADMIT_EVENTS_PER_ACTOR, MAX_KEYS, MAX_KEY_OPS_PER_ACTOR, MAX_LOGGED
 import { applyFairplayAdmit, applyFairplayRevoke, isAdmitted, isRevokedAt } from "./vtt-fairplay-admission.js";
 
 export { MAX_LOGGED_ROLLS, normalizeFairplayState };
-/** Orçamento (bytes de JSON) das ops Fairplay que vão no snapshot a quem entra. */
-export const SNAPSHOT_OPS_BUDGET = 256 * 1024;
+/**
+ * Orçamento (bytes UTF-8 de JSON) das ops Fairplay que vão no snapshot a quem entra. O snapshot leva também a
+ * campanha projetada, e a mensagem inteira não pode passar de 256 KiB (`VTT_MAX_MESSAGE_BYTES`): com o orçamento
+ * igual ao teto, qualquer campanha não vazia fazia o transporte descartar o snapshot por `oversize` (F-09).
+ * Metade do teto deixa o resto para a campanha.
+ */
+export const SNAPSHOT_OPS_BUDGET = 128 * 1024;
+const UTF8 = new TextEncoder();
 
 const HEX64 = /^[0-9a-f]{64}$/;
 const DEFAULT_PHASE_MS = 20_000;
@@ -319,7 +325,7 @@ export function collectFairplayOps(fairplay, maxBytes = SNAPSHOT_OPS_BUDGET) {
   const { ops } = normalizeFairplayState(fairplay);
   const entries = Object.values(ops.rolls).sort((a, b) => a.seq - b.seq);
   let list = opsFor(ops, entries);
-  while (entries.length && JSON.stringify(list).length > maxBytes) {
+  while (entries.length && UTF8.encode(JSON.stringify(list)).length > maxBytes) {
     entries.shift();
     list = opsFor(ops, entries);
   }
