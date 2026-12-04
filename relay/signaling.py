@@ -9,6 +9,7 @@ import base64
 import hashlib
 import json
 import os
+import secrets
 import socketserver
 import struct
 import sys
@@ -285,12 +286,24 @@ class PeerRegistry:
         self.peers = {}  # peer_id -> handler
         self.addresses = {}  # peer_id -> arweave_address
         self.dm_pubs = {}  # peer_id -> public JWK dict
+        self.tokens = {}  # peer_id -> token de retomada, entregue só ao dono da conexão
 
-    def register(self, peer_id: str, handler, address: str = "", dm_pub=None) -> list:
-        """Registra o par e devolve os ids dos pares que já estavam conectados."""
+    def register(self, peer_id: str, handler, address: str = "", dm_pub=None, resume_token=None):
+        """Registra o par e devolve os ids dos pares que já estavam conectados.
+
+        Um `peer_id` ativo em outra conexão só é assumido com o `resume_token` que o relay
+        entregou ao dono; sem ele devolve None e o registro fica como estava.
+        """
         with self.lock:
+            current = self.peers.get(peer_id)
+            if current is not None and current is not handler:
+                if not resume_token or not secrets.compare_digest(
+                    str(resume_token).encode("utf-8"), self.tokens.get(peer_id, "").encode("utf-8")
+                ):
+                    return None
             existing = list(self.peers.keys())
             self.peers[peer_id] = handler
+            self.tokens[peer_id] = secrets.token_hex(16)
             if address and self._address_held_by_other(str(address), peer_id):
                 return existing  # o dono conectado mantém endereço e chave
             if address:
@@ -298,6 +311,16 @@ class PeerRegistry:
             if dm_pub:
                 self.dm_pubs[peer_id] = dm_pub
             return existing
+
+    def token_for(self, peer_id: str) -> str:
+        """Devolve o token de retomada do par, ou vazio."""
+        with self.lock:
+            return self.tokens.get(peer_id, "")
+
+    def identity_of(self, peer_id: str):
+        """Devolve (endereço, chave de DM) que o relay guardou para o par; vazio se nada foi aceito."""
+        with self.lock:
+            return self.addresses.get(peer_id, ""), self.dm_pubs.get(peer_id)
 
     def _address_held_by_other(self, address: str, peer_id: str) -> bool:
         """Diz se outro par conectado já responde por `address`; chamar com `self.lock` preso."""
@@ -314,6 +337,7 @@ class PeerRegistry:
             removed = self.peers.pop(peer_id, None)
             self.addresses.pop(peer_id, None)
             self.dm_pubs.pop(peer_id, None)
+            self.tokens.pop(peer_id, None)
             return removed is not None
 
     def get(self, peer_id: str):
@@ -519,13 +543,14 @@ class WebSocketHandler(socketserver.BaseRequestHandler):
                 msg.get("peerId"),
                 msg.get("address", ""),
                 msg.get("dmPub"),
+                msg.get("resumeToken"),
             )
         elif mtype in ("offer", "answer", "ice"):
             self.forward_peer_message(msg)
         elif mtype == "ping":
             self.send_json({"type": "pong"})
 
-    def on_register(self, peer_id: str, address: str = "", dm_pub=None):
+    def on_register(self, peer_id: str, address: str = "", dm_pub=None, resume_token=None):
         """Registra o par, avisa os outros e devolve a ele a lista de pares."""
         if not isinstance(peer_id, str):
             return
@@ -537,8 +562,14 @@ class WebSocketHandler(socketserver.BaseRequestHandler):
                 registry.broadcast_others(
                     self.peer_id, {"type": "peer-left", "peerId": self.peer_id}
                 )
+            self.peer_id = None
+        others = registry.register(
+            clean_id, self, address=address, dm_pub=dm_pub, resume_token=resume_token
+        )
+        if others is None:  # peerId ativo em outra conexão e sem prova de posse
+            self.send_json({"type": "error", "error": "peer_id_in_use", "peerId": clean_id})
+            return
         self.peer_id = clean_id
-        others = registry.register(clean_id, self, address=address, dm_pub=dm_pub)
         addr_map = registry.get_address_map(exclude_peer=clean_id)
         self.send_json(
             {
@@ -546,15 +577,18 @@ class WebSocketHandler(socketserver.BaseRequestHandler):
                 "peerId": clean_id,
                 "peers": others,
                 "addressMap": addr_map,
+                "resumeToken": registry.token_for(clean_id),
             }
         )
+        # Só o que o relay aceitou: o que o cliente declarou e outro dono vivo já segura não vaza.
+        held_address, held_pub = registry.identity_of(clean_id)
         registry.broadcast_others(
             clean_id,
             {
                 "type": "peer-joined",
                 "peerId": clean_id,
-                "address": address or "",
-                "dmPub": dm_pub,
+                "address": held_address,
+                "dmPub": held_pub,
             },
         )
 
