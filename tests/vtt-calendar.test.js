@@ -17,3 +17,16 @@ test("calendário: descanso longo avança 8h", () => {
   const { calendar } = advanceTime(cal, "long_rest");
   assert.equal(calendar.minuteOfDay, 8 * 60);
 });
+
+test("calendário: 100 rodadas de 6 s avançam 10 minutos e acumulam segundos", () => {
+  let cal = createDefaultCalendar({ minuteOfDay: 600 });
+  for (let i = 0; i < 100; i += 1) cal = advanceTime(cal, "round").calendar;
+  assert.equal(cal.totalRounds, 100);
+  assert.equal(cal.minuteOfDay, 610);
+  assert.equal(cal.secondInMinute, 0);
+  // o relógio do dia fecha o ciclo de 24h mesmo avançando por rodadas
+  let late = createDefaultCalendar({ minuteOfDay: 24 * 60 - 1, secondInMinute: 54 });
+  late = advanceTime(late, "round").calendar;
+  assert.equal(late.minuteOfDay, 0);
+  assert.equal(late.day, 2);
+});
