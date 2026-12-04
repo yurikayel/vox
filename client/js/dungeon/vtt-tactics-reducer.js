@@ -54,6 +54,12 @@ function decrementConditionsForToken(state, tokenId) {
   return { ...state, scenesById };
 }
 
+/** Posição do combatente ativo (por id da entrada) numa lista reordenada; `fallback` quando ele saiu. */
+function indexOfActive(entries, activeId, fallback) {
+  const idx = activeId ? entries.findIndex((e) => e.id === activeId) : -1;
+  return idx >= 0 ? idx : fallback;
+}
+
 function applyInitiativeSetEntry(state, op) {
   const init = createInitiativeState(state.initiative);
   const raw = op.payload?.entry || {};
@@ -67,13 +73,20 @@ function applyInitiativeSetEntry(state, op) {
     hidden: Boolean(raw.hidden || tok?.layer === "gm"),
   };
   const rest = init.entries.filter((e) => e.id !== entry.id && (!entry.tokenId || e.tokenId !== entry.tokenId));
-  return { ...state, initiative: createInitiativeState({ ...init, active: true, entries: sortInitiativeEntries([...rest, entry]) }) };
+  const activeOld = init.entries[init.turnIndex];
+  const activeId = activeOld && !rest.some((e) => e.id === activeOld.id) ? entry.id : activeOld?.id;
+  const entries = sortInitiativeEntries([...rest, entry]);
+  const turnIndex = indexOfActive(entries, activeId, 0);
+  return { ...state, initiative: createInitiativeState({ ...init, active: true, entries, turnIndex }) };
 }
 
 function applyInitiativeRemoveEntry(state, op) {
   const init = createInitiativeState(state.initiative);
   const entries = init.entries.filter((e) => e.id !== op.payload?.entryId && e.tokenId !== op.payload?.tokenId);
-  return { ...state, initiative: createInitiativeState({ ...init, active: entries.length > 0, entries }) };
+  const activeId = init.entries[init.turnIndex]?.id;
+  // Se o ativo saiu, a vez passa a quem ocupa o mesmo lugar na lista (o sucessor).
+  const turnIndex = indexOfActive(entries, activeId, entries.length ? init.turnIndex % entries.length : 0);
+  return { ...state, initiative: createInitiativeState({ ...init, active: entries.length > 0, entries, turnIndex }) };
 }
 
 function applyInitiativeNext(state) {
