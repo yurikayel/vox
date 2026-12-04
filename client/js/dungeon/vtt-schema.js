@@ -289,12 +289,12 @@ export function createVttOp(opts = {}) {
 const RESERVED_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 /**
- * Indica se `key` serve de índice de mapa vindo de dados externos.
+ * Indica se `key` serve de índice de mapa vindo de dados externos (sem chave reservada, separador de caminho nem controle).
  * @param {unknown} key Chave candidata.
  * @returns {boolean} `true` para texto não vazio e não reservado.
  */
 function isSafeMapKey(key) {
-  return typeof key === "string" && key !== "" && !RESERVED_KEYS.has(key);
+  return typeof key === "string" && key !== "" && !RESERVED_KEYS.has(key) && !/[\u0000-\u001f/\\]/.test(key);
 }
 
 function normalizeCheckRequestMap(map) {
@@ -312,7 +312,7 @@ function normalizeRecordMap(map, normalizer) {
     if (!val || typeof val !== "object") continue;
     const item = normalizer(val, key);
     const itemKey = item.character_id || item.id;
-    if (isSafeMapKey(itemKey) && isValidVttId(itemKey)) out[itemKey] = item;
+    if (isSafeMapKey(itemKey)) out[itemKey] = item;
   }
   return out;
 }
