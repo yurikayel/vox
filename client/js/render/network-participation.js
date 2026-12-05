@@ -71,7 +71,7 @@ function renderParticipationLayers(settings, customSignalingUrl) {
       <summary>Camadas de participação (Passivo → Steward)</summary>
       <div style="margin-top:0.75rem;">
         <p class="desc" style="font-size:0.8rem; margin:0 0 0.75rem;">
-          Opt-in em etapas: ninguém precisa virar steward para usar o Vox. Escolha o nível que combina com seu aparelho e com os espaços digitais que você habita.
+          Opt-in em etapas: ninguém precisa virar steward para usar a Vox. Escolha o nível que combina com seu aparelho e com os espaços digitais que você habita.
         </p>
         ${cards}
       </div>

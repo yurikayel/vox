@@ -119,7 +119,7 @@ function renderStereotypeDemoBanner(address) {
     prof.stereotypeGreeting || "Oi, sou só um estereótipo respeitoso — não me leve a mal!";
   const disclaimerNote =
     prof.stereotypeDisclaimerNote ||
-    "Perfil fictício para demo e educação no Vox — clichês regionais leves, nunca para ridicularizar pessoas reais.";
+    "Perfil fictício para demo e educação na Vox — clichês regionais leves, nunca para ridicularizar pessoas reais.";
   const ufLine = prof.uf && prof.stateName
     ? `<p class="meta" style="margin:0.35rem 0 0;">${escapeHtml(prof.stateName)} (${escapeHtml(prof.uf)}) — humor educativo, não pessoa real.</p>`
     : "";

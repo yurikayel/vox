@@ -132,7 +132,7 @@ export function renderSafariHomeBannerHtml() {
       <div class="banner-body">
         <span class="banner-badge">iOS / Safari</span>
         <p class="banner-text">
-          Para proteger suas chaves e comunidades contra a <strong>limpeza automática de 7 dias do Safari (ITP)</strong>, adicione o Vox à sua <strong>Tela de Início</strong> (toque em <em>Compartilhar</em> &rarr; <em>Adicionar à Tela de Início</em>).
+          Para proteger suas chaves e comunidades contra a <strong>limpeza automática de 7 dias do Safari (ITP)</strong>, adicione a Vox à sua <strong>Tela de Início</strong> (toque em <em>Compartilhar</em> &rarr; <em>Adicionar à Tela de Início</em>).
         </p>
       </div>
       <button type="button" class="banner-dismiss" id="btnDismissSafariBanner" aria-label="Entendido">Entendido</button>

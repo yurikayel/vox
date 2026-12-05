@@ -21,7 +21,7 @@ export const REQUEST_TTL_MS = 7 * 24 * 3600 * 1000;
 
 /** Texto de consentimento do responsável (versão `CONSENT_VERSION`), mostrado em destaque antes de aprovar. @type {string} */
 export const CONSENT_TEXT =
-  "Sou responsável legal por esta pessoa e a conheço pessoalmente. Entendo que o Vox não verifica idade nem parentesco, " +
+  "Sou responsável legal por esta pessoa e a conheço pessoalmente. Entendo que a Vox não verifica idade nem parentesco, " +
   "que não leio as mensagens dela, que posso encerrar este vínculo quando quiser e que ele vale por 90 dias.";
 
 /**

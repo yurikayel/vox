@@ -103,7 +103,7 @@ function renderCitizenShieldBarHtml() {
  */
 function renderBskySuggestionsRow() {
   if (isElectoralModeActive()) {
-    return '<p class="meta bsky-suggestions-row" role="note">Período eleitoral: o Vox não sugere perfis nem ranqueia conteúdo político (Res. TSE 23.755/2026).</p>';
+    return '<p class="meta bsky-suggestions-row" role="note">Período eleitoral: a Vox não sugere perfis nem ranqueia conteúdo político (Res. TSE 23.755/2026).</p>';
   }
   return `
     <div class="bsky-suggestions-row">
@@ -126,7 +126,7 @@ function renderBskyFormAndImport() {
     <form id="form-add-bsky" class="bsky-add-form" aria-label="Adicionar perfil do Bluesky">
       <div class="bsky-input-group">
         <input type="text" id="input-bsky-handle" class="bsky-input" placeholder="Digite @handle.bsky.social..." required aria-label="Handle do Bluesky" />
-        <button type="submit" class="btn btn-primary btn-sm btn-submit-bsky">+ Acompanhar no Vox</button>
+        <button type="submit" class="btn btn-primary btn-sm btn-submit-bsky">+ Acompanhar na Vox</button>
       </div>
     </form>
     <div class="bsky-import-section">
@@ -155,7 +155,7 @@ export function renderExternalFeedManagerHtml(subscriptions = []) {
       <div class="bsky-manager-head">
         <span class="bsky-badge">🌐 INGESTÃO PREDATÓRIA · AT PROTOCOL</span>
         <h3 class="bsky-manager-title">Feeds Externos sob Proteção Cívica</h3>
-        <p class="bsky-manager-desc">Consuma e interaja (curta, salve, comente, cite e exploda) com perfis externos dentro da soberania do Vox.</p>
+        <p class="bsky-manager-desc">Consuma e interaja (curta, salve, comente, cite e exploda) com perfis externos dentro da soberania da Vox.</p>
       </div>
       ${renderBskyFormAndImport()}
       <div class="bsky-subs-list">

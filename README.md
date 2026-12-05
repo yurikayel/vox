@@ -16,7 +16,7 @@
 
 [O que é](#-o-que-é-o-vox) · [Funcionalidades](#-funcionalidades) · [Telas](#-telas) · [Como rodar](#-como-rodar) · [Como usar](#-como-usar-passo-a-passo) · [Segurança](#-segurança-e-privacidade-em-linguagem-simples) · [Arquitetura](#-arquitetura) · [Estrutura](#-estrutura-do-repositório) · [Contribuir](#-como-contribuir) · [Licença](#-licença) · [Status](#-status-e-limitações-conhecidas)
 
-## 🧭 O que é o Vox
+## 🧭 O que é a Vox
 
 **Para quem:** mestres e jogadores de RPG de mesa que querem uma mesa virtual que funcione no próprio aparelho, sem conta em serviço de terceiros e sem mensalidade; e comunidades locais que querem conversar sem depender de uma plataforma central.
 
@@ -67,7 +67,7 @@ Capturas reais do app (tema escuro) rodando localmente, com dados fictícios.
 
 | | |
 |---|---|
-| ![Visitante vendo o feed, com a faixa convidando a entrar no Vox](./docs/img/readme/01-boas-vindas.png) **Boas-vindas** (visitante) | ![Tela "Sua voz. Sua chave." para entrar no Vox escolhendo um nome](./docs/img/readme/02-criar-conta-nome.png) **Criar conta** (só um nome; a chave nasce no aparelho) |
+| ![Visitante vendo o feed, com a faixa convidando a entrar na Vox](./docs/img/readme/01-boas-vindas.png) **Boas-vindas** (visitante) | ![Tela "Sua voz. Sua chave." para entrar na Vox escolhendo um nome](./docs/img/readme/02-criar-conta-nome.png) **Criar conta** (só um nome; a chave nasce no aparelho) |
 | ![Último passo: pacto de convivência com confirmação de maioridade](./docs/img/readme/03-pacto-de-convivencia.png) **Pacto de convivência** | ![Início com o feed Social e a barra lateral](./docs/img/readme/04-inicio-feed.png) **Início / feed** |
 | ![Acampamento da Mesa com a lista de campanhas do aparelho](./docs/img/readme/05-mesa-acampamento.png) **Mesa: acampamento** | ![Escudo do Mestre com o checklist Primeira mesa](./docs/img/readme/06-mesa-primeira-mesa-mestre.png) **Mesa: Primeira mesa (Mestre)** |
 | ![Convite para os jogadores entrarem na mesa](./docs/img/readme/07-mesa-convite-jogadores.png) **Mesa: convite** | ![Mapa tático com a barra de ferramentas em cartão acima do mapa, tokens e névoa de guerra ligada](./docs/img/readme/08-mesa-mapa-e-nevoa.png) **Mesa: ferramentas, mapa e névoa** |
@@ -122,7 +122,7 @@ Com o relay ligado, a tela `#/settings/network` mostra o estado do nó. Endpoint
 
 ### 1. Primeiro acesso e conta
 
-1. Abra o app e toque em **Entrar no Vox**.
+1. Abra o app e toque em **Entrar na Vox**.
 2. Escolha um **nome de exibição**. Nenhum e-mail ou senha de serviço de terceiros é exigido: a chave da conta é criada no seu aparelho.
 3. Confirme a maioridade e aceite o pacto de convivência.
 4. Você cai no **início (feed)**. Uma faixa avisa que *a conta só existe neste navegador*: vá em `#/backup` e crie sua saída (senha soberana, frase de recuperação ou arquivo `.voxid`) antes de confiar nela para algo importante.
