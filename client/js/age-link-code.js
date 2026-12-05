@@ -1,6 +1,6 @@
 /**
  * @file Código de pareamento do vínculo parental: pedido, vínculo e aviso viram texto curto, dividido em quadros de QR.
- * O quadro vai dentro de uma URL do Vox (`#/vinculo?q=i.n.dados`) para caber no gerador de QR existente (até 321 bytes).
+ * O quadro vai dentro de uma URL da Vox (`#/vinculo?q=i.n.dados`) para caber no gerador de QR existente (até 321 bytes).
  */
 
 /** Tamanho de dados por quadro, em caracteres. @type {number} */
@@ -73,7 +73,7 @@ export function collectFrame(parts, text) {
 }
 
 /**
- * URL do Vox que carrega um quadro (vai para o QR).
+ * URL da Vox que carrega um quadro (vai para o QR).
  * @param {string} origin Origem do app.
  * @param {string} frame Quadro `i.n.dados`.
  * @returns {string}
