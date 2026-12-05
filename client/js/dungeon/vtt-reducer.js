@@ -23,6 +23,7 @@ import {
 import { CAMPAIGN_OP_HANDLERS, isPlayerAuthorizedForCampaignOp, isPlayerAuthorizedForNoteUpsert } from "./vtt-campaign-reducer.js";
 import { projectSheetsForPlayer, withForeignSheetHp } from "./vtt-sheet-projection.js";
 import { FAIRPLAY_OP_HANDLERS } from "./vtt-fairplay-log.js";
+import { SAFETY_OP_HANDLERS, safetyAllowsOp } from "./vtt-safety-reducer.js";
 import { activeSheetAfterUpsert, isPlayerAuthorizedForSheetOp, isSheetOp, ownerForUpsert } from "./vtt-sheet-auth.js";
 
 const GM_ONLY_OPS = new Set([
@@ -39,6 +40,10 @@ const GM_ONLY_OPS = new Set([
   "CALENDAR_ADVANCE",
   "NOTE_PIN",
   "NOTE_VISIBILITY",
+  "SAFETY_LINES_SET",
+  "SAFETY_PAUSE_SET",
+  "SAFETY_MUTE_SET",
+  "SAFETY_EXPEL",
 ]);
 
 /**
@@ -55,6 +60,7 @@ export const PLAYER_FREE_OPS = new Set([
   "FAIRPLAY_REVEAL",
   "FAIRPLAY_SHARE",
   "FAIRPLAY_CLOSE",
+  "SAFETY_XCARD",
 ]);
 
 /** Ops com autorizador explícito de jogador além de tática e campanha. */
@@ -93,7 +99,7 @@ function canPlayerMoveToken(state, op) {
 export function isAuthorizedVttOp(state, op) {
   if (!state || !op?.type) return false;
   if (isGmActor(state, op.actor)) return true;
-  if (GM_ONLY_OPS.has(op.type)) return false;
+  if (GM_ONLY_OPS.has(op.type) || !safetyAllowsOp(state, op)) return false;
   if (op.type in TACTICS_OP_HANDLERS) return isPlayerAuthorizedForTacticsOp(state, op);
   if (op.type in CAMPAIGN_OP_HANDLERS) return isPlayerAuthorizedForCampaignOp(state, op, false);
   if (op.type === "TOKEN_MOVE") return canPlayerMoveToken(state, op);
@@ -313,6 +319,7 @@ const OP_HANDLERS = {
   ...TACTICS_OP_HANDLERS,
   ...CAMPAIGN_OP_HANDLERS,
   ...FAIRPLAY_OP_HANDLERS,
+  ...SAFETY_OP_HANDLERS,
 };
 
 /**
