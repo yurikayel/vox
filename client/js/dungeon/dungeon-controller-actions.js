@@ -88,6 +88,7 @@ export const SUBMIT_FORMS = new Set([
   "check-request-form",
   "check-reveal-form",
   "edit-sheet-form",
+  "safety-lines-form",
 ]);
 
 function openVaultIfTriggered(state) {
@@ -279,6 +280,11 @@ export const ACTION_HANDLERS = {
   "select-token": (state, el) => { state.selectedTokenId = el.dataset.tokenId || ""; },
   "tray-add": (state, el, _c, opts) => handleTrayAdd(state, el, { store: opts.store }),
   "nudge-token": (state, el, _c, opts) => nudgeTokenAnnounced(state, el.dataset.tokenId, Number(el.dataset.dx), Number(el.dataset.dy), { store: opts.store }),
+  "safety-xcard": (state) => import("./dungeon-safety-actions.js").then((m) => m.safetyXcard(state)),
+  "safety-pause": (state) => import("./dungeon-safety-actions.js").then((m) => m.safetyPause(state)),
+  "safety-mute": (state, el) => import("./dungeon-safety-actions.js").then((m) => m.safetyMute(state, el.dataset.routeId)),
+  "safety-expel": (state, el) => import("./dungeon-safety-actions.js").then((m) => m.safetyExpel(state, el.dataset.routeId)),
+  "safety-report": (state) => import("./dungeon-safety-actions.js").then((m) => m.safetyReport(state)),
   "toggle-token-layer": (state, el, _c, opts) => toggleTokenLayerInScene(state, el.dataset.tokenId, { store: opts.store }),
   "remove-token": (state, el, _c, opts) => removeTokenFromScene(state, el.dataset.tokenId, { store: opts.store }),
   "generate-invite": (state, _el, _c, opts) => generateTableInvite(state, { store: opts.store, onSyncUpdate: opts.onSyncUpdate }),
@@ -411,6 +417,7 @@ const FORM_DISPATCHERS = {
     damage: valOf(form, "#dungeon-action-damage"),
   }, { store: ctx.viewOpts.store })),
   "add-token-form": submitAddToken,
+  "safety-lines-form": (state, form, ctx) => ctx.settle(import("./dungeon-safety-actions.js").then((m) => m.safetySaveLines(state, valOf(form, "#sv-safety-lines")))),
   "create-campaign-form": (state, form, ctx) => {
     const name = valOf(form, "#dungeon-campaign-name");
     const system = valOf(form, "#dungeon-campaign-system", "d20_fantasy");
