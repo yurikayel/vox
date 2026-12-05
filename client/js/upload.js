@@ -34,7 +34,7 @@ function getArweave() {
 const isFilledTag = (val) => val !== undefined && val !== null && String(val).trim() !== "";
 
 /**
- * Tags do Vox. Um `Content-Type` em `fields` substitui o padrão JSON (mídia binária), em vez de virar uma segunda tag.
+ * Tags da Vox. Um `Content-Type` em `fields` substitui o padrão JSON (mídia binária), em vez de virar uma segunda tag.
  * @param {string} type Tipo de item (`topic`, `media`, `profile-card`, etc.).
  * @param {Record<string, string>} [fields={}] Tags extras do item.
  * @returns {{ name: string, value: string }[]} Lista de tags ANS-104/Arweave.

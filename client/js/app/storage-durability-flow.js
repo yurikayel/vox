@@ -3,8 +3,8 @@
  * e o navegador pode apagar os dados de um site sem avisar (pouco espaço; no Safari, 7 dias sem uso numa aba comum).
  *
  * Para quem já tem conta neste aparelho:
- * - pede ao navegador que não apague os dados do Vox (`navigator.storage.persist`);
- * - no Safari em aba comum, mostra uma vez a faixa que ensina a pôr o Vox na Tela de Início.
+ * - pede ao navegador que não apague os dados da Vox (`navigator.storage.persist`);
+ * - no Safari em aba comum, mostra uma vez a faixa que ensina a pôr a Vox na Tela de Início.
  *
  * Quem só está lendo não vê nada disso: ainda não há chave a proteger. Lógica de detecção em `storage-persistence.js`.
  *

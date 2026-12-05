@@ -47,9 +47,9 @@ test("convite: o nome não vai para o armazenamento; nome igual à chave não vi
 test("entrada por convite: diz quem chamou, com o nome escapado; sem convite, nada muda", () => {
   const c = { innerHTML: "" };
   render.renderOAuthEnrich(c, { invite: { name: "<b>Ana</b>" } });
-  assert.ok(c.innerHTML.includes("<strong>&lt;b&gt;Ana&lt;/b&gt;</strong> te chamou para o Vox"));
+  assert.ok(c.innerHTML.includes("<strong>&lt;b&gt;Ana&lt;/b&gt;</strong> te chamou para a Vox"));
   render.renderOAuthEnrich(c, { invite: { name: "" } });
-  assert.ok(c.innerHTML.includes("Alguém te chamou para o Vox"));
+  assert.ok(c.innerHTML.includes("Alguém te chamou para a Vox"));
   render.renderOAuthEnrich(c);
   assert.ok(!c.innerHTML.includes("te chamou"));
 });

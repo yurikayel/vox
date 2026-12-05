@@ -22,7 +22,7 @@ import { getActiveUser, makeShellProps } from "./context.js";
 
 const RECOVER_FAILURES = {
   invalid: "Não achei uma conta nisso. Cole o link do seu perfil ou o código vx_….",
-  "no-keystore": "Este navegador não guarda a chave do pedido com segurança (aba anônima?). Abra o Vox numa aba normal.",
+  "no-keystore": "Este navegador não guarda a chave do pedido com segurança (aba anônima?). Abra a Vox numa aba normal.",
   "no-request": "O pedido venceu ou esta aba foi fechada. Crie outro.",
   "not-a-reply": "Isto não é uma resposta de guardião. Cole o texto inteiro, que começa com vox-volta:.",
   repeated: "Esta resposta já tinha chegado.",
@@ -145,7 +145,7 @@ function bindPending(view) {
    * @returns {void}
    */
   const on = (id, fn) => document.getElementById(id)?.addEventListener("click", fn);
-  on("btn-guardian-recover-share", () => share.shareOrCopy({ title: "Vox", text: "Pedido para devolver minha conta no Vox:", url: view.link, copyText: view.link }));
+  on("btn-guardian-recover-share", () => share.shareOrCopy({ title: "Vox", text: "Pedido para devolver minha conta na Vox:", url: view.link, copyText: view.link }));
   on("btn-guardian-recover-add", async () => {
     const res = await flow.addPastedReply(document.getElementById("guardian-recover-paste")?.value || "");
     if (!res.ok) return setError("guardian-recover-error", RECOVER_FAILURES[res.reason] || "Isto não é uma resposta de guardião.");

@@ -97,8 +97,8 @@ export async function sendDm(self, to, { payload, text, card = null }, d) {
 }
 
 const NOTICE_TEXT = {
-  target: "Denúncia sobre um post de alguém pelo qual você responde no Vox. Você vê o post e o motivo; quem denunciou fica em sigilo. Decida na tela Pessoas → Meus vínculos.",
-  reporter: "Alguém pelo qual você responde no Vox denunciou este post. Decida na tela Pessoas → Meus vínculos.",
+  target: "Denúncia sobre um post de alguém pelo qual você responde na Vox. Você vê o post e o motivo; quem denunciou fica em sigilo. Decida na tela Pessoas → Meus vínculos.",
+  reporter: "Alguém pelo qual você responde na Vox denunciou este post. Decida na tela Pessoas → Meus vínculos.",
 };
 
 /**

@@ -9,7 +9,7 @@ import { escapeHtml, resolvePostAuthorLabels, renderAvatarHtml } from "./util.js
 import { groupRepliesForThread } from "../reply-thread.js";
 
 /**
- * Copia o post como citação Markdown para compartilhar fora do Vox.
+ * Copia o post como citação Markdown para compartilhar fora da Vox.
  * @param {object|null} post Publicação com `id`, título, corpo e autor.
  * @returns {string} Bloco Markdown ou `""` se `post` for nulo.
  */
@@ -25,7 +25,7 @@ export function formatPostMarkdown(post) {
   const body = post.body || "";
   const host = typeof window !== "undefined" && window.location?.origin ? window.location.origin : "https://yurikayel.github.io/vox";
   const url = `${host}/#/t/${encodeURIComponent(post.id)}`;
-  return `> **${authorDisplay}** (@${authorHandle}) · *Vox*\n>\n> **${title}**\n>\n> ${body}\n>\n> 🔗 Ver no Vox: ${url}`;
+  return `> **${authorDisplay}** (@${authorHandle}) · *Vox*\n>\n> **${title}**\n>\n> ${body}\n>\n> 🔗 Ver na Vox: ${url}`;
 }
 
 /**

@@ -28,7 +28,7 @@ function renderPixFoundCard(profile) {
         <div style="font-size:1.1rem; font-weight:700; margin-top:0.2rem;"><code>${escapeHtml(pixMasked)}</code></div>
       </div>
       <div class="card" style="font-size:0.82rem; color:var(--muted); margin-bottom:1rem;">
-        <p style="margin:0;"><strong>Aviso de Conformidade:</strong> O Vox é um aplicativo peer-to-peer sem servidores centrais e não é uma instituição financeira nem processa pagamentos. Abra seu aplicativo de banco para concluir transações com segurança.</p>
+        <p style="margin:0;"><strong>Aviso de Conformidade:</strong> A Vox é um aplicativo peer-to-peer sem servidores centrais e não é uma instituição financeira nem processa pagamentos. Abra seu aplicativo de banco para concluir transações com segurança.</p>
       </div>
       <div class="actions-row">
         <a class="btn btn-primary" href="#/u/${encodeURIComponent(profile.routeId)}">Ver Perfil Completo</a>
@@ -96,7 +96,7 @@ export function renderHandleConflict(main, slug, claimants = []) {
   main.innerHTML = `
     <div class="card error">
       <h2>⚠️ Ambiguidade: Múltiplas contas reivindicam @${escapeHtml(slug)}</h2>
-      <p class="desc">No Vox não há tribunal para confiscar nomes. Mais de um endereço publicou este identificador. Escolha qual conta deseja acessar:</p>
+      <p class="desc">Na Vox não há tribunal para confiscar nomes. Mais de um endereço publicou este identificador. Escolha qual conta deseja acessar:</p>
     </div>
     <ul class="card-list" style="margin-top:1rem;">${items}</ul>
   `;
@@ -214,7 +214,7 @@ export function renderWallet(main, { address = null, balance = "0.000", hasWalle
       <header class="agora-page-head agora-page-head--wide">
         <div class="agora-page-head-text">
           <h1 class="agora-page-title">Carteira Soberana</h1>
-          <p class="agora-page-sub">Sua chave e seus recibos ficam só neste navegador. O Vox não processa pagamentos nem guarda saldo.</p>
+          <p class="agora-page-sub">Sua chave e seus recibos ficam só neste navegador. A Vox não processa pagamentos nem guarda saldo.</p>
         </div>
       </header>
       <div class="actions-bar" hidden><span class="section-title">Carteira Arweave</span></div>
