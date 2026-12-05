@@ -96,7 +96,7 @@ test("MVP-27 A2.9: cartão, revogação, DM, backup e cofre de uma conta 13-17 v
 test("MVP-27 A2.9: só os módulos de política tocam a faixa; relay, sinalização e malha nem a citam", () => {
   const allowed = new Set([
     "client/js/age-gate.js", "client/js/app/dm-wire.js", "client/js/app/onboarding.js", "client/js/brcode.js", "client/js/listing.js",
-    "client/js/render/welcome-pact.js", "client/js/identity/local-account.js", "client/js/identity/local-wipe.js",
+    "client/js/render/welcome-pact.js", "client/js/age-guardian.js", "client/js/render/profile-settings.js", "client/js/identity/local-account.js", "client/js/identity/local-wipe.js",
   ]);
   /** Lista arquivos de código sem entrar em node_modules. */
   const walk = (dir) => readdirSync(dir).flatMap((n) => {
@@ -217,4 +217,22 @@ test("E1: o fluxo do vínculo (pedido, vínculo assinado, aviso de revogação) 
     assert.equal(text.includes(JSON.parse(dmPub).x), false, `${label} não leva a chave pública de DM`);
     assert.equal(/"(ephPub|dmPub|dmKeypair|privateJwk|crv|kty|d)"\s*:/.test(text.replace(/"pubKey":\{[^}]*\}/, "")), false, `${label} não leva chave de DM`);
   }
+});
+
+test("removeVaultAccount recusa id vazio, a conta ativa e conta desconhecida, sem apagar a faixa da ativa", async () => {
+  const { minor } = await menorEResponsavel();
+  assert.equal(localAccount.removeVaultAccount(""), false);
+  assert.equal(localAccount.removeVaultAccount(minor), false, "a conta ativa não sai");
+  assert.equal(localAccount.removeVaultAccount("vx_desconhecida"), false);
+  assert.equal(age.accessState({ ...ON }), "vinculado", "a faixa da conta ativa segue");
+});
+
+test("importar um pacote sem data de criação grava a conta com a data de agora; com data, mantém a do pacote", async () => {
+  await menorEResponsavel();
+  const bundle = await localAccount.exportLocalAccountBundle();
+  const before = Date.now();
+  await localAccount.importLocalAccountBundle({ ...bundle });
+  assert.ok(JSON.parse(localStorage.getItem("vox-local-account-v1")).createdAt >= before);
+  await localAccount.importLocalAccountBundle({ ...bundle, createdAt: 123 });
+  assert.equal(JSON.parse(localStorage.getItem("vox-local-account-v1")).createdAt, 123);
 });
