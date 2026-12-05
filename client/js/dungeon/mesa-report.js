@@ -5,7 +5,6 @@
  */
 import * as report from "../report.js";
 import { escapeHtml } from "../shared/html.js";
-import { modalHost, clearModalHost, engageModalHost } from "../render/modal-host.js";
 
 const MODAL_ID = "mesa-report-container";
 
@@ -61,19 +60,25 @@ export function renderMesaReportDoneHtml({ grave, channels }) {
 }
 
 /**
- * Abre o modal da denúncia da mesa: Esc fecha, o foco fica preso no diálogo e volta ao botão que o abriu.
+ * Abre o modal da denúncia da mesa: Esc fecha e o foco volta ao botão que o abriu. Camada própria (sem `render/`):
+ * o módulo fica em `dungeon/`, que não importa a camada de render.
  * @param {{tableId?: string}} ctx Mesa atual.
- * @param {{returnFocus?: Element|null}} [opts] Gatilho para onde o foco volta ao fechar.
+ * @param {{returnFocus?: Element|null, doc?: Document}} [opts] Gatilho para onde o foco volta e documento.
  * @returns {void}
  */
-export function openMesaReport(ctx, { returnFocus = globalThis.document?.activeElement ?? null } = {}) {
-  const host = modalHost(MODAL_ID);
-  if (!host) return;
-  const close = () => clearModalHost(MODAL_ID);
+export function openMesaReport(ctx, { doc = globalThis.document, returnFocus = globalThis.document?.activeElement ?? null } = {}) {
+  if (!doc?.body) return;
+  const host = doc.getElementById(MODAL_ID) || doc.body.appendChild(Object.assign(doc.createElement("div"), { id: MODAL_ID }));
+  const close = () => {
+    host.innerHTML = "";
+    host.onkeydown = null;
+    returnFocus?.focus?.();
+  };
   const wireClose = () => host.querySelector('[data-dungeon="safety-report-close"]')?.addEventListener("click", close);
   host.innerHTML = renderMesaReportFormHtml();
-  engageModalHost(host, { returnFocus, onEscape: close });
+  host.onkeydown = (e) => { if (e.key === "Escape") close(); };
   wireClose();
+  host.querySelector("input")?.focus?.();
   host.querySelector("form")?.addEventListener("submit", (e) => {
     e.preventDefault();
     const reason = host.querySelector('input[name="mesa-report-reason"]:checked')?.value || "";
@@ -81,6 +86,7 @@ export function openMesaReport(ctx, { returnFocus = globalThis.document?.activeE
     try {
       host.innerHTML = renderMesaReportDoneHtml(fileMesaReport({ tableId: ctx.tableId, reason, detail }));
       wireClose();
+      host.querySelector('[data-dungeon="safety-report-close"]')?.focus?.();
     } catch (err) {
       host.querySelector("fieldset")?.insertAdjacentHTML("afterend", `<p role="alert" class="desc">${escapeHtml(err.message)}</p>`);
     }
