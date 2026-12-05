@@ -77,3 +77,28 @@ test("trocar de conta fecha a conexão P2P da sessão anterior e a nova sessão 
   assert.ok(!c._dungeonPrefsApplied);
   setDungeonSessionAccountResolver(() => "");
 });
+
+test("trocar de conta limpa a região viva dos avisos, que guardava o nome da campanha da conta anterior", async () => {
+  const { announceNotice } = await import("../client/js/dungeon/notice-live.js");
+  let active = "vx_a";
+  setDungeonSessionAccountResolver(() => active);
+  getDungeonSession(true);
+  const nodes = new Map();
+  const doc = {
+    body: { appendChild: (n) => nodes.set(n.id, n) },
+    getElementById: (id) => nodes.get(id) || null,
+    createElement: () => ({ id: "", className: "", textContent: "", setAttribute() {} }),
+  };
+  globalThis.document = doc;
+  try {
+    getDungeonSession().noticePending = 'Campanha "Mesa Secreta da A" salva neste aparelho.';
+    announceNotice(getDungeonSession(), doc);
+    assert.match(nodes.get("dungeon-notice-live").textContent, /Mesa Secreta da A/);
+    active = "vx_b";
+    getDungeonSession();
+    assert.equal(nodes.get("dungeon-notice-live").textContent, "");
+  } finally {
+    delete globalThis.document;
+    setDungeonSessionAccountResolver(() => "");
+  }
+});
