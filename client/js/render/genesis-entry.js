@@ -58,7 +58,7 @@ function renderGenesisEntryHtml(currentName, invite = null) {
           ${renderInviteLeadHtml(invite)}
           <p class="genesis-lead">Sua conta é uma chave que nasce neste aparelho. Com nome, e-mail e senha você já sai com um acesso de volta.</p>
           <form id="form-oauth-custom-name" class="genesis-inline-form genesis-inline-form--stack">
-            <input type="text" id="oauth-custom-name-input" class="agora-inscription genesis-input" maxlength="30" placeholder="Seu nome ou apelido" value="${currentName}" aria-label="Nome ou apelido" />
+            <input type="text" id="oauth-custom-name-input" class="agora-inscription genesis-input" maxlength="30" autocomplete="nickname" placeholder="Seu nome ou apelido" value="${currentName}" aria-label="Nome ou apelido" />
             <input type="email" id="oauth-entry-email-input" class="agora-inscription genesis-input" autocomplete="username" placeholder="Seu e-mail (para enviar seu kit de volta)" aria-label="Seu e-mail" />
             <p class="genesis-skip-note genesis-note-left">Seu e-mail não sai deste aparelho. Ele serve para você achar sua conta de volta.</p>
             <div class="genesis-pass-row">
