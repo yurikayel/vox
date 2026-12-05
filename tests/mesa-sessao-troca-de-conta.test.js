@@ -51,3 +51,25 @@ test("pela tela: com persistenceReady, trocar a conta e navegar por hash não mo
   assert.deepEqual(state.campaigns, []);
   setDungeonSessionAccountResolver(() => "");
 });
+
+test("trocar de conta fecha a conexão P2P da sessão anterior e a nova sessão não herda o papel de mestre", async () => {
+  const { resetSessionForAccountChange } = await import("../client/js/dungeon/dungeon-restore.js");
+  let active = "vx_a";
+  setDungeonSessionAccountResolver(() => active);
+  getDungeonSession(true);
+  let fechou = 0;
+  const a = getDungeonSession();
+  a.syncPeer = { close: () => { fechou += 1; } };
+  a.viewerRole = "gm";
+  active = "vx_b";
+  const b = getDungeonSession();
+  assert.equal(fechou, 1, "o peer da conta A é fechado ao trocar a sessão");
+  assert.notEqual(b.viewerRole, "gm");
+  const c = getDungeonSession();
+  c.syncPeer = { close: () => { fechou += 1; } };
+  c.viewerRole = "gm";
+  resetSessionForAccountChange(c);
+  assert.equal(fechou, 2);
+  assert.notEqual(c.viewerRole, "gm", "o reset no lugar também volta ao papel padrão");
+  setDungeonSessionAccountResolver(() => "");
+});
