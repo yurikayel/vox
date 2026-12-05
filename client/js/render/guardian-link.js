@@ -47,7 +47,7 @@ export function renderTeenNoticeHtml() {
     <section class="guardian-notice" aria-labelledby="guardian-notice-title">
       <h2 id="guardian-notice-title">Antes de vincular um responsável</h2>
       <ul>
-        <li>O Vox não confere sua idade nem quem é seu responsável. O vínculo só diz que um adulto aceitou cuidar desta conta com você.</li>
+        <li>A Vox não confere sua idade nem quem é seu responsável. O vínculo só diz que um adulto aceitou cuidar desta conta com você.</li>
         <li>Seu responsável <strong>não lê suas mensagens</strong> e <strong>não entra nas suas mesas</strong> por causa do vínculo.</li>
         <li><strong>Como denunciar:</strong> use Denunciar em qualquer post, mensagem ou mesa. Casos graves vão direto aos canais oficiais abaixo.</li>
         <li><strong>Como desvincular:</strong> a qualquer momento, em "Sair do vínculo". Acontece na hora, só neste aparelho, e ninguém é avisado.</li>
@@ -94,7 +94,7 @@ export function renderGuardianApproveHtml({ minorShortId }) {
     <section class="guardian-approve" aria-labelledby="guardian-approve-title">
       <h2 id="guardian-approve-title">Aprovar vínculo de ${esc(minorShortId)}</h2>
       <ul>
-        <li>Você concorda em cuidar desta conta. O Vox não confere idade nem parentesco.</li>
+        <li>Você concorda em cuidar desta conta. A Vox não confere idade nem parentesco.</li>
         <li>Você não lê as mensagens nem entra nas mesas da pessoa por causa do vínculo.</li>
         <li>O vínculo vale 90 dias e a renovação é presencial.</li>
         <li>Você pode encerrar quando quiser; só vale no aparelho dela quando o aviso chegar.</li>
@@ -115,7 +115,7 @@ export function renderHelpPageHtml() {
       <h1 id="guardian-help-title">Preciso de ajuda</h1>
       ${actionButton("quick-exit", "Sair rápido", "btn-primary guardian-quick-exit")}
       <p>Se você não se sente seguro em casa ou em algum lugar, a ajuda está aqui.</p>
-      <p>O Vox não envia nada a ninguém quando você abre esta página e não guarda que você esteve aqui. O histórico do navegador deste aparelho pode guardar. Use "Sair rápido" para trocar de página agora.</p>
+      <p>A Vox não envia nada a ninguém quando você abre esta página e não guarda que você esteve aqui. O histórico do navegador deste aparelho pode guardar. Use "Sair rápido" para trocar de página agora.</p>
       ${channelsHtml()}
     </section>`;
 }

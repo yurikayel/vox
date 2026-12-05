@@ -45,11 +45,16 @@ function showFrames(main, frames, at = 0) {
  */
 function readerHtml(id, action, label) {
   if (globalThis.__VOX_TEST_MINORS__ !== true) return "";
-  return `<label for="${escapeHtml(id)}">${label}</label><textarea id="${escapeHtml(id)}" rows="3"></textarea><button type="button" class="btn btn-outline guardian-touch" data-guardian-action="${escapeHtml(action)}">Ler código</button>`;
+  return `<label class="guardian-field-label" for="${escapeHtml(id)}">${label}</label><textarea class="guardian-field" id="${escapeHtml(id)}" rows="3"></textarea><button type="button" class="btn btn-outline guardian-touch" data-guardian-action="${escapeHtml(action)}">Ler código</button>`;
 }
 
 /** Falha de leitura na área de mensagens. */
-const say = (main, text) => { area(main).insertAdjacentHTML("afterbegin", `<p role="alert">${text}</p>`); };
+const say = (main, text) => { area(main).insertAdjacentHTML("afterbegin", errorHtml(text)); };
+
+/** Mensagem de erro com ícone e cor (não depende só de cor). */
+function errorHtml(text) {
+  return `<p role="alert" class="guardian-error"><span aria-hidden="true">⚠ </span>${text}</p>`;
+}
 
 /**
  * Responsável lê o pedido e vê o passo de aprovação.
@@ -120,7 +125,7 @@ async function onAction(main, el, routeId) {
 async function readReply(main, routeId) {
   main.__parts ??= new Map();
   const got = flow.collectFrame(main.__parts, main.querySelector("#guardian-reply-code")?.value);
-  if (!got?.done) { area(main).insertAdjacentHTML("afterbegin", `<p role="alert">${got ? `Faltam quadros: ${got.have} de ${got.total}.` : "Código inválido."}</p>`); return; }
+  if (!got?.done) { area(main).insertAdjacentHTML("afterbegin", errorHtml(got ? `Faltam quadros: ${got.have} de ${got.total}.` : "Código inválido.")); return; }
   main.__parts = new Map();
   const res = await flow.applyReturnCode(got.code, routeId);
   mountLink(main, routeId, res === "recusado" ? "Não foi possível usar este código." : "");
@@ -145,7 +150,7 @@ function issuedHtml() {
 function mountLink(main, routeId, message = "") {
   const rec = age.readTier();
   const state = age.accessState({ routeId });
-  const alert = message ? `<p role="alert">${message}</p>` : "";
+  const alert = message ? errorHtml(message) : "";
   if (!age.minorsFlag()) main.innerHTML = `<p>O vínculo com responsável ainda não está disponível.</p><a class="btn btn-outline guardian-touch" href="#/ajuda-urgente">Preciso de ajuda</a>`;
   else if (rec?.tier === age.TIER_MINOR) main.innerHTML = alert + renderTeenNoticeHtml() + renderMinorLinkHtml({ state, now: Date.now(), link: rec.link, expiry: linkExpiryNotice() });
   else main.innerHTML = alert + `<section><h2>Aprovar um adolescente</h2>${readerHtml("guardian-request-code", "read-request", "Código do pedido")}<div id="guardian-flow-area" aria-live="polite"></div>${issuedHtml()}</section>`;

@@ -111,3 +111,13 @@ test("consentimento do responsável vem em itens curtos", () => {
   const html = renderGuardianApproveHtml({ minorShortId: "vx_abc" });
   assert.ok((html.match(/<li>/g) || []).length >= 5);
 });
+
+test("textos usam 'A Vox' (feminino) e erro de leitura tem ícone, cor e role=alert", async () => {
+  const { readFileSync } = await import("node:fs");
+  const all = [renderTeenNoticeHtml(), renderHelpPageHtml(), renderGuardianApproveHtml({ minorShortId: "vx_abc" })].join("");
+  assert.doesNotMatch(all, /O Vox/);
+  assert.match(all, /A Vox não (confere|envia)/);
+  const src = readFileSync(new URL("../client/js/app/screens-guardian-link.js", import.meta.url), "utf8");
+  assert.match(src, /role="alert" class="guardian-error"><span aria-hidden="true">/);
+  assert.doesNotMatch(src, /<p role="alert">/);
+});

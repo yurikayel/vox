@@ -7258,6 +7258,9 @@ fieldset.pact-age-check label { display: flex; gap: 0.6rem; align-items: center;
 fieldset.pact-age-check input { width: 1.5rem; height: 1.5rem; margin: 0; }
 .guardian-actions, .guardian-leave { display: flex; flex-direction: column; gap: 0.5rem; }
 .guardian-actions .btn, .guardian-leave .btn { width: 100%; }
+.guardian-error { color: var(--danger); font-weight: 600; }
+.guardian-field-label, .guardian-field { display: block; width: 100%; box-sizing: border-box; }
+.guardian-field-label { margin-bottom: 0.35rem; }
 .guardian-quick-exit { position: sticky; top: 0; z-index: 5; width: 100%; }
 .btn-pact-continue:disabled,
 .btn-pact-settings:disabled {
