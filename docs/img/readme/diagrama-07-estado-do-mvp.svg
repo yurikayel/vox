@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" role="img" aria-labelledby="t d">
+  <title id="t">Estado real do MVP</title>
+  <desc id="d">Três colunas: o que está no app sem flag, o que é experimental e desligado por padrão, e o que ainda não está pronto, como o acesso 13+ com conta 18+ vinculada, que depende da flag MINORS_ENABLED, hoje desligada.</desc>
+  <style>
+    text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:#f8fafc;font-size:17px}
+    .h{font-size:26px;font-weight:700} .s{fill:#cbd5e1;font-size:16px} .b{font-weight:700} .c{text-anchor:middle}
+    .k{fill:#0f172a} .p{fill:#1e293b;stroke:#94a3b8;stroke-width:1.5}
+    .a{fill:#fbbf24} .u{fill:#7dd3fc} .g{fill:#86efac} .r{fill:#fda4af} .v{fill:#c4b5fd}
+    .ln{stroke:#cbd5e1;stroke-width:2;fill:none} .ds{stroke-dasharray:7 5}
+  </style>
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#cbd5e1"/></marker></defs>
+  <rect width="960" height="470" rx="14" fill="#0f172a"/>
+  <text x="40" y="50" class="h" >Estado real do MVP (dez/2026)</text>
+  <rect x="40" y="85" width="280" height="250" rx="14" class="p"/>
+  <rect x="56" y="101" width="248" height="44" rx="10" class="g"/>
+  <text x="180.0" y="129.0" class="k c b">No app, sem flag</text>
+  <text x="58" y="185" class="" >Mesa presencial: mapa, névoa,</text>
+  <text x="58" y="219" class="" >iniciativa, fichas, dados</text>
+  <text x="58" y="253" class="" >Conta local e cofre</text>
+  <text x="58" y="287" class="" >Feed, comunidades, DMs</text>
+  <rect x="340" y="85" width="280" height="250" rx="14" class="p"/>
+  <rect x="356" y="101" width="248" height="44" rx="10" class="a"/>
+  <text x="480.0" y="129.0" class="k c b">Experimental, desligado</text>
+  <text x="358" y="185" class="" >Mesa entre aparelhos</text>
+  <text x="358" y="219" class="" >Dados verificáveis (Fair Play)</text>
+  <text x="358" y="253" class="" >Visão 2.5D</text>
+  <text x="358" y="287" class="" >Guardiões (parcial)</text>
+  <rect x="640" y="85" width="280" height="250" rx="14" class="p"/>
+  <rect x="656" y="101" width="248" height="44" rx="10" class="r"/>
+  <text x="780.0" y="129.0" class="k c b">Ainda não pronto</text>
+  <text x="658" y="185" class="" >Acesso 13+ com conta</text>
+  <text x="658" y="219" class="" >18+ vinculada (flag off)</text>
+  <text x="658" y="253" class="" >Piloto com pessoas reais</text>
+  <text x="658" y="287" class="" >Parecer jurídico pendente</text>
+  <text x="40" y="375" class="s" >Hoje o app aceita só 18+. O alvo 13+ com responsável vinculado está em desenho e implementação parcial,</text>
+  <text x="40" y="401" class="s" >e a virada só acontece depois das proteções (docs/product/politica-13-parental.md).</text>
+  <text x="40" y="437" class="s" >Rede: laboratório, sem público aberto; sinalização frágil e sem TURN.</text>
+</svg>

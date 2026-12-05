@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" role="img" aria-labelledby="t d">
+  <title id="t">Modelo de privacidade</title>
+  <desc id="d">Três grupos: o que fica só no aparelho, como chaves, campanhas, fichas, notas e denúncias; o que circula assinado, como posts e votos que a pessoa decide publicar; e o que é cifrado de ponta a ponta, como mensagens diretas. A idade é autodeclarada e não é provada.</desc>
+  <style>
+    text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:#f8fafc;font-size:17px}
+    .h{font-size:26px;font-weight:700} .s{fill:#cbd5e1;font-size:16px} .b{font-weight:700} .c{text-anchor:middle}
+    .k{fill:#0f172a} .p{fill:#1e293b;stroke:#94a3b8;stroke-width:1.5}
+    .a{fill:#fbbf24} .u{fill:#7dd3fc} .g{fill:#86efac} .r{fill:#fda4af} .v{fill:#c4b5fd}
+    .ln{stroke:#cbd5e1;stroke-width:2;fill:none} .ds{stroke-dasharray:7 5}
+  </style>
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#cbd5e1"/></marker></defs>
+  <rect width="960" height="520" rx="14" fill="#0f172a"/>
+  <text x="40" y="50" class="h" >Modelo de privacidade: o que fica onde</text>
+  <rect x="40" y="85" width="280" height="270" rx="14" class="p"/>
+  <rect x="56" y="101" width="248" height="44" rx="10" class="g"/>
+  <text x="180.0" y="129.0" class="k c b">Só no seu aparelho</text>
+  <text x="58" y="185" class="" >Chaves e cofre</text>
+  <text x="58" y="227" class="" >Campanhas e fichas</text>
+  <text x="58" y="269" class="" >Notas do Mestre e privadas</text>
+  <text x="58" y="311" class="" >Denúncias</text>
+  <rect x="340" y="85" width="280" height="270" rx="14" class="p"/>
+  <rect x="356" y="101" width="248" height="44" rx="10" class="u"/>
+  <text x="480.0" y="129.0" class="k c b">Circula, assinado</text>
+  <text x="358" y="185" class="" >Posts e votos</text>
+  <text x="358" y="227" class="" >O que você decide publicar</text>
+  <text x="358" y="269" class="" >Quem segue pode replicar</text>
+  <text x="358" y="311" class="" >Publicar é sempre ato seu</text>
+  <rect x="640" y="85" width="280" height="270" rx="14" class="p"/>
+  <rect x="656" y="101" width="248" height="44" rx="10" class="v"/>
+  <text x="780.0" y="129.0" class="k c b">Cifrado ponta a ponta</text>
+  <text x="658" y="185" class="" >Mensagens diretas</text>
+  <text x="658" y="227" class="" >Quem retransmite não lê</text>
+  <text x="658" y="269" class="" >Entrega offline: relay de steward</text>
+  <text x="658" y="311" class="" >Remetente assinado</text>
+  <rect x="40" y="385" width="880" height="64" rx="10" class="r"/>
+  <text x="480.0" y="412.0" class="k c b">Autodeclaração de idade e vínculo de chave não provam idade nem parentesco</text>
+  <text x="480.0" y="434.0" class="k c">o app não coleta data de nascimento, documento nem selfie</text>
+  <text x="40" y="490" class="s" >Não há ranking opaco, alcance comprado nem publicação automática.</text>
+</svg>

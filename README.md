@@ -1,4 +1,4 @@
-# 🎲 Vox — Mesa de RPG e comunidade local-first
+# 🎲 Vox e subVersus — comunidade e mesa de RPG, local-first
 
 [![Client](https://img.shields.io/badge/PWA-Vanilla%20ES%20Modules-orange.svg)](./client)
 [![License: AGPL v3](https://img.shields.io/badge/License-GNU%20AGPLv3-crimson.svg)](./LICENSE)
@@ -6,15 +6,19 @@
 
 **Vox** é um aplicativo web instalável (PWA) *local-first*: sua conta, suas chaves e seus dados nascem no seu aparelho, sem servidor central de login e sem build. Ele reúne duas coisas no mesmo cliente:
 
-- **A Mesa (subVersus):** uma mesa virtual de RPG de mesa para mestres e jogadores, com mapa, névoa, iniciativa, condições, fichas, notas e rolagem de dados. Sistemas suportados: **Tormenta20**, **GURPS** e **5e**.
-- **A Praça:** feed, comunidades, enquetes e mensagens diretas cifradas, sem leilão de alcance.
+- **subVersus (a Mesa):** a mesa de roleplay, onde ficam personagens e vidas interpretadas: uma mesa virtual de RPG de mesa para mestres e jogadores, com mapa, névoa, iniciativa, condições, fichas, notas e rolagem de dados. Sistemas suportados: **Tormenta20**, **GURPS** e **5e**.
+- **O Vox (a Praça):** o espaço de pessoas reais e causas reais: feed, comunidades, enquetes e mensagens diretas cifradas, sem leilão de alcance.
+
+![Visão geral: o Vox (pessoas reais, causas reais) e o subVersus (mesa de roleplay) compartilham a mesma base local-first no aparelho; um nó local opcional roda só em 127.0.0.1](./docs/img/readme/diagrama-00-visao-geral.svg)
+
+> **Regra de nomes.** O Vox representa só pessoas reais e causas reais. O subVersus é só roleplay. O produto de mesa se chama **subVersus**, nunca "Vox Mesa".
 
 > [!IMPORTANT]
-> **Estado honesto (dez/2026).** A Mesa é um **MVP presencial**: funciona sem servidor, em um aparelho compartilhado ou em duas abas do mesmo navegador. Sincronizar mesas entre aparelhos, rolagem verificável (Fair Play) e a visão 2.5D existem como **recursos experimentais, desligados por padrão**. A rede ainda é um laboratório: o piloto com público não começou. Detalhes em [Status e limitações](#-status-e-limitações-conhecidas).
+> **Estado honesto (dez/2026).** A Mesa é um **MVP presencial**: funciona sem servidor, em um aparelho compartilhado ou em duas abas do mesmo navegador. Sincronizar mesas entre aparelhos, rolagem verificável (Fair Play) e a visão 2.5D existem como **recursos experimentais, desligados por padrão**. A rede ainda é um laboratório: o piloto com público não começou. Hoje o app aceita **só maiores de 18 anos**: o alvo 13+ com conta 18+ de responsável vinculada ainda não está pronto e fica desligado (`MINORS_ENABLED = false`). Detalhes em [Status e limitações](#-status-e-limitações-conhecidas).
 
 ## 📑 Índice
 
-[O que é](#-o-que-é-o-vox) · [Funcionalidades](#-funcionalidades) · [Telas](#-telas) · [Como rodar](#-como-rodar) · [Como usar](#-como-usar-passo-a-passo) · [Segurança](#-segurança-e-privacidade-em-linguagem-simples) · [Arquitetura](#-arquitetura) · [Estrutura](#-estrutura-do-repositório) · [Contribuir](#-como-contribuir) · [Licença](#-licença) · [Status](#-status-e-limitações-conhecidas)
+[O que é](#-o-que-é-o-vox) · [Funcionalidades](#-funcionalidades) · [Diagramas](#-diagramas) · [Telas](#-telas) · [Como rodar](#-como-rodar) · [Como usar](#-como-usar-passo-a-passo) · [Segurança](#-segurança-e-privacidade-em-linguagem-simples) · [Arquitetura](#-arquitetura) · [Estrutura](#-estrutura-do-repositório) · [Contribuir](#-como-contribuir) · [Licença](#-licença) · [Status](#-status-e-limitações-conhecidas)
 
 ## 🧭 O que é o Vox
 
@@ -60,6 +64,38 @@ Lista de rotas, módulos e testes: [FEATURES.md](./docs/FEATURES.md) · nota do 
 - **Identidade:** conta criada no aparelho (ECDSA P-256 via WebCrypto), cofre protegido por senha, frase de recuperação e arquivo `.voxid`; **guardiões** (divisão de segredo de Shamir) estão parciais.
 - **Backup e saída da conta:** tela `#/backup`; o app avisa que a conta só existe no navegador até você criar uma saída.
 - **Rede:** tela `#/settings/network` e nós locais opcionais (veja [Arquitetura](#-arquitetura)).
+
+## 🗺️ Diagramas
+
+Ilustrações em SVG (fundo próprio, legíveis em tema claro e escuro), em [`docs/img/readme/`](./docs/img/readme/).
+
+### Arquitetura
+
+![Arquitetura: no aparelho ficam o PWA, o IndexedDB, o Service Worker, o subVersus e as chaves; para fora, malha WebRTC entre pares e, opcionais, sinalização, nó local e relay](./docs/img/readme/diagrama-01-arquitetura.svg)
+
+### Local-first: ler e sincronizar
+
+![Leitura em cascata (aparelho, seguidores, nó local, gateways Arweave só de leitura) e troca entre aparelhos com HAVE, WANT e BLOB](./docs/img/readme/diagrama-02-local-first-sync.svg)
+
+### Identidade e chaves
+
+![Fluxo: nome, chave P-256 criada no aparelho, cofre aberto pela senha e saída de recuperação (frase, arquivo .voxid ou guardiões, parcial)](./docs/img/readme/diagrama-03-identidade-chaves.svg)
+
+### Ciclo de uma mesa
+
+![Cinco passos da mesa (criar, preparar, convidar, jogar, guardar) e o que o Mestre e o jogador veem](./docs/img/readme/diagrama-04-ciclo-da-mesa.svg)
+
+### Modelo de privacidade
+
+![Três grupos: só no aparelho, circula assinado e cifrado de ponta a ponta; idade autodeclarada não é provada](./docs/img/readme/diagrama-05-modelo-de-privacidade.svg)
+
+### Camadas do cliente
+
+![Camadas app, render e base, mais dungeon (subVersus), labs e Service Worker](./docs/img/readme/diagrama-06-camadas-do-cliente.svg)
+
+### Estado do MVP
+
+![Três colunas: no app sem flag, experimental e desligado, ainda não pronto (incluindo o acesso 13+)](./docs/img/readme/diagrama-07-estado-do-mvp.svg)
 
 ## 🖼️ Telas
 
@@ -160,25 +196,13 @@ Em `#/dungeon/ficha/<id>`: crie pelo assistente (**Rápido**, **Guiado** ou **Im
 - **O Mestre vê mais do que o jogador, de verdade.** Camada do Mestre, notas do Mestre, NPCs ocultos e PV exato de tokens em modo "status" não são enviados ao jogador; o teste automático confere isso.
 - **O que circula na rede pode ser replicado** por quem a segue. Publicar é sempre ato seu; o app não publica sozinho.
 - **Sem alcance comprado nem ranking opaco.**
+- **Idade:** hoje só vale 18+, por autodeclaração. Autodeclaração e vínculo de chave **não provam** idade nem parentesco, e o app não coleta data de nascimento, documento nem selfie. O acesso 13+ com responsável vinculado está em [desenho](./docs/product/politica-13-parental.md), desligado por padrão e sem parecer jurídico.
 
 Para o detalhe: [SECURITY.md](./SECURITY.md) (como reportar uma falha com responsabilidade), [modelo de ameaças](./docs/THREAT-MODEL.md) e [IDENTITY.md](./docs/IDENTITY.md). Conformidade com a lei brasileira: [COMPLIANCE-BR.md](./docs/legal/COMPLIANCE-BR.md).
 
 ## ⚙️ Arquitetura
 
-```mermaid
-flowchart LR
-  subgraph Aparelho["Seu aparelho"]
-    PWA["Vox (PWA estático)"]
-    DB[("IndexedDB: conta, campanhas, fichas")]
-    SW["Service Worker (boot offline)"]
-    PWA --- DB
-    PWA --- SW
-  end
-  PWA <-->|"malha WebRTC entre pares"| Pares["Aparelhos de quem você segue"]
-  PWA -.->|"descoberta de pares"| Sinal["Sinalização (relay/signaling.py)"]
-  PWA -.->|"opcional, 127.0.0.1"| No["Nó local: Vox Populi ou Vox Memoria"]
-  PWA -.->|"opcional"| Relay["Relay (relay/server.py): cache, inbox de DM"]
-```
+![Arquitetura do Vox: aparelho com PWA, IndexedDB, Service Worker, subVersus e chaves; malha WebRTC, sinalização, nó local e relay opcionais](./docs/img/readme/diagrama-01-arquitetura.svg)
 
 - **Cliente** (`client/`): JavaScript puro em módulos ES, sem bundler. Camadas `app` → `render` → `base`, mais `labs` ([docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md), [ADR-035](./docs/adr/035-camadas-e-contextos.md)). A Mesa mora em `client/js/dungeon/`.
 - **Relay** (`relay/`): Python com biblioteca padrão; sinalização WebRTC e relay completo são dois processos.
@@ -200,10 +224,22 @@ vox/
 ├── scripts/      Qualidade e CI: complexidade, camadas, docs-audit, release-line
 ├── tests/        Suíte do cliente (node:test); testes do relay em relay/test_*.py
 ├── e2e/          Testes de navegador (Playwright, Python)
-└── docs/         Documentação canônica; índice em docs/README.md; capturas em docs/img/readme/
+└── docs/         Documentação canônica; índice em docs/README.md; capturas e diagramas em docs/img/readme/
 ```
 
 Índice completo da documentação: [docs/README.md](./docs/README.md) · [GLOSSARIO.md](./docs/GLOSSARIO.md) · [ROADMAP.md](./docs/ROADMAP.md) · [CHANGELOG.md](./CHANGELOG.md).
+
+| Quero saber… | Leia |
+|---|---|
+| O que existe de fato, com rotas e testes | [FEATURES.md](./docs/FEATURES.md) |
+| O plano vivo | [ROADMAP.md](./docs/ROADMAP.md) |
+| Protocolo, tags e camadas | [ARCHITECTURE.md](./ARCHITECTURE.md) · [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) |
+| Identidade e chaves | [IDENTITY.md](./docs/IDENTITY.md) |
+| Ameaças e segurança | [THREAT-MODEL.md](./docs/THREAT-MODEL.md) · [SECURITY.md](./SECURITY.md) |
+| Decisões de arquitetura | [ADRs](./docs/adr/README.md) · [DECISOES.md](./docs/DECISOES.md) |
+| A Mesa (subVersus) | [spec](./docs/specs/subversus-vtt-v0.md) · [nota do MVP presencial](./docs/product/nota-lancamento-mvp-presencial.md) |
+| A política 13+ com responsável | [politica-13-parental.md](./docs/product/politica-13-parental.md) |
+| Qualidade, testes e CI | [HARDENING.md](./docs/HARDENING.md) · [TESTES.md](./docs/TESTES.md) |
 
 ## 🤝 Como contribuir
 
@@ -226,6 +262,8 @@ vox/
 - **Campanhas sem filtro por dono:** a lista lê todas as campanhas salvas no navegador, sem separar por conta.
 - **Recarga totalmente offline:** os módulos da Mesa (`client/js/dungeon/`) não estão no cache do Service Worker; sem internet, recarregar a página pode impedir a Mesa de abrir. Mantenha a aba aberta durante a sessão.
 - **Mesa entre aparelhos, Fair Play e 2.5D:** experimentais e desligados por padrão.
+- **Menores de 18 anos:** o alvo 13+ com conta 18+ de responsável vinculada **ainda não está pronto**; a flag `MINORS_ENABLED` está desligada ([política](./docs/product/politica-13-parental.md)). Sem ela, o pacto só aceita maiores de 18.
+- **Capturas de tela:** as imagens de Telas vêm do tema escuro e ainda mostram a Mesa sem o agrupamento atual do subVersus; precisam ser regeneradas.
 - **Conta provisória:** sem backup ou saída, perder o aparelho é perder a conta.
 - **Sinalização frágil:** poucos nós e sem TURN; a malha entre aparelhos distantes pode não conectar.
 - **Governança concentrada** em uma pessoa (*bus factor* 1): proposta pública não garante merge.
@@ -234,8 +272,8 @@ vox/
 
 | Campo | Valor |
 |---|---|
-| **Commit SHA** | `97e21c83` |
-| **Suíte de Testes** | **5779** (`5414` JS + `365` Python) |
+| **Commit SHA** | `8270c291` |
+| **Suíte de Testes** | **5903** (`5538` JS + `365` Python) |
 | **Service Worker** | `vox-pwa-v7.176-boot-offline` |
 
 *Tabela regenerada por `npm run release-line` (grava [docs/release-metadata.json](./docs/release-metadata.json)). Nenhum outro documento deve repetir esses números.*

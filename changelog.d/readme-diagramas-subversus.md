@@ -1,0 +1,1 @@
+- Documentação: o README ganha oito diagramas em SVG (visão geral, arquitetura, local-first e sincronização, identidade e chaves, ciclo da mesa, privacidade, camadas e estado do MVP), a regra de nomes Vox e subVersus, o estado real do acesso 13+ (desligado, só 18+ hoje), uma tabela de links para os docs e os números de release atualizados.

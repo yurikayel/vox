@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 500" role="img" aria-labelledby="t d">
+  <title id="t">Ciclo de uma mesa no subVersus</title>
+  <desc id="d">Cinco passos: criar a campanha, preparar mapa, névoa e tokens, convidar jogadores, jogar com iniciativa, turnos e dados, e guardar um backup. O Mestre vê as camadas e notas dele, os NPCs ocultos e o PV exato; o jogador vê só o que foi revelado.</desc>
+  <style>
+    text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:#f8fafc;font-size:17px}
+    .h{font-size:26px;font-weight:700} .s{fill:#cbd5e1;font-size:16px} .b{font-weight:700} .c{text-anchor:middle}
+    .k{fill:#0f172a} .p{fill:#1e293b;stroke:#94a3b8;stroke-width:1.5}
+    .a{fill:#fbbf24} .u{fill:#7dd3fc} .g{fill:#86efac} .r{fill:#fda4af} .v{fill:#c4b5fd}
+    .ln{stroke:#cbd5e1;stroke-width:2;fill:none} .ds{stroke-dasharray:7 5}
+  </style>
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#cbd5e1"/></marker></defs>
+  <rect width="960" height="500" rx="14" fill="#0f172a"/>
+  <text x="40" y="50" class="h" >Ciclo de uma mesa no subVersus</text>
+  <rect x="40" y="90" width="160" height="80" rx="10" class="a"/>
+  <text x="120.0" y="125.0" class="k c b">1. Criar</text>
+  <text x="120.0" y="147.0" class="k c">no acampamento</text>
+  <path d="M200 130L224 130" class="ln" marker-end="url(#ar)"/>
+  <rect x="224" y="90" width="160" height="80" rx="10" class="a"/>
+  <text x="304.0" y="125.0" class="k c b">2. Preparar</text>
+  <text x="304.0" y="147.0" class="k c">mapa e névoa</text>
+  <path d="M384 130L408 130" class="ln" marker-end="url(#ar)"/>
+  <rect x="408" y="90" width="160" height="80" rx="10" class="a"/>
+  <text x="488.0" y="125.0" class="k c b">3. Convidar</text>
+  <text x="488.0" y="147.0" class="k c">link de entrada</text>
+  <path d="M568 130L592 130" class="ln" marker-end="url(#ar)"/>
+  <rect x="592" y="90" width="160" height="80" rx="10" class="a"/>
+  <text x="672.0" y="125.0" class="k c b">4. Jogar</text>
+  <text x="672.0" y="147.0" class="k c">turnos e dados</text>
+  <path d="M752 130L776 130" class="ln" marker-end="url(#ar)"/>
+  <rect x="776" y="90" width="160" height="80" rx="10" class="a"/>
+  <text x="856.0" y="125.0" class="k c b">5. Guardar</text>
+  <text x="856.0" y="147.0" class="k c">backup .zip</text>
+  <text x="40" y="225" class="b" >Quem vê o quê</text>
+  <rect x="40" y="245" width="430" height="150" rx="10" class="p"/>
+  <text x="255.0" y="272" class="t c b">Mestre</text>
+  <text x="60" y="312" class="" >• Camada do Mestre e notas só dele</text>
+  <text x="60" y="340" class="" >• NPCs ocultos e PV exato</text>
+  <text x="60" y="368" class="" >• Revela a névoa quando quiser</text>
+  <rect x="490" y="245" width="430" height="150" rx="10" class="p"/>
+  <text x="705.0" y="272" class="t c b">Jogador</text>
+  <text x="510" y="312" class="" >• Só o que o Mestre revelou</text>
+  <text x="510" y="340" class="" >• Notas privadas e compartilhadas</text>
+  <text x="510" y="368" class="" >• Pode pedir teste e rolar dados</text>
+  <text x="40" y="440" class="s" >No MVP, o jogador entra pelo mesmo navegador (outra aba) ou no mesmo aparelho em Prévia Jogador.</text>
+  <text x="40" y="466" class="s" >Mesa entre aparelhos (vox.lab.mesa-rede) é experimental e vem desligada.</text>
+</svg>
