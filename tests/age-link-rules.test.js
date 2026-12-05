@@ -128,3 +128,11 @@ test("E3: desvincular apaga o vínculo local e não emite nada (sem rede, sem ev
   assert.equal(rec.link, null);
   assert.equal(age.accessState({ storage: c.minorStore, now: NOW + 3000, minorsEnabled: true }), "sem_responsavel");
 });
+
+test("routeId vazio com vínculo falha fechado; sem routeId informado não confere", async () => {
+  const c = await setup();
+  await accept(c, await issue(c));
+  const st = (routeId) => age.accessState({ storage: c.minorStore, now: NOW + 3000, minorsEnabled: true, routeId });
+  assert.equal(st(""), "sem_responsavel");
+  assert.equal(st(undefined), "vinculado");
+});

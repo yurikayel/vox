@@ -26,7 +26,7 @@ const MESSAGES = Object.freeze({
  * @returns {{state: string, message: string}|null}
  */
 export function tableWriteBlock(opts = {}) {
-  const r = ageRestrictions({ routeId: getCachedRouteIdSync() || "", ...opts });
+  const r = ageRestrictions({ routeId: getCachedRouteIdSync() ?? "", ...opts });
   return r.canWrite ? null : { state: r.state, message: MESSAGES[r.state] || MESSAGES.default };
 }
 

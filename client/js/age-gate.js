@@ -197,7 +197,7 @@ export function hasDeclaredAge(storage = globalThis.localStorage, minorsEnabled 
  * @param {{storage?: Storage|null, now?: number, minorsEnabled?: boolean, routeId?: string}} [opts] Armazenamento, instante, chave de ligação e conta local (o vínculo de outra conta não vale).
  * @returns {string}
  */
-export function accessState({ storage = globalThis.localStorage, now = Date.now(), minorsEnabled = minorsFlag(), routeId = "" } = {}) {
+export function accessState({ storage = globalThis.localStorage, now = Date.now(), minorsEnabled = minorsFlag(), routeId } = {}) {
   const rec = readTier(storage, minorsEnabled);
   if (!rec) return !minorsEnabled && storage?.getItem(TIER_STORAGE_KEY) == null ? "adulto" : "bloqueado";
   return rec.tier === TIER_ADULT ? "adulto" : minorState(rec, now, routeId);
@@ -207,12 +207,12 @@ export function accessState({ storage = globalThis.localStorage, now = Date.now(
  * Estado de um registro 13-17: revogado, vínculo (de outra conta não vale), pedido aberto ou sem responsável.
  * @param {{revoked: boolean, link: object|null, request: object|null}} rec Registro lido.
  * @param {number} now Instante atual, em ms.
- * @param {string} routeId Conta local (vazio = não confere).
+ * @param {string} [routeId] Conta local; `undefined` = não confere, vazio = falha fechada.
  * @returns {string}
  */
 function minorState(rec, now, routeId) {
   if (rec.revoked) return "revogado";
-  if (rec.link && routeId && rec.link.minorRouteId !== routeId) return "sem_responsavel";
+  if (rec.link && routeId !== undefined && rec.link.minorRouteId !== routeId) return "sem_responsavel";
   if (rec.link) return Number(rec.link.expiresAt) > now ? "vinculado" : "expirado";
   return rec.request ? "pendente" : "sem_responsavel";
 }
