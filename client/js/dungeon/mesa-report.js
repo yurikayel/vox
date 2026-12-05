@@ -5,6 +5,7 @@
  */
 import * as report from "../report.js";
 import { escapeHtml } from "../shared/html.js";
+import { modalHost, clearModalHost, engageModalHost } from "../render/modal-host.js";
 
 const MODAL_ID = "mesa-report-container";
 
@@ -60,29 +61,26 @@ export function renderMesaReportDoneHtml({ grave, channels }) {
 }
 
 /**
- * Abre o modal da denúncia da mesa e liga o envio e o fechamento.
+ * Abre o modal da denúncia da mesa: Esc fecha, o foco fica preso no diálogo e volta ao botão que o abriu.
  * @param {{tableId?: string}} ctx Mesa atual.
- * @param {Document} [doc=globalThis.document] Documento.
+ * @param {{returnFocus?: Element|null}} [opts] Gatilho para onde o foco volta ao fechar.
  * @returns {void}
  */
-export function openMesaReport(ctx, doc = globalThis.document) {
-  if (!doc?.body) return;
-  let host = doc.getElementById(MODAL_ID);
-  if (!host) {
-    host = doc.createElement("div");
-    host.id = MODAL_ID;
-    doc.body.appendChild(host);
-  }
-  const close = () => { host.innerHTML = ""; };
+export function openMesaReport(ctx, { returnFocus = globalThis.document?.activeElement ?? null } = {}) {
+  const host = modalHost(MODAL_ID);
+  if (!host) return;
+  const close = () => clearModalHost(MODAL_ID);
+  const wireClose = () => host.querySelector('[data-dungeon="safety-report-close"]')?.addEventListener("click", close);
   host.innerHTML = renderMesaReportFormHtml();
-  host.querySelector('[data-dungeon="safety-report-close"]')?.addEventListener("click", close);
+  engageModalHost(host, { returnFocus, onEscape: close });
+  wireClose();
   host.querySelector("form")?.addEventListener("submit", (e) => {
     e.preventDefault();
     const reason = host.querySelector('input[name="mesa-report-reason"]:checked')?.value || "";
     const detail = host.querySelector("#mesa-report-detail")?.value || "";
     try {
       host.innerHTML = renderMesaReportDoneHtml(fileMesaReport({ tableId: ctx.tableId, reason, detail }));
-      host.querySelector('[data-dungeon="safety-report-close"]')?.addEventListener("click", close);
+      wireClose();
     } catch (err) {
       host.querySelector("fieldset")?.insertAdjacentHTML("afterend", `<p role="alert" class="desc">${escapeHtml(err.message)}</p>`);
     }
