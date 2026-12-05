@@ -25,6 +25,8 @@ export const READ_FIRST_ROUTES = new Set([
   "download",
   "revolucao",
   "guardian-recover",
+  "guardian-link",
+  "urgent-help",
 ]);
 
 /** Cliques que escrevem algo em nome da pessoa. */
