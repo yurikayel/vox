@@ -166,6 +166,7 @@ class MesaMvpAtos1a3E2ETests(PlaywrightE2EHarness):
             expect(gm.locator("button[data-dungeon='select-floor']")).to_have_count(2)
             gm.locator("button[data-dungeon='select-floor'][data-floor-z='0']").click()  # + Andar já abre o novo piso
             gm.locator("button[data-dungeon='select-token']", has_text="Kael").click()
+            gm.locator("details[data-sv-initiative]").evaluate("el => { el.open = true; }")
             gm.locator("button[data-dungeon='move-token-floor']").first.click()
             _aguardar(gm, lambda e: any(t["name"] == "Kael" and t["z"] == 1 for t in e["tokens"]))
             snap = _session(gm)
@@ -182,6 +183,7 @@ class MesaMvpAtos1a3E2ETests(PlaywrightE2EHarness):
         try:
             _add_token(gm, "Kael", "player")
             _add_token(gm, "Guardião da Cripta", "gm")
+            gm.locator("details[data-sv-initiative] > summary").click()
             gm.locator("button[data-dungeon='roll-initiative']").click()
             painel = gm.locator("[aria-label='Rastreador de Iniciativa']")
             turno = painel.locator("li", has_text="TURNO").inner_text()
