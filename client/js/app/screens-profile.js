@@ -176,6 +176,8 @@ export function bindProfileButtons(user, address, isSelf, dmPub, activeTab = "po
   bindLocalWipe(isSelf, activeTab, refresh);
   bindBlockAndMuteButtons(address, activeTab, isSelf, refresh);
   bindVoxelButtons(address, activeTab, isSelf);
+  const mount = isSelf && document.getElementById("guardian-mount");
+  if (mount) void import("../age-guardian.js").then((m) => m.mountGuardianSection(mount));
 }
 
 /**

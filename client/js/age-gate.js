@@ -20,8 +20,10 @@ export const TIER_MINOR = "13-17";
 export const LINK_TYPE = "guardian_age_link";
 /** Tipo do aviso de revogação assinado pelo responsável. @type {string} */
 export const REVOKE_TYPE = "guardian_age_revoke";
-/** Validade máxima de um vínculo, em ms (365 dias). @type {number} */
-export const MAX_LINK_MS = 365 * 24 * 3600 * 1000;
+/** Validade máxima de um vínculo, em ms (90 dias). @type {number} */
+export const MAX_LINK_MS = 90 * 24 * 3600 * 1000;
+/** Versão do texto de consentimento do responsável, assinada junto com o vínculo. @type {number} */
+export const CONSENT_VERSION = 1;
 /** Id do botão de opção "13 a 17 anos" no pacto (só existe com `MINORS_ENABLED`). @type {string} */
 export const AGE_MINOR_ID = "pact-age-minor";
 
@@ -244,7 +246,7 @@ export function createGuardianRequest(minorRouteId, { now = Date.now(), storage 
 export async function issueGuardianLink(request, { sign, guardianRouteId, now = Date.now(), storage = globalThis.localStorage }) {
   const ok = readTier(storage)?.tier === TIER_ADULT && request?.minorRouteId && request?.nonce;
   if (!ok || request.minorRouteId === guardianRouteId) return null;
-  return sign({ type: LINK_TYPE, version: 1, minorRouteId: request.minorRouteId, guardianRouteId, issuedAt: now, expiresAt: now + MAX_LINK_MS, nonce: request.nonce });
+  return sign({ type: LINK_TYPE, version: 1, minorRouteId: request.minorRouteId, guardianRouteId, issuedAt: now, expiresAt: now + MAX_LINK_MS, nonce: request.nonce, consent: CONSENT_VERSION });
 }
 
 /**
@@ -256,7 +258,7 @@ export async function issueGuardianLink(request, { sign, guardianRouteId, now = 
  */
 function isLinkWellFormed(link, minorRouteId, now) {
   const fresh = Number(link?.expiresAt) > now && Number(link.expiresAt) - Number(link.issuedAt) <= MAX_LINK_MS;
-  const shape = link?.type === LINK_TYPE && link.version === 1 && link.sigv === 2 && link.minorRouteId === minorRouteId;
+  const shape = link?.type === LINK_TYPE && link.version === 1 && link.consent === CONSENT_VERSION && link.sigv === 2 && link.minorRouteId === minorRouteId;
   return fresh && shape && link.guardianRouteId === link.author && link.guardianRouteId !== minorRouteId;
 }
 
