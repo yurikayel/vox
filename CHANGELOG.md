@@ -7,6 +7,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 ## [Não lançado]
 
 - Acessibilidade (títulos): a Ágora e os assistentes guiados (como o guia de backup) ganham um título de página só para leitor de tela, e o foco vai para ele ao entrar na tela, como nas demais.
+- Conta (entrada): "Entrar" com campos vazios não derruba o foco para o corpo da página; o erro de nome vazio marca o campo para o leitor de tela; "Mostrar senha" mantém o nome do botão (o estado vai em aria-pressed) e o campo de nome ganha autocomplete.
 
 - Mesa (tokens e iniciativa): os tokens do mapa viram uma faixa de chips com avatar de iniciais (tom diferente para a camada do Mestre) e coordenadas discretas; na iniciativa cada linha ganha número, avatar, nome, selo "TURNO" em pílula e PV à direita, e o estado vazio vira uma caixa tracejada. Alvos de 44 px em toque. Captura 12 do README refeita. Testes: `tests/mesa-token-iniciativa.test.js`, `e2e/test_mesa_mapa_e2e.py` (test_03).
 
