@@ -185,6 +185,7 @@ Na raiz de `docs/` ficam só os documentos canônicos (tabela "Fonte de verdade"
 ## 4. Piloto e teste aberto
 
 - [piloto-g1-roteiro-conversa.md](./pilot/piloto-g1-roteiro-conversa.md) · [piloto-g1-convite.md](./pilot/piloto-g1-convite.md): rascunhos da conversa com comunidades candidatas e do convite (PIL-01)
+- [roteiro-piloto-mesa-subversus.md](./pilot/roteiro-piloto-mesa-subversus.md): roteiro de sessão real da mesa (~90 min), para humanos executarem, com pass/fail por etapa e backup medido
 - [piloto-comunidade-go-no-go.md](./pilot/piloto-comunidade-go-no-go.md): gate humano (V-P09) · [piloto-comunidade-retrospectiva-template.md](./pilot/piloto-comunidade-retrospectiva-template.md)
 - [teste-aberto-convite.md](./pilot/teste-aberto-convite.md) · [teste-aberto-canal-apoio.md](./pilot/teste-aberto-canal-apoio.md) · [teste-aberto-carta-moderacao-e2.md](./pilot/teste-aberto-carta-moderacao-e2.md) · [teste-aberto-demo.md](./pilot/teste-aberto-demo.md) (comunidade `demo-aprenda-vox`)
 - [vox-brasil-welcome-profile.md](./pilot/vox-brasil-welcome-profile.md): perfil de boas-vindas · [formulário de bug para testadores](../.github/ISSUE_TEMPLATE/bug-tester.yml)
