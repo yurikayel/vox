@@ -10,8 +10,7 @@ import { renderHandoutViewer } from "./screen-notes.js";
 import { renderEntrySeal, renderFairplayStatus, isFairplayLabEnabled } from "./vtt-fairplay-selo.js";
 import { renderFairplayAccess } from "./vtt-fairplay-acesso.js";
 import { renderVttConnection } from "./vtt-rede-escolha.js";
-import { ageRestrictions } from "../age-gate.js";
-import { filterChatForViewer } from "./mesa-e1-menor.js";
+import { visibleChatForViewer } from "./mesa-e1-menor.js";
 
 /** Atalhos de ação sugeridos na crônica da Mesa. */
 export const QUICK_CHIPS = [
@@ -128,9 +127,7 @@ function renderFormulaTray(state) {
 
 /** E1: a faixa 13–17 não vê a fala de desconhecido (adulto vê tudo). */
 function visibleForMinor(state, entries) {
-  const restrictions = ageRestrictions();
-  if (restrictions.strangerDm) return entries;
-  return filterChatForViewer(entries, { restrictions, gmRouteId: state.campaignDoc?.gmRouteId || state.gmRouteId, selfRouteId: state.vttKeypair?.routeId || state.localActor });
+  return visibleChatForViewer(entries, { gmRouteId: state.campaignDoc?.gmRouteId || state.gmRouteId, selfRouteId: state.vttKeypair?.routeId || state.localActor });
 }
 
 /**

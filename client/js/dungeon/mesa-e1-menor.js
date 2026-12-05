@@ -33,6 +33,24 @@ export function filterChatForViewer(entries, { restrictions, gmRouteId = "", sel
 }
 
 /**
+ * Diz se este aparelho está na faixa 13–17 (a faixa nunca sai daqui; só o booleano é usado para exibir o aviso).
+ * @returns {boolean} `true` quando a faixa não é adulta.
+ */
+export function viewerIsMinor() {
+  return ageRestrictions().state !== "adulto";
+}
+
+/**
+ * Filtra a crônica para o espectador atual: a faixa 13–17 não vê a fala de desconhecido (adulto vê tudo).
+ * @param {Array<{author?: string}>} entries Entradas da crônica.
+ * @param {{gmRouteId?: string, selfRouteId?: string, knownRoutes?: string[]}} who Quem é conhecido.
+ * @returns {Array<object>} Entradas visíveis.
+ */
+export function visibleChatForViewer(entries, who) {
+  return filterChatForViewer(entries, { ...who, restrictions: ageRestrictions() });
+}
+
+/**
  * Aviso ao adolescente, visível na mesa: como denunciar, desvincular e os canais oficiais.
  * @returns {string} HTML.
  */
