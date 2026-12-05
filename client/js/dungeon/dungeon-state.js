@@ -267,6 +267,7 @@ export function createDungeonSessionState(overrides = {}) {
 export function getDungeonSession(reset = false) {
   const account = currentSessionAccount();
   if (!activeSession || reset || account !== sessionAccount) {
+    if (account !== sessionAccount) { try { activeSession?.syncPeer?.close?.(); } catch { /* conexão já caída */ } }
     activeSession = createDungeonSessionState();
     sessionAccount = account;
   }

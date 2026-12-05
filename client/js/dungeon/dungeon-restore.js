@@ -116,7 +116,7 @@ export async function confirmPendingRestore(state, opts) {
  */
 export function resetSessionForAccountChange(state) {
   try { state.syncPeer?.close?.(); } catch { /* conexão já caída */ }
-  const keep = { viewerRole: state.viewerRole, _onSyncUpdate: state._onSyncUpdate };
+  const keep = { _onSyncUpdate: state._onSyncUpdate };
   for (const k of Object.keys(state)) delete state[k];
   Object.assign(state, createDungeonSessionState(), keep, { accountRouteId: currentSessionAccount() });
   return state;
