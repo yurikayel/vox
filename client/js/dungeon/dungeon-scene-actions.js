@@ -5,7 +5,8 @@
 import { attachCanvasInput } from "./canvas-input.js";
 import { renderSceneToCanvas } from "./canvas-renderer.js";
 import { hasStoredViewerRole, saveDungeonPrefs } from "./dungeon-persistence.js";
-import { loadTokenAvatars, tokenFichaRenderOpts } from "./canvas-token-layers.js";
+import { loadTokenAvatars, sharedAvatarCache, tokenFichaRenderOpts } from "./canvas-token-layers.js";
+import { decodeBitmapCapped } from "./map-image-size.js";
 import {
   buildCampaignFromSession,
   dispatchCampaignOp,
@@ -290,12 +291,47 @@ export function computeFitCamera(canvas, floor) {
   };
 }
 
+/** Maior lado do bitmap do mapa: 4096 px = 64 MiB decodificados (um mapa 8192×8192 pesaria 256 MiB num celular de entrada). */
+const MAP_BITMAP_MAX_SIDE = 4096;
+/** O bitmap do mapa ativo, por hash: o contêiner é remontado a cada mudança de estado e decodificar o mapa de novo custa centenas de ms. */
+let mapBitmapCache = { hash: "", promise: null };
+
 async function resolveMapBitmap(scene, store) {
   const floor = scene.floors.find((f) => f.z === scene.activeFloorZ) || scene.floors[0];
   if (!floor?.mapBlobHash || typeof globalThis.createImageBitmap !== "function") return null;
-  const bytes = await store.getBlob(floor.mapBlobHash);
-  if (!bytes) return null;
-  return globalThis.createImageBitmap(new Blob([bytes]));
+  const hash = floor.mapBlobHash;
+  if (mapBitmapCache.hash === hash && mapBitmapCache.promise) return mapBitmapCache.promise;
+  const promise = store.getBlob(hash).then((bytes) => (bytes ? decodeBitmapCapped(bytes, MAP_BITMAP_MAX_SIDE) : null));
+  mapBitmapCache = { hash, promise };
+  promise.then((bmp) => { if (!bmp && mapBitmapCache.promise === promise) mapBitmapCache = { hash: "", promise: null }; }, () => { if (mapBitmapCache.promise === promise) mapBitmapCache = { hash: "", promise: null }; });
+  return promise;
+}
+
+/**
+ * Agrupa os pedidos de desenho no próximo quadro: o `pointermove` chega mais vezes que a tela atualiza, e cada desenho
+ * completo (mapa, grade, tokens, névoa) custa de milissegundos a dezenas deles num celular. Sem `requestAnimationFrame`
+ * (testes em Node) desenha na hora.
+ * @param {() => void} draw Desenho completo.
+ * @returns {{ schedule: () => void, cancel: () => void }} `schedule` pede um desenho no próximo quadro; `cancel` descarta o pedido e os seguintes (o `<canvas>` saiu da tela).
+ */
+function createFrameScheduler(draw) {
+  let id = 0;
+  let dead = false;
+  return {
+    schedule() {
+      if (dead) return undefined;
+      const raf = globalThis.requestAnimationFrame;
+      if (typeof raf !== "function") return draw();
+      if (id) return undefined;
+      id = raf(() => { id = 0; draw(); });
+      return undefined;
+    },
+    cancel() {
+      dead = true;
+      if (id) globalThis.cancelAnimationFrame?.(id);
+      id = 0;
+    },
+  };
 }
 
 function syncZoomBadge(container, zoom) {
@@ -361,7 +397,7 @@ export function mountSceneCanvas(container, state, opts = {}) {
   const store = opts.store || getDefaultVttStore();
   const scene = getActiveScene(state);
   maybeApplyInitialFitCamera(container, canvas, state, scene);
-  const ov = { mapImage: null, dragPreview: null, draftStroke: null, draftFogRect: null, draftAoe: null, ruler: null, avatars: new Map(), moveTarget: null };
+  const ov = { mapImage: null, dragPreview: null, draftStroke: null, draftFogRect: null, draftAoe: null, ruler: null, avatars: sharedAvatarCache(), moveTarget: null };
   /**
    * Redesenha a cena ativa no canvas com a câmera e o estado de sobreposição atuais.
    *
@@ -375,12 +411,14 @@ export function mountSceneCanvas(container, state, opts = {}) {
     ...tokenFichaRenderOpts(state, getActiveScene(state), ov),
     ...ov,
   });
+  const frames = createFrameScheduler(draw);
   draw();
-  resolveMapBitmap(scene, store).then((bmp) => { if (bmp) { ov.mapImage = bmp; draw(); } }).catch(() => {});
-  loadTokenAvatars(scene, store, ov.avatars).then((n) => { if (n) draw(); }).catch(() => {});
-  const detachInput = attachCanvasInput(canvas, buildCanvasCallbacks(container, state, ov, draw, opts));
-  const detachResize = observeCanvasResize(canvas, draw);
+  resolveMapBitmap(scene, store).then((bmp) => { if (bmp) { ov.mapImage = bmp; frames.schedule(); } }).catch(() => {});
+  loadTokenAvatars(scene, store, ov.avatars).then((n) => { if (n) frames.schedule(); }).catch(() => {});
+  const detachInput = attachCanvasInput(canvas, buildCanvasCallbacks(container, state, ov, frames.schedule, opts));
+  const detachResize = observeCanvasResize(canvas, frames.schedule);
   return () => {
+    frames.cancel();
     detachInput();
     detachResize();
   };

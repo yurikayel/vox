@@ -17,7 +17,8 @@ function wizardShell({ backHref, kicker, formId, stepsHtml }) {
     <div class="compose-card agora-composer agora-composer--steps guided-wizard">
       <div class="agora-composer-head">
         <a class="back-link" href="${escapeHtml(backHref)}">← Voltar</a>
-        <p class="agora-composer-kicker">${escapeHtml(kicker)}</p>
+        <h1 class="sr-only">${escapeHtml(kicker)}</h1>
+        <p class="agora-composer-kicker" aria-hidden="true">${escapeHtml(kicker)}</p>
       </div>
       <form id="${escapeHtml(formId)}" novalidate>${stepsHtml}</form>
     </div>`;
