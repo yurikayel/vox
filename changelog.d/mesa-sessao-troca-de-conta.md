@@ -1,0 +1,1 @@
+- Mesa (aparelho compartilhado): ao trocar de conta sem recarregar a página, a lista de campanhas e a campanha aberta da conta anterior somem da tela; a Vox começa uma sessão nova para a conta ativa.
