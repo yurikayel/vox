@@ -29,6 +29,7 @@ import {
   unlockLoreVaultSecret,
 } from "../rpg-crypto-table.js";
 import { buildOverhearingCoDmSuggestion } from "../rpg-maritaca-router.js";
+import { currentSessionAccount } from "./dungeon-session-account.js";
 import { ensureSheetMeta } from "./vtt-schema.js";
 import { createDefaultScene } from "./vtt-scene-schema.js";
 import { createInitiativeState } from "./vtt-tactics-schema.js";
@@ -136,7 +137,6 @@ function createSeedSheet() {
 
 let activeSession = null;
 let sessionAccount = "";
-let sessionAccountResolver = () => "";
 
 function createInitialVaultSecret() {
   return {
@@ -265,23 +265,12 @@ export function createDungeonSessionState(overrides = {}) {
  * @returns {object} Estado atual da sessão.
  */
 export function getDungeonSession(reset = false) {
-  const account = sessionAccountResolver() || "";
+  const account = currentSessionAccount();
   if (!activeSession || reset || account !== sessionAccount) {
     activeSession = createDungeonSessionState();
     sessionAccount = account;
   }
   return activeSession;
-}
-
-/**
- * Define quem é a conta ativa para a sessão da Mesa. Ao trocar de conta sem recarregar a página, a sessão da conta
- * anterior (lista de campanhas, campanha aberta) é descartada e a próxima chamada de `getDungeonSession` devolve uma nova.
- *
- * @param {() => string} fn Devolve o `routeId` da conta ativa, ou `""` se não houver.
- * @returns {void}
- */
-export function setDungeonSessionAccountResolver(fn) {
-  sessionAccountResolver = typeof fn === "function" ? fn : () => "";
 }
 
 /**

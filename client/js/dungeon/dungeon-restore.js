@@ -3,6 +3,8 @@
  * sem confirmação, e guarda o pacote pendente para o botão de confirmar.
  * @module dungeon/dungeon-restore
  */
+import { currentSessionAccount } from "./dungeon-session-account.js";
+import { createDungeonSessionState } from "./dungeon-state.js";
 import { hydrateStateFromCampaign } from "./dungeon-sync-bridge.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 
@@ -18,6 +20,7 @@ export async function refreshStoreSummary(state, store) {
   state.campaigns = await store.listCampaigns();
   state.storageUsage = await store.estimateUsage();
   state.persistenceReady = true;
+  state.accountRouteId = currentSessionAccount();
 }
 
 /** JSON com chaves ordenadas, para comparar dois estados sem depender da ordem de inserção nem dos carimbos de hora. */
@@ -103,4 +106,18 @@ export async function confirmPendingRestore(state, opts) {
   const conflict = await restoreConflict(store, pending.unpacked.campaign);
   if (conflict && conflict.local.lamport > pending.seenLamport) return refuseRestore(state, pending, conflict);
   return saveRestoredPackage(state, pending.unpacked, store, pending.label, { overwrite: true });
+}
+
+/**
+ * Esvazia o estado da sessão no lugar (campanhas, campanha aberta, fichas, restauração pendente) e fecha a conexão P2P
+ * aberta. Usado quando a conta ativa muda e quem segura o objeto de estado não pode trocá-lo por outro.
+ * @param {object} state Estado da sessão.
+ * @returns {object} O mesmo objeto, já limpo e marcado com a conta ativa.
+ */
+export function resetSessionForAccountChange(state) {
+  try { state.syncPeer?.close?.(); } catch { /* conexão já caída */ }
+  const keep = { viewerRole: state.viewerRole, _onSyncUpdate: state._onSyncUpdate };
+  for (const k of Object.keys(state)) delete state[k];
+  Object.assign(state, createDungeonSessionState(), keep, { accountRouteId: currentSessionAccount() });
+  return state;
 }

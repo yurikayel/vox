@@ -5,7 +5,7 @@
  */
 import { renderDungeonView, wireDungeonView } from "../dungeon/dungeon-controller.js";
 export { setVttAccountResolver } from "../dungeon/vtt-store.js";
-export { setDungeonSessionAccountResolver } from "../dungeon/dungeon-state.js";
+export { setDungeonSessionAccountResolver } from "../dungeon/dungeon-session-account.js";
 
 /**
  * Renderiza a tela inicial do Acampamento AI Social Dungeon (`renderDungeonLab` preservado p/ compatibilidade).

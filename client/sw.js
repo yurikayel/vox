@@ -719,6 +719,8 @@ const SHELL_ASSETS = [
   "./js/rpg-crypto-table.js",
   "./js/rpg-maritaca-router.js",
   "./js/rpg-sheet-and-lore.js",
+
+  "./js/dungeon/dungeon-session-account.js",
 ];
 
 /**

@@ -32,6 +32,8 @@ import {
   uploadSceneMapBlob,
 } from "./dungeon-scene-actions.js";
 import { nudgeTokenAnnounced } from "./token-nudge-live.js";
+import { currentSessionAccount } from "./dungeon-session-account.js";
+import { resetSessionForAccountChange } from "./dungeon-restore.js";
 import { getDungeonSession, updateFavoriteSlider } from "./dungeon-state.js";
 import {
   commitAoeTemplate,
@@ -356,6 +358,7 @@ function hydrateViewPersistence(container, viewOpts) {
   const state = viewOpts.state || getDungeonSession();
   const hasBackend = Boolean(viewOpts.store || typeof globalThis.indexedDB?.open === "function");
   if (!hasBackend) return;
+  if (state.persistenceReady && (state.accountRouteId ?? "") !== currentSessionAccount()) resetSessionForAccountChange(state);
   if (!state.persistenceReady) {
     settleAndRedraw(bootstrapDungeonPersistence(state, viewOpts.store), container, viewOpts);
     return;
