@@ -124,12 +124,17 @@ class VinculoParentalE2ETests(PlaywrightE2EHarness):
         try:
             minor.locator("text=termina em 90 dias").wait_for(state="visible", timeout=15000)
             antes = guard.evaluate("() => JSON.stringify(localStorage)")
-            requests = []
-            minor.on("request", lambda r: requests.append(r.url))
+            requests, sockets = [], []
+            minor.on("request", lambda r: requests.append((r.method, r.url)))
+            minor.on("websocket", lambda w: sockets.append(w.url))
+            minor.evaluate("() => { window.__beacons = []; navigator.sendBeacon = (...a) => { window.__beacons.push(String(a[0])); return true; }; }")
             minor.locator("[data-guardian-action='leave']").click()
             minor.locator("[data-guardian-action='request']").wait_for(state="visible", timeout=15000)
             self.assertIsNone(_tier(minor)["link"])
-            self.assertEqual([], [u for u in requests if not u.startswith(self.base_url) or "POST" in u])
+            self.assertEqual([], [(m, u) for m, u in requests if m != "GET"], "sair do vínculo não envia nada (nenhum método além de GET)")
+            self.assertEqual([], [u for _, u in requests if not u.startswith(self.base_url)], "nenhum pedido fora da origem")
+            self.assertEqual([], sockets, "nenhum websocket")
+            self.assertEqual([], minor.evaluate("() => window.__beacons"), "nenhum sendBeacon")
             self.assertEqual(antes, guard.evaluate("() => JSON.stringify(localStorage)"), "o aparelho do responsável não muda")
             minor.goto(f"{self.base_url}/#/ajuda-urgente", wait_until="domcontentloaded")
             minor.locator("[data-guardian-action='quick-exit']").wait_for(state="visible", timeout=15000)

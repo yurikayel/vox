@@ -43,3 +43,16 @@ test("o menor bloqueado não grava operação, não gera convite e não entra na
   await assert.rejects(generateTableInvite({}, { ageGate: opts }), /respons/i);
   assert.deepEqual(await attachVttPlayerJoin({}, "#/dungeon/entrar/x", { ageGate: opts }), { ok: false, error: "age_blocked" });
 });
+
+test("segurança e denúncia ficam sempre permitidas, mesmo sem vínculo; apagar a própria campanha local também", () => {
+  for (const raw of [rec({}), rec({ revoked: true }), undefined]) {
+    const opts = { storage: mem(raw), now: NOW, minorsEnabled: true };
+    for (const a of ["safety-xcard", "safety-pause", "safety-mute", "safety-expel", "safety-report", "confirm-delete-campaign"]) assert.equal(isTableActionAllowed(a, opts), true, a);
+  }
+});
+
+test("contrato: toda ação safety-* do ACTION_HANDLERS final é sempre permitida", async () => {
+  const { ACTION_HANDLERS } = await import("../client/js/dungeon/dungeon-controller-actions.js");
+  const opts = { storage: mem(rec({})), now: NOW, minorsEnabled: true };
+  for (const name of Object.keys(ACTION_HANDLERS).filter((n) => n.startsWith("safety-"))) assert.equal(isTableActionAllowed(name, opts), true, name);
+});

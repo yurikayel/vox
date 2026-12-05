@@ -14,6 +14,9 @@ export const READ_ONLY_ACTIONS = new Set([
   "dismiss-first-table", "level-up-cancel", "wizard-cancel",
 ]);
 
+/** Segurança e denúncia da mesa, e apagar a própria campanha local: nunca dependem de vínculo (quem mais precisa pode estar sem ele). @type {ReadonlySet<string>} */
+export const ALWAYS_ALLOWED_ACTIONS = new Set(["safety-xcard", "safety-pause", "safety-mute", "safety-expel", "safety-report", "confirm-delete-campaign"]);
+
 const MESSAGES = Object.freeze({
   expirado: "O vínculo com seu responsável venceu. Você pode ler a mesa, mas não escrever. Peça um novo em Conta.",
   revogado: "O vínculo com seu responsável foi encerrado. Você pode ler a mesa, mas não escrever.",
@@ -37,7 +40,7 @@ export function tableWriteBlock(opts = {}) {
  * @returns {boolean}
  */
 export function isTableActionAllowed(action, opts = {}) {
-  return READ_ONLY_ACTIONS.has(action) || tableWriteBlock(opts) === null;
+  return READ_ONLY_ACTIONS.has(action) || ALWAYS_ALLOWED_ACTIONS.has(action) || tableWriteBlock(opts) === null;
 }
 
 /**
