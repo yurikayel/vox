@@ -26,9 +26,12 @@ function fakeContainer(live, visual = null) {
 
 test("createCaption: sem a área de aviso no contêiner nada acontece, nem erro", () => {
   const caption = createCaption(fakeContainer(null));
-  caption.show({ label: "Tocha", qty: 1 });
-  caption.clear();
-  assert.ok(true);
+  assert.doesNotThrow(() => {
+    caption.show({ label: "Tocha", qty: 1 });
+    caption.show({ label: "Tocha", qty: 1 }, { held: true });
+    caption.clearFocus();
+    caption.clear();
+  });
 });
 
 test("createCaption: item sem nome não escreve; clear sem legenda não apaga o aviso que já estava lá", () => {
