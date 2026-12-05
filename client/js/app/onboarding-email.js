@@ -161,7 +161,6 @@ function bindEntryPasswordToggle() {
   toggle.addEventListener("click", () => {
     const show = input.type === "password";
     input.type = show ? "text" : "password";
-    toggle.textContent = show ? "Ocultar senha" : "Mostrar senha";
     toggle.setAttribute("aria-pressed", String(show));
   });
 }
