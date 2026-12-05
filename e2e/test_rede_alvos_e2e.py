@@ -12,6 +12,8 @@ _E2E_DIR = pathlib.Path(__file__).resolve().parent
 if str(_E2E_DIR) not in sys.path:
     sys.path.insert(0, str(_E2E_DIR))
 
+from playwright.sync_api import expect
+
 from test_vox_e2e import PlaywrightE2EHarness, _close_ctx, _complete_onboarding, _goto_ready, _new_isolated_page
 
 _MEDE = """() => ({
@@ -38,16 +40,18 @@ class RedeAlvosE2ETests(PlaywrightE2EHarness):
             _goto_ready(page, f"{self.base_url}/#/")
             _complete_onboarding(page, "Alvos Rede", errors)
             page.goto(f"{self.base_url}/#/settings/network", wait_until="domcontentloaded")
-            page.locator("#net-webrtc").wait_for(state="attached", timeout=15000)
+            caixa = page.locator("#net-webrtc")
+            rotulo = page.locator("label.check-target")
+            caixa.wait_for(state="attached", timeout=15000)
+            rotulo.wait_for(state="visible", timeout=15000)  # a tela monta por etapas: medir só com o rótulo pronto
             # os links ficam dentro de um <details> fechado: só são alvo com ele aberto
             page.evaluate("() => document.querySelectorAll('details').forEach((d) => { d.open = true; })")
+            page.locator("a.participation-link").first.wait_for(state="visible", timeout=15000)
             medidas = page.evaluate(_MEDE)
-            caixa = page.locator("#net-webrtc")
             antes = caixa.is_checked()
-            rotulo = page.locator("label.check-target")
-            if rotulo.count():
-                rotulo.click()
-            medidas["alternou"] = caixa.is_checked() != antes
+            rotulo.click()
+            expect(caixa).to_be_checked(checked=not antes, timeout=5000)
+            medidas["alternou"] = True
             self.assertEqual(errors, [])
             return medidas
         finally:
