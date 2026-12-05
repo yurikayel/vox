@@ -32,7 +32,8 @@ const area = (main) => main.querySelector("#guardian-flow-area");
 function showFrames(main, frames, at = 0) {
   main.__frames = { frames, at };
   const next = frames.length > 1 ? `<button type="button" class="btn btn-outline guardian-touch" data-guardian-action="next-frame">Próximo quadro</button>` : "";
-  area(main).innerHTML = `<div class="guardian-qr" role="img" aria-label="QR do código, quadro ${at + 1} de ${frames.length}">${flow.frameQrSvg(frames[at])}</div><p>Quadro ${at + 1} de ${frames.length}. Mostre ao outro aparelho, pessoalmente.</p>${next}`;
+  const testCode = globalThis.__VOX_TEST_MINORS__ === true ? `<textarea readonly class="guardian-test-code" aria-label="Código (build de teste)">${frames.join(String.fromCharCode(10))}</textarea>` : "";
+  area(main).innerHTML = `${testCode}<div class="guardian-qr" role="img" aria-label="QR do código, quadro ${at + 1} de ${frames.length}">${flow.frameQrSvg(frames[at])}</div><p>Quadro ${at + 1} de ${frames.length}. Mostre ao outro aparelho, pessoalmente.</p>${next}`;
 }
 
 /**
@@ -56,7 +57,11 @@ const say = (main, text) => { area(main).insertAdjacentHTML("afterbegin", `<p ro
  * @returns {void}
  */
 function readRequest(main) {
-  const request = flow.readRequestCode(main.querySelector("#guardian-request-code")?.value.trim());
+  main.__rparts ??= new Map();
+  const got = flow.collectFrame(main.__rparts, main.querySelector("#guardian-request-code")?.value);
+  if (!got?.done) return say(main, got ? `Faltam quadros: ${got.have} de ${got.total}.` : "Código inválido.");
+  main.__rparts = new Map();
+  const request = flow.readRequestCode(got.code);
   if (!request) return say(main, "Pedido inválido ou vencido (vale 5 minutos). Peça um novo.");
   main.__request = request;
   area(main).innerHTML = renderGuardianApproveHtml({ minorShortId: shortId(request.minorRouteId) });

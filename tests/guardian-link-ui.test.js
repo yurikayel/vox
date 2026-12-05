@@ -64,3 +64,20 @@ test("pacto com menores ligados: escolha 18+, 13-17 e menos de 13; menos de 13 n
   assert.equal(selectedTier(doc), null);
   assert.equal(btn.disabled, true);
 });
+
+test("quadro do código cabe no QR do Vox (até 321 bytes) e volta igual", async () => {
+  const { encodeCode, decodeCode, toFrames, frameUrl, collectFrame } = await import("../client/js/age-link-code.js");
+  const { encodeVoxUrl, decodeQrModules } = await import("../client/js/qr-url.js");
+  const link = { type: "guardian_age_link", sig: "s".repeat(86), pubKey: { x: "x".repeat(43), y: "y".repeat(43) }, nonce: "n".repeat(32), minorRouteId: `vx_${"a".repeat(40)}`, guardianRouteId: `vx_${"b".repeat(40)}`, author: `vx_${"b".repeat(40)}`, issuedAt: NOW, expiresAt: NOW, version: 1, sigv: 2, ts: NOW };
+  const frames = toFrames(encodeCode(link));
+  const parts = new Map();
+  let res = null;
+  for (const f of [...frames].reverse()) {
+    const url = frameUrl("https://vox.example.org", f);
+    assert.equal(decodeQrModules(encodeVoxUrl(url).modules), url);
+    res = collectFrame(parts, url);
+  }
+  assert.equal(res.done, true);
+  assert.deepEqual(decodeCode(res.code), link);
+  assert.equal(decodeCode("não é código!"), null);
+});

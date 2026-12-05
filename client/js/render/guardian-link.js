@@ -97,7 +97,6 @@ export function renderGuardianApproveHtml({ minorShortId }) {
       </ul>
       <label class="${TOUCH}"><input type="checkbox" id="guardian-consent"> Estou com esta pessoa agora e sou responsável legal por ela.</label>
       ${actionButton("approve", "Aprovar vínculo", "btn-primary")}
-      <div id="guardian-flow-area" aria-live="polite"></div>
     </section>`;
 }
 
