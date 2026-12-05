@@ -4,6 +4,7 @@
  */
 import { attachCanvasInput } from "./canvas-input.js";
 import { renderSceneToCanvas } from "./canvas-renderer.js";
+import { hasStoredViewerRole, saveDungeonPrefs } from "./dungeon-persistence.js";
 import { loadTokenAvatars, tokenFichaRenderOpts } from "./canvas-token-layers.js";
 import {
   buildCampaignFromSession,
@@ -261,6 +262,7 @@ export async function generateTableInvite(state, opts = {}) {
   const roomKey = state.roomKey || generateRoomKey();
   state.roomKey = roomKey;
   const tableId = await ensurePersistedCampaignForHost(state, pair, store);
+  if (state.viewerRole === "gm" && !hasStoredViewerRole()) saveDungeonPrefs({ viewerRole: "gm" });
   state.inviteHref = buildRoomInviteHref({ tableId, gmRouteId: pair.routeId, roomKey });
   if (!state.syncPeer) {
     await wireHostSyncPeer(state, opts, { pair, tableId, roomKey, store });
