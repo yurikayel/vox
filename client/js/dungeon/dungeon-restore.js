@@ -3,11 +3,10 @@
  * sem confirmação, e guarda o pacote pendente para o botão de confirmar.
  * @module dungeon/dungeon-restore
  */
-import { currentSessionAccount } from "./dungeon-session-account.js";
 import { clearNoticeLive } from "./notice-live.js";
 import { createDungeonSessionState } from "./dungeon-state.js";
 import { hydrateStateFromCampaign } from "./dungeon-sync-bridge.js";
-import { getDefaultVttStore } from "./vtt-store.js";
+import { currentVttAccount, getDefaultVttStore } from "./vtt-store.js";
 
 /**
  * Atualiza a lista de campanhas, o medidor de disco e o selo de persistência do estado. Abrir ou excluir uma campanha
@@ -21,7 +20,7 @@ export async function refreshStoreSummary(state, store) {
   state.campaigns = await store.listCampaigns();
   state.storageUsage = await store.estimateUsage();
   state.persistenceReady = true;
-  state.accountRouteId = currentSessionAccount();
+  state.accountRouteId = currentVttAccount();
 }
 
 /** JSON com chaves ordenadas, para comparar dois estados sem depender da ordem de inserção nem dos carimbos de hora. */
@@ -120,6 +119,6 @@ export function resetSessionForAccountChange(state) {
   clearNoticeLive();
   const keep = { _onSyncUpdate: state._onSyncUpdate };
   for (const k of Object.keys(state)) delete state[k];
-  Object.assign(state, createDungeonSessionState(), keep, { accountRouteId: currentSessionAccount() });
+  Object.assign(state, createDungeonSessionState(), keep, { accountRouteId: currentVttAccount() });
   return state;
 }

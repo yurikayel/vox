@@ -6,7 +6,7 @@ import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { getDungeonSession } from "../client/js/dungeon/dungeon-state.js";
-import { setDungeonSessionAccountResolver } from "../client/js/dungeon/dungeon-session-account.js";
+import { setVttAccountResolver as setDungeonSessionAccountResolver } from "../client/js/dungeon/vtt-store.js";
 
 test("a sessão da Mesa é recriada quando a conta ativa muda, sem reload", () => {
   let active = "vx_a";

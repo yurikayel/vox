@@ -381,6 +381,11 @@ export function setVttAccountResolver(fn, minorsBandFn) {
   bandResolver = typeof minorsBandFn === "function" ? minorsBandFn : () => false;
 }
 
+/** @returns {string} `routeId` da conta ativa segundo o resolvedor injetado (`""` sem conta). */
+export function currentVttAccount() {
+  return accountResolver() || "";
+}
+
 /**
  * Retorna a instância padrão (singleton lazy) do `VttStore` para a aba atual.
  * @param {boolean} [reset=false] Recria a instância (útil em testes).

@@ -30,7 +30,7 @@ import {
 } from "../rpg-crypto-table.js";
 import { buildOverhearingCoDmSuggestion } from "../rpg-maritaca-router.js";
 import { clearNoticeLive } from "./notice-live.js";
-import { currentSessionAccount } from "./dungeon-session-account.js";
+import { currentVttAccount } from "./vtt-store.js";
 import { ensureSheetMeta } from "./vtt-schema.js";
 import { createDefaultScene } from "./vtt-scene-schema.js";
 import { createInitiativeState } from "./vtt-tactics-schema.js";
@@ -266,7 +266,7 @@ export function createDungeonSessionState(overrides = {}) {
  * @returns {object} Estado atual da sessão.
  */
 export function getDungeonSession(reset = false) {
-  const account = currentSessionAccount();
+  const account = currentVttAccount();
   if (!activeSession || reset || account !== sessionAccount) {
     if (account !== sessionAccount) { try { activeSession?.syncPeer?.close?.(); } catch { /* conexão já caída */ }
       clearNoticeLive(); }

@@ -6,6 +6,12 @@
 
 import { closeKeystore } from "./keystore.js";
 import { VTT_DB_NAME } from "../shared/device-databases.js";
+import { MINORS_ENABLED } from "../age-gate.js";
+
+/** @returns {boolean} `true` com a faixa 13+ ligada (módulo de política: os demais perguntam aqui, não ao `age-gate`). */
+export function minorsBandEnabled() {
+  return MINORS_ENABLED;
+}
 
 /** O que a limpeza apaga e o que ela não alcança (mostrado no Perfil e nas duas confirmações). */
 export const LOCAL_WIPE_NOTICE =

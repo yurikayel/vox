@@ -12,11 +12,6 @@
 import * as age from "./age-gate.js";
 import { escapeHtml } from "./shared/html.js";
 
-/** @returns {boolean} `true` com a faixa 13+ ligada (módulo de política: os demais perguntam aqui, não ao `age-gate`). */
-export function minorsBandEnabled() {
-  return age.MINORS_ENABLED;
-}
-
 /** Lista de adolescentes vinculados a este responsável (só neste aparelho). @type {string} */
 export const WARDS_STORAGE_KEY = "vox-guardian-wards-v1";
 /** Tamanho máximo aceito de um código colado, em caracteres. @type {number} */

@@ -32,7 +32,6 @@ import {
   uploadSceneMapBlob,
 } from "./dungeon-scene-actions.js";
 import { nudgeTokenAnnounced } from "./token-nudge-live.js";
-import { currentSessionAccount } from "./dungeon-session-account.js";
 import { resetSessionForAccountChange } from "./dungeon-restore.js";
 import { getDungeonSession, updateFavoriteSlider } from "./dungeon-state.js";
 import {
@@ -48,7 +47,7 @@ import { renderDmScreen } from "./screen-dm.js";
 import { renderSheetScreen } from "./screen-sheet.js";
 import { renderTableScreen } from "./screen-table.js";
 import { refreshFairplaySeals } from "./vtt-fairplay-selo.js";
-import { getDefaultVttStore } from "./vtt-store.js";
+import { currentVttAccount, getDefaultVttStore } from "./vtt-store.js";
 import { announceNotice, closeNotice, rememberNoticeFocus } from "./notice-live.js";
 import { activeFloor, dioramaScene } from "./diorama-scene.js";
 import { clearActionFormIssue, revealActionFormIssue } from "./action-form-issue.js";
@@ -358,7 +357,7 @@ function hydrateViewPersistence(container, viewOpts) {
   const state = viewOpts.state || getDungeonSession();
   const hasBackend = Boolean(viewOpts.store || typeof globalThis.indexedDB?.open === "function");
   if (!hasBackend) return;
-  if (state.persistenceReady && (state.accountRouteId ?? "") !== currentSessionAccount()) resetSessionForAccountChange(state);
+  if (state.persistenceReady && (state.accountRouteId ?? "") !== currentVttAccount()) resetSessionForAccountChange(state);
   if (!state.persistenceReady) {
     settleAndRedraw(bootstrapDungeonPersistence(state, viewOpts.store), container, viewOpts);
     return;
