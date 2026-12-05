@@ -3,7 +3,6 @@
  * com backend em memória injetável para testes unitários sem dependências extras.
  * @module dungeon/vtt-store
  */
-import { getCachedRouteIdSync } from "../identity/local-account.js";
 import { sha256Hex } from "../rpg-crypto-table.js";
 import { checkPersistence, estimateStorage, requestPersistence } from "../storage-persistence.js";
 import { reduceCampaign, replayCampaignOps } from "./vtt-reducer.js";
@@ -300,6 +299,16 @@ export function createVttStore(backend, opts = {}) {
 }
 
 let defaultStore = null;
+let accountResolver = () => "";
+
+/**
+ * Define quem é a conta ativa para o `VttStore` padrão (a camada acima injeta; `dungeon/` não importa `identity/`).
+ * @param {() => string} fn Devolve o `routeId` da conta ativa, ou `""` se não houver.
+ * @returns {void}
+ */
+export function setVttAccountResolver(fn) {
+  accountResolver = typeof fn === "function" ? fn : () => "";
+}
 
 /**
  * Retorna a instância padrão (singleton lazy) do `VttStore` para a aba atual.
@@ -307,6 +316,6 @@ let defaultStore = null;
  * @returns {object} Instância padrão do `VttStore`.
  */
 export function getDefaultVttStore(reset = false) {
-  if (!defaultStore || reset) defaultStore = createVttStore(undefined, { accountRouteIdFn: getCachedRouteIdSync });
+  if (!defaultStore || reset) defaultStore = createVttStore(undefined, { accountRouteIdFn: () => accountResolver() });
   return defaultStore;
 }
