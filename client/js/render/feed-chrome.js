@@ -238,6 +238,7 @@ export function renderFeed(main, topics = [], opts = {}) {
 
   let html = `
     <div class="feed-chrome">
+      <h1 class="sr-only">Ágora</h1>
       ${isCivic ? "" : renderStoriesStrip()}
       ${tabsBar}
       ${managerHtml}
