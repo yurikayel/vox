@@ -342,6 +342,10 @@ async function showGuardianWait() {
 
 /** Grava o pacto e os 18+. Se o navegador recusar gravar (cheio, modo privado), avisa em vez de travar. */
 function acceptPact() {
+  if (ageGate.selectedTier(document) === ageGate.TIER_UNDER_13) {
+    share.showToast("O Vox é para quem tem 13 anos ou mais.", "error");
+    return false;
+  }
   try {
     if (!ageGate.declareTier(ageGate.selectedTier(document) || ageGate.TIER_ADULT)) return false;
     localStorage.setItem("vox-pact-accepted", "true");

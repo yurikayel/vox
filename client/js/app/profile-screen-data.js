@@ -18,6 +18,7 @@ import * as welcomeProfile from "../vox-welcome-profile.js";
 import { getCachedBskyPosts } from "../bsky-feed.js";
 import * as voxels from "../voxels.js";
 import { getLocalIdentityMeta, pickIdentityMeta } from "../profile-identity-meta.js";
+import { isAllowed } from "../age-gate.js";
 
 let activeProfileCache = null;
 
@@ -238,7 +239,7 @@ function buildProfileDataObject({
     ...soc,
     isBlocked: mod.isUserBlocked(targetAddress),
     isMuted: mod.isUserMuted(targetAddress),
-    meshDiscoverable: localAccount.getMeshDiscoverable(),
+    meshDiscoverable: (localAccount.getMeshDiscoverable() && isAllowed("discoverable")),
     receipts: voxels.loadVoxelReceipts(targetAddress),
     memberships, dmPub, activeTab,
   };

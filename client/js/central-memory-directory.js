@@ -6,6 +6,7 @@
  */
 import * as localAccount from "./identity/index.js";
 import * as profileDirectory from "./profile-directory.js";
+import { isAllowed } from "./age-gate.js";
 
 /**
  * Converte um valor em texto aparado.
@@ -82,7 +83,7 @@ function upsertDirectoryCardIfNeeded(routeId, name, avatarUrl = "", bio = "") {
  */
 function syncActiveAccountCard() {
   const myId = localAccount.getCachedRouteIdSync();
-  if (!myId || !localAccount.getMeshDiscoverable()) return;
+  if (!myId || !(localAccount.getMeshDiscoverable() && isAllowed("discoverable"))) return;
   const enrichObj = localAccount.getProfileEnrichment() || {};
   const myName = localAccount.getDisplayName() || enrichObj.displayName;
   if (profileDirectory.hasChosenCardName({ name: myName, routeId: myId })) {
