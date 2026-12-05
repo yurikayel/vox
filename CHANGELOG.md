@@ -2,9 +2,11 @@
 
 Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O projeto ainda não publica versões semânticas: cada entrada é identificada pela **linha do Service Worker** (`CACHE_NAME` em `client/sw.js`) e pelos PRs/commits. Números de testes e SHA da release atual: [docs/release-metadata.json](./docs/release-metadata.json).
 
-Como manter: todo PR com mudança visível acrescenta uma linha em **Não lançado**. Ao fazer merge em `main` com bump de SW, a seção *Não lançado* vira a nova entrada datada.
+Como manter: cada PR com mudança visível cria `changelog.d/<slug>.md` (ver `changelog.d/README.md`); o corte (`release_line.py --changelog`) junta os fragmentos numa entrada datada.
 
 ## [Não lançado]
+
+- Docs: roteiro de piloto da mesa Subversus ([docs/pilot/roteiro-piloto-mesa-subversus.md](./docs/pilot/roteiro-piloto-mesa-subversus.md)): sessão real de cerca de 90 min com resultado objetivo por etapa (campanha, fichas T20/5e/GURPS, mapa e névoa, iniciativa e dados, Escudo do Mestre, recarga e reabertura offline, backup ida e volta com comparação medida, encerramento), critérios de aborto, tabela de evidência e retrospectiva. É para pessoas executarem; todas as etapas seguem `NOT RUN` até o primeiro playtest humano.
 
 - Conta (entrada): "Entrar" com campos vazios não derruba o foco para o corpo da página; o erro de nome vazio marca o campo para o leitor de tela; "Mostrar senha" mantém o nome do botão (o estado vai em aria-pressed) e o campo de nome ganha autocomplete.
 
