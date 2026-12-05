@@ -102,3 +102,29 @@ test("trocar de conta limpa a região viva dos avisos, que guardava o nome da ca
     setDungeonSessionAccountResolver(() => "");
   }
 });
+
+test("a troca da conta ativa limpa o aviso lido em voz alta na hora, mesmo fora da rota da Mesa", async () => {
+  await import("../client/js/app/screens-labs.js");
+  const { storeActiveAccount, getCachedRouteIdSync } = await import("../client/js/identity/index.js");
+  const { announceNotice } = await import("../client/js/dungeon/notice-live.js");
+  const { getDungeonSession: sessao } = await import("../client/js/dungeon/dungeon-state.js");
+  const conta = (routeId) => ({ routeId, publicJwk: { kty: "EC" }, privateJwk: { kty: "EC" }, createdAt: 1 });
+  const nodes = new Map();
+  const doc = {
+    body: { appendChild: (n) => nodes.set(n.id, n) },
+    getElementById: (id) => nodes.get(id) || null,
+    createElement: () => ({ id: "", className: "", textContent: "", setAttribute() {} }),
+  };
+  globalThis.document = doc;
+  try {
+    storeActiveAccount(conta("vx_a"));
+    assert.equal(getCachedRouteIdSync(), "vx_a");
+    sessao(true).noticePending = 'Campanha "Mesa Secreta da A" salva neste aparelho.';
+    announceNotice(sessao(), doc);
+    assert.match(nodes.get("dungeon-notice-live").textContent, /Mesa Secreta da A/);
+    storeActiveAccount(conta("vx_b")); // sem hashchange, sem abrir a rota da Mesa
+    assert.equal(nodes.get("dungeon-notice-live").textContent, "");
+  } finally {
+    delete globalThis.document;
+  }
+});
