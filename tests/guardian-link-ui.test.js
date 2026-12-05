@@ -1,0 +1,66 @@
+/** @file Telas do vínculo parental e do acolhimento (MVP-26, E3): textos honestos, canal de ajuda e alvos de toque. */
+import "./setup.js";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { renderMinorLinkHtml, renderGuardianApproveHtml, renderHelpPageHtml, renderTeenNoticeHtml } from "../client/js/render/guardian-link.js";
+import { OFFICIAL_CHANNELS_PT } from "../client/js/report.js";
+
+const NOW = 1_800_000_000_000;
+
+test("aviso ao adolescente: como denunciar, como desvincular, links oficiais e honestidade", () => {
+  const html = renderTeenNoticeHtml();
+  for (const t of [/denunci/i, /desvincul/i, /não prova/i, /não lê/i, /safernet/i, /100/]) assert.match(html, t);
+  for (const c of OFFICIAL_CHANNELS_PT) assert.ok(html.includes(c.href), c.href);
+  assert.doesNotMatch(html, /verificad|aprovad[oa] pela Vox/i);
+});
+
+test("passo do menor: pedir vínculo, sair do vínculo e ajuda sempre visíveis; não manda aviso ao responsável", () => {
+  for (const state of ["sem_responsavel", "pendente", "vinculado", "expirado", "revogado"]) {
+    const html = renderMinorLinkHtml({ state, now: NOW, link: state === "vinculado" ? { expiresAt: NOW + 10 * 86400000 } : null });
+    assert.match(html, /href="#\/ajuda-urgente"/, state);
+    assert.doesNotMatch(html, /notific|avisar o respons|avisaremos/i, state);
+  }
+  assert.match(renderMinorLinkHtml({ state: "vinculado", now: NOW, link: { expiresAt: NOW + 10 * 86400000 } }), /data-guardian-action="leave"/);
+  assert.match(renderMinorLinkHtml({ state: "vinculado", now: NOW, link: { expiresAt: NOW + 10 * 86400000 } }), /vence em 10 dias/);
+  assert.match(renderMinorLinkHtml({ state: "sem_responsavel", now: NOW }), /data-guardian-action="request"/);
+});
+
+test("passo do responsável diz o que o vínculo não é e exige confirmação presencial", () => {
+  const html = renderGuardianApproveHtml({ minorShortId: "vx_abc" });
+  assert.match(html, /presencial|junto|com esta pessoa agora/i);
+  assert.match(html, /não lê/i);
+  assert.match(html, /encerrar a qualquer momento sem aviso/i);
+  assert.match(html, /type="checkbox"/);
+});
+
+test("Preciso de ajuda: canais oficiais, Sair rápido e nenhuma rede nem rastro", () => {
+  const html = renderHelpPageHtml();
+  for (const c of OFFICIAL_CHANNELS_PT) assert.ok(html.includes(c.href), c.href);
+  for (const n of ["188", "180", "100"]) assert.ok(html.includes(n), n);
+  assert.match(html, /data-guardian-action="quick-exit"/);
+  assert.doesNotMatch(html, /<script|<img[^>]+src="http|fetch\(/i);
+});
+
+test("alvos de toque: botões e links da tela usam a classe de 44px e são alcançáveis por teclado", () => {
+  for (const html of [renderMinorLinkHtml({ state: "sem_responsavel", now: NOW }), renderHelpPageHtml(), renderGuardianApproveHtml({ minorShortId: "vx_abc" })]) {
+    const ctrls = html.match(/<(button|a)\b[^>]*>/g) || [];
+    assert.ok(ctrls.length > 0);
+    for (const c of ctrls) {
+      assert.match(c, /class="[^"]*\bguardian-touch\b/, c);
+      assert.doesNotMatch(c, /tabindex="-1"/, c);
+    }
+  }
+});
+
+test("pacto com menores ligados: escolha 18+, 13-17 e menos de 13; menos de 13 não habilita a entrada", async () => {
+  const { renderAdultCheckHtml, bindAdultCheck, selectedTier } = await import("../client/js/age-gate.js");
+  const html = renderAdultCheckHtml(true);
+  for (const id of ["pact-age-18", "pact-age-minor", "pact-age-under"]) assert.match(html, new RegExp(`id="${id}"`));
+  assert.match(html, /menos de 13/i);
+  const els = { "pact-age-under": { checked: true, addEventListener() {} } };
+  const doc = { getElementById: (id) => els[id] || null };
+  const btn = { setAttribute() {} };
+  bindAdultCheck(doc, [btn]);
+  assert.equal(selectedTier(doc), null);
+  assert.equal(btn.disabled, true);
+});

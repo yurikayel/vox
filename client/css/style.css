@@ -9554,3 +9554,29 @@ body { padding-bottom: var(--exit-banner-h, 0px); }
   margin-inline-start: auto;
 }
 .sv-feedbar .sv-filtro { margin-inline-start: auto; }
+
+/* Vínculo com responsável e acolhimento: alvos de toque de 44 px e foco visível. */
+.guardian-touch {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0.5rem 0.75rem;
+}
+.guardian-touch:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+.guardian-actions,
+.guardian-channels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+.guardian-qr svg {
+  width: min(280px, 100%);
+  height: auto;
+  background: #fff;
+}

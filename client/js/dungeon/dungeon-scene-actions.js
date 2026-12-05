@@ -15,6 +15,7 @@ import { createDefaultScene } from "./vtt-scene-schema.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { buildRoomInviteHref, generateRoomKey, generateVttKeypair } from "./vtt-sync-codec.js";
 import { wireHostSyncPeer } from "./vtt-host-wire.js";
+import { assertTableWrite } from "./table-age-gate.js";
 
 /**
  * Retorna a cena ativa da sessão, garantindo fallback para a cena padrão da Cripta.
@@ -255,6 +256,7 @@ async function ensurePersistedCampaignForHost(state, pair, store) {
  * @returns {Promise<string>} Link de convite gerado.
  */
 export async function generateTableInvite(state, opts = {}) {
+  assertTableWrite(opts.ageGate);
   const store = opts.store || getDefaultVttStore();
   const pair = state.vttKeypair || await generateVttKeypair();
   state.vttKeypair = pair;

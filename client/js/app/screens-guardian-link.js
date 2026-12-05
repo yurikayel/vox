@@ -1,0 +1,177 @@
+/**
+ * @file Telas `#/vinculo` (vínculo com responsável, 13-17) e `#/ajuda-urgente` ("Preciso de ajuda" e "Sair rápido").
+ * A ajuda é estática: sem rede, sem contador, sem registro de visita.
+ */
+import * as age from "../age-gate.js";
+import { linkExpiryNotice } from "../age-link-notice.js";
+import { renderMinorLinkHtml, renderGuardianApproveHtml, renderHelpPageHtml, renderTeenNoticeHtml } from "../render/guardian-link.js";
+import * as flow from "./guardian-link-flow.js";
+import { getRouteId } from "../identity/index.js";
+import { getActiveUser, makeShellProps } from "./context.js";
+import * as render from "../render.js";
+import { shortId } from "../short-id.js";
+import { escapeHtml } from "../render/util.js";
+
+/** Destino neutro do "Sair rápido". @type {string} */
+export const QUICK_EXIT_URL = "https://pt.wikipedia.org/";
+
+/**
+ * Área de mensagens e quadros do fluxo.
+ * @param {HTMLElement} main Raiz da tela.
+ * @returns {HTMLElement}
+ */
+const area = (main) => main.querySelector("#guardian-flow-area");
+
+/**
+ * Mostra um quadro do código (QR e contador); com mais de um, o botão avança.
+ * @param {HTMLElement} main Raiz da tela.
+ * @param {string[]} frames Quadros do código.
+ * @param {number} [at=0] Quadro mostrado.
+ * @returns {void}
+ */
+function showFrames(main, frames, at = 0) {
+  main.__frames = { frames, at };
+  const next = frames.length > 1 ? `<button type="button" class="btn btn-outline guardian-touch" data-guardian-action="next-frame">Próximo quadro</button>` : "";
+  area(main).innerHTML = `<div class="guardian-qr" role="img" aria-label="QR do código, quadro ${at + 1} de ${frames.length}">${flow.frameQrSvg(frames[at])}</div><p>Quadro ${at + 1} de ${frames.length}. Mostre ao outro aparelho, pessoalmente.</p>${next}`;
+}
+
+/**
+ * Campo de leitura do código: a câmera lê o QR; o campo de texto só existe em build de teste.
+ * @param {string} id Id do campo.
+ * @param {string} action Ação do botão.
+ * @param {string} label Rótulo.
+ * @returns {string}
+ */
+function readerHtml(id, action, label) {
+  if (globalThis.__VOX_TEST_MINORS__ !== true) return "";
+  return `<label for="${escapeHtml(id)}">${label}</label><textarea id="${escapeHtml(id)}" rows="3"></textarea><button type="button" class="btn btn-outline guardian-touch" data-guardian-action="${escapeHtml(action)}">Ler código</button>`;
+}
+
+/** Falha de leitura na área de mensagens. */
+const say = (main, text) => { area(main).insertAdjacentHTML("afterbegin", `<p role="alert">${text}</p>`); };
+
+/**
+ * Responsável lê o pedido e vê o passo de aprovação.
+ * @param {HTMLElement} main Raiz da tela.
+ * @returns {void}
+ */
+function readRequest(main) {
+  const request = flow.readRequestCode(main.querySelector("#guardian-request-code")?.value.trim());
+  if (!request) return say(main, "Pedido inválido ou vencido (vale 5 minutos). Peça um novo.");
+  main.__request = request;
+  area(main).innerHTML = renderGuardianApproveHtml({ minorShortId: shortId(request.minorRouteId) });
+}
+
+/**
+ * Responsável aprova: só com a confirmação marcada.
+ * @param {HTMLElement} main Raiz da tela.
+ * @param {string} routeId Conta do responsável.
+ * @returns {Promise<void>}
+ */
+async function approve(main, routeId) {
+  if (!main.querySelector("#guardian-consent")?.checked) return say(main, "Marque a confirmação para continuar.");
+  const frames = await flow.approveRequest(main.__request, { guardianRouteId: routeId });
+  if (!frames) return say(main, "Não foi possível aprovar (este aparelho precisa ser 18+, com no máximo 5 vínculos ativos).");
+  showFrames(main, frames);
+}
+
+/** Ações do vínculo, por `data-guardian-action`. @type {Record<string, (main: HTMLElement, routeId: string, el: Element) => any>} */
+const ACTIONS = {
+  "quick-exit": () => location.replace(QUICK_EXIT_URL),
+  leave: (main, routeId) => { flow.leaveNow(); mountLink(main, routeId); },
+  request: (main, routeId) => {
+    const frames = flow.startMinorRequest(routeId);
+    if (!frames) return;
+    showFrames(main, frames);
+    area(main).insertAdjacentHTML("beforeend", readerHtml("guardian-reply-code", "read-reply", "Código da resposta"));
+  },
+  "next-frame": (main) => showFrames(main, main.__frames.frames, (main.__frames.at + 1) % main.__frames.frames.length),
+  "read-reply": (main, routeId) => readReply(main, routeId),
+  "read-request": (main) => readRequest(main),
+  approve: (main, routeId) => approve(main, routeId),
+  revoke: async (main, routeId, el) => {
+    const frames = await flow.revokeIssued(el.dataset.minor, { guardianRouteId: routeId });
+    if (frames) showFrames(main, frames);
+  },
+};
+
+/**
+ * Trata um clique de ação da tela do vínculo.
+ * @param {HTMLElement} main Raiz da tela.
+ * @param {Element} el Elemento com `data-guardian-action`.
+ * @param {string} routeId Conta local.
+ * @returns {Promise<void>}
+ */
+async function onAction(main, el, routeId) {
+  await ACTIONS[el.dataset.guardianAction]?.(main, routeId, el);
+}
+
+/**
+ * Lê quadro da resposta do responsável (vínculo ou aviso de revogação) e aplica quando completo.
+ * @param {HTMLElement} main Raiz da tela.
+ * @param {string} routeId Conta local.
+ * @returns {Promise<void>}
+ */
+async function readReply(main, routeId) {
+  main.__parts ??= new Map();
+  const got = flow.collectFrame(main.__parts, main.querySelector("#guardian-reply-code")?.value);
+  if (!got?.done) { area(main).insertAdjacentHTML("afterbegin", `<p role="alert">${got ? `Faltam quadros: ${got.have} de ${got.total}.` : "Código inválido."}</p>`); return; }
+  main.__parts = new Map();
+  const res = await flow.applyReturnCode(got.code, routeId);
+  mountLink(main, routeId, res === "recusado" ? "Não foi possível usar este código." : "");
+}
+
+/**
+ * Lista dos vínculos emitidos neste aparelho, cada um com "Encerrar vínculo".
+ * @returns {string}
+ */
+function issuedHtml() {
+  const items = flow.listIssued().map((l) => `<li>${shortId(l.minorRouteId)} · vence em ${new Date(l.expiresAt).toLocaleDateString("pt-BR")} <button type="button" class="btn btn-outline guardian-touch" data-guardian-action="revoke" data-minor="${escapeHtml(l.minorRouteId)}">Encerrar vínculo</button></li>`);
+  return items.length ? `<h3>Vínculos que você emitiu</h3><p>O adolescente pode encerrar a qualquer momento sem aviso a você; esta data não prova que o vínculo continua.</p><ul>${items.join("")}</ul>` : "";
+}
+
+/**
+ * Monta o painel do vínculo (adolescente) ou a leitura do pedido (responsável) conforme a faixa do aparelho.
+ * @param {HTMLElement} main Raiz da tela.
+ * @param {string} routeId Conta local.
+ * @param {string} [message=""] Aviso de resultado.
+ * @returns {void}
+ */
+function mountLink(main, routeId, message = "") {
+  const rec = age.readTier();
+  const state = age.accessState({ routeId });
+  const alert = message ? `<p role="alert">${message}</p>` : "";
+  if (!age.minorsFlag()) main.innerHTML = `<p>O vínculo com responsável ainda não está disponível.</p><a class="btn btn-outline guardian-touch" href="#/ajuda-urgente">Preciso de ajuda</a>`;
+  else if (rec?.tier === age.TIER_MINOR) main.innerHTML = alert + renderTeenNoticeHtml() + renderMinorLinkHtml({ state, now: Date.now(), link: rec.link, expiry: linkExpiryNotice() });
+  else main.innerHTML = alert + `<section><h2>Aprovar um adolescente</h2>${readerHtml("guardian-request-code", "read-request", "Código do pedido")}<div id="guardian-flow-area" aria-live="polite"></div>${issuedHtml()}</section>`;
+}
+
+/**
+ * Tela do vínculo com responsável.
+ * @returns {Promise<void>}
+ */
+export async function showGuardianLink() {
+  const user = await getActiveUser();
+  const main = render.renderShell(makeShellProps(user, "", "Responsável vinculado"));
+  const routeId = await getRouteId().catch(() => "");
+  mountLink(main, routeId);
+  main.addEventListener("click", (e) => {
+    const el = e.target?.closest?.("[data-guardian-action]");
+    if (el) void onAction(main, el, routeId);
+  });
+}
+
+/**
+ * Página "Preciso de ajuda": estática, sem rede e sem registro de visita.
+ * @returns {Promise<void>}
+ */
+export async function showUrgentHelp() {
+  const user = await getActiveUser();
+  const main = render.renderShell(makeShellProps(user, "", "Preciso de ajuda"));
+  main.innerHTML = renderHelpPageHtml();
+  main.addEventListener("click", (e) => {
+    if (e.target?.closest?.('[data-guardian-action="quick-exit"]')) location.replace(QUICK_EXIT_URL);
+  });
+}
+
+export { renderGuardianApproveHtml };
