@@ -307,3 +307,90 @@ export async function applyGuardianRevoke(notice, { verify, storage = globalThis
 export function unlinkGuardian(storage = globalThis.localStorage, minorsEnabled = MINORS_ENABLED) {
   patchTier(storage, { link: null, request: null, revoked: false }, minorsEnabled);
 }
+
+/**
+ * Chave do registro de faixa guardado de uma conta que não está ativa neste aparelho.
+ * @param {string} routeId Conta (`vx_…`).
+ * @returns {string}
+ */
+function stashKey(routeId) {
+  return `${TIER_STORAGE_KEY}:${routeId}`;
+}
+
+/**
+ * Lê um JSON do armazenamento; ilegível vira `null`.
+ * @param {Storage|null} storage Armazenamento local.
+ * @param {string} key Chave.
+ * @returns {*}
+ */
+function readJson(storage, key) {
+  try {
+    return JSON.parse(storage?.getItem(key) || "null");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Diz se há faixa 13-17 neste aparelho (registro ativo ou guardado de alguma conta).
+ * @param {Storage|null} storage Armazenamento local.
+ * @returns {boolean}
+ */
+function deviceHasMinor(storage) {
+  if (readJson(storage, TIER_STORAGE_KEY)?.tier === TIER_MINOR) return true;
+  for (let i = 0; i < (storage?.length ?? 0); i += 1) {
+    const key = storage.key(i);
+    if (key?.startsWith(`${TIER_STORAGE_KEY}:`) && readJson(storage, key)?.tier?.includes?.(TIER_MINOR)) return true;
+  }
+  return false;
+}
+
+/**
+ * Troca a faixa e o vínculo ao trocar de conta no aparelho: a faixa é de cada conta, não do aparelho (E2). O registro da
+ * conta que sai vai para uma chave própria e o da que entra volta; quem entra sem registro fica sem faixa (falha fechada),
+ * nunca com a da outra conta. Sem nenhuma faixa 13-17 no aparelho a conta que entra segue com o registro de adulto de hoje (G1), e o da que saiu fica guardado para quando voltar.
+ * @param {string} fromRouteId Conta que sai (`""` se não havia).
+ * @param {string} toRouteId Conta que entra (`""` se não há).
+ * @param {Storage|null} [storage=globalThis.localStorage] Armazenamento local.
+ * @returns {void}
+ */
+export function swapAccountTier(fromRouteId, toRouteId, storage = globalThis.localStorage) {
+  if (!storage || fromRouteId === toRouteId) return;
+  const isolate = deviceHasMinor(storage);
+  const own = { tier: storage.getItem(TIER_STORAGE_KEY), adult: storage.getItem(AGE_STORAGE_KEY) };
+  const incoming = toRouteId ? readJson(storage, stashKey(toRouteId)) : null;
+  if (fromRouteId && (own.tier !== null || own.adult !== null)) storage.setItem(stashKey(fromRouteId), JSON.stringify(own));
+  if (isolate || incoming) {
+    storage.removeItem(TIER_STORAGE_KEY);
+    storage.removeItem(AGE_STORAGE_KEY);
+  }
+  if (!incoming) return;
+  if (incoming.tier !== null && incoming.tier !== undefined) storage.setItem(TIER_STORAGE_KEY, incoming.tier);
+  if (incoming.adult !== null && incoming.adult !== undefined) storage.setItem(AGE_STORAGE_KEY, incoming.adult);
+  storage.removeItem(stashKey(toRouteId));
+}
+
+/**
+ * Apaga a faixa e o vínculo guardados de uma conta removida do aparelho.
+ * @param {string} routeId Conta removida (`vx_…`).
+ * @param {Storage|null} [storage=globalThis.localStorage] Armazenamento local.
+ * @returns {void}
+ */
+export function dropAccountTier(routeId, storage = globalThis.localStorage) {
+  if (routeId) storage?.removeItem(stashKey(routeId));
+}
+
+/**
+ * Apaga toda faixa e todo vínculo deste aparelho (excluir a conta): o ativo, o de maioridade e os guardados por conta.
+ * @param {Storage|null} [storage=globalThis.localStorage] Armazenamento local.
+ * @returns {void}
+ */
+export function dropAllTiers(storage = globalThis.localStorage) {
+  if (!storage) return;
+  const stale = [];
+  for (let i = 0; i < storage.length; i += 1) {
+    const key = storage.key(i);
+    if (key?.startsWith(`${TIER_STORAGE_KEY}:`)) stale.push(key);
+  }
+  for (const key of [TIER_STORAGE_KEY, AGE_STORAGE_KEY, ...stale]) storage.removeItem(key);
+}
