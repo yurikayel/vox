@@ -23,5 +23,5 @@ export const SAFETY_ACTION_HANDLERS = {
  * @type {Record<string, (state: object, form: HTMLFormElement, ctx: {settle: (p: Promise<unknown>) => unknown}) => unknown>}
  */
 export const SAFETY_FORM_DISPATCHERS = {
-  "safety-lines-form": (state, form, ctx) => ctx.settle(actions().then((m) => m.safetySaveLines(state, form.querySelector("#sv-safety-lines")?.value))),
+  "safety-lines-form": (state, form, ctx) => ctx.settle(actions().then((m) => m.safetySaveLines(state, { linhas: form.querySelector("#sv-safety-lines")?.value, veus: form.querySelector("#sv-safety-veils")?.value }))),
 };

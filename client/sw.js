@@ -725,6 +725,8 @@ const SHELL_ASSETS = [
   "./js/dungeon/screen-table-safety.js",
   "./js/dungeon/vtt-safety-reducer.js",
   "./js/dungeon/vtt-sync-expel.js",
+  "./js/dungeon/dungeon-safety-actions.js",
+  "./js/dungeon/mesa-report.js",
 ];
 
 /**

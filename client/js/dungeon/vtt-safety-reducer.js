@@ -1,6 +1,6 @@
 /**
- * @file Sub-redutor do kit de segurança da mesa (MVP-29): carta X anônima, linhas e véus, pausa, silenciar e expulsar.
- * O estado guarda só contadores e listas públicas na mesa; nunca registra quem acionou a carta X.
+ * @file Sub-redutor do kit de segurança da mesa (MVP-29): carta X, linhas e véus, pausa, silenciar e expulsar.
+ * O estado guarda só contadores e listas públicas na mesa; não registra quem acionou a carta X (a op assinada ainda leva o autor na rede).
  * @module dungeon/vtt-safety-reducer
  */
 
