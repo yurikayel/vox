@@ -69,6 +69,7 @@ import {
 } from "./dungeon-tactics-actions.js";
 import { clampZoom } from "./vtt-geometry.js";
 import { FAIRPLAY_ACCESS_ID, handleFairplayRequest, handleFairplayRetry } from "./vtt-fairplay-acesso.js";
+import { SAFETY_ACTION_HANDLERS, SAFETY_FORM_DISPATCHERS } from "./dungeon-safety-handlers.js";
 
 const SLASH_ROLL_RE = /^\/(gmroll|gm|blindroll|blind|roll|r)\b/i;
 
@@ -88,6 +89,7 @@ export const SUBMIT_FORMS = new Set([
   "check-request-form",
   "check-reveal-form",
   "edit-sheet-form",
+  "safety-lines-form",
 ]);
 
 function openVaultIfTriggered(state) {
@@ -269,7 +271,7 @@ export const ACTION_HANDLERS = {
   "export-chronicle-md": (state, _el, c, opts) => runExportAction(state, c, "md", opts),
   "export-voxrpg-enc": (state, _el, c, opts) => runExportAction(state, c, "enc", opts),
   "hud-op": (state, el, _c, opts) => import("./dungeon-hud-actions.js").then((m) => m.runHudOp(state, el, opts)),
-  ...Object.fromEntries(WIZARD_ACTION_NAMES.map((name) => [name, wizardAction(name)])),
+  ...SAFETY_ACTION_HANDLERS, ...Object.fromEntries(WIZARD_ACTION_NAMES.map((name) => [name, wizardAction(name)])),
   "canvas-zoom-in": (state) => adjustCameraZoom(state, 1.2),
   "canvas-zoom-out": (state) => adjustCameraZoom(state, 0.84),
   "canvas-reset": (state) => adjustCameraZoom(state, 0),
@@ -432,6 +434,5 @@ const FORM_DISPATCHERS = {
  * @returns {Promise<any>|undefined} Promessa de liquidação ou `undefined`.
  */
 export function dispatchDungeonFormSubmit(kind, state, form, ctx) {
-  const fn = FORM_DISPATCHERS[kind];
-  return fn ? fn(state, form, ctx) : undefined;
+  return (FORM_DISPATCHERS[kind] || SAFETY_FORM_DISPATCHERS[kind])?.(state, form, ctx);
 }
