@@ -135,7 +135,11 @@ export function renderGuardianWaitHtml(state, request) {
         <h2 id="guardian-wait-title">Falta um responsável</h2>
         <p>${WAIT_TEXT[state] || WAIT_TEXT.sem_responsavel}</p>
         <p>Enquanto isso você pode ler, mas não publicar, mandar mensagens nem usar Pix ou Feira.</p>
-        ${code ? `<label for="guardian-request-code">Código do pedido (envie ao responsável)</label><textarea id="guardian-request-code" readonly rows="3">${code}</textarea>` : ""}
+        ${code ? `<label for="guardian-request-code">Código do pedido (envie ao responsável)</label><textarea id="guardian-request-code" readonly rows="3">${code}</textarea>
+        <label for="guardian-response-input">Cole aqui o código que seu responsável mandar</label>
+        <textarea id="guardian-response-input" rows="3" maxlength="6000"></textarea>
+        <button type="button" class="btn btn-primary" id="btn-guardian-accept">Validar</button>
+        <p id="guardian-feedback" role="status"></p>` : ""}
       </div>
     </div>`;
 }

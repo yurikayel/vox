@@ -2,6 +2,7 @@
  * @file Camadas 2D do token ligado à ficha: retrato, alcance e caminho do deslocamento, selo "Sua vez".
  * @module dungeon/canvas-token-layers
  */
+import { decodeBitmapCapped } from "./map-image-size.js";
 import { activeTurnTokenId, movementPath, reachableCells, speedInCells } from "./token-ficha.js";
 
 /**
@@ -105,6 +106,23 @@ function buildMovePreview(state, scene, ov) {
   return { cells: reachForToken(tok, cells, floor), path };
 }
 
+/** Maior lado do retrato decodificado: cobre o token a zoom 4× em tela 2× (64 px de mundo → 512 px) sem guardar a foto inteira. */
+const AVATAR_MAX_SIDE = 512;
+/** Retratos já decodificados, por hash, compartilhados entre os redesenhos da Mesa (o contêiner é remontado a cada mudança). */
+const SHARED_AVATARS = new Map();
+const SHARED_AVATARS_MAX = 96;
+
+/**
+ * Mapa de retratos decodificados que sobrevive à remontagem do `<canvas>`: sem ele, cada mudança de estado (movimento, op
+ * recebida do Mestre) decodificava de novo todos os retratos da cena. Limitado aos mais recentes, sem fechar os bitmaps
+ * (um desenho em curso pode ainda usá-los; o coletor de lixo os libera).
+ * @returns {Map<string, ImageBitmap>} Mapa compartilhado, para passar a `loadTokenAvatars`.
+ */
+export function sharedAvatarCache() {
+  while (SHARED_AVATARS.size > SHARED_AVATARS_MAX) SHARED_AVATARS.delete(SHARED_AVATARS.keys().next().value);
+  return SHARED_AVATARS;
+}
+
 /**
  * Carrega no mapa `avatars` os bitmaps dos retratos dos tokens da cena (por `avatarBlobHash`).
  * @param {object} scene Cena ativa.
@@ -119,7 +137,7 @@ export async function loadTokenAvatars(scene, store, avatars) {
   for (const hash of new Set(hashes)) {
     const bytes = await store.getBlob(hash);
     if (!bytes) continue;
-    avatars.set(hash, await globalThis.createImageBitmap(new Blob([bytes])));
+    avatars.set(hash, await decodeBitmapCapped(bytes, AVATAR_MAX_SIDE));
     loaded += 1;
   }
   return loaded;
