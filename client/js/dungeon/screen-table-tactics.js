@@ -147,8 +147,8 @@ export function renderInitiativePanel(state, scene, isGm) {
       </div>`
     : "";
   return `
-    <section class="dungeon-panel" aria-label="Rastreador de Iniciativa">
-      <details class="sv-collapsible" data-dungeon-details="sv-initiative" data-sv-initiative open>
+    <section class="dungeon-panel sv-init-rail" aria-label="Rastreador de Iniciativa">
+      <details class="sv-collapsible" data-dungeon-details="sv-initiative" data-sv-initiative${init.entries.length || (isGm && state.selectedTokenId) ? dockOpenAttr() : ""}>
         <summary class="dungeon-section-head">
           <div>
             <span class="dungeon-eyebrow">Combate · Rodada ${init.round}</span>

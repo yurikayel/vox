@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Mesa (palco do mapa): a dock de ferramentas e o rastreador de iniciativa passam a flutuar sobre o mapa (dock em pílula na base, iniciativa recolhível no canto), e o canvas fica mais alto. No celular a dock continua como folha inferior e a iniciativa começa recolhida.
 - Mesa (dados e crônica): a bandeja de dados fica compacta (dado e resultado lado a lado, uns 120 px a menos de altura no computador), o modo de rolagem vira um controle segmentado com o interruptor de dados 3D na mesma linha, a crônica ganha avatar no autor e rolagem própria na lista, e os atalhos de ação viram uma faixa que rola na horizontal no celular. Mesmos controles e rótulos de antes. Testes: `tests/mesa-dados-cronica.test.js`, `e2e/test_mesa_dados_e2e.py`.
 - Conta (entrada): "Entrar" com campos vazios não derruba o foco para o corpo da página; o erro de nome vazio marca o campo para o leitor de tela; "Mostrar senha" mantém o nome do botão (o estado vai em aria-pressed) e o campo de nome ganha autocomplete.
 
