@@ -170,6 +170,7 @@ test("a11y: motivo da denúncia em linha de 44 px com rótulo clicável; erro co
   assert.match(err, /role="alert"/);
   assert.match(err, /aria-hidden="true"/);
   const css = (await import("node:fs")).readFileSync(new URL("../client/css/sv-mesa-visual.css", import.meta.url), "utf8");
+  assert.match(css, /\.sv-report-error\s*\{[^}]*color:\s*var\(--sa-error/);
   assert.match(css, /\.sv-report-reason\s*\{[^}]*min-height:\s*44px/);
 });
 
