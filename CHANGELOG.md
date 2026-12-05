@@ -6,6 +6,7 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 
 ## [Não lançado]
 
+- Mesa (dados e crônica): a bandeja de dados fica compacta (dado e resultado lado a lado, uns 120 px a menos de altura no computador), o modo de rolagem vira um controle segmentado com o interruptor de dados 3D na mesma linha, a crônica ganha avatar no autor e rolagem própria na lista, e os atalhos de ação viram uma faixa que rola na horizontal no celular. Mesmos controles e rótulos de antes. Testes: `tests/mesa-dados-cronica.test.js`, `e2e/test_mesa_dados_e2e.py`.
 - Conta (entrada): "Entrar" com campos vazios não derruba o foco para o corpo da página; o erro de nome vazio marca o campo para o leitor de tela; "Mostrar senha" mantém o nome do botão (o estado vai em aria-pressed) e o campo de nome ganha autocomplete.
 
 - Mesa (tokens e iniciativa): os tokens do mapa viram uma faixa de chips com avatar de iniciais (tom diferente para a camada do Mestre) e coordenadas discretas; na iniciativa cada linha ganha número, avatar, nome, selo "TURNO" em pílula e PV à direita, e o estado vazio vira uma caixa tracejada. Alvos de 44 px em toque. Captura 12 do README refeita. Testes: `tests/mesa-token-iniciativa.test.js`, `e2e/test_mesa_mapa_e2e.py` (test_03).
