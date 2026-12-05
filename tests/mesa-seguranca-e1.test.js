@@ -58,19 +58,20 @@ test("E1: não há promessa de voz: a mesa não tem voz e o módulo não exporta
   assert.equal(m.voiceAllowed, undefined);
 });
 
-test("E1: o aviso ao adolescente diz como denunciar, desvincular e traz os links oficiais", () => {
+test("E1: o aviso ao adolescente diz como denunciar, sair do vínculo e traz os links oficiais", () => {
   const html = renderTeenNoticeHtml();
   assert.match(html, /role="region"/);
   assert.match(html, /denunci/i);
-  assert.match(html, /desvincul/i);
-  assert.doesNotMatch(html, /ninguém é avisado/i);
+  assert.match(html, /Sair do vínculo/);
+  assert.match(html, /Ninguém pode obrigar você/);
+  assert.doesNotMatch(html, /ninguém é avisado|faixa|chave própria/i);
   for (const c of OFFICIAL_CHANNELS_PT) assert.ok(html.includes(c.href.replace(/&/g, "&amp;")), c.href);
 });
 
 test("E1: a barra da mesa mostra o aviso só para a faixa 13–17", () => {
   const state = { viewerRole: "player", campaignDoc: { safety: {} } };
-  assert.match(renderSafetyBar(state, { adolescente: true }), /desvincul/i);
-  assert.doesNotMatch(renderSafetyBar(state, { adolescente: false }), /desvincul/i);
+  assert.match(renderSafetyBar(state, { adolescente: true }), /Sair do vínculo/);
+  assert.doesNotMatch(renderSafetyBar(state, { adolescente: false }), /Sair do vínculo/);
 });
 
 test("E1: denunciar não revela a faixa ao denunciado (nenhum campo de faixa no registro)", async () => {

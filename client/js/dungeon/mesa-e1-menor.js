@@ -41,8 +41,9 @@ export function renderTeenNoticeHtml() {
   return `
     <section class="dungeon-panel sv-teen-notice" role="region" aria-labelledby="sv-teen-title">
       <h2 id="sv-teen-title">Sua segurança na mesa</h2>
-      <p>Alguém pediu algo que te deixou desconfortável, ou quer levar a conversa para outro lugar? Você pode <strong>denunciar</strong> no botão "Denunciar" desta tela, e a pessoa denunciada não é avisada. Para parar a qualquer momento, use a <strong>Carta X</strong>.</p>
-      <p>Se quiser encerrar o vínculo com seu responsável, vá em Conta e escolha <strong>desvincular</strong>. Casos graves também vão às autoridades:</p>
+      <p>Se alguém pedir segredo, fotos, dinheiro ou um encontro, <strong>você não precisa responder</strong>. Pode ser qualquer adulto, inclusive alguém conhecido ou da família. Conte a alguém de confiança. Não é culpa sua.</p>
+      <p>O botão <strong>Denunciar</strong> guarda o registro só no seu aparelho, e a pessoa denunciada não é avisada. A <strong>Carta X</strong> pede para parar a cena, sem explicar.</p>
+      <p>Ninguém pode obrigar você a ficar vinculado, a mostrar suas mensagens ou a abrir esta tela. Para encerrar, use <strong>Sair do vínculo</strong> em Conta. Se alguém está te forçando, ou o caso é grave, estes canais ajudam:</p>
       <ul>${links}</ul>
     </section>`;
 }

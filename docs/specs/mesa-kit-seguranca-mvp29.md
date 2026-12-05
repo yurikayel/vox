@@ -17,9 +17,9 @@ Ferramentas de segurança dentro da mesa, no estilo de mesas de RPG presenciais,
 
 As cinco entram em `PLAYER_PASS_OPS` (`vtt-sync-filter.js`): o payload não leva segredo do Mestre. Op `SAFETY_*` desconhecida continua caindo em `refreshSnapshot`.
 
-## 2. Limite honesto da carta X
+## 2. A carta X não é anônima na rede
 
-O estado e a tela não mostram quem acionou. Mas o transporte da mesa assina cada op e leva `op.actor`, então o Mestre e os pares **recebem** quem enviou. O anonimato vale na interface e no estado salvo, não contra quem inspeciona o tráfego.
+A tela mostra só "Alguém pediu uma pausa", sem número e sem pedir que o grupo converse, e o estado salvo não guarda o autor. Mas o transporte da mesa assina cada op e leva `op.actor`, então o Mestre e os pares **recebem** quem enviou. Anonimato real exigiria uma op sem assinatura aceita pelo Mestre, o que deixaria qualquer um com a chave da sala (inclusive expulso ou silenciado) acionar a carta X e furar a validação; por isso não foi feito. Não prometer anonimato na interface nem em texto.
 
 ## 3. E1 (`client/js/dungeon/mesa-e1-menor.js`)
 
@@ -27,3 +27,7 @@ O estado e a tela não mostram quem acionou. Mas o transporte da mesa assina cad
 - Falas de desconhecido não aparecem para a faixa 13–17 (só Mestre, a própria pessoa e contatos conhecidos). É só exibição: a fala ainda chega ao aparelho, porque o remetente não conhece a faixa do destinatário. A mesa não tem voz; não há regra de voz.
 - A mesa mostra o aviso ao adolescente (denunciar, desvincular, canais oficiais).
 - A denúncia da mesa (`mesa-report.js`) grava o registro de `report.js` sem faixa etária e não avisa o denunciado. Motivo grave (inclui "criança") mostra os canais oficiais e não vai ao fluxo comunitário. Limite: a denúncia fica salva só no aparelho de quem denuncia; ninguém da mesa a recebe (`deliver` ainda é vazio).
+
+## 4. Textos pendentes de revisão profissional
+
+Os textos de `renderMesaReportDoneHtml` (inclusive o caso grave) e de `renderTeenNoticeHtml` seguem a proposta da revisão psicológica e **precisam ser revistos por psicólogo ou assistente social habilitado** antes do piloto. A orientação sobre guardar ou não o conteúdo recebido ficou de fora (pede revisão jurídica). Ficam para depois: sugestão de linhas pelos jogadores, chat "fora de cena" durante a pausa e o botão sempre visível na mesa (âncora: `#mesa-seguranca`, `data-dungeon="safety-report"`).

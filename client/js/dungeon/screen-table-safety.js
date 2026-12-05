@@ -22,13 +22,16 @@ function renderLinesList(lines) {
 export function renderSafetyBar(state, { adolescente = false } = {}) {
   const safety = normalizeSafetyState(state?.campaignDoc?.safety);
   const pause = safety.paused ? `<p class="dungeon-alert-warn" role="status"><strong>Mesa em pausa.</strong> O Mestre pausou a sessão; só a Carta X segue ativa.</p>` : "";
-  const xcard = safety.xCard.count > 0 ? `<p class="dungeon-alert-warn" role="status">Carta X acionada ${safety.xCard.count}x nesta sessão. A tela não mostra quem foi: parem e conversem.</p>` : "";
+  const xcard = safety.xCard.count > 0 ? `<p class="dungeon-alert-warn" role="status">Alguém pediu uma pausa. Sem perguntar quem. Mestre, mude o rumo da cena ou faça uma pausa curta.</p>` : "";
+  const me = state?.vttKeypair?.routeId || "";
+  const own = safety.expelled.includes(me) ? "Você saiu desta mesa." : safety.muted.includes(me) ? "O Mestre pausou sua fala por enquanto." : "";
+  const ownHtml = me && own ? `<p class="dungeon-alert-warn" role="status">${own}</p>` : "";
   return `
-    <section class="dungeon-panel sv-safety-bar" aria-label="Segurança da mesa" data-dungeon-zone="safety">
+    <section id="mesa-seguranca" class="dungeon-panel sv-safety-bar" aria-label="Segurança da mesa" data-dungeon-zone="safety">
       <h2>Segurança da mesa</h2>
-      ${pause}${xcard}
+      ${pause}${xcard}${ownHtml}
       <div class="sv-safety-actions">
-        <button type="button" class="dungeon-btn dungeon-btn-secondary sv-safety-btn" data-dungeon="safety-xcard" aria-label="Carta X: pedir para parar a cena, sem dizer quem pediu">Carta X</button>
+        <button type="button" class="dungeon-btn dungeon-btn-secondary sv-safety-btn" data-dungeon="safety-xcard" aria-label="Carta X: pedir para parar a cena">Carta X</button>
         <button type="button" class="dungeon-btn dungeon-btn-ghost sv-safety-btn" data-dungeon="safety-report" aria-label="Denunciar um problema na mesa">Denunciar</button>
       </div>
       ${renderLinesList(safety.lines)}
@@ -54,21 +57,23 @@ function renderPlayerRow([routeId, name], safety, armed) {
 }
 
 /**
- * Painel do Mestre: linhas e véus (um por linha, prefixo `L:` ou `V:`), pausa, silenciar e expulsar. Vazio fora da visão do Mestre.
+ * Painel do Mestre: linhas e véus em dois campos, pausa, silenciar e expulsar. Vazio fora da visão do Mestre.
  * @param {object} state Estado da sessão.
  * @returns {string} HTML.
  */
 export function renderSafetyGmPanel(state) {
   if (state?.viewerRole !== "gm" || state.joinMode === "p2p_player") return "";
   const safety = normalizeSafetyState(state.campaignDoc?.safety);
-  const text = safety.lines.map((l) => `${l.kind === "linha" ? "L" : "V"}: ${l.text}`).join("\n");
+  const text = (kind) => safety.lines.filter((l) => l.kind === kind).map((l) => l.text).join("\n");
   const rows = peerRows(state).map((p) => renderPlayerRow(p, safety, state.safetyExpelArm)).join("");
   return `
     <section class="dungeon-panel sv-safety-gm" aria-label="Controles de segurança do Mestre">
       <span class="dungeon-eyebrow">Sessão zero</span><h2>Linhas, véus e moderação</h2>
       <form class="dungeon-action-form" data-dungeon="safety-lines-form">
-        <label for="sv-safety-lines">Linhas (L:) e véus (V:), um por linha, até 20</label>
-        <textarea id="sv-safety-lines" class="dungeon-input" name="lines" rows="4" maxlength="2600">${escapeHtml(text)}</textarea>
+        <label for="sv-safety-lines">O que não pode aparecer na mesa (um por linha)</label>
+        <textarea id="sv-safety-lines" class="dungeon-input" name="linhas" rows="3" maxlength="1300">${escapeHtml(text("linha"))}</textarea>
+        <label for="sv-safety-veils">O que pode existir, mas fora de cena (um por linha)</label>
+        <textarea id="sv-safety-veils" class="dungeon-input" name="veus" rows="3" maxlength="1300">${escapeHtml(text("veu"))}</textarea>
         <button type="submit" class="dungeon-btn dungeon-btn-secondary sv-safety-btn">Salvar linhas e véus</button>
       </form>
       <button type="button" class="dungeon-btn dungeon-btn-ghost sv-safety-btn" data-dungeon="safety-pause" aria-pressed="${safety.paused}">${safety.paused ? "Retomar a sessão" : "Pausar a sessão"}</button>
