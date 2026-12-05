@@ -28,7 +28,7 @@ export function fileMesaReport({ tableId, targetRoute = "", reason, detail = "" 
  * @returns {string}
  */
 export function renderMesaReportFormHtml() {
-  const options = report.REPORT_REASONS.map((r) => `<label class="report-reason"><input type="radio" name="mesa-report-reason" value="${r.id}" /> <span>${escapeHtml(r.label)}</span></label>`).join("");
+  const options = report.REPORT_REASONS.map((r) => `<label class="report-reason"><input type="radio" name="mesa-report-reason" value="${r.id}"${r.id === "outro" ? " checked" : ""} /> <span>${escapeHtml(r.label)}</span></label>`).join("");
   return `
     <div class="modal-overlay modal-sheet" role="dialog" aria-modal="true" aria-labelledby="mesa-report-title">
       <form class="modal-dialog modal-card report-modal" data-dungeon="safety-report-form">

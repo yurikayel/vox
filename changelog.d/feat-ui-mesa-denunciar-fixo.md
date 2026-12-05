@@ -1,0 +1,1 @@
+- Mesa: botão fixo "Denunciar" sempre à mão (acima da faixa de conta e do dock, com 44 px de toque); a denúncia abre com "Outro motivo" já marcado e fecha em 2 toques.
