@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 430" role="img" aria-labelledby="t d">
+  <title id="t">Maturidade e flags</title>
+  <desc id="d">Três colunas: o que está pronto sem flag, o que é experimental e vem desligado (vox.lab.mesa-rede, vox.lab.fairplay, vox.lab.diorama) e o que ainda está em laboratório, como a rede aberta, os guardiões parciais e o acesso 13+.</desc>
+  <style>
+    text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:#f8fafc;font-size:17px}
+    .h{font-size:26px;font-weight:700} .s{fill:#cbd5e1;font-size:16px} .b{font-weight:700} .c{text-anchor:middle}
+    .k{fill:#0f172a} .p{fill:#1e293b;stroke:#94a3b8;stroke-width:1.5}
+    .a{fill:#fbbf24} .u{fill:#7dd3fc} .g{fill:#86efac} .r{fill:#fda4af} .v{fill:#c4b5fd}
+    .ln{stroke:#cbd5e1;stroke-width:2;fill:none} .ds{stroke-dasharray:7 5}
+  </style>
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#cbd5e1"/></marker></defs>
+  <rect width="960" height="430" rx="14" fill="#0f172a"/>
+  <text x="40" y="50" class="h">Maturidade e flags</text>
+  <rect x="40" y="85" width="280" height="270" rx="14" class="p"/>
+  <rect x="56" y="101" width="248" height="44" rx="10" class="g"/>
+  <text x="180.0" y="129.0" class="k c b">Pronto, sem flag</text>
+  <text x="58" y="190" class="">Contas, cofre e backup</text>
+  <text x="58" y="226" class="">Praça: feed, comunidades, DMs</text>
+  <text x="58" y="262" class="">subVersus presencial: mapa,</text>
+  <text x="58" y="298" class="">névoa, iniciativa, fichas, dados</text>
+  <rect x="340" y="85" width="280" height="270" rx="14" class="p"/>
+  <rect x="356" y="101" width="248" height="44" rx="10" class="a"/>
+  <text x="480.0" y="129.0" class="k c b">Experimental, desligado</text>
+  <text x="358" y="190" class="">vox.lab.mesa-rede</text>
+  <text x="358" y="226" class="">(mesa entre aparelhos)</text>
+  <text x="358" y="262" class="">vox.lab.fairplay</text>
+  <text x="358" y="298" class="">vox.lab.diorama (2.5D)</text>
+  <rect x="640" y="85" width="280" height="270" rx="14" class="p"/>
+  <rect x="656" y="101" width="248" height="44" rx="10" class="r"/>
+  <text x="780.0" y="129.0" class="k c b">Rede em laboratório</text>
+  <text x="658" y="190" class="">Sem público aberto</text>
+  <text x="658" y="226" class="">Sinalização frágil, sem TURN</text>
+  <text x="658" y="262" class="">Guardiões parciais</text>
+  <text x="658" y="298" class="">Acesso 13+ ainda não pronto</text>
+  <text x="40" y="395" class="s">Flags de laboratório ficam desligadas por padrão e só o que está na primeira coluna é recurso do dia a dia.</text>
+</svg>
