@@ -69,6 +69,7 @@ import {
 } from "./dungeon-tactics-actions.js";
 import { clampZoom } from "./vtt-geometry.js";
 import { FAIRPLAY_ACCESS_ID, handleFairplayRequest, handleFairplayRetry } from "./vtt-fairplay-acesso.js";
+import { SAFETY_ACTION_HANDLERS, SAFETY_FORM_DISPATCHERS } from "./dungeon-safety-handlers.js";
 
 const SLASH_ROLL_RE = /^\/(gmroll|gm|blindroll|blind|roll|r)\b/i;
 
@@ -270,7 +271,7 @@ export const ACTION_HANDLERS = {
   "export-chronicle-md": (state, _el, c, opts) => runExportAction(state, c, "md", opts),
   "export-voxrpg-enc": (state, _el, c, opts) => runExportAction(state, c, "enc", opts),
   "hud-op": (state, el, _c, opts) => import("./dungeon-hud-actions.js").then((m) => m.runHudOp(state, el, opts)),
-  ...Object.fromEntries(WIZARD_ACTION_NAMES.map((name) => [name, wizardAction(name)])),
+  ...SAFETY_ACTION_HANDLERS, ...Object.fromEntries(WIZARD_ACTION_NAMES.map((name) => [name, wizardAction(name)])),
   "canvas-zoom-in": (state) => adjustCameraZoom(state, 1.2),
   "canvas-zoom-out": (state) => adjustCameraZoom(state, 0.84),
   "canvas-reset": (state) => adjustCameraZoom(state, 0),
@@ -280,11 +281,6 @@ export const ACTION_HANDLERS = {
   "select-token": (state, el) => { state.selectedTokenId = el.dataset.tokenId || ""; },
   "tray-add": (state, el, _c, opts) => handleTrayAdd(state, el, { store: opts.store }),
   "nudge-token": (state, el, _c, opts) => nudgeTokenAnnounced(state, el.dataset.tokenId, Number(el.dataset.dx), Number(el.dataset.dy), { store: opts.store }),
-  "safety-xcard": (state) => import("./dungeon-safety-actions.js").then((m) => m.safetyXcard(state)),
-  "safety-pause": (state) => import("./dungeon-safety-actions.js").then((m) => m.safetyPause(state)),
-  "safety-mute": (state, el) => import("./dungeon-safety-actions.js").then((m) => m.safetyMute(state, el.dataset.routeId)),
-  "safety-expel": (state, el) => import("./dungeon-safety-actions.js").then((m) => m.safetyExpel(state, el.dataset.routeId)),
-  "safety-report": (state) => import("./dungeon-safety-actions.js").then((m) => m.safetyReport(state)),
   "toggle-token-layer": (state, el, _c, opts) => toggleTokenLayerInScene(state, el.dataset.tokenId, { store: opts.store }),
   "remove-token": (state, el, _c, opts) => removeTokenFromScene(state, el.dataset.tokenId, { store: opts.store }),
   "generate-invite": (state, _el, _c, opts) => generateTableInvite(state, { store: opts.store, onSyncUpdate: opts.onSyncUpdate }),
@@ -417,7 +413,6 @@ const FORM_DISPATCHERS = {
     damage: valOf(form, "#dungeon-action-damage"),
   }, { store: ctx.viewOpts.store })),
   "add-token-form": submitAddToken,
-  "safety-lines-form": (state, form, ctx) => ctx.settle(import("./dungeon-safety-actions.js").then((m) => m.safetySaveLines(state, valOf(form, "#sv-safety-lines")))),
   "create-campaign-form": (state, form, ctx) => {
     const name = valOf(form, "#dungeon-campaign-name");
     const system = valOf(form, "#dungeon-campaign-system", "d20_fantasy");
@@ -439,6 +434,5 @@ const FORM_DISPATCHERS = {
  * @returns {Promise<any>|undefined} Promessa de liquidação ou `undefined`.
  */
 export function dispatchDungeonFormSubmit(kind, state, form, ctx) {
-  const fn = FORM_DISPATCHERS[kind];
-  return fn ? fn(state, form, ctx) : undefined;
+  return (FORM_DISPATCHERS[kind] || SAFETY_FORM_DISPATCHERS[kind])?.(state, form, ctx);
 }
