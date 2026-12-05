@@ -27,9 +27,9 @@ test("MVP-29 carta X: qualquer jogador aciona e o estado não guarda quem foi", 
   assert.equal(classifyVttOpType("SAFETY_XCARD"), "player_free");
 });
 
-test("MVP-29 carta X: acionamentos em sequência rápida contam uma vez; depois do intervalo, outra", () => {
-  const s = run(mesa(), op("SAFETY_XCARD", P1, {}, 10_000), op("SAFETY_XCARD", P2, {}, 10_500), op("SAFETY_XCARD", P2, {}, 20_000));
-  assert.equal(s.safety.xCard.count, 2);
+test("MVP-29 carta X: o ts escolhido pelo remetente não silencia a carta X de outra pessoa", () => {
+  const s = run(mesa(), op("SAFETY_XCARD", P2, {}, 9e15), op("SAFETY_XCARD", P1, {}, 10_000), op("SAFETY_XCARD", P1, {}, 20_000));
+  assert.equal(s.safety.xCard.count, 3);
 });
 
 test("MVP-29 carta X: a op segue ao jogador como está e o rastro do autor não entra no estado", () => {
@@ -66,6 +66,13 @@ test("MVP-29 silenciar: o jogador silenciado não escreve na crônica, mas o res
   assert.deepEqual(run(mesa(), op("SAFETY_MUTE_SET", P2, { routeId: P1, muted: true })).safety.muted, []);
 });
 
+test("MVP-29 silenciar: também bloqueia nota e ação de ficha (texto livre), não só a crônica", () => {
+  const m = run(mesa(), op("SAFETY_MUTE_SET", GM, { routeId: P1, muted: true }));
+  const nota = op("NOTE_UPSERT", P1, { note: { id: "n1", title: "t", markdown: "texto", visibility: "player_private", ownerRouteId: P1 } });
+  assert.equal(Object.keys(run(m, nota).notesById).length, 0);
+  assert.equal(Object.keys(run(mesa(), nota).notesById).length > 0, true, "controle: sem silenciar a nota entra");
+});
+
 test("MVP-29 expulsar: nada do expulso é aceito, nem a carta X; o Mestre não se expulsa", () => {
   const e = run(mesa(), op("SAFETY_EXPEL", GM, { routeId: P1 }));
   assert.deepEqual(e.safety.expelled, [P1]);
@@ -92,6 +99,18 @@ test("a11y: carta X e denúncia são botões rotulados; a barra mostra linhas, v
   assert.match(html, /Carta X/);
   assert.match(html, /A &lt;b&gt;/);
   assert.ok(!html.includes(P1));
+  assert.doesNotMatch(html, /ninguém sabe quem/i);
+});
+
+test("painel do Mestre: expulsar não promete isolamento (o expulso mantém a chave da sala)", () => {
+  const html = renderSafetyGmPanel({ campaignDoc: mesa(), viewerRole: "gm", joinMode: "local", syncPeer: { getPeerNames: () => ({ [P1]: "Ana" }) } });
+  assert.match(html, /continua(r)? (podendo )?ler|ainda (pode|consegue) ler/i);
+});
+
+test("denúncia na mesa: o texto de confirmação não sugere que alguém recebeu", async () => {
+  const { renderMesaReportDoneHtml } = await import("../client/js/dungeon/mesa-report.js");
+  const html = renderMesaReportDoneHtml({ grave: false, channels: [] });
+  assert.match(html, /nenhuma pessoa da mesa recebeu|ninguém da mesa recebeu/i);
 });
 
 test("painel do Mestre: linhas, pausa, silenciar e expulsar por jogador; nunca montado para jogador", () => {

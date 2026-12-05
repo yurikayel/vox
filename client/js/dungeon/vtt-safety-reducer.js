@@ -8,8 +8,8 @@
 export const MAX_SAFETY_LINES = 20;
 /** Máximo de caracteres por linha ou véu. */
 export const MAX_SAFETY_LINE_LEN = 120;
-/** Intervalo mínimo entre duas cartas X contadas (evita inundar a mesa). */
-export const XCARD_COOLDOWN_MS = 2000;
+/** Ops de texto livre que o silenciado não envia (crônica, notas e ações de ficha). */
+const MUTED_TEXT_OPS = new Set(["CHRONICLE_APPEND", "NOTE_UPSERT", "SHEET_ACTION_UPSERT"]);
 
 const LINE_KINDS = new Set(["linha", "veu"]);
 
@@ -36,12 +36,12 @@ export function normalizeSafetyLines(raw) {
 /**
  * Normaliza o bloco `safety` do documento da campanha (campo ausente vira o estado vazio).
  * @param {unknown} raw Bloco candidato.
- * @returns {{xCard: {count: number, lastTs: number}, lines: Array<object>, paused: boolean, muted: string[], expelled: string[]}} Estado seguro.
+ * @returns {{xCard: {count: number}, lines: Array<object>, paused: boolean, muted: string[], expelled: string[]}} Estado seguro.
  */
 export function normalizeSafetyState(raw) {
   const s = raw && typeof raw === "object" ? raw : {};
   return {
-    xCard: { count: Math.max(0, Math.floor(Number(s.xCard?.count) || 0)), lastTs: Math.max(0, Number(s.xCard?.lastTs) || 0) },
+    xCard: { count: Math.max(0, Math.floor(Number(s.xCard?.count) || 0)) },
     lines: normalizeSafetyLines(s.lines),
     paused: s.paused === true,
     muted: routeList(s.muted),
@@ -60,18 +60,16 @@ export function safetyAllowsOp(state, op) {
   if (!safety) return true;
   if ((safety.expelled || []).includes(op.actor)) return false;
   if (safety.paused && op.type !== "SAFETY_XCARD") return false;
-  return !((safety.muted || []).includes(op.actor) && op.type === "CHRONICLE_APPEND");
+  return !((safety.muted || []).includes(op.actor) && MUTED_TEXT_OPS.has(op.type));
 }
 
 function withSafety(state, patch) {
   return { ...state, safety: { ...normalizeSafetyState(state.safety), ...patch } };
 }
 
-function applyXCard(state, op) {
-  const safety = normalizeSafetyState(state.safety);
-  const ts = Number(op.ts) || 0;
-  if (safety.xCard.count > 0 && ts - safety.xCard.lastTs < XCARD_COOLDOWN_MS) return state;
-  return withSafety(state, { xCard: { count: safety.xCard.count + 1, lastTs: ts } });
+/** Sem relógio na op: o `ts` é escolhido por quem envia e não vale como prova de tempo. O freio de inundação fica no botão. */
+function applyXCard(state) {
+  return withSafety(state, { xCard: { count: normalizeSafetyState(state.safety).xCard.count + 1 } });
 }
 
 function applyLinesSet(state, op) {

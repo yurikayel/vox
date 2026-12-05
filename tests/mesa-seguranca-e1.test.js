@@ -6,7 +6,7 @@ import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { MINORS_ENABLED, TIER_STORAGE_KEY } from "../client/js/age-gate.js";
-import { minorTableGate, filterChatForViewer, voiceAllowed, renderTeenNoticeHtml } from "../client/js/dungeon/mesa-e1-menor.js";
+import { minorTableGate, filterChatForViewer, renderTeenNoticeHtml } from "../client/js/dungeon/mesa-e1-menor.js";
 import { attachVttPlayerJoin } from "../client/js/dungeon/dungeon-vtt-join.js";
 import { renderSafetyBar } from "../client/js/dungeon/screen-table-safety.js";
 import { OFFICIAL_CHANNELS_PT } from "../client/js/report.js";
@@ -53,10 +53,9 @@ test("E1: adolescente não recebe a fala de desconhecido; vê Mestre, a si e con
   assert.equal(filterChatForViewer(entries, { ...ctx, restrictions: { strangerDm: true } }).length, 4);
 });
 
-test("E1: voz com desconhecido bloqueada para a faixa 13–17", () => {
-  assert.equal(voiceAllowed({ strangerDm: false }, { known: false }), false);
-  assert.equal(voiceAllowed({ strangerDm: false }, { known: true }), true);
-  assert.equal(voiceAllowed({ strangerDm: true }, { known: false }), true);
+test("E1: não há promessa de voz: a mesa não tem voz e o módulo não exporta regra de voz solta", async () => {
+  const m = await import("../client/js/dungeon/mesa-e1-menor.js");
+  assert.equal(m.voiceAllowed, undefined);
 });
 
 test("E1: o aviso ao adolescente diz como denunciar, desvincular e traz os links oficiais", () => {
@@ -64,6 +63,7 @@ test("E1: o aviso ao adolescente diz como denunciar, desvincular e traz os links
   assert.match(html, /role="region"/);
   assert.match(html, /denunci/i);
   assert.match(html, /desvincul/i);
+  assert.doesNotMatch(html, /ninguém é avisado/i);
   for (const c of OFFICIAL_CHANNELS_PT) assert.ok(html.includes(c.href.replace(/&/g, "&amp;")), c.href);
 });
 

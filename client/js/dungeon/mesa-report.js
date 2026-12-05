@@ -53,7 +53,7 @@ export function renderMesaReportDoneHtml({ grave, channels }) {
     <div class="modal-overlay modal-sheet" role="dialog" aria-modal="true" aria-labelledby="mesa-report-done">
       <div class="modal-dialog modal-card report-modal">
         <h2 id="mesa-report-done">Denúncia registrada</h2>
-        <p class="desc">Ficou salva no seu aparelho. Quem foi denunciado não é avisado.</p>${extra}
+        <p class="desc">Ficou salva só no seu aparelho: nenhuma pessoa da mesa recebeu esta denúncia. Quem foi denunciado não é avisado.</p>${extra}
         <button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="safety-report-close">Fechar</button>
       </div>
     </div>`;
@@ -62,7 +62,7 @@ export function renderMesaReportDoneHtml({ grave, channels }) {
 /**
  * Abre o modal da denúncia da mesa: Esc fecha e o foco volta ao botão que o abriu. Camada própria (sem `render/`):
  * o módulo fica em `dungeon/`, que não importa a camada de render.
- * @param {{tableId?: string}} ctx Mesa atual.
+ * @param {{tableId?: string, targetRoute?: string}} ctx Mesa atual e, se houver, a pessoa denunciada.
  * @param {{returnFocus?: Element|null, doc?: Document}} [opts] Gatilho para onde o foco volta e documento.
  * @returns {void}
  */
@@ -84,7 +84,7 @@ export function openMesaReport(ctx, { doc = globalThis.document, returnFocus = g
     const reason = host.querySelector('input[name="mesa-report-reason"]:checked')?.value || "";
     const detail = host.querySelector("#mesa-report-detail")?.value || "";
     try {
-      host.innerHTML = renderMesaReportDoneHtml(fileMesaReport({ tableId: ctx.tableId, reason, detail }));
+      host.innerHTML = renderMesaReportDoneHtml(fileMesaReport({ tableId: ctx.tableId, targetRoute: ctx.targetRoute, reason, detail }));
       wireClose();
       host.querySelector('[data-dungeon="safety-report-close"]')?.focus?.();
     } catch (err) {

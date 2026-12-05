@@ -19,12 +19,18 @@ export function parseSafetyLinesText(text) {
   return normalizeSafetyLines(items);
 }
 
+/** Intervalo mínimo entre dois toques na carta X (freio de inundação; o redutor não confia em relógio de op). */
+const XCARD_BUTTON_GAP_MS = 2000;
+
 /**
  * Carta X: qualquer jogador aciona; o estado da mesa não guarda quem foi.
  * @param {object} state Estado da sessão.
  * @returns {Promise<object>} Campanha atualizada.
  */
 export function safetyXcard(state) {
+  const now = Date.now();
+  if (now - (state.safetyXcardAt || 0) < XCARD_BUTTON_GAP_MS) return Promise.resolve();
+  state.safetyXcardAt = now;
   return dispatchCampaignOp(state, "SAFETY_XCARD", {});
 }
 

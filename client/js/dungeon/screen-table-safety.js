@@ -22,7 +22,7 @@ function renderLinesList(lines) {
 export function renderSafetyBar(state, { adolescente = false } = {}) {
   const safety = normalizeSafetyState(state?.campaignDoc?.safety);
   const pause = safety.paused ? `<p class="dungeon-alert-warn" role="status"><strong>Mesa em pausa.</strong> O Mestre pausou a sessão; só a Carta X segue ativa.</p>` : "";
-  const xcard = safety.xCard.count > 0 ? `<p class="dungeon-alert-warn" role="status">Carta X acionada ${safety.xCard.count}x nesta sessão. Ninguém sabe quem foi: parem e conversem.</p>` : "";
+  const xcard = safety.xCard.count > 0 ? `<p class="dungeon-alert-warn" role="status">Carta X acionada ${safety.xCard.count}x nesta sessão. A tela não mostra quem foi: parem e conversem.</p>` : "";
   return `
     <section class="dungeon-panel sv-safety-bar" aria-label="Segurança da mesa" data-dungeon-zone="safety">
       <h2>Segurança da mesa</h2>
@@ -72,6 +72,7 @@ export function renderSafetyGmPanel(state) {
         <button type="submit" class="dungeon-btn dungeon-btn-secondary sv-safety-btn">Salvar linhas e véus</button>
       </form>
       <button type="button" class="dungeon-btn dungeon-btn-ghost sv-safety-btn" data-dungeon="safety-pause" aria-pressed="${safety.paused}">${safety.paused ? "Retomar a sessão" : "Pausar a sessão"}</button>
+      <p class="dungeon-muted">Expulsar bloqueia tudo o que a pessoa envia nesta mesa, mas ela mantém a chave da sala e continua podendo ler. Para cortar a leitura, abra uma mesa nova.</p>
       ${rows ? `<ul class="dungeon-clean-list" aria-label="Jogadores da mesa">${rows}</ul>` : `<p class="dungeon-muted">Nenhum jogador conectado ainda.</p>`}
     </section>`;
 }
