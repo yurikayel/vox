@@ -151,6 +151,9 @@ class VinculoParentalE2ETests(PlaywrightE2EHarness):
             minor.locator("#guardian-wait-overlay a[href='#/vinculo']").wait_for(state="visible", timeout=15000)
             minor.locator("#guardian-wait-overlay a[href='#/ajuda-urgente']").wait_for(state="visible", timeout=15000)
             self.assertEqual(0, minor.get_by_text("Mesa do Menor").count(), "a campanha não foi criada")
+            minor.evaluate("location.hash = '#/vinculo'")
+            minor.locator("[data-guardian-action='request']").wait_for(state="visible", timeout=15000)
+            self.assertEqual(0, minor.locator("#guardian-wait-overlay").count(), "o gate não cobre a rota de vínculo")
             self.assertEqual([], errors)
         finally:
             _close_ctx(ctx)
