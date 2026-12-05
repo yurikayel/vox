@@ -30,7 +30,7 @@ async function defaultDeps() {
     getDmPub: async (addr) => gql.getCachedUserDmPub(addr) || peers.getPeerDmPub(addr) || (await gql.fetchUserDmPub(addr)),
     sign: (body) => account.signPayload(body),
     verify: (signed) => account.verifyPayload(signed),
-    seal: (pub, text, meta) => cryptoDm.seal(pub, text, meta),
+    seal: async (pub, text, meta) => (await import("./dm-seal.js")).sealDm(pub, text, meta),
     open: (env, priv) => cryptoDm.open(env, priv),
     newKeypair: () => cryptoDm.generateDmKeypair(),
     sealKey: (value) => account.sealJsonStrict(value),
@@ -383,9 +383,12 @@ export async function decideMeshRequest(requestId, decision, d = null) {
   const x = await deps(d);
   const me = await x.getMe();
   let n = 0;
+  // Os avisos saem da lista antes do envio; o que não foi confirmado volta, para a dona poder decidir de novo.
   for (const notice of mesh.takeMeshNotices(requestId)) {
     const body = mesh.buildDecisionBody({ to: notice.holder, requestId, decision });
-    if (await sendSigned(x, me, notice.holder, body).catch(() => false)) n += 1;
+    const sent = await sendSigned(x, me, notice.holder, body).catch(() => false);
+    if (sent) n += 1;
+    else mesh.addMeshNotice(notice);
   }
   return n;
 }

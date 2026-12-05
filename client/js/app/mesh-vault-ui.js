@@ -4,6 +4,7 @@
  * @module app/mesh-vault-ui
  */
 
+import { escapeHtml } from "../shared/html.js";
 import { decideMeshRequest, holderTick, pendingNotices, shareMyVault } from "./mesh-vault-flow.js";
 
 /** Id da faixa de aviso, para não montar duas vezes. */
@@ -32,7 +33,7 @@ function formatWhen(ts) {
  */
 export function renderNoticeBannerHtml(notice) {
   const when = formatWhen(notice.firstSeen);
-  return `<div class="account-exit-banner mesh-vault-notice" id="${NOTICE_BANNER_ID}" role="alert" aria-label="Pedido para abrir sua conta" data-request="${notice.requestId}">
+  return `<div class="account-exit-banner mesh-vault-notice" id="${NOTICE_BANNER_ID}" role="alert" aria-label="Pedido para abrir sua conta" data-request="${escapeHtml(notice.requestId)}">
     <p class="banner-text"><strong>Alguém está abrindo sua conta em outro aparelho${when ? ` (pedido de ${when})` : ""}. Foi você?</strong> Se não foi, troque sua senha em Perfil → Soberania.</p>
     <div class="banner-actions">
       <button type="button" class="agora-btn agora-btn--primary" id="btnMeshVaultYes">Fui eu</button>

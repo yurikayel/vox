@@ -36,12 +36,31 @@ function renderTabLink(tab, activeTab, mobile) {
   return `<a class="${cls}${activeCls}" href="${escapeHtml(tab.href)}"${currentAttr}>${dungeonIcon(tab.icon, mobile ? 18 : 16)}<span>${escapeHtml(label)}</span></a>`;
 }
 
-function renderSanctumFrame({ activeTab, mode, variantClass, onlineCount, desktopNav, mobileDock, bodyHtml }) {
+/** Textos de demonstração: com a Mesa pela rede (par conectado) não dizem "sem rede" nem "nada sai desta aba". */
+function demoTexts(networked) {
+  if (networked) {
+    return {
+      badge: "DEMONSTRAÇÃO · ROTEIRO FIXO, SEM IA (MESA PELA REDE ENTRE APARELHOS)",
+      lead: "Laboratório: esta mesa é uma demonstração.",
+      detail: " A narração é um roteiro fixo (ainda não há IA), os guardiões são de exemplo e a Mesa troca dados só com os aparelhos conectados a ela.",
+      footer: "Demonstração local: sem servidor de contas; a Mesa troca dados só entre os aparelhos conectados. Histórias de mesa nunca se misturam às votações cívicas do Vox.",
+    };
+  }
+  return {
+    badge: "DEMONSTRAÇÃO · ROTEIRO FIXO, SEM IA E SEM REDE (ISOLADO DO FEED CÍVICO)",
+    lead: "Laboratório: esta mesa é uma demonstração.",
+    detail: " A narração é um roteiro fixo (ainda não há IA), os outros jogadores e guardiões são de exemplo e nada sai desta aba.",
+    footer: "Demonstração local: tudo acontece só nesta aba, sem rede e sem servidor. Histórias de mesa nunca se misturam às votações cívicas do Vox.",
+  };
+}
+
+function renderSanctumFrame({ activeTab, mode, variantClass, onlineCount, desktopNav, mobileDock, bodyHtml, networked }) {
+  const t = demoTexts(networked);
   return `
     <div class="dungeon-sanctum${variantClass}" data-dungeon-screen="${escapeHtml(activeTab)}" data-dungeon-ui-mode="${escapeHtml(mode)}">
       <div class="dungeon-segregation-strip" role="note">
         <a class="dungeon-exit-link" href="#/">${dungeonIcon("arrowLeft", 15)}<span>Sair do Subversus · Voltar ao Vox</span></a>
-        <span class="dungeon-fiction-badge">DEMONSTRAÇÃO · ROTEIRO FIXO, SEM IA E SEM REDE (ISOLADO DO FEED CÍVICO)</span>
+        <span class="dungeon-fiction-badge">${t.badge}</span>
         <span class="sr-only">Subversus VTT · Lab AI Social Dungeon</span>
       </div>
       <header class="dungeon-topbar">
@@ -52,10 +71,10 @@ function renderSanctumFrame({ activeTab, mode, variantClass, onlineCount, deskto
         <nav class="dungeon-topnav" aria-label="Navegação do Subversus">${desktopNav}</nav>
       </header>
       <main class="dungeon-main" id="dungeon-main">
-        <p class="dungeon-demo-note" role="note">Laboratório: esta mesa é uma demonstração. A narração é um roteiro fixo (ainda não há IA), os outros jogadores e guardiões são de exemplo e nada sai desta aba.</p>
+        <p class="dungeon-demo-note" role="note">${t.lead}<span class="dungeon-demo-detail">${t.detail}</span></p>
         ${bodyHtml}</main>
       <footer class="dungeon-footer">
-        <p>Demonstração local: tudo acontece só nesta aba, sem rede e sem servidor. Histórias de mesa nunca se misturam às votações cívicas do Vox.</p>
+        <p>${t.footer}</p>
       </footer>
       <nav class="dungeon-mobile-dock" aria-label="Atalhos da Mesa">${mobileDock}</nav>
     </div>`;
@@ -71,6 +90,7 @@ function renderSanctumFrame({ activeTab, mode, variantClass, onlineCount, deskto
  * @param {string} [opts.charId="lyra"] Identificador da ficha em foco.
  * @param {number} [opts.guardiansOnline=5] Quantidade de guardiões de exemplo mostrados.
  * @param {string} [opts.viewerRole="player"] Papel local (`player`|`gm`) para cromo de sessão.
+ * @param {boolean} [opts.networked=false] `true` quando a Mesa está ligada pela rede (os textos de demonstração deixam de dizer "sem rede").
  * @param {string} opts.bodyHtml HTML principal renderizado para a sub-tela ativa.
  * @returns {string} Documento completo da rota segregada AI Social Dungeon.
  */
@@ -80,6 +100,7 @@ export function renderDungeonChrome({
   charId = "lyra",
   guardiansOnline = 5,
   viewerRole = "player",
+  networked = false,
   bodyHtml,
 }) {
   const mode = resolveSessionMode(activeTab, viewerRole);
@@ -96,6 +117,7 @@ export function renderDungeonChrome({
     mode,
     variantClass,
     onlineCount,
+    networked: Boolean(networked),
     desktopNav,
     mobileDock,
     bodyHtml,

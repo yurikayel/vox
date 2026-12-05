@@ -16,6 +16,7 @@ import * as gql from "../client/js/graphql.js";
 import * as localAccount from "../client/js/identity/local-account.js";
 import { showDmThread as montaConversa } from "../client/js/app/screens-dm.js";
 import { isDmThreadOnScreen } from "../client/js/app/dm-thread-view.js";
+import { newPeerRoute, sealAsPeer } from "./helpers/dm-auth.js";
 
 /** Abre a conversa com a rota dela na barra: a montagem só desenha se a rota ainda é a conversa com o par. */
 function showDmThread(par) {
@@ -99,13 +100,14 @@ const leituraTerminou = (relay, mensagens = 0) => ate(() => relay.pedidos > 0 &&
 
 /** Peer com chave de DM conhecida e uma mensagem já guardada no aparelho. */
 async function peerComMensagem(texto) {
-  const peer = `vx_dm_abre_${++seq}`;
+  const peer = await newPeerRoute();
+  ++seq;
   gql.cacheUserDmPub(peer, myPub);
   await cacheNode.saveDmMessage({ id: `abre_${seq}`, peerAddress: peer, from: peer, to: me, text: texto, status: "received", ts: 1000 + seq });
   return peer;
 }
 
-const noRelay = (peer, texto) => cryptoDm.seal(myPub, texto, { from: peer, to: me });
+const noRelay = (peer, texto) => sealAsPeer(myPub, texto, { from: peer, to: me });
 
 test("a conversa aparece com o que o aparelho tem antes de a caixa de entrada responder", async () => {
   const conta = contaMontagens();

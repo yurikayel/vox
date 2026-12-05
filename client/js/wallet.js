@@ -5,6 +5,7 @@
 import * as ans104 from "./ans104.js";
 import { loadArweave } from "./arweave-lib.js";
 import { isSealed, openSealed, sealJson } from "./identity/keys.js";
+import { activeDmOwner, clearWalletOwner, setWalletOwner } from "./dm-owner.js";
 
 const STORAGE_KEY = "vox-wallet-jwk";
 /** Export `WALLET_KIND_ENCRYPTED` do módulo. @type {string} */
@@ -169,6 +170,22 @@ export async function saveJwk(jwk) {
   }
   localStorage.setItem(STORAGE_KEY, JSON.stringify(await sealJson(jwk)));
   sessionJwk = jwk; // só depois de gravar: se a gravação lançar, a sessão segue com a chave antiga
+  await claimWalletForActiveAccount(jwk);
+}
+
+/**
+ * Carteira nova (gerada ou importada) é um ato da conta ativa: a dona antiga deixa de valer e a ativa passa a ser a dona,
+ * sem pergunta. As conversas escondidas que a carteira cita só passam à conta depois da confirmação na tela da carteira.
+ * @param {object} jwk Chave recém-guardada.
+ * @returns {Promise<void>}
+ */
+async function claimWalletForActiveAccount(jwk) {
+  clearWalletOwner();
+  try {
+    setWalletOwner(await ans104.jwkToAddress(jwk), activeDmOwner(), "auto");
+  } catch {
+    /* sem endereço legível não há dono a registrar */
+  }
 }
 
 /** Operação `removeWallet` do módulo.
@@ -176,6 +193,7 @@ export async function saveJwk(jwk) {
 export function removeWallet() {
   sessionJwk = null;
   localStorage.removeItem(STORAGE_KEY);
+  clearWalletOwner();
 }
 
 /** Verifica Wallet.

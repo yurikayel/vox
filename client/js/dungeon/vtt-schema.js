@@ -183,6 +183,24 @@ function nonNegInt(val) {
 }
 
 /**
+ * Normaliza os dados de uma rolagem: `value` e `sides` viram números finitos (um texto vindo de sync ou de backup
+ * nunca chega à interface como marcação).
+ * @param {unknown} dice Lista de dados de uma rolagem.
+ * @returns {object[]} Dados com `value` e `sides` numéricos; entradas que não são objeto são descartadas.
+ */
+export function normalizeRollDice(dice) {
+  if (!Array.isArray(dice)) return [];
+  return dice
+    .filter((d) => d && typeof d === "object")
+    .map((d) => ({ ...d, value: finiteOr(d.value, 0), sides: finiteOr(d.sides, 0) }));
+}
+
+function hasOnlyNumericDice(roll) {
+  if (!roll || typeof roll !== "object" || !Array.isArray(roll.rolls)) return false;
+  return roll.rolls.every((d) => d && typeof d === "object" && typeof d.value === "number" && Number.isFinite(d.value));
+}
+
+/**
  * Converte o resultado de `rollDiceFormula` num registro estruturado `DiceRollEntry`.
  * @param {object} [opts={}] Campos (`id`, `author`, `speaker`, `rollResult`, `ts`).
  * @returns {object} Registro estruturado de rolagem.
@@ -196,7 +214,7 @@ export function createDiceRollEntry(opts = {}) {
     formula: String(r.formula || "1d20"),
     resolvedFormula: String(r.resolvedFormula || r.formula || "1d20"),
     label: String(r.label || "").slice(0, 80),
-    rolls: Array.isArray(r.rolls) ? r.rolls.map((d) => ({ ...d })) : [],
+    rolls: normalizeRollDice(r.rolls),
     total: finiteOr(r.total, 0),
     crits: nonNegInt(r.crits),
     fumbles: nonNegInt(r.fumbles),
@@ -206,6 +224,9 @@ export function createDiceRollEntry(opts = {}) {
     ts: finiteOr(opts.ts, Date.now()),
   };
 }
+
+/** Visibilidades válidas de uma nota; cada uma precisa de caso de projeção testado (`tests/vtt-notas-visibilidade-projecao.test.js`). */
+export const NOTE_VISIBILITIES = Object.freeze(["shared", "gm_only", "player_private"]);
 
 /**
  * Cria um documento de nota/pista com separação explícita entre texto público e segredo do Mestre.
@@ -224,13 +245,14 @@ function normalizeNotePin(pin) {
  */
 export function createNoteDoc(opts = {}) {
   const title = String(opts.title || "Nota sem título").trim().slice(0, 120);
-  const visibility = ["shared", "gm_only", "player_private"].includes(opts.visibility) ? opts.visibility : "shared";
+  const visibility = NOTE_VISIBILITIES.includes(opts.visibility) ? opts.visibility : "shared";
   const canvasJson = opts.canvasJson && typeof opts.canvasJson === "object" ? opts.canvasJson : null;
   return {
     id: isValidVttId(opts.id) ? opts.id : sanitizeVttId(title, "nota"),
     title,
     folder: String(opts.folder || "Notas").trim().slice(0, 48),
     visibility,
+    ownerRouteId: String(opts.ownerRouteId || ""),
     publicMarkdown: String(opts.publicMarkdown || ""),
     gmSecretMarkdown: String(opts.gmSecretMarkdown || ""),
     canvasJson,
@@ -255,6 +277,21 @@ export function createVttOp(opts = {}) {
     lamport: Math.max(1, Math.trunc(Number(opts.lamport) || 1)),
     ts: Number.isFinite(Number(opts.ts)) ? Number(opts.ts) : Date.now(),
   };
+}
+
+/**
+ * Normaliza o mapa de pedidos de teste do Mestre (`CHECK_REQUEST`): só objetos simples sob chave de texto; o resto é ignorado.
+ * Cada pedido é copiado como está, porque o redutor já o normalizou (a CD oculta continua sem `dc`).
+ * @param {unknown} map Candidato a `checkRequestsById`.
+ * @returns {Record<string, object>} Mapa novo, sem lixo.
+ */
+function normalizeCheckRequestMap(map) {
+  const out = {};
+  if (!map || typeof map !== "object" || Array.isArray(map)) return out;
+  for (const [key, val] of Object.entries(map)) {
+    if (val && typeof val === "object" && !Array.isArray(val)) out[key] = structuredClone(val);
+  }
+  return out;
 }
 
 function normalizeRecordMap(map, normalizer) {
@@ -306,6 +343,7 @@ function pickActiveKey(map, preferred) {
 function campaignMetaFields(opts) {
   return {
     calendar: createDefaultCalendar(opts.calendar),
+    checkRequestsById: normalizeCheckRequestMap(opts.checkRequestsById),
     dungeonPrefs: {
       dice3d: opts.dungeonPrefs?.dice3d !== false,
       preset: String(opts.dungeonPrefs?.preset || opts.system || "libre").slice(0, 24),
@@ -340,7 +378,7 @@ export function createCampaign(opts = {}) {
     ...campaignMetaFields(opts),
     notesById: normalizeRecordMap(opts.notesById, (n) => createNoteDoc(n)),
     chronicle: Array.isArray(opts.chronicle) ? opts.chronicle.map(createChronicleEntry) : [],
-    rolls: Array.isArray(opts.rolls) ? opts.rolls.map((r) => ({ ...r })) : [],
+    rolls: Array.isArray(opts.rolls) ? opts.rolls.map((r) => ({ ...r, rolls: normalizeRollDice(r?.rolls) })) : [],
     fairplay: normalizeFairplayState(opts.fairplay),
     appliedOpIds: Array.isArray(opts.appliedOpIds) ? [...opts.appliedOpIds] : [],
     lamport: nonNegInt(opts.lamport),
@@ -361,5 +399,6 @@ export function validateCampaignDoc(doc) {
   if (typeof doc.name !== "string" || !doc.name.trim()) return { valid: false, error: "Nome da campanha ausente." };
   if (!doc.sheetsById || typeof doc.sheetsById !== "object" || Array.isArray(doc.sheetsById)) return { valid: false, error: "Mapa de fichas inválido." };
   if (!Array.isArray(doc.chronicle) || !Array.isArray(doc.rolls)) return { valid: false, error: "Crônica ou histórico de rolagens inválido." };
+  if (!doc.rolls.every(hasOnlyNumericDice)) return { valid: false, error: "Rolagem com valor de dado inválido." };
   return { valid: true };
 }

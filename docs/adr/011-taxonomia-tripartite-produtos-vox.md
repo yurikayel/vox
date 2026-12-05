@@ -34,7 +34,7 @@ flowchart LR
 
 | Plataforma | `Vox` (Cliente único) | `Vox Populi` (Nó de apoio) | `Vox Memoria` (Nó de memória) |
 |:---|:---|:---|:---|
-| **Windows Desktop** | `Vox.exe` (WebView2, interface única) | `VoxPopuli.exe` (serviço de bandeja + painel simples) | `VoxMemoria.exe` *(hoje compilado localmente via `packaging/zero-central-memory-windows/build.ps1`; painel de CPU/disco/banda)* |
+| **Windows Desktop** | `Vox.exe` (WebView2, interface única) | `VoxPopuli.exe` (serviço de bandeja + painel simples) | `VoxMemoria.exe` *(hoje compilado localmente via `packaging/vox-memoria-central-windows/build.ps1`; painel de CPU/disco/banda)* |
 | **Android** | `vox.apk` (`org.vox.client`, PWA em tela cheia) | `vox-populi.apk` (`org.vox.populi`, foreground service leve em Wi-Fi) | — *(nó dedicado pensado para desktop/SBC/servidor)* |
 | **Linux / macOS** | Guia WebKitGTK / Safari PWA | Daemon `systemd` / `launchd` leve | `relay/server.py` (`central_memory.py`) com cotas configuráveis |
 

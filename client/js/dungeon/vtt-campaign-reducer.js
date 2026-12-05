@@ -130,3 +130,23 @@ export function isPlayerAuthorizedForCampaignOp(state, op, isGm) {
   }
   return false;
 }
+/**
+ * Autoriza `NOTE_UPSERT` de jogador: só nota própria e privada, sem segredo do Mestre.
+ * Nota nova exige `visibility: "player_private"` e `ownerRouteId === op.actor`; nota existente
+ * só é editável pelo dono e permanece `player_private`. Nunca aceita `gmSecretMarkdown`.
+ * @param {object} state Estado da campanha.
+ * @param {object} op Operação `NOTE_UPSERT` assinada por jogador.
+ * @returns {boolean} `true` quando o jogador pode gravar a nota.
+ */
+export function isPlayerAuthorizedForNoteUpsert(state, op) {
+  const incoming = op.payload?.note;
+  const actor = String(op.actor || "");
+  if (!actor || !incoming || typeof incoming !== "object") return false;
+  if (incoming.visibility !== "player_private") return false;
+  if (String(incoming.gmSecretMarkdown || "") !== "") return false;
+  if (String(incoming.ownerRouteId || actor) !== actor) return false;
+  const id = createNoteDoc({ ...incoming }).id;
+  const existing = state.notesById?.[id];
+  if (!existing) return true;
+  return existing.visibility === "player_private" && existing.ownerRouteId === actor;
+}

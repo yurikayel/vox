@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# Pushes repetidos no mesmo PR cancelam a rodada anterior; main e develop nunca cancelam.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   vox-populi-windows:
     name: Build and exercise Vox Populi (Windows)
@@ -19,6 +24,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Configure Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -29,16 +36,16 @@ jobs:
         run: python -m pip install pyinstaller==6.22.3
 
       - name: Verify effective loopback sockets and legacy settings
-        run: python -m unittest discover -s packaging/node-zero-windows -p test_network_contract.py -v
+        run: python -m unittest discover -s packaging/vox-memoria-bandeja-windows -p test_network_contract.py -v
 
       - name: Build and smoke-test in temporary directories
         shell: pwsh
-        run: .\packaging\node-zero-windows\smoke-test.ps1
+        run: .\packaging\vox-memoria-bandeja-windows\smoke-test.ps1
 
       - name: Verify safe port-collision preflight
         shell: pwsh
-        run: .\packaging\node-zero-windows\test-smoke-preflight.ps1
+        run: .\packaging\vox-memoria-bandeja-windows\test-smoke-preflight.ps1
 
       - name: Genesis cutoff in Vox Memoria (C#)
         shell: pwsh
-        run: .\packaging\zero-central-memory-windows\tests\test-genesis-guard.ps1
+        run: .\packaging\vox-memoria-central-windows\tests\test-genesis-guard.ps1

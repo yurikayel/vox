@@ -125,7 +125,7 @@ function bindOAuthProviderButton({ btnId, signInFn, fallbackError, labelFn, moda
  * @returns {Promise<*>}
  */
 async function finishNameOnlyEntry(rawName, modalContainer, onComplete) {
-  if (!rawName) return setOAuthEnrichError("Digite um nome ou apelido para continuar.");
+  if (!rawName) return setOAuthEnrichError("Digite um nome ou apelido para continuar.", "oauth-custom-name-input");
   setOAuthEnrichError("");
   try {
     await localAccount.ensureLocalAccount();
@@ -310,7 +310,7 @@ function startReadFirst() {
  * @returns {boolean}
  */
 export function hasFullEntry() {
-  return hasPassedCantinaGate() && isPactComplete();
+  return hasPassedCantinaGate() && isPactComplete() && ageGate.ageRestrictions().canWrite;
 }
 
 /** Guardas de escrita desde o boot: valem antes de a 1ª rota rodar e para quem ainda não confirmou 18+. */
@@ -322,18 +322,28 @@ export function installEntryGuards() {
 function openEntry() {
   localStorage.setItem(CANTINA_STORAGE_KEY, "true");
   readFirst.removeReadFirstBanner();
+  if (isPactComplete() && ageGate.accessState() !== "adulto") return void showGuardianWait();
   checkOAuthEnrichStep();
 }
 
 /** Pacto aceito E maioridade confirmada (ADR-020). Quem aceitou antes do aviso de 18+ vê o pacto uma vez mais. */
 function isPactComplete() {
-  return localStorage.getItem("vox-pact-accepted") === "true" && ageGate.hasConfirmedAdult();
+  return localStorage.getItem("vox-pact-accepted") === "true" && ageGate.hasDeclaredAge();
+}
+
+/** Adolescente sem responsável válido: mostra o pedido de aprovação em vez de abrir a escrita. */
+async function showGuardianWait() {
+  const box = document.getElementById("modal-container");
+  const id = await localAccount.getRouteId().catch(() => "");
+  const state = ageGate.accessState();
+  const req = state === "vinculado" || !id ? null : ageGate.createGuardianRequest(id);
+  if (box) box.innerHTML = render.renderGuardianWaitHtml(state, req);
 }
 
 /** Grava o pacto e os 18+. Se o navegador recusar gravar (cheio, modo privado), avisa em vez de travar. */
 function acceptPact() {
   try {
-    ageGate.confirmAdult();
+    if (!ageGate.declareTier(ageGate.selectedTier(document) || ageGate.TIER_ADULT)) return false;
     localStorage.setItem("vox-pact-accepted", "true");
     return true;
   } catch {
@@ -437,7 +447,7 @@ function bindPactActions(modalContainer) {
    *
    * @returns {boolean}
    */
-  const confirmed = () => Boolean(ageBox?.checked);
+  const confirmed = () => ageGate.selectedTier(document) !== null || Boolean(ageBox?.checked);
   accept.addEventListener("click", () => {
     if (confirmed()) void finishPactAcceptance(modalContainer);
   });

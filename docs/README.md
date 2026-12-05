@@ -135,7 +135,7 @@ Na raiz de `docs/` ficam só os documentos canônicos (tabela "Fonte de verdade"
 - Radar de ecossistema (interno): tracking de features e anexos de observação — mantido fora do índice público quando o arquivo for aposentado; ver POSITIONING/LESSONS para contraste de produto.
 - [tese-praca-civica-militancia-pro-democratica-2026-10.md](./strategy/tese-praca-civica-militancia-pro-democratica-2026-10.md): praça E+D, T01–T20
 - [estrategia-mantenedor-revisor-2026.md](./strategy/estrategia-mantenedor-revisor-2026.md): transição mantenedor → revisor
-- [POSITIONING.md](./product/POSITIONING.md) · [garantia-da-praca-pm104.md](./product/garantia-da-praca-pm104.md) (Garantia da Praça — rascunho pré-REV-12 espelhado na Voxpedia) · [LESSONS.md](./process/LESSONS.md) · [../GOVERNANCE.md](../GOVERNANCE.md) · [COMPLIANCE-BR.md](./legal/COMPLIANCE-BR.md) · [briefing-parecer-g1.md](./legal/briefing-parecer-g1.md) (rascunho do pedido de parecer do G1, REV-12/LAN-01)
+- [nota-lancamento-mvp-presencial.md](./product/nota-lancamento-mvp-presencial.md): nota de lançamento do MVP presencial do subVersus · [POSITIONING.md](./product/POSITIONING.md) · [garantia-da-praca-pm104.md](./product/garantia-da-praca-pm104.md) (Garantia da Praça — rascunho pré-REV-12 espelhado na Voxpedia) · [LESSONS.md](./process/LESSONS.md) · [../GOVERNANCE.md](../GOVERNANCE.md) · [COMPLIANCE-BR.md](./legal/COMPLIANCE-BR.md) · [briefing-parecer-g1.md](./legal/briefing-parecer-g1.md) (rascunho do pedido de parecer do G1, REV-12/LAN-01)
 
 ### Rede pública (portões G1–G3)
 
@@ -179,12 +179,13 @@ Na raiz de `docs/` ficam só os documentos canônicos (tabela "Fonte de verdade"
 - [operacao-protocolo-integracao.md](./process/operacao-protocolo-integracao.md): operação da malha
 - Emergência de **72 h** (relay + TTL do inbox): restaurar ou usar URL alternativa. Se o PWA cair, use o shell A/B. Steward ≠ mod ([GOVERNANCE.md](../GOVERNANCE.md)).
 - Componentes: [relay/README.md](../relay/README.md) · [relay/deploy/README.md](../relay/deploy/README.md) (VPS + TURN) · [vox-populi/README.md](../vox-populi/README.md) · [android/README.md](../android/README.md) · [vox-bridge/README.md](../vox-bridge/README.md)
-- Ferramentas: [desktop-linux](../packaging/desktop-linux/README.md) · [desktop-seeder-windows](../packaging/desktop-seeder-windows/README.md) · [desktop-windows-native](../packaging/desktop-windows-native/README.md) · [node-macos](../packaging/node-macos/README.md) · [node-zero-windows](../packaging/node-zero-windows/README.md) · [steward-kit-windows](../packaging/steward-kit-windows/README.md) · [posse-cli](../tools/posse-cli/README.md)
+- Ferramentas: [desktop-linux](../packaging/desktop-linux/README.md) · [desktop-seeder-windows](../packaging/desktop-seeder-windows/README.md) · [desktop-windows-native](../packaging/desktop-windows-native/README.md) · [node-macos](../packaging/node-macos/README.md) · [vox-memoria-bandeja-windows](../packaging/vox-memoria-bandeja-windows/README.md) · [steward-kit-windows](../packaging/steward-kit-windows/README.md) · [posse-cli](../tools/posse-cli/README.md)
 - [vox-populi-task-order-004-hardware-validation.md](./operations/vox-populi-task-order-004-hardware-validation.md): validação de hardware do nó
 
 ## 4. Piloto e teste aberto
 
 - [piloto-g1-roteiro-conversa.md](./pilot/piloto-g1-roteiro-conversa.md) · [piloto-g1-convite.md](./pilot/piloto-g1-convite.md): rascunhos da conversa com comunidades candidatas e do convite (PIL-01)
+- [roteiro-piloto-mesa-subversus.md](./pilot/roteiro-piloto-mesa-subversus.md): roteiro de sessão real da mesa (~90 min), para humanos executarem, com pass/fail por etapa e backup medido
 - [piloto-comunidade-go-no-go.md](./pilot/piloto-comunidade-go-no-go.md): gate humano (V-P09) · [piloto-comunidade-retrospectiva-template.md](./pilot/piloto-comunidade-retrospectiva-template.md)
 - [teste-aberto-convite.md](./pilot/teste-aberto-convite.md) · [teste-aberto-canal-apoio.md](./pilot/teste-aberto-canal-apoio.md) · [teste-aberto-carta-moderacao-e2.md](./pilot/teste-aberto-carta-moderacao-e2.md) · [teste-aberto-demo.md](./pilot/teste-aberto-demo.md) (comunidade `demo-aprenda-vox`)
 - [vox-brasil-welcome-profile.md](./pilot/vox-brasil-welcome-profile.md): perfil de boas-vindas · [formulário de bug para testadores](../.github/ISSUE_TEMPLATE/bug-tester.yml)

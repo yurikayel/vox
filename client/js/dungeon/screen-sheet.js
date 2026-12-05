@@ -115,7 +115,7 @@ function renderRollStatusBanner(state) {
   const last = state.lastFormulaRoll;
   if (!last?.ok) return "";
   const secret = last.visibility === "gm" ? ` <span class="dungeon-secret-tag"><span aria-hidden="true">🔒</span> Só para o Mestre</span>` : "";
-  return `<p class="dungeon-inline-status" role="status">Última rolagem (${escapeHtml(last.label || last.formula)}): <strong>${last.total}</strong>${secret}</p>`;
+  return `<p class="dungeon-inline-status" role="status">Última rolagem (${escapeHtml(last.label || last.formula)}): <strong>${escapeHtml(String(last.total))}</strong>${secret}</p>`;
 }
 
 /** Chip "Só para o Mestre": a próxima rolagem (teste, ataque, dano ou fórmula) sai só para o autor e o Mestre. */
@@ -217,7 +217,7 @@ function renderLedgerPanel(sheet) {
   const ops = (sheet.delta_ledger || []).slice(-6).reverse().map((op) => {
     const sign = op.delta >= 0 ? "+" : "";
     const label = op.target_pool === "currency_gp" ? "moedas" : op.target_pool === "hp_current" ? "PV" : (op.target_pool || "recurso");
-    return `<li><strong>${sign}${op.delta} ${escapeHtml(label)}</strong> — ${escapeHtml(op.reason || "Ação em mesa")}</li>`;
+    return `<li><strong>${escapeHtml(`${sign}${op.delta}`)} ${escapeHtml(label)}</strong> — ${escapeHtml(op.reason || "Ação em mesa")}</li>`;
   }).join("");
   return `
     <section class="dungeon-panel">

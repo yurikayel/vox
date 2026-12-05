@@ -14,6 +14,7 @@ import * as gossipProfile from "./peers-gossip-profile.js";
 import * as profileDirectory from "./profile-directory.js";
 import { isBeforeGenesisMs, isTestRouteId } from "./genesis.js";
 import { isSupersededLocally } from "./post-supersede.js";
+import { isTombstoneShaped, tombstoneAppliesTo } from "./cache-node-tombstones.js";
 import {
   MAX_GOSSIP_ITEM_BYTES,
   MAX_PROFILE_CARD_BYTES,
@@ -107,13 +108,22 @@ function isOutsideLiveNetwork(item) {
 }
 
 /**
+ * Diz se o item não serve para GOSSIP: sem id ou assinatura, grande demais ou com forma de lápide (lápide só entra por GOSSIP_DELETE).
+ * @param {object} item Item recebido.
+ * @returns {boolean} `true` se deve ser descartado.
+ */
+function isUnusableGossipItem(item) {
+  return !item?.id || !item?.sig || isOversizedItem(item) || isTombstoneShaped(item);
+}
+
+/**
  * Trata o recebimento de um novo item assinado via gossip.
  * @param {object} item Item assinado recebido.
  * @param {string} [source="rtc"] Origem da mensagem.
  * @param {object|null} [sentBlob=null] Blob opcional que viaja adjacente ao item.
  */
 export async function handleGossipMessage(item, source = "rtc", sentBlob = null) {
-  if (!item?.id || !item?.sig || isOversizedItem(item)) return;
+  if (isUnusableGossipItem(item)) return;
   if (moderation.shouldDropGossip(item.author) || isOutsideLiveNetwork(item)) return;
   if (await isSupersededLocally(item)) return;
   if (!(await localAccount.verifyPayload(item))) return;
@@ -140,8 +150,8 @@ export async function handleGossipMessage(item, source = "rtc", sentBlob = null)
  * @returns {Promise<boolean>} `true` se superada.
  */
 async function isGossipUpdateSuperseded(item) {
-  const tombstone = await cacheNode.getTombstone(item.id);
-  if (tombstone && (tombstone.editedAt || 0) >= item.editedAt) return true;
+  const tombstone = await cacheNode.getTombstone(item.id, item.author);
+  if (tombstone && tombstoneAppliesTo(tombstone, item) && (tombstone.editedAt || 0) >= item.editedAt) return true;
 
   const existing = await cacheNode.getLocalPost(item.id);
   if (existing) {
@@ -158,7 +168,7 @@ async function isGossipUpdateSuperseded(item) {
  * @returns {boolean} `true` se deve ser descartada.
  */
 function isMalformedOrBlockedUpdate(item) {
-  if (!item?.id || !item?.sig || !item?.author) return true;
+  if (!item?.id || !item?.sig || !item?.author || isTombstoneShaped(item)) return true;
   if (moderation.shouldDropGossip(item.author) || isOutsideLiveNetwork(item)) return true;
   return !(item.editedAt > 0);
 }
@@ -191,7 +201,7 @@ export async function handleGossipUpdateMessage(item, source = "rtc") {
  */
 async function isTombstoneSuperseded(tombstone) {
   const deleteTime = tombstone.editedAt || tombstone.ts || 0;
-  const existingTombstone = await cacheNode.getTombstone(tombstone.id);
+  const existingTombstone = await cacheNode.getTombstone(tombstone.id, tombstone.author);
   if (existingTombstone) {
     const existingDeleteTime = existingTombstone.editedAt || existingTombstone.ts || 0;
     if (existingDeleteTime >= deleteTime) return true;
@@ -230,6 +240,7 @@ export async function handleGossipDeleteMessage(tombstone, source = "rtc") {
 
   const cardRoute = gossipProfile.routeIdFromProfileCardId(tombstone.id);
   if (cardRoute) {
+    if (tombstone.author !== cardRoute) return; // só a dona apaga o seu cartão; a assinatura válida de outra pessoa não basta
     profileDirectory.removeProfileCard(cardRoute);
     relayToMesh(
       { type: "GOSSIP_DELETE", item: tombstone, tombstone, fromPeer: myPeerId },

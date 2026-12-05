@@ -180,3 +180,19 @@ describe("route-parse cobertura extra", () => {
     withLocation({ hash: "#/", search: "?outro=1" }, () => assert.equal(parseRoute().name, "home"));
   });
 });
+
+describe("route-parse - hash com percent-encoding malformado", () => {
+  for (const hash of ["#/c/%E0%A4%A", "#/c/ok/t/%E0%A4%A", "#/h/%E0%A4%A", "#/@%E0%A4%A", "#/dungeon/mesa/%E0%A4%A", "#/posse/%E0%A4%A"]) {
+    it(`${hash} vira rota inválida sem lançar`, () => {
+      withLocation({ hash }, () => {
+        assert.deepEqual(parseRoute(), { name: "not-found" });
+      });
+    });
+  }
+
+  it("hash bem codificado segue decodificando", () => {
+    withLocation({ hash: "#/c/caf%C3%A9" }, () => {
+      assert.equal(parseRoute().id, "café");
+    });
+  });
+});

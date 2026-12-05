@@ -1,4 +1,4 @@
-# Changelog — Vox
+﻿# Changelog — Vox
 
 Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O projeto ainda não publica versões semânticas: cada entrada é identificada pela **linha do Service Worker** (`CACHE_NAME` em `client/sw.js`) e pelos PRs/commits. Números de testes e SHA da release atual: [docs/release-metadata.json](./docs/release-metadata.json).
 
@@ -6,9 +6,83 @@ Como manter: cada PR com mudança visível cria `changelog.d/<slug>.md` (ver `ch
 
 ## [Não lançado]
 
+- Docs: roteiro de piloto da mesa Subversus ([docs/pilot/roteiro-piloto-mesa-subversus.md](./docs/pilot/roteiro-piloto-mesa-subversus.md)): sessão real de cerca de 90 min com resultado objetivo por etapa (campanha, fichas T20/5e/GURPS, mapa e névoa, iniciativa e dados, Escudo do Mestre, recarga e reabertura offline, backup ida e volta com comparação medida, encerramento), critérios de aborto, tabela de evidência e retrospectiva. É para pessoas executarem; todas as etapas seguem `NOT RUN` até o primeiro playtest humano.
+
+- Conta (entrada): "Entrar" com campos vazios não derruba o foco para o corpo da página; o erro de nome vazio marca o campo para o leitor de tela; "Mostrar senha" mantém o nome do botão (o estado vai em aria-pressed) e o campo de nome ganha autocomplete.
+
+- Mesa (tokens e iniciativa): os tokens do mapa viram uma faixa de chips com avatar de iniciais (tom diferente para a camada do Mestre) e coordenadas discretas; na iniciativa cada linha ganha número, avatar, nome, selo "TURNO" em pílula e PV à direita, e o estado vazio vira uma caixa tracejada. Alvos de 44 px em toque. Captura 12 do README refeita. Testes: `tests/mesa-token-iniciativa.test.js`, `e2e/test_mesa_mapa_e2e.py` (test_03).
+
+- Mesa (mapa primeiro): o mapa ganha altura (até 64% da janela no computador) e o cabeçalho passa a ter uma linha só, com a instrução de arrastar e dar zoom numa dica abaixo do mapa; as ferramentas ficam em grupos (Navegar, Medir, Marcar, Áreas, Névoa), cada uma com ícone e nome; no celular o ícone fica sobre o nome, com alvo de 44 px, e os grupos rolam na horizontal dentro da folha de baixo. Movimento só para quem não pediu redução. Capturas 08 e 14 do README refeitas no tema escuro. Testes: `tests/mesa-mapa-primeiro.test.js`, `e2e/test_mesa_mapa_e2e.py`.
+
+- Interface geral (3º lote): quando o feed não carrega, o aviso "Não deu para carregar o feed agora" (ou "sem conexão") vira uma linha com ícone, frase e "Tentar de novo" de 44 px, em vez de um cartão alto que empurrava o post fixado e o resto do feed no celular; o menu Filtro vai para o fim da linha das abas Social e Cívico.
+- Interface geral (2º lote): no celular (até 47,99 em), botões, campos de texto, resumos "Opções avançadas", botões do Perfil, links do rodapé e o × do aviso passam a ter 44 px de alvo; nas telas Início, Mensagens, Rede, Backup e Perfil o que restava abaixo disso cai de 4–45 para 2–17 por tela (restam links no meio de frases e caixas de marcar, tratados no lote seguinte). Desktop não muda, então as capturas do README seguem valendo.
+- Interface geral (1º lote): escala de espaçamento, texto, elevação e movimento compartilhada (`--ui-*`, em `style.css`; sem mudança visual por si só); a faixa "Esta conta só existe neste navegador" ganha botões de 44 px, ações lado a lado e menos altura no celular. Capturas do README (início, mensagens, rede e backup) refeitas no tema escuro.
+- Corrigido: vantagem e desvantagem agora só trocam um `d20` isolado; `2d20`, `11d20`, `1d20kh1` e `1d20!` dão erro claro em vez de ignorar o modo em silêncio ou gerar `2d20kh1kh1`, e `dh`/`dl` que descartam todos os dados são rejeitados.
+
+- Corrigido: ao decidir um pedido de abertura do cofre, o aviso só sai da lista se a decisão foi enviada; se o envio falha, o aviso volta e a dona pode decidir de novo.
+
+- Corrigido: restaurar um backup `.voxrpg` pede confirmação também quando a campanha local tem alterações ainda não consolidadas ou conteúdo diferente com o mesmo lamport (antes só pedia quando a local era mais nova), em vez de apagar o log em silêncio.
+
+- Corrigido: o id de item do inventário mantém as letras acentuadas (`Pó` vira `po`, não `p`), então "Pó", "Pé" e "Pão" não colidem; ids já gravados, e a chave de itens antigos sem id, continuam como estavam.
+
+
+- Idade e responsável (desligado por padrão): `age-gate.js` ganha a faixa 13-17 (`vox-age-tier-v2`, lê o registro antigo de 18+), o pedido, o vínculo e a revogação assinados pela chave de uma conta 18+, e os estados de acesso. Menor sem responsável válido fica só em leitura; menor vinculado não usa Pix, Feira nem recebe DM de quem não é contato. O pacto mostra a escolha 18+/13-17 só quando `MINORS_ENABLED` for ligado, o que depende de parecer jurídico. Nada da faixa vai à rede. Falta a tela do responsável, a faixa por conta e o vínculo no backup. Spec: [política 13+](./docs/product/politica-13-parental.md).
+- Corrigido: o valor de um Pix com milhar em pt-BR ("1.000", "1.000.000") deixa de virar R$ 1,00; "1.000,50" e "10,5" seguem corretos e texto com lixo é recusado. Testes: `tests/brcode.test.js`.
+
+- Corrigido: um endereço com percent-encoding malformado (`#/c/%E0%A4%A`) deixa de quebrar a leitura da rota e vira "página não encontrada". Testes: `tests/route-parse.test.js`.
+
+- Corrigido: entrar numa comunidade, sair dela e registrar uma ação de mini-app mostravam "undefined" no aviso; as três mensagens passam a existir em pt-BR, e um teste de guarda reprova chave `i18n.*` usada sem existir. Testes: `tests/i18n-pt-br.test.js`.
+
+- Segurança: o histórico de recursos da ficha escapa o `delta` do ledger antes de montar o HTML. Testes: `tests/dungeon-ficha-ledger-escape.test.js`.
+
+- Mesa (2º lote de interface): as ferramentas do mapa ficam num cartão recolhível (no celular, uma folha na parte de baixo que começa recolhida e não cobre o mapa); Revelar/Ocultar e Remover de cada token ficam num menu "Ações"; o Rastreador de Iniciativa pode ser recolhido e mostra o PV na linha (o jogador só vê o número com "Número exato", uma barra com "Barra" e nada com "Só status"); em Mensagens e no Pacto, só a ação principal fica preenchida e as demais viram botões discretos. O estado aberto/fechado de dock, iniciativa e menus sobrevive aos redesenhos da Mesa. Capturas do README refeitas no tema escuro.
+
+- Mesa (visual): o mapa ganha altura (até 700 px) e o nome dos tokens fica legível (12 px com contorno escuro); a lista de tokens e a iniciativa viram linhas, com o turno atual destacado (`is-turn`); condições em chips compactos; botões de ação em duas colunas no celular; "Excluir" campanha em tom de perigo; o ✓ do roteiro "Primeira mesa" deixa de aparecer como texto quebrado. Falha do feed vira uma linha discreta; o aviso de erro usa o fundo do tema com filete de perigo e, na Mesa, sobe do canto inferior para não cobrir as abas; combatente oculto fica esmaecido na iniciativa. README com capturas no tema escuro, legendas das telas 01 e 02 corrigidas e o parágrafo de contagem de testes desatualizado removido.
+
+- Docs: README reescrito (o que é, funcionalidades, passo a passo da Mesa, como rodar, segurança em linguagem simples, arquitetura, limitações) com 14 capturas reais em `docs/img/readme/`.
+
+- Segurança (parcial, P0-7): nos relays de sinalização (Python, Rust e Deno), registrar um `peerId` que está vivo em outra conexão exige o `resumeToken` entregue ao dono (`peer_id_in_use` sem ele), e o `peer-joined` só repassa o endereço e a chave que o relay aceitou. O cliente guarda o token e o reenvia ao reconectar. Não fecha o P0-7: quem registrar o `peerId` livre antes do dono ainda o ocupa (ver THREAT-MODEL T35 e RFC 0003).
+
+- Correção (boot offline): `js/identity/dm-signer.js` e `js/dm-envelope-v2.js`, da DM v2 assinada, entram no precache (`SHELL_ASSETS`); sem eles o app não abria sem rede. Teste: `tests/precache-dm-v2.test.js`.
+
+- Segurança (painel do Vox Memoria, nós C# e Rust): o painel deixa de montar HTML com URL de imagem e datas do estado sem escape; imagens só `data:image` raster em base64 ou `https:`, e os links de túnel e convite só `https:`; os dois nós enviam `Content-Security-Policy` (script só pelo hash do bloco inline, conexões só ao próprio nó, `*.trycloudflare.com` e loopback; API com `default-src 'none'`). O nó C# deixa de servir uma cópia de `dashboard.html` da pasta de dados (usa só a que vem com o programa). Limite: um painel apontado para um nó `http://` fora de loopback, ou `https://` fora de `*.trycloudflare.com` e do próprio nó, fica bloqueado pela CSP. Testes: `tests/memoria-dashboard-xss.test.js` (inclui o golden compartilhado da CSP), `AdminGuardCheck.cs`, `memoria_integration.rs`.
+
+- Segurança (Vox Memoria, nós C# e Rust): pausar, retomar, checkpoint e os GET de logs, vaults e telemetria passam a exigir o token do nó (`X-Vox-Node-Token`, `X-Vox-Control-Token` ou `Authorization: Bearer`, comparação em tempo constante; 401 sem token, 403 com token errado nos dois nós); o CORS deixa de ser `*` e só ecoa origem permitida, com `Allow-Private-Network` só nesse caso; o Rust anuncia `X-Vox-Node-Token` no preflight e grava `control.token` com 0600 em Unix. O painel aberto sem o token mostra telemetria, vaults e logs vazios até o token ser informado (guardado só na sessão da aba). Testes: `tests/memoria-admin-guard.test.js`, `AdminGuardCheck.cs`, `memoria_integration.rs`.
+
+### Segurança: DM com remetente provado (envelope v2 assinado)
+- Antes, quem tivesse a chave de DM de alguém forjava mensagem, reação, recibo de leitura e aviso de contato em nome de um contato (o `from` não era provado). Agora todo envio é um envelope v2 assinado pela conta (mesma chave dos posts), com a assinatura e o remetente dentro do texto cifrado; o `from` só vale depois de verificar, e falha descarta sem gravar.
+- DMs v1 antigas continuam legíveis, marcadas "não verificada", sem efeito colateral, por 30 dias (`DM_V1_WINDOW_MS`) contados de `DM_V2_RELEASE_MS`, que o PR de corte do release atualiza (se o release atrasar sem isso, a janela encolhe). O v1 é guardado sob (remetente declarado, id) e não ocupa o id de uma v2. O relay passa a aceitar envelopes `v: 2` (implantar o relay antes do app). Um app antigo que receba um envelope v2 lança "Envelope DM inválido" e perde a mensagem. Envio por endereço de carteira falha em vez de sair sem prova.
+- Testes: `tests/dm-v2-assinada.test.js` (forja, troca de `to`/`id`/`ts`, replay, v1 sem efeito, ponta a ponta e guarda de classe).
+
 ## [2026-12-01] — SW `v7.176-boot-offline` (corte `develop → main`)
 
-*Boot offline de verdade (o precache fecha o que o app abre na primeira vez sem rede), privacidade por conta (mensagens diretas, contas vinculadas, carteira, apagar chaves, Mesa), fichas e notas da Mesa só para quem pode ver, e correções de acessibilidade e de telas que redesenhavam depois de a pessoa sair.*
+*Boot offline de verdade (o precache fecha o que o app abre na primeira vez sem rede), privacidade por conta (mensagens diretas, contas vinculadas, carteira, apagar chaves, Mesa), fichas, notas e PV de tokens da Mesa só para quem pode ver, o Mestre pedindo teste pela tela, e correções de acessibilidade e de telas que redesenhavam depois de a pessoa sair.*
+
+### Segurança: Mesa — autorização de `NOTE_UPSERT` e classificação explícita das ops
+- `vtt-campaign-reducer.js`: `isPlayerAuthorizedForNoteUpsert` — jogador só grava nota `player_private` própria (`ownerRouteId` = autor), sem `gmSecretMarkdown`, e não toca nota `gm_only`, compartilhada ou de outro dono; o Mestre segue livre.
+- `vtt-reducer.js`: o `return true` implícito virou `PLAYER_FREE_OPS` (as ops de crônica, rolagem e fair play antes liberadas, sem mudança de comportamento; as de ficha seguem na autorização de ficha); op sem classe é recusada. `vtt-schema.js`: `createNoteDoc` passa a guardar `ownerRouteId`.
+- `tests/vtt-note-upsert-autorizacao.test.js` (inclui guarda de classe sobre `listVttOpTypes`) e caso de integração em `tests/vtt-sync.test.js`.
+
+- Corrigido: o teste de colar e contar do aviso falhava por acaso porque o nome curto "Ana" podia aparecer num id ou numa assinatura aleatória do JSON; passa a usar um nome longo e único. Não há guarda de classe no `validate` (a busca por `includes` curto sobre `JSON.stringify` não distingue o que é aleatório); os demais casos do tipo usam textos com 5 letras ou mais.
+
+- Corrigido: os pedidos de teste do Mestre não somem mais ao salvar, recarregar, importar um `.voxrpg` ou restaurar um snapshot da campanha (o botão Rolar do jogador e a revelação da CD voltam a funcionar); um teste de guarda reprova campo novo do redutor sem normalizador.
+- Segurança: o código do pedido de abertura do cofre vindo de outro aparelho não pode mais fechar o atributo da faixa "Foi você?" nem abrir marcação; o formato é conferido ao guardar o aviso e o texto sai escapado. Novo teste de guarda falha se aparecer valor sem escape em atributo de `client/js/app` (a dívida atual está listada e só encolhe).
+- Ficha, aba Itens: no computador o seletor de armadura do novo item ganha piso de 9 rem e deixa de encolher para ~109 px quando a fonte é mais larga; a linha quebra antes de espremê-lo (corrige a falha do teste de largura do nightly).
+- Vox Memoria (bandeja do Windows): os limites de cache e memória passam a vir de `VOX_MEMORIA_CACHE_MB` e `VOX_MEMORIA_MEMORY_MB`, com os nomes antigos como reserva; o início automático ganha o valor `VoxPopuliVoxMemoriaBandeja` e o antigo é trocado por ele só se já existia (quem desligou continua desligado). A pasta de dados e a trava de instância não mudam.
+- Vox Memoria (nó central do Windows): o painel, a bandeja e o autoteste passam a se chamar Vox Memoria; o executável vira `VoxMemoriaCentral.exe` (antes `ZeroCentralMemory.exe`) e a cópia de desenvolvimento `VoxPopuli-VoxMemoria.exe`. O início automático ganha o valor `VoxPopuliVoxMemoriaCentral`; o antigo é trocado por ele só se já existia (quem desligou continua desligado). Pasta de dados, trava de instância, id de beacon e os campos `mode`/`service` não mudam.
+- Corrigido: restaurar um backup da caixa de e-mail não traz mais a marca de conversa readotada pela carteira, e só devolve lápides assinadas por esta conta com assinatura válida (arquivo adulterado não apaga post).
+
+- Segurança: o id de uma comunidade vindo de outro aparelho não vira HTML no compositor (sugestões de comunidade só aceitam letras, números, `.`, `_` e `-`), e o dono em um conflito de handle é codificado no link.
+- **Dono da carteira**: a carteira é do aparelho e a conta é da pessoa. Gerar ou importar a carteira a liga à conta ativa. Com uma só conta e nenhuma conversa escondida no aparelho, a carteira já aberta passa a ser dela sozinha; com duas ou mais contas, ou com conversas escondidas, a tela da carteira pergunta de qual conta ela é ("Não sei" não pergunta de novo na sessão e volta na próxima abertura). As conversas antigas escondidas que citam o endereço da carteira só passam à dona depois de a pessoa confirmar, com o número na tela, numa gravação única; cada uma ganha uma marca e "Trocar dono" desfaz só as marcadas. Nada é apagado nem migrado. O registro (`vox-wallet-owner-v1`) vale só para o endereço da carteira atual, some ao remover ou trocar a carteira, ao remover a conta dona pelo Perfil e ao apagar o aparelho.
+- Segurança: uma lápide assinada por outra pessoa não apaga mais o cartão de perfil de ninguém e não bloqueia mais o post de quem o escreveu; só a autora apaga o que é dela, e a lápide recusada não é repassada à malha.
+- Corrigido: criar ou restaurar uma conta no aparelho não herda mais o login social da anterior, e a lista de contas deixou de apagar contas ao ser lida (duas contas com o mesmo login aparecem as duas; nada é apagado).
+- Segurança: o `TOKEN_UPSERT` não leva mais o PV exato (`hpCurrent` e `hpMax`) de um token com `hpVisible: "status"` a quem não é o dono; o filtro da op aplica a mesma projeção do snapshot, e o dono e os tokens sem esse modo seguem como antes. Um teste de guarda confere que nenhuma op filtrada deixa passar o valor sentinela (#896).
+- Segurança: a nota privada de um jogador não chega mais a outro jogador, nem pelo snapshot nem pela op `NOTE_UPSERT`; só o dono e o Mestre a veem, e notas antigas sem dono gravado passam a ficar só com o Mestre (#902).
+- Mesa: o Mestre pede teste aos jogadores pela tela (escolhe jogadores, perícia e CD; a CD vem oculta até a revelação, e o jogador vê "CD oculta" e o botão Rolar) (#900).
+- Testes: E2E da mesa presencial (Atos 1 a 3 do roteiro de playtest, sem nenhuma flag `vox.lab.*`), que roda na nightly completa (#898).
+- Mesa: o painel "Pedir teste aos jogadores" passa a montar também em campanha recém-criada, sem pedidos anteriores (#905).
+- Testes: o E2E da mesa presencial deixa de perder a porta e a rolagem quando a tela é redesenhada no meio do passo (#906).
+- Docs: nota de lançamento do MVP presencial em `docs/product` (#903).
 
 - Shell offline (`PM-01`, F95): o `SHELL_ASSETS` do service worker passa a ser gerado do fechamento estático do boot (`scripts/sync-shell-assets.mjs`) e a página `dados-apagados.html` entra à mão. Medido no corte: precache de 2,59 para 3,15 MiB bruto (1,07 MiB gzip, 428 arquivos), boot crítico de 1535 ms no Slow 3G (teto 3000 ms) e 366 módulos no grafo estático de `app.js` (teto 366).
 - Testes: o teste da importação da carteira falhava de vez em quando no CI porque, depois do primeiro caso, voltava a usar a rede de verdade (o saldo ia a arweave.net) e a tela demorava mais que a espera. Agora todos os casos rodam sem rede e as esperas pelo recarregamento têm folga.
@@ -75,6 +149,8 @@ Como manter: cada PR com mudança visível cria `changelog.d/<slug>.md` (ver `ch
 - Acessibilidade (Subversus): "Abrir Campanha"/"Recarregar" e "Equipar"/"Desequipar"/"Favoritar"/"Tirar dos favoritos" também dizem a que campanha ou item se referem no nome acessível, com o texto visível no começo.
 - Acessibilidade (Subversus): os botões repetidos numa lista dizem a que item se referem no nome acessível ("Excluir Vila Nova", "Remover Espada longa", "Revelar Goblin", "Adicionar ao mapa: Lyra"); o texto visível continua no começo do nome.
 - Acessibilidade: na conversa aberta das mensagens, o 📷 recebe foco pelo teclado, os campos de mensagem e de convite ganham nome próprio, a conversa é marcada como registro de mensagens (`role="log"`), a reação diz se está marcada (`aria-pressed`) e, depois de reagir, o foco volta à mesma reação (se a conversa continua aberta) em vez de cair no início da página.
+- Mesa (privacidade): uma nota privada de um jogador deixa de chegar aos outros jogadores. Cada jogador recebe só as notas compartilhadas e as próprias privadas, no snapshot e nas operações em tempo real; o Mestre segue vendo tudo o que a regra permite. O dono da nota passa a ser gravado pelo autor da operação, nunca pelo conteúdo dela. Nota privada sem dono gravado fica só com o Mestre.
+
 ## [2026-11-29] — SW `v7.175-a11y-foco-guardiao` (corte `develop → main`)
 
 *Acessibilidade (foco, teclado, leitor de tela e reflow), Mesa e Ficha, correção de privacidade no rascunho das conversas (DM), telas de rede sob demanda e as duas primeiras fatias do Guardião na Tomada (ainda sem tela).*

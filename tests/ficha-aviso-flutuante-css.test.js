@@ -54,16 +54,16 @@ function avaliaMax(valor, vw) {
   return min ? Math.min(termo(min[1]), termo(min[2])) : termo(valor);
 }
 
-test("f2) CSS (K11): o aviso nunca passa da largura da janela menos 2 rem, de 280 a 1920 px, e o teto em tela larga é 32 rem", () => {
+test("f2) CSS (K11): o aviso nunca passa da largura da janela menos 2 rem, de 280 a 1920 px, e o teto em tela larga é 22 rem", () => {
   const max = /max-width: ([^;]+);/.exec(regraBase)?.[1];
-  assert.equal(max, "min(32rem, calc(100vw - 2rem))", "teto de 32 rem ou a largura da tela menos 2 rem, o que for menor");
+  assert.equal(max, "min(22rem, calc(100vw - 2rem))", "teto de 22 rem ou a largura da tela menos 2 rem, o que for menor");
   for (const vw of [280, 320, 360, 390, 768, 1024, 1280, 1920]) {
     const largura = avaliaMax(max, vw);
     assert.ok(largura <= vw - 2 * REM, `${vw} px: ${largura}px cabem com 1 rem de cada lado`);
-    assert.ok(largura <= 32 * REM, `${vw} px: ${largura}px não passam do teto de 32 rem`);
+    assert.ok(largura <= 22 * REM, `${vw} px: ${largura}px não passam do teto de 22 rem`);
   }
   assert.equal(avaliaMax(max, 320), 288, "a 320 px sobram 16 px de cada lado");
-  assert.equal(avaliaMax(max, 1920), 512, "em tela larga vale o teto de 32 rem");
+  assert.equal(avaliaMax(max, 1920), 352, "em tela larga vale o teto de 22 rem");
 });
 
 test("g) CSS no celular e no tablet: o aviso fica no TOPO da janela (abaixo da área segura), acima da faixa do modo demonstração e abaixo da faixa de conta local", () => {
@@ -77,11 +77,12 @@ test("g) CSS no celular e no tablet: o aviso fica no TOPO da janela (abaixo da �
   assert.doesNotMatch(mediaMobile, /--exit-banner-clear/, "o aviso do celular não depende mais da distância da faixa de baixo");
 });
 
-test("g2) CSS em tela larga: o aviso fica acima da faixa de conta local (altura medida) ou a 1 rem da base sem faixa", () => {
-  const bottom = bottomDe(regraBase);
-  assert.equal(bottom, "calc(var(--exit-banner-h, 0px) + 1rem)");
-  assert.equal(avaliaCalc(bottom, {}), 16, "sem faixa: 1 rem");
-  for (const h of [64, 92]) assert.ok(avaliaCalc(bottom, { "--exit-banner-h": h }) >= h + 16, `faixa de ${h}px: o aviso começa 1 rem acima dela`);
+test("g2) CSS em tela larga: o aviso fica no canto superior direito, abaixo das barras do topo, sem cobrir o formulário nem a faixa de baixo", () => {
+  assert.equal(/top: ([^;]+);/.exec(regraBase)?.[1], "9rem");
+  assert.equal(/right: ([^;]+);/.exec(regraBase)?.[1], "1rem");
+  assert.equal(bottomDe(regraBase), "", "sem bottom: não encosta na faixa de conta de baixo");
+  assert.match(regraBase, /max-height: [\d.]+rem;\s*overflow: hidden;/, "texto longo é cortado, não cresce sobre a tela");
+  assert.match(css, /\.dungeon-notice-float:not\(\.dungeon-notice-erro\)::after \{\s*content: "\\00d7";/, "× de dispensa no aviso informativo");
 });
 
 test("h) CSS: texto e fundo do aviso têm contraste AA nos dois temas, e a borda do erro passa de 3:1 (componente de interface)", () => {

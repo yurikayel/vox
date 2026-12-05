@@ -1,6 +1,7 @@
 /**
  * @file Controlador unificado das 4 telas segregadas do AI Social Dungeon + Mesa Soberana (E1–E5).
  */
+import { syncCheckRequestForm } from "./check-request-ui.js";
 import { renderDungeonChrome } from "./dungeon-chrome.js";
 import {
   ACTION_HANDLERS,
@@ -80,6 +81,7 @@ export function renderDungeonView(opts = {}) {
     charId: state.sheet.char_id,
     guardiansOnline: state.leases.length,
     viewerRole: state.viewerRole || "player",
+    networked: state.vttConnection?.transport === "rede",
     bodyHtml: renderer(state),
   });
 }
@@ -400,7 +402,11 @@ export function wireDungeonView(container, opts = {}) {
   sessionState.pendingRestore = null;
   applyDungeonWirePrefs(sessionState, viewOpts);
   bindInventoryDrag(container, viewOpts, (job, extra) => settleAndRedraw(job, container, viewOpts, extra));
-  container.addEventListener("click", (ev) => handleDungeonClick(container, viewOpts, ev));
+  container.addEventListener("click", (ev) => {
+    const cls = ev.target?.classList;
+    if (cls?.contains?.("dungeon-notice-float") && !cls.contains("dungeon-notice-erro")) return closeNotice(container, viewOpts.state || getDungeonSession(), () => redrawContainer(container, viewOpts));
+    return handleDungeonClick(container, viewOpts, ev);
+  });
   container.addEventListener("input", (ev) => {
     const target = ev.target;
     const state = viewOpts.state || getDungeonSession();
@@ -411,7 +417,7 @@ export function wireDungeonView(container, opts = {}) {
     refreshFavoriteSlider(container, state);
   });
   container.addEventListener("submit", (ev) => handleDungeonSubmit(container, viewOpts, ev));
-  container.addEventListener("change", (ev) => handleDungeonChange(container, viewOpts, ev));
+  container.addEventListener("change", (ev) => syncCheckRequestForm(ev.target) || handleDungeonChange(container, viewOpts, ev));
   container.addEventListener("keydown", (ev) => handleCanvasKeydown(container, viewOpts, ev));
   bindActiveCanvas(container, viewOpts);
   hydrateViewPersistence(container, viewOpts);

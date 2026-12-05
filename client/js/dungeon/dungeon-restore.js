@@ -4,6 +4,7 @@
  * @module dungeon/dungeon-restore
  */
 import { hydrateStateFromCampaign } from "./dungeon-sync-bridge.js";
+import { getDefaultVttStore } from "./vtt-store.js";
 
 /**
  * Atualiza a lista de campanhas, o medidor de disco e o selo de persistência do estado. Abrir ou excluir uma campanha
@@ -19,22 +20,41 @@ export async function refreshStoreSummary(state, store) {
   state.persistenceReady = true;
 }
 
+/** JSON com chaves ordenadas, para comparar dois estados sem depender da ordem de inserção nem dos carimbos de hora. */
+function stableJson(value) {
+  const { createdAt: _c, updatedAt: _u, ...content } = value;
+  return JSON.stringify(content, (_k, v) => (v && typeof v === "object" && !Array.isArray(v)
+    ? Object.fromEntries(Object.keys(v).sort().map((key) => [key, v[key]]))
+    : v));
+}
+
 /**
- * Diz se o aparelho já tem a mesma campanha com `lamport` maior que o da cópia restaurada.
+ * Diz se restaurar a cópia do arquivo perderia algo desta campanha no aparelho: lamport local maior, ops ainda não
+ * consolidadas (o restaurar apaga o log) ou estado diferente com o mesmo lamport.
  * @param {object} store `VttStore`.
  * @param {{ id: string, lamport?: number }} campaign Campanha do pacote.
- * @returns {Promise<object|null>} A campanha local mais nova, ou `null` quando restaurar não perde nada.
+ * @returns {Promise<{ local: object, reason: "mais_nova"|"ops_pendentes"|"estado_diferente" }|null>} O conflito, ou `null` quando restaurar não perde nada.
  */
 export async function restoreConflict(store, campaign) {
   const local = await store.loadCampaign(campaign.id);
-  return local && local.lamport > campaign.lamport ? local : null;
+  if (!local) return null;
+  if (local.lamport > campaign.lamport) return { local, reason: "mais_nova" };
+  if (typeof store.countPendingOps === "function" && (await store.countPendingOps(campaign.id)) > 0) return { local, reason: "ops_pendentes" };
+  if (local.lamport === campaign.lamport && stableJson(local) !== stableJson(campaign)) return { local, reason: "estado_diferente" };
+  return null;
 }
 
+const REFUSE_NOTICE = {
+  mais_nova: (name) => `Este aparelho já tem "${name}" mais recente que a cópia do arquivo. Nada foi trocado; confirme para substituir pela cópia do arquivo.`,
+  ops_pendentes: (name) => `"${name}" tem alterações locais ainda não consolidadas que a cópia do arquivo apagaria. Nada foi trocado; confirme para substituir pela cópia do arquivo.`,
+  estado_diferente: (name) => `Este aparelho já tem "${name}" com conteúdo diferente da cópia do arquivo. Nada foi trocado; confirme para substituir pela cópia do arquivo.`,
+};
+
 /** Recusa a troca: guarda o pacote com o `lamport` local visto agora (para reconferir no confirmar) e avisa. */
-function refuseRestore(state, { unpacked, label }, newer) {
-  state.pendingRestore = { unpacked, label, seenLamport: newer.lamport };
-  state.campaignNotice = `Este aparelho já tem "${newer.name}" mais recente que a cópia do arquivo. Nada foi trocado; confirme para substituir pela cópia do arquivo.`;
-  return { ok: false, error: "local_mais_nova", campaignId: newer.id };
+function refuseRestore(state, { unpacked, label }, { local, reason }) {
+  state.pendingRestore = { unpacked, label, seenLamport: local.lamport };
+  state.campaignNotice = REFUSE_NOTICE[reason](local.name);
+  return { ok: false, error: "local_mais_nova", campaignId: local.id };
 }
 
 /**
@@ -73,13 +93,14 @@ export function dropPendingRestore(state) {
  * aparelho: se a campanha local avançou depois da recusa, recusa de novo (o mestre confirmou trocar a versão que viu,
  * não uma mais nova).
  * @param {object} state Estado da sessão.
- * @param {{ store: object }} opts Opções do controlador.
+ * @param {{ store?: object }} opts Opções do controlador (sem `store`, vale o armazenamento padrão do aparelho).
  * @returns {Promise<object|undefined>} Resultado da gravação, ou `undefined` sem restauração pendente.
  */
 export async function confirmPendingRestore(state, opts) {
   const pending = state.pendingRestore;
   if (!pending) return undefined;
-  const local = await restoreConflict(opts.store, pending.unpacked.campaign);
-  if (local && local.lamport > pending.seenLamport) return refuseRestore(state, pending, local);
-  return saveRestoredPackage(state, pending.unpacked, opts.store, pending.label, { overwrite: true });
+  const store = opts?.store || getDefaultVttStore();
+  const conflict = await restoreConflict(store, pending.unpacked.campaign);
+  if (conflict && conflict.local.lamport > pending.seenLamport) return refuseRestore(state, pending, conflict);
+  return saveRestoredPackage(state, pending.unpacked, store, pending.label, { overwrite: true });
 }

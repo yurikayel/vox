@@ -8,6 +8,8 @@ import * as localAccount from "../identity/index.js";
 import { KIND_WRAPPED, exportAccountBundle, importAccountBundle, peekBackupKind } from "../identity/index.js";
 import { isInboxBackupText, restoreInboxBackup } from "../identity/index.js";
 import * as profileDirectory from "../profile-directory.js";
+import { clearWalletOwner, registeredWalletOwnerRoute } from "../dm-owner.js";
+import { releaseWalletDms } from "../cache-node.js";
 import { describeWipeOutcome, wipeLocalDevice } from "./onboarding.js";
 import { bindProfileVaultSync } from "./profile-vault-sync.js";
 import { invalidateProfileCache } from "./profile-screen-data.js";
@@ -39,6 +41,25 @@ function bindCreateVaultAccount(isSelf, onReload) {
 }
 
 /**
+ * Se a conta que vai sair é a dona registrada da carteira, devolve a escondidas as conversas que ela recebeu pela carteira e
+ * limpa o registro: sem isso o dono ficaria apontando para uma conta que não existe, com as conversas ocultas para sempre.
+ *
+ * @param {string} routeId Rota da conta que vai ser removida.
+ * @returns {Promise<boolean>} `false` se não deu para devolver as conversas (a conta não deve ser removida).
+ */
+async function releaseWalletOwnerOf(routeId) {
+  if (registeredWalletOwnerRoute() !== routeId) return true;
+  try {
+    await releaseWalletDms(routeId);
+  } catch {
+    share.showToast("Não deu para devolver as conversas da carteira. A conta não foi removida.", "error");
+    return false;
+  }
+  clearWalletOwner();
+  return true;
+}
+
+/**
  * Liga os botões de remover conta do cofre.
  *
  * @param {string} address Rota da conta aberta.
@@ -46,11 +67,12 @@ function bindCreateVaultAccount(isSelf, onReload) {
  */
 function bindRemoveVaultAccount(address, onReload) {
   document.querySelectorAll(".btn-remove-vault-account").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
+    btn.addEventListener("click", async (e) => {
       e.preventDefault();
       const targetRoute = btn.dataset.route;
       if (!targetRoute) return;
       if (confirm("Remover esta conta do cofre local deste aparelho?")) {
+        if (!(await releaseWalletOwnerOf(targetRoute))) return;
         localAccount.removeVaultAccount(targetRoute);
         share.showToast("Conta removida do cofre.");
         if (onReload) onReload(address, "about");

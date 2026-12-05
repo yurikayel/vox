@@ -150,6 +150,11 @@ function renderGmNotesPanel(state) {
   return `<section class="dungeon-panel" aria-label="Segredos Obsidian do Mestre"><span class="dungeon-eyebrow">Camada do Mestre · Obsidian %%segredos%%</span><h2>Notas Secretas do Mestre</h2><div class="dungeon-lore-grid">${items}</div></section>`;
 }
 
+/** Aviso no lugar do Escudo para o jogador remoto: segredos, notas e convite do Mestre não chegam a ser montados. */
+function renderDmScreenLocked() {
+  return `<section class="dungeon-panel" role="status"><span class="dungeon-eyebrow">Escudo do Mestre</span><h2>Reservado ao Mestre</h2><p class="dungeon-muted">Esta tela fica só no aparelho do Mestre. Volte para a Mesa para jogar.</p></section>`;
+}
+
 /**
  * Renderiza a Tela 4 (Escudo do Mestre): convite P2P, relógio, handouts/notas, segredos GM e ferramentas demo.
  *
@@ -157,6 +162,7 @@ function renderGmNotesPanel(state) {
  * @returns {string} HTML interno para a moldura `.dungeon-sanctum`.
  */
 export function renderDmScreen(state) {
+  if (state.joinMode === "p2p_player") return renderDmScreenLocked();
   return `
     <section class="dungeon-zero-spoiler-bar" role="status">
       <span class="dungeon-spoiler-icon">${dungeonIcon("lock", 18)}</span>

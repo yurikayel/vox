@@ -5,6 +5,7 @@
  */
 
 import { mutateSheetInventory } from "./dungeon-persistence.js";
+import { KG_PER_LB } from "./vtt-inventory.js";
 import { valOf } from "./dungeon-form-values.js";
 import { ITEM_ERROR_ID } from "./screen-sheet-inventory.js";
 
@@ -35,7 +36,8 @@ export function submitAddItem(state, form, ctx) {
   }
   state.itemFormError = "";
   const qty = Math.max(1, Math.trunc(Number(valOf(form, "[name=itemQty]", "1")) || 1));
-  const weightLb = Math.max(0, Number(valOf(form, "[name=itemWeight]", "0.5")) || 0);
+  // O campo pede quilos (a mochila mostra kg); o inventário guarda libras.
+  const weightLb = Math.max(0, Number(valOf(form, "[name=itemWeight]", "0.2")) || 0) / KG_PER_LB;
   const armor = armorFromForm(form);
   return ctx.settle(mutateSheetInventory(state, "add", { label, qty, weightLb, ...(armor ? { armor } : {}) }, ctx.viewOpts.store));
 }

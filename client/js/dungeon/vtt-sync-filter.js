@@ -3,7 +3,8 @@
  * o que vira pedido de novo snapshot e o que não segue. Separado do protocolo de sincronização (`vtt-sync.js`), que o reexporta.
  * @module dungeon/vtt-sync-filter
  */
-import { isDoorRevealedByFog, isTokenRevealedByFog } from "./vtt-tactics-geometry.js";
+import { isDoorRevealedByFog, isPointRevealedByFog, isTokenRevealedByFog } from "./vtt-tactics-geometry.js";
+import { canPlayerSeeNote, projectTokenForPlayer } from "./vtt-reducer.js";
 import { ownedSheetIds } from "./vtt-sheet-projection.js";
 
 function findSceneToken(campaign, op) {
@@ -27,10 +28,14 @@ function filterTokenChangeFloor(campaign, op) {
   return tok?.layer === "gm" ? null : { refreshSnapshot: true };
 }
 
-function filterTokenUpsert(campaign, op) {
-  if (op.payload?.token?.layer === "gm") return null;
+/** Token do jogador revelado segue com a mesma projeção do snapshot: PV numérico só para o dono (`hpVisible: "status"`). */
+function filterTokenUpsert(campaign, op, viewerRouteId) {
+  const token = op.payload?.token;
+  if (token?.layer === "gm") return null;
   const { tok, floor } = findSceneToken(campaign, op);
-  return !tok || isTokenRevealedByFog(tok, floor) ? op : { refreshSnapshot: true };
+  if (tok && !isTokenRevealedByFog(tok, floor)) return { refreshSnapshot: true };
+  if (!token || token.hpVisible !== "status" || token.ownerRouteId === viewerRouteId) return op;
+  return { ...op, payload: { ...op.payload, token: projectTokenForPlayer(token, viewerRouteId) } };
 }
 
 function filterDoorUpsert(campaign, op) {
@@ -39,6 +44,27 @@ function filterDoorUpsert(campaign, op) {
   const scene = campaign?.scenesById?.[op.payload?.sceneId || campaign.activeSceneId];
   const floor = scene?.floors?.find((f) => f.z === (op.payload?.floorZ ?? scene.activeFloorZ));
   return !door || !floor || isDoorRevealedByFog(door, floor) ? op : { refreshSnapshot: true };
+}
+
+/** Piso alvo da op (o do payload ou o ativo da cena). */
+function opFloor(campaign, op) {
+  const scene = campaign?.scenesById?.[op.payload?.sceneId || campaign.activeSceneId];
+  return scene?.floors?.find((f) => f.z === (op.payload?.floorZ ?? scene.activeFloorZ));
+}
+
+/** Desenho do jogador só segue com todos os pontos na área revelada (regra do snapshot); o da Camada GM nunca segue. */
+function filterDrawingAdd(campaign, op) {
+  const drawing = op.payload?.drawing;
+  if (drawing?.layer === "gm") return null;
+  const fog = opFloor(campaign, op)?.fog;
+  return (drawing?.points || []).every((p) => isPointRevealedByFog(p.wx, p.wy, fog)) ? op : null;
+}
+
+/** AoE do jogador só segue com a origem na área revelada (regra do snapshot); a da Camada GM nunca segue. */
+function filterAoeUpsert(campaign, op) {
+  const aoe = op.payload?.aoe;
+  if (aoe?.layer === "gm") return null;
+  return isPointRevealedByFog(aoe?.wx, aoe?.wy, opFloor(campaign, op)?.fog) ? op : null;
 }
 
 function filterRollOp(_campaign, op, viewerRouteId) {
@@ -85,12 +111,12 @@ export const PLAYER_PASS_OPS = new Set([
  * @param {string} viewerRouteId Identidade do jogador destinatário.
  * @returns {object|null} A op com a nota segura, a op sem nota, ou `null` quando a nota é só do Mestre.
  */
-function filterNoteUpsert(_campaign, op, viewerRouteId) {
+function filterNoteUpsert(campaign, op, viewerRouteId) {
   const note = op.payload?.note;
   if (!note) return op;
-  if (note.visibility === "gm_only") return null;
-  const foreignPrivate = note.visibility === "player_private" && note.ownerRouteId !== viewerRouteId;
-  return { ...op, payload: { ...op.payload, note: { ...note, gmSecretMarkdown: "", ...(foreignPrivate ? { canvasJson: null } : {}) } } };
+  // Visibilidade e dono valem os do estado já aplicado; o payload da op não é confiável para decidir quem vê.
+  if (!canPlayerSeeNote(campaign?.notesById?.[note.id] || note, viewerRouteId)) return null;
+  return { ...op, payload: { ...op.payload, note: { ...note, gmSecretMarkdown: "" } } };
 }
 
 /** Piscinas da ficha que o jogador enxerga por fora dela: o PV vai ao token (`withForeignSheetHp`). */
@@ -131,8 +157,8 @@ const OP_FILTERS = {
   DOOR_UPSERT: filterDoorUpsert,
   FOG_SET: () => ({ refreshSnapshot: true }),
   DOOR_STATE_SET: () => ({ refreshSnapshot: true }),
-  DRAWING_ADD: (_c, op) => (op.payload?.drawing?.layer === "gm" ? null : op),
-  AOE_UPSERT: (_c, op) => (op.payload?.aoe?.layer === "gm" ? null : op),
+  DRAWING_ADD: filterDrawingAdd,
+  AOE_UPSERT: filterAoeUpsert,
   INITIATIVE_SET_ENTRY: () => ({ refreshSnapshot: true }),
   INITIATIVE_NEXT: () => ({ refreshSnapshot: true }),
   NOTE_UPSERT: filterNoteUpsert,

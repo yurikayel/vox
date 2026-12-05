@@ -99,7 +99,7 @@ def start_node_background(root: Path) -> bool:
         except OSError:
             pass
 
-    node_py = root / "packaging" / "node-zero-windows" / "node_zero.py"
+    node_py = root / "packaging" / "vox-memoria-bandeja-windows" / "vox_memoria_bandeja.py"
     if node_py.exists():
         try:
             flags = (

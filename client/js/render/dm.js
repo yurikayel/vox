@@ -159,7 +159,7 @@ function renderDmHeroCard(contactList = []) {
       </div>
       <div class="agora-page-actions dm-hero-actions">
         <a href="#/people" class="agora-btn agora-btn--primary dm-hero-primary">Nova conversa</a>
-        <button type="button" id="btn-copy-my-dm-link" class="agora-btn agora-btn--secondary">Copiar meu link</button>
+        <button type="button" id="btn-copy-my-dm-link" class="agora-btn agora-btn--ghost">Copiar meu link</button>
       </div>
     </header>
     ${renderContactQuickHtml(contactList)}`;
@@ -315,7 +315,7 @@ function renderDmMessageBubbles(messages, myAddress) {
           ${renderBubbleContextCard(card)}
           ${mediaHtml}
           <div class="dm-bubble-text">${escapeHtml(m.text)}</div>
-          <div class="dm-bubble-meta">${timeStr} · ${statusLabel}</div>
+          <div class="dm-bubble-meta">${timeStr} · ${statusLabel}${m.unverified ? " · ⚠ não verificada" : ""}</div>
           ${renderBubbleReactions(m, myAddress)}
         </div>`;
     })

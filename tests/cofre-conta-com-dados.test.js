@@ -13,7 +13,7 @@ import * as localAccount from "../client/js/identity/index.js";
 import * as cacheNode from "../client/js/cache-node.js";
 import * as dmMsg from "../client/js/dm-messenger.js";
 import * as keyLock from "../client/js/identity/key-lock.js";
-import { ingestDecryptedEnvelope } from "../client/js/app/dm-wire.js";
+import { ingestVerified as ingestDecryptedEnvelope } from "./helpers/dm-auth.js";
 import { cleanupSupersededIdentity } from "../client/js/vault/passphrase-vault.js";
 
 await import("../client/js/identity/dm-owner-source.js").catch(() => null);
