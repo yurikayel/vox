@@ -131,7 +131,7 @@ function renderP2pInvitePanel(state) {
         <span class="dungeon-code-tag">${gmCount} oculto(s) GM · ${playerCount} visível(is) · ${peers} conectado(s)</span>
       </div>
       <div class="dungeon-card-actions">
-        <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="toggle-viewer-role" aria-pressed="${isGm}">Papel atual: ${escapeHtml(roleLabel)}</button>
+        <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="toggle-viewer-role" aria-label="Papel atual: ${escapeHtml(roleLabel)}. Ative para trocar de papel">Papel atual: ${escapeHtml(roleLabel)}</button>
         <button type="button" class="dungeon-btn dungeon-btn-primary" data-dungeon="generate-invite">Gerar Convite da Mesa (P2P)</button>
       </div>
       ${notice}

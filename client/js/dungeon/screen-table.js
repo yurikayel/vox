@@ -87,7 +87,7 @@ function renderRoleToggleOrBadge(state, isGm) {
     return `<span class="dungeon-code-tag">Visão: Jogador (P2P)</span>`;
   }
   const roleLabel = isGm ? "Visão: Mestre" : "Visão: Jogador";
-  return `<button type="button" class="dungeon-chip-btn${isGm ? " is-selected" : ""}" data-dungeon="toggle-viewer-role" aria-pressed="${isGm}">${roleLabel}</button>`;
+  return `<button type="button" class="dungeon-chip-btn${isGm ? " is-selected" : ""}" data-dungeon="toggle-viewer-role" aria-label="${roleLabel}. Ative para trocar para ${isGm ? "Jogador" : "Mestre"}">${roleLabel}</button>`;
 }
 
 function renderDioramaLensStrip(state) {
