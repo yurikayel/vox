@@ -23,8 +23,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test-client:
-    name: Cliente PWA (Node ${{ matrix.node-version }})
+  lint-client:
+    name: Cliente — auditorias e lint (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -76,14 +76,96 @@ jobs:
       - name: Orçamento do shell PWA e boot Slow 3G (LAN-23)
         run: node scripts/shell-budget-check.mjs
 
-      - name: Executar testes unitários do cliente (node:test)
-        if: matrix.node-version != '24'
-        run: |
-          npm run test:client
+  # Os testes do cliente (~750 arquivos, CPU-bound em 4 vCPU) rodam em 3 fatias paralelas.
+  # Node 24 mede cobertura por fatia; o agregador `test-client` une os lcov e aplica a catraca.
+  test-client-shard:
+    name: Cliente — testes (Node ${{ matrix.node-version }}, fatia ${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["22", "24"]
+        shard: [1, 2, 3]
 
-      - name: Testes do cliente com cobertura (catraca em scripts/coverage-floor.json)
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Configurar Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Testes do cliente (node:test, fatia ${{ matrix.shard }}/3)
+        if: matrix.node-version != '24'
+        run: node --test --test-shard=${{ matrix.shard }}/3 tests/*.test.js
+
+      - name: Testes do cliente com cobertura (fatia ${{ matrix.shard }}/3)
         if: matrix.node-version == '24'
-        run: npm run coverage:js
+        run: >
+          node --test --test-shard=${{ matrix.shard }}/3 --experimental-test-coverage
+          --test-reporter=spec --test-reporter-destination=stdout
+          --test-reporter=lcov --test-reporter-destination=cobertura-${{ matrix.shard }}.lcov
+          tests/*.test.js
+
+      - name: Guardar o lcov da fatia
+        if: matrix.node-version == '24'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cobertura-fatia-${{ matrix.shard }}
+          path: cobertura-${{ matrix.shard }}.lcov
+          retention-days: 1
+
+  # Mantém o nome dos checks obrigatórios (ruleset PM-62): só fica verde se o lint e TODAS as fatias passarem.
+  test-client:
+    name: Cliente PWA (Node ${{ matrix.node-version }})
+    needs: [lint-client, test-client-shard]
+    if: always()
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["22", "24"]
+
+    steps:
+      - name: Lint e fatias de teste passaram?
+        env:
+          LINT: ${{ needs.lint-client.result }}
+          FATIAS: ${{ needs.test-client-shard.result }}
+        run: |
+          echo "lint-client=$LINT test-client-shard=$FATIAS"
+          [ "$LINT" = "success" ] && [ "$FATIAS" = "success" ]
+
+      - name: Checkout do repositório
+        if: matrix.node-version == '24'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Configurar Node.js 24
+        if: matrix.node-version == '24'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Instalar dependências
+        if: matrix.node-version == '24'
+        run: npm ci
+
+      - name: Baixar os lcov das fatias
+        if: matrix.node-version == '24'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: cobertura-fatia-*
+          path: lcov
+          merge-multiple: true
+
+      - name: Cobertura unida das fatias (catraca em scripts/coverage-floor.json)
+        if: matrix.node-version == '24'
+        run: |
+          cat lcov/cobertura-*.lcov > cobertura-unida.lcov
+          node scripts/coverage.mjs --lcov cobertura-unida.lcov
 
   audit-internal:
     name: Interno × público (catraca)
