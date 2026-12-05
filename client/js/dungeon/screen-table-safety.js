@@ -36,6 +36,7 @@ export function renderSafetyBar(state, { adolescente = false } = {}) {
       </div>
       ${renderLinesList(safety.lines)}
     </section>
+    <button type="button" class="dungeon-btn dungeon-btn-secondary sv-report-fab" data-dungeon="safety-report" aria-label="Denunciar um problema na mesa">Denunciar</button>
     ${adolescente ? renderTeenNoticeHtml() : ""}`;
 }
 
