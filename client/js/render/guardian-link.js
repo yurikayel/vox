@@ -1,5 +1,5 @@
 /**
- * @file Telas do vínculo com responsável (13-17) e do acolhimento "Preciso de ajuda". HTML puro, sem rede.
+ * @file Telas do vínculo com responsável (13-17) e do acolhimento "Preciso de ajuda". HTML puro; a página não envia nada.
  * Texto honesto: autodeclaração e vínculo de chave não provam idade nem parentesco; o responsável não lê DM.
  */
 import { OFFICIAL_CHANNELS_PT } from "../report.js";
@@ -106,7 +106,7 @@ export function renderGuardianApproveHtml({ minorShortId }) {
 }
 
 /**
- * Página estática "Preciso de ajuda": canais oficiais, sem coleta, sem rede e com "Sair rápido".
+ * Página estática "Preciso de ajuda": canais oficiais, sem coleta, sem envio e com "Sair rápido".
  * @returns {string}
  */
 export function renderHelpPageHtml() {

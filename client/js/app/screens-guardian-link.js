@@ -1,6 +1,6 @@
 /**
  * @file Telas `#/vinculo` (vínculo com responsável, 13-17) e `#/ajuda-urgente` ("Preciso de ajuda" e "Sair rápido").
- * A ajuda é estática: sem rede, sem contador, sem registro de visita.
+ * A ajuda é estática: não envia nada, sem contador e sem registro de visita (o boot do app ainda lê config/flags.json; abre sem rede pelo precache).
  */
 import * as age from "../age-gate.js";
 import { linkExpiryNotice } from "../age-link-notice.js";
@@ -172,7 +172,7 @@ export async function showGuardianLink() {
 }
 
 /**
- * Página "Preciso de ajuda": estática, sem rede e sem registro de visita.
+ * Página "Preciso de ajuda": estática, não envia nada e não guarda a visita (abre sem rede).
  * @returns {Promise<void>}
  */
 export async function showUrgentHelp() {
