@@ -13,7 +13,7 @@ Ferramentas de segurança dentro da mesa, no estilo de mesas de RPG presenciais,
 | `SAFETY_LINES_SET` | Mestre | troca a lista de linhas e véus (até 20, 120 caracteres cada). |
 | `SAFETY_PAUSE_SET` | Mestre | pausa ou retoma; pausada, a mesa só aceita a carta X. |
 | `SAFETY_MUTE_SET` | Mestre | silencia ou reativa um jogador: bloqueia crônica, notas e ações de ficha (texto livre). Rolagens seguem. |
-| `SAFETY_EXPEL` | Mestre | o jogador deixa de ter qualquer op aceita; o Mestre não se expulsa. **É só filtro:** o expulso mantém a chave da sala e continua lendo. Rotação da chave da sala fica como proposta ao mantenedor. |
+| `SAFETY_EXPEL` | Mestre | o jogador deixa de ter qualquer op aceita; o Mestre não se expulsa. O host também corta o peer: para de enviar snapshot e ops a ele e recusa novo `JOIN` do mesmo `routeId` (lista em `safety.expelled`, que sobrevive ao F5). **Limite conhecido:** a chave da sala não muda; com outra conta o expulso pode reentrar pelo mesmo convite. Rotação da chave fica para depois do piloto. |
 
 As cinco entram em `PLAYER_PASS_OPS` (`vtt-sync-filter.js`): o payload não leva segredo do Mestre. Op `SAFETY_*` desconhecida continua caindo em `refreshSnapshot`.
 

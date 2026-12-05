@@ -72,7 +72,7 @@ export function renderSafetyGmPanel(state) {
         <button type="submit" class="dungeon-btn dungeon-btn-secondary sv-safety-btn">Salvar linhas e véus</button>
       </form>
       <button type="button" class="dungeon-btn dungeon-btn-ghost sv-safety-btn" data-dungeon="safety-pause" aria-pressed="${safety.paused}">${safety.paused ? "Retomar a sessão" : "Pausar a sessão"}</button>
-      <p class="dungeon-muted">Expulsar bloqueia tudo o que a pessoa envia nesta mesa, mas ela mantém a chave da sala e continua podendo ler. Para cortar a leitura, abra uma mesa nova.</p>
+      <p class="dungeon-muted">Expulsar faz a pessoa deixar de receber a mesa e bloqueia tudo o que ela envia. Ela ainda tem o convite: com outra conta pode tentar entrar de novo. Para um corte total, abra uma mesa nova.</p>
       ${rows ? `<ul class="dungeon-clean-list" aria-label="Jogadores da mesa">${rows}</ul>` : `<p class="dungeon-muted">Nenhum jogador conectado ainda.</p>`}
     </section>`;
 }

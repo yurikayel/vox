@@ -6,6 +6,9 @@
 import { isDoorRevealedByFog, isPointRevealedByFog, isTokenRevealedByFog } from "./vtt-tactics-geometry.js";
 import { canPlayerSeeNote, projectTokenForPlayer } from "./vtt-reducer.js";
 import { ownedSheetIds } from "./vtt-sheet-projection.js";
+import { isExpelledIn } from "./vtt-sync-expel.js";
+
+export { handleUnlessExpelled } from "./vtt-sync-expel.js";
 
 function findSceneToken(campaign, op) {
   const scene = campaign?.scenesById?.[op.payload?.sceneId || campaign.activeSceneId];
@@ -194,7 +197,7 @@ export const PLAYER_FILTERED_OPS = Object.freeze(Object.keys(OP_FILTERS));
  * @returns {object|null} Operação segura para envio, `{ refreshSnapshot: true }`, ou `null`.
  */
 export function filterOpForPlayer(campaign, op, viewerRouteId) {
-  if (!op?.type) return null;
+  if (!op?.type || isExpelledIn(campaign, viewerRouteId)) return null; // expulso: nada sai para ele (MVP-29/E1)
   const fn = OP_FILTERS[op.type];
   if (fn) return fn(campaign, op, viewerRouteId);
   return PLAYER_PASS_OPS.has(op.type) ? op : { refreshSnapshot: true };
