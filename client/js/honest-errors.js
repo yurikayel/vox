@@ -6,20 +6,43 @@
 
 const MESSAGES = Object.freeze({
   quota:
-    "A cota grátis de publicação permanente desta carteira acabou. Publique só na malha (some em alguns dias) ou peça a um steward da comunidade para compartilhar créditos.",
+    "A cota grátis de publicação permanente desta carteira acabou. Você pode publicar só entre aparelhos (a publicação some em alguns dias) ou pedir a quem cuida da comunidade para compartilhar créditos.",
   payment:
-    "O serviço de publicação pediu pagamento (HTTP 402). Seu post não foi enviado ao Arweave; tente de novo mais tarde ou publique só na malha.",
+    "O serviço de publicação permanente pediu pagamento. Seu post não foi enviado; tente de novo mais tarde ou publique só entre aparelhos.",
   rateLimit: "Muitas tentativas seguidas. Espere um minuto e tente de novo.",
   offline: "Sem conexão com a internet. Seu conteúdo não foi enviado; tente quando a conexão voltar.",
   timeout: "O serviço demorou demais para responder. Nada foi publicado; tente de novo.",
   gatewaysDown:
-    "Nenhum gateway do Arweave respondeu agora. Mostrando só o que está guardado neste aparelho ou na malha.",
+    "O arquivo permanente não respondeu agora. Mostrando só o que está guardado neste aparelho ou veio de outros aparelhos.",
   signalingDown:
-    "O servidor de conexão está fora do ar. Você continua lendo e escrevendo; a troca com outros aparelhos volta quando ele voltar.",
+    "Não conseguimos falar com outros aparelhos agora. Você continua lendo e escrevendo; a troca volta sozinha quando a conexão voltar.",
   signalingBack: "A conexão com outros aparelhos voltou.",
   dmNoRelay:
-    "Sem relay de mensagens agora: a mensagem fica na caixa de saída deste aparelho. Com o Vox aberto, ele tenta de novo sozinho por até 7 dias; ela chega quando você e a outra pessoa estiverem online ao mesmo tempo.",
+    "Sem caminho para entregar agora: a mensagem fica na caixa de saída deste aparelho. Com o Vox aberto, ele tenta de novo sozinho por até 7 dias; ela chega quando você e a outra pessoa estiverem conectadas ao mesmo tempo.",
 });
+
+/** Erros crus do navegador que o usuário comum não entende → texto claro. */
+const RAW_ERROR_RULES = [
+  [/failed to fetch|networkerror|load failed|network request failed/i, "offline"],
+  [/quotaexceeded|storage.*(full|quota)/i, "Sem espaço neste aparelho. Libere espaço (apague arquivos ou mídias antigas) e tente de novo."],
+  [/notallowederror|permission denied|permissão negada/i, "O navegador não deu permissão. Libere o acesso nas configurações do site e tente de novo."],
+  [/\[object object\]|\bundefined\b|\bis not a function\b|cannot read prop/i, "Algo deu errado por aqui. Tente de novo; se repetir, recarregue a página."],
+];
+
+/**
+ * Troca mensagens técnicas cruas (ex.: "Failed to fetch") por texto claro, mantendo o prefixo.
+ * Mensagens já escritas para pessoas passam sem mudança.
+ * @param {string} message Texto do aviso, possivelmente `Prefixo: erro cru`.
+ * @returns {string}
+ */
+export function friendlyErrorText(message) {
+  const text = String(message ?? "");
+  const rule = RAW_ERROR_RULES.find(([re]) => re.test(text));
+  if (!rule) return text;
+  const clear = MESSAGES[rule[1]] || rule[1];
+  const prefix = text.match(/^(Erro[^:]*):/);
+  return prefix ? `${prefix[1]}: ${clear}` : clear;
+}
 
 /**
  * Mensagem em português para um estado de erro conhecido.

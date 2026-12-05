@@ -3,7 +3,7 @@
  */
 
 import { currentInvite } from "./vox-link.js";
-import { resolveToastLiveRegion } from "./honest-errors.js";
+import { friendlyErrorText, resolveToastLiveRegion } from "./honest-errors.js";
 
 /**
  * Baixa um arquivo; o endereço temporário só sai depois (liberar no clique cancela o download em alguns navegadores).
@@ -49,10 +49,11 @@ function attachToastClose(toast) {
 
 /**
  * Exibe toast visual e anuncia o texto numa região `aria-live` (sem mover o foco).
- * @param {string} message Texto do aviso.
+ * @param {string} rawMessage Texto do aviso (erros técnicos crus são traduzidos).
  * @param {string} [type="info"] `error` usa região assertiva; demais tipos são `polite`.
  */
-export function showToast(message, type = "info") {
+export function showToast(rawMessage, type = "info") {
+  const message = type === "error" ? friendlyErrorText(rawMessage) : rawMessage;
   if (typeof process !== "undefined" && process.env?.NODE_ENV === "test") return;
   if (typeof document === "undefined") return;
   const existing = document.querySelector(".vox-toast");
