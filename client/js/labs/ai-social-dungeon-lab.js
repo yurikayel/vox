@@ -4,6 +4,7 @@
  * @module labs/ai-social-dungeon-lab
  */
 import { renderDungeonView, wireDungeonView } from "../dungeon/dungeon-controller.js";
+export { setVttAccountResolver } from "../dungeon/vtt-store.js";
 
 /**
  * Renderiza a tela inicial do Acampamento AI Social Dungeon (`renderDungeonLab` preservado p/ compatibilidade).
