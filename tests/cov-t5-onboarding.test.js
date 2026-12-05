@@ -397,7 +397,7 @@ test("leitura dos campos da volta: junta e-mail, senha, kit, frase e arquivos", 
   assert.deepEqual(email.readRestoreInputs(), { email: "", pass: "", kitText: "", phraseText: "", files: [] });
 });
 
-test("formulário de entrada: mostrar/ocultar senha alterna o tipo e o rótulo; rascunho some ao limpar o formulário", async () => {
+test("formulário de entrada: mostrar/ocultar senha alterna o tipo e o aria-pressed; rascunho some ao limpar o formulário", async () => {
   reset();
   const pass = makeEl({ type: "password", value: "" });
   const toggle = makeEl({ textContent: "Mostrar senha" });
@@ -407,7 +407,7 @@ test("formulário de entrada: mostrar/ocultar senha alterna o tipo e o rótulo; 
   email.bindEmailEntryForm(form, { finish() {}, finishNameOnly() {} });
   await toggle.fire("click");
   assert.equal(pass.type, "text");
-  assert.equal(toggle.textContent, "Ocultar senha");
+  assert.equal(toggle.textContent, "Mostrar senha"); // o nome fica estável; o estado vai em aria-pressed
   assert.equal(toggle.getAttribute("aria-pressed"), "true");
   await toggle.fire("click");
   assert.equal(pass.type, "password");

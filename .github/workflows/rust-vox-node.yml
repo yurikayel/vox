@@ -15,6 +15,11 @@ on:
 permissions:
   contents: read
 
+# Pushes repetidos no mesmo PR cancelam a rodada anterior; main e develop nunca cancelam.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   vox-node:
     name: Rust vox-node (fmt, clippy, test)

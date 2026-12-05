@@ -125,7 +125,7 @@ function bindOAuthProviderButton({ btnId, signInFn, fallbackError, labelFn, moda
  * @returns {Promise<*>}
  */
 async function finishNameOnlyEntry(rawName, modalContainer, onComplete) {
-  if (!rawName) return setOAuthEnrichError("Digite um nome ou apelido para continuar.");
+  if (!rawName) return setOAuthEnrichError("Digite um nome ou apelido para continuar.", "oauth-custom-name-input");
   setOAuthEnrichError("");
   try {
     await localAccount.ensureLocalAccount();
