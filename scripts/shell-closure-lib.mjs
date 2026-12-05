@@ -37,6 +37,7 @@ export const OFFLINE_MESA_ROOTS = Object.freeze([
   "./js/app/screens-labs.js",
   "./js/dungeon/dice-3d.js",
   "./js/dungeon/dungeon-hud-actions.js",
+  "./js/dungeon/dungeon-safety-actions.js",
   "./js/dungeon/map-image-size.js",
 ]);
 
