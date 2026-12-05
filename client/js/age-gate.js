@@ -22,6 +22,10 @@ export const LINK_TYPE = "guardian_age_link";
 export const REVOKE_TYPE = "guardian_age_revoke";
 /** Validade máxima de um vínculo, em ms (365 dias). @type {number} */
 export const MAX_LINK_MS = 365 * 24 * 3600 * 1000;
+/** Escolha de quem tem menos de 13 anos: não entra e nada é gravado. @type {string} */
+export const TIER_UNDER_13 = "<13";
+/** Id do botão de opção "menos de 13" no pacto. @type {string} */
+export const AGE_UNDER13_ID = "pact-age-under13";
 /** Id do botão de opção "13 a 17 anos" no pacto (só existe com `MINORS_ENABLED`). @type {string} */
 export const AGE_MINOR_ID = "pact-age-minor";
 
@@ -78,6 +82,7 @@ function renderAgeChoiceHtml() {
       <legend>Qual é a sua idade?</legend>
       <label for="${AGE_CHECKBOX_ID}"><input type="radio" name="pact-age" id="${AGE_CHECKBOX_ID}" value="${TIER_ADULT}" required> Tenho <strong>18 anos ou mais</strong></label>
       <label for="${AGE_MINOR_ID}"><input type="radio" name="pact-age" id="${AGE_MINOR_ID}" value="${TIER_MINOR}"> Tenho <strong>de 13 a 17 anos</strong> (preciso de um responsável com 18+ para usar)</label>
+      <label for="${AGE_UNDER13_ID}"><input type="radio" name="pact-age" id="${AGE_UNDER13_ID}" value="${TIER_UNDER_13}"> Tenho <strong>menos de 13 anos</strong></label>
     </fieldset>`;
 }
 
@@ -123,11 +128,12 @@ export function bindAdultCheck(doc, buttons = []) {
 /**
  * Faixa escolhida no pacto: `"18+"`, `"13-17"` ou `null` se nada foi marcado.
  * @param {Document|null} doc Documento da página.
- * @returns {string|null}
+ * @returns {string|null} `"18+"`, `"13-17"`, `"<13"` ou `null`.
  */
 export function selectedTier(doc) {
   if (doc?.getElementById?.(AGE_CHECKBOX_ID)?.checked) return TIER_ADULT;
   if (doc?.getElementById?.(AGE_MINOR_ID)?.checked) return TIER_MINOR;
+  if (doc?.getElementById?.(AGE_UNDER13_ID)?.checked) return TIER_UNDER_13;
   return null;
 }
 
@@ -191,17 +197,17 @@ export function accessState({ storage = globalThis.localStorage, now = Date.now(
 /**
  * Restrições do aparelho: adulto sem limite; adolescente vinculado sem Pix, Feira e DM de desconhecido; os demais só leem.
  * @param {{storage?: Storage|null, now?: number, minorsEnabled?: boolean}} [opts] Armazenamento, instante e chave de ligação.
- * @returns {{state: string, canWrite: boolean, pix: boolean, listing: boolean, strangerDm: boolean}}
+ * @returns {{state: string, canWrite: boolean, pix: boolean, listing: boolean, strangerDm: boolean, discoverable: boolean, likeCounts: boolean}}
  */
 export function ageRestrictions(opts = {}) {
   const state = accessState(opts);
   const adult = state === "adulto";
-  return { state, canWrite: adult || state === "vinculado", pix: adult, listing: adult, strangerDm: adult };
+  return { state, canWrite: adult || state === "vinculado", pix: adult, listing: adult, strangerDm: adult, discoverable: adult, likeCounts: adult };
 }
 
 /**
  * Diz se uma regra de risco está liberada para este aparelho.
- * @param {"pix"|"listing"|"strangerDm"} feature Recurso de risco.
+ * @param {"pix"|"listing"|"strangerDm"|"discoverable"|"likeCounts"} feature Recurso de risco.
  * @param {{storage?: Storage|null, now?: number, minorsEnabled?: boolean}} [opts] Armazenamento, instante e chave de ligação.
  * @returns {boolean}
  */

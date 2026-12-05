@@ -164,3 +164,9 @@ Alternativas, a decidir com o advogado e o mantenedor: (a) manter 18+ na instân
 Dentro (fora de Tier A): modelo de faixa em `age-gate.js` + migração; módulo `guardian-link.js` (pedido, aprovação, verificação, revogação, expiração) usando `signPayload`/`verifyPayload` **sem alterá-los**; módulo de restrições (`age-restrictions.js`); portões em Pix (`brcode.js`), Feira (`listing.js`) e DM de desconhecido; seletor de faixa e estado "menor sem responsável" no Pacto; testes; docs de produto/segurança/privacidade; CHANGELOG. Tudo atrás de `MINORS_ENABLED = false`.
 
 Fora (documentado como pendente): fluxo visual completo de QR/aprovação do responsável, painel do responsável, inclusão no backup, `iceTransportPolicy: "relay"`, mudanças em `identity/`, `relay/`, `sw.js`, `vtt-sync.js`, `crypto-dm.js` (Tier A, exigem mutação PM-112 e CODEOWNERS).
+
+## 16. Proteções por padrão (atualização de 05/12)
+
+- Menor de 18 anos nunca é descobrível (diretório, malha, cartão, nota de perfil) e não vê contagem de curtidas, vinculado ou não.
+- Declarar menos de 13 anos recusa a entrada e não grava nada no aparelho.
+- Contratos em teste: faixa, vínculo e revogação não aparecem no relay nem nos módulos de rede; só módulos revisados importam o portão de idade; não há caixa de recompensa no cliente.
