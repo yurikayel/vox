@@ -92,7 +92,7 @@ function renderAgeChoiceHtml() {
       <label for="${AGE_CHECKBOX_ID}"><input type="radio" name="pact-age" id="${AGE_CHECKBOX_ID}" value="${TIER_ADULT}" required> Tenho <strong>18 anos ou mais</strong></label>
       <label for="${AGE_MINOR_ID}"><input type="radio" name="pact-age" id="${AGE_MINOR_ID}" value="${TIER_MINOR}"> Tenho <strong>de 13 a 17 anos</strong> (preciso de um responsável com 18+ para usar)</label>
       <label for="${AGE_UNDER_ID}"><input type="radio" name="pact-age" id="${AGE_UNDER_ID}" value="<13"> Tenho <strong>menos de 13 anos</strong></label>
-      <p id="pact-age-under-msg" role="status" hidden>O Vox ainda não é para menores de 13 anos. Nada foi guardado. Volte quando tiver 13 ou, se precisar de ajuda, fale com um adulto de confiança ou ligue 100.</p>
+      <p id="pact-age-under-msg" role="status" hidden>O Vox é para quem tem 13 anos ou mais. Nada foi guardado. Volte quando fizer 13 ou, se precisar de ajuda, fale com um adulto de confiança ou ligue 100.</p>
     </fieldset>`;
 }
 

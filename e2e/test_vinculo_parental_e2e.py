@@ -85,7 +85,7 @@ class VinculoParentalE2ETests(PlaywrightE2EHarness):
     def test_01_pedido_aceite_escrita_expira_e_revoga(self):
         (mctx, minor, merr, mhits), (gctx, guard, gerr, ghits) = self._vincular()
         try:
-            minor.locator("text=vence em 90 dias").wait_for(state="visible", timeout=15000)
+            minor.locator("text=termina em 90 dias").wait_for(state="visible", timeout=15000)
             self.assertEqual(_tier(minor)["link"]["guardianRouteId"], _tier(minor)["link"]["author"])
             self._tenta_escrever(minor)
             minor.get_by_text("Mesa do Menor").first.wait_for(state="attached", timeout=15000)
@@ -107,7 +107,7 @@ class VinculoParentalE2ETests(PlaywrightE2EHarness):
             guard.locator("#guardian-consent").check()
             guard.locator("[data-guardian-action='approve']").click()
             _feed_frames(minor, "#guardian-reply-code", _frames(guard))
-            minor.locator("text=vence em 90 dias").wait_for(state="visible", timeout=15000)
+            minor.locator("text=termina em 90 dias").wait_for(state="visible", timeout=15000)
             guard.reload(wait_until="domcontentloaded")
             guard.locator("[data-guardian-action='revoke']").first.click()
             minor.locator("[data-guardian-action='request']").click()
@@ -122,7 +122,7 @@ class VinculoParentalE2ETests(PlaywrightE2EHarness):
     def test_02_adolescente_sai_do_vinculo_sem_aviso_e_a_ajuda_segue_acessivel(self):
         (mctx, minor, _, _), (gctx, guard, _, _) = self._vincular()
         try:
-            minor.locator("text=vence em 90 dias").wait_for(state="visible", timeout=15000)
+            minor.locator("text=termina em 90 dias").wait_for(state="visible", timeout=15000)
             antes = guard.evaluate("() => JSON.stringify(localStorage)")
             requests = []
             minor.on("request", lambda r: requests.append(r.url))

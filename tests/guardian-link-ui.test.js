@@ -9,7 +9,7 @@ const NOW = 1_800_000_000_000;
 
 test("aviso ao adolescente: como denunciar, como desvincular, links oficiais e honestidade", () => {
   const html = renderTeenNoticeHtml();
-  for (const t of [/denunci/i, /desvincul/i, /não prova/i, /não lê/i, /safernet/i, /100/]) assert.match(html, t);
+  for (const t of [/denunci/i, /desvincul/i, /não confere/i, /não lê/i, /safernet/i, /100/]) assert.match(html, t);
   for (const c of OFFICIAL_CHANNELS_PT) assert.ok(html.includes(c.href), c.href);
   assert.doesNotMatch(html, /verificad|aprovad[oa] pela Vox/i);
 });
@@ -21,7 +21,7 @@ test("passo do menor: pedir vínculo, sair do vínculo e ajuda sempre visíveis;
     assert.doesNotMatch(html, /notific|avisar o respons|avisaremos/i, state);
   }
   assert.match(renderMinorLinkHtml({ state: "vinculado", now: NOW, link: { expiresAt: NOW + 10 * 86400000 } }), /data-guardian-action="leave"/);
-  assert.match(renderMinorLinkHtml({ state: "vinculado", now: NOW, link: { expiresAt: NOW + 10 * 86400000 } }), /vence em 10 dias/);
+  assert.match(renderMinorLinkHtml({ state: "vinculado", now: NOW, link: { expiresAt: NOW + 10 * 86400000 } }), /termina em 10 dias/);
   assert.match(renderMinorLinkHtml({ state: "sem_responsavel", now: NOW }), /data-guardian-action="request"/);
 });
 
@@ -80,4 +80,34 @@ test("quadro do código cabe no QR do Vox (até 321 bytes) e volta igual", async
   assert.equal(res.done, true);
   assert.deepEqual(decodeCode(res.code), link);
   assert.equal(decodeCode("não é código!"), null);
+});
+
+test("revisão psicológica: ajuda não promete sumir do histórico e Sair rápido vem antes do texto", () => {
+  const html = renderHelpPageHtml();
+  assert.doesNotMatch(html, /não guarda registro/i);
+  assert.match(html, /histórico do navegador/i);
+  assert.ok(html.indexOf('data-guardian-action="quick-exit"') < html.indexOf("<p>"));
+});
+
+test("revisão psicológica: aviso nomeia coerção e usa texto acolhedor", () => {
+  const html = renderTeenNoticeHtml();
+  assert.match(html, /Ninguém pode obrigar você a ficar vinculado/);
+  assert.match(html, /Não é culpa sua/);
+  assert.doesNotMatch(html, /chave própria|se responsabilizar|faixa/i);
+});
+
+test("revisão psicológica: sair do vínculo fica longe de renovar, sem cor de alerta, e o vencimento é calmo", () => {
+  const html = renderMinorLinkHtml({ state: "vinculado", now: NOW, link: { expiresAt: NOW + 2 * 86400000 }, expiry: { daysLeft: 2, level: "urgente" } });
+  const leave = html.indexOf('data-guardian-action="leave"');
+  assert.ok(leave > html.indexOf('data-guardian-action="request"') && leave > html.indexOf("ajuda-urgente"));
+  assert.doesNotMatch(html, /btn-danger|alert|guardian-expiry--urgente/);
+  assert.match(html, /Se não renovar, você continua lendo/);
+  assert.match(html, /Ninguém pode obrigar você/);
+  assert.match(html, /<h2[^>]*>Seu responsável</);
+  assert.match(renderMinorLinkHtml({ state: "sem_responsavel", now: NOW }), /Preciso de ajuda/);
+});
+
+test("consentimento do responsável vem em itens curtos", () => {
+  const html = renderGuardianApproveHtml({ minorShortId: "vx_abc" });
+  assert.ok((html.match(/<li>/g) || []).length >= 5);
 });

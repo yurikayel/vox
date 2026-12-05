@@ -157,7 +157,7 @@ function mountLink(main, routeId, message = "") {
  */
 export async function showGuardianLink() {
   const user = await getActiveUser();
-  const main = render.renderShell(makeShellProps(user, "", "Responsável vinculado"));
+  const main = render.renderShell(makeShellProps(user, "", "Seu responsável"));
   const routeId = await getRouteId().catch(() => "");
   mountLink(main, routeId);
   main.addEventListener("click", (e) => {

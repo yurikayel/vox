@@ -7253,6 +7253,12 @@ body.photo-tagging .post-media-hero.photo-tag-mode {
   flex: none;
 }
 
+fieldset.pact-age-check { flex-direction: column; gap: 0.4rem; border: 0; padding: 0; }
+fieldset.pact-age-check label { display: flex; gap: 0.6rem; align-items: center; width: 100%; min-height: 44px; padding: 0.4rem 0.2rem; cursor: pointer; }
+fieldset.pact-age-check input { width: 1.5rem; height: 1.5rem; margin: 0; }
+.guardian-actions, .guardian-leave { display: flex; flex-direction: column; gap: 0.5rem; }
+.guardian-actions .btn, .guardian-leave .btn { width: 100%; }
+.guardian-quick-exit { position: sticky; top: 0; z-index: 5; width: 100%; }
 .btn-pact-continue:disabled,
 .btn-pact-settings:disabled {
   opacity: 0.5;
