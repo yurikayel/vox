@@ -7,7 +7,8 @@
 import * as cryptoDm from "../crypto-dm.js";
 import * as identitySeed from "./identity-seed.js";
 import { HELD_STORAGE as GUARDIAN_SHARES_STORAGE } from "./guardians.js";
-import { isLocked, isPlainRecord, openSealed, readStoredRecord, sealJson, writeStoredJson } from "./keystore.js";
+import { PIX_STORAGE, clearPixKey, getPixKey, setPixKey } from "../pix-key.js";
+import { KeystoreUnavailableError, isLocked, isPlainRecord, openSealed, readStoredRecord, sealAtRest, writeStoredJson } from "./keystore.js";
 import { dropSessionPassphrase, dropStorageKeys } from "./local-wipe.js";
 import * as keyLock from "./key-lock.js";
 import { canonicalString, withSigv } from "../sig-format.js";
@@ -16,11 +17,11 @@ import { detectSocialAvatarType, matchesOAuthEnrichment } from "../account-socia
 import { withLocalAccountCreationLock } from "./tab-sync.js";
 
 export { computeRouteId, verifyPayload };
+export { clearPixKey, getPixKey, setPixKey };
 export { LOCAL_WIPE_NOTICE, confirmLocalWipe, dropAllPersonalStorage, dropDatabases } from "./local-wipe.js";
 
 const ACCOUNT_STORAGE = "vox-local-account-v1";
 const DISPLAY_NAME_STORAGE = "vox-display-name";
-const PIX_STORAGE = "vox-pix-key-v1";
 const ENRICHMENT_STORAGE = "vox-profile-enrichment-v1";
 const DISCOVERABLE_STORAGE = "vox-discoverable-mesh-v1";
 const DM_KEYPAIR_STORAGE = "vox-dm-keypair";
@@ -80,15 +81,16 @@ function hasStoredAccount() {
  */
 async function loadStoredLocalAccount(epoch) {
   if (!hasStoredAccount()) return null;
-  const dm = await cryptoDm.ensureDmKeys();
-  if (epoch !== wipeEpoch) dropDmKeypairOf(dm.publicJwk);
+  // Conta antiga sem par de DM e sem chave do aparelho: segue carregando (a DM falha, o resto do app não).
+  const dm = await cryptoDm.ensureDmKeys().catch((err) => (err instanceof KeystoreUnavailableError ? null : Promise.reject(err)));
+  if (dm && epoch !== wipeEpoch) cryptoDm.dropDmKeypairOf(dm.publicJwk);
   return readStoredRecord(ACCOUNT_STORAGE, null);
 }
 
-/** Tira a chave de DM do armazenamento só se for a deste par; a de outra conta (mais nova) fica. */
-function dropDmKeypairOf(publicJwk) {
-  const stored = readStoredRecord(DM_KEYPAIR_STORAGE, null);
-  if (JSON.stringify(stored?.publicJwk) === JSON.stringify(publicJwk)) localStorage.removeItem(DM_KEYPAIR_STORAGE);
+/** Só em memória: nunca vai ao cofre local nem ao armazenamento (a chave estaria em claro); a interface é avisada. */
+function keepInMemoryOnly(born) {
+  accountPersistIssue = { reason: new KeystoreUnavailableError().name };
+  return (cachedAccount = identitySeed.memoryOnlyAccount(born));
 }
 
 /**
@@ -97,13 +99,15 @@ function dropDmKeypairOf(publicJwk) {
  */
 async function createAccountUnlessWiped(epoch) {
   const born = await identitySeed.createSeededAccount();
+  // Sem chave do aparelho a conta vive só em memória (nada de segredo gravado): quem chama marca `getAccountStorageIssue`.
+  if (!born.persisted) return epoch === wipeEpoch && !hasStoredAccount() ? keepInMemoryOnly(born) : null;
   let account = null;
   if (epoch === wipeEpoch && !hasStoredAccount()) {
     await cryptoDm.setDmKeypair(born.dmKeypair);
-    account = { routeId: born.routeId, publicJwk: born.publicJwk, privateJwk: await sealJson(born.privateJwk), createdAt: Date.now() };
+    account = { routeId: born.routeId, publicJwk: born.publicJwk, privateJwk: await sealAtRest(born.privateJwk), createdAt: Date.now() };
   }
   if (account && epoch === wipeEpoch && !hasStoredAccount()) return account;
-  dropDmKeypairOf(born.dmKeypair.publicJwk);
+  cryptoDm.dropDmKeypairOf(born.dmKeypair.publicJwk);
   identitySeed.forgetSeed(born.routeId);
   return null;
 }
@@ -112,7 +116,7 @@ async function createAccountUnlessWiped(epoch) {
 async function generateNewAccountKeys() {
   const born = await identitySeed.createSeededAccount();
   await cryptoDm.setDmKeypair(born.dmKeypair);
-  return { routeId: born.routeId, publicJwk: born.publicJwk, privateJwk: await sealJson(born.privateJwk), createdAt: Date.now() };
+  return { routeId: born.routeId, publicJwk: born.publicJwk, privateJwk: await sealAtRest(born.privateJwk), createdAt: Date.now() };
 }
 
 /**
@@ -145,7 +149,7 @@ function buildVaultAccountEntry(acc, existing, extras = {}) {
 function syncCurrentAccountMetadataToVault() {
   if (cachedAccount && !accountPersistIssue && !readStoredRecord(ACCOUNT_STORAGE, null)?.routeId) cachedAccount = null;
   const acc = cachedAccount;
-  if (!acc?.routeId) return;
+  if (!acc?.routeId || acc.memoryOnly) return;
   const vault = readVaultMap();
   vault[acc.routeId] = buildVaultAccountEntry(acc, vault[acc.routeId] || {});
   writeVaultMap(vault);
@@ -153,6 +157,7 @@ function syncCurrentAccountMetadataToVault() {
 
 /** Uma tentativa de achar ou criar a conta; `null` se o wipe rodou no meio (nada foi gravado em nome da conta apagada). */
 async function resolveLocalAccount(epoch) {
+  if (cachedAccount?.memoryOnly) return cachedAccount;
   const existing = await loadStoredLocalAccount(epoch);
   if (epoch !== wipeEpoch) return null;
   if (existing) {
@@ -169,7 +174,7 @@ async function resolveLocalAccount(epoch) {
       return cachedAccount;
     }
     const fresh = await createAccountUnlessWiped(epoch);
-    if (!fresh) return null;
+    if (!fresh || fresh.memoryOnly) return fresh;
     try {
       storeActiveAccount(fresh);
     } catch (err) {
@@ -437,7 +442,7 @@ export async function importLocalAccountBundle(bundle) {
   const previous = getCachedRouteIdSync();
   if (previous && previous !== identity.routeId) await syncActiveAccountToVault();
   const settings = importedSettings(bundle, identity);
-  const privateJwk = await sealJson(identity.privateJwk);
+  const privateJwk = await sealAtRest(identity.privateJwk);
   storeActiveAccount({ routeId: identity.routeId, publicJwk: identity.publicJwk, privateJwk, createdAt: bundle.createdAt || Date.now() });
   if (previous !== identity.routeId) return restoreTargetAccountSettings(settings).then(() => true);
   if (bundle.displayName) setDisplayName(bundle.displayName);
@@ -446,47 +451,6 @@ export async function importLocalAccountBundle(bundle) {
   if (identity.dmKeypair) await cryptoDm.setDmKeypair(identity.dmKeypair);
   else await cryptoDm.ensureDmKeys();
   return true;
-}
-
-/**
- * Chave Pix da conta ativa (normalizada, tipo e versão mascarada).
- * @returns {{ normalized: string, type: string, masked: string, updatedAt: number }|null}
- */
-export function getPixKey() {
-  return readStoredRecord(PIX_STORAGE, null);
-}
-
-/**
- * Grava a chave Pix da conta ativa.
- * @param {{ normalized: string, type: string, masked?: string }} pix chave já validada
- * @returns {{ normalized: string, type: string, masked: string, updatedAt: number }|null} o que foi gravado, ou null
- */
-export function setPixKey({ normalized, type, masked = "" }) {
-  try {
-    const data = {
-      normalized: String(normalized || ""),
-      type: String(type || "unknown"),
-      masked: String(masked || ""),
-      updatedAt: Date.now(),
-    };
-    localStorage.setItem(PIX_STORAGE, JSON.stringify(data));
-    return data;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Apaga a chave Pix da conta ativa.
- * @returns {boolean} se apagou
- */
-export function clearPixKey() {
-  try {
-    localStorage.removeItem(PIX_STORAGE);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /**
@@ -606,7 +570,7 @@ function writeVaultMap(map) {
  */
 export async function syncActiveAccountToVault() {
   const acc = await ensureLocalAccount();
-  if (!acc?.routeId) return null;
+  if (!acc?.routeId || acc.memoryOnly) return null;
   const vault = readVaultMap();
   const existing = vault[acc.routeId] || {};
   const dmKeys = await cryptoDm.getDmKeypairAtRest();
@@ -722,10 +686,11 @@ export async function switchActiveAccount(targetRouteId) {
   const target = vault[targetRouteId];
   if (!target?.routeId || !target?.publicJwk || !target?.privateJwk) return false;
 
+  const privateJwk = await sealAtRest(target.privateJwk); // antes de gravar: sem chave, a troca nem começa
   storeActiveAccount({
     routeId: target.routeId,
     publicJwk: target.publicJwk,
-    privateJwk: await sealJson(target.privateJwk),
+    privateJwk,
     createdAt: target.createdAt || Date.now(),
   });
   await restoreTargetAccountSettings(target);

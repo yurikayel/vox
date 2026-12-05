@@ -210,3 +210,55 @@ export function storedPixValue(stored) {
   if (typeof stored === "string") return stored;
   return typeof stored?.normalized === "string" ? stored.normalized : "";
 }
+
+/**
+ * Chave do `localStorage` com o Pix da conta ativa (fica no aparelho; entra na limpeza local).
+ * @type {string}
+ */
+export const PIX_STORAGE = "vox-pix-key-v1";
+
+/**
+ * Chave Pix da conta ativa (normalizada, tipo e versão mascarada).
+ * @returns {{ normalized: string, type: string, masked: string, updatedAt: number }|null}
+ */
+export function getPixKey() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(PIX_STORAGE));
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Grava a chave Pix da conta ativa.
+ * @param {{ normalized: string, type: string, masked?: string }} pix chave já validada
+ * @returns {{ normalized: string, type: string, masked: string, updatedAt: number }|null} o que foi gravado, ou null
+ */
+export function setPixKey({ normalized, type, masked = "" }) {
+  try {
+    const data = {
+      normalized: String(normalized || ""),
+      type: String(type || "unknown"),
+      masked: String(masked || ""),
+      updatedAt: Date.now(),
+    };
+    localStorage.setItem(PIX_STORAGE, JSON.stringify(data));
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Apaga a chave Pix da conta ativa.
+ * @returns {boolean} se apagou
+ */
+export function clearPixKey() {
+  try {
+    localStorage.removeItem(PIX_STORAGE);
+    return true;
+  } catch {
+    return false;
+  }
+}
