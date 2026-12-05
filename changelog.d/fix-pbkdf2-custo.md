@@ -1,0 +1,1 @@
+- Segurança: arquivo de backup e carteira cifrados por senha passam a usar 600000 iterações de PBKDF2 (antes 210000 e 100000); arquivos antigos continuam abrindo.

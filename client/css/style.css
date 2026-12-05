@@ -9589,3 +9589,51 @@ body { padding-bottom: var(--exit-banner-h, 0px); }
   height: auto;
   background: #fff;
 }
+
+/* Início, direção "praça calma" (1/2): cabeçalho do feed com abas sublinhadas, compositor e publicações planos, com
+   divisórias finas em vez de molduras. Só tokens do tema e da escala --ui-*; sem !important. */
+.agora-ui .sv-feedbar {
+  flex-wrap: nowrap;
+  padding-bottom: 0;
+  border-bottom: 1px solid var(--outline);
+}
+.agora-ui .sv-feedbar .sv-seg {
+  flex: 1 1 auto;
+  gap: var(--ui-space-4);
+  border: 0;
+  border-radius: 0;
+}
+.agora-ui .sv-feedbar .sv-seg-btn {
+  padding: 0 var(--ui-space-1);
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+}
+.agora-ui .sv-feedbar .sv-seg-btn[aria-current="page"] {
+  background: none;
+  color: var(--text);
+  box-shadow: inset 0 -3px 0 var(--accent);
+}
+.agora-ui .sv-feedbar .sv-filtro > summary {
+  border: 0;
+  color: var(--muted);
+}
+:root .agora-ui .feed-composer-section .inline-composer {
+  border: 0;
+  border-bottom: 1px solid var(--outline);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.agora-ui .feed-container {
+  gap: 0;
+}
+:root .agora-ui .feed-container .post {
+  margin: 0;
+  padding: var(--ui-space-4) 0;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}

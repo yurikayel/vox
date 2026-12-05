@@ -14,6 +14,7 @@ import { canonicalString, withSigv } from "../sig-format.js";
 import { bytesToB64Url, computeRouteId, verifyPayload } from "../signed-verify.js";
 import { detectSocialAvatarType, matchesOAuthEnrichment } from "../account-social-match.js";
 import { withLocalAccountCreationLock } from "./tab-sync.js";
+import { dropAccountTier, dropAllTiers, swapAccountTier } from "../age-gate.js";
 
 export { computeRouteId, verifyPayload };
 export { LOCAL_WIPE_NOTICE, confirmLocalWipe, dropAllPersonalStorage, dropDatabases } from "./local-wipe.js";
@@ -50,6 +51,7 @@ let accountPersistIssue = null;
  * @returns {object} a mesma conta
  */
 export function storeActiveAccount(acc) {
+  swapAccountTier(getCachedRouteIdSync(), acc.routeId); // a faixa é de cada conta, não do aparelho (E2)
   localStorage.setItem(ACCOUNT_STORAGE, JSON.stringify(acc));
   // O cache só muda depois da gravação: se `setItem` lançar, a conta em memória segue a que está guardada.
   cachedAccount = acc;
@@ -437,8 +439,7 @@ export async function importLocalAccountBundle(bundle) {
   const previous = getCachedRouteIdSync();
   if (previous && previous !== identity.routeId) await syncActiveAccountToVault();
   const settings = importedSettings(bundle, identity);
-  const privateJwk = await sealJson(identity.privateJwk);
-  storeActiveAccount({ routeId: identity.routeId, publicJwk: identity.publicJwk, privateJwk, createdAt: bundle.createdAt || Date.now() });
+  storeActiveAccount({ routeId: identity.routeId, publicJwk: identity.publicJwk, privateJwk: await sealJson(identity.privateJwk), createdAt: bundle.createdAt || Date.now() });
   if (previous !== identity.routeId) return restoreTargetAccountSettings(settings).then(() => true);
   if (bundle.displayName) setDisplayName(bundle.displayName);
   writeOrRemove(ENRICHMENT_STORAGE, settings.enrichment);
@@ -575,6 +576,7 @@ export function wipeLocalAccount() {
   cachedAccount = null;
   accountPersistIssue = null;
   dropStorageKeys(localStorage, LOCAL_WIPE_KEYS);
+  dropAllTiers(localStorage);
   dropSessionPassphrase();
   return keyLock.forgetAllLockedAccounts().catch(() => {});
 }
@@ -729,9 +731,7 @@ export async function switchActiveAccount(targetRouteId) {
     createdAt: target.createdAt || Date.now(),
   });
   await restoreTargetAccountSettings(target);
-  target.lastUsedAt = Date.now();
-  vault[targetRouteId] = target;
-  writeVaultMap(vault);
+  writeVaultMap({ ...vault, [targetRouteId]: { ...target, lastUsedAt: Date.now() } });
   return true;
 }
 
@@ -759,13 +759,13 @@ export async function createAdditionalAccount({ displayName = "" } = {}) {
  * @returns {boolean} se removeu
  */
 export function removeVaultAccount(targetRouteId) {
-  const currentId = getCachedRouteIdSync();
-  if (!targetRouteId || targetRouteId === currentId) return false;
+  if (!targetRouteId || targetRouteId === getCachedRouteIdSync()) return false;
   const vault = readVaultMap();
   if (!vault[targetRouteId]) return false;
   delete vault[targetRouteId];
   writeVaultMap(vault);
   void keyLock.forgetLockedAccount(targetRouteId).catch(() => {});
   identitySeed.forgetSeed(targetRouteId);
+  dropAccountTier(targetRouteId);
   return true;
 }

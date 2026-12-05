@@ -134,3 +134,25 @@ export function mapNoticeFor(saved) {
     ? `Mapa reutilizado sem duplicar disco (SHA-256 ${short}).`
     : `Mapa salvo localmente (SHA-256 ${short}).`;
 }
+
+/**
+ * Decodifica os bytes numa `ImageBitmap` com o maior lado limitado a `maxSide`. Uma imagem maior que isso é reduzida já na
+ * decodificação (mesma proporção), e a memória cai de 256 MiB (mapa 8192×8192) para 64 MiB com o teto de 4096. Imagem menor
+ * ou de tamanho desconhecido segue sem redução. Quem desenha estica o bitmap ao tamanho do piso, então a posição não muda.
+ * @param {Uint8Array} bytes Arquivo da imagem.
+ * @param {number} maxSide Maior lado, em pixels, que o bitmap pode ter.
+ * @returns {Promise<ImageBitmap>} Bitmap pronto para `drawImage`.
+ */
+export function decodeBitmapCapped(bytes, maxSide) {
+  const size = readImageSize(bytes);
+  const blob = new Blob([bytes]);
+  const big = size && Math.max(size.width, size.height) > maxSide;
+  if (!big) return globalThis.createImageBitmap(blob);
+  const landscape = size.width >= size.height;
+  const scale = maxSide / (landscape ? size.width : size.height);
+  return globalThis.createImageBitmap(blob, {
+    resizeWidth: Math.max(1, Math.round(size.width * scale)),
+    resizeHeight: Math.max(1, Math.round(size.height * scale)),
+    resizeQuality: "medium",
+  });
+}
