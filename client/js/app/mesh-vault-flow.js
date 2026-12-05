@@ -383,9 +383,12 @@ export async function decideMeshRequest(requestId, decision, d = null) {
   const x = await deps(d);
   const me = await x.getMe();
   let n = 0;
+  // Os avisos saem da lista antes do envio; o que não foi confirmado volta, para a dona poder decidir de novo.
   for (const notice of mesh.takeMeshNotices(requestId)) {
     const body = mesh.buildDecisionBody({ to: notice.holder, requestId, decision });
-    if (await sendSigned(x, me, notice.holder, body).catch(() => false)) n += 1;
+    const sent = await sendSigned(x, me, notice.holder, body).catch(() => false);
+    if (sent) n += 1;
+    else mesh.addMeshNotice(notice);
   }
   return n;
 }

@@ -112,6 +112,7 @@ Hoje `scripts/mesh-e2e.mjs` roda em todo PR e, dos E2E Python, só `test_fairpla
 | `e2e/capture_dungeon_ui.py` | manual (nenhum workflow) |
 | `e2e/relatorio_alvos_de_toque.py` | manual (nenhum workflow) |
 | `e2e/test_alvos_24px_e2e.py` | nightly (nightly-audit.yml) |
+| `e2e/test_conta_foco_erros_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_conta_local_banner_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_diorama_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_fairplay_e2e.py` | nightly (nightly-audit.yml) |
@@ -129,6 +130,9 @@ Hoje `scripts/mesh-e2e.mjs` roda em todo PR e, dos E2E Python, só `test_fairpla
 | `e2e/test_rede_alvos_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_topico_reflow_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_touch_targets_helper.py` | nightly (nightly-audit.yml) |
+| `e2e/test_ui_alvos_44_e2e.py` | nightly (nightly-audit.yml) |
+| `e2e/test_ui_feed_aviso_e2e.py` | nightly (nightly-audit.yml) |
+| `e2e/test_ui_toast_faixa_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_vox_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/touch_targets.py` | manual (nenhum workflow) |
 | `e2e/verify_mesa_guide_refs.py` | manual (nenhum workflow) |
@@ -150,6 +154,7 @@ Medido em 28/11/2026, na máquina do mantenedor (Windows, Python 3.12.10 com Pla
 | `e2e/capture_dungeon_ui.py` | captura de telas da Dungeon | NOT RUN: não é teste, só gera imagens | n/a |
 | `e2e/relatorio_alvos_de_toque.py` | relatório de alvos de toque abaixo de 44 px e texto abaixo de 12 px no Acampamento, Mesa, Ficha e tela do Mestre, nos papéis Mestre e jogador, a 390×844 e 1280×800 | NOT RUN: não é teste, mede e escreve um JSON e uma tabela Markdown | n/a |
 | `e2e/test_alvos_24px_e2e.py` | Editar e Apagar do post, "Algo errado aqui?" do rodapé e Desfazer do toast com 24 px de altura e de largura no mínimo, a 390 e a 1280 px (2 testes) | 6,1 s (`python -m unittest e2e.test_alvos_24px_e2e -v`) | estável (3 de 3 verdes) |
+| `e2e/test_conta_foco_erros_e2e.py` | entrada de conta a 390 px: "Entrar" vazio não perde o foco, erro de nome marca o campo (aria-invalid e aria-describedby), "Mostrar senha" mantém o nome do botão, campo de nome com autocomplete (4 testes) | 9,1 s (`python -m unittest e2e.test_conta_foco_erros_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_conta_local_banner_e2e.py` | faixa de conta local a 390×844: nada do conteúdo fica atrás dela no fim de Acampamento, Mesa e Ficha, o campo focado rola para acima dela, "Agora não" devolve o espaço (5 testes) | 17,1 s (`python -m unittest e2e.test_conta_local_banner_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_diorama_e2e.py` | diorama: o mestre vê e clica tudo, o jogador não clica fora da área revelada, gestos, o estado não carrega nada dentro da névoa (5 testes) | 93,7 s (`python -m unittest e2e.test_diorama_e2e -v`; 83,1 a 201,0 s) | estável (3 de 3 verdes, 5 testes OK); o tempo varia muito com a carga |
 | `e2e/test_fairplay_e2e.py` | selo verificado em três abas, valor errado não verifica, flag desligada não cria ops, mestre aprova e recusa entrada, aba fechada antes do commit (6 testes) | 69,7 s (`python -m unittest e2e.test_fairplay_e2e -v`; 68,9 a 114,0 s) | estável (3 de 3 verdes, 6 testes OK) desde o [#698](https://github.com/yurikayel/vox/pull/698) |
@@ -167,6 +172,9 @@ Medido em 28/11/2026, na máquina do mantenedor (Windows, Python 3.12.10 com Pla
 | `e2e/test_rede_alvos_e2e.py` | os links de participação e o rótulo do checkbox da Rede têm 24 px de lado clicável a 320, 390 e 1280 px, o rótulo mantém o alinhamento e a margem do desenho e o clique nele liga e desliga o campo (3 testes) | 13,5 s (`python -m unittest e2e.test_rede_alvos_e2e -v`) | instável (10 de 12 verdes; as 2 falhas foram erros únicos sob carga concorrente, sem causa reproduzida) |
 | `e2e/test_topico_reflow_e2e.py` | Tópico a 320 px sem rolagem lateral e com as 6 ações da barra visíveis; a 390 px a barra segue em uma linha (2 testes) | 5,7 s (`python -m unittest e2e.test_topico_reflow_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_touch_targets_helper.py` | o helper de alvos de toque aponta só o botão de 30 px (não o de 48 px), mede largura e altura, ignora oculto, desabilitado, `hidden`, canvas, `sr-only` e atalho fora da tela, vê texto de 10 px e não deixa marca na página, numa página estática (6 testes) | 1,2 s (`python -m unittest e2e.test_touch_targets_helper -v`; 1,1 a 1,3 s) | estável (3 de 3 verdes, 6 testes OK); também roda no `npm test` por `tests/e2e-touch-targets-helper.test.js` |
+| `e2e/test_ui_alvos_44_e2e.py` | UI geral, lote 2: em 390 px nenhum botão, campo de texto, resumo ou link do rodapé de Início, Mensagens, Rede, Backup e Perfil fica abaixo de 44 px de altura (1 teste) | 6,4 s (`python -m unittest e2e.test_ui_alvos_44_e2e -v`; uma medição em 04/12) | estável na medição de 04/12, sem histórico longo |
+| `e2e/test_ui_feed_aviso_e2e.py` | UI geral, lote 3: a falha da carga do feed é um aviso em linha (altura até 80 px em 390 px e 64 px em 1280 px) com "Tentar de novo" de 44 px (2 testes) | 5,3 s (`python -m unittest e2e.test_ui_feed_aviso_e2e -v`; uma medição em 04/12) | estável na medição de 04/12 (OK em 3 execuções), sem histórico longo |
+| `e2e/test_ui_toast_faixa_e2e.py` | UI geral, lote 1: o aviso não cobre a faixa de conta local (390 px e 1280 px) e a faixa tem alvos de 44 px (2 testes) | 11,8 s (`python -m unittest e2e.test_ui_toast_faixa_e2e -v`; uma medição em 04/12) | estável na medição de 04/12, sem histórico longo |
 | `e2e/test_vox_e2e.py` | onboarding e recarga do IndexedDB, rotas cívicas e tema, telas de demonstração honestas, viewport móvel, malha WebRTC entre dois pares, assistentes e quadros abertos (6 testes) | 87,5 s (`python -m unittest e2e.test_vox_e2e -v`; 42,6 a 98,9 s) | estável (3 de 3 verdes, 6 testes OK). O `test_03` estava vermelho em 27/11 porque o [#679](https://github.com/yurikayel/vox/pull/679) pôs o botão `failover` atrás da flag `vox.lab.mesa-rede` e o E2E clicava sem ligá-la; o [#725](https://github.com/yurikayel/vox/pull/725) liga a flag antes do teste |
 | `e2e/touch_targets.py` | helper de medição de alvos de toque (usado pelo relatório e pelo teste acima) | NOT RUN: não é teste, é biblioteca | n/a |
 | `e2e/verify_mesa_guide_refs.py` | confere referências do guia da Mesa | NOT RUN: não é teste, é verificação de referências | n/a |
