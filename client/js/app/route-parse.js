@@ -267,6 +267,22 @@ export function parseRoute() {
 
   if (!parts.length) return { name: "home", feed: (query.get("feed") || "for-you").toLowerCase() };
 
+  try {
+    return resolveRoute(parts, query);
+  } catch (err) {
+    // `decodeURIComponent` lança URIError em percent-encoding malformado (ex.: `%E0%A4%A`).
+    if (err instanceof URIError) return { name: "not-found" };
+    throw err;
+  }
+}
+
+/**
+ * Tenta cada interpretador de rota em ordem.
+ * @param {string[]} parts Segmentos do hash.
+ * @param {URLSearchParams} query Query do hash.
+ * @returns {object} Descritor da rota.
+ */
+function resolveRoute(parts, query) {
   return (
     parseStaticRoute(parts, query) ||
     parseDungeonRoute(parts) ||

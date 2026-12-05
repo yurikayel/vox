@@ -75,3 +75,24 @@ test("dice-engine: explosão ! respeita MAX_EXPLOSIONS e marca críticos/falhas 
   const bad = rollDiceFormula("1d20++5");
   assert.equal(bad.ok, false);
 });
+
+test("vantagem/desvantagem: só um d20 isolado é trocado; o resto é erro explícito, nunca silêncio", () => {
+  assert.equal(applyRollMode("d20+3", "advantage"), "2d20kh1+3");
+  assert.equal(applyRollMode("1d20-2", "disadvantage"), "2d20kl1-2");
+  assert.equal(applyRollMode("1d6+1d20", "advantage"), "1d6+2d20kh1");
+  assert.equal(applyRollMode("1d8+2", "advantage"), "1d8+2", "sem d20 não há o que ajustar");
+  assert.equal(applyRollMode("2d20+@des", "normal"), "2d20+@des");
+  for (const f of ["2d20+@des", "11d20", "1d20kh1", "1d20!", "d20kl1+2"]) {
+    assert.throws(() => applyRollMode(f, "advantage"), /vantagem|d20/i, f);
+    const r = rollDiceFormula(f, { mode: "advantage" });
+    assert.equal(r.ok, false, f);
+    assert.match(r.error, /d20/i);
+  }
+});
+
+test("dh/dl que descartam todos os dados são rejeitados; kh/kl com keepCount == count seguem válidos", () => {
+  assert.throws(() => parseDiceCommand("2d6dh2"), /descart|excede/i);
+  assert.throws(() => parseDiceCommand("3d6dl3"), /descart|excede/i);
+  assert.ok(parseDiceCommand("3d6dh2"));
+  assert.ok(parseDiceCommand("2d6kh2"));
+});

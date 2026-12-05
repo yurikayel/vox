@@ -94,3 +94,15 @@ test("brcode - buildPixPayload gera string Copia e Cola válida para diversos ti
   assert.throws(() => brcode.buildPixPayload({ key: "" }), /Chave Pix é obrigatória/);
   assert.throws(() => brcode.buildPixPayload({ key: null }), /Chave Pix é obrigatória/);
 });
+
+test("brcode - parseNumericAmount trata milhar e decimal pt-BR de forma explícita", () => {
+  assert.equal(brcode.parseNumericAmount("1.000"), "1000.00");
+  assert.equal(brcode.parseNumericAmount("R$ 1.000"), "1000.00");
+  assert.equal(brcode.parseNumericAmount("1.000.000"), "1000000.00");
+  assert.equal(brcode.parseNumericAmount("1.000,50"), "1000.50");
+  assert.equal(brcode.parseNumericAmount("10,5"), "10.50");
+  assert.equal(brcode.parseNumericAmount("1,000.50"), "1000.50");
+  assert.equal(brcode.parseNumericAmount("5.00"), "5.00");
+  assert.equal(brcode.parseNumericAmount("28.5"), "28.50");
+  assert.equal(brcode.parseNumericAmount("10,5abc"), null);
+});

@@ -4,7 +4,7 @@
 use std::net::{TcpListener, TcpStream};
 
 use vox_node::json::JsonValue;
-use vox_node::registry::{PeerRegistry, PeerSender};
+use vox_node::registry::{PeerRegistry, PeerSender, RegisterError, Registered};
 
 /// Remetente real ligado a um socket local; nenhum quadro é lido nestes testes.
 fn remetente() -> (PeerSender, TcpListener) {
@@ -24,6 +24,19 @@ fn registrar(
     address: &str,
     dm_pub: &str,
 ) -> Vec<String> {
+    registrar_com_token(registry, peer, conn_id, address, dm_pub, None)
+        .expect("peer livre ou prova de posse")
+        .existing
+}
+
+fn registrar_com_token(
+    registry: &PeerRegistry,
+    peer: &str,
+    conn_id: u64,
+    address: &str,
+    dm_pub: &str,
+    token: Option<&str>,
+) -> Result<Registered, RegisterError> {
     let (sender, _listener) = remetente();
     registry.register(
         peer.to_string(),
@@ -31,6 +44,7 @@ fn registrar(
         sender,
         address.to_string(),
         Some(chave(dm_pub)),
+        token,
     )
 }
 
@@ -53,6 +67,21 @@ fn com_dono() -> PeerRegistry {
     registry
 }
 
+/// Dono conectado e o token de retomada que o relay lhe entregou.
+fn com_dono_e_token() -> (PeerRegistry, String) {
+    let registry = PeerRegistry::new();
+    let token = registrar_com_token(&registry, "dono", 1, "vx_a", "dono", None)
+        .expect("peer livre")
+        .resume_token;
+    (registry, token)
+}
+
+/// Registra o dono de novo (outra conexão) com o token de retomada que o relay lhe deu.
+fn dono_retoma(registry: &PeerRegistry, token: &str, conn_id: u64, dm_pub: &str) {
+    registrar_com_token(registry, "dono", conn_id, "vx_a", dm_pub, Some(token))
+        .expect("o dono retoma com o token");
+}
+
 #[test]
 fn conexao_alheia_nao_toma_endereco_de_peer_conectado() {
     let registry = com_dono();
@@ -65,9 +94,9 @@ fn conexao_alheia_nao_toma_endereco_de_peer_conectado() {
 
 #[test]
 fn dono_que_registra_de_novo_continua_no_mapa() {
-    let registry = com_dono();
+    let (registry, token) = com_dono_e_token();
     registrar(&registry, "intruso", 2, "vx_a", "alheia");
-    registrar(&registry, "dono", 3, "vx_a", "dono");
+    dono_retoma(&registry, &token, 3, "dono");
     assert_eq!(
         entrada(&registry, "vx_a"),
         Some(("dono".to_string(), chave("dono")))
@@ -76,8 +105,8 @@ fn dono_que_registra_de_novo_continua_no_mapa() {
 
 #[test]
 fn dono_se_registra_de_novo_com_chave_nova() {
-    let registry = com_dono();
-    registrar(&registry, "dono", 2, "vx_a", "nova");
+    let (registry, token) = com_dono_e_token();
+    dono_retoma(&registry, &token, 2, "nova");
     assert_eq!(
         entrada(&registry, "vx_a"),
         Some(("dono".to_string(), chave("nova")))

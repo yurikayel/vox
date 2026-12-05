@@ -193,7 +193,7 @@ export function decodePasteText(text) {
   if (at < 0) return null;
   try {
     const env = JSON.parse(new TextDecoder().decode(b64UrlToBytes(s.slice(at + PASTE_PREFIX.length))));
-    return env?.v === 1 && env.ephPub && env.ct ? env : null;
+    return (env?.v === 1 || env?.v === 2) && env.ephPub && env.ct ? env : null;
   } catch {
     return null;
   }

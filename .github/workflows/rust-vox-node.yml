@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# Pushes repetidos no mesmo PR cancelam a rodada anterior; main e develop nunca cancelam.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   vox-node:
     name: Rust vox-node (fmt, clippy, test)
@@ -22,6 +27,8 @@ jobs:
     steps:
       - name: Checkout do repositório
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Verificar formatação (rustfmt)
         run: cargo fmt --all -- --check

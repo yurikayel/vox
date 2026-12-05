@@ -6,7 +6,7 @@ import * as cacheNode from "../client/js/cache-node.js";
 import * as localAccount from "../client/js/identity/local-account.js";
 import * as contactNotify from "../client/js/contact-notify.js";
 import * as flow from "../client/js/app/contact-notify-flow.js";
-import { ingestDecryptedEnvelope } from "../client/js/app/dm-wire.js";
+import { ingestVerified as ingestDecryptedEnvelope } from "./helpers/dm-auth.js";
 import { renderAddedYouSection, renderPeopleSearch } from "../client/js/render/oauth-modals.js";
 import { WELCOME_ROUTE_ID } from "../client/js/vox-welcome-profile.js";
 

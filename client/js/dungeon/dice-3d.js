@@ -23,7 +23,7 @@ function renderPolySvg(sides, value, border) {
 
 function styleOverlay(layer, inner, rollResult, sides) {
   const { border, badge } = accentForRoll(rollResult);
-  layer.style.cssText = "position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:80;";
+  layer.style.cssText = "position:fixed;inset:0;display:grid;place-items:start end;padding:4.5rem 1rem 0;pointer-events:none;z-index:80;";
   inner.style.cssText = `min-width:128px;padding:0.9rem 1.25rem;border-radius:14px;background:rgba(12,14,17,0.94);border:1.5px solid ${border};color:#f4efe6;text-align:center;box-shadow:0 16px 48px rgba(0,0,0,0.55);`;
   inner.dataset.sides = String(sides);
   const label = rollResult.label ? `<div style="font-size:0.76rem;color:#bbc9c7;margin-top:0.25rem">${escapeHtml(rollResult.label)}</div>` : "";

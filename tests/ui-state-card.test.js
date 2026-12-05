@@ -207,6 +207,6 @@ test("Quantidade e Peso do item mantêm a legenda visível (sem placeholder, ela
   const { renderInventoryPanel } = await import("../client/js/dungeon/screen-sheet-inventory.js");
   const html = renderInventoryPanel({ sheet: { inventoryItems: [], attributes_lww: {} } });
   assert.match(html, /<label for="dungeon-item-qty">Quantidade<\/label>/);
-  assert.match(html, /<label for="dungeon-item-weight">Peso em libras \(lb\)<\/label>/);
+  assert.match(html, /<label for="dungeon-item-weight">Peso \(kg\)<\/label>/);
   assert.match(html, /<label class="sr-only" for="dungeon-item-label">/, "o nome do item segue só para leitor (tem placeholder)");
 });
