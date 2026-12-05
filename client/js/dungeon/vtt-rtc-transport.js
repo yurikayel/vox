@@ -55,6 +55,7 @@ function resolveFactory(opts) {
  * @param {number} [opts.maxMessageBytes] Teto de uma mensagem.
  * @param {number} [opts.maxLinks] Teto de elos simultâneos (padrão `VTT_MAX_LINKS`); acima dele a oferta é recusada.
  * @param {{keypair: {privateKey: CryptoKey, publicJwk: object, routeId: string}}} [opts.auth] Aperto de mão autenticado (par de chaves da mesa): cada ponta manda um `VTT_AUTH` ao abrir o canal; até o outro lado provar, nada da mesa sai nem entra, e quem não prova em `AUTH_TIMEOUT_MS` é desconectado. Sem `auth`, o comportamento é o de sempre.
+ * @param {number} [opts.reconnectDelayMs] Espera (ms) até o jogador reofertar depois que um canal já aberto caiu (padrão 1000).
  * @param {() => number} [opts.now] Relógio em ms (testes); padrão `Date.now`.
  * @param {(peerId: string, state: string) => void} [opts.onStatus] `connecting`, `waiting_peer`, `open`, `closed`, `oversize`, `queue_full`, `link_limit`, `timeout` (o canal não abriu a tempo) ou `auth_failed`.
  * @returns {{peerId: string, send: Function, onMessage: Function, close: Function, connect: Function}} Transporte compatível com `createVttSyncPeer`.
@@ -103,8 +104,21 @@ function dropLink(ctx, remoteId) {
   status(ctx, remoteId, "closed");
 }
 
+/**
+ * Elo que já esteve aberto e caiu (canal fechado ou conexão `failed`/`closed`): cai e, no jogador, reoferta sozinho depois
+ * de `reconnectDelayMs` (padrão 1 s). Elo que nunca abriu não reconecta aqui (prazos e `resumeOffer` já cuidam dele).
+ */
+function loseLink(ctx, remoteId, link) {
+  if (ctx.links.get(remoteId) !== link) return;
+  dropLink(ctx, remoteId);
+  if (!link.opened || !ctx.opts.initiate || ctx.closed) return;
+  const timer = setTimeout(() => { if (!ctx.closed) ensureLink(ctx, remoteId, true); }, ctx.opts.reconnectDelayMs ?? 1000);
+  timer.unref?.();
+}
+
 /** Canal pronto para a mesa: avisa e solta o que ficou na fila. */
 function openLink(ctx, remoteId, link) {
+  link.opened = true;
   status(ctx, remoteId, "open");
   try {
     link.queue.splice(0).forEach((text) => link.channel.send(text));
@@ -149,7 +163,7 @@ function beginAuth(ctx, remoteId, link) {
 function attachChannel(ctx, remoteId, link, channel) {
   link.channel = channel;
   channel.onopen = () => (ctx.opts.auth ? beginAuth(ctx, remoteId, link) : openLink(ctx, remoteId, link));
-  channel.onclose = () => { if (ctx.links.get(remoteId) === link) dropLink(ctx, remoteId); };
+  channel.onclose = () => loseLink(ctx, remoteId, link);
   channel.onmessage = (ev) => { if (ctx.links.get(remoteId) === link) deliver(ctx, remoteId, link, ev.data); };
 }
 
@@ -220,7 +234,7 @@ function newLink(ctx, remoteId) {
     if (ev.channel?.label === VTT_CHANNEL_LABEL) attachChannel(ctx, remoteId, link, ev.channel);
   };
   pc.onconnectionstatechange = () => {
-    if (["failed", "closed"].includes(pc.connectionState)) dropLink(ctx, remoteId);
+    if (["failed", "closed"].includes(pc.connectionState)) loseLink(ctx, remoteId, link);
   };
   status(ctx, remoteId, "connecting");
   return link;
