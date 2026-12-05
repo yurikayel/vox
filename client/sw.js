@@ -721,6 +721,8 @@ const SHELL_ASSETS = [
   "./js/rpg-sheet-and-lore.js",
 
   "./js/dungeon/dungeon-session-account.js",
+
+  "./js/age-guardian.js",
 ];
 
 /**

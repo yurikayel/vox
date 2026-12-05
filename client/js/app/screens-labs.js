@@ -8,10 +8,10 @@ import { getActiveUser, getLocalDisplayName, makeShellProps } from "./context.js
 import { renderMofnLab, wireMofnLab } from "../labs/mofn-lab.js";
 import { renderDungeonLab, setDungeonSessionAccountResolver, setVttAccountResolver, wireDungeonLab } from "../labs/ai-social-dungeon-lab.js";
 import { getCachedRouteIdSync } from "../identity/index.js";
-import { MINORS_ENABLED } from "../age-gate.js";
+import { minorsBandEnabled } from "../age-guardian.js";
 
 /** Remove o listener `message` do host de frames da visita anterior (e o da própria saída da rota). */
-setVttAccountResolver(getCachedRouteIdSync, () => MINORS_ENABLED); // a Mesa guarda as campanhas por conta; quem injeta é a camada app
+setVttAccountResolver(getCachedRouteIdSync, minorsBandEnabled); // a Mesa guarda as campanhas por conta; quem injeta é a camada app
 setDungeonSessionAccountResolver(getCachedRouteIdSync); // trocar de conta sem recarregar descarta a sessão da Mesa da conta anterior
 let detachFramesHost = null;
 

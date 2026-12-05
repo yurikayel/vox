@@ -4,6 +4,7 @@
  * @module dungeon/dungeon-restore
  */
 import { currentSessionAccount } from "./dungeon-session-account.js";
+import { clearNoticeLive } from "./notice-live.js";
 import { createDungeonSessionState } from "./dungeon-state.js";
 import { hydrateStateFromCampaign } from "./dungeon-sync-bridge.js";
 import { getDefaultVttStore } from "./vtt-store.js";
@@ -116,6 +117,7 @@ export async function confirmPendingRestore(state, opts) {
  */
 export function resetSessionForAccountChange(state) {
   try { state.syncPeer?.close?.(); } catch { /* conexão já caída */ }
+  clearNoticeLive();
   const keep = { _onSyncUpdate: state._onSyncUpdate };
   for (const k of Object.keys(state)) delete state[k];
   Object.assign(state, createDungeonSessionState(), keep, { accountRouteId: currentSessionAccount() });
