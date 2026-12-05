@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" role="img" aria-labelledby="t d">
+  <title id="t">Identidade e backup</title>
+  <desc id="d">A chave da conta nasce no navegador, protegida por um cofre aberto pela senha. As saídas de recuperação são a senha soberana, a frase de 12 palavras, o arquivo voxid e os guardiões, que ainda são parciais. Não existe recuperação de senha num servidor.</desc>
+  <style>
+    text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:#f8fafc;font-size:17px}
+    .h{font-size:26px;font-weight:700} .s{fill:#cbd5e1;font-size:16px} .b{font-weight:700} .c{text-anchor:middle}
+    .k{fill:#0f172a} .p{fill:#1e293b;stroke:#94a3b8;stroke-width:1.5}
+    .a{fill:#fbbf24} .u{fill:#7dd3fc} .g{fill:#86efac} .r{fill:#fda4af} .v{fill:#c4b5fd}
+    .ln{stroke:#cbd5e1;stroke-width:2;fill:none} .ds{stroke-dasharray:7 5}
+  </style>
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#cbd5e1"/></marker></defs>
+  <rect width="960" height="470" rx="14" fill="#0f172a"/>
+  <text x="40" y="50" class="h">Identidade e backup</text>
+  <rect x="40" y="90" width="250" height="84" rx="10" class="u"/>
+  <text x="165.0" y="127.0" class="k c b">1. Você escolhe um nome</text>
+  <text x="165.0" y="149.0" class="k c">só um nome de exibição</text>
+  <rect x="355" y="90" width="250" height="84" rx="10" class="g"/>
+  <text x="480.0" y="127.0" class="k c b">2. A chave nasce</text>
+  <text x="480.0" y="149.0" class="k c">no seu navegador (P-256)</text>
+  <rect x="670" y="90" width="250" height="84" rx="10" class="v"/>
+  <text x="795.0" y="127.0" class="k c b">3. Cofre com senha</text>
+  <text x="795.0" y="149.0" class="k c">a senha abre o cofre</text>
+  <path d="M290 132L355 132" class="ln" marker-end="url(#ar)"/>
+  <path d="M605 132L670 132" class="ln" marker-end="url(#ar)"/>
+  <text x="40" y="215" class="b">Saídas para recuperar a conta</text>
+  <rect x="40" y="235" width="208" height="70" rx="10" class="v"/>
+  <text x="144.0" y="265.0" class="k c b">Senha soberana</text>
+  <text x="144.0" y="287.0" class="k c">abre o cofre</text>
+  <rect x="266" y="235" width="208" height="70" rx="10" class="g"/>
+  <text x="370.0" y="265.0" class="k c b">Frase de recuperação</text>
+  <text x="370.0" y="287.0" class="k c">12 palavras</text>
+  <rect x="492" y="235" width="208" height="70" rx="10" class="g"/>
+  <text x="596.0" y="265.0" class="k c b">Arquivo .voxid</text>
+  <text x="596.0" y="287.0" class="k c">cópia sua</text>
+  <rect x="718" y="235" width="208" height="70" rx="10" class="r"/>
+  <text x="822.0" y="265.0" class="k c b">Guardiões (Shamir)</text>
+  <text x="822.0" y="287.0" class="k c">parcial</text>
+  <rect x="40" y="345" width="880" height="92" rx="10" class="a"/>
+  <text x="480.0" y="375.0" class="k c b">Não existe &quot;esqueci minha senha&quot; num servidor</text>
+  <text x="480.0" y="397.0" class="k c">Sem backup ou saída, perder o aparelho é perder a conta.</text>
+  <text x="480.0" y="419.0" class="k c">O app avisa e leva você a #/backup.</text>
+</svg>
