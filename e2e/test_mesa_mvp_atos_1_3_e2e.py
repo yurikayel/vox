@@ -333,6 +333,26 @@ class MesaMvpAtos1a3E2ETests(PlaywrightE2EHarness):
         finally:
             _close_ctx(ctx)
 
+    def test_10_f5_do_mestre_mantem_a_visao_mestre_e_o_jogador_segue_na_mesa(self):
+        """#957: o Mestre que só gerou o convite (sem alternar o papel) continua Mestre após o F5; o jogador já está dentro."""
+        ctx, gm, errors, _ = _new_isolated_page(self.browser, self.base_url)
+        _watch_errors(gm, errors)
+        try:
+            table_id = _onboard_and_campaign(gm, self.base_url, "Mestre F5")
+            invite = _generate_invite(gm, self.base_url, table_id)
+            kael = ctx.new_page()
+            _watch_errors(kael, errors)
+            _join_as_player(kael, invite)
+            _goto_mesa(gm, self.base_url, table_id)
+            toggle = gm.locator("button[data-dungeon='toggle-viewer-role']")
+            expect(toggle).to_contain_text("Mestre")
+            gm.reload()
+            gm.locator("#dungeon-vtt-canvas").wait_for(state="visible", timeout=15000)
+            expect(gm.locator("button[data-dungeon='toggle-viewer-role']")).to_contain_text("Mestre")
+            self.assertEqual(errors, [])
+        finally:
+            _close_ctx(ctx)
+
 
 if __name__ == "__main__":
     unittest.main()
