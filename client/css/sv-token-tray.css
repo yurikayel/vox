@@ -55,3 +55,9 @@
     border-right: 1px solid var(--border);
   }
 }
+
+/* Campo de nome do token simples: ocupa a linha inteira em vez de encolher a 29 px ao lado do rótulo. */
+.dungeon-token-tray-simple #dungeon-tray-name {
+  flex: 1 1 10rem;
+  min-width: 8rem;
+}

@@ -585,6 +585,7 @@ const SHELL_ASSETS = [
   "./css/sv-inventario-arrastar.css",
   "./css/sv-mesa-mapa.css",
   "./css/sv-mesa-token.css",
+  "./css/sv-mesa-alvos.css",
   "./css/sv-mesa-visual.css",
   "./css/sv-primeira-mesa.css",
   "./css/sv-rolagens.css",
