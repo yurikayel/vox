@@ -84,7 +84,9 @@ test("local-wipe - dropPersonalStorage e sessão só removem chaves pessoais", (
 test("local-wipe - deleteDatabase termina mesmo sem indexedDB", async () => {
   const prev = globalThis.indexedDB;
   delete globalThis.indexedDB;
-  await deleteDatabase(DEVICE_DATABASES[0]);
-  globalThis.indexedDB = prev;
-  assert.ok(true);
+  try {
+    assert.equal(await deleteDatabase(DEVICE_DATABASES[0]), true, "sem indexedDB não há o que apagar: resolve true");
+  } finally {
+    globalThis.indexedDB = prev;
+  }
 });
