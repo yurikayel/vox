@@ -308,6 +308,9 @@ export function unlinkGuardian(storage = globalThis.localStorage, minorsEnabled 
   patchTier(storage, { link: null, request: null, revoked: false }, minorsEnabled);
 }
 
+/** Campos do registro de uma conta guardados ao trocar de conta: faixa e confirmação antiga de 18+. */
+const STASHED = [["tier", TIER_STORAGE_KEY], ["adult", AGE_STORAGE_KEY]];
+
 /**
  * Chave do registro de faixa guardado de uma conta que não está ativa neste aparelho.
  * @param {string} routeId Conta (`vx_…`).
@@ -352,22 +355,30 @@ function deviceHasMinor(storage) {
  * @param {string} fromRouteId Conta que sai (`""` se não havia).
  * @param {string} toRouteId Conta que entra (`""` se não há).
  * @param {Storage|null} [storage=globalThis.localStorage] Armazenamento local.
+ * @param {{minorsEnabled?: boolean}} [opts] Com a faixa 13-17 ligada o isolamento vale sempre: conta nova sem registro fica sem faixa (bloqueada), nunca com o 18+ da anterior.
  * @returns {void}
  */
-export function swapAccountTier(fromRouteId, toRouteId, storage = globalThis.localStorage) {
+export function swapAccountTier(fromRouteId, toRouteId, storage = globalThis.localStorage, { minorsEnabled = MINORS_ENABLED } = {}) {
   if (!storage || fromRouteId === toRouteId) return;
-  const isolate = deviceHasMinor(storage);
-  const own = { tier: storage.getItem(TIER_STORAGE_KEY), adult: storage.getItem(AGE_STORAGE_KEY) };
+  const isolate = minorsEnabled || deviceHasMinor(storage);
+  const own = Object.fromEntries(STASHED.map(([field, key]) => [field, storage.getItem(key)]));
   const incoming = toRouteId ? readJson(storage, stashKey(toRouteId)) : null;
-  if (fromRouteId && (own.tier !== null || own.adult !== null)) storage.setItem(stashKey(fromRouteId), JSON.stringify(own));
-  if (isolate || incoming) {
-    storage.removeItem(TIER_STORAGE_KEY);
-    storage.removeItem(AGE_STORAGE_KEY);
-  }
+  if (fromRouteId && Object.values(own).some((v) => v !== null)) storage.setItem(stashKey(fromRouteId), JSON.stringify(own));
+  if (isolate || incoming) for (const [, key] of STASHED) storage.removeItem(key);
   if (!incoming) return;
-  if (incoming.tier !== null && incoming.tier !== undefined) storage.setItem(TIER_STORAGE_KEY, incoming.tier);
-  if (incoming.adult !== null && incoming.adult !== undefined) storage.setItem(AGE_STORAGE_KEY, incoming.adult);
-  storage.removeItem(stashKey(toRouteId));
+  restoreStashed(storage, toRouteId, incoming);
+}
+
+/**
+ * Devolve ao registro ativo o que estava guardado da conta que entra e apaga o guardado.
+ * @param {Storage} storage Armazenamento local.
+ * @param {string} routeId Conta que entra.
+ * @param {object} saved Registro guardado dela.
+ * @returns {void}
+ */
+function restoreStashed(storage, routeId, saved) {
+  for (const [field, key] of STASHED) if (typeof saved[field] === "string") storage.setItem(key, saved[field]);
+  storage.removeItem(stashKey(routeId));
 }
 
 /**

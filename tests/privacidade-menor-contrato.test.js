@@ -193,3 +193,28 @@ test("A2: defaults protetivos do menor vinculado: sem Pix, Feira, oferta nem DM 
   for (const feature of ["pix", "listing", "strangerDm"]) assert.equal(age.isAllowed(feature, { ...ON }), false, feature);
   assert.equal(age.MINORS_ENABLED, false, "a flag segue desligada em produção");
 });
+
+test("E2: com a faixa 13-17 ligada, conta nova num aparelho só de adulto não herda o 18+ da anterior (bloqueada)", () => {
+  const store = new Map();
+  const mem = { get length() { return store.size; }, key: (i) => [...store.keys()][i] ?? null, getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+  age.declareTier("18+", { storage: mem });
+  age.swapAccountTier("vx_responsavel", "vx_filho", mem, { minorsEnabled: true });
+  assert.equal(age.accessState({ storage: mem, minorsEnabled: true }), "bloqueado");
+  age.swapAccountTier("vx_filho", "vx_responsavel", mem, { minorsEnabled: true });
+  assert.equal(age.accessState({ storage: mem, minorsEnabled: true }), "adulto", "o responsável recupera o próprio 18+");
+});
+
+test("E1: o fluxo do vínculo (pedido, vínculo assinado, aviso de revogação) não carrega nenhuma chave de DM", async () => {
+  const { guardian, minor } = await menorEResponsavel();
+  localStorage.setItem(age.TIER_STORAGE_KEY, JSON.stringify({ v: 2, tier: "13-17", confirmedAt: 1, request: null, link: null, revoked: false }));
+  const request = age.createGuardianRequest(minor, { minorsEnabled: true });
+  const sign = (p) => localAccount.signPayload(p);
+  const link = await age.issueGuardianLink(request, { sign, guardianRouteId: guardian, storage: { getItem: () => JSON.stringify({ v: 2, tier: "18+" }) } });
+  const revoke = await age.issueGuardianRevoke(link, sign);
+  const dmPub = JSON.stringify(await cryptoDm.getPublicJwk());
+  for (const [label, obj] of [["pedido", request], ["vínculo", link], ["revogação", revoke]]) {
+    const text = JSON.stringify(obj);
+    assert.equal(text.includes(JSON.parse(dmPub).x), false, `${label} não leva a chave pública de DM`);
+    assert.equal(/"(ephPub|dmPub|dmKeypair|privateJwk|crv|kty|d)"\s*:/.test(text.replace(/"pubKey":\{[^}]*\}/, "")), false, `${label} não leva chave de DM`);
+  }
+});
