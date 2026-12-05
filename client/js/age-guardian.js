@@ -157,15 +157,6 @@ export function renderMinorStatusHtml({ expiresAt, now = Date.now() }) {
 }
 
 /**
- * Dependências reais de identidade (carregadas só quando a tela é usada).
- * @returns {Promise<{sign: Function, verify: Function, routeId: string}>}
- */
-async function realDeps() {
-  const la = await import("./identity/local-account.js");
-  return { sign: la.signPayload, verify: la.verifyPayload, routeId: await la.getRouteId() };
-}
-
-/**
  * Escreve uma mensagem de retorno na tela.
  * @param {ParentNode} root Raiz da tela.
  * @param {string} message Texto curto.
@@ -206,15 +197,14 @@ function bindPanel(root, redraw, deps) {
 /**
  * Monta a seção de vínculo no perfil: painel para adulto, aviso e "Desvincular" para adolescente vinculado.
  * @param {HTMLElement|null} root Contêiner da seção.
- * @param {object|null} [deps=null] Dependências injetáveis; `null` usa as reais.
+ * @param {{sign: Function, verify: Function, routeId: string}} deps Identidade da conta ativa (injetada pela camada app).
  * @returns {Promise<void>}
  */
-export async function mountGuardianSection(root, deps = null) {
+export async function mountGuardianSection(root, deps) {
   if (!root) return;
   const state = age.accessState();
   if (state === "adulto") {
-    const d = deps || (await realDeps());
-    const redraw = () => { root.innerHTML = renderGuardianPanelHtml({ wards: listWards() }); bindPanel(root, redraw, d); };
+    const redraw = () => { root.innerHTML = renderGuardianPanelHtml({ wards: listWards() }); bindPanel(root, redraw, deps); };
     return redraw();
   }
   const link = age.readTier()?.link;
@@ -227,13 +217,12 @@ export async function mountGuardianSection(root, deps = null) {
  * Liga o campo de resposta da tela de espera do adolescente.
  * @param {HTMLElement|null} root Contêiner da tela de espera.
  * @param {{onLinked: () => void}} hooks Chamado quando o vínculo vale.
- * @param {object|null} [deps=null] Dependências injetáveis; `null` usa as reais.
+ * @param {{sign: Function, verify: Function, routeId: string}} deps Identidade da conta ativa (injetada pela camada app).
  * @returns {void}
  */
-export function bindWaitScreen(root, { onLinked }, deps = null) {
+export function bindWaitScreen(root, { onLinked }, deps) {
   root?.querySelector("#btn-guardian-accept")?.addEventListener("click", async () => {
-    const d = deps || (await realDeps());
-    const done = await acceptCode(root.querySelector("#guardian-response-input").value, { verify: d.verify, minorRouteId: d.routeId });
+    const done = await acceptCode(root.querySelector("#guardian-response-input").value, { verify: deps.verify, minorRouteId: deps.routeId });
     if (done === "vinculado") return onLinked();
     say(root, done === "revogado" ? "Vínculo encerrado." : "Esse código não vale para este pedido.");
   });

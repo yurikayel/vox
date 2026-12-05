@@ -177,7 +177,18 @@ export function bindProfileButtons(user, address, isSelf, dmPub, activeTab = "po
   bindBlockAndMuteButtons(address, activeTab, isSelf, refresh);
   bindVoxelButtons(address, activeTab, isSelf);
   const mount = isSelf && document.getElementById("guardian-mount");
-  if (mount) void import("../age-guardian.js").then((m) => m.mountGuardianSection(mount));
+  if (mount) void mountGuardian(mount);
+}
+
+/**
+ * Monta a seção de vínculo com o responsável (só existe com menores ligados).
+ *
+ * @param {HTMLElement} mount Contêiner no perfil.
+ * @returns {Promise<void>}
+ */
+async function mountGuardian(mount) {
+  const m = await import("../age-guardian.js");
+  await m.mountGuardianSection(mount, { sign: localAccount.signPayload, verify: localAccount.verifyPayload, routeId: await localAccount.getRouteId() });
 }
 
 /**

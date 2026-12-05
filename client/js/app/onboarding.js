@@ -340,7 +340,7 @@ async function showGuardianWait() {
   if (!box) return;
   box.innerHTML = render.renderGuardianWaitHtml(state, req);
   const mod = await import("../age-guardian.js");
-  mod.bindWaitScreen(box, { onLinked: () => { box.innerHTML = ""; share.showToast("Vínculo aprovado. Bem-vindo!"); } });
+  mod.bindWaitScreen(box, { onLinked: () => { box.innerHTML = ""; share.showToast("Vínculo aprovado. Bem-vindo!"); } }, { sign: localAccount.signPayload, verify: localAccount.verifyPayload, routeId: id });
 }
 
 /** Grava o pacto e os 18+. Se o navegador recusar gravar (cheio, modo privado), avisa em vez de travar. */
