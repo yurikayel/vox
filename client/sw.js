@@ -719,6 +719,12 @@ const SHELL_ASSETS = [
   "./js/rpg-crypto-table.js",
   "./js/rpg-maritaca-router.js",
   "./js/rpg-sheet-and-lore.js",
+
+  "./js/dungeon/dungeon-safety-handlers.js",
+  "./js/dungeon/mesa-e1-menor.js",
+  "./js/dungeon/screen-table-safety.js",
+  "./js/dungeon/vtt-safety-reducer.js",
+  "./js/dungeon/vtt-sync-expel.js",
 ];
 
 /**
