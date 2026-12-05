@@ -3,10 +3,11 @@
  * foto, Pix, reações, chave manual, painel dividido e ouvinte de DM direta.
  */
 import "./setup.js";
-import test, { before, afterEach } from "node:test";
+import test, { before, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { installFakeDom, makeEl } from "./helpers/cov-t1-dom.mjs";
-import { installRelay, installClipboard, restoreEnv, settle } from "./helpers/cov-t1-dm-env.mjs";
+import { installRelay, installClipboard, restoreEnv } from "./helpers/cov-t1-dm-env.mjs";
+import { waitUntil } from "./helpers/wait-until.js";
 import * as cacheNode from "../client/js/cache-node.js";
 import * as cryptoDm from "../client/js/crypto-dm.js";
 import * as gql from "../client/js/graphql.js";
@@ -32,6 +33,11 @@ before(async () => {
   localStorage.clear();
   me = (await localAccount.ensureLocalAccount()).routeId;
   myPub = (await cryptoDm.ensureDmKeys()).publicJwk;
+});
+
+beforeEach(() => {
+  // Isola o outbox: uma entrada tardia do teste anterior não vaza para este.
+  localStorage.removeItem(OUTBOX_KEY);
 });
 
 afterEach(() => {
@@ -80,7 +86,7 @@ test("dm fio — enviar cifra, entrega ao relay, grava a mensagem e limpa o camp
   f.input.value = "  olá, tudo bem?  ";
   const ev = f.form.fire("submit");
   assert.equal(ev.defaultPrevented, true);
-  await settle(120);
+  await waitUntil(async () => relay.pushed.length === 1 && f.input.value === "" && (await lastSaved(peer))?.status === "queued-relay");
   assert.equal(relay.pushed.length, 1);
   assert.equal(relay.pushed[0].to, peer);
   const saved = await lastSaved(peer);
@@ -106,7 +112,7 @@ test("dm fio — relay recusa: a mensagem fica na caixa de saída como pending-r
   const f = addSendForm();
   f.input.value = "vai tentar de novo";
   await handleSendDmSubmit(me, peer, myPub);
-  await settle(60);
+  await waitUntil(async () => (await lastSaved(peer))?.status === "pending-retry" && localStorage.getItem(OUTBOX_KEY));
   assert.equal((await lastSaved(peer)).status, "pending-retry");
   const queued = JSON.parse(localStorage.getItem(OUTBOX_KEY));
   assert.deepEqual(queued.map((e) => e.to), [peer]);
@@ -123,7 +129,7 @@ test("dm fio — caixa de saída sem espaço grava a mensagem como failed", asyn
   };
   try {
     await handleSendDmSubmit(me, peer, myPub);
-    await settle(60);
+    await waitUntil(async () => (await lastSaved(peer))?.status === "failed");
   } finally {
     localStorage.setItem = realSet;
   }
@@ -161,7 +167,7 @@ test("dm fio — responder a uma mensagem monta a citação, envia com replyTo e
   replyBtn.fire("click");
   f.input.value = "respondendo";
   await handleSendDmSubmit(me, peer, myPub);
-  await settle(60);
+  await waitUntil(async () => (await lastSaved(peer))?.replyTo);
   const saved = await lastSaved(peer);
   assert.equal(saved.replyTo.id, "m_alvo");
   assert.equal(saved.replyTo.author, "Ana");
@@ -181,7 +187,7 @@ test("dm fio — cartão vindo do link vira rascunho, entra como texto de reserv
   await showDmThread(peer);
   f.input.value = "";
   await handleSendDmSubmit(me, peer, myPub);
-  await settle(60);
+  await waitUntil(async () => (await lastSaved(peer))?.contextCard);
   const saved = await lastSaved(peer);
   assert.equal(saved.text, "💬 Bicicleta usada");
   assert.equal(saved.contextCard.title, "Bicicleta usada");
@@ -222,7 +228,7 @@ test("dm fio — reagir grava a reação localmente e manda o envelope da reaç�
   await showDmThread(peer);
   blank.fire("click");
   pill.fire("click");
-  await settle(150);
+  await waitUntil(async () => relay.pushed.length === 1 && (await cacheNode.getDmMessages(peer)).find((m) => m.id === "m_react_1")?.reactions);
   const target = (await cacheNode.getDmMessages(peer)).find((m) => m.id === "m_react_1");
   assert.deepEqual(target.reactions, { "👍": [me] });
   assert.equal(relay.pushed.length, 1);
@@ -240,8 +246,7 @@ test("dm fio — reação com chave inválida fica só no aparelho e a tela remo
   gql.cacheUserDmPub(peer, { kty: "EC", crv: "P-256", x: "x", y: "y" });
   dom.main.innerHTML = "SENTINELA";
   pill.fire("click");
-  const limite = Date.now() + 5000;
-  while (dom.main.innerHTML === "SENTINELA" && Date.now() < limite) await settle(10);
+  await waitUntil(() => dom.main.innerHTML !== "SENTINELA");
   const target = (await cacheNode.getDmMessages(peer)).find((m) => m.id === "m_react_2");
   assert.deepEqual(target.reactions, { "🔥": [me] });
   assert.notEqual(dom.main.innerHTML, "SENTINELA", "o fio foi remontado");
