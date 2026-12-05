@@ -6,6 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import net from "node:net";
 import { spawn } from "node:child_process";
+import { waitUntil } from "./helpers/wait-until.js";
 
 const livrePorta = () =>
   new Promise((resolve) => {
@@ -15,8 +16,6 @@ const livrePorta = () =>
       srv.close(() => resolve(port));
     });
   });
-
-const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Faz o handshake WebSocket cru e devolve o socket e a linha de status. */
 function abrir(port) {
@@ -42,14 +41,13 @@ test("a terceira conexão do mesmo IP leva 429 e a vaga volta quando uma fecha",
     socks.forEach((s) => s.destroy());
     filho.kill();
   });
-  let pronto = false;
-  for (let i = 0; i < 150 && !pronto; i++) {
+  const pronto = await waitUntil(async () => {
     try {
-      pronto = (await fetch(`http://127.0.0.1:${port}/health`)).ok;
+      return (await fetch(`http://127.0.0.1:${port}/health`)).ok;
     } catch {
-      await esperar(100);
+      return false;
     }
-  }
+  }, 15000);
   assert.ok(pronto, "o relay subiu");
 
   const a = await abrir(port);
@@ -63,11 +61,11 @@ test("a terceira conexão do mesmo IP leva 429 e a vaga volta quando uma fecha",
 
   a.sock.destroy();
   let reaberta = "";
-  for (let i = 0; i < 50 && !/101/.test(reaberta); i++) {
-    await esperar(100);
+  await waitUntil(async () => {
     const d = await abrir(port);
     socks.push(d.sock);
     reaberta = d.status;
-  }
+    return /101/.test(reaberta);
+  }, 5000);
   assert.match(reaberta, /101/);
 });
