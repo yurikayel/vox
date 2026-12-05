@@ -1,0 +1,1 @@
+- Acessibilidade (títulos): a Ágora e os assistentes guiados (como o guia de backup) ganham um título de página só para leitor de tela, e o foco vai para ele ao entrar na tela, como nas demais.

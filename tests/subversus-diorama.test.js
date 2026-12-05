@@ -142,7 +142,9 @@ test("diorama-gl & fallback: cache fogVersion, discard em standees e fallback em
 
 test("subversus branding & dieta PM-01: 0 byte de diorama em SHELL_ASSETS e chrome renomeado", () => {
   const swSource = fs.readFileSync(path.resolve("client/sw.js"), "utf8");
-  assert.ok(!swSource.includes("diorama"), "Módulos diorama devem permanecer 100% lazy fora de SHELL_ASSETS");
+  // `diorama-lens.js` e `diorama-scene.js` são imports estáticos da mesa (tela e controlador) e entram no precache com ela;
+  // o que segue 100% lazy fora do SHELL_ASSETS é a lente 3D (`js/dungeon/diorama/`: WebGL, câmera, texturas, gestos).
+  assert.ok(!swSource.includes("js/dungeon/diorama/"), "Módulos da lente 3D devem permanecer 100% lazy fora de SHELL_ASSETS");
   const tabs = buildDungeonTabs();
   assert.deepEqual(tabs.map((t) => t.label), ["Acampamento", "Mapa", "Grimório", "Escudo"]);
   const html = renderDungeonChrome({ activeTab: "mesa", bodyHtml: "<p>ok</p>" });
