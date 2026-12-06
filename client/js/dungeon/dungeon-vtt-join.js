@@ -6,7 +6,7 @@ import { hydrateStateFromCampaign } from "./dungeon-persistence.js";
 import { createMemoryVttBackend, createVttStore, currentVttAccount } from "./vtt-store.js";
 import { createVttSyncPeer } from "./vtt-sync.js";
 import { chooseVttTransport, loadRtcVttTransport, loadVttSignalingClient } from "./vtt-rede-escolha.js";
-import { generateVttKeypair, parseRoomInviteHref } from "./vtt-sync-codec.js";
+import { parseRoomInviteHref, tabPlayerKeypair } from "./vtt-sync-codec.js";
 import { wireFairplayDriver } from "./vtt-fairplay-wire.js";
 import { tableWriteBlock } from "./table-age-gate.js";
 import { minorTableGate } from "./mesa-e1-menor.js";
@@ -27,6 +27,11 @@ export function joinFailureRollMessage(code) {
   if (code === "menor_sem_responsavel") return "Para entrar em uma mesa, peça a um responsável com 18 anos ou mais para aprovar sua conta.";
   return "Não foi possível entrar na mesa.";
 }
+
+/** Aviso ao jogador que espera na porta (admissão manual): o pedido chegou e a decisão é do Mestre. */
+export const TABLE_WAITING_NOTICE = "Pedido enviado. Aguardando o Mestre deixar você entrar na mesa.";
+/** Aviso ao jogador que o Mestre não deixou entrar (recusado ou expulso). */
+export const TABLE_REFUSED_NOTICE = "O Mestre não liberou a sua entrada nesta mesa.";
 
 /** @param {object} state @param {object} invite @param {object} keypair */
 function stampPlayerJoinState(state, invite, keypair) {
@@ -57,9 +62,15 @@ function playerSyncCallbacks(state, opts) {
     onUpdate: (camp) => {
       hydrateStateFromCampaign(state, camp);
       state.campaignNotice = "Conectado à Mesa (visão de jogador).";
+      state.tableAccess = "ok";
       state.fairplayHelloGaveUp = false;
       notifyJoin(state, opts, camp);
       state.fairplayDriver?.onUpdate(camp);
+    },
+    onPending: () => {
+      state.tableAccess = "waiting";
+      state.campaignNotice = TABLE_WAITING_NOTICE;
+      notifyJoin(state, opts);
     },
     onHelloGaveUp: () => {
       state.fairplayHelloGaveUp = true;
@@ -67,7 +78,9 @@ function playerSyncCallbacks(state, opts) {
     },
     onRejected: (msg) => {
       state.rollError = "Ação recusada pelo Mestre ou assinatura inválida.";
+      if (msg?.reason === "revoked" && msg.scope === "table") Object.assign(state, { tableAccess: "refused", campaignNotice: TABLE_REFUSED_NOTICE });
       state.fairplayDriver?.onRejected(msg);
+      if (state.tableAccess === "refused") notifyJoin(state, opts);
     },
   };
 }
@@ -101,7 +114,7 @@ function wirePlayerSyncPeer(state, invite, opts, transport) {
  * Conecta a sessão como jogador P2P em store isolado (sem sobrescrever o IndexedDB do Mestre na mesma origem).
  * @param {object} state Estado da sessão dungeon.
  * @param {string} locationHash `location.hash` com query `gm` e fragmento `#k=`.
- * @param {{ age?: object, store?: object, displayName?: string, onCampaign?: (campaign: object) => void, network?: object }} [opts] `displayName`: nome anunciado ao Mestre (vem da camada de app); `network`: ajustes do transporte (testes).
+ * @param {{ age?: object, store?: object, displayName?: string, onCampaign?: (campaign: object) => void, network?: object, playerKey?: object }} [opts] `displayName`: nome anunciado ao Mestre (vem da camada de app); `network`: ajustes do transporte (testes); `playerKey`: armazenamentos do par da aba (`storage`, `keyStore`; testes).
  * @returns {Promise<{ ok: boolean, error?: string }>}
  */
 export async function attachVttPlayerJoin(state, locationHash, opts = {}) {
@@ -113,7 +126,8 @@ export async function attachVttPlayerJoin(state, locationHash, opts = {}) {
   if (state.joinMode === "p2p_player" && state.syncPeer && state.campaignId === invite.tableId && state.roomKey === invite.roomKey) {
     return { ok: true };
   }
-  const keypair = state.vttKeypair || await generateVttKeypair();
+  // O par vive na aba (chave não extraível no IndexedDB): recarregar mantém o `routeId`; aba nova nasce com outro.
+  const keypair = state.vttKeypair || await tabPlayerKeypair({ tableId: invite.tableId, account: currentVttAccount(), ...opts.playerKey });
   const chosen = await chooseVttTransport({
     tableId: invite.tableId, peerId: keypair.routeId, keypair, initiate: true, ...opts.network,
     onConnection: (conn) => { state.vttConnection = conn; notifyJoin(state, opts); },

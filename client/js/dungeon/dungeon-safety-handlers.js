@@ -16,6 +16,8 @@ export const SAFETY_ACTION_HANDLERS = {
   "safety-mute": (state, el) => actions().then((m) => m.safetyMute(state, el.dataset.routeId)),
   "safety-expel": (state, el) => actions().then((m) => m.safetyExpel(state, el.dataset.routeId)),
   "safety-report": (state) => actions().then((m) => m.safetyReport(state)),
+  "safety-admit": (state, el) => actions().then((m) => m.safetyDoor(state, el.dataset.routeId, "admit")),
+  "safety-refuse": (state, el) => actions().then((m) => m.safetyDoor(state, el.dataset.routeId, "refuse")),
 };
 
 /**

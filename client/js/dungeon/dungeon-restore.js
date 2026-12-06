@@ -7,6 +7,7 @@ import { clearNoticeLive } from "./notice-live.js";
 import { createDungeonSessionState } from "./dungeon-state.js";
 import { hydrateStateFromCampaign } from "./dungeon-sync-bridge.js";
 import { currentVttAccount, getDefaultVttStore } from "./vtt-store.js";
+import { forgetTabPlayerKey } from "./vtt-sync-codec.js";
 
 /**
  * Atualiza a lista de campanhas, o medidor de disco e o selo de persistência do estado. Abrir ou excluir uma campanha
@@ -116,6 +117,7 @@ export async function confirmPendingRestore(state, opts) {
  */
 export function resetSessionForAccountChange(state) {
   try { state.syncPeer?.close?.(); } catch { /* conexão já caída */ }
+  forgetTabPlayerKey(); // a conta nova não herda o `routeId` de jogador (nem a admissão) de quem usava a aba
   clearNoticeLive();
   const keep = { _onSyncUpdate: state._onSyncUpdate };
   for (const k of Object.keys(state)) delete state[k];

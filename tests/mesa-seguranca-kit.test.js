@@ -103,10 +103,11 @@ test("a11y: carta X e denúncia são botões rotulados; a barra mostra linhas, v
   assert.doesNotMatch(html, /ninguém sabe quem/i);
 });
 
-test("painel do Mestre: expulsar diz que a pessoa não recebe mais a mesa, sem prometer isolamento (o convite segue valendo)", () => {
+test("painel do Mestre: expulsar tira da mesa e fecha a porta, sem prometer isolamento", () => {
   const html = renderSafetyGmPanel({ campaignDoc: mesa(), viewerRole: "gm", joinMode: "local", syncPeer: { getPeerNames: () => ({ [P1]: "Ana" }) } });
-  assert.match(html, /deixar de receber a mesa/);
-  assert.match(html, /outra conta pode tentar entrar de novo/);
+  assert.match(html, /Expulsar tira a pessoa da mesa\. Daqui em diante, quem tentar entrar precisa da sua aprovação\./);
+  assert.doesNotMatch(html, /outra conta pode tentar entrar de novo/, "o texto antigo prometia menos do que a mesa faz agora");
+  assert.match(html, /abas do mesmo navegador/, "o limite do transporte local segue dito");
   assert.doesNotMatch(html, /isolad|totalmente seguro/i);
 });
 

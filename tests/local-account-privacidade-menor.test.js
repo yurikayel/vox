@@ -100,6 +100,8 @@ test("MVP-27 A2.9: só os módulos de política tocam a faixa; relay, sinalizaç
     // vínculo presencial e gate da mesa (só local, sem rede)
     "client/js/age-link-notice.js", "client/js/app/guardian-link-flow.js", "client/js/app/screens-guardian-link.js", "client/js/dungeon/dungeon-controller-actions.js",
     "client/js/dungeon/dungeon-scene-actions.js", "client/js/dungeon/dungeon-sync-bridge.js", "client/js/dungeon/dungeon-vtt-join.js", "client/js/dungeon/table-age-gate.js",
+    // porta fechada da mesa: lê só a chave de build da faixa 13+ (`minorsFlag`), nunca a faixa de alguém
+    "client/js/dungeon/vtt-host-wire.js",
   ]);
   /** Lista arquivos de código sem entrar em node_modules. */
   const walk = (dir) => readdirSync(dir).flatMap((n) => {
