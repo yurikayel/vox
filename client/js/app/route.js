@@ -45,10 +45,28 @@ function loadLabsRoute() {
   return labsRoute;
 }
 
+/** @type {Promise<typeof import("./screens-guardian-link.js")>|null} */
+let guardianLinkRoute = null;
+
+/**
+ * Carrega sob demanda as telas do vínculo com responsável e da ajuda.
+ *
+ * @returns {Promise<object>}
+ */
+function loadGuardianLinkRoute() {
+  guardianLinkRoute ??= import("./screens-guardian-link.js");
+  return guardianLinkRoute;
+}
+
 /** @type {Promise<typeof import("./aviso-flow.js")>|null} */
 let avisoRoute = null;
 /** @type {Promise<typeof import("./screens-compose.js")>|null} */
 let composeRoute = null;
+
+/** A tela de espera do menor sem vínculo não pode cobrir a rota que leva ao vínculo nem a de ajuda. */
+function dropGuardianWait() {
+  document.getElementById("guardian-wait-overlay")?.remove();
+}
 
 /**
  * Carrega sob demanda o fluxo de avisos.
@@ -148,6 +166,8 @@ const ROUTE_DISPATCH_TABLE = {
   guardians: () => showGuardians(),
   "guardian-return": (r) => showGuardianReturn(r.query),
   "guardian-recover": () => showGuardianRecover(),
+  "guardian-link": async () => { dropGuardianWait(); (await loadGuardianLinkRoute()).showGuardianLink(); },
+  "urgent-help": async () => { dropGuardianWait(); (await loadGuardianLinkRoute()).showUrgentHelp(); },
   "compose-community": async () => { (await loadComposeRoute()).showComposeCommunity(); },
   "compose-listing": async (r) => { (await loadComposeRoute()).showComposeListing(r.communityId); },
   "compose-proposal": async (r) => { (await loadComposeRoute()).showComposeProposal(r.communityId); },

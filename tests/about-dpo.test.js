@@ -64,7 +64,7 @@ test("LAN-03: renderAboutPage exibe AGPL-3.0-or-later, código-fonte e proposta"
   assert.ok(html.includes("AGPL-3.0-or-later"));
   assert.ok(html.includes(VOX_SOURCE_REPO_URL));
   assert.ok(html.includes(VOX_PROPOSAL_URL));
-  assert.match(html, /<h1>.*Sobre o Vox.*<\/h1>/);
+  assert.match(html, /<h1>.*Sobre a Vox.*<\/h1>/);
   assert.ok(html.includes('href="#/"'));
 });
 

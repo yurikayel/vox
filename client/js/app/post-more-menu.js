@@ -151,7 +151,7 @@ async function shareSheetPost(ctx) {
     share.showToast(mod.QUARANTINE_HINT);
     return;
   }
-  await share.shareTopic({ title: ctx.title || "Post no Vox", topicId: ctx.postId });
+  await share.shareTopic({ title: ctx.title || "Post na Vox", topicId: ctx.postId });
 }
 
 /**

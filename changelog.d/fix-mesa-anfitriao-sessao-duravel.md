@@ -1,0 +1,1 @@
+- Mesa: o Mestre que recarrega a página continua Mestre de fato. A chave da mesa e a sala ficam guardadas no aparelho, o convite já enviado segue valendo, pausar e expulsar funcionam, e quem já estava na mesa volta a receber sem recarregar. A mesma campanha aberta como Mestre em duas abas avisa qual delas é a anfitriã. A aba do jogador não cai mais ao trocar de tela.

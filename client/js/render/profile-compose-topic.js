@@ -1,5 +1,5 @@
 /**
- * @file Telas de composição de tópicos cívicos/sociais e respostas no Vox.
+ * @file Telas de composição de tópicos cívicos/sociais e respostas na Vox.
  *
  * Suporta modo social inline e fluxo cívico em etapas com prova de trabalho e ata.
  *
@@ -20,7 +20,7 @@ function renderChatTranscriptDetails() {
     <details class="compose-chat-import" style="margin-top:0.75rem; padding:0.75rem 1rem; border:1px solid var(--border-subtle); border-radius:var(--radius-sm); background:var(--surface-soft, rgba(255, 255, 255, 0.03));">
       <summary style="cursor:pointer; font-size:0.82rem; font-weight:600; color:var(--accent);">📥 Importar Ata / Conversa do Slack ou Discord (Memória Anti-90-dias)</summary>
       <div style="margin-top:0.6rem;">
-        <p class="meta" style="margin:0 0 0.5rem; font-size:0.78rem;">Cole abaixo o trecho copiado do Slack ou Discord. O Vox formata os turnos de fala em ata Markdown permanente.</p>
+        <p class="meta" style="margin:0 0 0.5rem; font-size:0.78rem;">Cole abaixo o trecho copiado do Slack ou Discord. A Vox formata os turnos de fala em ata Markdown permanente.</p>
         <textarea id="chat-transcript-input" class="form-control" rows="4" placeholder="Ex:\nHelena — Hoje às 14:30\nAprovamos o mutirão de sábado.\nTiago — Hoje às 14:32\nFechado! Levo as mudas."></textarea>
         <div style="display:flex; gap:0.5rem; align-items:center; margin-top:0.6rem; flex-wrap:wrap;">
           <button type="button" id="btn-convert-chat-transcript" class="btn btn-sm btn-outline">Converter em Ata</button>

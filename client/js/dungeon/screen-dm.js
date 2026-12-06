@@ -23,7 +23,7 @@ function renderNarratorPanel() {
       <span class="dungeon-eyebrow">Narrador</span>
       <h2>Roteiro fixo, sem IA</h2>
       <p class="dungeon-muted">Nesta demonstração o narrador responde com frases prontas. Nenhum modelo roda e nada é enviado a serviço nenhum.</p>
-      <p class="dungeon-muted">IA no Vox fica só no RPG, primeiro no próprio aparelho. Serviço externo (como a Maritaca) só com a chave da própria mesa e o consentimento de todos os jogadores (ADR-033).</p>
+      <p class="dungeon-muted">IA na Vox fica só no RPG, primeiro no próprio aparelho. Serviço externo (como a Maritaca) só com a chave da própria mesa e o consentimento de todos os jogadores (ADR-033).</p>
     </section>`;
 }
 
@@ -131,7 +131,7 @@ function renderP2pInvitePanel(state) {
         <span class="dungeon-code-tag">${gmCount} oculto(s) GM · ${playerCount} visível(is) · ${peers} conectado(s)</span>
       </div>
       <div class="dungeon-card-actions">
-        <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="toggle-viewer-role" aria-pressed="${isGm}">Papel atual: ${escapeHtml(roleLabel)}</button>
+        <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="toggle-viewer-role" aria-label="Papel atual: ${escapeHtml(roleLabel)}. Ative para trocar de papel">Papel atual: ${escapeHtml(roleLabel)}</button>
         <button type="button" class="dungeon-btn dungeon-btn-primary" data-dungeon="generate-invite">Gerar Convite da Mesa (P2P)</button>
       </div>
       ${notice}
@@ -168,7 +168,7 @@ export function renderDmScreen(state) {
       <span class="dungeon-spoiler-icon">${dungeonIcon("lock", 18)}</span>
       <div>
         <strong>Escudo do Mestre — fica só neste aparelho</strong>
-        <p class="dungeon-muted">O Escudo do Mestre fica protegido no seu aparelho e nunca é replicado aos feeds públicos do Vox.</p>
+        <p class="dungeon-muted">O Escudo do Mestre fica protegido no seu aparelho e nunca é replicado aos feeds públicos da Vox.</p>
       </div>
     </section>
     ${renderFirstTablePanel(state)}

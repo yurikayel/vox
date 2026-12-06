@@ -79,7 +79,7 @@ test("responder: assina a resposta, avisa e o botão da escolha fica marcado ap�
   assert.ok(toastTexts().includes("Resposta assinada."));
   const active = card("Reunião de moradores").querySelector(".is-active");
   assert.equal(active.dataset.choice, "ciente");
-  assert.match(card("Reunião de moradores").textContent, /No Vox: ✅ Ciente 1/);
+  assert.match(card("Reunião de moradores").textContent, /Na Vox: ✅ Ciente 1/);
   const saved = await cache.getLocalPosts({ type: "aviso-resposta", communityId: COMM });
   assert.deepEqual(saved.map((r) => [r.avisoId, r.choice, r.author]), [["avi_informe", "ciente", me]]);
 });
