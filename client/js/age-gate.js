@@ -222,17 +222,17 @@ function minorState(rec, now, routeId) {
 /**
  * Restrições do aparelho: adulto sem limite; adolescente vinculado sem Pix, Feira e DM de desconhecido; os demais só leem.
  * @param {{storage?: Storage|null, now?: number, minorsEnabled?: boolean}} [opts] Armazenamento, instante e chave de ligação.
- * @returns {{state: string, canWrite: boolean, pix: boolean, listing: boolean, strangerDm: boolean}}
+ * @returns {{state: string, canWrite: boolean, pix: boolean, listing: boolean, strangerDm: boolean, discoverable: boolean, likeCounts: boolean}}
  */
 export function ageRestrictions(opts = {}) {
   const state = accessState(opts);
   const adult = state === "adulto";
-  return { state, canWrite: adult || state === "vinculado", pix: adult, listing: adult, strangerDm: adult };
+  return { state, canWrite: adult || state === "vinculado", pix: adult, listing: adult, strangerDm: adult, discoverable: adult, likeCounts: adult };
 }
 
 /**
  * Diz se uma regra de risco está liberada para este aparelho.
- * @param {"pix"|"listing"|"strangerDm"} feature Recurso de risco.
+ * @param {"pix"|"listing"|"strangerDm"|"discoverable"|"likeCounts"} feature Recurso de risco.
  * @param {{storage?: Storage|null, now?: number, minorsEnabled?: boolean}} [opts] Armazenamento, instante e chave de ligação.
  * @returns {boolean}
  */

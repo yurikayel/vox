@@ -8,6 +8,7 @@ import * as meshProfile from "../mesh-profile.js";
 import * as share from "../share.js";
 import { noteEditorSheetMarkup } from "../render/profile-note-bubble.js";
 import { createFocusTrap } from "../render/focus-trap.js";
+import { isAllowed } from "../age-gate.js";
 
 const SHEET_ID = "profile-note-sheet";
 let wired = false;
@@ -68,7 +69,7 @@ function fillInput(routeId) {
  */
 async function persistAndClose(routeId, text) {
   profileNote.setNote(routeId, text);
-  if (localAccount.getMeshDiscoverable()) {
+  if ((localAccount.getMeshDiscoverable() && isAllowed("discoverable"))) {
     try {
       await meshProfile.syncMeshProfileCard();
     } catch {

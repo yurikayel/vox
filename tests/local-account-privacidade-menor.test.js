@@ -93,7 +93,7 @@ test("MVP-27 A2.9: cartão, revogação, DM, backup e cofre de uma conta 13-17 v
   }
 });
 
-test("MVP-27 A2.9: só os módulos de política tocam a faixa; relay, sinalização e malha nem a citam", () => {
+test("MVP-27 A2.9: só os módulos de política tocam a faixa; relay e sinalização nem a citam, e a malha só pergunta se pode anunciar", () => {
   const allowed = new Set([
     "client/js/age-gate.js", "client/js/dungeon/mesa-e1-menor.js", "client/js/app/dm-wire.js", "client/js/app/onboarding.js", "client/js/brcode.js", "client/js/listing.js",
     "client/js/render/welcome-pact.js", "client/js/age-guardian.js", "client/js/render/profile-settings.js", "client/js/identity/local-account.js", "client/js/identity/local-wipe.js",
@@ -102,6 +102,9 @@ test("MVP-27 A2.9: só os módulos de política tocam a faixa; relay, sinalizaç
     "client/js/dungeon/dungeon-scene-actions.js", "client/js/dungeon/dungeon-sync-bridge.js", "client/js/dungeon/dungeon-vtt-join.js", "client/js/dungeon/table-age-gate.js",
     // o condutor Fairplay só chama `assertTableWrite` antes de cada despacho: lança erro local, não leva a faixa a op nenhuma
     "client/js/dungeon/vtt-fairplay-wire.js",
+    // proteções padrão do menor: só perguntam `isAllowed("discoverable"|"likeCounts")` e deixam de anunciar ou de mostrar; o valor da faixa não entra em cartão nem em mensagem (A2.8 prova)
+    "client/js/app/network-screen-settings.js", "client/js/app/profile-note-ui.js", "client/js/app/profile-screen-data.js", "client/js/central-memory-directory.js",
+    "client/js/mesh-profile.js", "client/js/profile-directory.js", "client/js/render/ig-toolbar.js",
     // porta fechada da mesa: lê só a chave de build da faixa 13+ (`minorsFlag`), nunca a faixa de alguém
     "client/js/dungeon/vtt-host-wire.js",
   ]);
@@ -196,8 +199,8 @@ test("A4.2: apagar o aparelho remove toda chave de faixa, inclusive as guardadas
 test("A2: defaults protetivos do menor vinculado: sem Pix, Feira, oferta nem DM de desconhecido; sem faixa local nada mais é restringido (G1)", async () => {
   await menorEResponsavel();
   const r = age.ageRestrictions({ ...ON });
-  assert.deepEqual({ ...r }, { state: "vinculado", canWrite: true, pix: false, listing: false, strangerDm: false });
-  for (const feature of ["pix", "listing", "strangerDm"]) assert.equal(age.isAllowed(feature, { ...ON }), false, feature);
+  assert.deepEqual({ ...r }, { state: "vinculado", canWrite: true, pix: false, listing: false, strangerDm: false, discoverable: false, likeCounts: false });
+  for (const feature of ["pix", "listing", "strangerDm", "discoverable", "likeCounts"]) assert.equal(age.isAllowed(feature, { ...ON }), false, feature);
   assert.equal(age.MINORS_ENABLED, false, "a flag segue desligada em produção");
 });
 
