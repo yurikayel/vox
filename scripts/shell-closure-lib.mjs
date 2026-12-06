@@ -24,6 +24,7 @@ export const OFFLINE_LAZY_ROOTS = Object.freeze([
   "./js/app/screens-guardian-return-view.js",
   "./js/app/screens-phrase-view.js",
   "./js/app/screens-status-view.js",
+  "./js/app/screens-guardian-link.js",
 ]);
 
 /**
@@ -37,6 +38,7 @@ export const OFFLINE_MESA_ROOTS = Object.freeze([
   "./js/app/screens-labs.js",
   "./js/dungeon/dice-3d.js",
   "./js/dungeon/dungeon-hud-actions.js",
+  "./js/dungeon/dungeon-safety-actions.js",
   "./js/dungeon/map-image-size.js",
 ]);
 

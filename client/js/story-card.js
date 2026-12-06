@@ -123,7 +123,7 @@ function drawCardContent(ctx, title, body, author, w) {
   ctx.textAlign = "left";
   ctx.fillStyle = "#ffffff";
   ctx.font = "bold 26px sans-serif";
-  const titleLines = wrapTextLines(ctx, title || "Mobilização Cívica no Vox", w - 80, 4);
+  const titleLines = wrapTextLines(ctx, title || "Mobilização Cívica na Vox", w - 80, 4);
   let y = 130;
   for (const line of titleLines) {
     ctx.fillText(line, 40, y);

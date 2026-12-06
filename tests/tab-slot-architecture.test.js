@@ -51,7 +51,7 @@ test("tab-slot-architecture - renderProfileTabContent returns only tabbed conten
   const aboutHtml = render.renderProfileTabContent("about", {
     address: "vx_alice_123",
     displayName: "Alice",
-    finalReadme: "Meu perfil no Vox",
+    finalReadme: "Meu perfil na Vox",
     isCurrentWallet: true,
   });
   assert.ok(!aboutHtml.includes("profile-grid-header"));

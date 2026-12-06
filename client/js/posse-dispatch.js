@@ -70,7 +70,7 @@ export function buildPosseShareText({ title = "", body = "", url = "" } = {}) {
   const t = String(title || "").trim();
   const b = String(body || "").trim();
   const u = String(url || "").trim();
-  const head = t || "Publicação no Vox";
+  const head = t || "Publicação na Vox";
   const excerpt = b.length > 280 ? `${b.slice(0, 277)}…` : b;
   const lines = [head];
   if (excerpt) lines.push(excerpt);

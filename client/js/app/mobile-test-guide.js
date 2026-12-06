@@ -5,7 +5,7 @@
 
 /** Passos oficiais do roteiro de 5 minutos (ids alinhados a `scripts/mobile-field-report.mjs`). */
 export const MOBILE_GUIDE_STEPS = Object.freeze([
-  { id: "open_pwa", title: "Abrir o Vox no navegador", hint: "Abra o Vox no celular e confirme que a tela inicial carrega." },
+  { id: "open_pwa", title: "Abrir a Vox no navegador", hint: "Abra a Vox no celular e confirme que a tela inicial carrega." },
   { id: "install_a2hs", title: "Instalar na tela inicial (PWA)", hint: "Use 'Adicionar à tela inicial' no navegador e abra pelo ícone." },
   { id: "create_identity", title: "Criar ou abrir identidade", hint: "Confirme que sua conta local foi criada ou aberta no aparelho." },
   { id: "backup_check", title: "Conferir backup soberano", hint: "Verifique a Senha Soberana ou o arquivo cifrado (.voxid)." },

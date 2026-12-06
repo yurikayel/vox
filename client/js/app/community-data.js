@@ -150,7 +150,7 @@ async function appendVoxDirectoryMembers(recentPeople, peopleSet) {
 }
 
 /**
- * Monta lista de pessoas recentes na comunidade (incluindo diretório local no Vox).
+ * Monta lista de pessoas recentes na comunidade (incluindo diretório local na Vox).
  *
  * @param {{ filteredTopics: object[], meta: object, user: string, isMember: boolean, tab: string, communityId?: string }} params Dados da comunidade.
  * @returns {Promise<{ routeId: string, name: string }[]>} Lista de membros/autores recentes.
