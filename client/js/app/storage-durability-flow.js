@@ -49,3 +49,18 @@ export async function startStorageDurability({ doc = globalThis.document, hasAcc
   const banner = Boolean(doc) && persistence.shouldShowSafariHomePrompt() && mountSafariHomeBanner(doc, persistence);
   return { asked: !already, persisted, banner: Boolean(banner) };
 }
+
+/**
+ * Faxina na abertura do app: se o "Sair rápido" deixou abas de mesa por esquecer, carrega o módulo da mesa e apaga os
+ * pares de chave órfãos. Sem nada a esquecer, não carrega nada (o módulo fica fora do boot).
+ * @param {{local?: Storage|null, load?: () => Promise<{sweepForgottenTabKeys: Function}>}} [opts] `localStorage` e carregador do módulo (trocáveis em teste).
+ * @returns {Promise<number>} Quantas abas esquecidas foram tratadas.
+ */
+export async function sweepForgottenMesaTabs({ local = globalThis.localStorage, load = () => import("../dungeon/vtt-sync-codec.js") } = {}) {
+  try {
+    if (!local?.getItem("vox-vtt-tab-forget")) return 0;
+    return await (await load()).sweepForgottenTabKeys({ local });
+  } catch {
+    return 0;
+  }
+}

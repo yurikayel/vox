@@ -30,6 +30,7 @@
     "audit:layers": "node scripts/layers-audit.mjs && node scripts/cycles-audit.mjs",
     "audit:symbols": "node scripts/symbol-ratchet.mjs",
     "audit:mutate:tier-a": "node scripts/mutate-tier-a.mjs",
+    "map": "node scripts/gen-project-map.mjs",
     "pm111": "node scripts/red-on-base.mjs --fix",
     "release-line": "python scripts/release_line.py",
     "release-metadata": "python scripts/release_line.py --metadata-only"
