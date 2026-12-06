@@ -5,7 +5,7 @@
  * @module crypto-dm
  */
 
-import { openSealed, sealJson } from "./identity/keys.js";
+import { openSealed, readStoredRecord, sealAtRest } from "./identity/keys.js";
 import { dmPrivateKey } from "./identity/keys.js";
 import * as v2 from "./dm-envelope-v2.js";
 import { computeRouteId } from "./signed-verify.js";
@@ -81,9 +81,19 @@ export async function ensureDmKeys() {
     localStorage.setItem(`${DM_KEYPAIR_STORAGE}-ilegivel`, raw);
   }
   const fresh = await generateDmKeypair();
-  const stored = { publicJwk: fresh.publicJwk, privateJwk: await sealJson(fresh.privateJwk) };
+  const stored = { publicJwk: fresh.publicJwk, privateJwk: await sealAtRest(fresh.privateJwk) };
   localStorage.setItem(DM_KEYPAIR_STORAGE, JSON.stringify(stored));
   return stored;
+}
+
+/**
+ * Tira o par de DM do armazenamento só se for o desta chave pública; o de outra conta (mais nova) fica.
+ * @param {JsonWebKey} publicJwk Chave pública do par a remover.
+ * @returns {void}
+ */
+export function dropDmKeypairOf(publicJwk) {
+  const stored = readStoredRecord(DM_KEYPAIR_STORAGE, null);
+  if (JSON.stringify(stored?.publicJwk) === JSON.stringify(publicJwk)) localStorage.removeItem(DM_KEYPAIR_STORAGE);
 }
 
 /**
@@ -119,7 +129,7 @@ export async function getDmKeypairAtRest() {
  */
 export async function setDmKeypair(keypair) {
   if (!keypair?.publicJwk || !keypair?.privateJwk) return false;
-  const stored = { publicJwk: keypair.publicJwk, privateJwk: await sealJson(keypair.privateJwk) };
+  const stored = { publicJwk: keypair.publicJwk, privateJwk: await sealAtRest(keypair.privateJwk) };
   localStorage.setItem(DM_KEYPAIR_STORAGE, JSON.stringify(stored));
   return true;
 }
