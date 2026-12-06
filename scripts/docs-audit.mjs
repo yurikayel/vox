@@ -8,7 +8,8 @@
  *  3. `param`    — toda função exportada documenta cada parâmetro com `@param`;
  *  4. `returns`  — toda função exportada que devolve valor tem `@returns`;
  *  5. `link`     — todo link relativo em Markdown aponta para um arquivo que existe;
- *  6. `orphan`   — todo doc em docs/ (menos os gerados em docs/metrics/) é alcançável a partir do índice docs/README.md;
+ *  6. `orphan`   — todo doc em docs/ (menos os gerados em docs/metrics/) e todo .md da raiz (SECURITY, CONTRIBUTING, GOVERNANCE,
+ *                  CHANGELOG etc.) é alcançável, por links, a partir do README.md da raiz (sem ele, do índice docs/README.md);
  *  7. `status`   — todo doc em docs/ (menos os gerados em docs/metrics/) abre com o banner `**Status:**`,
  *                  e a primeira palavra dele está no vocabulário fechado de docs/CONTRIBUTING-DOCS.md §2.1.
  *
@@ -27,6 +28,10 @@ import * as espree from "espree";
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DEBT_FILE = path.join(ROOT, "scripts", "docs-debt.json");
 const DOCS_INDEX = "docs/README.md";
+/** Raiz do roteamento: o README do projeto. Sem ele (projeto mínimo), vale o índice de docs/. */
+const ROOT_README = "README.md";
+/** Documentos da raiz que o README precisa alcançar: os que o GitHub exige e os de comunidade. Outros .md da raiz ficam fora da busca. */
+const ROOT_REQUIRED = new Set(["SECURITY.md", "CONTRIBUTING.md", "GOVERNANCE.md", "CHANGELOG.md", "ARCHITECTURE.md", "AUTHORS.md", "CONTRIBUTORS.md"]);
 /** Pastas com Markdown do projeto. Fora: dependências, worktrees e saídas geradas. */
 const MD_ROOTS = [".", "docs", "client", "relay", "workers", "scripts", "tools", "android", "packaging", ".github", ".agents"];
 const MD_SKIP = new Set(["node_modules", ".git", ".claude", "dist", "build"]);
@@ -197,17 +202,19 @@ function linkTargets(file, graph) {
   return fs.existsSync(readme) ? [readme] : listFiles(file, ".md", false);
 }
 
-/** Docs em docs/ que o índice não alcança, seguindo os links a partir de docs/README.md. */
+/** Docs em docs/ e .md da raiz que não são alcançáveis, seguindo os links a partir do README.md da raiz. */
 function orphanFindings(graph) {
   const seen = new Set();
-  const queue = [path.join(ROOT, DOCS_INDEX)];
+  const start = fs.existsSync(path.join(ROOT, ROOT_README)) ? ROOT_README : DOCS_INDEX;
+  const queue = [path.join(ROOT, start)];
   while (queue.length) {
     const file = queue.pop();
     if (seen.has(file)) continue;
     seen.add(file);
     queue.push(...linkTargets(file, graph));
   }
-  const docs = [...graph.keys()].filter((f) => rel(f).startsWith("docs/") && !rel(f).startsWith(STATUS_SKIP));
+  const checked = (name) => (name.startsWith("docs/") && !name.startsWith(STATUS_SKIP)) || ROOT_REQUIRED.has(name);
+  const docs = [...graph.keys()].filter((f) => checked(rel(f)));
   return Object.fromEntries(docs.filter((f) => !seen.has(f)).map((f) => [rel(f), ["orphan"]]));
 }
 
