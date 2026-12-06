@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 545" role="img" aria-labelledby="t d">
+  <title id="t">Arquitetura local-first</title>
+  <desc id="d">No aparelho ficam o cliente em camadas app, render e base, mais labs e o módulo dungeon do subVersus, o IndexedDB e o Service Worker. Para fora, opcionais: malha WebRTC, sinalização na porta 3921, relay na porta 3920 e nós locais em 127.0.0.1.</desc>
+  <style>
+    text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:#f8fafc;font-size:17px}
+    .h{font-size:26px;font-weight:700} .s{fill:#cbd5e1;font-size:16px} .b{font-weight:700} .c{text-anchor:middle}
+    .k{fill:#0f172a} .p{fill:#1e293b;stroke:#94a3b8;stroke-width:1.5}
+    .a{fill:#fbbf24} .u{fill:#7dd3fc} .g{fill:#86efac} .r{fill:#fda4af} .v{fill:#c4b5fd}
+    .ln{stroke:#cbd5e1;stroke-width:2;fill:none} .ds{stroke-dasharray:7 5}
+  </style>
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#cbd5e1"/></marker></defs>
+  <rect width="960" height="545" rx="14" fill="#0f172a"/>
+  <text x="40" y="50" class="h">Arquitetura local-first</text>
+  <rect x="40" y="80" width="540" height="420" rx="14" class="p"/>
+  <text x="60" y="110" class="b">Seu aparelho (navegador)</text>
+  <rect x="70" y="125" width="300" height="56" rx="10" class="u"/>
+  <text x="220.0" y="148.0" class="k c b">app</text>
+  <text x="220.0" y="170.0" class="k c">rotas e fluxos</text>
+  <rect x="70" y="195" width="300" height="56" rx="10" class="g"/>
+  <text x="220.0" y="218.0" class="k c b">render</text>
+  <text x="220.0" y="240.0" class="k c">telas, sem regra de negócio</text>
+  <rect x="70" y="265" width="300" height="56" rx="10" class="v"/>
+  <text x="220.0" y="288.0" class="k c b">base</text>
+  <text x="220.0" y="310.0" class="k c">lógica pura, identidade, cofre</text>
+  <path d="M220 181L220 195" class="ln" marker-end="url(#ar)"/>
+  <path d="M220 251L220 265" class="ln" marker-end="url(#ar)"/>
+  <rect x="400" y="125" width="150" height="56" rx="10" class="a"/>
+  <text x="475.0" y="148.0" class="k c b">labs</text>
+  <text x="475.0" y="170.0" class="k c">atrás de flag</text>
+  <rect x="400" y="195" width="150" height="56" rx="10" class="a"/>
+  <text x="475.0" y="218.0" class="k c b">dungeon</text>
+  <text x="475.0" y="240.0" class="k c">subVersus</text>
+  <rect x="70" y="345" width="230" height="60" rx="10" class="g"/>
+  <text x="185.0" y="370.0" class="k c b">IndexedDB</text>
+  <text x="185.0" y="392.0" class="k c">conta, campanhas, fichas</text>
+  <rect x="320" y="345" width="230" height="60" rx="10" class="g"/>
+  <text x="435.0" y="370.0" class="k c b">Service Worker</text>
+  <text x="435.0" y="392.0" class="k c">precache do app</text>
+  <text x="70" y="445" class="s">Sem bundler e sem build: JavaScript puro em módulos ES.</text>
+  <text x="70" y="471" class="s">app → render → base; o CI confere (audit:layers).</text>
+  <rect x="640" y="95" width="280" height="70" rx="10" class="p"/>
+  <text x="780.0" y="125.0" class="t c b">Aparelhos de quem você segue</text>
+  <text x="780.0" y="147.0" class="t c">malha WebRTC</text>
+  <path d="M580 130L640 130" class="ln" marker-end="url(#ar)"/>
+  <rect x="640" y="195" width="280" height="70" rx="10" class="p"/>
+  <text x="780.0" y="225.0" class="t c b">Sinalização :3921</text>
+  <text x="780.0" y="247.0" class="t c">relay/signaling.py e Nostr</text>
+  <path d="M580 230L640 230" class="ln ds" marker-end="url(#ar)"/>
+  <rect x="640" y="295" width="280" height="70" rx="10" class="p"/>
+  <text x="780.0" y="325.0" class="t c b">Relay completo :3920</text>
+  <text x="780.0" y="347.0" class="t c">relay/server.py: cache e inbox</text>
+  <path d="M580 330L640 330" class="ln ds" marker-end="url(#ar)"/>
+  <rect x="640" y="395" width="280" height="70" rx="10" class="p"/>
+  <text x="780.0" y="425.0" class="t c b">Nós locais 127.0.0.1</text>
+  <text x="780.0" y="447.0" class="t c">Vox Populi ou Vox Memoria</text>
+  <path d="M580 430L640 430" class="ln ds" marker-end="url(#ar)"/>
+  <text x="640" y="515" class="s">À direita: opcional ou ajuda a achar pares.</text>
+</svg>

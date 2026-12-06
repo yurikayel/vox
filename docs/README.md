@@ -5,9 +5,22 @@
 
 Entrada única para quem desenvolve, revisa ou opera. Todo `.md` novo em `docs/` entra aqui ([CONTRIBUTING-DOCS.md](./CONTRIBUTING-DOCS.md) §1).
 
+## Mapa por categoria
+
+O [README da raiz](../README.md) roteia para estas seis categorias; cada uma tem seu índice.
+
+| Categoria | Índice | Subdocumentos |
+|---|---|---|
+| Produto | [produto/](./produto/README.md) | [Praça e princípios](./produto/praca-e-principios.md) · [Telas da Vox](./produto/telas-vox.md) · [Estado e limitações](./produto/estado-e-limitacoes.md) |
+| Uso | [uso/](./uso/README.md) | [Primeiro acesso](./uso/primeiro-acesso.md) · [Saída e recuperação](./uso/saida-e-recuperacao.md) · [Praça e mensagens](./uso/praca-e-mensagens.md) |
+| Segurança e legal | [seguranca/](./seguranca/README.md) | [Modelo e criptografia](./seguranca/modelo-e-criptografia.md) · [COMPLIANCE-BR](./legal/COMPLIANCE-BR.md) |
+| O subVersus | [subversus/](./subversus/README.md) | [Mesa presencial](./subversus/mesa-presencial.md) · [Primeira mesa e combate](./subversus/primeira-mesa-e-combate.md) · [Fichas e sistemas](./subversus/fichas-e-sistemas.md) · [Telas](./subversus/telas-subversus.md) |
+| Arquitetura | [arquitetura/](./arquitetura/README.md) | [Cliente PWA](./arquitetura/cliente-pwa.md) · [Nós e plataformas](./arquitetura/nos-e-plataformas.md) |
+| Contribuição | [contribuicao/](./contribuicao/README.md) | [Ambiente e qualidade](./contribuicao/ambiente-e-qualidade.md) · [Scripts e CI](./contribuicao/scripts-e-ci.md) · [Governança e releases](./contribuicao/governanca-e-releases.md) |
+
 ## Comece aqui
 
-1. [README do projeto](../README.md): o que é o Vox, como rodar, novidades.
+1. [README do projeto](../README.md): o que é a Vox, onde cada tema mora, início rápido.
 2. [CONTRIBUTING.md](../CONTRIBUTING.md): setup em 5 min, fluxo de PR, regras.
 3. [FEATURES.md](./FEATURES.md): catálogo do que está no ar, em lab, stub ou escrito e não plugado.
 4. [ROADMAP.md](./ROADMAP.md): o que falta, por prioridade, com DoD.
