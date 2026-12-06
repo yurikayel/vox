@@ -286,11 +286,23 @@ export function createVttOp(opts = {}) {
  * @param {unknown} map Candidato a `checkRequestsById`.
  * @returns {Record<string, object>} Mapa novo, sem lixo.
  */
+/** Chaves que nunca podem ser usadas como índice de mapa vindo de arquivo (`__proto__` mudaria o protótipo). */
+const RESERVED_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+/**
+ * Indica se `key` serve de índice de mapa vindo de dados externos (sem chave reservada, separador de caminho nem controle).
+ * @param {unknown} key Chave candidata.
+ * @returns {boolean} `true` para texto não vazio e não reservado.
+ */
+function isSafeMapKey(key) {
+  return typeof key === "string" && key !== "" && !RESERVED_KEYS.has(key) && !/[\u0000-\u001f/\\]/.test(key);
+}
+
 function normalizeCheckRequestMap(map) {
   const out = {};
   if (!map || typeof map !== "object" || Array.isArray(map)) return out;
   for (const [key, val] of Object.entries(map)) {
-    if (val && typeof val === "object" && !Array.isArray(val)) out[key] = structuredClone(val);
+    if (isSafeMapKey(key) && val && typeof val === "object" && !Array.isArray(val)) out[key] = structuredClone(val);
   }
   return out;
 }
@@ -300,7 +312,8 @@ function normalizeRecordMap(map, normalizer) {
   for (const [key, val] of Object.entries(map || {})) {
     if (!val || typeof val !== "object") continue;
     const item = normalizer(val, key);
-    out[item.character_id || item.id] = item;
+    const itemKey = item.character_id || item.id;
+    if (isSafeMapKey(itemKey)) out[itemKey] = item;
   }
   return out;
 }
@@ -328,7 +341,7 @@ function buildCampaignScenes(opts, ownerRouteId) {
     for (const raw of Object.values(opts.scenesById)) {
       if (!raw || typeof raw !== "object") continue;
       const sc = createSceneDoc(raw);
-      out[sc.sceneId] = sc;
+      if (isSafeMapKey(sc.sceneId)) out[sc.sceneId] = sc;
     }
     if (Object.keys(out).length) return out;
   }
