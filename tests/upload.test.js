@@ -5,7 +5,7 @@ import * as upload from "../client/js/upload.js";
 import * as ans from "../client/js/ans104.js";
 import * as ff from "../client/js/feature-flags.js";
 
-test("upload - buildTags gera tags mandatárias do Vox", () => {
+test("upload - buildTags gera tags mandatárias da Vox", () => {
   const tags = upload.buildTags("community", {
     "Community-Id": "brasil-livre",
     Title: "Brasil Livre",

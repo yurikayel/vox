@@ -14,7 +14,7 @@ const PRIVACY_NOTE = "O vínculo fica visível para os aparelhos da rede e para 
 function renderSponsorBoxHtml(name, checked) {
   return `<label class="vox-link-sponsor">
       <input type="checkbox" id="vox-link-sponsor" ${checked ? "checked" : ""} />
-      ${escapeHtml(name)} me trouxe para o Vox (padrinho)
+      ${escapeHtml(name)} me trouxe para a Vox (padrinho)
     </label>`;
 }
 

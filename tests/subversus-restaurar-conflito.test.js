@@ -10,7 +10,7 @@ import { exportCampaignBackup, importCampaignFile } from "../client/js/dungeon/d
 import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js";
 import { renderCampScreen } from "../client/js/dungeon/screen-camp.js";
 import { packVoxRpg } from "../client/js/dungeon/vtt-portable.js";
-import { createCampaign } from "../client/js/dungeon/vtt-schema.js";
+import { createCampaign, createNoteDoc, createVttOp } from "../client/js/dungeon/vtt-schema.js";
 import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
 
 const ID = "camp_restaurar";
@@ -40,8 +40,8 @@ test("com overwrite: true a cópia do arquivo substitui a local", async () => {
   assert.equal(await lamportSalvo(store), 4);
 });
 
-test("backup com lamport igual ou maior, ou campanha que não existe no aparelho, importa como antes", async () => {
-  for (const [local, backup] of [[4, 4], [4, 10], [null, 4]]) {
+test("backup de lamport maior (sem ops pendentes), ou campanha que não existe no aparelho, importa como antes", async () => {
+  for (const [local, backup] of [[4, 10], [null, 4]]) {
     const { store, state, file } = await cenario(local, backup);
     const res = await importCampaignFile(state, file, { store });
     assert.equal(res.ok, true, `local ${local} / backup ${backup}`);
@@ -78,4 +78,27 @@ test("backup cifrado recusado também fica pendente sem guardar a senha", async 
   assert.equal(JSON.stringify(state.pendingRestore, (k, v) => (v instanceof Map || v instanceof Uint8Array ? undefined : v)).includes("senha-soberana"), false);
   await ACTION_HANDLERS["confirm-restore"](state, null, null, { store });
   assert.equal(await lamportSalvo(store), 10);
+});
+
+test("ops pendentes na campanha local: restaurar, mesmo com backup de lamport maior, pede confirmação e não apaga nada", async () => {
+  const { store, state, file } = await cenario(1, 50);
+  const note = createNoteDoc({ id: "pista", title: "Pista" });
+  await store.appendOp(ID, createVttOp({ type: "NOTE_UPSERT", payload: { note }, actor: "gm", lamport: 2 }));
+  const res = await importCampaignFile(state, file, { store });
+  assert.equal(res.ok, false);
+  assert.equal(res.error, "local_mais_nova");
+  assert.match(state.campaignNotice, /ainda não consolidad|pendente/i);
+  assert.ok((await store.loadCampaign(ID)).notesById.pista, "a nota local segue lá");
+  await ACTION_HANDLERS["confirm-restore"](state, null, null, { store });
+  assert.equal(await lamportSalvo(store), 50, "só a confirmação troca");
+});
+
+test("mesmo lamport com estado diferente pede confirmação; estado idêntico restaura sem perguntar", async () => {
+  const diff = await cenario(4, 4);
+  assert.equal((await importCampaignFile(diff.state, diff.file, { store: diff.store })).error, "local_mais_nova");
+  const store = createVttStore(createMemoryVttBackend());
+  await store.saveCampaign(createCampaign({ id: ID, name: "Igual", lamport: 4 }));
+  const zip = await packVoxRpg(createCampaign({ id: ID, name: "Igual", lamport: 4 }));
+  const state = createDungeonSessionState({ viewerRole: "gm", campaignId: "", syncPeer: null });
+  assert.equal((await importCampaignFile(state, { name: `${ID}.voxrpg.zip`, bytes: zip }, { store })).ok, true);
 });

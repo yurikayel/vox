@@ -88,7 +88,7 @@ export function renderGuardianStatusHtml(status) {
   const done = status.confirmed >= status.m;
   const text = done
     ? `Pronto: ${status.confirmed} de ${status.n} guardiões confirmaram. Esta conta tem saída pelos guardiões.`
-    : `${status.confirmed} de ${status.n} confirmaram que guardam o pedaço; a saída vale quando ${status.m} confirmarem. Quem estiver offline confirma quando abrir o Vox.`;
+    : `${status.confirmed} de ${status.n} confirmaram que guardam o pedaço; a saída vale quando ${status.m} confirmarem. Quem estiver offline confirma quando abrir a Vox.`;
   return `<div class="guardian-status${done ? " is-done" : ""}" role="status">
       <p>${text}</p>
       <p class="guardian-names">${status.names.map(escapeHtml).join(" · ")}</p>

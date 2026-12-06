@@ -101,8 +101,8 @@ test("PM-72: mídia trocada no arquivo não entra; o post volta sem ela", async 
   assert.equal(mediaBlob.defaultBlobStorage.has(body.entries[0].post.mediaHash), false);
 });
 
-test("PM-72: arquivo que não é de posts do Vox é recusado com mensagem", () => {
+test("PM-72: arquivo que não é de posts da Vox é recusado com mensagem", () => {
   for (const text of ["", "não é json", "{}", JSON.stringify({ type: "vox-meus-posts", author: "vx_a" })]) {
-    assert.throws(() => ownPosts.parseOwnPostsFile(text), /não é um arquivo de posts do Vox/);
+    assert.throws(() => ownPosts.parseOwnPostsFile(text), /não é um arquivo de posts da Vox/);
   }
 });

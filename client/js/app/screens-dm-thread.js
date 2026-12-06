@@ -10,7 +10,8 @@ import * as render from "../render.js";
 import * as share from "../share.js";
 import * as cacheNode from "../cache-node.js";
 import * as peers from "../peers.js";
-import * as cryptoDm from "../crypto-dm.js";
+/** Carrega a cifra com assinatura só no envio, fora do boot. */
+const sealDm = async (...args) => (await import("./dm-seal.js")).sealDm(...args);
 import * as welcomeProfile from "../vox-welcome-profile.js";
 import * as dmMsg from "../dm-messenger.js";
 import { parseRoute } from "./route-parse.js";
@@ -42,7 +43,7 @@ import { bindDmThreadDraftAndCardActions, clearSentDmDraft, consumeHashContextFo
  */
 async function sealAndPersistOutgoingDm(user, peerAddress, peerDmPub, text, draft) {
   const wirePayload = dmMsg.serializeDmPayload({ text, ...draft });
-  const envelope = await cryptoDm.seal(peerDmPub, wirePayload, { from: user, to: peerAddress });
+  const envelope = await sealDm(peerDmPub, wirePayload, { from: user, to: peerAddress });
   const status = await dispatchSealedEnvelope(peerAddress, envelope);
   await cacheNode.saveDmMessage({
     id: envelope.id,
@@ -136,7 +137,7 @@ async function handleToggleBubbleReaction(user, peerAddress, peerDmPub, msgId, e
   if (peerDmPub) {
     try {
       const wire = dmMsg.serializeDmReaction({ targetId: msgId, emoji });
-      const env = await cryptoDm.seal(peerDmPub, wire, { from: user, to: peerAddress });
+      const env = await sealDm(peerDmPub, wire, { from: user, to: peerAddress });
       await dispatchSealedEnvelope(peerAddress, env);
     } catch {
       share.showToast("A reação ficou só neste aparelho: não deu para enviá-la.", "error");

@@ -49,7 +49,7 @@ export const MOCK_OFFICIAL_COMMUNITY_VOX = {
   visibility: "open",
   isOfficial: true,
   isOfficialPlatform: true,
-  welcomeRecado: "Bem-vindo ao fórum oficial do Vox! Debates públicos, propostas de melhoria, dúvidas e issues abertas. Todo usuário da rede começa aqui e pode interagir livremente.",
+  welcomeRecado: "Bem-vindo ao fórum oficial da Vox! Debates públicos, propostas de melhoria, dúvidas e issues abertas. Todo usuário da rede começa aqui e pode interagir livremente.",
   headerTagline: "Fórum aberto e governança da rede Vox",
 };
 

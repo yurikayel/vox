@@ -39,7 +39,7 @@ export function renderInboxBackupSection() {
 async function sendFile({ name, text }) {
   const file = new File([text], name, { type: "text/plain" });
   if (navigator.canShare?.({ files: [file] })) {
-    await navigator.share({ files: [file], title: "Backup do Vox", text: "Guarde este e-mail. Só a sua Senha Soberana abre o arquivo." });
+    await navigator.share({ files: [file], title: "Backup da Vox", text: "Guarde este e-mail. Só a sua Senha Soberana abre o arquivo." });
     return;
   }
   share.downloadBlob(file, name);

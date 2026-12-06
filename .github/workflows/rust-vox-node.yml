@@ -5,10 +5,20 @@ on:
     branches: [ main, develop ]
   pull_request:
     branches: [ main, develop ]
+    # Check não obrigatório: PR que não toca estes caminhos não o roda (push em main/develop sempre roda).
+    paths:
+      - 'rust/**'
+      - 'packaging/vox-memoria-central-windows/**'
+      - '.github/workflows/rust-vox-node.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# Pushes repetidos no mesmo PR cancelam a rodada anterior; main e develop nunca cancelam.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   vox-node:
@@ -22,6 +32,8 @@ jobs:
     steps:
       - name: Checkout do repositório
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Verificar formatação (rustfmt)
         run: cargo fmt --all -- --check

@@ -71,12 +71,15 @@
  * (o `scroll-padding` da faixa põe o campo logo acima dela). O aviso não captura toque, só o botão Fechar. */
 .dungeon-notice-float {
   position: fixed;
-  left: 50%;
-  bottom: calc(var(--exit-banner-h, 0px) + 1rem);
-  transform: translateX(-50%);
+  /* Canto superior direito, abaixo das duas barras do topo: não cobre o formulário da Mochila nem a faixa de conta de baixo. */
+  top: 9rem;
+  right: 1rem;
   z-index: 30;
   box-sizing: border-box;
-  max-width: min(32rem, calc(100vw - 2rem));
+  max-width: min(22rem, calc(100vw - 2rem));
+  max-height: 6.5rem;
+  overflow: hidden;
+  overflow-wrap: anywhere;
   margin: 0;
   padding: 0.6rem 0.9rem;
   border-radius: var(--radius-sm, 0.25rem);
@@ -85,6 +88,22 @@
   color: var(--sa-on-surface);
   font-size: 0.9rem;
   pointer-events: none;
+}
+
+/* Aviso informativo: um toque nele (ou no ×) o dispensa. O erro tem o botão Fechar de verdade. */
+.dungeon-notice-float:not(.dungeon-notice-erro) {
+  padding-inline-end: 2.5rem;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.dungeon-notice-float:not(.dungeon-notice-erro)::after {
+  content: "\00d7";
+  position: absolute;
+  top: 0.25rem;
+  right: 0.6rem;
+  font-size: 1.4rem;
+  line-height: 1;
 }
 
 .dungeon-notice-erro {
@@ -111,6 +130,9 @@
 @media (max-width: 63.99em) {
   .dungeon-notice-float {
     top: calc(env(safe-area-inset-top, 0px) + 0.5rem);
+    right: 1rem;
+    left: 1rem;
+    max-width: none;
     bottom: auto;
     z-index: 55;
   }

@@ -14,7 +14,7 @@ test("diretório: par com nome escolhido aparece", () => {
   assert.equal(hasChosenName({ routeId: "vx_Mr2Hym123", name: "Yuri Kayel" }), true);
 });
 
-test("diretório: conta do cofre ou contato só com a chave também fica fora; o próprio perfil e o Vox ficam", () => {
+test("diretório: conta do cofre ou contato só com a chave também fica fora; o próprio perfil e a Vox ficam", () => {
   assert.equal(isListedPerson({ routeId: "vx_zV5igDrUAzPxx", name: "vx_zV5igDrUAzP", source: "vault" }), false);
   assert.equal(isListedPerson({ routeId: "vx_ebodpdyzS9qxx", name: "", source: "contact" }), false);
   assert.equal(isListedPerson({ routeId: "vx_me", name: "vx_me", source: "self" }), true);

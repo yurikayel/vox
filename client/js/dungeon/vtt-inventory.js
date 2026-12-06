@@ -10,6 +10,8 @@ export { BACKPACK_COLS, BACKPACK_ROWS, defaultItemSize, itemSize, layoutBackpack
 function itemIdFrom(label, fallback) {
   const clean = String(label || "")
     .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
     .slice(0, 40);
@@ -80,8 +82,9 @@ export function normalizeInventoryOrset(orset = {}) {
   if (!orset || typeof orset !== "object" || Array.isArray(orset)) return {};
   const out = {};
   let i = 0;
-  for (const val of Object.values(orset)) {
-    const item = normalizeItem(val, i++);
+  for (const [key, val] of Object.entries(orset)) {
+    // Item legado sem `id` guarda a chave do mapa: o id nunca muda por causa da regra de slug.
+    const item = normalizeItem(val && typeof val === "object" && !val.id ? { ...val, id: key } : val, i++);
     if (item) out[item.id] = item;
   }
   return out;

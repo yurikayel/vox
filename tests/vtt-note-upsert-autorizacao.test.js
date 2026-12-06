@@ -57,7 +57,7 @@ test("guarda de classe: toda op do redutor está classificada e a lista livre é
   const unclassified = types.filter((t) => classifyVttOpType(t) === null);
   assert.deepEqual(unclassified, [], `op sem classificação de autorização: ${unclassified.join(", ")}`);
   assert.equal(classifyVttOpType("NOTE_UPSERT"), "guarded");
-  assert.deepEqual([...PLAYER_FREE_OPS].sort(), ["CHRONICLE_APPEND", "FAIRPLAY_CLOSE", "FAIRPLAY_COMMIT", "FAIRPLAY_KEY", "FAIRPLAY_OPEN", "FAIRPLAY_REVEAL", "FAIRPLAY_SHARE", "FAIRPLAY_SHARES", "ROLL_RECORDED"]);
+  assert.deepEqual([...PLAYER_FREE_OPS].sort(), ["CHRONICLE_APPEND", "FAIRPLAY_CLOSE", "FAIRPLAY_COMMIT", "FAIRPLAY_KEY", "FAIRPLAY_OPEN", "FAIRPLAY_REVEAL", "FAIRPLAY_SHARE", "FAIRPLAY_SHARES", "ROLL_RECORDED", "SAFETY_XCARD"]);
   const camp = baseCampaign();
   assert.equal(isAuthorizedVttOp(camp, createVttOp({ opId: "x", type: "OP_NOVA_SEM_CLASSE", actor: "vx_p1" })), false);
 });

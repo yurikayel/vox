@@ -51,7 +51,7 @@ export { tryAutoSubmitExplodeIntent } from "./explode-intent.js";
 /** Identificador do elemento de folha modal no DOM. @type {string} */
 export { EXPLODE_SHEET_ID } from "./explode-ui.js";
 
-/** Caminho da marca visual do Vox. @type {string} */
+/** Caminho da marca visual da Vox. @type {string} */
 export { VOX_LOGO_SRC } from "./explode-ui.js";
 
 /** Vetores SVG oficiais dos apps de destino. @type {Record<string, string>} */

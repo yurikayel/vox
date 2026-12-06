@@ -14,10 +14,13 @@ import { renderInitiativePanel, renderTacticalToolbar } from "./screen-table-tac
 import { buildCoinsView, buildVitalsView } from "./sheet-view-model.js";
 import { createDefaultScene } from "./vtt-scene-schema.js";
 import { isDioramaFlagEnabled, renderDioramaModePill } from "./diorama-lens.js";
+import { renderAvatar } from "./sv-avatar.js";
 import { renderTokenTray } from "./screen-token-tray.js";
 import { formatFairplayBadge } from "./vtt-fairplay-roll.js";
 import { projectInitiativeForPlayer } from "./vtt-tactics-reducer.js";
 import { createInitiativeState } from "./vtt-tactics-schema.js";
+import { viewerIsMinor } from "./mesa-e1-menor.js";
+import { renderSafetyBar, renderSafetyGmPanel } from "./screen-table-safety.js";
 
 const TABLE_SCENE_TITLES = {
   "floresta-de-vidro": "Assembleia na Floresta de Vidro",
@@ -74,9 +77,9 @@ function renderTokenRosterRow(tok, isGm, selectedId) {
   const tokName = escapeHtml(tok.name);
   const layerLabel = tok.layer === "gm" ? "Revelar" : "Ocultar GM";
   const gmBtns = isGm
-    ? `<button type="button" class="dungeon-chip-btn" data-dungeon="toggle-token-layer" data-token-id="${escapeHtml(tok.tokenId)}" aria-label="${layerLabel} ${tokName}">${layerLabel}</button><button type="button" class="dungeon-chip-btn" data-dungeon="remove-token" data-token-id="${escapeHtml(tok.tokenId)}" aria-label="Remover ${tokName}">Remover</button>`
+    ? `<details class="sv-token-menu" data-dungeon-details="sv-token-menu-${escapeHtml(tok.tokenId)}"><summary class="dungeon-chip-btn" aria-label="Ações de ${tokName}">Ações</summary><div class="sv-token-menu-list" role="group" aria-label="Ações de ${tokName}"><button type="button" class="dungeon-chip-btn" data-dungeon="toggle-token-layer" data-token-id="${escapeHtml(tok.tokenId)}" aria-label="${layerLabel} ${tokName}">${layerLabel}</button><button type="button" class="dungeon-chip-btn sv-danger" data-dungeon="remove-token" data-token-id="${escapeHtml(tok.tokenId)}" aria-label="Remover ${tokName}">Remover</button></div></details>`
     : "";
-  return `<li><button type="button" class="dungeon-chip-btn${selCls}" data-dungeon="select-token" data-token-id="${escapeHtml(tok.tokenId)}" aria-pressed="${sel}">${escapeHtml(tok.name)}${layerTag} (${tok.x},${tok.y})</button>${gmBtns}</li>`;
+  return `<li><button type="button" class="dungeon-chip-btn${selCls}" data-dungeon="select-token" data-token-id="${escapeHtml(tok.tokenId)}" aria-pressed="${sel}">${renderAvatar(tok.name, tok.layer === "gm")}<span class="sv-token-name">${escapeHtml(tok.name)}${layerTag}</span> <span class="sv-coord">(${tok.x},${tok.y})</span></button>${gmBtns}</li>`;
 }
 
 function renderRoleToggleOrBadge(state, isGm) {
@@ -84,7 +87,7 @@ function renderRoleToggleOrBadge(state, isGm) {
     return `<span class="dungeon-code-tag">Visão: Jogador (P2P)</span>`;
   }
   const roleLabel = isGm ? "Visão: Mestre" : "Visão: Jogador";
-  return `<button type="button" class="dungeon-chip-btn${isGm ? " is-selected" : ""}" data-dungeon="toggle-viewer-role" aria-pressed="${isGm}">${roleLabel}</button>`;
+  return `<button type="button" class="dungeon-chip-btn${isGm ? " is-selected" : ""}" data-dungeon="toggle-viewer-role" aria-label="${roleLabel}. Ative para trocar para ${isGm ? "Jogador" : "Mestre"}">${roleLabel}</button>`;
 }
 
 function renderDioramaLensStrip(state) {
@@ -99,10 +102,9 @@ function renderMapControlsBar(scene, floor, state, isGm) {
     ? `<button type="button" class="dungeon-chip-btn" data-dungeon="toggle-grid-type" aria-pressed="${floor?.grid?.type === "hex"}">Grade: ${gridLabel}</button>`
     : "";
   return `
-    <div class="dungeon-section-head">
+    <div class="dungeon-section-head sv-map-head">
       <div>
-        <span class="dungeon-eyebrow">Subversus · Arraste Tokens · Ctrl+Roda ou Pinça para Zoom</span>
-        <h2>${escapeHtml(scene.name)} (${gridLabel} · <span data-dungeon-zoom-label>${zoomPct}%</span>)</h2>
+        <h2 title="Arraste tokens; Ctrl+roda ou pinça para zoom">${escapeHtml(scene.name)} (${gridLabel} · <span data-dungeon-zoom-label>${zoomPct}%</span>)</h2>
       </div>
       <div class="dungeon-chips-row">
         ${renderDioramaLensStrip(state)}
@@ -150,13 +152,17 @@ function renderInteractiveMapSection(state, scene) {
   const isGm = state.viewerRole === "gm";
   const visibleTokens = (scene.tokens || []).filter((t) => t.floorZ === floor.z && (isGm || t.layer === "player"));
   const rosterHtml = visibleTokens.map((t) => renderTokenRosterRow(t, isGm, state.selectedTokenId)).join("");
+  const emptyHint = isGm ? "Use Adicionar Token abaixo do mapa." : "O Mestre ainda não colocou ninguém aqui.";
+  const emptyHtml = visibleTokens.length ? "" : `<p class="dungeon-map-empty" role="status">Nenhum token neste andar. ${emptyHint}</p>`;
   const notice = isGm && state.mapNotice ? `<p class="dungeon-inline-status" role="status">${escapeHtml(state.mapNotice)}</p>` : "";
   const initHtml = shouldShowInitiative(state, scene, isGm) ? renderInitiativePanel(state, scene, isGm) : "";
   return `
     <section class="dungeon-panel dungeon-map-hero" aria-label="Mapa tático 2D" data-dungeon-zone="mapHero">
       ${renderMapControlsBar(scene, floor, state, isGm)}
+      ${emptyHtml}
       ${renderTacticalToolbar(state, scene, floor, isGm)}
-      <canvas id="dungeon-vtt-canvas" class="dungeon-vtt-canvas" width="768" height="480" tabindex="0" aria-label="Tabuleiro 2D da cena"></canvas>
+      <canvas id="dungeon-vtt-canvas" class="dungeon-vtt-canvas" width="768" height="480" tabindex="0" aria-label="Tabuleiro 2D da cena" aria-describedby="sv-map-hint"></canvas>
+      <p id="sv-map-hint" class="sv-map-hint">Arraste tokens para mover · Ctrl+roda ou pinça para zoom</p>
       ${renderMapHud(state, scene)}
       ${notice}
       <ul class="dungeon-clean-list dungeon-token-roster">${rosterHtml}</ul>
@@ -219,6 +225,8 @@ export function renderTableScreen(state) {
     ${renderUnlockedVaultBanner(state.vaultSecret)}
     ${renderInteractiveMapSection(state, scene)}
     ${clockHtml}
+    ${renderSafetyBar(state, { adolescente: viewerIsMinor() })}
+    ${renderSafetyGmPanel(state)}
     ${renderZ3SessionBlock(state, playerLayout)}
-    ${renderDiceAuditBlock()}`;
+    ${renderDiceAuditBlock()}`
 }

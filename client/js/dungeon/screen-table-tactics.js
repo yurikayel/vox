@@ -4,19 +4,37 @@
  * @module dungeon/screen-table-tactics
  */
 import { escapeHtml } from "../shared/html.js";
+import { renderAvatar } from "./sv-avatar.js";
 import { projectInitiativeForPlayer } from "./vtt-tactics-reducer.js";
 import { CONDITION_CATALOG, createInitiativeState, normalizeTokenConditions } from "./vtt-tactics-schema.js";
 
+/** Ferramentas por grupo (rótulo do grupo, ícone de traço 24x24 e visibilidade); a ordem é a do dock. */
 const TOOLS = [
-  { id: "select", label: "Mover / Porta", gmOnly: false },
-  { id: "ruler", label: "Régua", gmOnly: false },
-  { id: "draw", label: "Desenhar", gmOnly: false },
-  { id: "aoe-circle", label: "Esfera", gmOnly: false },
-  { id: "aoe-cone", label: "Cone", gmOnly: false },
-  { id: "aoe-cube", label: "Cubo", gmOnly: false },
-  { id: "aoe-line", label: "Linha", gmOnly: false },
-  { id: "fog-reveal", label: "Cortar Névoa", gmOnly: true },
+  { id: "select", label: "Mover / Porta", group: "Navegar", gmOnly: false, icon: "<path d=\"M5 3l14 8-6 2-2 6z\"/>" },
+  { id: "ruler", label: "Régua", group: "Medir", gmOnly: false, icon: "<path d=\"M3 17L17 3l4 4L7 21z\"/><path d=\"M7 13l2 2M10 10l2 2M13 7l2 2\"/>" },
+  { id: "draw", label: "Desenhar", group: "Marcar", gmOnly: false, icon: "<path d=\"M4 20l4-1 11-11-3-3L5 16z\"/>" },
+  { id: "aoe-circle", label: "Esfera", group: "Áreas", gmOnly: false, icon: "<circle cx=\"12\" cy=\"12\" r=\"8\"/>" },
+  { id: "aoe-cone", label: "Cone", group: "Áreas", gmOnly: false, icon: "<path d=\"M12 3L4 20h16z\"/>" },
+  { id: "aoe-cube", label: "Cubo", group: "Áreas", gmOnly: false, icon: "<rect x=\"5\" y=\"5\" width=\"14\" height=\"14\" rx=\"1\"/>" },
+  { id: "aoe-line", label: "Linha", group: "Áreas", gmOnly: false, icon: "<path d=\"M4 12h16M16 8l4 4-4 4\"/>" },
+  { id: "fog-reveal", label: "Cortar Névoa", group: "Névoa", gmOnly: true, icon: "<path d=\"M7 18a4 4 0 010-8 5 5 0 019-1 3.5 3.5 0 011 7z\"/>" },
 ];
+
+function renderToolButton(tool, activeTool) {
+  const sel = tool.id === activeTool;
+  const svg = `<svg class="sv-tool-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${tool.icon}</svg>`;
+  return `<button type="button" class="dungeon-chip-btn sv-tool${sel ? " is-selected" : ""}" data-dungeon="select-tool" data-tool="${tool.id}" aria-pressed="${sel}">${svg}<span class="sv-tool-label">${escapeHtml(tool.label)}</span></button>`;
+}
+
+function renderToolGroups(activeTool, isGm) {
+  const groups = [];
+  for (const tool of TOOLS.filter((t) => isGm || !t.gmOnly)) {
+    const last = groups[groups.length - 1];
+    if (last && last.name === tool.group) last.tools.push(tool);
+    else groups.push({ name: tool.group, tools: [tool] });
+  }
+  return groups.map((g) => `<div class="sv-tool-group" data-sv-tool-group="${escapeHtml(g.name)}">${g.tools.map((t) => renderToolButton(t, activeTool)).join("")}</div>`).join("");
+}
 
 function renderFloorPills(scene, isGm) {
   const floors = scene.floors || [];
@@ -26,7 +44,7 @@ function renderFloorPills(scene, isGm) {
     return `<button type="button" class="dungeon-chip-btn${active ? " is-selected" : ""}" data-dungeon="select-floor" data-floor-z="${f.z}" aria-pressed="${active}">${escapeHtml(f.name)} (z=${f.z})</button>`;
   }).join("");
   const addBtn = isGm ? `<button type="button" class="dungeon-chip-btn" data-dungeon="add-floor">+ Andar</button>` : "";
-  return `<div class="dungeon-chips-row" role="group" aria-label="Andares da cena">${pills}${addBtn}</div>`;
+  return `<span class="dungeon-eyebrow dungeon-toolbar-title">Andares</span><div class="dungeon-chips-row" role="group" aria-label="Andares da cena">${pills}${addBtn}</div>`;
 }
 
 /**
@@ -39,13 +57,10 @@ function renderFloorPills(scene, isGm) {
  */
 export function renderTacticalToolbar(state, scene, floor, isGm) {
   const activeTool = state.activeTool || "select";
-  const toolBtns = TOOLS.filter((t) => isGm || !t.gmOnly).map((t) => {
-    const sel = t.id === activeTool;
-    return `<button type="button" class="dungeon-chip-btn${sel ? " is-selected" : ""}" data-dungeon="select-tool" data-tool="${t.id}" aria-pressed="${sel}">${escapeHtml(t.label)}</button>`;
-  }).join("");
+  const toolBtns = renderToolGroups(activeTool, isGm);
   const fogOn = Boolean(floor?.fog?.enabled);
   const gmActionRow = isGm
-    ? `<div class="dungeon-chips-row">
+    ? `<span class="dungeon-eyebrow dungeon-toolbar-title">Névoa e limpeza</span><div class="dungeon-chips-row">
         <button type="button" class="dungeon-chip-btn${fogOn ? " is-selected" : ""}" data-dungeon="toggle-fog" aria-pressed="${fogOn}">Névoa: ${fogOn ? "ON" : "OFF"}</button>
         <button type="button" class="dungeon-chip-btn" data-dungeon="reset-fog">Cobrir Névoa</button>
         <button type="button" class="dungeon-chip-btn" data-dungeon="clear-drawings">Limpar Desenhos</button>
@@ -53,9 +68,36 @@ export function renderTacticalToolbar(state, scene, floor, isGm) {
       </div>`
     : "";
   return `
-    <div class="dungeon-chips-row dungeon-tactics-tools" role="group" aria-label="Ferramentas do mapa">${toolBtns}</div>
-    ${gmActionRow}
-    ${renderFloorPills(scene, isGm)}`;
+    <details class="sv-dock" data-dungeon-details="sv-dock" data-sv-dock${dockOpenAttr()}>
+      <summary class="sv-dock-handle"><span class="dungeon-eyebrow dungeon-toolbar-title">Ferramentas</span></summary>
+      <div class="sv-dock-body">
+        <div class="dungeon-chips-row dungeon-tactics-tools" role="group" aria-label="Ferramentas do mapa">${toolBtns}</div>
+        ${gmActionRow}
+        ${renderFloorPills(scene, isGm)}
+      </div>
+    </details>`;
+}
+
+/** Dock aberto por padrão; no celular começa recolhido para não cobrir o mapa. */
+function dockOpenAttr() {
+  const narrow = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 40em)").matches;
+  return narrow ? "" : " open";
+}
+
+/**
+ * Monta o PV da linha de iniciativa sem vazar o que o jogador não pode ver: o Mestre vê o número;
+ * o jogador vê número só com `hpVisible: "exact"`, barra com `"bar"` e nada com `"status"`.
+ * @param {object|undefined} tok Token da cena ligado à entrada.
+ * @param {boolean} isGm `true` na visão do Mestre.
+ * @returns {string} HTML do PV ou vazio.
+ */
+export function renderInitiativeHp(tok, isGm) {
+  if (!tok || tok.hpCurrent === null || tok.hpCurrent === undefined) return "";
+  const cur = Number(tok.hpCurrent);
+  const max = Math.max(1, Number(tok.hpMax) || cur || 1);
+  if (isGm || tok.hpVisible === "exact") return `<span class="sv-init-hp" aria-label="PV ${cur} de ${max}">${cur}/${max}</span>`;
+  if (tok.hpVisible === "bar") return `<progress class="sv-init-hp-bar" value="${Math.min(cur, max)}" max="${max}" aria-label="Vitalidade"></progress>`;
+  return "";
 }
 
 function renderConditionControls(scene, selectedId, isGm) {
@@ -76,6 +118,16 @@ function renderConditionControls(scene, selectedId, isGm) {
     </div>`;
 }
 
+function renderInitiativeRows(init, scene, isGm) {
+  return init.entries.map((entry, idx) => {
+    const activeTag = idx === init.turnIndex && init.active ? " <strong class=\"sv-turn-pill\">◀ TURNO</strong>" : "";
+    const hiddenTag = isGm && entry.hidden ? " <span class=\"dungeon-code-tag\">[GM]</span>" : "";
+    const turnCls = activeTag ? " class=\"is-turn\"" : (isGm && entry.hidden ? " class=\"is-hidden\"" : "");
+    const tok = (scene.tokens || []).find((t) => t.tokenId === entry.tokenId);
+    return `<li${turnCls}><span class="dungeon-code-tag sv-init-roll" title="Iniciativa">${escapeHtml(String(entry.roll))}</span> ${renderAvatar(entry.name, Boolean(entry.hidden))}<span class="sv-init-name">${escapeHtml(entry.name)}${hiddenTag}${activeTag}</span>${renderInitiativeHp(tok, isGm)}</li>`;
+  }).join("");
+}
+
 /**
  * Renderiza o Rastreador de Iniciativa (ocultando combatentes secretos na visão jogador) e condições do token selecionado.
  * @param {object} state Estado da sessão.
@@ -86,11 +138,7 @@ function renderConditionControls(scene, selectedId, isGm) {
 export function renderInitiativePanel(state, scene, isGm) {
   const rawInit = createInitiativeState(state.initiative);
   const init = isGm ? rawInit : projectInitiativeForPlayer(rawInit, { [scene.sceneId]: scene });
-  const rows = init.entries.map((entry, idx) => {
-    const activeTag = idx === init.turnIndex && init.active ? " <strong>◀ TURNO</strong>" : "";
-    const hiddenTag = isGm && entry.hidden ? " <span class=\"dungeon-code-tag\">[GM]</span>" : "";
-    return `<li><span class="dungeon-code-tag">${escapeHtml(String(entry.roll))}</span> <span>${escapeHtml(entry.name)}${hiddenTag}${activeTag}</span></li>`;
-  }).join("");
+  const rows = renderInitiativeRows(init, scene, isGm);
   const gmControls = isGm
     ? `<div class="dungeon-card-actions">
         <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="roll-initiative">Rolar Iniciativa</button>
@@ -100,15 +148,17 @@ export function renderInitiativePanel(state, scene, isGm) {
     : "";
   return `
     <section class="dungeon-panel" aria-label="Rastreador de Iniciativa">
-      <div class="dungeon-section-head">
-        <div>
-          <span class="dungeon-eyebrow">Combate · Rodada ${init.round}</span>
-          <h2>Rastreador de Iniciativa</h2>
-        </div>
-        <span class="dungeon-code-tag">${init.entries.length} combatente(s)</span>
-      </div>
-      ${gmControls}
-      <ul class="dungeon-clean-list">${rows || "<li class=\"dungeon-muted\">Nenhuma iniciativa ativa. Clique em Rolar Iniciativa para iniciar o combate.</li>"}</ul>
-      ${renderConditionControls(scene, state.selectedTokenId, isGm)}
+      <details class="sv-collapsible" data-dungeon-details="sv-initiative" data-sv-initiative open>
+        <summary class="dungeon-section-head">
+          <div>
+            <span class="dungeon-eyebrow">Combate · Rodada ${init.round}</span>
+            <h2>Rastreador de Iniciativa</h2>
+          </div>
+          <span class="dungeon-code-tag">${init.entries.length} combatente(s)</span>
+        </summary>
+        ${gmControls}
+        <ul class="dungeon-clean-list">${rows || "<li class=\"dungeon-muted\">Nenhuma iniciativa ativa. Clique em Rolar Iniciativa para iniciar o combate.</li>"}</ul>
+        ${renderConditionControls(scene, state.selectedTokenId, isGm)}
+      </details>
     </section>`;
 }

@@ -16,7 +16,7 @@
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") parsed = new URL(DEFAULT_BASE);
   // O esquema do link é sempre constante (http/https): `data-base` só escolhe host e caminho, nunca `javascript:`.
   const base = (parsed.protocol === "http:" ? "http://" : "https://") + parsed.host + parsed.pathname;
-  const label = script.getAttribute("data-label") || "Comentar no Vox";
+  const label = script.getAttribute("data-label") || "Comentar na Vox";
   const ref = script.getAttribute("data-ref") || "embed";
   const path = topicId
     ? `${base.replace(/\/?$/, "/")}#/t/${encodeURIComponent(topicId)}?ref=${encodeURIComponent(ref)}`

@@ -172,15 +172,55 @@ export async function removeKey(id) {
 }
 
 /**
- * Carrega a chave AES do aparelho, criando-a não extraível se ainda não existe.
+ * Apaga todas as chaves cujo identificador começa por `prefix` (sem erro se não houver nenhuma).
+ * @param {string} prefix começo do identificador, por exemplo as chaves de uma conta
+ * @returns {Promise<void>}
+ */
+export async function removeKeysWithPrefix(prefix) {
+  await inStore("readwrite", async (store) => {
+    const rows = await requestToPromise(store.getAll());
+    const mine = rows.filter((row) => String(row.id).startsWith(prefix));
+    await Promise.all(mine.map((row) => requestToPromise(store.delete(row.id))));
+  });
+}
+
+/** Web Lock entre abas: só uma cria a chave do aparelho por vez. */
+export const DEVICE_KEY_LOCK = "vox-device-key-create-v0";
+
+/** Roda `work` sob Web Lock exclusivo; sem a API, executa direto. */
+async function withWebLock(name, work) {
+  const locks = globalThis.navigator?.locks;
+  if (!locks?.request) return work();
+  return locks.request(name, { mode: "exclusive" }, () => work());
+}
+
+/** Grava com `add` (nunca sobrescreve): false se outra aba já gravou a chave; null sem IndexedDB. */
+function addKeyIfAbsent(id, key) {
+  return inStore("readwrite", (store) =>
+    requestToPromise(store.add({ id, key, createdAt: Date.now() })).then(
+      () => true,
+      (err) => {
+        if (err?.name === "ConstraintError") return false;
+        throw err;
+      },
+    ),
+  );
+}
+
+/**
+ * Carrega a chave AES do aparelho, criando-a não extraível se ainda não existe (sob Web Lock, sem sobrescrever).
  *
- * @returns {Promise<CryptoKey>}
+ * @returns {Promise<CryptoKey|null>}
  */
 async function loadOrCreateDeviceKey() {
-  const existing = await loadKey(DEVICE_KEY_ID);
-  if (existing) return existing;
-  const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
-  return storeKey(DEVICE_KEY_ID, key);
+  return withWebLock(DEVICE_KEY_LOCK, async () => {
+    const existing = await loadKey(DEVICE_KEY_ID);
+    if (existing) return existing;
+    const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    const added = await addKeyIfAbsent(DEVICE_KEY_ID, key);
+    // Quem perdeu a corrida (ou gravou sem trava) descarta a sua e usa a que ficou no banco.
+    return added === null ? null : loadKey(DEVICE_KEY_ID);
+  });
 }
 
 /**

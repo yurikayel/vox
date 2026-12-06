@@ -28,18 +28,18 @@ export function initDmListeners() {
     const user = await getActiveUser();
     if (!user || envelope.to !== user) return;
     try {
-      const rawText = await cryptoDm.open(envelope);
-      const handled = await ingestDecryptedEnvelope(envelope, rawText);
-      if (handled === "contact_added") return;
+      const opened = await cryptoDm.openVerified(envelope, { expectedTo: user });
+      const handled = await ingestDecryptedEnvelope(envelope, opened.text, opened);
+      if (handled === "contact_added" || !opened.from) return;
       const cur = parseRoute();
-      if (cur.name === "dm-thread" && cur.address === envelope.from) {
-        showDmThread(envelope.from);
+      if (cur.name === "dm-thread" && cur.address === opened.from) {
+        showDmThread(opened.from);
       } else {
-        share.showToast(`Nova mensagem de ${envelope.from.slice(0, 8)}…`);
+        share.showToast(`Nova mensagem de ${opened.from.slice(0, 8)}…`);
       }
     } catch {
-      // Chegou direto (sem cópia no relay): se não abrir ou não gravar, ninguém mais tem esta mensagem.
-      share.showToast(`Chegou uma mensagem de ${envelope.from.slice(0, 8)}… que não deu para abrir. Peça para a pessoa mandar de novo.`, "error");
+      // Chegou direto (sem cópia no relay): se não abrir, não conferir ou não gravar, ninguém mais tem esta mensagem.
+      share.showToast("Chegou uma mensagem que não deu para abrir ou conferir. Peça para a pessoa mandar de novo.", "error");
     }
   });
 }

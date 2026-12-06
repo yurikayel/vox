@@ -7,6 +7,7 @@ import { markProfileCardSeen, seenStamp } from "./peers-gossip-profile.js";
 import * as profileNote from "./profile-note.js";
 import * as peers from "./peers.js";
 import * as featureFlags from "./feature-flags.js";
+import { isAllowed } from "./age-gate.js";
 
 /**
  * Aplica ao diretório local o cartão de um perfil assinado.
@@ -39,7 +40,7 @@ function applyLocalCardFromSigned(signed) {
  * @returns {Promise<object>} Cartão assinado ou registro de revogação emitido.
  */
 export async function syncMeshProfileCard() {
-  if (localAccount.getMeshDiscoverable()) {
+  if ((localAccount.getMeshDiscoverable() && isAllowed("discoverable"))) {
     const signed = await profileCard.buildSignedProfileCard();
     applyLocalCardFromSigned(signed);
     // Sem nome escolhido o cartão fica só aqui: não vai para a malha nem para o Arweave.
