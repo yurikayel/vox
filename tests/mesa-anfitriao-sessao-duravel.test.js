@@ -13,7 +13,17 @@ import { dispatchCampaignOp } from "../client/js/dungeon/dungeon-sync-bridge.js"
 import { attachVttPlayerJoin } from "../client/js/dungeon/dungeon-vtt-join.js";
 import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
 import { createInMemorySyncHub } from "../client/js/dungeon/vtt-sync.js";
+import { cofreEmMemoria } from "./helpers/host-key-vault.js";
 import { waitUntil } from "./helpers/wait-until.js";
+
+/**
+ * Store em memória com cofre de chaves: sem cofre a sessão do anfitrião não é guardada.
+ * @returns {object} `VttStore`.
+ */
+function novoStore() {
+  const cofre = cofreEmMemoria();
+  return createVttStore(createMemoryVttBackend(), { hostKeyVaultFn: () => cofre });
+}
 
 const novaSessao = () => createDungeonSessionState({ viewerRole: "gm", campaignId: "", syncPeer: null });
 
@@ -24,7 +34,7 @@ const novaSessao = () => createDungeonSessionState({ viewerRole: "gm", campaignI
 async function mesaComConvite() {
   const hub = createInMemorySyncHub();
   const network = { createBroadcast: (_room, peerId) => hub.connect(peerId) };
-  const store = createVttStore(createMemoryVttBackend());
+  const store = novoStore();
   const gm = novaSessao();
   const href = await generateTableInvite(gm, { store, network });
   return { store, network, gm, href, id: gm.campaignId };
@@ -144,7 +154,7 @@ function travasDoPerfil() {
 test("duas abas do Mestre na mesma campanha: só uma vira anfitriã (I5)", async () => {
   const locks = travasDoPerfil();
   const hub = createInMemorySyncHub();
-  const opts = { store: createVttStore(createMemoryVttBackend()), network: { createBroadcast: (_r, id) => hub.connect(id) }, locks, hostLockWaitMs: 20 };
+  const opts = { store: novoStore(), network: { createBroadcast: (_r, id) => hub.connect(id) }, locks, hostLockWaitMs: 20 };
   const aba1 = novaSessao();
   const href = await generateTableInvite(aba1, opts);
   const aba2 = await abreMesaEmAbaNova(aba1.campaignId, opts);
@@ -161,7 +171,7 @@ test("duas abas do Mestre na mesma campanha: só uma vira anfitriã (I5)", async
 });
 
 test("campanha que nunca teve convite não ganha sessão de anfitrião", async () => {
-  const store = createVttStore(createMemoryVttBackend());
+  const store = novoStore();
   const state = novaSessao();
   const { createAndSelectCampaign } = await import("../client/js/dungeon/dungeon-persistence.js");
   await createAndSelectCampaign(state, "Sem convite", { store });
