@@ -104,7 +104,7 @@ test("gurps4e: partes jurídicas — licença própria, atribuição com marca d
   assert.equal(GURPS4E_PACK.license.spdx, "LicenseRef-Vox-Estrutura-Propria");
   assert.match(GURPS4E_PACK.license.attribution, /marca/);
   assert.match(GURPS4E_PACK.license.attribution, /sem vínculo/);
-  assert.equal(GURPS4E_PACK.license.source, "Nomes de mecânica de jogo; fórmulas e matemática do Vox");
+  assert.equal(GURPS4E_PACK.license.source, "Nomes de mecânica de jogo; fórmulas e matemática da Vox");
   assert.equal(GURPS4E_ATTRIBUTION, GURPS4E_PACK.license.attribution);
 });
 
