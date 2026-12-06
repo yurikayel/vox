@@ -29,6 +29,8 @@ import {
   unlockLoreVaultSecret,
 } from "../rpg-crypto-table.js";
 import { buildOverhearingCoDmSuggestion } from "../rpg-maritaca-router.js";
+import { clearNoticeLive } from "./notice-live.js";
+import { currentVttAccount } from "./vtt-store.js";
 import { ensureSheetMeta } from "./vtt-schema.js";
 import { createDefaultScene } from "./vtt-scene-schema.js";
 import { createInitiativeState } from "./vtt-tactics-schema.js";
@@ -135,6 +137,7 @@ function createSeedSheet() {
 }
 
 let activeSession = null;
+let sessionAccount = "";
 
 function createInitialVaultSecret() {
   return {
@@ -263,7 +266,13 @@ export function createDungeonSessionState(overrides = {}) {
  * @returns {object} Estado atual da sessão.
  */
 export function getDungeonSession(reset = false) {
-  if (!activeSession || reset) activeSession = createDungeonSessionState();
+  const account = currentVttAccount();
+  if (!activeSession || reset || account !== sessionAccount) {
+    if (account !== sessionAccount) { try { activeSession?.syncPeer?.close?.(); } catch { /* conexão já caída */ }
+      clearNoticeLive(); }
+    activeSession = createDungeonSessionState();
+    sessionAccount = account;
+  }
   return activeSession;
 }
 

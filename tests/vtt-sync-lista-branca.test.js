@@ -15,6 +15,7 @@ import { projectStateForPlayer, reduceCampaign } from "../client/js/dungeon/vtt-
 import { TACTICS_OP_HANDLERS } from "../client/js/dungeon/vtt-tactics-reducer.js";
 import { CAMPAIGN_OP_HANDLERS } from "../client/js/dungeon/vtt-campaign-reducer.js";
 import { FAIRPLAY_OP_HANDLERS } from "../client/js/dungeon/vtt-fairplay-log.js";
+import { SAFETY_OP_HANDLERS } from "../client/js/dungeon/vtt-safety-reducer.js";
 import * as sync from "../client/js/dungeon/vtt-sync.js";
 
 const { filterOpForPlayer } = sync;
@@ -83,7 +84,7 @@ test("tipo de op sem filtro nem permissão pede novo snapshot e não leva o payl
 test("os tipos permitidos seguem como estão, e só existem tipos que o redutor conhece (sem erro de digitação)", () => {
   const redutor = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "client", "js", "dungeon", "vtt-reducer.js"), "utf8");
   const principais = [...redutor.match(/const OP_HANDLERS = \{([\s\S]*?)\n\};/)[1].matchAll(/^\s{2}([A-Z_]+):/gm)].map((m) => m[1]);
-  const conhecidos = new Set([...principais, ...Object.keys(TACTICS_OP_HANDLERS), ...Object.keys(CAMPAIGN_OP_HANDLERS), ...Object.keys(FAIRPLAY_OP_HANDLERS)]);
+  const conhecidos = new Set([...principais, ...Object.keys(TACTICS_OP_HANDLERS), ...Object.keys(CAMPAIGN_OP_HANDLERS), ...Object.keys(FAIRPLAY_OP_HANDLERS), ...Object.keys(SAFETY_OP_HANDLERS)]);
   assert.ok(conhecidos.size > 40, "a lista de tipos do redutor foi lida");
   for (const type of PASS) {
     assert.ok(conhecidos.has(type), `${type} existe no redutor`);
@@ -95,7 +96,7 @@ test("os tipos permitidos seguem como estão, e só existem tipos que o redutor 
 test("nenhum tipo do redutor vai cru ao jogador sem estar na lista de permitidos ou ter filtro próprio", () => {
   const redutor = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "client", "js", "dungeon", "vtt-reducer.js"), "utf8");
   const principais = [...redutor.match(/const OP_HANDLERS = \{([\s\S]*?)\n\};/)[1].matchAll(/^\s{2}([A-Z_]+):/gm)].map((m) => m[1]);
-  const todos = new Set([...principais, ...Object.keys(TACTICS_OP_HANDLERS), ...Object.keys(CAMPAIGN_OP_HANDLERS), ...Object.keys(FAIRPLAY_OP_HANDLERS)]);
+  const todos = new Set([...principais, ...Object.keys(TACTICS_OP_HANDLERS), ...Object.keys(CAMPAIGN_OP_HANDLERS), ...Object.keys(FAIRPLAY_OP_HANDLERS), ...Object.keys(SAFETY_OP_HANDLERS)]);
   for (const type of todos) {
     if (PASS.has(type) || sync.PLAYER_FILTERED_OPS.includes(type)) continue;
     const op = { type, payload: { segredo: MARCA } };

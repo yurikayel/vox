@@ -188,7 +188,7 @@ Hoje o `.voxchar` não leva `pools_base` (§3). `importVoxchar` cria a ficha sem
 
 - `pools_base.hp_max` e `pools_base.<id>_max`, lidos por `projectReserves`, `reserveMax` e `reserveIds` (`sheet-reserves.js`); `RESERVE_CAP = 9999` (mesmo teto de `qty` do `.voxchar`, `VOXCHAR_LIMITS.qty`); máximo ausente, negativo ou inválido vale 0, e **ficha antiga sem o campo continua válida** (a reserva não existe).
 - O atual é derivado: máximo mais a soma do `delta_ledger`, entre 0 e o máximo. Sem ledger, atual = máximo.
-- `VOXCHAR_FORMAT = 1`; `checkVoxchar` recusa `format` maior com "Atualize o Vox" (`voxchar-check.js:37`). Campos fora da lista branca são **descartados**, não recusados (§4).
+- `VOXCHAR_FORMAT = 1`; `checkVoxchar` recusa `format` maior com "Atualize a Vox" (`voxchar-check.js:37`). Campos fora da lista branca são **descartados**, não recusados (§4).
 - `pools_base` tem outras chaves na ficha de demonstração (`gold_initial`, `spell_slots_max`, `dungeon-state.js:121`): **não** entram.
 
 ### 10.3 Formato **(proposta)**
@@ -238,7 +238,7 @@ Campo opcional `sheet.pools_base`, objeto plano só com:
 | 4 | Valor fora de 0–9999, fracionário, negativo, texto ou `NaN` é recusado com campo e motivo; 9999 e 0 são aceitos; 10000 é recusado | Sim |
 | 5 | `mp_max` em arquivo de pacote sem `mp` é descartado e o resto importa; chave desconhecida e `__proto__`/`constructor` são descartadas sem efeito | Sim |
 | 6 | Leitor format 1 sem a emenda (simulado com o `checkVoxchar` da base) importa arquivo novo ignorando `pools_base`, sem recusar | Não (documenta a compatibilidade) |
-| 7 | `format: 2` continua recusado com "Atualize o Vox" | Não (regressão) |
+| 7 | `format: 2` continua recusado com "Atualize a Vox" | Não (regressão) |
 | 8 | Link ida e volta leva os máximos; a visualização não grava nada | Sim |
 | 9 | Cópia-modelo: máximos presentes, atual = máximo, ledger vazio | Sim |
 | 10 | Aviso de "sem máximos no arquivo" ao importar de sistema com reservas sem `pools_base` | Sim (se D3 = sim) |
