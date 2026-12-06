@@ -1,0 +1,17 @@
+/* Só o chrome da galeria (rótulos, grades). Nada aqui redefine componente do app. */
+.ds-pagina { padding: 1rem; background: var(--bg); color: var(--text); box-sizing: border-box; }
+.ds-grade { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+.ds-celula { display: flex; flex-direction: column; gap: 0.4rem; align-items: flex-start; }
+.ds-rotulo { font: 600 0.72rem/1.2 var(--font-hash, monospace); color: var(--muted); }
+.ds-titulo { margin: 0 0 0.75rem; font-size: 1.1rem; }
+.ds-tabela { width: 100%; border-collapse: collapse; font: 0.8rem/1.3 var(--font-hash, monospace); }
+.ds-tabela th, .ds-tabela td { text-align: left; padding: 0.3rem 0.5rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.ds-amostra { display: inline-block; width: 1.6rem; height: 1.6rem; border-radius: 4px; border: 1px solid var(--border); vertical-align: middle; }
+.ds-ok { color: var(--success, #2a8); font-weight: 700; }
+.ds-falha { color: var(--danger, #c33); font-weight: 700; }
+.ds-lado { display: grid; gap: 0.75rem; grid-template-columns: 1fr 1fr; }
+.ds-lado iframe { width: 100%; height: 340px; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+.ds-achado { margin: 0 0 0.75rem; padding: 0.6rem 0.8rem; border-left: 3px solid var(--sa-secondary, #e7c26b); background: var(--surface-soft); }
+.ds-quadro { position: relative; min-height: 340px; transform: translateZ(0); border: 1px dashed var(--border); overflow: hidden; }
+.ds-quadro .modal-overlay { position: absolute; }
+.ds-quadro .vox-toast { position: absolute; bottom: 1rem; }

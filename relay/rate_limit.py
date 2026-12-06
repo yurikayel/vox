@@ -9,8 +9,11 @@ Cada classe de endpoint tem a sua política (`per_min` fichas/min, máximo `burs
 | `write`      | demais POST/DELETE (espelho, OAuth, etc.)         | 60 / 30               |
 | `signal`     | novas conexões WebSocket da sinalização           | 30 / 15               |
 | `signal_msg` | mensagens de WebSocket já aberto                  | 600 / 200             |
+| `tx_fetch`   | GET `/tx/<id>` que vai buscar no gateway externo  | 30 / 10               |
 
-Leituras (GET/HEAD/OPTIONS), `/ping` e `/status` ficam de fora. Cada valor muda por variável
+Leituras (GET/HEAD/OPTIONS), `/ping` e `/status` ficam de fora de `http_rejection`; só `tx_fetch`
+é cobrada pelo handler de `/tx/<id>`, e apenas quando a busca externa vai sair (acerto de cache
+em disco e id já dado como ausente não gastam ficha). Cada valor muda por variável
 de ambiente `VOX_RELAY_RATE_<CLASSE>_PER_MIN` e `VOX_RELAY_RATE_<CLASSE>_BURST`
 (ex.: `VOX_RELAY_RATE_MAILBOX_PER_MIN=300`).
 `VOX_RELAY_WRITE_LIMIT_PER_MIN` (do PM-94) continua valendo como `per_min` das 3 classes HTTP.
@@ -40,6 +43,7 @@ DEFAULT_POLICIES = {
     "write": Policy(60, 30),
     "signal": Policy(30, 15),
     "signal_msg": Policy(600, 200),
+    "tx_fetch": Policy(30, 10),
 }
 LEGACY_WRITE_CLASSES = ("mailbox", "beacon", "write")
 MAX_ENTRIES = 20000

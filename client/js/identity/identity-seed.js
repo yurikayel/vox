@@ -1,14 +1,14 @@
 /**
  * @file ADR-032 §3.3 — a semente de onde nascem as chaves das contas novas, guardada por `routeId`.
  *
- * - **Conta destravada:** a semente fica cifrada pela chave do aparelho (`keystore.sealJson`), como a chave privada.
+ * - **Conta destravada:** a semente fica cifrada pela chave do aparelho (`keystore.sealAtRest`, que nunca grava em claro), como a chave privada.
  * - **Conta travada (ADR-026):** a semente entra na cópia cifrada pela Senha Soberana (`key-lock.js`) e aqui fica só
  *   a marca `{ locked }`. Assim continua valendo que a única cópia exportável é a da senha.
  * - **Sem semente** (conta de antes do ADR-032, ou restaurada por cofre ou `.voxid`): a frase é a de 24 palavras,
  *   tirada da própria chave de assinatura.
  */
 
-import { LOCKED_TAG, isLocked, openSealed, readStoredRecord, sealJson } from "./keystore.js";
+import { KeystoreUnavailableError, LOCKED_TAG, isLocked, openSealed, readStoredRecord, sealAtRest } from "./keystore.js";
 import * as keyLock from "./key-lock.js";
 import { identityFromSeed, newSeed } from "./recovery-phrase.js";
 import { bytesToB64Url, computeRouteId } from "../signed-verify.js";
@@ -48,19 +48,35 @@ function writeSeed(routeId, value) {
  * @param {Uint8Array} seed
  */
 export async function storeSeed(routeId, seed) {
-  writeSeed(routeId, await sealJson({ seed: bytesToB64Url(seed) }));
+  writeSeed(routeId, await sealAtRest({ seed: bytesToB64Url(seed) }));
 }
 
 /**
- * Conta nova a partir de uma semente sorteada agora; a semente já fica guardada.
- * @returns {Promise<{ routeId: string, publicJwk: object, privateJwk: object, dmKeypair: object }>}
+ * Conta nova a partir de uma semente sorteada agora; a semente fica guardada, cifrada.
+ * Sem chave do aparelho a semente NÃO é gravada (nunca em claro): `persisted` vem `false` e a conta só existe em memória.
+ * @returns {Promise<{ routeId: string, publicJwk: object, privateJwk: object, dmKeypair: object, persisted: boolean }>}
  */
 export async function createSeededAccount() {
   const seed = newSeed();
   const { signing, dm } = await identityFromSeed(seed);
   const routeId = await computeRouteId(signing.publicJwk);
-  await storeSeed(routeId, seed);
-  return { routeId, publicJwk: signing.publicJwk, privateJwk: signing.privateJwk, dmKeypair: dm };
+  let persisted = true;
+  try {
+    await storeSeed(routeId, seed);
+  } catch (err) {
+    if (!(err instanceof KeystoreUnavailableError)) throw err;
+    persisted = false;
+  }
+  return { routeId, publicJwk: signing.publicJwk, privateJwk: signing.privateJwk, dmKeypair: dm, persisted };
+}
+
+/**
+ * Conta que só existe em memória (sem chave do aparelho nada de segredo é gravado); some ao recarregar.
+ * @param {{ routeId: string, publicJwk: object, privateJwk: object }} born conta de `createSeededAccount`
+ * @returns {{ routeId: string, publicJwk: object, privateJwk: object, createdAt: number, memoryOnly: true }}
+ */
+export function memoryOnlyAccount(born) {
+  return { routeId: born.routeId, publicJwk: born.publicJwk, privateJwk: born.privateJwk, createdAt: Date.now(), memoryOnly: true };
 }
 
 /**

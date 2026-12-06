@@ -6,6 +6,7 @@ import { escapeHtml } from "../shared/html.js";
 import { dungeonIcon, renderD20DieSvg } from "./rpg-illustrations.js";
 import { checkEntryText } from "./vtt-check-request.js";
 import { renderCheckRollButton } from "./check-roll-ui.js";
+import { renderAvatar } from "./sv-avatar.js";
 import { renderHandoutViewer } from "./screen-notes.js";
 import { renderEntrySeal, renderFairplayStatus, isFairplayLabEnabled } from "./vtt-fairplay-selo.js";
 import { renderFairplayAccess, renderFairplayPlayerAccess } from "./vtt-fairplay-acesso.js";
@@ -78,7 +79,7 @@ export function renderChronicleEntry(entry, state) {
   return `
     <article class="dungeon-turn-card${isDm ? " is-dm" : " is-player"}${secretCls}">
       <header class="dungeon-turn-head">
-        <strong>${secretIcon}${escapeHtml(entry.speaker)}</strong>
+        <span class="sv-turn-who">${renderAvatar(entry.speaker, isDm)}<strong>${secretIcon}${escapeHtml(entry.speaker)}</strong></span>
         <span class="dungeon-code-tag">${escapeHtml(metaText || "")}</span>
       </header>
       <p class="dungeon-turn-prose">${escapeHtml(checkEntryText(entry, state.campaignDoc || state))}</p>
@@ -112,8 +113,10 @@ function renderFormulaTray(state) {
   const dice3d = state.dice3dEnabled !== false;
   const dice3dLabel = dice3d ? "Dados 3D ligados" : "Dados 3D desligados";
   return `
-    <div class="dungeon-chips-row" role="group" aria-label="Modo de rolagem">${renderRollModeChips(state.rollMode)}</div>
-    <button type="button" class="dungeon-chip-btn${dice3d ? " is-selected" : ""}" data-dungeon="toggle-dice3d" aria-pressed="${dice3d}">${escapeHtml(dice3dLabel)}</button>
+    <div class="sv-dice-modes">
+      <div class="dungeon-chips-row sv-seg" role="group" aria-label="Modo de rolagem">${renderRollModeChips(state.rollMode)}</div>
+      <button type="button" class="dungeon-chip-btn${dice3d ? " is-selected" : ""}" data-dungeon="toggle-dice3d" aria-pressed="${dice3d}">${escapeHtml(dice3dLabel)}</button>
+    </div>
     <form class="dungeon-action-form" data-dungeon="roll-formula-form">
       <label class="sr-only" for="dungeon-roll-input">Fórmula de dados</label>
       <div class="dungeon-input-row">
@@ -177,11 +180,15 @@ export function renderDiceAside(state, opts = {}) {
       </details>`;
   return `
     <aside class="dungeon-dice-col">
-      <div class="dungeon-panel dungeon-dice-tray">
-        <span class="dungeon-eyebrow">Dado deste aparelho</span>
-        <h2>Bandeja de Dados</h2>
-        <div class="dungeon-d20-stage">${renderD20DieSvg(state.lastRoll.value, state.lastRoll.committed)}</div>
-        <p class="dungeon-muted">Resultado atual: <strong>d20 = ${escapeHtml(String(state.lastRoll.value))}</strong> · sorteado neste aparelho, sem viés.</p>
+      <div class="dungeon-panel dungeon-dice-tray sv-dice">
+        <div class="sv-dice-head">
+          <div class="dungeon-d20-stage">${renderD20DieSvg(state.lastRoll.value, state.lastRoll.committed)}</div>
+          <div class="sv-dice-result">
+            <span class="dungeon-eyebrow">Dado deste aparelho</span>
+            <h2>Bandeja de Dados</h2>
+            <p class="dungeon-muted">Resultado atual: <strong>d20 = ${escapeHtml(String(state.lastRoll.value))}</strong> · sorteado neste aparelho, sem viés.</p>
+          </div>
+        </div>
         <div class="dungeon-card-actions">
           <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="roll-d20">${dungeonIcon("casino", 16)}<span>Rolar d20</span></button>
         </div>
