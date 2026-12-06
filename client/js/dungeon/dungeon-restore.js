@@ -23,6 +23,40 @@ export async function refreshStoreSummary(state, store) {
   state.accountRouteId = currentVttAccount();
 }
 
+/**
+ * Diz se a rota pediu uma mesa de verdade: o id padrão da rota sem id (`vila-nova`) não é pedido de mesa nenhuma.
+ * @param {string} [tableId] Id de mesa vindo da rota.
+ * @returns {boolean} `true` quando há um id próprio.
+ */
+export function isExplicitTable(tableId) {
+  return Boolean(tableId) && tableId !== "vila-nova";
+}
+
+/**
+ * Compara a mesa pedida pela rota com a campanha aberta, depois da leitura do disco. Sem isto, um id que não existe
+ * mostrava a campanha mais recente (ou a já aberta) como se fosse a pedida.
+ * @param {object} state Estado da sessão.
+ * @param {string} [routeTableId] Id de mesa vindo da rota.
+ * @returns {"ok"|"opening"|"missing"} `"opening"`: existe no aparelho e está sendo aberta; `"missing"`: não existe aqui.
+ */
+export function tableRouteStatus(state, routeTableId) {
+  if (state.joinMode === "p2p_player" || !state.persistenceReady || !isExplicitTable(routeTableId)) return "ok";
+  if (routeTableId === state.campaignId) return "ok";
+  return state.campaigns?.some((c) => c.id === routeTableId) ? "opening" : "missing";
+}
+
+/**
+ * Sem onde ler campanhas (navegador sem IndexedDB), a tela para de dizer "carregando": marca uma vez e redesenha.
+ * @param {object} state Estado da sessão.
+ * @param {() => void} redraw Redesenho da tela.
+ * @returns {void}
+ */
+export function markPersistenceUnavailable(state, redraw) {
+  if (state.persistenceUnavailable) return;
+  state.persistenceUnavailable = true;
+  redraw();
+}
+
 /** JSON com chaves ordenadas, para comparar dois estados sem depender da ordem de inserção nem dos carimbos de hora. */
 function stableJson(value) {
   const { createdAt: _c, updatedAt: _u, ...content } = value;
