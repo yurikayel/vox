@@ -21,7 +21,7 @@ import { formatInWorldDate } from "./vtt-calendar.js";
 import { buildLevelUpPlan } from "./vtt-levelup.js";
 import { packEncryptedVoxRpg, packVoxRpg, referencedBlobHashes, unpackEncryptedVoxRpg, unpackVoxRpg } from "./vtt-portable.js";
 import { createCampaign, createNoteDoc, ensureSheetMeta } from "./vtt-schema.js";
-import { dropPendingRestore, refreshStoreSummary, saveRestoredPackage } from "./dungeon-restore.js";
+import { dropPendingRestore, isExplicitTable, refreshStoreSummary, saveRestoredPackage } from "./dungeon-restore.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { tryStartFairplayRoll } from "./vtt-fairplay-roll-flow.js";
 import { migrateLegacySheet } from "./system-migrate.js";
@@ -37,11 +37,14 @@ const DEC = new TextDecoder();
  * Inicializa a persistência local da aba, carrega lista de campanhas, medidor de disco e restaura a mais recente.
  * @param {object} state Estado da sessão.
  * @param {object} [store] Instância de `VttStore` (usa o store padrão se omitido).
+ * @param {string} [routeTableId] Id de mesa pedido pela rota; se não existe neste aparelho, nenhuma campanha é aberta.
  * @returns {Promise<object>} Estado hidratado.
  */
-export async function bootstrapDungeonPersistence(state, store = getDefaultVttStore()) {
+export async function bootstrapDungeonPersistence(state, store = getDefaultVttStore(), routeTableId = "") {
   await refreshStoreSummary(state, store);
-  const targetId = state.campaignId || state.campaigns[0]?.id || "";
+  const routed = state.campaigns.some((c) => c.id === routeTableId) ? routeTableId : "";
+  // Rota que pede uma mesa abre essa mesa ou nenhuma; só a rota sem id (ou com o id padrão) cai na mais recente.
+  const targetId = routed || (isExplicitTable(routeTableId) ? "" : state.campaignId || state.campaigns[0]?.id || "");
   if (targetId) {
     const loaded = await store.loadCampaign(targetId);
     if (loaded) hydrateStateFromCampaign(state, loaded);

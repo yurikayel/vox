@@ -1,7 +1,7 @@
 name: Smoke pós-deploy (main)
 
 # Depois que o deploy do PWA ou do relay termina na main, confere que o site e o relay respondem e que o
-# Service Worker no ar é o do commit. Falha abre uma issue "Smoke pós-deploy". Rollback: docs/operations/rollback-e-smoke-pos-deploy.md.
+# Service Worker no ar é o do commit (mesmo CACHE_NAME e mesma lista SHELL_ASSETS). Falha abre uma issue "Smoke pós-deploy". Rollback: docs/operations/rollback-e-smoke-pos-deploy.md.
 on:
   workflow_run:
     workflows: ["Deploy PWA — GitHub Pages", "Deploy Relay Buddy — Hugging Face Spaces"]
@@ -37,10 +37,13 @@ jobs:
 
       - name: PWA e relay respondem e o SW é o do commit
         id: smoke
+        # bash com pipefail: sem ele o passo sai com o código do tee (sempre 0) e a fumaça nunca reprova.
+        shell: bash
         env:
           PAGES_URL: ${{ vars.VOX_SITE_URL || 'https://yurikayel.github.io/vox/' }}
           RELAY_URL: ${{ vars.VOX_RELAY_URL }}
         run: |
+          set -o pipefail
           args=(--pages "$PAGES_URL")
           [ -n "$RELAY_URL" ] && args+=(--relay "$RELAY_URL")
           node scripts/smoke-pos-deploy.mjs "${args[@]}" | tee smoke.log
