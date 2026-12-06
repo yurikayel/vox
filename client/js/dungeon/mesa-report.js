@@ -1,0 +1,106 @@
+/**
+ * @file Denúncia a 1 toque dentro da mesa (MVP-29), reaproveitando o registro de `report.js`. Motivo grave (inclui "criança")
+ * vai aos canais oficiais e não entra no fluxo comunitário. O registro não leva faixa etária e nada é enviado ao denunciado.
+ * @module dungeon/mesa-report
+ */
+import * as report from "../report.js";
+import { escapeHtml } from "../shared/html.js";
+
+const MODAL_ID = "mesa-report-container";
+
+/**
+ * Registra a denúncia da mesa. Motivo comum: salva e entrega ao fluxo comunitário (`deliver`). Motivo grave: só salva e devolve os canais oficiais.
+ * @param {{tableId: string, targetRoute?: string, reason: string, detail?: string}} fields Mesa, denunciado, motivo e detalhes.
+ * @param {{save?: (rec: object) => void, deliver?: (rec: object) => void, now?: number}} [deps] Gravação e entrega (trocáveis nos testes).
+ * @returns {{rec: object, grave: boolean, channels: Array<{label: string, href: string}>}} Registro e canais a mostrar.
+ * @throws {Error} Motivo ausente ou desconhecido.
+ */
+export function fileMesaReport({ tableId, targetRoute = "", reason, detail = "" }, { save = report.saveReport, deliver = () => {}, now = Date.now() } = {}) {
+  const rec = report.buildReport({ postId: `mesa:${tableId || "local"}`, authorRoute: targetRoute, reason, detail }, now);
+  save(rec);
+  const grave = report.isGraveReason(reason);
+  if (!grave) deliver(rec);
+  return { rec, grave, channels: grave ? [...report.OFFICIAL_CHANNELS_PT] : [] };
+}
+
+/**
+ * HTML do modal da denúncia da mesa (motivo e detalhes).
+ * @returns {string}
+ */
+export function renderMesaReportFormHtml() {
+  const options = report.REPORT_REASONS.map((r) => `<label class="report-reason sv-report-reason"><input type="radio" name="mesa-report-reason" value="${r.id}" /> <span>${escapeHtml(r.label)}</span></label>`).join("");
+  return `
+    <div class="modal-overlay modal-sheet" role="dialog" aria-modal="true" aria-labelledby="mesa-report-title">
+      <form class="modal-dialog modal-card report-modal" data-dungeon="safety-report-form">
+        <h2 id="mesa-report-title">Denunciar na mesa</h2>
+        <fieldset><legend class="desc">Qual é o problema?</legend>${options}</fieldset>
+        <label for="mesa-report-detail" class="desc">Detalhes (opcional)</label>
+        <textarea id="mesa-report-detail" class="form-control" rows="3" maxlength="${report.MAX_DETAIL_LEN}"></textarea>
+        <div class="sv-safety-actions"><button type="submit" class="dungeon-btn dungeon-btn-primary sv-safety-btn">Guardar denúncia</button><button type="button" class="dungeon-btn dungeon-btn-ghost sv-safety-btn" data-dungeon="safety-report-close">Cancelar</button></div>
+      </form>
+    </div>`;
+}
+
+/**
+ * Erro do formulário: cor, ícone e `role="alert"` (o leitor de tela anuncia sem mover o foco).
+ * @param {string} message Mensagem em português.
+ * @returns {string} HTML.
+ */
+export function renderMesaReportErrorHtml(message) {
+  return `<p role="alert" class="sv-report-error"><span aria-hidden="true">⚠</span> ${escapeHtml(message)}</p>`;
+}
+
+/**
+ * HTML do resultado. Diz a verdade: a denúncia fica só neste aparelho e ninguém a recebeu. Caso grave mostra os canais oficiais.
+ * Texto proposto pela revisão psicológica; **pendente de revisão por profissional habilitado** (ver spec).
+ * @param {{grave: boolean, channels: Array<{label: string, href: string}>}} out Resultado de {@link fileMesaReport}.
+ * @returns {string}
+ */
+export function renderMesaReportDoneHtml({ grave, channels }) {
+  const links = channels.map((c) => `<li><a href="${escapeHtml(c.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(c.label)}</a></li>`).join("");
+  const extra = grave
+    ? `<p><strong>Isto é sério e você não tem culpa.</strong> Peça ajuda agora: conte a um adulto de confiança ou use um canal abaixo.</p><ul>${links}</ul>`
+    : "";
+  return `
+    <div class="modal-overlay modal-sheet" role="dialog" aria-modal="true" aria-labelledby="mesa-report-done">
+      <div class="modal-dialog modal-card report-modal">
+        <h2 id="mesa-report-done">Guardamos esta denúncia só no seu aparelho</h2>
+        <p class="desc">Por enquanto ninguém a recebeu. Se alguém te pressiona, ameaça ou pede algo estranho, fale com um adulto de confiança. Você não fez nada de errado.</p>${extra}
+        <button type="button" class="dungeon-btn dungeon-btn-ghost sv-safety-btn" data-dungeon="safety-report-close">Fechar</button>
+      </div>
+    </div>`;
+}
+
+/**
+ * Abre o modal da denúncia da mesa: Esc fecha e o foco volta ao botão que o abriu. Camada própria (sem `render/`):
+ * o módulo fica em `dungeon/`, que não importa a camada de render.
+ * @param {{tableId?: string, targetRoute?: string}} ctx Mesa atual e, se houver, a pessoa denunciada.
+ * @param {{returnFocus?: Element|null, doc?: Document}} [opts] Gatilho para onde o foco volta e documento.
+ * @returns {void}
+ */
+export function openMesaReport(ctx, { doc = globalThis.document, returnFocus = globalThis.document?.activeElement ?? null } = {}) {
+  if (!doc?.body) return;
+  const host = doc.getElementById(MODAL_ID) || doc.body.appendChild(Object.assign(doc.createElement("div"), { id: MODAL_ID }));
+  const close = () => {
+    host.innerHTML = "";
+    host.onkeydown = null;
+    returnFocus?.focus?.();
+  };
+  const wireClose = () => host.querySelector('[data-dungeon="safety-report-close"]')?.addEventListener("click", close);
+  host.innerHTML = renderMesaReportFormHtml();
+  host.onkeydown = (e) => { if (e.key === "Escape") close(); };
+  wireClose();
+  host.querySelector("input")?.focus?.();
+  host.querySelector("form")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const reason = host.querySelector('input[name="mesa-report-reason"]:checked')?.value || "";
+    const detail = host.querySelector("#mesa-report-detail")?.value || "";
+    try {
+      host.innerHTML = renderMesaReportDoneHtml(fileMesaReport({ tableId: ctx.tableId, targetRoute: ctx.targetRoute, reason, detail }));
+      wireClose();
+      host.querySelector('[data-dungeon="safety-report-close"]')?.focus?.();
+    } catch (err) {
+      host.querySelector("fieldset")?.insertAdjacentHTML("afterend", renderMesaReportErrorHtml(err.message));
+    }
+  });
+}

@@ -11,7 +11,7 @@ import { isFairplayLabEnabled } from "./vtt-fairplay-selo.js";
 import { isFairplayOp, needsSignature, snapshotFromInvitedGm } from "./vtt-sync-fairplay-guard.js";
 import { createVttOp } from "./vtt-schema.js";
 import { sanitizeDisplayName } from "./vtt-fairplay-nome.js";
-import { filterOpForPlayer } from "./vtt-sync-filter.js";
+import { filterOpForPlayer, handleUnlessExpelled } from "./vtt-sync-filter.js";
 import {
   createBlobAssembler,
   signVttOp,
@@ -421,7 +421,7 @@ export function createVttSyncPeer(opts) {
   const detach = ctx.transport.onMessage((msg) => {
     if (!msg || msg.roomKey !== ctx.roomKey) return;
     chain = chain
-      .then(() => (ctx.role === "gm" ? handleGmMessage(ctx, msg) : handlePlayerMessage(ctx, msg)))
+      .then(() => (ctx.role === "gm" ? handleUnlessExpelled(ctx, msg, handleGmMessage) : handlePlayerMessage(ctx, msg)))
       .catch(() => {});
   });
   return {

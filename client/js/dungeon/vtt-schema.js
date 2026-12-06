@@ -8,6 +8,7 @@ import { createDefaultScene, createSceneDoc } from "./vtt-scene-schema.js";
 import { createInitiativeState } from "./vtt-tactics-schema.js";
 import { createDefaultCalendar } from "./vtt-calendar.js";
 import { normalizeFairplayState } from "./vtt-fairplay-log.js";
+import { normalizeSafetyState } from "./vtt-safety-reducer.js";
 import { normalizeFavorites } from "./hud-favorites.js";
 import { ABILITY_ALIASES } from "./dice-engine.js";
 import { getSystemPack } from "./system-pack.js";
@@ -344,6 +345,7 @@ function campaignMetaFields(opts) {
   return {
     calendar: createDefaultCalendar(opts.calendar),
     checkRequestsById: normalizeCheckRequestMap(opts.checkRequestsById),
+    safety: normalizeSafetyState(opts.safety),
     dungeonPrefs: {
       dice3d: opts.dungeonPrefs?.dice3d !== false,
       preset: String(opts.dungeonPrefs?.preset || opts.system || "libre").slice(0, 24),
