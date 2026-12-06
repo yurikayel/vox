@@ -6,11 +6,12 @@ import { root } from "../render/util.js";
 import * as openFramesHost from "../open-frames-host.js";
 import { getActiveUser, getLocalDisplayName, makeShellProps } from "./context.js";
 import { renderMofnLab, wireMofnLab } from "../labs/mofn-lab.js";
-import { renderDungeonLab, setVttAccountResolver, wireDungeonLab } from "../labs/ai-social-dungeon-lab.js";
-import { getCachedRouteIdSync } from "../identity/index.js";
+import { getDungeonSession, renderDungeonLab, setVttAccountResolver, wireDungeonLab } from "../labs/ai-social-dungeon-lab.js";
+import { getCachedRouteIdSync, minorsBandEnabled, onActiveAccountChange } from "../identity/index.js";
 
 /** Remove o listener `message` do host de frames da visita anterior (e o da própria saída da rota). */
-setVttAccountResolver(getCachedRouteIdSync); // a Mesa guarda as campanhas por conta; quem injeta é a camada app
+onActiveAccountChange(() => getDungeonSession()); // trocar de conta descarta já a sessão da Mesa (e o aviso lido), em qualquer rota
+setVttAccountResolver(getCachedRouteIdSync, minorsBandEnabled); // a Mesa guarda as campanhas por conta; quem injeta é a camada app
 let detachFramesHost = null;
 
 /** Solta o host de frames atual, se houver. */

@@ -8,6 +8,8 @@ import { createVttSyncPeer } from "./vtt-sync.js";
 import { chooseVttTransport, loadRtcVttTransport, loadVttSignalingClient } from "./vtt-rede-escolha.js";
 import { generateVttKeypair, parseRoomInviteHref } from "./vtt-sync-codec.js";
 import { wireFairplayDriver } from "./vtt-fairplay-wire.js";
+import { tableWriteBlock } from "./table-age-gate.js";
+import { minorTableGate } from "./mesa-e1-menor.js";
 
 export { loadRtcVttTransport, loadVttSignalingClient };
 
@@ -20,7 +22,9 @@ export function joinFailureRollMessage(code) {
   if (code === "broadcast_channel_unavailable") {
     return "Convite P2P exige duas abas na mesma origem (BroadcastChannel indisponível neste contexto).";
   }
+  if (code === "age_blocked") return "Para entrar numa mesa você precisa de um responsável vinculado.";
   if (code === "invalid_invite") return "Link de convite inválido ou incompleto.";
+  if (code === "menor_sem_responsavel") return "Para entrar em uma mesa, peça a um responsável com 18 anos ou mais para aprovar sua conta.";
   return "Não foi possível entrar na mesa.";
 }
 
@@ -94,10 +98,13 @@ function wirePlayerSyncPeer(state, invite, opts, transport) {
  * Conecta a sessão como jogador P2P em store isolado (sem sobrescrever o IndexedDB do Mestre na mesma origem).
  * @param {object} state Estado da sessão dungeon.
  * @param {string} locationHash `location.hash` com query `gm` e fragmento `#k=`.
- * @param {{ store?: object, displayName?: string, onCampaign?: (campaign: object) => void, network?: object }} [opts] `displayName`: nome anunciado ao Mestre (vem da camada de app); `network`: ajustes do transporte (testes).
+ * @param {{ age?: object, store?: object, displayName?: string, onCampaign?: (campaign: object) => void, network?: object }} [opts] `displayName`: nome anunciado ao Mestre (vem da camada de app); `network`: ajustes do transporte (testes).
  * @returns {Promise<{ ok: boolean, error?: string }>}
  */
 export async function attachVttPlayerJoin(state, locationHash, opts = {}) {
+  if (tableWriteBlock(opts.ageGate)) return { ok: false, error: "age_blocked" };
+  const gate = minorTableGate({ via: "invite", ...opts.age });
+  if (!gate.allowed) return { ok: false, error: `menor_${gate.reason}` };
   const invite = parseRoomInviteHref(locationHash || "");
   if (!invite) return { ok: false, error: "invalid_invite" };
   if (state.joinMode === "p2p_player" && state.syncPeer && state.campaignId === invite.tableId && state.roomKey === invite.roomKey) {

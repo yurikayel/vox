@@ -202,3 +202,17 @@ body:has(.dungeon-sanctum) .vox-toast.visible {
   height: 0.5rem;
   margin-left: auto;
 }
+
+/* Kit de segurança da mesa (MVP-29): alvos de toque de 44 px, foco visível e sem rolagem horizontal a 390 px. */
+.sv-safety-bar,
+.sv-safety-gm,
+.sv-teen-notice { max-width: 100%; overflow-wrap: anywhere; }
+.sv-safety-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.sv-safety-btn { min-height: 44px; min-width: 44px; }
+.sv-safety-btn:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+.sv-safety-lines { padding-left: 1.1rem; margin: 0.5rem 0 0; }
+.sv-report-reason { display: flex; align-items: center; gap: 0.75rem; min-height: 44px; padding: 0.25rem 0; cursor: pointer; }
+.sv-report-reason input { width: 1.5rem; height: 1.5rem; flex: none; }
+.sv-report-error { color: var(--sa-error, #b3261e); font-weight: 600; display: flex; gap: 0.4rem; align-items: flex-start; }
+.sv-safety-gm label { display: block; margin-top: 0.5rem; }
+.sv-safety-gm textarea { width: 100%; }
