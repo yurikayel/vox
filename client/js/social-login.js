@@ -112,7 +112,7 @@ export async function startSocialLogin(netId) {
   if (netId === "bsky" && location.hostname === "localhost") {
     // Loopback do AT Protocol volta para 127.0.0.1: começa lá para o sessionStorage ser o mesmo.
     location.assign(location.href.replace("//localhost", "//127.0.0.1"));
-    throw new Error("Abrimos o Vox em 127.0.0.1 (exigência do login local do Bluesky). Toque em Conectar de novo.");
+    throw new Error("Abrimos a Vox em 127.0.0.1 (exigência do login local do Bluesky). Toque em Conectar de novo.");
   }
   if (netId === "bsky") return startBskyLogin();
   if (netId === "facebook") return connectFacebook();

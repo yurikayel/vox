@@ -81,7 +81,7 @@ test("ADR-032 §6: entrada 1-etapa com e-mail, senha sem confirmação, frase op
 });
 
 function oauthErrorDom() {
-  const mk = () => ({ textContent: "", hidden: true, focusCalls: 0, focus() { this.focusCalls += 1; } });
+  const mk = () => ({ textContent: "", hidden: true, focusCalls: 0, attrs: {}, focus() { this.focusCalls += 1; }, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; }, addEventListener() {} });
   const errorEl = mk();
   const passEl = mk();
   const map = { "oauth-enrich-error": errorEl, "oauth-entry-pass-input": passEl };
@@ -98,6 +98,10 @@ test("setOAuthEnrichError com focusId mostra mensagem e foca o campo", async () 
     assert.equal(errorEl.textContent, "Senha curta");
     assert.equal(errorEl.hidden, false);
     assert.equal(passEl.focusCalls, 1);
+    assert.equal(passEl.attrs["aria-invalid"], "true");
+    assert.equal(passEl.attrs["aria-describedby"], "oauth-enrich-error");
+    setOAuthEnrichError("");
+    assert.equal(passEl.attrs["aria-invalid"], undefined);
   } finally {
     globalThis.document = prev;
   }

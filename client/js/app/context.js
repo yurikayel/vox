@@ -71,7 +71,7 @@ export function shareTopicUnlessQuarantined(opts = {}) {
   explodeDispatch.load().then((m) => {
     m.openExplodeSheet({
       id: opts.topicId,
-      title: opts.title || "Post no Vox",
+      title: opts.title || "Post na Vox",
       author: opts.author || "",
       body: opts.body || "",
       communityId: opts.communityId || "",
@@ -164,7 +164,7 @@ export function attachPostShareHandlers() {
   document.querySelectorAll(".btn-share-post").forEach((btn) => {
     btn.addEventListener("click", () => {
       shareTopicUnlessQuarantined({
-        title: btn.dataset.title || "Post no Vox",
+        title: btn.dataset.title || "Post na Vox",
         topicId: btn.dataset.id,
         author: btn.dataset.author || "",
         body: btn.dataset.body || "",

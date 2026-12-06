@@ -122,20 +122,18 @@ const WAIT_TEXT = Object.freeze({
 });
 
 /**
- * Tela de espera do adolescente sem responsável válido: só leitura, com o código do pedido para o responsável aprovar.
+ * Tela de espera do adolescente sem responsável válido: só leitura, com o caminho para pedir o vínculo pessoalmente.
  * @param {string} state Estado do acesso (`accessState`).
- * @param {{type: string, minorRouteId: string, nonce: string, createdAt: number}|null} request Pedido ativo, se houver.
  * @returns {string}
  */
-export function renderGuardianWaitHtml(state, request) {
-  const code = request ? JSON.stringify(request).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`) : "";
+export function renderGuardianWaitHtml(state) {
   return `
     <div class="modal-overlay modal-sheet" id="guardian-wait-overlay" role="dialog" aria-modal="true" aria-labelledby="guardian-wait-title">
       <div class="modal-dialog modal-card">
         <h2 id="guardian-wait-title">Falta um responsável</h2>
         <p>${WAIT_TEXT[state] || WAIT_TEXT.sem_responsavel}</p>
         <p>Enquanto isso você pode ler, mas não publicar, mandar mensagens nem usar Pix ou Feira.</p>
-        ${code ? `<label for="guardian-request-code">Código do pedido (envie ao responsável)</label><textarea id="guardian-request-code" readonly rows="3">${code}</textarea>` : ""}
+        <p><a class="btn btn-primary guardian-touch" href="#/vinculo">Pedir vínculo, pessoalmente</a> <a class="btn btn-outline guardian-touch" href="#/ajuda-urgente">Preciso de ajuda</a></p>
       </div>
     </div>`;
 }

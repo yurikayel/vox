@@ -2,14 +2,25 @@
 
 Formato inspirado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). O projeto ainda não publica versões semânticas: cada entrada é identificada pela **linha do Service Worker** (`CACHE_NAME` em `client/sw.js`) e pelos PRs/commits. Números de testes e SHA da release atual: [docs/release-metadata.json](./docs/release-metadata.json).
 
-Como manter: todo PR com mudança visível acrescenta uma linha em **Não lançado**. Ao fazer merge em `main` com bump de SW, a seção *Não lançado* vira a nova entrada datada.
+Como manter: cada PR com mudança visível cria `changelog.d/<slug>.md` (ver `changelog.d/README.md`); o corte (`release_line.py --changelog`) junta os fragmentos numa entrada datada.
 
 ## [Não lançado]
 
 - Corrigido (Mesa): a névoa de guerra não volta sobre áreas reveladas que se sobrepõem (os retângulos viram uma união antes de desenhar); `pointercancel` no canvas aborta o gesto sem mover token nem confirmar névoa, desenho ou gabarito, e limpa os previews (também o da névoa em toque sem movimento e o de arraste quando um segundo dedo entra na pinça); a iniciativa mantém o combatente da vez pelo id ao entrar ou sair alguém, e a contagem de condições vai ao combatente certo; os mapas de campanha lidos de arquivo descartam `__proto__`, `constructor`, `prototype` e ids inválidos. O relógio do calendário já somava as rodadas (100 rodadas = +10 min); só ganhou teste. Testes: `canvas-tactics-layers`, `canvas-input-cancelamento`, `vtt-tactics-reducer`, `vtt-schema-chaves-reservadas`, `vtt-calendar`.
 
+- Conta (13+, atrás de `MINORS_ENABLED`, que segue `false`): telas do vínculo com responsável (`#/vinculo`: pedido do adolescente, aprovação presencial por QR em quadros, aceite, revogação pelo responsável, validade de 90 dias com aviso a 14 e 3 dias), saída do vínculo pelo adolescente sem aviso ao responsável e página "Preciso de ajuda" com "Sair rápido" (`#/ajuda-urgente`); a mesa passa a recusar escrita, convite e entrada sem vínculo válido, com falha fechada. Testes: `tests/age-link-rules.test.js`, `tests/table-age-gate.test.js`, `tests/guardian-link-ui.test.js`, `e2e/test_vinculo_parental_e2e.py`.
 
+- Docs: roteiro de piloto da mesa Subversus ([docs/pilot/roteiro-piloto-mesa-subversus.md](./docs/pilot/roteiro-piloto-mesa-subversus.md)): sessão real de cerca de 90 min com resultado objetivo por etapa (campanha, fichas T20/5e/GURPS, mapa e névoa, iniciativa e dados, Escudo do Mestre, recarga e reabertura offline, backup ida e volta com comparação medida, encerramento), critérios de aborto, tabela de evidência e retrospectiva. É para pessoas executarem; todas as etapas seguem `NOT RUN` até o primeiro playtest humano.
 
+- Conta (entrada): "Entrar" com campos vazios não derruba o foco para o corpo da página; o erro de nome vazio marca o campo para o leitor de tela; "Mostrar senha" mantém o nome do botão (o estado vai em aria-pressed) e o campo de nome ganha autocomplete.
+
+- Mesa (tokens e iniciativa): os tokens do mapa viram uma faixa de chips com avatar de iniciais (tom diferente para a camada do Mestre) e coordenadas discretas; na iniciativa cada linha ganha número, avatar, nome, selo "TURNO" em pílula e PV à direita, e o estado vazio vira uma caixa tracejada. Alvos de 44 px em toque. Captura 12 do README refeita. Testes: `tests/mesa-token-iniciativa.test.js`, `e2e/test_mesa_mapa_e2e.py` (test_03).
+
+- Mesa (mapa primeiro): o mapa ganha altura (até 64% da janela no computador) e o cabeçalho passa a ter uma linha só, com a instrução de arrastar e dar zoom numa dica abaixo do mapa; as ferramentas ficam em grupos (Navegar, Medir, Marcar, Áreas, Névoa), cada uma com ícone e nome; no celular o ícone fica sobre o nome, com alvo de 44 px, e os grupos rolam na horizontal dentro da folha de baixo. Movimento só para quem não pediu redução. Capturas 08 e 14 do README refeitas no tema escuro. Testes: `tests/mesa-mapa-primeiro.test.js`, `e2e/test_mesa_mapa_e2e.py`.
+
+- Interface geral (3º lote): quando o feed não carrega, o aviso "Não deu para carregar o feed agora" (ou "sem conexão") vira uma linha com ícone, frase e "Tentar de novo" de 44 px, em vez de um cartão alto que empurrava o post fixado e o resto do feed no celular; o menu Filtro vai para o fim da linha das abas Social e Cívico.
+- Interface geral (2º lote): no celular (até 47,99 em), botões, campos de texto, resumos "Opções avançadas", botões do Perfil, links do rodapé e o × do aviso passam a ter 44 px de alvo; nas telas Início, Mensagens, Rede, Backup e Perfil o que restava abaixo disso cai de 4–45 para 2–17 por tela (restam links no meio de frases e caixas de marcar, tratados no lote seguinte). Desktop não muda, então as capturas do README seguem valendo.
+- Interface geral (1º lote): escala de espaçamento, texto, elevação e movimento compartilhada (`--ui-*`, em `style.css`; sem mudança visual por si só); a faixa "Esta conta só existe neste navegador" ganha botões de 44 px, ações lado a lado e menos altura no celular. Capturas do README (início, mensagens, rede e backup) refeitas no tema escuro.
 - Corrigido: vantagem e desvantagem agora só trocam um `d20` isolado; `2d20`, `11d20`, `1d20kh1` e `1d20!` dão erro claro em vez de ignorar o modo em silêncio ou gerar `2d20kh1kh1`, e `dh`/`dl` que descartam todos os dados são rejeitados.
 
 - Corrigido: ao decidir um pedido de abertura do cofre, o aviso só sai da lista se a decisão foi enviada; se o envio falha, o aviso volta e a dona pode decidir de novo.
@@ -17,7 +28,6 @@ Como manter: todo PR com mudança visível acrescenta uma linha em **Não lança
 - Corrigido: restaurar um backup `.voxrpg` pede confirmação também quando a campanha local tem alterações ainda não consolidadas ou conteúdo diferente com o mesmo lamport (antes só pedia quando a local era mais nova), em vez de apagar o log em silêncio.
 
 - Corrigido: o id de item do inventário mantém as letras acentuadas (`Pó` vira `po`, não `p`), então "Pó", "Pé" e "Pão" não colidem; ids já gravados, e a chave de itens antigos sem id, continuam como estavam.
-
 
 - Idade e responsável (desligado por padrão): `age-gate.js` ganha a faixa 13-17 (`vox-age-tier-v2`, lê o registro antigo de 18+), o pedido, o vínculo e a revogação assinados pela chave de uma conta 18+, e os estados de acesso. Menor sem responsável válido fica só em leitura; menor vinculado não usa Pix, Feira nem recebe DM de quem não é contato. O pacto mostra a escolha 18+/13-17 só quando `MINORS_ENABLED` for ligado, o que depende de parecer jurídico. Nada da faixa vai à rede. Falta a tela do responsável, a faixa por conta e o vínculo no backup. Spec: [política 13+](./docs/product/politica-13-parental.md).
 - Corrigido: o valor de um Pix com milhar em pt-BR ("1.000", "1.000.000") deixa de virar R$ 1,00; "1.000,50" e "10,5" seguem corretos e texto com lixo é recusado. Testes: `tests/brcode.test.js`.

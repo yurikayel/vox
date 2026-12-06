@@ -11,6 +11,7 @@ import { isBeforeGenesisMs, isTestRouteId } from "./genesis.js";
 import { getLocalIdentityMeta, hasAnyIdentityMeta, pickIdentityMeta } from "./profile-identity-meta.js";
 import { detectSocialAvatarType } from "./account-social-match.js";
 import { dedupeAsync } from "./shared/async-dedupe.js";
+import { isAllowed } from "./age-gate.js";
 
 const CARDS_KEY = "vox-profile-cards-v1";
 const FORBIDDEN_CARD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
@@ -219,7 +220,7 @@ export function hasChosenCardName(card) {
  */
 function isShareableCard(card) {
   if (!hasChosenCardName(card)) return false;
-  return card.routeId !== localAccount.getCachedRouteIdSync() || localAccount.getMeshDiscoverable();
+  return card.routeId !== localAccount.getCachedRouteIdSync() || (localAccount.getMeshDiscoverable() && isAllowed("discoverable"));
 }
 
 /**

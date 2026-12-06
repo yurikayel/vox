@@ -5,10 +5,20 @@ on:
     branches: [ main, develop ]
   pull_request:
     branches: [ main, develop ]
+    # Check não obrigatório: PR que não toca estes caminhos não o roda (push em main/develop sempre roda).
+    paths:
+      - 'rust/**'
+      - 'packaging/vox-memoria-central-windows/**'
+      - '.github/workflows/rust-vox-node.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# Pushes repetidos no mesmo PR cancelam a rodada anterior; main e develop nunca cancelam.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   vox-node:

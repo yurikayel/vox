@@ -2,6 +2,7 @@
  * @file Moldura visual isolada ("Círculo Mágico") do AI Social Dungeon, segregada do feed cívico do Vox.
  */
 import { escapeHtml } from "../shared/html.js";
+import { renderStateCard } from "../shared/state-card.js";
 import { dungeonIcon } from "./rpg-illustrations.js";
 import {
   chromeVariantForMode,
@@ -43,14 +44,14 @@ function demoTexts(networked) {
       badge: "DEMONSTRAÇÃO · ROTEIRO FIXO, SEM IA (MESA PELA REDE ENTRE APARELHOS)",
       lead: "Laboratório: esta mesa é uma demonstração.",
       detail: " A narração é um roteiro fixo (ainda não há IA), os guardiões são de exemplo e a Mesa troca dados só com os aparelhos conectados a ela.",
-      footer: "Demonstração local: sem servidor de contas; a Mesa troca dados só entre os aparelhos conectados. Histórias de mesa nunca se misturam às votações cívicas do Vox.",
+      footer: "Demonstração local: sem servidor de contas; a Mesa troca dados só entre os aparelhos conectados. Histórias de mesa nunca se misturam às votações cívicas da Vox.",
     };
   }
   return {
     badge: "DEMONSTRAÇÃO · ROTEIRO FIXO, SEM IA E SEM REDE (ISOLADO DO FEED CÍVICO)",
     lead: "Laboratório: esta mesa é uma demonstração.",
     detail: " A narração é um roteiro fixo (ainda não há IA), os outros jogadores e guardiões são de exemplo e nada sai desta aba.",
-    footer: "Demonstração local: tudo acontece só nesta aba, sem rede e sem servidor. Histórias de mesa nunca se misturam às votações cívicas do Vox.",
+    footer: "Demonstração local: tudo acontece só nesta aba, sem rede e sem servidor. Histórias de mesa nunca se misturam às votações cívicas da Vox.",
   };
 }
 
@@ -59,7 +60,7 @@ function renderSanctumFrame({ activeTab, mode, variantClass, onlineCount, deskto
   return `
     <div class="dungeon-sanctum${variantClass}" data-dungeon-screen="${escapeHtml(activeTab)}" data-dungeon-ui-mode="${escapeHtml(mode)}">
       <div class="dungeon-segregation-strip" role="note">
-        <a class="dungeon-exit-link" href="#/">${dungeonIcon("arrowLeft", 15)}<span>Sair do Subversus · Voltar ao Vox</span></a>
+        <a class="dungeon-exit-link" href="#/">${dungeonIcon("arrowLeft", 15)}<span>Sair do Subversus · Voltar à Vox</span></a>
         <span class="dungeon-fiction-badge">${t.badge}</span>
         <span class="sr-only">Subversus VTT · Lab AI Social Dungeon</span>
       </div>
@@ -78,6 +79,18 @@ function renderSanctumFrame({ activeTab, mode, variantClass, onlineCount, deskto
       </footer>
       <nav class="dungeon-mobile-dock" aria-label="Atalhos da Mesa">${mobileDock}</nav>
     </div>`;
+}
+
+/**
+ * Corpo da tela quando a rota pede uma mesa que não existe neste aparelho. O título recebe o foco no redesenho.
+ * @returns {string} HTML com título, explicação e o caminho de volta para as campanhas.
+ */
+export function renderTableMissing() {
+  return `
+    <section class="dungeon-panel" aria-labelledby="dungeon-table-missing">
+      <h1 id="dungeon-table-missing" tabindex="-1">Mesa não encontrada</h1>
+      ${renderStateCard({ kind: "empty", text: "Esta mesa não está salva neste aparelho nem nesta conta. O link pode ser de outro aparelho, ou a campanha foi apagada.", link: { label: "Ver suas campanhas", href: "#/dungeon" } })}
+    </section>`;
 }
 
 /**
