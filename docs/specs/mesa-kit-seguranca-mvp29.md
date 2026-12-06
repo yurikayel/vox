@@ -13,7 +13,7 @@ Ferramentas de segurança dentro da mesa, no estilo de mesas de RPG presenciais,
 | `SAFETY_LINES_SET` | Mestre | troca a lista de linhas e véus (até 20, 120 caracteres cada). |
 | `SAFETY_PAUSE_SET` | Mestre | pausa ou retoma; pausada, a mesa só aceita a carta X. |
 | `SAFETY_MUTE_SET` | Mestre | silencia ou reativa um jogador: bloqueia crônica, notas e ações de ficha (texto livre). Rolagens seguem. |
-| `SAFETY_EXPEL` | Mestre | o jogador deixa de ter qualquer op aceita; o Mestre não se expulsa. O host também corta o peer: para de enviar snapshot e ops a ele e recusa novo `JOIN` do mesmo `routeId` (lista em `safety.expelled`, que sobrevive ao F5). Também **fecha a porta**: liga a admissão manual (seção 5). |
+| `SAFETY_EXPEL` | Mestre | o jogador deixa de ter qualquer op aceita; o Mestre não se expulsa. O host também corta o peer: para de enviar snapshot e ops a ele e recusa novo `JOIN` do mesmo `routeId` (lista em `safety.expelled`, que sobrevive ao F5). Também **fecha a porta**: liga a admissão manual (seção 6). |
 | `SAFETY_ADMISSION_SET` | Mestre | `{ admission: "manual" }` fecha a porta sem expulsar ninguém. Só fecha: não existe op para reabrir. |
 | `SAFETY_ADMIT` | Mestre | põe um `routeId` em `safety.admitted` (e o tira de `safety.refused`). Expulso não é readmitido. |
 | `SAFETY_REFUSE` | Mestre | grava um `routeId` em `safety.refused` (teto de 64; cheia, sai a recusa mais antiga). |
@@ -35,7 +35,13 @@ A tela mostra só "Alguém pediu uma pausa", sem número e sem pedir que o grupo
 
 Os textos de `renderMesaReportDoneHtml` (inclusive o caso grave) e de `renderTeenNoticeHtml` seguem a proposta da revisão psicológica e **precisam ser revistos por psicólogo ou assistente social habilitado** antes do piloto. A orientação sobre guardar ou não o conteúdo recebido ficou de fora (pede revisão jurídica). Ficam para depois: sugestão de linhas pelos jogadores, chat "fora de cena" durante a pausa e o botão sempre visível na mesa (âncora: `#mesa-seguranca`, `data-dungeon="safety-report"`).
 
-## 5. Admissão manual (porta fechada)
+## 5. Ação recusada aparece na tela
+
+`dispatchCampaignOp` (`client/js/dungeon/dungeon-sync-bridge.js`) lança um erro com `code: "op_recusada"` quando o documento salvo recusa a op (autor que o documento não reconhece como Mestre, mesa pausada, fase errada). Nada é gravado, a ação não escreve aviso de sucesso e a tela mostra o aviso de erro. Vale para todas as ações da mesa, inclusive pausar, silenciar e expulsar.
+
+**Limite conhecido:** depois de recarregar a página, o aparelho do Mestre perde a chave da mesa, que hoje só existe na memória da aba. Até a sessão do anfitrião ser guardada no aparelho, pausar e expulsar falham com esse aviso em vez de parecer que funcionaram. Teste: `tests/mesa-op-recusada-visivel.test.js`.
+
+## 6. Admissão manual (porta fechada)
 
 Invariante: **quem foi expulso não volta a ler nem a escrever nesta mesa sem uma ação do Mestre.** Código: `vtt-safety-reducer.js` (listas), `vtt-sync-expel.js` (porteiro do host), `vtt-sync-codec.js` (par do jogador por aba), `screen-table-safety.js` (fila do Mestre). Testes: `tests/mesa-admissao-manual-*.test.js`, `tests/mesa-chave-jogador-aba.test.js` e `e2e/test_mesa_expulsao_admissao_e2e.py`.
 

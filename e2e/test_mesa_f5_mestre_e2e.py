@@ -97,6 +97,25 @@ class MesaF5MestreE2ETests(PlaywrightE2EHarness):
         finally:
             _close_ctx(ctx)
 
+    def test_02_rota_de_mesa_inexistente_nao_abre_outra_campanha(self):
+        """#964: com uma campanha salva, a rota de um id que não existe mostra "Mesa não encontrada", com o título em foco."""
+        ctx, gm, errors, _ = _new_isolated_page(self.browser, self.base_url)
+        _watch_errors(gm, errors)
+        try:
+            _onboard_and_campaign(gm, self.base_url, "Mestre Rota", "Cripta Que Existe")
+            gm.goto(f"{self.base_url}/#/dungeon/mesa/mesa-que-nao-existe", wait_until="domcontentloaded")
+            gm.reload()
+            titulo = gm.locator("#dungeon-table-missing")
+            expect(titulo).to_have_text("Mesa não encontrada", timeout=15000)
+            expect(titulo).to_be_focused()
+            expect(gm.locator("#dungeon-vtt-canvas")).to_have_count(0)
+            expect(gm.get_by_text("Cripta Que Existe")).to_have_count(0)
+            gm.locator("a.sv-state-link[href='#/dungeon']").click()
+            expect(gm.get_by_text("1 campanha(s) salva(s)")).to_be_visible(timeout=15000)
+            self.assertEqual(errors, [])
+        finally:
+            _close_ctx(ctx)
+
 
 if __name__ == "__main__":
     unittest.main()
