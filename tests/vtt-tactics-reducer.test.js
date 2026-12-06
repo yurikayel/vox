@@ -95,6 +95,24 @@ test("iniciativa: entrada nova com roll maior não passa a vez a outro combatent
   assert.equal(activeOf(nx), "C");
 });
 
+test("iniciativa: na montagem (antes do primeiro próximo) a vez fica no topo quando entra roll maior", () => {
+  const base = initState();
+  const setup = { ...base, initiative: TACTICS_INIT({ ...base.initiative, turnIndex: 0 }) };
+  const st = TACTICS_OP_HANDLERS.INITIATIVE_SET_ENTRY(setup, { opId: "o1", payload: { entry: { tokenId: "td", name: "D", roll: 25 } } });
+  assert.deepEqual(st.initiative.entries.map((e) => e.name), ["D", "A", "B", "C"]);
+  assert.equal(activeOf(st), "D", "combate não começou: quem tem a maior iniciativa abre");
+  assert.equal(st.initiative.round, 1);
+});
+
+test("iniciativa: com o combate em curso e a vez de volta ao topo (rodada 2), novato com roll maior não toma a vez", () => {
+  const base = initState();
+  const wrapped = { ...base, initiative: TACTICS_INIT({ ...base.initiative, turnIndex: 0, round: 2 }) };
+  const st = TACTICS_OP_HANDLERS.INITIATIVE_SET_ENTRY(wrapped, { opId: "o1", payload: { entry: { tokenId: "td", name: "D", roll: 25 } } });
+  assert.deepEqual(st.initiative.entries.map((e) => e.name), ["D", "A", "B", "C"]);
+  assert.equal(activeOf(st), "A", "a vez segue com quem já estava agindo");
+  assert.equal(st.initiative.round, 2);
+});
+
 test("iniciativa: remover combatente antes do ativo mantém o ativo; remover o ativo passa ao sucessor", () => {
   const base = initState();
   const st = TACTICS_OP_HANDLERS.INITIATIVE_REMOVE_ENTRY(base, { payload: { entryId: idOf(base, "A") } });

@@ -80,7 +80,9 @@ function applyInitiativeSetEntry(state, op) {
   const activeOld = init.entries[init.turnIndex];
   const activeId = activeOld && !rest.some((e) => e.id === activeOld.id) ? entry.id : activeOld?.id;
   const entries = sortInitiativeEntries([...rest, entry]);
-  const turnIndex = indexOfActive(entries, activeId, 0);
+  // Na montagem (rodada 1, vez no topo, antes do primeiro "próximo") a vez fica no topo; em combate, acompanha o ativo.
+  const started = init.round > 1 || init.turnIndex > 0;
+  const turnIndex = started ? indexOfActive(entries, activeId, 0) : 0;
   return { ...state, initiative: createInitiativeState({ ...init, active: true, entries, turnIndex }) };
 }
 
