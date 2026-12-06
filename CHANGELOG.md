@@ -6,6 +6,8 @@ Como manter: cada PR com mudança visível cria `changelog.d/<slug>.md` (ver `ch
 
 ## [Não lançado]
 
+- Mesa (dados e crônica): a bandeja de dados fica compacta (dado e resultado lado a lado, uns 120 px a menos de altura no computador), o modo de rolagem vira um controle segmentado com o interruptor de dados 3D na mesma linha, a crônica ganha avatar no autor e rolagem própria na lista, e os atalhos de ação viram uma faixa que rola na horizontal no celular. Mesmos controles e rótulos de antes. Testes: `tests/mesa-dados-cronica.test.js`, `e2e/test_mesa_dados_e2e.py`.
+
 - Conta (13+, atrás de `MINORS_ENABLED`, que segue `false`): telas do vínculo com responsável (`#/vinculo`: pedido do adolescente, aprovação presencial por QR em quadros, aceite, revogação pelo responsável, validade de 90 dias com aviso a 14 e 3 dias), saída do vínculo pelo adolescente sem aviso ao responsável e página "Preciso de ajuda" com "Sair rápido" (`#/ajuda-urgente`); a mesa passa a recusar escrita, convite e entrada sem vínculo válido, com falha fechada. Testes: `tests/age-link-rules.test.js`, `tests/table-age-gate.test.js`, `tests/guardian-link-ui.test.js`, `e2e/test_vinculo_parental_e2e.py`.
 
 - Docs: roteiro de piloto da mesa Subversus ([docs/pilot/roteiro-piloto-mesa-subversus.md](./docs/pilot/roteiro-piloto-mesa-subversus.md)): sessão real de cerca de 90 min com resultado objetivo por etapa (campanha, fichas T20/5e/GURPS, mapa e névoa, iniciativa e dados, Escudo do Mestre, recarga e reabertura offline, backup ida e volta com comparação medida, encerramento), critérios de aborto, tabela de evidência e retrospectiva. É para pessoas executarem; todas as etapas seguem `NOT RUN` até o primeiro playtest humano.
