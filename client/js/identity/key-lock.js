@@ -12,8 +12,8 @@
  */
 
 import {
-  KeyLockedError, KeystoreUnavailableError, LOCKED_TAG, isLocked, loadKey, openSealed, ownRecord, readStoredRecord, removeKey, storeKey,
-  writeStoredJson,
+  KeyLockedError, KeystoreUnavailableError, LOCKED_TAG, isLocked, loadKey, openSealed, ownRecord, readStoredRecord, removeKey,
+  removeKeysWithPrefix, storeKey, writeStoredJson,
 } from "./keystore.js";
 import { decryptVaultRecord, encryptVaultV2 } from "../vault/envelope.js";
 
@@ -192,7 +192,34 @@ export async function forgetLockedAccount(routeId) {
     sessionKeys.delete(kid);
     await removeKey(kid).catch(() => {});
   }
+  await removeKeysWithPrefix(tableKid(routeId, "")).catch(() => {});
 }
+
+/**
+ * Identificador da chave de Mestre de uma mesa, sob a conta que a guardou.
+ *
+ * @param {string} routeId
+ * @param {string} tableId
+ * @returns {string}
+ */
+const tableKid = (routeId, tableId) => `mesa:${routeId}:${tableId}`;
+
+/**
+ * Cofre das chaves de Mestre da Mesa: uma `CryptoKey` não exportável por conta e mesa, no mesmo banco das chaves
+ * travadas da conta. Só entra chave não exportável e com conta; quem pede informa a conta, e a chave de uma conta
+ * não sai sob o nome de outra. `forgetLockedAccount` apaga as da conta removida do aparelho.
+ * - `put(routeId, tableId, key)`: guarda e relê; `false` se não ficou gravada.
+ * - `get(routeId, tableId)`: a chave guardada, ou `null`.
+ * - `remove(routeId, tableId)`: apaga (sem erro se não existir).
+ */
+export const tableHostKeys = Object.freeze({
+  put: async (routeId, tableId, key) => {
+    if (!routeId || !key || key.extractable !== false) return false;
+    return Boolean(await storeKey(tableKid(routeId, tableId), key).catch(() => null));
+  },
+  get: async (routeId, tableId) => (routeId ? loadKey(tableKid(routeId, tableId)).catch(() => null) : null),
+  remove: (routeId, tableId) => removeKey(tableKid(routeId, tableId)).catch(() => {}),
+});
 
 /** Limpeza local: esquece todas as contas travadas deste aparelho. */
 export async function forgetAllLockedAccounts() {

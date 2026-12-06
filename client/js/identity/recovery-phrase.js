@@ -6,7 +6,7 @@
  * - **24 palavras (contas de antes da semente):** codificam a própria chave privada de assinatura (256 bits).
  *   Trazem a identidade de volta, mas não as chaves de DM.
  *
- * Só a codificação em palavras segue a BIP-39; a derivação das chaves é do Vox (não é carteira BIP-32).
+ * Só a codificação em palavras segue a BIP-39; a derivação das chaves é da Vox (não é carteira BIP-32).
  * Vetores fixos em `tests/recovery-phrase.test.js`.
  */
 

@@ -1,6 +1,6 @@
 /**
  * @file Redes Vinculadas — tela de baixa carga cognitiva. Intenção: conectar rápido as contas
- * para replicar as postagens do Vox. Uma linha por rede, UM botão "Conectar" (login quando a
+ * para replicar as postagens da Vox. Uma linha por rede, UM botão "Conectar" (login quando a
  * rede permite; senão o campo do @usuário abre ali mesmo). Webhooks e App Password ficam em
  * "Opções avançadas".
  */
@@ -139,7 +139,7 @@ function renderAdvanced(accounts) {
   return `
     <details class="link-advanced">
       <summary>Opções avançadas</summary>
-      <p class="link-hint">Para quem usa automação: um webhook recebe cada postagem do Vox; App Password posta direto no Bluesky sem login.</p>
+      <p class="link-hint">Para quem usa automação: um webhook recebe cada postagem da Vox; App Password posta direto no Bluesky sem login.</p>
       <label for="input-general-webhook" class="agora-field-label">Webhook geral</label>
       <div class="link-manual-row">
         <input type="url" id="input-general-webhook" class="form-control" placeholder="https://seu-n8n.com/webhook/vox" value="${escapeHtml(getGeneralWebhookUrl())}" />
@@ -161,7 +161,7 @@ export function renderLinkedAccountsHtml() {
       <a class="back-link" href="#/settings/network">← Voltar</a>
       <header class="link-head">
         <h1 class="agora-page-title">Redes Vinculadas</h1>
-        <p class="agora-page-sub">Conecte suas contas e o que você publicar no Vox vai junto para elas.</p>
+        <p class="agora-page-sub">Conecte suas contas e o que você publicar na Vox vai junto para elas.</p>
         <label class="link-master">
           <input type="checkbox" id="chk-auto-replicate-master" ${isAutoReplicationEnabled() ? "checked" : ""} />
           <span>Replicar automaticamente ao publicar</span>

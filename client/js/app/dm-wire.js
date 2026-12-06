@@ -24,6 +24,8 @@ import { receiveContactAddedDm } from "./contact-notify-flow.js";
 import { receiveGuardianDm } from "./guardians-flow.js";
 import { receiveMeshDm } from "./mesh-vault-flow.js";
 import { isSeenDmEnvelopeId, markSeenDmEnvelopeId } from "../dm-envelope-ledger.js";
+import { isAllowed } from "../age-gate.js";
+import { listContacts } from "../contacts.js";
 
 /**
  * Liga ou desliga a reação de alguém numa mensagem do fio.
@@ -108,6 +110,11 @@ function arrivalTs(ts, now = Date.now()) {
   return valid ? ts : now;
 }
 
+/** Conta de adolescente só recebe DM de contato salvo; do resto, descarte local sem recibo nem aviso ao remetente. */
+function isStrangerBlocked(from) {
+  return !isAllowed("strangerDm") && !listContacts().some((c) => c.routeId === from);
+}
+
 /** Texto, cartão, foto ou citação: sem nenhum dos quatro (tipo desconhecido ou vazio) não há o que mostrar. */
 function hasContent(parsed) {
   return Boolean(parsed.text || parsed.contextCard || parsed.mediaDataUrl || parsed.replyTo);
@@ -153,17 +160,46 @@ function isOtherJsonPayload(rawText) {
 }
 
 /**
- * Mensagem cujo remetente não foi provado (envelope v1 antigo): vira texto no fio, marcada
- * "não verificada", e nada mais. Reação, leitura, aviso de contato, guardião, malha, denúncia, papel e caso
- * mexem em estado de alguém e exigem remetente provado, então aqui são ignorados.
+ * Parte de guardião, cópia do cofre da malha e aviso de contato trazem assinatura própria no conteúdo (autor e
+ * destinatário): quem prova o remetente é essa assinatura, conferida por cada fluxo, e não o envelope.
+ *
+ * @param {object} env Envelope, com o `from` provado ou só declarado.
+ * @param {string} rawText Texto decifrado.
+ * @returns {Promise<false|"guardian"|"contact_added">} `false` se o conteúdo não é de nenhum dos três.
+ */
+async function ingestSelfSigned(env, rawText) {
+  if ((await receiveGuardianDm(env, rawText)) || (await receiveMeshDm(env, rawText))) return "guardian";
+  if (!parseContactAddedDm(rawText)) return false;
+  await receiveContactAddedDm(env, rawText);
+  return "contact_added";
+}
+
+/** Os três conteúdos com assinatura própria vindos em envelope v1: o `id` aplicado é anotado para o reenvio não repetir o efeito. */
+async function ingestSelfSignedV1(env, rawText) {
+  const seenKey = `v1:${env.id}`;
+  if (isSeenDmEnvelopeId(seenKey)) return "duplicate"; // só entra na lista quem foi aplicado aqui
+  const out = await ingestSelfSigned(env, rawText);
+  if (out) markSeenDmEnvelopeId(seenKey);
+  return out;
+}
+
+/**
+ * Envelope cujo remetente não foi provado (v1 antigo). Texto vira mensagem no fio, marcada "não verificada".
+ * Parte de guardião, cópia do cofre da malha e aviso de contato valem pela assinatura do próprio conteúdo
+ * ({@link ingestSelfSigned}). Reação e leitura sem prova são descartadas. Denúncia, papel, caso e qualquer outro conteúdo que
+ * mexe em estado exigem remetente provado: não são aplicados e o envelope fica retido (`"held"`), nunca apagado em silêncio.
  *
  * @param {object} env Envelope recebido, com o `from` apenas declarado.
  * @param {string} rawText Texto decifrado.
- * @returns {Promise<boolean|string>} `false` se não há remetente declarado, conteúdo ou o fio não é de mensagem; `"duplicate"` se o `id` já existe; `true` se guardou.
+ * @returns {Promise<boolean|string>} `"guardian"` ou `"contact_added"` se aplicou conteúdo com assinatura própria; `"held"` se não pôde aplicar e o envelope deve continuar na caixa do relay; `false` se descartou (sem remetente declarado, sem conteúdo, reação, leitura ou desconhecido bloqueado); `"duplicate"` se já tinha sido aplicado; `true` se guardou.
  */
 async function ingestUnverifiedEnvelope(env, rawText) {
+  const selfSigned = await ingestSelfSignedV1(env, rawText);
+  if (selfSigned) return selfSigned;
   const parsed = dmMsg.parseDmPayload(rawText);
-  if (!env.from || parsed.kind !== "message" || isOtherJsonPayload(rawText) || !hasContent(parsed)) return false;
+  if (parsed.kind === "react" || parsed.kind === "read") return false;
+  if (parsed.kind !== "message" || isOtherJsonPayload(rawText)) return "held";
+  if (!env.from || !hasContent(parsed) || isStrangerBlocked(env.from)) return false;
   // Id próprio da v1: ela não pode ocupar o id que uma v2 legítima usaria (o id é a chave da mensagem em todos os fios).
   const v1 = { ...env, id: `v1_${env.from}_${env.id}` };
   if (await isKnownMessageId(v1.id)) return "duplicate";
@@ -188,15 +224,13 @@ async function ingestUnverifiedEnvelope(env, rawText) {
 export async function ingestDecryptedEnvelope(envelope, rawText, auth = null) {
   if (auth?.level !== "verified" || !auth.from) return ingestUnverifiedEnvelope({ ...envelope, from: auth?.from || "" }, rawText);
   const env = { ...envelope, from: auth.from };
-  if ((await receiveGuardianDm(env, rawText)) || (await receiveMeshDm(env, rawText))) return "guardian";
-  if (parseContactAddedDm(rawText)) {
-    await receiveContactAddedDm(env, rawText);
-    return "contact_added";
-  }
+  const selfSigned = await ingestSelfSigned(env, rawText);
+  if (selfSigned) return selfSigned;
   const parsed = dmMsg.parseDmPayload(rawText);
   if (parsed.kind === "react") return ingestReaction(env, parsed);
   if (parsed.kind === "read") return ingestReadReceipt(env, parsed);
   if (!hasContent(parsed)) return false;
+  if (isStrangerBlocked(env.from)) return false;
   if (await isKnownMessageId(env.id)) return "duplicate";
   await saveIncomingMessage(env, parsed);
   await handleReportPayload(env, rawText);

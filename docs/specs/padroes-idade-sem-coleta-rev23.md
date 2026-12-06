@@ -4,6 +4,8 @@
 > **Relacionados:** [ROADMAP (REV-23, REV-12, LAN-19)](../ROADMAP.md), [ADR-020 (postura do piloto G1)](../adr/020-postura-de-operacao-do-piloto-g1.md), [COMPLIANCE-BR.md](../legal/COMPLIANCE-BR.md), [briefing-parecer-g1.md](../legal/briefing-parecer-g1.md), [pesquisa-complementar-2026-11.md §B6](../research/pesquisa-complementar-2026-11.md), [criterios-go-beta-lan28.md](../strategy/criterios-go-beta-lan28.md), [`client/js/age-gate.js`](../../client/js/age-gate.js).
 
 > [!IMPORTANT]
+> **Atualização (04/12/2026):** a decisão de aceitar 13+ com responsável 18+ vinculado está em [política 13+](../product/politica-13-parental.md), que substitui as faixas `16-17`/`<16` por uma só (`13-17`) e traz o código **desligado por padrão** (`MINORS_ENABLED`). O bloqueio abaixo continua valendo para ligar a chave.
+
 > **Bloqueio normativo (`REV-12`):** este documento especifica a arquitetura *privacy-by-design* para eventual abertura a menores de 18 anos nos portões **G2/G3**. Enquanto durar o piloto fechado **G1**, vigora exclusivamente a postura do [ADR-020](../adr/020-postura-de-operacao-do-piloto-g1.md) (somente `18+` via [`client/js/age-gate.js`](../../client/js/age-gate.js)). **Nenhuma linha de código de `<18` ou `<16` deve ser implementada antes do parecer jurídico humano (`REV-12`).**
 
 ---

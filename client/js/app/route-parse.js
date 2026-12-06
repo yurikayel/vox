@@ -198,6 +198,8 @@ const STATIC_ROUTES = {
   guardioes: () => ({ name: "guardians" }),
   guardiao: (_parts, query) => ({ name: "guardian-return", query }),
   voltar: () => ({ name: "guardian-recover" }),
+  vinculo: () => ({ name: "guardian-link" }),
+  "ajuda-urgente": () => ({ name: "urgent-help" }),
   voxpedia: () => ({ name: "voxpedia" }),
   ficha: (parts) => (parts[1]?.startsWith("ver") ? { name: "ficha-ver", hash: location.hash } : null),
   sobre: () => ({ name: "about" }),
@@ -267,6 +269,22 @@ export function parseRoute() {
 
   if (!parts.length) return { name: "home", feed: (query.get("feed") || "for-you").toLowerCase() };
 
+  try {
+    return resolveRoute(parts, query);
+  } catch (err) {
+    // `decodeURIComponent` lança URIError em percent-encoding malformado (ex.: `%E0%A4%A`).
+    if (err instanceof URIError) return { name: "not-found" };
+    throw err;
+  }
+}
+
+/**
+ * Tenta cada interpretador de rota em ordem.
+ * @param {string[]} parts Segmentos do hash.
+ * @param {URLSearchParams} query Query do hash.
+ * @returns {object} Descritor da rota.
+ */
+function resolveRoute(parts, query) {
   return (
     parseStaticRoute(parts, query) ||
     parseDungeonRoute(parts) ||
@@ -321,6 +339,8 @@ const ROUTE_TITLES = {
   guardians: "Guardiões",
   "guardian-return": "Guardião",
   "guardian-recover": "Recuperar conta",
+  "guardian-link": "Responsável vinculado",
+  "urgent-help": "Preciso de ajuda",
   "compose-community": "Nova comunidade",
   "compose-listing": "Novo classificado",
   "compose-proposal": "Nova proposta",

@@ -86,7 +86,7 @@ export function renderPactStepHtml() {
     ${renderAdultCheckHtml()}
     <div class="modal-actions modal-actions--stack">
       <button id="btn-pact-accept" class="agora-btn agora-btn--primary agora-btn--block btn-pact-continue">Entrar na roda</button>
-      <button id="btn-pact-settings" class="agora-btn agora-btn--secondary agora-btn--block btn-pact-settings">Ajustar rede depois</button>
+      <button id="btn-pact-settings" class="agora-btn agora-btn--ghost agora-btn--block btn-pact-settings">Ajustar rede depois</button>
     </div>`;
 }
 
@@ -108,6 +108,32 @@ export function renderPactModalHtml() {
             <button id="btn-pact-settings" class="btn btn-outline btn-pact-settings">Ajustar rede depois</button>
           </div>
         </div>
+      </div>
+    </div>`;
+}
+
+const WAIT_TEXT = Object.freeze({
+  sem_responsavel: "Peça a um responsável com 18 anos ou mais para aprovar sua conta.",
+  pendente: "Peça a um responsável com 18 anos ou mais para aprovar sua conta.",
+  expirado: "O vínculo com seu responsável venceu. Peça um novo.",
+  revogado: "Seu responsável encerrou o vínculo. Peça um novo.",
+  bloqueado: "Escolha sua idade no pacto para continuar.",
+  vinculado: "Sua conta já tem responsável vinculado.",
+});
+
+/**
+ * Tela de espera do adolescente sem responsável válido: só leitura, com o caminho para pedir o vínculo pessoalmente.
+ * @param {string} state Estado do acesso (`accessState`).
+ * @returns {string}
+ */
+export function renderGuardianWaitHtml(state) {
+  return `
+    <div class="modal-overlay modal-sheet" id="guardian-wait-overlay" role="dialog" aria-modal="true" aria-labelledby="guardian-wait-title">
+      <div class="modal-dialog modal-card">
+        <h2 id="guardian-wait-title">Falta um responsável</h2>
+        <p>${WAIT_TEXT[state] || WAIT_TEXT.sem_responsavel}</p>
+        <p>Enquanto isso você pode ler, mas não publicar, mandar mensagens nem usar Pix ou Feira.</p>
+        <p><a class="btn btn-primary guardian-touch" href="#/vinculo">Pedir vínculo, pessoalmente</a> <a class="btn btn-outline guardian-touch" href="#/ajuda-urgente">Preciso de ajuda</a></p>
       </div>
     </div>`;
 }

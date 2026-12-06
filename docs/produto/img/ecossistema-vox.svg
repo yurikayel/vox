@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 480" role="img" aria-labelledby="t d">
+  <title id="t">Ecossistema da Vox</title>
+  <desc id="d">A identidade soberana, criada no aparelho, fica no centro e sustenta a Praça, as mensagens diretas cifradas e o subVersus. Uma rede opcional, sem servidor central, liga os aparelhos.</desc>
+  <style>
+    text{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:#f8fafc;font-size:17px}
+    .h{font-size:26px;font-weight:700} .s{fill:#cbd5e1;font-size:16px} .b{font-weight:700} .c{text-anchor:middle}
+    .k{fill:#0f172a} .p{fill:#1e293b;stroke:#94a3b8;stroke-width:1.5}
+    .a{fill:#fbbf24} .u{fill:#7dd3fc} .g{fill:#86efac} .r{fill:#fda4af} .v{fill:#c4b5fd}
+    .ln{stroke:#cbd5e1;stroke-width:2;fill:none} .ds{stroke-dasharray:7 5}
+  </style>
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#cbd5e1"/></marker></defs>
+  <rect width="960" height="480" rx="14" fill="#0f172a"/>
+  <text x="40" y="50" class="h">A Vox: uma conta, vários espaços</text>
+  <text x="40" y="78" class="s">A identidade mora no seu aparelho e vale para tudo que a Vox oferece.</text>
+  <rect x="250" y="100" width="460" height="74" rx="10" class="v"/>
+  <text x="480.0" y="132.0" class="k c b">Identidade soberana</text>
+  <text x="480.0" y="154.0" class="k c">conta, chave e cofre criados no aparelho</text>
+  <rect x="40" y="240" width="280" height="84" rx="10" class="u"/>
+  <text x="180.0" y="277.0" class="k c b">Praça</text>
+  <text x="180.0" y="299.0" class="k c">feeds, comunidades, enquetes</text>
+  <path d="M480 174L180 240" class="ln" marker-end="url(#ar)"/>
+  <rect x="340" y="240" width="280" height="84" rx="10" class="g"/>
+  <text x="480.0" y="277.0" class="k c b">Mensagens diretas</text>
+  <text x="480.0" y="299.0" class="k c">cifradas de ponta a ponta</text>
+  <path d="M480 174L480 240" class="ln" marker-end="url(#ar)"/>
+  <rect x="640" y="240" width="280" height="84" rx="10" class="a"/>
+  <text x="780.0" y="277.0" class="k c b">subVersus</text>
+  <text x="780.0" y="299.0" class="k c">roleplay e mesa (#/dungeon)</text>
+  <path d="M480 174L780 240" class="ln" marker-end="url(#ar)"/>
+  <text x="40" y="222" class="s"></text>
+  <text x="640" y="222" class="s"></text>
+  <rect x="40" y="370" width="880" height="80" rx="10" class="p"/>
+  <text x="480.0" y="405.0" class="t c b">Rede opcional, sem servidor central</text>
+  <text x="480.0" y="427.0" class="t c">seguidores (WebRTC) · sinalização · nós locais · relay</text>
+  <rect x="40" y="370" width="880" height="80" rx="10" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="7 5"/>
+  <path d="M480 324L480 370" class="ln ds" marker-end="url(#ar)"/>
+</svg>

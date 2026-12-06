@@ -14,3 +14,20 @@ test("inventário: add e set_qty", () => {
   assert.equal(listInventoryItems(sheet.inventory_orset)[0].qty, 5);
   assert.equal(totalCarriedWeight(sheet.inventory_orset), 5);
 });
+test("inventário: acento não apaga letras do id — 'Pó', 'Pé' e 'Pão' deixam de colidir", () => {
+  let sheet = createCharacterSheetDoc({ character_id: "a" });
+  for (const label of ["Pó de Ouro", "Pé de Cabra", "Pão Duro", "Maçã Dourada"]) sheet = applyInventoryMutation(sheet, "add", { label });
+  const ids = listInventoryItems(sheet.inventory_orset).map((i) => i.id).sort();
+  assert.deepEqual(ids, ["maca-dourada", "pao-duro", "pe-de-cabra", "po-de-ouro"]);
+  sheet = applyInventoryMutation(sheet, "add", { label: "Pô de Ouro" });
+  assert.equal(listInventoryItems(sheet.inventory_orset).length, 4, "mesma palavra sem acento empilha no mesmo item");
+});
+
+test("inventário: ids já gravados (inclusive a chave de itens legados sem id) são preservados", () => {
+  const legacy = { "p-de-ouro": { id: "p-de-ouro", label: "Pó de Ouro", qty: 2 }, "m-d-sem-id": { label: "Maçã Velha", qty: 1 } };
+  const sheet = { ...createCharacterSheetDoc({ character_id: "a" }), inventory_orset: legacy };
+  const out = applyInventoryMutation(sheet, "set_qty", { itemId: "p-de-ouro", qty: 9 });
+  assert.equal(out.inventory_orset["p-de-ouro"].qty, 9);
+  assert.equal(out.inventory_orset["m-d-sem-id"].label, "Maçã Velha", "chave legada intacta");
+  assert.equal(out.inventory_orset["po-de-ouro"], undefined);
+});

@@ -194,7 +194,7 @@ function bindTopicModHideActions(finalCommId) {
  */
 function bindTopicScreenEvents(topicId, topic, finalCommId) {
   document.getElementById("btn-share-topic")?.addEventListener("click", () => {
-    shareTopicUnlessQuarantined({ title: topic.title || "Tópico no Vox", topicId, communityId: finalCommId });
+    shareTopicUnlessQuarantined({ title: topic.title || "Tópico na Vox", topicId, communityId: finalCommId });
   });
   bindTopicModToggleActions(finalCommId, topicId);
   bindTopicModHideActions(finalCommId);

@@ -132,7 +132,7 @@ function renderDmAdvancedSection(contactList = []) {
       <summary class="dm-advanced-summary">Opções avançadas</summary>
       <div class="dm-advanced-body">
         <p class="desc dm-advanced-blurb"><strong>Copiar meu link</strong> — manda para alguém te achar nas mensagens.</p>
-        <p class="desc dm-advanced-blurb"><strong>Colar código ou link</strong> — use se a pessoa te enviou um convite do Vox.</p>
+        <p class="desc dm-advanced-blurb"><strong>Colar código ou link</strong> — use se a pessoa te enviou um convite da Vox.</p>
         <form id="form-new-dm" class="dm-advanced-form">
           <label for="dm-peer-input" class="field-label">Convite ou contato</label>
           <input type="text" id="dm-peer-input" class="form-control" aria-label="Convite ou contato" list="dm-contact-suggestions" placeholder="Cole o convite ou busque um contato" autocomplete="off" />
@@ -159,7 +159,7 @@ function renderDmHeroCard(contactList = []) {
       </div>
       <div class="agora-page-actions dm-hero-actions">
         <a href="#/people" class="agora-btn agora-btn--primary dm-hero-primary">Nova conversa</a>
-        <button type="button" id="btn-copy-my-dm-link" class="agora-btn agora-btn--secondary">Copiar meu link</button>
+        <button type="button" id="btn-copy-my-dm-link" class="agora-btn agora-btn--ghost">Copiar meu link</button>
       </div>
     </header>
     ${renderContactQuickHtml(contactList)}`;

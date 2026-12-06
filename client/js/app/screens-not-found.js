@@ -17,7 +17,7 @@ import { getActiveUser, makeShellProps } from "./context.js";
 export function renderNotFoundHtml(hash) {
   return `<section class="card empty not-found" aria-labelledby="not-found-title">
       <h1 id="not-found-title">Página não encontrada</h1>
-      <p class="desc">Não existe nada em <code>${render.escapeHtml(hash)}</code>. O link pode estar incompleto ou ser de uma versão antiga do Vox.</p>
+      <p class="desc">Não existe nada em <code>${render.escapeHtml(hash)}</code>. O link pode estar incompleto ou ser de uma versão antiga da Vox.</p>
       <p><a class="btn btn-primary" href="#/">Ir para a Ágora</a> <a class="btn btn-outline" href="#/voxpedia">Abrir a Voxpedia</a></p>
     </section>`;
 }

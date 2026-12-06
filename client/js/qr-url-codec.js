@@ -38,7 +38,7 @@ export function countBits(version) {
 }
 
 /** Expressão que reconhece rotas válidas para QR compartilhável do Vox. */
-export const VOX_SHARE_HASH = /#\/(t|connect|c|sync|guardiao)(\/|\?|$)/;
+export const VOX_SHARE_HASH = /#\/(t|connect|c|sync|guardiao|vinculo)(\/|\?|$)/;
 
 /**
  * Indica se a URL pertence às rotas compartilháveis do Vox aceitas no QR.

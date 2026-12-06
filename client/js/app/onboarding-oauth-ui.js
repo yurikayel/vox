@@ -6,11 +6,40 @@
 import * as share from "../share.js";
 import * as localAccount from "../identity/index.js";
 
+/** Campo hoje marcado como inválido pelo erro da etapa (no máximo um por vez). */
+let markedField = null;
+
+/**
+ * Tira a marca de inválido do campo, se houver.
+ *
+ * @returns {void}
+ */
+function clearMarkedField() {
+  if (!markedField) return;
+  markedField.removeAttribute("aria-invalid");
+  markedField.removeAttribute("aria-describedby");
+  markedField = null;
+}
+
+/**
+ * Liga o erro ao campo (aria-invalid e aria-describedby) até a pessoa voltar a digitar.
+ *
+ * @param {HTMLElement} field Campo com o problema.
+ * @returns {void}
+ */
+function markFieldInvalid(field) {
+  clearMarkedField();
+  field.setAttribute("aria-invalid", "true");
+  field.setAttribute("aria-describedby", "oauth-enrich-error");
+  markedField = field;
+  field.addEventListener("input", clearMarkedField, { once: true });
+}
+
 /**
  * Mostra ou limpa mensagem de erro na etapa de enriquecimento OAuth.
  *
  * @param {string} message Texto de erro; vazio esconde o bloco.
- * @param {string} [focusId] Id do campo a focar quando há mensagem.
+ * @param {string} [focusId] Id do campo a focar e a marcar como inválido quando há mensagem.
  * @returns {void}
  */
 export function setOAuthEnrichError(message, focusId) {
@@ -18,7 +47,11 @@ export function setOAuthEnrichError(message, focusId) {
   if (!el) return;
   el.textContent = message || "";
   el.hidden = !message;
-  if (message && focusId) document.getElementById(focusId)?.focus();
+  if (!message) return clearMarkedField();
+  const field = focusId ? document.getElementById(focusId) : null;
+  if (!field) return;
+  markFieldInvalid(field);
+  field.focus();
 }
 
 /** Aviso no passo de criação quando a conta ficou só na memória (armazenamento cheio ou bloqueado). */
@@ -47,9 +80,12 @@ export function warnIfAccountNotPersisted() {
  */
 export function setOAuthButtonBusy(btn, busy) {
   if (!btn) return;
+  const lostFocus = !busy && btn.dataset.hadFocus === "1" && document.activeElement === document.body;
+  if (busy) btn.dataset.hadFocus = document.activeElement === btn ? "1" : "";
   btn.disabled = busy;
   if (busy) btn.setAttribute("aria-busy", "true");
   else btn.removeAttribute("aria-busy");
+  if (lostFocus) btn.focus();
 }
 
 /**

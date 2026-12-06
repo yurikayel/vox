@@ -135,7 +135,7 @@ test("a checagem do glossário enxerga o termo banido em aria-label, title, plac
 });
 
 test("sem campanha o Acampamento mostra o estado vazio: uma frase e o caminho da ação", () => {
-  const html = renderCampScreen(createDungeonSessionState({}));
+  const html = renderCampScreen(createDungeonSessionState({ persistenceReady: true })); // vazio só depois de ler o disco
   assert.match(html, /Nenhuma campanha salva ainda neste aparelho\. Crie sua primeira campanha acima/);
   assert.match(html, /create-campaign-form/, "o formulário de criar fica na tela");
 });
