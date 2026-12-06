@@ -153,39 +153,88 @@ function toCampaignMeta(doc, holderRouteId = "") {
 }
 
 /**
- * Campanhas da conta ativa. O banco é do aparelho, mas cada campanha pertence à conta que a guardou (`holderRouteId`):
- * outra conta do mesmo aparelho não a lista. Campanha sem dono (gravada antes deste campo) é da primeira conta que lista,
- * que a reivindica sem perder nada. Sem conta ativa (`""`), lista tudo e não reivindica.
+ * Regra de dono das campanhas. O isolamento é LÓGICO, não criptográfico: todas as contas do aparelho compartilham o mesmo
+ * banco e a mesma origem, e quem abre as ferramentas do navegador lê tudo. Serve para a interface e a API da Mesa não
+ * cruzarem campanhas de contas diferentes, não para esconder dados de quem controla o aparelho.
+ * - `isolated`: há resolvedor de conta (a instância padrão sempre tem). Sem ele (testes, uso embutido) não há filtro.
+ * - Sem conta ativa, nada é visível nem gravável.
+ * - Campanha sem dono (gravada antes do campo) com a faixa 13+ desligada é reivindicada pela primeira conta que a toca;
+ *   com a faixa ligada nunca é automática: só `claimCampaign`, ação explícita da conta ativa.
  */
-async function listCampaignsWithBackend(backend, accountRouteId) {
+function ownerPolicy(cfg) {
+  return { isolated: cfg.isolated, account: cfg.accountRouteIdFn() || "", band: Boolean(cfg.minorsBandFn()) };
+}
+
+/** Decide o acesso a uma campanha: `"own"`, `"claim"` (sem dono, reivindicável agora) ou `"deny"`. */
+function accessFor(meta, pol) {
+  if (!pol.isolated) return "own";
+  if (!pol.account || !meta) return "deny";
+  if (meta.holderRouteId === pol.account) return "own";
+  if (!meta.holderRouteId && !pol.band) return "claim";
+  return "deny";
+}
+
+async function claimMeta(backend, meta, account) {
+  const claimed = { ...meta, holderRouteId: account };
+  await backend.put(STORES.campaigns, claimed);
+  return claimed;
+}
+
+/** Checa o dono da campanha (reivindicando a antiga quando a regra permite). Devolve a meta ou `null` se negado/ausente. */
+async function guardCampaign(backend, cfg, campaignId) {
+  const meta = await backend.get(STORES.campaigns, campaignId);
+  if (!meta) return null;
+  const pol = ownerPolicy(cfg);
+  const access = accessFor(meta, pol);
+  if (access === "deny") return null;
+  return access === "claim" ? claimMeta(backend, meta, pol.account) : meta;
+}
+
+async function listCampaignsWithBackend(backend, cfg) {
   const rows = await backend.getAll(STORES.campaigns);
+  const pol = ownerPolicy(cfg);
   const mine = [];
   for (const row of rows) {
-    if (!accountRouteId || row.holderRouteId === accountRouteId) mine.push(row);
-    else if (!row.holderRouteId) {
-      const claimed = { ...row, holderRouteId: accountRouteId };
-      await backend.put(STORES.campaigns, claimed);
-      mine.push(claimed);
-    }
+    const access = accessFor(row, pol);
+    if (access === "own") mine.push(row);
+    else if (access === "claim") mine.push(await claimMeta(backend, row, pol.account));
   }
   return mine.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+}
+
+async function listUnclaimedWithBackend(backend, cfg) {
+  const pol = ownerPolicy(cfg);
+  if (!pol.isolated || !pol.account) return [];
+  const rows = await backend.getAll(STORES.campaigns);
+  return rows.filter((r) => !r.holderRouteId).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+}
+
+async function claimCampaignWithBackend(backend, cfg, campaignId) {
+  const pol = ownerPolicy(cfg);
+  const meta = await backend.get(STORES.campaigns, campaignId);
+  if (!pol.isolated || !pol.account || !meta || meta.holderRouteId) return false;
+  await claimMeta(backend, meta, pol.account);
+  return true;
 }
 
 async function saveCampaignWithBackend(backend, cfg, rawDoc) {
   const check = validateCampaignDoc(rawDoc);
   if (!check.valid) throw new Error(check.error);
-  const existing = await backend.getAll(STORES.campaigns);
-  if (existing.length === 0) await cfg.requestPersistenceFn().catch(() => null);
   const doc = createCampaign(rawDoc);
   const prior = await backend.get(STORES.campaigns, doc.id);
-  const holder = prior?.holderRouteId || cfg.accountRouteIdFn();
+  const pol = ownerPolicy(cfg);
+  if (pol.isolated && !pol.account) throw new Error("Sem conta ativa: não dá para gravar campanha.");
+  if (prior && !(await guardCampaign(backend, cfg, doc.id))) throw new Error(`Campanha de outra conta: "${doc.id}".`);
+  const existing = await backend.getAll(STORES.campaigns);
+  if (existing.length === 0) await cfg.requestPersistenceFn().catch(() => null);
+  const holder = prior?.holderRouteId || pol.account;
   await backend.put(STORES.snapshots, { campaignId: doc.id, doc, lamport: doc.lamport, updatedAt: doc.updatedAt });
   await backend.put(STORES.campaigns, toCampaignMeta(doc, holder));
   await backend.deleteOpsByCampaign(doc.id);
   return doc;
 }
 
-async function loadCampaignWithBackend(backend, campaignId) {
+async function replayStored(backend, campaignId) {
   const snap = await backend.get(STORES.snapshots, campaignId);
   if (!snap?.doc) return null;
   const rows = await backend.getOpsByCampaign(campaignId);
@@ -193,8 +242,19 @@ async function loadCampaignWithBackend(backend, campaignId) {
   return ops.length ? replayCampaignOps(snap.doc, ops) : createCampaign(snap.doc);
 }
 
+async function loadCampaignWithBackend(backend, cfg, campaignId) {
+  if (!(await guardCampaign(backend, cfg, campaignId))) return null;
+  return replayStored(backend, campaignId);
+}
+
+async function countPendingWithBackend(backend, cfg, campaignId) {
+  if (!(await guardCampaign(backend, cfg, campaignId))) return 0;
+  return (await backend.getOpsByCampaign(campaignId)).length;
+}
+
 async function appendOpWithBackend(backend, cfg, campaignId, op) {
-  const current = await loadCampaignWithBackend(backend, campaignId);
+  const meta = await guardCampaign(backend, cfg, campaignId);
+  const current = meta ? await replayStored(backend, campaignId) : null;
   if (!current) throw new Error(`Campanha não encontrada: "${campaignId}".`);
   const next = reduceCampaign(current, op);
   if (next === current) return { campaign: current, snapshotted: false, duplicate: true };
@@ -206,11 +266,15 @@ async function appendOpWithBackend(backend, cfg, campaignId, op) {
     await backend.deleteOpsByCampaign(campaignId);
     snapshotted = true;
   }
-  await backend.put(STORES.campaigns, toCampaignMeta(next));
+  await backend.put(STORES.campaigns, toCampaignMeta(next, meta.holderRouteId || ""));
   return { campaign: next, snapshotted, duplicate: false };
 }
 
-async function deleteCampaignWithBackend(backend, campaignId) {
+async function deleteCampaignWithBackend(backend, cfg, campaignId) {
+  if (!(await guardCampaign(backend, cfg, campaignId))) {
+    if (await backend.get(STORES.campaigns, campaignId)) throw new Error(`Campanha de outra conta: "${campaignId}".`);
+    return;
+  }
   await backend.delete(STORES.campaigns, campaignId);
   await backend.delete(STORES.snapshots, campaignId);
   await backend.deleteOpsByCampaign(campaignId);
@@ -259,7 +323,7 @@ function createCampaignQueue() {
   return (key, fn) => {
     const prev = tails.get(key) || Promise.resolve();
     const run = prev.catch(() => {}).then(fn);
-    const tail = run.finally(() => {
+    const tail = run.catch(() => {}).finally(() => {
       if (tails.get(key) === tail) tails.delete(key);
     });
     tails.set(key, tail);
@@ -270,7 +334,7 @@ function createCampaignQueue() {
 /**
  * Instancia o repositório local-first da Mesa Soberana sobre um backend (IndexedDB ou memória).
  * @param {object} [backend] Backend de persistência; usa IndexedDB quando disponível, ou memória em fallback.
- * @param {object} [opts={}] Opções (`snapshotInterval`, `requestPersistenceFn`, `estimateStorageFn`, `checkPersistenceFn`, `accountRouteIdFn`: conta ativa, que passa a ser a dona das campanhas novas).
+ * @param {object} [opts={}] Opções (`snapshotInterval`, `requestPersistenceFn`, `estimateStorageFn`, `checkPersistenceFn`, `accountRouteIdFn`: conta ativa, dona das campanhas novas; informá-la liga o isolamento por conta; `minorsBandFn`: `true` com a faixa 13+ ligada, e então campanha sem dono nunca é reivindicada sozinha).
  * @returns {object} API completa do `VttStore`.
  */
 export function createVttStore(backend, opts = {}) {
@@ -282,14 +346,18 @@ export function createVttStore(backend, opts = {}) {
     estimateStorageFn: opts.estimateStorageFn || estimateStorage,
     checkPersistenceFn: opts.checkPersistenceFn || checkPersistence,
     accountRouteIdFn: opts.accountRouteIdFn || (() => ""),
+    isolated: typeof opts.accountRouteIdFn === "function",
+    minorsBandFn: opts.minorsBandFn || (() => false),
   };
   return {
-    listCampaigns: () => listCampaignsWithBackend(b, cfg.accountRouteIdFn()),
+    listCampaigns: () => listCampaignsWithBackend(b, cfg),
     saveCampaign: (doc) => enqueue(doc?.id || "__new__", () => saveCampaignWithBackend(b, cfg, doc)),
-    loadCampaign: (id) => loadCampaignWithBackend(b, id),
-    countPendingOps: async (id) => (await b.getOpsByCampaign(id)).length,
+    listUnclaimedCampaigns: () => listUnclaimedWithBackend(b, cfg),
+    claimCampaign: (id) => claimCampaignWithBackend(b, cfg, id),
+    loadCampaign: (id) => loadCampaignWithBackend(b, cfg, id),
+    countPendingOps: (id) => countPendingWithBackend(b, cfg, id),
     appendOp: (id, op) => enqueue(id, () => appendOpWithBackend(b, cfg, id, op)),
-    deleteCampaign: (id) => enqueue(id, () => deleteCampaignWithBackend(b, id)),
+    deleteCampaign: (id) => enqueue(id, () => deleteCampaignWithBackend(b, cfg, id)),
     putBlob: (bytes, mime) => putBlobWithBackend(b, bytes, mime),
     getBlob: (sha256) => getBlobWithBackend(b, sha256),
     getAllBlobsMap: () => getAllBlobsMapWithBackend(b),
@@ -300,14 +368,22 @@ export function createVttStore(backend, opts = {}) {
 
 let defaultStore = null;
 let accountResolver = () => "";
+let bandResolver = () => false;
 
 /**
  * Define quem é a conta ativa para o `VttStore` padrão (a camada acima injeta; `dungeon/` não importa `identity/`).
  * @param {() => string} fn Devolve o `routeId` da conta ativa, ou `""` se não houver.
+ * @param {() => boolean} [minorsBandFn] Diz se a faixa 13+ está ligada (então campanha sem dono não é reivindicada sozinha).
  * @returns {void}
  */
-export function setVttAccountResolver(fn) {
+export function setVttAccountResolver(fn, minorsBandFn) {
   accountResolver = typeof fn === "function" ? fn : () => "";
+  bandResolver = typeof minorsBandFn === "function" ? minorsBandFn : () => false;
+}
+
+/** @returns {string} `routeId` da conta ativa segundo o resolvedor injetado (`""` sem conta). */
+export function currentVttAccount() {
+  return accountResolver() || "";
 }
 
 /**
@@ -316,6 +392,6 @@ export function setVttAccountResolver(fn) {
  * @returns {object} Instância padrão do `VttStore`.
  */
 export function getDefaultVttStore(reset = false) {
-  if (!defaultStore || reset) defaultStore = createVttStore(undefined, { accountRouteIdFn: () => accountResolver() });
+  if (!defaultStore || reset) defaultStore = createVttStore(undefined, { accountRouteIdFn: () => accountResolver(), minorsBandFn: () => bandResolver() });
   return defaultStore;
 }
