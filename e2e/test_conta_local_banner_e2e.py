@@ -30,6 +30,23 @@ _FAIXA = "() => { const b = document.querySelector('#accountExitBanner'); const 
 _FOCADO = "() => { const e = document.activeElement; const r = e.getBoundingClientRect(); return {id: e.id || e.tagName, alvo: e.hasAttribute('data-alvo-faixa'), top: r.top, bottom: r.bottom}; }"
 _VARS = "() => ({h: document.documentElement.style.getPropertyValue('--exit-banner-h'), c: document.documentElement.style.getPropertyValue('--exit-banner-clear'), pad: getComputedStyle(document.body).paddingBottom})"
 
+# Soma da altura visível do que fica preso à janela (fixed, fora o aviso passageiro), a posição da faixa e onde ela para no fim da rolagem.
+_AREA_FIXA = """() => {
+  const presos = [...document.querySelectorAll('body *')].filter((e) => e.checkVisibility() && getComputedStyle(e).position === 'fixed'
+    && !e.closest('.vox-toast') &&!e.parentElement.closest('[data-preso]') && (e.setAttribute('data-preso', ''), true));
+  const caixas = presos.map((e) => ({ el: e.id || e.className || e.tagName, b: e.getBoundingClientRect() }))
+    .map((x) => ({ el: x.el, top: Math.max(0, x.b.top), bottom: Math.min(innerHeight, x.b.bottom), largura: x.b.width }))
+    .filter((x) => x.bottom > x.top && x.largura > 0);
+  presos.forEach((e) => e.removeAttribute('data-preso'));
+  window.scrollTo(0, 1e6);
+  const faixa = document.querySelector('#accountExitBanner');
+  const r = faixa.getBoundingClientRect();
+  const embaixo = caixas.filter((x) => x.top > innerHeight / 2).map((x) => x.top);
+  return { posicao: getComputedStyle(faixa).position, pad: getComputedStyle(document.body).paddingBottom,
+    fixa: caixas.reduce((s, x) => s + (x.bottom - x.top), 0), caixas, tetoLivre: Math.min(innerHeight, ...embaixo),
+    faixaNoFim: { top: r.top, bottom: r.bottom } };
+}"""
+
 
 class ContaLocalBannerE2ETests(PlaywrightE2EHarness):
     """A faixa de conta local reserva o lugar dela no fim da página e deixa o campo focado visível."""
@@ -108,3 +125,30 @@ class ContaLocalBannerE2ETests(PlaywrightE2EHarness):
             self.assertEqual(errors, [])
         finally:
             _close_ctx(ctx)
+
+    def _janela_baixa(self, largura, altura):
+        """Encolhe a janela (como o zoom faz) e devolve a medida da faixa e da área presa à janela."""
+        ctx, page, errors, _ = self._nova_pagina()
+        try:
+            page.goto(f"{self.base_url}/#/dungeon", wait_until="domcontentloaded")
+            page.locator(".dungeon-sanctum[data-dungeon-screen='acampamento']").wait_for(state="visible", timeout=15000)
+            page.set_viewport_size({"width": largura, "height": altura})
+            page.wait_for_function("() => document.documentElement.style.getPropertyValue('--exit-banner-h') === '0px'", timeout=5000)
+            medida = page.evaluate(_AREA_FIXA)
+            self.assertEqual(medida["posicao"], "static", "em janela baixa a faixa entra no fluxo da página")
+            self.assertEqual(medida["pad"], "0px", "e não reserva lugar no fim da página")
+            self.assertLessEqual(medida["fixa"] / altura, 0.25, f"área presa à janela: {medida}")
+            self.assertLessEqual(medida["faixaNoFim"]["bottom"], medida["tetoLivre"] + 1, f"no fim da rolagem a faixa fica à vista, fora das barras fixas: {medida}")
+            page.locator("#btnAccountExitLater").focus()
+            foco = page.evaluate(_FOCADO)
+            self.assertGreaterEqual(foco["top"], 0, "o botão focado fica à vista")
+            self.assertLessEqual(foco["bottom"], medida["tetoLivre"] + 1, f"e fora das barras fixas: {foco}")
+            self.assertEqual(errors, [])
+        finally:
+            _close_ctx(ctx)
+
+    def test_45_zoom_400_faixa_no_fluxo_e_area_fixa_ate_um_quarto(self):
+        self._janela_baixa(320, 256)
+
+    def test_46_zoom_200_faixa_no_fluxo_e_area_fixa_ate_um_quarto(self):
+        self._janela_baixa(640, 360)

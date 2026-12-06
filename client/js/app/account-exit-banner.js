@@ -35,6 +35,18 @@ export const SPACE_CLEAR_VAR = "--exit-banner-clear";
 let stopTracking = null;
 
 /**
+ * Diz se a faixa está presa à janela. Sem `getComputedStyle` (ambiente de teste) vale o padrão da folha, que é fixa.
+ *
+ * @param {Window|null|undefined} win
+ * @param {HTMLElement} banner
+ * @returns {boolean}
+ */
+function isFixed(win, banner) {
+  if (typeof win?.getComputedStyle !== "function") return true;
+  return win.getComputedStyle(banner).position === "fixed";
+}
+
+/**
  * Mede a faixa e guarda em `<html>` a altura dela e a distância dela até o fim da janela (inclui a barra de baixo do
  * celular), para o conteúdo reservar o lugar e o campo focado rolar para acima da faixa. Mede de novo quando a faixa ou
  * a janela mudam de tamanho.
@@ -47,6 +59,12 @@ function reserveBannerSpace(doc, banner) {
   const win = doc.defaultView;
   if (!root?.style || typeof banner.getBoundingClientRect !== "function") return;
   const measure = () => {
+    // Janela baixa (zoom alto): a folha de estilo põe a faixa no fluxo da página e não há lugar a reservar.
+    if (!isFixed(win, banner)) {
+      root.style.setProperty(SPACE_HEIGHT_VAR, "0px");
+      root.style.setProperty(SPACE_CLEAR_VAR, "0px");
+      return;
+    }
     const box = banner.getBoundingClientRect();
     root.style.setProperty(SPACE_HEIGHT_VAR, `${Math.ceil(box.height)}px`);
     root.style.setProperty(SPACE_CLEAR_VAR, `${Math.max(0, Math.ceil((win?.innerHeight ?? 0) - box.top))}px`);
