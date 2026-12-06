@@ -4,59 +4,33 @@
   "client/js/age-gate.js": 1,
   "client/js/app/onboarding.js": 3,
   "client/js/app/read-first.js": 5,
-  "client/js/dungeon/dungeon-chrome.js": 4,
-  "client/js/dungeon/screen-dm.js": 2,
-  "client/js/dungeon/system-pack-5e.js": 1,
-  "client/js/dungeon/system-pack-gurps4e.js": 4,
-  "client/js/dungeon/system-pack-t20.js": 3,
-  "client/js/dungeon/voxchar-check.js": 2,
+  "client/js/dungeon/dungeon-chrome.js": 1,
+  "client/js/dungeon/system-pack-gurps4e.js": 1,
   "client/js/qr-url-codec.js": 3,
   "client/js/render/welcome-pact.js": 1,
   "client/sw.js": 1
  },
  "pendentes": {
   "client/js/age-gate.js": [
-   "69: o Vox"
+   "82: o Vox"
   ],
   "client/js/app/onboarding.js": [
    "301: no Vox",
-   "383: do Vox",
-   "408: ao Vox"
+   "377: do Vox",
+   "402: ao Vox"
   ],
   "client/js/app/read-first.js": [
    "5: no Vox",
-   "82: no Vox",
-   "88: o Vox",
-   "90: no Vox",
-   "98: no Vox"
+   "88: no Vox",
+   "94: o Vox",
+   "96: no Vox",
+   "104: no Vox"
   ],
   "client/js/dungeon/dungeon-chrome.js": [
-   "2: do Vox",
-   "46: do Vox",
-   "53: do Vox",
-   "62: ao Vox"
-  ],
-  "client/js/dungeon/screen-dm.js": [
-   "26: no Vox",
-   "171: do Vox"
-  ],
-  "client/js/dungeon/system-pack-5e.js": [
-   "19: O Vox"
+   "2: do Vox"
   ],
   "client/js/dungeon/system-pack-gurps4e.js": [
-   "17: O Vox",
-   "21: pelo Vox",
-   "21: o Vox",
-   "34: do Vox"
-  ],
-  "client/js/dungeon/system-pack-t20.js": [
-   "21: O Vox",
-   "25: do Vox",
-   "39: do Vox"
-  ],
-  "client/js/dungeon/voxchar-check.js": [
-   "38: do Vox",
-   "38: o Vox"
+   "21: o Vox"
   ],
   "client/js/qr-url-codec.js": [
    "40: do Vox",
