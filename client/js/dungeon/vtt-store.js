@@ -137,10 +137,12 @@ export function createIdbVttBackend(idb = globalThis.indexedDB) {
   };
 }
 
-function toCampaignMeta(doc, holderRouteId = "") {
+/** `hostSession` (chave e sala do anfitrião, ver `vtt-host-wire.js`) mora só nesta linha: não entra no documento nem no backup. */
+function toCampaignMeta(doc, holderRouteId = "", hostSession = undefined) {
   return {
     id: doc.id,
     holderRouteId,
+    ...(hostSession ? { hostSession } : {}),
     name: doc.name,
     system: doc.system,
     activeSheetId: doc.activeSheetId,
@@ -199,7 +201,7 @@ async function listCampaignsWithBackend(backend, cfg) {
     if (access === "own") mine.push(row);
     else if (access === "claim") mine.push(await claimMeta(backend, row, pol.account));
   }
-  return mine.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  return mine.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map(({ hostSession: _hostSession, ...row }) => row); // a sessão do anfitrião só sai por `loadHostSession`
 }
 
 async function listUnclaimedWithBackend(backend, cfg) {
@@ -229,7 +231,7 @@ async function saveCampaignWithBackend(backend, cfg, rawDoc) {
   if (existing.length === 0) await cfg.requestPersistenceFn().catch(() => null);
   const holder = prior?.holderRouteId || pol.account;
   await backend.put(STORES.snapshots, { campaignId: doc.id, doc, lamport: doc.lamport, updatedAt: doc.updatedAt });
-  await backend.put(STORES.campaigns, toCampaignMeta(doc, holder));
+  await backend.put(STORES.campaigns, toCampaignMeta(doc, holder, prior?.hostSession));
   await backend.deleteOpsByCampaign(doc.id);
   return doc;
 }
@@ -266,8 +268,15 @@ async function appendOpWithBackend(backend, cfg, campaignId, op) {
     await backend.deleteOpsByCampaign(campaignId);
     snapshotted = true;
   }
-  await backend.put(STORES.campaigns, toCampaignMeta(next, meta.holderRouteId || ""));
+  await backend.put(STORES.campaigns, toCampaignMeta(next, meta.holderRouteId || "", meta.hostSession));
   return { campaign: next, snapshotted, duplicate: false };
+}
+
+/** Grava a sessão do anfitrião na linha de meta da campanha da conta ativa; `false` se a campanha não existe ou é de outra conta. */
+async function saveHostSessionWithBackend(backend, cfg, campaignId, hostSession) {
+  const meta = await guardCampaign(backend, cfg, campaignId);
+  if (meta) await backend.put(STORES.campaigns, { ...meta, hostSession });
+  return Boolean(meta);
 }
 
 async function deleteCampaignWithBackend(backend, cfg, campaignId) {
@@ -358,6 +367,8 @@ export function createVttStore(backend, opts = {}) {
     countPendingOps: (id) => countPendingWithBackend(b, cfg, id),
     appendOp: (id, op) => enqueue(id, () => appendOpWithBackend(b, cfg, id, op)),
     deleteCampaign: (id) => enqueue(id, () => deleteCampaignWithBackend(b, cfg, id)),
+    loadHostSession: async (id) => (await guardCampaign(b, cfg, id))?.hostSession || null,
+    saveHostSession: (id, session) => enqueue(id, () => saveHostSessionWithBackend(b, cfg, id, session)),
     putBlob: (bytes, mime) => putBlobWithBackend(b, bytes, mime),
     getBlob: (sha256) => getBlobWithBackend(b, sha256),
     getAllBlobsMap: () => getAllBlobsMapWithBackend(b),
