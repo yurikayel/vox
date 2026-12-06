@@ -1,6 +1,6 @@
 /**
  * @file Matemática pura do pacote `gurps4e`: atributos secundários, níveis de carga e resolução `3d6_sob_nh`.
- * Só fórmulas de mecânica de jogo implementadas pelo Vox; nenhuma tabela de perícias, vantagens, desvantagens ou texto de regra.
+ * Só fórmulas de mecânica de jogo implementadas pela Vox; nenhuma tabela de perícias, vantagens, desvantagens ou texto de regra.
  * Funções puras, sem estado: a ficha nunca grava o resultado (spec brainstorm v0, §4).
  *
  * @module dungeon/system-gurps-math

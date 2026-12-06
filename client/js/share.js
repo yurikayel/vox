@@ -155,12 +155,12 @@ export function communityShareUrl(communityId) {
 export function buildTopicShareText({ title, topicId, communityId: _communityId = "", author = "", body = "" }) {
   const base = formatShareBaseUrl().replace(/\/+$/, "");
   const url = `${base}/#/t/${encodeURIComponent(topicId)}`;
-  const cleanTitle = (title || "Publicação no Vox").trim();
+  const cleanTitle = (title || "Publicação na Vox").trim();
   const authorTag = author ? ` (${author.trim()})` : "";
   const cleanBody = (body || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
   const excerpt = cleanBody.length > 120 ? `${cleanBody.slice(0, 117)}…` : cleanBody;
   const excerptBlock = excerpt && excerpt !== cleanTitle ? `\n\n"${excerpt}"` : "";
-  return `📢 *${cleanTitle}*${authorTag}${excerptBlock}\n\n👉 Veja e debata no Vox:\n${url}`;
+  return `📢 *${cleanTitle}*${authorTag}${excerptBlock}\n\n👉 Veja e debata na Vox:\n${url}`;
 }
 
 /** Monta WhatsAppShareUrl para uso no cliente.
@@ -188,7 +188,7 @@ export async function shareTopic({ title, topicId, communityId, author = "", bod
  */
 export async function shareCommunity({ title, communityId }) {
   const url = communityShareUrl(communityId);
-  const text = `Participe da comunidade "${title}" no Vox:`;
+  const text = `Participe da comunidade "${title}" na Vox:`;
   return shareOrCopy({ title: `${title} | Comunidade Vox`, text, url });
 }
 
@@ -200,7 +200,7 @@ export async function shareCommunity({ title, communityId }) {
 export async function shareConnect({ routeId, displayName = "", invite = false }) {
   const url = invite ? inviteShareUrl(routeId) : connectShareUrl(routeId);
   const who = displayName || routeId.slice(0, 12);
-  const text = invite ? `${who} te convida para o Vox:` : `Conecte com ${who} no Vox:`;
+  const text = invite ? `${who} te convida para a Vox:` : `Conecte com ${who} na Vox:`;
   return shareOrCopy({ title: `${who} | Vox`, text, url });
 }
 
@@ -212,6 +212,6 @@ export async function shareListing({ title, communityId, priceLabel = "" }) {
   const commPart = communityId ? `#/c/${encodeURIComponent(communityId)}?tab=listings` : "#/";
   const url = `${window.location.origin}${window.location.pathname}${commPart}`;
   const priceText = priceLabel ? ` por ${priceLabel}` : "";
-  const text = `Oferta "${title}"${priceText} na Feira do Vox:`;
+  const text = `Oferta "${title}"${priceText} na Feira da Vox:`;
   return shareOrCopy({ title: `${title} | Feira Vox`, text, url });
 }

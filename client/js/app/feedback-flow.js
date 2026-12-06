@@ -96,7 +96,7 @@ export async function currentAppVersion(cacheApi = globalThis.caches) {
  */
 export function shareFeedbackList(list = feedback.listFeedback()) {
   return share.shareOrCopy({
-    title: "Apontamentos do Vox",
+    title: "Apontamentos da Vox",
     text: feedback.formatFeedbackForShare(list),
     copiedToast: "Apontamentos copiados: cole no grupo do piloto.",
     failToast: "Não foi possível copiar os apontamentos.",

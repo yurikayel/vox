@@ -15,7 +15,7 @@ export const READ_ONLY_ACTIONS = new Set([
 ]);
 
 /** Segurança e denúncia da mesa, e apagar a própria campanha local: nunca dependem de vínculo (quem mais precisa pode estar sem ele). @type {ReadonlySet<string>} */
-export const ALWAYS_ALLOWED_ACTIONS = new Set(["safety-xcard", "safety-pause", "safety-mute", "safety-expel", "safety-report", "confirm-delete-campaign"]);
+export const ALWAYS_ALLOWED_ACTIONS = new Set(["safety-xcard", "safety-pause", "safety-mute", "safety-expel", "safety-report", "safety-admit", "safety-refuse", "confirm-delete-campaign"]);
 
 /**
  * Operações do kit de segurança que não passam pelo bloqueio de escrita: quem mais precisa delas pode estar sem vínculo.

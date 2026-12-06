@@ -238,7 +238,7 @@ test("portão: quem já passou segue direto para a etapa da entrada e remove a f
   assert.ok(container.innerHTML.length > 0);
 });
 
-test("leitura primeiro: na Ágora sem entrada instala as guardas de escrita e 'Entrar no Vox' abre a entrada", async () => {
+test("leitura primeiro: na Ágora sem entrada instala as guardas de escrita e 'Entrar na Vox' abre a entrada", async () => {
   reset();
   const enter = makeEl();
   const { container, doc } = genesisDom({ "btn-read-first-enter": enter });

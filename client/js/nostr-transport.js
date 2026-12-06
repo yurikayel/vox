@@ -15,7 +15,7 @@ import {
 } from "./nostr-event.js";
 import { randomBase36 } from "./shared/html.js";
 
-/** Tipo de evento efêmero Nostr usado na sinalização WebRTC do Vox. */
+/** Tipo de evento efêmero Nostr usado na sinalização WebRTC da Vox. */
 export const SIGNAL_KIND = 25050;
 /** Sala padrão de descoberta WebRTC nos relays Nostr. */
 export const DEFAULT_ROOM = "vox-brasil-v1";
