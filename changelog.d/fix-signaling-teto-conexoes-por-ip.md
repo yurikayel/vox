@@ -1,0 +1,1 @@
+- Sinalização: teto de conexões WebSocket simultâneas por IP (`VOX_SIGNAL_MAX_PER_IP`, padrão 8); um IP não ocupa mais todas as vagas.

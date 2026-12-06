@@ -52,7 +52,7 @@ export const REPORT_REASONS = Object.freeze([
 ]);
 
 /**
- * Canais oficiais para casos graves; o Vox não substitui as autoridades.
+ * Canais oficiais para casos graves; a Vox não substitui as autoridades.
  *
  * @type {ReadonlyArray<{label: string, href: string}>}
  */

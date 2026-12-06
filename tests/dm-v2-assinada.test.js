@@ -91,7 +91,7 @@ test("(c) v1 antigo abre como não verificada e não dispara efeito colateral; d
     const env = await legacyV1(bob.publicJwk, raw, { from: alice.routeId, to: ME });
     avisos.push((await receive(env)).out);
   }
-  assert.deepEqual(avisos, [false, false, false, false], "nenhum efeito: nada vira reação, leitura, aviso nem guardião");
+  assert.deepEqual(avisos, [false, false, false, "held"], "reação, leitura e aviso sem assinatura são descartados; o guardião sem assinatura não é aplicado e fica retido");
   assert.equal(JSON.stringify(await cacheNode.getDmMessages(alice.routeId)), antes, "o fio não mudou");
   assert.equal(localStorage.getItem("vox-contact-notices"), before);
   await assert.rejects(() => cryptoDm.openVerified(msg, { privateJwk: bob.privateJwk, expectedTo: ME, now: DM_UNVERIFIED_ACCEPT_UNTIL_MS }), /janela/);

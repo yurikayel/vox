@@ -25,7 +25,7 @@ import { startVoxLinks } from "./app/vox-link-flow.js";
 import { startVaultMigration } from "./vault/index.js";
 import { startKeysAtRest } from "./identity/index.js";
 import { showDueInboxBackup } from "./app/inbox-backup-ui.js";
-import { startStorageDurability } from "./app/storage-durability-flow.js";
+import { startStorageDurability, sweepForgottenMesaTabs } from "./app/storage-durability-flow.js";
 import { startAccountExitBanner } from "./app/account-exit-banner.js";
 import { startMeshVault } from "./app/mesh-vault-ui.js";
 import { setNaturalHideLoader } from "./moderation.js";
@@ -66,6 +66,7 @@ Promise.allSettled([loadRemoteFlags(), demoSeed.purgeMockDemoSeed()]).finally(()
   route();
   setTimeout(() => void showDueInboxBackup(), 3000);
   void startStorageDurability({ hasAccount: hasFullEntry }).catch(() => {});
+  void sweepForgottenMesaTabs();
   void startAccountExitBanner({ hasAccount: hasFullEntry }).catch(() => {});
   startMeshVault({ hasAccount: hasFullEntry });
 });

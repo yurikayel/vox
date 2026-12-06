@@ -194,11 +194,11 @@ export function maskForDisplay(key, type = null) {
  * (inclusive aleatória/EVP). Fonte: docs/research/pesquisa-complementar-2026-11.md §1-E.
  */
 export const PIX_RECEIVER_NAME_NOTICE_PT =
-  "Atenção: quem paga vê o seu nome completo como está no banco (e parte do CPF/CNPJ), com qualquer tipo de chave — inclusive a aleatória. Se você usa pseudônimo no Vox, receba numa chave do seu coletivo ou associação.";
+  "Atenção: quem paga vê o seu nome completo como está no banco (e parte do CPF/CNPJ), com qualquer tipo de chave — inclusive a aleatória. Se você usa pseudônimo na Vox, receba numa chave do seu coletivo ou associação.";
 
 /** Aviso ao pagador para conferir a titularidade da chave Pix no próprio banco. */
 export const PIX_PAYER_CHECK_NOTICE_PT =
-  "Antes de confirmar, o seu banco mostra o nome de quem vai receber. Confira se é quem você espera — o Vox não verifica a titularidade da chave.";
+  "Antes de confirmar, o seu banco mostra o nome de quem vai receber. Confira se é quem você espera — a Vox não verifica a titularidade da chave.";
 
 /**
  * A chave Pix como texto, a partir do que `localAccount.getPixKey()` devolve: o registro guardado

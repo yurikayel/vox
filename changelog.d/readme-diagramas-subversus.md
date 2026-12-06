@@ -1,0 +1,1 @@
+- Documentação: o README da raiz vira um roteador mínimo para seis categorias em `docs/` (produto, uso, segurança, subVersus, arquitetura, contribuição), com a Vox como protagonista e o subVersus como funcionalidade integrada; cinco diagramas em SVG moram nas categorias; o `audit:docs` passa a exigir que todo .md de `docs/` e da raiz seja alcançável a partir do README.

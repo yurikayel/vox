@@ -5,6 +5,10 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
+    # Check não obrigatório: PR que não toca estes caminhos não o roda (push em main/develop sempre roda).
+    paths:
+      - 'packaging/**'
+      - '.github/workflows/vox-populi-windows-smoke.yml'
   workflow_dispatch:
 
 permissions:

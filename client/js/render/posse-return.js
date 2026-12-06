@@ -314,7 +314,7 @@ function renderOriginalCardHtml({ post, source, verification }) {
   const sourceText = formatSourceLabel(source);
   return `<article class="card posse-original-card">
     <header class="posse-original-header">
-      <h1>${escapeHtml(post.title || "Publicação no Vox")}</h1>
+      <h1>${escapeHtml(post.title || "Publicação na Vox")}</h1>
       <div class="posse-original-meta">
         <span class="posse-author">Por <strong>${escapeHtml(authorLabel)}</strong></span>
         <span class="posse-source" data-source-kind="${escapeHtml(sourceKind)}">Origem: ${escapeHtml(sourceText)}</span>

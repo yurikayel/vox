@@ -1,0 +1,9 @@
+# Fichas e sistemas
+
+> **Status:** canônico · **Owner:** mantenedor · **Revisado:** 2026-12-06
+
+[← Raiz](../../README.md) · [← Mesa presencial](./mesa-presencial.md)
+
+Sistemas suportados: **Tormenta20**, **GURPS** e **5e**. A criação é **Rápida**, **Guiada** ou **importada** de `.voxchar`, em `#/dungeon/ficha/<id>`, com inventário, equipamentos e subida de nível.
+
+O pacote `5e` usa só nomes e matemática do SRD 5.2, sob CC-BY-4.0; a atribuição completa está na [licença do README](../../README.md#licença). Os pacotes `t20` e `gurps4e` trazem apenas estrutura e matemática; textos e catálogos ficam com o jogador ([spec](../specs/ficha-personagem-brainstorm-v0.md), §9).

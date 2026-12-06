@@ -711,7 +711,7 @@ test("render - renderCommunity tabs Posts e Classificados com feira ativada e de
   const mainGov = createContainer();
   const learnMeta = {
     id: "demo-aprenda-vox",
-    title: "Aprenda o Vox",
+    title: "Aprenda a Vox",
     commercialEnabled: false,
   };
   render.renderCommunity(mainGov, "demo-aprenda-vox", [], learnMeta, {
@@ -740,7 +740,7 @@ test("render - renderComposeListing gera formulário de oferta com disclaimer", 
   assert.ok(html.includes("listing-pix"));
   assert.ok(html.includes("minha-chave@vox.org"));
   assert.ok(html.includes("Publicar na Feira"));
-  assert.ok(html.includes("O Vox não intermedia pagamento"));
+  assert.ok(html.includes("A Vox não intermedia pagamento"));
 });
 
 test("render - post v3 híbrido (mídia antes do texto, star, copy-md e pinned)", () => {
@@ -878,7 +878,7 @@ test("render - renderCommunity tab Governança e renderProposalItem", () => {
     },
   ];
 
-  render.renderCommunity(main, "demo-aprenda-vox", [], { title: "Aprenda o Vox" }, {
+  render.renderCommunity(main, "demo-aprenda-vox", [], { title: "Aprenda a Vox" }, {
     activeTab: "governance",
     proposals,
   });
@@ -949,10 +949,10 @@ test("render - renderProposalDetail com diff, apuração e votos", () => {
 
 test("render - renderComposeProposal gera formulário de proposta", () => {
   const main = createContainer();
-  render.renderComposeProposal(main, "demo-aprenda-vox", "Aprenda o Vox");
+  render.renderComposeProposal(main, "demo-aprenda-vox", "Aprenda a Vox");
 
   const html = main.innerHTML;
-  assert.ok(html.includes("Nova Proposta — Aprenda o Vox"));
+  assert.ok(html.includes("Nova Proposta — Aprenda a Vox"));
   assert.ok(html.includes("form-compose-proposal"));
   assert.ok(html.includes("prop-title"));
   assert.ok(html.includes("prop-body"));
@@ -1002,7 +1002,7 @@ test("render - renderZapModal gera payload BR Code e aviso regulatorio", () => {
   assert.ok(html.includes(`Pix Zap para ${demoMg.displayName}`));
   assert.ok(html.includes("Post sobre permacultura"));
   assert.ok(html.includes("zap-payer-check"), "REV-13: pagador é avisado para conferir o nome no banco");
-  assert.ok(html.includes("o Vox não verifica a titularidade"));
+  assert.ok(html.includes("a Vox não verifica a titularidade"));
   assert.ok(html.includes("btn-zap-val"));
   assert.ok(html.includes("R$ 2"));
   assert.ok(html.includes("R$ 5"));
@@ -1012,7 +1012,7 @@ test("render - renderZapModal gera payload BR Code e aviso regulatorio", () => {
   // Valida que o payload gerado é BR Code EMV (inicia com 000201010211)
   assert.ok(html.includes("000201010211"));
   assert.ok(html.includes("btn-copy-zap-payload"));
-  assert.ok(html.includes("O Vox não é PSP"));
+  assert.ok(html.includes("A Vox não é PSP"));
   assert.ok(html.includes("100% offline"));
 
   render.closeZapModal(container);
@@ -1151,13 +1151,13 @@ test("render - post header limpo sem chips e title no autor", () => {
     author: route,
     isLocalP2p: true,
     communityId: "demo-aprenda-vox",
-    communityTitle: "Aprenda o Vox",
+    communityTitle: "Aprenda a Vox",
     type: "topic",
     ts: Date.now(),
   });
   assert.ok(!html.includes("post-header-tags"));
   assert.ok(!html.includes("Na rede"));
-  assert.ok(!html.includes("Aprenda o Vox"));
+  assert.ok(!html.includes("Aprenda a Vox"));
   assert.ok(html.includes(`title="${route}"`));
   const handleMatches = html.match(/class="post-handle"/g) || [];
   assert.equal(handleMatches.length, 0, "sem @handle duplicado quando só há ID");

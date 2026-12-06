@@ -19,7 +19,7 @@ const STATE_LABEL = { ativo: "", encerrado: "Encerrado", cancelado: "Cancelado" 
 const CHOICES = [["ciente", "✅ Ciente"], ["vou", "🙋 Vou"], ["talvez", "🤔 Talvez"], ["nao-vou", "❌ Não vou"]];
 
 /**
- * Lembrete mostrado no compositor: aviso circula fora do Vox, então não leva dado pessoal de ninguém.
+ * Lembrete mostrado no compositor: aviso circula fora da Vox, então não leva dado pessoal de ninguém.
  *
  * @type {string}
  */
@@ -210,7 +210,7 @@ export function renderAvisoCard(item, { isMod = false, canRespond = false } = {}
     <h3 class="aviso-title">${escapeHtml(aviso.title)}</h3>
     ${aviso.body ? `<p class="aviso-body">${escapeHtml(aviso.body)}</p>` : ""}
     ${whenLine(aviso, icsId)}
-    ${countsLine("No Vox", item.tally?.members)}
+    ${countsLine("Na Vox", item.tally?.members)}
     ${countsLine("De fora do grupo", item.tally?.outsiders)}
     ${countsLine("Contado no WhatsApp", pastedCounts(item.count))}
     ${callLines(item.call)}

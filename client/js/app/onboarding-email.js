@@ -1,7 +1,7 @@
 /**
  * @module app/onboarding-email
  * Entrada e volta com e-mail + Senha Soberana (ADR-032 Emenda 1). O e-mail é só a caixa onde a
- * pessoa guarda o próprio backup cifrado: o Vox não o guarda nem o envia a servidor.
+ * pessoa guarda o próprio backup cifrado: a Vox não o guarda nem o envia a servidor.
  */
 
 import * as render from "../render.js";
@@ -18,7 +18,7 @@ export const GENESIS_RESUME_KEY = "vox-genesis-resume-v1";
 
 /** Aviso ao retomar a espera da malha: e-mail e senha não ficam guardados. */
 const MESH_RESUME_ASK_PASS =
-  "Você estava esperando seu cofre chegar. Por segurança o Vox não guarda e-mail nem senha: preencha os dois de novo para continuar a espera.";
+  "Você estava esperando seu cofre chegar. Por segurança a Vox não guarda e-mail nem senha: preencha os dois de novo para continuar a espera.";
 
 /**
  * Cópia do rascunho sem e-mail nem Senha Soberana: nada sensível vai a `sessionStorage`.

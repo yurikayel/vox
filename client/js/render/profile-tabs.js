@@ -65,7 +65,7 @@ function renderOfficialPlatformAboutBlurb(address) {
   if (!isWelcomeRouteId(address)) return "";
   return `
     <p class="profile-grid-official-note desc">
-      Conta oficial da plataforma — voz institucional do Vox (não é pessoa física).
+      Conta oficial da plataforma — voz institucional da Vox (não é pessoa física).
       <a href="#/voxpedia">Voxpedia</a> · DM de boas-vindas
     </p>`;
 }
