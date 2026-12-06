@@ -90,7 +90,7 @@ test("6. leitor antigo: campo fora da lista branca é descartado sem recusar o a
 test("7. format 2 continua recusado com 'Atualize a Vox'", () => {
   const out = checkVoxchar(file({ hp_max: 24 }, { format: 2 }));
   assert.equal(out.ok, false);
-  assert.match(out.issues.join(" "), /Atualize o Vox/);
+  assert.match(out.issues.join(" "), /Atualize a Vox/);
 });
 
 test("8. o link leva os máximos e abrir não grava nada", async () => {

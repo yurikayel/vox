@@ -386,6 +386,25 @@ jobs:
           HEAD_REF: ${{ github.head_ref }}
         run: node scripts/check-sw-release.mjs
 
+  shell-assets-corte:
+    name: SHELL_ASSETS fecha o boot offline (corte)
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Configurar Node.js 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Reprovar corte com módulo ou folha fora do SHELL_ASSETS
+        run: node scripts/sync-shell-assets.mjs --check
+
   changelog:
     name: Fragmentos de changelog
     if: github.event_name == 'pull_request' && github.base_ref == 'develop'
@@ -408,3 +427,27 @@ jobs:
           BASE_REF: origin/${{ github.base_ref }}
           HEAD_REF: ${{ github.head_ref }}
         run: node scripts/check-changelog.mjs
+
+  # No PR para a main, lista de precache diferente da publicada exige CACHE_NAME novo: com o nome antigo o aparelho
+  # que já tem aquele cache não refaz o precache. Procedimento do corte: docs/operations/corte-de-release.md.
+  cache-name-corte:
+    name: CACHE_NAME muda quando o SHELL_ASSETS muda (corte)
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Configurar Node.js 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Reprovar SHELL_ASSETS novo com o CACHE_NAME que já está na main
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+        run: node scripts/check-cache-name-corte.mjs

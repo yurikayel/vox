@@ -74,6 +74,8 @@
 - **Metadados de DM** ficam visíveis ao relay de inbox (sem mix-net).
 - **Pares WebRTC veem o IP** por padrão. "Esconder meu IP" é opcional e só funciona quando houver TURN (REV-10).
 - **Sem anti-Sybil** no lançamento fechado (G1): o piloto é de gente que se conhece.
+- **Aparelho compartilhado: o isolamento de campanhas entre contas é lógico, não criptográfico.** Todas as contas usam o mesmo banco local e a mesma origem. A Vox checa o dono da campanha ao listar, carregar, gravar, apagar e registrar jogadas, e sem conta ativa não mostra nada; com a faixa 13+ ligada, campanha antiga sem dono nunca muda de conta sozinha. Quem controla o aparelho (ferramentas do navegador, cópia do perfil) lê tudo. Não é proteção contra isso.
+- **Blobs da Mesa (mapas, avatares) não têm dono.** Ficam num armazém único por hash de conteúdo, compartilhado por todas as contas do aparelho. Quem souber o hash lê o arquivo; a lista de campanhas não os expõe. Pendência: guardar o dono por blob ou cifrar por conta antes de abrir o piloto 13+ a aparelhos compartilhados.
 
 ## 5. Como revisar este documento
 

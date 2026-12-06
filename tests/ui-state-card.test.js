@@ -149,7 +149,7 @@ test("o esqueleto só anima sem preferência de redução de movimento, e o raio
 });
 
 test("o Acampamento sem campanha mostra o cartão vazio e, com campanha, não mostra", () => {
-  const vazio = renderCampScreen(createDungeonSessionState({}));
+  const vazio = renderCampScreen(createDungeonSessionState({ persistenceReady: true })); // vazio só depois de ler o disco
   assert.match(vazio, /class="sv-state sv-state--empty" role="status"/);
   assert.match(vazio, /Nenhuma campanha salva ainda neste aparelho/);
   assert.doesNotMatch(vazio, /dungeon-muted">Nenhuma campanha/, "o <p> solto saiu");

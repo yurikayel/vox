@@ -22,6 +22,7 @@ const FACHADAS = {
   "./js/app/screens-guardian-return-view.js": "screens-guardian-return.js",
   "./js/app/screens-phrase-view.js": "screens-phrase.js",
   "./js/app/screens-status-view.js": "screens-status.js",
+  "./js/app/screens-guardian-link.js": "route.js", // a ajuda do vínculo abre sem rede (E3)
 };
 
 test("cada raiz offline é o módulo que a fachada da tela importa por import()", () => {

@@ -16,7 +16,7 @@ export const ATTRIBUTION_5E =
 
 /** Aviso curto de não afiliação, mostrado no seletor de sistema. @type {string} */
 const NOTICE_5E =
-  "Este pacote usa só o conteúdo livre do SRD 5.2 (CC-BY-4.0). O Vox não tem vínculo com os titulares da marca e não é endossado por eles.";
+  "Este pacote usa só o conteúdo livre do SRD 5.2 (CC-BY-4.0). A Vox não tem vínculo com os titulares da marca e não é endossado por eles.";
 
 /** Pacote de sistema 5e, SRD 5.2 (estrutura e matemática; sem texto de regra). @type {object} */
 export const PACK_5E = Object.freeze({
