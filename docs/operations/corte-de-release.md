@@ -21,8 +21,8 @@ A branch precisa se chamar `release/*` ou `chore/release-*`; com outro nome o jo
 
 ## 2. PR de fechamento (`develop` → `main`)
 1. Abra o PR depois que o PR de corte estiver no `develop`. Não entra mais nada entre os dois; se entrar mudança de `client/`, refaça o passo 1.
-2. Além dos checks de sempre, o job `cache-name-corte` (`scripts/check-cache-name-corte.mjs`) compara o `sw.js` do PR com o da ponta da `main` e reprova `SHELL_ASSETS` diferente com o mesmo `CACHE_NAME`. Para rodar à mão: `node scripts/check-cache-name-corte.mjs origin/main`.
-3. Confira à mão: `node scripts/sync-shell-assets.mjs --check` sai com 0 e o `cache_name` do `docs/release-metadata.json` é o do `sw.js`.
+2. Além dos checks de sempre, dois jobs rodam só em PR com base `main`. O `shell-assets-corte` roda `node scripts/sync-shell-assets.mjs --check` e reprova se faltar no `SHELL_ASSETS` algo que o boot offline exige. O `cache-name-corte` (`scripts/check-cache-name-corte.mjs`) compara o `sw.js` do PR com o da ponta da `main` e reprova `SHELL_ASSETS` diferente com o mesmo `CACHE_NAME`. Para rodar à mão: `node scripts/check-cache-name-corte.mjs origin/main`.
+3. Confira que o `cache_name` do `docs/release-metadata.json` é o do `sw.js` (o teste `tests/release-metadata-drift.test.js` reprova se não for).
 4. O PR precisa de 1 aprovação de quem não o escreveu e de todos os checks verdes.
 5. Mescle com **merge commit** (não squash nem rebase): o `develop` e a `main` continuam com o mesmo histórico, e o rollback reverte o release inteiro com um `git revert -m 1`.
 
@@ -39,6 +39,7 @@ Não existe rollback automático. O caminho é reverter o merge na `main` por PR
 | Regra | Onde | Bloqueia |
 |-------|------|----------|
 | `client/sw.js` só muda em branch de corte ou junto do metadata | job `sw-release`, PR para `develop` | sim |
+| `SHELL_ASSETS` contém tudo o que o boot offline exige | job `shell-assets-corte`, PR para `main` | sim |
 | `SHELL_ASSETS` diferente do da `main` exige `CACHE_NAME` diferente | job `cache-name-corte`, PR para `main` | sim |
 | `cache_name` do metadata igual ao do `sw.js` | `tests/release-metadata-drift.test.js` | sim |
 | `sw.js` no ar igual ao do commit (nome e lista) | `smoke-pos-deploy.yml`, depois do deploy | avisa por issue; o deploy já aconteceu |
