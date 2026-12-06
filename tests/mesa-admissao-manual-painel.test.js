@@ -16,6 +16,7 @@ import { ALWAYS_ALLOWED_ACTIONS } from "../client/js/dungeon/table-age-gate.js";
 import { createCampaign } from "../client/js/dungeon/vtt-schema.js";
 import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
 import { createInMemorySyncHub } from "../client/js/dungeon/vtt-sync.js";
+import { cofreEmMemoria } from "./helpers/host-key-vault.js";
 import { waitUntil } from "./helpers/wait-until.js";
 
 /** Liga a faixa 13+ pelo gancho de teste do aparelho (só vale em host local) durante `fn`. */
@@ -35,7 +36,8 @@ async function comFaixa13Ligada(fn) {
 async function abreMesa(opts = {}) {
   const hub = createInMemorySyncHub();
   const network = { createBroadcast: (_room, peerId) => hub.connect(peerId) };
-  const store = createVttStore(createMemoryVttBackend());
+  const cofre = cofreEmMemoria(); // sem cofre de chaves a sessão do anfitrião não é guardada e o F5 não a retoma
+  const store = createVttStore(createMemoryVttBackend(), { hostKeyVaultFn: () => cofre });
   const gm = createDungeonSessionState({ viewerRole: "gm", campaignId: "", syncPeer: null });
   const href = await generateTableInvite(gm, { store, network, ...opts });
   return { store, network, gm, href, id: gm.campaignId };
