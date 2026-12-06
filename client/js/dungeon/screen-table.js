@@ -19,7 +19,7 @@ import { renderTokenTray } from "./screen-token-tray.js";
 import { formatFairplayBadge } from "./vtt-fairplay-roll.js";
 import { projectInitiativeForPlayer } from "./vtt-tactics-reducer.js";
 import { createInitiativeState } from "./vtt-tactics-schema.js";
-import { ageRestrictions } from "../age-gate.js";
+import { viewerIsMinor } from "./mesa-e1-menor.js";
 import { renderSafetyBar, renderSafetyGmPanel } from "./screen-table-safety.js";
 
 const TABLE_SCENE_TITLES = {
@@ -225,7 +225,7 @@ export function renderTableScreen(state) {
     ${renderUnlockedVaultBanner(state.vaultSecret)}
     ${renderInteractiveMapSection(state, scene)}
     ${clockHtml}
-    ${renderSafetyBar(state, { adolescente: ageRestrictions().state !== "adulto" })}
+    ${renderSafetyBar(state, { adolescente: viewerIsMinor() })}
     ${renderSafetyGmPanel(state)}
     ${renderZ3SessionBlock(state, playerLayout)}
     ${renderDiceAuditBlock()}`

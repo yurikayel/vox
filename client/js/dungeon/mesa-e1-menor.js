@@ -1,5 +1,5 @@
 /**
- * @file E1 anti-grooming na mesa (MVP-29): a faixa 13–17 só entra por convite direto, não recebe chat nem voz de desconhecido
+ * @file E1 anti-grooming na mesa (MVP-29): a faixa 13–17 só entra por convite direto, não vê chat de desconhecido
  * e vê o aviso com as saídas (denunciar, desvincular, canais oficiais). A faixa nunca sai do aparelho.
  * @module dungeon/mesa-e1-menor
  */
@@ -21,7 +21,7 @@ export function minorTableGate({ via = "invite", ...ageOpts } = {}) {
 }
 
 /**
- * Tira da crônica as falas de quem o adolescente não conhece (só Mestre, ele mesmo e contatos conhecidos ficam). Adulto vê tudo.
+ * Tira da crônica (só exibição: a fala do desconhecido ainda chega ao aparelho; bloquear o envio exigiria saber a faixa do destinatário no remetente, o que o desenho não permite) as falas de quem o adolescente não conhece (só Mestre, ele mesmo e contatos conhecidos ficam). Adulto vê tudo.
  * @param {Array<{author?: string}>} entries Entradas da crônica.
  * @param {{restrictions: {strangerDm: boolean}, gmRouteId?: string, selfRouteId?: string, knownRoutes?: string[]}} ctx Restrições e quem é conhecido.
  * @returns {Array<object>} Entradas visíveis.
@@ -33,13 +33,21 @@ export function filterChatForViewer(entries, { restrictions, gmRouteId = "", sel
 }
 
 /**
- * Voz só com quem é conhecido quando a faixa é 13–17.
- * @param {{strangerDm: boolean}} restrictions Restrições do aparelho.
- * @param {{known?: boolean}} [peer] A outra pessoa é conhecida?
- * @returns {boolean}
+ * Diz se este aparelho está na faixa 13–17 (a faixa nunca sai daqui; só o booleano é usado para exibir o aviso).
+ * @returns {boolean} `true` quando a faixa não é adulta.
  */
-export function voiceAllowed(restrictions, { known = false } = {}) {
-  return restrictions?.strangerDm === true || known === true;
+export function viewerIsMinor() {
+  return ageRestrictions().state !== "adulto";
+}
+
+/**
+ * Filtra a crônica para o espectador atual: a faixa 13–17 não vê a fala de desconhecido (adulto vê tudo).
+ * @param {Array<{author?: string}>} entries Entradas da crônica.
+ * @param {{gmRouteId?: string, selfRouteId?: string, knownRoutes?: string[]}} who Quem é conhecido.
+ * @returns {Array<object>} Entradas visíveis.
+ */
+export function visibleChatForViewer(entries, who) {
+  return filterChatForViewer(entries, { ...who, restrictions: ageRestrictions() });
 }
 
 /**
@@ -51,8 +59,9 @@ export function renderTeenNoticeHtml() {
   return `
     <section class="dungeon-panel sv-teen-notice" role="region" aria-labelledby="sv-teen-title">
       <h2 id="sv-teen-title">Sua segurança na mesa</h2>
-      <p>Alguém pediu algo que te deixou desconfortável, ou quer levar a conversa para outro lugar? Você pode <strong>denunciar</strong> no botão "Denunciar" desta tela, e ninguém é avisado de que foi você. Para parar a qualquer momento, use a <strong>Carta X</strong>.</p>
-      <p>Se quiser encerrar o vínculo com seu responsável, vá em Conta e escolha <strong>desvincular</strong>. Casos graves também vão às autoridades:</p>
+      <p>Se alguém pedir segredo, fotos, dinheiro ou um encontro, <strong>você não precisa responder</strong>. Pode ser qualquer adulto, inclusive alguém conhecido ou da família. Conte a alguém de confiança. Não é culpa sua.</p>
+      <p>O botão <strong>Denunciar</strong> guarda o registro só no seu aparelho, e a pessoa denunciada não é avisada. A <strong>Carta X</strong> pede para parar a cena, sem explicar.</p>
+      <p>Ninguém pode obrigar você a ficar vinculado, a mostrar suas mensagens ou a abrir esta tela. Para encerrar, use <strong>Sair do vínculo</strong> em Conta. Se alguém está te forçando, ou o caso é grave, estes canais ajudam:</p>
       <ul>${links}</ul>
     </section>`;
 }

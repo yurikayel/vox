@@ -134,6 +134,7 @@ Hoje `scripts/mesh-e2e.mjs` roda em todo PR e, dos E2E Python, só `test_fairpla
 | `e2e/test_touch_targets_helper.py` | nightly (nightly-audit.yml) |
 | `e2e/test_ui_alvos_44_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_ui_feed_aviso_e2e.py` | nightly (nightly-audit.yml) |
+| `e2e/test_ui_inicio_praca_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_ui_toast_faixa_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_vox_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/touch_targets.py` | manual (nenhum workflow) |
@@ -178,6 +179,7 @@ Medido em 28/11/2026, na máquina do mantenedor (Windows, Python 3.12.10 com Pla
 | `e2e/test_touch_targets_helper.py` | o helper de alvos de toque aponta só o botão de 30 px (não o de 48 px), mede largura e altura, ignora oculto, desabilitado, `hidden`, canvas, `sr-only` e atalho fora da tela, vê texto de 10 px e não deixa marca na página, numa página estática (6 testes) | 1,2 s (`python -m unittest e2e.test_touch_targets_helper -v`; 1,1 a 1,3 s) | estável (3 de 3 verdes, 6 testes OK); também roda no `npm test` por `tests/e2e-touch-targets-helper.test.js` |
 | `e2e/test_ui_alvos_44_e2e.py` | UI geral, lote 2: em 390 px nenhum botão, campo de texto, resumo ou link do rodapé de Início, Mensagens, Rede, Backup e Perfil fica abaixo de 44 px de altura (1 teste) | 6,4 s (`python -m unittest e2e.test_ui_alvos_44_e2e -v`; uma medição em 04/12) | estável na medição de 04/12, sem histórico longo |
 | `e2e/test_ui_feed_aviso_e2e.py` | UI geral, lote 3: a falha da carga do feed é um aviso em linha (altura até 80 px em 390 px e 64 px em 1280 px) com "Tentar de novo" de 44 px (2 testes) | 5,3 s (`python -m unittest e2e.test_ui_feed_aviso_e2e -v`; uma medição em 04/12) | estável na medição de 04/12 (OK em 3 execuções), sem histórico longo |
+| `e2e/test_ui_inicio_praca_e2e.py` | Início na direção praça calma: abas sublinhadas na linha do Filtro, compositor e publicação sem moldura nem sombra, em 390 px e 1280 px (2 testes) | 4,4 s (`python -m unittest e2e.test_ui_inicio_praca_e2e -v`; uma medição em 05/12) | estável na medição de 05/12 (OK em 4 execuções), sem histórico longo |
 | `e2e/test_ui_toast_faixa_e2e.py` | UI geral, lote 1: o aviso não cobre a faixa de conta local (390 px e 1280 px) e a faixa tem alvos de 44 px (2 testes) | 11,8 s (`python -m unittest e2e.test_ui_toast_faixa_e2e -v`; uma medição em 04/12) | estável na medição de 04/12, sem histórico longo |
 | `e2e/test_vox_e2e.py` | onboarding e recarga do IndexedDB, rotas cívicas e tema, telas de demonstração honestas, viewport móvel, malha WebRTC entre dois pares, assistentes e quadros abertos (6 testes) | 87,5 s (`python -m unittest e2e.test_vox_e2e -v`; 42,6 a 98,9 s) | estável (3 de 3 verdes, 6 testes OK). O `test_03` estava vermelho em 27/11 porque o [#679](https://github.com/yurikayel/vox/pull/679) pôs o botão `failover` atrás da flag `vox.lab.mesa-rede` e o E2E clicava sem ligá-la; o [#725](https://github.com/yurikayel/vox/pull/725) liga a flag antes do teste |
 | `e2e/touch_targets.py` | helper de medição de alvos de toque (usado pelo relatório e pelo teste acima) | NOT RUN: não é teste, é biblioteca | n/a |

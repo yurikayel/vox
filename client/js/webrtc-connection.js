@@ -24,6 +24,20 @@ import {
 } from "./webrtc-peer-state.js";
 import { sendVoxMessage } from "./webrtc-messaging.js";
 
+/** Teto do texto de um quadro dos canais de dados (o mesmo da mensagem de gossip: 1 MiB). */
+const MAX_CHANNEL_TEXT = 1024 * 1024;
+
+/**
+ * Lê o quadro de um canal de dados. O teto vale antes do `JSON.parse`: cada unidade UTF-16 pesa 1 byte ou mais, então
+ * texto acima do teto em unidades já passou do teto em bytes e não é analisado.
+ * @param {unknown} data Carga do evento `message`.
+ * @returns {unknown} Valor lido; lança se o quadro for grande demais ou não for JSON.
+ */
+function parseChannelFrame(data) {
+  if (typeof data === "string" && data.length > MAX_CHANNEL_TEXT) throw new Error("quadro acima do teto");
+  return JSON.parse(data);
+}
+
 /**
  * Diz se a conexão é a ativa do par.
  * @param {string} remotePeerId Par remoto
@@ -103,7 +117,7 @@ function setupDataChannelEvents(dc, remotePeerId, pc) {
     const messageHandler = getMessageHandler();
     if (!messageHandler || peerConnections.get(remotePeerId)?.pc !== pc) return;
     try {
-      const parsed = JSON.parse(event.data);
+      const parsed = parseChannelFrame(event.data);
       messageHandler(parsed, (replyObj) => {
         sendVoxMessage(remotePeerId, replyObj);
       }, "rtc");
@@ -125,7 +139,7 @@ function setupDmChannelEvents(dmDc, remotePeerId, pc) {
     const dmMessageHandler = getDmMessageHandler();
     if (!dmMessageHandler || peerConnections.get(remotePeerId)?.pc !== pc) return;
     try {
-      const parsed = JSON.parse(event.data);
+      const parsed = parseChannelFrame(event.data);
       if (parsed?.type === "DM" && parsed.envelope) {
         dmMessageHandler(parsed.envelope, remotePeerId);
       }

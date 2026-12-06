@@ -1,0 +1,1 @@
+- Mesa (aparelho compartilhado): ao trocar de conta sem recarregar a página, a lista de campanhas e a campanha aberta da conta anterior somem da tela, e a conexão P2P aberta é fechada; a Vox começa uma sessão nova para a conta ativa.

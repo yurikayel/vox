@@ -7,17 +7,18 @@ import { normalizeSafetyLines } from "./vtt-safety-reducer.js";
 import { openMesaReport } from "./mesa-report.js";
 
 /**
- * Converte o texto do editor (`L: texto` ou `V: texto`, um por linha) em linhas e véus.
- * @param {string} text Texto do campo.
+ * Junta os dois campos do editor (um item por linha) em linhas e véus.
+ * @param {string} linhas Texto do campo "não pode aparecer".
+ * @param {string} veus Texto do campo "fora de cena".
  * @returns {Array<{id: string, kind: "linha"|"veu", text: string}>} Lista normalizada.
  */
-export function parseSafetyLinesText(text) {
-  const items = String(text || "").split(/\r?\n/).map((raw) => {
-    const m = /^\s*([LV])\s*:\s*(.*)$/i.exec(raw);
-    return m ? { kind: m[1].toUpperCase() === "L" ? "linha" : "veu", text: m[2] } : { kind: "linha", text: raw };
-  });
-  return normalizeSafetyLines(items);
+export function parseSafetyLinesText(linhas, veus) {
+  const take = (kind, text) => String(text || "").split(/\r?\n/).map((t) => ({ kind, text: t }));
+  return normalizeSafetyLines([...take("linha", linhas), ...take("veu", veus)]);
 }
+
+/** Intervalo mínimo entre dois toques na carta X (freio de inundação; o redutor não confia em relógio de op). */
+const XCARD_BUTTON_GAP_MS = 2000;
 
 /**
  * Carta X: qualquer jogador aciona; o estado da mesa não guarda quem foi.
@@ -25,6 +26,9 @@ export function parseSafetyLinesText(text) {
  * @returns {Promise<object>} Campanha atualizada.
  */
 export function safetyXcard(state) {
+  const now = Date.now();
+  if (now - (state.safetyXcardAt || 0) < XCARD_BUTTON_GAP_MS) return Promise.resolve();
+  state.safetyXcardAt = now;
   return dispatchCampaignOp(state, "SAFETY_XCARD", {});
 }
 
@@ -40,11 +44,11 @@ export function safetyPause(state) {
 /**
  * Salva a lista de linhas e véus (Mestre).
  * @param {object} state Estado da sessão.
- * @param {string} text Texto do editor (`L:`/`V:`, um por linha).
+ * @param {{linhas?: string, veus?: string}} fields Texto dos dois campos.
  * @returns {Promise<object>} Campanha atualizada.
  */
-export function safetySaveLines(state, text) {
-  return dispatchCampaignOp(state, "SAFETY_LINES_SET", { lines: parseSafetyLinesText(text) });
+export function safetySaveLines(state, { linhas, veus }) {
+  return dispatchCampaignOp(state, "SAFETY_LINES_SET", { lines: parseSafetyLinesText(linhas, veus) });
 }
 
 /**
