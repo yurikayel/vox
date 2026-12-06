@@ -18,3 +18,10 @@ test("folha registrada, alvo de 44 px, acima da faixa de conta e sem !important"
   assert.match(css, /min-height: 2\.75rem/);
   assert.match(css, /--exit-banner-h/);
 });
+
+test("PM-111: Carta X e Denunciar fixos reaproveitam as ações da barra, e Outro motivo já vem marcado", () => {
+  const safety = read("client/js/dungeon/screen-table-safety.js");
+  assert.match(safety, /sv-report-fab sv-xcard-fab" data-dungeon="safety-xcard"/);
+  assert.match(read("client/js/dungeon/mesa-report.js"), /value="\$\{r\.id\}"\$\{r\.id === "outro" \? " checked" : ""\}/);
+  assert.match(read("client/css/sv-mesa-denunciar.css"), /\.sv-report-fab\.sv-xcard-fab/);
+});

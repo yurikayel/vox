@@ -24,8 +24,8 @@ def _sobrepoe(a, b):
 class MesaDenunciarE2ETests(PlaywrightE2EHarness):
     """Atalho fixo de denúncia (condição do piloto)."""
 
-    def _mesa(self, width):
-        ctx, page, errors, _ = _new_isolated_page(self.browser, self.base_url, viewport={"width": width, "height": 812})
+    def _mesa(self, width, height=812):
+        ctx, page, errors, _ = _new_isolated_page(self.browser, self.base_url, viewport={"width": width, "height": height})
         _goto_ready(page, f"{self.base_url}/#/")
         _complete_onboarding(page, "Denuncia E2E", errors)
         _goto_mesa(page, self.base_url)
@@ -36,7 +36,7 @@ class MesaDenunciarE2ETests(PlaywrightE2EHarness):
         for width in (375, 390):
             ctx, page, errors = self._mesa(width)
             try:
-                fab = page.locator(".sv-report-fab")
+                fab = page.locator(".sv-report-fab:not(.sv-xcard-fab)")
                 expect(fab).to_be_visible()
                 for aberto in (False, True):
                     page.evaluate("(v) => { document.querySelector('details.sv-dock').open = v; }", aberto)
@@ -49,9 +49,21 @@ class MesaDenunciarE2ETests(PlaywrightE2EHarness):
                     banner = page.locator(".account-exit-banner")
                     if banner.count() and banner.is_visible():
                         self.assertFalse(_sobrepoe(box, banner.bounding_box()), f"{width}px faixa")
-                page.locator("button[data-dungeon='safety-xcard']").scroll_into_view_if_needed()
-                page.wait_for_timeout(150)
-                self.assertFalse(_sobrepoe(fab.bounding_box(), page.locator("button[data-dungeon='safety-xcard']").bounding_box()), f"{width}px Carta X")
+                self.assertFalse(_sobrepoe(fab.bounding_box(), page.locator(".sv-xcard-fab").bounding_box()), f"{width}px Carta X fixa")
+                self.assertEqual(errors, [])
+            finally:
+                _close_ctx(ctx)
+
+    def test_03_carta_x_e_denunciar_sem_rolar(self):
+        for width, height in ((375, 667), (390, 844)):
+            ctx, page, errors = self._mesa(width, height)
+            try:
+                for sel in (".sv-xcard-fab", ".sv-report-fab:not(.sv-xcard-fab)"):
+                    box = page.locator(sel).bounding_box()
+                    self.assertGreaterEqual(box["height"], 43.5, sel)
+                    self.assertGreaterEqual(box["width"], 43.5, sel)
+                    self.assertTrue(0 <= box["y"] and box["y"] + box["height"] <= height, f"{sel} fora da tela a {width}x{height}")
+                    self.assertTrue(0 <= box["x"] and box["x"] + box["width"] <= width, f"{sel} fora da tela a {width}x{height}")
                 self.assertEqual(errors, [])
             finally:
                 _close_ctx(ctx)
@@ -59,7 +71,7 @@ class MesaDenunciarE2ETests(PlaywrightE2EHarness):
     def test_02_denuncia_em_dois_toques(self):
         ctx, page, errors = self._mesa(390)
         try:
-            page.locator(".sv-report-fab").click()
+            page.locator(".sv-report-fab:not(.sv-xcard-fab)").click()
             page.locator("form[data-dungeon='safety-report-form'] button[type='submit']").click()
             expect(page.locator("#mesa-report-done")).to_be_visible()
             self.assertEqual(errors, [])

@@ -1,4 +1,4 @@
-/* @file Mesa: atalho fixo "Denunciar" (pedido do piloto), sempre à mão, acima da faixa de conta e sem cobrir o dock.
+/* @file Mesa: atalhos fixos "Carta X" e "Denunciar" (pedido do piloto), sempre à mão, acima da faixa de conta e sem cobrir o dock.
  * Mesmos handlers do botão da barra de segurança (`data-dungeon="safety-report"`); alvo >= 44 px; sem declarações de prioridade forçada.
  */
 
@@ -10,6 +10,11 @@
   min-width: 2.75rem;
   min-height: 2.75rem;
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.4);
+}
+
+.sv-report-fab.sv-xcard-fab {
+  right: auto;
+  left: 0.75rem;
 }
 
 .sv-report-fab:focus-visible {
