@@ -8,7 +8,7 @@ import { checkEntryText } from "./vtt-check-request.js";
 import { renderCheckRollButton } from "./check-roll-ui.js";
 import { renderHandoutViewer } from "./screen-notes.js";
 import { renderEntrySeal, renderFairplayStatus, isFairplayLabEnabled } from "./vtt-fairplay-selo.js";
-import { renderFairplayAccess } from "./vtt-fairplay-acesso.js";
+import { renderFairplayAccess, renderFairplayPlayerAccess } from "./vtt-fairplay-acesso.js";
 import { renderVttConnection } from "./vtt-rede-escolha.js";
 import { visibleChatForViewer } from "./mesa-e1-menor.js";
 
@@ -140,7 +140,7 @@ export function renderChronicleColumn(state) {
   const visibleTurns = visibleForMinor(state, (state.chronicle || []).filter((e) => canViewChronicleEntry(e, state)));
   const turnsHtml = visibleTurns.map((e) => renderChronicleEntry(e, state)).join("");
   const fairplayOn = state.fairplayLabEnabled || isFairplayLabEnabled();
-  const unclosedHtml = `${renderVttConnection(state)}${fairplayOn ? `${renderFairplayAccess(state)}${renderFairplayStatus(state)}` : ""}`;
+  const unclosedHtml = `${renderVttConnection(state)}${fairplayOn ? `${renderFairplayAccess(state)}${renderFairplayStatus(state)}` : renderFairplayPlayerAccess(state)}`;
   const chipsHtml = QUICK_CHIPS.map((txt) => `<button type="button" class="dungeon-chip-btn" data-dungeon="chip" data-text="${escapeHtml(txt)}">${escapeHtml(txt)}</button>`).join("");
   const actorFirst = String(state.sheet?.name || "seu personagem").split(/[,\s]+/)[0] || "seu personagem";
   return `
