@@ -1,0 +1,58 @@
+name: Smoke pós-deploy (main)
+
+# Depois que o deploy do PWA ou do relay termina na main, confere que o site e o relay respondem e que o
+# Service Worker no ar é o do commit (mesmo CACHE_NAME e mesma lista SHELL_ASSETS). Falha abre uma issue "Smoke pós-deploy". Rollback: docs/operations/rollback-e-smoke-pos-deploy.md.
+on:
+  workflow_run:
+    workflows: ["Deploy PWA — GitHub Pages", "Deploy Relay Buddy — Hugging Face Spaces"]
+    types: [ completed ]
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: smoke-pos-deploy
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Smoke do PWA e do relay
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout do commit implantado
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+
+      - name: Configurar Node.js 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: PWA e relay respondem e o SW é o do commit
+        id: smoke
+        # bash com pipefail: sem ele o passo sai com o código do tee (sempre 0) e a fumaça nunca reprova.
+        shell: bash
+        env:
+          PAGES_URL: ${{ vars.VOX_SITE_URL || 'https://yurikayel.github.io/vox/' }}
+          RELAY_URL: ${{ vars.VOX_RELAY_URL }}
+        run: |
+          set -o pipefail
+          args=(--pages "$PAGES_URL")
+          [ -n "$RELAY_URL" ] && args+=(--relay "$RELAY_URL")
+          node scripts/smoke-pos-deploy.mjs "${args[@]}" | tee smoke.log
+
+      - name: Abrir issue se o smoke falhou
+        if: failure() && steps.smoke.conclusion == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          gh issue create --title "Smoke pós-deploy falhou em ${SHA:0:8}" \
+            --body "$(printf 'O deploy da main não passou na fumaça.\n\n```\n%s\n```\n\nRollback: docs/operations/rollback-e-smoke-pos-deploy.md\nRodada: %s/%s/actions/runs/%s' "$(cat smoke.log)" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"

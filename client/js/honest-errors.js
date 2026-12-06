@@ -18,7 +18,7 @@ const MESSAGES = Object.freeze({
     "Não conseguimos falar com outros aparelhos agora. Você continua lendo e escrevendo; a troca volta sozinha quando a conexão voltar.",
   signalingBack: "A conexão com outros aparelhos voltou.",
   dmNoRelay:
-    "Sem caminho para entregar agora: a mensagem fica na caixa de saída deste aparelho. Com o Vox aberto, ele tenta de novo sozinho por até 7 dias; ela chega quando você e a outra pessoa estiverem conectadas ao mesmo tempo.",
+    "Sem caminho para entregar agora: a mensagem fica na caixa de saída deste aparelho. Com a Vox aberta, ele tenta de novo sozinho por até 7 dias; ela chega quando você e a outra pessoa estiverem conectadas ao mesmo tempo.",
 });
 
 /** Erros crus do navegador que o usuário comum não entende → texto claro. */

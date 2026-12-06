@@ -1,0 +1,1 @@
+- Idade: menor de 18 anos fica fora da descoberta, não vê contagem de curtidas, e quem declara ter menos de 13 anos não entra nem tem nada gravado.

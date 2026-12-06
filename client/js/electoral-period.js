@@ -1,5 +1,5 @@
 /**
- * REV-24 — Modo eleitoral (Res. TSE 23.755/2026): no período eleitoral o Vox não
+ * REV-24 — Modo eleitoral (Res. TSE 23.755/2026): no período eleitoral a Vox não
  * ranqueia nem recomenda conteúdo sobre candidato, partido ou campanha.
  * O feed já é cronológico; aqui se desligam as sugestões de perfis.
  *

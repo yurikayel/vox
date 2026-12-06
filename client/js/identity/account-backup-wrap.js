@@ -7,7 +7,8 @@
 export const KIND_PLAIN = "vox-account-backup";
 /** `kind` do arquivo de soberania cifrado por senha. */
 export const KIND_WRAPPED = "vox-account-backup-wrapped";
-const WRAP_ITER = 210000;
+/** Custo do PBKDF2-SHA256 ao cifrar (OWASP 2023: 600000). Arquivo antigo guarda o próprio `iter` e segue abrindo. */
+const WRAP_ITER = 600000;
 
 /**
  * Codifica bytes em base64url (sem preenchimento).

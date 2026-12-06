@@ -104,6 +104,6 @@ export async function testLinkedAccount(netId) {
     ok: false,
     state: "unverified",
     profileUrl,
-    message: `O ${name} não permite verificar a conta sem login. Abra o perfil @${data.handle}, confira se é você e confirme. Sem webhook, o Vox replica abrindo o app da rede com o texto copiado — não posta sozinho.`,
+    message: `O ${name} não permite verificar a conta sem login. Abra o perfil @${data.handle}, confira se é você e confirme. Sem webhook, a Vox replica abrindo o app da rede com o texto copiado — não posta sozinho.`,
   };
 }

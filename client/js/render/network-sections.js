@@ -65,7 +65,7 @@ export function renderNetworkHeader({ settings, metrics, rtcStatus, gatewayHealt
   return `
     <div class="card network-card">
       <h2>Sua rede</h2>
-      <p class="desc">Seu aparelho ajuda a manter o Vox no ar.</p>
+      <p class="desc">Seu aparelho ajuda a manter a Vox no ar.</p>
       <a class="agora-btn agora-btn--primary network-guided-btn" href="#/settings/network/guia">Configuração guiada</a>
       
       <div class="network-status" style="margin-top:1rem; display:flex; flex-wrap:wrap; gap:0.5rem;">

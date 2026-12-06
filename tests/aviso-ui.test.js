@@ -19,7 +19,7 @@ test("aviso-ui — cartão escapa o texto, mostra código, contagens e a escolha
   const html = view.renderAvisoCard(item(), { canRespond: true });
   assert.ok(html.includes("Assembleia &lt;b&gt;já&lt;/b&gt;"));
   assert.ok(html.includes("<strong>A7F3</strong>"));
-  assert.ok(html.includes("No Vox:</strong> 🙋 Vou 3 · ❌ Não vou 1"));
+  assert.ok(html.includes("Na Vox:</strong> 🙋 Vou 3 · ❌ Não vou 1"));
   assert.ok(html.includes("De fora do grupo:</strong> 🙋 Vou 1"));
   assert.ok(html.includes("Contado no WhatsApp:</strong> 🙋 Vou 12 · 🤔 Talvez 2"));
   assert.match(html, /is-active" data-aviso-action="responder" data-aviso-id="a1" data-choice="vou"/);

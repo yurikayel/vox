@@ -52,9 +52,9 @@ Passos:
 
 1. **Pedido (aparelho do menor):** gera `nonce` aleatório de 16 bytes e mostra um **código de pedido** (texto copiável e QR) com `{ minorRouteId, nonce, createdAt }`. Nada civil.
 2. **Aprovação (aparelho do responsável):** o responsável precisa ter conta com faixa `18+`. Lê/cola o pedido, vê na tela o nome de exibição e o id curto da conta do menor, confirma "assumo a responsabilidade por esta conta" e o app assina o vínculo. Mostra o **código de resposta** (texto/QR). O responsável guarda localmente a lista de contas vinculadas.
-3. **Verificação (aparelho do menor):** cola/lê a resposta. Aceita só se: tipo/versão/sigv corretos; `minorRouteId` = conta local; `guardianRouteId` ≠ conta do menor; `guardianRouteId` bate com a `pubKey`; assinatura válida; `nonce` = o do pedido ativo; `expiresAt` no futuro (máx. 365 dias); o `guardianRouteId` não é ele mesmo um menor conhecido neste aparelho. Aprovado, grava o vínculo e vai a `vinculado`.
+3. **Verificação (aparelho do menor):** cola/lê a resposta. Aceita só se: tipo/versão/sigv corretos; `minorRouteId` = conta local; `guardianRouteId` ≠ conta do menor; `guardianRouteId` bate com a `pubKey`; assinatura válida; `nonce` = o do pedido ativo; `expiresAt` no futuro (máx. 90 dias) e `consent` com a versão do texto de consentimento do responsável; o `guardianRouteId` não é ele mesmo um menor conhecido neste aparelho. Aprovado, grava o vínculo e vai a `vinculado`.
 4. **Renovação:** o mesmo fluxo antes de vencer; vínculo novo substitui o antigo.
-5. **Revogação:** (a) pelo responsável: gera um **aviso de revogação** assinado (`guardian_age_revoke`, mesmo `nonce`), que o menor cola (ou recebe por DM entre os dois); (b) pelo menor: "Desvincular" apaga o vínculo local e volta a `sem_responsavel`. A revogação do responsável **só tem efeito no aparelho do menor quando ele a recebe** — sem servidor não há como forçar (§11). Mitigação: a validade curta (padrão sugerido 180 dias) e o aviso de "vínculo vence em X dias".
+5. **Revogação:** (a) pelo responsável: gera um **aviso de revogação** assinado (`guardian_age_revoke`, mesmo `nonce`), que o menor cola (ou recebe por DM entre os dois); (b) pelo menor: "Desvincular" apaga o vínculo local e volta a `sem_responsavel`. A revogação do responsável **só tem efeito no aparelho do menor quando ele a recebe** — sem servidor não há como forçar (§11). Mitigação: a validade curta (90 dias) e o aviso de "vínculo vence em X dias".
 6. **Recuperação:**
    - menor perdeu o aparelho/limpou o navegador: restaura a conta pelo backup normal; o vínculo vai **dentro do backup** (cifrado com o resto). Sem backup, é conta nova → novo pedido.
    - responsável perdeu a chave: o menor, ainda `vinculado`, continua até o vencimento; para renovar precisa de um responsável com chave. Quem recuperar a conta do responsável pela frase de recuperação pode renovar.
@@ -164,3 +164,15 @@ Alternativas, a decidir com o advogado e o mantenedor: (a) manter 18+ na instân
 Dentro (fora de Tier A): modelo de faixa em `age-gate.js` + migração; módulo `guardian-link.js` (pedido, aprovação, verificação, revogação, expiração) usando `signPayload`/`verifyPayload` **sem alterá-los**; módulo de restrições (`age-restrictions.js`); portões em Pix (`brcode.js`), Feira (`listing.js`) e DM de desconhecido; seletor de faixa e estado "menor sem responsável" no Pacto; testes; docs de produto/segurança/privacidade; CHANGELOG. Tudo atrás de `MINORS_ENABLED = false`.
 
 Fora (documentado como pendente): fluxo visual completo de QR/aprovação do responsável, painel do responsável, inclusão no backup, `iceTransportPolicy: "relay"`, mudanças em `identity/`, `relay/`, `sw.js`, `vtt-sync.js`, `crypto-dm.js` (Tier A, exigem mutação PM-112 e CODEOWNERS).
+
+## 15. Atualização 05/12/2026: fluxo de vínculo e proteções
+
+- O responsável aprova no perfil (painel "Responsável por adolescente"): cola o pedido, marca o **consentimento específico e em destaque** (versão `CONSENT_VERSION`, assinada junto com o vínculo), recebe o código de resposta; vê os vinculados e encerra o vínculo (gera o aviso de revogação). O adolescente cola a resposta na tela de espera; vê no perfil que o responsável **não lê** as mensagens e pode desvincular.
+- Validade do vínculo: 90 dias. O pedido vale 7 dias para ser aprovado.
+- Pendente: vínculo só presencial por QR (hoje é código de texto com aviso "só aprove quem conhece pessoalmente"); aviso de desvínculo ao responsável (decisão de produto, risco em violência doméstica); registro de consentimento com o texto completo no aparelho do responsável.
+
+## 16. Proteções por padrão (atualização de 06/12)
+
+- Menor de 18 anos nunca é descobrível (diretório, malha, cartão, nota de perfil) e não vê contagem de curtidas, vinculado ou não.
+- Declarar menos de 13 anos recusa a entrada e não grava nada no aparelho (a opção e o aviso já vêm do fluxo do vínculo).
+- Contratos em teste: faixa, vínculo e revogação não aparecem no relay nem nos módulos de rede; só módulos revisados importam o portão de idade; não há caixa de recompensa no cliente.
