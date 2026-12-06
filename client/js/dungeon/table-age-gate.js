@@ -17,8 +17,12 @@ export const READ_ONLY_ACTIONS = new Set([
 /** Segurança e denúncia da mesa, e apagar a própria campanha local: nunca dependem de vínculo (quem mais precisa pode estar sem ele). @type {ReadonlySet<string>} */
 export const ALWAYS_ALLOWED_ACTIONS = new Set(["safety-xcard", "safety-pause", "safety-mute", "safety-expel", "safety-report", "confirm-delete-campaign"]);
 
-/** Operações do kit de segurança: quem mais precisa delas pode estar sem vínculo, então não passam pelo bloqueio de escrita. @type {ReadonlySet<string>} */
-export const ALWAYS_ALLOWED_OPS = new Set(["SAFETY_XCARD", "SAFETY_PAUSE_SET", "SAFETY_MUTE_SET", "SAFETY_EXPEL", "SAFETY_LINES_SET"]);
+/**
+ * Operações do kit de segurança que não passam pelo bloqueio de escrita: quem mais precisa delas pode estar sem vínculo.
+ * Nenhuma carrega texto livre. `SAFETY_LINES_SET` fica de fora de propósito: é texto que vai a toda a mesa e viraria um canal de escrita.
+ * @type {ReadonlySet<string>}
+ */
+export const ALWAYS_ALLOWED_OPS = new Set(["SAFETY_XCARD", "SAFETY_PAUSE_SET", "SAFETY_MUTE_SET", "SAFETY_EXPEL"]);
 
 const MESSAGES = Object.freeze({
   expirado: "O vínculo com seu responsável venceu. Você pode ler a mesa, mas não escrever. Peça um novo em Conta.",

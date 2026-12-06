@@ -401,6 +401,5 @@ const FORM_DISPATCHERS = {
  */
 export function dispatchDungeonFormSubmit(kind, state, form, ctx) {
   const fn = FORM_DISPATCHERS[kind] || SAFETY_FORM_DISPATCHERS[kind];
-  const safety = !FORM_DISPATCHERS[kind];
-  return fn && (!safety && refuseIfBlocked(state, "") ? ctx.redraw() : fn(state, form, ctx));
+  return fn && (refuseIfBlocked(state, "") ? ctx.redraw() : fn(state, form, ctx));
 }

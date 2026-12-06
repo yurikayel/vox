@@ -59,10 +59,10 @@ test("contrato: toda ação safety-* do ACTION_HANDLERS final é sempre permitid
 
 test("operações de segurança passam pelo dispatchCampaignOp mesmo sem vínculo; as demais continuam bloqueadas", async () => {
   const opts = { storage: mem(rec({})), now: NOW, minorsEnabled: true };
-  for (const type of ["SAFETY_XCARD", "SAFETY_PAUSE_SET", "SAFETY_MUTE_SET", "SAFETY_EXPEL", "SAFETY_LINES_SET"]) {
+  for (const type of ["SAFETY_XCARD", "SAFETY_PAUSE_SET", "SAFETY_MUTE_SET", "SAFETY_EXPEL"]) {
     await assert.doesNotReject(dispatchCampaignOp({ localActor: "x" }, type, {}, { ageGate: opts }), type);
   }
-  for (const type of ["ROLL_RECORDED", "TOKEN_MOVE", "CHAT_SENT"]) {
+  for (const type of ["ROLL_RECORDED", "TOKEN_MOVE", "CHAT_SENT", "SAFETY_LINES_SET"]) {
     await assert.rejects(dispatchCampaignOp({ localActor: "x" }, type, {}, { ageGate: opts }), /respons/i, type);
   }
 });

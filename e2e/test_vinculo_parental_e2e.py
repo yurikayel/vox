@@ -18,6 +18,7 @@ from test_vox_e2e import PlaywrightE2EHarness, _close_ctx, _goto_ready, _new_iso
 
 _FLAG = "window.__VOX_TEST_MINORS__ = true;"
 _NAO_ESCREVE = "o vínculo com seu responsável venceu. você pode ler a mesa, mas não escrever"
+_PEDIU_PAUSA = "Alguém pediu uma pausa"
 _RESULTADO = r"() => document.body.innerText.match(/resultado atual: d20 = \d+/i)?.[0] || ''"
 
 
@@ -162,6 +163,38 @@ class VinculoParentalE2ETests(PlaywrightE2EHarness):
             self.assertEqual([], errors)
         finally:
             _close_ctx(ctx)
+
+    def test_04_vinculo_vencido_recusa_a_escrita_mas_aceita_carta_x_e_denuncia(self):
+        (mctx, minor, merr, _), (gctx, _, _, _) = self._vincular()
+        try:
+            minor.locator("text=termina em 90 dias").wait_for(state="visible", timeout=15000)
+            self._tenta_escrever(minor)
+            minor.get_by_text("Mesa do Menor").first.wait_for(state="attached", timeout=15000)
+            minor.evaluate("() => { const r = JSON.parse(localStorage.getItem('vox-age-tier-v2')); r.link.expiresAt = Date.now() - 1; localStorage.setItem('vox-age-tier-v2', JSON.stringify(r)); }")
+            minor.goto(f"{self.base_url}/#/dungeon", wait_until="domcontentloaded")
+            href = minor.locator(".dungeon-topnav a[href^='#/dungeon/mesa/']").first.get_attribute("href")
+            minor.goto(f"{self.base_url}/{href}", wait_until="domcontentloaded")
+            # escrita comum: recusada
+            minor.locator("[data-dungeon='roll-d20']").first.wait_for(state="visible", timeout=15000)
+            antes = minor.evaluate(_RESULTADO)
+            minor.locator("[data-dungeon='roll-d20']").first.click()
+            self.assertEqual(antes, minor.evaluate(_RESULTADO), "a rolagem bloqueada não muda o dado")
+            self.assertIn(_NAO_ESCREVE, minor.locator("body").inner_text().lower())
+            # Carta X: aceita, e a operação chega ao estado da mesa
+            self.assertEqual(0, minor.get_by_text(_PEDIU_PAUSA).count())
+            minor.locator("#mesa-seguranca [data-dungeon='safety-xcard']").click()
+            minor.get_by_text(_PEDIU_PAUSA).first.wait_for(state="visible", timeout=15000)
+            # denúncia: abre e guarda
+            minor.locator("#mesa-seguranca [data-dungeon='safety-report']").click()
+            form = minor.locator("form[data-dungeon='safety-report-form']")
+            form.wait_for(state="visible", timeout=15000)
+            form.locator("button[type='submit']").click()
+            minor.locator("#mesa-report-done").wait_for(state="visible", timeout=15000)
+            self.assertEqual(0, minor.locator("#guardian-wait-overlay").count(), "denunciar não abre a tela de espera")
+            self.assertEqual([], merr)
+        finally:
+            _close_ctx(mctx)
+            _close_ctx(gctx)
 
 
 if __name__ == "__main__":

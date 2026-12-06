@@ -49,6 +49,9 @@ export const WRITE_CLICK_SELECTOR = [
  */
 const SUBMIT_ALLOWED = new Set(["agora-search-form", "form-people-search", "form-report", "form-feedback", "form-sync-vault", "form-guardian-recover"]);
 
+/** Denúncia da mesa (`data-dungeon`, sem id): fica no aparelho e tem de funcionar para quem está sem vínculo. */
+const MESA_REPORT_FORM = "safety-report-form";
+
 /** Os formulários do próprio fluxo de entrada (onboarding e pacto) ficam no #modal-container. */
 const ENTRY_FLOW_CONTAINER = "#modal-container";
 
@@ -77,6 +80,7 @@ export function isReadFirstRoute(routeName) {
  */
 export function submitNeedsEntry(form) {
   if (form?.closest?.(ENTRY_FLOW_CONTAINER)) return false;
+  if (form?.dataset?.dungeon === MESA_REPORT_FORM) return false;
   return !SUBMIT_ALLOWED.has(form?.id || "");
 }
 
