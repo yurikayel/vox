@@ -2,7 +2,7 @@
  * @file Controlador unificado das 4 telas segregadas do AI Social Dungeon + Mesa Soberana (E1–E5).
  */
 import { syncCheckRequestForm } from "./check-request-ui.js";
-import { renderDungeonChrome } from "./dungeon-chrome.js";
+import { renderDungeonChrome, renderTableMissing } from "./dungeon-chrome.js";
 import {
   ACTION_HANDLERS,
   DICE3D_CLICK_ACTIONS,
@@ -32,7 +32,8 @@ import {
   uploadSceneMapBlob,
 } from "./dungeon-scene-actions.js";
 import { nudgeTokenAnnounced } from "./token-nudge-live.js";
-import { resetSessionForAccountChange } from "./dungeon-restore.js";
+import { markPersistenceUnavailable, resetSessionForAccountChange, tableRouteStatus } from "./dungeon-restore.js";
+import { resumeHostAfter } from "./vtt-host-wire.js";
 import { getDungeonSession, updateFavoriteSlider } from "./dungeon-state.js";
 import {
   commitAoeTemplate,
@@ -73,7 +74,8 @@ export function renderDungeonView(opts = {}) {
   const state = opts.state || getDungeonSession();
   // O papel salvo vale já no 1º quadro: sem isto a Mesa nascia como "Mestre" e só virava "Jogador" quando a leitura do cofre redesenhava.
   applyDungeonWirePrefs(state, opts);
-  if (opts.tableId) state.tableId = opts.tableId;
+  const missing = tableRouteStatus(state, opts.tableId) === "missing";
+  if (opts.tableId && !missing) state.tableId = opts.tableId;
   if (opts.charId) state.sheet.char_id = opts.charId;
   const renderer = SCREEN_RENDERERS[activeTab];
   return renderDungeonChrome({
@@ -83,7 +85,7 @@ export function renderDungeonView(opts = {}) {
     guardiansOnline: state.leases.length,
     viewerRole: state.viewerRole || "player",
     networked: state.vttConnection?.transport === "rede",
-    bodyHtml: renderer(state),
+    bodyHtml: missing ? renderTableMissing() : renderer(state),
   });
 }
 
@@ -356,15 +358,11 @@ function hydrateViewPersistence(container, viewOpts) {
   if (hydrateP2pJoin(container, viewOpts)) return;
   const state = viewOpts.state || getDungeonSession();
   const hasBackend = Boolean(viewOpts.store || typeof globalThis.indexedDB?.open === "function");
-  if (!hasBackend) return;
+  if (!hasBackend) return markPersistenceUnavailable(state, () => redrawContainer(container, viewOpts, "", true));
   if (state.persistenceReady && (state.accountRouteId ?? "") !== currentVttAccount()) resetSessionForAccountChange(state);
-  if (!state.persistenceReady) {
-    settleAndRedraw(bootstrapDungeonPersistence(state, viewOpts.store), container, viewOpts);
-    return;
-  }
-  if (viewOpts.tableId && viewOpts.tableId !== state.campaignId && state.campaigns?.some((c) => c.id === viewOpts.tableId)) {
-    settleAndRedraw(openSavedCampaign(state, viewOpts.tableId, viewOpts.store), container, viewOpts);
-  }
+  const switchTable = viewOpts.tableId && viewOpts.tableId !== state.campaignId && state.campaigns?.some((c) => c.id === viewOpts.tableId);
+  const work = !state.persistenceReady ? bootstrapDungeonPersistence(state, viewOpts.store, viewOpts.tableId) : switchTable ? openSavedCampaign(state, viewOpts.tableId, viewOpts.store) : null;
+  settleAndRedraw(resumeHostAfter(work, state, viewOpts), container, viewOpts, { get focusSelector() { return tableRouteStatus(state, viewOpts.tableId) === "missing" ? "#dungeon-table-missing" : ""; } }); // dono retoma a chave e o par do Mestre
 }
 
 /**

@@ -3,13 +3,15 @@
  * @module dungeon/dungeon-vtt-join
  */
 import { hydrateStateFromCampaign } from "./dungeon-persistence.js";
-import { createMemoryVttBackend, createVttStore } from "./vtt-store.js";
+import { createMemoryVttBackend, createVttStore, currentVttAccount } from "./vtt-store.js";
 import { createVttSyncPeer } from "./vtt-sync.js";
 import { chooseVttTransport, loadRtcVttTransport, loadVttSignalingClient } from "./vtt-rede-escolha.js";
 import { generateVttKeypair, parseRoomInviteHref } from "./vtt-sync-codec.js";
 import { wireFairplayDriver } from "./vtt-fairplay-wire.js";
 import { tableWriteBlock } from "./table-age-gate.js";
 import { minorTableGate } from "./mesa-e1-menor.js";
+import { createDefaultScene } from "./vtt-scene-schema.js";
+import { createInitiativeState } from "./vtt-tactics-schema.js";
 
 export { loadRtcVttTransport, loadVttSignalingClient };
 
@@ -38,7 +40,11 @@ function stampPlayerJoinState(state, invite, keypair) {
   state.roomKey = invite.roomKey;
   state.gmRouteId = invite.gmRouteId;
   state.persistenceReady = true;
+  state.accountRouteId = currentVttAccount(); // sem isto, a próxima rota da mesa lê "conta trocou" e derruba o jogador
   state.campaignNotice = "Sincronizando com a Mesa do Mestre (aba paralela na mesma origem)…";
+  // Até o primeiro estado do Mestre o jogador não vê a cena, a crônica nem a iniciativa de demonstração: nada disso é desta mesa.
+  const blank = createDefaultScene(keypair.routeId);
+  Object.assign(state, { syncStatus: "conectando", scene: { ...blank, name: "", tokens: [], floors: blank.floors.map((f) => ({ ...f, doors: [] })) }, chronicle: [], initiative: createInitiativeState() });
 }
 
 function createGuestStore(opts) {
@@ -56,12 +62,12 @@ function playerSyncCallbacks(state, opts) {
     onUpdate: (camp) => {
       hydrateStateFromCampaign(state, camp);
       state.campaignNotice = "Conectado à Mesa (visão de jogador).";
-      state.fairplayHelloGaveUp = false;
+      Object.assign(state, { fairplayHelloGaveUp: false, syncStatus: "ao_vivo" });
       notifyJoin(state, opts, camp);
       state.fairplayDriver?.onUpdate(camp);
     },
     onHelloGaveUp: () => {
-      state.fairplayHelloGaveUp = true;
+      Object.assign(state, { fairplayHelloGaveUp: true, syncStatus: "mestre_inacessivel" });
       notifyJoin(state, opts);
     },
     onRejected: (msg) => {
@@ -84,8 +90,12 @@ function wirePlayerSyncPeer(state, invite, opts, transport) {
     roomKey: invite.roomKey,
     gmRouteId: invite.gmRouteId,
     displayName: opts.displayName,
+    schedule: opts.schedule,
+    cancel: opts.cancel,
     ...playerSyncCallbacks(state, opts),
   });
+  // Mestre que recarregou a página volta com a mesma chave e avisa: o jogador se reapresenta para voltar a receber.
+  transport.onMessage((msg) => { if (msg?.kind === "HOST_BACK" && msg.from === invite.gmRouteId && msg.roomKey === invite.roomKey) { state.syncStatus = "conectando"; state.syncPeer?.join(); } });
   state.syncPeer.join();
   const onStatus = (status) => {
     state.fairplayAccess = status;
@@ -98,7 +108,7 @@ function wirePlayerSyncPeer(state, invite, opts, transport) {
  * Conecta a sessão como jogador P2P em store isolado (sem sobrescrever o IndexedDB do Mestre na mesma origem).
  * @param {object} state Estado da sessão dungeon.
  * @param {string} locationHash `location.hash` com query `gm` e fragmento `#k=`.
- * @param {{ age?: object, store?: object, displayName?: string, onCampaign?: (campaign: object) => void, network?: object }} [opts] `displayName`: nome anunciado ao Mestre (vem da camada de app); `network`: ajustes do transporte (testes).
+ * @param {{ age?: object, store?: object, displayName?: string, onCampaign?: (campaign: object) => void, network?: object, schedule?: Function, cancel?: Function }} [opts] `displayName`: nome anunciado ao Mestre (vem da camada de app); `network`: ajustes do transporte (testes); `schedule` e `cancel`: relógio do reenvio do HELLO (testes).
  * @returns {Promise<{ ok: boolean, error?: string }>}
  */
 export async function attachVttPlayerJoin(state, locationHash, opts = {}) {

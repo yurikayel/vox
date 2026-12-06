@@ -1,18 +1,18 @@
 # Rollback e fumaça pós-deploy da `main`
 
-> **Status:** canônico (runbook) · **Owner:** mantenedor · **Revisado:** 2026-12-05
+> **Status:** canônico (runbook) · **Owner:** mantenedor · **Revisado:** 2026-12-06
 
-Complementa [`ops-pages-rollback.md`](./ops-pages-rollback.md) (como o Pages publica e como o SW invalida cache).
+Complementa [`ops-pages-rollback.md`](./ops-pages-rollback.md) (como o Pages publica e como o SW invalida cache) e [`corte-de-release.md`](./corte-de-release.md) (o passo a passo do release).
 
 A `main` faz deploy sozinha: o PWA vai para o GitHub Pages (`deploy-pages.yml`) e o relay para o Hugging Face Space (`deploy-relay-hf.yml`). Não existe rollback automático.
 
 ## Fumaça (automática)
 `.github/workflows/smoke-pos-deploy.yml` roda depois de cada deploy bem-sucedido na `main`. Ele usa `scripts/smoke-pos-deploy.mjs` e confere:
 - `index.html` do PWA responde 200 com HTML;
-- o `sw.js` publicado tem o mesmo `CACHE_NAME` do commit implantado (repete por até 3 min, o Pages demora a propagar);
+- o `sw.js` publicado tem o mesmo `CACHE_NAME` e a mesma lista `SHELL_ASSETS` do commit implantado (repete por até 3 min, o Pages demora a propagar). A lista entra na conta porque um Pages antigo pode servir o mesmo nome com outra lista;
 - o relay responde `/health` com `status: ok` e `app: vox-relay` (só se a variável de repositório `VOX_RELAY_URL` existir; sem ela o relay é pulado com aviso).
 
-Falhou: o workflow abre uma issue "Smoke pós-deploy falhou em <sha>". A fumaça avisa depois que já está no ar, por isso o rollback precisa estar à mão. Para rodar à mão: `node scripts/smoke-pos-deploy.mjs --pages https://yurikayel.github.io/vox/ --relay <url>`.
+O passo da fumaça roda em bash com `pipefail`, para que a falha do script não se perca no `| tee smoke.log`. Falhou: o workflow fica vermelho e abre uma issue "Smoke pós-deploy falhou em <sha>". A fumaça avisa depois que já está no ar, por isso o rollback precisa estar à mão. Para rodar à mão: `node scripts/smoke-pos-deploy.mjs --pages https://yurikayel.github.io/vox/ --relay <url>`.
 
 ## Rollback
 O ambiente `github-pages` só aceita deploy da branch `main`, então "rodar o deploy de uma tag antiga" é bloqueado. O caminho é reverter na `main`:
