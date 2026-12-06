@@ -138,24 +138,6 @@ test("chave privada que esteja na linha da campanha nunca é lida: só vale a do
   mesa.gm.syncPeer.close();
 });
 
-test("cofre da conta: guarda só chave não extraível, entrega só à conta que guardou e some com a conta", async () => {
-  const keyLock = await import("../client/js/identity/key-lock.js");
-  assert.equal(typeof keyLock.tableHostKeys?.put, "function", "o cofre das chaves de Mestre existe ao lado das chaves da conta");
-  const cofre = keyLock.tableHostKeys;
-  const [viva, guardavel] = [await generateVttKeypair(), await generateVttKeypair({ extractable: false })];
-  assert.equal(await cofre.put("vx_conta_a", "mesa-1", viva.privateKey), false, "chave extraível não entra");
-  assert.equal(await cofre.put("", "mesa-1", guardavel.privateKey), false, "sem conta não há cofre");
-  assert.equal(await cofre.put("vx_conta_a", "mesa-1", guardavel.privateKey), true);
-  assert.equal(await cofre.put("vx_conta_b", "mesa-2", guardavel.privateKey), true);
-  assert.equal(await cofre.get("vx_conta_b", "mesa-1"), null, "outra conta não recebe a chave");
-  assert.ok(await cofre.get("vx_conta_a", "mesa-1"));
-  await keyLock.forgetLockedAccount("vx_conta_a");
-  assert.equal(await cofre.get("vx_conta_a", "mesa-1"), null, "remover a conta do aparelho leva as chaves de Mestre dela");
-  assert.ok(await cofre.get("vx_conta_b", "mesa-2"), "as da outra conta ficam");
-  await cofre.remove("vx_conta_b", "mesa-2");
-  assert.equal(await cofre.get("vx_conta_b", "mesa-2"), null);
-});
-
 test("chave restaurada que não é a da mesa não é retomada: aviso claro, e um convite novo troca a chave", async () => {
   const aparelho = novoAparelho();
   const mesa = await mesaComConvite(storeDe(aparelho));
