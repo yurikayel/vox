@@ -6,6 +6,36 @@
 
 import { closeKeystore } from "./keystore.js";
 import { VTT_DB_NAME } from "../shared/device-databases.js";
+import { MINORS_ENABLED } from "../age-gate.js";
+
+const accountListeners = new Set();
+
+/**
+ * Registra quem precisa saber, na hora, que a conta ativa mudou (a Mesa limpa o que guardava da conta anterior).
+ * @param {() => void} fn Chamada a cada gravação da conta ativa.
+ * @returns {() => void} Cancela o registro.
+ */
+export function onActiveAccountChange(fn) {
+  accountListeners.add(fn);
+  return () => accountListeners.delete(fn);
+}
+
+/**
+ * Avisa os ouvintes da troca de conta e devolve a conta gravada. Um ouvinte que falha não impede a troca.
+ * @param {object} acc Conta recém-gravada.
+ * @returns {object} A mesma conta.
+ */
+export function notifyActiveAccountChange(acc) {
+  for (const fn of accountListeners) {
+    try { fn(); } catch { /* um ouvinte com defeito não derruba a troca */ }
+  }
+  return acc;
+}
+
+/** @returns {boolean} `true` com a faixa 13+ ligada (módulo de política: os demais perguntam aqui, não ao `age-gate`). */
+export function minorsBandEnabled() {
+  return MINORS_ENABLED;
+}
 
 /** O que a limpeza apaga e o que ela não alcança (mostrado no Perfil e nas duas confirmações). */
 export const LOCAL_WIPE_NOTICE =

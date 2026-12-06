@@ -38,8 +38,10 @@
   --sv-on-error-container: #ffffff;
 }
 
-/* Fundo `--sa-primary`: botão primário da mesa e célula do jogador (agora.css fixa #00201e). */
+/* Fundo `--sa-primary`: botão primário da mesa, célula do jogador e chip selecionado (agora.css fixa #00201e; no tema
+   claro o chip selecionado media 2,04:1, agora usa o par por tema). */
 .dungeon-btn-primary,
+.dungeon-chip-btn.is-selected,
 .dungeon-grid-cell.is-player {
   color: var(--sv-on-primary);
 }

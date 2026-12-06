@@ -1,0 +1,1 @@
+- Mesa (texto): a marca passa a ser feminina nos textos da Mesa e dos pacotes de sistema ("Voltar à Vox", "a Vox não tem vínculo com os titulares da marca", "Atualize a Vox").
