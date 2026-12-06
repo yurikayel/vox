@@ -56,3 +56,13 @@ test("contrato: toda ação safety-* do ACTION_HANDLERS final é sempre permitid
   const opts = { storage: mem(rec({})), now: NOW, minorsEnabled: true };
   for (const name of Object.keys(ACTION_HANDLERS).filter((n) => n.startsWith("safety-"))) assert.equal(isTableActionAllowed(name, opts), true, name);
 });
+
+test("operações de segurança passam pelo dispatchCampaignOp mesmo sem vínculo; as demais continuam bloqueadas", async () => {
+  const opts = { storage: mem(rec({})), now: NOW, minorsEnabled: true };
+  for (const type of ["SAFETY_XCARD", "SAFETY_PAUSE_SET", "SAFETY_MUTE_SET", "SAFETY_EXPEL", "SAFETY_LINES_SET"]) {
+    await assert.doesNotReject(dispatchCampaignOp({ localActor: "x" }, type, {}, { ageGate: opts }), type);
+  }
+  for (const type of ["ROLL_RECORDED", "TOKEN_MOVE", "CHAT_SENT"]) {
+    await assert.rejects(dispatchCampaignOp({ localActor: "x" }, type, {}, { ageGate: opts }), /respons/i, type);
+  }
+});

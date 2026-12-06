@@ -95,7 +95,7 @@ test("MVP-27 A2.9: cartão, revogação, DM, backup e cofre de uma conta 13-17 v
 
 test("MVP-27 A2.9: só os módulos de política tocam a faixa; relay, sinalização e malha nem a citam", () => {
   const allowed = new Set([
-    "client/js/age-gate.js", "client/js/app/dm-wire.js", "client/js/app/onboarding.js", "client/js/brcode.js", "client/js/listing.js",
+    "client/js/age-gate.js", "client/js/dungeon/mesa-e1-menor.js", "client/js/app/dm-wire.js", "client/js/app/onboarding.js", "client/js/brcode.js", "client/js/listing.js",
     "client/js/render/welcome-pact.js", "client/js/age-guardian.js", "client/js/render/profile-settings.js", "client/js/identity/local-account.js", "client/js/identity/local-wipe.js",
     // vínculo presencial e gate da mesa (só local, sem rede)
     "client/js/age-link-notice.js", "client/js/app/guardian-link-flow.js", "client/js/app/screens-guardian-link.js", "client/js/dungeon/dungeon-controller-actions.js",

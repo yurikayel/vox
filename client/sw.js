@@ -728,6 +728,13 @@ const SHELL_ASSETS = [
   "./js/app/guardian-link-flow.js",
   "./js/app/screens-guardian-link.js",
   "./js/render/guardian-link.js",
+  "./js/dungeon/dungeon-safety-handlers.js",
+  "./js/dungeon/mesa-e1-menor.js",
+  "./js/dungeon/screen-table-safety.js",
+  "./js/dungeon/vtt-safety-reducer.js",
+  "./js/dungeon/vtt-sync-expel.js",
+  "./js/dungeon/dungeon-safety-actions.js",
+  "./js/dungeon/mesa-report.js",
 ];
 
 /**
