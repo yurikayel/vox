@@ -15,8 +15,8 @@ import {
 import { clampTokenToFloor, clampZoom, createCamera } from "./vtt-geometry.js";
 import { createDefaultScene } from "./vtt-scene-schema.js";
 import { getDefaultVttStore } from "./vtt-store.js";
-import { buildRoomInviteHref, generateRoomKey, generateVttKeypair } from "./vtt-sync-codec.js";
-import { wireHostSyncPeer } from "./vtt-host-wire.js";
+import { buildRoomInviteHref, generateRoomKey } from "./vtt-sync-codec.js";
+import { hostKeypairFor, wireHostSyncPeer } from "./vtt-host-wire.js";
 import { assertTableWrite } from "./table-age-gate.js";
 
 /**
@@ -260,7 +260,7 @@ async function ensurePersistedCampaignForHost(state, pair, store) {
 export async function generateTableInvite(state, opts = {}) {
   assertTableWrite(opts.ageGate);
   const store = opts.store || getDefaultVttStore();
-  const pair = state.vttKeypair || await generateVttKeypair();
+  const pair = await hostKeypairFor(state, opts, store);
   state.vttKeypair = pair;
   const roomKey = state.roomKey || generateRoomKey();
   state.roomKey = roomKey;

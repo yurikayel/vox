@@ -2,6 +2,7 @@
  * @file Moldura visual isolada ("Círculo Mágico") do AI Social Dungeon, segregada do feed cívico do Vox.
  */
 import { escapeHtml } from "../shared/html.js";
+import { renderStateCard } from "../shared/state-card.js";
 import { dungeonIcon } from "./rpg-illustrations.js";
 import {
   chromeVariantForMode,
@@ -78,6 +79,18 @@ function renderSanctumFrame({ activeTab, mode, variantClass, onlineCount, deskto
       </footer>
       <nav class="dungeon-mobile-dock" aria-label="Atalhos da Mesa">${mobileDock}</nav>
     </div>`;
+}
+
+/**
+ * Corpo da tela quando a rota pede uma mesa que não existe neste aparelho. O título recebe o foco no redesenho.
+ * @returns {string} HTML com título, explicação e o caminho de volta para as campanhas.
+ */
+export function renderTableMissing() {
+  return `
+    <section class="dungeon-panel" aria-labelledby="dungeon-table-missing">
+      <h1 id="dungeon-table-missing" tabindex="-1">Mesa não encontrada</h1>
+      ${renderStateCard({ kind: "empty", text: "Esta mesa não está salva neste aparelho nem nesta conta. O link pode ser de outro aparelho, ou a campanha foi apagada.", link: { label: "Ver suas campanhas", href: "#/dungeon" } })}
+    </section>`;
 }
 
 /**

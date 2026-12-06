@@ -14,9 +14,11 @@ _E2E_DIR = pathlib.Path(__file__).resolve().parent
 if str(_E2E_DIR) not in sys.path:
     sys.path.insert(0, str(_E2E_DIR))
 
+from sinais import espera_registro, espera_texto
 from test_vox_e2e import PlaywrightE2EHarness, _close_ctx, _goto_ready, _new_isolated_page
 
 _FLAG = "window.__VOX_TEST_MINORS__ = true;"
+_TIER_KEY = "vox-age-tier-v2"
 _NAO_ESCREVE = "o vínculo com seu responsável venceu. você pode ler a mesa, mas não escrever"
 _PEDIU_PAUSA = "Alguém pediu uma pausa"
 _RESULTADO = r"() => document.body.innerText.match(/resultado atual: d20 = \d+/i)?.[0] || ''"
@@ -37,6 +39,7 @@ def _onboard(page, base_url, name, minor):
     page.locator("#btn-oauth-save-name").click()
     page.locator("#pact-age-minor" if minor else "#pact-age-18").check()
     page.locator("#btn-pact-accept").click()
+    espera_registro(page, _TIER_KEY, "tier", "13-17" if minor else "18+")
 
 
 def _tier(page):
@@ -98,8 +101,8 @@ class VinculoParentalE2ETests(PlaywrightE2EHarness):
             minor.locator("[data-dungeon='roll-d20']").first.wait_for(state="visible", timeout=15000)
             antes = minor.evaluate(_RESULTADO)
             minor.locator("[data-dungeon='roll-d20']").first.click()
+            espera_texto(minor, _NAO_ESCREVE)
             self.assertEqual(antes, minor.evaluate(_RESULTADO), "a rolagem bloqueada não muda o dado")
-            self.assertIn(_NAO_ESCREVE, minor.locator("body").inner_text().lower())
             # novo vínculo, depois revogação pelo responsável
             minor.goto(f"{self.base_url}/#/vinculo", wait_until="domcontentloaded")
             minor.locator("[data-guardian-action='request']").click()
@@ -113,6 +116,7 @@ class VinculoParentalE2ETests(PlaywrightE2EHarness):
             guard.locator("[data-guardian-action='revoke']").first.click()
             minor.locator("[data-guardian-action='request']").click()
             _feed_frames(minor, "#guardian-reply-code", _frames(guard))
+            espera_registro(minor, _TIER_KEY, "revoked", True)
             self.assertTrue(_tier(minor)["revoked"])
             self.assertIsNone(_tier(minor)["link"])
             self.assertEqual([], merr + gerr)
@@ -178,8 +182,8 @@ class VinculoParentalE2ETests(PlaywrightE2EHarness):
             minor.locator("[data-dungeon='roll-d20']").first.wait_for(state="visible", timeout=15000)
             antes = minor.evaluate(_RESULTADO)
             minor.locator("[data-dungeon='roll-d20']").first.click()
+            espera_texto(minor, _NAO_ESCREVE)
             self.assertEqual(antes, minor.evaluate(_RESULTADO), "a rolagem bloqueada não muda o dado")
-            self.assertIn(_NAO_ESCREVE, minor.locator("body").inner_text().lower())
             # Carta X: aceita, e a operação chega ao estado da mesa
             self.assertEqual(0, minor.get_by_text(_PEDIU_PAUSA).count())
             minor.locator("#mesa-seguranca [data-dungeon='safety-xcard']").click()
