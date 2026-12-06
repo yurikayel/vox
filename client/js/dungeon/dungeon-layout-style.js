@@ -22,6 +22,7 @@ export const SV_SHEETS = Object.freeze([
   { id: "sv-mesa-mapa-stylesheet", href: "css/sv-mesa-mapa.css" },
   { id: "sv-mesa-token-stylesheet", href: "css/sv-mesa-token.css" },
   { id: "sv-mesa-alvos-stylesheet", href: "css/sv-mesa-alvos.css" },
+  { id: "sv-mesa-dados-stylesheet", href: "css/sv-mesa-dados.css" },
   { id: "sv-mesa-denunciar-stylesheet", href: "css/sv-mesa-denunciar.css" },
 ]);
 
