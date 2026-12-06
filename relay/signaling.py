@@ -31,6 +31,7 @@ MAX_HEADER_SIZE = 64 * 1024  # 64 KB max handshake headers
 MAX_WS_MESSAGE_SIZE = MAX_WS_FRAME_SIZE  # teto da mensagem remontada (todos os fragmentos juntos)
 HANDSHAKE_TIMEOUT = 10.0  # segundos para o handshake HTTP chegar inteiro
 FRAME_TIMEOUT = 30.0  # segundos para o resto de um quadro depois do cabeçalho
+DEFAULT_IDLE_TIMEOUT = 600.0  # segundos sem nenhum quadro depois do handshake (ping vale)
 DEFAULT_MAX_CONNECTIONS = 64
 DEFAULT_MAX_PER_IP = 8  # conexões simultâneas por IP (um IP não ocupa todas as vagas)
 CONTROL_OPCODES = frozenset({0x8, 0x9, 0xA})
@@ -185,6 +186,22 @@ def resolve_max_connections(env=None) -> int:
     """
     raw = (env if env is not None else os.environ).get("VOX_SIGNAL_MAX_CONNECTIONS")
     return _positive_int(raw, DEFAULT_MAX_CONNECTIONS)
+
+
+def resolve_idle_timeout(env=None) -> float:
+    """Segundos sem nenhum quadro até a conexão ser encerrada (`VOX_SIGNAL_IDLE_TIMEOUT`).
+
+    O cliente reconecta sozinho. Valor ausente, inválido ou não positivo usa o padrão.
+    """
+    raw = (env if env is not None else os.environ).get("VOX_SIGNAL_IDLE_TIMEOUT")
+    try:
+        value = float(str(raw or "").strip())
+    except ValueError:
+        return DEFAULT_IDLE_TIMEOUT
+    return value if value > 0 else DEFAULT_IDLE_TIMEOUT
+
+
+IDLE_TIMEOUT = resolve_idle_timeout()
 
 
 def resolve_max_per_ip(env=None) -> int:
@@ -437,7 +454,9 @@ class WebSocketHandler(socketserver.BaseRequestHandler):
                     return
             except OSError:  # inclui socket.timeout: handshake lento ou conexão caída
                 return
-            self.request.settimeout(None)
+            # Par registrado pode ficar quieto, mas não para sempre: cada quadro (ping inclusive)
+            # renova o prazo; estourou, a conexão cai e o id sai do registro.
+            self.request.settimeout(IDLE_TIMEOUT)
             self.receive_loop()
         finally:
             if self.ip_slot_held:
@@ -625,18 +644,16 @@ class WebSocketHandler(socketserver.BaseRequestHandler):
         clean_id = peer_id.strip()
         if not clean_id:
             return
-        if self.peer_id and self.peer_id != clean_id:
-            if registry.unregister(self.peer_id, handler=self):
-                registry.broadcast_others(
-                    self.peer_id, {"type": "peer-left", "peerId": self.peer_id}
-                )
-            self.peer_id = None
+        previous = self.peer_id
         others = registry.register(
             clean_id, self, address=address, dm_pub=dm_pub, resume_token=resume_token
         )
         if others is None:  # peerId ativo em outra conexão e sem prova de posse
             self.send_json({"type": "error", "error": "peer_id_in_use", "peerId": clean_id})
             return
+        if previous and previous != clean_id:
+            if registry.unregister(previous, handler=self):
+                registry.broadcast_others(previous, {"type": "peer-left", "peerId": previous})
         self.peer_id = clean_id
         addr_map = registry.get_address_map(exclude_peer=clean_id)
         self.send_json(

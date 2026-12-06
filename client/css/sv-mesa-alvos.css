@@ -1,0 +1,41 @@
+/* @file Mesa no celular: alvos de toque de 44 px, barra de painéis do HUD sem corte e dock acima da faixa de conta.
+ * Só tokens do tema e unidades relativas, sem declarações de prioridade forçada.
+ */
+
+/* Chips e entradas: 44 px em toque ou tela estreita (antes só o HUD tinha altura mínima; a ficha ficava com 32 px). */
+@media (pointer: coarse), (max-width: 40em) {
+  .dungeon-sanctum .dungeon-chip-btn,
+  .dungeon-sanctum .dungeon-input,
+  .dungeon-sanctum .sv-dock-handle {
+    min-height: 2.75rem;
+  }
+
+  .dungeon-sanctum .dungeon-hud-condition {
+    min-height: 2.75rem;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+/* Barra de painéis do HUD (Ficha, Itens, Habilidades, Mapa, Crônica): quebra de linha em vez de cortar o último botão. */
+@media (max-width: 63.99em) {
+  .dungeon-hud-panel-bar.dungeon-chips-row {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
+  .dungeon-hud-panel-bar .dungeon-chip-btn {
+    flex: 1 1 28%;
+    min-width: 0;
+    padding-inline: 0.5rem;
+    font-size: 0.82rem;
+    white-space: nowrap;
+  }
+}
+
+/* Dock em folha inferior: sobe os 2 px que ficavam sob a faixa de conta (a navegação inferior tem ~58 px). */
+@media (max-width: 40em) {
+  .sv-dock {
+    bottom: calc(3.75rem + var(--exit-banner-h, 0px));
+  }
+}

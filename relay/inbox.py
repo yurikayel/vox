@@ -19,10 +19,20 @@ _MESSAGE_SUFFIX = ".json"
 
 DEFAULT_TTL_SECONDS = 72 * 3600  # 72 horas
 MAX_ENVELOPE_SIZE = 32 * 1024  # 32 KB por mensagem
+# Envelopes vivos (não expirados) por endereço: sem teto, quem conhece um endereço enche o disco
+# do relay em nome dele (cada POST custa até 32 KB por 72 h).
+DEFAULT_MAX_ENVELOPES_PER_ADDRESS = 500
+MAX_ENVELOPES_PER_ADDRESS = DEFAULT_MAX_ENVELOPES_PER_ADDRESS
 
 # O relay atende uma conexão por thread: escrever, ler, apagar e expurgar a mesma caixa
 # não podem se misturar (um leitor veria JSON pela metade e apagaria como se fosse lixo).
 _INBOX_LOCK = threading.RLock()
+
+
+
+class InboxFull(ValueError):
+    """A caixa do endereço já guarda `MAX_ENVELOPES_PER_ADDRESS` envelopes vivos."""
+
 
 DELETED = "deleted"
 NOT_FOUND = "not_found"
@@ -128,6 +138,11 @@ def _store_envelope_locked(to_address: str, envelope: dict, ttl_seconds: int) ->
         target_file = _message_file(addr_dir, msg_id)
     except ValueError as err:
         raise ValueError("Endereço de destino inválido") from err
+    # Reenviar o mesmo id regrava o arquivo e não ocupa vaga nova; expirados não contam.
+    if not target_file.exists() and len(_get_envelopes_locked(to_address)) >= (
+        MAX_ENVELOPES_PER_ADDRESS
+    ):
+        raise InboxFull(f"Caixa cheia: limite de {MAX_ENVELOPES_PER_ADDRESS} envelopes")
     addr_dir.mkdir(parents=True, exist_ok=True)
 
     now = time.time()

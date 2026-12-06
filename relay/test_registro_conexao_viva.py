@@ -23,7 +23,8 @@ class Handler:
 class TestRegistroConexaoViva(unittest.TestCase):
     def setUp(self):
         self.registry = PeerRegistry()
-        self.registry.register("dono", Handler(), address="vx_a", dm_pub=PUB_DONO)
+        self.conexao_do_dono = Handler()
+        self.registry.register("dono", self.conexao_do_dono, address="vx_a", dm_pub=PUB_DONO)
 
     def mapa(self):
         return self.registry.get_address_map()

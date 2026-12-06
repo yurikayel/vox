@@ -13,6 +13,7 @@ import { SV_SHEETS } from "../client/js/dungeon/dungeon-layout-style.js";
 test("iniciais: uma palavra usa 2 letras, várias usam primeira e última, vazio vira ?", () => {
   assert.equal(initialsOf("Lyra"), "LY");
   assert.equal(initialsOf("Sentinela da Cripta"), "SC");
+  assert.equal(initialsOf("Lyra (Você)"), "LV");
   assert.equal(initialsOf("  "), "?");
   assert.equal(initialsOf(undefined), "?");
 });
