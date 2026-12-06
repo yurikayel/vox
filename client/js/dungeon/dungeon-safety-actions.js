@@ -85,3 +85,18 @@ export function safetyExpel(state, routeId) {
 export function safetyReport(state) {
   openMesaReport({ tableId: state.tableId });
 }
+
+/**
+ * Fila de entrada (admissão manual): o Mestre deixa entrar ou recusa quem pede. Recusado não volta à fila.
+ * @param {object} state Estado da sessão (com `syncPeer` do Mestre).
+ * @param {string} routeId Rota de quem pediu para entrar.
+ * @param {"admit"|"refuse"} verdict Decisão do Mestre.
+ * @returns {Promise<boolean>} `true` quando o pedido saiu da fila.
+ */
+export async function safetyDoor(state, routeId, verdict) {
+  const peer = state.syncPeer;
+  if (!peer?.getPendingTablePeers || !routeId) return false;
+  const changed = await (verdict === "refuse" ? peer.refuseTablePeer(routeId) : peer.approveTablePeer(routeId));
+  state.tablePendingPeers = peer.getPendingTablePeers();
+  return changed;
+}

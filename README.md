@@ -35,7 +35,7 @@ npm ci
 cd client && python -m http.server 8080   # abra http://127.0.0.1:8080/
 ```
 
-Resto do ambiente, testes e `npm run validate`: [ambiente e qualidade](./docs/contribuicao/ambiente-e-qualidade.md).
+Resto do ambiente, testes, `npm run validate` e `npm run map`: [ambiente e qualidade](./docs/contribuicao/ambiente-e-qualidade.md).
 
 ## 📜 Licença
 

@@ -23,6 +23,7 @@ Os módulos ES exigem HTTP, não `file://`. Depois de uma atualização, recarre
 | `npm run validate` | Antes de abrir PR: lint, orçamento do shell, segredos, complexidade, documentação, camadas, símbolos e testes. |
 | `npm run audit:docs` | JSDoc, links relativos, órfãos e banners de status. |
 | `npm run coverage` | Cobertura JS e Python. |
+| `npm run map` | Mapa do projeto em Markdown (imports, rotas `#/...`, flags `vox.lab.*` e fronteiras críticas); sai no terminal ou em arquivo com `-- --out <arquivo>`, e nunca é versionado. |
 | `npm start` | Sinalização WebRTC (`relay/signaling.py`, porta 3921). |
 
 Relay completo: `cd relay && python server.py` (porta 3920). Guia do cliente: [client/DEV.md](../../client/DEV.md). Mais: [scripts e CI](./scripts-e-ci.md).

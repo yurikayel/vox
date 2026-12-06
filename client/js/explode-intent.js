@@ -31,7 +31,7 @@ export function stripHtmlTags(text = "") {
  * @returns {string} Texto formatado para disparo.
  */
 export function buildExplodeText({ title = "", body = "", url = "", hashtags = [] } = {}) {
-  const cleanTitle = (title || "Mobilização no Vox").trim();
+  const cleanTitle = (title || "Mobilização na Vox").trim();
   const cleanBody = stripHtmlTags(body);
   const excerpt = cleanBody.length > 140 ? `${cleanBody.slice(0, 137)}…` : cleanBody;
 
@@ -88,7 +88,7 @@ export function buildFacebookShareUrl(url, quote = "") {
  * @returns {string} Texto formatado sob limite de caracteres.
  */
 export function buildTwitterExplodeText({ title = "", body = "" } = {}) {
-  const cleanTitle = (title || "Mobilização no Vox").trim();
+  const cleanTitle = (title || "Mobilização na Vox").trim();
   const cleanBody = stripHtmlTags(body);
   const excerpt = cleanBody && cleanBody !== cleanTitle ? cleanBody : "";
   const maxExcerpt = 80;
@@ -109,7 +109,7 @@ export function buildTwitterExplodeText({ title = "", body = "" } = {}) {
  * @returns {string} Texto formatado sob 290 caracteres.
  */
 export function buildBlueskyExplodeText({ title = "", body = "", url = "" } = {}) {
-  const cleanTitle = (title || "Mobilização no Vox").trim();
+  const cleanTitle = (title || "Mobilização na Vox").trim();
   const cleanBody = stripHtmlTags(body);
   const excerpt = cleanBody && cleanBody !== cleanTitle ? cleanBody : "";
   const maxExcerpt = 100;

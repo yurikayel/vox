@@ -122,7 +122,7 @@ export function formatFeedbackForShare(list = []) {
   const version = versions.length ? versions.join(", ") : "versão desconhecida";
   const summary = summarizeByScreen(list).map((s) => `${s.count}× ${s.screen} (${findKind(s.kind)?.label || s.kind})`);
   return [
-    `Apontamentos do Vox (${list.length}) · ${version}`,
+    `Apontamentos da Vox (${list.length}) · ${version}`,
     `Resumo: ${summary.join("; ")}`,
     ...list.map(formatLine),
   ].join("\n");

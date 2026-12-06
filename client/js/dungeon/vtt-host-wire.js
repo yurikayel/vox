@@ -9,8 +9,10 @@
  * @module dungeon/vtt-host-wire
  * @see docs/specs/mesa-rede-v0.md (seção "Sessão do anfitrião")
  */
+import { minorsFlag } from "../age-gate.js";
 import { withWebLock } from "../shared/lead-tab.js";
 import { hasStoredViewerRole, hydrateStateFromCampaign } from "./dungeon-persistence.js";
+import { createVttOp } from "./vtt-schema.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { createVttSyncPeer } from "./vtt-sync.js";
 import { buildRoomInviteHref, generateVttKeypair, signVttOp, verifyVttOpSignature } from "./vtt-sync-codec.js";
@@ -74,6 +76,7 @@ function hostSyncCallbacks(state, opts) {
       notify();
     },
     onFairplayAccessChange: () => {
+      state.tablePendingPeers = state.syncPeer?.getPendingTablePeers?.() || [];
       state.fairplayPendingPeers = state.syncPeer?.getPendingFairplayPeers() || [];
       state.fairplayNames = state.syncPeer?.getPeerNames?.() || {};
       notify();
@@ -89,8 +92,23 @@ function announceHost(state, transport, roomKey) {
   try { transport.send("*", { kind: "HOST_BACK", roomKey }); } catch { /* transporte sem difusão: o jogador reenvia o HELLO sozinho */ }
 }
 
+/**
+ * Mesa aberta com a faixa 13+ ligada no aparelho fica de porta fechada antes de o par do Mestre existir: a admissão
+ * manual é gravada no documento (`SAFETY_ADMISSION_SET`), então sobrevive ao F5 e vale também para campanha antiga ou
+ * restaurada. Não depende da faixa de quem é o Mestre: o host não sabe a idade de quem entra.
+ */
+async function closeDoorForMinorsBand(state, opts, { pair, tableId, store }) {
+  if (!(opts.minorsBand ?? minorsFlag())) return;
+  const doc = await store.loadCampaign(tableId);
+  if (!doc || doc.safety?.admission === "manual") return;
+  // Op local do Mestre, como as que ele grava sem par ligado: não trafega (os jogadores recebem o estado pelo snapshot).
+  const op = createVttOp({ type: "SAFETY_ADMISSION_SET", payload: { admission: "manual" }, actor: pair.routeId, lamport: (doc.lamport || 0) + 1 });
+  hydrateStateFromCampaign(state, (await store.appendOp(tableId, op)).campaign);
+}
+
 async function openHostPeer(state, opts, { pair, tableId, roomKey, store }) {
   if (!(await acquireHostLock(state, tableId, opts))) return markHostElsewhere(state);
+  await closeDoorForMinorsBand(state, opts, { pair, tableId, store });
   const transport = await chooseHostTransport(state, opts, { pair, tableId });
   if (!transport) return "none";
   state.syncPeer = createVttSyncPeer({ role: "gm", campaignId: tableId, keypair: pair, store, transport, roomKey, ...hostSyncCallbacks(state, opts) });
@@ -131,7 +149,7 @@ function canResumeHost(state) {
  * do anfitrião no aparelho, para o recarregamento retomá-la. Se a chave não pôde ser guardada, a mesa segue nesta aba e
  * `state.hostSessionUnsaved` fica `true` (ver {@link hostInviteNotice}).
  * @param {object} state Estado da sessão.
- * @param {object} opts Opções (`onSyncUpdate`, `network`, `locks` e `hostLockWaitMs` para testes).
+ * @param {object} opts Opções (`onSyncUpdate`, `network`, `locks`, `hostLockWaitMs` e `minorsBand` para testes).
  * @param {{pair: object, tableId: string, roomKey: string, store: object}} ctx Par de chaves, mesa, chave da sala e store.
  * @returns {Promise<void>} Resolve com o par ligado (ou sem efeito se não há transporte, já existe par ou outra aba é a anfitriã).
  */

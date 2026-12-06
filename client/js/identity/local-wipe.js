@@ -109,8 +109,12 @@ export const DEVICE_KEEP_PREFIXES = ["vox-central-memory-", "vox-demo-seeded-", 
 /** Todo nome de chave do cliente começa com um destes; o que não estiver na lista de "fica" é apagado. */
 export const DEVICE_WIPE_PREFIXES = ["vox-", "vox_", "vox."];
 
-/** Bancos IndexedDB do cliente: posts e DMs locais, chaves travadas, o armazém de laboratório e a Mesa (campanhas, notas e rolagens do Mestre, fichas). */
-export const DEVICE_DATABASES = ["vox-cache-db", "vox-keystore", "vox-store-db", VTT_DB_NAME];
+/**
+ * Bancos IndexedDB do cliente: posts e DMs locais, chaves travadas, o armazém de laboratório, a Mesa (campanhas, notas e
+ * rolagens do Mestre, fichas) e os pares de jogador de mesa por aba (`PLAYER_KEY_DB_NAME` de `dungeon/vtt-sync-codec.js`,
+ * escrito por extenso para a limpeza não carregar a mesa).
+ */
+export const DEVICE_DATABASES = ["vox-cache-db", "vox-keystore", "vox-store-db", VTT_DB_NAME, "vox-vtt-player-keys"];
 
 /**
  * Diz se uma chave de armazenamento é dado pessoal ou de conta (deve sair).

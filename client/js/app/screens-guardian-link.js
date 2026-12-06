@@ -14,6 +14,40 @@ import { escapeHtml } from "../render/util.js";
 
 /** Destino neutro do "Sair rápido". @type {string} */
 export const QUICK_EXIT_URL = "https://pt.wikipedia.org/";
+/**
+ * Id desta aba como jogador de mesa (`PLAYER_TAB_KEY` de `dungeon/vtt-sync-codec.js`, repetido aqui para a tela de
+ * ajuda não carregar a mesa; `tests/mesa-chave-jogador-aba.test.js` confere que os dois são iguais).
+ * @type {string}
+ */
+export const MESA_TAB_KEY = "vox-vtt-tab";
+/** Lista de abas esquecidas pelo "Sair rápido" (`PLAYER_TAB_FORGET_KEY` do mesmo módulo, repetido pelo mesmo motivo). @type {string} */
+export const MESA_TAB_FORGET_KEY = "vox-vtt-tab-forget";
+
+function forgottenTabs(local) {
+  try {
+    const ids = JSON.parse(local?.getItem(MESA_TAB_FORGET_KEY) || "[]");
+    return Array.isArray(ids) ? ids : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * "Sair rápido": esquece a identidade de jogador de mesa desta aba **antes** de trocar a página, para o botão Voltar
+ * do navegador não devolver a mesa com o mesmo `routeId`. A saída é imediata e não espera o IndexedDB: o id da aba
+ * vai para uma lista no `localStorage` e o par guardado, já inalcançável, é apagado na próxima abertura do app
+ * (`sweepForgottenMesaTabs`). Depois troca a página pelo destino neutro, sem deixar esta no histórico.
+ * @param {{storage?: Storage|null, local?: Storage|null, go?: (url: string) => void}} [opts] Armazenamentos da aba e do aparelho e a navegação (injetáveis em teste).
+ * @returns {void}
+ */
+export function quickExit({ storage = globalThis.sessionStorage, local = globalThis.localStorage, go = (url) => location.replace(url) } = {}) {
+  try {
+    const tabId = storage?.getItem(MESA_TAB_KEY);
+    storage?.removeItem(MESA_TAB_KEY);
+    if (tabId) local?.setItem(MESA_TAB_FORGET_KEY, JSON.stringify([...forgottenTabs(local), tabId].slice(-50)));
+  } catch { /* armazenamento indisponível: nada a esquecer */ }
+  go(QUICK_EXIT_URL);
+}
 
 /**
  * Área de mensagens e quadros do fluxo.
@@ -87,7 +121,7 @@ async function approve(main, routeId) {
 
 /** Ações do vínculo, por `data-guardian-action`. @type {Record<string, (main: HTMLElement, routeId: string, el: Element) => any>} */
 const ACTIONS = {
-  "quick-exit": () => location.replace(QUICK_EXIT_URL),
+  "quick-exit": () => quickExit(),
   leave: (main, routeId) => { flow.leaveNow(); mountLink(main, routeId); },
   request: (main, routeId) => {
     const frames = flow.startMinorRequest(routeId);
@@ -180,7 +214,7 @@ export async function showUrgentHelp() {
   const main = render.renderShell(makeShellProps(user, "", "Preciso de ajuda"));
   main.innerHTML = renderHelpPageHtml();
   main.addEventListener("click", (e) => {
-    if (e.target?.closest?.('[data-guardian-action="quick-exit"]')) location.replace(QUICK_EXIT_URL);
+    if (e.target?.closest?.('[data-guardian-action="quick-exit"]')) quickExit();
   });
 }
 

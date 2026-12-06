@@ -43,7 +43,7 @@ test("encodeVoxUrl/decodeQrModules - ida e volta preserva a URL e escolhe versã
   assert.equal(qr.decodeQrModules(enc.modules), URL_TOPIC);
 });
 
-test("encodeVoxUrl - rejeita URL que não é de compartilhamento do Vox", () => {
+test("encodeVoxUrl - rejeita URL que não é de compartilhamento da Vox", () => {
   assert.throws(() => qr.encodeVoxUrl("https://exemplo.com/"), /expected Vox share URL/);
   assert.equal(qr.isVoxShareUrl(URL_TOPIC), true);
   assert.equal(qr.isVoxShareUrl("https://exemplo.com/"), false);

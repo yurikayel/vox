@@ -166,7 +166,7 @@ function renderProfileAdvancedSettingsDetails(handle, hasWallet, balance) {
     <details class="advanced-settings card" style="margin-top:0.75rem;">
       <summary>Avançado — Carteira Arweave (opcional)</summary>
       <div style="margin-top:0.75rem;">
-        <p class="desc">Hoje o Vox preserva posts pela <strong>malha</strong> e pelos seguidores — sem taxa e com <code>arweaveUpload: false</code> (nada vai ao Arweave por padrão). Use a carteira abaixo só para reivindicar @handle on-chain ou para quando o arquivamento no permaweb estiver ligado de propósito:</p>
+        <p class="desc">Hoje a Vox preserva posts pela <strong>malha</strong> e pelos seguidores — sem taxa e com <code>arweaveUpload: false</code> (nada vai ao Arweave por padrão). Use a carteira abaixo só para reivindicar @handle on-chain ou para quando o arquivamento no permaweb estiver ligado de propósito:</p>
         <form id="form-claim-handle" style="margin-top:0.75rem;">
           <label style="font-size:0.85rem; font-weight:600;">Reivindicar @handle on-chain:</label>
           <div style="display:flex; gap:0.5rem; margin-top:0.25rem;">

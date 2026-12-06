@@ -148,7 +148,7 @@ export function renderWalletWizard(main, { hasWallet = false, pix = "" } = {}) {
     { key: "pix", title: "Chave Pix para apoios (opcional)", body: `
       <input type="text" id="wg-pix" class="form-control agora-inscription" value="${escapeHtml(pix)}" placeholder="E-mail, celular, CPF ou chave aleatória" aria-label="Chave Pix" />
       <p class="desc pix-name-notice" role="note">${escapeHtml(PIX_RECEIVER_NAME_NOTICE_PT)}</p>
-      <p class="compose-step-lead">Aparece no seu perfil para apoios diretos. O Vox não processa pagamentos.</p>` },
+      <p class="compose-step-lead">Aparece no seu perfil para apoios diretos. A Vox não processa pagamentos.</p>` },
     { key: "review", title: "Revisar", body: renderReviewList([{ label: "Carteira", from: "wg-mode" }, { label: "Pix", from: "wg-pix", empty: "Sem Pix" }]) },
   ];
   const nav = { backHref: "#/wallet", submitId: "btn-wallet-wizard-save", submitLabel: "Concluir" };
@@ -196,7 +196,7 @@ function renderMobileChecklist(steps) {
 function renderMobileEnvStep(env) {
   const ramText = env.ramGb ? `${env.ramGb} GB` : "n/d";
   return `
-      <p class="compose-step-lead">Roteiro de 5 minutos para testar o Vox no celular. Tudo fica só neste aparelho — zero telemetria central.</p>
+      <p class="compose-step-lead">Roteiro de 5 minutos para testar a Vox no celular. Tudo fica só neste aparelho — zero telemetria central.</p>
       <dl class="compose-review">
         <div><dt>Sistema</dt><dd id="mg-env-os">${escapeHtml(env.os || "desconhecido")}</dd></div>
         <div><dt>Navegador</dt><dd id="mg-env-browser">${escapeHtml(env.browser || "desconhecido")}</dd></div>

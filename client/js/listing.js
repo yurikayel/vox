@@ -8,7 +8,7 @@ import { isAllowed } from "./age-gate.js";
 
 /** Microcopy exibida na interface. @type {string} */
 export const LISTING_DISCLAIMER =
-  "O Vox não intermedia pagamento nem cobra taxas. Combine no DM e use Pix direto.";
+  "A Vox não intermedia pagamento nem cobra taxas. Combine no DM e use Pix direto.";
 
 /** Export `LISTING_TYPE` do módulo. @type {string} */
 export const LISTING_TYPE = "listing";

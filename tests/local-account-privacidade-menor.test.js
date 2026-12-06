@@ -102,6 +102,8 @@ test("MVP-27 A2.9: só os módulos de política tocam a faixa; relay, sinalizaç
     "client/js/dungeon/dungeon-scene-actions.js", "client/js/dungeon/dungeon-sync-bridge.js", "client/js/dungeon/dungeon-vtt-join.js", "client/js/dungeon/table-age-gate.js",
     // o condutor Fairplay só chama `assertTableWrite` antes de cada despacho: lança erro local, não leva a faixa a op nenhuma
     "client/js/dungeon/vtt-fairplay-wire.js",
+    // porta fechada da mesa: lê só a chave de build da faixa 13+ (`minorsFlag`), nunca a faixa de alguém
+    "client/js/dungeon/vtt-host-wire.js",
   ]);
   /** Lista arquivos de código sem entrar em node_modules. */
   const walk = (dir) => readdirSync(dir).flatMap((n) => {
