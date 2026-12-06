@@ -54,7 +54,7 @@ export function renderFairplayPlayerAccess(state) {
     return `<p class="dungeon-fairplay-access is-${access}" role="status">${text}</p>${retry}`;
   }
   if (!state?.fairplayHelloGaveUp) return "";
-  return `<p class="dungeon-fairplay-access is-offline" role="status">Não deu para falar com o Mestre.
+  return `<p class="dungeon-fairplay-access is-offline" role="status">Não deu para falar com o Mestre. Se ele recarregou a página, peça um novo convite.
     ${RETRY_BUTTON}</p>`;
 }
 
