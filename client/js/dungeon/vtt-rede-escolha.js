@@ -123,14 +123,16 @@ export function connectionText(conn) {
 
 /**
  * Bloco de estado da conexão (região `aria-live` educada); vazio quando a Mesa usa só a mesma origem sem queda.
- * @param {object} state Estado da sessão (`vttConnection`).
+ * O jogador que ainda não recebeu o primeiro estado do Mestre vê "Conectando à mesa do Mestre…".
+ * @param {object} state Estado da sessão (`vttConnection`, `joinMode`, `syncStatus`).
  * @returns {string} HTML.
  */
 export function renderVttConnection(state) {
   const conn = state?.vttConnection;
-  const text = connectionText(conn);
+  const waiting = state?.joinMode === "p2p_player" && state.syncStatus === "conectando";
+  const text = connectionText(conn) || (waiting ? "Conectando à mesa do Mestre…" : "");
   if (!text) return "";
-  const kind = conn.transport === "rede" ? conn.status : "fallback";
+  const kind = conn?.transport === "rede" ? conn.status : waiting ? "connecting" : "fallback";
   return `<p class="dungeon-vtt-connection is-${kind}" role="status" aria-live="polite">${text}</p>`;
 }
 

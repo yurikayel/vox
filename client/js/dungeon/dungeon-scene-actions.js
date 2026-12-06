@@ -4,6 +4,7 @@
  */
 import { attachCanvasInput } from "./canvas-input.js";
 import { renderSceneToCanvas } from "./canvas-renderer.js";
+import { hasStoredViewerRole, saveDungeonPrefs } from "./dungeon-persistence.js";
 import { loadTokenAvatars, sharedAvatarCache, tokenFichaRenderOpts } from "./canvas-token-layers.js";
 import { decodeBitmapCapped } from "./map-image-size.js";
 import {
@@ -14,8 +15,9 @@ import {
 import { clampTokenToFloor, clampZoom, createCamera } from "./vtt-geometry.js";
 import { createDefaultScene } from "./vtt-scene-schema.js";
 import { getDefaultVttStore } from "./vtt-store.js";
-import { buildRoomInviteHref, generateRoomKey, generateVttKeypair } from "./vtt-sync-codec.js";
-import { wireHostSyncPeer } from "./vtt-host-wire.js";
+import { buildRoomInviteHref, generateRoomKey } from "./vtt-sync-codec.js";
+import { hostInviteNotice, hostKeypairFor, wireHostSyncPeer } from "./vtt-host-wire.js";
+import { assertTableWrite } from "./table-age-gate.js";
 
 /**
  * Retorna a cena ativa da sessão, garantindo fallback para a cena padrão da Cripta.
@@ -256,17 +258,19 @@ async function ensurePersistedCampaignForHost(state, pair, store) {
  * @returns {Promise<string>} Link de convite gerado.
  */
 export async function generateTableInvite(state, opts = {}) {
+  assertTableWrite(opts.ageGate);
   const store = opts.store || getDefaultVttStore();
-  const pair = state.vttKeypair || await generateVttKeypair();
+  const pair = await hostKeypairFor(state, opts, store);
   state.vttKeypair = pair;
   const roomKey = state.roomKey || generateRoomKey();
   state.roomKey = roomKey;
   const tableId = await ensurePersistedCampaignForHost(state, pair, store);
+  if (state.viewerRole === "gm" && !hasStoredViewerRole()) saveDungeonPrefs({ viewerRole: "gm" });
   state.inviteHref = buildRoomInviteHref({ tableId, gmRouteId: pair.routeId, roomKey });
   if (!state.syncPeer) {
     await wireHostSyncPeer(state, opts, { pair, tableId, roomKey, store });
   }
-  state.campaignNotice = "Convite P2P ativo: a mesa sincroniza alterações com abas convidadas.";
+  state.campaignNotice = hostInviteNotice(state);
   return state.inviteHref;
 }
 
