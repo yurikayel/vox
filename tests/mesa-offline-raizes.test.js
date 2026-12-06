@@ -10,6 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { OFFLINE_MESA_ROOTS, readSwList, requiredAssets, runtimeStyles } from "../scripts/shell-closure-lib.mjs";
 import { importSpecifiers, resolveSpecifier } from "../scripts/layers-lib.mjs";
+import { exigirFechamento } from "./helpers/fechamento-offline.js";
 import { SV_SHEETS } from "../client/js/dungeon/dungeon-layout-style.js";
 
 const clientRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "client");
@@ -43,7 +44,7 @@ test("a varredura de folhas acha o que o código injeta e ignora folha que não 
   }
 });
 
-test("todo import() da pasta da mesa está no precache, salvo o que só funciona com rede", () => {
+test("todo import() da pasta da mesa está no precache, salvo o que só funciona com rede", (t) => {
   const { modules } = requiredAssets(clientRoot);
   const dentro = modules.filter((m) => m.startsWith("./js/dungeon/"));
   const soltos = [];
@@ -55,7 +56,7 @@ test("todo import() da pasta da mesa está no precache, salvo o que só funciona
       if (rel?.startsWith("./js/dungeon/") && !shell.has(rel) && !SO_COM_REDE.has(rel) && !DIETA_PM01.has(rel)) soltos.push(`${mod} -> ${rel}`);
     }
   }
-  assert.deepEqual(soltos, [], "import() da mesa fora do SHELL_ASSETS: ponha o módulo em OFFLINE_MESA_ROOTS (ou em SO_COM_REDE / DIETA_PM01 se fica sob demanda de propósito)");
+  exigirFechamento(t, soltos, "import() da mesa fora do SHELL_ASSETS: ponha o módulo em OFFLINE_MESA_ROOTS (ou em SO_COM_REDE / DIETA_PM01 se fica sob demanda de propósito)");
   for (const f of [...SO_COM_REDE, ...DIETA_PM01]) assert.equal(shell.has(f), false, `${f} fica sob demanda, fora do precache`);
 });
 
