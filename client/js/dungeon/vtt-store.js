@@ -279,28 +279,29 @@ async function appendOpWithBackend(backend, cfg, campaignId, op) {
 
 /**
  * Grava a sessão do anfitrião na linha de meta da campanha, carimbada com a conta ativa (`account`); `false` se a
- * campanha não existe ou é de outra conta. Com cofre de chaves (`hostKeyVaultFn`, o das chaves da conta), a chave
- * privada vai para ele sob a conta e a linha fica sem ela; cofre que não grava é erro, nunca chave em outro lugar.
+ * campanha não existe, é de outra conta ou a chave não pôde ser guardada. A chave privada só mora no cofre de chaves
+ * (`hostKeyVaultFn`, o das chaves da conta), sob a conta: sem cofre, ou com cofre que não grava, nada é gravado, e a
+ * chave nunca vai para a linha da campanha.
  */
 async function saveHostSessionWithBackend(backend, cfg, campaignId, { privateKey, ...session }) {
   const meta = await guardCampaign(backend, cfg, campaignId);
-  if (!meta) return false;
-  const [account, vault] = [ownerPolicy(cfg).account, cfg.hostKeyVaultFn()];
-  if (vault && !(await vault.put(account, campaignId, privateKey))) throw new Error("Não foi possível guardar a chave do Mestre neste aparelho.");
-  await backend.put(STORES.campaigns, { ...meta, hostSession: { ...session, ...(vault ? {} : { privateKey }), account } });
+  const account = ownerPolicy(cfg).account;
+  if (!meta || !(await cfg.hostKeyVaultFn()?.put(account, campaignId, privateKey))) return false;
+  await backend.put(STORES.campaigns, { ...meta, hostSession: { ...session, account } });
   return true;
 }
 
 /**
  * Sessão do anfitrião, só para a conta que a gravou: precisa ser a dona da campanha e a do carimbo `account`. Ler não
- * reivindica campanha sem dono, e store sem conta só lê o que foi gravado sem conta.
+ * reivindica campanha sem dono, e store sem conta só lê o que foi gravado sem conta. A chave privada vem só do cofre:
+ * uma que esteja na linha não é lida.
  */
 async function loadHostSessionWithBackend(backend, cfg, campaignId) {
   const meta = await backend.get(STORES.campaigns, campaignId);
   const pol = ownerPolicy(cfg);
   if (!meta?.hostSession || accessFor(meta, pol) !== "own" || meta.hostSession.account !== pol.account) return null;
-  const { account, ...session } = meta.hostSession;
-  const privateKey = session.privateKey || (await cfg.hostKeyVaultFn()?.get(account, campaignId));
+  const { account, privateKey: _inRow, ...session } = meta.hostSession;
+  const privateKey = await cfg.hostKeyVaultFn()?.get(account, campaignId);
   return privateKey ? { ...session, privateKey } : null;
 }
 
@@ -384,7 +385,7 @@ function storeConfig(opts) {
 /**
  * Instancia o repositório local-first da Mesa Soberana sobre um backend (IndexedDB ou memória).
  * @param {object} [backend] Backend de persistência; usa IndexedDB quando disponível, ou memória em fallback.
- * @param {object} [opts={}] Opções (`snapshotInterval`, `requestPersistenceFn`, `estimateStorageFn`, `checkPersistenceFn`, `accountRouteIdFn`: conta ativa, dona das campanhas novas; informá-la liga o isolamento por conta; `minorsBandFn`: `true` com a faixa 13+ ligada, e então campanha sem dono nunca é reivindicada sozinha; `hostKeyVaultFn`: devolve o cofre `{ put, get, remove }` da chave privada do Mestre, por conta e mesa, ou `null` para guardá-la na linha da campanha).
+ * @param {object} [opts={}] Opções (`snapshotInterval`, `requestPersistenceFn`, `estimateStorageFn`, `checkPersistenceFn`, `accountRouteIdFn`: conta ativa, dona das campanhas novas; informá-la liga o isolamento por conta; `minorsBandFn`: `true` com a faixa 13+ ligada, e então campanha sem dono nunca é reivindicada sozinha; `hostKeyVaultFn`: devolve o cofre `{ put, get, remove }` da chave privada do Mestre, por conta e mesa; sem cofre a sessão do anfitrião não é guardada).
  * @returns {object} API completa do `VttStore`.
  */
 export function createVttStore(backend, opts = {}) {
@@ -429,7 +430,7 @@ let hostKeyVault = null;
 
 /**
  * Define o cofre da chave privada do Mestre para o `VttStore` padrão: o das chaves da conta (a camada acima injeta).
- * @param {{put: Function, get: Function, remove: Function}|null} vault Cofre por conta e mesa (`null` volta à linha da campanha).
+ * @param {{put: Function, get: Function, remove: Function}|null} vault Cofre por conta e mesa (`null`: a sessão do anfitrião deixa de ser guardada).
  * @returns {void}
  */
 export function setVttHostKeyVault(vault) {
