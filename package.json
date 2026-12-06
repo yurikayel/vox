@@ -31,7 +31,9 @@
     "audit:mutate:tier-a": "node scripts/mutate-tier-a.mjs",
     "pm111": "node scripts/red-on-base.mjs --fix",
     "release-line": "python scripts/release_line.py",
-    "release-metadata": "python scripts/release_line.py --metadata-only"
+    "release-metadata": "python scripts/release_line.py --metadata-only",
+    "storybook": "npm --prefix design-system run storybook",
+    "storybook:build": "npm --prefix design-system run build"
   },
   "devDependencies": {
     "@jsquash/avif": "2.1.1",
