@@ -146,15 +146,43 @@ function payloadsSentinela(type) {
   return [base];
 }
 
-test("guarda de classe: nenhuma op filtrada leva ao outro jogador o PV exato nem o segredo do Mestre", () => {
+/** Instante fixo das ops da guarda: o `ts` vai ao jogador como está, então não pode vir do relógio (ver o teste do relógio). */
+const TS_GUARDA = 1700000000000;
+
+/**
+ * Passa cada op filtrada pelo filtro do outro jogador e lista as sentinelas que aparecem no que ele recebe.
+ * @param {typeof filterOpForPlayer} [filtro] Filtro sob teste (o de produção, salvo no teste de sensibilidade).
+ * @returns {string[]} Vazamentos no formato `TIPO vaza SENTINELA`; vazio quando nada vaza.
+ */
+function vazamentosDaGuarda(filtro = filterOpForPlayer) {
   const sentinelas = [String(PV_ATUAL), String(PV_MAX), MARCA];
   const campanha = cenaCom(tokenComPv());
   campanha.scenesById.s.tokens[0].ownerRouteId = JOGADOR_A;
+  const vazamentos = [];
   for (const type of sync.PLAYER_FILTERED_OPS) {
     for (const payload of payloadsSentinela(type)) {
-      const out = filterOpForPlayer(campanha, createVttOp({ opId: "op-g", type, lamport: 1, actor: MESTRE, payload }), JOGADOR_B);
+      const out = filtro(campanha, createVttOp({ opId: "op-g", type, lamport: 1, ts: TS_GUARDA, actor: MESTRE, payload }), JOGADOR_B);
       const texto = JSON.stringify(out);
-      for (const s of sentinelas) assert.ok(!texto.includes(s), `${type} vaza ${s} ao outro jogador`);
+      for (const s of sentinelas) if (texto.includes(s)) vazamentos.push(`${type} vaza ${s}`);
     }
   }
+  return vazamentos;
+}
+
+test("guarda de classe: nenhuma op filtrada leva ao outro jogador o PV exato nem o segredo do Mestre", () => {
+  assert.deepEqual(vazamentosDaGuarda(), [], "nada vaza ao outro jogador");
+});
+
+test("a guarda de classe não depende do relógio: um instante cujo número contém o PV sentinela não vira vazamento", (t) => {
+  for (const agora of [1796548477391, 1796548478642, 7391, 8642]) {
+    t.mock.method(Date, "now", () => agora);
+    assert.deepEqual(vazamentosDaGuarda(), [], `relógio em ${agora}`);
+    t.mock.restoreAll();
+  }
+});
+
+test("a guarda de classe enxerga vazamento de verdade: um filtro que devolve a op crua é acusado", () => {
+  const vazamentos = vazamentosDaGuarda((_campanha, op) => op);
+  assert.ok(vazamentos.includes(`TOKEN_UPSERT vaza ${PV_ATUAL}`), "PV exato na op crua");
+  assert.ok(vazamentos.includes(`NOTE_UPSERT vaza ${MARCA}`), "segredo do Mestre na op crua");
 });
