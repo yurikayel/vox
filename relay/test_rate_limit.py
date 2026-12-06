@@ -126,7 +126,7 @@ class TestPolicies(unittest.TestCase):
     def test_defaults(self):
         policies = rate_limit.policies_from_env({})
         self.assertEqual(policies["mailbox"], rate_limit.Policy(120, 60))
-        self.assertEqual(set(policies), {"mailbox", "beacon", "write", "signal", "signal_msg"})
+        self.assertEqual(set(policies), {"mailbox", "beacon", "write", "signal", "signal_msg", "tx_fetch"})
 
     def test_environment_overrides_per_class(self):
         env = {"VOX_RELAY_RATE_BEACON_PER_MIN": "10", "VOX_RELAY_RATE_BEACON_BURST": "4"}
