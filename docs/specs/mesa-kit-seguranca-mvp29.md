@@ -31,3 +31,9 @@ A tela mostra só "Alguém pediu uma pausa", sem número e sem pedir que o grupo
 ## 4. Textos pendentes de revisão profissional
 
 Os textos de `renderMesaReportDoneHtml` (inclusive o caso grave) e de `renderTeenNoticeHtml` seguem a proposta da revisão psicológica e **precisam ser revistos por psicólogo ou assistente social habilitado** antes do piloto. A orientação sobre guardar ou não o conteúdo recebido ficou de fora (pede revisão jurídica). Ficam para depois: sugestão de linhas pelos jogadores, chat "fora de cena" durante a pausa e o botão sempre visível na mesa (âncora: `#mesa-seguranca`, `data-dungeon="safety-report"`).
+
+## 5. Ação recusada aparece na tela
+
+`dispatchCampaignOp` (`client/js/dungeon/dungeon-sync-bridge.js`) lança um erro com `code: "op_recusada"` quando o documento salvo recusa a op (autor que o documento não reconhece como Mestre, mesa pausada, fase errada). Nada é gravado, a ação não escreve aviso de sucesso e a tela mostra o aviso de erro. Vale para todas as ações da mesa, inclusive pausar, silenciar e expulsar.
+
+**Limite conhecido:** depois de recarregar a página, o aparelho do Mestre perde a chave da mesa, que hoje só existe na memória da aba. Até a sessão do anfitrião ser guardada no aparelho, pausar e expulsar falham com esse aviso em vez de parecer que funcionaram. Teste: `tests/mesa-op-recusada-visivel.test.js`.
