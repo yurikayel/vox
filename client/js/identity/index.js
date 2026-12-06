@@ -36,6 +36,8 @@ export { scalarFromBytes } from "./p256.js";
 /** Chave do aparelho para segredos em repouso e migração das chaves antigas guardadas em claro. */
 export * from "./keystore.js";
 export * from "./key-at-rest.js";
+/** Cofre das chaves de Mestre da Mesa, por conta (ao lado das chaves travadas da conta). */
+export { tableHostKeys } from "./key-lock.js";
 /** Sincronização de conta e rota entre abas do mesmo origin (S30-S5). */
 export {
   startTabSync,

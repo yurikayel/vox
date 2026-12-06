@@ -16,7 +16,7 @@ import { clampTokenToFloor, clampZoom, createCamera } from "./vtt-geometry.js";
 import { createDefaultScene } from "./vtt-scene-schema.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { buildRoomInviteHref, generateRoomKey } from "./vtt-sync-codec.js";
-import { hostKeypairFor, wireHostSyncPeer } from "./vtt-host-wire.js";
+import { hostInviteNotice, hostKeypairFor, wireHostSyncPeer } from "./vtt-host-wire.js";
 import { assertTableWrite } from "./table-age-gate.js";
 
 /**
@@ -270,7 +270,7 @@ export async function generateTableInvite(state, opts = {}) {
   if (!state.syncPeer) {
     await wireHostSyncPeer(state, opts, { pair, tableId, roomKey, store });
   }
-  state.campaignNotice = "Convite P2P ativo: a mesa sincroniza alterações com abas convidadas.";
+  state.campaignNotice = hostInviteNotice(state);
   return state.inviteHref;
 }
 

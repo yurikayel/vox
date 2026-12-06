@@ -36,6 +36,28 @@ _ANFITRIAO_JS = """async () => {
 
 _MODO_JS = "async () => (await import('/js/dungeon/dungeon-state.js')).getDungeonSession().joinMode || ''"
 
+_CHAVE_GUARDADA_JS = """async (tableId) => {
+  const { VTT_DB_NAME } = await import('/js/dungeon/vtt-store.js');
+  const todas = (banco, loja) => new Promise((ok, erro) => {
+    const abre = indexedDB.open(banco);
+    abre.onerror = () => erro(abre.error);
+    abre.onsuccess = () => {
+      const pede = abre.result.transaction(loja, 'readonly').objectStore(loja).getAll();
+      pede.onerror = () => erro(pede.error);
+      pede.onsuccess = () => { abre.result.close(); ok(pede.result); };
+    };
+  });
+  const sessao = (await todas(VTT_DB_NAME, 'campaigns')).find((linha) => linha.id === tableId)?.hostSession || {};
+  const cofre = (await todas('vox-keystore', 'vox-keystore')).filter((linha) => String(linha.id).startsWith('mesa:'));
+  return {
+    naLinha: 'privateKey' in sessao,
+    conta: sessao.account || '',
+    cofre: cofre.map((linha) => linha.id),
+    extraivel: cofre.map((linha) => linha.key.extractable),
+    emUso: (await import('/js/dungeon/dungeon-state.js')).getDungeonSession().vttKeypair.privateKey.extractable,
+  };
+}"""
+
 
 def _anfitriao(page):
     """Sessão do anfitrião lida da memória da aba do Mestre."""
@@ -76,6 +98,14 @@ class MesaF5MestreE2ETests(PlaywrightE2EHarness):
             self.assertEqual(depois["gmRouteId"], antes["route"])
             self.assertEqual(depois["invite"], antes["invite"])
             self.assertIn(depois["invite"], invite)
+
+            # A chave privada do Mestre mora no cofre de chaves, sob a conta, e não é extraível nem em uso.
+            chave = gm.evaluate(_CHAVE_GUARDADA_JS, table_id)
+            self.assertFalse(chave["naLinha"])
+            self.assertTrue(chave["conta"].startswith("vx_"))
+            self.assertEqual(chave["cofre"], [f"mesa:{chave['conta']}:{table_id}"])
+            self.assertEqual(chave["extraivel"], [False])
+            self.assertFalse(chave["emUso"])
 
             pausa = gm.locator("button[data-dungeon='safety-pause']")
             pausa.click()

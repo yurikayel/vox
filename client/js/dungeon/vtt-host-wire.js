@@ -13,11 +13,15 @@ import { withWebLock } from "../shared/lead-tab.js";
 import { hasStoredViewerRole, hydrateStateFromCampaign } from "./dungeon-persistence.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { createVttSyncPeer } from "./vtt-sync.js";
-import { buildRoomInviteHref, generateVttKeypair } from "./vtt-sync-codec.js";
+import { buildRoomInviteHref, generateVttKeypair, signVttOp, verifyVttOpSignature } from "./vtt-sync-codec.js";
 import { chooseVttTransport } from "./vtt-rede-escolha.js";
 import { wireFairplayDriver } from "./vtt-fairplay-wire.js";
 
 const HOST_ELSEWHERE_NOTICE = "Esta mesa já está aberta como Mestre em outra aba deste aparelho. Use aquela aba, ou feche-a e recarregue esta.";
+const HOST_KEY_MISMATCH_NOTICE = "A chave do Mestre guardada neste aparelho não confere com esta mesa. Gere um novo convite para voltar a conduzir; os convites antigos deixam de valer.";
+const HOST_KEY_MISSING_NOTICE = "A chave do Mestre desta mesa não está neste aparelho. Gere um novo convite para voltar a conduzir; os convites antigos deixam de valer.";
+const HOST_INVITE_NOTICE = "Convite P2P ativo: a mesa sincroniza alterações com abas convidadas.";
+const HOST_UNSAVED_NOTICE = "Convite P2P ativo, mas este aparelho não conseguiu guardar a chave do Mestre: se você recarregar a página, vai precisar gerar um novo convite.";
 /** Espera pela trava: cobre a aba antiga ainda soltando a trava durante um recarregamento. */
 const HOST_LOCK_WAIT_MS = 1500;
 
@@ -95,12 +99,25 @@ async function openHostPeer(state, opts, { pair, tableId, roomKey, store }) {
   return "resumed";
 }
 
-/** Grava a sessão do anfitrião com a chave privada reimportada como não extraível (par já retomado não regrava). */
+/** Grava a sessão do anfitrião e diz se ficou gravada; a chave privada já nasce não extraível (`hostKeypairFor`) e a extraível não é gravada. */
 async function saveHostSession(store, tableId, pair, roomKey) {
-  if (!pair.privateKey?.extractable || typeof store.saveHostSession !== "function") return;
-  const jwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
-  const privateKey = await crypto.subtle.importKey("jwk", jwk, pair.privateKey.algorithm, false, ["sign"]);
-  await store.saveHostSession(tableId, { routeId: pair.routeId, publicJwk: pair.publicJwk, publicKey: pair.publicKey, privateKey, roomKey });
+  if (pair.privateKey?.extractable !== false || typeof store.saveHostSession !== "function") return false;
+  return store.saveHostSession(tableId, { routeId: pair.routeId, publicJwk: pair.publicJwk, publicKey: pair.publicKey, privateKey: pair.privateKey, roomKey });
+}
+
+/** A chave guardada é a da mesa? A pública tem de derivar o `routeId` e a privada tem de assinar o que ela verifica. */
+async function keypairMatchesRoute(pair) {
+  try {
+    return await verifyVttOpSignature(await signVttOp({ opId: "host-key-check", type: "HOST_KEY_CHECK", payload: {}, lamport: 0, ts: 0 }, pair));
+  } catch {
+    return false;
+  }
+}
+
+/** Sessão não retomada por causa da chave: a tela diz o motivo (`notice`) e o Mestre volta a conduzir com um convite novo. */
+function markHostKeyProblem(state, notice) {
+  Object.assign(state, { campaignNotice: notice, noticeError: true });
+  return "none";
 }
 
 /** Há o que retomar: campanha aberta, sem par nem chave na sessão, que não é de jogador e ainda não foi tentada. */
@@ -111,20 +128,22 @@ function canResumeHost(state) {
 
 /**
  * Liga o par de sincronização do Mestre (e o condutor Fairplay, com a flag) à mesa recém-convidada e guarda a sessão
- * do anfitrião no aparelho, para o recarregamento retomá-la.
+ * do anfitrião no aparelho, para o recarregamento retomá-la. Se a chave não pôde ser guardada, a mesa segue nesta aba e
+ * `state.hostSessionUnsaved` fica `true` (ver {@link hostInviteNotice}).
  * @param {object} state Estado da sessão.
  * @param {object} opts Opções (`onSyncUpdate`, `network`, `locks` e `hostLockWaitMs` para testes).
  * @param {{pair: object, tableId: string, roomKey: string, store: object}} ctx Par de chaves, mesa, chave da sala e store.
  * @returns {Promise<void>} Resolve com o par ligado (ou sem efeito se não há transporte, já existe par ou outra aba é a anfitriã).
  */
 export async function wireHostSyncPeer(state, opts, ctx) {
-  await saveHostSession(ctx.store, ctx.tableId, ctx.pair, ctx.roomKey);
+  state.hostSessionUnsaved = !(await saveHostSession(ctx.store, ctx.tableId, ctx.pair, ctx.roomKey));
   await openHostPeer(state, opts, ctx);
 }
 
 /**
  * Retoma a sessão do anfitrião da campanha aberta: devolve à sessão o par de chaves, a `roomKey` e o convite gravados
- * e religa o par do Mestre, sem clique. Só vale quando a chave gravada é a que o documento aponta em `gmRouteId`.
+ * e religa o par do Mestre, sem clique. Só vale quando a chave gravada é a que o documento aponta em `gmRouteId` e
+ * assina por ele; chave que não confere, ou que não está no aparelho, não é retomada e a tela avisa.
  * Quem retoma começa na Visão Mestre, salvo preferência gravada (a "Prévia Jogador" escolhida segue valendo).
  * @param {object} state Estado da sessão, com a campanha já aberta.
  * @param {object} [opts={}] Opções (`store`, `onSyncUpdate`, `network`, `locks`, `hostLockWaitMs`).
@@ -136,7 +155,9 @@ export async function resumeHostSession(state, opts = {}, store = opts.store || 
   const tableId = state.campaignId;
   state._hostResumeTried = tableId;
   const saved = typeof store.loadHostSession === "function" ? await store.loadHostSession(tableId) : null;
-  if (!saved?.privateKey || saved.routeId !== state.campaignDoc?.gmRouteId) return "none";
+  const gmRouteId = state.campaignDoc?.gmRouteId;
+  if (!saved?.privateKey || saved.routeId !== gmRouteId) return gmRouteId ? markHostKeyProblem(state, HOST_KEY_MISSING_NOTICE) : "none";
+  if (!(await keypairMatchesRoute(saved))) return markHostKeyProblem(state, HOST_KEY_MISMATCH_NOTICE);
   if (!(await acquireHostLock(state, tableId, opts))) return markHostElsewhere(state);
   const { roomKey, ...pair } = saved;
   Object.assign(state, { vttKeypair: pair, roomKey, inviteHref: buildRoomInviteHref({ tableId, gmRouteId: pair.routeId, roomKey }) });
@@ -156,7 +177,7 @@ export async function resumeHostSession(state, opts = {}, store = opts.store || 
 export async function hostKeypairFor(state, opts, store) {
   if (!state.vttKeypair) await resumeHostSession(state, opts, store);
   if (state.hostElsewhere) throw new Error(HOST_ELSEWHERE_NOTICE);
-  return state.vttKeypair || generateVttKeypair();
+  return state.vttKeypair || generateVttKeypair({ extractable: false });
 }
 
 /**
@@ -169,4 +190,13 @@ export async function hostKeypairFor(state, opts, store) {
 export function resumeHostAfter(work, state, opts) {
   if (work) return work.then((res) => resumeHostSession(state, opts).then(() => res));
   return canResumeHost(state) ? resumeHostSession(state, opts) : null;
+}
+
+/**
+ * Aviso do convite recém-gerado: diz também quando a chave do Mestre não pôde ser guardada neste aparelho.
+ * @param {object} state Estado da sessão, depois de {@link wireHostSyncPeer}.
+ * @returns {string} Texto para `state.campaignNotice`.
+ */
+export function hostInviteNotice(state) {
+  return state.hostSessionUnsaved ? HOST_UNSAVED_NOTICE : HOST_INVITE_NOTICE;
 }
