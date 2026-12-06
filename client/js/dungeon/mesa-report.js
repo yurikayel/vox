@@ -28,7 +28,7 @@ export function fileMesaReport({ tableId, targetRoute = "", reason, detail = "" 
  * @returns {string}
  */
 export function renderMesaReportFormHtml() {
-  const options = report.REPORT_REASONS.map((r) => `<label class="report-reason sv-report-reason"><input type="radio" name="mesa-report-reason" value="${r.id}" /> <span>${escapeHtml(r.label)}</span></label>`).join("");
+  const options = report.REPORT_REASONS.map((r) => `<label class="report-reason sv-report-reason"><input type="radio" name="mesa-report-reason" value="${r.id}"${r.id === "outro" ? " checked" : ""} /> <span>${escapeHtml(r.label)}</span></label>`).join("");
   return `
     <div class="modal-overlay modal-sheet" role="dialog" aria-modal="true" aria-labelledby="mesa-report-title">
       <form class="modal-dialog modal-card report-modal" data-dungeon="safety-report-form">
@@ -36,7 +36,7 @@ export function renderMesaReportFormHtml() {
         <fieldset><legend class="desc">Qual é o problema?</legend>${options}</fieldset>
         <label for="mesa-report-detail" class="desc">Detalhes (opcional)</label>
         <textarea id="mesa-report-detail" class="form-control" rows="3" maxlength="${report.MAX_DETAIL_LEN}"></textarea>
-        <div class="sv-safety-actions"><button type="submit" class="dungeon-btn dungeon-btn-primary sv-safety-btn">Guardar denúncia</button><button type="button" class="dungeon-btn dungeon-btn-ghost sv-safety-btn" data-dungeon="safety-report-close">Cancelar</button></div>
+        <div class="sv-safety-actions sv-report-actions"><button type="submit" class="dungeon-btn dungeon-btn-primary sv-safety-btn">Guardar denúncia</button><button type="button" class="dungeon-btn dungeon-btn-ghost sv-safety-btn" data-dungeon="safety-report-close">Cancelar</button></div>
       </form>
     </div>`;
 }

@@ -10,6 +10,7 @@ import { ownSheetIdFor } from "./vtt-sheet-auth.js";
 import { createDefaultScene } from "./vtt-scene-schema.js";
 import { createCampaign, createVttOp, ensureSheetMeta } from "./vtt-schema.js";
 import { getDefaultVttStore } from "./vtt-store.js";
+import { assertTableWrite, ALWAYS_ALLOWED_OPS } from "./table-age-gate.js";
 import { createInitiativeState } from "./vtt-tactics-schema.js";
 
 /**
@@ -143,6 +144,7 @@ async function dispatchViaSyncPeer(state, type, payload) {
  * @returns {Promise<object>} Documento `CampaignDoc` atualizado ou operação enviada ao GM.
  */
 export async function dispatchCampaignOp(state, type, payload, opts = {}) {
+  if (!ALWAYS_ALLOWED_OPS.has(type)) assertTableWrite(opts.ageGate);
   if (state.syncPeer && typeof state.syncPeer.dispatchOp === "function") {
     return dispatchViaSyncPeer(state, type, payload);
   }
