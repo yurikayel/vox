@@ -86,6 +86,6 @@ test("t20: partes jurídicas — licença própria, atribuição com a editora, 
   assert.match(T20_PACK.license.attribution, /publicado pela Jambô Editora/);
   assert.match(T20_PACK.license.attribution, /não tem vínculo/);
   assert.match(T20_PACK.license.notice, /não é endossado/);
-  assert.equal(T20_PACK.license.source, "Nomes e ligações de mecânica de jogo; estrutura e matemática do Vox");
+  assert.equal(T20_PACK.license.source, "Nomes e ligações de mecânica de jogo; estrutura e matemática da Vox");
   assert.equal(T20_ATTRIBUTION, T20_PACK.license.attribution);
 });
