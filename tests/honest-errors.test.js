@@ -77,3 +77,17 @@ test("LAN-21: aviso de sinalização caída espera a carência e avisa a volta u
     mock.timers.reset();
   }
 });
+
+test("friendlyErrorText traduz erro cru e preserva texto já claro", async () => {
+  const { friendlyErrorText } = await import("../client/js/honest-errors.js");
+  assert.match(friendlyErrorText("Erro ao publicar: Failed to fetch"), /^Erro ao publicar: Sem conexão/);
+  assert.match(friendlyErrorText("Erro: undefined"), /Algo deu errado/);
+  assert.equal(friendlyErrorText("Erro: título obrigatório."), "Erro: título obrigatório.");
+});
+
+test("mensagens honestas não usam jargão técnico (relay, gateway, HTTP, Arweave, steward)", () => {
+  const kinds = ["quota", "payment", "rateLimit", "offline", "timeout", "gatewaysDown", "signalingDown", "signalingBack", "dmNoRelay"];
+  for (const k of kinds) {
+    assert.doesNotMatch(honestMessage(k), /relay|gateway|HTTP|Arweave|steward/i, k);
+  }
+});
