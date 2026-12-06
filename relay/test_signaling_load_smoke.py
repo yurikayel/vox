@@ -116,6 +116,10 @@ class TestSignalingLoadSmoke(unittest.IsolatedAsyncioTestCase):
         self._patcher = mock.patch.object(rate_limit, "LIMITER", rate_limit.RateLimiter(policies))
         self._patcher.start()
         self.addCleanup(self._patcher.stop)
+        # os 50 pares saem do mesmo IP de loopback: o teto por IP não é o assunto deste smoke
+        ip_patcher = mock.patch.object(signaling, "IP_CONNECTIONS", signaling.IpConnectionCounter(1000))
+        ip_patcher.start()
+        self.addCleanup(ip_patcher.stop)
         self.server = signaling.ThreadedTCPServer(
             (LOOPBACK, 0), signaling.WebSocketHandler, max_connections=64
         )

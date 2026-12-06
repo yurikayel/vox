@@ -65,9 +65,9 @@ test("menos de 13: não entra e nada é gravado", () => {
   assert.equal(age.declareTier("<13", { storage: s, minorsEnabled: true }), false);
   assert.equal(s.d.size, 0);
   const html = age.renderAdultCheckHtml(true);
-  assert.ok(html.includes(`id="${age.AGE_UNDER13_ID}"`));
-  const els = { [age.AGE_UNDER13_ID]: { checked: true } };
-  assert.equal(age.selectedTier({ getElementById: (id) => els[id] }), age.TIER_UNDER_13);
+  assert.ok(html.includes(`id="${age.AGE_UNDER_ID}"`));
+  const els = { [age.AGE_UNDER_ID]: { checked: true } };
+  assert.equal(age.selectedTier({ getElementById: (id) => els[id] }), null);
 });
 
 /** Lista arquivos de um diretório, recursivamente, com a extensão dada. */

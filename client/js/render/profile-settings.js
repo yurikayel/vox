@@ -9,6 +9,7 @@
 import * as localAccount from "../identity/index.js";
 import { LOCAL_WIPE_NOTICE } from "../identity/index.js";
 import { PIX_RECEIVER_NAME_NOTICE_PT } from "../pix-key.js";
+import { MINORS_ENABLED } from "../age-gate.js";
 import { escapeHtml, shortId } from "./util.js";
 import { renderIdentityMetaForm } from "./profile-identity-meta.js";
 import { renderSovereigntyCard } from "./profile-sovereignty.js";
@@ -270,6 +271,7 @@ export function renderProfileActions({ address, isCurrentWallet, handle, display
     ${renderMultiAccountCard(address)}
     ${renderProfileIdentitySettingsCard({ displayName, oauthProvider, currentPixKey, currentGithub, identityMeta })}
     ${renderProfileMeshDiscoverableCard(meshDiscoverable)}
+    ${MINORS_ENABLED ? '<div id="guardian-mount"></div>' : ""}
     ${renderSovereigntyCard(address)}
     ${renderLocalWipeCard()}
     ${renderProfileAdvancedSettingsDetails(handle, hasWallet, balance)}`;

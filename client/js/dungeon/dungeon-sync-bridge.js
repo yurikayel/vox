@@ -10,6 +10,7 @@ import { ownSheetIdFor } from "./vtt-sheet-auth.js";
 import { createDefaultScene } from "./vtt-scene-schema.js";
 import { createCampaign, createVttOp, ensureSheetMeta } from "./vtt-schema.js";
 import { getDefaultVttStore } from "./vtt-store.js";
+import { assertTableWrite, ALWAYS_ALLOWED_OPS } from "./table-age-gate.js";
 import { createInitiativeState } from "./vtt-tactics-schema.js";
 
 /**
@@ -133,6 +134,17 @@ async function dispatchViaSyncPeer(state, type, payload) {
   return res;
 }
 
+const OP_REFUSED_NOTICE = "Esta ação não foi aplicada: a mesa não reconheceu este aparelho como o Mestre. Gere um novo convite para retomar o controle.";
+
+/**
+ * Erro de op recusada pelo documento da campanha (autor sem permissão, mesa pausada ou fase errada).
+ * A op tem `opId` novo, então `duplicate: true` do store nunca é repetição: é recusa, e não pode virar sucesso.
+ * @returns {Error} Erro com `code: "op_recusada"`.
+ */
+function refusedOpError() {
+  return Object.assign(new Error(OP_REFUSED_NOTICE), { code: "op_recusada" });
+}
+
 /**
  * Despacha uma operação `VttOp` pelo caminho adequado: par P2P ativo (`syncPeer`), `VttStore` local ou redutor em memória.
  * Garante propagação integral de `sheet`, `scene`, `initiative`, `calendar`, `notes`, `chronicle` e `rolls`.
@@ -141,8 +153,10 @@ async function dispatchViaSyncPeer(state, type, payload) {
  * @param {object} payload Carga da operação.
  * @param {{ store?: object, refreshCampaignsList?: boolean }} [opts={}] Opções de store.
  * @returns {Promise<object>} Documento `CampaignDoc` atualizado ou operação enviada ao GM.
+ * @throws {Error} `code: "op_recusada"` quando o documento salvo recusa a op; nada é gravado e a tela mostra o erro.
  */
 export async function dispatchCampaignOp(state, type, payload, opts = {}) {
+  if (!ALWAYS_ALLOWED_OPS.has(type)) assertTableWrite(opts.ageGate);
   if (state.syncPeer && typeof state.syncPeer.dispatchOp === "function") {
     return dispatchViaSyncPeer(state, type, payload);
   }
@@ -155,6 +169,7 @@ export async function dispatchCampaignOp(state, type, payload, opts = {}) {
   });
   if (state.campaignId) {
     const res = await store.appendOp(state.campaignId, op);
+    if (res.duplicate) throw refusedOpError();
     hydrateStateFromCampaign(state, res.campaign);
     if (opts.refreshCampaignsList) state.campaigns = await store.listCampaigns();
     return res.campaign;

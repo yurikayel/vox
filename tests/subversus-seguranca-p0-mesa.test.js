@@ -15,7 +15,7 @@ import { renderDiceAside } from "../client/js/dungeon/screen-table-layout.js";
 import { renderDmScreen } from "../client/js/dungeon/screen-dm.js";
 import { packVoxRpg } from "../client/js/dungeon/vtt-portable.js";
 import { createCampaign, createDiceRollEntry, validateCampaignDoc } from "../client/js/dungeon/vtt-schema.js";
-import { getDefaultVttStore } from "../client/js/dungeon/vtt-store.js";
+import { getDefaultVttStore, setVttAccountResolver } from "../client/js/dungeon/vtt-store.js";
 
 const XSS = `<img src=x onerror="globalThis.__xss=1">`;
 
@@ -66,6 +66,7 @@ test("confirmar a restauração sem store injetado usa o armazenamento padrão e
   const ID = "camp_prod";
   const idb = globalThis.indexedDB;
   globalThis.indexedDB = undefined; // o armazenamento padrão cai no backend em memória
+  setVttAccountResolver(() => "vx_teste"); // sem conta ativa a Mesa não grava campanha
   const store = getDefaultVttStore(true);
   globalThis.indexedDB = idb;
   await store.saveCampaign(createCampaign({ id: ID, name: "Local", lamport: 10 }));
@@ -77,6 +78,8 @@ test("confirmar a restauração sem store injetado usa o armazenamento padrão e
   assert.equal(res.ok, true);
   assert.equal((await store.loadCampaign(ID)).lamport, 4);
   assert.equal(state.pendingRestore, null);
+  setVttAccountResolver(() => "");
+  getDefaultVttStore(true);
 });
 
 test("o Escudo do Mestre não renderiza para o jogador remoto", () => {

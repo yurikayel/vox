@@ -77,10 +77,11 @@ export async function deriveRouteIdFromJwk(pubKeyJwk) {
 
 /**
  * Gera um par de chaves ECDSA P-256 (WebCrypto) + `routeId` derivado para assinar operações `VttOp`.
+ * @param {{ extractable?: boolean }} [opts] `extractable: false` gera a chave privada sem exportação (a pública sempre exporta).
  * @returns {Promise<{ publicKey: CryptoKey, privateKey: CryptoKey, publicJwk: object, routeId: string }>} Par de chaves.
  */
-export async function generateVttKeypair() {
-  const pair = await crypto.subtle.generateKey(ECDSA_GEN, true, ["sign", "verify"]);
+export async function generateVttKeypair({ extractable = true } = {}) {
+  const pair = await crypto.subtle.generateKey(ECDSA_GEN, extractable, ["sign", "verify"]);
   const publicJwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
   const routeId = await deriveRouteIdFromJwk(publicJwk);
   return { publicKey: pair.publicKey, privateKey: pair.privateKey, publicJwk, routeId };
