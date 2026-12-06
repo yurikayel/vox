@@ -6,6 +6,7 @@ tem de bastar para o boot: sem `pageerror`, sem arquivo do shell que falhou, e c
 estático fora do precache aborta a avaliação de `app.js` inteira e o `#app-root` fica vazio.
 Também abre, ainda sem servidor, as telas da lista offline (backup, guardiões, voltar, frase, status); as telas sob demanda (Voxpédia,
 ajuda/teste) mostram o aviso com "Tentar de novo", nunca a página vazia.
+Também reabre a mesa (`#/dungeon`) sem servidor, por recarga e por navegação (módulos de `js/dungeon/` e folhas `sv-*.css`).
 Execução: `python -m unittest e2e.test_offline_boot_e2e`.
 """
 
@@ -195,6 +196,53 @@ class BootOfflineE2ETests(unittest.TestCase):
             self.assertGreater(texto, 0, f"{tela}: a página não ficou vazia sem a rede")
             aviso = self.page.evaluate("Boolean(document.querySelector('#app-main [data-lazy-retry]'))")
             self.assertTrue(aviso, f"{tela}: sem rede mostra o aviso com o botão \"Tentar de novo\"")
+
+    def _espera_mesa(self, timeout=15.0):
+        """Espera a mesa desenhada (barra de navegação da Dungeon): ela vem de `screens-labs.js` e dos módulos de `js/dungeon/`."""
+        limite = time.time() + timeout
+        while time.time() < limite:
+            if self.page.evaluate("Boolean(document.querySelector('#app-root .dungeon-topnav, #app-root [data-dungeon]'))"):
+                return True
+            self.page.wait_for_timeout(250)
+        return False
+
+    def _folhas_da_mesa(self):
+        """Folhas de estilo da mesa linkadas e de fato carregadas (com regras), olhando de fora da página."""
+        return self.page.evaluate(
+            """() => [...document.querySelectorAll('link[rel=stylesheet]')]
+              .filter((l) => /dungeon-layout|sv-(camp|ficha|rolagens|primeira-mesa|mesa-)/.test(l.href))
+              .map((l) => ({ href: l.getAttribute('href'), regras: (() => { try { return l.sheet.cssRules.length; } catch (e) { return -1; } })() }))"""
+        )
+
+    def test_73_mesa_reabre_sem_servidor_apos_recarga(self):
+        """A mesa (`#/dungeon`) reabre depois de recarregar sem rede: módulos de `js/dungeon/` e folhas `sv-*.css` vêm do
+        precache. Sem eles no `SHELL_ASSETS` o `import()` da rota falha e a tela fica no aviso, sem a mesa."""
+        self.page.goto(f"{self.url}/#/dungeon", wait_until="load")
+        self._espera_texto()
+        self.assertTrue(self._espera_mesa(), "com a rede a mesa desenha (referência da comparação)")
+        self._instala_e_derruba()
+        self.page.evaluate("() => { history.replaceState(null, '', '/#/dungeon'); }")  # o `goto("/")` da instalação apagou o hash
+        self.page.reload(wait_until="load")
+        self.assertTrue(self._espera_mesa(), "sem servidor, recarregada em #/dungeon, a mesa desenha")
+        self.page.wait_for_timeout(1500)
+        self.assertEqual(self.erros, [], "mesa offline: sem erro de página")
+        # Só JS e CSS: as fotos de `images/welcome/` são da tela de boas-vindas (`render/welcome-pact.js`), não da mesa.
+        do_shell = [u for u in self.falhas if u.startswith(self.url) and ("/js/" in u or "/css/" in u)]
+        self.assertEqual(do_shell, [], "mesa offline: nenhum módulo nem folha de estilo falhou ao carregar")
+        folhas = self._folhas_da_mesa()
+        self.assertGreaterEqual(len(folhas), 8, "as folhas da mesa foram linkadas")
+        self.assertEqual([f["href"] for f in folhas if f["regras"] <= 0], [], "toda folha da mesa carregou com regras, sem rede")
+        self.assertEqual(self.page.evaluate("Boolean(document.querySelector('#app-main [data-lazy-retry]'))"), False, "sem aviso de falha de carregamento")
+
+    def test_74_mesa_abre_por_navegacao_sem_servidor(self):
+        """Com o app já aberto no feed e a rede caída, ir para `#/dungeon` abre a mesa (o `import()` da rota vem do precache)."""
+        self.page.goto(f"{self.url}/", wait_until="load")
+        self._espera_texto()
+        self._recarrega_offline()
+        self.page.evaluate("() => { location.hash = '#/dungeon'; }")
+        self.assertTrue(self._espera_mesa(), "a mesa abre pela navegação, sem servidor")
+        self.assertEqual(self.erros, [], "navegação offline até a mesa: sem erro de página")
+
 
 if __name__ == "__main__":
     unittest.main()
