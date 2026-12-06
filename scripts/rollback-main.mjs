@@ -21,6 +21,22 @@ function git(args) {
 }
 
 /**
+ * Devolve o prefixo `-c user.name/user.email` só para o que faltar na configuração do git, para o `git revert`
+ * funcionar em runner sem identidade (CI). Quem já tem identidade configurada não é afetado.
+ * @returns {string[]} Argumentos `-c` a antepor ao comando (vazio se a identidade existe).
+ */
+export function identityFallback() {
+  const missing = (key) => {
+    try { return git(["config", "--get", key]) === ""; } catch { return true; }
+  };
+  const hasEnv = (a, b) => Boolean(process.env[a] ?? process.env[b]);
+  return [
+    ...(missing("user.name") && !hasEnv("GIT_AUTHOR_NAME", "GIT_COMMITTER_NAME") ? ["-c", "user.name=rollback-main"] : []),
+    ...(missing("user.email") && !hasEnv("GIT_AUTHOR_EMAIL", "GIT_COMMITTER_EMAIL") ? ["-c", "user.email=rollback-main@users.noreply.github.com"] : []),
+  ];
+}
+
+/**
  * Escolhe o commit a reverter: o informado ou o último de `origin/main` em primeira linha.
  * @param {string|undefined} wanted Hash pedido, se houver.
  * @returns {string} Hash completo do commit de merge.
@@ -65,7 +81,7 @@ function main(argv) {
     return 0;
   }
   git(["switch", "-c", branch, "origin/main"]);
-  git(["revert", "-m", "1", "--no-edit", sha]);
+  git([...identityFallback(), "revert", "-m", "1", "--no-edit", sha]);
   console.log(`Branch ${branch} criada com o revert. Falta empurrar e abrir o PR:\n${commands.slice(2).map((c) => `  ${c}`).join("\n")}`);
   return 0;
 }

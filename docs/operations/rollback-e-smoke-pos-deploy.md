@@ -18,7 +18,7 @@ Falhou: o workflow abre uma issue "Smoke pós-deploy falhou em <sha>". A fumaça
 O ambiente `github-pages` só aceita deploy da branch `main`, então "rodar o deploy de uma tag antiga" é bloqueado. O caminho é reverter na `main`:
 
 1. `node scripts/rollback-main.mjs` mostra o último merge da `main` e o plano (dry-run). Para outro merge: `--merge <sha>`.
-2. `node scripts/rollback-main.mjs --aplicar` cria a branch `revert/<sha>` a partir de `origin/main` com o `git revert -m 1`. Nada é empurrado.
+2. `node scripts/rollback-main.mjs --aplicar` cria a branch `revert/<sha>` a partir de `origin/main` com o `git revert -m 1`. Nada é empurrado. Se a máquina não tiver `user.name`/`user.email` no git (runner de CI), o script usa a identidade `rollback-main` só nesse commit; quem tem identidade configurada assina com a própria.
 3. Empurre a branch e abra o PR para a `main` (comandos impressos pelo script). O PR passa pelos checks e pela aprovação exigida da `main`.
 4. Depois do merge o deploy roda sozinho e a fumaça confirma. Para forçar o redeploy do relay sem mudar `relay/`: Actions → Deploy Relay Buddy → Run workflow na `main`.
 

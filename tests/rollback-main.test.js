@@ -24,6 +24,7 @@ test("rollback: o plano cria a branch de revert a partir de origin/main e abre P
 test("rollback: dry-run acha o último merge; --aplicar reverte; commit comum é recusado", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rb-"));
   g(dir, "init", "-q", "-b", "main");
+  g(dir, "config", "core.autocrlf", "false");
   fs.writeFileSync(path.join(dir, "a.txt"), "base\n");
   g(dir, "add", "."); g(dir, "commit", "-qm", "base");
   g(dir, "switch", "-qc", "feat");
@@ -32,7 +33,11 @@ test("rollback: dry-run acha o último merge; --aplicar reverte; commit comum é
   g(dir, "switch", "-q", "main");
   g(dir, "merge", "--no-ff", "-qm", "Merge feat", "feat");
   g(dir, "update-ref", "refs/remotes/origin/main", "main");
-  const run = (...a) => spawnSync(process.execPath, [SCRIPT, ...a], { cwd: dir, encoding: "utf8" });
+  // Runner de CI não tem identidade git: o script roda sem user.name/user.email globais nem de ambiente.
+  const semIdentidade = { ...process.env, GIT_CONFIG_GLOBAL: path.join(dir, "vazio.gitconfig"), GIT_CONFIG_NOSYSTEM: "1" };
+  fs.writeFileSync(semIdentidade.GIT_CONFIG_GLOBAL, "");
+  for (const k of ["GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL"]) delete semIdentidade[k];
+  const run = (...a) => spawnSync(process.execPath, [SCRIPT, ...a], { cwd: dir, encoding: "utf8", env: semIdentidade });
   const dry = run();
   assert.equal(dry.status, 0);
   assert.match(dry.stdout, /Merge feat/);
