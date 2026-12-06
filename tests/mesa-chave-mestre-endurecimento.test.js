@@ -131,7 +131,7 @@ test("chave restaurada que não é a da mesa não é retomada: aviso claro, e um
   const estranha = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
   await backend.put("campaigns", { ...linha, hostSession: { ...linha.hostSession, privateKey: estranha.privateKey } });
   const state = await f5DoMestre(mesa);
-  assert.equal(state.syncPeer, null, "o par do Mestre não abre com chave que não assina pela mesa");
+  assert.equal(Boolean(state.syncPeer), false, "o par do Mestre não abre com chave que não assina pela mesa");
   assert.equal(state.vttKeypair, undefined);
   assert.match(String(state.campaignNotice), /não confere/);
   assert.equal(state.noticeError, true);
@@ -148,7 +148,7 @@ test("chave pública gravada que não deriva o routeId da mesa também não é r
   const outra = await generateVttKeypair();
   await backend.put("campaigns", { ...linha, hostSession: { ...linha.hostSession, publicJwk: outra.publicJwk, privateKey: outra.privateKey } });
   const state = await f5DoMestre(mesa);
-  assert.equal(state.syncPeer, null);
+  assert.equal(Boolean(state.syncPeer), false, "chave pública de outra mesa não retoma");
   assert.match(String(state.campaignNotice), /não confere/);
 });
 
