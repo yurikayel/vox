@@ -8,7 +8,7 @@ import * as cryptoDm from "../crypto-dm.js";
 import * as identitySeed from "./identity-seed.js";
 import { HELD_STORAGE as GUARDIAN_SHARES_STORAGE } from "./guardians.js";
 import { isLocked, isPlainRecord, openSealed, readStoredRecord, sealJson, writeStoredJson } from "./keystore.js";
-import { dropSessionPassphrase, dropStorageKeys } from "./local-wipe.js";
+import { dropSessionPassphrase, dropStorageKeys, notifyActiveAccountChange } from "./local-wipe.js";
 import * as keyLock from "./key-lock.js";
 import { canonicalString, withSigv } from "../sig-format.js";
 import { bytesToB64Url, computeRouteId, verifyPayload } from "../signed-verify.js";
@@ -56,7 +56,7 @@ export function storeActiveAccount(acc) {
   // O cache só muda depois da gravação: se `setItem` lançar, a conta em memória segue a que está guardada.
   cachedAccount = acc;
   accountPersistIssue = null;
-  return acc;
+  return notifyActiveAccountChange(acc);
 }
 
 /** @returns {{ reason: string } | null} falha ao criar conta neste aparelho, ou `null` se ok. */

@@ -9,10 +9,10 @@ import { createVttStore, createMemoryVttBackend } from "../client/js/dungeon/vtt
 import { createCampaign } from "../client/js/dungeon/vtt-schema.js";
 
 const opts = { requestPersistenceFn: async () => true };
-function twoAccounts() {
+function twoAccounts(extra = {}) {
   const backend = createMemoryVttBackend();
   let active = "vx_a";
-  const store = createVttStore(backend, { ...opts, accountRouteIdFn: () => active });
+  const store = createVttStore(backend, { ...opts, ...extra, accountRouteIdFn: () => active });
   return { backend, store, as: (id) => { active = id; } };
 }
 
@@ -25,33 +25,69 @@ test("a conta B não lista a campanha da conta A, e A a recupera ao voltar", asy
   assert.deepEqual((await store.listCampaigns()).map((c) => c.id), ["camp-a"]);
 });
 
-test("regravar a campanha com outra conta ativa não troca o dono", async () => {
-  const { store, as } = twoAccounts();
+async function orphan(backend, store, id = "camp-velha") {
+  await store.saveCampaign(createCampaign({ id, name: "velha" }));
+  const meta = await backend.get("campaigns", id);
+  await backend.put("campaigns", { ...meta, holderRouteId: "" });
+}
+const op = (lamport) => ({ opId: `op${lamport}`, lamport, ts: lamport, type: "NOTE_ADD", payload: { text: "x" } });
+
+test("loadCampaign, countPendingOps, appendOp, saveCampaign e deleteCampaign recusam campanha de outra conta", async () => {
+  const { backend, store, as } = twoAccounts();
   await store.saveCampaign(createCampaign({ id: "camp-a", name: "da A" }));
   as("vx_b");
-  await store.saveCampaign(createCampaign({ id: "camp-a", name: "da A", updatedAt: 9 }));
-  assert.deepEqual(await store.listCampaigns(), []);
+  assert.equal(await store.loadCampaign("camp-a"), null);
+  assert.equal(await store.countPendingOps("camp-a"), 0);
+  await assert.rejects(store.appendOp("camp-a", op(1)));
+  await assert.rejects(store.saveCampaign(createCampaign({ id: "camp-a", name: "invasor", updatedAt: 9 })));
+  await assert.rejects(store.deleteCampaign("camp-a"));
+  assert.equal((await backend.get("snapshots", "camp-a")).doc.name, "da A");
+  assert.equal((await backend.getOpsByCampaign("camp-a")).length, 0);
+  as("vx_a");
+  assert.equal((await store.loadCampaign("camp-a")).name, "da A");
 });
 
-test("campanha sem dono é reivindicada pela primeira conta que lista; a outra não a vê", async () => {
+test("appendOp da dona preserva o dono da campanha", async () => {
+  const { backend, store } = twoAccounts();
+  await store.saveCampaign(createCampaign({ id: "camp-a", name: "da A" }));
+  await store.appendOp("camp-a", op(1));
+  assert.equal((await backend.get("campaigns", "camp-a")).holderRouteId, "vx_a");
+});
+
+test("sem conta ativa não lista, não carrega e não grava op", async () => {
   const { backend, store, as } = twoAccounts();
-  const legacy = createCampaign({ id: "camp-velha", name: "velha" });
-  await store.saveCampaign(legacy);
-  const meta = await backend.get("campaigns", "camp-velha");
-  await backend.put("campaigns", { ...meta, holderRouteId: "" });
+  await store.saveCampaign(createCampaign({ id: "camp-a", name: "da A" }));
+  as("");
+  assert.deepEqual(await store.listCampaigns(), []);
+  assert.equal(await store.loadCampaign("camp-a"), null);
+  await assert.rejects(store.appendOp("camp-a", op(1)));
+  assert.equal((await backend.get("campaigns", "camp-a")).holderRouteId, "vx_a");
+});
+
+test("campanha sem dono (faixa 13+ ligada) nunca é reivindicada por listar nem por carregar", async () => {
+  const { backend, store, as } = twoAccounts({ minorsBandFn: () => true });
+  await orphan(backend, store);
+  assert.deepEqual(await store.listCampaigns(), []);
+  assert.equal(await store.loadCampaign("camp-velha"), null);
+  as("vx_b");
+  assert.deepEqual(await store.listCampaigns(), []);
+  assert.equal((await backend.get("campaigns", "camp-velha")).holderRouteId, "");
+});
+
+test("faixa 13+ ligada: só a ação explícita do dono reivindica a campanha sem dono", async () => {
+  const { backend, store, as } = twoAccounts({ minorsBandFn: () => true });
+  await orphan(backend, store);
+  assert.deepEqual((await store.listUnclaimedCampaigns()).map((c) => c.id), ["camp-velha"]);
+  assert.equal(await store.claimCampaign("camp-velha"), true);
   assert.deepEqual((await store.listCampaigns()).map((c) => c.id), ["camp-velha"]);
   as("vx_b");
-  assert.deepEqual(await store.listCampaigns(), []);
-  as("vx_a");
-  assert.equal((await store.loadCampaign("camp-velha")).name, "velha");
+  assert.equal(await store.claimCampaign("camp-velha"), false);
+  assert.deepEqual(await store.listUnclaimedCampaigns(), []);
 });
 
-test("sem conta ativa lista tudo e não reivindica", async () => {
-  const { backend, store, as } = twoAccounts();
-  await store.saveCampaign(createCampaign({ id: "camp-a", name: "da A" }));
-  const meta = await backend.get("campaigns", "camp-a");
-  await backend.put("campaigns", { ...meta, holderRouteId: "" });
-  as("");
-  assert.equal((await store.listCampaigns()).length, 1);
-  assert.equal((await backend.get("campaigns", "camp-a")).holderRouteId, "");
+test("faixa desligada: campanha sem dono continua sendo reivindicada ao listar e ao carregar", async () => {
+  const { backend, store } = twoAccounts();
+  await orphan(backend, store);
+  assert.equal((await store.loadCampaign("camp-velha")).name, "velha");
+  assert.equal((await backend.get("campaigns", "camp-velha")).holderRouteId, "vx_a");
 });
