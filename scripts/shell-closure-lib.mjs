@@ -24,6 +24,7 @@ export const OFFLINE_LAZY_ROOTS = Object.freeze([
   "./js/app/screens-guardian-return-view.js",
   "./js/app/screens-phrase-view.js",
   "./js/app/screens-status-view.js",
+  "./js/app/screens-guardian-link.js",
 ]);
 
 /**

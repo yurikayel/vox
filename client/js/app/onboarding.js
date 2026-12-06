@@ -332,15 +332,9 @@ function isPactComplete() {
 }
 
 /** Adolescente sem responsável válido: mostra o pedido de aprovação em vez de abrir a escrita. */
-async function showGuardianWait() {
+function showGuardianWait() {
   const box = document.getElementById("modal-container");
-  const id = await localAccount.getRouteId().catch(() => "");
-  const state = ageGate.accessState();
-  const req = state === "vinculado" || !id ? null : ageGate.readTier()?.request || ageGate.createGuardianRequest(id);
-  if (!box) return;
-  box.innerHTML = render.renderGuardianWaitHtml(state, req);
-  const mod = await import("../age-guardian.js");
-  mod.bindWaitScreen(box, { onLinked: () => { box.innerHTML = ""; share.showToast("Vínculo aprovado. Bem-vindo!"); } }, { sign: localAccount.signPayload, verify: localAccount.verifyPayload, routeId: id });
+  if (box) box.innerHTML = render.renderGuardianWaitHtml(ageGate.accessState());
 }
 
 /** Grava o pacto e os 18+. Se o navegador recusar gravar (cheio, modo privado), avisa em vez de travar. */

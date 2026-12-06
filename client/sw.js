@@ -720,6 +720,14 @@ const SHELL_ASSETS = [
   "./js/rpg-maritaca-router.js",
   "./js/rpg-sheet-and-lore.js",
 
+  "./js/dungeon/dungeon-voxchar-actions.js",
+  "./js/dungeon/table-age-gate.js",
+
+  "./js/age-link-code.js",
+  "./js/age-link-notice.js",
+  "./js/app/guardian-link-flow.js",
+  "./js/app/screens-guardian-link.js",
+  "./js/render/guardian-link.js",
   "./js/dungeon/dungeon-safety-handlers.js",
   "./js/dungeon/mesa-e1-menor.js",
   "./js/dungeon/screen-table-safety.js",

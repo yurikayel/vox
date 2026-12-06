@@ -8,7 +8,7 @@ import { stripHtmlTags } from "./explode-intent.js";
 /** Identificador do elemento de folha modal no DOM. @type {string} */
 export const EXPLODE_SHEET_ID = "explode-dispatch-sheet";
 
-/** Caminho da marca visual do Vox. @type {string} */
+/** Caminho da marca visual da Vox. @type {string} */
 export const VOX_LOGO_SRC = "./icons/icon-mark-black-128.png";
 
 /** Vetores SVG oficiais dos apps de destino. @type {Record<string, string>} */

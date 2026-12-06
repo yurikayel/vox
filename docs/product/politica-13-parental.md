@@ -170,3 +170,9 @@ Fora (documentado como pendente): fluxo visual completo de QR/aprovação do res
 - O responsável aprova no perfil (painel "Responsável por adolescente"): cola o pedido, marca o **consentimento específico e em destaque** (versão `CONSENT_VERSION`, assinada junto com o vínculo), recebe o código de resposta; vê os vinculados e encerra o vínculo (gera o aviso de revogação). O adolescente cola a resposta na tela de espera; vê no perfil que o responsável **não lê** as mensagens e pode desvincular.
 - Validade do vínculo: 90 dias. O pedido vale 7 dias para ser aprovado.
 - Pendente: vínculo só presencial por QR (hoje é código de texto com aviso "só aprove quem conhece pessoalmente"); aviso de desvínculo ao responsável (decisão de produto, risco em violência doméstica); registro de consentimento com o texto completo no aparelho do responsável.
+
+## 16. Proteções por padrão (atualização de 06/12)
+
+- Menor de 18 anos nunca é descobrível (diretório, malha, cartão, nota de perfil) e não vê contagem de curtidas, vinculado ou não.
+- Declarar menos de 13 anos recusa a entrada e não grava nada no aparelho (a opção e o aviso já vêm do fluxo do vínculo).
+- Contratos em teste: faixa, vínculo e revogação não aparecem no relay nem nos módulos de rede; só módulos revisados importam o portão de idade; não há caixa de recompensa no cliente.

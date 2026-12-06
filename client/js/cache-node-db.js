@@ -1,5 +1,5 @@
 /**
- * @file Inicialização e acesso ao banco IndexedDB `vox-cache-db` do cache local persistente do Vox.
+ * @file Inicialização e acesso ao banco IndexedDB `vox-cache-db` do cache local persistente da Vox.
  */
 
 const DB_NAME = "vox-cache-db";

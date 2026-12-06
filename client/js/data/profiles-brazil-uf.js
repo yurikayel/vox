@@ -20,7 +20,7 @@ export const STEREOTYPE_GREETING =
   "Oi, sou só um estereótipo respeitoso — não me leve a mal!";
 /** Nota de transparência exibida nos perfis fictícios por UF. */
 export const STEREOTYPE_DISCLAIMER_NOTE =
-  "Perfil fictício para demo e educação no Vox: clichês regionais leves (comida, música, orgulho) — nunca para ridicularizar pessoas reais. 🇧🇷";
+  "Perfil fictício para demo e educação na Vox: clichês regionais leves (comida, música, orgulho) — nunca para ridicularizar pessoas reais. 🇧🇷";
 
 /** Embaralhamento reprodutível: um prenome único por UF. */
 export const UF_NAME_SHUFFLE_SEED = 20261025;
@@ -200,7 +200,7 @@ function readmeFor(seed) {
     `> **Perfil estereótipo** 🇧🇷 — só para **testes** e **humor educativo**. **Não** é pessoa real.\n\n` +
     `${seed.vibe}\n\n` +
     `- 📍 **UF:** ${seed.stateName} (${seed.uf})\n` +
-    `- 🧪 Use para explorar feed, DM, Pix demo e perfil no Vox.\n`
+    `- 🧪 Use para explorar feed, DM, Pix demo e perfil na Vox.\n`
   );
 }
 

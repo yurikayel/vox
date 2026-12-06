@@ -56,7 +56,7 @@ test("exportar sem posts: não baixa nada e o botão volta a ficar ativo", async
   assert.equal(btn.disabled, false);
 });
 
-test("importar: arquivo que não é do Vox não chama onDone e limpa o campo", async () => {
+test("importar: arquivo que não é da Vox não chama onDone e limpa o campo", async () => {
   const { input } = mount();
   let done = 0;
   ui.bindOwnPostsSection(() => { done += 1; });

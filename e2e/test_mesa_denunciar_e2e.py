@@ -12,6 +12,7 @@ _E2E_DIR = pathlib.Path(__file__).resolve().parent
 if str(_E2E_DIR) not in sys.path:
     sys.path.insert(0, str(_E2E_DIR))
 
+from sinais import caixa_assentada
 from test_mesa_ttrpg_e2e import _goto_mesa, _set_viewer_gm
 from test_vox_e2e import PlaywrightE2EHarness, _close_ctx, _complete_onboarding, _goto_ready, _new_isolated_page
 
@@ -40,12 +41,11 @@ class MesaDenunciarE2ETests(PlaywrightE2EHarness):
                 expect(fab).to_be_visible()
                 for aberto in (False, True):
                     page.evaluate("(v) => { document.querySelector('details.sv-dock').open = v; }", aberto)
-                    page.wait_for_timeout(150)
-                    box = fab.bounding_box()
+                    box = caixa_assentada(fab)
                     self.assertGreaterEqual(box["height"], 43.5)
                     self.assertGreaterEqual(box["width"], 43.5)
                     self.assertGreaterEqual(box["y"], 0)
-                    self.assertFalse(_sobrepoe(box, page.locator("details.sv-dock").bounding_box()), f"{width}px aberto={aberto}")
+                    self.assertFalse(_sobrepoe(box, caixa_assentada(page.locator("details.sv-dock"))), f"{width}px aberto={aberto}")
                     banner = page.locator(".account-exit-banner")
                     if banner.count() and banner.is_visible():
                         self.assertFalse(_sobrepoe(box, banner.bounding_box()), f"{width}px faixa")
@@ -90,7 +90,7 @@ class MesaDenunciaGuardarVisivelTests(PlaywrightE2EHarness):
             _goto_mesa(page, self.base_url)
             _set_viewer_gm(page)
             page.locator(".sv-report-fab:not(.sv-xcard-fab)").click()
-            box = page.locator("form[data-dungeon='safety-report-form'] button[type='submit']").bounding_box()
+            box = caixa_assentada(page.locator("form[data-dungeon='safety-report-form'] button[type='submit']"))
             self.assertTrue(box["y"] >= 0 and box["y"] + box["height"] <= 667, f"Guardar fora da tela: {box}")
             self.assertGreaterEqual(box["height"], 43.5)
         finally:

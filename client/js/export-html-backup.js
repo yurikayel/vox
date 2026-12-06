@@ -1,5 +1,5 @@
 /**
- * @file EXP-04 — Porta cliente do exportador autônomo de backup HTML offline-forever para o Vox.
+ * @file EXP-04 — Porta cliente do exportador autônomo de backup HTML offline-forever para a Vox.
  * Zero dependências externas, zero rede/upload: recebe o bundle JSON `own-posts` (ou objeto)
  * e gera um arquivo HTML5 estático com CSP estrita (`default-src 'none'`), CSS embutido e
  * escape determinístico, compatível com `scripts/export-html-backup.mjs`.
@@ -172,7 +172,7 @@ function extractMediaMap(rawMedia) {
 }
 
 /**
- * Valida e normaliza um bundle de backup JSON do esquema real `own-posts` (ou compatível) do Vox.
+ * Valida e normaliza um bundle de backup JSON do esquema real `own-posts` (ou compatível) da Vox.
  * @param {string | object} rawJson String JSON ou objeto já parseado do backup.
  * @returns {object} Bundle normalizado.
  */

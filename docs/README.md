@@ -5,9 +5,22 @@
 
 Entrada única para quem desenvolve, revisa ou opera. Todo `.md` novo em `docs/` entra aqui ([CONTRIBUTING-DOCS.md](./CONTRIBUTING-DOCS.md) §1).
 
+## Mapa por categoria
+
+O [README da raiz](../README.md) roteia para estas seis categorias; cada uma tem seu índice.
+
+| Categoria | Índice | Subdocumentos |
+|---|---|---|
+| Produto | [produto/](./produto/README.md) | [Praça e princípios](./produto/praca-e-principios.md) · [Telas da Vox](./produto/telas-vox.md) · [Estado e limitações](./produto/estado-e-limitacoes.md) |
+| Uso | [uso/](./uso/README.md) | [Primeiro acesso](./uso/primeiro-acesso.md) · [Saída e recuperação](./uso/saida-e-recuperacao.md) · [Praça e mensagens](./uso/praca-e-mensagens.md) |
+| Segurança e legal | [seguranca/](./seguranca/README.md) | [Modelo e criptografia](./seguranca/modelo-e-criptografia.md) · [COMPLIANCE-BR](./legal/COMPLIANCE-BR.md) |
+| O subVersus | [subversus/](./subversus/README.md) | [Mesa presencial](./subversus/mesa-presencial.md) · [Primeira mesa e combate](./subversus/primeira-mesa-e-combate.md) · [Fichas e sistemas](./subversus/fichas-e-sistemas.md) · [Telas](./subversus/telas-subversus.md) |
+| Arquitetura | [arquitetura/](./arquitetura/README.md) | [Cliente PWA](./arquitetura/cliente-pwa.md) · [Nós e plataformas](./arquitetura/nos-e-plataformas.md) |
+| Contribuição | [contribuicao/](./contribuicao/README.md) | [Ambiente e qualidade](./contribuicao/ambiente-e-qualidade.md) · [Scripts e CI](./contribuicao/scripts-e-ci.md) · [Governança e releases](./contribuicao/governanca-e-releases.md) |
+
 ## Comece aqui
 
-1. [README do projeto](../README.md): o que é o Vox, como rodar, novidades.
+1. [README do projeto](../README.md): o que é a Vox, onde cada tema mora, início rápido.
 2. [CONTRIBUTING.md](../CONTRIBUTING.md): setup em 5 min, fluxo de PR, regras.
 3. [FEATURES.md](./FEATURES.md): catálogo do que está no ar, em lab, stub ou escrito e não plugado.
 4. [ROADMAP.md](./ROADMAP.md): o que falta, por prioridade, com DoD.
@@ -59,6 +72,7 @@ Na raiz de `docs/` ficam só os documentos canônicos (tabela "Fonte de verdade"
 | Mutex de agentes | [metodo-agentes-mutex-e-revisor.md](./process/metodo-agentes-mutex-e-revisor.md) |
 | Evidência de testes, falso verde e auditoria | [qualidade-e-evidencia.md](./process/qualidade-e-evidencia.md) |
 | Norma de documentação (código e docs técnicos, `npm run audit:docs`) | [documentacao.md](./process/documentacao.md) |
+| Gênero da marca nos textos (a Vox, o subVersus; `npm run audit:brand`) | [genero-da-marca.md](./process/genero-da-marca.md) |
 | O que é interno e o que é público (o que entra no git) | [interno-e-publico.md](./process/interno-e-publico.md) |
 | Prompt de auditoria: features, docs e MVP técnico (nov/2026) | [prompt-auditoria-mvp-tecnico-2026-11.md](./process/prompt-auditoria-mvp-tecnico-2026-11.md) |
 | Plano de testes do login (invariantes, matriz por caminho, lacunas LT-01–LT-10) | [plano-testes-login.md](./process/plano-testes-login.md) |
@@ -174,7 +188,7 @@ Na raiz de `docs/` ficam só os documentos canônicos (tabela "Fonte de verdade"
 - [INFRA-CUSTOS.md](./INFRA-CUSTOS.md): mapa de hosts, workflows e secrets
 - [runbook-incidentes.md](./operations/runbook-incidentes.md): o que fazer nos primeiros 15 min de cada incidente, kill-switch e simulados (LAN-24, falta o 1º simulado)
 - [steward-relay-kit.md](./operations/steward-relay-kit.md) · [steward-seed-15min.md](./operations/steward-seed-15min.md) · [steward-relay-buddy.md](./operations/steward-relay-buddy.md) (V-P08: segundo voluntário antes do burnout)
-- [ops-shell-mirrors.md](./operations/ops-shell-mirrors.md): espelhos shell A/B · [ops-dr-drill-checklist.md](./operations/ops-dr-drill-checklist.md) · [ops-pages-rollback.md](./operations/ops-pages-rollback.md) · [rollback-e-smoke-pos-deploy.md](./operations/rollback-e-smoke-pos-deploy.md)
+- [ops-shell-mirrors.md](./operations/ops-shell-mirrors.md): espelhos shell A/B · [ops-dr-drill-checklist.md](./operations/ops-dr-drill-checklist.md) · [ops-pages-rollback.md](./operations/ops-pages-rollback.md) · [rollback-e-smoke-pos-deploy.md](./operations/rollback-e-smoke-pos-deploy.md) · [corte-de-release.md](./operations/corte-de-release.md): passo a passo do PR de corte e do PR para a `main`
 - [pacote-anti-bus-factor.md](./operations/pacote-anti-bus-factor.md): release, rollback e plantão para segunda pessoa (LAN-30)
 - [gatilho-infra-50-ativos.md](./operations/gatilho-infra-50-ativos.md): quando abrir TURN, 2º nó e relay de produção (>50 ativos)
 - [operacao-protocolo-integracao.md](./process/operacao-protocolo-integracao.md): operação da malha

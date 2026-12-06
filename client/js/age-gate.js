@@ -10,6 +10,15 @@
 
 /** Liga a faixa 13-17. Só passa a `true` depois do parecer jurídico (docs/product/politica-13-parental.md). @type {boolean} */
 export const MINORS_ENABLED = false;
+/**
+ * Chave efetiva da faixa 13-17: a constante de build, ou o gancho de teste, que só vale em host local (localhost, 127.0.0.1, [::1]).
+ * @returns {boolean}
+ */
+export function minorsFlag() {
+  const host = globalThis.location?.hostname;
+  const local = host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+  return MINORS_ENABLED || (local && globalThis.__VOX_TEST_MINORS__ === true);
+}
 /** Registro da faixa e do vínculo (só neste aparelho). @type {string} */
 export const TIER_STORAGE_KEY = "vox-age-tier-v2";
 /** Faixa de adulto. @type {string} */
@@ -20,12 +29,16 @@ export const TIER_MINOR = "13-17";
 export const LINK_TYPE = "guardian_age_link";
 /** Tipo do aviso de revogação assinado pelo responsável. @type {string} */
 export const REVOKE_TYPE = "guardian_age_revoke";
-/** Validade máxima de um vínculo, em ms (90 dias). @type {number} */
+/** Validade máxima de um vínculo, em ms (90 dias; renovação só presencial). @type {number} */
 export const MAX_LINK_MS = 90 * 24 * 3600 * 1000;
+/** Validade do pedido do adolescente, em ms (5 minutos, uso único). @type {number} */
+export const REQUEST_TTL_MS = 5 * 60 * 1000;
 /** Versão do texto de consentimento do responsável, assinada junto com o vínculo. @type {number} */
 export const CONSENT_VERSION = 1;
 /** Id do botão de opção "13 a 17 anos" no pacto (só existe com `MINORS_ENABLED`). @type {string} */
 export const AGE_MINOR_ID = "pact-age-minor";
+/** Id do botão de opção "menos de 13 anos": mostra a recusa e não grava nada. @type {string} */
+export const AGE_UNDER_ID = "pact-age-under";
 
 /** Chave no `localStorage` da confirmação de maioridade (só neste aparelho). @type {string} */
 export const AGE_STORAGE_KEY = "vox-age-18-v1";
@@ -61,7 +74,7 @@ export function confirmAdult(now = Date.now(), storage = globalThis.localStorage
  * @param {boolean} [minorsEnabled=MINORS_ENABLED] Se a faixa 13-17 está ligada.
  * @returns {string}
  */
-export function renderAdultCheckHtml(minorsEnabled = MINORS_ENABLED) {
+export function renderAdultCheckHtml(minorsEnabled = minorsFlag()) {
   if (minorsEnabled) return renderAgeChoiceHtml();
   return `
     <label class="pact-age-check" for="${AGE_CHECKBOX_ID}">
@@ -80,6 +93,8 @@ function renderAgeChoiceHtml() {
       <legend>Qual é a sua idade?</legend>
       <label for="${AGE_CHECKBOX_ID}"><input type="radio" name="pact-age" id="${AGE_CHECKBOX_ID}" value="${TIER_ADULT}" required> Tenho <strong>18 anos ou mais</strong></label>
       <label for="${AGE_MINOR_ID}"><input type="radio" name="pact-age" id="${AGE_MINOR_ID}" value="${TIER_MINOR}"> Tenho <strong>de 13 a 17 anos</strong> (preciso de um responsável com 18+ para usar)</label>
+      <label for="${AGE_UNDER_ID}"><input type="radio" name="pact-age" id="${AGE_UNDER_ID}" value="<13"> Tenho <strong>menos de 13 anos</strong></label>
+      <p id="pact-age-under-msg" role="status" hidden>A Vox é para quem tem 13 anos ou mais. Nada foi guardado. Volte quando fizer 13 ou, se precisar de ajuda, fale com um adulto de confiança ou ligue 100.</p>
     </fieldset>`;
 }
 
@@ -110,6 +125,8 @@ export function bindAdultCheck(doc, buttons = []) {
    */
   const sync = () => {
     const ok = selectedTier(doc) !== null;
+    const msg = doc?.getElementById?.("pact-age-under-msg");
+    if (msg) msg.hidden = !doc.getElementById(AGE_UNDER_ID)?.checked;
     for (const btn of buttons) {
       if (!btn) continue;
       btn.disabled = !ok;
@@ -118,6 +135,7 @@ export function bindAdultCheck(doc, buttons = []) {
   };
   box?.addEventListener?.("change", sync);
   doc?.getElementById?.(AGE_MINOR_ID)?.addEventListener?.("change", sync);
+  doc?.getElementById?.(AGE_UNDER_ID)?.addEventListener?.("change", sync);
   sync();
   return box;
 }
@@ -139,7 +157,7 @@ export function selectedTier(doc) {
  * @param {boolean} [minorsEnabled=MINORS_ENABLED] Se a faixa 13-17 está ligada.
  * @returns {{tier: string, confirmedAt: number, request: object|null, link: object|null, revoked: boolean}|null}
  */
-export function readTier(storage = globalThis.localStorage, minorsEnabled = MINORS_ENABLED) {
+export function readTier(storage = globalThis.localStorage, minorsEnabled = minorsFlag()) {
   let saved = null;
   try {
     saved = JSON.parse(storage?.getItem(TIER_STORAGE_KEY) || "null");
@@ -159,7 +177,7 @@ export function readTier(storage = globalThis.localStorage, minorsEnabled = MINO
  * @param {{now?: number, storage?: Storage|null, minorsEnabled?: boolean}} [opts] Instante, armazenamento e chave de ligação.
  * @returns {boolean} `false` quando a faixa é recusada.
  */
-export function declareTier(tier, { now = Date.now(), storage = globalThis.localStorage, minorsEnabled = MINORS_ENABLED } = {}) {
+export function declareTier(tier, { now = Date.now(), storage = globalThis.localStorage, minorsEnabled = minorsFlag() } = {}) {
   if (tier === TIER_ADULT) confirmAdult(now, storage);
   else if (tier !== TIER_MINOR || !minorsEnabled) return false;
   storage?.setItem(TIER_STORAGE_KEY, JSON.stringify({ v: 2, tier, confirmedAt: now, request: null, link: null, revoked: false }));
@@ -172,20 +190,31 @@ export function declareTier(tier, { now = Date.now(), storage = globalThis.local
  * @param {boolean} [minorsEnabled=MINORS_ENABLED] Se a faixa 13-17 está ligada.
  * @returns {boolean}
  */
-export function hasDeclaredAge(storage = globalThis.localStorage, minorsEnabled = MINORS_ENABLED) {
+export function hasDeclaredAge(storage = globalThis.localStorage, minorsEnabled = minorsFlag()) {
   return readTier(storage, minorsEnabled) !== null;
 }
 
 /**
  * Estado do acesso (com menores desligados e sem registro novo vale o G1: nada é restringido; a barreira é o pacto): `"adulto"`, `"vinculado"`, `"pendente"`, `"expirado"`, `"revogado"`, `"sem_responsavel"` ou `"bloqueado"` (sem faixa válida).
- * @param {{storage?: Storage|null, now?: number, minorsEnabled?: boolean}} [opts] Armazenamento, instante e chave de ligação.
+ * @param {{storage?: Storage|null, now?: number, minorsEnabled?: boolean, routeId?: string}} [opts] Armazenamento, instante, chave de ligação e conta local (o vínculo de outra conta não vale).
  * @returns {string}
  */
-export function accessState({ storage = globalThis.localStorage, now = Date.now(), minorsEnabled = MINORS_ENABLED } = {}) {
+export function accessState({ storage = globalThis.localStorage, now = Date.now(), minorsEnabled = minorsFlag(), routeId } = {}) {
   const rec = readTier(storage, minorsEnabled);
   if (!rec) return !minorsEnabled && storage?.getItem(TIER_STORAGE_KEY) == null ? "adulto" : "bloqueado";
-  if (rec.tier === TIER_ADULT) return "adulto";
+  return rec.tier === TIER_ADULT ? "adulto" : minorState(rec, now, routeId);
+}
+
+/**
+ * Estado de um registro 13-17: revogado, vínculo (de outra conta não vale), pedido aberto ou sem responsável.
+ * @param {{revoked: boolean, link: object|null, request: object|null}} rec Registro lido.
+ * @param {number} now Instante atual, em ms.
+ * @param {string} [routeId] Conta local; `undefined` = não confere, vazio = falha fechada.
+ * @returns {string}
+ */
+function minorState(rec, now, routeId) {
   if (rec.revoked) return "revogado";
+  if (rec.link && routeId !== undefined && rec.link.minorRouteId !== routeId) return "sem_responsavel";
   if (rec.link) return Number(rec.link.expiresAt) > now ? "vinculado" : "expirado";
   return rec.request ? "pendente" : "sem_responsavel";
 }
@@ -193,17 +222,17 @@ export function accessState({ storage = globalThis.localStorage, now = Date.now(
 /**
  * Restrições do aparelho: adulto sem limite; adolescente vinculado sem Pix, Feira e DM de desconhecido; os demais só leem.
  * @param {{storage?: Storage|null, now?: number, minorsEnabled?: boolean}} [opts] Armazenamento, instante e chave de ligação.
- * @returns {{state: string, canWrite: boolean, pix: boolean, listing: boolean, strangerDm: boolean}}
+ * @returns {{state: string, canWrite: boolean, pix: boolean, listing: boolean, strangerDm: boolean, discoverable: boolean, likeCounts: boolean}}
  */
 export function ageRestrictions(opts = {}) {
   const state = accessState(opts);
   const adult = state === "adulto";
-  return { state, canWrite: adult || state === "vinculado", pix: adult, listing: adult, strangerDm: adult };
+  return { state, canWrite: adult || state === "vinculado", pix: adult, listing: adult, strangerDm: adult, discoverable: adult, likeCounts: adult };
 }
 
 /**
  * Diz se uma regra de risco está liberada para este aparelho.
- * @param {"pix"|"listing"|"strangerDm"} feature Recurso de risco.
+ * @param {"pix"|"listing"|"strangerDm"|"discoverable"|"likeCounts"} feature Recurso de risco.
  * @param {{storage?: Storage|null, now?: number, minorsEnabled?: boolean}} [opts] Armazenamento, instante e chave de ligação.
  * @returns {boolean}
  */
@@ -218,7 +247,7 @@ export function isAllowed(feature, opts = {}) {
  * @param {boolean} [minorsEnabled=MINORS_ENABLED] Se a faixa 13-17 está ligada.
  * @returns {void}
  */
-function patchTier(storage, patch, minorsEnabled = MINORS_ENABLED) {
+function patchTier(storage, patch, minorsEnabled = minorsFlag()) {
   const rec = readTier(storage, minorsEnabled);
   if (rec) storage?.setItem(TIER_STORAGE_KEY, JSON.stringify({ v: 2, ...rec, ...patch }));
 }
@@ -229,12 +258,23 @@ function patchTier(storage, patch, minorsEnabled = MINORS_ENABLED) {
  * @param {{now?: number, storage?: Storage|null, random?: (n: number) => Uint8Array, minorsEnabled?: boolean}} [opts] Instante, armazenamento, fonte de bytes e chave de ligação.
  * @returns {{type: string, minorRouteId: string, nonce: string, createdAt: number}|null} `null` fora da faixa 13-17.
  */
-export function createGuardianRequest(minorRouteId, { now = Date.now(), storage = globalThis.localStorage, random = (n) => crypto.getRandomValues(new Uint8Array(n)), minorsEnabled = MINORS_ENABLED } = {}) {
+export function createGuardianRequest(minorRouteId, { now = Date.now(), storage = globalThis.localStorage, random = (n) => crypto.getRandomValues(new Uint8Array(n)), minorsEnabled = minorsFlag() } = {}) {
   if (readTier(storage, minorsEnabled)?.tier !== TIER_MINOR || !minorRouteId) return null;
   const nonce = Array.from(random(16), (b) => b.toString(16).padStart(2, "0")).join("");
   const request = { type: "guardian_age_request", minorRouteId, nonce, createdAt: now };
   patchTier(storage, { request, revoked: false }, minorsEnabled);
   return request;
+}
+
+/**
+ * O pedido ainda está dentro dos 5 minutos de validade.
+ * @param {{createdAt?: number}} request Pedido do adolescente.
+ * @param {number} now Instante atual, em ms.
+ * @returns {boolean}
+ */
+function isRequestFresh(request, now) {
+  const age = now - Number(request?.createdAt);
+  return Number.isFinite(age) && age >= 0 && age <= REQUEST_TTL_MS;
 }
 
 /**
@@ -245,7 +285,7 @@ export function createGuardianRequest(minorRouteId, { now = Date.now(), storage 
  */
 export async function issueGuardianLink(request, { sign, guardianRouteId, now = Date.now(), storage = globalThis.localStorage }) {
   const ok = readTier(storage)?.tier === TIER_ADULT && request?.minorRouteId && request?.nonce;
-  if (!ok || request.minorRouteId === guardianRouteId) return null;
+  if (!ok || request.minorRouteId === guardianRouteId || !isRequestFresh(request, now)) return null;
   return sign({ type: LINK_TYPE, version: 1, minorRouteId: request.minorRouteId, guardianRouteId, issuedAt: now, expiresAt: now + MAX_LINK_MS, nonce: request.nonce, consent: CONSENT_VERSION });
 }
 
@@ -268,9 +308,9 @@ function isLinkWellFormed(link, minorRouteId, now) {
  * @param {{verify: (s: object) => Promise<boolean>, minorRouteId: string, now?: number, storage?: Storage|null, minorsEnabled?: boolean}} ctx Verificação, conta local, instante, armazenamento e chave de ligação.
  * @returns {Promise<boolean>} `true` só se o vínculo vale para este pedido; sem detalhar o motivo.
  */
-export async function acceptGuardianLink(link, { verify, minorRouteId, now = Date.now(), storage = globalThis.localStorage, minorsEnabled = MINORS_ENABLED }) {
+export async function acceptGuardianLink(link, { verify, minorRouteId, now = Date.now(), storage = globalThis.localStorage, minorsEnabled = minorsFlag() }) {
   const rec = readTier(storage, minorsEnabled);
-  if (rec?.tier !== TIER_MINOR || !isLinkWellFormed(link, minorRouteId, now) || link.nonce !== rec.request?.nonce) return false;
+  if (rec?.tier !== TIER_MINOR || !isLinkWellFormed(link, minorRouteId, now) || link.nonce !== rec.request?.nonce || !isRequestFresh(rec.request, now)) return false;
   if (!(await verify(link))) return false;
   patchTier(storage, { link, request: null, revoked: false }, minorsEnabled);
   return true;
@@ -292,7 +332,7 @@ export function issueGuardianRevoke(link, sign) {
  * @param {{verify: (s: object) => Promise<boolean>, storage?: Storage|null, minorsEnabled?: boolean}} ctx Verificação, armazenamento e chave de ligação.
  * @returns {Promise<boolean>} `true` se o vínculo foi revogado.
  */
-export async function applyGuardianRevoke(notice, { verify, storage = globalThis.localStorage, minorsEnabled = MINORS_ENABLED }) {
+export async function applyGuardianRevoke(notice, { verify, storage = globalThis.localStorage, minorsEnabled = minorsFlag() }) {
   const link = readTier(storage, minorsEnabled)?.link;
   const same = link && notice?.type === REVOKE_TYPE && notice.nonce === link.nonce && notice.author === link.guardianRouteId && notice.minorRouteId === link.minorRouteId;
   if (!same || !(await verify(notice))) return false;
@@ -306,7 +346,7 @@ export async function applyGuardianRevoke(notice, { verify, storage = globalThis
  * @param {boolean} [minorsEnabled=MINORS_ENABLED] Se a faixa 13-17 está ligada.
  * @returns {void}
  */
-export function unlinkGuardian(storage = globalThis.localStorage, minorsEnabled = MINORS_ENABLED) {
+export function unlinkGuardian(storage = globalThis.localStorage, minorsEnabled = minorsFlag()) {
   patchTier(storage, { link: null, request: null, revoked: false }, minorsEnabled);
 }
 
@@ -360,7 +400,7 @@ function deviceHasMinor(storage) {
  * @param {{minorsEnabled?: boolean}} [opts] Com a faixa 13-17 ligada o isolamento vale sempre: conta nova sem registro fica sem faixa (bloqueada), nunca com o 18+ da anterior.
  * @returns {void}
  */
-export function swapAccountTier(fromRouteId, toRouteId, storage = globalThis.localStorage, { minorsEnabled = MINORS_ENABLED } = {}) {
+export function swapAccountTier(fromRouteId, toRouteId, storage = globalThis.localStorage, { minorsEnabled = minorsFlag() } = {}) {
   if (!storage || fromRouteId === toRouteId) return;
   const isolate = minorsEnabled || deviceHasMinor(storage);
   const own = Object.fromEntries(STASHED.map(([field, key]) => [field, storage.getItem(key)]));

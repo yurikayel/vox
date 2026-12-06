@@ -268,6 +268,7 @@ function renderSavedCampaignsGrid(state, list) {
 
 function renderCampaignsSection(state) {
   const list = Array.isArray(state.campaigns) ? state.campaigns : [];
+  const loading = !list.length && !state.persistenceReady && !state.persistenceUnavailable; // antes da leitura do disco, "0 campanhas" seria mentira
   const noticeHtml = state.campaignNotice ? `<p class="dungeon-inline-status">${escapeHtml(state.campaignNotice)}</p>` : "";
   const presetOpts = SYSTEM_PRESETS.map((p) => `<option value="${p.id}">${escapeHtml(p.label)}</option>`).join("");
   return `
@@ -277,7 +278,7 @@ function renderCampaignsSection(state) {
           <span class="dungeon-eyebrow">Mesa Soberana · Persistência Local</span>
           <h1>Suas Campanhas neste Aparelho</h1>
         </div>
-        <span class="dungeon-code-tag">${list.length} campanha(s) salva(s)</span>
+        <span class="dungeon-code-tag">${loading ? "Carregando campanhas…" : `${list.length} campanha(s) salva(s)`}</span>
       </div>
       <form class="dungeon-action-form" data-dungeon="create-campaign-form">
         <div class="dungeon-input-row">
@@ -289,7 +290,7 @@ function renderCampaignsSection(state) {
         </div>
       </form>
       ${noticeHtml}
-      ${renderSavedCampaignsGrid(state, list)}
+      ${loading ? renderStateCard({ kind: "loading", text: "Carregando campanhas deste aparelho…" }) : renderSavedCampaignsGrid(state, list)}
       ${state.campaignId ? renderCalendarPanel(state) : ""}
       ${renderStorageMeter(state.storageUsage)}
       ${renderBackupControls(state)}

@@ -47,7 +47,7 @@ test("apontamento: resumo por tela e texto para compartilhar", () => {
     { screen: "home", kind: "quebrou", count: 1 },
   ]);
   const text = fb.formatFeedbackForShare(list);
-  assert.match(text, /^Apontamentos do Vox \(3\) · vox-pwa-v7\.44/);
+  assert.match(text, /^Apontamentos da Vox \(3\) · vox-pwa-v7\.44/);
   assert.match(text, /2× community \(Não entendi\)/);
   assert.match(text, /2026-11-09 · tela community · Não entendi · "não achei o botão"/);
   assert.equal(fb.formatFeedbackForShare([]), "Nenhum apontamento salvo neste aparelho.");
@@ -93,5 +93,5 @@ test("apontamento: cabeçalho lista todas as versões presentes, não só a últ
     fb.buildFeedback({ screen: "home", kind: "quebrou", version: "vox-pwa-v7.45" }, 2),
     fb.buildFeedback({ screen: "home", kind: "quebrou", version: "vox-pwa-v7.45" }, 3),
   ];
-  assert.match(fb.formatFeedbackForShare(list), /^Apontamentos do Vox \(3\) · vox-pwa-v7\.44, vox-pwa-v7\.45\n/);
+  assert.match(fb.formatFeedbackForShare(list), /^Apontamentos da Vox \(3\) · vox-pwa-v7\.44, vox-pwa-v7\.45\n/);
 });
