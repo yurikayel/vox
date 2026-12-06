@@ -66,7 +66,8 @@ function parseLcov(lcovPath) {
   for (const line of fs.readFileSync(lcovPath, "utf8").split(/\r?\n/)) {
     if (line.startsWith("SF:")) {
       current = rel(path.resolve(ROOT, line.slice(3)));
-      hits.set(current, new Set());
+      // Mesmo arquivo em vários relatórios concatenados (fatias da CI): une as linhas, não zera.
+      if (!hits.has(current)) hits.set(current, new Set());
     } else if (line.startsWith("DA:") && current) {
       const [num, count] = line.slice(3).split(",").map(Number);
       if (count > 0) hits.get(current).add(num);
