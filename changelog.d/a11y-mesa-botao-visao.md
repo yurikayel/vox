@@ -1,0 +1,1 @@
+- Mesa (acessibilidade): o botão "Visão: Jogador/Mestre" (e "Papel atual" no painel do Mestre) deixa de anunciar "não pressionado" e passa a dizer a troca que faz ao ser ativado.

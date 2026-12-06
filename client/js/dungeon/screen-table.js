@@ -19,6 +19,8 @@ import { renderTokenTray } from "./screen-token-tray.js";
 import { formatFairplayBadge } from "./vtt-fairplay-roll.js";
 import { projectInitiativeForPlayer } from "./vtt-tactics-reducer.js";
 import { createInitiativeState } from "./vtt-tactics-schema.js";
+import { viewerIsMinor } from "./mesa-e1-menor.js";
+import { renderSafetyBar, renderSafetyGmPanel } from "./screen-table-safety.js";
 
 const TABLE_SCENE_TITLES = {
   "floresta-de-vidro": "Assembleia na Floresta de Vidro",
@@ -85,7 +87,7 @@ function renderRoleToggleOrBadge(state, isGm) {
     return `<span class="dungeon-code-tag">Visão: Jogador (P2P)</span>`;
   }
   const roleLabel = isGm ? "Visão: Mestre" : "Visão: Jogador";
-  return `<button type="button" class="dungeon-chip-btn${isGm ? " is-selected" : ""}" data-dungeon="toggle-viewer-role" aria-pressed="${isGm}">${roleLabel}</button>`;
+  return `<button type="button" class="dungeon-chip-btn${isGm ? " is-selected" : ""}" data-dungeon="toggle-viewer-role" aria-label="${roleLabel}. Ative para trocar para ${isGm ? "Jogador" : "Mestre"}">${roleLabel}</button>`;
 }
 
 function renderDioramaLensStrip(state) {
@@ -223,6 +225,8 @@ export function renderTableScreen(state) {
     ${renderUnlockedVaultBanner(state.vaultSecret)}
     ${renderInteractiveMapSection(state, scene)}
     ${clockHtml}
+    ${renderSafetyBar(state, { adolescente: viewerIsMinor() })}
+    ${renderSafetyGmPanel(state)}
     ${renderZ3SessionBlock(state, playerLayout)}
-    ${renderDiceAuditBlock()}`;
+    ${renderDiceAuditBlock()}`
 }
