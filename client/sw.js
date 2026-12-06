@@ -727,6 +727,8 @@ const SHELL_ASSETS = [
   "./js/dungeon/vtt-sync-expel.js",
   "./js/dungeon/dungeon-safety-actions.js",
   "./js/dungeon/mesa-report.js",
+
+  "./css/sv-mesa-denunciar.css",
 ];
 
 /**
