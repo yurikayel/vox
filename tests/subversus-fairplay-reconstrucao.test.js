@@ -9,6 +9,7 @@ import { createCampaign, createVttOp } from "../client/js/dungeon/vtt-schema.js"
 import { reduceCampaign } from "../client/js/dungeon/vtt-reducer.js";
 import { createFairplayRollOffer } from "../client/js/dungeon/vtt-fairplay-roll.js";
 import { createFairplaySessionKey, fairplayShareHash, sealFairplayShare } from "../client/js/dungeon/vtt-fairplay-cipher.js";
+import { VTT_MAX_MESSAGE_BYTES } from "../client/js/dungeon/vtt-rtc-transport.js";
 import { MAX_LOGGED_ROLLS, SNAPSHOT_OPS_BUDGET, collectFairplayOps, fairplayQuorum, limitFairplayOps, verifyFairplayRecord } from "../client/js/dungeon/vtt-fairplay-log.js";
 import { rebuildFairplayState } from "../client/js/dungeon/vtt-fairplay-rebuild.js";
 import { packVoxRpg, unpackVoxRpg } from "../client/js/dungeon/vtt-portable.js";
@@ -178,13 +179,14 @@ test("reconstrução: mais de 8 trocas de chave do mesmo par, antes e durante a 
   assert.deepEqual(core(doc.fairplay), core(t.doc.fairplay));
 });
 
-test("snapshot: 4 pares e 55 rolagens cheias cabem em 256 KiB, cortando as mais antigas e mantendo as mais novas inteiras", async () => {
+test("snapshot: 4 pares e 55 rolagens cheias cabem em 128 KiB (metade do teto da mensagem), cortando as mais antigas e mantendo as mais novas inteiras", async () => {
   const t = await makeTable(["ana", "bia", "cris", "gm"]);
   const total = MAX_LOGGED_ROLLS + 5;
   for (let i = 0; i < total; i += 1) await runRoll(t, "done", `roll-${i}`);
   const ops = collectFairplayOps(t.doc.fairplay);
   const bytes = JSON.stringify(ops).length;
   assert.ok(bytes <= SNAPSHOT_OPS_BUDGET, `${bytes} bytes (orçamento ${SNAPSHOT_OPS_BUDGET})`);
+  assert.ok(SNAPSHOT_OPS_BUDGET * 2 <= VTT_MAX_MESSAGE_BYTES, "sobra metade do teto da mensagem para a campanha projetada");
   const ids = ops.filter((o) => o.type === "FAIRPLAY_OPEN").map((o) => o.payload.rollId);
   assert.ok(ids.length > 0 && ids.length <= MAX_LOGGED_ROLLS);
   assert.ok(ids.includes(`roll-${total - 1}`), "a mais nova fica");
@@ -213,4 +215,14 @@ test("importação: o estado Fairplay de um backup de fora é descartado", async
   const { campaign } = await unpackVoxRpg(bytes);
   assert.deepEqual(campaign.fairplay.rolls, {});
   assert.deepEqual(campaign.fairplay.keys, {});
+});
+
+test("snapshot (F-09): o corte é exato no limite de bytes: cabe com folga zero, e um byte a menos tira a rolagem mais antiga", async () => {
+  const t = await makeTable(["ana", "bia", "gm"]);
+  for (let i = 0; i < 3; i += 1) await runRoll(t, "done", `roll-${i}`);
+  const all = collectFairplayOps(t.doc.fairplay, Number.MAX_SAFE_INTEGER);
+  const size = new TextEncoder().encode(JSON.stringify(all)).length;
+  const rolls = (list) => new Set(list.filter((o) => o.type === "FAIRPLAY_OPEN").map((o) => o.payload.rollId));
+  assert.deepEqual(rolls(collectFairplayOps(t.doc.fairplay, size)), new Set(["roll-0", "roll-1", "roll-2"]));
+  assert.deepEqual(rolls(collectFairplayOps(t.doc.fairplay, size - 1)), new Set(["roll-1", "roll-2"]));
 });

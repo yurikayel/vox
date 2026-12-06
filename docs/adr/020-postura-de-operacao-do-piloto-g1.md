@@ -10,7 +10,7 @@ O caminho crítico do G1 é o parecer jurídico (REV-12). O escopo do parecer de
 
 1. **O mantenedor é o operador** do PWA oficial e dos nós que o projeto mantém. Não se transfere essa responsabilidade a voluntários nem a uma associação de fachada.
 2. **Voluntários só em trabalho de baixo risco:** testar, apontar problemas do app, deixar o Vox ligado na tomada com o conteúdo das próprias comunidades, traduzir, escrever documentação, moderar **dentro da própria comunidade** e revisar código. Relay completo público, plantão de conteúdo grave e relay Nostr público ficam com o operador.
-3. **Piloto só para maiores de 18 anos.** A confirmação é autodeclarada e fica só no aparelho (`client/js/age-gate.js`); nenhuma data de nascimento ou documento é coletado. Quem aceitou o pacto antes do aviso vê o pacto uma vez mais.
+3. **Piloto só para maiores de 18 anos** (em 04/12/2026 o mantenedor decidiu aceitar 13+ com responsável 18+ vinculado; o código existe, mas fica desligado por `MINORS_ENABLED` até o parecer: [política 13+](../product/politica-13-parental.md)). A confirmação é autodeclarada e fica só no aparelho (`client/js/age-gate.js`); nenhuma data de nascimento ou documento é coletado. Quem aceitou o pacto antes do aviso vê o pacto uma vez mais.
 4. **Uma denúncia arquiva** o post até a revisão da moderação (política abaixo).
 5. **Proposto, a confirmar com o mantenedor: G1 sem relay completo público.** DM só com as duas pessoas online; cofre e login social desligados no piloto. Menos peças no ar, menos a responder.
 

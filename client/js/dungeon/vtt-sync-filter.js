@@ -3,9 +3,12 @@
  * o que vira pedido de novo snapshot e o que não segue. Separado do protocolo de sincronização (`vtt-sync.js`), que o reexporta.
  * @module dungeon/vtt-sync-filter
  */
-import { isDoorRevealedByFog, isTokenRevealedByFog } from "./vtt-tactics-geometry.js";
+import { isDoorRevealedByFog, isPointRevealedByFog, isTokenRevealedByFog } from "./vtt-tactics-geometry.js";
 import { canPlayerSeeNote, projectTokenForPlayer } from "./vtt-reducer.js";
 import { ownedSheetIds } from "./vtt-sheet-projection.js";
+import { isExpelledIn } from "./vtt-sync-expel.js";
+
+export { handleUnlessExpelled } from "./vtt-sync-expel.js";
 
 function findSceneToken(campaign, op) {
   const scene = campaign?.scenesById?.[op.payload?.sceneId || campaign.activeSceneId];
@@ -46,6 +49,27 @@ function filterDoorUpsert(campaign, op) {
   return !door || !floor || isDoorRevealedByFog(door, floor) ? op : { refreshSnapshot: true };
 }
 
+/** Piso alvo da op (o do payload ou o ativo da cena). */
+function opFloor(campaign, op) {
+  const scene = campaign?.scenesById?.[op.payload?.sceneId || campaign.activeSceneId];
+  return scene?.floors?.find((f) => f.z === (op.payload?.floorZ ?? scene.activeFloorZ));
+}
+
+/** Desenho do jogador só segue com todos os pontos na área revelada (regra do snapshot); o da Camada GM nunca segue. */
+function filterDrawingAdd(campaign, op) {
+  const drawing = op.payload?.drawing;
+  if (drawing?.layer === "gm") return null;
+  const fog = opFloor(campaign, op)?.fog;
+  return (drawing?.points || []).every((p) => isPointRevealedByFog(p.wx, p.wy, fog)) ? op : null;
+}
+
+/** AoE do jogador só segue com a origem na área revelada (regra do snapshot); a da Camada GM nunca segue. */
+function filterAoeUpsert(campaign, op) {
+  const aoe = op.payload?.aoe;
+  if (aoe?.layer === "gm") return null;
+  return isPointRevealedByFog(aoe?.wx, aoe?.wy, opFloor(campaign, op)?.fog) ? op : null;
+}
+
 function filterRollOp(_campaign, op, viewerRouteId) {
   const vis = op.payload?.rollResult?.visibility || op.payload?.visibility || "public";
   if (vis === "blind") return null;
@@ -80,6 +104,11 @@ export const PLAYER_PASS_OPS = new Set([
   "FAIRPLAY_REVEAL",
   "FAIRPLAY_SHARE",
   "FAIRPLAY_CLOSE",
+  "SAFETY_XCARD",
+  "SAFETY_LINES_SET",
+  "SAFETY_PAUSE_SET",
+  "SAFETY_MUTE_SET",
+  "SAFETY_EXPEL",
 ]);
 
 /**
@@ -136,8 +165,8 @@ const OP_FILTERS = {
   DOOR_UPSERT: filterDoorUpsert,
   FOG_SET: () => ({ refreshSnapshot: true }),
   DOOR_STATE_SET: () => ({ refreshSnapshot: true }),
-  DRAWING_ADD: (_c, op) => (op.payload?.drawing?.layer === "gm" ? null : op),
-  AOE_UPSERT: (_c, op) => (op.payload?.aoe?.layer === "gm" ? null : op),
+  DRAWING_ADD: filterDrawingAdd,
+  AOE_UPSERT: filterAoeUpsert,
   INITIATIVE_SET_ENTRY: () => ({ refreshSnapshot: true }),
   INITIATIVE_NEXT: () => ({ refreshSnapshot: true }),
   NOTE_UPSERT: filterNoteUpsert,
@@ -168,7 +197,7 @@ export const PLAYER_FILTERED_OPS = Object.freeze(Object.keys(OP_FILTERS));
  * @returns {object|null} Operação segura para envio, `{ refreshSnapshot: true }`, ou `null`.
  */
 export function filterOpForPlayer(campaign, op, viewerRouteId) {
-  if (!op?.type) return null;
+  if (!op?.type || isExpelledIn(campaign, viewerRouteId)) return null; // expulso: nada sai para ele (MVP-29/E1)
   const fn = OP_FILTERS[op.type];
   if (fn) return fn(campaign, op, viewerRouteId);
   return PLAYER_PASS_OPS.has(op.type) ? op : { refreshSnapshot: true };

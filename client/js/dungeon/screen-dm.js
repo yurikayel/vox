@@ -23,7 +23,7 @@ function renderNarratorPanel() {
       <span class="dungeon-eyebrow">Narrador</span>
       <h2>Roteiro fixo, sem IA</h2>
       <p class="dungeon-muted">Nesta demonstração o narrador responde com frases prontas. Nenhum modelo roda e nada é enviado a serviço nenhum.</p>
-      <p class="dungeon-muted">IA no Vox fica só no RPG, primeiro no próprio aparelho. Serviço externo (como a Maritaca) só com a chave da própria mesa e o consentimento de todos os jogadores (ADR-033).</p>
+      <p class="dungeon-muted">IA na Vox fica só no RPG, primeiro no próprio aparelho. Serviço externo (como a Maritaca) só com a chave da própria mesa e o consentimento de todos os jogadores (ADR-033).</p>
     </section>`;
 }
 
@@ -131,7 +131,7 @@ function renderP2pInvitePanel(state) {
         <span class="dungeon-code-tag">${gmCount} oculto(s) GM · ${playerCount} visível(is) · ${peers} conectado(s)</span>
       </div>
       <div class="dungeon-card-actions">
-        <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="toggle-viewer-role" aria-pressed="${isGm}">Papel atual: ${escapeHtml(roleLabel)}</button>
+        <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="toggle-viewer-role" aria-label="Papel atual: ${escapeHtml(roleLabel)}. Ative para trocar de papel">Papel atual: ${escapeHtml(roleLabel)}</button>
         <button type="button" class="dungeon-btn dungeon-btn-primary" data-dungeon="generate-invite">Gerar Convite da Mesa (P2P)</button>
       </div>
       ${notice}
@@ -150,6 +150,11 @@ function renderGmNotesPanel(state) {
   return `<section class="dungeon-panel" aria-label="Segredos Obsidian do Mestre"><span class="dungeon-eyebrow">Camada do Mestre · Obsidian %%segredos%%</span><h2>Notas Secretas do Mestre</h2><div class="dungeon-lore-grid">${items}</div></section>`;
 }
 
+/** Aviso no lugar do Escudo para o jogador remoto: segredos, notas e convite do Mestre não chegam a ser montados. */
+function renderDmScreenLocked() {
+  return `<section class="dungeon-panel" role="status"><span class="dungeon-eyebrow">Escudo do Mestre</span><h2>Reservado ao Mestre</h2><p class="dungeon-muted">Esta tela fica só no aparelho do Mestre. Volte para a Mesa para jogar.</p></section>`;
+}
+
 /**
  * Renderiza a Tela 4 (Escudo do Mestre): convite P2P, relógio, handouts/notas, segredos GM e ferramentas demo.
  *
@@ -157,12 +162,13 @@ function renderGmNotesPanel(state) {
  * @returns {string} HTML interno para a moldura `.dungeon-sanctum`.
  */
 export function renderDmScreen(state) {
+  if (state.joinMode === "p2p_player") return renderDmScreenLocked();
   return `
     <section class="dungeon-zero-spoiler-bar" role="status">
       <span class="dungeon-spoiler-icon">${dungeonIcon("lock", 18)}</span>
       <div>
         <strong>Escudo do Mestre — fica só neste aparelho</strong>
-        <p class="dungeon-muted">O Escudo do Mestre fica protegido no seu aparelho e nunca é replicado aos feeds públicos do Vox.</p>
+        <p class="dungeon-muted">O Escudo do Mestre fica protegido no seu aparelho e nunca é replicado aos feeds públicos da Vox.</p>
       </div>
     </section>
     ${renderFirstTablePanel(state)}

@@ -32,9 +32,10 @@ function conectar() {
 }
 
 /** Registra `peerId` por uma conexão nova e devolve a resposta `registered`. */
-function registrar(peerId, address, dmPub) {
+function registrar(peerId, address, dmPub, resumeToken) {
   const socket = conectar();
   const msg = { type: "register", peerId };
+  if (resumeToken) msg.resumeToken = resumeToken;
   if (address) msg.address = address;
   if (dmPub) msg.dmPub = dmPub;
   socket.onmessage({ data: JSON.stringify(msg) });
@@ -65,7 +66,7 @@ test("conexão alheia não toma o endereço de um par conectado", () => {
 test("o dono que registra de novo continua no mapa", () => {
   const c = cena();
   registrar(c.intruso, c.address, PUB_ALHEIA);
-  registrar(c.dono, c.address, PUB_DONO);
+  registrar(c.dono, c.address, PUB_DONO, c.donoRegistro.resposta.resumeToken);
   const entrada = mapaAtual().addressMap[c.address];
   assert.equal(entrada.peerId, c.dono);
   assert.deepEqual(entrada.dmPub, PUB_DONO);
@@ -73,7 +74,7 @@ test("o dono que registra de novo continua no mapa", () => {
 
 test("o dono se registra de novo com chave nova", () => {
   const c = cena();
-  registrar(c.dono, c.address, PUB_NOVA);
+  registrar(c.dono, c.address, PUB_NOVA, c.donoRegistro.resposta.resumeToken);
   const entrada = mapaAtual().addressMap[c.address];
   assert.equal(entrada.peerId, c.dono);
   assert.deepEqual(entrada.dmPub, PUB_NOVA);
@@ -101,4 +102,48 @@ test("o endereço é liberado quando o dono sai", () => {
   c.donoRegistro.socket.onclose();
   registrar(`novo${contador}`, c.address, PUB_ALHEIA);
   assert.deepEqual(mapaAtual().addressMap[c.address].dmPub, PUB_ALHEIA);
+});
+
+test("outra conexão não sobrescreve um peerId ativo sem o token", () => {
+  const c = cena();
+  const { socket, resposta } = registrar(c.dono, "vx_x", PUB_ALHEIA);
+  assert.equal(resposta, undefined);
+  assert.equal(socket.sent[0].error, "peer_id_in_use");
+  assert.ok(mapaAtual().peers.includes(c.dono));
+  assert.equal(mapaAtual().addressMap[c.address].peerId, c.dono);
+});
+
+test("token errado não vale", () => {
+  const c = cena();
+  const { socket } = registrar(c.dono, c.address, PUB_DONO, "chute");
+  assert.equal(socket.sent[0].error, "peer_id_in_use");
+});
+
+test("o dono retoma com o token, o token roda e a conexão velha não derruba a nova", () => {
+  const c = cena();
+  const token = c.donoRegistro.resposta.resumeToken;
+  const nova = registrar(c.dono, c.address, PUB_DONO, token);
+  assert.equal(nova.resposta.type, "registered");
+  assert.notEqual(nova.resposta.resumeToken, token);
+  assert.equal(registrar(c.dono, c.address, PUB_DONO, token).socket.sent[0].error, "peer_id_in_use");
+  c.donoRegistro.socket.onclose();
+  assert.ok(mapaAtual().peers.includes(c.dono), "a conexão substituída fechou e o dono segue na sala");
+});
+
+test("peer-joined não repassa endereço nem chave de dono vivo", () => {
+  const c = cena();
+  registrar(c.intruso, c.address, PUB_ALHEIA);
+  const joined = c.donoRegistro.socket.sent.find((m) => m.type === "peer-joined" && m.peerId === c.intruso);
+  assert.ok(joined, "o dono é avisado da entrada");
+  assert.equal(joined.address, "");
+  assert.equal(joined.dmPub, null);
+});
+
+test("peer-joined leva a identidade aceita de um endereço livre", () => {
+  const c = cena();
+  const livre = registrar(`livre${c.dono}`, `vx_livre${c.dono}`, PUB_NOVA);
+  const joined = c.donoRegistro.socket.sent.find((m) => m.type === "peer-joined" && m.peerId === `livre${c.dono}`);
+  assert.equal(joined.address, `vx_livre${c.dono}`);
+  assert.deepEqual(joined.dmPub, PUB_NOVA);
+  assert.ok(livre.resposta.resumeToken);
 });

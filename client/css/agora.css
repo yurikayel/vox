@@ -4317,7 +4317,7 @@ body,
   border-radius: var(--radius-sm, 0.25rem);
 }
 .dungeon-chip-btn {
-  min-height: 36px;
+  min-height: 44px;
   padding: 0.35rem 0.7rem;
   border-radius: var(--radius-sm, 0.25rem);
   background: var(--sa-surface-high, #282a2d);
@@ -4326,7 +4326,7 @@ body,
   font-size: 0.8rem;
   cursor: pointer;
 }
-.dungeon-chip-btn.is-selected { border-color: var(--sa-primary, #78d6cf); color: var(--sa-primary, #78d6cf); }
+.dungeon-chip-btn.is-selected { background: var(--sa-primary, #78d6cf); border-color: var(--sa-primary, #78d6cf); color: var(--sa-on-primary, #00201e); font-weight: 600; }
 .dungeon-dice-tray { text-align: center; margin-bottom: 1rem; }
 .dungeon-d20-stage { display: flex; justify-content: center; margin: 0.75rem 0; }
 .dungeon-tactical-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.35rem; margin: 0.75rem 0; }
@@ -4425,7 +4425,7 @@ body,
   min-height: 56px;
   color: var(--sa-on-surface-variant, #bbc9c7);
   text-decoration: none;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 .dungeon-dock-link.is-active { color: var(--sa-primary, #78d6cf); font-weight: 700; }
 .dungeon-sanctum :is(a, button, input, summary):focus-visible {

@@ -22,7 +22,7 @@ function abilityMod(score) {
  * @returns {number}
  */
 export function proficiencyForLevel(level) {
-  return 2 + Math.floor(Math.max(1, level) / 4);
+  return 2 + Math.floor((Math.max(1, Math.trunc(Number(level) || 1)) - 1) / 4);
 }
 
 /**

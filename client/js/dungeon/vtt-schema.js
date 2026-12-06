@@ -8,6 +8,7 @@ import { createDefaultScene, createSceneDoc } from "./vtt-scene-schema.js";
 import { createInitiativeState } from "./vtt-tactics-schema.js";
 import { createDefaultCalendar } from "./vtt-calendar.js";
 import { normalizeFairplayState } from "./vtt-fairplay-log.js";
+import { normalizeSafetyState } from "./vtt-safety-reducer.js";
 import { normalizeFavorites } from "./hud-favorites.js";
 import { ABILITY_ALIASES } from "./dice-engine.js";
 import { getSystemPack } from "./system-pack.js";
@@ -183,6 +184,24 @@ function nonNegInt(val) {
 }
 
 /**
+ * Normaliza os dados de uma rolagem: `value` e `sides` viram números finitos (um texto vindo de sync ou de backup
+ * nunca chega à interface como marcação).
+ * @param {unknown} dice Lista de dados de uma rolagem.
+ * @returns {object[]} Dados com `value` e `sides` numéricos; entradas que não são objeto são descartadas.
+ */
+export function normalizeRollDice(dice) {
+  if (!Array.isArray(dice)) return [];
+  return dice
+    .filter((d) => d && typeof d === "object")
+    .map((d) => ({ ...d, value: finiteOr(d.value, 0), sides: finiteOr(d.sides, 0) }));
+}
+
+function hasOnlyNumericDice(roll) {
+  if (!roll || typeof roll !== "object" || !Array.isArray(roll.rolls)) return false;
+  return roll.rolls.every((d) => d && typeof d === "object" && typeof d.value === "number" && Number.isFinite(d.value));
+}
+
+/**
  * Converte o resultado de `rollDiceFormula` num registro estruturado `DiceRollEntry`.
  * @param {object} [opts={}] Campos (`id`, `author`, `speaker`, `rollResult`, `ts`).
  * @returns {object} Registro estruturado de rolagem.
@@ -196,7 +215,7 @@ export function createDiceRollEntry(opts = {}) {
     formula: String(r.formula || "1d20"),
     resolvedFormula: String(r.resolvedFormula || r.formula || "1d20"),
     label: String(r.label || "").slice(0, 80),
-    rolls: Array.isArray(r.rolls) ? r.rolls.map((d) => ({ ...d })) : [],
+    rolls: normalizeRollDice(r.rolls),
     total: finiteOr(r.total, 0),
     crits: nonNegInt(r.crits),
     fumbles: nonNegInt(r.fumbles),
@@ -326,6 +345,7 @@ function campaignMetaFields(opts) {
   return {
     calendar: createDefaultCalendar(opts.calendar),
     checkRequestsById: normalizeCheckRequestMap(opts.checkRequestsById),
+    safety: normalizeSafetyState(opts.safety),
     dungeonPrefs: {
       dice3d: opts.dungeonPrefs?.dice3d !== false,
       preset: String(opts.dungeonPrefs?.preset || opts.system || "libre").slice(0, 24),
@@ -360,7 +380,7 @@ export function createCampaign(opts = {}) {
     ...campaignMetaFields(opts),
     notesById: normalizeRecordMap(opts.notesById, (n) => createNoteDoc(n)),
     chronicle: Array.isArray(opts.chronicle) ? opts.chronicle.map(createChronicleEntry) : [],
-    rolls: Array.isArray(opts.rolls) ? opts.rolls.map((r) => ({ ...r })) : [],
+    rolls: Array.isArray(opts.rolls) ? opts.rolls.map((r) => ({ ...r, rolls: normalizeRollDice(r?.rolls) })) : [],
     fairplay: normalizeFairplayState(opts.fairplay),
     appliedOpIds: Array.isArray(opts.appliedOpIds) ? [...opts.appliedOpIds] : [],
     lamport: nonNegInt(opts.lamport),
@@ -381,5 +401,6 @@ export function validateCampaignDoc(doc) {
   if (typeof doc.name !== "string" || !doc.name.trim()) return { valid: false, error: "Nome da campanha ausente." };
   if (!doc.sheetsById || typeof doc.sheetsById !== "object" || Array.isArray(doc.sheetsById)) return { valid: false, error: "Mapa de fichas inválido." };
   if (!Array.isArray(doc.chronicle) || !Array.isArray(doc.rolls)) return { valid: false, error: "Crônica ou histórico de rolagens inválido." };
+  if (!doc.rolls.every(hasOnlyNumericDice)) return { valid: false, error: "Rolagem com valor de dado inválido." };
   return { valid: true };
 }
