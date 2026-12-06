@@ -26,14 +26,15 @@ function listar(dir) {
 }
 
 const css = fs.readdirSync(CSS_DIR).filter((f) => f.endsWith(".css")).map((f) => fs.readFileSync(path.join(CSS_DIR, f), "utf8")).join("\n");
+/** Classes que aparecem como seletor (`.nome`) em algum CSS do app. */
+const CLASSES_NO_CSS = new Set([...css.matchAll(/\.(-?[a-zA-Z_][a-zA-Z0-9_-]*)/g)].map((m) => m[1]));
 const orfas = [];
 for (const arquivo of listar(STORIES)) {
   const texto = fs.readFileSync(arquivo, "utf8");
   for (const m of texto.matchAll(/class="([^"$]*)"/g)) {
     for (const cls of m[1].split(/\s+/).filter(Boolean)) {
       if (cls.startsWith("ds-") || PERMITIDAS.has(cls)) continue;
-      const existe = new RegExp(`\.${cls.replace(/[-/\^$*+?.()|[\]{}]/g, "\$&")}(?![\w-])`).test(css);
-      if (!existe) orfas.push(`${path.relative(STORIES, arquivo)}: .${cls}`);
+      if (!CLASSES_NO_CSS.has(cls)) orfas.push(`${path.relative(STORIES, arquivo)}: .${cls}`);
     }
   }
 }
