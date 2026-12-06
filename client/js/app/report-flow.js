@@ -53,7 +53,7 @@ function renderOfficialChannelsHtml() {
   return `
     <div class="report-grave banner-info" role="alert" style="margin:0.5rem 0;">
       <strong>Caso grave: denuncie também às autoridades.</strong> Não baixe, não guarde e não compartilhe o conteúdo, nem para "provar".
-      A equipe do Vox ainda não recebe denúncias diretamente.
+      A equipe da Vox ainda não recebe denúncias diretamente.
       <ul style="margin:0.4rem 0 0; padding-left:1.1rem;">${items}</ul>
     </div>`;
 }
@@ -67,7 +67,7 @@ function renderSentStatusHtml(sent) {
   }
   if (!sent) return "";
   if (sent === "pending-retry") {
-    return `<p class="desc report-sent-wait">A denúncia ficou na <strong>caixa de saída</strong> do seu aparelho: com o Vox aberto, ele tenta entregar sozinho por até 7 dias. Ela chega quando você e quem modera estiverem online ao mesmo tempo.</p>`;
+    return `<p class="desc report-sent-wait">A denúncia ficou na <strong>caixa de saída</strong> do seu aparelho: com a Vox aberta, ele tenta entregar sozinho por até 7 dias. Ela chega quando você e quem modera estiverem online ao mesmo tempo.</p>`;
   }
   return `<p class="desc report-sent-fail">Não deu para entregar a denúncia à moderação agora. Use o botão abaixo para mandar pela conversa.</p>`;
 }

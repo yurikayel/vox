@@ -13,7 +13,7 @@ const DEMO_COMMUNITY = "demo-aprenda-vox";
 const DEMO_FEIRA = "demo-feira-local";
 
 /**
- * Seção da ajuda de teste sobre as três lógicas do Vox.
+ * Seção da ajuda de teste sobre as três lógicas da Vox.
  *
  * @returns {string}
  */
@@ -79,7 +79,7 @@ function renderAjudaFeedEPosse() {
       <section class="voxpedia-section card" id="teste-transparencia-feed" aria-labelledby="teste-transparencia-feed-title">
         <h2 id="teste-transparencia-feed-title">Feed transparente: sem ranking, sem boost</h2>
         <p class="desc">
-          O feed do Vox é <strong>sem ranking, sem boost</strong>: não há leilão de anúncios nem algoritmo secreto de retenção.
+          O feed da Vox é <strong>sem ranking, sem boost</strong>: não há leilão de anúncios nem algoritmo secreto de retenção.
           A listagem segue o horário de assinatura; a aba Para você pode misturar descoberta recente, sem ads.
         </p>
       </section>
@@ -88,10 +88,10 @@ function renderAjudaFeedEPosse() {
         <h2 id="teste-posse-zap-title">Cidade fantasma? O Zap continua existindo (POSSE)</h2>
         <p class="desc">
           Você não precisa abandonar seus grupos de WhatsApp nem convencer todo mundo a migrar de uma vez.
-          O modelo do Vox é <strong>POSSE</strong> (<em>Publish on Own Site, Syndicate Elsewhere</em>):
-          você publica primeiro no Vox (texto assinado no seu controle e na malha de seguidores) e ecoa o link
+          O modelo da Vox é <strong>POSSE</strong> (<em>Publish on Own Site, Syndicate Elsewhere</em>):
+          você publica primeiro na Vox (texto assinado no seu controle e na malha de seguidores) e ecoa o link
           ou resumo para WhatsApp, Instagram ou X — <strong>não</strong> publica sozinho nessas redes.
-          O Vox é a fonte soberana; os grupos de mensagem continuam sendo o canal onde a conversa acontece.
+          A Vox é a fonte soberana; os grupos de mensagem continuam sendo o canal onde a conversa acontece.
         </p>
       </section>
       ${renderTresLogicasTeste()}`;
@@ -195,7 +195,7 @@ function renderAjudaCarteiraEFeira() {
         <h2 id="teste-feira-title">Feira e Pix (piloto)</h2>
         <p class="desc">
           Classificados na <a href="#/c/${escapeHtml(DEMO_FEIRA)}?tab=listings">Feira demo</a>:
-          <strong>piloto</strong> — BR Code Pix gerado offline no navegador; o Vox não custodia pagamento nem cobra taxa.
+          <strong>piloto</strong> — BR Code Pix gerado offline no navegador; a Vox não custodia pagamento nem cobra taxa.
         </p>
       </section>`;
 }

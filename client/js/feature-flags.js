@@ -20,9 +20,9 @@ export const FLAG_DEFAULTS = Object.freeze({
 
 const DISABLED_MESSAGES_PT = Object.freeze({
   arweaveUpload: "Gravar no Arweave está pausado por enquanto — tudo circula pela rede de seguidores.",
-  feira: "A Feira está pausada pela equipe do Vox por segurança. Tente de novo mais tarde.",
-  pixZaps: "Os Pix Zaps estão pausados pela equipe do Vox por segurança.",
-  communityCreate: "Criar comunidades está pausado pela equipe do Vox por segurança.",
+  feira: "A Feira está pausada pela equipe da Vox por segurança. Tente de novo mais tarde.",
+  pixZaps: "Os Pix Zaps estão pausados pela equipe da Vox por segurança.",
+  communityCreate: "Criar comunidades está pausado pela equipe da Vox por segurança.",
 });
 
 let current = { flags: { ...FLAG_DEFAULTS }, notice: "", electoralMode: false };
@@ -100,7 +100,7 @@ export function isFeatureEnabled(name) {
  * @returns {string}
  */
 export function disabledMessage(name) {
-  return DISABLED_MESSAGES_PT[name] || "Este recurso está pausado pela equipe do Vox.";
+  return DISABLED_MESSAGES_PT[name] || "Este recurso está pausado pela equipe da Vox.";
 }
 
 /**

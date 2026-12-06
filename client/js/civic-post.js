@@ -120,7 +120,7 @@ function plainTitle(title) {
 }
 
 /**
- * Diz se o post tem autor assinado do Vox (não é externo nem do Bluesky).
+ * Diz se o post tem autor assinado da Vox (não é externo nem do Bluesky).
  * @param {object} post Post
  * @returns {boolean} `true` se for de autor Vox.
  */

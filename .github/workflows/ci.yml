@@ -67,6 +67,9 @@ jobs:
       - name: Auditoria de documentação (JSDoc nos exports, links e órfãos; catraca)
         run: npm run audit:docs
 
+      - name: Auditoria do gênero da marca (a Vox, o subVersus; catraca)
+        run: npm run audit:brand
+
       - name: Auditoria de camadas (import só para baixo, ADR-035; catraca)
         run: npm run audit:layers
 
