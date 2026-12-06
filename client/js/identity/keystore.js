@@ -171,6 +171,19 @@ export async function removeKey(id) {
   await inStore("readwrite", (store) => requestToPromise(store.delete(id)));
 }
 
+/**
+ * Apaga todas as chaves cujo identificador começa por `prefix` (sem erro se não houver nenhuma).
+ * @param {string} prefix começo do identificador, por exemplo as chaves de uma conta
+ * @returns {Promise<void>}
+ */
+export async function removeKeysWithPrefix(prefix) {
+  await inStore("readwrite", async (store) => {
+    const rows = await requestToPromise(store.getAll());
+    const mine = rows.filter((row) => String(row.id).startsWith(prefix));
+    await Promise.all(mine.map((row) => requestToPromise(store.delete(row.id))));
+  });
+}
+
 /** Web Lock entre abas: só uma cria a chave do aparelho por vez. */
 export const DEVICE_KEY_LOCK = "vox-device-key-create-v0";
 

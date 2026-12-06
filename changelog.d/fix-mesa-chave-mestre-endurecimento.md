@@ -1,0 +1,1 @@
+- Mesa: a chave do Mestre fica guardada junto das chaves da conta e só volta para a conta que a criou. Outra conta do mesmo aparelho não assume a mesa, nem ao reivindicar uma campanha antiga. A chave não pode ser copiada pela página, e uma chave guardada que não confere com a mesa é recusada com aviso.

@@ -201,14 +201,19 @@ async function listCampaignsWithBackend(backend, cfg) {
     if (access === "own") mine.push(row);
     else if (access === "claim") mine.push(await claimMeta(backend, row, pol.account));
   }
-  return mine.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map(({ hostSession: _hostSession, ...row }) => row); // a sessão do anfitrião só sai por `loadHostSession`
+  return publicRows(mine);
+}
+
+/** Linhas para as listas, mais recentes primeiro e sem `hostSession`: a sessão do anfitrião só sai por `loadHostSession`. */
+function publicRows(rows) {
+  return rows.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).map(({ hostSession: _hostSession, ...row }) => row);
 }
 
 async function listUnclaimedWithBackend(backend, cfg) {
   const pol = ownerPolicy(cfg);
   if (!pol.isolated || !pol.account) return [];
   const rows = await backend.getAll(STORES.campaigns);
-  return rows.filter((r) => !r.holderRouteId).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  return publicRows(rows.filter((r) => !r.holderRouteId));
 }
 
 async function claimCampaignWithBackend(backend, cfg, campaignId) {
@@ -272,18 +277,40 @@ async function appendOpWithBackend(backend, cfg, campaignId, op) {
   return { campaign: next, snapshotted, duplicate: false };
 }
 
-/** Grava a sessão do anfitrião na linha de meta da campanha da conta ativa; `false` se a campanha não existe ou é de outra conta. */
-async function saveHostSessionWithBackend(backend, cfg, campaignId, hostSession) {
+/**
+ * Grava a sessão do anfitrião na linha de meta da campanha, carimbada com a conta ativa (`account`); `false` se a
+ * campanha não existe ou é de outra conta. Com cofre de chaves (`hostKeyVaultFn`, o das chaves da conta), a chave
+ * privada vai para ele sob a conta e a linha fica sem ela; cofre que não grava é erro, nunca chave em outro lugar.
+ */
+async function saveHostSessionWithBackend(backend, cfg, campaignId, { privateKey, ...session }) {
   const meta = await guardCampaign(backend, cfg, campaignId);
-  if (meta) await backend.put(STORES.campaigns, { ...meta, hostSession });
-  return Boolean(meta);
+  if (!meta) return false;
+  const [account, vault] = [ownerPolicy(cfg).account, cfg.hostKeyVaultFn()];
+  if (vault && !(await vault.put(account, campaignId, privateKey))) throw new Error("Não foi possível guardar a chave do Mestre neste aparelho.");
+  await backend.put(STORES.campaigns, { ...meta, hostSession: { ...session, ...(vault ? {} : { privateKey }), account } });
+  return true;
+}
+
+/**
+ * Sessão do anfitrião, só para a conta que a gravou: precisa ser a dona da campanha e a do carimbo `account`. Ler não
+ * reivindica campanha sem dono, e store sem conta só lê o que foi gravado sem conta.
+ */
+async function loadHostSessionWithBackend(backend, cfg, campaignId) {
+  const meta = await backend.get(STORES.campaigns, campaignId);
+  const pol = ownerPolicy(cfg);
+  if (!meta?.hostSession || accessFor(meta, pol) !== "own" || meta.hostSession.account !== pol.account) return null;
+  const { account, ...session } = meta.hostSession;
+  const privateKey = session.privateKey || (await cfg.hostKeyVaultFn()?.get(account, campaignId));
+  return privateKey ? { ...session, privateKey } : null;
 }
 
 async function deleteCampaignWithBackend(backend, cfg, campaignId) {
-  if (!(await guardCampaign(backend, cfg, campaignId))) {
+  const meta = await guardCampaign(backend, cfg, campaignId);
+  if (!meta) {
     if (await backend.get(STORES.campaigns, campaignId)) throw new Error(`Campanha de outra conta: "${campaignId}".`);
     return;
   }
+  if (meta.hostSession) await cfg.hostKeyVaultFn()?.remove(meta.hostSession.account || "", campaignId);
   await backend.delete(STORES.campaigns, campaignId);
   await backend.delete(STORES.snapshots, campaignId);
   await backend.deleteOpsByCampaign(campaignId);
@@ -340,16 +367,9 @@ function createCampaignQueue() {
   };
 }
 
-/**
- * Instancia o repositório local-first da Mesa Soberana sobre um backend (IndexedDB ou memória).
- * @param {object} [backend] Backend de persistência; usa IndexedDB quando disponível, ou memória em fallback.
- * @param {object} [opts={}] Opções (`snapshotInterval`, `requestPersistenceFn`, `estimateStorageFn`, `checkPersistenceFn`, `accountRouteIdFn`: conta ativa, dona das campanhas novas; informá-la liga o isolamento por conta; `minorsBandFn`: `true` com a faixa 13+ ligada, e então campanha sem dono nunca é reivindicada sozinha).
- * @returns {object} API completa do `VttStore`.
- */
-export function createVttStore(backend, opts = {}) {
-  const b = backend || (typeof globalThis.indexedDB?.open === "function" ? createIdbVttBackend() : createMemoryVttBackend());
-  const enqueue = createCampaignQueue();
-  const cfg = {
+/** Configuração do store a partir das opções de `createVttStore`, com os padrões do navegador. */
+function storeConfig(opts) {
+  return {
     snapshotInterval: Math.max(1, Math.trunc(Number(opts.snapshotInterval) || SNAPSHOT_INTERVAL)),
     requestPersistenceFn: opts.requestPersistenceFn || requestPersistence,
     estimateStorageFn: opts.estimateStorageFn || estimateStorage,
@@ -357,7 +377,20 @@ export function createVttStore(backend, opts = {}) {
     accountRouteIdFn: opts.accountRouteIdFn || (() => ""),
     isolated: typeof opts.accountRouteIdFn === "function",
     minorsBandFn: opts.minorsBandFn || (() => false),
+    hostKeyVaultFn: opts.hostKeyVaultFn || (() => null),
   };
+}
+
+/**
+ * Instancia o repositório local-first da Mesa Soberana sobre um backend (IndexedDB ou memória).
+ * @param {object} [backend] Backend de persistência; usa IndexedDB quando disponível, ou memória em fallback.
+ * @param {object} [opts={}] Opções (`snapshotInterval`, `requestPersistenceFn`, `estimateStorageFn`, `checkPersistenceFn`, `accountRouteIdFn`: conta ativa, dona das campanhas novas; informá-la liga o isolamento por conta; `minorsBandFn`: `true` com a faixa 13+ ligada, e então campanha sem dono nunca é reivindicada sozinha; `hostKeyVaultFn`: devolve o cofre `{ put, get, remove }` da chave privada do Mestre, por conta e mesa, ou `null` para guardá-la na linha da campanha).
+ * @returns {object} API completa do `VttStore`.
+ */
+export function createVttStore(backend, opts = {}) {
+  const b = backend || (typeof globalThis.indexedDB?.open === "function" ? createIdbVttBackend() : createMemoryVttBackend());
+  const enqueue = createCampaignQueue();
+  const cfg = storeConfig(opts);
   return {
     listCampaigns: () => listCampaignsWithBackend(b, cfg),
     saveCampaign: (doc) => enqueue(doc?.id || "__new__", () => saveCampaignWithBackend(b, cfg, doc)),
@@ -367,7 +400,7 @@ export function createVttStore(backend, opts = {}) {
     countPendingOps: (id) => countPendingWithBackend(b, cfg, id),
     appendOp: (id, op) => enqueue(id, () => appendOpWithBackend(b, cfg, id, op)),
     deleteCampaign: (id) => enqueue(id, () => deleteCampaignWithBackend(b, cfg, id)),
-    loadHostSession: async (id) => (await guardCampaign(b, cfg, id))?.hostSession || null,
+    loadHostSession: (id) => loadHostSessionWithBackend(b, cfg, id),
     saveHostSession: (id, session) => enqueue(id, () => saveHostSessionWithBackend(b, cfg, id, session)),
     putBlob: (bytes, mime) => putBlobWithBackend(b, bytes, mime),
     getBlob: (sha256) => getBlobWithBackend(b, sha256),
@@ -392,6 +425,17 @@ export function setVttAccountResolver(fn, minorsBandFn) {
   bandResolver = typeof minorsBandFn === "function" ? minorsBandFn : () => false;
 }
 
+let hostKeyVault = null;
+
+/**
+ * Define o cofre da chave privada do Mestre para o `VttStore` padrão: o das chaves da conta (a camada acima injeta).
+ * @param {{put: Function, get: Function, remove: Function}|null} vault Cofre por conta e mesa (`null` volta à linha da campanha).
+ * @returns {void}
+ */
+export function setVttHostKeyVault(vault) {
+  hostKeyVault = vault || null;
+}
+
 /** @returns {string} `routeId` da conta ativa segundo o resolvedor injetado (`""` sem conta). */
 export function currentVttAccount() {
   return accountResolver() || "";
@@ -403,6 +447,6 @@ export function currentVttAccount() {
  * @returns {object} Instância padrão do `VttStore`.
  */
 export function getDefaultVttStore(reset = false) {
-  if (!defaultStore || reset) defaultStore = createVttStore(undefined, { accountRouteIdFn: () => accountResolver(), minorsBandFn: () => bandResolver() });
+  if (!defaultStore || reset) defaultStore = createVttStore(undefined, { accountRouteIdFn: () => accountResolver(), minorsBandFn: () => bandResolver(), hostKeyVaultFn: () => hostKeyVault });
   return defaultStore;
 }
