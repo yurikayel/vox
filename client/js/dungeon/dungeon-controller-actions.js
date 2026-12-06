@@ -69,7 +69,11 @@ import {
 } from "./dungeon-tactics-actions.js";
 import { clampZoom } from "./vtt-geometry.js";
 import { FAIRPLAY_ACCESS_ID, handleFairplayRequest, handleFairplayRetry } from "./vtt-fairplay-acesso.js";
+import { gateTableHandlers, refuseIfBlocked } from "./table-age-gate.js";
+import { runVoxcharExport, runVoxcharLinkPrepare, runVoxcharLinkCopy } from "./dungeon-voxchar-actions.js";
 import { SAFETY_ACTION_HANDLERS, SAFETY_FORM_DISPATCHERS } from "./dungeon-safety-handlers.js";
+
+export { runVoxcharLinkCopy };
 
 const SLASH_ROLL_RE = /^\/(gmroll|gm|blindroll|blind|roll|r)\b/i;
 
@@ -147,44 +151,6 @@ const wizardAction = (name) => (state, el, c, opts) => {
   return import("./sheet-wizard-actions.js").then((m) => m.runWizardOp(name, state, el, values, opts));
 };
 
-/**
- * Baixa o arquivo `.voxchar` da ficha ativa; o módulo é carregado só neste clique.
- * @param {object} state Estado da sessão.
- * @param {{onDownload?: Function}} opts Opções do controlador.
- * @returns {Promise<void>} Conclui após o download ou o aviso de falha.
- */
-export async function runVoxcharExport(state, opts = {}) {
-  const { exportVoxchar } = await import("./voxchar.js");
-  const artifact = exportVoxchar(state.sheet);
-  if (!artifact) { state.campaignNotice = "Esta ficha não tem pacote de sistema para exportar."; return; }
-  triggerBrowserDownload(artifact, opts.onDownload);
-  state.campaignNotice = `Ficha exportada: ${artifact.filename}.`;
-}
-
-/**
- * Prepara o link só de leitura da ficha ativa: gera e deixa a confirmação pendente (nada é copiado ainda).
- * @param {object} state Estado da sessão.
- * @returns {Promise<void>} Conclui com `state.voxcharLink` preenchido (link pronto ou motivo da recusa).
- */
-export async function runVoxcharLinkPrepare(state) {
-  const { buildVoxcharLink } = await import("./voxchar-link.js");
-  const out = await buildVoxcharLink(state.sheet);
-  state.voxcharLink = out.ok ? { href: out.href, size: out.size } : { reason: out.reason };
-}
-
-/**
- * Copia o link confirmado para a área de transferência e encerra a confirmação.
- * @param {object} state Estado da sessão.
- * @returns {Promise<void>} Conclui após copiar ou avisar da falha.
- */
-export async function runVoxcharLinkCopy(state) {
-  const href = state.voxcharLink?.href;
-  state.voxcharLink = null;
-  if (!href) return;
-  const url = `${location.origin}${location.pathname}${href}`;
-  try { await navigator.clipboard.writeText(url); state.campaignNotice = "Link da ficha copiado."; } catch { state.campaignNotice = "Não foi possível copiar; use o arquivo .voxchar."; state.noticeError = true; }
-}
-
 async function runExportAction(state, container, format, opts) {
   try {
     const passphrase = container.querySelector("#dungeon-backup-passphrase")?.value || "";
@@ -238,7 +204,7 @@ export const FOCUS_AFTER_ACTION = {
 };
 
 /** Mapa de handlers de clique `data-dungeon="..."`. */
-export const ACTION_HANDLERS = {
+export const ACTION_HANDLERS = gateTableHandlers({
   "fairplay-approve": (state, el) => handleFairplayRequest(state, el),
   "fairplay-refuse": (state, el) => handleFairplayRequest(state, el),
   "fairplay-retry": (state) => handleFairplayRetry(state),
@@ -316,7 +282,7 @@ export const ACTION_HANDLERS = {
   "note-toggle-vis": (state, el, _c, opts) => updateNoteVisibility(state, el.dataset.noteId, el.dataset.nextVis || "shared", opts.store),
   "note-pin": (state, el, _c, opts) => pinNoteToScene(state, el.dataset.noteId, {}, opts.store),
   ...PREF_ACTION_HANDLERS,
-};
+});
 
 function submitActionForm(state, form, ctx) {
   const cleanText = valOf(form, "#dungeon-action-input");
@@ -434,5 +400,6 @@ const FORM_DISPATCHERS = {
  * @returns {Promise<any>|undefined} Promessa de liquidação ou `undefined`.
  */
 export function dispatchDungeonFormSubmit(kind, state, form, ctx) {
-  return (FORM_DISPATCHERS[kind] || SAFETY_FORM_DISPATCHERS[kind])?.(state, form, ctx);
+  const fn = FORM_DISPATCHERS[kind] || SAFETY_FORM_DISPATCHERS[kind];
+  return fn && (refuseIfBlocked(state, "") ? ctx.redraw() : fn(state, form, ctx));
 }

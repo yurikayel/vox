@@ -97,6 +97,9 @@ test("MVP-27 A2.9: só os módulos de política tocam a faixa; relay, sinalizaç
   const allowed = new Set([
     "client/js/age-gate.js", "client/js/dungeon/mesa-e1-menor.js", "client/js/app/dm-wire.js", "client/js/app/onboarding.js", "client/js/brcode.js", "client/js/listing.js",
     "client/js/render/welcome-pact.js", "client/js/age-guardian.js", "client/js/render/profile-settings.js", "client/js/identity/local-account.js", "client/js/identity/local-wipe.js",
+    // vínculo presencial e gate da mesa (só local, sem rede)
+    "client/js/age-link-notice.js", "client/js/app/guardian-link-flow.js", "client/js/app/screens-guardian-link.js", "client/js/dungeon/dungeon-controller-actions.js",
+    "client/js/dungeon/dungeon-scene-actions.js", "client/js/dungeon/dungeon-sync-bridge.js", "client/js/dungeon/dungeon-vtt-join.js", "client/js/dungeon/table-age-gate.js",
   ]);
   /** Lista arquivos de código sem entrar em node_modules. */
   const walk = (dir) => readdirSync(dir).flatMap((n) => {
@@ -235,4 +238,22 @@ test("importar um pacote sem data de criação grava a conta com a data de agora
   assert.ok(JSON.parse(localStorage.getItem("vox-local-account-v1")).createdAt >= before);
   await localAccount.importLocalAccountBundle({ ...bundle, createdAt: 123 });
   assert.equal(JSON.parse(localStorage.getItem("vox-local-account-v1")).createdAt, 123);
+});
+
+test("E2: com o gancho de teste da faixa ligado, a 2ª conta gravada por storeActiveAccount não herda o 18+ da 1ª (mesma flag da leitura)", () => {
+  const oldLoc = globalThis.location;
+  globalThis.location = { hash: "#/", hostname: "localhost" };
+  globalThis.__VOX_TEST_MINORS__ = true;
+  try {
+    localAccount.storeActiveAccount({ routeId: "vx_primeira", publicJwk: {}, privateJwk: {}, createdAt: 1 });
+    age.declareTier("18+");
+    assert.equal(age.accessState({ routeId: "vx_primeira" }), "adulto");
+    localAccount.storeActiveAccount({ routeId: "vx_segunda", publicJwk: {}, privateJwk: {}, createdAt: 2 });
+    assert.equal(age.accessState({ routeId: "vx_segunda" }), "bloqueado", "a 2ª conta fica sem faixa, nunca com a da 1ª");
+    localAccount.storeActiveAccount({ routeId: "vx_primeira", publicJwk: {}, privateJwk: {}, createdAt: 1 });
+    assert.equal(age.accessState({ routeId: "vx_primeira" }), "adulto", "a 1ª recupera a própria faixa");
+  } finally {
+    delete globalThis.__VOX_TEST_MINORS__;
+    globalThis.location = oldLoc;
+  }
 });
