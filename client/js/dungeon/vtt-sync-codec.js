@@ -93,6 +93,11 @@ export const PLAYER_TAB_KEY = "vox-vtt-tab";
 export const PLAYER_KEY_DB_NAME = "vox-vtt-player-keys";
 /** Par de jogador sem uso há mais que isto (ms) é apagado na próxima entrada em mesa: cobre a aba que foi fechada. */
 export const PLAYER_KEY_TTL_MS = 30 * 24 * 3600 * 1000;
+/**
+ * Chave do `localStorage` com os ids de aba esquecidos pelo "Sair rápido" (só identificadores): a saída não espera o
+ * IndexedDB, então o par fica órfão até a próxima abertura do app, que o apaga ({@link sweepForgottenTabKeys}).
+ */
+export const PLAYER_TAB_FORGET_KEY = "vox-vtt-tab-forget";
 const PLAYER_KEY_STORE = "keys";
 
 function idbRequest(req) {
@@ -162,6 +167,7 @@ export async function tabPlayerKeypair({ tableId, account = "", storage = global
   try {
     const saved = await loadTabPair({ tableId, account, storage, keyStore: ks, now });
     if (saved) return { publicKey: saved.publicKey, privateKey: saved.privateKey, publicJwk: saved.publicJwk, routeId: saved.routeId };
+    await sweepForgottenTabKeys({ keyStore: ks });
     await ks.deleteWhere((r) => now - (Number(r.usedAt) || 0) > PLAYER_KEY_TTL_MS);
     const pair = await generateVttKeypair({ extractable: false });
     await ks.put({ ...pair, id: `${readTabId(storage) || newTabId(storage)}|${tableId}`, tableId, account, usedAt: now });
@@ -182,6 +188,33 @@ export function forgetTabPlayerKey({ storage = globalThis.sessionStorage, keySto
   try { storage?.removeItem(PLAYER_TAB_KEY); } catch { /* armazenamento indisponível: não há id a tirar */ }
   if (!tabId || !(keyStore || globalThis.indexedDB?.open)) return Promise.resolve();
   return (keyStore || idbPlayerKeyStore()).deleteWhere((r) => String(r.id).startsWith(`${tabId}|`)).catch(() => {});
+}
+
+function readForgottenTabs(local) {
+  try {
+    const ids = JSON.parse(local?.getItem(PLAYER_TAB_FORGET_KEY) || "[]");
+    return Array.isArray(ids) ? ids.filter((id) => typeof id === "string" && id) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Faxina dos pares de jogador órfãos: apaga do armazém os pares das abas que o "Sair rápido" esqueceu e limpa a lista.
+ * Roda na abertura do app e antes de cada entrada em mesa. Se o armazém falhar, a lista fica para a próxima vez.
+ * @param {{local?: Storage|null, keyStore?: object}} [opts] `localStorage` e armazém (injetáveis em teste).
+ * @returns {Promise<number>} Quantas abas esquecidas foram tratadas (0 quando não havia nada ou o armazém falhou).
+ */
+export async function sweepForgottenTabKeys({ local = globalThis.localStorage, keyStore } = {}) {
+  const ids = readForgottenTabs(local);
+  if (!ids.length || !(keyStore || globalThis.indexedDB?.open)) return 0;
+  try {
+    await (keyStore || idbPlayerKeyStore()).deleteWhere((r) => ids.some((id) => String(r.id).startsWith(`${id}|`)));
+    local.removeItem(PLAYER_TAB_FORGET_KEY);
+    return ids.length;
+  } catch {
+    return 0;
+  }
 }
 
 function canonicalOpBytes(op) {

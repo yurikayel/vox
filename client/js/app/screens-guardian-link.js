@@ -20,16 +20,32 @@ export const QUICK_EXIT_URL = "https://pt.wikipedia.org/";
  * @type {string}
  */
 export const MESA_TAB_KEY = "vox-vtt-tab";
+/** Lista de abas esquecidas pelo "Sair rápido" (`PLAYER_TAB_FORGET_KEY` do mesmo módulo, repetido pelo mesmo motivo). @type {string} */
+export const MESA_TAB_FORGET_KEY = "vox-vtt-tab-forget";
+
+function forgottenTabs(local) {
+  try {
+    const ids = JSON.parse(local?.getItem(MESA_TAB_FORGET_KEY) || "[]");
+    return Array.isArray(ids) ? ids : [];
+  } catch {
+    return [];
+  }
+}
 
 /**
  * "Sair rápido": esquece a identidade de jogador de mesa desta aba **antes** de trocar a página, para o botão Voltar
- * do navegador não devolver a mesa com o mesmo `routeId`. Sem o id, o par guardado fica inalcançável e é apagado
- * pelo prazo (`PLAYER_KEY_TTL_MS`). Depois troca a página pelo destino neutro, sem deixar esta no histórico.
- * @param {{storage?: Storage|null, go?: (url: string) => void}} [opts] Armazenamento da aba e navegação (injetáveis em teste).
+ * do navegador não devolver a mesa com o mesmo `routeId`. A saída é imediata e não espera o IndexedDB: o id da aba
+ * vai para uma lista no `localStorage` e o par guardado, já inalcançável, é apagado na próxima abertura do app
+ * (`sweepForgottenMesaTabs`). Depois troca a página pelo destino neutro, sem deixar esta no histórico.
+ * @param {{storage?: Storage|null, local?: Storage|null, go?: (url: string) => void}} [opts] Armazenamentos da aba e do aparelho e a navegação (injetáveis em teste).
  * @returns {void}
  */
-export function quickExit({ storage = globalThis.sessionStorage, go = (url) => location.replace(url) } = {}) {
-  try { storage?.removeItem(MESA_TAB_KEY); } catch { /* armazenamento indisponível: nada a esquecer */ }
+export function quickExit({ storage = globalThis.sessionStorage, local = globalThis.localStorage, go = (url) => location.replace(url) } = {}) {
+  try {
+    const tabId = storage?.getItem(MESA_TAB_KEY);
+    storage?.removeItem(MESA_TAB_KEY);
+    if (tabId) local?.setItem(MESA_TAB_FORGET_KEY, JSON.stringify([...forgottenTabs(local), tabId].slice(-50)));
+  } catch { /* armazenamento indisponível: nada a esquecer */ }
   go(QUICK_EXIT_URL);
 }
 

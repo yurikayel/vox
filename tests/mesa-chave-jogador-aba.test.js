@@ -8,6 +8,7 @@ import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as guardian from "../client/js/app/screens-guardian-link.js";
+import * as durability from "../client/js/app/storage-durability-flow.js";
 import { resetSessionForAccountChange } from "../client/js/dungeon/dungeon-restore.js";
 import * as safetyActions from "../client/js/dungeon/dungeon-safety-actions.js";
 import { generateTableInvite } from "../client/js/dungeon/dungeon-scene-actions.js";
@@ -21,6 +22,7 @@ import { DEVICE_DATABASES, isPersonalStorageKey } from "../client/js/identity/lo
 import { waitUntil } from "./helpers/wait-until.js";
 
 const TAB_KEY = "vox-vtt-tab";
+const FORGET_KEY = "vox-vtt-tab-forget";
 
 /** `sessionStorage` de uma aba (mesma classe do `localStorage` de teste). */
 const novaAba = () => new globalThis.localStorage.constructor();
@@ -165,4 +167,59 @@ test("apagar a conta leva o id da aba (prefixo vox) e o banco dos pares de jogad
   assert.equal(isPersonalStorageKey(TAB_KEY), true);
   assert.equal(codec.PLAYER_KEY_DB_NAME, "vox-vtt-player-keys");
   assert.ok(DEVICE_DATABASES.includes("vox-vtt-player-keys"));
+});
+
+test("Sair rápido anota a aba esquecida no aparelho, sem esperar o banco, antes de trocar a página", () => {
+  const [aba, aparelho] = [novaAba(), novaAba()];
+  aba.setItem(TAB_KEY, "aba-da-mesa");
+  aparelho.setItem(FORGET_KEY, JSON.stringify(["aba-anterior"]));
+  const naHora = [];
+  guardian.quickExit?.({ storage: aba, local: aparelho, go: () => naHora.push(aparelho.getItem(FORGET_KEY)) });
+  assert.deepEqual(naHora.map((v) => JSON.parse(v)), [["aba-anterior", "aba-da-mesa"]], "a lista já estava gravada quando a página foi trocada");
+});
+
+test("faxina: o par órfão da aba esquecida é apagado, o das outras abas fica, e a lista é limpa", async () => {
+  const [armazem, aparelho] = [novoArmazem(), novaAba()];
+  for (const id of ["aba-da-mesa|mesa-1", "aba-da-mesa|mesa-2", "aba-viva|mesa-1"]) armazem.rows.set(id, { id, usedAt: Date.now() });
+  aparelho.setItem(FORGET_KEY, JSON.stringify(["aba-da-mesa"]));
+  assert.equal(await codec.sweepForgottenTabKeys?.({ local: aparelho, keyStore: armazem }), 1);
+  assert.deepEqual([...armazem.rows.keys()], ["aba-viva|mesa-1"]);
+  assert.equal(aparelho.getItem(FORGET_KEY), null);
+});
+
+test("faxina: se o armazém falha, a lista de abas esquecidas fica para a próxima abertura", async () => {
+  const aparelho = novaAba();
+  aparelho.setItem(FORGET_KEY, JSON.stringify(["aba-da-mesa"]));
+  const quebrado = { deleteWhere: async () => { throw new Error("banco bloqueado"); } };
+  assert.equal(await codec.sweepForgottenTabKeys?.({ local: aparelho, keyStore: quebrado }), 0);
+  assert.equal(aparelho.getItem(FORGET_KEY), JSON.stringify(["aba-da-mesa"]));
+});
+
+test("abertura do app: com aba esquecida, a faxina roda; sem nada a esquecer, o módulo da mesa nem é carregado", async () => {
+  const aparelho = novaAba();
+  const cargas = [];
+  const load = async () => { cargas.push("codec"); return { sweepForgottenTabKeys: async ({ local }) => { local.removeItem(FORGET_KEY); return 1; } }; };
+  assert.equal(await durability.sweepForgottenMesaTabs?.({ local: aparelho, load }), 0);
+  assert.deepEqual(cargas, [], "sem lista, nada é carregado no boot");
+  aparelho.setItem(FORGET_KEY, JSON.stringify(["aba-da-mesa"]));
+  assert.equal(await durability.sweepForgottenMesaTabs?.({ local: aparelho, load }), 1);
+  assert.equal(aparelho.getItem(FORGET_KEY), null);
+});
+
+test("entrar em mesa também faz a faxina das abas esquecidas", async () => {
+  const mesa = await mesaComConvite();
+  mesa.keyStore.rows.set("aba-da-mesa|mesa-antiga", { id: "aba-da-mesa|mesa-antiga", usedAt: Date.now() });
+  localStorage.setItem(FORGET_KEY, JSON.stringify(["aba-da-mesa"]));
+  try {
+    await abreConvite(mesa, novaAba());
+    assert.equal(mesa.keyStore.rows.has("aba-da-mesa|mesa-antiga"), false);
+  } finally {
+    localStorage.removeItem(FORGET_KEY);
+  }
+});
+
+test("as chaves da lista de abas esquecidas batem entre a tela de ajuda, o boot e a mesa, e saem no apagar-conta", () => {
+  assert.equal(codec.PLAYER_TAB_FORGET_KEY, FORGET_KEY);
+  assert.equal(guardian.MESA_TAB_FORGET_KEY, FORGET_KEY);
+  assert.equal(isPersonalStorageKey(FORGET_KEY), true);
 });
