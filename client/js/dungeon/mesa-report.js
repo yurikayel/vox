@@ -36,7 +36,7 @@ export function renderMesaReportFormHtml() {
         <fieldset><legend class="desc">Qual é o problema?</legend>${options}</fieldset>
         <label for="mesa-report-detail" class="desc">Detalhes (opcional)</label>
         <textarea id="mesa-report-detail" class="form-control" rows="3" maxlength="${report.MAX_DETAIL_LEN}"></textarea>
-        <div class="sv-safety-actions"><button type="submit" class="dungeon-btn dungeon-btn-primary sv-safety-btn">Guardar denúncia</button><button type="button" class="dungeon-btn dungeon-btn-ghost sv-safety-btn" data-dungeon="safety-report-close">Cancelar</button></div>
+        <div class="sv-safety-actions sv-report-actions"><button type="submit" class="dungeon-btn dungeon-btn-primary sv-safety-btn">Guardar denúncia</button><button type="button" class="dungeon-btn dungeon-btn-ghost sv-safety-btn" data-dungeon="safety-report-close">Cancelar</button></div>
       </form>
     </div>`;
 }

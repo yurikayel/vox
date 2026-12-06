@@ -77,3 +77,21 @@ class MesaDenunciarE2ETests(PlaywrightE2EHarness):
             self.assertEqual(errors, [])
         finally:
             _close_ctx(ctx)
+
+
+class MesaDenunciaGuardarVisivelTests(PlaywrightE2EHarness):
+    """O botão Guardar denúncia aparece sem rolar a 375x667."""
+
+    def test_guardar_visivel_sem_rolar_375x667(self):
+        ctx, page, errors, _ = _new_isolated_page(self.browser, self.base_url, viewport={"width": 375, "height": 667})
+        try:
+            _goto_ready(page, f"{self.base_url}/#/")
+            _complete_onboarding(page, "Denuncia E2E", errors)
+            _goto_mesa(page, self.base_url)
+            _set_viewer_gm(page)
+            page.locator(".sv-report-fab:not(.sv-xcard-fab)").click()
+            box = page.locator("form[data-dungeon='safety-report-form'] button[type='submit']").bounding_box()
+            self.assertTrue(box["y"] >= 0 and box["y"] + box["height"] <= 667, f"Guardar fora da tela: {box}")
+            self.assertGreaterEqual(box["height"], 43.5)
+        finally:
+            _close_ctx(ctx)

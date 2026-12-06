@@ -32,3 +32,11 @@
     bottom: calc(var(--exit-banner-h, 0px) + 3.75rem + 45vh + 3.5rem);
   }
 }
+
+/* Folha da denúncia: "Guardar denúncia" fica colado no rodapé da folha, visível sem rolar (375x667). */
+.sv-report-actions {
+  position: sticky;
+  bottom: 0;
+  padding: 0.5rem 0;
+  background: var(--surface, #1c1c1e);
+}
