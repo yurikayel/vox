@@ -133,6 +133,7 @@ Um nó com `/health` ok mas WSS quebrado (TLS, proxy sem upgrade) conta como "n�
 - **`VOX_RELAY_TRUST_PROXY_HOPS`:** por padrão vale o IP do socket (0). Atrás de Caddy (VPS própria) use `1`; com CDN na frente de um proxy seu, o número de proxies que você controla (`2`). Alto demais permite forjar `X-Forwarded-For` e furar o limite por IP; baixo demais faz todos parecerem um IP só e o limite barra gente legítima. Confira o valor atual do nó Render no painel antes de copiar: o nó 2 tem outra topologia.
 - **`VOX_RELAY_ALLOWED_ORIGINS`:** vale para o **relay completo** (`server.py`, atrás do Caddy na VPS), não para o `signaling.py`, que só responde saúde. O padrão já aceita `yurikayel.github.io`, `vox-9df.pages.dev` e localhost. Só preencha se servir o app de outro domínio (origens exatas, separadas por vírgula, sem barra final).
 - `VOX_SIGNAL_MAX_CONNECTIONS` (padrão 64): ajuste ao tamanho da máquina.
+- `VOX_SIGNAL_MAX_PER_IP` (padrão 8): conexões WebSocket simultâneas por IP; acima disso, 429. Atrás de proxy sem `VOX_RELAY_TRUST_PROXY_HOPS`, todos os clientes contam como um IP só.
 - No `Caddyfile`, troque o domínio de exemplo pelo real.
 
 ### 4.5 Keepalive

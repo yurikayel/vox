@@ -8,7 +8,7 @@ import * as onboarding from "../client/js/app/onboarding.js";
 import * as keystore from "../client/js/identity/keystore.js";
 import * as wipe from "../client/js/identity/local-wipe.js";
 
-const EXPECTED_DATABASES = ["vox-cache-db", "vox-keystore", "vox-store-db", "vox-vtt-db-v1"];
+const EXPECTED_DATABASES = ["vox-cache-db", "vox-keystore", "vox-store-db", "vox-vtt-db-v1", "vox-vtt-player-keys"];
 const PERSONAL_LOCAL = [
   "vox-vault-v2:endereco",
   "vox-vault-v2:dono",

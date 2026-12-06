@@ -1,5 +1,5 @@
 /**
- * @file Publicação de tópicos e mídias do Vox na Permaweb (Arweave/Turbo).
+ * @file Publicação de tópicos e mídias da Vox na Permaweb (Arweave/Turbo).
  */
 import * as defaultUpload from "./upload.js";
 import * as defaultWallet from "./wallet.js";

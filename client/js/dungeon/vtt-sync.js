@@ -11,7 +11,7 @@ import { isFairplayLabEnabled } from "./vtt-fairplay-selo.js";
 import { isFairplayOp, needsSignature, snapshotFromInvitedGm } from "./vtt-sync-fairplay-guard.js";
 import { createVttOp } from "./vtt-schema.js";
 import { sanitizeDisplayName } from "./vtt-fairplay-nome.js";
-import { filterOpForPlayer } from "./vtt-sync-filter.js";
+import { collectReferencedBlobHashes, filterOpForPlayer, handleUnlessExpelled, tableDoorApi } from "./vtt-sync-filter.js";
 import {
   createBlobAssembler,
   signVttOp,
@@ -80,15 +80,6 @@ export function createBroadcastChannelTransport(roomId, peerId) {
     onMessage(fn) { handlers.add(fn); return () => handlers.delete(fn); },
     close() { handlers.clear(); ch.close(); },
   };
-}
-
-function collectReferencedBlobHashes(campaign) {
-  const hashes = new Set();
-  for (const scene of Object.values(campaign?.scenesById || {})) {
-    for (const f of scene.floors || []) if (f.mapBlobHash) hashes.add(f.mapBlobHash);
-    for (const t of scene.tokens || []) if (t.avatarBlobHash) hashes.add(t.avatarBlobHash);
-  }
-  return hashes;
 }
 
 function isAdmittedIn(ctx, campaign, actor) {
@@ -307,6 +298,13 @@ async function handlePlayerMessage(ctx, msg) {
   }
 }
 
+/** `PENDING`: o Mestre pôs o pedido de entrada na fila. Agora é esperar ele deixar entrar, sem insistir. */
+function handlePlayerPending(ctx, msg) {
+  if (msg.from !== ctx.gmRouteId) return;
+  stopHelloRetry(ctx);
+  ctx.onPending?.();
+}
+
 async function dispatchSyncOp(ctx, rawOp) {
   const cur = await ctx.store.loadCampaign(ctx.campaignId);
   const op = await signVttOp(createVttOp({ ...rawOp, lamport: (cur?.lamport || 0) + 1 }), ctx.keypair);
@@ -406,14 +404,15 @@ function buildSyncContext(opts) {
     onUpdate: opts.onUpdate,
     onBlobReceived: opts.onBlobReceived,
     onRejected: opts.onRejected,
+    onPending: opts.onPending,
     onPeerCountChange: opts.onPeerCountChange,
   };
 }
 
 /**
  * Instancia um par P2P da Mesa Soberana (`"gm"` ou `"player"`) sobre qualquer transporte compatível.
- * @param {object} opts Opções (`displayName` (nome anunciado no HELLO do jogador), `onFairplayAccessChange` (fila de pedidos mudou), `pendingFairplay` (fila inicial, para testes), `schedule`, `cancel` e `onHelloGaveUp` opcionais: reenvio do HELLO_SYNC do jogador; `storage` opcional: armazenamento da flag `vox.lab.fairplay`; `role`, `campaignId`, `keypair`, `store`, `transport`, `roomKey`, `gmRouteId`, `onUpdate`, `onBlobReceived`, `onRejected`, `onPeerCountChange`, `now` relógio injetável).
- * @returns {{ routeId: string, getPendingFairplayPeers: () => string[], getPeerNames: () => Record<string, string>, approveFairplayPeer: (routeId: string) => Promise<boolean>, refuseFairplayPeer: (routeId: string) => Promise<boolean>, revokeFairplayPeer: (routeId: string) => Promise<boolean>, join: () => void, dispatchOp: (rawOp: object) => Promise<object>, getPeerCount: () => number, flush: () => Promise<void>, close: () => void }} Controlador do par P2P.
+ * @param {object} opts Opções (`onPending` (jogador: o Mestre pôs o pedido de entrada na fila), `displayName` (nome anunciado no HELLO do jogador), `onFairplayAccessChange` (fila de pedidos mudou), `pendingFairplay` (fila inicial, para testes), `schedule`, `cancel` e `onHelloGaveUp` opcionais: reenvio do HELLO_SYNC do jogador; `storage` opcional: armazenamento da flag `vox.lab.fairplay`; `role`, `campaignId`, `keypair`, `store`, `transport`, `roomKey`, `gmRouteId`, `onUpdate`, `onBlobReceived`, `onRejected`, `onPeerCountChange`, `now` relógio injetável).
+ * @returns {{ routeId: string, getPendingFairplayPeers: () => string[], getPeerNames: () => Record<string, string>, approveFairplayPeer: (routeId: string) => Promise<boolean>, refuseFairplayPeer: (routeId: string) => Promise<boolean>, revokeFairplayPeer: (routeId: string) => Promise<boolean>, getPendingTablePeers: () => Array<{routeId: string, name: string}>, approveTablePeer: (routeId: string) => Promise<boolean>, refuseTablePeer: (routeId: string) => Promise<boolean>, join: () => void, dispatchOp: (rawOp: object) => Promise<object>, getPeerCount: () => number, flush: () => Promise<void>, close: () => void }} Controlador do par P2P.
  */
 export function createVttSyncPeer(opts) {
   const ctx = buildSyncContext(opts);
@@ -421,7 +420,7 @@ export function createVttSyncPeer(opts) {
   const detach = ctx.transport.onMessage((msg) => {
     if (!msg || msg.roomKey !== ctx.roomKey) return;
     chain = chain
-      .then(() => (ctx.role === "gm" ? handleGmMessage(ctx, msg) : handlePlayerMessage(ctx, msg)))
+      .then(() => (ctx.role === "gm" ? handleUnlessExpelled(ctx, msg, handleGmMessage) : msg.kind === "PENDING" ? handlePlayerPending(ctx, msg) : handlePlayerMessage(ctx, msg)))
       .catch(() => {});
   });
   return {
@@ -433,6 +432,7 @@ export function createVttSyncPeer(opts) {
     approveFairplayPeer: (routeId) => approveFairplayPeer(ctx, String(routeId)),
     refuseFairplayPeer: (routeId) => refuseFairplayPeer(ctx, String(routeId)),
     revokeFairplayPeer: (routeId) => revokeFairplayPeer(ctx, String(routeId)),
+    ...tableDoorApi(ctx, { dispatch: dispatchSyncOp, hello: handleGmMessage }),
     getPeerCount: () => ctx.connectedPlayers.size,
     flush: () => chain,
     close: () => { stopHelloRetry(ctx); detach(); ctx.transport.close?.(); },

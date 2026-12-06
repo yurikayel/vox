@@ -24,6 +24,7 @@ const PAIRS = [
 const CONSUMERS = [
   [".dungeon-btn-primary", "button.dungeon-btn-primary"],
   [".dungeon-grid-cell.is-player", "div.dungeon-grid-cell.is-player"],
+  [".dungeon-chip-btn.is-selected", "button.dungeon-chip-btn.is-selected"],
   [".agora-dm-badge", "span.agora-dm-badge"],
 ];
 const ENVS = [

@@ -5,9 +5,22 @@
 
 Entrada única para quem desenvolve, revisa ou opera. Todo `.md` novo em `docs/` entra aqui ([CONTRIBUTING-DOCS.md](./CONTRIBUTING-DOCS.md) §1).
 
+## Mapa por categoria
+
+O [README da raiz](../README.md) roteia para estas seis categorias; cada uma tem seu índice.
+
+| Categoria | Índice | Subdocumentos |
+|---|---|---|
+| Produto | [produto/](./produto/README.md) | [Praça e princípios](./produto/praca-e-principios.md) · [Telas da Vox](./produto/telas-vox.md) · [Estado e limitações](./produto/estado-e-limitacoes.md) |
+| Uso | [uso/](./uso/README.md) | [Primeiro acesso](./uso/primeiro-acesso.md) · [Saída e recuperação](./uso/saida-e-recuperacao.md) · [Praça e mensagens](./uso/praca-e-mensagens.md) |
+| Segurança e legal | [seguranca/](./seguranca/README.md) | [Modelo e criptografia](./seguranca/modelo-e-criptografia.md) · [COMPLIANCE-BR](./legal/COMPLIANCE-BR.md) |
+| O subVersus | [subversus/](./subversus/README.md) | [Mesa presencial](./subversus/mesa-presencial.md) · [Primeira mesa e combate](./subversus/primeira-mesa-e-combate.md) · [Fichas e sistemas](./subversus/fichas-e-sistemas.md) · [Telas](./subversus/telas-subversus.md) |
+| Arquitetura | [arquitetura/](./arquitetura/README.md) | [Cliente PWA](./arquitetura/cliente-pwa.md) · [Nós e plataformas](./arquitetura/nos-e-plataformas.md) |
+| Contribuição | [contribuicao/](./contribuicao/README.md) | [Ambiente e qualidade](./contribuicao/ambiente-e-qualidade.md) · [Scripts e CI](./contribuicao/scripts-e-ci.md) · [Governança e releases](./contribuicao/governanca-e-releases.md) |
+
 ## Comece aqui
 
-1. [README do projeto](../README.md): o que é o Vox, como rodar, novidades.
+1. [README do projeto](../README.md): o que é a Vox, onde cada tema mora, início rápido.
 2. [CONTRIBUTING.md](../CONTRIBUTING.md): setup em 5 min, fluxo de PR, regras.
 3. [FEATURES.md](./FEATURES.md): catálogo do que está no ar, em lab, stub ou escrito e não plugado.
 4. [ROADMAP.md](./ROADMAP.md): o que falta, por prioridade, com DoD.
@@ -59,6 +72,7 @@ Na raiz de `docs/` ficam só os documentos canônicos (tabela "Fonte de verdade"
 | Mutex de agentes | [metodo-agentes-mutex-e-revisor.md](./process/metodo-agentes-mutex-e-revisor.md) |
 | Evidência de testes, falso verde e auditoria | [qualidade-e-evidencia.md](./process/qualidade-e-evidencia.md) |
 | Norma de documentação (código e docs técnicos, `npm run audit:docs`) | [documentacao.md](./process/documentacao.md) |
+| Gênero da marca nos textos (a Vox, o subVersus; `npm run audit:brand`) | [genero-da-marca.md](./process/genero-da-marca.md) |
 | O que é interno e o que é público (o que entra no git) | [interno-e-publico.md](./process/interno-e-publico.md) |
 | Prompt de auditoria: features, docs e MVP técnico (nov/2026) | [prompt-auditoria-mvp-tecnico-2026-11.md](./process/prompt-auditoria-mvp-tecnico-2026-11.md) |
 | Plano de testes do login (invariantes, matriz por caminho, lacunas LT-01–LT-10) | [plano-testes-login.md](./process/plano-testes-login.md) |
@@ -94,6 +108,7 @@ Na raiz de `docs/` ficam só os documentos canônicos (tabela "Fonte de verdade"
 - [voxchar-v0.md](./specs/voxchar-v0.md): proposta do arquivo `.voxchar` da ficha portátil (exportar, importar com validação, ameaças do import; link só leitura como opção), aguarda aceite do mantenedor (não implementado)
 - [hud-jogo-v0.md](./specs/hud-jogo-v0.md): HUD de jogo da mesa (`SUB-06`): elementos, origem dos dados, acessibilidade, visão do jogador (lista de permissão para fichas alheias) e decisões D1–D10 aceitas (v0); código ainda não implementado
 - [mesa-rede-v0.md](./specs/mesa-rede-v0.md): proposta da mesa entre aparelhos pela rede (`SUB-08`): o que existe (BroadcastChannel, hub em memória, sinalização, relay cego), opções WebRTC/relay/os dois, segurança e decisões do mantenedor (rascunho, não implementado)
+- [mesa-kit-seguranca-mvp29.md](./specs/mesa-kit-seguranca-mvp29.md): kit de segurança da mesa (`MVP-29`, E1): carta X anônima, linhas e véus, pausa, silenciar e expulsar, denúncia na mesa e regras da faixa 13–17 (desligada por padrão)
 - [assistente-ficha-v0.md](./specs/assistente-ficha-v0.md): proposta do assistente de criar ficha (Rápido, Guiado em 7 passos e Importar `.voxchar`) no pacote `5e`, aceita (v0), implementada no botão "Nova ficha" da aba Ficha (`sheet-wizard*.js`)
 - [subversus-vtt-v0.md](./specs/subversus-vtt-v0.md): proposta do **Subversus VTT** (rótulo na barra do Vox: **Subversus**) — 3 trilhas independentes: Fairplay 2D (reuso de `rpg-crypto-table.js` + `projectStateForPlayer`), lente opcional Diorama 2.5D/3D (`vox.lab.diorama`) e SLM cooperativa via `127.0.0.1` sob `ADR-033` (`vox.lab.slm`) (rascunho v0.2; trilhas A e B1 em `main`, B2 e ficha fase 2 em `develop`; acompanhamento em [ROADMAP § Subversus](./ROADMAP.md#subversus-vtt-frente-de-produto))
 - [verificacao-idade-e-responsavel-v0.md](./specs/verificacao-idade-e-responsavel-v0.md): proposta de **verificação de idade 13+** (atestado de faixa assinado, vários emissores) e **vínculo com responsável** para 13–15 com supervisão limitada e visível ao adolescente; mapeamento ECA Digital/LGPD (rascunho v0.1, não aprovado; depende de parecer e de destrancar a identidade)
@@ -173,7 +188,7 @@ Na raiz de `docs/` ficam só os documentos canônicos (tabela "Fonte de verdade"
 - [INFRA-CUSTOS.md](./INFRA-CUSTOS.md): mapa de hosts, workflows e secrets
 - [runbook-incidentes.md](./operations/runbook-incidentes.md): o que fazer nos primeiros 15 min de cada incidente, kill-switch e simulados (LAN-24, falta o 1º simulado)
 - [steward-relay-kit.md](./operations/steward-relay-kit.md) · [steward-seed-15min.md](./operations/steward-seed-15min.md) · [steward-relay-buddy.md](./operations/steward-relay-buddy.md) (V-P08: segundo voluntário antes do burnout)
-- [ops-shell-mirrors.md](./operations/ops-shell-mirrors.md): espelhos shell A/B · [ops-dr-drill-checklist.md](./operations/ops-dr-drill-checklist.md) · [ops-pages-rollback.md](./operations/ops-pages-rollback.md)
+- [ops-shell-mirrors.md](./operations/ops-shell-mirrors.md): espelhos shell A/B · [ops-dr-drill-checklist.md](./operations/ops-dr-drill-checklist.md) · [ops-pages-rollback.md](./operations/ops-pages-rollback.md) · [rollback-e-smoke-pos-deploy.md](./operations/rollback-e-smoke-pos-deploy.md) · [corte-de-release.md](./operations/corte-de-release.md): passo a passo do PR de corte e do PR para a `main`
 - [pacote-anti-bus-factor.md](./operations/pacote-anti-bus-factor.md): release, rollback e plantão para segunda pessoa (LAN-30)
 - [gatilho-infra-50-ativos.md](./operations/gatilho-infra-50-ativos.md): quando abrir TURN, 2º nó e relay de produção (>50 ativos)
 - [operacao-protocolo-integracao.md](./process/operacao-protocolo-integracao.md): operação da malha
@@ -185,6 +200,7 @@ Na raiz de `docs/` ficam só os documentos canônicos (tabela "Fonte de verdade"
 ## 4. Piloto e teste aberto
 
 - [piloto-g1-roteiro-conversa.md](./pilot/piloto-g1-roteiro-conversa.md) · [piloto-g1-convite.md](./pilot/piloto-g1-convite.md): rascunhos da conversa com comunidades candidatas e do convite (PIL-01)
+- [roteiro-piloto-mesa-subversus.md](./pilot/roteiro-piloto-mesa-subversus.md): roteiro de sessão real da mesa (~90 min), para humanos executarem, com pass/fail por etapa e backup medido
 - [piloto-comunidade-go-no-go.md](./pilot/piloto-comunidade-go-no-go.md): gate humano (V-P09) · [piloto-comunidade-retrospectiva-template.md](./pilot/piloto-comunidade-retrospectiva-template.md)
 - [teste-aberto-convite.md](./pilot/teste-aberto-convite.md) · [teste-aberto-canal-apoio.md](./pilot/teste-aberto-canal-apoio.md) · [teste-aberto-carta-moderacao-e2.md](./pilot/teste-aberto-carta-moderacao-e2.md) · [teste-aberto-demo.md](./pilot/teste-aberto-demo.md) (comunidade `demo-aprenda-vox`)
 - [vox-brasil-welcome-profile.md](./pilot/vox-brasil-welcome-profile.md): perfil de boas-vindas · [formulário de bug para testadores](../.github/ISSUE_TEMPLATE/bug-tester.yml)

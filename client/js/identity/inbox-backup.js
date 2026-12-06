@@ -325,7 +325,7 @@ export function isInboxBackupText(text) {
  */
 export async function restoreInboxBackup(text, passphrase) {
   const file = JSON.parse(text);
-  if (file?.type !== INBOX_BACKUP_TYPE) throw new Error("Este arquivo não é um backup do Vox.");
+  if (file?.type !== INBOX_BACKUP_TYPE) throw new Error("Este arquivo não é um backup da Vox.");
   const keys = await decryptVaultRecord(file.secrets, passphrase).catch(() => null);
   if (!keys?.privateJwk) throw new Error("Senha Soberana incorreta.");
   const acc = await importAccountBundle(keys.account, passphrase);

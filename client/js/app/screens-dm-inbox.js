@@ -1,33 +1,63 @@
 /**
  * @file Caixa de entrada de DM: puxa os envelopes selados do relay, abre, grava e apaga a cópia remota.
+ * A cópia remota só é apagada depois que o aparelho tratou o envelope. O que não abriu continua lá; o que abriu mas
+ * não pôde ser aplicado (v1 antigo com conteúdo que exige prova de remetente) fica retido, com limite e aviso.
  *
  * @module app/screens-dm-inbox
  */
 import * as cryptoDm from "../crypto-dm.js";
 import * as inbox from "../inbox.js";
+import { holdDmEnvelope } from "../dm-envelope-ledger.js";
 import { ingestDecryptedEnvelope } from "./dm-wire.js";
 
+/** Aviso mostrado uma vez por envelope retido. */
+const HELD_NOTICE = "Chegou uma mensagem de um app em versão antiga que este aparelho não pôde aplicar. Peça para a pessoa atualizar a Vox e mandar de novo.";
+
+/** Mostra o aviso de envelope retido pelo toast do app (sem derrubar o poll se a tela não existir). */
+async function defaultNotify(text) {
+  try {
+    (await import("../share.js")).showToast(text);
+  } catch {}
+}
+
 /**
- * Conta mensagens novas na caixa de entrada.
+ * Abre e trata um envelope; apaga a cópia do relay só se ele foi tratado.
  *
- * @param {string} user
- * @returns {Promise<unknown>}
+ * @param {string} user Conta dona da caixa.
+ * @param {object} env Envelope selado.
+ * @param {number} now Instante em ms.
+ * @returns {Promise<"done"|"held"|"held-new">} `done`: tratado e apagado; `held`: retido na caixa; `held-new`: retido agora pela primeira vez.
  */
-export async function pollInboxMessages(user) {
+async function handleSealed(user, env, now) {
+  const opened = await cryptoDm.openVerified(env, { expectedTo: user });
+  const outcome = await ingestDecryptedEnvelope(env, opened.text, opened);
+  const hold = outcome === "held" ? holdDmEnvelope(env.id, { now }) : null;
+  if (hold?.keep) return hold.isNew ? "held-new" : "held";
+  await inbox.deleteSealed(user, env.id, await cryptoDm.openDeleteToken(env).catch(() => null));
+  return outcome === "held" ? "held" : "done";
+}
+
+/**
+ * Puxa a caixa de entrada do relay e conta os envelopes tratados.
+ * Envelope que não abre (erro) não é apagado e volta na próxima consulta; envelope retido não entra na conta.
+ *
+ * @param {string} user Conta dona da caixa.
+ * @param {{notify?: (text: string) => void, now?: () => number}} [deps] Aviso à pessoa e relógio (para teste).
+ * @returns {Promise<number>} Quantos envelopes foram tratados nesta consulta.
+ */
+export async function pollInboxMessages(user, deps = {}) {
   if (!user) return 0;
   try {
     const sealedList = await inbox.pullMine(user);
-    let count = 0;
+    const tally = { done: 0, held: 0, "held-new": 0 };
     for (const env of sealedList) {
       if (env?.to && env.to !== user) continue; // selada para outra conta: não é minha
       try {
-        const opened = await cryptoDm.openVerified(env, { expectedTo: user });
-        await ingestDecryptedEnvelope(env, opened.text, opened);
-        await inbox.deleteSealed(user, env.id, await cryptoDm.openDeleteToken(env).catch(() => null));
-        count++;
+        tally[await handleSealed(user, env, deps.now?.() ?? Date.now())]++;
       } catch {}
     }
-    return count;
+    if (tally["held-new"] > 0) await (deps.notify || defaultNotify)(HELD_NOTICE);
+    return tally.done;
   } catch {
     return 0;
   }

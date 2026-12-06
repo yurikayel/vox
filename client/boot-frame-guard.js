@@ -26,7 +26,7 @@
   }
 
   /**
-   * URL para abrir o Vox fora da moldura (`target="_top"`).
+   * URL para abrir a Vox fora da moldura (`target="_top"`).
    *
    * @param {Window} win Janela com `location`.
    * @returns {string} Href atual.
@@ -60,13 +60,13 @@
         "font:600 1rem/1.45 system-ui,sans-serif;";
       const msg = doc.createElement("p");
       msg.textContent =
-        "Por segurança, o Vox não deve abrir dentro de outra página. Abra em uma aba própria.";
+        "Por segurança, a Vox não deve abrir dentro de outra página. Abra em uma aba própria.";
       msg.style.cssText = "margin:0 0 0.75rem";
       const link = doc.createElement("a");
       link.href = frameGuardHref(win);
       link.setAttribute("target", "_top");
       link.setAttribute("rel", "noopener noreferrer");
-      link.textContent = "Abrir o Vox";
+      link.textContent = "Abrir a Vox";
       banner.append(msg, link);
       if (doc.body) doc.body.prepend(banner);
     }

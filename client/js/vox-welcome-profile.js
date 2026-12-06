@@ -32,10 +32,10 @@ export function getWelcomeProfile() {
     handle: "vox",
     bio:
       "Conta oficial da plataforma — voz institucional, novidades e ajuda na rede. " +
-      "Não é perfil de pessoa: é o canal do Vox com você. 📣",
+      "Não é perfil de pessoa: é o canal da Vox com você. 📣",
     avatar: OFFICIAL_PROFILE_AVATAR,
     readme:
-      "Somos a **conta oficial** do Vox: onboarding, dicas de rede e links úteis.\n\n" +
+      "Somos a **conta oficial** da Vox: onboarding, dicas de rede e links úteis.\n\n" +
       "- **Pessoas** — busca local e deep links `#/connect/seu_vx_`\n" +
       "- **Sua rede** — Configurações → malha comunitária\n" +
       "- **Voxpedia** — glossário leigo em [#/voxpedia](#/voxpedia)\n\n" +
@@ -50,7 +50,7 @@ export function getWelcomeProfile() {
  */
 export function getWelcomeDmText() {
   return (
-    "Oi! 👋 Sou o Vox — a conta oficial que te dá boas-vindas por aqui.\n\n" +
+    "Oi! 👋 Sou a Vox — a conta oficial que te dá boas-vindas por aqui.\n\n" +
     "Quer achar alguém? Use Pessoas no menu. Quer entender as palavrinhas do app? " +
     "Abra a Voxpedia (glossário bem leigo).\n\n" +
     "Se travar, responde nesta conversa. A gente orienta — sem linguagem de banco. 😊"
@@ -188,7 +188,7 @@ export async function runWelcomeOnboarding(myRouteId) {
 
 /** Export `OFFICIAL_WELCOME_POST_BODY` do módulo. @type {string} */
 export const OFFICIAL_WELCOME_POST_BODY =
-  "Bem-vindo ao Vox! 📢 Esta é a sua praça pública digital: uma rede cidadã que roda direto no seu aparelho, sem algoritmos de ódio, sem venda de dados e imune ao controle de bilionários. Aqui, conversas e comunidades pertencem a você. Suas publicações viajam de bolso em bolso pela malha P2P e ficam salvas de forma soberana. Explore o feed, participe das deliberações locais, conecte-se com pessoas reais e ajude a construir uma comunicação livre e popular no Brasil. O Vox é nosso! 🇧🇷✨";
+  "Bem-vindo à Vox! 📢 Esta é a sua praça pública digital: uma rede cidadã que roda direto no seu aparelho, sem algoritmos de ódio, sem venda de dados e imune ao controle de bilionários. Aqui, conversas e comunidades pertencem a você. Suas publicações viajam de bolso em bolso pela malha P2P e ficam salvas de forma soberana. Explore o feed, participe das deliberações locais, conecte-se com pessoas reais e ajude a construir uma comunicação livre e popular no Brasil. A Vox é nosso! 🇧🇷✨";
 
 /** Export `OFFICIAL_WELCOME_TOPIC_ID` do módulo. @type {string} */
 export const OFFICIAL_WELCOME_TOPIC_ID = "vox-official-manifesto-welcome";

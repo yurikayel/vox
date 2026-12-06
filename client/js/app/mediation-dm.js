@@ -36,8 +36,8 @@ async function defaultDeps() {
 }
 
 const TEXT = {
-  target: "Pedido de mediação sobre um post de alguém que você conhece pelo vínculo no Vox. Ninguém arquivou nada: a ideia é conversar antes.",
-  requester: "Pedido de mediação: alguém do seu vínculo no Vox quer conversar sobre este post. Ninguém arquivou nada.",
+  target: "Pedido de mediação sobre um post de alguém que você conhece pelo vínculo na Vox. Ninguém arquivou nada: a ideia é conversar antes.",
+  requester: "Pedido de mediação: alguém do seu vínculo na Vox quer conversar sobre este post. Ninguém arquivou nada.",
 };
 
 /**

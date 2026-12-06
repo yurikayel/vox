@@ -276,9 +276,10 @@ test("gossip-retract T10: broadcastGossipUpdate e broadcastGossipDelete não que
   localStorage.clear();
 
   const dummy = { id: "p_dummy", title: "Dummy", sig: "sig", author: "vx_test" };
-  peers.broadcastGossipUpdate(dummy);
-  peers.broadcastGossipDelete(dummy);
-  assert.ok(true);
+  assert.doesNotThrow(() => {
+    peers.broadcastGossipUpdate(dummy);
+    peers.broadcastGossipDelete(dummy);
+  });
 });
 
 test("gossip-retract T11: GOSSIP_UPDATE em listing atualiza status (sem corpo)", async () => {

@@ -33,7 +33,7 @@ const SHEET_ID = "qr-url-sheet";
 
 /**
  * Codifica a URL em palavras-código do QR (dado e correção de erro).
- * @param {string} url Endereço do Vox
+ * @param {string} url Endereço da Vox
  * @returns {object} Versão e palavras-código.
  */
 function encodeCodewords(url) {
@@ -48,8 +48,8 @@ function encodeCodewords(url) {
 }
 
 /**
- * Codifica uma URL canônica de compartilhamento do Vox em matriz de módulos QR.
- * @param {string} url URL canônica do Vox.
+ * Codifica uma URL canônica de compartilhamento da Vox em matriz de módulos QR.
+ * @param {string} url URL canônica da Vox.
  * @returns {{ url: string, version: number, mask: number, size: number, modules: boolean[][] }} Grade QR pronta.
  */
 export function encodeVoxUrl(url) {
@@ -155,7 +155,7 @@ export function closeQrUrlSheet() {
 
 /**
  * Abre o sheet modal exibindo o QR Code da URL informada.
- * @param {string} url URL canônica do Vox a exibir.
+ * @param {string} url URL canônica da Vox a exibir.
  * @returns {void}
  */
 export function openQrUrlSheet(url) {

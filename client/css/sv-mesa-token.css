@@ -1,0 +1,94 @@
+/* @file Mesa, lote 4: tokens e iniciativa. Roster como faixa de chips com avatar de iniciais, linhas de iniciativa com
+ * avatar, número e selo de turno, estado vazio com contorno tracejado. Só tokens do tema, sem prioridade forçada;
+ * alvos >= 44 px em aparelhos de toque.
+ */
+
+/* Avatar de iniciais: círculo decorativo; token do Mestre usa o tom cívico do tema. */
+.sv-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--sa-primary);
+  color: var(--sv-on-primary);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.sv-avatar.is-gm {
+  background: var(--sa-secondary);
+  color: var(--sv-on-civic);
+}
+
+/* Roster: faixa de chips que quebra linha, sem moldura por token. */
+.dungeon-token-roster {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.dungeon-token-roster li {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.dungeon-token-roster li > .dungeon-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding-left: 0.3rem;
+  border-radius: 999px;
+}
+
+.sv-coord {
+  color: var(--sa-on-surface-variant);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dungeon-token-roster .is-selected .sv-coord {
+  color: inherit;
+}
+
+/* Iniciativa: número à esquerda em destaque, avatar, nome e PV à direita; selo do turno em pílula. */
+.sv-init-roll {
+  min-width: 2rem;
+  text-align: center;
+}
+
+.sv-turn-pill {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid var(--sa-primary);
+  border-radius: 999px;
+  color: var(--sa-primary);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+}
+
+/* Estado vazio: convida a agir em vez de parecer uma linha esquecida. */
+[aria-label="Rastreador de Iniciativa"] li.dungeon-muted {
+  justify-content: center;
+  min-height: 3.5rem;
+  border: 1px dashed var(--sa-outline-variant);
+  border-left-width: 1px;
+  text-align: center;
+}
+
+@media (pointer: coarse), (max-width: 40em) {
+  .dungeon-token-roster li > .dungeon-chip-btn {
+    min-height: 2.75rem;
+  }
+}
+
+/* Token selecionado: o avatar inverte as cores para não sumir sobre o preenchimento do chip. */
+.dungeon-token-roster .is-selected .sv-avatar {
+  background: var(--sv-on-primary);
+  color: var(--sa-primary);
+}

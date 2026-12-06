@@ -1,0 +1,106 @@
+/* @file Mesa, lote 3: mapa primeiro. Canvas mais alto, cabeçalho do mapa em uma linha, dock de ferramentas em grupos
+ * segmentados com ícone e rótulo. Só tokens do tema (`--sa-*`, `--sv-*`), sem declarações de prioridade forçada; alvos de toque >= 44 px em
+ * aparelhos de toque; movimento só com `prefers-reduced-motion: no-preference`.
+ */
+
+/* Canvas: o herói da tela ocupa a maior parte da altura útil, sem passar da janela. */
+.dungeon-map-hero .dungeon-vtt-canvas {
+  height: clamp(340px, 64vh, 820px);
+  margin-top: 0.4rem;
+  border: 1px solid var(--sa-outline-variant);
+}
+
+/* Cabeçalho do mapa: título e zoom na mesma linha, sem a instrução longa (ela vai para a dica abaixo do canvas). */
+.sv-map-head {
+  align-items: center;
+  margin-bottom: 0.25rem;
+}
+
+.sv-map-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+
+.sv-map-hint {
+  margin: 0.35rem 0 0;
+  color: var(--sa-on-surface-variant);
+  font-size: 0.78rem;
+}
+
+/* Dock: cada grupo é um controle segmentado; o rótulo do grupo fica no `data-sv-tool-group` e no tooltip. */
+.sv-tool-group {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--sa-outline-variant);
+  border-radius: var(--sv-radius);
+  background: var(--sa-surface-container);
+}
+
+.sv-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  padding: 0.25rem 0.65rem;
+  border-color: transparent;
+  background: transparent;
+}
+
+.sv-tool.is-selected {
+  border-color: var(--sa-primary);
+}
+
+.sv-tool-icon {
+  flex: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sv-tool {
+    transition: background-color 120ms ease, border-color 120ms ease;
+  }
+}
+
+/* Celular e toque: ícone sobre o rótulo curto, alvo de 44 px, grupos rolam na horizontal dentro do dock. */
+@media (pointer: coarse), (max-width: 40em) {
+  .sv-tool {
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 3.5rem;
+    min-height: 2.75rem;
+    padding: 0.2rem 0.4rem;
+    font-size: 0.7rem;
+  }
+
+  .sv-dock-body {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .sv-tool-group {
+    flex: none;
+  }
+
+  .dungeon-map-hero .dungeon-vtt-canvas {
+    height: clamp(300px, 56vh, 640px);
+  }
+}
+
+/* Os rótulos soltos dos grupos secundários ficam só para leitor de tela; cada grupo vira um controle segmentado. */
+.sv-dock-body .dungeon-toolbar-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.sv-dock-body > .dungeon-chips-row {
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--sa-outline-variant);
+  border-radius: var(--sv-radius);
+  background: var(--sa-surface-container);
+}

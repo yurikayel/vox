@@ -15,6 +15,7 @@ import { projectStateForPlayer, reduceCampaign } from "../client/js/dungeon/vtt-
 import { TACTICS_OP_HANDLERS } from "../client/js/dungeon/vtt-tactics-reducer.js";
 import { CAMPAIGN_OP_HANDLERS } from "../client/js/dungeon/vtt-campaign-reducer.js";
 import { FAIRPLAY_OP_HANDLERS } from "../client/js/dungeon/vtt-fairplay-log.js";
+import { SAFETY_OP_HANDLERS } from "../client/js/dungeon/vtt-safety-reducer.js";
 import * as sync from "../client/js/dungeon/vtt-sync.js";
 
 const { filterOpForPlayer } = sync;
@@ -83,7 +84,7 @@ test("tipo de op sem filtro nem permissão pede novo snapshot e não leva o payl
 test("os tipos permitidos seguem como estão, e só existem tipos que o redutor conhece (sem erro de digitação)", () => {
   const redutor = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "client", "js", "dungeon", "vtt-reducer.js"), "utf8");
   const principais = [...redutor.match(/const OP_HANDLERS = \{([\s\S]*?)\n\};/)[1].matchAll(/^\s{2}([A-Z_]+):/gm)].map((m) => m[1]);
-  const conhecidos = new Set([...principais, ...Object.keys(TACTICS_OP_HANDLERS), ...Object.keys(CAMPAIGN_OP_HANDLERS), ...Object.keys(FAIRPLAY_OP_HANDLERS)]);
+  const conhecidos = new Set([...principais, ...Object.keys(TACTICS_OP_HANDLERS), ...Object.keys(CAMPAIGN_OP_HANDLERS), ...Object.keys(FAIRPLAY_OP_HANDLERS), ...Object.keys(SAFETY_OP_HANDLERS)]);
   assert.ok(conhecidos.size > 40, "a lista de tipos do redutor foi lida");
   for (const type of PASS) {
     assert.ok(conhecidos.has(type), `${type} existe no redutor`);
@@ -95,7 +96,7 @@ test("os tipos permitidos seguem como estão, e só existem tipos que o redutor 
 test("nenhum tipo do redutor vai cru ao jogador sem estar na lista de permitidos ou ter filtro próprio", () => {
   const redutor = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "client", "js", "dungeon", "vtt-reducer.js"), "utf8");
   const principais = [...redutor.match(/const OP_HANDLERS = \{([\s\S]*?)\n\};/)[1].matchAll(/^\s{2}([A-Z_]+):/gm)].map((m) => m[1]);
-  const todos = new Set([...principais, ...Object.keys(TACTICS_OP_HANDLERS), ...Object.keys(CAMPAIGN_OP_HANDLERS), ...Object.keys(FAIRPLAY_OP_HANDLERS)]);
+  const todos = new Set([...principais, ...Object.keys(TACTICS_OP_HANDLERS), ...Object.keys(CAMPAIGN_OP_HANDLERS), ...Object.keys(FAIRPLAY_OP_HANDLERS), ...Object.keys(SAFETY_OP_HANDLERS)]);
   for (const type of todos) {
     if (PASS.has(type) || sync.PLAYER_FILTERED_OPS.includes(type)) continue;
     const op = { type, payload: { segredo: MARCA } };
@@ -145,15 +146,43 @@ function payloadsSentinela(type) {
   return [base];
 }
 
-test("guarda de classe: nenhuma op filtrada leva ao outro jogador o PV exato nem o segredo do Mestre", () => {
+/** Instante fixo das ops da guarda: o `ts` vai ao jogador como está, então não pode vir do relógio (ver o teste do relógio). */
+const TS_GUARDA = 1700000000000;
+
+/**
+ * Passa cada op filtrada pelo filtro do outro jogador e lista as sentinelas que aparecem no que ele recebe.
+ * @param {typeof filterOpForPlayer} [filtro] Filtro sob teste (o de produção, salvo no teste de sensibilidade).
+ * @returns {string[]} Vazamentos no formato `TIPO vaza SENTINELA`; vazio quando nada vaza.
+ */
+function vazamentosDaGuarda(filtro = filterOpForPlayer) {
   const sentinelas = [String(PV_ATUAL), String(PV_MAX), MARCA];
   const campanha = cenaCom(tokenComPv());
   campanha.scenesById.s.tokens[0].ownerRouteId = JOGADOR_A;
+  const vazamentos = [];
   for (const type of sync.PLAYER_FILTERED_OPS) {
     for (const payload of payloadsSentinela(type)) {
-      const out = filterOpForPlayer(campanha, createVttOp({ opId: "op-g", type, lamport: 1, actor: MESTRE, payload }), JOGADOR_B);
+      const out = filtro(campanha, createVttOp({ opId: "op-g", type, lamport: 1, ts: TS_GUARDA, actor: MESTRE, payload }), JOGADOR_B);
       const texto = JSON.stringify(out);
-      for (const s of sentinelas) assert.ok(!texto.includes(s), `${type} vaza ${s} ao outro jogador`);
+      for (const s of sentinelas) if (texto.includes(s)) vazamentos.push(`${type} vaza ${s}`);
     }
   }
+  return vazamentos;
+}
+
+test("guarda de classe: nenhuma op filtrada leva ao outro jogador o PV exato nem o segredo do Mestre", () => {
+  assert.deepEqual(vazamentosDaGuarda(), [], "nada vaza ao outro jogador");
+});
+
+test("a guarda de classe não depende do relógio: um instante cujo número contém o PV sentinela não vira vazamento", (t) => {
+  for (const agora of [1796548477391, 1796548478642, 7391, 8642]) {
+    t.mock.method(Date, "now", () => agora);
+    assert.deepEqual(vazamentosDaGuarda(), [], `relógio em ${agora}`);
+    t.mock.restoreAll();
+  }
+});
+
+test("a guarda de classe enxerga vazamento de verdade: um filtro que devolve a op crua é acusado", () => {
+  const vazamentos = vazamentosDaGuarda((_campanha, op) => op);
+  assert.ok(vazamentos.includes(`TOKEN_UPSERT vaza ${PV_ATUAL}`), "PV exato na op crua");
+  assert.ok(vazamentos.includes(`NOTE_UPSERT vaza ${MARCA}`), "segredo do Mestre na op crua");
 });
