@@ -3,7 +3,7 @@
  * @module dungeon/dungeon-vtt-join
  */
 import { hydrateStateFromCampaign } from "./dungeon-persistence.js";
-import { createMemoryVttBackend, createVttStore } from "./vtt-store.js";
+import { createMemoryVttBackend, createVttStore, currentVttAccount } from "./vtt-store.js";
 import { createVttSyncPeer } from "./vtt-sync.js";
 import { chooseVttTransport, loadRtcVttTransport, loadVttSignalingClient } from "./vtt-rede-escolha.js";
 import { generateVttKeypair, parseRoomInviteHref } from "./vtt-sync-codec.js";
@@ -38,6 +38,7 @@ function stampPlayerJoinState(state, invite, keypair) {
   state.roomKey = invite.roomKey;
   state.gmRouteId = invite.gmRouteId;
   state.persistenceReady = true;
+  state.accountRouteId = currentVttAccount(); // sem isto, a próxima rota da mesa lê "conta trocou" e derruba o jogador
   state.campaignNotice = "Sincronizando com a Mesa do Mestre (aba paralela na mesma origem)…";
 }
 
@@ -86,6 +87,8 @@ function wirePlayerSyncPeer(state, invite, opts, transport) {
     displayName: opts.displayName,
     ...playerSyncCallbacks(state, opts),
   });
+  // Mestre que recarregou a página volta com a mesma chave e avisa: o jogador se reapresenta para voltar a receber.
+  transport.onMessage((msg) => { if (msg?.kind === "HOST_BACK" && msg.from === invite.gmRouteId && msg.roomKey === invite.roomKey) state.syncPeer?.join(); });
   state.syncPeer.join();
   const onStatus = (status) => {
     state.fairplayAccess = status;

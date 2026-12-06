@@ -33,6 +33,7 @@ import {
 } from "./dungeon-scene-actions.js";
 import { nudgeTokenAnnounced } from "./token-nudge-live.js";
 import { resetSessionForAccountChange } from "./dungeon-restore.js";
+import { resumeHostAfter } from "./vtt-host-wire.js";
 import { getDungeonSession, updateFavoriteSlider } from "./dungeon-state.js";
 import {
   commitAoeTemplate,
@@ -358,13 +359,9 @@ function hydrateViewPersistence(container, viewOpts) {
   const hasBackend = Boolean(viewOpts.store || typeof globalThis.indexedDB?.open === "function");
   if (!hasBackend) return;
   if (state.persistenceReady && (state.accountRouteId ?? "") !== currentVttAccount()) resetSessionForAccountChange(state);
-  if (!state.persistenceReady) {
-    settleAndRedraw(bootstrapDungeonPersistence(state, viewOpts.store), container, viewOpts);
-    return;
-  }
-  if (viewOpts.tableId && viewOpts.tableId !== state.campaignId && state.campaigns?.some((c) => c.id === viewOpts.tableId)) {
-    settleAndRedraw(openSavedCampaign(state, viewOpts.tableId, viewOpts.store), container, viewOpts);
-  }
+  const switchTable = viewOpts.tableId && viewOpts.tableId !== state.campaignId && state.campaigns?.some((c) => c.id === viewOpts.tableId);
+  const work = !state.persistenceReady ? bootstrapDungeonPersistence(state, viewOpts.store) : switchTable ? openSavedCampaign(state, viewOpts.tableId, viewOpts.store) : null;
+  settleAndRedraw(resumeHostAfter(work, state, viewOpts), container, viewOpts); // dono retoma a chave e o par do Mestre
 }
 
 /**
