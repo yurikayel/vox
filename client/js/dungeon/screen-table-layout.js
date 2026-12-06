@@ -10,6 +10,7 @@ import { renderHandoutViewer } from "./screen-notes.js";
 import { renderEntrySeal, renderFairplayStatus, isFairplayLabEnabled } from "./vtt-fairplay-selo.js";
 import { renderFairplayAccess } from "./vtt-fairplay-acesso.js";
 import { renderVttConnection } from "./vtt-rede-escolha.js";
+import { visibleChatForViewer } from "./mesa-e1-menor.js";
 
 /** Atalhos de ação sugeridos na crônica da Mesa. */
 export const QUICK_CHIPS = [
@@ -124,6 +125,11 @@ function renderFormulaTray(state) {
     ${renderLastFormulaSummary(state)}`;
 }
 
+/** E1: a faixa 13–17 não vê a fala de desconhecido (adulto vê tudo). */
+function visibleForMinor(state, entries) {
+  return visibleChatForViewer(entries, { gmRouteId: state.campaignDoc?.gmRouteId || state.gmRouteId, selfRouteId: state.vttKeypair?.routeId || state.localActor });
+}
+
 /**
  * Coluna de crônica + entrada de ação do turno (com filtro Zero-Spoiler em visão Jogador).
  *
@@ -131,7 +137,7 @@ function renderFormulaTray(state) {
  * @returns {string} HTML interno.
  */
 export function renderChronicleColumn(state) {
-  const visibleTurns = (state.chronicle || []).filter((e) => canViewChronicleEntry(e, state));
+  const visibleTurns = visibleForMinor(state, (state.chronicle || []).filter((e) => canViewChronicleEntry(e, state)));
   const turnsHtml = visibleTurns.map((e) => renderChronicleEntry(e, state)).join("");
   const fairplayOn = state.fairplayLabEnabled || isFairplayLabEnabled();
   const unclosedHtml = `${renderVttConnection(state)}${fairplayOn ? `${renderFairplayAccess(state)}${renderFairplayStatus(state)}` : ""}`;
