@@ -30,8 +30,8 @@
 | Dependência | Onde | Versão | Integridade | Situação |
 |---|---|---|---|---|
 | @jsquash/avif | `package.json` (dev), usado só por `tools/media-bench/` (PM-70) | 2.1.1 no lock (fixa) | `sha512` no `package-lock.json` | Só desenvolvimento; não vai para o navegador. Apache-2.0. A transitiva `wasm-feature-detect` 1.10.0 não carrega no Chrome 152 (`import.source`); a bancada usa direto o codificador de thread única. Se for para o app (PM-71), entra vendorizado com hash. |
-| eslint | `package.json` (dev) | 10.15.0 no lock | `sha512` no `package-lock.json` | Só desenvolvimento e CI; não vai para o navegador. |
-| globals | `package.json` (dev) | 17.14.0 no lock | `sha512` no `package-lock.json` | Idem. |
+| eslint | `package.json` (dev) | 10.16.0 no lock | `sha512` no `package-lock.json` | Só desenvolvimento e CI; não vai para o navegador. |
+| globals | `package.json` (dev) | 17.15.0 no lock | `sha512` no `package-lock.json` | Idem. |
 | @stryker-mutator/core | `package.json` (dev), PM-112 piloto mutação | 10.1.1 no lock | `sha512` no `package-lock.json` | Só desenvolvimento; `npm run test:mutation:pm112` — fora de `npm run validate` e do CI até F2. Apache-2.0. |
 | @stryker-mutator/tap-runner | `package.json` (dev), PM-112 | 10.1.1 no lock | `sha512` no `package-lock.json` | Idem; executa `node:test` via saída TAP. |
 | Transitivas do eslint (77 pacotes) | `package-lock.json` | fixas no lock | `sha512` no lock | `npm ci` respeita o lock; `npm audit --audit-level=high` roda em todo PR (`ci.yml`) e todo mês. `minimatch` 11.0.9 desde 2026-11-17 (eslint 10.15.0; corrige o alerta Dependabot GHSA-g3hv-75wg-m249, moderado, só dev). |
@@ -62,7 +62,7 @@ Desde o PM-95 toda action é fixada pelo **SHA do commit**, com a versão em com
 | Dependência | Versão | Onde | Situação |
 |---|---|---|---|
 | `actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1` | v7.0.1 | todos os workflows (`ci.yml`, `rust-vox-node.yml`, etc.) | Oficial do GitHub. |
-| `actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1` | v7.1.0 | `ci.yml`, `deps-mensal.yml`, `nostr-smoke.yml` | Oficial do GitHub. |
+| `actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce` | v7.2.0 | `ci.yml`, `deps-mensal.yml`, `nostr-smoke.yml` | Oficial do GitHub. |
 | `actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0` | v7.1.0 | `ci.yml`, `release-binarios.yml`, `vox-populi-windows-smoke.yml` | Oficial do GitHub. |
 | `actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9` | v7.0.2 | `ci.yml`, `nostr-smoke.yml`, `release-binarios.yml` | Oficial do GitHub. |
 | `actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d` | v6.0.0 | `deploy-pages.yml` | Oficial do GitHub. |
