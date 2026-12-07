@@ -1,10 +1,10 @@
-# 📣 Vox — plataforma comunitária local-first
+# 📣 Vox — Rede social e plataforma comunitária local-first
 
 [![Client](https://img.shields.io/badge/PWA-Vanilla%20ES%20Modules-orange.svg)](./client)
 [![License: AGPL v3](https://img.shields.io/badge/License-GNU%20AGPLv3-crimson.svg)](./LICENSE)
 [![Offline](https://img.shields.io/badge/PWA-Offline%20Local--First-informational.svg)](./client/sw.js)
 
-**[Entrar na Vox](https://yurikayel.github.io/vox/)** · **[Ver a documentação](./docs/README.md)**
+**[Entrar na Vox](https://yurikayel.github.io/vox/)** · **[Ver a documentação](./docs/README.md)** · **[Contribuir](./CONTRIBUTING.md)**
 
 ## Boas-vindas
 
@@ -13,7 +13,7 @@
 Na **Praça**, comunidades conversam por feeds, fóruns, enquetes e mensagens diretas cifradas de ponta a ponta. Com a mesma conta e a mesma arquitetura offline, a Vox também traz módulos integrados, entre eles **o subVersus**, a funcionalidade dedicada a roleplay e mesas virtuais.
 
 > [!IMPORTANT]
-> **Estado honesto (dez/2026, MVP/Alpha).** A rede pública da Vox segue em laboratório: o piloto com pessoas ainda não começou. A validação inicial presencial roda sobre **o subVersus**, e as proteções para menores de 18 anos ficam sob flag desligada (`MINORS_ENABLED`): hoje o app aceita só 18+. Quase tudo abaixo foi provado por teste automatizado, e pouca coisa por gente usando em aparelhos diferentes. Detalhes em [Estado e limitações](./docs/produto/estado-e-limitacoes.md).
+> **Estado honesto (dez/2026, MVP/Alpha `v7.177`).** A rede pública da Vox segue em laboratório: o piloto com pessoas ainda não começou. A validação inicial presencial roda sobre **o subVersus**, e as proteções para menores de 18 anos ficam sob flag desligada (`MINORS_ENABLED`): hoje o app aceita só 18+. Quase tudo abaixo foi provado por teste automatizado, e pouca coisa por gente usando em aparelhos diferentes. Detalhes em [Estado e limitações](./docs/produto/estado-e-limitacoes.md).
 
 ## O que já existe, sem enfeite
 
@@ -101,6 +101,8 @@ A Vox é uma rede social comunitária que roda no aparelho de cada pessoa. O cli
 
 Vale a pena por três motivos. É **local-first**: dá para desenvolver e testar quase tudo sem subir servidor. Não há **servidor central obrigatório**: o desenho tira do caminho quem poderia vender alcance ou trancar os dados. E é **AGPL**: o que você escreve continua um bem comum, inclusive em quem hospedar uma variante.
 
+No dia a dia isso vira pouca cerimônia: zero build no cliente, relay só com a biblioteca padrão do Python e mais de 6.400 testes automatizados que rodam na sua máquina (o número exato fica em [release-metadata.json](./docs/release-metadata.json)).
+
 ### Rodar em cinco comandos
 
 Requer Node.js ≥ 22 e Python 3.11+.
@@ -114,6 +116,8 @@ cd client && python -m http.server 8080   # abra http://127.0.0.1:8080/
 ```
 
 `npm start` sobe a sinalização local e `python relay/server.py` o relay completo; nenhum dos dois é necessário para abrir o app. Antes de pedir merge, rode `npm run validate` (lint, auditorias e a suíte inteira). O resto está em [ambiente e qualidade](./docs/contribuicao/ambiente-e-qualidade.md).
+
+Dois atalhos para se achar no código: `npm run map` gera o mapa do projeto, e `npm run storybook` abre a galeria de componentes (antes, uma vez, `npm --prefix design-system ci`).
 
 ### Estrutura do repositório
 
