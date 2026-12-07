@@ -484,6 +484,9 @@ jobs:
         with:
           node-version: "24"
 
+      - name: Instalar dependências (as auditorias importam espree)
+        run: npm ci
+
       - name: Reprovar corte com módulo ou folha fora do SHELL_ASSETS
         run: node scripts/sync-shell-assets.mjs --check
 
@@ -528,6 +531,9 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
+
+      - name: Instalar dependências (as auditorias importam espree)
+        run: npm ci
 
       - name: Reprovar SHELL_ASSETS novo com o CACHE_NAME que já está na main
         env:
