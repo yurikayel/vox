@@ -107,16 +107,22 @@ test("tab-sync: BroadcastChannel propaga hash de rota entre abas", async () => {
 });
 
 test("tab-sync: a rota da Mesa não se espelha entre abas (Mestre navega, a aba do jogador fica)", async () => {
-  const { startTabSync, TAB_SYNC_CHANNEL } = await tabSync();
+  // Instância própria do módulo: `startTabSync` só liga uma vez por instância, e outro teste deste arquivo já ligou a compartilhada.
+  const { startTabSync, TAB_SYNC_CHANNEL } = await import("../client/js/identity/tab-sync.js?aba=rota-da-mesa");
   globalThis.BroadcastChannel.channels.clear();
+  const reloaded = [];
   const win = { addEventListener: () => {}, location: { hash: "#/dungeon/mesa" }, BroadcastChannel: globalThis.BroadcastChannel };
-  startTabSync({ onReload: () => {}, win });
+  startTabSync({ onReload: (ctx) => reloaded.push(ctx.reason), win });
   const peer = new BroadcastChannel(TAB_SYNC_CHANNEL);
-  peer.postMessage({ v: 1, kind: "route", tabId: "aba-do-mestre", hash: "#/perfil" });
+  const anuncia = (hash) => peer.postMessage({ v: 1, kind: "route", tabId: "aba-do-mestre", hash });
+  anuncia("#/perfil");
+  assert.deepEqual(reloaded, ["route"], "a mensagem chegou a esta aba (sem isso o teste não prova nada)");
   assert.equal(win.location.hash, "#/dungeon/mesa", "aba na Mesa não sai com a rota de outra");
   win.location.hash = "#/";
-  peer.postMessage({ v: 1, kind: "route", tabId: "aba-do-mestre", hash: "#/dungeon/mesa?x=1" });
+  anuncia("#/dungeon/mesa?x=1");
   assert.equal(win.location.hash, "#/", "ninguém é levado para a Mesa por outra aba");
+  anuncia("#/perfil");
+  assert.equal(win.location.hash, "#/perfil", "fora da Mesa a rota continua a se espelhar");
   peer.close();
 });
 
