@@ -1,1 +1,0 @@
-- Relay: reenviar uma DM com id já existente só é aceito se o envelope for idêntico (senão `409`, sem mudar a mensagem guardada), e apagar uma DM cujo registro não pode ser lido deixa de apagar sem token.
