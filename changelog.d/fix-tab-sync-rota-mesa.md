@@ -1,0 +1,1 @@
+- Duas abas do mesmo navegador: a rota da Mesa (`#/dungeon…`) deixou de ser espelhada entre abas, então o Mestre navegar não leva a aba do jogador junto, e ninguém é puxado para a Mesa por outra aba. Testes: `tests/tab-sync.test.js`.
