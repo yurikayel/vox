@@ -23,6 +23,7 @@ import {
   bindModerationExportImport,
   bindContributionAttestationButton,
 } from "./network-screen-moderation.js";
+import { isAllowed } from "../age-gate.js";
 
 /**
  * Lê uma caixa de seleção pelo identificador do elemento.
@@ -242,7 +243,7 @@ async function buildNetworkSettingsProps(user) {
     gatewayHealth: gatewayTelemetry.getGatewayHealthSummary(),
     blockedUsers: mod.getBlockedUsers(),
     mutedUsers: mod.getMutedUsers(),
-    meshDiscoverable: localAccount.getMeshDiscoverable(),
+    meshDiscoverable: (localAccount.getMeshDiscoverable() && isAllowed("discoverable")),
     posseWebhooks: posseDispatch.loadPosseWebhooks(),
     demoMode: mock.isDemoMode(),
   };

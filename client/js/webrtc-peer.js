@@ -1,5 +1,5 @@
 /**
- * @file Fachada WebRTC do Vox — conexão P2P, sinalização e mensagens (re-exporta módulos focados).
+ * @file Fachada WebRTC da Vox — conexão P2P, sinalização e mensagens (re-exporta módulos focados).
  *
  * Conexão peer-to-peer entre dispositivos via RTCDataChannel ("vox-peer-v0").
  * Troca de mensagens WANT/HAVE/BLOB com sinalização WebSocket opcional e autohospedada.

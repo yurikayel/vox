@@ -80,7 +80,7 @@ export function attachBskyManagerHandlers(onRefresh) {
       const val = input?.value?.trim();
       if (!val) return;
       bskyFeed.addBskySubscription(val);
-      share.showToast(`Perfil @${val.replace(/^@/, "")} adicionado ao Vox! 🌐`);
+      share.showToast(`Perfil @${val.replace(/^@/, "")} adicionado à Vox! 🌐`);
       if (input) input.value = "";
       if (onRefresh) onRefresh();
     });

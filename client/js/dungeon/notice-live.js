@@ -25,6 +25,16 @@ function liveNode(doc) {
   return node;
 }
 
+/**
+ * Esvazia a região viva dos avisos. Ao trocar de conta ela não pode guardar o texto da anterior (nome de campanha).
+ * @param {Document|undefined} [doc] Documento (padrão: o global).
+ * @returns {void}
+ */
+export function clearNoticeLive(doc = globalThis.document) {
+  const node = doc?.getElementById?.(LIVE_ID);
+  if (node) node.textContent = "";
+}
+
 /** Classe do aviso novo que flutua na viewport (CSS em `sv-ficha.css`). */
 export const FLOAT_CLASS = "dungeon-notice-float";
 /** Por quanto tempo o aviso informativo flutua antes de voltar ao lugar normal, no fluxo da tela (WCAG 2.2.1). */

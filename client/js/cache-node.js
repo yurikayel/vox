@@ -1,5 +1,5 @@
 /**
- * @file Cache local persistente do Vox (IndexedDB `vox-cache-db`): fachada principal reexportando dados de transações
+ * @file Cache local persistente da Vox (IndexedDB `vox-cache-db`): fachada principal reexportando dados de transações
  * com limpeza LRU, posts e lápides deste aparelho, DMs e as contagens de respostas. Os posts e lápides gravados
  * podem ser repassados à memória central (`registerCentralMemorySink`).
  */

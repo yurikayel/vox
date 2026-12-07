@@ -1,5 +1,5 @@
 /**
- * @file Contraste do link "Sair do Subversus · Voltar ao Vox" (`a.dungeon-exit-link`) sobre a faixa do Santuário
+ * @file Contraste do link "Sair do Subversus · Voltar à Vox" (`a.dungeon-exit-link`) sobre a faixa do Santuário
  * (`.dungeon-segregation-strip`). A faixa é escura nos dois temas (`#14181e`), mas o link e o contorno de foco usavam
  * `--sa-primary`, que no tema claro é o teal escuro `#006a65`: 2,76:1 sobre a faixa (mínimo 3:1 para o contorno de foco,
  * WCAG 2.4.11/1.4.11, e 4,5:1 para o texto). Mede a cascata de verdade (`helpers/css-cascata.js`: especificidade, ordem

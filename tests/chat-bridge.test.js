@@ -101,7 +101,7 @@ test("chat-bridge: parseChatTranscriptToMarkdown converts Discord and Slack logs
   const res = chatBridge.parseChatTranscriptToMarkdown(rawDiscord);
   assert.equal(res.messageCount, 3);
   assert.deepEqual(res.participants, ["Helena", "Tiago", "Marina"]);
-  assert.ok(res.markdown.includes("Ata importada para memória comunitária no Vox"));
+  assert.ok(res.markdown.includes("Ata importada para memória comunitária na Vox"));
   assert.ok(res.markdown.includes("- **Helena** *(14:30)*:"));
   assert.ok(res.markdown.includes("- **Tiago** *(14:32)*: De acordo!"));
   assert.ok(res.markdown.includes("- **Marina** *(14:35)*: Vou levar o projetor"));

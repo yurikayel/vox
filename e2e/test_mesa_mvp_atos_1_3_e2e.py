@@ -3,7 +3,7 @@
 Cobre o que o mestre faz num aparelho só (duas abas do mesmo navegador, via BroadcastChannel): criar a campanha
 pelo roteiro "Primeira mesa", entrar na mesa, o sigilo da camada do Mestre, o mapa (névoa, porta, andares) e o
 combate (iniciativa, condições, chip "Só para o Mestre"). Nenhuma flag `vox.lab.*` é ligada: a mesa em rede, o
-Fairplay e o Diorama ficam fora do MVP. Os passos que o código ainda não cumpre ficam `skip` com o motivo e
+Fairplay e o Diorama ficam fora do MVP. Passo que o código não cumprir ficar `skip` com o motivo e
 o arquivo:linha, para o relatório não mentir verde.
 Execução: `python -m unittest e2e.test_mesa_mvp_atos_1_3_e2e -v` (ou `npm run test:e2e`).
 """
@@ -43,6 +43,35 @@ _SESSION_JS = """async () => {
     err: st.rollError || '',
   };
 }"""
+
+
+_PROTOCOLO_JS = """async () => {
+  const m = await import('/js/dungeon/dungeon-state.js');
+  const st = m.getDungeonSession();
+  const sc = st.campaignDoc?.scenesById?.[st.campaignDoc?.activeSceneId];
+  const orc = (sc?.tokens || []).find((t) => t.id === 'orc') || {};
+  return { orc: { hpCurrent: orc.hpCurrent ?? null, hpMax: orc.hpMax ?? null }, notes: st.campaignDoc?.notesById || {} };
+}"""
+
+
+def _despachar(page, tipo, payload):
+    """Lança uma op de campanha pela mesma ponte que a UI usa (o jogador cai no par; o Mestre grava e reduz)."""
+    page.evaluate(
+        """async ([tipo, payload]) => {
+          const st = (await import('/js/dungeon/dungeon-state.js')).getDungeonSession();
+          const br = await import('/js/dungeon/dungeon-sync-bridge.js');
+          await br.dispatchCampaignOp(st, tipo, payload);
+        }""",
+        [tipo, payload],
+    )
+
+
+def _aguardar_nota_intacta(test, gm):
+    """O Mestre ainda tem a nota `gm_only` original depois da op forjada do jogador."""
+    nota = gm.evaluate(_PROTOCOLO_JS)["notes"]["cofre"]
+    test.assertEqual(nota["visibility"], "gm_only")
+    test.assertNotEqual(nota["publicMarkdown"], "forjado")
+
 
 
 def _session(page):
@@ -139,12 +168,33 @@ class MesaMvpAtos1a3E2ETests(PlaywrightE2EHarness):
         finally:
             _close_ctx(ctx)
 
-    @unittest.skip(
-        "BLOQUEADO por #897 (NOTE_UPSERT fora de GM_ONLY_OPS em vtt-reducer.js:62) e #896 (PV exato no delta de "
-        "TOKEN_UPSERT, vtt-sync-filter.js:30): o passo 1.3 é protocolo (um jogador forja a op), a UI não o expõe."
-    )
     def test_04_ato_1_3_jogador_nao_edita_nota_nem_ve_pv_exato(self):
-        """Não contornado: reativar quando os PRs #896 e #897 entrarem em `develop`."""
+        ctx, gm, kael, errors, _ = _open_gm_and_player(self, "Mestre Protocolo")
+        try:
+            _despachar(gm, "NOTE_UPSERT", {"note": {
+                "id": "cofre", "title": "Cofre", "visibility": "gm_only", "gmSecretMarkdown": "SENHA-DO-COFRE",
+            }})
+            _despachar(gm, "TOKEN_UPSERT", {"token": {
+                "id": "orc", "name": "Orc da Cripta", "layer": "player", "hpVisible": "status",
+                "hpCurrent": 7, "hpMax": 31, "gridX": 1, "gridY": 1,
+            }})
+            expect(kael.locator(".dungeon-token-roster")).to_contain_text("Orc da Cripta", timeout=SYNC_TIMEOUT)
+            visto = kael.evaluate(_PROTOCOLO_JS)
+            self.assertNotIn("SENHA-DO-COFRE", json.dumps(visto), "o segredo do Mestre não chega ao jogador")
+            self.assertEqual(visto["orc"]["hpCurrent"], None, "PV exato fica com o Mestre")
+            self.assertEqual(visto["orc"]["hpMax"], None)
+            _despachar(kael, "NOTE_UPSERT", {"note": {
+                "id": "cofre", "title": "Cofre", "visibility": "shared", "publicMarkdown": "forjado",
+            }})
+            # Marcador de ordem: a rolagem pública do Kael segue a op forjada pelo mesmo canal, então quando o
+            # Mestre a registra a forjada já foi decidida (sem espera por tempo fixo).
+            antes = len(_session(gm)["rolls"])
+            _submit_roll(kael, "1d20")
+            _aguardar(gm, lambda e: len(e["rolls"]) > antes)
+            _aguardar_nota_intacta(self, gm)
+            self.assertEqual(errors, [])
+        finally:
+            _close_ctx(ctx)
 
     def test_05_ato_2_mapa_nevoa_porta_e_andares(self):
         ctx, gm, kael, errors, _ = _open_gm_and_player(self, "Mestre Mapa")
@@ -234,13 +284,42 @@ class MesaMvpAtos1a3E2ETests(PlaywrightE2EHarness):
         finally:
             _close_ctx(ctx)
 
-    @unittest.skip(
-        "BLOQUEADO por #895 (checkRequestsById descartado em createCampaign, vtt-schema.js:321) e SEM UI: nenhum "
-        "botão do Mestre envia CHECK_REQUEST (buildCheckRequestOp só existe em vtt-check-request.js:44, sem "
-        "chamador na UI); só o botão `check-roll` do jogador está ligado (check-roll-ui.js:31)."
-    )
     def test_08_ato_3_3_pedido_de_teste_percepcao_cd_15(self):
-        """Não contornado: depende do #895 e de uma tela do Mestre para pedir o teste."""
+        ctx, gm, kael, errors, _ = _open_gm_and_player(self, "Mestre Pedido")
+        try:
+            kael.evaluate(
+                """async () => {
+                  const st = (await import('/js/dungeon/dungeon-state.js')).getDungeonSession();
+                  const br = await import('/js/dungeon/dungeon-sync-bridge.js');
+                  const fs = await import('/js/dungeon/voxchar.js');
+                  await br.dispatchCampaignOp(st, 'SHEET_UPSERT', { sheet: fs.freshSheet(st), setActive: false });
+                }"""
+            )
+            gm.wait_for_function(
+                "async () => Object.keys((await import('/js/dungeon/dungeon-state.js')).getDungeonSession()"
+                ".campaignDoc?.sheetsById || {}).length > 1",
+                timeout=SYNC_TIMEOUT,
+            )
+            painel = gm.locator("details[data-dungeon-details='check-request']")
+            painel.evaluate("el => { el.open = true; }")
+            form = painel.locator("form[data-dungeon='check-request-form']")
+            form.wait_for(state="visible", timeout=SYNC_TIMEOUT)
+            rota_kael = kael.evaluate(
+                "async () => (await import('/js/dungeon/dungeon-state.js')).getDungeonSession().vttKeypair.routeId"
+            )
+            form.locator(f"input[name='checkTarget'][value='{rota_kael}']").check()
+            form.locator("select[name='checkSkill']").select_option(label="Percepção")
+            form.locator("input[name='checkDcHidden']").uncheck()
+            form.locator("input[name='checkDc']").fill("15")
+            form.locator("button[type='submit']").click()
+            botao = kael.locator("button[data-dungeon='check-roll']")
+            botao.wait_for(state="visible", timeout=SYNC_TIMEOUT)
+            self.assertIn("O Mestre pede Percepção · CD 15", _player_memory(kael)["texts"])
+            botao.click()
+            _aguardar(gm, lambda e: any("Percepção" in r["label"] for r in e["rolls"]))
+            self.assertEqual(errors, [])
+        finally:
+            _close_ctx(ctx)
 
     def test_09_celular_390_sem_estouro_horizontal(self):
         ctx, page, errors, _ = _new_isolated_page(
@@ -252,6 +331,26 @@ class MesaMvpAtos1a3E2ETests(PlaywrightE2EHarness):
             _set_viewer_gm(page)
             overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
             self.assertLessEqual(overflow, 4)
+            self.assertEqual(errors, [])
+        finally:
+            _close_ctx(ctx)
+
+    def test_10_f5_do_mestre_mantem_a_visao_mestre_e_o_jogador_segue_na_mesa(self):
+        """#957: o Mestre que só gerou o convite (sem alternar o papel) continua Mestre após o F5; o jogador já está dentro."""
+        ctx, gm, errors, _ = _new_isolated_page(self.browser, self.base_url)
+        _watch_errors(gm, errors)
+        try:
+            table_id = _onboard_and_campaign(gm, self.base_url, "Mestre F5")
+            invite = _generate_invite(gm, self.base_url, table_id)
+            kael = ctx.new_page()
+            _watch_errors(kael, errors)
+            _join_as_player(kael, invite)
+            _goto_mesa(gm, self.base_url, table_id)
+            toggle = gm.locator("button[data-dungeon='toggle-viewer-role']")
+            expect(toggle).to_contain_text("Mestre")
+            gm.reload()
+            gm.locator("#dungeon-vtt-canvas").wait_for(state="visible", timeout=15000)
+            expect(gm.locator("button[data-dungeon='toggle-viewer-role']")).to_contain_text("Mestre")
             self.assertEqual(errors, [])
         finally:
             _close_ctx(ctx)

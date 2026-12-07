@@ -72,3 +72,10 @@ test("read-first - fluxo de entrada (#modal-container) e apontamento não pedem 
   assert.equal(rf.submitNeedsEntry(outside("form-sync-vault")), false, "#/sync em aparelho novo deve permitir envio da senha");
   assert.equal(rf.submitNeedsEntry(outside("form-compose-topic")), true);
 });
+
+test("read-first - a denúncia da mesa fica no aparelho e não pede entrada; os outros formulários da mesa pedem", () => {
+  const mesa = (kind) => ({ id: "", dataset: { dungeon: kind }, closest: () => null });
+  assert.equal(rf.submitNeedsEntry(mesa("safety-report-form")), false, "quem está sem vínculo precisa conseguir denunciar");
+  assert.equal(rf.submitNeedsEntry(mesa("safety-lines-form")), true);
+  assert.equal(rf.submitNeedsEntry(mesa("create-campaign-form")), true);
+});

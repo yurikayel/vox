@@ -89,7 +89,7 @@ export function buildOwnPostsFile(me, entries, now = Date.now()) {
 }
 
 /**
- * Lê o arquivo. Lança com mensagem para a pessoa se não for um arquivo de posts do Vox.
+ * Lê o arquivo. Lança com mensagem para a pessoa se não for um arquivo de posts da Vox.
  * @param {string} text
  * @returns {{ author: string, entries: Array<object> }}
  */
@@ -101,7 +101,7 @@ export function parseOwnPostsFile(text) {
     body = null;
   }
   if (body?.type !== OWN_POSTS_TYPE || typeof body.author !== "string" || !Array.isArray(body.entries)) {
-    throw new Error("Este arquivo não é um arquivo de posts do Vox.");
+    throw new Error("Este arquivo não é um arquivo de posts da Vox.");
   }
   return { author: body.author, entries: body.entries };
 }

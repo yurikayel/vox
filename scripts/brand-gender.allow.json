@@ -1,0 +1,4 @@
+{
+ "_leia": "Exceções ao gênero da marca (scripts/brand-gender-audit.mjs). Cada item é uma frase exata, como aparece no texto, com o motivo. Só entra aqui o que não é a marca sozinha (nome próprio de terceiro, citação literal, atribuição de licença). Nunca acrescente item para fazer texto da interface passar: corrija o texto.",
+ "frases": []
+}
