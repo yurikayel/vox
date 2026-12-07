@@ -1,0 +1,1 @@
+- Mesa: o teto das listas de admitidos, expulsos e recusados subiu de 64 para 256 e, passado o teto, saem as entradas mais antigas em vez de a nova ser descartada em silêncio (a 65ª expulsão não era gravada e a 65ª admissão não entrava). Testes: `tests/mesa-admissao-manual-redutor.test.js`.
