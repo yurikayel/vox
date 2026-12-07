@@ -94,6 +94,24 @@ class MesaDenunciarE2ETests(PlaywrightE2EHarness):
             finally:
                 _close_ctx(ctx)
 
+    def test_05_zoom_400_dock_aberta_mantem_carta_x_e_denunciar_alcancaveis(self):
+        """A 400% de zoom (320x256) a dock aberta não empurra Carta X e Denunciar para fora da tela; o corpo da dock rola por dentro."""
+        ctx, page, errors = self._mesa(320, 256)
+        try:
+            page.add_style_tag(content=".vox-toast { display: none; }")  # aviso passageiro, não é a dock
+            page.evaluate("() => { document.querySelector('details.sv-dock').open = true; }")
+            topo = (
+                "(sel) => { const e = document.querySelector(sel); const r = e.getBoundingClientRect();"
+                " const t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return t === e || e.contains(t); }"
+            )
+            for sel in (".sv-xcard-fab", ".sv-report-fab:not(.sv-xcard-fab)"):
+                box = caixa_assentada(page.locator(sel))
+                self.assertTrue(0 <= box["y"] and box["y"] + box["height"] <= 256, f"{sel} fora da tela: {box}")
+                self.assertTrue(page.evaluate(topo, sel), f"{sel} coberto com a dock aberta a 320x256")
+            self.assertEqual(errors, [])
+        finally:
+            _close_ctx(ctx)
+
     def test_02_denuncia_em_dois_toques(self):
         ctx, page, errors = self._mesa(390)
         try:
