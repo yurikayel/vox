@@ -4,25 +4,29 @@
 [![License: AGPL v3](https://img.shields.io/badge/License-GNU%20AGPLv3-crimson.svg)](./LICENSE)
 [![Offline](https://img.shields.io/badge/PWA-Offline%20Local--First-informational.svg)](./client/sw.js)
 
-**A Vox** é um aplicativo web instalável (PWA) *local-first* para pessoas reais: conta, chaves e dados nascem no seu aparelho, sem servidor central de login, sem leilão de alcance e sem etapa de build.
+**[Entrar na Vox](https://yurikayel.github.io/vox/)** · **[Ver a documentação](./docs/README.md)**
 
-Na **Praça**, comunidades conversam por feeds, fóruns, enquetes e mensagens diretas cifradas de ponta a ponta. Atrelada à mesma identidade e à mesma arquitetura offline, a Vox também oferece módulos integrados, entre eles **o subVersus**, sua funcionalidade dedicada a roleplay e mesas virtuais.
+## Boas-vindas
+
+**A Vox** é um lugar para pessoas reais conversarem e se organizarem sem depender de uma empresa no meio. É um aplicativo web que você instala como qualquer app (um PWA), e tudo nasce no seu aparelho: sua conta, suas chaves e seus dados. Não há servidor central de login, ninguém compra alcance e não há etapa de build para rodar o código.
+
+Na **Praça**, comunidades conversam por feeds, fóruns, enquetes e mensagens diretas cifradas de ponta a ponta. Com a mesma conta e a mesma arquitetura offline, a Vox também traz módulos integrados, entre eles **o subVersus**, a funcionalidade dedicada a roleplay e mesas virtuais.
 
 > [!IMPORTANT]
 > **Estado honesto (dez/2026, MVP/Alpha).** A rede pública da Vox segue em laboratório. A validação inicial presencial roda sobre **o subVersus**, e as proteções para menores de 18 anos ficam sob flag desligada (`MINORS_ENABLED`): hoje o app aceita só 18+. Detalhes em [Estado e limitações](./docs/produto/estado-e-limitacoes.md).
 
-## Documentação canônica
+## Por onde começar
 
-| Categoria | Para quê | Comece por |
-|---|---|---|
-| **Produto** | Visão, Praça, princípios, estado do MVP | [docs/produto](./docs/produto/README.md) |
-| **Uso** | Conta, backup, recuperação, Praça e mensagens | [docs/uso](./docs/uso/README.md) |
-| **Segurança e legal** | Chaves, criptografia, ameaças, LGPD | [docs/seguranca](./docs/seguranca/README.md) |
-| **O subVersus** | Mesa de roleplay, fichas, Escudo do Mestre | [docs/subversus](./docs/subversus/README.md) |
-| **Arquitetura** | Cliente PWA, relay, nós e plataformas | [docs/arquitetura](./docs/arquitetura/README.md) |
-| **Contribuição** | Ambiente, qualidade, CI, governança | [docs/contribuicao](./docs/contribuicao/README.md) |
+Cada tema tem a sua pasta de documentação, com um índice curto:
 
-Mapa mestre de toda a documentação: [docs/README.md](./docs/README.md). Arquivos da comunidade: [SECURITY](./SECURITY.md) · [CONTRIBUTING](./CONTRIBUTING.md) · [GOVERNANCE](./GOVERNANCE.md) · [CHANGELOG](./CHANGELOG.md) · [LICENSE](./LICENSE).
+- **[Produto](./docs/produto/README.md):** o que é a Vox, para quem serve, a Praça e os princípios, e um retrato franco do que está pronto, do que é experimental e do que ainda falta.
+- **[Uso](./docs/uso/README.md):** o caminho de quem usa: criar a conta, guardar a saída (senha, frase de recuperação, arquivo `.voxid`) e conversar na Praça.
+- **[Segurança e legal](./docs/seguranca/README.md):** como a conta e as conversas são protegidas, o que circula na rede e o que a lei brasileira (Marco Civil e LGPD) exige.
+- **[O subVersus](./docs/subversus/README.md):** a mesa de roleplay: Escudo do Mestre, primeira mesa e combate, fichas de Tormenta20, GURPS e 5e, e a mesa pela rede, ainda experimental.
+- **[Arquitetura](./docs/arquitetura/README.md):** como a Vox é montada: o cliente no aparelho, as camadas do código e as peças opcionais de rede (relay, nós locais, Android).
+- **[Contribuição](./docs/contribuicao/README.md):** como rodar, testar e validar, o que cada auditoria confere e como funcionam o fluxo de PR, a governança e os releases.
+
+O mapa completo está em [docs/README.md](./docs/README.md). Arquivos da comunidade: [SECURITY](./SECURITY.md) · [CONTRIBUTING](./CONTRIBUTING.md) · [GOVERNANCE](./GOVERNANCE.md) · [CHANGELOG](./CHANGELOG.md) · [LICENSE](./LICENSE).
 
 ## Início rápido
 
