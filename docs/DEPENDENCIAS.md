@@ -31,6 +31,7 @@
 |---|---|---|---|---|
 | @jsquash/avif | `package.json` (dev), usado só por `tools/media-bench/` (PM-70) | 2.1.1 no lock (fixa) | `sha512` no `package-lock.json` | Só desenvolvimento; não vai para o navegador. Apache-2.0. A transitiva `wasm-feature-detect` 1.10.0 não carrega no Chrome 152 (`import.source`); a bancada usa direto o codificador de thread única. Se for para o app (PM-71), entra vendorizado com hash. |
 | eslint | `package.json` (dev) | 10.16.0 no lock | `sha512` no `package-lock.json` | Só desenvolvimento e CI; não vai para o navegador. |
+| espree | `package.json` (dev) | 11.2.0 no lock (versão exata) | `sha512` no `package-lock.json` | Analisador JS (AST) que as guardas em `scripts/` e `tests/helpers/sleep-ast.js` importam direto; já vinha como transitiva do eslint, agora declarada. Só desenvolvimento e CI. |
 | globals | `package.json` (dev) | 17.15.0 no lock | `sha512` no `package-lock.json` | Idem. |
 | @stryker-mutator/core | `package.json` (dev), PM-112 piloto mutação | 10.1.1 no lock | `sha512` no `package-lock.json` | Só desenvolvimento; `npm run test:mutation:pm112` — fora de `npm run validate` e do CI até F2. Apache-2.0. |
 | @stryker-mutator/tap-runner | `package.json` (dev), PM-112 | 10.1.1 no lock | `sha512` no `package-lock.json` | Idem; executa `node:test` via saída TAP. |
