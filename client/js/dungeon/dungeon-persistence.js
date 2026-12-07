@@ -278,6 +278,25 @@ export async function deleteSavedCampaign(state, campaignId, store = getDefaultV
 }
 
 /**
+ * Traz para a conta ativa uma campanha antiga sem conta (gravada antes de a Mesa separar as campanhas por conta). Só
+ * roda depois da confirmação na tela; se outra conta a levou nesse meio-tempo, nada muda e o aviso diz isso.
+ * @param {object} state Estado da sessão.
+ * @param {string} campaignId Identificador da campanha a trazer.
+ * @param {object} [store] Instância de `VttStore`.
+ * @returns {Promise<boolean>} `true` quando a campanha passou a ser da conta ativa.
+ */
+export async function claimLegacyCampaign(state, campaignId, store = getDefaultVttStore()) {
+  const name = state.unclaimedCampaigns?.find((c) => c.id === campaignId)?.name || campaignId;
+  const claimed = await store.claimCampaign(campaignId);
+  state.pendingClaimId = "";
+  await refreshStoreSummary(state, store);
+  state.campaignNotice = claimed
+    ? `Campanha "${name}" agora é desta conta.`
+    : `A campanha "${name}" já está em outra conta deste aparelho. Nada foi alterado.`;
+  return claimed;
+}
+
+/**
  * Persiste turnos narrativos recém-adicionados em `submitTableAction` e respectivos deltas CRDT quando há campanha ativa.
  * @param {object} state Estado da sessão.
  * @param {Array<object>} newEntries Entradas de crônica geradas no turno.
