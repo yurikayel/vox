@@ -8,7 +8,7 @@ Como manter: cada PR com mudança visível cria `changelog.d/<slug>.md` (ver `ch
 
 ## [2026-12-06] — SW `v7.177-mvp-alpha` (corte `develop → main`)
 
-*MVP/Alpha da mesa Subversus: mesa com admissão manual, kit de segurança e chave do Mestre endurecida, DM com remetente provado, chave privada nunca em claro sem a chave do aparelho, proteções para a faixa 13+ atrás de chave desligada, boot offline da Mesa e correções de acessibilidade.*
+*MVP/Alpha da mesa subVersus: mesa com admissão manual, kit de segurança e chave do Mestre endurecida, DM com remetente provado, chave privada nunca em claro sem a chave do aparelho, proteções para a faixa 13+ atrás de chave desligada, boot offline da Mesa e correções de acessibilidade.*
 
 - Acessibilidade (títulos): a Ágora e os assistentes guiados (como o guia de backup) ganham um título de página só para leitor de tela, e o foco vai para ele ao entrar na tela, como nas demais.
 - Mesa (acessibilidade): o botão "Visão: Jogador/Mestre" (e "Papel atual" no painel do Mestre) deixa de anunciar "não pressionado" e passa a dizer a troca que faz ao ser ativado.
@@ -25,7 +25,7 @@ Como manter: cada PR com mudança visível cria `changelog.d/<slug>.md` (ver `ch
 - Mesa: ação que o documento da campanha recusa (por exemplo pausar, expulsar ou rolar iniciativa depois de o Mestre recarregar a página) mostra um aviso de erro em vez de um aviso de sucesso sem efeito.
 - Mesa: botões fixos "Carta X" e "Denunciar" sempre à mão (acima da faixa de conta e do dock, 44 px de toque, visíveis sem rolar a 375×667 e 390×844); a denúncia abre com "Outro motivo" já marcado e fecha em 2 toques.
 - Mesa (aparelho compartilhado): ao trocar de conta sem recarregar a página, a lista de campanhas e a campanha aberta da conta anterior somem da tela, e a conexão P2P aberta é fechada; a Vox começa uma sessão nova para a conta ativa.
-- Textos: a marca Vox passa a aparecer no feminino ("a Vox", "da Vox", "na Vox") em toda a interface e no README; um verificador novo no `npm run validate` barra o gênero errado.
+- Textos: a marca Vox passa a aparecer no feminino ("a Vox", "da Vox", "na Vox") nos textos já migrados e no README; um verificador novo no `npm run validate` barra o gênero errado nesses arquivos. Algumas telas ainda dizem "o Vox" (boas-vindas, confirmação de idade, "Entrar no Vox") e seguem como dívida registrada do verificador.
 - Mesa (aparelho compartilhado): carregar, gravar, apagar e registrar jogadas numa campanha agora checam a conta dona, não só a lista; sem conta ativa a Mesa não mostra nem altera campanha; com a faixa 13+ ligada, campanha antiga sem dono só passa a uma conta por ação explícita dela. O isolamento é lógico (mesmo banco e mesma origem), não criptográfico.
 - Mesa (tema claro): o chip selecionado e a ferramenta ativa passam a usar texto claro sobre o verde-petróleo, de 2,04:1 para mais de 4,5:1.
 - Mesa (texto): a marca passa a ser feminina nos textos da Mesa e dos pacotes de sistema ("Voltar à Vox", "a Vox não tem vínculo com os titulares da marca", "Atualize a Vox").
