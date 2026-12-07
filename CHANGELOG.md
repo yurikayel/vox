@@ -6,6 +6,7 @@ Como manter: cada PR com mudança visível cria `changelog.d/<slug>.md` (ver `ch
 
 ## [Não lançado]
 
+- Mesa (palco do mapa): a dock de ferramentas e o rastreador de iniciativa passam a flutuar sobre o mapa (dock em pílula na base, iniciativa recolhível no canto), e o canvas fica mais alto. No celular a dock continua como folha inferior e a iniciativa começa recolhida.
 - Mesa (dados e crônica): a bandeja de dados fica compacta (dado e resultado lado a lado, uns 120 px a menos de altura no computador), o modo de rolagem vira um controle segmentado com o interruptor de dados 3D na mesma linha, a crônica ganha avatar no autor e rolagem própria na lista, e os atalhos de ação viram uma faixa que rola na horizontal no celular. Mesmos controles e rótulos de antes. Testes: `tests/mesa-dados-cronica.test.js`, `e2e/test_mesa_dados_e2e.py`.
 
 - Conta (13+, atrás de `MINORS_ENABLED`, que segue `false`): telas do vínculo com responsável (`#/vinculo`: pedido do adolescente, aprovação presencial por QR em quadros, aceite, revogação pelo responsável, validade de 90 dias com aviso a 14 e 3 dias), saída do vínculo pelo adolescente sem aviso ao responsável e página "Preciso de ajuda" com "Sair rápido" (`#/ajuda-urgente`); a mesa passa a recusar escrita, convite e entrada sem vínculo válido, com falha fechada. Testes: `tests/age-link-rules.test.js`, `tests/table-age-gate.test.js`, `tests/guardian-link-ui.test.js`, `e2e/test_vinculo_parental_e2e.py`.
