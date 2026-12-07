@@ -740,6 +740,8 @@ const SHELL_ASSETS = [
 
   "./css/sv-mesa-alvos.css",
   "./css/sv-mesa-dados.css",
+
+  "./css/sv-mesa-cartas.css",
 ];
 
 /**

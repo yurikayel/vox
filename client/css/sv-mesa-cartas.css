@@ -1,0 +1,104 @@
+/* @file Mesa, direção "cartas": o mapa é o palco; a dock de ferramentas e o rastreador de iniciativa flutuam sobre ele.
+ * Só tokens do tema, sem declarações de prioridade forçada. No celular (até 40em) nada daqui muda a dock: ela segue como
+ * folha inferior fixa de sv-mesa-visual e sv-mesa-alvos (acima da faixa de conta e da navegação), e os alvos de toque
+ * de 44 px não encolhem. O trilho de iniciativa fica sobre o canto do mapa em qualquer largura.
+ */
+
+.sv-stage {
+  position: relative;
+  margin-top: 0.4rem;
+}
+
+.sv-stage .dungeon-vtt-canvas {
+  margin-top: 0;
+  height: clamp(300px, 56vh, 640px);
+}
+
+/* Trilho de iniciativa: recolhível, no canto superior esquerdo do mapa. */
+.sv-stage .sv-init-rail {
+  position: absolute;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 3;
+  width: min(11rem, 60%);
+  max-height: 40%;
+  margin: 0;
+  overflow-y: auto;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
+}
+
+.sv-stage .sv-init-rail summary h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+@media (min-width: 40.01em) {
+  .sv-stage .dungeon-vtt-canvas {
+    height: clamp(380px, 72vh, 900px);
+  }
+
+  /* Dock: pílula centrada na base do mapa; aberta, cresce para cima sem passar da largura do palco. */
+  .sv-stage .sv-dock {
+    position: absolute;
+    bottom: 0.75rem;
+    left: 50%;
+    z-index: 3;
+    width: max-content;
+    max-width: calc(100% - 1.5rem);
+    margin: 0;
+    transform: translateX(-50%);
+    border-radius: 1.5rem;
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
+  }
+
+  .sv-stage .sv-dock-body {
+    max-height: 40vh;
+    overflow-y: auto;
+    justify-content: center;
+  }
+
+  .sv-stage .sv-init-rail {
+    width: min(15rem, 46%);
+    max-height: 55%;
+  }
+}
+
+/* Compactação só com mouse e janela larga: em toque ou tela estreita valem os 44 px de sv-mesa-alvos. */
+@media (pointer: fine) and (min-width: 40.01em) {
+  .sv-stage .sv-dock-handle {
+    min-height: 2rem;
+    padding: 0 0.9rem;
+  }
+
+  .sv-stage .sv-dock-body {
+    gap: 0.35rem 0.75rem;
+    padding: 0 0.6rem 0.5rem;
+  }
+
+  .sv-stage .sv-init-rail {
+    padding: 0.4rem 0.6rem;
+  }
+
+  .sv-stage .sv-init-rail .dungeon-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin: 0.3rem 0;
+  }
+
+  .sv-stage .sv-init-rail .dungeon-btn {
+    min-height: 2rem;
+    padding: 0.2rem 0.55rem;
+    font-size: 0.78rem;
+  }
+
+  .sv-stage .sv-init-rail summary .dungeon-section-head,
+  .sv-stage .sv-init-rail summary.dungeon-section-head {
+    margin: 0;
+    gap: 0.4rem;
+  }
+}

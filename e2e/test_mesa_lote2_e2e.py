@@ -55,8 +55,9 @@ class MesaLote2E2ETests(PlaywrightE2EHarness):
     def test_03_iniciativa_recolhe(self):
         ctx, page, errors = self._gm_page("Iniciativa E2E")
         try:
-            page.locator("button[data-dungeon='roll-initiative']").click()
             panel = page.locator("details[data-sv-initiative]")
+            panel.locator("summary").click()
+            page.locator("button[data-dungeon='roll-initiative']").click()
             expect(panel.locator("li .sv-init-hp").first).to_be_visible()
             panel.locator("summary").click()
             expect(panel.locator("ul")).to_be_hidden()
