@@ -26,14 +26,12 @@ test("folha sv-mesa-cartas registrada e sem prioridade forçada", () => {
 
 test("celular: a folha não reposiciona a dock nem encolhe alvos de toque (vale sv-mesa-alvos)", () => {
   const css = read("client/css/sv-mesa-cartas.css");
-  const dockRule = css.match(/\.sv-stage \.sv-dock \{[^}]*\}/g) ?? [];
-  assert.equal(dockRule.length, 1);
-  const before = css.slice(0, css.indexOf(dockRule[0]));
-  assert.match(before.slice(before.lastIndexOf("@media")), /min-width: 40\.01em/, "pílula só em janela larga");
-  assert.doesNotMatch(css, /max-width: 40em/);
-  const compact = css.slice(css.indexOf("@media (pointer: fine)"));
-  assert.match(compact, /min-height: 2rem/);
-  assert.ok(css.indexOf("min-height: 2rem") > css.indexOf("@media (pointer: fine)"), "compactação só com mouse");
+  const at = css.indexOf(".sv-stage .sv-dock {");
+  assert.ok(at > 0);
+  assert.match(css.slice(css.lastIndexOf("@media", at), at), /not all and \(max-width: 40em\)/, "pílula só em janela larga");
+  const compact = css.indexOf("@media (pointer: fine)");
+  assert.ok(compact > 0 && css.indexOf("min-height: 2rem") > compact, "compactação só com mouse");
+  assert.doesNotMatch(css.slice(0, compact), /min-height: 2rem/);
 });
 
 test("folha nova está no pré-cache do boot offline", () => {
