@@ -77,6 +77,7 @@ Como manter: cada PR com mudança visível cria `changelog.d/<slug>.md` (ver `ch
 - Mesa: o teto das listas de admitidos, expulsos e recusados subiu de 64 para 256 e, passado o teto, saem as entradas mais antigas em vez de a nova ser descartada em silêncio (a 65ª expulsão não era gravada e a 65ª admissão não entrava). Testes: `tests/mesa-admissao-manual-redutor.test.js`.
 - Faixa de idade: a contagem de curtidas some também na barra do feed, na tela do post e depois do toque no coração, não só na barra de ações do carrossel. Testes: `tests/age-protecoes-padrao.test.js`.
 - Mesa (campanhas por conta): campanha antiga, salva antes de a Mesa separar as campanhas por conta, não passa mais sozinha para a primeira conta que abre a Mesa. Ela aparece à parte no Acampamento, em "Campanhas antigas sem conta", e só entra numa conta com o botão "Trazer para esta conta" e a confirmação. Testes: `tests/mesa-campanha-legada-reivindicacao.test.js`.
+- Mesa (palco do mapa): no computador a dock de ferramentas vira uma pílula na base do mapa e o rastreador de iniciativa um trilho recolhível no canto, e o mapa fica mais alto. No celular a dock segue como folha inferior acima da faixa de conta, com os alvos de 44 px, e a iniciativa começa recolhida sobre o canto do mapa. Testes: `tests/mesa-cartas-palco.test.js`.
 
 ## [2026-12-01] — SW `v7.176-boot-offline` (corte `develop → main`)
 

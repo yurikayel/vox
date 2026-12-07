@@ -1,1 +1,0 @@
-- Mesa (palco do mapa): no computador a dock de ferramentas vira uma pílula na base do mapa e o rastreador de iniciativa um trilho recolhível no canto, e o mapa fica mais alto. No celular a dock segue como folha inferior acima da faixa de conta, com os alvos de 44 px, e a iniciativa começa recolhida sobre o canto do mapa. Testes: `tests/mesa-cartas-palco.test.js`.
