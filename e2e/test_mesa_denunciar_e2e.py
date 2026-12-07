@@ -68,6 +68,32 @@ class MesaDenunciarE2ETests(PlaywrightE2EHarness):
             finally:
                 _close_ctx(ctx)
 
+    def test_04_dock_nao_cobre_carta_x_denunciar_nem_guardar(self):
+        """Dock fechada e aberta, no celular (folha) e no computador (pílula): o centro de cada botão responde ao toque."""
+        fabs = (".sv-xcard-fab", ".sv-report-fab:not(.sv-xcard-fab)")
+        topo = (
+            "(sel) => { const e = document.querySelector(sel); const r = e.getBoundingClientRect();"
+            " const t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return t === e || e.contains(t); }"
+        )
+        for width, height in ((375, 667), (390, 844), (1280, 800)):
+            ctx, page, errors = self._mesa(width, height)
+            try:
+                page.add_style_tag(content=".vox-toast { display: none; }")  # aviso passageiro, não é a dock
+                for sel in fabs:
+                    expect(page.locator(sel)).to_be_visible()
+                for aberto in (False, True):
+                    page.evaluate("(v) => { document.querySelector('details.sv-dock').open = v; }", aberto)
+                    for sel in fabs:
+                        self.assertTrue(page.evaluate(topo, sel), f"{sel} coberto a {width}x{height} dock aberta={aberto}")
+                page.evaluate("() => { document.querySelector('details.sv-dock').open = true; }")
+                page.locator(".sv-report-fab:not(.sv-xcard-fab)").click()
+                guardar = "form[data-dungeon='safety-report-form'] button[type='submit']"
+                expect(page.locator(guardar)).to_be_visible()
+                self.assertTrue(page.evaluate(topo, guardar), f"Guardar denúncia coberto a {width}x{height}")
+                self.assertEqual(errors, [])
+            finally:
+                _close_ctx(ctx)
+
     def test_02_denuncia_em_dois_toques(self):
         ctx, page, errors = self._mesa(390)
         try:
