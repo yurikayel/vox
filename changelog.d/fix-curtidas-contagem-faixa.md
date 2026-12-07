@@ -1,0 +1,1 @@
+- Faixa de idade: a contagem de curtidas some também na barra do feed, na tela do post e depois do toque no coração, não só na barra de ações do carrossel. Testes: `tests/age-protecoes-padrao.test.js`.
