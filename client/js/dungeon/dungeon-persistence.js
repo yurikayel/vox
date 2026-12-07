@@ -20,7 +20,7 @@ import {
 import { formatInWorldDate } from "./vtt-calendar.js";
 import { buildLevelUpPlan } from "./vtt-levelup.js";
 import { packEncryptedVoxRpg, packVoxRpg, referencedBlobHashes, unpackEncryptedVoxRpg, unpackVoxRpg } from "./vtt-portable.js";
-import { createCampaign, createNoteDoc, ensureSheetMeta } from "./vtt-schema.js";
+import { createCampaign, createNoteDoc, ensureSheetMeta, sanitizeVttId } from "./vtt-schema.js";
 import { dropPendingRestore, isExplicitTable, refreshStoreSummary, saveRestoredPackage } from "./dungeon-restore.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { tryStartFairplayRoll } from "./vtt-fairplay-roll-flow.js";
@@ -64,6 +64,7 @@ export async function createAndSelectCampaign(state, name, opts = {}) {
   const cleanName = String(name || "").trim() || "Nova Campanha";
   const system = String(opts.system || "d20_fantasy").trim() || "d20_fantasy";
   const doc = createCampaign({
+    id: `${sanitizeVttId(cleanName, "camp").slice(0, 39)}-${crypto.randomUUID().slice(0, 8)}`,
     name: cleanName,
     system,
     dungeonPrefs: { preset: system },
