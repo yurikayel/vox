@@ -76,6 +76,7 @@ Como manter: cada PR com mudança visível cria `changelog.d/<slug>.md` (ver `ch
 - Relay (memória central): data de item além de 24 h à frente do relógio do servidor deixa de valer como data, então um post com data no futuro distante não fica mais imune à lápide do próprio autor, e lápide com data futura vale como a hora do servidor. Testes: `relay/test_central_memory_autoria.py`.
 - Mesa: o teto das listas de admitidos, expulsos e recusados subiu de 64 para 256 e, passado o teto, saem as entradas mais antigas em vez de a nova ser descartada em silêncio (a 65ª expulsão não era gravada e a 65ª admissão não entrava). Testes: `tests/mesa-admissao-manual-redutor.test.js`.
 - Faixa de idade: a contagem de curtidas some também na barra do feed, na tela do post e depois do toque no coração, não só na barra de ações do carrossel. Testes: `tests/age-protecoes-padrao.test.js`.
+- Mesa (campanhas por conta): campanha antiga, salva antes de a Mesa separar as campanhas por conta, não passa mais sozinha para a primeira conta que abre a Mesa. Ela aparece à parte no Acampamento, em "Campanhas antigas sem conta", e só entra numa conta com o botão "Trazer para esta conta" e a confirmação. Testes: `tests/mesa-campanha-legada-reivindicacao.test.js`.
 
 ## [2026-12-01] — SW `v7.176-boot-offline` (corte `develop → main`)
 

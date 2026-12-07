@@ -1,1 +1,0 @@
-- Mesa (campanhas por conta): campanha antiga, salva antes de a Mesa separar as campanhas por conta, não passa mais sozinha para a primeira conta que abre a Mesa. Ela aparece à parte no Acampamento, em "Campanhas antigas sem conta", e só entra numa conta com o botão "Trazer para esta conta" e a confirmação. Testes: `tests/mesa-campanha-legada-reivindicacao.test.js`.
