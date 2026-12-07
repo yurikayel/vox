@@ -1,1 +1,0 @@
-- Mesa (chave do jogador): abrir o app agora apaga o par de chaves de jogador sem uso há mais de 30 dias, mesmo sem entrar em mesa; antes só uma entrada em mesa fazia a faxina por prazo. O aparelho guarda só a hora do último uso. A decisão está no modelo de ameaças. Testes: `tests/mesa-chave-jogador-aba.test.js`.

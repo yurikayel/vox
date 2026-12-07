@@ -1,1 +1,0 @@
-- Relay (memória central): data de item além de 24 h à frente do relógio do servidor deixa de valer como data, então um post com data no futuro distante não fica mais imune à lápide do próprio autor, e lápide com data futura vale como a hora do servidor. Testes: `relay/test_central_memory_autoria.py`.

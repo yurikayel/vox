@@ -1,1 +1,0 @@
-- Carteira: guardar a carteira sem a chave do aparelho (aba privada, IndexedDB bloqueado) deixou de gravar a chave em claro no `localStorage`; a gravação falha com o aviso de chaves indisponíveis e a carteira anterior segue intacta. Testes: `tests/keys-at-rest.test.js`.
