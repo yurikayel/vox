@@ -1,1 +1,0 @@
-- Mesa: ação que o documento da campanha recusa (por exemplo pausar, expulsar ou rolar iniciativa depois de o Mestre recarregar a página) mostra um aviso de erro em vez de um aviso de sucesso sem efeito.

@@ -28,8 +28,15 @@
     bottom: calc(var(--exit-banner-h, 0px) + 3.75rem + 3.25rem);
   }
 
+  /* Corpo da dock: 45vh, mas nunca mais que o espaço que sobra acima dos atalhos (janela baixa ou zoom de 400%); passando, rola por dentro. */
+  .sv-dock .sv-dock-body {
+    max-height: min(45vh, max(3rem, calc(100dvh - var(--exit-banner-h, 0px) - 3.75rem - 3.5rem - 2.75rem - 0.5rem)));
+  }
+
   body:has(.sv-dock[open]) .sv-report-fab {
-    bottom: calc(var(--exit-banner-h, 0px) + 3.75rem + 45vh + 3.5rem);
+    bottom: calc(
+      var(--exit-banner-h, 0px) + 3.75rem + min(45vh, max(3rem, calc(100dvh - var(--exit-banner-h, 0px) - 3.75rem - 3.5rem - 2.75rem - 0.5rem))) + 3.5rem
+    );
   }
 }
 

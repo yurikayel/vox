@@ -223,3 +223,32 @@ test("as chaves da lista de abas esquecidas batem entre a tela de ajuda, o boot 
   assert.equal(guardian.MESA_TAB_FORGET_KEY, FORGET_KEY);
   assert.equal(isPersonalStorageKey(FORGET_KEY), true);
 });
+
+const SEEN_KEY = "vox-vtt-keys-seen";
+const DIA = 24 * 3600 * 1000;
+
+test("prazo de 30 dias: abrir o app sem entrar em mesa apaga o par sem uso e carrega a faxina só quando há prazo vencido", async () => {
+  const [armazem, aparelho] = [novoArmazem(), novaAba()];
+  const agora = Date.now();
+  armazem.rows.set("aba-velha|mesa-1", { id: "aba-velha|mesa-1", usedAt: agora - 31 * DIA });
+  armazem.rows.set("aba-nova|mesa-1", { id: "aba-nova|mesa-1", usedAt: agora - DIA });
+  const cargas = [];
+  const load = async () => { cargas.push("codec"); return { sweepForgottenTabKeys: ({ local }) => codec.sweepForgottenTabKeys({ local, keyStore: armazem }) }; };
+  aparelho.setItem(SEEN_KEY, String(agora - DIA));
+  await durability.sweepForgottenMesaTabs({ local: aparelho, load });
+  assert.deepEqual(cargas, [], "par usado ontem: nada é carregado no boot");
+  aparelho.setItem(SEEN_KEY, String(agora - 31 * DIA));
+  await durability.sweepForgottenMesaTabs({ local: aparelho, load });
+  assert.deepEqual(cargas, ["codec"]);
+  assert.deepEqual([...armazem.rows.keys()], ["aba-nova|mesa-1"], "só o par vencido saiu");
+  assert.equal(aparelho.getItem(SEEN_KEY), null, "a anotação vencida é limpa");
+});
+
+test("usar o par anota a hora do último uso no aparelho", async () => {
+  const [aba, aparelho, armazem] = [novaAba(), novaAba(), novoArmazem()];
+  const agora = Date.now();
+  await codec.tabPlayerKeypair({ tableId: "mesa-1", storage: aba, keyStore: armazem, local: aparelho, now: agora });
+  assert.equal(aparelho.getItem(SEEN_KEY), String(agora));
+  await codec.tabPlayerKeypair({ tableId: "mesa-1", storage: aba, keyStore: armazem, local: aparelho, now: agora + 5 });
+  assert.equal(aparelho.getItem(SEEN_KEY), String(agora + 5), "recarregar a aba também renova");
+});

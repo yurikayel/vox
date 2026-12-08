@@ -79,5 +79,20 @@ class TestAutoria(unittest.TestCase):
         self.assertTrue(central_memory.ingest_event(tombstone("p", T3))["changed"])
 
 
+    def test_data_futura_nao_trava_o_post_contra_a_lapide_do_autor(self):
+        longe = 2**53
+        central_memory.ingest_event(topic("p", longe, author=AUTHOR))
+        out = central_memory.ingest_event(tombstone("p", GENESIS_MS + 999_000, author=AUTHOR))
+        self.assertTrue(out["changed"])
+        self.assertNotIn("p", self._posts())
+
+    def test_lapide_com_data_futura_vale_como_agora(self):
+        central_memory.ingest_event(topic("q", T1, author=AUTHOR))
+        central_memory.ingest_event(tombstone("q", 2**53, author=AUTHOR))
+        self.assertNotIn("q", self._posts())
+        # reenvio do post antigo não ressuscita: a lápide ficou com a hora do servidor
+        self.assertFalse(central_memory.ingest_event(topic("q", T2, author=AUTHOR))["changed"])
+
+
 if __name__ == "__main__":
     unittest.main()

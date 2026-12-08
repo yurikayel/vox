@@ -6,6 +6,7 @@ import { copyInviteLinkToClipboard, triggerBrowserDownload } from "./dungeon-dom
 import {
   addCustomSheetAction,
   advanceCampaignCalendar,
+  claimLegacyCampaign,
   applySheetLevelUp,
   createAndSelectCampaign,
   deleteSavedCampaign,
@@ -224,6 +225,9 @@ export const ACTION_HANDLERS = gateTableHandlers({
   "arm-delete-campaign": (state, el) => { state.pendingDeleteId = el.dataset.campaignId || ""; },
   "cancel-delete-campaign": (state) => { state.pendingDeleteId = ""; },
   "confirm-delete-campaign": (state, el, _c, opts) => deleteSavedCampaign(state, el.dataset.campaignId, opts.store),
+  "arm-claim-campaign": (state, el) => { state.pendingClaimId = el.dataset.campaignId || ""; },
+  "cancel-claim-campaign": (state) => { state.pendingClaimId = ""; },
+  "confirm-claim-campaign": (state, el, _c, opts) => claimLegacyCampaign(state, el.dataset.campaignId, opts.store),
   "roll-mode": (state, el) => { state.rollMode = el.dataset.mode || "normal"; },
   "roll-quick": (state, el, _c, opts) => recordFormulaRoll(state, el.dataset.formula, clickOpts(el, opts)),
   ...SHEET_ROLL_HANDLERS,

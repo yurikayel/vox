@@ -151,7 +151,18 @@ function postRoute(hash) {
 }
 
 /**
- * Navega esta aba para a rota anunciada por outra, se for diferente.
+ * Rota da Mesa (`#/dungeon…`): cada aba tem a sua sessão (Mestre ou jogador), então a rota não se espelha entre abas.
+ *
+ * @param {string} hash
+ * @returns {boolean}
+ */
+function isMesaRoute(hash) {
+  return /^#?\/?dungeon(\/|$|\?)/.test(String(hash || ""));
+}
+
+/**
+ * Navega esta aba para a rota anunciada por outra, se for diferente. Não arrasta para a Mesa nem tira de dentro dela:
+ * no modo de duas abas do mesmo navegador, o Mestre navegar não leva a aba do jogador junto.
  *
  * @param {string} hash
  * @param {Window} win
@@ -159,7 +170,7 @@ function postRoute(hash) {
 function applyRemoteHash(hash, win) {
   const next = String(hash || "#/");
   const cur = win?.location?.hash || "#/";
-  if (next === cur) return;
+  if (next === cur || isMesaRoute(next) || isMesaRoute(cur)) return;
   applyingRemoteRoute = true;
   try {
     win.location.hash = next.startsWith("#") ? next : `#${next}`;

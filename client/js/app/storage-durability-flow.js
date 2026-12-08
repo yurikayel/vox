@@ -50,15 +50,22 @@ export async function startStorageDurability({ doc = globalThis.document, hasAcc
   return { asked: !already, persisted, banner: Boolean(banner) };
 }
 
+/** Anotação de último uso de um par de jogador (a mesma de `vtt-sync-codec`, sem importar o módulo no boot) mais velha que 30 dias. */
+function pairsExpired(local, now = Date.now()) {
+  const seen = Number(local?.getItem("vox-vtt-keys-seen"));
+  return seen > 0 && now - seen > 30 * 24 * 3600 * 1000;
+}
+
 /**
- * Faxina na abertura do app: se o "Sair rápido" deixou abas de mesa por esquecer, carrega o módulo da mesa e apaga os
- * pares de chave órfãos. Sem nada a esquecer, não carrega nada (o módulo fica fora do boot).
+ * Faxina na abertura do app: se o "Sair rápido" deixou abas de mesa por esquecer, ou se algum par de jogador passou de 30
+ * dias sem uso, carrega o módulo da mesa e apaga os pares de chave órfãos. Sem nada a apagar, não carrega nada (o módulo
+ * fica fora do boot).
  * @param {{local?: Storage|null, load?: () => Promise<{sweepForgottenTabKeys: Function}>}} [opts] `localStorage` e carregador do módulo (trocáveis em teste).
  * @returns {Promise<number>} Quantas abas esquecidas foram tratadas.
  */
 export async function sweepForgottenMesaTabs({ local = globalThis.localStorage, load = () => import("../dungeon/vtt-sync-codec.js") } = {}) {
   try {
-    if (!local?.getItem("vox-vtt-tab-forget")) return 0;
+    if (!local?.getItem("vox-vtt-tab-forget") && !pairsExpired(local)) return 0;
     return await (await load()).sweepForgottenTabKeys({ local });
   } catch {
     return 0;

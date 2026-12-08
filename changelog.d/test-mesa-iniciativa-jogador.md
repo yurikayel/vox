@@ -1,1 +1,0 @@
-- Mesa: teste de regressão garante que a iniciativa rolada pelo Mestre chega ao jogador sem o NPC da camada do Mestre.
