@@ -1,0 +1,1 @@
+- Perfil: "Editar perfil" vira a ação principal (botão cheio, linha inteira no celular), as outras quatro ações ficam em 2×2 sem botão sobrando, e "Link connect" passa a se chamar "Copiar link de conexão".

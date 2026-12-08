@@ -7034,6 +7034,8 @@ body.photo-tagging .post-media-hero.photo-tag-mode {
     width: 100% !important;
     overflow-x: visible !important;
   }
+  /* Ação principal ("Editar perfil") ocupa a linha inteira; as outras quatro ficam em 2x2 sem botão órfão. */
+  .profile-grid-actions > .profile-grid-btn-main { grid-column: 1 / -1; }
 
   .profile-grid-btn {
     width: 100% !important;
