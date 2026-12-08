@@ -35,7 +35,9 @@
     "release-line": "python scripts/release_line.py",
     "release-metadata": "python scripts/release_line.py --metadata-only",
     "storybook": "npm --prefix design-system run storybook",
-    "storybook:build": "npm --prefix design-system run build"
+    "storybook:build": "npm --prefix design-system run build",
+    "ui:local": "npm --prefix design-system run ui:local --",
+    "ui:check": "npm --prefix design-system run ui:check --"
   },
   "devDependencies": {
     "@jsquash/avif": "2.1.1",

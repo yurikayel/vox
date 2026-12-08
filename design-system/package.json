@@ -8,7 +8,9 @@
     "storybook": "storybook dev -p 6006",
     "build": "storybook build -o storybook-static",
     "drift": "node scripts/drift.mjs",
-    "capturas": "node scripts/capturas.mjs"
+    "capturas": "node scripts/capturas.mjs",
+    "ui:local": "node scripts/ui-local.mjs",
+    "ui:check": "node scripts/ui-check.mjs"
   },
   "engines": {
     "node": ">=22"

@@ -22,6 +22,21 @@ Dentro de `design-system/`: `npm run drift` reprova classe usada numa story que 
 
 Navegador para ferramentas de IA (Playwright MCP, fixado em `devDependencies`): em worktree novo rode `npm --prefix design-system ci`; uma vez por máquina, `node design-system/node_modules/@playwright/mcp/node_modules/playwright-core/cli.js install chromium`. O `.mcp.json` local chama `node design-system/node_modules/@playwright/mcp/cli.js --headless --isolated`, sem `npx`.
 
+## Validar UI local, sem deploy e sem Service Worker
+
+O Service Worker do app cacheia a versão antiga (é a causa de "não vejo a última versão"). Estes comandos servem `client/` direto do disco, sem tocar em `client/`:
+
+```powershell
+npm --prefix design-system ci      # worktree novo, uma vez
+npm run ui:local                   # http://127.0.0.1:4173/?fresh=1
+npm run ui:check                   # régua em minutos: PASS/FAIL por tela
+```
+
+- `ui:local` responde `/sw.js` com um Service Worker que se desregistra e apaga os caches, injeta um script que faz o mesmo e recarrega a aba ao salvar qualquer arquivo de `client/`, e manda `Cache-Control: no-store`. `?fresh=1` também limpa o cache HTTP. Opções: `-- --abrir` (duas janelas do Chrome com perfil descartável, 375×812 e 1280×800), `-- --galeria` (sobe o Storybook em 6006), `-- --porta 4200`. Dentro de `design-system/` use `npm run ui:local -- --abrir`.
+- `ui:check` sobe o mesmo servidor numa porta livre e, em cada rota, confere overflow a 320 e 375 px, alvo de toque ≥44 px (emulação de toque), axe-core (WCAG A/AA), borda ou contorno em `forced-colors` e erro de JS. Sai com código 1 se algo reprovar. Opções: `-- --rotas "#/,#/dm"`, `-- --capturas <pasta>` (PNG 375 px por rota), `-- --chrome <caminho>`, `-- --galeria` (roda também `scripts/a11y-base.mjs` sobre `storybook-static/`, se existir). Sem Chromium global: usa o Chrome instalado via `playwright-core`.
+- A régua usa o Chrome em `C:\Program Files\Google\Chrome`; em outro caminho, `CHROME_PATH` ou `--chrome`. O axe vem do `addon-a11y` (já no lock).
+- O que o `ui:check` acha numa tela com a janela de entrada aberta (sem conta) é o que a pessoa vê no primeiro acesso; a lista de rotas fica em `scripts/ui-check.mjs`.
+
 ## Como as stories ficam iguais ao app
 
 - `.storybook/preview.js` importa os CSS reais de `client/css/` na ordem de `client/index.html`. Não há cópia: alterou o CSS, a galeria muda junto.
@@ -38,6 +53,7 @@ stories/componentes/   botão, campo, modal e folha, aviso e toast, barra de seg
 stories/_lib.js        vitrine de estados, relatório de alvo ≥44px, foco por teclado, par claro/escuro
 scripts/drift.mjs      classes das stories x CSS
 scripts/capturas.mjs   capturas por SHA: node scripts/capturas.mjs <pasta> [chrome]
+scripts/ui-local.mjs, ui-servidor.mjs, ui-check.mjs   ciclo local de UI (servidor sem SW e régua por tela)
 ```
 
 ## Adicionar uma story

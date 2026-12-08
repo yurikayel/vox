@@ -1,0 +1,1 @@
+- Ferramentas: `npm run ui:local` serve o cliente em localhost sem Service Worker e recarrega ao salvar, e `npm run ui:check` roda a régua de UI (overflow, alvo de 44 px, axe, alto contraste) por tela em cerca de meio minuto, para validar uma mudança de UI antes de subir para a `main`.
