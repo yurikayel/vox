@@ -6,6 +6,11 @@
  * Por padrão (`MINORS_ENABLED = false`) só vale 18+, como no ADR-020. Ligada, a faixa 13-17 entra
  * com um vínculo assinado pela chave de uma conta 18+ (`guardian_age_link`); sem vínculo válido a
  * conta fica só em leitura. Falha fechada: registro ausente, corrompido ou fora do enum não entra.
+ *
+ * Relógio: sem servidor não há hora confiável. O vencimento usa o relógio do aparelho com um piso: a data de emissão
+ * assinada pelo responsável e a última hora que a conta já viu (`seenAt`). Relógio atrás do piso deixa a conta só em
+ * leitura (`relogio_atrasado`). Isso impede esticar o prazo voltando a data; não impede quem mantém o relógio parado
+ * perto da última marca, edita o armazenamento do navegador ou limpa os dados (docs/product/politica-13-parental.md, seção 17).
  */
 
 /** Liga a faixa 13-17. Só passa a `true` depois do parecer jurídico (docs/product/politica-13-parental.md). @type {boolean} */
@@ -33,6 +38,10 @@ export const REVOKE_TYPE = "guardian_age_revoke";
 export const MAX_LINK_MS = 90 * 24 * 3600 * 1000;
 /** Validade do pedido do adolescente, em ms (5 minutos, uso único). @type {number} */
 export const REQUEST_TTL_MS = 5 * 60 * 1000;
+/** Folga para correções normais do relógio, em ms (10 minutos): só um atraso maior que isso conta como relógio atrasado. @type {number} */
+export const CLOCK_TOLERANCE_MS = 10 * 60 * 1000;
+/** Intervalo mínimo entre duas gravações da última hora vista, em ms (1 minuto). */
+const CLOCK_MARK_EVERY_MS = 60 * 1000;
 /** Versão do texto de consentimento do responsável, assinada junto com o vínculo. @type {number} */
 export const CONSENT_VERSION = 1;
 /** Id do botão de opção "13 a 17 anos" no pacto (só existe com `MINORS_ENABLED`). @type {string} */
@@ -155,7 +164,7 @@ export function selectedTier(doc) {
  * Lê o registro de faixa; qualquer valor inválido vira `null` (falha fechada). O registro antigo de 18+ vale como 18+.
  * @param {Storage|null} [storage=globalThis.localStorage] Armazenamento local.
  * @param {boolean} [minorsEnabled=MINORS_ENABLED] Se a faixa 13-17 está ligada.
- * @returns {{tier: string, confirmedAt: number, request: object|null, link: object|null, revoked: boolean}|null}
+ * @returns {{tier: string, confirmedAt: number, request: object|null, link: object|null, revoked: boolean, seenAt?: number}|null} `seenAt` é a última hora vista pela conta 13-17 com vínculo.
  */
 export function readTier(storage = globalThis.localStorage, minorsEnabled = minorsFlag()) {
   let saved = null;
@@ -199,19 +208,46 @@ export function hasDeclaredAge(storage = globalThis.localStorage, minorsEnabled 
 }
 
 /**
- * Estado do acesso (com menores desligados e sem registro novo vale o G1: nada é restringido; a barreira é o pacto): `"adulto"`, `"vinculado"`, `"pendente"`, `"expirado"`, `"revogado"`, `"sem_responsavel"` ou `"bloqueado"` (sem faixa válida).
+ * Estado do acesso (com menores desligados e sem registro novo vale o G1: nada é restringido; a barreira é o pacto): `"adulto"`, `"vinculado"`, `"pendente"`, `"expirado"`, `"revogado"`, `"sem_responsavel"`, `"relogio_atrasado"` (relógio atrás do piso do vínculo) ou `"bloqueado"` (sem faixa válida).
+ * Em conta 13-17 com vínculo, guarda a última hora vista (no máximo uma vez por minuto), que serve de piso nas próximas leituras.
  * @param {{storage?: Storage|null, now?: number, minorsEnabled?: boolean, routeId?: string}} [opts] Armazenamento, instante, chave de ligação e conta local (o vínculo de outra conta não vale).
  * @returns {string}
  */
 export function accessState({ storage = globalThis.localStorage, now = Date.now(), minorsEnabled = minorsFlag(), routeId } = {}) {
   const rec = readTier(storage, minorsEnabled);
   if (!rec) return !minorsEnabled && storage?.getItem(TIER_STORAGE_KEY) == null ? "adulto" : "bloqueado";
-  return rec.tier === TIER_ADULT ? "adulto" : minorState(rec, now, routeId);
+  if (rec.tier === TIER_ADULT) return "adulto";
+  markClock(storage, rec, now);
+  return minorState(rec, now, routeId);
 }
 
 /**
- * Estado de um registro 13-17: revogado, vínculo (de outra conta não vale), pedido aberto ou sem responsável.
- * @param {{revoked: boolean, link: object|null, request: object|null}} rec Registro lido.
+ * Piso do relógio de uma conta 13-17: o maior entre a emissão assinada do vínculo e a última hora já vista.
+ * @param {{seenAt?: number, link: object|null}} rec Registro lido.
+ * @returns {number}
+ */
+function clockFloor(rec) {
+  return Math.max(Number(rec.seenAt) || 0, Number(rec.link?.issuedAt) || 0);
+}
+
+/**
+ * Guarda a hora atual como a última vista pela conta, se ela tem vínculo e o relógio andou ao menos um minuto além do
+ * piso. Nunca anda para trás; armazenamento só de leitura ou cheio é ignorado (a leitura do acesso não pode falhar).
+ * @param {Storage|null} storage Armazenamento local.
+ * @param {object} rec Registro lido.
+ * @param {number} now Instante atual, em ms.
+ * @returns {void}
+ */
+function markClock(storage, rec, now) {
+  if (!rec.link || !(now >= clockFloor(rec) + CLOCK_MARK_EVERY_MS) || typeof storage?.setItem !== "function") return;
+  try {
+    storage.setItem(TIER_STORAGE_KEY, JSON.stringify({ v: 2, ...rec, seenAt: now }));
+  } catch { /* sem gravação a marca fica como estava */ }
+}
+
+/**
+ * Estado de um registro 13-17: revogado, vínculo (de outra conta não vale; relógio atrás do piso não vale), pedido aberto ou sem responsável.
+ * @param {{revoked: boolean, link: object|null, request: object|null, seenAt?: number}} rec Registro lido.
  * @param {number} now Instante atual, em ms.
  * @param {string} [routeId] Conta local; `undefined` = não confere, vazio = falha fechada.
  * @returns {string}
@@ -219,12 +255,13 @@ export function accessState({ storage = globalThis.localStorage, now = Date.now(
 function minorState(rec, now, routeId) {
   if (rec.revoked) return "revogado";
   if (rec.link && routeId !== undefined && rec.link.minorRouteId !== routeId) return "sem_responsavel";
+  if (rec.link && now < clockFloor(rec) - CLOCK_TOLERANCE_MS) return "relogio_atrasado";
   if (rec.link) return Number(rec.link.expiresAt) > now ? "vinculado" : "expirado";
   return rec.request ? "pendente" : "sem_responsavel";
 }
 
 /**
- * Restrições do aparelho: adulto sem limite; adolescente vinculado sem Pix, Feira e DM de desconhecido; os demais só leem.
+ * Restrições do aparelho: adulto sem limite; adolescente vinculado sem Pix, Feira e DM de desconhecido; os demais (inclusive com o relógio atrasado) só leem.
  * @param {{storage?: Storage|null, now?: number, minorsEnabled?: boolean}} [opts] Armazenamento, instante e chave de ligação.
  * @returns {{state: string, canWrite: boolean, pix: boolean, listing: boolean, strangerDm: boolean, discoverable: boolean, likeCounts: boolean}}
  */
@@ -294,20 +331,20 @@ export async function issueGuardianLink(request, { sign, guardianRouteId, now = 
 }
 
 /**
- * Forma do vínculo: tipo, versão, `sigv`, conta do menor, validade dentro do teto e responsável = autor, diferente do menor.
+ * Forma do vínculo: tipo, versão, `sigv`, conta do menor, validade dentro do teto, emissão que não está no futuro deste aparelho (além da folga) e responsável = autor, diferente do menor.
  * @param {object} link Vínculo recebido.
  * @param {string} minorRouteId Conta local do adolescente.
  * @param {number} now Instante atual, em ms.
  * @returns {boolean}
  */
 function isLinkWellFormed(link, minorRouteId, now) {
-  const fresh = Number(link?.expiresAt) > now && Number(link.expiresAt) - Number(link.issuedAt) <= MAX_LINK_MS;
+  const fresh = Number(link?.expiresAt) > now && Number(link.expiresAt) - Number(link.issuedAt) <= MAX_LINK_MS && Number(link.issuedAt) <= now + CLOCK_TOLERANCE_MS;
   const shape = link?.type === LINK_TYPE && link.version === 1 && link.consent === CONSENT_VERSION && link.sigv === 2 && link.minorRouteId === minorRouteId;
   return fresh && shape && link.guardianRouteId === link.author && link.guardianRouteId !== minorRouteId;
 }
 
 /**
- * Confere o vínculo no aparelho do adolescente e o guarda se tudo bater.
+ * Confere o vínculo no aparelho do adolescente e o guarda se tudo bater. A última hora vista recomeça da emissão assinada.
  * @param {object} link Vínculo assinado.
  * @param {{verify: (s: object) => Promise<boolean>, minorRouteId: string, now?: number, storage?: Storage|null, minorsEnabled?: boolean}} ctx Verificação, conta local, instante, armazenamento e chave de ligação.
  * @returns {Promise<boolean>} `true` só se o vínculo vale para este pedido; sem detalhar o motivo.
@@ -316,7 +353,7 @@ export async function acceptGuardianLink(link, { verify, minorRouteId, now = Dat
   const rec = readTier(storage, minorsEnabled);
   if (rec?.tier !== TIER_MINOR || !isLinkWellFormed(link, minorRouteId, now) || link.nonce !== rec.request?.nonce || !isRequestFresh(rec.request, now)) return false;
   if (!(await verify(link))) return false;
-  patchTier(storage, { link, request: null, revoked: false }, minorsEnabled);
+  patchTier(storage, { link, request: null, revoked: false, seenAt: Number(link.issuedAt) }, minorsEnabled);
   return true;
 }
 
