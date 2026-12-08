@@ -1,0 +1,38 @@
+name: Interno × público — edição do PR
+
+# Editar título ou corpo do PR não recomeça o ci.yml (ver `pull_request.types` lá); só a catraca "Interno × público"
+# relê o texto novo. Mesmo job, mesmo nome e mesmo comando do `audit-internal` do ci.yml na rodada de PR.
+
+on:
+  pull_request:
+    branches: [ main, develop ]
+    types: [ edited ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  audit-internal:
+    name: Interno × público (catraca)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout com histórico (mensagens dos commits novos)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      - name: Catraca na árvore, nos commits novos e no título e corpo do PR
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/internal-audit.mjs --check --base "$BASE_SHA" --event "$GITHUB_EVENT_PATH"
