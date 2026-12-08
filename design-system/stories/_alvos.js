@@ -11,7 +11,7 @@ export const ALVO_MINIMO = 44;
  * área do rótulo que o contém ou aponta para ele, que é onde a pessoa toca.
  * @param {ParentNode} raiz Elemento ou documento com os controles.
  * @param {number} [minimo] Menor lado aceito, em px.
- * @returns {Array<{nome: string, largura: number, altura: number, ok: boolean}>} Uma linha por controle.
+ * @returns {Array<{nome: string, largura: number, altura: number, ok: boolean, ok24: boolean}>} Uma linha por controle (`ok24`: passa no piso de 24 px do mouse).
  */
 export function medirAlvos(raiz, minimo = 44) {
   const seletor = "a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button]";
@@ -24,6 +24,6 @@ export function medirAlvos(raiz, minimo = 44) {
       const nome = (el.textContent || el.getAttribute("aria-label") || el.id || el.tagName).trim().slice(0, 28);
       const largura = Math.round(caixa.width);
       const altura = Math.round(caixa.height);
-      return { nome, largura, altura, ok: largura >= minimo && altura >= minimo };
+      return { nome, largura, altura, ok: largura >= minimo && altura >= minimo, ok24: largura >= 24 && altura >= 24 };
     });
 }

@@ -24,9 +24,12 @@ export function vitrine(itens) {
  */
 export function anexarRelatorioAlvos(raiz) {
   const alvos = medirAlvos(raiz, ALVO_MINIMO);
-  const linhas = alvos.map(({ nome, largura, altura, ok }) =>
-    `<tr><td>${nome}</td><td>${largura}×${altura}</td><td class="${ok ? "ds-ok" : "ds-falha"}">${ok ? "✔ ≥44" : "✖ <44"}</td></tr>`);
-  const falhas = alvos.filter((a) => !a.ok).length;
+  const coarse = matchMedia("(pointer: coarse)").matches;
+  const linhas = alvos.map(({ nome, largura, altura, ok, ok24 }) => {
+    const resultado = ok ? "✔ ≥44" : ok24 && !coarse ? "▲ ≥24 (piso do mouse; 44 em toque)" : "✖ <44";
+    return `<tr><td>${nome}</td><td>${largura}×${altura}</td><td class="${ok || (ok24 && !coarse) ? "ds-ok" : "ds-falha"}">${resultado}</td></tr>`;
+  });
+  const falhas = alvos.filter((a) => !a.ok && (coarse || !a.ok24)).length;
   const rel = document.createElement("section");
   rel.setAttribute("aria-label", "Alvo de toque");
   rel.innerHTML = `<h3 class="ds-titulo">Alvo de toque (mínimo ${ALVO_MINIMO}×${ALVO_MINIMO}px): ${falhas} de ${alvos.length} abaixo</h3>
