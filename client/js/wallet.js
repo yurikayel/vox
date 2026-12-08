@@ -4,7 +4,7 @@
 
 import * as ans104 from "./ans104.js";
 import { loadArweave } from "./arweave-lib.js";
-import { isSealed, openSealed, sealJson } from "./identity/keys.js";
+import { isSealed, openSealed, sealAtRest } from "./identity/keys.js";
 import { activeDmOwner, clearWalletOwner, setWalletOwner } from "./dm-owner.js";
 
 const STORAGE_KEY = "vox-wallet-jwk";
@@ -176,13 +176,14 @@ export async function openStoredWallet() {
   return sessionJwk;
 }
 
-/** Guarda a carteira cifrada pelo aparelho (em claro só se o navegador não guarda a chave do aparelho). 
- * @param {*} [jwk] JWK da carteira.*/
+/** Guarda a carteira cifrada pelo aparelho. Sem a chave do aparelho (aba privada, IndexedDB bloqueado) não grava nada.
+ * @param {*} [jwk] JWK da carteira.
+ * @throws {KeystoreUnavailableError} sem chave do aparelho: a carteira nunca vai em claro ao `localStorage`.*/
 export async function saveJwk(jwk) {
   if (!jwk || typeof jwk !== "object") {
     throw new Error("JWK inválido");
   }
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(await sealJson(jwk)));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(await sealAtRest(jwk)));
   sessionJwk = jwk; // só depois de gravar: se a gravação lançar, a sessão segue com a chave antiga
   await claimWalletForActiveAccount(jwk);
 }

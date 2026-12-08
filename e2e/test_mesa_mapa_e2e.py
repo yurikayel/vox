@@ -63,6 +63,7 @@ class MesaMapaE2ETests(PlaywrightE2EHarness):
             expect(chips.first.locator(".sv-avatar")).to_be_visible()
             chips.first.click()
             expect(chips.first).to_have_attribute("aria-pressed", "true")
+            page.locator("details[data-sv-initiative] > summary").click()
             expect(page.locator("[aria-label='Rastreador de Iniciativa'] li.dungeon-muted")).to_be_visible()
             page.locator("button[data-dungeon='roll-initiative']").click()
             expect(page.locator(".sv-turn-pill")).to_have_count(1)

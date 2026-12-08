@@ -1,1 +1,0 @@
-- Mesa (Fairplay, atrás de `vox.lab.fairplay`): o condutor passa pelo gate de faixa antes de cada operação; aparelho de 13 a 17 sem vínculo válido não envia mais a chave da sessão nem as demais operações do Fairplay. Teste: `tests/subversus-fairplay-wire.test.js`.

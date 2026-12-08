@@ -56,7 +56,7 @@ export function renderMofnLab() {
     <div class="card">
       <h2>Lab M-de-N (tese T02)</h2>
       <p><strong>${escapeHtml(mofn.LAB_SENTENCE)}</strong></p>
-      <p class="desc">Chaves efémeras só nesta página. Sem IndexedDB, sem cofre, sem ligar ao <a href="#/perfil">#/perfil</a>.</p>
+      <p class="desc">Chaves efêmeras só nesta página. Sem IndexedDB, sem cofre, sem ligar ao <a href="#/perfil">#/perfil</a>.</p>
       <p>
         <label>N <input id="mofn-n" type="number" min="2" max="8" value="${state.n}"></label>
         <label>M <input id="mofn-m" type="number" min="1" max="8" value="${state.m}"></label>

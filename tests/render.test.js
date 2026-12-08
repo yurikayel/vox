@@ -43,7 +43,7 @@ test("render - renderPactModal injeta o modal com termos e botoes", () => {
   const container = createContainer();
   render.renderPactModal(container);
 
-  assert.ok(container.innerHTML.includes("Bem-vindo ao Vox"));
+  assert.ok(container.innerHTML.includes("Bem-vindo à Vox"));
   assert.ok(container.innerHTML.includes("btn-pact-accept"));
   assert.ok(container.innerHTML.includes("btn-pact-settings"));
   assert.ok(container.innerHTML.includes("Seus dados são seus"));

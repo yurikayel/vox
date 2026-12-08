@@ -163,6 +163,25 @@ test("faixa de saída — sem ResizeObserver no navegador, o resize da janela se
   assert.equal(doc.vars.get(banner.SPACE_HEIGHT_VAR), "90px");
 });
 
+test("faixa de saída — em janela baixa a faixa sai do fixo e não reserva lugar; ao voltar a ser fixa, reserva de novo", async () => {
+  await freshAccount();
+  const doc = fakeDoc();
+  let position = "static";
+  doc.defaultView.getComputedStyle = () => ({ position });
+  await banner.refreshAccountExitBanner({ doc, hasAccount: () => true });
+  assert.equal(doc.vars.get(banner.SPACE_HEIGHT_VAR), "0px");
+  assert.equal(doc.vars.get(banner.SPACE_CLEAR_VAR), "0px");
+  position = "fixed";
+  doc.defaultView.listeners.get("resize")();
+  assert.equal(doc.vars.get(banner.SPACE_HEIGHT_VAR), "120px");
+  assert.equal(doc.vars.get(banner.SPACE_CLEAR_VAR), "144px");
+});
+
+test("style.css — em janela baixa (zoom alto) a faixa de conta deixa de ser fixa", () => {
+  const css = readFileSync(new URL("../client/css/style.css", import.meta.url), "utf8");
+  assert.match(css, /@media \(max-height: 30em\) \{\s*#accountExitBanner \{ position: static; \}\s*\}/);
+});
+
 test("style.css — a folha reserva o lugar da faixa com as mesmas variáveis que o JS escreve", () => {
   const css = readFileSync(new URL("../client/css/style.css", import.meta.url), "utf8");
   const h = banner.SPACE_HEIGHT_VAR;

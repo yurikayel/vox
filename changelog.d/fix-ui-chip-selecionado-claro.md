@@ -1,1 +1,0 @@
-- Mesa (tema claro): o chip selecionado e a ferramenta ativa passam a usar texto claro sobre o verde-petróleo, de 2,04:1 para mais de 4,5:1.

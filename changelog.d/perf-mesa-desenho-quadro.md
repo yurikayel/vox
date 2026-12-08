@@ -1,1 +1,0 @@
-- Mesa: o mapa e os retratos dos tokens deixam de ser decodificados de novo a cada mudança, o mapa grande é reduzido a 4096 px na memória e o desenho do canvas acontece no máximo uma vez por quadro ao arrastar token, desenhar névoa ou mover a câmera.

@@ -7,11 +7,11 @@ import * as openFramesHost from "../open-frames-host.js";
 import { getActiveUser, getLocalDisplayName, makeShellProps } from "./context.js";
 import { renderMofnLab, wireMofnLab } from "../labs/mofn-lab.js";
 import { getDungeonSession, renderDungeonLab, setVttAccountResolver, setVttHostKeyVault, wireDungeonLab } from "../labs/ai-social-dungeon-lab.js";
-import { getCachedRouteIdSync, minorsBandEnabled, onActiveAccountChange, tableHostKeys } from "../identity/index.js";
+import { getCachedRouteIdSync, onActiveAccountChange, tableHostKeys } from "../identity/index.js";
 
 /** Remove o listener `message` do host de frames da visita anterior (e o da própria saída da rota). */
 onActiveAccountChange(() => getDungeonSession()); // trocar de conta descarta já a sessão da Mesa (e o aviso lido), em qualquer rota
-setVttAccountResolver(getCachedRouteIdSync, minorsBandEnabled); // a Mesa guarda as campanhas por conta; quem injeta é a camada app
+setVttAccountResolver(getCachedRouteIdSync); // a Mesa guarda as campanhas por conta; quem injeta é a camada app
 setVttHostKeyVault(tableHostKeys); // a chave privada do Mestre fica no cofre de chaves da conta, não na linha da campanha
 let detachFramesHost = null;
 
