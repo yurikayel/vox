@@ -52,6 +52,6 @@ test("LD-12: rótulo da barra de baixo do celular tem 12 px ou mais", () => {
 
 test("LD-13: o botão da faixa diz o que cria e a frase explica o efeito", () => {
   const html = renderAccountExitBannerHtml();
-  assert.match(html, />Salvar backup da conta</);
+  assert.match(html, />Salvar cópia de segurança</);
   assert.doesNotMatch(html, /Criar minha saída/);
 });

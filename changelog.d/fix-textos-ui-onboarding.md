@@ -1,2 +1,2 @@
-- Conta local: o botão da faixa agora diz "Salvar backup da conta" e o texto explica, sem alarme, que a conta só existe neste navegador e que o backup evita perdê-la.
+- Conta local: a faixa diz "Salvar cópia de segurança" no botão e no rótulo de acessibilidade, e o texto explica, sem alarme, que a conta só existe neste navegador e que a cópia evita perdê-la.
 - Mesa: os avisos de laboratório ficaram menores e mais curtos (selo, linha de ajuda e contagem de guardiões de exemplo); a informação de que a mesa em rede é um laboratório continua à vista.
