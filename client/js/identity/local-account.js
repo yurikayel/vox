@@ -395,9 +395,8 @@ export async function exportLocalAccountBundle(passphrase = "") {
     routeId: acc.routeId,
     publicJwk: acc.publicJwk,
     privateJwk,
-    ...(seed ? { seed } : {}),
     // Conta sem semente: a chave de DM não se deriva de nada, então tem de viajar no pacote.
-    ...(dmKeypair ? { dmKeypair } : {}),
+    ...(seed ? { seed } : {}), ...(dmKeypair ? { dmKeypair } : {}),
     displayName: getDisplayName(),
     enrichment: getProfileEnrichment(),
     pix: getPixKey(),
