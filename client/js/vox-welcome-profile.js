@@ -188,7 +188,7 @@ export async function runWelcomeOnboarding(myRouteId) {
 
 /** Export `OFFICIAL_WELCOME_POST_BODY` do módulo. @type {string} */
 export const OFFICIAL_WELCOME_POST_BODY =
-  "Bem-vindo à Vox! 📢 Esta é a sua praça pública digital: uma rede cidadã que roda direto no seu aparelho, sem algoritmos de ódio, sem venda de dados e imune ao controle de bilionários. Aqui, conversas e comunidades pertencem a você. Suas publicações viajam de bolso em bolso pela malha P2P e ficam salvas de forma soberana. Explore o feed, participe das deliberações locais, conecte-se com pessoas reais e ajude a construir uma comunicação livre e popular no Brasil. A Vox é nosso! 🇧🇷✨";
+  "Bem-vindo à Vox! 📢 Esta é a sua praça pública digital: uma rede cidadã que roda direto no seu aparelho, sem algoritmos de ódio, sem venda de dados e imune ao controle de bilionários. Aqui, conversas e comunidades pertencem a você. Suas publicações viajam de bolso em bolso pela malha P2P e ficam salvas de forma soberana. Explore o feed, participe das deliberações locais, conecte-se com pessoas reais e ajude a construir uma comunicação livre e popular no Brasil. A Vox é nossa! 🇧🇷✨";
 
 /** Export `OFFICIAL_WELCOME_TOPIC_ID` do módulo. @type {string} */
 export const OFFICIAL_WELCOME_TOPIC_ID = "vox-official-manifesto-welcome";

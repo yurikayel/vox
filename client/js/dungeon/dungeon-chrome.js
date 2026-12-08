@@ -1,5 +1,5 @@
 /**
- * @file Moldura visual isolada ("Círculo Mágico") do AI Social Dungeon, segregada do feed cívico do Vox.
+ * @file Moldura visual isolada ("Círculo Mágico") do AI Social Dungeon, segregada do feed cívico da Vox.
  */
 import { escapeHtml } from "../shared/html.js";
 import { renderStateCard } from "../shared/state-card.js";

@@ -38,7 +38,9 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // com o motivo. Os bytes do grafo são informativos (relatório, sem teto).
   // 366 → 368: a DM v2 assinada traz `dm-envelope-v2.js` (importado por `crypto-dm.js`, que o boot já alcança) e `identity/dm-signer.js`
   // (reexportado pela porta `identity/index.js`, que o boot importa por inteiro); os dois são pequenos e sem alternativa por `import()`.
-  maxGraphModules: 368,
+  // 368 → 370: a Frase do dia da Praça (`render/frase-do-dia.js`, importado por `render/feed-chrome.js`, e o acervo `data/frases-dominio-publico.js`)
+  // precisa estar no primeiro desenho do feed e funcionar offline; por `import()` o cartão piscaria depois do feed e o acervo igual entraria no precache.
+  maxGraphModules: 370,
 });
 
 /** Parâmetros do perfil simulado Slow 3G (LAN-23). */
