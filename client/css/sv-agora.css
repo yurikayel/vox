@@ -17,6 +17,113 @@
   border-radius: var(--radius);
 }
 
+/* Vitrine de boas-vindas (cartão da Praça e portas da entrada): só tokens do tema. A cena do topo fica em style.css. */
+.vitrine-entrada {
+  margin: 0 0 1rem;
+  overflow: hidden;
+  border: 1px solid var(--sa-hairline, var(--sa-outline));
+  border-radius: var(--sv-radius, 0.75rem);
+  background: var(--sa-surface-high);
+  color: var(--sa-on-surface);
+}
+
+.vitrine-entrada__corpo {
+  padding: 0.75rem 1rem;
+}
+
+.vitrine-entrada__titulo {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.vitrine-entrada__texto {
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--sa-on-surface-variant);
+}
+
+.vitrine-entrada__acoes,
+.genesis-portas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.vitrine-entrada__acoes .agora-btn,
+.genesis-porta {
+  min-height: 44px;
+  flex: 1 1 auto;
+}
+
+.vitrine-entrada__detalhe {
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--sa-on-surface-variant);
+}
+
+.vitrine-entrada__detalhe > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.vitrine-entrada__detalhe > p {
+  margin: 0 0 0.5rem;
+  line-height: 1.45;
+}
+
+.vitrine-entrada__atalho {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.8125rem;
+  color: var(--sa-on-surface-variant);
+  text-decoration: underline;
+}
+
+.vitrine-entrada .agora-btn:focus-visible,
+.vitrine-entrada__detalhe > summary:focus-visible,
+.vitrine-entrada__atalho:focus-visible,
+.genesis-porta:focus-visible {
+  outline: 2px solid var(--sa-primary);
+  outline-offset: 2px;
+}
+
+/* Entrada: as três portas ficam acima do formulário; a porta aberta fica marcada. */
+.genesis-portas {
+  margin-bottom: 1rem;
+}
+
+.genesis-portas[hidden] {
+  display: none;
+}
+
+.genesis-porta[aria-pressed="true"] {
+  border-color: var(--sa-primary);
+  box-shadow: inset 0 -3px 0 var(--sa-primary);
+}
+
+/* Celular: o atalho some para o conteúdo real continuar na 1ª dobra. */
+@media (max-width: 30em) {
+  .vitrine-entrada__atalho {
+    display: none;
+  }
+
+  .vitrine-entrada__acoes .agora-btn,
+  .genesis-porta {
+    flex-basis: 40%;
+    padding: 0 0.5rem;
+    text-align: center;
+  }
+
+  .vitrine-entrada__acoes .agora-btn--primary {
+    flex-basis: 100%;
+  }
+}
+
 .sv-seg-btn {
   display: inline-flex;
   align-items: center;

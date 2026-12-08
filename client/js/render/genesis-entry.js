@@ -1,7 +1,9 @@
 /**
  * @module render/genesis-entry
- * Modal de entrada (gênese): primeiro acesso com nome ou e-mail + Senha Soberana, cartão do kit de
- * e-mail (ADR-032 Emenda 1), volta para quem já tem conta e o passo do pacto. `oauth-modals.js` reexporta.
+ * Modal de entrada (gênese): as três portas (criar conta, já tenho conta, continuar sem conta), primeiro acesso com
+ * nome ou e-mail + Senha Soberana, cartão do kit de e-mail (ADR-032 Emenda 1), volta para quem já tem conta e o
+ * passo do pacto. A cena do cabeçalho (céu de fim de tarde no deserto, dois sóis) é desenhada só em CSS, sem imagem.
+ * `oauth-modals.js` reexporta.
  */
 import { renderPactStepHtml } from "./welcome-pact.js";
 import * as localAccount from "../identity/index.js";
@@ -11,8 +13,15 @@ import { createFocusTrap } from "./focus-trap.js";
 
 let genesisTrap = null;
 
+/** Passos em que as três portas ficam à vista; no pacto a escolha já foi feita. */
+const PORTA_STEPS = new Set(["entry", "have"]);
+
+/** Id do botão "Continuar sem conta" do modal de entrada (ligado em `app/onboarding.js`). */
+const GENESIS_CONTINUAR_ID = "btn-genesis-continuar";
+
 /**
- * Trata a tecla Esc na entrada: volta ao passo inicial quando está num passo interno.
+ * Trata a tecla Esc na entrada: volta ao passo inicial quando está num passo interno; no passo inicial sai sem
+ * conta ("Continuar sem conta") e, onde essa porta não existe, pula o nome.
  *
  * @param {HTMLElement|null} container
  */
@@ -22,7 +31,33 @@ function handleGenesisEscape(container) {
     showGenesisStep(container, "entry");
     return;
   }
-  container?.querySelector?.("#btn-oauth-skip")?.click?.();
+  const leave = container?.querySelector?.(`#${GENESIS_CONTINUAR_ID}`) || container?.querySelector?.("#btn-oauth-skip");
+  leave?.click?.();
+}
+
+/**
+ * Cena decorativa da vitrine: céu de fim de tarde no deserto, dois sóis e dunas, só com CSS (sem imagem, sem rede).
+ * Escondida do leitor de tela; a animação dos sóis só roda sem `prefers-reduced-motion`.
+ *
+ * @returns {string} Marcação da cena.
+ */
+export function renderVitrineCenaHtml() {
+  return `<div class="vitrine-cena" aria-hidden="true"><span class="vitrine-cena__sol vitrine-cena__sol--maior"></span><span class="vitrine-cena__sol vitrine-cena__sol--menor"></span><span class="vitrine-cena__duna vitrine-cena__duna--fundo"></span><span class="vitrine-cena__duna vitrine-cena__duna--frente"></span></div>`;
+}
+
+/**
+ * As três portas da entrada, sempre à vista acima do formulário: a porta do passo aberto fica marcada.
+ * "Continuar sem conta" fecha a entrada sem criar nada.
+ *
+ * @returns {string}
+ */
+function renderGenesisPortasHtml() {
+  return `
+          <div class="genesis-portas" role="group" aria-label="Como você quer seguir">
+            <button type="button" class="agora-btn agora-btn--secondary genesis-porta" data-genesis-go="entry" aria-pressed="true">Criar conta</button>
+            <button type="button" class="agora-btn agora-btn--secondary genesis-porta" data-genesis-go="have" aria-pressed="false">Já tenho conta</button>
+            <button type="button" class="agora-btn agora-btn--ghost genesis-porta" id="${GENESIS_CONTINUAR_ID}">Continuar sem conta</button>
+          </div>`;
 }
 
 /**
@@ -71,7 +106,6 @@ function renderGenesisEntryHtml(currentName, invite = null) {
           </form>
           <div id="oauth-email-kit-slot" class="oauth-email-kit-slot" hidden></div>
           <div class="genesis-links">
-            <button type="button" class="genesis-link" data-genesis-go="have">Já tenho conta</button>
             <button type="button" id="btn-oauth-name-only" class="genesis-link">Entrar só com o nome</button>
             <button type="button" id="btn-oauth-skip" class="genesis-link">Pular, escolho o nome depois</button>
           </div>
@@ -132,6 +166,7 @@ function renderGenesisHaveHtml() {
 function renderGenesisStepsHtml(currentName, invite = null) {
   return `
         <section class="genesis-panel genesis-panel--steps">
+          ${renderGenesisPortasHtml()}
           <div id="oauth-enrich-error" class="oauth-enrich-error" role="alert" hidden></div>
           ${genesisStep("entry", renderGenesisEntryHtml(currentName, invite), { hidden: false })}
           ${genesisStep("have", renderGenesisHaveHtml(), { back: "entry" })}
@@ -152,6 +187,7 @@ export function renderOAuthEnrich(container, { invite = null, mode = "entry" } =
     <div class="modal-overlay oauth-enrich-overlay genesis-overlay" id="oauth-enrich-overlay" role="dialog" aria-modal="true" aria-label="Entrar na Vox">
       <div class="genesis-shell genesis-shell--steps oauth-enrich-dialog">
         <header class="genesis-hero">
+          ${mode === "import" ? "" : renderVitrineCenaHtml()}
           <div class="genesis-brand">
             <img class="genesis-brand-mark" src="icons/icon-white-192.png" width="48" height="48" alt="" decoding="async" />
             <p class="genesis-brand-name">VOX · Rede cívica soberana</p>
@@ -170,6 +206,20 @@ export function renderOAuthEnrich(container, { invite = null, mode = "entry" } =
 }
 
 /**
+ * Marca a porta do passo aberto e esconde as portas fora dos passos de escolha (pacto).
+ *
+ * @param {ParentNode|null} root Contêiner do modal de entrada.
+ * @param {string} key Passo aberto.
+ * @returns {void}
+ */
+function syncGenesisPortas(root, key) {
+  const portas = root?.querySelector?.(".genesis-portas");
+  if (!portas) return;
+  portas.hidden = !PORTA_STEPS.has(key);
+  portas.querySelectorAll?.("[data-genesis-go]")?.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.genesisGo === key)));
+}
+
+/**
  * Mostra só a etapa `key` do onboarding e foca o primeiro campo dela.
  * @param {ParentNode|null} root contêiner do modal de entrada
  * @param {string} key nome da etapa (`data-genesis-step`)
@@ -183,6 +233,7 @@ export function showGenesisStep(root, key) {
     s.hidden = !on;
     if (on) target = s;
   });
+  syncGenesisPortas(root, key);
   target?.querySelector("input, button:not(.genesis-back)")?.focus({ preventScroll: true });
   return Boolean(target);
 }

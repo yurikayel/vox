@@ -382,6 +382,37 @@ async function renderFallbackHome(main, { activeFeed, user, externalSubs, failur
 }
 
 /**
+ * Prepara o cartão de boas-vindas da Praça (só para quem ainda não entrou). Carregado por `import()` para não crescer o
+ * grafo de boot; se o módulo não carregar (offline sem cache), a Praça segue sem o cartão.
+ *
+ * @param {string} activeFeed Feed ativo.
+ * @returns {Promise<{html: string, bind: () => void}|null>} Cartão pronto, ou `null`.
+ */
+async function loadHomeVitrine(activeFeed) {
+  try {
+    return await (await import("./home-vitrine.js")).prepareHomeVitrine({ activeFeed });
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Desenha o feed da home: faixa do gateway (se houver), cartão de boas-vindas e a lista.
+ *
+ * @param {HTMLElement} main Miolo da home.
+ * @param {object[]} topics Tópicos a desenhar.
+ * @param {object} options Gateway, cartão de boas-vindas e as opções de `renderFeed`.
+ * @param {string} [options.gateway] Gateway em uso, para a faixa de aviso.
+ * @param {{html: string}|null} [options.vitrine] Cartão de boas-vindas pronto, ou `null`.
+ * @returns {void}
+ */
+function paintHomeFeed(main, topics, { gateway, vitrine, ...feedOpts }) {
+  main.innerHTML = "";
+  if (gateway) render.renderGatewayBanner(main, gateway);
+  render.renderFeed(main, topics, { ...feedOpts, vitrineHtml: vitrine?.html });
+}
+
+/**
  * Monta feed principal. Cada `await` abaixo pode durar mais que a permanência na rota: se a pessoa já foi para outra
  * (o escopo da rota foi descartado), a home não desenha mais nada, nem o casco, nem o feed, nem o cartão de erro, que
  * cobririam a tela nova ou o aviso dela (como o de uma tela que falhou ao carregar, que escreve no mesmo `#app-main`).
@@ -401,6 +432,7 @@ export async function showHome(feed = "for-you") {
   let finalTopics = [];
   let failure = offlineFailure(activeFeed);
   const watching = social.getWatchedProfiles().length > 0;
+  const vitrine = await loadHomeVitrine(activeFeed);
 
   try {
     const { items: remoteItems, gateway, failed } = await fetchRemoteHomeItems(activeFeed);
@@ -409,9 +441,7 @@ export async function showHome(feed = "for-you") {
     const commMap = await buildCommunityTitleMap();
     finalTopics = await assembleHomeFeedTopics(remoteItems, commMap, user, activeFeed);
     if (routeLeft(routeScope)) return;
-    main.innerHTML = "";
-    if (gateway) render.renderGatewayBanner(main, gateway);
-    render.renderFeed(main, finalTopics, { activeFeed, userRouteId: user || "", externalSubs, failure, watching });
+    paintHomeFeed(main, finalTopics, { gateway, vitrine, activeFeed, userRouteId: user || "", externalSubs, failure, watching });
   } catch {
     failure ||= "error";
     finalTopics = await renderFallbackHome(main, { activeFeed, user, externalSubs, failure, routeScope });
@@ -419,6 +449,7 @@ export async function showHome(feed = "for-you") {
   }
 
   wireHomeInteractiveHandlers(activeFeed);
+  vitrine?.bind();
   const byId = new Map(finalTopics.map((t) => [t.id, t]));
   attachCivicVoteHandlers((id) => byId.get(id), user, () => showHome(activeFeed));
 }
