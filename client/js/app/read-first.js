@@ -2,7 +2,7 @@
  * @file PM-54 — "ler antes de entrar".
  * Quem chega por um link direto (post, comunidade, perfil, tag, proposta) lê o conteúdo na hora.
  * O portão de boas-vindas e o pacto só aparecem na primeira ação que ESCREVE
- * (curtir, responder, postar, votar, entrar na comunidade) ou num botão "Entrar no Vox".
+ * (curtir, responder, postar, votar, entrar na comunidade) ou num botão "Entrar na Vox".
  */
 import { escapeHtml } from "../render/util.js";
 
@@ -85,15 +85,15 @@ export function submitNeedsEntry(form) {
 }
 
 /**
- * HTML da faixa que convida a entrar no Vox após leitura por link.
+ * HTML da faixa que convida a entrar na Vox após leitura por link.
  *
  * @returns {string}
  */
 export function renderReadFirstBannerHtml() {
   return `
-    <div class="read-first-banner" id="${READ_FIRST_BANNER_ID}" role="region" aria-label="Você está lendo o Vox">
+    <div class="read-first-banner" id="${READ_FIRST_BANNER_ID}" role="region" aria-label="Você está lendo a Vox">
       <span>${escapeHtml("Para curtir ou responder, entre: não pede CPF nem e-mail.")}</span>
-      <button type="button" class="btn btn-primary btn-sm" id="btn-read-first-enter">Entrar no Vox</button>
+      <button type="button" class="btn btn-primary btn-sm" id="btn-read-first-enter">Entrar na Vox</button>
     </div>`;
 }
 
@@ -101,7 +101,7 @@ export function renderReadFirstBannerHtml() {
  * Insere a faixa read-first no `body` e liga o botão de entrada.
  *
  * @param {Document} doc Documento alvo.
- * @param {() => void} onEnter Callback do botão "Entrar no Vox".
+ * @param {() => void} onEnter Callback do botão "Entrar na Vox".
  * @returns {void}
  */
 export function mountReadFirstBanner(doc, onEnter) {
