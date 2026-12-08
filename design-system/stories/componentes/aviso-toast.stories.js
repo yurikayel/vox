@@ -39,6 +39,20 @@ export const EstadosDeTela = {
   play: ({ canvasElement }) => anexarRelatorioAlvos(canvasElement),
 };
 
+/**
+ * Faixa "ler antes de entrar" (`.read-first-banner`, fixa no rodapé do app). No celular ela sobe acima da barra
+ * de navegação (58px); aqui a barra é um bloco de apoio para mostrar o encaixe.
+ */
+export const FaixaLerAntesDeEntrar = {
+  render: () => `<div class="ds-quadro" style="min-height:160px;position:relative;transform:translateZ(0)">
+    <div class="read-first-banner" role="region" aria-label="Você está lendo a Vox" style="position:absolute">
+      <span>Para curtir ou responder, entre: não pede CPF nem e-mail.</span>
+      <button type="button" class="btn btn-primary btn-sm">Entrar na Vox</button>
+    </div></div>`,
+  play: ({ canvasElement }) => anexarRelatorioAlvos(canvasElement),
+  globals: { viewport: { value: "mobile375" } },
+};
+
 /** Viewport 375×667. */
 export const Mobile375 = { render: () => toast("error", "Não foi possível publicar. Tente de novo."), globals: { viewport: { value: "mobile375" } } };
 
