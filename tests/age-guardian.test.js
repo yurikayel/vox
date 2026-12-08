@@ -44,10 +44,10 @@ test("fluxo completo: pedido, aprovação com consentimento, vínculo e revogaç
   assert.equal(JSON.parse(code).consent, age.CONSENT_VERSION, "o consentimento vai assinado no vínculo");
   assert.equal(await accept(c, code), "vinculado");
   assert.equal(age.accessState({ storage: c.minorStore, minorsEnabled: true, now: NOW + 1000 }), "vinculado");
-  assert.equal(g.listWards(c.guardianStore).length, 1);
-  const notice = await g.revokeWard(c.minor.routeId, { sign: c.guardian.sign, storage: c.guardianStore });
+  assert.equal(g.listWards(c.guardian.routeId, c.guardianStore).length, 1);
+  const notice = await g.revokeWard(c.minor.routeId, { sign: c.guardian.sign, guardianRouteId: c.guardian.routeId, storage: c.guardianStore });
   assert.equal(await accept(c, notice), "revogado");
-  assert.equal(g.listWards(c.guardianStore).length, 0);
+  assert.equal(g.listWards(c.guardian.routeId, c.guardianStore).length, 0);
   assert.equal(age.ageRestrictions({ storage: c.minorStore, minorsEnabled: true, now: NOW + 2000 }).canWrite, false);
 });
 
@@ -59,7 +59,7 @@ test("sem consentimento marcado, pedido velho, malformado ou de conta sem vx_ n�
   assert.equal(await g.approveRequest(JSON.stringify(bad), { consent: true, sign: c.guardian.sign, guardianRouteId: "g", now: NOW, storage: c.guardianStore }), null);
   assert.equal(await g.approveRequest("{", { consent: true, sign: c.guardian.sign, guardianRouteId: "g", now: NOW, storage: c.guardianStore }), null);
   assert.equal(await g.approveRequest("x".repeat(g.MAX_CODE_LENGTH + 1), { consent: true, sign: c.guardian.sign, guardianRouteId: "g", now: NOW, storage: c.guardianStore }), null);
-  assert.equal(g.listWards(c.guardianStore).length, 0);
+  assert.equal(g.listWards(c.guardian.routeId, c.guardianStore).length, 0);
 });
 
 test("menor não aprova o próprio pedido (aparelho 13-17 não é responsável)", async () => {

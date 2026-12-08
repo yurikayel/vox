@@ -428,17 +428,23 @@ function restoreStashed(storage, routeId, saved) {
 }
 
 /**
- * Apaga a faixa e o vínculo guardados de uma conta removida do aparelho.
+ * Bases das chaves guardadas por conta (`<base>:<routeId>`): a faixa e as duas listas do responsável, que vivem em
+ * `age-guardian-store.js` (carregado só pelas telas do vínculo; `tests/age-guardian-listas-por-conta.test.js` confere os nomes).
+ */
+const ACCOUNT_KEY_BASES = [TIER_STORAGE_KEY, "vox-guardian-wards-v1", "vox-guardian-issued-v1"];
+
+/**
+ * Apaga a faixa, o vínculo e as listas de responsável guardados de uma conta removida do aparelho.
  * @param {string} routeId Conta removida (`vx_…`).
  * @param {Storage|null} [storage=globalThis.localStorage] Armazenamento local.
  * @returns {void}
  */
 export function dropAccountTier(routeId, storage = globalThis.localStorage) {
-  if (routeId) storage?.removeItem(stashKey(routeId));
+  if (routeId) for (const base of ACCOUNT_KEY_BASES) storage?.removeItem(`${base}:${routeId}`);
 }
 
 /**
- * Apaga toda faixa e todo vínculo deste aparelho (excluir a conta): o ativo, o de maioridade e os guardados por conta.
+ * Apaga toda faixa, todo vínculo e toda lista de responsável deste aparelho (excluir a conta): o ativo, o de maioridade, os guardados por conta e as listas antigas, que eram do aparelho.
  * @param {Storage|null} [storage=globalThis.localStorage] Armazenamento local.
  * @returns {void}
  */
@@ -447,7 +453,7 @@ export function dropAllTiers(storage = globalThis.localStorage) {
   const stale = [];
   for (let i = 0; i < storage.length; i += 1) {
     const key = storage.key(i);
-    if (key?.startsWith(`${TIER_STORAGE_KEY}:`)) stale.push(key);
+    if (ACCOUNT_KEY_BASES.some((base) => key?.startsWith(`${base}:`))) stale.push(key);
   }
-  for (const key of [TIER_STORAGE_KEY, AGE_STORAGE_KEY, ...stale]) storage.removeItem(key);
+  for (const key of [...ACCOUNT_KEY_BASES, AGE_STORAGE_KEY, ...stale]) storage.removeItem(key);
 }
