@@ -1,1 +1,0 @@
-- Privacidade do adolescente: no aparelho compartilhado a faixa etária e o vínculo passam a ser de cada conta; trocar de conta não leva a faixa do menor ao responsável nem o contrário, e apagar a conta ou o aparelho apaga o registro. Nada disso sai do aparelho, e a faixa 13-17 segue desligada.

@@ -89,11 +89,9 @@ test("buildProjectMap respeita o orçamento de caracteres", () => {
   }
 });
 
-test("mapa da árvore real: seções, fronteiras, tamanho (~20–30K tokens) e tempo < 2 s", () => {
+test("mapa da árvore real: seções, fronteiras e tamanho (~20–30K tokens)", () => {
   const out = path.join(os.tmpdir(), `vox-map-${process.pid}.md`);
-  const t0 = Date.now();
   const r = spawnSync(process.execPath, [path.join(ROOT, "scripts", "gen-project-map.mjs"), "--out", out], { encoding: "utf8" });
-  const ms = Date.now() - t0;
   assert.equal(r.status, 0, r.stderr);
   const md = fs.readFileSync(out, "utf8");
   fs.rmSync(out, { force: true });
@@ -102,7 +100,16 @@ test("mapa da árvore real: seções, fronteiras, tamanho (~20–30K tokens) e t
     assert.ok(md.includes(k), k);
   }
   assert.ok(md.length > 40000 && md.length <= 125000, `tamanho ${md.length}`);
-  assert.ok(ms < 4000, `tempo ${ms} ms (processo inteiro, teto folgado para CI)`);
+});
+
+test("mapa da árvore real: custo de CPU < 4 s (o relógio de parede mede a carga da máquina, não o gerador)", () => {
+  // Isolado o mapa leva ~1 s; rodando junto de ~800 arquivos de teste o mesmo processo levou 8–24 s de parede sem gastar mais CPU.
+  // Por isso o teto é de CPU (user+system deste processo), que não conta o tempo esperando vez no processador.
+  const antes = process.cpuUsage();
+  buildProjectMap({ sha: "x" });
+  const gasto = process.cpuUsage(antes);
+  const ms = (gasto.user + gasto.system) / 1000;
+  assert.ok(ms < 4000, `CPU ${ms.toFixed(0)} ms para gerar o mapa (teto 4000 ms)`);
 });
 
 test("sem --out a saída vai para stdout", () => {

@@ -1,6 +1,6 @@
 /**
  * @file As campanhas do aparelho ficam por conta: outra conta do mesmo aparelho não as lista, e a campanha antiga
- * (sem dono) é reivindicada pela primeira conta que lista, sem perda de dados.
+ * (sem dono) nunca é reivindicada por leitura, só por `claimCampaign`, sem perda de dados.
  */
 import "./setup.js";
 import test from "node:test";
@@ -64,8 +64,8 @@ test("sem conta ativa não lista, não carrega e não grava op", async () => {
   assert.equal((await backend.get("campaigns", "camp-a")).holderRouteId, "vx_a");
 });
 
-test("campanha sem dono (faixa 13+ ligada) nunca é reivindicada por listar nem por carregar", async () => {
-  const { backend, store, as } = twoAccounts({ minorsBandFn: () => true });
+test("campanha sem dono nunca é reivindicada por listar nem por carregar, nem pela segunda conta", async () => {
+  const { backend, store, as } = twoAccounts();
   await orphan(backend, store);
   assert.deepEqual(await store.listCampaigns(), []);
   assert.equal(await store.loadCampaign("camp-velha"), null);
@@ -74,8 +74,8 @@ test("campanha sem dono (faixa 13+ ligada) nunca é reivindicada por listar nem 
   assert.equal((await backend.get("campaigns", "camp-velha")).holderRouteId, "");
 });
 
-test("faixa 13+ ligada: só a ação explícita do dono reivindica a campanha sem dono", async () => {
-  const { backend, store, as } = twoAccounts({ minorsBandFn: () => true });
+test("só a ação explícita da conta ativa reivindica a campanha sem dono", async () => {
+  const { backend, store, as } = twoAccounts();
   await orphan(backend, store);
   assert.deepEqual((await store.listUnclaimedCampaigns()).map((c) => c.id), ["camp-velha"]);
   assert.equal(await store.claimCampaign("camp-velha"), true);
@@ -85,9 +85,12 @@ test("faixa 13+ ligada: só a ação explícita do dono reivindica a campanha se
   assert.deepEqual(await store.listUnclaimedCampaigns(), []);
 });
 
-test("faixa desligada: campanha sem dono continua sendo reivindicada ao listar e ao carregar", async () => {
+test("campanha sem dono reivindicada volta a carregar com os dados inteiros", async () => {
   const { backend, store } = twoAccounts();
   await orphan(backend, store);
+  assert.deepEqual(await store.listCampaigns(), []);
+  assert.equal(await store.loadCampaign("camp-velha"), null);
+  assert.equal((await backend.get("campaigns", "camp-velha")).holderRouteId, "");
+  assert.equal(await store.claimCampaign("camp-velha"), true);
   assert.equal((await store.loadCampaign("camp-velha")).name, "velha");
-  assert.equal((await backend.get("campaigns", "camp-velha")).holderRouteId, "vx_a");
 });

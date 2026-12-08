@@ -160,8 +160,11 @@ function renderInteractiveMapSection(state, scene) {
     <section class="dungeon-panel dungeon-map-hero" aria-label="Mapa tático 2D" data-dungeon-zone="mapHero">
       ${renderMapControlsBar(scene, floor, state, isGm)}
       ${emptyHtml}
-      ${renderTacticalToolbar(state, scene, floor, isGm)}
-      <canvas id="dungeon-vtt-canvas" class="dungeon-vtt-canvas" width="768" height="480" tabindex="0" aria-label="Tabuleiro 2D da cena" aria-describedby="sv-map-hint"></canvas>
+      <div class="sv-stage" data-sv-stage>
+        <canvas id="dungeon-vtt-canvas" class="dungeon-vtt-canvas" width="768" height="480" tabindex="0" aria-label="Tabuleiro 2D da cena" aria-describedby="sv-map-hint"></canvas>
+        ${renderTacticalToolbar(state, scene, floor, isGm)}
+        ${initHtml}
+      </div>
       <p id="sv-map-hint" class="sv-map-hint">Arraste tokens para mover · Ctrl+roda ou pinça para zoom</p>
       ${renderMapHud(state, scene)}
       ${notice}
@@ -169,8 +172,7 @@ function renderInteractiveMapSection(state, scene) {
       ${renderSelectedTokenEditor(scene, state.selectedTokenId, isGm)}
       ${renderTokenTray(state, scene)}
       ${renderMapFormsRow(isGm, state)}
-    </section>
-    ${initHtml}`;
+    </section>`;
 }
 
 function resolveCoords(state, scene) {

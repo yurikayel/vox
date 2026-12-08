@@ -247,11 +247,20 @@ def save_state() -> Dict[str, Any]:
         return state
 
 
+# Folga do relógio de quem publica: data além de agora + isto (ms) não vale como data. Sem esse limite, um item com data
+# no futuro distante nunca perderia para a lápide do próprio autor, que carrega a hora de agora.
+FUTURE_SKEW_MS = 24 * 3600 * 1000
+
+
 def _item_timestamp(item: Dict[str, Any]) -> int:
-    """Devolve o carimbo de tempo do item (edição, ts, timestamp ou criação), ou 0 se não houver válido."""
+    """Devolve o carimbo de tempo do item (edição, ts, timestamp ou criação), ou 0 se não houver válido.
+
+    Data mais de `FUTURE_SKEW_MS` à frente do relógio do servidor não é válida e é ignorada.
+    """
+    limit = int(time.time() * 1000) + FUTURE_SKEW_MS
     for field in ("editedAt", "ts", "timestamp", "createdAt"):
         ms = genesis_guard.positive_ms(item.get(field))
-        if ms:
+        if ms and ms <= limit:
             return ms
     return 0
 

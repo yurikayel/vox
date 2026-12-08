@@ -1,1 +1,0 @@
-- Mesa: se o Mestre recarregar a página e o jogador não conseguir falar com ele, o jogador vê o aviso "peça um novo convite" com o botão Tentar de novo, mesmo sem recursos de laboratório.
