@@ -76,7 +76,7 @@
 /* Na Mesa o cabeçalho é mais alto que a barra do topo: o aviso sobe do canto inferior, acima da faixa de backup, e não cobre as abas. */
 body:has(.dungeon-sanctum) .vox-toast {
   top: auto;
-  bottom: calc(var(--exit-banner-h, 0px) + 1rem);
+  bottom: var(--toast-bottom, 1rem);
   transform: translateY(20px);
 }
 

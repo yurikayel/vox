@@ -10,8 +10,8 @@ import { readCss, ruleBody } from "./helpers/css-contrato.js";
 const css = readCss("style.css");
 const bloco = css.slice(css.indexOf(".read-first-banner {"), css.indexOf("Sistema de UI compartilhado"));
 
-test("no celular a faixa sobe acima da barra de navegação de 58px", () => {
-  assert.match(bloco, /@media \(max-width: 47\.99em\)\s*\{\s*\.read-first-banner \{[^}]*bottom: calc\(58px \+ env\(safe-area-inset-bottom/);
+test("no celular a faixa sobe acima da barra de navegação (token)", () => {
+  assert.match(bloco, /@media \(max-width: 47\.99em\)\s*\{\s*\.read-first-banner \{[^}]*bottom: var\(--ui-bottom-nav\)/);
 });
 
 test("o botão de entrar tem alvo de 44px e o conteúdo reserva o espaço da faixa", () => {
