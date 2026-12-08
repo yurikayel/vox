@@ -324,7 +324,7 @@ test("LT-07b: renderOAuthEnrich ativa focus trap, ignora etapas ocultas, trata E
       querySelector: (sel) => {
         if (sel === '[data-genesis-step="have"]') return haveSection;
         if (sel === "#btn-oauth-skip") return { click() { skipped = true; } };
-        return entryInput;
+        return sel === "#btn-genesis-continuar" ? null : entryInput; // sem a porta "Continuar sem conta", Esc cai no pular
       },
     };
     render.renderOAuthEnrich(container);

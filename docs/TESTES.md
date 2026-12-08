@@ -143,6 +143,7 @@ Hoje `scripts/mesh-e2e.mjs` roda em todo PR e, dos E2E Python, só `test_fairpla
 | `e2e/test_ui_inicio_praca_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_ui_toast_faixa_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_vinculo_parental_e2e.py` | nightly (nightly-audit.yml) |
+| `e2e/test_vitrine_entrada_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_vox_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/touch_targets.py` | manual (nenhum workflow) |
 | `e2e/verify_mesa_guide_refs.py` | manual (nenhum workflow) |
@@ -195,6 +196,7 @@ Medido em 28/11/2026, na máquina do mantenedor (Windows, Python 3.12.10 com Pla
 | `e2e/test_ui_inicio_praca_e2e.py` | Início na direção praça calma: abas sublinhadas na linha do Filtro, compositor e publicação sem moldura nem sombra, em 390 px e 1280 px (2 testes) | 4,4 s (`python -m unittest e2e.test_ui_inicio_praca_e2e -v`; uma medição em 05/12) | estável na medição de 05/12 (OK em 4 execuções), sem histórico longo |
 | `e2e/test_ui_toast_faixa_e2e.py` | UI geral, lote 1: o aviso não cobre a faixa de conta local (390 px e 1280 px) e a faixa tem alvos de 44 px (2 testes) | 11,8 s (`python -m unittest e2e.test_ui_toast_faixa_e2e -v`; uma medição em 04/12) | estável na medição de 04/12, sem histórico longo |
 | `e2e/test_vinculo_parental_e2e.py` | vínculo parental 13+ só em build de teste: pedido, aprovação presencial, aceite, vencimento e revogação bloqueiam a mesa, saída sem aviso ao responsável, página de ajuda, e vínculo vencido recusa a escrita mas aceita Carta X e denúncia (4 testes) | 21,8 s (`python -m unittest e2e.test_vinculo_parental_e2e -v`) | 4 testes OK na última execução (1 execução; sem reteste) |
+| `e2e/test_vitrine_entrada_e2e.py` | vitrine de boas-vindas: o cartão da Praça aparece para visitante, "Continuar sem conta" dispensa e persiste, "Criar conta" e "Já tenho conta" abrem a entrada na porta certa, some com conta, não aparece em link direto e cabe na 1ª dobra do celular; o modal de entrada traz as 3 portas e sai sem criar nada (botão e Esc); sóis parados com movimento reduzido (8 testes) | 31,2 s (`python -m unittest e2e.test_vitrine_entrada_e2e -v`; uma medição em 08/12) | 8 testes OK em 3 execuções seguidas em 08/12, sem histórico longo |
 | `e2e/test_vox_e2e.py` | onboarding e recarga do IndexedDB, rotas cívicas e tema, telas de demonstração honestas, viewport móvel, malha WebRTC entre dois pares, assistentes e quadros abertos (6 testes) | 87,5 s (`python -m unittest e2e.test_vox_e2e -v`; 42,6 a 98,9 s) | estável (3 de 3 verdes, 6 testes OK). O `test_03` estava vermelho em 27/11 porque o [#679](https://github.com/yurikayel/vox/pull/679) pôs o botão `failover` atrás da flag `vox.lab.mesa-rede` e o E2E clicava sem ligá-la; o [#725](https://github.com/yurikayel/vox/pull/725) liga a flag antes do teste |
 | `e2e/touch_targets.py` | helper de medição de alvos de toque (usado pelo relatório e pelo teste acima) | NOT RUN: não é teste, é biblioteca | n/a |
 | `e2e/verify_mesa_guide_refs.py` | confere referências do guia da Mesa | NOT RUN: não é teste, é verificação de referências | n/a |
