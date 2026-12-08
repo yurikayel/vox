@@ -303,7 +303,7 @@ summary {
 
 /* Frase do dia (Praça), cartão-homenagem: o retrato do autor e a citação, sem rótulo (o nome da região é o `h2.sr-only`).
    A paleta é própria e fixa nos dois temas (tokens `--sv-frase-*` em `sv-tokens.css`): o texto fica sobre fundo escuro sólido, nunca sobre a foto, então o contraste
-   (claro sobre escuro, acima de 10:1) não depende da imagem. A foto já vem em preto e branco e só ganha uma sombra suave.
+   (claro sobre escuro, acima de 10:1) não depende da imagem. A foto já vem em preto e branco e o filtro a tinge de sépia suave (nunca colorida: `grayscale(1)` vem primeiro).
    Sem controle interativo e sem movimento. Fonte: a pilha serifada do app (`--font-epigraphic`), sem arquivo de fonte novo. */
 .sv-frase {
   container-type: inline-size;
@@ -349,7 +349,7 @@ summary {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: grayscale(1) contrast(1.05) brightness(0.94);
+  filter: grayscale(1) sepia(0.4) contrast(1.05) brightness(0.94);
 }
 
 .sv-frase-monograma {

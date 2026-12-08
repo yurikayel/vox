@@ -190,5 +190,8 @@ test("o CSS do cartão usa só a pilha serifada do app, sem fonte nova, sem movi
   assert.ok(familias.length > 0 && familias.every((f) => f === "var(--font-epigraphic)"), familias.join(" | "));
   assert.doesNotMatch(css, /\b(transition|animation)\b/);
   assert.match(css, /@media \(forced-colors: active\)/);
+  const foto = css.match(/\.sv-frase-foto \{[^}]*\}/)[0];
+  assert.match(foto, /filter: grayscale\(1\) sepia\(0?\.\d+\)/, "retrato em preto e branco com sépia suave, nunca colorido");
+  assert.doesNotMatch(css.slice(css.indexOf("@media (forced-colors")), /filter:/, "forced-colors não tira o filtro da foto");
   assert.doesNotMatch(css, /\bbutton\b|cursor:\s*pointer|:hover/, "o cartão não tem controle interativo");
 });
