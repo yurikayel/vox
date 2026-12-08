@@ -21,7 +21,7 @@ test("LD-05: botão de ferramenta tem 44 px em qualquer aparelho, e caixa de mar
 
 test("LD-07: o aviso de demonstração é um só componente, mesma fonte e texto completo também no celular", () => {
   const layout = readCss("dungeon-layout.css");
-  assert.match(ruleBody(layout, ".dungeon-demo-note"), /font-size: 0\.8rem/);
+  assert.match(ruleBody(layout, ".dungeon-demo-note"), /font-size: 0\.72rem/);
   assert.doesNotMatch(layout, /is-session-gm \.dungeon-demo-note/);
   assert.doesNotMatch(readCss("sv-estados.css"), /\.dungeon-demo-detail \{ display: none;/);
 });
@@ -52,6 +52,6 @@ test("LD-12: rótulo da barra de baixo do celular tem 12 px ou mais", () => {
 
 test("LD-13: o botão da faixa diz o que cria e a frase explica o efeito", () => {
   const html = renderAccountExitBannerHtml();
-  assert.match(html, />Salvar cópia de segurança</);
+  assert.match(html, />Salvar backup da conta</);
   assert.doesNotMatch(html, /Criar minha saída/);
 });
