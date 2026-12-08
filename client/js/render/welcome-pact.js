@@ -36,7 +36,7 @@ function renderMosaic() {
       <div class="welcome-hero-fade" aria-hidden="true"></div>
       <div class="welcome-hero-copy">
         <span class="welcome-kicker">Vox · rede social sem dono</span>
-        <h2 id="pact-welcome-title" class="welcome-title">Bem-vindo ao Vox</h2>
+        <h2 id="pact-welcome-title" class="welcome-title">Bem-vindo à Vox</h2>
         <p class="welcome-sub">Sua turma, sua família e seu bairro conversando direto de aparelho pra aparelho.</p>
       </div>
     </div>`;

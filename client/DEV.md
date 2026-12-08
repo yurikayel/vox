@@ -319,7 +319,7 @@ Para manter a clareza e acolhimento para o usuário leigo, jargões técnicos s�
 | Superfície Anterior (Técnica / rede P2P BR de referência) | Superfície Atual (Amigável & Humana) | Destino do Detalhe Técnico |
 |-----------------------------------------|--------------------------------------|----------------------------|
 | "A Rua — Timeline Recente"              | **"Para você"**                      | Naming moderno padrão X/IG |
-| "Pacto Vox: Rede Distribuída" (Modal)   | **"Bem-vindo ao Vox"**               | Modal de Boas-Vindas       |
+| "Pacto Vox: Rede Distribuída" (Modal)   | **"Bem-vindo à Vox"**                | Modal de Boas-Vindas       |
 | "Tópicos do Fórum" / "Fórum de..."      | **"Posts"**                          | Feed da Comunidade         |
 | "c/{id}" (slug técnico no pill)         | **Nome da Comunidade** / "Comunidade"| Pill amigável              |
 | "Permanente" (com tooltip permaweb)     | **"Guardado"**                       | Badge de status            |
