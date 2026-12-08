@@ -24,9 +24,12 @@ test("fetchRecentTopics lê resposta de sucesso com bem mais de 4 KB", async () 
   );
   const f = createGatewayFetch({ config: CONFIG, graphql: { [A]: () => ({ json: { data: { transactions: { edges } } } }) } });
   globalThis.fetch = f.fetch;
-  const res = await gql.fetchRecentTopics();
-  assert.equal(res.items.length, 30);
-  assert.equal(res.gateway, "A");
+  // Captura a exceção para que, sem a correção, o teste falhe por asserção (e não por erro lançado).
+  const res = await gql.fetchRecentTopics().then(
+    (r) => ({ itens: r.items.length, gateway: r.gateway }),
+    (e) => ({ erro: e.cause?.message || e.message }),
+  );
+  assert.deepEqual(res, { itens: 30, gateway: "A" });
 });
 
 test("erro HTTP continua com a mensagem recortada em 4096", async () => {
