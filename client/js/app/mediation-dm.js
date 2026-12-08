@@ -12,8 +12,8 @@ import { serializeDmPayload } from "../dm-messenger.js";
  * @returns {Promise<object>}
  */
 async function defaultDeps() {
-  const [gql, peers, cryptoDm, cacheNode, wire, flow, aviso] = await Promise.all([
-    import("../graphql.js"), import("../peers.js"), import("../crypto-dm.js"), import("../cache-node.js"),
+  const [gql, peers, cacheNode, wire, flow, aviso] = await Promise.all([
+    import("../graphql.js"), import("../peers.js"), import("../cache-node.js"),
     import("./dm-wire.js"), import("./natural-mod-flow.js"), import("./aviso-flow.js"),
   ]);
   /**
@@ -29,15 +29,15 @@ async function defaultDeps() {
     getMembers: async (communityId) => (communityId
       ? aviso.memberSet(await posts("membership", communityId), await posts("membership_leave", communityId)) : null),
     getDmPub: async (addr) => gql.getCachedUserDmPub(addr) || peers.getPeerDmPub(addr) || (await gql.fetchUserDmPub(addr)),
-    seal: (pub, text, meta) => cryptoDm.seal(pub, text, meta),
+    seal: async (pub, text, meta) => (await import("./dm-seal.js")).sealDm(pub, text, meta),
     dispatch: (addr, envelope) => wire.dispatchSealedEnvelope(addr, envelope),
     saveDm: (msg) => cacheNode.saveDmMessage(msg),
   };
 }
 
 const TEXT = {
-  target: "Pedido de mediação sobre um post de alguém que você conhece pelo vínculo no Vox. Ninguém arquivou nada: a ideia é conversar antes.",
-  requester: "Pedido de mediação: alguém do seu vínculo no Vox quer conversar sobre este post. Ninguém arquivou nada.",
+  target: "Pedido de mediação sobre um post de alguém que você conhece pelo vínculo na Vox. Ninguém arquivou nada: a ideia é conversar antes.",
+  requester: "Pedido de mediação: alguém do seu vínculo na Vox quer conversar sobre este post. Ninguém arquivou nada.",
 };
 
 /**

@@ -2,7 +2,7 @@
  * @file Moderador natural (PM-83, ADR-023 §2 e emenda §4): quem responde por quem, a partir dos vínculos
  * assinados pelas duas pessoas (PM-82). Lógica pura, sem DOM.
  *
- * - Padrinho: quem a pessoa marcou ao aceitar o convite ("X me trouxe para o Vox").
+ * - Padrinho: quem a pessoa marcou ao aceitar o convite ("X me trouxe para a Vox").
  * - Mais próximo: na falta do padrinho, o vínculo comum mais antigo, preferindo membro da comunidade.
  *   Só vínculo assinado conta; sinais de interação (curtidas, mensagens) ficam de fora (emenda §4.2.2).
  * - Nunca a outra parte do caso.

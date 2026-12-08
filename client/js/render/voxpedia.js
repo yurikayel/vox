@@ -119,7 +119,7 @@ function layerContaCarteira() {
     "Conta, carteira e identidade",
     `<p>Sem login corporativo: sua conta local usa um identificador <code>vx_…</code> nascido de uma semente no aparelho. A <a href="#/wallet">Carteira</a> guarda chaves e habilita <strong>leitura</strong> de registros públicos; <strong>gravação no Arweave está pausada</strong> por padrão (<code>arweaveUpload: false</code> — ver <a href="${VOX_GITHUB_DOCS.features}" target="_blank" rel="noopener noreferrer">FEATURES</a>), com circulação pela rede de seguidores.</p>
     ${layer("Handles @nome", `<p>Handles legíveis (ex.: <code>@helena</code>) são atributos locais e links <code>#/h/nome</code> ou <code>?h=nome</code>. A resolução depende do que você e seus contatos já viram ou indexaram — sem registro central.</p>`)}
-    ${layer("Perfil e Pix", `<p>Em <a href="#/perfil">Perfil</a> você edita nome, bio e pode opcionalmente exibir chave Pix para apoio direto entre pessoas — o Vox não processa pagamentos.</p>`)}`
+    ${layer("Perfil e Pix", `<p>Em <a href="#/perfil">Perfil</a> você edita nome, bio e pode opcionalmente exibir chave Pix para apoio direto entre pessoas — a Vox não processa pagamentos.</p>`)}`
   );
 }
 
@@ -145,8 +145,8 @@ function layerFeeds() {
     "Feeds Para você e Seguindo",
     `<p>No menu lateral, alterne <strong>Para você</strong> e <strong>Seguindo</strong>. Seguindo mostra autores marcados; Para você traz descoberta recente sem leilão de ads.</p>
     ${layer("Transparência do feed (sem ranking, sem boost)", `<p>O feed é transparente: sem ranking algorítmico de retenção e sem boost pago. A listagem segue o horário de assinatura.</p>`)}
-    ${layer("POSSE: O Zap continua existindo", `<p>Publique no Vox como fonte soberana e compartilhe o resumo no WhatsApp ou redes (POSSE). O Vox guarda o original; o Zap continua seu canal de conversa. POSSE <strong>não</strong> publica sozinho no Facebook ou Instagram — você escolhe onde ecoar.</p>`)}
-    ${layer("Modo demonstração", `<p>O Vox <strong>nunca</strong> inventa conteúdo quando a rede falha: sem conexão, exibe aviso honesto. Para conhecer o app sem rede, ligue o <strong>modo demonstração</strong> em <em>Sua rede</em> (27 perfis fictícios por UF, com faixa no topo).</p>`)}`
+    ${layer("POSSE: O Zap continua existindo", `<p>Publique na Vox como fonte soberana e compartilhe o resumo no WhatsApp ou redes (POSSE). A Vox guarda o original; o Zap continua seu canal de conversa. POSSE <strong>não</strong> publica sozinho no Facebook ou Instagram — você escolhe onde ecoar.</p>`)}
+    ${layer("Modo demonstração", `<p>A Vox <strong>nunca</strong> inventa conteúdo quando a rede falha: sem conexão, exibe aviso honesto. Para conhecer o app sem rede, ligue o <strong>modo demonstração</strong> em <em>Sua rede</em> (27 perfis fictícios por UF, com faixa no topo).</p>`)}`
   );
 }
 
@@ -159,7 +159,7 @@ function renderComecar() {
   const stepsLayer = layer(
     "Primeiros passos no app",
     `<ol class="voxpedia-steps">
-      <li>Abra o Vox no navegador (funciona como app instalável — PWA).</li>
+      <li>Abra a Vox no navegador (funciona como app instalável — PWA).</li>
       <li>Na entrada, informe nome, e-mail e senha para gerar seu kit de volta ao próprio e-mail, ou entre só com nome.</li>
       <li>Leia o <strong>Pacto Vox</strong>: por padrão você atua como nó leve; pode pausar em <a href="#/settings/network">Sua rede</a>.</li>
       <li>Use <strong>Início</strong> para ver posts; <strong>Postar</strong> para publicar.</li>
@@ -181,7 +181,7 @@ function renderComecar() {
  */
 function renderMensagens() {
   const layers = `
-    ${layer("O que são mensagens no Vox", `<p><a href="#/dm">Mensagens</a> são conversas privadas entre identificadores <code>vx_…</code> com criptografia ponta a ponta e entrega cooperativa P2P/WebRTC quando ambos estão online.</p>`)}
+    ${layer("O que são mensagens na Vox", `<p><a href="#/dm">Mensagens</a> são conversas privadas entre identificadores <code>vx_…</code> com criptografia ponta a ponta e entrega cooperativa P2P/WebRTC quando ambos estão online.</p>`)}
     ${layer("Como iniciar uma conversa", `<ol class="voxpedia-steps">
         <li>Abra o perfil da pessoa ou use <a href="#/people">Pessoas</a>.</li>
         <li>Toque em <strong>Mensagem</strong> ou acesse <code>#/dm/&lt;endereço&gt;</code>.</li>
@@ -250,7 +250,7 @@ function renderComunidades() {
 function layerSinalizacaoHibrida() {
   return layer(
     "Sinalização híbrida WebSocket + Nostr efêmero (REV-09)",
-    `<p>Para estabelecer conexões WebRTC sem servidor central único, o Vox usa sinalização híbrida combinando WebSocket (servidor de apoio ou steward) com relays Nostr efêmeros (eventos tipo 25050, cifrados e sem persistência). O app usa reconexão automática com espera progressiva e alterna relays do pool em falhas.</p>`
+    `<p>Para estabelecer conexões WebRTC sem servidor central único, a Vox usa sinalização híbrida combinando WebSocket (servidor de apoio ou steward) com relays Nostr efêmeros (eventos tipo 25050, cifrados e sem persistência). O app usa reconexão automática com espera progressiva e alterna relays do pool em falhas.</p>`
   );
 }
 
@@ -314,7 +314,7 @@ const GARANTIA_LIMITES = [
   ["Visibilidade de IP no WebRTC", "conexões P2P diretas trocam IPs entre pares; o ajuste \"Esconder meu IP\" (só-TURN, LAN-19) ainda não tem efeito prático sem servidor TURN público configurado (REV-10 pendente)."],
   ["Cópias já baixadas não somem à força", "ocultar na instância oficial ou excluir localmente não remove cópias já baixadas por outros aparelhos."],
   ["Arweave pausado (arweaveUpload: false)", "nada é gravado automaticamente em blockchain ou Arweave hoje; a circulação ocorre pela rede de seguidores e nós opcionais (Vox Populi / Vox Memoria)."],
-  ["Prontidão Fria", "o Vox ainda não abriu ao público geral nem iniciou o piloto humano (V-P09); a abertura (G3) depende de parecer jurídico (REV-12), plantão de conteúdo grave (LAN-04) e descentralização operacional (LAN-30)."],
+  ["Prontidão Fria", "a Vox ainda não abriu ao público geral nem iniciou o piloto humano (V-P09); a abertura (G3) depende de parecer jurídico (REV-12), plantão de conteúdo grave (LAN-04) e descentralização operacional (LAN-30)."],
 ];
 
 /**
@@ -342,13 +342,13 @@ function renderGarantiaDaPraca() {
     banner,
     layer("O que ninguém pode fazer com sua conta", renderTermList(GARANTIA_NINGUEM_PODE)),
     layer("O que cada nível pode fazer", renderTermList(GARANTIA_NIVEIS)),
-    layer("Limites reais (o que o Vox não promete)", renderTermList(GARANTIA_LIMITES)),
+    layer("Limites reais (o que a Vox não promete)", renderTermList(GARANTIA_LIMITES)),
     docLink,
   ].join("\n");
   return section(
     "voxpedia-garantia",
     "Garantia da Praça (PM-104)",
-    "Espelho curto dos compromissos técnicos e limites reais do Vox hoje — sem promessas mágicas e sujeito à revisão jurídica do REV-12.",
+    "Espelho curto dos compromissos técnicos e limites reais da Vox hoje — sem promessas mágicas e sujeito à revisão jurídica do REV-12.",
     layers
   );
 }

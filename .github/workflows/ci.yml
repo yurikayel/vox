@@ -17,9 +17,14 @@ on:
 permissions:
   contents: read
 
+# Pushes repetidos no mesmo PR cancelam a rodada anterior; main e develop nunca cancelam.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  test-client:
-    name: Cliente PWA (Node ${{ matrix.node-version }})
+  lint-client:
+    name: Cliente — auditorias e lint (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -29,9 +34,11 @@ jobs:
     steps:
       - name: Checkout do repositório
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Configurar Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node-version }}
 
@@ -60,6 +67,9 @@ jobs:
       - name: Auditoria de documentação (JSDoc nos exports, links e órfãos; catraca)
         run: npm run audit:docs
 
+      - name: Auditoria do gênero da marca (a Vox, o subVersus; catraca)
+        run: npm run audit:brand
+
       - name: Auditoria de camadas (import só para baixo, ADR-035; catraca)
         run: npm run audit:layers
 
@@ -69,14 +79,96 @@ jobs:
       - name: Orçamento do shell PWA e boot Slow 3G (LAN-23)
         run: node scripts/shell-budget-check.mjs
 
-      - name: Executar testes unitários do cliente (node:test)
-        if: matrix.node-version != '24'
-        run: |
-          npm run test:client
+  # Os testes do cliente (~750 arquivos, CPU-bound em 4 vCPU) rodam em 3 fatias paralelas.
+  # Node 24 mede cobertura por fatia; o agregador `test-client` une os lcov e aplica a catraca.
+  test-client-shard:
+    name: Cliente — testes (Node ${{ matrix.node-version }}, fatia ${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["22", "24"]
+        shard: [1, 2, 3]
 
-      - name: Testes do cliente com cobertura (catraca em scripts/coverage-floor.json)
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Configurar Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Testes do cliente (node:test, fatia ${{ matrix.shard }}/3)
+        if: matrix.node-version != '24'
+        run: node --test --test-shard=${{ matrix.shard }}/3 tests/*.test.js
+
+      - name: Testes do cliente com cobertura (fatia ${{ matrix.shard }}/3)
         if: matrix.node-version == '24'
-        run: npm run coverage:js
+        run: >
+          node --test --test-shard=${{ matrix.shard }}/3 --experimental-test-coverage
+          --test-reporter=spec --test-reporter-destination=stdout
+          --test-reporter=lcov --test-reporter-destination=cobertura-${{ matrix.shard }}.lcov
+          tests/*.test.js
+
+      - name: Guardar o lcov da fatia
+        if: matrix.node-version == '24'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cobertura-fatia-${{ matrix.shard }}
+          path: cobertura-${{ matrix.shard }}.lcov
+          retention-days: 1
+
+  # Mantém o nome dos checks obrigatórios (ruleset PM-62): só fica verde se o lint e TODAS as fatias passarem.
+  test-client:
+    name: Cliente PWA (Node ${{ matrix.node-version }})
+    needs: [lint-client, test-client-shard]
+    if: always()
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["22", "24"]
+
+    steps:
+      - name: Lint e fatias de teste passaram?
+        env:
+          LINT: ${{ needs.lint-client.result }}
+          FATIAS: ${{ needs.test-client-shard.result }}
+        run: |
+          echo "lint-client=$LINT test-client-shard=$FATIAS"
+          [ "$LINT" = "success" ] && [ "$FATIAS" = "success" ]
+
+      - name: Checkout do repositório
+        if: matrix.node-version == '24'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Configurar Node.js 24
+        if: matrix.node-version == '24'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Instalar dependências
+        if: matrix.node-version == '24'
+        run: npm ci
+
+      - name: Baixar os lcov das fatias
+        if: matrix.node-version == '24'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: cobertura-fatia-*
+          path: lcov
+          merge-multiple: true
+
+      - name: Cobertura unida das fatias (catraca em scripts/coverage-floor.json)
+        if: matrix.node-version == '24'
+        run: |
+          cat lcov/cobertura-*.lcov > cobertura-unida.lcov
+          node scripts/coverage.mjs --lcov cobertura-unida.lcov
 
   audit-internal:
     name: Interno × público (catraca)
@@ -85,10 +177,11 @@ jobs:
       - name: Checkout com histórico (mensagens dos commits novos)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Configurar Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
 
@@ -113,6 +206,8 @@ jobs:
     steps:
       - name: Checkout do repositório
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Configurar Python ${{ matrix.python-version }}
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -150,6 +245,8 @@ jobs:
     steps:
       - name: Checkout do repositório
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Verificar formatação (rustfmt)
         run: cargo fmt --all -- --check
@@ -166,6 +263,8 @@ jobs:
     steps:
       - name: Checkout do repositório
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Verificar ausência de chaves privadas (PEM) e JWK privadas commitadas
         run: node scripts/secrets-audit.mjs
@@ -177,9 +276,11 @@ jobs:
     steps:
       - name: Checkout do repositório
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Configurar Node.js 22
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
 
@@ -203,10 +304,11 @@ jobs:
       - name: Checkout do repositório
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Configurar Node.js 24
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
 
@@ -239,10 +341,11 @@ jobs:
       - name: Checkout do repositório
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Configurar Node.js 24
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
 
@@ -279,10 +382,11 @@ jobs:
       - name: Checkout do repositório
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Configurar Node.js 24
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
 
@@ -302,12 +406,15 @@ jobs:
       - name: Checkout do repositório
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Detectar freeze ativo
         id: freeze
+        env:
+          PILOT_FREEZE: ${{ vars.PILOT_FREEZE }}
         run: |
-          if [ "${{ vars.PILOT_FREEZE }}" = "1" ] || [ -f .github/pilot-freeze.flag ]; then
+          if [ "$PILOT_FREEZE" = "1" ] || [ -f .github/pilot-freeze.flag ]; then
             echo "active=true" >> "$GITHUB_OUTPUT"
           else
             echo "active=false" >> "$GITHUB_OUTPUT"
@@ -346,10 +453,11 @@ jobs:
       - name: Checkout do repositório
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0
 
       - name: Configurar Node.js 24
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
 
@@ -359,3 +467,75 @@ jobs:
           BASE_REF: origin/${{ github.base_ref }}
           HEAD_REF: ${{ github.head_ref }}
         run: node scripts/check-sw-release.mjs
+
+  shell-assets-corte:
+    name: SHELL_ASSETS fecha o boot offline (corte)
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Configurar Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Instalar dependências (as auditorias importam espree)
+        run: npm ci
+
+      - name: Reprovar corte com módulo ou folha fora do SHELL_ASSETS
+        run: node scripts/sync-shell-assets.mjs --check
+
+  changelog:
+    name: Fragmentos de changelog
+    if: github.event_name == 'pull_request' && github.base_ref == 'develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Configurar Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      # O nome da branch entra por variável de ambiente, nunca interpolado no script (injeção).
+      - name: Conferir os fragmentos changelog.d do PR
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: node scripts/check-changelog.mjs
+
+  # No PR para a main, lista de precache diferente da publicada exige CACHE_NAME novo: com o nome antigo o aparelho
+  # que já tem aquele cache não refaz o precache. Procedimento do corte: docs/operations/corte-de-release.md.
+  cache-name-corte:
+    name: CACHE_NAME muda quando o SHELL_ASSETS muda (corte)
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Configurar Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Instalar dependências (as auditorias importam espree)
+        run: npm ci
+
+      - name: Reprovar SHELL_ASSETS novo com o CACHE_NAME que já está na main
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+        run: node scripts/check-cache-name-corte.mjs

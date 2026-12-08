@@ -1,0 +1,218 @@
+/* @file Polimento visual da Mesa: mapa como herói, lista de tokens e iniciativa em linhas com o turno atual em destaque,
+ * condições em chips e botões em duas colunas no celular. Só tokens do tema (`--sa-*`, `--sv-*`), sem `!important`.
+ */
+
+/* Polimento visual da Mesa: o mapa é o herói, listas viram linhas e o turno atual se destaca. */
+.dungeon-token-roster {
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.dungeon-token-roster li {
+  align-items: center;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--sa-outline-variant);
+  border-radius: var(--sv-radius-sm);
+  background: var(--sa-surface-container);
+}
+
+[aria-label="Rastreador de Iniciativa"] ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0.6rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+[aria-label="Rastreador de Iniciativa"] li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.6rem;
+  border-left: 3px solid transparent;
+  border-radius: var(--sv-radius-sm);
+  background: var(--sa-surface-container);
+}
+
+[aria-label="Rastreador de Iniciativa"] li.is-turn {
+  border-left-color: var(--sa-primary);
+  background: var(--sa-surface-high);
+  font-weight: 600;
+}
+
+/* Condições: chips compactos que quebram em linhas regulares. */
+.dungeon-conditions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.dungeon-conditions button {
+  min-height: 2rem;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 30em) {
+  .dungeon-card-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .dungeon-card-actions > .dungeon-btn {
+    min-height: 2.75rem;
+  }
+}
+
+/* "Excluir" começa como ação fantasma de perigo: a confirmação em duas etapas continua igual. */
+.dungeon-btn-ghost[data-dungeon="arm-delete-campaign"] {
+  color: var(--sa-error);
+  border-color: var(--sa-error);
+}
+
+/* Na Mesa o cabeçalho é mais alto que a barra do topo: o aviso sobe do canto inferior, acima da faixa de backup, e não cobre as abas. */
+body:has(.dungeon-sanctum) .vox-toast {
+  top: auto;
+  bottom: calc(var(--exit-banner-h, 0px) + 1rem);
+  transform: translateY(20px);
+}
+
+body:has(.dungeon-sanctum) .vox-toast.visible {
+  transform: translateY(0);
+}
+
+/* Barras de ferramentas do mapa: cada grupo vira um painel com rótulo, em vez de botões soltos. */
+.dungeon-toolbar-title {
+  color: var(--sa-on-surface-variant);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* "Nova ficha" e "Excluir" não competem com a ação principal da tela. */
+[data-dungeon="wizard-open"] {
+  border-color: var(--sa-outline-variant);
+  color: var(--sa-on-surface-variant);
+}
+
+
+/* Combatente oculto (só o Mestre vê a linha): esmaecido, como quem não está à vista dos jogadores. */
+[aria-label="Rastreador de Iniciativa"] li.is-hidden {
+  color: var(--sa-on-surface-variant);
+  font-style: italic;
+}
+
+/* Dock de ferramentas do mapa: cartão flutuante que acompanha a rolagem; no celular vira bottom sheet. */
+.sv-dock {
+  margin: 0.5rem 0;
+  border: 1px solid var(--sa-outline-variant);
+  border-radius: var(--sv-radius);
+  background: var(--sa-surface-high);
+}
+
+.sv-dock-handle {
+  display: flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 0.75rem;
+  cursor: pointer;
+}
+
+.sv-dock-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  padding: 0 0.75rem 0.75rem;
+}
+
+@media (max-width: 40em) {
+  .sv-dock {
+    position: fixed;
+    right: 0;
+    bottom: calc(3.5rem + var(--exit-banner-h, 0px));
+    left: 0;
+    z-index: 20;
+    margin: 0;
+    border-bottom: 0;
+    border-radius: var(--sv-radius) var(--sv-radius) 0 0;
+  }
+
+  .sv-dock-body {
+    max-height: 45vh;
+    overflow-y: auto;
+  }
+
+  .sv-dock .dungeon-chip-btn {
+    min-height: 2.75rem;
+  }
+}
+
+/* Menu de ações do token: ações comuns à vista (selecionar), as raras num menu recolhido. */
+.sv-token-menu {
+  position: relative;
+}
+
+.sv-token-menu > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.sv-token-menu-list {
+  position: absolute;
+  right: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 9rem;
+  margin-top: 0.25rem;
+  padding: 0.4rem;
+  border: 1px solid var(--sa-outline-variant);
+  border-radius: var(--sv-radius-sm);
+  background: var(--sa-surface-highest);
+}
+
+.sv-token-menu-list .sv-danger {
+  border-color: var(--sa-error);
+  color: var(--sa-error);
+}
+
+/* Iniciativa recolhível, com o PV alinhado à direita da linha. */
+.sv-collapsible > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.sv-init-name {
+  flex: 1;
+}
+
+.sv-init-hp {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.sv-init-hp-bar {
+  width: 5rem;
+  height: 0.5rem;
+  margin-left: auto;
+}
+
+/* Kit de segurança da mesa (MVP-29): alvos de toque de 44 px, foco visível e sem rolagem horizontal a 390 px. */
+.sv-safety-bar,
+.sv-safety-gm,
+.sv-teen-notice { max-width: 100%; overflow-wrap: anywhere; }
+.sv-safety-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.sv-safety-btn { min-height: 44px; min-width: 44px; }
+.sv-safety-btn:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+.sv-safety-lines { padding-left: 1.1rem; margin: 0.5rem 0 0; }
+.sv-report-reason { display: flex; align-items: center; gap: 0.75rem; min-height: 44px; padding: 0.25rem 0; cursor: pointer; }
+.sv-report-reason input { width: 1.5rem; height: 1.5rem; flex: none; }
+.sv-report-error { color: var(--sa-error, #b3261e); font-weight: 600; display: flex; gap: 0.4rem; align-items: flex-start; }
+.sv-safety-gm label { display: block; margin-top: 0.5rem; }
+.sv-safety-gm textarea { width: 100%; }

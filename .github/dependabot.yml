@@ -1,3 +1,5 @@
+# PAUSA TEMPORÁRIA durante o MVP/Alpha: `open-pull-requests-limit: 0` nos três ecossistemas suspende os PRs de
+# atualização de versão. Para reativar, restaure os limites: npm 3, docker 1, github-actions 3.
 # PM-95: Dependabot para npm (ESLint e ferramentas), Docker (imagem do relay) e GitHub Actions
 # (fixadas por SHA; o Dependabot atualiza o SHA e o comentário de versão juntos).
 # O relay usa só a stdlib do Python (relay/requirements.txt vazio), então não há pip.
@@ -8,7 +10,7 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 0
     groups:
       npm-dev:
         dependency-type: "development"
@@ -19,7 +21,7 @@ updates:
     directory: "/relay"
     schedule:
       interval: "monthly"
-    open-pull-requests-limit: 1
+    open-pull-requests-limit: 0
     commit-message:
       prefix: "chore(deps)"
 
@@ -27,7 +29,7 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 0
     groups:
       actions:
         patterns: [ "*" ]

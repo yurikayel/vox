@@ -4,6 +4,7 @@
  * Respeita quarentena de post (botões desabilitados).
  */
 
+import { isAllowed } from "../age-gate.js";
 import * as social from "../social.js";
 import * as mod from "../moderation.js";
 import { escapeHtml } from "./util.js";
@@ -95,7 +96,7 @@ function renderIgShareBtn(t, authorDisplay) {
  */
 export function renderIgToolbar(t, authorDisplay) {
   const liked = social.isLiked(t.id);
-  const likes = social.getLikesCount(t.id, Number(t.likesCount) || 0);
+  const likes = isAllowed("likeCounts") ? social.getLikesCount(t.id, Number(t.likesCount) || 0) : 0;
   const saved = social.isSaved(t.id);
   const likeN = likes > 0 ? `<span class="overlay-action-count count-likes">${likes}</span>` : "";
 

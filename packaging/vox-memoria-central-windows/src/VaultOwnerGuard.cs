@@ -85,6 +85,8 @@ namespace Vox.VoxMemoria {
         public string Host = "";
         public string Origin = "";
         public string ContentType = "";
+        public string ControlToken = "";
+        public string Authorization = "";
 
         public void Read(string line) {
             int colon = line.IndexOf(':');
@@ -92,6 +94,8 @@ namespace Vox.VoxMemoria {
             string name = line.Substring(0, colon).Trim().ToLowerInvariant();
             string value = line.Substring(colon + 1).Trim();
             if (name == "x-vox-node-token") Token = value;
+            else if (name == "x-vox-control-token") ControlToken = value;
+            else if (name == "authorization") Authorization = value;
             else if (name == "host") Host = value;
             else if (name == "origin") Origin = value;
             else if (name == "content-type") ContentType = value;
@@ -155,6 +159,99 @@ namespace Vox.VoxMemoria {
             string mediaType = headers.ContentType.Split(';')[0].Trim().ToLowerInvariant();
             if (method == "POST" && mediaType != "application/json") return 415;
             return 0;
+        }
+
+        /// <summary>Rotas de administração do relay: exigem o token do nó (X-Vox-Node-Token, X-Vox-Control-Token ou Bearer).</summary>
+        public static bool IsAdminRoute(string method, string path) {
+            string p = (path ?? "").TrimEnd('/');
+            if (method == "GET" || method == "HEAD") {
+                return p == "/memory/logs" || p == "/api/logs" || p == "/memory/vaults" || p == "/api/vaults"
+                    || p == "/memory/telemetry" || p == "/api/telemetry" || p == "/memory/checkpoint";
+            }
+            if (method == "POST") return p == "/memory/pause" || p == "/memory/resume" || p == "/memory/checkpoint";
+            return false;
+        }
+
+        /// <summary>Token apresentado pelo cliente, na ordem: X-Vox-Node-Token, X-Vox-Control-Token, Authorization: Bearer.</summary>
+        public static string PresentedToken(NodeRequestHeaders headers) {
+            if (!string.IsNullOrEmpty(headers.Token)) return headers.Token;
+            if (!string.IsNullOrEmpty(headers.ControlToken)) return headers.ControlToken;
+            string auth = (headers.Authorization ?? "").Trim();
+            if (auth.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) return auth.Substring(7).Trim();
+            return "";
+        }
+
+        /// <summary>Token válido? Comparação em tempo constante; token vazio nunca vale.</summary>
+        public static bool TokenValid(NodeRequestHeaders headers, string expected) {
+            string presented = PresentedToken(headers);
+            if (string.IsNullOrEmpty(presented) || string.IsNullOrEmpty(expected)) return false;
+            return FixedTimeEquals(presented, expected);
+        }
+
+        /// <summary>0 se o pedido pode seguir; 401 sem token em rota de admin; 403 com token errado (igual ao nó Rust).</summary>
+        public static int AdminStatus(string method, string path, NodeRequestHeaders headers, string expected) {
+            if (!IsAdminRoute(method, path)) return 0;
+            if (string.IsNullOrEmpty(PresentedToken(headers))) return 401;
+            return TokenValid(headers, expected) ? 0 : 403;
+        }
+
+        /// <summary>Linha de status e cabeçalhos da resposta (CORS só para origem permitida, nunca "*", sempre Vary: Origin).</summary>
+        public static string ResponseHead(int code, string reason, string contentType, int bodyLength, string origin, string body = null) {
+            var sb = new StringBuilder();
+            sb.AppendFormat("HTTP/1.1 {0} {1}\r\n", code, reason);
+            sb.AppendFormat("Content-Type: {0}\r\n", contentType);
+            string allowOrigin = CorsAllowOrigin(origin);
+            sb.Append("Vary: Origin\r\n");
+            if (allowOrigin != null) {
+                sb.AppendFormat("Access-Control-Allow-Origin: {0}\r\n", allowOrigin);
+                sb.Append("Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS, HEAD\r\n");
+                sb.Append("Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, X-Vox-Node-Token, X-Vox-Control-Token\r\n");
+                sb.Append("Access-Control-Allow-Private-Network: true\r\n");
+            }
+            sb.AppendFormat("Content-Security-Policy: {0}\r\n", (contentType ?? "").StartsWith("text/html", StringComparison.Ordinal) ? DashboardCsp(body) : ApiCsp);
+            sb.Append("X-Content-Type-Options: nosniff\r\n");
+            sb.Append("X-Frame-Options: SAMEORIGIN\r\n");
+            sb.Append("Connection: close\r\n");
+            sb.AppendFormat("Content-Length: {0}\r\n\r\n", bodyLength);
+            return sb.ToString();
+        }
+
+        /// <summary>Origem a ecoar em Access-Control-Allow-Origin, ou null (nunca "*"). Sem Origin, sem CORS.</summary>
+        public static string CorsAllowOrigin(string origin) {
+            string text = (origin ?? "").Trim();
+            if (text.Length == 0 || text.IndexOfAny(new char[] { (char)13, (char)10 }) >= 0) return null;
+            return OriginAllowed(text) ? text : null;
+        }
+
+        /// <summary>CSP de respostas que não são o painel: nada carrega, nada embute.</summary>
+        public const string ApiCsp = "default-src 'none'; frame-ancestors 'none'";
+
+        /// <summary>
+        /// CSP do painel: script só pelo hash dos blocos &lt;script&gt; inline (sem unsafe-inline em script),
+        /// imagens só data: e https:, conexões ao próprio nó, túneis https: ou loopback. Mesmo contrato do nó Rust.
+        /// </summary>
+        public static string DashboardCsp(string html) {
+            var hashes = new StringBuilder();
+            string text = html ?? "";
+            int pos = 0;
+            using (var sha = SHA256.Create()) {
+                while (true) {
+                    int open = text.IndexOf("<script", pos, StringComparison.Ordinal);
+                    if (open < 0) break;
+                    int tagEnd = text.IndexOf('>', open);
+                    if (tagEnd < 0) break;
+                    int close = text.IndexOf("</script>", tagEnd + 1, StringComparison.Ordinal);
+                    if (close < 0) break;
+                    string tag = text.Substring(open, tagEnd - open);
+                    if (tag.IndexOf("src=", StringComparison.Ordinal) < 0) {
+                        string body = text.Substring(tagEnd + 1, close - tagEnd - 1);
+                        hashes.Append(" 'sha256-").Append(Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(body)))).Append("'");
+                    }
+                    pos = close + 9;
+                }
+            }
+            return "default-src 'none'; script-src" + hashes + "; style-src 'unsafe-inline'; img-src 'self' data: https:; "
+                + "connect-src 'self' https://*.trycloudflare.com http://127.0.0.1:* http://localhost:*; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
         }
 
         public static string OwnerHash(string token) {

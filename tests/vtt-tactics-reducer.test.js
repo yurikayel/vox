@@ -2,6 +2,7 @@ import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createCampaign } from "../client/js/dungeon/vtt-schema.js";
+import { createInitiativeState } from "../client/js/dungeon/vtt-tactics-schema.js";
 import { createFloorDoc } from "../client/js/dungeon/vtt-scene-schema.js";
 import {
   isPlayerAuthorizedForTacticsOp,
@@ -70,4 +71,52 @@ test("vtt-tactics-reducer: isPlayerAuthorizedForTacticsOp fail-closed e INITIATI
   assert.equal(next.initiative.active, false);
   assert.equal(next.initiative.entries.length, 0);
   assert.equal(next.initiative.round, 1);
+});
+const TACTICS_INIT = (i) => createInitiativeState(i);
+function initState() {
+  const mk = (id, roll, tokenId) => ({ id, tokenId, name: id, roll, tieBreak: 0, hidden: false });
+  const st = {
+    scenesById: { s: { tokens: ["tb", "td"].map((tokenId) => ({ tokenId, conditions: [{ id: "c1", label: "Atordoado", durationRounds: 3 }] })) } },
+    initiative: { active: true, round: 1, turnIndex: 1, entries: [mk("A", 20, "ta"), mk("B", 15, "tb"), mk("C", 10, "tc")] },
+  };
+  return { ...st, initiative: TACTICS_INIT(st.initiative) };
+}
+const activeOf = (st) => st.initiative.entries[st.initiative.turnIndex].name;
+const idOf = (st, name) => st.initiative.entries.find((e) => e.name === name).id;
+const durOf = (st, tid) => st.scenesById.s.tokens.find((t) => t.tokenId === tid).conditions[0]?.durationRounds;
+
+test("iniciativa: entrada nova com roll maior não passa a vez a outro combatente", () => {
+  const st = TACTICS_OP_HANDLERS.INITIATIVE_SET_ENTRY(initState(), { opId: "o1", payload: { entry: { tokenId: "td", name: "D", roll: 18 } } });
+  assert.deepEqual(st.initiative.entries.map((e) => e.name), ["A", "D", "B", "C"]);
+  assert.equal(activeOf(st), "B");
+  const nx = TACTICS_OP_HANDLERS.INITIATIVE_NEXT(st);
+  assert.equal(durOf(nx, "tb"), 2, "tick vai ao combatente que terminou o turno (B)");
+  assert.equal(durOf(nx, "td"), 3);
+  assert.equal(activeOf(nx), "C");
+});
+
+test("iniciativa: na montagem (antes do primeiro próximo) a vez fica no topo quando entra roll maior", () => {
+  const base = initState();
+  const setup = { ...base, initiative: TACTICS_INIT({ ...base.initiative, turnIndex: 0 }) };
+  const st = TACTICS_OP_HANDLERS.INITIATIVE_SET_ENTRY(setup, { opId: "o1", payload: { entry: { tokenId: "td", name: "D", roll: 25 } } });
+  assert.deepEqual(st.initiative.entries.map((e) => e.name), ["D", "A", "B", "C"]);
+  assert.equal(activeOf(st), "D", "combate não começou: quem tem a maior iniciativa abre");
+  assert.equal(st.initiative.round, 1);
+});
+
+test("iniciativa: com o combate em curso e a vez de volta ao topo (rodada 2), novato com roll maior não toma a vez", () => {
+  const base = initState();
+  const wrapped = { ...base, initiative: TACTICS_INIT({ ...base.initiative, turnIndex: 0, round: 2 }) };
+  const st = TACTICS_OP_HANDLERS.INITIATIVE_SET_ENTRY(wrapped, { opId: "o1", payload: { entry: { tokenId: "td", name: "D", roll: 25 } } });
+  assert.deepEqual(st.initiative.entries.map((e) => e.name), ["D", "A", "B", "C"]);
+  assert.equal(activeOf(st), "A", "a vez segue com quem já estava agindo");
+  assert.equal(st.initiative.round, 2);
+});
+
+test("iniciativa: remover combatente antes do ativo mantém o ativo; remover o ativo passa ao sucessor", () => {
+  const base = initState();
+  const st = TACTICS_OP_HANDLERS.INITIATIVE_REMOVE_ENTRY(base, { payload: { entryId: idOf(base, "A") } });
+  assert.equal(activeOf(st), "B");
+  const st2 = TACTICS_OP_HANDLERS.INITIATIVE_REMOVE_ENTRY(base, { payload: { entryId: idOf(base, "B") } });
+  assert.equal(activeOf(st2), "C");
 });

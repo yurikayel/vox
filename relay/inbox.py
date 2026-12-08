@@ -19,10 +19,24 @@ _MESSAGE_SUFFIX = ".json"
 
 DEFAULT_TTL_SECONDS = 72 * 3600  # 72 horas
 MAX_ENVELOPE_SIZE = 32 * 1024  # 32 KB por mensagem
+# Envelopes vivos (não expirados) por endereço: sem teto, quem conhece um endereço enche o disco
+# do relay em nome dele (cada POST custa até 32 KB por 72 h).
+DEFAULT_MAX_ENVELOPES_PER_ADDRESS = 500
+MAX_ENVELOPES_PER_ADDRESS = DEFAULT_MAX_ENVELOPES_PER_ADDRESS
 
 # O relay atende uma conexão por thread: escrever, ler, apagar e expurgar a mesma caixa
 # não podem se misturar (um leitor veria JSON pela metade e apagaria como se fosse lixo).
 _INBOX_LOCK = threading.RLock()
+
+
+
+class InboxFull(ValueError):
+    """A caixa do endereço já guarda `MAX_ENVELOPES_PER_ADDRESS` envelopes vivos."""
+
+
+class InboxConflict(ValueError):
+    """O id já existe na caixa com outro conteúdo: reenviar só vale para o envelope idêntico."""
+
 
 DELETED = "deleted"
 NOT_FOUND = "not_found"
@@ -105,6 +119,24 @@ def store_envelope(to_address: str, envelope: dict, ttl_seconds: int = DEFAULT_T
         return _store_envelope_locked(to_address, envelope, ttl_seconds)
 
 
+def _refuse_overwrite(target_file: Path, envelope: dict) -> None:
+    """Recusa regravar um id existente com envelope diferente; o reenvio idêntico da outbox passa.
+
+    O `del.hash` aparece no GET público, então copiá-lo não prova ser o remetente: só o envelope
+    igual ao guardado conta como reenvio. Registro ilegível é lixo e pode ser regravado.
+
+    Raises:
+        InboxConflict: Se há registro legível com envelope diferente."""
+    if not target_file.is_file():
+        return
+    try:
+        stored = json.loads(target_file.read_text(encoding="utf-8")).get("envelope")
+    except (OSError, ValueError, AttributeError):
+        return
+    if stored != envelope:
+        raise InboxConflict("Já existe mensagem com este id e outro conteúdo")
+
+
 def _store_envelope_locked(to_address: str, envelope: dict, ttl_seconds: int) -> dict:
     """Valida e grava o envelope do endereço; exige o lock da caixa já tomado.\n\n    Raises:\n        ValueError: Se endereço ou envelope forem inválidos."""
     if not to_address or not isinstance(to_address, str):
@@ -113,8 +145,8 @@ def _store_envelope_locked(to_address: str, envelope: dict, ttl_seconds: int) ->
         raise ValueError("Envelope inválido")
 
     msg_id = envelope.get("id") or f"dm_{int(time.time() * 1000)}"
-    if envelope.get("v") != 1 or not envelope.get("ephPub") or not envelope.get("ct"):
-        raise ValueError("Envelope deve conter formato v:1 com ephPub e ct")
+    if envelope.get("v") not in (1, 2) or not envelope.get("ephPub") or not envelope.get("ct"):
+        raise ValueError("Envelope deve conter formato v:1 ou v:2 com ephPub e ct")
 
     raw_bytes = json.dumps(envelope).encode("utf-8")
     if len(raw_bytes) > MAX_ENVELOPE_SIZE:
@@ -128,6 +160,12 @@ def _store_envelope_locked(to_address: str, envelope: dict, ttl_seconds: int) ->
         target_file = _message_file(addr_dir, msg_id)
     except ValueError as err:
         raise ValueError("Endereço de destino inválido") from err
+    _refuse_overwrite(target_file, envelope)
+    # Reenviar o mesmo id regrava o arquivo e não ocupa vaga nova; expirados não contam.
+    if not target_file.exists() and len(_get_envelopes_locked(to_address)) >= (
+        MAX_ENVELOPES_PER_ADDRESS
+    ):
+        raise InboxFull(f"Caixa cheia: limite de {MAX_ENVELOPES_PER_ADDRESS} envelopes")
     addr_dir.mkdir(parents=True, exist_ok=True)
 
     now = time.time()
@@ -216,7 +254,8 @@ def _delete_envelope_locked(to_address: str, message_id: str, token) -> str:
     try:
         expected = json.loads(target_file.read_text(encoding="utf-8")).get("delHash")
     except (OSError, ValueError):
-        expected = None
+        return FORBIDDEN  # sem ler o registro não dá para conferir o token: nunca apagar
+    # Registro legado sem `delHash` (v1) segue apagável sem token, por compatibilidade.
     if expected and not _token_matches(token, expected):
         return FORBIDDEN
     target_file.unlink(missing_ok=True)

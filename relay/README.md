@@ -41,10 +41,10 @@ Ao abrir o Vox no navegador (`http://127.0.0.1:8080`), o cliente consulta automa
 | Rota | Método | Descrição |
 |---|---|---|
 | `/health` | `GET` | Status, `communityIndexes`, `cacheBytes`, `maxCacheBytes` e resumo `centralMemory`. |
-| `/tx/<txId>` | `GET` | Retorna o payload da transação (Cache HIT se local; busca em `arweave.net` se MISS). |
+| `/tx/<txId>` | `GET` | Retorna o payload da transação (Cache HIT se local; busca em `arweave.net` se MISS, com cache negativo de 60 s, no máximo 8 buscas simultâneas e limite por IP: `404`/`503`/`429`). |
 | `/vox/index/<commId>.json` | `GET` | Retorna índice consolidado da comunidade armazenado localmente. |
 | `/vox/mirror` | `POST` | Salva espelho local de comunidade recebido pelo cliente. |
-| `/inbox/<address>` | `GET` / `POST` / `DELETE` | Inbox efêmero com TTL para envelopes E2E cifrados de DM (`inbox.py`). O `DELETE` de envelope com chave de apagar exige `X-Vox-Delete-Token` (PM-94). |
+| `/inbox/<address>` | `GET` / `POST` / `DELETE` | Inbox efêmero com TTL para envelopes E2E cifrados de DM (`inbox.py`). O `DELETE` de envelope com chave de apagar exige `X-Vox-Delete-Token` (PM-94). Até 500 envelopes vivos por endereço (`507` acima). |
 | `/relay/envelope/<room>` | `GET` / `POST` | Relay cego (*Blind Relay* — `blind_relay.py`) para pacotes opacos sem inspeção de conteúdo. |
 | `/memory/status` | `GET` | Status e contadores da memória central (`posts`, `profiles`, `tombstones`, `manifests`, `blobs`, `tunnelUrl`). |
 | `/memory/state` | `GET` | Exportação completa do estado persistido localmente (`central_memory.py`). |
@@ -94,6 +94,8 @@ python signaling.py --port 3921
 * **Função estrita:** Apenas troca de ofertas/respostas SDP e candidatos ICE entre pares. O servidor **não armazena conteúdo**, não analisa mensagens e não faz persistência.
 * **Rede descentralizada:** Comunidades, coletivos ou usuários avançados podem rodar seu próprio servidor de sinalização em LAN ou VPS (`wss://seu-dominio/`), configurando a URL customizada diretamente no PWA em `#/settings/network`.
 * **Prazos e mensagens fragmentadas:** o handshake HTTP tem prazo total (`HANDSHAKE_TIMEOUT`, 10 s); depois que o cabeçalho de um quadro chega, o resto precisa chegar em `FRAME_TIMEOUT` (30 s). Esperar o próximo quadro não tem prazo: um par registrado pode ficar quieto. Mensagens fragmentadas (RFC 6455 §5.4) são remontadas por `MessageAssembler`, com teto `MAX_WS_MESSAGE_SIZE` para a soma dos fragmentos; quadro de controle fragmentado, opcode desconhecido ou continuação fora de ordem encerram a conexão. Testes em `relay/test_signaling_robustez.py`.
+* **Posse do `peerId` (`resumeToken`, erro `peer_id_in_use`):** `registered` traz `resumeToken` (128 bits, só para a conexão que registrou; roda a cada registro). Registrar um `peerId` que está vivo em **outra** conexão só vale com o token vigente no campo `resumeToken` de `register`; sem ele o relay responde `{"type":"error","error":"peer_id_in_use","peerId":…}` e nada muda (o Rust responde `internal_error` se o travamento interno do registro falhar). A mesma conexão pode registrar de novo. O `peer-joined` leva só o `address`/`dmPub` que o relay aceitou, nunca o que outro dono vivo já segura. Mesmo contrato em `signaling.py`, `rust/vox-node` e `deno-signaling.js`; contrato completo e riscos em [RFC 0003](../docs/rfc/0003-posse-do-peer-id-na-sinalizacao.md).
+* **Risco em aberto (P0-7 não está totalmente fechado):** o token prova a continuidade da conexão, não a identidade. Quem registrar um `peerId` livre antes do dono voltar (o relay avisa `peer-left` a todos) passa a ocupá-lo, e o dono legítimo recebe `peer_id_in_use` até o ocupante sair. Hoje só o fechamento limpo do socket libera o id na hora: nenhum dos relays tem prazo de ociosidade nem `ping` obrigatório (Python e Rust esperam o próximo quadro sem prazo; o cliente não manda `ping`), então um socket meio aberto (queda de rede sem FIN) só cai quando o sistema operacional ou o proxy à frente o derrubar. A correção definitiva é um desafio assinado com a chave de identidade, mudança de protocolo que depende de decisão do mantenedor.
 
 ---
 

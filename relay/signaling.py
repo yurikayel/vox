@@ -9,6 +9,7 @@ import base64
 import hashlib
 import json
 import os
+import secrets
 import socketserver
 import struct
 import sys
@@ -30,7 +31,9 @@ MAX_HEADER_SIZE = 64 * 1024  # 64 KB max handshake headers
 MAX_WS_MESSAGE_SIZE = MAX_WS_FRAME_SIZE  # teto da mensagem remontada (todos os fragmentos juntos)
 HANDSHAKE_TIMEOUT = 10.0  # segundos para o handshake HTTP chegar inteiro
 FRAME_TIMEOUT = 30.0  # segundos para o resto de um quadro depois do cabeçalho
+DEFAULT_IDLE_TIMEOUT = 600.0  # segundos sem nenhum quadro depois do handshake (ping vale)
 DEFAULT_MAX_CONNECTIONS = 64
+DEFAULT_MAX_PER_IP = 8  # conexões simultâneas por IP (um IP não ocupa todas as vagas)
 CONTROL_OPCODES = frozenset({0x8, 0x9, 0xA})
 DATA_OPCODES = frozenset({0x0, 0x1, 0x2})  # continuação, texto, binário
 MAX_CONTROL_PAYLOAD = 125
@@ -185,6 +188,64 @@ def resolve_max_connections(env=None) -> int:
     return _positive_int(raw, DEFAULT_MAX_CONNECTIONS)
 
 
+def resolve_idle_timeout(env=None) -> float:
+    """Segundos sem nenhum quadro até a conexão ser encerrada (`VOX_SIGNAL_IDLE_TIMEOUT`).
+
+    O cliente reconecta sozinho. Valor ausente, inválido ou não positivo usa o padrão.
+    """
+    raw = (env if env is not None else os.environ).get("VOX_SIGNAL_IDLE_TIMEOUT")
+    try:
+        value = float(str(raw or "").strip())
+    except ValueError:
+        return DEFAULT_IDLE_TIMEOUT
+    return value if value > 0 else DEFAULT_IDLE_TIMEOUT
+
+
+IDLE_TIMEOUT = resolve_idle_timeout()
+
+
+def resolve_max_per_ip(env=None) -> int:
+    """Conexões WebSocket simultâneas por IP (`VOX_SIGNAL_MAX_PER_IP`); inválido usa o padrão."""
+    raw = (env if env is not None else os.environ).get("VOX_SIGNAL_MAX_PER_IP")
+    return _positive_int(raw, DEFAULT_MAX_PER_IP)
+
+
+class IpConnectionCounter:
+    """Conta conexões abertas por IP e recusa acima do teto (thread-safe)."""
+
+    def __init__(self, limit: int):
+        """Cria o contador com o teto `limit` por IP."""
+        self.limit = limit
+        self._counts = {}
+        self._lock = threading.Lock()
+
+    def acquire(self, ip) -> bool:
+        """Reserva uma vaga para `ip`; False se ele já está no teto."""
+        with self._lock:
+            held = self._counts.get(ip, 0)
+            if held >= self.limit:
+                return False
+            self._counts[ip] = held + 1
+            return True
+
+    def release(self, ip) -> None:
+        """Devolve uma vaga de `ip`; some do mapa ao chegar a zero."""
+        with self._lock:
+            held = self._counts.get(ip, 0)
+            if held <= 1:
+                self._counts.pop(ip, None)
+            else:
+                self._counts[ip] = held - 1
+
+    def tracked(self) -> int:
+        """Quantos IPs têm conexão aberta (para teste e métrica)."""
+        with self._lock:
+            return len(self._counts)
+
+
+IP_CONNECTIONS = IpConnectionCounter(resolve_max_per_ip())
+
+
 def resolve_port(cli_port=None, default: int = DEFAULT_PORT) -> int:
     """Resolve a porta: argumento da linha de comando, senão ambiente, senão `default`."""
     if cli_port is not None:
@@ -285,12 +346,24 @@ class PeerRegistry:
         self.peers = {}  # peer_id -> handler
         self.addresses = {}  # peer_id -> arweave_address
         self.dm_pubs = {}  # peer_id -> public JWK dict
+        self.tokens = {}  # peer_id -> token de retomada, entregue só ao dono da conexão
 
-    def register(self, peer_id: str, handler, address: str = "", dm_pub=None) -> list:
-        """Registra o par e devolve os ids dos pares que já estavam conectados."""
+    def register(self, peer_id: str, handler, address: str = "", dm_pub=None, resume_token=None):
+        """Registra o par e devolve os ids dos pares que já estavam conectados.
+
+        Um `peer_id` ativo em outra conexão só é assumido com o `resume_token` que o relay
+        entregou ao dono; sem ele devolve None e o registro fica como estava.
+        """
         with self.lock:
+            current = self.peers.get(peer_id)
+            if current is not None and current is not handler:
+                if not resume_token or not secrets.compare_digest(
+                    str(resume_token).encode("utf-8"), self.tokens.get(peer_id, "").encode("utf-8")
+                ):
+                    return None
             existing = list(self.peers.keys())
             self.peers[peer_id] = handler
+            self.tokens[peer_id] = secrets.token_hex(16)
             if address and self._address_held_by_other(str(address), peer_id):
                 return existing  # o dono conectado mantém endereço e chave
             if address:
@@ -298,6 +371,16 @@ class PeerRegistry:
             if dm_pub:
                 self.dm_pubs[peer_id] = dm_pub
             return existing
+
+    def token_for(self, peer_id: str) -> str:
+        """Devolve o token de retomada do par, ou vazio."""
+        with self.lock:
+            return self.tokens.get(peer_id, "")
+
+    def identity_of(self, peer_id: str):
+        """Devolve (endereço, chave de DM) que o relay guardou para o par; vazio se nada foi aceito."""
+        with self.lock:
+            return self.addresses.get(peer_id, ""), self.dm_pubs.get(peer_id)
 
     def _address_held_by_other(self, address: str, peer_id: str) -> bool:
         """Diz se outro par conectado já responde por `address`; chamar com `self.lock` preso."""
@@ -314,6 +397,7 @@ class PeerRegistry:
             removed = self.peers.pop(peer_id, None)
             self.addresses.pop(peer_id, None)
             self.dm_pubs.pop(peer_id, None)
+            self.tokens.pop(peer_id, None)
             return removed is not None
 
     def get(self, peer_id: str):
@@ -355,6 +439,7 @@ registry = PeerRegistry()
 class WebSocketHandler(socketserver.BaseRequestHandler):
     """Atende uma conexão WebSocket de sinalização: handshake, registro do par e repasse de mensagens."""
     peer_ip = None  # IP usado no limite de taxa; definido no handshake
+    ip_slot_held = False  # True enquanto a conexão ocupa vaga do teto por IP
 
     def setup(self):
         """Inicializa o estado da conexão (sem par, aberta)."""
@@ -364,12 +449,19 @@ class WebSocketHandler(socketserver.BaseRequestHandler):
     def handle(self):
         """Ponto de entrada da conexão: handshake, laço de leitura e limpeza ao final."""
         try:
-            if not self.perform_handshake():
+            try:
+                if not self.perform_handshake():
+                    return
+            except OSError:  # inclui socket.timeout: handshake lento ou conexão caída
                 return
-        except OSError:  # inclui socket.timeout: handshake lento ou conexão caída
-            return
-        self.request.settimeout(None)
-        self.receive_loop()
+            # Par registrado pode ficar quieto, mas não para sempre: cada quadro (ping inclusive)
+            # renova o prazo; estourou, a conexão cai e o id sai do registro.
+            self.request.settimeout(IDLE_TIMEOUT)
+            self.receive_loop()
+        finally:
+            if self.ip_slot_held:
+                IP_CONNECTIONS.release(self.peer_ip)
+                self.ip_slot_held = False
 
     def _parse_headers(self, lines: list) -> dict:
         """Converte as linhas de cabeçalho HTTP em dicionário."""
@@ -418,7 +510,7 @@ class WebSocketHandler(socketserver.BaseRequestHandler):
             return False
 
         self.peer_ip = self.resolve_peer_ip(headers)
-        if self.reject_if_throttled():
+        if self.reject_if_throttled() or self.reject_if_ip_full():
             return False
 
         accept_val = compute_accept_key(sec_key)
@@ -451,6 +543,25 @@ class WebSocketHandler(socketserver.BaseRequestHandler):
         if not address:
             return None
         return rate_limit.client_ip(address[0], headers.get("x-forwarded-for"))
+
+    def reject_if_ip_full(self) -> bool:
+        """Recusa com 429 quando o IP já tem o máximo de conexões abertas; senão reserva a vaga."""
+        if not self.peer_ip:
+            return False
+        if IP_CONNECTIONS.acquire(self.peer_ip):
+            self.ip_slot_held = True
+            return False
+        resp = make_http_response(
+            429,
+            "Too Many Requests",
+            body=b'{"error":"too_many_connections"}',
+            extra_headers=("Retry-After: 30",),
+        )
+        try:
+            self.request.sendall(resp)
+        except OSError:
+            pass
+        return True
 
     def reject_if_throttled(self) -> bool:
         """Recusa a conexão com 429 + `Retry-After` quando o IP abriu WebSockets demais."""
@@ -519,26 +630,31 @@ class WebSocketHandler(socketserver.BaseRequestHandler):
                 msg.get("peerId"),
                 msg.get("address", ""),
                 msg.get("dmPub"),
+                msg.get("resumeToken"),
             )
         elif mtype in ("offer", "answer", "ice"):
             self.forward_peer_message(msg)
         elif mtype == "ping":
             self.send_json({"type": "pong"})
 
-    def on_register(self, peer_id: str, address: str = "", dm_pub=None):
+    def on_register(self, peer_id: str, address: str = "", dm_pub=None, resume_token=None):
         """Registra o par, avisa os outros e devolve a ele a lista de pares."""
         if not isinstance(peer_id, str):
             return
         clean_id = peer_id.strip()
         if not clean_id:
             return
-        if self.peer_id and self.peer_id != clean_id:
-            if registry.unregister(self.peer_id, handler=self):
-                registry.broadcast_others(
-                    self.peer_id, {"type": "peer-left", "peerId": self.peer_id}
-                )
+        previous = self.peer_id
+        others = registry.register(
+            clean_id, self, address=address, dm_pub=dm_pub, resume_token=resume_token
+        )
+        if others is None:  # peerId ativo em outra conexão e sem prova de posse
+            self.send_json({"type": "error", "error": "peer_id_in_use", "peerId": clean_id})
+            return
+        if previous and previous != clean_id:
+            if registry.unregister(previous, handler=self):
+                registry.broadcast_others(previous, {"type": "peer-left", "peerId": previous})
         self.peer_id = clean_id
-        others = registry.register(clean_id, self, address=address, dm_pub=dm_pub)
         addr_map = registry.get_address_map(exclude_peer=clean_id)
         self.send_json(
             {
@@ -546,15 +662,18 @@ class WebSocketHandler(socketserver.BaseRequestHandler):
                 "peerId": clean_id,
                 "peers": others,
                 "addressMap": addr_map,
+                "resumeToken": registry.token_for(clean_id),
             }
         )
+        # Só o que o relay aceitou: o que o cliente declarou e outro dono vivo já segura não vaza.
+        held_address, held_pub = registry.identity_of(clean_id)
         registry.broadcast_others(
             clean_id,
             {
                 "type": "peer-joined",
                 "peerId": clean_id,
-                "address": address or "",
-                "dmPub": dm_pub,
+                "address": held_address,
+                "dmPub": held_pub,
             },
         )
 

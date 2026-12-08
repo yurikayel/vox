@@ -14,7 +14,7 @@ from http.server import HTTPServer
 from pathlib import Path
 from unittest import mock
 
-from relay import blind_relay, inbox, server
+from relay import blind_relay, inbox, rate_limit, server, tx_guard
 
 
 def sched():
@@ -108,6 +108,13 @@ class TestTxCap(unittest.TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         server.ensure_cache_dir()
+        # Estado global de outras suítes (cache negativo, fichas do IP) não pode mudar o resultado.
+        guard_patch = mock.patch.object(tx_guard, "GUARD", tx_guard.TxFetchGuard())
+        guard_patch.start()
+        self.addCleanup(guard_patch.stop)
+        limiter_patch = mock.patch.object(rate_limit, "LIMITER", rate_limit.RateLimiter())
+        limiter_patch.start()
+        self.addCleanup(limiter_patch.stop)
         self.httpd = HTTPServer(("127.0.0.1", 0), server.VoxRelayHandler)
         self.port = self.httpd.server_address[1]
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()

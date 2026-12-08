@@ -4,8 +4,9 @@
   z-index: 40;
   left: 0;
   right: 0;
-  bottom: 0;
-  max-height: 60vh;
+  /* Acima da barra de baixo do celular (`.dungeon-mobile-dock`: 56 px + borda de 1 px, mesmo z-index), que senão cobre o "Tokens". */
+  bottom: 57px;
+  max-height: calc(60vh - 57px);
   overflow-y: auto;
   background: var(--surface-1);
   color: var(--text);
@@ -53,4 +54,10 @@
     border-top: 0;
     border-right: 1px solid var(--border);
   }
+}
+
+/* Campo de nome do token simples: ocupa a linha inteira em vez de encolher a 29 px ao lado do rótulo. */
+.dungeon-token-tray-simple #dungeon-tray-name {
+  flex: 1 1 10rem;
+  min-width: 8rem;
 }

@@ -94,5 +94,44 @@ class TestCentralMemoryGenesisGuard(unittest.TestCase):
         )
 
 
+class TestTimestampAbsurdo(unittest.TestCase):
+    """Data de criação fora de qualquer relógio vira "sem data", nunca exceção."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self._previous = central_memory.MEMORY_DIR
+        central_memory.set_memory_dir(Path(self._tmp.name) / "mem")
+
+    def tearDown(self):
+        central_memory.set_memory_dir(self._previous)
+        self._tmp.cleanup()
+
+    def test_inteiro_gigante_e_infinito_sao_sem_data(self):
+        for absurd in (10**400, float("inf"), 2**53 + 1, float("nan")):
+            self.assertEqual(genesis_guard._created_ms({"ts": absurd}), 0, repr(absurd))
+        self.assertEqual(genesis_guard._created_ms({"ts": 2**53}), 2**53)
+        self.assertEqual(genesis_guard._created_ms({"ts": 1.0}), 1)
+
+    def test_refuses_post_nao_levanta_com_data_absurda(self):
+        self.assertFalse(genesis_guard.refuses_post(post("p", REAL_ID, 10**400)))
+        self.assertTrue(genesis_guard.refuses_post(post("p", TEST_ID, 10**400)))
+
+    def test_ingest_com_data_gigante_nao_estoura_nem_fixa_o_post(self):
+        self.assertTrue(central_memory.ingest_event(post("p1", REAL_ID, 10**400))["changed"])
+        edit = {**post("p1", REAL_ID, AFTER), "title": "editado"}
+        self.assertTrue(central_memory.ingest_event(edit)["changed"])
+        self.assertEqual(central_memory.load_state()["posts"]["p1"]["title"], "editado")
+
+    def test_estado_no_disco_com_data_gigante_carrega(self):
+        mem = Path(self._tmp.name) / "mem"
+        mem.mkdir(parents=True)
+        (mem / "state.json").write_text(
+            '{"revision": 1, "posts": {"g": {"id": "g", "author": "%s", "ts": %s}}}'
+            % (REAL_ID, "1" + "0" * 400),
+            encoding="utf-8",
+        )
+        self.assertEqual(sorted(central_memory.load_state(force_reload=True)["posts"]), ["g"])
+
+
 if __name__ == "__main__":
     unittest.main()

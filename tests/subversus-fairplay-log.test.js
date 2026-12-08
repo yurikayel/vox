@@ -9,6 +9,7 @@ import { createCampaign, createVttOp } from "../client/js/dungeon/vtt-schema.js"
 import { reduceCampaign, replayCampaignOps } from "../client/js/dungeon/vtt-reducer.js";
 import { createFairplayRollOffer } from "../client/js/dungeon/vtt-fairplay-roll.js";
 import { fairplayQuorum, verifyFairplayRecord } from "../client/js/dungeon/vtt-fairplay-log.js";
+import { MAX_N } from "../client/js/shamir-gf256.js";
 import { createFairplaySessionKey, fairplayShareHash, openFairplayShare, sealFairplayShare } from "../client/js/dungeon/vtt-fairplay-cipher.js";
 
 const ROLL = "roll-a";
@@ -217,4 +218,41 @@ test("fairplay log: compromisso sem alg ou com alg desconhecido não entra no lo
   assert.ok(commitV && splitId);
   assert.equal(t.push("FAIRPLAY_COMMIT", "bia", { rollId: ROLL, commit: minimo }), true);
   assert.deepEqual([t.roll().commits.bia.commitV, t.roll().commits.bia.splitId], ["", ""], "campos ausentes viram texto vazio");
+});
+
+async function runToSharesWithholding(peers, withholding) {
+  const t = await makeTable(peers);
+  const offers = await makeOffers(peers);
+  t.push("FAIRPLAY_OPEN", peers[0], { rollId: ROLL, sides: 20, formula: "1d20" }, 1000);
+  for (const p of peers) t.push("FAIRPLAY_COMMIT", p, { rollId: ROLL, commit: offers[p].commit });
+  for (const p of peers.filter((x) => !withholding.includes(x))) t.push("FAIRPLAY_SHARES", p, { rollId: ROLL, shares: await sharesFor(t, peers, offers, p) });
+  assert.equal(t.roll().phase, "shares");
+  return { ...t, offers };
+}
+
+test("fairplay log (F-03): fechar a fase de partes tira quem não entregou as suas, e ele não revela depois", async () => {
+  const t = await runToSharesWithholding(["ana", "bia", "cris", "gm"], ["cris"]);
+  assert.ok(t.push("FAIRPLAY_CLOSE", "ana", { rollId: ROLL, phase: "shares" }, 60_000));
+  assert.equal(t.roll().phase, "reveal");
+  assert.deepEqual(t.roll().participants, ["ana", "bia", "gm"], "sem partes a semente de cris não tem recuperação: ele sai");
+  assert.equal(t.push("FAIRPLAY_REVEAL", "cris", { rollId: ROLL, seedHex: hex(t.offers.cris.secret.seedBytes) }), false);
+  for (const p of ["ana", "bia", "gm"]) assert.ok(t.push("FAIRPLAY_REVEAL", p, { rollId: ROLL, seedHex: hex(t.offers[p].secret.seedBytes) }));
+  assert.equal(t.roll().phase, "done");
+  assert.equal((await verifyFairplayRecord(t.state.value, ROLL)).status, "verified");
+});
+
+test("fairplay log (F-03): se sobrarem poucos pares com partes, a rolagem aborta em vez de abrir a revelação", async () => {
+  const t = await runToSharesWithholding(["ana", "bia", "cris", "gm"], ["cris", "gm"]);
+  assert.ok(t.push("FAIRPLAY_CLOSE", "ana", { rollId: ROLL, phase: "shares" }, 60_000));
+  assert.equal(t.roll().phase, "aborted");
+});
+
+test("fairplay log (F-04): rolagem com mais pares do que a divisão Shamir comporta é recusada na abertura", async () => {
+  const many = Array.from({ length: 9 }, (_, i) => `p${i}`);
+  const t = await makeTable(many);
+  assert.equal(t.push("FAIRPLAY_OPEN", "p0", { rollId: ROLL, sides: 20 }, 1000), false, "9 pares pediriam 8 partes por semente");
+  const ok = await makeTable(many.slice(0, 8));
+  assert.ok(ok.push("FAIRPLAY_OPEN", "p0", { rollId: ROLL, sides: 20 }, 1000), "8 pares (7 partes) é o limite");
+  const { totalPeers } = fairplayQuorum(8);
+  assert.equal(totalPeers, MAX_N);
 });

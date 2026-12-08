@@ -14,6 +14,7 @@ import * as keyLock from "../client/js/identity/key-lock.js";
 import * as keystore from "../client/js/identity/keystore.js";
 import * as cryptoDm from "../client/js/crypto-dm.js";
 import { restoreFromPassphraseVault, savePassphraseVault } from "../client/js/vault/passphrase-vault.js";
+import { sealDm } from "../client/js/app/dm-seal.js";
 
 const HOUR = 60 * 60 * 1000;
 const EMAIL = "ana@exemplo.com";
@@ -48,7 +49,7 @@ function deps(w, me) {
     getDmPub: async () => ({ kty: "EC" }),
     sign: (body) => localAccount.signPayload(body),
     verify: (signed) => localAccount.verifyPayload(signed),
-    seal: (pub, text, meta) => (isRelayAddr(meta.to) ? cryptoDm.seal(pub, text, meta) : { ...meta, text }),
+    seal: (pub, text, meta) => (isRelayAddr(meta.to) ? sealDm(pub, text, meta) : { ...meta, text }),
     open: (env, priv) => cryptoDm.open(env, priv),
     newKeypair: () => cryptoDm.generateDmKeypair(),
     sealKey: (v) => keystore.sealJsonStrict(v),
@@ -371,4 +372,20 @@ test("conta sem e-mail no cofre não vai para a malha (não há como pedir só c
   await localAccount.ensureLocalAccount();
   assert.equal((await savePassphraseVault(PASS)).ok, true);
   assert.equal(mesh.loadMine(), null);
+});
+
+test("decisão da dona: envio que falha não perde o aviso (fica para decidir de novo)", async () => {
+  const { w, owner, holders } = await ownerWithHolders(2);
+  await newDevice(w);
+  await tickAll(w, holders);
+  await deliver(w);
+  const [{ requestId }] = await as(w, owner, () => flow.pendingNotices());
+  const failing = holders[0];
+  const flaky = { ...deps(w, owner), dispatch: async (to, env) => { if (to === failing) throw new Error("rede fora"); w.dms.push({ to, env }); } };
+  assert.equal(await as(w, owner, () => flow.decideMeshRequest(requestId, "sim", flaky)), 1, "só um guarda recebeu");
+  const left = await as(w, owner, () => flow.pendingNotices());
+  assert.equal(left.length, 1, "o pedido continua pendente");
+  assert.equal(left[0].holders, 1, "só o aviso do guarda que falhou");
+  assert.equal(await as(w, owner, () => flow.decideMeshRequest(requestId, "sim", deps(w, owner))), 1, "nova tentativa entrega");
+  assert.deepEqual(await as(w, owner, () => flow.pendingNotices()), []);
 });

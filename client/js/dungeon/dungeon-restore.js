@@ -3,11 +3,16 @@
  * sem confirmação, e guarda o pacote pendente para o botão de confirmar.
  * @module dungeon/dungeon-restore
  */
+import { clearNoticeLive } from "./notice-live.js";
+import { createDungeonSessionState } from "./dungeon-state.js";
 import { hydrateStateFromCampaign } from "./dungeon-sync-bridge.js";
+import { currentVttAccount, getDefaultVttStore } from "./vtt-store.js";
+import { forgetTabPlayerKey } from "./vtt-sync-codec.js";
 
 /**
- * Atualiza a lista de campanhas, o medidor de disco e o selo de persistência do estado. Abrir ou excluir uma campanha
- * passa por aqui e descarta a restauração pendente (o pacote aberto não fica em claro na memória).
+ * Atualiza a lista de campanhas, a de campanhas antigas sem conta (só leitura: listar não reivindica), o medidor de
+ * disco e o selo de persistência do estado. Abrir ou excluir uma campanha passa por aqui e descarta a restauração
+ * pendente (o pacote aberto não fica em claro na memória).
  * @param {object} state Estado da sessão.
  * @param {object} store `VttStore`.
  * @returns {Promise<void>} Conclui com o estado atualizado.
@@ -15,26 +20,81 @@ import { hydrateStateFromCampaign } from "./dungeon-sync-bridge.js";
 export async function refreshStoreSummary(state, store) {
   state.pendingRestore = null;
   state.campaigns = await store.listCampaigns();
+  state.unclaimedCampaigns = (await store.listUnclaimedCampaigns?.()) || [];
   state.storageUsage = await store.estimateUsage();
   state.persistenceReady = true;
+  state.accountRouteId = currentVttAccount();
 }
 
 /**
- * Diz se o aparelho já tem a mesma campanha com `lamport` maior que o da cópia restaurada.
+ * Diz se a rota pediu uma mesa de verdade: o id padrão da rota sem id (`vila-nova`) não é pedido de mesa nenhuma.
+ * @param {string} [tableId] Id de mesa vindo da rota.
+ * @returns {boolean} `true` quando há um id próprio.
+ */
+export function isExplicitTable(tableId) {
+  return Boolean(tableId) && tableId !== "vila-nova";
+}
+
+/**
+ * Compara a mesa pedida pela rota com a campanha aberta, depois da leitura do disco. Sem isto, um id que não existe
+ * mostrava a campanha mais recente (ou a já aberta) como se fosse a pedida.
+ * @param {object} state Estado da sessão.
+ * @param {string} [routeTableId] Id de mesa vindo da rota.
+ * @returns {"ok"|"opening"|"missing"} `"opening"`: existe no aparelho e está sendo aberta; `"missing"`: não existe aqui.
+ */
+export function tableRouteStatus(state, routeTableId) {
+  if (state.joinMode === "p2p_player" || !state.persistenceReady || !isExplicitTable(routeTableId)) return "ok";
+  if (routeTableId === state.campaignId) return "ok";
+  return state.campaigns?.some((c) => c.id === routeTableId) ? "opening" : "missing";
+}
+
+/**
+ * Sem onde ler campanhas (navegador sem IndexedDB), a tela para de dizer "carregando": marca uma vez e redesenha.
+ * @param {object} state Estado da sessão.
+ * @param {() => void} redraw Redesenho da tela.
+ * @returns {void}
+ */
+export function markPersistenceUnavailable(state, redraw) {
+  if (state.persistenceUnavailable) return;
+  state.persistenceUnavailable = true;
+  redraw();
+}
+
+/** JSON com chaves ordenadas, para comparar dois estados sem depender da ordem de inserção nem dos carimbos de hora. */
+function stableJson(value) {
+  const { createdAt: _c, updatedAt: _u, ...content } = value;
+  return JSON.stringify(content, (_k, v) => (v && typeof v === "object" && !Array.isArray(v)
+    ? Object.fromEntries(Object.keys(v).sort().map((key) => [key, v[key]]))
+    : v));
+}
+
+/**
+ * Diz se restaurar a cópia do arquivo perderia algo desta campanha no aparelho: lamport local maior, ops ainda não
+ * consolidadas (o restaurar apaga o log) ou estado diferente com o mesmo lamport.
  * @param {object} store `VttStore`.
  * @param {{ id: string, lamport?: number }} campaign Campanha do pacote.
- * @returns {Promise<object|null>} A campanha local mais nova, ou `null` quando restaurar não perde nada.
+ * @returns {Promise<{ local: object, reason: "mais_nova"|"ops_pendentes"|"estado_diferente" }|null>} O conflito, ou `null` quando restaurar não perde nada.
  */
 export async function restoreConflict(store, campaign) {
   const local = await store.loadCampaign(campaign.id);
-  return local && local.lamport > campaign.lamport ? local : null;
+  if (!local) return null;
+  if (local.lamport > campaign.lamport) return { local, reason: "mais_nova" };
+  if (typeof store.countPendingOps === "function" && (await store.countPendingOps(campaign.id)) > 0) return { local, reason: "ops_pendentes" };
+  if (local.lamport === campaign.lamport && stableJson(local) !== stableJson(campaign)) return { local, reason: "estado_diferente" };
+  return null;
 }
 
+const REFUSE_NOTICE = {
+  mais_nova: (name) => `Este aparelho já tem "${name}" mais recente que a cópia do arquivo. Nada foi trocado; confirme para substituir pela cópia do arquivo.`,
+  ops_pendentes: (name) => `"${name}" tem alterações locais ainda não consolidadas que a cópia do arquivo apagaria. Nada foi trocado; confirme para substituir pela cópia do arquivo.`,
+  estado_diferente: (name) => `Este aparelho já tem "${name}" com conteúdo diferente da cópia do arquivo. Nada foi trocado; confirme para substituir pela cópia do arquivo.`,
+};
+
 /** Recusa a troca: guarda o pacote com o `lamport` local visto agora (para reconferir no confirmar) e avisa. */
-function refuseRestore(state, { unpacked, label }, newer) {
-  state.pendingRestore = { unpacked, label, seenLamport: newer.lamport };
-  state.campaignNotice = `Este aparelho já tem "${newer.name}" mais recente que a cópia do arquivo. Nada foi trocado; confirme para substituir pela cópia do arquivo.`;
-  return { ok: false, error: "local_mais_nova", campaignId: newer.id };
+function refuseRestore(state, { unpacked, label }, { local, reason }) {
+  state.pendingRestore = { unpacked, label, seenLamport: local.lamport };
+  state.campaignNotice = REFUSE_NOTICE[reason](local.name);
+  return { ok: false, error: "local_mais_nova", campaignId: local.id };
 }
 
 /**
@@ -73,13 +133,30 @@ export function dropPendingRestore(state) {
  * aparelho: se a campanha local avançou depois da recusa, recusa de novo (o mestre confirmou trocar a versão que viu,
  * não uma mais nova).
  * @param {object} state Estado da sessão.
- * @param {{ store: object }} opts Opções do controlador.
+ * @param {{ store?: object }} opts Opções do controlador (sem `store`, vale o armazenamento padrão do aparelho).
  * @returns {Promise<object|undefined>} Resultado da gravação, ou `undefined` sem restauração pendente.
  */
 export async function confirmPendingRestore(state, opts) {
   const pending = state.pendingRestore;
   if (!pending) return undefined;
-  const local = await restoreConflict(opts.store, pending.unpacked.campaign);
-  if (local && local.lamport > pending.seenLamport) return refuseRestore(state, pending, local);
-  return saveRestoredPackage(state, pending.unpacked, opts.store, pending.label, { overwrite: true });
+  const store = opts?.store || getDefaultVttStore();
+  const conflict = await restoreConflict(store, pending.unpacked.campaign);
+  if (conflict && conflict.local.lamport > pending.seenLamport) return refuseRestore(state, pending, conflict);
+  return saveRestoredPackage(state, pending.unpacked, store, pending.label, { overwrite: true });
+}
+
+/**
+ * Esvazia o estado da sessão no lugar (campanhas, campanha aberta, fichas, restauração pendente) e fecha a conexão P2P
+ * aberta. Usado quando a conta ativa muda e quem segura o objeto de estado não pode trocá-lo por outro.
+ * @param {object} state Estado da sessão.
+ * @returns {object} O mesmo objeto, já limpo e marcado com a conta ativa.
+ */
+export function resetSessionForAccountChange(state) {
+  try { state.syncPeer?.close?.(); } catch { /* conexão já caída */ }
+  forgetTabPlayerKey(); // a conta nova não herda o `routeId` de jogador (nem a admissão) de quem usava a aba
+  clearNoticeLive();
+  const keep = { _onSyncUpdate: state._onSyncUpdate };
+  for (const k of Object.keys(state)) delete state[k];
+  Object.assign(state, createDungeonSessionState(), keep, { accountRouteId: currentVttAccount() });
+  return state;
 }

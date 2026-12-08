@@ -28,7 +28,9 @@ Todas as respostas são JSON com **CORS por origem**: `Access-Control-Allow-Orig
 
 **Origem e CORS:** mesma política do `server.py` (`request_guard.cors_allow_origin`, lista do app + `localhost` + `VOX_RELAY_ALLOWED_ORIGINS`). As respostas HTTP mandam `Vary: Origin` e só trazem `Access-Control-Allow-*` (valor tirado da lista, nunca eco do cabeçalho) para origem permitida; nunca `*`. No handshake do WebSocket, `Origin` fora da lista (ou com caractere de controle) → `403` `{"error":"origin_not_allowed"}`; sem `Origin` (cliente nativo, nó Linux) passa.
 
-Testes: `relay/test_signaling.py`, `relay/test_signaling_origem.py`.
+**Ociosidade:** conexão sem nenhum quadro (ping vale) por `VOX_SIGNAL_IDLE_TIMEOUT` segundos (padrão 600) é encerrada e o `peerId` sai do registro. Trocar o `peerId` de uma conexão para um id ocupado é recusado (`peer_id_in_use`) e a conexão mantém o id atual.
+
+Testes: `relay/test_signaling.py`, `relay/test_signaling_origem.py`, `relay/test_signaling_robustez.py`.
 
 ## 2. Relay completo (`server.py`)
 
@@ -37,7 +39,7 @@ Testes: `relay/test_signaling.py`, `relay/test_signaling_origem.py`.
 | Rota | Método | Descrição |
 |---|---|---|
 | `/health` | GET | Status, versão, `cachedCount`, `communityIndexes`, `cacheBytes`/`maxCacheBytes`, integridade SHA-256 do cache, resumo da memória central. |
-| `/tx/<txId>` | GET | Corpo da transação: HIT do disco ou busca no gateway e grava. Leituras verificadas por SHA-256. |
+| `/tx/<txId>` | GET | Corpo da transação: HIT do disco ou busca no gateway e grava. Leituras verificadas por SHA-256. A busca externa tem cache negativo de 60 s (`404` sem nova busca), teto de 8 buscas simultâneas (`503`, `Retry-After: 1`) e limite por IP, classe `tx_fetch` 30/min, rajada 10 (`429`); HIT em disco não gasta ficha (`relay/tx_guard.py`). |
 
 ### Comunidade
 
@@ -51,7 +53,7 @@ Testes: `relay/test_signaling.py`, `relay/test_signaling_origem.py`.
 | Rota | Método | Descrição |
 |---|---|---|
 | `/inbox/<addr>` | GET | Lista envelopes E2E cifrados (ECDH P-256 + AES-GCM) para o endereço. |
-| `/inbox/<addr>` | POST | Deposita envelope. Máx. **32 KB**; TTL padrão **72 h**. Campo opcional `del: { iv, ct, hash }` (chave de apagar cifrada para o destinatário; `hash` = SHA-256 hex) → o relay guarda `delHash`; `del` mal formado → `400`. |
+| `/inbox/<addr>` | POST | Deposita envelope. Máx. **32 KB**; TTL padrão **72 h**; no máximo **500** envelopes vivos por endereço (acima disso `507`; reenviar o mesmo `id` e envelopes expirados não contam). Campo opcional `del: { iv, ct, hash }` (chave de apagar cifrada para o destinatário; `hash` = SHA-256 hex) → o relay guarda `delHash`; `del` mal formado → `400`. |
 | `/inbox/<addr>/<msgId>` | DELETE | Remove envelope após leitura. Envelope com `delHash` exige `X-Vox-Delete-Token: <hex>` que confira → senão `403`. `404` se não existe. |
 
 ### Relay cego (`blind_relay.py`)
@@ -77,7 +79,7 @@ Testes: `relay/test_signaling.py`, `relay/test_signaling_origem.py`.
 
 Payload máx. da memória: **2 × 2 MB** (`MAX_BLOB_BYTES` × 2) → acima disso, `413`.
 
-**Corte da gênese** ([`genesis_guard.py`](../../relay/genesis_guard.py); o nó em C# repete a regra em `GenesisGuard.cs`): `ingest` e `sync` ignoram, sem erro (`200`, `ingestedCount` não conta), cartão de perfil de conta de teste, post de autor de teste e post com `ts`/`timestamp`/`createdAt` anterior à gênese. Ao carregar o estado do disco, o que a regra recusa sai e a revisão sobe. Lista e data vêm de `client/js` via `node scripts/gen-genesis-guard.mjs`.
+**Corte da gênese** ([`genesis_guard.py`](../../relay/genesis_guard.py); o nó em C# repete a regra em `GenesisGuard.cs`): `ingest` e `sync` ignoram, sem erro (`200`, `ingestedCount` não conta), cartão de perfil de conta de teste, post de autor de teste e post com `ts`/`timestamp`/`createdAt` anterior à gênese. Data acima de 2^53 ms, não finita ou inteira gigante vale "sem data". Post com autor só é substituído, e só é apagado por lápide, do mesmo autor (`author` ou `owner`); item ou lápide sem autor não o altera. Ao carregar o estado do disco, o que a regra recusa sai e a revisão sobe. Lista e data vêm de `client/js` via `node scripts/gen-genesis-guard.mjs`.
 
 ### Seeder P2P e descoberta (`p2p_seeder.py`)
 
@@ -107,6 +109,7 @@ Configuração por variáveis de ambiente `VOX_OAUTH_<PROVEDOR>_CLIENT_ID` e `VO
 | `VOX_RELAY_CACHE_DIR` | server | Diretório base de cache (`.cache/` ou `%LOCALAPPDATA%`). |
 | `VOX_RELAY_MAX_CACHE_MB` | server | Teto do cache em disco em MB. Padrão **512**; `0` explícito = sem teto; inválido volta ao padrão. |
 | `VOX_RELAY_MAX_TX_MB` | server | Maior resposta de gateway aceita em `/tx/<id>` (padrão 32); acima dela o relay responde `413` sem guardar nada. |
+| `VOX_SIGNAL_IDLE_TIMEOUT` | signaling | Segundos sem nenhum quadro até a conexão ser encerrada (padrão 600). |
 | `VOX_RELAY_PURGE_INTERVAL_SECONDS` | server | Intervalo da varredura de expirados do inbox (72 h) e do canal cego (7 d) (padrão 900; mínimo 1; `0` desliga). |
 | `VOX_RELAY_INBOX_DIR`, `VOX_RELAY_BLIND_DIR`, `VOX_CENTRAL_MEMORY_DIR` | server | Diretórios específicos (senão, ficam sob o cache). |
 | `VOX_OAUTH_<P>_CLIENT_ID` / `_CLIENT_SECRET` | server | Habilita `/oauth/exchange` para o provedor `P`. |

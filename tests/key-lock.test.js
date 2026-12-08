@@ -12,6 +12,7 @@ import * as cryptoDm from "../client/js/crypto-dm.js";
 import { exportAccountBundle, importAccountBundle } from "../client/js/identity/account-backup.js";
 import { restoreFromPassphraseVault, savePassphraseVault } from "../client/js/vault/index.js";
 import { sealKeysAtRest } from "../client/js/identity/key-at-rest.js";
+import { sealDm } from "../client/js/app/dm-seal.js";
 
 const PASS = "quatro palavras de teste soberano";
 const read = (key) => JSON.parse(localStorage.getItem(key));
@@ -66,8 +67,8 @@ test("PM-93 etapa 2 - cofre com a Senha Soberana trava; assinatura e DM seguem f
   keyLock.__resetKeyLockForTests();
   await assertSignsAs(acc.routeId);
   const { publicJwk } = await cryptoDm.ensureDmKeys();
-  const envelope = await cryptoDm.seal(publicJwk, "oi travado", { from: "a", to: "b" });
-  assert.equal(await cryptoDm.open(envelope), "oi travado");
+  const envelope = await sealDm(publicJwk, "oi travado", { from: acc.routeId, to: "b" });
+  assert.deepEqual(await cryptoDm.openVerified(envelope, { expectedTo: "b" }), { text: "oi travado", from: acc.routeId, level: "verified" });
 });
 
 test("PM-93 etapa 2 - conta travada só exporta com a mesma senha, e a chave não fica em claro nem cifrada pelo aparelho", async () => {
@@ -102,16 +103,17 @@ test("PM-93 etapa 2 - .voxid com senha curta não trava; com a Senha Soberana tr
   await assertSignsAs(acc.routeId);
 });
 
-test("PM-93 etapa 2 - sem IndexedDB nada trava e o cofre é salvo como antes", async () => {
+test("PM-93 etapa 2 - sem IndexedDB a conta fica só em memória, nada em claro é gravado e o cofre não finge sucesso", async () => {
   await withoutKeystore(async () => {
     await localAccount.wipeLocalAccount();
     localStorage.clear();
     const acc = await localAccount.ensureLocalAccount();
+    assert.ok(acc.routeId);
+    assert.equal(localAccount.getAccountStorageIssue()?.reason, "KeystoreUnavailableError");
     const res = await savePassphraseVault(PASS);
-    assert.equal(res.ok, true);
-    assert.equal(res.locked, false);
-    assert.equal(keystore.isLocked(read("vox-local-account-v1").privateJwk), false);
-    await assertSignsAs(acc.routeId);
+    assert.equal(res.ok, false);
+    assert.equal(localStorage.getItem("vox-local-account-v1"), null);
+    assert.equal(localStorage.getItem("vox-dm-keypair"), null);
   });
 });
 

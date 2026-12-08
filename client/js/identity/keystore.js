@@ -31,7 +31,7 @@ export class KeystoreUnavailableError extends Error {
    * Erro de chaves guardadas indisponíveis (IndexedDB não abriu).
    */
   constructor() {
-    super("Não foi possível abrir as chaves guardadas neste aparelho. Recarregue a página e tente de novo.");
+    super("Não foi possível abrir as chaves guardadas neste aparelho. Se estiver em aba privada, use uma aba normal; senão, recarregue a página e tente de novo.");
     this.name = "KeystoreUnavailableError";
   }
 }
@@ -172,15 +172,55 @@ export async function removeKey(id) {
 }
 
 /**
- * Carrega a chave AES do aparelho, criando-a não extraível se ainda não existe.
+ * Apaga todas as chaves cujo identificador começa por `prefix` (sem erro se não houver nenhuma).
+ * @param {string} prefix começo do identificador, por exemplo as chaves de uma conta
+ * @returns {Promise<void>}
+ */
+export async function removeKeysWithPrefix(prefix) {
+  await inStore("readwrite", async (store) => {
+    const rows = await requestToPromise(store.getAll());
+    const mine = rows.filter((row) => String(row.id).startsWith(prefix));
+    await Promise.all(mine.map((row) => requestToPromise(store.delete(row.id))));
+  });
+}
+
+/** Web Lock entre abas: só uma cria a chave do aparelho por vez. */
+export const DEVICE_KEY_LOCK = "vox-device-key-create-v0";
+
+/** Roda `work` sob Web Lock exclusivo; sem a API, executa direto. */
+async function withWebLock(name, work) {
+  const locks = globalThis.navigator?.locks;
+  if (!locks?.request) return work();
+  return locks.request(name, { mode: "exclusive" }, () => work());
+}
+
+/** Grava com `add` (nunca sobrescreve): false se outra aba já gravou a chave; null sem IndexedDB. */
+function addKeyIfAbsent(id, key) {
+  return inStore("readwrite", (store) =>
+    requestToPromise(store.add({ id, key, createdAt: Date.now() })).then(
+      () => true,
+      (err) => {
+        if (err?.name === "ConstraintError") return false;
+        throw err;
+      },
+    ),
+  );
+}
+
+/**
+ * Carrega a chave AES do aparelho, criando-a não extraível se ainda não existe (sob Web Lock, sem sobrescrever).
  *
- * @returns {Promise<CryptoKey>}
+ * @returns {Promise<CryptoKey|null>}
  */
 async function loadOrCreateDeviceKey() {
-  const existing = await loadKey(DEVICE_KEY_ID);
-  if (existing) return existing;
-  const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
-  return storeKey(DEVICE_KEY_ID, key);
+  return withWebLock(DEVICE_KEY_LOCK, async () => {
+    const existing = await loadKey(DEVICE_KEY_ID);
+    if (existing) return existing;
+    const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    const added = await addKeyIfAbsent(DEVICE_KEY_ID, key);
+    // Quem perdeu a corrida (ou gravou sem trava) descarta a sua e usa a que ficou no banco.
+    return added === null ? null : loadKey(DEVICE_KEY_ID);
+  });
 }
 
 /**
@@ -244,6 +284,18 @@ export async function sealJsonStrict(value) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(value)));
   return { sealed: SEALED_TAG, iv: toB64(iv), ct: toB64(ct) };
+}
+
+/**
+ * Cifra um segredo para gravar: já cifrado ou travado passa como está; em claro exige a chave do aparelho.
+ * Nunca devolve segredo em claro: sem a chave, lança `KeystoreUnavailableError` e quem chama não grava nada.
+ * @param {unknown} value segredo serializável em JSON (ou envelope já cifrado/travado)
+ * @returns {Promise<unknown>} envelope `{ sealed, iv, ct }`, ou o envelope cifrado/travado recebido
+ * @throws {KeystoreUnavailableError} sem chave do aparelho
+ */
+export async function sealAtRest(value) {
+  if (value == null || isSealed(value) || isLocked(value)) return value;
+  return sealJsonStrict(value);
 }
 
 /**

@@ -5,6 +5,7 @@
  */
 import * as mock from "../mock.js";
 import * as social from "../social.js";
+import { isAllowed } from "../age-gate.js";
 import * as mod from "../moderation.js";
 import * as i18n from "../i18n-pt-br.js";
 import { escapeHtml, renderReportMenuItem } from "./util.js";
@@ -68,7 +69,7 @@ export function renderPostOwnerMenu(t) {
 export function renderPostToolbar(t, author, authorDisplay, authorHandle) {
   const baseLikes = Number(t.likesCount) || 0;
   const liked = social.isLiked(t.id);
-  const likes = social.getLikesCount(t.id, baseLikes);
+  const likes = isAllowed("likeCounts") ? social.getLikesCount(t.id, baseLikes) : 0;
   const baseStars = Number(t.starsCount) || 0;
   const starred = social.isStarred(t.id);
   const stars = social.getStarsCount(t.id, baseStars);
@@ -181,7 +182,7 @@ function renderToolbarShareBtn(t, authorDisplay) {
  */
 function renderToolbarPrimary(t, liked, baseLikes, likes, authorDisplay) {
   const quoteBtn = t.isExternal ? `
-    <button class="action-btn btn-quote-external" data-id="${escapeHtml(t.id)}" data-title="${escapeHtml(t.title)}" data-author="${escapeHtml(authorDisplay || "")}" data-handle="${escapeHtml(t.authorHandle || "")}" data-body="${escapeHtml((t.body || t.title || "").slice(0, 280))}" data-url="${escapeHtml(t.externalUrl || "")}" aria-label="Citar e debater no Vox" title="💬 Citar e debater no Vox">
+    <button class="action-btn btn-quote-external" data-id="${escapeHtml(t.id)}" data-title="${escapeHtml(t.title)}" data-author="${escapeHtml(authorDisplay || "")}" data-handle="${escapeHtml(t.authorHandle || "")}" data-body="${escapeHtml((t.body || t.title || "").slice(0, 280))}" data-url="${escapeHtml(t.externalUrl || "")}" aria-label="Citar e debater na Vox" title="💬 Citar e debater na Vox">
       <svg class="action-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
       <span class="action-count">Citar</span>
     </button>` : "";

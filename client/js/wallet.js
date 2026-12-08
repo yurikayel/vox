@@ -4,13 +4,26 @@
 
 import * as ans104 from "./ans104.js";
 import { loadArweave } from "./arweave-lib.js";
-import { isSealed, openSealed, sealJson } from "./identity/keys.js";
+import { isSealed, openSealed, sealAtRest } from "./identity/keys.js";
 import { activeDmOwner, clearWalletOwner, setWalletOwner } from "./dm-owner.js";
 
 const STORAGE_KEY = "vox-wallet-jwk";
 /** Export `WALLET_KIND_ENCRYPTED` do módulo. @type {string} */
 export const WALLET_KIND_ENCRYPTED = "vox-wallet-encrypted";
-const KDF_ITERATIONS = 100000;
+/** Custo do PBKDF2-SHA256 ao cifrar (OWASP 2023: 600000). */
+const KDF_ITERATIONS = 600000;
+/** Custo dos envelopes antigos, que não guardavam `iter` com valor confiável. */
+const LEGACY_KDF_ITERATIONS = 100000;
+
+/**
+ * Iterações a usar ao abrir: as do envelope se estiverem na faixa segura, senão as legadas.
+ * @param {unknown} raw `iter` lido do envelope
+ * @returns {number}
+ */
+function envelopeIterations(raw) {
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 10000 && n <= 1000000 ? n : LEGACY_KDF_ITERATIONS;
+}
 
 let arweaveInstance = null;
 let sessionJwk = null;
@@ -29,9 +42,10 @@ async function getArweave() {
  * Deriva a chave AES da senha e do sal.
  * @param {string} passphrase Senha
  * @param {Uint8Array} salt Sal
+ * @param {number} [iterations] Custo do PBKDF2
  * @returns {Promise<CryptoKey>} Chave AES.
  */
-async function deriveAesKey(passphrase, salt) {
+async function deriveAesKey(passphrase, salt, iterations = KDF_ITERATIONS) {
   const enc = new TextEncoder();
   const material = await crypto.subtle.importKey(
     "raw",
@@ -41,7 +55,7 @@ async function deriveAesKey(passphrase, salt) {
     ["deriveKey"]
   );
   return crypto.subtle.deriveKey(
-    { name: "PBKDF2", salt, iterations: KDF_ITERATIONS, hash: "SHA-256" },
+    { name: "PBKDF2", salt, iterations, hash: "SHA-256" },
     material,
     { name: "AES-GCM", length: 256 },
     false,
@@ -107,7 +121,7 @@ export async function unlockWallet(passphrase) {
   const salt = ans104.b64UrlToBytes(envelope.salt);
   const iv = ans104.b64UrlToBytes(envelope.iv);
   const ct = ans104.b64UrlToBytes(envelope.ct);
-  const key = await deriveAesKey(passphrase, salt);
+  const key = await deriveAesKey(passphrase, salt, envelopeIterations(envelope.iter));
 
   try {
     const ptBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
@@ -162,13 +176,14 @@ export async function openStoredWallet() {
   return sessionJwk;
 }
 
-/** Guarda a carteira cifrada pelo aparelho (em claro só se o navegador não guarda a chave do aparelho). 
- * @param {*} [jwk] JWK da carteira.*/
+/** Guarda a carteira cifrada pelo aparelho. Sem a chave do aparelho (aba privada, IndexedDB bloqueado) não grava nada.
+ * @param {*} [jwk] JWK da carteira.
+ * @throws {KeystoreUnavailableError} sem chave do aparelho: a carteira nunca vai em claro ao `localStorage`.*/
 export async function saveJwk(jwk) {
   if (!jwk || typeof jwk !== "object") {
     throw new Error("JWK inválido");
   }
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(await sealJson(jwk)));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(await sealAtRest(jwk)));
   sessionJwk = jwk; // só depois de gravar: se a gravação lançar, a sessão segue com a chave antiga
   await claimWalletForActiveAccount(jwk);
 }

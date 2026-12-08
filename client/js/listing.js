@@ -4,9 +4,11 @@
  * Módulo de Feira Comunitária e Classificados (Fase M1).
  * Suporte a ofertas locais (Type: listing) sem intermediação de pagamento.*/
 
+import { isAllowed } from "./age-gate.js";
+
 /** Microcopy exibida na interface. @type {string} */
 export const LISTING_DISCLAIMER =
-  "O Vox não intermedia pagamento nem cobra taxas. Combine no DM e use Pix direto.";
+  "A Vox não intermedia pagamento nem cobra taxas. Combine no DM e use Pix direto.";
 
 /** Export `LISTING_TYPE` do módulo. @type {string} */
 export const LISTING_TYPE = "listing";
@@ -38,6 +40,7 @@ export function buildListingDraft({
   owner,
   ts,
 }) {
+  if (!isAllowed("listing")) throw new Error("A Feira não está disponível para esta conta.");
   return {
     id,
     type: LISTING_TYPE,
@@ -49,8 +52,7 @@ export function buildListingDraft({
     contactPix: String(contactPix || "").trim(),
     image: String(image || "").trim(),
     listingStatus: normalizeListingStatus(listingStatus),
-    author,
-    owner: owner || author,
+    author, owner: owner || author,
     ts: ts || Date.now(),
   };
 }

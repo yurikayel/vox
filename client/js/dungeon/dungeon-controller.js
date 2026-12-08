@@ -1,7 +1,8 @@
 /**
  * @file Controlador unificado das 4 telas segregadas do AI Social Dungeon + Mesa Soberana (E1–E5).
  */
-import { renderDungeonChrome } from "./dungeon-chrome.js";
+import { syncCheckRequestForm } from "./check-request-ui.js";
+import { renderDungeonChrome, renderTableMissing } from "./dungeon-chrome.js";
 import {
   ACTION_HANDLERS,
   DICE3D_CLICK_ACTIONS,
@@ -31,6 +32,8 @@ import {
   uploadSceneMapBlob,
 } from "./dungeon-scene-actions.js";
 import { nudgeTokenAnnounced } from "./token-nudge-live.js";
+import { markPersistenceUnavailable, resetSessionForAccountChange, tableRouteStatus } from "./dungeon-restore.js";
+import { resumeHostAfter } from "./vtt-host-wire.js";
 import { getDungeonSession, updateFavoriteSlider } from "./dungeon-state.js";
 import {
   commitAoeTemplate,
@@ -45,7 +48,7 @@ import { renderDmScreen } from "./screen-dm.js";
 import { renderSheetScreen } from "./screen-sheet.js";
 import { renderTableScreen } from "./screen-table.js";
 import { refreshFairplaySeals } from "./vtt-fairplay-selo.js";
-import { getDefaultVttStore } from "./vtt-store.js";
+import { currentVttAccount, getDefaultVttStore } from "./vtt-store.js";
 import { announceNotice, closeNotice, rememberNoticeFocus } from "./notice-live.js";
 import { activeFloor, dioramaScene } from "./diorama-scene.js";
 import { clearActionFormIssue, revealActionFormIssue } from "./action-form-issue.js";
@@ -71,7 +74,8 @@ export function renderDungeonView(opts = {}) {
   const state = opts.state || getDungeonSession();
   // O papel salvo vale já no 1º quadro: sem isto a Mesa nascia como "Mestre" e só virava "Jogador" quando a leitura do cofre redesenhava.
   applyDungeonWirePrefs(state, opts);
-  if (opts.tableId) state.tableId = opts.tableId;
+  const missing = tableRouteStatus(state, opts.tableId) === "missing";
+  if (opts.tableId && !missing) state.tableId = opts.tableId;
   if (opts.charId) state.sheet.char_id = opts.charId;
   const renderer = SCREEN_RENDERERS[activeTab];
   return renderDungeonChrome({
@@ -80,7 +84,8 @@ export function renderDungeonView(opts = {}) {
     charId: state.sheet.char_id,
     guardiansOnline: state.leases.length,
     viewerRole: state.viewerRole || "player",
-    bodyHtml: renderer(state),
+    networked: state.vttConnection?.transport === "rede",
+    bodyHtml: missing ? renderTableMissing() : renderer(state),
   });
 }
 
@@ -353,14 +358,11 @@ function hydrateViewPersistence(container, viewOpts) {
   if (hydrateP2pJoin(container, viewOpts)) return;
   const state = viewOpts.state || getDungeonSession();
   const hasBackend = Boolean(viewOpts.store || typeof globalThis.indexedDB?.open === "function");
-  if (!hasBackend) return;
-  if (!state.persistenceReady) {
-    settleAndRedraw(bootstrapDungeonPersistence(state, viewOpts.store), container, viewOpts);
-    return;
-  }
-  if (viewOpts.tableId && viewOpts.tableId !== state.campaignId && state.campaigns?.some((c) => c.id === viewOpts.tableId)) {
-    settleAndRedraw(openSavedCampaign(state, viewOpts.tableId, viewOpts.store), container, viewOpts);
-  }
+  if (!hasBackend) return markPersistenceUnavailable(state, () => redrawContainer(container, viewOpts, "", true));
+  if (state.persistenceReady && (state.accountRouteId ?? "") !== currentVttAccount()) resetSessionForAccountChange(state);
+  const switchTable = viewOpts.tableId && viewOpts.tableId !== state.campaignId && state.campaigns?.some((c) => c.id === viewOpts.tableId);
+  const work = !state.persistenceReady ? bootstrapDungeonPersistence(state, viewOpts.store, viewOpts.tableId) : switchTable ? openSavedCampaign(state, viewOpts.tableId, viewOpts.store) : null;
+  settleAndRedraw(resumeHostAfter(work, state, viewOpts), container, viewOpts, { get focusSelector() { return tableRouteStatus(state, viewOpts.tableId) === "missing" ? "#dungeon-table-missing" : ""; } }); // dono retoma a chave e o par do Mestre
 }
 
 /**
@@ -400,7 +402,11 @@ export function wireDungeonView(container, opts = {}) {
   sessionState.pendingRestore = null;
   applyDungeonWirePrefs(sessionState, viewOpts);
   bindInventoryDrag(container, viewOpts, (job, extra) => settleAndRedraw(job, container, viewOpts, extra));
-  container.addEventListener("click", (ev) => handleDungeonClick(container, viewOpts, ev));
+  container.addEventListener("click", (ev) => {
+    const cls = ev.target?.classList;
+    if (cls?.contains?.("dungeon-notice-float") && !cls.contains("dungeon-notice-erro")) return closeNotice(container, viewOpts.state || getDungeonSession(), () => redrawContainer(container, viewOpts));
+    return handleDungeonClick(container, viewOpts, ev);
+  });
   container.addEventListener("input", (ev) => {
     const target = ev.target;
     const state = viewOpts.state || getDungeonSession();
@@ -411,7 +417,7 @@ export function wireDungeonView(container, opts = {}) {
     refreshFavoriteSlider(container, state);
   });
   container.addEventListener("submit", (ev) => handleDungeonSubmit(container, viewOpts, ev));
-  container.addEventListener("change", (ev) => handleDungeonChange(container, viewOpts, ev));
+  container.addEventListener("change", (ev) => syncCheckRequestForm(ev.target) || handleDungeonChange(container, viewOpts, ev));
   container.addEventListener("keydown", (ev) => handleCanvasKeydown(container, viewOpts, ev));
   bindActiveCanvas(container, viewOpts);
   hydrateViewPersistence(container, viewOpts);

@@ -1,0 +1,46 @@
+name: Galeria do design system
+
+# Opcional: não é check obrigatório e não faz parte de `npm run validate`.
+# Roda só quando a galeria ou os CSS do app mudam.
+
+on:
+  pull_request:
+    branches: [ develop, main ]
+    paths:
+      - "design-system/**"
+      - "client/css/**"
+      - ".github/workflows/design-system.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  galeria:
+    name: Build da galeria e deriva de classes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Instalar dependências da galeria
+        working-directory: design-system
+        run: npm ci
+
+      - name: Auditoria das dependências da galeria
+        working-directory: design-system
+        run: npm audit --audit-level=high
+
+      - name: Deriva de classes (stories x CSS do app)
+        working-directory: design-system
+        run: npm run drift
+
+      - name: Build do Storybook
+        working-directory: design-system
+        run: npm run build

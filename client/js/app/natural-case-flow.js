@@ -68,12 +68,12 @@ function updateCase(caseId, side, patch, storage) {
  * @returns {Promise<object>}
  */
 async function dmDeps() {
-  const [gql, peers, cryptoDm, cacheNode, wire] = await Promise.all([
-    import("../graphql.js"), import("../peers.js"), import("../crypto-dm.js"), import("../cache-node.js"), import("./dm-wire.js"),
+  const [gql, peers, cacheNode, wire] = await Promise.all([
+    import("../graphql.js"), import("../peers.js"), import("../cache-node.js"), import("./dm-wire.js"),
   ]);
   return {
     getDmPub: async (addr) => gql.getCachedUserDmPub(addr) || peers.getPeerDmPub(addr) || (await gql.fetchUserDmPub(addr)),
-    seal: (pub, text, meta) => cryptoDm.seal(pub, text, meta),
+    seal: async (pub, text, meta) => (await import("./dm-seal.js")).sealDm(pub, text, meta),
     dispatch: (addr, envelope) => wire.dispatchSealedEnvelope(addr, envelope),
     saveDm: (msg) => cacheNode.saveDmMessage(msg),
   };
@@ -97,8 +97,8 @@ export async function sendDm(self, to, { payload, text, card = null }, d) {
 }
 
 const NOTICE_TEXT = {
-  target: "Denúncia sobre um post de alguém pelo qual você responde no Vox. Você vê o post e o motivo; quem denunciou fica em sigilo. Decida na tela Pessoas → Meus vínculos.",
-  reporter: "Alguém pelo qual você responde no Vox denunciou este post. Decida na tela Pessoas → Meus vínculos.",
+  target: "Denúncia sobre um post de alguém pelo qual você responde na Vox. Você vê o post e o motivo; quem denunciou fica em sigilo. Decida na tela Pessoas → Meus vínculos.",
+  reporter: "Alguém pelo qual você responde na Vox denunciou este post. Decida na tela Pessoas → Meus vínculos.",
 };
 
 /**

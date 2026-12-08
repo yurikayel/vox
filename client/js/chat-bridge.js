@@ -116,7 +116,7 @@ function buildDiscordListingEmbed(p) {
  */
 function buildDiscordTopicEmbed(p) {
   const embed = {
-    title: clip(p.title || "Publicação no Vox", 240),
+    title: clip(p.title || "Publicação na Vox", 240),
     url: p.canonicalUrl || undefined,
     description: clip(p.body || "", 600),
     color: 0x2b5fb8,
@@ -130,7 +130,7 @@ function buildDiscordTopicEmbed(p) {
 }
 
 /**
- * Formata um payload do Vox como Rich Embed para webhook do Discord.
+ * Formata um payload da Vox como Rich Embed para webhook do Discord.
  * @param {object} [payload={}] Dados do tópico, proposta ou oferta.
  * @returns {{ username: string, content: string, embeds: object[] }} Corpo pronto para POST no Discord.
  */
@@ -182,14 +182,14 @@ function buildSlackExtraBlocks(payload, kind) {
 }
 
 /**
- * Formata um payload do Vox em Block Kit para webhook do Slack.
+ * Formata um payload da Vox em Block Kit para webhook do Slack.
  * @param {object} [payload={}] Dados do tópico, proposta ou oferta.
  * @returns {{ text: string, blocks: object[] }} Corpo pronto para POST no Slack.
  */
 export function formatSlackWebhookPayload(payload = {}) {
   const kind = resolveKind(payload);
   const prefix = kind === "proposal" ? "🗳️ Proposta:" : kind === "listing" ? "🛒 Oferta:" : "📣";
-  const headText = clip(`${prefix} ${payload.title || "Publicação no Vox"}`, 140);
+  const headText = clip(`${prefix} ${payload.title || "Publicação na Vox"}`, 140);
   const bodyText = clip(payload.body || "", 600);
   const url = String(payload.canonicalUrl || "").trim();
   const blocks = [
@@ -202,7 +202,7 @@ export function formatSlackWebhookPayload(payload = {}) {
   if (url) {
     blocks.push({
       type: "context",
-      elements: [{ type: "mrkdwn", text: `🔗 *Vox* (${payload.communityId || "geral"}): <${url}|Abrir no Vox →>` }],
+      elements: [{ type: "mrkdwn", text: `🔗 *Vox* (${payload.communityId || "geral"}): <${url}|Abrir na Vox →>` }],
     });
   }
   return {
@@ -212,9 +212,9 @@ export function formatSlackWebhookPayload(payload = {}) {
 }
 
 /**
- * Adapta o payload do Vox ao formato nativo exigido pela URL do webhook.
+ * Adapta o payload da Vox ao formato nativo exigido pela URL do webhook.
  * @param {string} url URL de destino do webhook.
- * @param {object} payload Payload genérico do Vox.
+ * @param {object} payload Payload genérico da Vox.
  * @returns {object} Payload adaptado para Discord, Slack ou genérico.
  */
 export function adaptWebhookPayloadForUrl(url, payload) {
@@ -265,7 +265,7 @@ export function buildChatSummaryCopy(payload = {}, { format = "discord" } = {}) 
   const kind = resolveKind(payload);
   const bold = format === "slack" ? "*" : "**";
   const icon = kind === "proposal" ? "🗳️" : kind === "listing" ? "🛒" : "📣";
-  const title = payload.title || "Publicação no Vox";
+  const title = payload.title || "Publicação na Vox";
   const comm = payload.communityId ? ` · \`#${payload.communityId}\`` : "";
   const lines = [`${icon} ${bold}${title}${bold}${comm}`];
   if (payload.body) lines.push(clip(payload.body, 320));
@@ -340,7 +340,7 @@ export function parseChatTranscriptToMarkdown(rawTranscript = "") {
   const lines = raw.split(/\r?\n/);
   const entries = collectTranscriptEntries(lines);
   const participants = [...new Set(entries.map((e) => e.author).filter(Boolean))];
-  const header = `> 📋 **Ata importada para memória comunitária no Vox** (${entries.length} ${entries.length === 1 ? "intervenção" : "intervenções"} · Participantes: ${participants.join(", ") || "Coletivo"})`;
+  const header = `> 📋 **Ata importada para memória comunitária na Vox** (${entries.length} ${entries.length === 1 ? "intervenção" : "intervenções"} · Participantes: ${participants.join(", ") || "Coletivo"})`;
   const bodyLines = entries.map((e) => {
     const timeTag = e.time ? ` *(${e.time})*` : "";
     return `- **${e.author}**${timeTag}: ${e.text}`;

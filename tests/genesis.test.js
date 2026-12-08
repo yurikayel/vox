@@ -40,7 +40,7 @@ test("gênese: itens locais em ms; sem data ficam", () => {
   assert.equal(g.isBeforeGenesisMs(0), false);
 });
 
-test("gênese: contas de teste e perfis Yuri Kayel excedentes saem; só o Vox oficial fica", async () => {
+test("gênese: contas de teste e perfis Yuri Kayel excedentes saem; só a Vox oficial fica", async () => {
   const { TEST_ROUTE_IDS } = await import("../client/js/data/test-route-ids.js");
   assert.equal(TEST_ROUTE_IDS.length, new Set(TEST_ROUTE_IDS).size, "sem repetição");
   assert.ok(TEST_ROUTE_IDS.every((id) => /^vx_[\w-]+$/.test(id)));

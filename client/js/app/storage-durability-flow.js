@@ -3,8 +3,8 @@
  * e o navegador pode apagar os dados de um site sem avisar (pouco espaço; no Safari, 7 dias sem uso numa aba comum).
  *
  * Para quem já tem conta neste aparelho:
- * - pede ao navegador que não apague os dados do Vox (`navigator.storage.persist`);
- * - no Safari em aba comum, mostra uma vez a faixa que ensina a pôr o Vox na Tela de Início.
+ * - pede ao navegador que não apague os dados da Vox (`navigator.storage.persist`);
+ * - no Safari em aba comum, mostra uma vez a faixa que ensina a pôr a Vox na Tela de Início.
  *
  * Quem só está lendo não vê nada disso: ainda não há chave a proteger. Lógica de detecção em `storage-persistence.js`.
  *
@@ -48,4 +48,26 @@ export async function startStorageDurability({ doc = globalThis.document, hasAcc
   const persisted = already || (await persistence.requestPersistence()).persisted;
   const banner = Boolean(doc) && persistence.shouldShowSafariHomePrompt() && mountSafariHomeBanner(doc, persistence);
   return { asked: !already, persisted, banner: Boolean(banner) };
+}
+
+/** Anotação de último uso de um par de jogador (a mesma de `vtt-sync-codec`, sem importar o módulo no boot) mais velha que 30 dias. */
+function pairsExpired(local, now = Date.now()) {
+  const seen = Number(local?.getItem("vox-vtt-keys-seen"));
+  return seen > 0 && now - seen > 30 * 24 * 3600 * 1000;
+}
+
+/**
+ * Faxina na abertura do app: se o "Sair rápido" deixou abas de mesa por esquecer, ou se algum par de jogador passou de 30
+ * dias sem uso, carrega o módulo da mesa e apaga os pares de chave órfãos. Sem nada a apagar, não carrega nada (o módulo
+ * fica fora do boot).
+ * @param {{local?: Storage|null, load?: () => Promise<{sweepForgottenTabKeys: Function}>}} [opts] `localStorage` e carregador do módulo (trocáveis em teste).
+ * @returns {Promise<number>} Quantas abas esquecidas foram tratadas.
+ */
+export async function sweepForgottenMesaTabs({ local = globalThis.localStorage, load = () => import("../dungeon/vtt-sync-codec.js") } = {}) {
+  try {
+    if (!local?.getItem("vox-vtt-tab-forget") && !pairsExpired(local)) return 0;
+    return await (await load()).sweepForgottenTabKeys({ local });
+  } catch {
+    return 0;
+  }
 }

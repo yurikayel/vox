@@ -12,12 +12,18 @@ import { isSafeKey, withEntry } from "../shared/safe-key.js";
 import { FAIRPLAY_SHARE_ALG, fairplayShareHash, isFairplayPublicKeyOnCurve, isFairplayShareEnvelope } from "./vtt-fairplay-cipher.js";
 import { FAIRPLAY_COMMIT_ALG } from "../rpg-crypto-table.js";
 import { resolveFairplayRoll } from "./vtt-fairplay-roll.js";
-import { MAX_ADMIT_EVENTS_PER_ACTOR, MAX_KEYS, MAX_KEY_OPS_PER_ACTOR, MAX_LOGGED_ROLLS, fairplayOf, normalizeFairplayState, seal } from "./vtt-fairplay-state.js";
+import { MAX_ADMIT_EVENTS_PER_ACTOR, MAX_KEYS, MAX_KEY_OPS_PER_ACTOR, MAX_LOGGED_ROLLS, MAX_ROLL_PARTICIPANTS, fairplayOf, normalizeFairplayState, seal } from "./vtt-fairplay-state.js";
 import { applyFairplayAdmit, applyFairplayRevoke, isAdmitted, isRevokedAt } from "./vtt-fairplay-admission.js";
 
 export { MAX_LOGGED_ROLLS, normalizeFairplayState };
-/** Orçamento (bytes de JSON) das ops Fairplay que vão no snapshot a quem entra. */
-export const SNAPSHOT_OPS_BUDGET = 256 * 1024;
+/**
+ * Orçamento (bytes UTF-8 de JSON) das ops Fairplay que vão no snapshot a quem entra. O snapshot leva também a
+ * campanha projetada, e a mensagem inteira não pode passar de 256 KiB (`VTT_MAX_MESSAGE_BYTES`): com o orçamento
+ * igual ao teto, qualquer campanha não vazia fazia o transporte descartar o snapshot por `oversize` (F-09).
+ * Metade do teto deixa o resto para a campanha.
+ */
+export const SNAPSHOT_OPS_BUDGET = 128 * 1024;
+const UTF8 = new TextEncoder();
 
 const HEX64 = /^[0-9a-f]{64}$/;
 const DEFAULT_PHASE_MS = 20_000;
@@ -112,7 +118,7 @@ function applyFairplayOpen(state, op) {
   if (!isSafeKey(rollId) || Object.hasOwn(fp.rolls, rollId)) return state;
   if (Math.trunc(Number(op.payload?.sides) || 20) > MAX_SIDES) return state;
   const participants = Object.keys(fp.keys).filter((p) => Number(fp.keys[p].keyLamport) < Number(op.lamport)).sort();
-  if (participants.length < 2 || !participants.includes(op.actor)) return state;
+  if (participants.length < 2 || participants.length > MAX_ROLL_PARTICIPANTS || !participants.includes(op.actor)) return state;
   return withRoll(state, openRollDoc(op, participants));
 }
 
@@ -170,7 +176,7 @@ function applyFairplayShares(state, op) {
 function applyFairplayReveal(state, op) {
   const roll = rollFor(state, op);
   const seedHex = String(op.payload?.seedHex || "");
-  if (!roll || roll.phase !== "reveal" || !Object.hasOwn(roll.commits, op.actor) || Object.hasOwn(roll.reveals, op.actor)) return state;
+  if (!roll || roll.phase !== "reveal" || !committedPeers(roll).includes(op.actor) || Object.hasOwn(roll.reveals, op.actor)) return state;
   if (!HEX64.test(seedHex)) return state;
   const reveals = withEntry(roll.reveals, op.actor, seedHex);
   const next = touched(roll, op, { reveals });
@@ -215,9 +221,15 @@ function sharesStaySafe(roll) {
   return peers.every((p) => Math.ceil(Number(roll.commits[p].totalPeers) / (peers.length - 1)) < Number(roll.commits[p].threshold));
 }
 
+/** Quem entregou as partes de backup da própria semente (só esses têm semente recuperável). */
+function sharedPeers(roll) {
+  return committedPeers(roll).filter((p) => Object.hasOwn(roll.shares, p));
+}
+
 function phaseAfterClose(roll) {
   if (roll.phase === "commit") return committedPeers(roll).length >= 2 && sharesStaySafe(roll) ? "shares" : "aborted";
-  if (roll.phase === "shares") return "reveal";
+  // Quem não entregou partes sai da rolagem: sem partes, sumir na revelação não teria recuperação (F-03).
+  if (roll.phase === "shares") return sharedPeers(roll).length >= 2 && sharesStaySafe({ ...roll, participants: sharedPeers(roll) }) ? "reveal" : "aborted";
   if (roll.phase === "reveal") return missingRevealers(roll).length ? "recovery" : "done";
   return roll.phase === "recovery" ? "done" : "";
 }
@@ -233,7 +245,8 @@ function applyFairplayClose(state, op) {
   if (!roll || !canClose(state, roll, op)) return state;
   const phase = phaseAfterClose(roll);
   if (!phase) return state;
-  const closed = phase === "shares" ? { ...roll, participants: committedPeers(roll) } : roll;
+  const kept = { commit: committedPeers, shares: sharedPeers }[roll.phase];
+  const closed = kept && phase !== "aborted" ? { ...roll, participants: kept(roll) } : roll;
   return withRoll(state, enterPhase(closed, op, phase));
 }
 
@@ -319,7 +332,7 @@ export function collectFairplayOps(fairplay, maxBytes = SNAPSHOT_OPS_BUDGET) {
   const { ops } = normalizeFairplayState(fairplay);
   const entries = Object.values(ops.rolls).sort((a, b) => a.seq - b.seq);
   let list = opsFor(ops, entries);
-  while (entries.length && JSON.stringify(list).length > maxBytes) {
+  while (entries.length && UTF8.encode(JSON.stringify(list)).length > maxBytes) {
     entries.shift();
     list = opsFor(ops, entries);
   }

@@ -42,7 +42,7 @@ function genesisStep(key, bodyHtml, { back = "", hidden = true } = {}) {
 function renderInviteLeadHtml(invite) {
   if (!invite) return "";
   const who = invite.name ? `<strong>${escapeHtml(invite.name)}</strong>` : "Alguém";
-  return `<p class="genesis-lead genesis-lead--invite">${who} te chamou para o Vox. Ao entrar, essa pessoa já fica nos seus contatos.</p>`;
+  return `<p class="genesis-lead genesis-lead--invite">${who} te chamou para a Vox. Ao entrar, essa pessoa já fica nos seus contatos.</p>`;
 }
 
 /**
@@ -54,11 +54,11 @@ function renderInviteLeadHtml(invite) {
  */
 function renderGenesisEntryHtml(currentName, invite = null) {
   return `
-          <h2 id="oauth-enrich-title" class="genesis-panel-title">Entrar no Vox</h2>
+          <h2 id="oauth-enrich-title" class="genesis-panel-title">Entrar na Vox</h2>
           ${renderInviteLeadHtml(invite)}
           <p class="genesis-lead">Sua conta é uma chave que nasce neste aparelho. Com nome, e-mail e senha você já sai com um acesso de volta.</p>
           <form id="form-oauth-custom-name" class="genesis-inline-form genesis-inline-form--stack">
-            <input type="text" id="oauth-custom-name-input" class="agora-inscription genesis-input" maxlength="30" placeholder="Seu nome ou apelido" value="${currentName}" aria-label="Nome ou apelido" />
+            <input type="text" id="oauth-custom-name-input" class="agora-inscription genesis-input" maxlength="30" autocomplete="nickname" placeholder="Seu nome ou apelido" value="${currentName}" aria-label="Nome ou apelido" />
             <input type="email" id="oauth-entry-email-input" class="agora-inscription genesis-input" autocomplete="username" placeholder="Seu e-mail (para enviar seu kit de volta)" aria-label="Seu e-mail" />
             <p class="genesis-skip-note genesis-note-left">Seu e-mail não sai deste aparelho. Ele serve para você achar sua conta de volta.</p>
             <div class="genesis-pass-row">
@@ -88,7 +88,7 @@ export function renderEmailKitCardHtml({ email = "", mailtoUrl = "" } = {}) {
           <div class="card oauth-email-kit-card" id="oauth-email-kit-card" role="region" aria-label="Confirme o envio do seu e-mail de segurança">
             <h3 class="genesis-panel-title">Confirme o envio do seu e-mail de segurança</h3>
             <p class="genesis-lead">Para: <strong id="email-kit-recipient">${escapeHtml(email)}</strong> <button type="button" id="btn-email-kit-fix-email" class="genesis-link">Corrigir e-mail</button></p>
-            <p class="genesis-skip-note genesis-note-left">O rascunho já abriu no seu app de e-mail (o Vox não envia sozinho). Se não abriu, copie ou baixe uma cópia. A sua senha nunca vai no e-mail.</p>
+            <p class="genesis-skip-note genesis-note-left">O rascunho já abriu no seu app de e-mail (a Vox não envia sozinho). Se não abriu, copie ou baixe uma cópia. A sua senha nunca vai no e-mail.</p>
             <div class="oauth-email-kit-actions">
               <a id="btn-email-kit-open-app" class="agora-btn agora-btn--primary" href="${escapeHtml(mailtoUrl)}">Abrir app de e-mail</a>
               <button type="button" id="btn-email-kit-copy" class="agora-btn agora-btn--secondary">Copiar e-mail pronto</button>
@@ -149,7 +149,7 @@ export function renderOAuthEnrich(container, { invite = null, mode = "entry" } =
   if (!container) return;
   const currentName = escapeHtml(localAccount.getDisplayName() || "");
   container.innerHTML = `
-    <div class="modal-overlay oauth-enrich-overlay genesis-overlay" id="oauth-enrich-overlay" role="dialog" aria-modal="true" aria-label="Entrar no Vox">
+    <div class="modal-overlay oauth-enrich-overlay genesis-overlay" id="oauth-enrich-overlay" role="dialog" aria-modal="true" aria-label="Entrar na Vox">
       <div class="genesis-shell genesis-shell--steps oauth-enrich-dialog">
         <header class="genesis-hero">
           <div class="genesis-brand">

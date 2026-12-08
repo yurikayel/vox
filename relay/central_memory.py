@@ -247,17 +247,21 @@ def save_state() -> Dict[str, Any]:
         return state
 
 
+# Folga do relógio de quem publica: data além de agora + isto (ms) não vale como data. Sem esse limite, um item com data
+# no futuro distante nunca perderia para a lápide do próprio autor, que carrega a hora de agora.
+FUTURE_SKEW_MS = 24 * 3600 * 1000
+
+
 def _item_timestamp(item: Dict[str, Any]) -> int:
-    """Devolve o carimbo de tempo do item (edição, ts, timestamp ou criação), ou 0 se não houver válido."""
+    """Devolve o carimbo de tempo do item (edição, ts, timestamp ou criação), ou 0 se não houver válido.
+
+    Data mais de `FUTURE_SKEW_MS` à frente do relógio do servidor não é válida e é ignorada.
+    """
+    limit = int(time.time() * 1000) + FUTURE_SKEW_MS
     for field in ("editedAt", "ts", "timestamp", "createdAt"):
-        val = item.get(field)
-        if (
-            isinstance(val, (int, float))
-            and not isinstance(val, bool)
-            and math.isfinite(val)
-            and val > 0
-        ):
-            return int(val)
+        ms = genesis_guard.positive_ms(item.get(field))
+        if ms and ms <= limit:
+            return ms
     return 0
 
 
@@ -276,6 +280,11 @@ def _parse_nonneg_int(value: Any, field: str, default: int = 0) -> int:
     if number < 0:
         raise ValueError(f"Campo '{field}' deve ser inteiro não negativo")
     return number
+
+
+def _item_author(item: Dict[str, Any]) -> str:
+    """Autor do item (`author`, senão `owner`), ou texto vazio se não houver."""
+    return str(item.get("author") or item.get("owner") or "")
 
 
 def _is_valid_id(raw_id: Any) -> bool:
@@ -345,9 +354,9 @@ def _apply_post(state: Dict[str, Any], item: Dict[str, Any]) -> bool:
 
     existing = state["posts"].get(item_id)
     if isinstance(existing, dict):
-        ex_author = str(existing.get("author") or existing.get("owner") or "")
-        in_author = str(item.get("author") or item.get("owner") or "")
-        if ex_author and in_author and ex_author != in_author:
+        # Post com autor só muda pela mão do mesmo autor: item sem autor não o sobrescreve.
+        ex_author = _item_author(existing)
+        if ex_author and ex_author != _item_author(item):
             return False
         if _item_timestamp(existing) > incoming_ts:
             return False
@@ -370,9 +379,9 @@ def _apply_tombstone(state: Dict[str, Any], tombstone: Dict[str, Any]) -> bool:
     del_ts = _item_timestamp(tombstone) or int(time.time() * 1000)
     existing_post = state["posts"].get(item_id)
     if isinstance(existing_post, dict):
-        ex_author = str(existing_post.get("author") or "")
-        tomb_author = str(tombstone.get("author") or "")
-        if ex_author and tomb_author and ex_author != tomb_author:
+        # Só o autor apaga: lápide sem autor não remove post que tem autor.
+        ex_author = _item_author(existing_post)
+        if ex_author and ex_author != _item_author(tombstone):
             return False
         if del_ts < _item_timestamp(existing_post):
             return False

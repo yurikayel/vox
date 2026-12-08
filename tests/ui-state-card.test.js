@@ -149,7 +149,7 @@ test("o esqueleto só anima sem preferência de redução de movimento, e o raio
 });
 
 test("o Acampamento sem campanha mostra o cartão vazio e, com campanha, não mostra", () => {
-  const vazio = renderCampScreen(createDungeonSessionState({}));
+  const vazio = renderCampScreen(createDungeonSessionState({ persistenceReady: true })); // vazio só depois de ler o disco
   assert.match(vazio, /class="sv-state sv-state--empty" role="status"/);
   assert.match(vazio, /Nenhuma campanha salva ainda neste aparelho/);
   assert.doesNotMatch(vazio, /dungeon-muted">Nenhuma campanha/, "o <p> solto saiu");
@@ -207,6 +207,6 @@ test("Quantidade e Peso do item mantêm a legenda visível (sem placeholder, ela
   const { renderInventoryPanel } = await import("../client/js/dungeon/screen-sheet-inventory.js");
   const html = renderInventoryPanel({ sheet: { inventoryItems: [], attributes_lww: {} } });
   assert.match(html, /<label for="dungeon-item-qty">Quantidade<\/label>/);
-  assert.match(html, /<label for="dungeon-item-weight">Peso em libras \(lb\)<\/label>/);
+  assert.match(html, /<label for="dungeon-item-weight">Peso \(kg\)<\/label>/);
   assert.match(html, /<label class="sr-only" for="dungeon-item-label">/, "o nome do item segue só para leitor (tem placeholder)");
 });
