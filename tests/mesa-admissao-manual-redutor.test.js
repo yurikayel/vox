@@ -7,6 +7,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { reduceCampaign, isAuthorizedVttOp } from "../client/js/dungeon/vtt-reducer.js";
 import { createCampaign, createVttOp } from "../client/js/dungeon/vtt-schema.js";
+import { MAX_SAFETY_ROUTES } from "../client/js/dungeon/vtt-safety-reducer.js";
 import { filterOpForPlayer } from "../client/js/dungeon/vtt-sync-filter.js";
 
 const [GM, ANA, BETO, NOVO] = ["vx_mestre", "vx_ana", "vx_beto", "vx_novo"];
@@ -79,4 +80,17 @@ test("o filtro de envio não manda op a quem não foi admitido (nem o que seguir
   const pausa = op(GM, "SAFETY_PAUSE_SET", { paused: true });
   assert.equal(filterOpForPlayer(fechada, pausa, NOVO), null);
   assert.equal(filterOpForPlayer(fechada, pausa, ANA), pausa);
+});
+
+test("lista cheia: a admissão e a expulsão novas entram (saem as mais antigas) e o expulso segue fora", () => {
+  const rotas = Array.from({ length: MAX_SAFETY_ROUTES + 5 }, (_, i) => `vx_jogador_${i}`);
+  const base = createCampaign({ id: "m", name: "Mesa", gmRouteId: GM });
+  const fechada = aplica(base, op(GM, "SAFETY_ADMISSION_SET", { admission: "manual" }));
+  const cheia = aplica(fechada, ...rotas.map((routeId) => op(GM, "SAFETY_ADMIT", { routeId })));
+  assert.equal(cheia.safety.admitted.length, MAX_SAFETY_ROUTES);
+  assert.equal(cheia.safety.admitted.at(-1), rotas.at(-1), "o último admitido entrou");
+  const expulsos = aplica(cheia, ...rotas.map((routeId) => op(GM, "SAFETY_EXPEL", { routeId })));
+  assert.equal(expulsos.safety.expelled.at(-1), rotas.at(-1), "a última expulsão foi gravada");
+  assert.equal(expulsos.safety.admitted.includes(rotas.at(-1)), false);
+  assert.equal(isAuthorizedVttOp(expulsos, op(rotas.at(-1), "CHRONICLE_APPEND", { text: "x" })), false);
 });

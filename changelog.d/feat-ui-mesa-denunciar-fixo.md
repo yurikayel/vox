@@ -1,1 +1,0 @@
-- Mesa: botões fixos "Carta X" e "Denunciar" sempre à mão (acima da faixa de conta e do dock, 44 px de toque, visíveis sem rolar a 375×667 e 390×844); a denúncia abre com "Outro motivo" já marcado e fecha em 2 toques.

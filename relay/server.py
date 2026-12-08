@@ -947,6 +947,8 @@ class VoxRelayHandler(BaseHTTPRequestHandler):
             self._send_json(inbox.store_envelope(to_addr, envelope))
         except inbox.InboxFull as error:
             self._send_json({"error": str(error)}, 507)
+        except inbox.InboxConflict as error:
+            self._send_json({"error": str(error)}, 409)
         except Exception as error:
             self._send_json({"error": str(error)}, 400)
 

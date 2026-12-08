@@ -1,1 +1,0 @@
-- Mesa: link de uma mesa que não existe neste aparelho mostra "Mesa não encontrada" em vez de abrir outra campanha; o Acampamento diz "Carregando campanhas…" até ler o aparelho, em vez de "0 campanhas"; quem entra por convite vê "Conectando à mesa do Mestre…" e não mais a cena de demonstração enquanto o Mestre não responde.

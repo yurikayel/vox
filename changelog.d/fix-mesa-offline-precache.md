@@ -1,1 +1,0 @@
-- Mesa: a mesa subVersus reabre sem rede depois de recarregar a página (os módulos e as folhas de estilo dela passam a ficar guardados no aparelho). Diorama 3D, assistente de ficha e importação de .voxchar ainda pedem rede na 1ª vez.
