@@ -9444,6 +9444,24 @@ body { padding-bottom: var(--exit-banner-h, 0px); }
   color: var(--text);
   font-size: 0.85rem;
 }
+/* No celular a barra de navegação fica embaixo (58px + área segura): a faixa sobe acima dela, em uma
+   linha (texto + botão de 44px), e o conteúdo reserva o espaço para a última linha não ficar escondida. */
+@media (max-width: 47.99em) {
+  .read-first-banner {
+    bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: var(--ui-space-3, 12px);
+    padding: var(--ui-space-2, 8px) var(--ui-space-4, 16px);
+    font-size: var(--ui-text-sm, 0.85rem);
+  }
+  .read-first-banner > span { flex: 1 1 auto; min-width: 0; }
+  .read-first-banner .btn { flex: 0 0 auto; min-height: 44px; min-width: 44px; padding-inline: var(--ui-space-4, 16px); }
+  body:has(.read-first-banner) { padding-bottom: 4.5rem; }
+}
+@media (forced-colors: active) {
+  .read-first-banner { border-top: 1px solid CanvasText; }
+}
 
 /* ==========================================================================
  * Sistema de UI compartilhado (--ui-*): escala base da UI geral e da mesa.
