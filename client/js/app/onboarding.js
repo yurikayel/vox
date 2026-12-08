@@ -298,7 +298,7 @@ export function checkCantinaGate() {
   openEntry();
 }
 
-/** PM-54: leitura liberada, faixa "Entrar no Vox" e portão na primeira ação que escreve. */
+/** PM-54: leitura liberada, faixa "Entrar na Vox" e portão na primeira ação que escreve. */
 function startReadFirst() {
   installEntryGuards();
   readFirst.mountReadFirstBanner(document, openEntry);
@@ -374,7 +374,7 @@ export function describeWipeOutcome(outcome) {
   if (outcome?.complete) return { message: "Chaves deste navegador apagadas.", kind: "info" };
   return {
     message:
-      "Apagamos o que deu, mas parte das chaves ainda está neste navegador: outra aba do Vox está usando. " +
+      "Apagamos o que deu, mas parte das chaves ainda está neste navegador: outra aba da Vox está usando. " +
       "Feche as outras abas e apague de novo.",
     kind: "error",
   };
@@ -399,7 +399,7 @@ async function finishPactAcceptance(modalContainer) {
   if (returning) return; // só faltava confirmar os 18+: sem boas-vindas nem convite de novo
   const user = await localAccount.getRouteId().catch(() => "");
   await ensureOnboardingSideEffects(user);
-  share.showToast("Bem-vindo ao Vox! 🔗🟢");
+  share.showToast("Bem-vindo à Vox! 🔗🟢");
   if (landOnInviter(user)) return;
   const cur = parseRoute();
   if (cur.name === "home") showHome(cur.feed);

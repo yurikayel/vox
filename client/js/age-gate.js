@@ -79,7 +79,7 @@ export function renderAdultCheckHtml(minorsEnabled = minorsFlag()) {
   return `
     <label class="pact-age-check" for="${AGE_CHECKBOX_ID}">
       <input type="checkbox" id="${AGE_CHECKBOX_ID}" required>
-      <span>Tenho <strong>18 anos ou mais</strong>. Nesta fase de teste, o Vox é só para adultos.</span>
+      <span>Tenho <strong>18 anos ou mais</strong>. Nesta fase de teste, a Vox é só para adultos.</span>
     </label>`;
 }
 
