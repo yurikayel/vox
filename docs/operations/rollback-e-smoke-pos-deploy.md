@@ -1,6 +1,6 @@
 # Rollback e fumaça pós-deploy da `main`
 
-> **Status:** canônico (runbook) · **Owner:** mantenedor · **Revisado:** 2026-12-06
+> **Status:** canônico (runbook) · **Owner:** mantenedor · **Revisado:** 2026-12-07
 
 Complementa [`ops-pages-rollback.md`](./ops-pages-rollback.md) (como o Pages publica e como o SW invalida cache) e [`corte-de-release.md`](./corte-de-release.md) (o passo a passo do release).
 
@@ -23,3 +23,14 @@ O ambiente `github-pages` só aceita deploy da branch `main`, então "rodar o de
 4. Depois do merge o deploy roda sozinho e a fumaça confirma. Para forçar o redeploy do relay sem mudar `relay/`: Actions → Deploy Relay Buddy → Run workflow na `main`.
 
 Limites: o revert desfaz o merge inteiro (não só uma parte). Um commit de corte de release volta junto com o `CACHE_NAME`; o Service Worker antigo volta a ser servido e os aparelhos pegam a versão anterior na próxima atualização. Dados já gravados nos aparelhos não voltam.
+
+## Rollback do release MVP/Alpha (v7.177)
+Este release muda o cliente e o relay ao mesmo tempo (DM v2). O que vale para ele:
+
+- **Reverta o cliente e o relay juntos, ou só o cliente. Nunca só o relay.** O relay novo aceita envelope `v:1` e `v:2`; o anterior só aceita `v:1`. Com o relay antigo e o app novo no ar, toda DM enviada pelo app novo é recusada com `400`.
+- **Ordem na ida:** o relay aceitando `v:2` entra antes do app. Confira o `/health` do relay novo antes de o PWA novo estar no ar; se o deploy do relay falhar, segure ou reverta o cliente.
+- **Reverter só o cliente é seguro para o relay:** o app antigo envia `v:1`, que o relay novo aceita. DMs `v:2` já entregues ficam na caixa até vencer (72 h) e o app antigo não as abre.
+- **Chave do Mestre:** o build novo guarda a chave do Mestre de cada mesa junto das chaves da conta. O build antigo não lê esse registro e não retoma a sessão do Mestre: depois do rollback, recarregar a página tira do Mestre a autoridade sobre a mesa aberta e os convites já emitidos deixam de valer, como era antes deste release. O registro fica guardado no aparelho, sem uso.
+- **Demais dados do aparelho:** os campos novos das campanhas (dono, sessão do Mestre) e a faixa etária por conta são só acréscimos; o build antigo os ignora e não há migração de banco para desfazer.
+- **Service Worker:** voltar a `v7.176` é limpo. Ao ativar, o SW apaga todo cache com nome diferente do seu `CACHE_NAME`, então nada da `v7.177` sobra. Aba aberta durante a troca pode misturar versões até o F5 ([THREAT-MODEL §4](../THREAT-MODEL.md#4-riscos-aceitos-por-enquanto)).
+- **Depois do revert:** a fumaça (`smoke-pos-deploy.yml`) tem de ficar verde com o `CACHE_NAME` e a lista `SHELL_ASSETS` do commit revertido no ar, e o `/health` do relay.

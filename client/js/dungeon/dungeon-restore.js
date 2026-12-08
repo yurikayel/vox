@@ -10,8 +10,9 @@ import { currentVttAccount, getDefaultVttStore } from "./vtt-store.js";
 import { forgetTabPlayerKey } from "./vtt-sync-codec.js";
 
 /**
- * Atualiza a lista de campanhas, o medidor de disco e o selo de persistência do estado. Abrir ou excluir uma campanha
- * passa por aqui e descarta a restauração pendente (o pacote aberto não fica em claro na memória).
+ * Atualiza a lista de campanhas, a de campanhas antigas sem conta (só leitura: listar não reivindica), o medidor de
+ * disco e o selo de persistência do estado. Abrir ou excluir uma campanha passa por aqui e descarta a restauração
+ * pendente (o pacote aberto não fica em claro na memória).
  * @param {object} state Estado da sessão.
  * @param {object} store `VttStore`.
  * @returns {Promise<void>} Conclui com o estado atualizado.
@@ -19,6 +20,7 @@ import { forgetTabPlayerKey } from "./vtt-sync-codec.js";
 export async function refreshStoreSummary(state, store) {
   state.pendingRestore = null;
   state.campaigns = await store.listCampaigns();
+  state.unclaimedCampaigns = (await store.listUnclaimedCampaigns?.()) || [];
   state.storageUsage = await store.estimateUsage();
   state.persistenceReady = true;
   state.accountRouteId = currentVttAccount();

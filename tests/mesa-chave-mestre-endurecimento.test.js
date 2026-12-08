@@ -169,7 +169,7 @@ test("chave pública gravada que não deriva o routeId da mesa também não é r
 test("a lista de campanhas sem dono não carrega a sessão do anfitrião", async () => {
   const aparelho = novoAparelho();
   const mesa = await mesaComConvite(storeDe(aparelho));
-  const [linha] = await storeDe(aparelho, "vx_conta_b", { minorsBandFn: () => true }).listUnclaimedCampaigns();
+  const [linha] = await storeDe(aparelho, "vx_conta_b").listUnclaimedCampaigns();
   assert.equal(linha.id, mesa.id);
   assert.equal("hostSession" in linha, false);
   mesa.gm.syncPeer.close();

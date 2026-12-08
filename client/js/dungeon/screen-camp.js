@@ -191,6 +191,17 @@ function renderStorageMeter(usage) {
     </div>`;
 }
 
+/** Moldura comum dos cartões de campanha (salva ou antiga sem conta): selo, sistema, nome, contagem e ações. */
+function renderCampaignCardShell(camp, { badge, actions, featured = false }) {
+  return `
+    <article class="dungeon-table-card${featured ? " is-featured" : ""}">
+      <div class="dungeon-table-meta">${badge}<span class="dungeon-code-tag">${escapeHtml(camp.system || "d20_fantasy")}</span></div>
+      <h3>${escapeHtml(camp.name)}</h3>
+      <p class="dungeon-muted">${Number(camp.sheetCount) || 1} ficha(s) · ${Number(camp.chronicleCount) || 0} entrada(s) na crônica.</p>
+      <div class="dungeon-card-actions">${actions}</div>
+    </article>`;
+}
+
 function renderSavedCampaignCard(camp, activeId, pendingDeleteId) {
   const isActive = camp.id === activeId;
   const isConfirming = camp.id === pendingDeleteId;
@@ -201,17 +212,31 @@ function renderSavedCampaignCard(camp, activeId, pendingDeleteId) {
   const deleteControl = isConfirming
     ? `<p class="dungeon-delete-warning" role="alert">Isto apaga a campanha neste aparelho e não dá para desfazer.</p><button type="button" class="dungeon-btn dungeon-btn-danger" data-dungeon="confirm-delete-campaign" data-campaign-id="${escapeHtml(camp.id)}" aria-label="Confirmar exclusão de ${escapeHtml(camp.name)}">Confirmar exclusão</button><button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="cancel-delete-campaign">Cancelar</button>`
     : `<button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="arm-delete-campaign" data-campaign-id="${escapeHtml(camp.id)}" aria-label="Excluir ${escapeHtml(camp.name)}">Excluir</button>`;
-  return `
-    <article class="dungeon-table-card${isActive ? " is-featured" : ""}">
-      <div class="dungeon-table-meta">${badge}<span class="dungeon-code-tag">${escapeHtml(camp.system || "d20_fantasy")}</span></div>
-      <h3>${escapeHtml(camp.name)}</h3>
-      <p class="dungeon-muted">${Number(camp.sheetCount) || 1} ficha(s) · ${Number(camp.chronicleCount) || 0} entrada(s) na crônica.</p>
-      <div class="dungeon-card-actions">
+  const actions = `
         <a class="dungeon-btn dungeon-btn-play" href="#/dungeon/mesa/${encodeURIComponent(camp.id)}">Jogar na Mesa →</a>
         <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="open-campaign" data-campaign-id="${escapeHtml(camp.id)}" aria-label="${openLabel} ${escapeHtml(camp.name)}">${openLabel}</button>
-        ${deleteControl}
-      </div>
-    </article>`;
+        ${deleteControl}`;
+  return renderCampaignCardShell(camp, { badge, actions, featured: isActive });
+}
+
+/** Cartão de campanha antiga sem conta: não abre nem exclui; só oferece trazer para a conta ativa, com confirmação. */
+function renderUnclaimedCampaignCard(camp, pendingClaimId) {
+  const id = escapeHtml(camp.id);
+  const name = escapeHtml(camp.name);
+  const control = camp.id === pendingClaimId
+    ? `<p class="dungeon-delete-warning" role="alert">"${name}" vai aparecer só nesta conta, e as outras contas deste aparelho deixam de ver esta campanha. Não dá para desfazer por aqui.</p><button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="confirm-claim-campaign" data-campaign-id="${id}" aria-label="Confirmar que ${name} é desta conta">Confirmar, é desta conta</button><button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="cancel-claim-campaign">Cancelar</button>`
+    : `<button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="arm-claim-campaign" data-campaign-id="${id}" aria-label="Trazer ${name} para esta conta">Trazer para esta conta</button>`;
+  return renderCampaignCardShell(camp, { badge: `<span class="dungeon-code-tag">Sem conta</span>`, actions: control });
+}
+
+function renderUnclaimedCampaigns(state) {
+  if (!state.unclaimedCampaigns?.length) return "";
+  return `
+      <div class="dungeon-action-form" role="group" aria-label="Campanhas antigas sem conta">
+        <span class="dungeon-eyebrow">Campanhas antigas sem conta</span>
+        <p class="dungeon-muted">Estas campanhas foram salvas neste aparelho antes de a Mesa separar as campanhas por conta. Elas continuam guardadas aqui. Se uma delas é sua, traga para esta conta para abrir e jogar.</p>
+        <div class="dungeon-tables-grid">${state.unclaimedCampaigns.map((c) => renderUnclaimedCampaignCard(c, state.pendingClaimId)).join("")}</div>
+      </div>`;
 }
 
 function renderCalendarPanel(state) {
@@ -290,7 +315,7 @@ function renderCampaignsSection(state) {
         </div>
       </form>
       ${noticeHtml}
-      ${loading ? renderStateCard({ kind: "loading", text: "Carregando campanhas deste aparelho…" }) : renderSavedCampaignsGrid(state, list)}
+      ${loading ? renderStateCard({ kind: "loading", text: "Carregando campanhas deste aparelho…" }) : renderSavedCampaignsGrid(state, list) + renderUnclaimedCampaigns(state)}
       ${state.campaignId ? renderCalendarPanel(state) : ""}
       ${renderStorageMeter(state.storageUsage)}
       ${renderBackupControls(state)}

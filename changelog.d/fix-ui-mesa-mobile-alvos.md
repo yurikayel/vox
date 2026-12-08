@@ -1,1 +1,0 @@
-- Mesa (celular): a barra de painéis do HUD (Ficha, Itens, Habilidades, Mapa, Crônica) quebra de linha em vez de cortar botões; chips, campos e a alça do dock passam a ter 44 px de toque em tela estreita; o campo de nome do token simples da bandeja ocupa a linha; a folha de ferramentas fica acima da faixa de conta.

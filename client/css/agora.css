@@ -4116,10 +4116,10 @@ body,
 .dungeon-exit-link:hover { text-decoration: underline; }
 .dungeon-fiction-badge {
   font-family: var(--font-hash, monospace);
-  font-size: 0.72rem;
-  letter-spacing: 0.08em;
+  font-size: 0.7rem;
+  letter-spacing: 0.02em;
   color: var(--sa-secondary, #e7c26b);
-  padding: 0.28rem 0.65rem;
+  padding: 0.15rem 0.55rem;
   background: rgba(231, 194, 107, 0.12);
   border-radius: var(--radius-sm, 0.25rem);
 }
@@ -4145,10 +4145,10 @@ body,
   text-decoration: none;
 }
 .dungeon-guardians-pill {
-  font-size: 0.78rem;
-  padding: 0.25rem 0.6rem;
+  font-size: 0.7rem;
+  padding: 0.15rem 0.5rem;
   border-radius: 999px;
-  background: rgba(105, 219, 169, 0.12);
+  background: rgba(105, 219, 169, 0.08);
   color: var(--sa-tertiary, #69dba9);
 }
 .dungeon-topnav { display: flex; flex-wrap: wrap; gap: 0.4rem; }

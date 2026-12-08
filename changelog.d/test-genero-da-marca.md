@@ -1,1 +1,0 @@
-- Textos: a marca Vox passa a aparecer no feminino ("a Vox", "da Vox", "na Vox") em toda a interface e no README; um verificador novo no `npm run validate` barra o gênero errado.
