@@ -20,6 +20,8 @@ npm run storybook:build
 
 Dentro de `design-system/`: `npm run drift` reprova classe usada numa story que não existe mais nos CSS do app.
 
+Navegador para ferramentas de IA (Playwright MCP, fixado em `devDependencies`): em worktree novo rode `npm --prefix design-system ci`; uma vez por máquina, `node design-system/node_modules/@playwright/mcp/node_modules/playwright-core/cli.js install chromium`. O `.mcp.json` local chama `node design-system/node_modules/@playwright/mcp/cli.js --headless --isolated`, sem `npx`.
+
 ## Como as stories ficam iguais ao app
 
 - `.storybook/preview.js` importa os CSS reais de `client/css/` na ordem de `client/index.html`. Não há cópia: alterou o CSS, a galeria muda junto.
