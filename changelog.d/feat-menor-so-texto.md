@@ -1,0 +1,1 @@
+- Contas de 13 a 17 anos (faixa ainda desligada) só publicam texto: sem foto, vídeo nem áudio, e sem foto de perfil real, só avatar gerado. A regra vale no compositor, na DM, na mesa, na comunidade, na importação e na assinatura do conteúdo, e a tela explica o motivo.

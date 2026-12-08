@@ -263,22 +263,81 @@ function minorState(rec, now, routeId) {
 /**
  * Restrições do aparelho: adulto sem limite; adolescente vinculado sem Pix, Feira e DM de desconhecido; os demais (inclusive com o relógio atrasado) só leem.
  * @param {{storage?: Storage|null, now?: number, minorsEnabled?: boolean}} [opts] Armazenamento, instante e chave de ligação.
- * @returns {{state: string, canWrite: boolean, pix: boolean, listing: boolean, strangerDm: boolean, discoverable: boolean, likeCounts: boolean}}
+ * @returns {{state: string, canWrite: boolean, pix: boolean, listing: boolean, strangerDm: boolean, discoverable: boolean, likeCounts: boolean, media: boolean}}
  */
 export function ageRestrictions(opts = {}) {
   const state = accessState(opts);
   const adult = state === "adulto";
-  return { state, canWrite: adult || state === "vinculado", pix: adult, listing: adult, strangerDm: adult, discoverable: adult, likeCounts: adult };
+  return { state, canWrite: adult || state === "vinculado", pix: adult, listing: adult, strangerDm: adult, discoverable: adult, likeCounts: adult, media: mediaAllowedFor(state) };
 }
 
 /**
  * Diz se uma regra de risco está liberada para este aparelho.
- * @param {"pix"|"listing"|"strangerDm"|"discoverable"|"likeCounts"} feature Recurso de risco.
+ * @param {"pix"|"listing"|"strangerDm"|"discoverable"|"likeCounts"|"media"} feature Recurso de risco.
  * @param {{storage?: Storage|null, now?: number, minorsEnabled?: boolean}} [opts] Armazenamento, instante e chave de ligação.
  * @returns {boolean}
  */
 export function isAllowed(feature, opts = {}) {
   return ageRestrictions(opts)[feature] === true;
+}
+
+/** Motivo mostrado quando uma conta de 13 a 17 anos tenta anexar foto, vídeo ou áudio, ou usar foto de perfil. @type {string} */
+export const MEDIA_DENIED_MESSAGE = "Contas de 13 a 17 anos publicam só texto: sem foto, vídeo nem áudio. O avatar do perfil é gerado, não uma foto.";
+/** Campos de um conteúdo assinado que carregam foto, vídeo ou áudio (ou a imagem de uma comunidade). @type {readonly string[]} */
+export const MEDIA_PAYLOAD_FIELDS = Object.freeze(["image", "audio", "video", "mediaRef", "mediaHash", "mediaDataUrl", "avatar"]);
+
+/**
+ * Política única de mídia: só o estado `"adulto"` libera foto, vídeo, áudio e foto de perfil. Qualquer outro estado
+ * (menor, vínculo vencido ou revogado, faixa ausente, corrompida ou desconhecida) recusa: falha fechada.
+ * @param {string|null|undefined} state Estado de `accessState`.
+ * @returns {boolean}
+ */
+export function mediaAllowedFor(state) {
+  return state === "adulto";
+}
+
+/**
+ * Diz se esta conta pode anexar mídia agora. É a pergunta que toda tela e todo envio fazem.
+ * @param {{storage?: Storage|null, now?: number, minorsEnabled?: boolean, routeId?: string}} [opts] Armazenamento, instante, chave de ligação e conta.
+ * @returns {boolean}
+ */
+export function mediaAllowed(opts = {}) {
+  return mediaAllowedFor(accessState(opts));
+}
+
+/**
+ * Diz se um conteúdo a assinar traz mídia (campos não vazios de `MEDIA_PAYLOAD_FIELDS`).
+ * @param {object|null|undefined} payload Conteúdo.
+ * @returns {boolean}
+ */
+export function payloadCarriesMedia(payload) {
+  return MEDIA_PAYLOAD_FIELDS.some((field) => Boolean(payload?.[field]));
+}
+
+/**
+ * Recusa com o motivo em português quando a conta não pode anexar mídia.
+ * @param {{storage?: Storage|null, now?: number, minorsEnabled?: boolean, routeId?: string}} [opts] Armazenamento, instante, chave de ligação e conta.
+ * @returns {void}
+ * @throws {Error} Com `MEDIA_DENIED_MESSAGE` e `code = "media_denied"`.
+ */
+export function assertMediaAllowed(opts = {}) {
+  if (mediaAllowed(opts)) return;
+  throw Object.assign(new Error(MEDIA_DENIED_MESSAGE), { code: "media_denied" });
+}
+
+/**
+ * Barra, na assinatura, o conteúdo que traz mídia vindo de conta que não pode anexá-la, mesmo se a tela foi burlada.
+ * A foto de perfil (`authorAvatar`, `avatarUrl`) não derruba o envio: sai em branco e o app mostra o avatar gerado.
+ * @param {object} payload Conteúdo a assinar.
+ * @param {{storage?: Storage|null, now?: number, minorsEnabled?: boolean, routeId?: string}} [opts] Armazenamento, instante, chave de ligação e conta.
+ * @returns {object} O conteúdo, sem foto de perfil quando a conta não pode ter uma.
+ * @throws {Error} Como `assertMediaAllowed`.
+ */
+export function assertPayloadMedia(payload, opts = {}) {
+  if (payloadCarriesMedia(payload)) assertMediaAllowed(opts);
+  if (mediaAllowed(opts)) return payload;
+  const blank = (field) => (payload?.[field] ? { [field]: "" } : {});
+  return { ...payload, ...blank("authorAvatar"), ...blank("avatarUrl") };
 }
 
 /**

@@ -7,6 +7,7 @@ import * as mock from "../mock.js";
 import * as i18n from "../i18n-pt-br.js";
 import { escapeHtml, renderAvatarHtml } from "./util.js";
 import { composerPreviewImageAltAttr } from "../composer-media.js";
+import { MEDIA_DENIED_MESSAGE, mediaAllowed } from "../age-gate.js";
 
 /**
  * Faixa compacta do composer no topo (atalho para o inline composer).
@@ -137,6 +138,7 @@ function iconCommunity() {
  * @returns {string}
  */
 function renderMediaTools() {
+  if (!mediaAllowed()) return `<p class="inline-composer-media-note" role="note">${escapeHtml(MEDIA_DENIED_MESSAGE)}</p>`;
   return `
     <label class="inline-composer-tool" title="Foto (até 99 KB)" aria-label="Anexar foto">
       <input type="file" id="inline-topic-file" class="sr-only" aria-label="Anexar foto" accept="image/jpeg,image/png,image/webp,image/gif" />
