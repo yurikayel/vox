@@ -224,7 +224,7 @@ function renderBallot(item, detailBtn) {
     `<button type="button" class="agora-btn agora-btn--secondary ${cls} agora-vote-btn" data-vote-choice="${choice}" data-proposal-id="${escapeHtml(item.id)}" aria-pressed="${current === choice}">${label}</button>`;
   const note = current ? `<p class="agora-vote-note">Seu voto atual: <strong>${escapeHtml(STATE_CHOICE_LABEL[current] || current)}</strong>. Você pode mudar até o encerramento — vale o mais recente.</p>` : "";
   return `
-    <div class="agora-vote-actions">
+    <div class="agora-vote-actions" role="group" aria-label="Votar na pauta: ${escapeHtml(item.title || "Pauta sem título")}">
       ${btn("yes", "✓ Votar sim", "agora-btn--yes")}
       ${btn("no", "✕ Votar não", "agora-btn--no")}
       ${btn("abstain", "Abster", "")}

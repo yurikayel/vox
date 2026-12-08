@@ -131,7 +131,7 @@ function renderAgendaVoteForm(assemblyId, agendaItem) {
   }).join("");
   return `<form class="assembly-vote-form" data-assembly-form="vote" data-assembly-id="${aId}" data-agenda-id="${pId}" style="margin:0.35rem 0; display:flex; gap:0.35rem; flex-wrap:wrap; align-items:center;">
     <select name="choice" aria-label="Escolha de voto">${options}</select>
-    <input name="blockReason" type="text" maxlength="${MAX_BLOCK_REASON_LEN}" value="${escapeHtml(myReason)}" placeholder="Motivo obrigatório se Bloqueio (até 280 chars)" style="flex:1; min-width:12rem;" />
+    <input name="blockReason" aria-label="Motivo do bloqueio" type="text" maxlength="${MAX_BLOCK_REASON_LEN}" value="${escapeHtml(myReason)}" placeholder="Motivo obrigatório se Bloqueio (até 280 chars)" style="flex:1; min-width:12rem;" />
     <button type="submit" class="btn btn-outline btn-sm">Assinar voto</button>
     <p class="error" data-vote-error hidden style="width:100%; margin:0.15rem 0 0;"></p>
   </form>`;

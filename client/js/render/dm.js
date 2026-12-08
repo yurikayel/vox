@@ -372,7 +372,7 @@ function renderThreadKeyWarning(hasDmPub) {
     <div class="dm-advanced-body">
       <p class="desc">Falta a chave desta pessoa. Cole o código que ela te passou:</p>
       <div class="dm-advanced-form">
-        <input type="text" id="input-manual-dmpub" class="form-control" placeholder='{"kty":"EC","crv":"P-256",...}' />
+        <input type="text" id="input-manual-dmpub" aria-label="Chave pública da pessoa (código que ela te passou)" class="form-control" placeholder='{"kty":"EC","crv":"P-256",...}' />
         <button type="button" id="btn-save-manual-dmpub" class="btn btn-sm btn-primary">Salvar</button>
       </div>
     </div>
