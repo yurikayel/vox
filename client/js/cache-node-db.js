@@ -75,7 +75,7 @@ function upgradeDatabaseSchema(db) {
  */
 export function openDB() {
   if (dbPromise) return dbPromise;
-  dbPromise = new Promise((resolve, reject) => {
+  const opening = new Promise((resolve, reject) => {
     if (!window.indexedDB) {
       return reject(new Error("IndexedDB não suportado neste ambiente"));
     }
@@ -92,5 +92,43 @@ export function openDB() {
     };
     req.onerror = () => reject(req.error);
   });
-  return dbPromise;
+  dbPromise = opening;
+  // Falha de abertura não fica em cache: a próxima chamada tenta de novo, em vez de herdar a rejeição para sempre.
+  opening.catch(() => {
+    if (dbPromise === opening) dbPromise = null;
+  });
+  return opening;
+}
+
+/** Nome do evento da janela disparado quando uma gravação no cache local falha (a pessoa precisa saber). */
+export const STORAGE_FAILED_EVENT = "vox:storage-failed";
+
+/**
+ * Espera a transação terminar: resolve ao confirmar e rejeita se ela falhar ou for abortada (ex.: espaço cheio).
+ * @param {IDBTransaction} tx Transação já com as operações pedidas.
+ * @param {() => void} [onCommit] Chamada só depois da confirmação.
+ * @returns {Promise<void>} Rejeita com o erro da transação.
+ */
+export function awaitTxCommit(tx, onCommit) {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => {
+      onCommit?.();
+      resolve();
+    };
+    tx.onerror = () => reject(tx.error || new Error("gravação local falhou"));
+    tx.onabort = () => reject(tx.error || new Error("gravação local cancelada"));
+  });
+}
+
+/**
+ * Avisa a interface que uma gravação local não aconteceu.
+ * @param {"post"|"dm"} kind O que não foi guardado.
+ * @returns {void}
+ */
+export function reportStorageFailure(kind) {
+  try {
+    if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+      window.dispatchEvent(new CustomEvent(STORAGE_FAILED_EVENT, { detail: { kind } }));
+    }
+  } catch {}
 }

@@ -4,7 +4,7 @@
  * as da conta ativa. O armazém inteiro só é lido por {@link getAllDmMessagesOnDevice}, para conferir id repetido.
  */
 
-import { openDB, DM_STORE_NAME } from "./cache-node-db.js";
+import { openDB, DM_STORE_NAME, awaitTxCommit, reportStorageFailure } from "./cache-node-db.js";
 import { readDmReadMap } from "./dm-messenger.js";
 import { activeDmOwner, deviceAccountIds } from "./dm-owner.js";
 import { withoutUnproven } from "./dm-envelope-ledger.js";
@@ -25,41 +25,51 @@ export function notifyDmChanged() {
 }
 
 /**
+ * Monta o registro guardado de uma mensagem de DM, com os valores padrão.
+ * @param {object} msg Mensagem (ver {@link saveDmMessage}).
+ * @returns {object} Registro para o armazém.
+ */
+function buildDmRecord(msg) {
+  return {
+    id: msg.id,
+    owner: typeof msg.owner === "string" ? msg.owner : activeDmOwner(),
+    peerAddress: msg.peerAddress,
+    from: msg.from || "",
+    to: msg.to || "",
+    text: msg.text || "",
+    ts: msg.ts || Date.now(),
+    status: msg.status || "delivered",
+    replyTo: msg.replyTo || null,
+    contextCard: msg.contextCard || null,
+    reactions: msg.reactions || {},
+    mediaDataUrl: msg.mediaDataUrl || "",
+    // a marca da readoção sobrevive a quem regrava a DM (leitura, reação, status): sem ela "Trocar dono" não a devolveria
+    ...(msg.ownerVia ? { ownerVia: msg.ownerVia } : {}),
+    // remetente não provado (DM v1 antiga): a conversa mostra "não verificada"; nunca vira `true` depois
+    ...(msg.unverified ? { unverified: true } : {}),
+  };
+}
+
+/**
  * Guarda (ou substitui) uma mensagem de DM e avisa a shell que as conversas mudaram.
  * @param {{id: string, peerAddress: string, owner?: string, from?: string, to?: string, text?: string, ts?: number, status?: string, replyTo?: string, contextCard?: object, reactions?: object, mediaDataUrl?: string}} msg
  *   Mensagem; sem `id` ou `peerAddress`, nada é gravado. Sem `owner`, a dona é a conta ativa.
- * @returns {Promise<void>} Resolve depois da gravação (ou da falha).
+ * @returns {Promise<boolean>} Verdadeiro se gravou; falso sem `id`/`peerAddress` ou se a gravação falhar (a interface é avisada).
  */
 export async function saveDmMessage(msg) {
-  if (!msg?.id || !msg?.peerAddress) return;
+  if (!msg?.id || !msg?.peerAddress) return false;
   try {
     const db = await openDB();
-    await new Promise((resolve) => {
-      const tx = db.transaction(DM_STORE_NAME, "readwrite");
-      const store = tx.objectStore(DM_STORE_NAME);
-      store.put({
-        id: msg.id,
-        owner: typeof msg.owner === "string" ? msg.owner : activeDmOwner(),
-        peerAddress: msg.peerAddress,
-        from: msg.from || "",
-        to: msg.to || "",
-        text: msg.text || "",
-        ts: msg.ts || Date.now(),
-        status: msg.status || "delivered",
-        replyTo: msg.replyTo || null,
-        contextCard: msg.contextCard || null,
-        reactions: msg.reactions || {},
-        mediaDataUrl: msg.mediaDataUrl || "",
-        // a marca da readoção sobrevive a quem regrava a DM (leitura, reação, status): sem ela "Trocar dono" não a devolveria
-        ...(msg.ownerVia ? { ownerVia: msg.ownerVia } : {}),
-        // remetente não provado (DM v1 antiga): a conversa mostra "não verificada"; nunca vira `true` depois
-        ...(msg.unverified ? { unverified: true } : {}),
-      });
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-    });
+    const tx = db.transaction(DM_STORE_NAME, "readwrite");
+    const store = tx.objectStore(DM_STORE_NAME);
+    store.put(buildDmRecord(msg));
+    await awaitTxCommit(tx);
     notifyDmChanged();
-  } catch {}
+    return true;
+  } catch {
+    reportStorageFailure("dm");
+    return false;
+  }
 }
 
 /**

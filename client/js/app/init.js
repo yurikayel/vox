@@ -1,5 +1,6 @@
 /** @file App initialization, social interactions, and gossip routing facade. */
 import { wireDmBadgeLive } from "./dm-badge-live.js";
+import { wireStorageFailureNotice } from "./storage-failure-live.js";
 import { wireSidebarCirclesLive } from "./sidebar-circles-live.js";
 import { wireTabSyncAtBoot, bindGossipSubscriptions } from "./init-network-sync.js";
 
@@ -11,6 +12,7 @@ import { wireTabSyncAtBoot, bindGossipSubscriptions } from "./init-network-sync.
 export function initGossipListeners() {
   wireTabSyncAtBoot();
   wireDmBadgeLive();
+  wireStorageFailureNotice();
   wireSidebarCirclesLive();
   bindGossipSubscriptions();
 }
