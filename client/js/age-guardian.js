@@ -15,8 +15,6 @@ import { escapeHtml } from "./shared/html.js";
 
 /** Tamanho máximo aceito de um código colado, em caracteres. @type {number} */
 export const MAX_CODE_LENGTH = 6000;
-/** Quanto tempo um pedido vale para ser aprovado, em ms (7 dias). @type {number} */
-export const REQUEST_TTL_MS = 7 * 24 * 3600 * 1000;
 
 /** Texto de consentimento do responsável (versão `CONSENT_VERSION`), mostrado em destaque antes de aprovar. @type {string} */
 export const CONSENT_TEXT =
@@ -50,16 +48,16 @@ export function listWards(guardianRouteId, storage = globalThis.localStorage) {
 }
 
 /**
- * Responsável aprova um pedido colado: valida o pedido, exige o consentimento, assina e registra.
+ * Responsável aprova um pedido colado: valida o pedido, exige o consentimento, assina e registra. O prazo do pedido
+ * (5 minutos, `REQUEST_TTL_MS` de `age-gate.js`) é conferido na assinatura, em `issueGuardianLink`; este módulo não tem prazo próprio.
  * @param {string} requestText Código do pedido, vindo do adolescente.
  * @param {{consent: boolean, sign: Function, guardianRouteId: string, now?: number, storage?: Storage|null}} ctx Consentimento marcado, assinatura, conta do responsável, instante e armazenamento.
  * @returns {Promise<string|null>} Código de resposta para o adolescente, ou `null` se recusado.
  */
 export async function approveRequest(requestText, { consent, sign, guardianRouteId, now = Date.now(), storage = globalThis.localStorage }) {
   const req = parseCode(requestText);
-  const fresh = Number(req?.createdAt) > now - REQUEST_TTL_MS && Number(req.createdAt) <= now + 3600000;
   const valid = req?.type === "guardian_age_request" && /^[0-9a-f]{32}$/.test(String(req.nonce)) && /^vx_/.test(String(req.minorRouteId));
-  if (!consent || !valid || !fresh || !guardianRouteId) return null;
+  if (!consent || !valid || !guardianRouteId) return null;
   const link = await age.issueGuardianLink(req, { sign, guardianRouteId, now, storage });
   if (!link) return null;
   const rest = listWards(guardianRouteId, storage).filter((w) => w.minorRouteId !== link.minorRouteId);

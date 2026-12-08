@@ -54,7 +54,7 @@ test("fluxo completo: pedido, aprovação com consentimento, vínculo e revogaç
 test("sem consentimento marcado, pedido velho, malformado ou de conta sem vx_ não é aprovado", async () => {
   const c = await setup();
   assert.equal(await approve(c, { consent: false }), null);
-  assert.equal(await approve(c, { now: NOW + g.REQUEST_TTL_MS + 1 }), null);
+  assert.equal(await approve(c, { now: NOW + age.REQUEST_TTL_MS + 1 }), null);
   const bad = { ...c.request, nonce: "xyz" };
   assert.equal(await g.approveRequest(JSON.stringify(bad), { consent: true, sign: c.guardian.sign, guardianRouteId: "g", now: NOW, storage: c.guardianStore }), null);
   assert.equal(await g.approveRequest("{", { consent: true, sign: c.guardian.sign, guardianRouteId: "g", now: NOW, storage: c.guardianStore }), null);

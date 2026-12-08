@@ -1,3 +1,4 @@
 - Conta e idade (faixa 13+, ainda desligada): conta que já declarou 13 a 17 anos não vira 18+ ao aceitar o pacto de novo; o vínculo com o responsável e as restrições ficam como estavam.
 - Conta e idade (faixa 13+, ainda desligada): a lista de adolescentes vinculados e a de vínculos emitidos passam a ser de cada conta de responsável; outra conta do mesmo aparelho não as vê nem encerra vínculo alheio, e tirar a conta do aparelho apaga as listas dela.
 - Conta e idade (faixa 13+, ainda desligada): o prazo do vínculo com o responsável deixa de depender só do relógio do aparelho; voltar a data não estica o vínculo, e a conta fica só em leitura até o relógio ser acertado.
+- Conta e idade (faixa 13+, ainda desligada): o pedido de vínculo vale 5 minutos em todos os caminhos; sai a constante de 7 dias que não tinha efeito, e a política passa a dizer 5 minutos, presencial e de uso único.
