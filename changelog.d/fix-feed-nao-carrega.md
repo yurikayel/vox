@@ -1,0 +1,1 @@
+- Ágora: o feed não aparece mais como "Não deu para carregar o feed agora" quando os servidores respondem. A leitura da resposta cortava o texto em 4 KB, e qualquer lista com mais que isso (cerca de 10 posts) quebrava e caía no aviso de falha. Agora a resposta é lida inteira.

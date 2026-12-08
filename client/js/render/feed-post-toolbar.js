@@ -5,6 +5,7 @@
  */
 import * as mock from "../mock.js";
 import * as social from "../social.js";
+import { isAllowed } from "../age-gate.js";
 import * as mod from "../moderation.js";
 import * as i18n from "../i18n-pt-br.js";
 import { escapeHtml, renderReportMenuItem } from "./util.js";
@@ -68,7 +69,7 @@ export function renderPostOwnerMenu(t) {
 export function renderPostToolbar(t, author, authorDisplay, authorHandle) {
   const baseLikes = Number(t.likesCount) || 0;
   const liked = social.isLiked(t.id);
-  const likes = social.getLikesCount(t.id, baseLikes);
+  const likes = isAllowed("likeCounts") ? social.getLikesCount(t.id, baseLikes) : 0;
   const baseStars = Number(t.starsCount) || 0;
   const starred = social.isStarred(t.id);
   const stars = social.getStarsCount(t.id, baseStars);

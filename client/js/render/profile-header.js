@@ -210,10 +210,10 @@ function renderProfileGridAvatar(address, displayName, handle, isOwn) {
 function renderCurrentWalletActionRow(address) {
   return `
     <div class="profile-grid-actions">
-      <a class="profile-grid-btn profile-grid-btn-outline" href="#/u/${encodeURIComponent(address)}?tab=about">Editar perfil</a>
+      <a class="profile-grid-btn profile-grid-btn-primary profile-grid-btn-main" href="#/u/${encodeURIComponent(address)}?tab=about">Editar perfil</a>
       <a class="profile-grid-btn profile-grid-btn-outline" href="#/settings/linked-accounts">🔗 Redes</a>
       <button type="button" class="profile-grid-btn profile-grid-btn-outline" id="btn-copy-my-dm-link" data-route="${escapeHtml(address)}">Compartilhar</button>
-      <button type="button" class="profile-grid-btn profile-grid-btn-outline" id="btn-copy-connect-link" data-route="${escapeHtml(address)}">Link connect</button>
+      <button type="button" class="profile-grid-btn profile-grid-btn-outline" id="btn-copy-connect-link" data-route="${escapeHtml(address)}">Copiar link de conexão</button>
       <button type="button" class="profile-grid-btn profile-grid-btn-outline" id="btn-qr-connect-link" data-qr-share="connect" data-qr-invite="1" data-qr-id="${escapeHtml(address)}">QR deste link</button>
     </div>`;
 }

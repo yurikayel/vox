@@ -41,16 +41,16 @@ function renderTabLink(tab, activeTab, mobile) {
 function demoTexts(networked) {
   if (networked) {
     return {
-      badge: "DEMONSTRAÇÃO · ROTEIRO FIXO, SEM IA (MESA PELA REDE ENTRE APARELHOS)",
-      lead: "Laboratório: esta mesa é uma demonstração.",
-      detail: " A narração é um roteiro fixo (ainda não há IA), os guardiões são de exemplo e a Mesa troca dados só com os aparelhos conectados a ela.",
+      badge: "Laboratório · roteiro fixo, sem IA",
+      lead: "Esta mesa é um laboratório.",
+      detail: " O roteiro é fixo (ainda sem IA), os guardiões são de exemplo e a Mesa troca dados só com os aparelhos conectados.",
       footer: "Demonstração local: sem servidor de contas; a Mesa troca dados só entre os aparelhos conectados. Histórias de mesa nunca se misturam às votações cívicas da Vox.",
     };
   }
   return {
-    badge: "DEMONSTRAÇÃO · ROTEIRO FIXO, SEM IA E SEM REDE (ISOLADO DO FEED CÍVICO)",
-    lead: "Laboratório: esta mesa é uma demonstração.",
-    detail: " A narração é um roteiro fixo (ainda não há IA), os outros jogadores e guardiões são de exemplo e nada sai desta aba.",
+    badge: "Laboratório · roteiro fixo, sem IA, sem rede",
+    lead: "Esta mesa é um laboratório.",
+    detail: " O roteiro é fixo (ainda sem IA), os outros jogadores são de exemplo e nada sai desta aba.",
     footer: "Demonstração local: tudo acontece só nesta aba, sem rede e sem servidor. Histórias de mesa nunca se misturam às votações cívicas da Vox.",
   };
 }

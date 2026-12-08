@@ -98,6 +98,11 @@ export const PLAYER_KEY_TTL_MS = 30 * 24 * 3600 * 1000;
  * IndexedDB, então o par fica órfão até a próxima abertura do app, que o apaga ({@link sweepForgottenTabKeys}).
  */
 export const PLAYER_TAB_FORGET_KEY = "vox-vtt-tab-forget";
+/**
+ * Chave do `localStorage` com a hora (ms) do último uso de um par de jogador: só um número. Deixa a abertura do app saber,
+ * sem abrir o banco, se algum par já passou do prazo ({@link PLAYER_KEY_TTL_MS}) e carregar a faxina só então.
+ */
+export const PLAYER_KEY_SEEN_KEY = "vox-vtt-keys-seen";
 const PLAYER_KEY_STORE = "keys";
 
 function idbRequest(req) {
@@ -131,6 +136,25 @@ export function idbPlayerKeyStore() {
   };
 }
 
+function markPlayerKeyUse(local, now) {
+  try { local?.setItem(PLAYER_KEY_SEEN_KEY, String(now)); } catch { /* sem armazenamento: a faxina por prazo roda na próxima entrada em mesa */ }
+}
+
+/**
+ * Diz se o último uso anotado de um par de jogador já passou do prazo (a faxina por prazo tem o que apagar).
+ * @param {Storage|null|undefined} local `localStorage` do aparelho.
+ * @param {number} [now] Hora atual (ms).
+ * @returns {boolean} Verdadeiro quando há anotação e ela é mais velha que {@link PLAYER_KEY_TTL_MS}.
+ */
+export function playerKeysExpired(local = globalThis.localStorage, now = Date.now()) {
+  try {
+    const seen = Number(local?.getItem(PLAYER_KEY_SEEN_KEY));
+    return seen > 0 && now - seen > PLAYER_KEY_TTL_MS;
+  } catch {
+    return false;
+  }
+}
+
 function readTabId(storage) {
   try { return storage?.getItem(PLAYER_TAB_KEY) || ""; } catch { return ""; }
 }
@@ -142,11 +166,12 @@ function newTabId(storage) {
 }
 
 /** Lê o par guardado desta aba para a mesa e a conta; par de outra conta apaga tudo o que a aba guardava. */
-async function loadTabPair({ tableId, account, storage, keyStore, now }) {
+async function loadTabPair({ tableId, account, storage, keyStore, now, local }) {
   const tabId = readTabId(storage);
   const saved = tabId ? await keyStore.get(`${tabId}|${tableId}`) : null;
   if (saved && saved.account === account) {
     await keyStore.put({ ...saved, usedAt: now });
+    markPlayerKeyUse(local, now);
     return saved;
   }
   if (saved) await forgetTabPlayerKey({ storage, keyStore });
@@ -161,16 +186,16 @@ async function loadTabPair({ tableId, account, storage, keyStore, now }) {
  * @param {{tableId: string, account?: string, storage?: Storage|null, keyStore?: object, now?: number}} opts Mesa, conta ativa e os armazenamentos (injetáveis em teste).
  * @returns {Promise<{ publicKey: CryptoKey, privateKey: CryptoKey, publicJwk: object, routeId: string }>} Par de chaves.
  */
-export async function tabPlayerKeypair({ tableId, account = "", storage = globalThis.sessionStorage, keyStore, now = Date.now() }) {
+export async function tabPlayerKeypair({ tableId, account = "", storage = globalThis.sessionStorage, keyStore, now = Date.now(), local = globalThis.localStorage }) {
   if (!storage || !(keyStore || globalThis.indexedDB?.open)) return generateVttKeypair();
   const ks = keyStore || idbPlayerKeyStore();
   try {
-    const saved = await loadTabPair({ tableId, account, storage, keyStore: ks, now });
+    const saved = await loadTabPair({ tableId, account, storage, keyStore: ks, now, local });
     if (saved) return { publicKey: saved.publicKey, privateKey: saved.privateKey, publicJwk: saved.publicJwk, routeId: saved.routeId };
-    await sweepForgottenTabKeys({ keyStore: ks });
-    await ks.deleteWhere((r) => now - (Number(r.usedAt) || 0) > PLAYER_KEY_TTL_MS);
+    await sweepForgottenTabKeys({ keyStore: ks, local, now });
     const pair = await generateVttKeypair({ extractable: false });
     await ks.put({ ...pair, id: `${readTabId(storage) || newTabId(storage)}|${tableId}`, tableId, account, usedAt: now });
+    markPlayerKeyUse(local, now);
     return pair;
   } catch {
     return generateVttKeypair();
@@ -200,17 +225,20 @@ function readForgottenTabs(local) {
 }
 
 /**
- * Faxina dos pares de jogador órfãos: apaga do armazém os pares das abas que o "Sair rápido" esqueceu e limpa a lista.
- * Roda na abertura do app e antes de cada entrada em mesa. Se o armazém falhar, a lista fica para a próxima vez.
- * @param {{local?: Storage|null, keyStore?: object}} [opts] `localStorage` e armazém (injetáveis em teste).
+ * Faxina dos pares de jogador órfãos: apaga do armazém os pares das abas que o "Sair rápido" esqueceu e os que passaram
+ * de {@link PLAYER_KEY_TTL_MS} sem uso (aba fechada, app nunca mais aberto em mesa), e limpa as anotações.
+ * Roda na abertura do app e antes de cada entrada em mesa. Se o armazém falhar, as anotações ficam para a próxima vez.
+ * @param {{local?: Storage|null, keyStore?: object, now?: number}} [opts] `localStorage`, armazém e hora (injetáveis em teste).
  * @returns {Promise<number>} Quantas abas esquecidas foram tratadas (0 quando não havia nada ou o armazém falhou).
  */
-export async function sweepForgottenTabKeys({ local = globalThis.localStorage, keyStore } = {}) {
+export async function sweepForgottenTabKeys({ local = globalThis.localStorage, keyStore, now = Date.now() } = {}) {
   const ids = readForgottenTabs(local);
-  if (!ids.length || !(keyStore || globalThis.indexedDB?.open)) return 0;
+  const expired = playerKeysExpired(local, now);
+  if (!(ids.length || expired) || !(keyStore || globalThis.indexedDB?.open)) return 0;
   try {
-    await (keyStore || idbPlayerKeyStore()).deleteWhere((r) => ids.some((id) => String(r.id).startsWith(`${id}|`)));
+    await (keyStore || idbPlayerKeyStore()).deleteWhere((r) => ids.some((id) => String(r.id).startsWith(`${id}|`)) || now - (Number(r.usedAt) || 0) > PLAYER_KEY_TTL_MS);
     local.removeItem(PLAYER_TAB_FORGET_KEY);
+    if (expired) local.removeItem(PLAYER_KEY_SEEN_KEY);
     return ids.length;
   } catch {
     return 0;

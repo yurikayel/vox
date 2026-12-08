@@ -2,6 +2,7 @@
 import * as share from "../share.js";
 import * as render from "../render.js";
 import * as social from "../social.js";
+import { isAllowed } from "../age-gate.js";
 import { route } from "./navigation.js";
 import { openZapModal } from "./zap-modal.js";
 import {
@@ -101,7 +102,7 @@ function handleLikeClick(btn) {
   const icon = btn.querySelector(".icon-heart");
   if (icon) icon.setAttribute("fill", res.liked ? "currentColor" : "none");
   const countLabel = btn.querySelector(".count-likes");
-  if (countLabel) countLabel.textContent = res.count > 0 ? res.count : "";
+  if (countLabel) countLabel.textContent = res.count > 0 && isAllowed("likeCounts") ? res.count : "";
 }
 
 /**

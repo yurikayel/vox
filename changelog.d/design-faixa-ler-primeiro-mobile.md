@@ -1,0 +1,1 @@
+- Entrada: no celular, a faixa "Para curtir ou responder, entre" deixa de cobrir a barra de navegação (Vote, Comunidades, Mensagens e Perfil voltam a ser tocáveis), cabe em uma linha e o botão tem 44 px de altura.

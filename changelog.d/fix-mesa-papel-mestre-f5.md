@@ -1,1 +1,0 @@
-- Mesa: o Mestre que abre a mesa e gera o convite continua em Visão Mestre depois de recarregar a página (F5), em vez de voltar a Jogador.

@@ -166,11 +166,12 @@ async function readReply(main, routeId) {
 }
 
 /**
- * Lista dos vínculos emitidos neste aparelho, cada um com "Encerrar vínculo".
+ * Lista dos vínculos emitidos pela conta ativa, cada um com "Encerrar vínculo".
+ * @param {string} routeId Conta local do responsável.
  * @returns {string}
  */
-function issuedHtml() {
-  const items = flow.listIssued().map((l) => `<li>${shortId(l.minorRouteId)} · vence em ${new Date(l.expiresAt).toLocaleDateString("pt-BR")} <button type="button" class="btn btn-outline guardian-touch" data-guardian-action="revoke" data-minor="${escapeHtml(l.minorRouteId)}">Encerrar vínculo</button></li>`);
+function issuedHtml(routeId) {
+  const items = flow.listIssued(routeId).map((l) => `<li>${shortId(l.minorRouteId)} · vence em ${new Date(l.expiresAt).toLocaleDateString("pt-BR")} <button type="button" class="btn btn-outline guardian-touch" data-guardian-action="revoke" data-minor="${escapeHtml(l.minorRouteId)}">Encerrar vínculo</button></li>`);
   return items.length ? `<h3>Vínculos que você emitiu</h3><p>O adolescente pode encerrar a qualquer momento sem aviso a você; esta data não prova que o vínculo continua.</p><ul>${items.join("")}</ul>` : "";
 }
 
@@ -187,7 +188,7 @@ function mountLink(main, routeId, message = "") {
   const alert = message ? errorHtml(message) : "";
   if (!age.minorsFlag()) main.innerHTML = `<p>O vínculo com responsável ainda não está disponível.</p><a class="btn btn-outline guardian-touch" href="#/ajuda-urgente">Preciso de ajuda</a>`;
   else if (rec?.tier === age.TIER_MINOR) main.innerHTML = alert + renderTeenNoticeHtml() + renderMinorLinkHtml({ state, now: Date.now(), link: rec.link, expiry: linkExpiryNotice() });
-  else main.innerHTML = alert + `<section><h2>Aprovar um adolescente</h2>${readerHtml("guardian-request-code", "read-request", "Código do pedido")}<div id="guardian-flow-area" aria-live="polite"></div>${issuedHtml()}</section>`;
+  else main.innerHTML = alert + `<section><h2>Aprovar um adolescente</h2>${readerHtml("guardian-request-code", "read-request", "Código do pedido")}<div id="guardian-flow-area" aria-live="polite"></div>${issuedHtml(routeId)}</section>`;
 }
 
 /**

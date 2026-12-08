@@ -238,6 +238,7 @@ export function openOAuthEnrichModal({ onComplete, withPact = false, mode = "ent
     setOAuthEnrichError("");
     render.showGenesisStep(modalContainer, go.dataset.genesisGo);
   });
+  document.getElementById("btn-genesis-continuar")?.addEventListener("click", () => leaveEntryWithoutAccount(modalContainer));
   applyOAuthProviderAvailability();
   bindCustomNameForm(modalContainer, onComplete);
   bindSovereignPassphraseForm(modalContainer, onComplete);
@@ -324,6 +325,31 @@ function openEntry() {
   readFirst.removeReadFirstBanner();
   if (isPactComplete() && ageGate.accessState() !== "adulto") return void showGuardianWait();
   checkOAuthEnrichStep();
+}
+
+/**
+ * Abre a entrada já numa das portas, para quem escolheu na vitrine da Praça (`app/home-vitrine.js`).
+ * @param {"entry"|"have"} step Porta: criar conta (`entry`) ou já tenho conta (`have`).
+ * @returns {boolean} `false` se a entrada não abriu nesse passo (aparelho em outro ponto do pacto).
+ */
+export function openEntryAt(step) {
+  openEntry();
+  return render.showGenesisStep(document.getElementById("modal-container"), step);
+}
+
+/**
+ * "Continuar sem conta": fecha a entrada sem criar nada e devolve a pessoa à leitura. Desfaz só a marca de que a entrada
+ * foi aberta (senão ela reabriria a cada troca de tela); pacto, idade, chaves e contas ficam como estão.
+ * Numa tela que exige conta, leva à Praça.
+ * @param {HTMLElement} modalContainer Contêiner do modal.
+ * @returns {void}
+ */
+function leaveEntryWithoutAccount(modalContainer) {
+  setOAuthEnrichError("");
+  if (!isPactComplete()) localStorage.removeItem(CANTINA_STORAGE_KEY);
+  render.closeOAuthEnrich(modalContainer);
+  if (readFirst.isReadFirstRoute(parseRoute().name)) checkCantinaGate();
+  else location.hash = "#/";
 }
 
 /** Pacto aceito E maioridade confirmada (ADR-020). Quem aceitou antes do aviso de 18+ vê o pacto uma vez mais. */
