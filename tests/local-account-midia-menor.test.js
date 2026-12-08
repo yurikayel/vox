@@ -73,8 +73,11 @@ test("perfil: menor não grava foto no cadastro nem no cartão; adulto grava", a
   asMinor();
   assert.equal(localAccount.setProfileEnrichment({ avatarUrl: "https://exemplo.test/b.png" }).avatarUrl, "");
   localStorage.removeItem(age.TIER_STORAGE_KEY);
-  localAccount.setProfileEnrichment({ avatarUrl: "https://exemplo.test/c.png" });
+  assert.equal(localAccount.setProfileEnrichment({ avatarUrl: "https://exemplo.test/c.png" }).avatarUrl, "https://exemplo.test/c.png", "adulto grava");
+  assert.equal(localAccount.setProfileEnrichment({ bio: "x" }).avatarUrl, "https://exemplo.test/c.png", "sem foto nova, mantém a anterior");
+  assert.equal((await localAccount.signPayload({ type: "topic", body: "oi" })).authorAvatar, "https://exemplo.test/c.png", "adulto: avatar do cadastro vai no post");
   asMinor();
+  assert.equal(localAccount.setProfileEnrichment({ bio: "y" }).avatarUrl, "", "menor sem foto nova também fica sem foto");
   assert.equal((await buildSignedProfileCard({ avatarUrl: "https://exemplo.test/d.png" })).avatarUrl, "");
   asAdult();
   assert.equal((await buildSignedProfileCard({ avatarUrl: "https://exemplo.test/d.png" })).avatarUrl, "https://exemplo.test/d.png");
