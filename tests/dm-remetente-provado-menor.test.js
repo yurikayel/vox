@@ -16,7 +16,7 @@ import * as cryptoDm from "../client/js/crypto-dm.js";
 import * as dmMsg from "../client/js/dm-messenger.js";
 import * as localAccount from "../client/js/identity/local-account.js";
 import { MINORS_ENABLED, TIER_STORAGE_KEY } from "../client/js/age-gate.js";
-import { WARDS_STORAGE_KEY } from "../client/js/age-guardian.js";
+import { WARDS_STORAGE_KEY } from "../client/js/age-guardian-store.js";
 import { ISSUED_KEY } from "../client/js/app/guardian-link-flow.js";
 import { pollInboxMessages } from "../client/js/app/screens-dm-inbox.js";
 import { person } from "./signer.js";
