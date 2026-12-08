@@ -4,7 +4,7 @@
 
 // O Service Worker atua no cache offline do shell e notificações de status, sem abrir WebRTC.
 
-const CACHE_NAME = "vox-pwa-v7.176-boot-offline";
+const CACHE_NAME = "vox-pwa-v7.177-mvp-alpha";
 
 const SHELL_ASSETS = [
 
@@ -737,6 +737,11 @@ const SHELL_ASSETS = [
   "./js/dungeon/mesa-report.js",
 
   "./css/sv-mesa-denunciar.css",
+
+  "./css/sv-mesa-alvos.css",
+  "./css/sv-mesa-dados.css",
+
+  "./css/sv-mesa-cartas.css",
 ];
 
 /**

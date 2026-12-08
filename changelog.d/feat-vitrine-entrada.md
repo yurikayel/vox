@@ -1,0 +1,2 @@
+- Praça: quem ainda não tem conta vê uma vitrine de boas-vindas com três portas, "Criar conta", "Já tenho conta" e "Continuar sem conta". O cartão se dispensa e não volta, não impede a leitura nem os links diretos e funciona sem internet.
+- Entrada: as mesmas três portas ficam no topo da tela de entrada. "Continuar sem conta" (ou a tecla Esc) fecha a entrada sem criar nada e devolve você à leitura; antes a tela só fechava concluindo o cadastro.

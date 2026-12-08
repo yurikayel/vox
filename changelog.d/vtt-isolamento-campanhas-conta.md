@@ -1,1 +1,0 @@
-- Mesa (aparelho compartilhado): carregar, gravar, apagar e registrar jogadas numa campanha agora checam a conta dona, não só a lista; sem conta ativa a Mesa não mostra nem altera campanha; com a faixa 13+ ligada, campanha antiga sem dono só passa a uma conta por ação explícita dela. O isolamento é lógico (mesmo banco e mesma origem), não criptográfico.

@@ -9,7 +9,7 @@ import * as localAccount from "../identity/index.js";
 
 /** Id da faixa, para não montar duas vezes. */
 export const EXIT_BANNER_ID = "accountExitBanner";
-/** Para onde "Criar minha saída" leva. */
+/** Para onde "Salvar cópia de segurança" leva. */
 export const EXIT_ROUTE = "#/frase";
 /** Telas que já criam uma saída: nelas a faixa só repetiria a tela. */
 const EXIT_SCREENS = [EXIT_ROUTE, "#/backup", "#/guardioes", "#/guardiao", "#/voltar"];
@@ -19,8 +19,8 @@ const EXIT_SCREENS = [EXIT_ROUTE, "#/backup", "#/guardioes", "#/guardiao", "#/vo
  * @returns {string}
  */
 export function renderAccountExitBannerHtml() {
-  return `<div class="account-exit-banner" id="${EXIT_BANNER_ID}" role="region" aria-label="Sua conta ainda não tem saída">
-    <p class="banner-text" title="Se você limpar os dados ou perder o aparelho, a conta some — e entrar com Google não traz de volta."><strong>Esta conta só existe neste navegador.</strong><span class="banner-detail"> Se você limpar os dados ou perder o aparelho, ela some — e entrar com Google não traz de volta. Salvar a cópia cria uma frase de recuperação só sua.</span></p>
+  return `<div class="account-exit-banner" id="${EXIT_BANNER_ID}" role="region" aria-label="Sua conta ainda não tem cópia de segurança">
+    <p class="banner-text" title="Se você limpar os dados ou trocar de aparelho, a conta some, e entrar com Google não traz de volta. O backup guarda uma frase de recuperação só sua."><strong>Esta conta só existe neste navegador.</strong><span class="banner-detail"> Se você limpar os dados ou trocar de aparelho, ela some, e entrar com Google não traz de volta. O backup guarda uma frase de recuperação só sua.</span></p>
     <div class="banner-actions">
       <a class="agora-btn agora-btn--primary" id="btnAccountExitCreate" href="${EXIT_ROUTE}">Salvar cópia de segurança</a>
       <button type="button" class="banner-dismiss" id="btnAccountExitLater">Agora não</button>
@@ -35,6 +35,18 @@ export const SPACE_CLEAR_VAR = "--exit-banner-clear";
 let stopTracking = null;
 
 /**
+ * Diz se a faixa está presa à janela. Sem `getComputedStyle` (ambiente de teste) vale o padrão da folha, que é fixa.
+ *
+ * @param {Window|null|undefined} win
+ * @param {HTMLElement} banner
+ * @returns {boolean}
+ */
+function isFixed(win, banner) {
+  if (typeof win?.getComputedStyle !== "function") return true;
+  return win.getComputedStyle(banner).position === "fixed";
+}
+
+/**
  * Mede a faixa e guarda em `<html>` a altura dela e a distância dela até o fim da janela (inclui a barra de baixo do
  * celular), para o conteúdo reservar o lugar e o campo focado rolar para acima da faixa. Mede de novo quando a faixa ou
  * a janela mudam de tamanho.
@@ -47,6 +59,12 @@ function reserveBannerSpace(doc, banner) {
   const win = doc.defaultView;
   if (!root?.style || typeof banner.getBoundingClientRect !== "function") return;
   const measure = () => {
+    // Janela baixa (zoom alto): a folha de estilo põe a faixa no fluxo da página e não há lugar a reservar.
+    if (!isFixed(win, banner)) {
+      root.style.setProperty(SPACE_HEIGHT_VAR, "0px");
+      root.style.setProperty(SPACE_CLEAR_VAR, "0px");
+      return;
+    }
     const box = banner.getBoundingClientRect();
     root.style.setProperty(SPACE_HEIGHT_VAR, `${Math.ceil(box.height)}px`);
     root.style.setProperty(SPACE_CLEAR_VAR, `${Math.max(0, Math.ceil((win?.innerHeight ?? 0) - box.top))}px`);

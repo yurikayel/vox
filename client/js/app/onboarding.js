@@ -238,6 +238,7 @@ export function openOAuthEnrichModal({ onComplete, withPact = false, mode = "ent
     setOAuthEnrichError("");
     render.showGenesisStep(modalContainer, go.dataset.genesisGo);
   });
+  document.getElementById("btn-genesis-continuar")?.addEventListener("click", () => leaveEntryWithoutAccount(modalContainer));
   applyOAuthProviderAvailability();
   bindCustomNameForm(modalContainer, onComplete);
   bindSovereignPassphraseForm(modalContainer, onComplete);
@@ -298,7 +299,7 @@ export function checkCantinaGate() {
   openEntry();
 }
 
-/** PM-54: leitura liberada, faixa "Entrar no Vox" e portão na primeira ação que escreve. */
+/** PM-54: leitura liberada, faixa "Entrar na Vox" e portão na primeira ação que escreve. */
 function startReadFirst() {
   installEntryGuards();
   readFirst.mountReadFirstBanner(document, openEntry);
@@ -324,6 +325,31 @@ function openEntry() {
   readFirst.removeReadFirstBanner();
   if (isPactComplete() && ageGate.accessState() !== "adulto") return void showGuardianWait();
   checkOAuthEnrichStep();
+}
+
+/**
+ * Abre a entrada já numa das portas, para quem escolheu na vitrine da Praça (`app/home-vitrine.js`).
+ * @param {"entry"|"have"} step Porta: criar conta (`entry`) ou já tenho conta (`have`).
+ * @returns {boolean} `false` se a entrada não abriu nesse passo (aparelho em outro ponto do pacto).
+ */
+export function openEntryAt(step) {
+  openEntry();
+  return render.showGenesisStep(document.getElementById("modal-container"), step);
+}
+
+/**
+ * "Continuar sem conta": fecha a entrada sem criar nada e devolve a pessoa à leitura. Desfaz só a marca de que a entrada
+ * foi aberta (senão ela reabriria a cada troca de tela); pacto, idade, chaves e contas ficam como estão.
+ * Numa tela que exige conta, leva à Praça.
+ * @param {HTMLElement} modalContainer Contêiner do modal.
+ * @returns {void}
+ */
+function leaveEntryWithoutAccount(modalContainer) {
+  setOAuthEnrichError("");
+  if (!isPactComplete()) localStorage.removeItem(CANTINA_STORAGE_KEY);
+  render.closeOAuthEnrich(modalContainer);
+  if (readFirst.isReadFirstRoute(parseRoute().name)) checkCantinaGate();
+  else location.hash = "#/";
 }
 
 /** Pacto aceito E maioridade confirmada (ADR-020). Quem aceitou antes do aviso de 18+ vê o pacto uma vez mais. */
@@ -374,7 +400,7 @@ export function describeWipeOutcome(outcome) {
   if (outcome?.complete) return { message: "Chaves deste navegador apagadas.", kind: "info" };
   return {
     message:
-      "Apagamos o que deu, mas parte das chaves ainda está neste navegador: outra aba do Vox está usando. " +
+      "Apagamos o que deu, mas parte das chaves ainda está neste navegador: outra aba da Vox está usando. " +
       "Feche as outras abas e apague de novo.",
     kind: "error",
   };
@@ -399,7 +425,7 @@ async function finishPactAcceptance(modalContainer) {
   if (returning) return; // só faltava confirmar os 18+: sem boas-vindas nem convite de novo
   const user = await localAccount.getRouteId().catch(() => "");
   await ensureOnboardingSideEffects(user);
-  share.showToast("Bem-vindo ao Vox! 🔗🟢");
+  share.showToast("Bem-vindo à Vox! 🔗🟢");
   if (landOnInviter(user)) return;
   const cur = parseRoute();
   if (cur.name === "home") showHome(cur.feed);

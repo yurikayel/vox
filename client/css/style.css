@@ -9463,6 +9463,87 @@ body { padding-bottom: var(--exit-banner-h, 0px); }
   .read-first-banner { border-top: 1px solid CanvasText; }
 }
 
+/* Cena da vitrine de boas-vindas (cartão da Praça e cabeçalho da entrada): fim de tarde no deserto com dois sóis,
+   desenhada só com gradientes e formas, sem imagem, sem fonte e sem rede. As cores são fixas porque é uma ilustração;
+   o texto e os botões ficam fora dela (sv-agora.css) e usam os tokens do tema. */
+.vitrine-cena {
+  position: relative;
+  height: 5.5rem;
+  overflow: hidden;
+  background: linear-gradient(180deg, #2a2145 0%, #6b3550 30%, #c4603a 58%, #eda55a 80%, #f6d089 100%);
+}
+
+.vitrine-cena__sol,
+.vitrine-cena__duna {
+  position: absolute;
+  border-radius: 50%;
+}
+
+.vitrine-cena__sol--maior {
+  top: 22%;
+  left: 58%;
+  width: 2.75rem;
+  height: 2.75rem;
+  background: radial-gradient(circle at 40% 40%, #fff6d8, #ffd98a 60%, #f6b860);
+  box-shadow: 0 0 1.5rem 0.4rem rgba(255, 214, 138, 0.55);
+}
+
+.vitrine-cena__sol--menor {
+  top: 44%;
+  left: 42%;
+  width: 1.6rem;
+  height: 1.6rem;
+  background: radial-gradient(circle at 40% 40%, #ffd9b0, #f08a4b 65%, #d9603a);
+  box-shadow: 0 0 1.1rem 0.3rem rgba(240, 138, 75, 0.5);
+}
+
+.vitrine-cena__duna--fundo {
+  bottom: -3.4rem;
+  left: -20%;
+  width: 95%;
+  height: 5rem;
+  background: #b0683a;
+}
+
+.vitrine-cena__duna--frente {
+  right: -25%;
+  bottom: -3.7rem;
+  width: 100%;
+  height: 5rem;
+  background: #6e3d26;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .vitrine-cena__sol {
+    animation: vitrine-sol-brilho 6s ease-in-out infinite alternate;
+  }
+
+  .vitrine-cena__sol--menor {
+    animation-delay: -3s;
+  }
+}
+
+@keyframes vitrine-sol-brilho {
+  from { opacity: 0.88; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1.03); }
+}
+
+.genesis-hero .vitrine-cena {
+  height: 7rem;
+  margin-bottom: 1.25rem;
+  border-radius: var(--radius);
+}
+
+@media (max-width: 30em) {
+  .vitrine-cena {
+    height: 4rem;
+  }
+
+  .genesis-hero .vitrine-cena {
+    height: 5rem;
+  }
+}
+
 /* ==========================================================================
  * Sistema de UI compartilhado (--ui-*): escala base da UI geral e da mesa.
  * Valores apontam para os tokens existentes; consumir estes nomes em vez de números soltos.
@@ -9521,6 +9602,16 @@ body { padding-bottom: var(--exit-banner-h, 0px); }
   }
   .account-exit-banner .banner-actions { flex: 1 1 100%; flex-wrap: nowrap; }
   .account-exit-banner .banner-actions .agora-btn { flex: 1 1 auto; }
+}
+
+/* Janela baixa (zoom de 200% a 400% ou celular deitado): a faixa deixa de ser fixa e entra no fluxo, no fim da página,
+   para não cobrir o conteúdo; `account-exit-banner.js` zera o lugar reservado quando ela não está fixa. */
+@media (max-height: 30em) {
+  #accountExitBanner { position: static; }
+}
+/* No celular a barra de baixo segue fixa: a faixa no fluxo termina acima dela. */
+@media (max-height: 30em) and (max-width: 47.99em) {
+  #accountExitBanner { margin-bottom: calc(58px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* Alvos de toque de 44px no celular (lote 2 da UI geral): botões, campos, resumos, links de rodapé e fechar de aviso. */

@@ -1,13 +1,6 @@
 {
  "_leia": "Dívida do gênero da marca (catraca por arquivo: só diminui). Cada chave é um arquivo; o valor, quantos achados ele ainda tem. Arquivos de PRs abertos que o lote não podia tocar. Para pagar: corrija o texto e rode `npm run audit:brand -- --prune`. Nunca acrescente item à mão. A chave `pendentes` só documenta linha e trecho de cada achado (informativa, o auditor não a lê); inclui age-gate.js (o Vox é só para adultos), welcome-pact.js (Bem-vindo ao Vox) e os links Voltar ao Vox.",
  "arquivos": {
-  "client/js/age-gate.js": 1,
-  "client/js/app/onboarding.js": 3,
-  "client/js/app/read-first.js": 5,
-  "client/js/dungeon/dungeon-chrome.js": 1,
-  "client/js/dungeon/system-pack-gurps4e.js": 1,
-  "client/js/qr-url-codec.js": 3,
-  "client/js/render/welcome-pact.js": 1,
   "client/sw.js": 1
  },
  "pendentes": {

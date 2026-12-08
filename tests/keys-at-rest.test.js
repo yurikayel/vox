@@ -128,6 +128,22 @@ test("PM-93 - carteira guardada cifrada abre na sessão seguinte sem gerar outra
   assert.deepEqual(wallet.getStoredJwk(), FAKE_WALLET, "aberta para a sessão");
 });
 
+test("PM-93 - sem chave do aparelho a carteira não é gravada em claro e a sessão segue com a anterior", async () => {
+  freshDevice();
+  await wallet.saveJwk(FAKE_WALLET);
+  const gravada = localStorage.getItem("vox-wallet-jwk");
+  await withoutKeystore(async () => {
+    await assert.rejects(() => wallet.saveJwk({ ...FAKE_WALLET, d: "outro" }), keystore.KeystoreUnavailableError);
+  });
+  assert.equal(localStorage.getItem("vox-wallet-jwk"), gravada, "nada novo foi gravado");
+  assert.equal(localStorage.getItem("vox-wallet-jwk").includes("outro"), false);
+  localStorage.clear();
+  await withoutKeystore(async () => {
+    await assert.rejects(() => wallet.saveJwk(FAKE_WALLET), keystore.KeystoreUnavailableError);
+  });
+  assert.equal(localStorage.getItem("vox-wallet-jwk"), null, "em aba sem cofre nada vai ao armazenamento");
+});
+
 test("PM-93 - conta adicional e troca de conta mantêm as chaves cifradas e assinando", async () => {
   freshDevice();
   const first = await localAccount.ensureLocalAccount();

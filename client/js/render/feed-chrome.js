@@ -14,6 +14,7 @@ import { renderCivicFeedIntro } from "./civic-block.js";
 import { renderInlineComposer } from "./feed-composer.js";
 import { renderPostItem } from "./feed-post-item.js";
 import { renderStateCard } from "../shared/state-card.js";
+import { renderFraseDoDia } from "./frase-do-dia.js";
 
 /**
  * Faixa horizontal de stories (perfis demo ou lista customizada).
@@ -226,6 +227,7 @@ function renderFeedEmptyState(activeFeed, failure = "", watching = false) {
  * @param {"offline"|"error"} [opts.failure] Falha da carga: sem posts, mostra o cartão "sem rede" ou "erro" no lugar do
  * vazio; com posts (os que já estão no aparelho), o mesmo cartão vem acima da lista, sem escondê-la.
  * @param {boolean} [opts.watching] Há alguém acompanhado (muda o texto do vazio em "Seguindo").
+ * @param {string} [opts.vitrineHtml] Cartão de boas-vindas para quem ainda não entrou (vem pronto de `app/home-vitrine.js`).
  * @returns {void}
  */
 export function renderFeed(main, topics = [], opts = {}) {
@@ -239,12 +241,14 @@ export function renderFeed(main, topics = [], opts = {}) {
   let html = `
     <div class="feed-chrome">
       <h1 class="sr-only">Ágora</h1>
+      ${opts.vitrineHtml || ""}
       ${isCivic ? "" : renderStoriesStrip()}
       ${tabsBar}
       ${managerHtml}
       ${isCivic ? renderCivicFeedIntro() : `<div class="feed-composer-section">
         ${renderInlineComposer({ userRouteId, displayName })}
       </div>`}
+      ${activeFeed === "for-you" ? renderFraseDoDia() : ""}
     </div>`;
 
   if (!topics.length) {

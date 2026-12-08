@@ -1,1 +1,0 @@
-- Mesa (segurança): expulsar agora fecha a porta. Depois da primeira expulsão, e desde a abertura nas mesas com a faixa 13+ ligada, quem abre o convite fica esperando sem receber nada da mesa até o Mestre tocar em "Deixar entrar"; recarregar a aba não dá identidade nova ao expulso, e o Mestre vê cada pedido com o nome e um trecho do identificador.

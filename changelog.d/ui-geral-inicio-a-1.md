@@ -1,1 +1,0 @@
-- Início: as abas Social e Cívico viram abas sublinhadas na mesma linha do Filtro, e o compositor e as publicações do feed ficam planos, com divisórias finas em vez de molduras e sombras. A faixa de conta local e os estados vazios seguem no próximo PR. Capturas do README (início) refeitas no tema escuro.
