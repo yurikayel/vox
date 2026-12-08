@@ -8,7 +8,7 @@ import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { TIER_STORAGE_KEY } from "../client/js/age-gate.js";
-import { WARDS_STORAGE_KEY } from "../client/js/age-guardian.js";
+import { WARDS_STORAGE_KEY } from "../client/js/age-guardian-store.js";
 import { ISSUED_KEY } from "../client/js/app/guardian-link-flow.js";
 import { GUARDIAN_RECORD_KEYS, requiresSenderProof, shouldAnnounceIncoming } from "../client/js/dm-envelope-ledger.js";
 
