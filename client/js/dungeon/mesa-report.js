@@ -5,9 +5,20 @@
  */
 import * as report from "../report.js";
 import { escapeHtml } from "../shared/html.js";
-import { createFocusTrap } from "../shared/focus-trap.js";
 
 const MODAL_ID = "mesa-report-container";
+
+/** Fábrica do preso de foco, injetada pela camada de aplicação (esta camada não importa a de renderização). @type {Function|null} */
+let focusTrapFactory = null;
+
+/**
+ * Injeta a fábrica do preso de foco (`createFocusTrap`) da denúncia da mesa.
+ * @param {Function|null} factory Fábrica, ou `null` para tirar.
+ * @returns {void}
+ */
+export function setMesaReportFocusTrap(factory) {
+  focusTrapFactory = factory;
+}
 
 /**
  * Registra a denúncia da mesa. Motivo comum: salva e entrega ao fluxo comunitário (`deliver`). Motivo grave: só salva e devolve os canais oficiais.
@@ -74,7 +85,7 @@ export function renderMesaReportDoneHtml({ grave, channels }) {
 
 /**
  * Abre o modal da denúncia da mesa: Tab e Shift+Tab circulam dentro dele, Esc fecha e o foco volta ao botão que o abriu.
- * Usa `shared/focus-trap.js` (o módulo fica em `dungeon/`, que não importa a camada de render).
+ * O preso de foco vem de {@link setMesaReportFocusTrap} (o módulo fica em `dungeon/`, que não importa a camada de render).
  * @param {{tableId?: string, targetRoute?: string}} ctx Mesa atual e, se houver, a pessoa denunciada.
  * @param {{returnFocus?: Element|null, doc?: Document}} [opts] Gatilho para onde o foco volta e documento.
  * @returns {void}
@@ -82,7 +93,7 @@ export function renderMesaReportDoneHtml({ grave, channels }) {
 export function openMesaReport(ctx, { doc = globalThis.document, returnFocus = globalThis.document?.activeElement ?? null } = {}) {
   if (!doc?.body) return;
   const host = doc.getElementById(MODAL_ID) || doc.body.appendChild(Object.assign(doc.createElement("div"), { id: MODAL_ID }));
-  const trap = createFocusTrap(host, { doc, onEscape: () => close() });
+  const trap = focusTrapFactory?.(host, { doc, onEscape: () => close() }) ?? { activate: () => {}, deactivate: () => {} };
   const close = () => {
     trap.deactivate();
     host.innerHTML = "";

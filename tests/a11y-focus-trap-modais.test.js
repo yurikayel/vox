@@ -7,16 +7,20 @@ import "./setup.js";
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { installFakeDoc } from "./helpers/a11y-fake-dom.mjs";
-import { openMesaReport } from "../client/js/dungeon/mesa-report.js";
+import { openMesaReport, setMesaReportFocusTrap } from "../client/js/dungeon/mesa-report.js";
+import { createFocusTrap } from "../client/js/render/focus-trap.js";
 import { confirmGovernanceVote } from "../client/js/app/vote-confirm.js";
-import { askPermanenceChoice } from "../client/js/permanence-notice.js";
-import { openQrUrlSheet, closeQrUrlSheet, attachQrUrlHandlers } from "../client/js/qr-url.js";
+import { askPermanenceChoice, setPermanenceFocusTrap } from "../client/js/permanence-notice.js";
+import { openQrUrlSheet, closeQrUrlSheet, attachQrUrlHandlers, setQrSheetFocusTrap } from "../client/js/qr-url.js";
 
 let env;
 let doc;
 let opener;
 
 beforeEach(() => {
+  setMesaReportFocusTrap(createFocusTrap); // o app injeta a fábrica na partida (as camadas base e labs não importam render)
+  setPermanenceFocusTrap(createFocusTrap);
+  setQrSheetFocusTrap(createFocusTrap);
   env = installFakeDoc();
   doc = env.doc;
   opener = doc.createElement("button");
