@@ -11,7 +11,7 @@ export const READ_ONLY_ACTIONS = new Set([
   "canvas-zoom-in", "canvas-zoom-out", "canvas-reset", "canvas-fit", "select-token", "select-tool", "select-floor",
   "diorama-mode", "toggle-viewer-role", "notice-close", "chip", "roll-mode", "open-campaign", "export-voxchar",
   "export-voxrpg", "export-chronicle-md", "export-voxrpg-enc", "arm-delete-campaign", "cancel-delete-campaign",
-  "dismiss-first-table", "level-up-cancel", "wizard-cancel",
+  "dismiss-first-table", "level-up-cancel", "wizard-cancel", "arm-claim-campaign", "cancel-claim-campaign",
 ]);
 
 /** Segurança e denúncia da mesa, e apagar a própria campanha local: nunca dependem de vínculo (quem mais precisa pode estar sem ele). @type {ReadonlySet<string>} */

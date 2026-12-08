@@ -1,0 +1,1 @@
+- Textos: revisão de português na interface: a Vox no feminino na tela de boas-vindas ("A Vox é nossa!"), no portão de idade, na faixa de leitura, no aviso de abas e nos pacotes de sistema; "efêmeras" no laboratório de chaves; "Mensagens diretas honestas" na Voxpedia.

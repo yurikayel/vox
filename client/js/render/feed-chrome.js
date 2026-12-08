@@ -14,6 +14,7 @@ import { renderCivicFeedIntro } from "./civic-block.js";
 import { renderInlineComposer } from "./feed-composer.js";
 import { renderPostItem } from "./feed-post-item.js";
 import { renderStateCard } from "../shared/state-card.js";
+import { renderFraseDoDia } from "./frase-do-dia.js";
 
 /**
  * Faixa horizontal de stories (perfis demo ou lista customizada).
@@ -247,6 +248,7 @@ export function renderFeed(main, topics = [], opts = {}) {
       ${isCivic ? renderCivicFeedIntro() : `<div class="feed-composer-section">
         ${renderInlineComposer({ userRouteId, displayName })}
       </div>`}
+      ${activeFeed === "for-you" ? renderFraseDoDia() : ""}
     </div>`;
 
   if (!topics.length) {

@@ -20,7 +20,7 @@ import {
 import { formatInWorldDate } from "./vtt-calendar.js";
 import { buildLevelUpPlan } from "./vtt-levelup.js";
 import { packEncryptedVoxRpg, packVoxRpg, referencedBlobHashes, unpackEncryptedVoxRpg, unpackVoxRpg } from "./vtt-portable.js";
-import { createCampaign, createNoteDoc, ensureSheetMeta } from "./vtt-schema.js";
+import { createCampaign, createNoteDoc, ensureSheetMeta, sanitizeVttId } from "./vtt-schema.js";
 import { dropPendingRestore, isExplicitTable, refreshStoreSummary, saveRestoredPackage } from "./dungeon-restore.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { tryStartFairplayRoll } from "./vtt-fairplay-roll-flow.js";
@@ -64,6 +64,7 @@ export async function createAndSelectCampaign(state, name, opts = {}) {
   const cleanName = String(name || "").trim() || "Nova Campanha";
   const system = String(opts.system || "d20_fantasy").trim() || "d20_fantasy";
   const doc = createCampaign({
+    id: `${sanitizeVttId(cleanName, "camp").slice(0, 39)}-${crypto.randomUUID().slice(0, 8)}`,
     name: cleanName,
     system,
     dungeonPrefs: { preset: system },
@@ -275,6 +276,25 @@ export async function deleteSavedCampaign(state, campaignId, store = getDefaultV
     }
   }
   state.campaignNotice = `Campanha "${campaignId}" removida deste aparelho.`;
+}
+
+/**
+ * Traz para a conta ativa uma campanha antiga sem conta (gravada antes de a Mesa separar as campanhas por conta). Só
+ * roda depois da confirmação na tela; se outra conta a levou nesse meio-tempo, nada muda e o aviso diz isso.
+ * @param {object} state Estado da sessão.
+ * @param {string} campaignId Identificador da campanha a trazer.
+ * @param {object} [store] Instância de `VttStore`.
+ * @returns {Promise<boolean>} `true` quando a campanha passou a ser da conta ativa.
+ */
+export async function claimLegacyCampaign(state, campaignId, store = getDefaultVttStore()) {
+  const name = state.unclaimedCampaigns?.find((c) => c.id === campaignId)?.name || campaignId;
+  const claimed = await store.claimCampaign(campaignId);
+  state.pendingClaimId = "";
+  await refreshStoreSummary(state, store);
+  state.campaignNotice = claimed
+    ? `Campanha "${name}" agora é desta conta.`
+    : `A campanha "${name}" já está em outra conta deste aparelho. Nada foi alterado.`;
+  return claimed;
 }
 
 /**

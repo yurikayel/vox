@@ -9586,6 +9586,16 @@ body { padding-bottom: var(--exit-banner-h, 0px); }
   .account-exit-banner .banner-actions .agora-btn { flex: 1 1 auto; }
 }
 
+/* Janela baixa (zoom de 200% a 400% ou celular deitado): a faixa deixa de ser fixa e entra no fluxo, no fim da página,
+   para não cobrir o conteúdo; `account-exit-banner.js` zera o lugar reservado quando ela não está fixa. */
+@media (max-height: 30em) {
+  #accountExitBanner { position: static; }
+}
+/* No celular a barra de baixo segue fixa: a faixa no fluxo termina acima dela. */
+@media (max-height: 30em) and (max-width: 47.99em) {
+  #accountExitBanner { margin-bottom: calc(58px + env(safe-area-inset-bottom, 0px)); }
+}
+
 /* Alvos de toque de 44px no celular (lote 2 da UI geral): botões, campos, resumos, links de rodapé e fechar de aviso. */
 @media (max-width: 47.99em) {
   .btn,

@@ -104,9 +104,11 @@ test("MVP-27 A2.9: só os módulos de política tocam a faixa; relay e sinaliza�
     "client/js/dungeon/vtt-fairplay-wire.js",
     // proteções padrão do menor: só perguntam `isAllowed("discoverable"|"likeCounts")` e deixam de anunciar ou de mostrar; o valor da faixa não entra em cartão nem em mensagem (A2.8 prova)
     "client/js/app/network-screen-settings.js", "client/js/app/profile-note-ui.js", "client/js/app/profile-screen-data.js", "client/js/central-memory-directory.js",
-    "client/js/mesh-profile.js", "client/js/profile-directory.js", "client/js/render/ig-toolbar.js",
+    "client/js/mesh-profile.js", "client/js/profile-directory.js", "client/js/render/ig-toolbar.js", "client/js/render/feed-post-toolbar.js", "client/js/render/topic.js", "client/js/app/init-social-actions.js",
     // porta fechada da mesa: lê só a chave de build da faixa 13+ (`minorsFlag`), nunca a faixa de alguém
     "client/js/dungeon/vtt-host-wire.js",
+    // remetente provado na DM: só pergunta o estado de acesso para descartar, no aparelho, envelope sem prova
+    "client/js/dm-envelope-ledger.js",
   ]);
   /** Lista arquivos de código sem entrar em node_modules. */
   const walk = (dir) => readdirSync(dir).flatMap((n) => {

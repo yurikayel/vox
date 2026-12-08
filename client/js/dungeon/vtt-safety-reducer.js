@@ -15,12 +15,12 @@ const MUTED_TEXT_OPS = new Set(["CHRONICLE_APPEND", "NOTE_UPSERT", "SHEET_ACTION
 
 const LINE_KINDS = new Set(["linha", "veu"]);
 
-/** Teto de cada lista de rotas do bloco `safety`. */
-const MAX_SAFETY_ROUTES = 64;
+/** Teto de cada lista de rotas do bloco `safety`. Cada aba nova de jogador é uma rota nova, então o teto é por campanha. */
+export const MAX_SAFETY_ROUTES = 256;
 
-/** Ids de rota como lista única, só texto, com teto. */
+/** Ids de rota como lista única, só texto, com teto; passado o teto saem os mais antigos, nunca a entrada mais nova. */
 function routeList(raw) {
-  return [...new Set((Array.isArray(raw) ? raw : []).map((r) => String(r || "").slice(0, 128)).filter(Boolean))].slice(0, MAX_SAFETY_ROUTES);
+  return [...new Set((Array.isArray(raw) ? raw : []).map((r) => String(r || "").slice(0, 128)).filter(Boolean))].slice(-MAX_SAFETY_ROUTES);
 }
 
 /**

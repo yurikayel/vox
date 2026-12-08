@@ -191,7 +191,7 @@ function renderMensagens() {
   return section(
     "voxpedia-mensagens",
     "Mensagens",
-    "Direct messages honestas: criptografia ponta a ponta, armazenamento local e entrega direta cooperativa.",
+    "Mensagens diretas honestas: criptografia ponta a ponta, armazenamento local e entrega direta cooperativa.",
     layers
   );
 }
