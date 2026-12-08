@@ -176,3 +176,9 @@ Fora (documentado como pendente): fluxo visual completo de QR/aprovação do res
 - Menor de 18 anos nunca é descobrível (diretório, malha, cartão, nota de perfil) e não vê contagem de curtidas, vinculado ou não.
 - Declarar menos de 13 anos recusa a entrada e não grava nada no aparelho (a opção e o aviso já vêm do fluxo do vínculo).
 - Contratos em teste: faixa, vínculo e revogação não aparecem no relay nem nos módulos de rede; só módulos revisados importam o portão de idade; não há caixa de recompensa no cliente.
+
+## 17. Endurecimento antes do piloto (dezembro de 2026)
+
+Correções de engenharia feitas com a faixa ainda desligada. Nenhuma delas prova idade ou parentesco (§11 continua valendo).
+
+- **A faixa 13-17 não sobe por declaração.** Conta que já declarou 13-17 não vira 18+ ao aceitar o pacto de novo: `declareTier("18+")` é recusado e nada é gravado, com `MINORS_ENABLED` ligado ou desligado. O vínculo, o pedido aberto e as restrições ficam como estavam. Declarar 13-17 outra vez também não apaga o vínculo. Quem escolheu a faixa errada, ou fez 18 anos, recomeça apagando a conta deste aparelho; a passagem assistida aos 18 anos segue sem desenho (§12).

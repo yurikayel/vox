@@ -1,0 +1,1 @@
+- Conta e idade (faixa 13+, ainda desligada): conta que já declarou 13 a 17 anos não vira 18+ ao aceitar o pacto de novo; o vínculo com o responsável e as restrições ficam como estavam.

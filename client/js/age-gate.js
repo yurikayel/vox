@@ -173,11 +173,15 @@ export function readTier(storage = globalThis.localStorage, minorsEnabled = mino
 
 /**
  * Grava a faixa declarada (só a faixa e o instante). 13-17 é recusada com menores desligados.
+ * Conta que já declarou 13-17 não muda de faixa aqui, com a chave ligada ou não: declarar 18+ é recusado sem gravar nada
+ * (o vínculo, o pedido e as restrições ficam), e repetir 13-17 mantém o registro como está. Quem errou a faixa ou fez
+ * 18 anos recomeça apagando a conta deste aparelho.
  * @param {string} tier `"18+"` ou `"13-17"`.
  * @param {{now?: number, storage?: Storage|null, minorsEnabled?: boolean}} [opts] Instante, armazenamento e chave de ligação.
  * @returns {boolean} `false` quando a faixa é recusada.
  */
 export function declareTier(tier, { now = Date.now(), storage = globalThis.localStorage, minorsEnabled = minorsFlag() } = {}) {
+  if (readJson(storage, TIER_STORAGE_KEY)?.tier === TIER_MINOR) return tier === TIER_MINOR && minorsEnabled;
   if (tier === TIER_ADULT) confirmAdult(now, storage);
   else if (tier !== TIER_MINOR || !minorsEnabled) return false;
   storage?.setItem(TIER_STORAGE_KEY, JSON.stringify({ v: 2, tier, confirmedAt: now, request: null, link: null, revoked: false }));
