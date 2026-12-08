@@ -7,6 +7,7 @@
 import { openDB, DM_STORE_NAME } from "./cache-node-db.js";
 import { readDmReadMap } from "./dm-messenger.js";
 import { activeDmOwner, deviceAccountIds } from "./dm-owner.js";
+import { withoutUnproven } from "./dm-envelope-ledger.js";
 
 /**
  * Dono de uma DM antiga que nenhuma conta reconhece. Fica guardada, mas nenhuma conta a lê: nem a mostra, nem a leva no backup.
@@ -211,13 +212,23 @@ export async function getAllDmMessages() {
 }
 
 /**
- * Mensagens de uma conversa da conta ativa, da mais antiga para a mais nova.
+ * Todas as mensagens guardadas de uma conversa da conta ativa, inclusive as que as telas não mostram.
+ * @param {string} peerAddress Conta do outro lado.
+ * @returns {Promise<object[]>} Mensagens, sem ordem.
+ */
+async function storedThread(peerAddress) {
+  return (await getAllDmMessages()).filter((m) => m.peerAddress === peerAddress);
+}
+
+/**
+ * Mensagens de uma conversa da conta ativa, da mais antiga para a mais nova. Em conta que exige remetente provado
+ * (`dm-envelope-ledger.js`), as "não verificadas" ficam de fora: mostrá-las no fio já as atribuiria a quem dizem ser.
  * @param {string} peerAddress Conta do outro lado.
  * @returns {Promise<object[]>} Mensagens; vazio sem conta.
  */
 export async function getDmMessages(peerAddress) {
   if (!peerAddress) return [];
-  return (await getAllDmMessages()).filter((m) => m.peerAddress === peerAddress).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  return withoutUnproven(await storedThread(peerAddress)).sort((a, b) => (a.ts || 0) - (b.ts || 0));
 }
 
 /**
@@ -269,16 +280,17 @@ function aggregateDmConversations(all) {
 }
 
 /**
- * Lista de conversas da conta ativa: a última mensagem de cada uma e quantas recebidas ainda não foram lidas.
+ * Lista de conversas da conta ativa: a última mensagem de cada uma e quantas recebidas ainda não foram lidas. Em conta
+ * que exige remetente provado, as "não verificadas" não contam (ver {@link getDmMessages}).
  * @returns {Promise<{peerAddress: string, lastText: string, lastTs: number, lastStatus: string, unreadCount: number}[]>}
  *   Conversas, mais recentes primeiro; vazio se a leitura falhar.
  */
 export async function getDmConversations() {
-  return aggregateDmConversations(await getAllDmMessages());
+  return aggregateDmConversations(withoutUnproven(await getAllDmMessages()));
 }
 
 /**
- * Apaga todas as mensagens de uma conversa da conta ativa neste aparelho.
+ * Apaga todas as mensagens de uma conversa da conta ativa neste aparelho, inclusive as que as telas não mostram.
  * @param {string} peerAddress Conta do outro lado.
  * @returns {Promise<void>} Resolve depois de apagar (ou da falha).
  */
@@ -286,7 +298,7 @@ export async function deleteDmThread(peerAddress) {
   if (!peerAddress) return;
   try {
     const db = await openDB();
-    const msgs = await getDmMessages(peerAddress);
+    const msgs = await storedThread(peerAddress);
     await new Promise((resolve) => {
       const tx = db.transaction(DM_STORE_NAME, "readwrite");
       const store = tx.objectStore(DM_STORE_NAME);
