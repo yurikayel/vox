@@ -3,6 +3,7 @@
  *
  * Publicação na malha é sempre local/temporária; Arweave é permanente e exige consentimento explícito.
  */
+import { createFocusTrap } from "./shared/focus-trap.js";
 
 /** Chave no `localStorage` da escolha lembrada (`permanent` ou `mesh`). @type {string} */
 export const PERMANENCE_CHOICE_KEY = "vox-permanence-choice-v1";
@@ -64,7 +65,7 @@ export function renderPermanenceModalHtml() {
         </label>
         <div style="display:flex; flex-direction:column; gap:0.5rem;">
           <button type="button" class="btn btn-primary" id="btn-permanence-permanent">${t.permanent}</button>
-          <button type="button" class="btn btn-outline" id="btn-permanence-mesh">${t.mesh}</button>
+          <button type="button" class="btn btn-outline" id="btn-permanence-mesh" autofocus>${t.mesh}</button>
         </div>
       </div>
     </div>`;
@@ -87,17 +88,14 @@ export function askPermanenceChoice(doc = globalThis.document) {
      * @param {boolean} [remember] Lembrar a escolha; por padrão, o que a caixa marcada diz.
      */
     const finish = (choice, remember = Boolean(holder.querySelector("#permanence-remember")?.checked)) => {
-      doc.removeEventListener("keydown", onKey, true);
+      trap.deactivate();
       holder.remove();
-      opener?.focus?.();
       resolve({ choice, remember });
     };
-    // Esc é a saída segura: só na malha, sem lembrar a escolha (nada vira permanente por engano).
-    const onKey = (ev) => {
-      if (ev.key === "Escape") finish(CHOICE_MESH, false);
-    };
-    const opener = doc.activeElement;
-    doc.addEventListener("keydown", onKey, true);
+    // Esc é a saída segura: só na malha, sem lembrar a escolha (nada vira permanente por engano). O foco entra na
+    // saída segura, Tab circula dentro do aviso e, ao fechar, o foco volta a quem abriu.
+    const trap = createFocusTrap(holder, { doc, onEscape: () => finish(CHOICE_MESH, false), focusOnActivate: true });
+    trap.activate();
     holder.querySelector("#btn-permanence-permanent")?.addEventListener("click", () => finish(CHOICE_PERMANENT));
     holder.querySelector("#btn-permanence-mesh")?.addEventListener("click", () => finish(CHOICE_MESH));
   });

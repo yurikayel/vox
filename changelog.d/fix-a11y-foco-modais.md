@@ -1,0 +1,1 @@
+- Acessibilidade: a denúncia da mesa, a confirmação de voto, o aviso de permanência e a folha do QR prendem o foco do teclado dentro do diálogo, levam o foco para dentro ao abrir e o devolvem a quem abriu ao fechar.

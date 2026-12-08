@@ -14,6 +14,7 @@ import {
   parseBytePayload,
 } from "./qr-url-codec.js";
 import { rsDivisor, rsRemainder } from "./qr-url-gf.js";
+import { createFocusTrap } from "./shared/focus-trap.js";
 import {
   buildFunctionGrid,
   pickMaskedGrid,
@@ -113,6 +114,9 @@ function qrSheetTemplate() {
     </div>`;
 }
 
+/** Preso de foco da folha do QR, por painel (o foco entra ao abrir e volta ao gatilho ao fechar). */
+const qrTraps = new WeakMap();
+
 /**
  * Garante que o painel do QR existe no documento.
  * @returns {HTMLElement} Painel.
@@ -150,7 +154,9 @@ function setQrSheetOpen(root, open) {
  */
 export function closeQrUrlSheet() {
   const root = document.getElementById(SHEET_ID);
-  if (root) setQrSheetOpen(root, false);
+  if (!root) return;
+  qrTraps.get(root)?.deactivate();
+  setQrSheetOpen(root, false);
 }
 
 /**
@@ -165,6 +171,9 @@ export function openQrUrlSheet(url) {
   root.querySelector(".qr-url-copy").textContent = QR_URL_HONEST_COPY;
   root.querySelector(".qr-url-href").textContent = encoded.url;
   setQrSheetOpen(root, true);
+  if (!qrTraps.has(root)) qrTraps.set(root, createFocusTrap(root, { focusOnActivate: true }));
+  qrTraps.get(root).activate();
+  root.querySelector("[data-qr-url-close]")?.focus?.();
 }
 
 /**
