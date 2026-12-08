@@ -93,7 +93,9 @@ test("contrato: faixa, vínculo e revogação não aparecem no relay nem nos mó
 test("contrato: só módulos revisados importam age-gate (módulo novo precisa entrar aqui de propósito)", () => {
   const allowed = new Set(["app/dm-wire.js", "app/network-screen-settings.js", "app/onboarding.js", "app/profile-note-ui.js", "app/profile-screen-data.js", "brcode.js", "central-memory-directory.js", "listing.js", "mesh-profile.js", "profile-directory.js", "render/ig-toolbar.js", "render/welcome-pact.js", "render/profile-settings.js", "age-guardian.js",
     // vínculo presencial, gate da mesa e conta por aparelho: os mesmos que o contrato A2.9 (local-account-privacidade-menor) já lista
-    "age-link-notice.js", "app/guardian-link-flow.js", "app/screens-guardian-link.js", "dungeon/mesa-e1-menor.js", "dungeon/table-age-gate.js", "dungeon/vtt-host-wire.js", "identity/local-account.js", "identity/local-wipe.js"]);
+    "age-link-notice.js", "app/guardian-link-flow.js", "app/screens-guardian-link.js", "dungeon/mesa-e1-menor.js", "dungeon/table-age-gate.js", "dungeon/vtt-host-wire.js", "identity/local-account.js", "identity/local-wipe.js",
+    // remetente provado na DM: só pergunta o estado de acesso (`accessState`, `minorsFlag`) para descartar envelope sem prova; nada sai do aparelho
+    "dm-envelope-ledger.js"]);
   const base = path.join(ROOT, "client/js");
   const users = walk(base, ".js").filter((f) => /from "(\.\.?\/)+age-gate\.js"/.test(fs.readFileSync(f, "utf8"))).map((f) => path.relative(base, f).replaceAll("\\", "/"));
   for (const u of users) assert.ok(allowed.has(u), `importador novo de age-gate: ${u}`);

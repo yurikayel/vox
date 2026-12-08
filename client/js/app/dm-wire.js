@@ -23,7 +23,7 @@ import { parseContactAddedDm } from "../contact-notify.js";
 import { receiveContactAddedDm } from "./contact-notify-flow.js";
 import { receiveGuardianDm } from "./guardians-flow.js";
 import { receiveMeshDm } from "./mesh-vault-flow.js";
-import { isSeenDmEnvelopeId, markSeenDmEnvelopeId } from "../dm-envelope-ledger.js";
+import { isSeenDmEnvelopeId, markSeenDmEnvelopeId, requiresSenderProof } from "../dm-envelope-ledger.js";
 import { isAllowed } from "../age-gate.js";
 import { listContacts } from "../contacts.js";
 
@@ -214,15 +214,17 @@ async function ingestUnverifiedEnvelope(env, rawText) {
  * de leitura e o aviso de contato atualizam o estado local, e a denúncia, a resposta de papel e o caso rodam o
  * tratamento especial. O `from` usado é sempre o provado, nunca o do envelope. Sem prova (v1 antigo), ou sem `auth`, só o texto
  * entra no fio, marcado "não verificada" ({@link ingestUnverifiedEnvelope}).
+ * Conta 13-17 ou de responsável com vínculo (`dm-envelope-ledger.js`) só aplica remetente provado: o resto é descartado
+ * aqui, antes de qualquer tratamento, sem gravar, reter nem avisar (um `from` declarado poderia ser o de um contato).
  * Mensagem sem conteúdo, ou com um `id` que já existe em qualquer fio, não é guardada (replay não reescreve nada).
  *
  * @param {{id: string, from?: string, to: string, ts?: number}} envelope Envelope.
  * @param {string} rawText Texto decifrado.
  * @param {{level: string, from: string}|null} [auth=null] Resultado de `crypto-dm.openVerified`.
- * @returns {Promise<boolean|string>} `false` quando reação/leitura não acham mensagem ou a mensagem vem vazia; `"contact_added"` para aviso de contato; `"guardian"` para mensagem de guardião (não vai para o fio); `"duplicate"` quando o `id` já estava guardado.
+ * @returns {Promise<boolean|string>} `false` quando reação/leitura não acham mensagem, a mensagem vem vazia ou a conta exige remetente provado e ele não veio; `"contact_added"` para aviso de contato; `"guardian"` para mensagem de guardião (não vai para o fio); `"duplicate"` quando o `id` já estava guardado.
  */
 export async function ingestDecryptedEnvelope(envelope, rawText, auth = null) {
-  if (auth?.level !== "verified" || !auth.from) return ingestUnverifiedEnvelope({ ...envelope, from: auth?.from || "" }, rawText);
+  if (auth?.level !== "verified" || !auth.from) return requiresSenderProof() ? false : ingestUnverifiedEnvelope({ ...envelope, from: auth?.from || "" }, rawText);
   const env = { ...envelope, from: auth.from };
   const selfSigned = await ingestSelfSigned(env, rawText);
   if (selfSigned) return selfSigned;

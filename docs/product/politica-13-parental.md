@@ -71,6 +71,7 @@ Passos:
 | Área | Regra | Motivo |
 |---|---|---|
 | DMs | só de contatos já conhecidos/aprovados pelo menor; de desconhecido, descarte local silencioso sem recibo | contato indesejado |
+| Remetente de DM | só vale envelope com remetente provado (v2 assinado). Envelope v1 antigo, em que o remetente é só declarado, é descartado na entrada sem gravar, reter nem avisar, e mensagem "não verificada" já guardada não aparece. Vale para a conta 13-17 em qualquer estado e para a conta do responsável com vínculo (`requiresSenderProof`, `client/js/dm-envelope-ledger.js`). A conta adulta comum mantém a janela de compatibilidade do v1 | adulto se passar por um contato (o responsável, o adolescente) dentro da conversa verdadeira |
 | Mesas públicas / comunidades abertas | entrar só por convite direto; sem descoberta pública | exposição |
 | Feira/ofertas | desligada (nem criar nem ver localização) | comércio e localização |
 | Pix (cadastrar chave, gerar BR Code, Zap) | desligado | o app do banco mostra nome civil e parte do CPF do recebedor |
