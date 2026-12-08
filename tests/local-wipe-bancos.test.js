@@ -54,7 +54,7 @@ test("o banco da Mesa (vox-vtt-db-v1) sai na limpeza, pelo nome compartilhado e 
 
 test("o aviso da limpeza diz que a Mesa também some (quem confirma sabe o que perde)", () => {
   assert.match(LOCAL_WIPE_NOTICE, /campanhas, notas e rolagens da Mesa/);
-  assert.match(LOCAL_WIPE_NOTICE, /^Apaga chaves JWK DESTE navegador/);
+  assert.match(LOCAL_WIPE_NOTICE, /^Apaga as chaves da sua conta DESTE navegador/);
 });
 
 test("dropDatabases pede a remoção de cada banco do aparelho, o da Mesa incluído", async () => {

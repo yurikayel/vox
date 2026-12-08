@@ -24,7 +24,7 @@ function renderTagFeedHeader(cleanSlug, countLabel) {
       <div class="tag-meta" style="font-size:0.82rem; color:var(--muted); display:flex; gap:0.75rem; align-items:center;">
         <span>📦 ${escapeHtml(countLabel)}</span>
         <span>·</span>
-        <span>Descoberta local gossip (Willow)</span>
+        <span>Tópicos encontrados neste aparelho e na rede</span>
       </div>
     </header>
   `;
