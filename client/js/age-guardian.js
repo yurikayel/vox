@@ -10,14 +10,11 @@
  */
 
 import * as age from "./age-gate.js";
+import { WARDS_STORAGE_KEY, readAccountList, writeAccountList } from "./age-guardian-store.js";
 import { escapeHtml } from "./shared/html.js";
 
-/** Lista de adolescentes vinculados a este responsável (só neste aparelho). @type {string} */
-export const WARDS_STORAGE_KEY = "vox-guardian-wards-v1";
 /** Tamanho máximo aceito de um código colado, em caracteres. @type {number} */
 export const MAX_CODE_LENGTH = 6000;
-/** Quanto tempo um pedido vale para ser aprovado, em ms (7 dias). @type {number} */
-export const REQUEST_TTL_MS = 7 * 24 * 3600 * 1000;
 
 /** Texto de consentimento do responsável (versão `CONSENT_VERSION`), mostrado em destaque antes de aprovar. @type {string} */
 export const CONSENT_TEXT =
@@ -41,58 +38,44 @@ export function parseCode(text) {
 }
 
 /**
- * Lista os adolescentes vinculados a este aparelho (responsável).
+ * Lista os adolescentes vinculados à conta do responsável. A lista é de cada conta: outra conta do aparelho não a vê.
+ * @param {string} guardianRouteId Conta ativa do responsável; vazia devolve lista vazia.
  * @param {Storage|null} [storage=globalThis.localStorage] Armazenamento local.
  * @returns {{minorRouteId: string, issuedAt: number, expiresAt: number, nonce: string, link: object}[]}
  */
-export function listWards(storage = globalThis.localStorage) {
-  try {
-    const list = JSON.parse(storage?.getItem(WARDS_STORAGE_KEY) || "[]");
-    return Array.isArray(list) ? list.filter((w) => w?.minorRouteId && w.link) : [];
-  } catch {
-    return [];
-  }
+export function listWards(guardianRouteId, storage = globalThis.localStorage) {
+  return readAccountList(WARDS_STORAGE_KEY, guardianRouteId, storage).filter((w) => w.minorRouteId && w.link);
 }
 
 /**
- * Grava a lista de vinculados.
- * @param {object[]} wards Lista nova.
- * @param {Storage|null} storage Armazenamento local.
- * @returns {void}
- */
-function saveWards(wards, storage) {
-  storage?.setItem(WARDS_STORAGE_KEY, JSON.stringify(wards));
-}
-
-/**
- * Responsável aprova um pedido colado: valida o pedido, exige o consentimento, assina e registra.
+ * Responsável aprova um pedido colado: valida o pedido, exige o consentimento, assina e registra. O prazo do pedido
+ * (5 minutos, `REQUEST_TTL_MS` de `age-gate.js`) é conferido na assinatura, em `issueGuardianLink`; este módulo não tem prazo próprio.
  * @param {string} requestText Código do pedido, vindo do adolescente.
  * @param {{consent: boolean, sign: Function, guardianRouteId: string, now?: number, storage?: Storage|null}} ctx Consentimento marcado, assinatura, conta do responsável, instante e armazenamento.
  * @returns {Promise<string|null>} Código de resposta para o adolescente, ou `null` se recusado.
  */
 export async function approveRequest(requestText, { consent, sign, guardianRouteId, now = Date.now(), storage = globalThis.localStorage }) {
   const req = parseCode(requestText);
-  const fresh = Number(req?.createdAt) > now - REQUEST_TTL_MS && Number(req.createdAt) <= now + 3600000;
   const valid = req?.type === "guardian_age_request" && /^[0-9a-f]{32}$/.test(String(req.nonce)) && /^vx_/.test(String(req.minorRouteId));
-  if (!consent || !valid || !fresh) return null;
+  if (!consent || !valid || !guardianRouteId) return null;
   const link = await age.issueGuardianLink(req, { sign, guardianRouteId, now, storage });
   if (!link) return null;
-  const rest = listWards(storage).filter((w) => w.minorRouteId !== link.minorRouteId);
-  saveWards([...rest, { minorRouteId: link.minorRouteId, issuedAt: link.issuedAt, expiresAt: link.expiresAt, nonce: link.nonce, link }], storage);
+  const rest = listWards(guardianRouteId, storage).filter((w) => w.minorRouteId !== link.minorRouteId);
+  writeAccountList(WARDS_STORAGE_KEY, guardianRouteId, [...rest, { minorRouteId: link.minorRouteId, issuedAt: link.issuedAt, expiresAt: link.expiresAt, nonce: link.nonce, link }], storage);
   return JSON.stringify(link);
 }
 
 /**
- * Responsável encerra o vínculo: gera o aviso assinado para o adolescente e tira o nome da lista.
+ * Responsável encerra o vínculo: gera o aviso assinado para o adolescente e tira o nome da lista da própria conta.
  * @param {string} minorRouteId Conta do adolescente.
- * @param {{sign: Function, storage?: Storage|null}} ctx Assinatura e armazenamento.
- * @returns {Promise<string|null>} Código do aviso de revogação, ou `null` se não há vínculo.
+ * @param {{sign: Function, guardianRouteId: string, storage?: Storage|null}} ctx Assinatura, conta do responsável e armazenamento.
+ * @returns {Promise<string|null>} Código do aviso de revogação, ou `null` se esta conta não tem vínculo com ela.
  */
-export async function revokeWard(minorRouteId, { sign, storage = globalThis.localStorage }) {
-  const ward = listWards(storage).find((w) => w.minorRouteId === minorRouteId);
+export async function revokeWard(minorRouteId, { sign, guardianRouteId, storage = globalThis.localStorage }) {
+  const ward = listWards(guardianRouteId, storage).find((w) => w.minorRouteId === minorRouteId);
   if (!ward) return null;
   const notice = await age.issueGuardianRevoke(ward.link, sign);
-  saveWards(listWards(storage).filter((w) => w.minorRouteId !== minorRouteId), storage);
+  writeAccountList(WARDS_STORAGE_KEY, guardianRouteId, listWards(guardianRouteId, storage).filter((w) => w.minorRouteId !== minorRouteId), storage);
   return JSON.stringify(notice);
 }
 
@@ -187,7 +170,7 @@ function bindPanel(root, redraw, deps) {
     say(root, "Pronto. Envie este código ao adolescente.");
   });
   root.querySelectorAll("[data-guardian-revoke]").forEach((btn) => btn.addEventListener("click", async () => {
-    const notice = await revokeWard(btn.dataset.guardianRevoke, { sign: deps.sign });
+    const notice = await revokeWard(btn.dataset.guardianRevoke, { sign: deps.sign, guardianRouteId: deps.routeId });
     redraw();
     const out = root.querySelector("#guardian-output");
     if (notice && out) Object.assign(out, { hidden: false, value: notice });
@@ -204,7 +187,7 @@ export async function mountGuardianSection(root, deps) {
   if (!root) return;
   const state = age.accessState();
   if (state === "adulto") {
-    const redraw = () => { root.innerHTML = renderGuardianPanelHtml({ wards: listWards() }); bindPanel(root, redraw, deps); };
+    const redraw = () => { root.innerHTML = renderGuardianPanelHtml({ wards: listWards(deps.routeId) }); bindPanel(root, redraw, deps); };
     return redraw();
   }
   const link = age.readTier()?.link;

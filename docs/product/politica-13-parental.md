@@ -29,6 +29,7 @@ Estados de uma conta `13-17`:
 | `vinculado` | vínculo assinado válido, não expirado, não revogado | acesso com restrições da §5 |
 | `expirado` | `expiresAt` vencido | volta a `sem_responsavel` (renovar pelo mesmo fluxo) |
 | `revogado` | responsável revogou (aviso recebido ou conferido) | volta a `sem_responsavel` |
+| `relogio_atrasado` | há vínculo, mas a data do aparelho está atrás do piso do relógio (§17) | só leitura até o relógio ser acertado ou o vínculo renovado |
 
 ## 3. Fluxo de cadastro
 
@@ -169,7 +170,7 @@ Fora (documentado como pendente): fluxo visual completo de QR/aprovação do res
 ## 15. Atualização 05/12/2026: fluxo de vínculo e proteções
 
 - O responsável aprova no perfil (painel "Responsável por adolescente"): cola o pedido, marca o **consentimento específico e em destaque** (versão `CONSENT_VERSION`, assinada junto com o vínculo), recebe o código de resposta; vê os vinculados e encerra o vínculo (gera o aviso de revogação). O adolescente cola a resposta na tela de espera; vê no perfil que o responsável **não lê** as mensagens e pode desvincular.
-- Validade do vínculo: 90 dias. O pedido vale 7 dias para ser aprovado.
+- Validade do vínculo: 90 dias. O pedido vale **5 minutos**, é presencial e de uso único (corrigido em 08/12/2026, ver §17; este item dizia 7 dias).
 - Pendente: vínculo só presencial por QR (hoje é código de texto com aviso "só aprove quem conhece pessoalmente"); aviso de desvínculo ao responsável (decisão de produto, risco em violência doméstica); registro de consentimento com o texto completo no aparelho do responsável.
 
 ## 16. Proteções por padrão (atualização de 06/12)
@@ -177,3 +178,15 @@ Fora (documentado como pendente): fluxo visual completo de QR/aprovação do res
 - Menor de 18 anos nunca é descobrível (diretório, malha, cartão, nota de perfil) e não vê contagem de curtidas, vinculado ou não.
 - Declarar menos de 13 anos recusa a entrada e não grava nada no aparelho (a opção e o aviso já vêm do fluxo do vínculo).
 - Contratos em teste: faixa, vínculo e revogação não aparecem no relay nem nos módulos de rede; só módulos revisados importam o portão de idade; não há caixa de recompensa no cliente.
+
+## 17. Endurecimento antes do piloto (dezembro de 2026)
+
+Correções de engenharia feitas com a faixa ainda desligada. Nenhuma delas prova idade ou parentesco (§11 continua valendo).
+
+- **A faixa 13-17 não sobe por declaração.** Conta que já declarou 13-17 não vira 18+ ao aceitar o pacto de novo: `declareTier("18+")` é recusado e nada é gravado, com `MINORS_ENABLED` ligado ou desligado. O vínculo, o pedido aberto e as restrições ficam como estavam. Declarar 13-17 outra vez também não apaga o vínculo. Quem escolheu a faixa errada, ou fez 18 anos, recomeça apagando a conta deste aparelho; a passagem assistida aos 18 anos segue sem desenho (§12).
+- **As listas do responsável são de cada conta.** Os adolescentes vinculados e os vínculos emitidos ficam em `vox-guardian-wards-v1:<routeId>` e `vox-guardian-issued-v1:<routeId>` (`client/js/age-guardian-store.js`), não mais numa chave única por aparelho. Outra conta do mesmo aparelho não lê a lista, não a altera e não encerra vínculo alheio; sem conta ativa nada é lido nem gravado. Tirar a conta do aparelho apaga as listas dela. Migração: cada vinculado da lista antiga vai para a conta que assinou o vínculo (dado do próprio item); a lista antiga de emitidos não guardava quem emitiu e é descartada, nunca entregue à conta ativa. O isolamento é lógico, como o das campanhas ([THREAT-MODEL.md](../THREAT-MODEL.md)): quem controla o aparelho lê o armazenamento do navegador.
+- **O prazo do vínculo não depende só do relógio do aparelho.** Sem servidor não existe hora confiável; o que o aparelho consegue garantir é um piso. O piso é o maior entre (a) a data de emissão do vínculo, assinada pelo responsável, que o adolescente não consegue forjar, e (b) a última hora que a conta já viu com vínculo (`seenAt`, guardada no registro da conta, no máximo uma vez por minuto, e que nunca anda para trás). Se o relógio estiver mais de 10 minutos atrás do piso, o estado é `relogio_atrasado`: só leitura, com um texto que pede para acertar a data. Um vínculo com emissão no futuro do aparelho é recusado no aceite. Aceitar um vínculo novo refaz a marca a partir da emissão assinada; é a saída de quem ficou com a marca adiantada por um relógio errado.
+  - **Limite honesto.** Isso impede esticar o prazo voltando a data depois de usar a Vox. Não impede: manter o relógio do aparelho parado ou atrasado dentro da folga a cada uso (os 90 dias passam a contar só o tempo em que a Vox viu o relógio andar); editar ou apagar o armazenamento do navegador (§11, itens 1 e 4); usar outro aparelho ou perfil de navegador. Um relógio que ficou adiantado por engano deixa a conta só em leitura até a data real alcançar a marca ou o vínculo ser renovado.
+  - **O que apertaria mais, e não foi feito:** usar como âncora a hora do cabeçalho `Date` do próprio site, numa busca que o app já faz. Dá uma hora que o adolescente não controla, mas toca módulo de rede e depende de estar online; fica para decisão separada.
+  - **Telas:** o texto de `relogio_atrasado` existe na tela do vínculo (`client/js/render/guardian-link.js`). A tela de espera do pacto e o aviso da mesa ainda mostram o texto genérico de "sem responsável" nesse estado.
+- **O pedido de vínculo vale 5 minutos, presencial e de uso único.** O §15 dizia 7 dias, que era o prazo do fluxo de código de texto; o código em uso sempre conferiu 5 minutos na assinatura do responsável e no aceite do adolescente (`REQUEST_TTL_MS` e `isRequestFresh` em `client/js/age-gate.js`). A constante de 7 dias de `client/js/age-guardian.js`, que não tinha efeito, foi retirada: há um prazo só. O prazo curto é o lado seguro, porque um pedido que dura dias pode ser repassado por mensagem a um adulto que o adolescente não conhece. "Uso único" quer dizer: o aceite consome o pedido no aparelho do adolescente, e um pedido novo troca o código; o aparelho do responsável não guarda os códigos já aprovados. Os 5 minutos são o padrão provisório; a confirmação é da revisão ECA Digital/LGPD (§12).
