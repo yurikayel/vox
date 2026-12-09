@@ -19,6 +19,7 @@ import {
 } from "../dm-messenger.js";
 import { escapeHtml, shortId, renderAvatarHtml } from "./util.js";
 import { COMPOSER_IMAGE_ACCEPT_ATTR } from "../composer-media.js";
+import { MEDIA_DENIED_MESSAGE, mediaAllowed } from "../age-gate.js";
 
 /**
  * Nome de exibição do interlocutor.
@@ -399,8 +400,8 @@ function renderThreadComposerHtml(hasDmPub, pendingContextCard) {
         <button type="button" class="btn-dm-draft-close" id="btn-cancel-dm-media" aria-label="Remover foto">×</button>
       </div>
       <form id="form-send-dm" class="dm-form-sticky">
-        <label for="dm-media-input" class="btn btn-outline btn-sm dm-attach-btn" title="Anexar foto ou comprovante (cifrado E2E)" aria-label="Anexar foto">📷</label>
-        <input type="file" id="dm-media-input" class="sr-only" aria-label="Anexar foto" accept="${COMPOSER_IMAGE_ACCEPT_ATTR}" />
+        ${mediaAllowed() ? `<label for="dm-media-input" class="btn btn-outline btn-sm dm-attach-btn" title="Anexar foto ou comprovante (cifrado E2E)" aria-label="Anexar foto">📷</label>
+        <input type="file" id="dm-media-input" class="sr-only" aria-label="Anexar foto" accept="${COMPOSER_IMAGE_ACCEPT_ATTR}" />` : `<p class="dm-media-note" role="note">${escapeHtml(MEDIA_DENIED_MESSAGE)}</p>`}
         <input type="text" id="dm-message-input" class="form-control" aria-label="Mensagem" placeholder="Escreva aqui…" autocomplete="off" maxlength="${MAX_DM_TEXT_CHARS}" />
         <button type="submit" id="btn-send-dm" class="btn btn-primary" ${!hasDmPub ? "disabled" : ""}>Enviar</button>
       </form>
