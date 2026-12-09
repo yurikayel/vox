@@ -54,7 +54,7 @@ const CAP_OPTIONS = [50, 100, 150, 200];
  */
 function capSelect(current) {
   const opts = CAP_OPTIONS.map((mb) => `<option value="${mb}"${Number(current) === mb ? " selected" : ""}>${mb} MB por dia</option>`).join("");
-  return `<select id="net-g-cap" class="form-control">${opts}</select>`;
+  return `<select id="net-g-cap" aria-label="Limite diário de dados" class="form-control">${opts}</select>`;
 }
 
 /**
