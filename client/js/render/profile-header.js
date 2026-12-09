@@ -266,7 +266,7 @@ function renderOtherUserActionRow(address, isBlocked, isMuted, pixKeyRaw = "", d
           ${isBlocked ? "Desbloquear Autor" : "Bloquear"}
         </button>
         <button type="button" class="btn btn-sm btn-outline" id="btn-toggle-mute" data-route="${escapeHtml(address)}">
-          ${isMuted ? "Desilenciar no Feed" : "Silenciar"}
+          ${isMuted ? "Deixar de silenciar no Feed" : "Silenciar"}
         </button>
       </div>
     </details>`;
