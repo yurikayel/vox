@@ -1,0 +1,1 @@
+- Acessibilidade: campos de perfil (nome, handle, README, carteira), de redes vinculadas, de Pix e de bloqueio na assembleia ganham nome acessível para leitor de tela, e os botões de voto dizem de qual pauta se trata.
