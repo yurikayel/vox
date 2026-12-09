@@ -19,6 +19,7 @@ npm run storybook:build
 ```
 
 Dentro de `design-system/`: `npm run drift` reprova classe usada numa story que não existe mais nos CSS do app.
+`npm run a11y` (depois de `npm run build`) reprova o build se algum controle de story medir menos de 44×44 px em tela de toque (375×667, nos dois temas) ou se o alto contraste do sistema (`forced-colors`) deixar controle sem borda; também exige o bloco `@media (forced-colors: active)` com `Canvas`, `CanvasText` e `Highlight` nos CSS do app. Passe o caminho do Chrome como argumento se não estiver no lugar padrão.
 
 Navegador para ferramentas de IA (Playwright MCP, fixado em `devDependencies`): em worktree novo rode `npm --prefix design-system ci`; uma vez por máquina, `node design-system/node_modules/@playwright/mcp/node_modules/playwright-core/cli.js install chromium`. O `.mcp.json` local chama `node design-system/node_modules/@playwright/mcp/cli.js --headless --isolated`, sem `npx`.
 
