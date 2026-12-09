@@ -170,6 +170,7 @@ jobs:
       - e2e-full-nightly
     if: failure()
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
       issues: write

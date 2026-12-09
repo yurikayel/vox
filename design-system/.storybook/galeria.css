@@ -14,4 +14,4 @@
 .ds-achado { margin: 0 0 0.75rem; padding: 0.6rem 0.8rem; border-left: 3px solid var(--sa-secondary, #e7c26b); background: var(--surface-soft); }
 .ds-quadro { position: relative; min-height: 340px; transform: translateZ(0); border: 1px dashed var(--border); overflow: hidden; }
 .ds-quadro .modal-overlay { position: absolute; }
-.ds-quadro .vox-toast { position: absolute; bottom: 1rem; }
+.ds-quadro .vox-toast { position: absolute; top: 1rem; right: 1rem; bottom: auto; left: auto; transform: none; }
