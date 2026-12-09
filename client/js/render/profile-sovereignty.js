@@ -53,9 +53,9 @@ export function renderSovereigntyCard(address = "") {
         <h3>Soberania & Sincronização entre Aparelhos</h3>
         ${renderPhraseInEmailNoticeHtml(address)}
         <p class="desc" style="font-size:0.85rem; margin-bottom:0.5rem;">
-          Chaves P-256 de assinatura e chaves de DM <strong>deste aparelho</strong>.
-          Não inclui o IndexedDB completo nem a lista de seguidores.
-          Defina uma <strong>Senha Soberana</strong> para habilitar acesso em outros navegadores ou celulares com criptografia de ponta a ponta (AES-GCM-256).
+          As chaves de assinatura e de conversa <strong>deste aparelho</strong>.
+          Não inclui seus posts salvos nem a lista de seguidores.
+          Defina uma <strong>Senha Soberana</strong> para entrar em outros navegadores ou celulares, com proteção de ponta a ponta.
         </p>
         ${renderVaultFieldsHtml()}
         <div style="display:flex; flex-wrap:wrap; gap:0.5rem;">

@@ -218,7 +218,7 @@ export function renderModerationSettingsSection(blockedUsers = [], mutedUsers = 
     : `<p class="meta" style="margin:0;">Nenhum autor bloqueado.</p>`;
 
   const mutedList = mutedUsers.length
-    ? mutedUsers.map((m) => m?.routeId ?? m).map((u) => renderModerationUserRow(u, "btn-unmute-item", "Desilenciar")).join("")
+    ? mutedUsers.map((m) => m?.routeId ?? m).map((u) => renderModerationUserRow(u, "btn-unmute-item", "Deixar de silenciar")).join("")
     : `<p class="meta" style="margin:0;">Nenhum autor silenciado.</p>`;
 
   return `
