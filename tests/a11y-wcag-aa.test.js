@@ -289,7 +289,7 @@ describe("WCAG 2.2 AA — Foco de Teclado (:focus-visible)", () => {
   it("agora.css define regra global de :focus-visible com outline visível", () => {
     assert.match(
       AGORA_CSS,
-      /:where\([^)]*\):focus-visible\s*\{[^}]*outline:\s*2px\s+solid/
+      /:where\([^)]*\):focus-visible\s*\{[^}]*outline:\s*(?:2px|var\(--focus-ring-width,\s*2px\))\s+solid/
     );
   });
 

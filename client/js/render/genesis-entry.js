@@ -122,7 +122,7 @@ export function renderEmailKitCardHtml({ email = "", mailtoUrl = "" } = {}) {
           <div class="card oauth-email-kit-card" id="oauth-email-kit-card" role="region" aria-label="Confirme o envio do seu e-mail de segurança">
             <h3 class="genesis-panel-title">Confirme o envio do seu e-mail de segurança</h3>
             <p class="genesis-lead">Para: <strong id="email-kit-recipient">${escapeHtml(email)}</strong> <button type="button" id="btn-email-kit-fix-email" class="genesis-link">Corrigir e-mail</button></p>
-            <p class="genesis-skip-note genesis-note-left">O rascunho já abriu no seu app de e-mail (a Vox não envia sozinho). Se não abriu, copie ou baixe uma cópia. A sua senha nunca vai no e-mail.</p>
+            <p class="genesis-skip-note genesis-note-left">O rascunho já abriu no seu app de e-mail (a Vox não envia sozinha). Se não abriu, copie ou baixe uma cópia. A sua senha nunca vai no e-mail.</p>
             <div class="oauth-email-kit-actions">
               <a id="btn-email-kit-open-app" class="agora-btn agora-btn--primary" href="${escapeHtml(mailtoUrl)}">Abrir app de e-mail</a>
               <button type="button" id="btn-email-kit-copy" class="agora-btn agora-btn--secondary">Copiar e-mail pronto</button>
