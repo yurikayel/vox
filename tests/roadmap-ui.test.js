@@ -52,10 +52,10 @@ test("roadmap-ui: renderProfile exibe backup de identidade para conta própria",
   assert.ok(html.includes("file-import-account"));
   assert.ok(html.includes("accept=\".json,.voxid,.txt,application/json,text/plain\" multiple"));
   assert.ok(html.includes("deste aparelho"));
-  assert.ok(html.includes("IndexedDB"));
+  assert.ok(html.includes("Não inclui seus posts salvos"));
   assert.ok(html.includes("seguidores"));
   assert.ok(html.includes("btn-wipe-local-account"));
-  assert.ok(html.includes("Apaga chaves JWK DESTE navegador"));
+  assert.ok(html.includes("Apaga as chaves da sua conta DESTE navegador"));
   assert.ok(html.includes("arquivo .json/.voxid em disco NÃO são apagados"));
   assert.ok(!html.includes("btn-toggle-block"));
 });
@@ -67,7 +67,7 @@ test("roadmap-ui: renderProfile não oferece wipe local para outro autor", () =>
     activeTab: "about",
   });
   assert.ok(!main.innerHTML.includes("btn-wipe-local-account"));
-  assert.ok(!main.innerHTML.includes("Apaga chaves JWK DESTE navegador"));
+  assert.ok(!main.innerHTML.includes("Apaga as chaves da sua conta DESTE navegador"));
 });
 
 test("roadmap-ui: renderProfile exibe moderação local para outro autor", () => {
@@ -91,7 +91,7 @@ test("roadmap-ui: renderProfile exibe moderação local para outro autor", () =>
   });
   const htmlBlocked = mainBlocked.innerHTML;
   assert.ok(htmlBlocked.includes("Desbloquear"));
-  assert.ok(htmlBlocked.includes("Desilenciar"));
+  assert.ok(htmlBlocked.includes("Deixar de silenciar"));
 });
 
 test("roadmap-ui: renderNetworkSettings inclui seção de moderação local e regras", () => {

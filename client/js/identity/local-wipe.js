@@ -39,7 +39,7 @@ export function minorsBandEnabled() {
 
 /** O que a limpeza apaga e o que ela não alcança (mostrado no Perfil e nas duas confirmações). */
 export const LOCAL_WIPE_NOTICE =
-  "Apaga chaves JWK DESTE navegador e também as campanhas, notas e rolagens da Mesa guardadas nele. Posts no permaweb, relay/inbox e arquivo .json/.voxid em disco NÃO são apagados.";
+  "Apaga as chaves da sua conta DESTE navegador e também as campanhas, notas e rolagens da Mesa guardadas nele. Posts já publicados, mensagens que estão na rede e arquivo .json/.voxid em disco NÃO são apagados.";
 
 const SESSION_PASSPHRASE_KEYS = ["vox-sovereignty-passphrase", "vox-backup-passphrase"];
 

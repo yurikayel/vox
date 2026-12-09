@@ -86,7 +86,7 @@ export function resolveTheme(theme, route = "both") {
 }
 
 /**
- * Cor `#rrggbb` de um token ou valor, seguindo `var(--x, fallback)` até uma cor cheia; a forma curta `#rgb` é expandida.
+ * Cor `#rrggbb` de um token ou valor, seguindo `var(--x, fallback)` (o fallback pode ser outro `var()` aninhado) até uma cor cheia; a forma curta `#rgb` é expandida.
  * @param {Map<string, string>} tokens Variáveis do tema.
  * @param {string} key Nome da variável (`--x`), cor `#rrggbb` ou `#rgb` ou `var(--x)`.
  * @param {number} [depth=0] Profundidade da recursão (uso interno).
@@ -98,8 +98,10 @@ export function hexOf(tokens, key, depth = 0) {
   if (/^#[0-9a-f]{6}$/i.test(raw)) return raw.toLowerCase();
   const short = raw.match(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i);
   if (short) return `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`.toLowerCase();
-  const ref = raw.match(/^var\(\s*(--[a-z0-9-]+)\s*(?:,[^)]*)?\)$/i);
-  return ref ? hexOf(tokens, ref[1], depth + 1) : null;
+  const ref = raw.match(/^var\(\s*(--[a-z0-9-]+)\s*(?:,([\s\S]*))?\)$/i);
+  if (!ref) return null;
+  const fallback = ref[2]?.trim();
+  return hexOf(tokens, ref[1], depth + 1) ?? (fallback ? hexOf(tokens, fallback, depth + 1) : null);
 }
 
 function luminance(hex) {
