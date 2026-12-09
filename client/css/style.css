@@ -4744,7 +4744,6 @@ p.profile-grid-handle {
 }
 
 .form-control:focus {
-  outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-glow);
 }
@@ -5349,7 +5348,7 @@ p.profile-grid-handle {
   pointer-events: none;
   transition: all 0.2s ease;
   /* Above .modal-overlay (10000) so errors show during onboarding modals */
-  z-index: 10050;
+  z-index: var(--z-toast, 10050);
 }
 
 .vox-toast.visible {
@@ -5381,6 +5380,28 @@ p.profile-grid-handle {
   border: none;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+}
+
+/* Celular: o toast pousa acima da barra e da faixa fixa (`--toast-bottom`), nunca sobre o cabeçalho do Perfil nem sobre a navegação. */
+@media (max-width: 47.99em) {
+  .vox-toast {
+    top: auto;
+    bottom: var(--toast-bottom);
+    left: var(--ui-space-4, 16px);
+    right: var(--ui-space-4, 16px);
+    margin-inline: auto;
+    transform: translateY(20px);
+  }
+}
+
+/* Alto contraste do sistema: o erro perde o fundo e a barra e as faixas perdem a cor da borda; o contorno vira CanvasText. */
+@media (forced-colors: active) {
+  .vox-toast,
+  .vox-toast.error { border: 1px solid CanvasText; }
+  .account-exit-banner { border-top: 1px solid CanvasText; }
+}
+@media (forced-colors: active) and (max-width: 47.99em) {
+  .app-sidebar.tab-bar { border-top: 1px solid CanvasText; }
 }
 
 /* Feira Comunitária e Classificados (Fase M1) */
@@ -6780,7 +6801,7 @@ body.photo-tagging .post-media-hero.photo-tag-mode {
     width: 100%;
     height: auto;
     min-height: 54px;
-    z-index: 95;
+    z-index: var(--z-nav-bottom, 95);
     background: var(--surface-1);
     border-top: 1px solid var(--outline);
     border-right: none;
@@ -9262,7 +9283,7 @@ blockquote.repost-cite {
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 60;
+  z-index: var(--z-faixa, 60);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -9298,11 +9319,11 @@ body { padding-bottom: var(--exit-banner-h, 0px); }
   .account-exit-banner { left: var(--sidebar-width); }
   body:has(.app-layout.sidebar-collapsed) .account-exit-banner { left: var(--sidebar-width-collapsed); }
 }
-/* No celular a navegação fica embaixo (54px + área segura): a faixa sobe e fica acima dela. */
+/* No celular a navegação fica embaixo (`--nav-bottom-h` + área segura): a faixa sobe e fica acima dela. */
 @media (max-width: 47.99em) {
   .account-exit-banner {
     left: 0;
-    bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+    bottom: var(--ui-bottom-nav);
     padding-top: 0.35rem;
     padding-bottom: 0.35rem;
     gap: 0.3rem 0.75rem;
@@ -9434,7 +9455,7 @@ body { padding-bottom: var(--exit-banner-h, 0px); }
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 60;
+  z-index: var(--z-faixa, 60);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -9446,11 +9467,11 @@ body { padding-bottom: var(--exit-banner-h, 0px); }
   color: var(--text);
   font-size: 0.85rem;
 }
-/* No celular a barra de navegação fica embaixo (58px + área segura): a faixa sobe acima dela, em uma
+/* No celular a barra de navegação fica embaixo (`--nav-bottom-h` + área segura): a faixa sobe acima dela, em uma
    linha (texto + botão de 44px), e o conteúdo reserva o espaço para a última linha não ficar escondida. */
 @media (max-width: 47.99em) {
   .read-first-banner {
-    bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+    bottom: var(--ui-bottom-nav);
     flex-wrap: nowrap;
     justify-content: space-between;
     gap: var(--ui-space-3, 12px);
@@ -9574,8 +9595,30 @@ body { padding-bottom: var(--exit-banner-h, 0px); }
   --ui-focus-ring: 0 0 0 3px var(--accent-glow);
   --ui-dur-fast: 120ms;
   --ui-dur-base: 200ms;
-  /* Altura da barra de baixo do celular (54px + borda); a faixa de conta e o toast sobem acima dela. */
-  --ui-bottom-nav: calc(58px + env(safe-area-inset-bottom, 0px));
+  /* Base do celular (contrato único): `--nav-bottom-h` é a altura da barra de baixo (54px + borda); `--nav-bottom` soma a
+     área segura e vale 0 no desktop (lá a navegação é lateral). `--faixa-h` é a altura da faixa fixa de baixo (conta local,
+     medida em `account-exit-banner.js`; "ler antes de entrar" fixa abaixo). `--toast-bottom` é onde o toast de status pousa:
+     acima da barra e da faixa, sem cobri-las. Ordem de pilha: barra (95) acima da faixa (60); o toast fica acima de
+     ambas na vertical e acima dos modais no `z-index`, porque erro precisa aparecer com um modal aberto. */
+  --nav-bottom-h: 58px;
+  --nav-bottom: 0px;
+  --z-nav-bottom: 95;
+  --z-faixa: 60;
+  --z-toast: 10050;
+  --ui-bottom-nav: calc(var(--nav-bottom-h) + env(safe-area-inset-bottom, 0px));
+}
+
+@media (max-width: 47.99em) {
+  :root { --nav-bottom: var(--ui-bottom-nav); }
+}
+
+/* No `body` (não no `:root`) para `--toast-bottom` recalcular com a faixa "ler antes de entrar", que não é medida. */
+body {
+  --faixa-h: var(--exit-banner-h, 0px);
+  --toast-bottom: calc(var(--nav-bottom) + var(--faixa-h) + var(--ui-space-4, 16px));
+}
+@media (max-width: 47.99em) {
+  body:has(.read-first-banner) { --faixa-h: 3.75rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -9613,7 +9656,7 @@ body { padding-bottom: var(--exit-banner-h, 0px); }
 }
 /* No celular a barra de baixo segue fixa: a faixa no fluxo termina acima dela. */
 @media (max-height: 30em) and (max-width: 47.99em) {
-  #accountExitBanner { margin-bottom: calc(58px + env(safe-area-inset-bottom, 0px)); }
+  #accountExitBanner { margin-bottom: var(--ui-bottom-nav); }
 }
 
 /* Alvos de toque de 44px no celular (lote 2 da UI geral): botões, campos, resumos, links de rodapé e fechar de aviso. */

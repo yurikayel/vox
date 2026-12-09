@@ -171,7 +171,7 @@ const COMPOSER_TARGET = "#feed-inline-composer .inline-composer-collapsed";
 /** Estado vazio de cada feed: frase, botão primário (`data-*`) e link secundário. Só os feeds que levam a algum lugar têm ação. */
 const EMPTY_STATES = Object.freeze({
   civic: {
-    text: "Nenhum post cívico ainda. Publique uma pauta, ideia, debate ou enquete com título e argumento: ela aparece aqui para posicionamento assinado.",
+    text: "Nenhum post cívico ainda. Publique uma pauta, ideia, debate ou enquete com título e argumento: ela aparece aqui para a comunidade se posicionar.",
   },
   external: {
     text: "Nenhum post de redes externas ainda. Adicione um perfil no campo acima ou confira sua conexão.",
@@ -187,7 +187,7 @@ const EMPTY_STATES = Object.freeze({
     link: { label: "Ver o feed Social", href: "#/" },
   },
   default: {
-    text: "Nenhuma publicação ainda. Seja a primeira pessoa a compartilhar uma ideia, foto, áudio ou vídeo.",
+    text: "Ainda é cedo por aqui. Seja a primeira pessoa a compartilhar uma ideia, foto, áudio ou vídeo.",
     action: { label: "Criar publicação", data: { "click-target": COMPOSER_TARGET } },
     link: { label: "Encontrar pessoas", href: "#/pessoas" },
   },

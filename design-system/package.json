@@ -10,7 +10,8 @@
     "drift": "node scripts/drift.mjs",
     "capturas": "node scripts/capturas.mjs",
     "ui:local": "node scripts/ui-local.mjs",
-    "ui:check": "node scripts/ui-check.mjs"
+    "ui:check": "node scripts/ui-check.mjs",
+    "a11y": "node scripts/a11y-base.mjs"
   },
   "engines": {
     "node": ">=22"

@@ -19,6 +19,7 @@ import {
 } from "../dm-messenger.js";
 import { escapeHtml, shortId, renderAvatarHtml } from "./util.js";
 import { COMPOSER_IMAGE_ACCEPT_ATTR } from "../composer-media.js";
+import { MEDIA_DENIED_MESSAGE, mediaAllowed } from "../age-gate.js";
 
 /**
  * Nome de exibição do interlocutor.
@@ -368,11 +369,11 @@ function renderContextDraftBanner(card) {
 function renderThreadKeyWarning(hasDmPub) {
   if (hasDmPub) return "";
   return `<details class="dm-advanced dm-thread-advanced">
-    <summary class="dm-advanced-summary">Ativar conversa (modo técnico)</summary>
+    <summary class="dm-advanced-summary">Inserir código da conversa manualmente</summary>
     <div class="dm-advanced-body">
       <p class="desc">Falta a chave desta pessoa. Cole o código que ela te passou:</p>
       <div class="dm-advanced-form">
-        <input type="text" id="input-manual-dmpub" class="form-control" placeholder='{"kty":"EC","crv":"P-256",...}' />
+        <input type="text" id="input-manual-dmpub" class="form-control" placeholder="Cole aqui o código da conversa" />
         <button type="button" id="btn-save-manual-dmpub" class="btn btn-sm btn-primary">Salvar</button>
       </div>
     </div>
@@ -399,8 +400,8 @@ function renderThreadComposerHtml(hasDmPub, pendingContextCard) {
         <button type="button" class="btn-dm-draft-close" id="btn-cancel-dm-media" aria-label="Remover foto">×</button>
       </div>
       <form id="form-send-dm" class="dm-form-sticky">
-        <label for="dm-media-input" class="btn btn-outline btn-sm dm-attach-btn" title="Anexar foto ou comprovante (cifrado E2E)" aria-label="Anexar foto">📷</label>
-        <input type="file" id="dm-media-input" class="sr-only" aria-label="Anexar foto" accept="${COMPOSER_IMAGE_ACCEPT_ATTR}" />
+        ${mediaAllowed() ? `<label for="dm-media-input" class="btn btn-outline btn-sm dm-attach-btn" title="Anexar foto ou comprovante (cifrado E2E)" aria-label="Anexar foto">📷</label>
+        <input type="file" id="dm-media-input" class="sr-only" aria-label="Anexar foto" accept="${COMPOSER_IMAGE_ACCEPT_ATTR}" />` : `<p class="dm-media-note" role="note">${escapeHtml(MEDIA_DENIED_MESSAGE)}</p>`}
         <input type="text" id="dm-message-input" class="form-control" aria-label="Mensagem" placeholder="Escreva aqui…" autocomplete="off" maxlength="${MAX_DM_TEXT_CHARS}" />
         <button type="submit" id="btn-send-dm" class="btn btn-primary" ${!hasDmPub ? "disabled" : ""}>Enviar</button>
       </form>

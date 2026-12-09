@@ -36,6 +36,57 @@
 /** Ano da morte mais recente aceito (70 anos, Lei 9.610, art. 41, em 2026). */
 export const MORTE_MAXIMA_ACEITA = 1955;
 
+/**
+ * Retrato de cada autor que tem foto livre: nome do autor (como em `autor`) → nome do arquivo em
+ * `client/images/autores/<nome>.webp` (200×250, preto e branco, WebP). Só entra retrato de domínio público ou CC0
+ * com licença conferida; autor, licença e origem de cada um estão em `docs/legal/atribuicoes-fotos-autores.md`.
+ * Quem não está aqui (os textos oficiais, os antigos de busto idealizado e os sem foto livre) aparece com monograma.
+ * Os arquivos ficam fora do `SHELL_ASSETS`: a Praça funciona offline com o monograma no lugar da foto.
+ * @type {Readonly<Record<string, string>>}
+ */
+export const FOTOS_AUTORES = Object.freeze({
+  "Machado de Assis": "machado-de-assis",
+  "Castro Alves": "castro-alves",
+  "Fiódor Dostoiévski": "dostoievski",
+  "Charles Darwin": "darwin",
+  "Rui Barbosa": "rui-barbosa",
+  "Frederick Douglass": "douglass",
+  "Jean-Jacques Rousseau": "rousseau",
+  "Fernando Pessoa": "pessoa",
+  "Isaac Newton": "newton",
+  "Rabindranath Tagore": "tagore",
+  "Montesquieu": "montesquieu",
+  "Virginia Woolf": "woolf",
+  "Louis Pasteur": "pasteur",
+  "Immanuel Kant": "kant",
+  "Euclides da Cunha": "euclides-da-cunha",
+  "José Martí": "marti",
+  "Ada Lovelace": "lovelace",
+  "Henry David Thoreau": "thoreau",
+  "John Locke": "locke",
+  "Liev Tolstói": "tolstoi",
+  "Francis Bacon": "bacon",
+  "Olympe de Gouges": "gouges",
+  "Victor Hugo": "hugo",
+  "Olavo Bilac": "bilac",
+  "John Stuart Mill": "mill",
+  "Simón Bolívar": "bolivar",
+  "Émile Zola": "zola",
+  "Joaquim Nabuco": "nabuco",
+  "Frédéric Bastiat": "bastiat",
+  "Thomas Paine": "paine",
+  "Michel de Montaigne": "montaigne",
+  "Abraham Lincoln": "lincoln",
+  "Johann Wolfgang von Goethe": "goethe",
+  "Rosa Luxemburgo": "luxemburgo",
+  "José Bonifácio de Andrada e Silva": "jose-bonifacio",
+  "Charles Dickens": "dickens",
+  "Baruch Spinoza": "spinoza",
+  "Mary Wollstonecraft": "wollstonecraft",
+  "Gonçalves Dias": "goncalves-dias",
+  "Galileu Galilei": "galileu"
+});
+
 /** @type {readonly FraseDominioPublico[]} */
 export const FRASES = Object.freeze([
   { id: "constituicao-poder-do-povo", texto: "Todo o poder emana do povo, que o exerce por meio de representantes eleitos ou diretamente, nos termos desta Constituição.", autor: "Texto oficial", obra: "Constituição da República Federativa do Brasil, art. 1º, parágrafo único", ano: 1988, morte: null, oficial: true, tema: "direitos" },

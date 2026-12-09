@@ -112,6 +112,17 @@ function leaveAfterDeviceWipe(win) {
 }
 
 /**
+ * Esta aba apagou os dados do aparelho e sai do app, como as outras: a porta é a mesma página estática. Redesenhar a tela
+ * depois do apagamento pediria a identidade e criaria uma conta nova sem a pessoa escolher.
+ *
+ * @param {Window} [win] janela desta aba
+ * @returns {void}
+ */
+export function leaveAfterOwnDeviceWipe(win = globalThis.window || boundWin) {
+  leaveAfterDeviceWipe(win);
+}
+
+/**
  * Avisa as outras abas, antes de apagar qualquer coisa, de que os dados do aparelho vão ser apagados: elas saem do app em vez de
  * regravar a conta que acabou de sair. Sem BroadcastChannel, o apagamento da chave da conta no `localStorage` faz o mesmo aviso.
  *

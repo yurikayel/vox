@@ -42,6 +42,7 @@ export { tableHostKeys } from "./key-lock.js";
 export {
   startTabSync,
   announceDeviceWipe,
+  leaveAfterOwnDeviceWipe,
   reloadIdentityFromStorage,
   readStoredRouteId,
   TAB_SYNC_CHANNEL,
