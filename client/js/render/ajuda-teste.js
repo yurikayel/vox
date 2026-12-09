@@ -41,7 +41,7 @@ function renderAjudaHero() {
         <p class="voxpedia-kicker">Ajuda · teste aberto</p>
         <h1>Teste aberto (~15 min)</h1>
         <p class="desc voxpedia-hero-lead">
-          Você está ajudando a validar o <strong>Vox</strong> antes de convidar mais gente.
+          Você está ajudando a validar a <strong>Vox</strong> antes de convidar mais gente.
           Não prometemos rede perfeita no celular: gateways públicos, cache local e vizinhos na malha
           se complementam — com transparência.
         </p>

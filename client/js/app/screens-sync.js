@@ -83,7 +83,7 @@ export async function showSyncScreen({ bundle = "", legacyPassphrase = false } =
       const email = main.querySelector("#sync-email")?.value || "";
       const res = await restoreWith(main.querySelector("#sync-pass")?.value || "", bundle, email);
       if (!res.ok) throw new Error(res.reason);
-      share.showToast(`Conta sincronizada. Bem-vindo(a), ${res.displayName || "Cidadão"}!`);
+      share.showToast(`Conta sincronizada. Boas-vindas, ${res.displayName || "Cidadão"}!`);
       window.location.hash = "#/";
     } catch (err) {
       share.showToast(`Não foi possível entrar: ${err?.message || "falha desconhecida"}`, "error");
