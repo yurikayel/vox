@@ -93,7 +93,7 @@ async function saveVault(missingPassText) {
 async function linkUrl(missingPassText) {
   const out = await saveVault(missingPassText);
   if (!out.res) return out;
-  return { url: buildSyncUrl(out.res.syncBundle || out.res.bundle, out.vault.encodeVaultBundleForUrl) };
+  return { url: buildSyncUrl(out.res.syncBundle || out.res.bundle, out.vault.encodeVaultBundleForUrl), remote: out.res.remote };
 }
 
 /**
@@ -145,7 +145,7 @@ function bindVaultButton(id, missingPassText, makeUrl, onUrl) {
     try {
       const out = await makeUrl(missingPassText);
       if (out.error) share.showToast(out.error, "error");
-      else if (out.url) onUrl(out.url);
+      else if (out.url) onUrl(out.url, out);
     } catch (err) {
       share.showToast(`Não deu para gravar o cofre: ${err.message}`, "error");
     } finally {
@@ -156,8 +156,9 @@ function bindVaultButton(id, missingPassText, makeUrl, onUrl) {
 
 /** Liga "Sincronizar em outro aparelho" (link) e "QR Code para celular" do cartão do Perfil. */
 export function bindProfileVaultSync() {
-  bindVaultButton("btn-save-sovereign-vault", "Digite sua Senha Soberana no campo acima.", linkUrl, (url) => {
-    share.showToast("Cofre gravado.");
+  bindVaultButton("btn-save-sovereign-vault", "Digite sua Senha Soberana no campo acima.", linkUrl, (url, out) => {
+    // Só vale como cofre guardado o que um servidor de memória aceitou; sem isso ele só existe neste navegador.
+    share.showToast(out?.remote > 0 ? "Cofre gravado." : "Cofre só neste navegador: nenhum servidor de memória guardou. Use o link ou baixe o arquivo cifrado.");
     showSyncLink(url);
   });
   bindVaultButton("btn-sync-qr-device", "Digite sua Senha Soberana no campo acima para gerar o QR Code.", qrUrl, openQrUrlSheet);

@@ -24,6 +24,18 @@
   --sv-disabled-bg: var(--sa-surface-highest);
   --sv-disabled-text: var(--sa-on-surface-variant);
   --sv-disabled-line: var(--sa-outline);
+  /* Cartão-homenagem da Frase do dia (`.sv-frase`): paleta fixa nos dois temas, texto claro sobre fundo escuro sólido
+     (nunca sobre a foto). Contraste de texto e suave sobre o fundo conferido por `tests/frase-do-dia.test.js`. */
+  --sv-frase-fundo: #15130f;
+  --sv-frase-texto: #f4efe4;
+  --sv-frase-suave: #cfc7b5;
+  --sv-frase-filete: #b8a06a;
+  --sv-frase-filete-suave: rgb(184 160 106 / 60%);
+  --sv-frase-retrato: #26221b;
+  --sv-frase-borda: rgb(255 255 255 / 14%);
+  --sv-frase-moldura: rgb(255 255 255 / 20%);
+  --sv-frase-sombra: rgb(21 19 15 / 55%);
+  --sv-frase-sombra-zero: rgb(21 19 15 / 0%);
 }
 
 @media (prefers-color-scheme: light) {
@@ -121,4 +133,130 @@
 }
 .dungeon-segregation-strip .dungeon-exit-link:focus-visible {
   outline-color: var(--sv-strip-link);
+}
+
+/* Base de UI: anel de foco, alvo de toque e modo de alto contraste do sistema. */
+:root {
+  /* Anel de foco: `--sa-primary` passa de 3:1 sobre as superfícies nos dois temas (SC 1.4.11). Os campos de texto
+     mostram o anel também ao clique (a UA os trata como `:focus-visible`); por isso nenhuma regra `:focus` tira o contorno. */
+  --focus-ring-color: var(--sa-primary);
+  --focus-ring-width: 2px;
+  /* Menor lado de um alvo de toque: 24 px com mouse (WCAG 2.5.8) e 44 px em tela de toque (2.5.5). */
+  --touch-min: 24px;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --touch-min: 44px;
+  }
+
+  /* Alvos que mediam de 18 a 40 px. O desenho (letra, ícone, traço) não muda: só a área que responde ao toque.
+   `.vox-toast .vox-toast-undo` (0,2,0) vence o piso de 24 px de `sv-agora.css`, que carrega depois. */
+  .vox-toast .vox-toast-undo,
+  .btn-remove-bsky-sub,
+  .btn-dm-draft-close,
+  .post-lightbox-close,
+  .explode-close-btn,
+  .civic-poll-remove,
+  .btn-rec-cancel,
+  .link-menu summary,
+  .dungeon-exit-link {
+    box-sizing: border-box;
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .btn-remove-bsky-sub,
+  .btn-dm-draft-close {
+    padding: 0.5rem;
+  }
+
+  .link-menu-pop button {
+    min-height: var(--touch-min);
+  }
+
+  /* O botão da conta vinculada: o desenho de 40×22 fica no meio de uma área de 44×44 que o campo (invisível) cobre. */
+  .link-switch {
+    width: var(--touch-min);
+    height: var(--touch-min);
+  }
+
+  .link-switch span {
+    inset: calc((var(--touch-min) - 22px) / 2) 2px;
+  }
+
+  /* A caixa de "tenho 18 anos" é o alvo; o rótulo inteiro responde ao toque e a caixa cresce junto. */
+  .pact-age-check {
+    align-items: center;
+    min-height: var(--touch-min);
+  }
+
+  .pact-age-check input {
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-top: 0;
+  }
+}
+
+/* Alto contraste do sistema (Windows e outros): cores do sistema, borda onde o desenho era só fundo e anel de foco. */
+@media (forced-colors: active) {
+  :root {
+    --focus-ring-color: Highlight;
+    --focus-ring-width: 3px;
+  }
+
+  body,
+  .agora-ui {
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  a {
+    color: LinkText;
+  }
+
+  :where(button, summary, [role="button"]):not(.btn) {
+    border: 1px solid ButtonText;
+  }
+
+  :where(button, input, select, textarea):disabled {
+    color: GrayText;
+    border-color: GrayText;
+  }
+
+  /* Controle com campo em `opacity: 0`: o que se vê é o `span`, que perde o fundo e fica sem borda. */
+  .link-switch {
+    forced-color-adjust: none;
+  }
+
+  .link-switch span {
+    background: Canvas;
+    border: 2px solid CanvasText;
+    box-sizing: border-box;
+  }
+
+  .link-switch span::after {
+    background: CanvasText;
+  }
+
+  .link-switch input:checked + span {
+    background: Highlight;
+    border-color: Highlight;
+  }
+
+  .link-switch input:checked + span::after {
+    background: HighlightText;
+  }
+
+  .link-switch input:focus-visible + span {
+    outline: var(--focus-ring-width) solid Highlight;
+  }
+
+  .vox-toast,
+  .modal-dialog {
+    border: 1px solid CanvasText;
+  }
 }

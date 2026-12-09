@@ -156,3 +156,15 @@ test("local-account: JSON não-objeto em vault, enrichment ou pix não derruba n
   localStorage.setItem("vox-accounts-vault-v1", '{"vx_a":null,"vx_b":[1],"vx_c":"x"}');
   assert.deepEqual(localAccount.listVaultAccountsSync(), []);
 });
+test("leaveAfterOwnDeviceWipe: sem argumento sai pela janela atual para a página de dados apagados", async () => {
+  const { leaveAfterOwnDeviceWipe, DEVICE_WIPED_PAGE } = await tabSync();
+  const previous = globalThis.window;
+  const goneTo = [];
+  globalThis.window = { location: { href: "http://vox.test/#/perfil", replace: (url) => goneTo.push(url) } };
+  try {
+    leaveAfterOwnDeviceWipe();
+  } finally {
+    globalThis.window = previous;
+  }
+  assert.deepEqual(goneTo, [`http://vox.test/${DEVICE_WIPED_PAGE}`]);
+});

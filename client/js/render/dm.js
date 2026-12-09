@@ -368,11 +368,11 @@ function renderContextDraftBanner(card) {
 function renderThreadKeyWarning(hasDmPub) {
   if (hasDmPub) return "";
   return `<details class="dm-advanced dm-thread-advanced">
-    <summary class="dm-advanced-summary">Ativar conversa (modo técnico)</summary>
+    <summary class="dm-advanced-summary">Inserir código da conversa manualmente</summary>
     <div class="dm-advanced-body">
       <p class="desc">Falta a chave desta pessoa. Cole o código que ela te passou:</p>
       <div class="dm-advanced-form">
-        <input type="text" id="input-manual-dmpub" class="form-control" placeholder='{"kty":"EC","crv":"P-256",...}' />
+        <input type="text" id="input-manual-dmpub" class="form-control" placeholder="Cole aqui o código da conversa" />
         <button type="button" id="btn-save-manual-dmpub" class="btn btn-sm btn-primary">Salvar</button>
       </div>
     </div>

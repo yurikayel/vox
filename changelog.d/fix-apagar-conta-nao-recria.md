@@ -1,0 +1,1 @@
+- Perfil: "Apagar conta local" não cria mais uma conta nova na hora. Depois de apagar, a aba saía redesenhando o perfil, que pedia a identidade e gerava chaves novas sem a pessoa escolher nada. Agora, com tudo apagado, a aba vai para a página de "dados apagados" e só uma nova entrada cria ou restaura a conta.

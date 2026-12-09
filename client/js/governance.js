@@ -38,6 +38,16 @@ export function validateProposalInput({ title, body, diffText = "", communityId 
 }
 
 /**
+ * Rótulo em português de uma escolha de voto ("Sim", "Não" ou "Abstenção"); vazio se a escolha não é conhecida.
+ *
+ * @param {*} [raw] Escolha bruta (`yes`, `no`, `abstain` ou o texto em português).
+ * @returns {string} Rótulo para mostrar na tela.
+ */
+export function voteChoiceLabel(raw) {
+  return { yes: "Sim", no: "Não", abstain: "Abstenção" }[normalizeVoteChoice(raw)] || "";
+}
+
+/**
  * Normaliza e valida a escolha de voto.
  
  * @param {*} [raw] Valor bruto de entrada.

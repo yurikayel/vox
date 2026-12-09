@@ -46,7 +46,7 @@ Na raiz de `docs/` ficam só os documentos canônicos (tabela "Fonte de verdade"
 | [`audits/`](./audits/) | Auditorias de copy, branding, segurança/descoberta |
 | [`product/`](./product/) | Posicionamento, proposta pública, spikes e templates de produto |
 | [`process/`](./process/) | Como trabalhamos: mutex de agentes, operação Antigravity, lições |
-| [`legal/`](./legal/) | Conformidade (LGPD, Marco Civil) e licença |
+| [`legal/`](./legal/) | Conformidade (LGPD, Marco Civil), licença e [atribuições das fotos dos autores](./legal/atribuicoes-fotos-autores.md) |
 | [`design/`](./design/) · [`branding/`](./branding/) | Design system Sovereign Agora e arquivos de marca |
 | `docs/metrics/` | Métricas geradas localmente por `npm run audit:complexity`, fora do git |
 | [`security/`](./security/) | Triagens de CodeQL e notas de release de segurança |
