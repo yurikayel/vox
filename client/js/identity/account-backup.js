@@ -19,6 +19,7 @@ import {
   setMeshDiscoverable,
 } from "./local-account.js";
 import { markAccountExit } from "./account-exit.js";
+import { LOCK_MIN_PASSPHRASE } from "./key-lock.js";
 import { getLocalIdentityMeta, setLocalIdentityMeta } from "../profile-identity-meta.js";
 
 export { KIND_PLAIN, KIND_WRAPPED, peekBackupKind } from "./account-backup-wrap.js";
@@ -55,6 +56,9 @@ async function buildAccountBackup(passphrase) {
  */
 export async function exportAccountBundle(passphrase, { asFile = false } = {}) {
   const secret = String(passphrase || "").trim();
+  if (secret && secret.length < LOCK_MIN_PASSPHRASE) {
+    throw new Error(`A Senha Soberana precisa ter ${LOCK_MIN_PASSPHRASE} caracteres ou mais.`);
+  }
   const bundle = await buildAccountBackup(secret);
   if (!secret) return JSON.stringify(bundle, null, 2);
   const wrapped = JSON.stringify(await wrapBackup(bundle, secret), null, 2);

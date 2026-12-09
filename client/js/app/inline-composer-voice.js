@@ -2,6 +2,7 @@
  * @file Gravação de voz, máquina de estados e temporizador do compositor inline.
  */
 import * as share from "../share.js";
+import { MEDIA_DENIED_MESSAGE, mediaAllowed } from "../age-gate.js";
 import { createMachine } from "../shared/state-machine.js";
 import {
   composerIsLive,
@@ -128,6 +129,10 @@ function beginRecorderWithStream(stream, state) {
 export function startVoiceRecording(state) {
   if (state.isRecording) {
     state.stopVoiceRecording();
+    return;
+  }
+  if (!mediaAllowed()) {
+    share.showToast(MEDIA_DENIED_MESSAGE, "error");
     return;
   }
   if (!navigator?.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {

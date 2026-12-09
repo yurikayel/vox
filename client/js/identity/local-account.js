@@ -15,7 +15,7 @@ import { canonicalString, withSigv } from "../sig-format.js";
 import { bytesToB64Url, computeRouteId, verifyPayload } from "../signed-verify.js";
 import { detectSocialAvatarType, matchesOAuthEnrichment } from "../account-social-match.js";
 import { withLocalAccountCreationLock } from "./tab-sync.js";
-import { dropAccountTier, dropAllTiers, swapAccountTier } from "../age-gate.js";
+import { assertPayloadMedia, dropAccountTier, dropAllTiers, mediaAllowed, swapAccountTier } from "../age-gate.js";
 
 export { computeRouteId, verifyPayload };
 export { clearPixKey, getPixKey, setPixKey };
@@ -287,7 +287,7 @@ export function setProfileEnrichment({ displayName, bio, avatarUrl, oauthProvide
       ...prev,
       displayName: displayName !== undefined ? String(displayName).trim().slice(0, 80) : prev.displayName,
       bio: bio !== undefined ? String(bio).trim().slice(0, 280) : prev.bio,
-      avatarUrl: avatarUrl !== undefined ? String(avatarUrl).trim().slice(0, 512) : prev.avatarUrl,
+      avatarUrl: avatarUrl !== undefined && mediaAllowed() ? String(avatarUrl).trim().slice(0, 512) : (mediaAllowed() ? prev.avatarUrl : ""),
       oauthProvider: oauthProvider !== undefined ? String(oauthProvider).trim() : prev.oauthProvider,
       oauthSub: oauthSub !== undefined ? String(oauthSub).trim() : prev.oauthSub,
       oauthEmail: oauthEmail !== undefined ? String(oauthEmail).trim() : prev.oauthEmail,
@@ -388,14 +388,15 @@ export async function lockAfterPasswordBackup(passphrase, prevPassphrase = "") {
  * @returns {Promise<object>}
  */
 export async function exportLocalAccountBundle(passphrase = "") {
-  const { acc, privateJwk, seed } = await openAccountKeys(passphrase);
+  const { acc, privateJwk, dmKeypair, seed } = await openAccountKeys(passphrase);
   return {
     type: "vox-local-account-bundle",
     schemaVersion: 1,
     routeId: acc.routeId,
     publicJwk: acc.publicJwk,
     privateJwk,
-    ...(seed ? { seed } : {}),
+    // Conta sem semente: a chave de DM não se deriva de nada, então tem de viajar no pacote.
+    ...(seed ? { seed } : {}), ...(dmKeypair ? { dmKeypair } : {}),
     displayName: getDisplayName(),
     enrichment: getProfileEnrichment(),
     pix: getPixKey(),
@@ -465,7 +466,7 @@ export async function importLocalAccountBundle(bundle) {
 function buildEnrichedPayloadForSigning(payload, routeId) {
   const enrich = getProfileEnrichment();
   const fallbackDisplay = getDisplayName() || enrich?.displayName || "";
-  const fallbackAvatar = enrich?.avatarUrl || "";
+  const fallbackAvatar = mediaAllowed() ? enrich?.avatarUrl || "" : "";
   return {
     ...payload,
     id: payload.id || "p_" + bytesToB64Url(crypto.getRandomValues(new Uint8Array(12))),
@@ -489,7 +490,7 @@ export async function signPayload(payload) {
   const acc = await ensureLocalAccount();
   const privateKey = await keyLock.signingKey(acc.privateJwk);
 
-  const enriched = withSigv(buildEnrichedPayloadForSigning(payload, acc.routeId));
+  const enriched = withSigv(buildEnrichedPayloadForSigning(assertPayloadMedia(payload), acc.routeId));
   const rawData = new TextEncoder().encode(canonicalString(enriched));
   const sigBuffer = await crypto.subtle.sign(
     { name: "ECDSA", hash: "SHA-256" },
