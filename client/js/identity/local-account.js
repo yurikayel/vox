@@ -388,14 +388,15 @@ export async function lockAfterPasswordBackup(passphrase, prevPassphrase = "") {
  * @returns {Promise<object>}
  */
 export async function exportLocalAccountBundle(passphrase = "") {
-  const { acc, privateJwk, seed } = await openAccountKeys(passphrase);
+  const { acc, privateJwk, dmKeypair, seed } = await openAccountKeys(passphrase);
   return {
     type: "vox-local-account-bundle",
     schemaVersion: 1,
     routeId: acc.routeId,
     publicJwk: acc.publicJwk,
     privateJwk,
-    ...(seed ? { seed } : {}),
+    // Conta sem semente: a chave de DM não se deriva de nada, então tem de viajar no pacote.
+    ...(seed ? { seed } : {}), ...(dmKeypair ? { dmKeypair } : {}),
     displayName: getDisplayName(),
     enrichment: getProfileEnrichment(),
     pix: getPixKey(),
