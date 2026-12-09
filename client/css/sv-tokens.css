@@ -24,6 +24,18 @@
   --sv-disabled-bg: var(--sa-surface-highest);
   --sv-disabled-text: var(--sa-on-surface-variant);
   --sv-disabled-line: var(--sa-outline);
+  /* Cartão-homenagem da Frase do dia (`.sv-frase`): paleta fixa nos dois temas, texto claro sobre fundo escuro sólido
+     (nunca sobre a foto). Contraste de texto e suave sobre o fundo conferido por `tests/frase-do-dia.test.js`. */
+  --sv-frase-fundo: #15130f;
+  --sv-frase-texto: #f4efe4;
+  --sv-frase-suave: #cfc7b5;
+  --sv-frase-filete: #b8a06a;
+  --sv-frase-filete-suave: rgb(184 160 106 / 60%);
+  --sv-frase-retrato: #26221b;
+  --sv-frase-borda: rgb(255 255 255 / 14%);
+  --sv-frase-moldura: rgb(255 255 255 / 20%);
+  --sv-frase-sombra: rgb(21 19 15 / 55%);
+  --sv-frase-sombra-zero: rgb(21 19 15 / 0%);
 }
 
 @media (prefers-color-scheme: light) {
