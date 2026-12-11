@@ -6,7 +6,9 @@
  *
  * Os casos que o código de hoje viola levam `todo` do `node:test` com o motivo e "RS-13". O CI não fica vermelho e o
  * defeito continua visível na saída. A correção (RS-13) tira o `todo`; não se afrouxa a asserção.
- * Contrato novo que a spec propõe e a base ainda ignora: `computeTally({ ..., verify })`, com `verify(item) → boolean`.
+ * Contrato novo que a spec propõe e a base ainda ignora: `computeTally({ ..., verify })`, com `verify(item) → boolean`,
+ * e no resultado `provisional` e `lateVotes`. Decisão do mantenedor de 2026-12-11: a abstenção conta no quórum e fica
+ * fora da maioria; a janela do voto é `[createdAt, closesAt]`, fechada nos dois extremos.
  */
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -158,7 +160,7 @@ function entradaPorAutor(memberships) {
 }
 
 /**
- * O voto conta para a proposta? Mesma proposta, assinatura, escolha conhecida, `ts` finito dentro do prazo e autor
+ * O voto conta para a proposta? Mesma proposta, assinatura, escolha conhecida, `ts` finito dentro da janela e autor
  * admitido até o marco de corte (spec, seções 4.2 a 4.6).
  * @param {object} v Voto.
  * @param {object} proposal Proposta.
@@ -167,7 +169,7 @@ function entradaPorAutor(memberships) {
  */
 function votoValido(v, proposal, entrada) {
   if (v.proposalId !== proposal.id || !confere(v) || !ESCOLHAS[v.choice]) return false;
-  if (!Number.isFinite(v.ts) || v.ts < 0 || v.ts >= proposal.closesAt) return false;
+  if (!Number.isFinite(v.ts) || v.ts < proposal.createdAt || v.ts > proposal.closesAt) return false;
   return entrada.get(v.author) <= proposal.createdAt;
 }
 
@@ -187,7 +189,7 @@ function referencia({ proposal, votes, memberships, now }) {
   }
   for (const v of ultimo.values()) c[v.choice] += 1;
   if (now < proposal.closesAt) return { ...c, state: "open" };
-  if (c.yes + c.no < (Number(proposal.minQuorum) || 1)) return { ...c, state: "expired" };
+  if (c.yes + c.no + c.abstain < (Number(proposal.minQuorum) || 1)) return { ...c, state: "expired" };
   return { ...c, state: c.yes > c.no ? "merged" : "rejected" };
 }
 
@@ -209,7 +211,7 @@ function gerarVoto(rng, i, anteriores, opcoes) {
   while (usados.has(ts) && !opcoes.empate) ts = inteiro(rng, 1001, 1999);
   let author = sortear(rng, AUTORES);
   if (opcoes.empate && i > 0 && rng() < 0.6) ({ author, ts } = anteriores[0]);
-  if (opcoes.tardio && rng() < 0.4) ts = inteiro(rng, 2000, 2600);
+  if (opcoes.tardio && rng() < 0.4) ts = rng() < 0.75 ? inteiro(rng, 2001, 2600) : inteiro(rng, 1, 999);
   const dados = { id: `v${i}`, author, choice: sortear(rng, ["yes", "no", "abstain"]), ts, proposalId: opcoes.outraProposta && rng() < 0.4 ? "P2" : "P" };
   const assinado = voto(dados);
   if (opcoes.forjado && rng() < 0.4) assinado.sig = rng() < 0.5 ? "forjada" : assinar({ ...dados, choice: "no" });
@@ -237,6 +239,15 @@ function gerarCaso(rng, opcoes = {}) {
  */
 function igualReferencia(caso) {
   assert.deepEqual(resumo(apurar(caso)), referencia(caso), `votos=${JSON.stringify(caso.votes.map((v) => [v.id, v.author, v.choice, v.ts, v.proposalId, v.sig === assinar(v)]))}`);
+}
+
+/**
+ * Confere só a contagem (sim, não, abstenção) contra a referência; o estado (quórum, prazo) fica para `igualReferencia`.
+ * @param {object} caso Caso gerado.
+ */
+function igualContagem(caso) {
+  const { yes, no, abstain } = referencia(caso);
+  assert.deepEqual(contagem(apurar(caso)), { yes, no, abstain });
 }
 
 /* ---------- propriedades (P1 a P8 da spec) ---------- */
@@ -289,11 +300,11 @@ test("P3 uma chave, um voto: por autor conta o de maior ts e a soma não passa d
     const t = apurar(caso);
     const autores = new Set(caso.votes.map((v) => v.author));
     assert.ok(t.yes + t.no + t.abstain <= autores.size, `contou ${t.yes + t.no + t.abstain} votos para ${autores.size} autores`);
-    igualReferencia(caso);
+    igualContagem(caso);
   });
 });
 
-test("P4 prazo: voto com ts >= closesAt não conta nem apaga o voto anterior", { todo: "computeTally não filtra voto posterior a closesAt e o tardio vira o último voto do autor (RS-13)" }, () => {
+test("P4 janela: voto com ts > closesAt ou ts < createdAt não conta nem apaga o voto anterior", { todo: "computeTally não filtra a janela do voto: o tardio e o anterior à abertura contam e viram o último voto do autor (RS-13)" }, () => {
   paraCadaSemente((rng) => {
     const caso = gerarCaso(rng, { tardio: true });
     igualReferencia(caso);
@@ -321,7 +332,7 @@ test("P6 elegibilidade: não-membro e adesão posterior ao corte não contam", (
     const extra = [voto({ id: "vE", author: "E", ts: inteiro(rng, 1001, 1999) }), voto({ id: "vD", author: "D", ts: inteiro(rng, 1501, 1999) })];
     const com = { ...caso, votes: embaralhar(rng, [...caso.votes, ...extra]), memberships: [...caso.memberships.filter((m) => m.author !== "D"), adesao({ author: "D", ts: 1500 })] };
     assert.deepEqual(contagem(apurar(com)), contagem(apurar({ ...com, votes: com.votes.filter((v) => v.author !== "E" && v.author !== "D") })));
-    igualReferencia(com);
+    igualContagem(com);
   });
 });
 
@@ -339,7 +350,7 @@ test("P7 relógio: a contagem não depende de now; só o rótulo de estado depen
   });
 });
 
-test("P8 referência: caso geral sem defeitos bate com a implementação da spec", () => {
+test("P8 referência: caso geral sem defeitos bate com a implementação da spec, estado incluído", { todo: "o quórum de computeTally soma só sim e não; a abstenção deve completá-lo (RS-13)" }, () => {
   paraCadaSemente((rng) => igualReferencia(gerarCaso(rng)));
 });
 
@@ -358,9 +369,9 @@ const CASOS = [
   { id: "C03", votes: [E("A", "no", 1300, "v2"), E("A", "yes", 1200, "v1")], esperado: { yes: 0, no: 1, abstain: 0, state: "rejected" } },
   { id: "C04", votes: [E("A", "yes", 1200, "v1"), E("A", "no", 1200, "v2")], esperado: { yes: 0, no: 1, abstain: 0, state: "rejected" }, viola: "empate de ts do mesmo autor depende da ordem do array" },
   { id: "C05", votes: [E("A", "yes", 1200, "v1"), E("A", "yes", 1200, "v1")], esperado: { yes: 1, no: 0, abstain: 0, state: "merged" } },
-  { id: "C06", votes: [E("A", "yes", 2000, "v1")], esperado: { yes: 0, no: 0, abstain: 0, state: "expired" }, foraDoPrazo: ["A"], viola: "voto com ts igual a closesAt conta" },
+  { id: "C06", votes: [E("A", "yes", 2001, "v1")], esperado: { yes: 0, no: 0, abstain: 0, state: "expired" }, foraDoPrazo: ["A"], viola: "voto posterior a closesAt conta e não aparece em lateVotes" },
   { id: "C07", votes: [E("A", "yes", 1500, "v1"), E("A", "no", 2500, "v2")], esperado: { yes: 1, no: 0, abstain: 0, state: "merged" }, viola: "voto tardio vira o último voto do autor" },
-  { id: "C08", votes: [E("A", "yes", 1999, "v1")], esperado: { yes: 1, no: 0, abstain: 0, state: "merged" } },
+  { id: "C08", votes: [E("A", "yes", 2000, "v1")], esperado: { yes: 1, no: 0, abstain: 0, state: "merged" } },
   { id: "C09", votes: [E("A", "yes", 1500, "v1", { sig: "forjada" })], esperado: { yes: 0, no: 0, abstain: 0, state: "expired" }, viola: "assinatura não é conferida" },
   { id: "C10", votes: [{ ...E("A", "yes", 1500, "v1"), choice: "no" }], esperado: { yes: 0, no: 0, abstain: 0, state: "expired" }, viola: "voto adulterado depois de assinado conta" },
   { id: "C11", votes: [E("A", "yes", 1200, "v1"), E("A", "no", 1300, "v2", { sig: "forjada" })], esperado: { yes: 1, no: 0, abstain: 0, state: "merged" }, viola: "voto forjado apaga o voto válido anterior" },
@@ -375,9 +386,12 @@ const CASOS = [
   { id: "C20", proposal: { closesAt: 1000 }, votes: [E("A", "yes", 500, "v1")], esperado: { yes: 0, no: 0, abstain: 0, state: "invalid" }, viola: "closesAt igual a createdAt não invalida a proposta" },
   { id: "C21", proposal: { minQuorum: 2 }, votes: [E("A", "yes", 1500, "v1")], esperado: { yes: 1, no: 0, abstain: 0, state: "expired" } },
   { id: "C22", proposal: { minQuorum: 2 }, votes: [E("A", "yes", 1500, "v1"), E("B", "yes", 2500, "v2")], esperado: { yes: 1, no: 0, abstain: 0, state: "expired" }, viola: "voto tardio completa o quórum" },
-  { id: "C23", proposal: { minQuorum: 2 }, votes: [E("A", "yes", 1500, "v1"), E("B", "abstain", 1500, "v2")], esperado: { yes: 1, no: 0, abstain: 1, state: "expired" } },
+  { id: "C23", proposal: { minQuorum: 2 }, votes: [E("A", "yes", 1500, "v1"), E("B", "abstain", 1500, "v2")], esperado: { yes: 1, no: 0, abstain: 1, state: "merged" }, viola: "a abstenção não completa o quórum" },
   { id: "C24", votes: [E("A", "yes", 1500, "v1"), E("B", "no", 1500, "v2")], esperado: { yes: 1, no: 1, abstain: 0, state: "rejected" } },
   { id: "C26", now: 1500, votes: [E("A", "yes", 1200, "v1")], esperado: { yes: 1, no: 0, abstain: 0, state: "open" } },
+  { id: "C28", proposal: { state: "merged" }, votes: [], esperado: { yes: 0, no: 0, abstain: 0, state: "expired" }, viola: "resolveProposalState devolve proposal.state sem apurar: proposta gravada como merged aparece aprovada com 0 votos" },
+  { id: "C29", votes: [E("A", "yes", 999, "v1")], esperado: { yes: 0, no: 0, abstain: 0, state: "expired" }, antesDaAbertura: ["A"], viola: "voto com ts anterior a createdAt conta" },
+  { id: "C30", proposal: { minQuorum: 2 }, votes: [E("A", "abstain", 1500, "v1"), E("B", "abstain", 1500, "v2")], esperado: { yes: 0, no: 0, abstain: 2, state: "rejected" }, viola: "quórum atingido só por abstenções fica expired" },
   { id: "C27", votes: [E("A", "yes", 1200, "v1"), E("A", "talvez", 1300, "v2")], esperado: { yes: 1, no: 0, abstain: 0, state: "merged" }, viola: "escolha desconhecida no último voto apaga o voto válido" },
 ];
 
@@ -401,11 +415,11 @@ for (const c of CASOS) {
       assert.equal(d?.eligible, false);
       assert.ok(d.reason.includes(c.inelegivel[1]), d.reason);
     }
-    if (c.foraDoPrazo) {
-      for (const autor of c.foraDoPrazo) {
-        const d = detalhe.find((x) => x.author === autor);
-        assert.ok(d && d.eligible === false && /prazo/.test(d.reason), `voto tardio de ${autor} deve aparecer como fora do prazo: ${JSON.stringify(d)}`);
-      }
+    const tardios = apurar(montar(c)).lateVotes ?? [];
+    for (const autor of c.foraDoPrazo ?? []) assert.ok(tardios.some((x) => x.author === autor), `voto tardio de ${autor} deve aparecer em lateVotes: ${JSON.stringify(tardios)}`);
+    for (const autor of c.antesDaAbertura ?? []) {
+      const d = detalhe.find((x) => x.author === autor);
+      assert.ok(d && d.eligible === false && /abertura/.test(d.reason), `voto de ${autor} anterior à abertura deve aparecer como tal: ${JSON.stringify(d)}`);
     }
   });
 }
@@ -419,10 +433,16 @@ test("C25 relógio local: o mesmo registro com now diferente dá a mesma contage
   assert.equal(encerrado.state, "merged");
 });
 
+test("C31 resultado provisório: depois do prazo vem marcado provisório; antes, não", { todo: "computeTally não devolve provisional (RS-13)" }, () => {
+  const votes = [E("A", "yes", 1500, "v1")];
+  assert.equal(apurar({ votes, now: 3000 }).provisional, true);
+  assert.equal(apurar({ votes, now: 1500 }).provisional, false);
+});
+
 test("a tabela da spec (seção 8) e os casos deste arquivo têm os mesmos IDs", () => {
   const markdown = fs.readFileSync(SPEC, "utf8");
   const secao = markdown.split(/^## 8\./m)[1].split(/^## 9\./m)[0];
   const naSpec = [...secao.matchAll(/^\| (C\d\d) \|/gm)].map((m) => m[1]).sort();
-  const noTeste = [...new Set([...CASOS.map((c) => c.grupo ?? c.id), "C25"])].sort();
+  const noTeste = [...new Set([...CASOS.map((c) => c.grupo ?? c.id), "C25", "C31"])].sort();
   assert.deepEqual(noTeste, naSpec);
 });

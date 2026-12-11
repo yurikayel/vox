@@ -30,17 +30,17 @@ Hoje o código não cumpre a promessa por inteiro. A seção 8 marca, caso a cas
  (criação) ─────────────────────────▶ invalid   (terminal: nada é apurado)
      │
      ▼
-   open ──── now ≥ closesAt ────┬─ votos válidos < quórum ───────▶ expired
+   open ──── now ≥ closesAt ────┬─ sim + não + abstenção < quórum ▶ expired
                                 ├─ sim > não ────────────────────▶ merged
                                 └─ sim ≤ não ────────────────────▶ rejected
 ```
 
 - **`open`**: `now < closesAt`. Aceita voto e mostra a contagem parcial.
-- **`merged`, `rejected`, `expired`**: terminais. O estado é função do registro e do prazo; **nenhum evento muda um estado terminal**.
+- **`merged`, `rejected`, `expired`**: o estado é função do registro e do prazo. **Depois do prazo o resultado é provisório** (`provisional: true`): voto com `ts` dentro da janela ainda pode chegar pela rede e mudar a contagem. Ele só deixa de ser provisório com o encerramento assinado (4.4), que na v0 está apenas reservado; até lá a tela diz "provisório" ao lado do resultado.
 - **`invalid`**: a proposta não tem prazo utilizável (seção 4.1). Terminal e sem contagem.
-- **Empate** (`sim` = `não`) é `rejected`: aprovar exige maioria estrita. É o comportamento de hoje.
+- **Empate** (`sim` = `não`, inclusive 0 a 0) é `rejected`: aprovar exige maioria estrita. A abstenção não entra na maioria.
 - **`now` só decide aberta ou encerrada.** Ele nunca muda a contagem de sim, não e abstenção. Duas pessoas com o mesmo registro e relógios diferentes veem a mesma contagem; só o rótulo "aberta" ou "encerrada" pode diferir, e só perto do prazo.
-- Estado gravado na proposta (`proposal.state`): se for diferente de `open`, o código de hoje o devolve sem apurar. Na v0 isso fica como está para propostas antigas, e **proposta nova nasce sempre `open`**; quem muda o estado é a apuração, não um campo gravado.
+- **O estado gravado na proposta (`proposal.state`) não vale para a apuração.** O estado sai só do registro e do prazo (seção 1). Hoje `resolveProposalState` devolve `proposal.state` sem apurar quando ele é diferente de `open` (`governance.js`, linhas 89 a 91): uma proposta gravada como `merged` aparece aprovada com 0 votos. É a brecha do caso C28. Proposta nova nasce `open`, e quem muda o estado é a apuração.
 
 ## 4. Regras
 
@@ -59,21 +59,24 @@ Hoje o código não cumpre a promessa por inteiro. A seção 8 marca, caso a cas
 - **Voto mutável até o prazo:** o autor pode votar de novo; o último dentro do prazo vale. O voto anterior continua no registro e pode ser mostrado como "substituído".
 - Voto com escolha desconhecida (`choice` fora de sim, não, abstenção) é **ignorado antes da escolha do último**: ele não apaga o voto válido anterior do mesmo autor.
 - Voto sem `ts` finito e não negativo é inválido.
-- Do lado de quem vota: o `ts` do voto novo é `max(relógio local, ts do último voto próprio nesta proposta + 1)`. Assim o relógio que voltou atrás não faz o voto novo perder para o antigo.
+- Do lado de quem vota: o `ts` do voto novo é `max(relógio local, `createdAt` da proposta, ts do último voto próprio nesta proposta + 1)`. Assim o relógio que voltou atrás nem faz o voto novo perder para o antigo, nem cai antes da abertura (4.4).
 
 ### 4.3 Tolerância a `ts` no futuro
 
 O `ts` é declarado pelo autor. Dois limites, em camadas diferentes:
 
-- **Na apuração (determinística, sem relógio local):** `ts ≥ closesAt` é voto tardio (4.4). Isso já impede que um `ts` absurdamente futuro vença a ordem: ele cai fora do prazo e não conta.
-- **Na admissão do voto vindo da rede (usa o relógio local):** voto com `ts` maior que o relógio local mais **5 minutos** não entra no registro; o aparelho guarda o motivo ("relógio do autor adiantado") e o autor pode reenviar. A tolerância absorve diferença de relógio entre aparelhos; ela **não** é prova de data (seção 7).
+- **Na apuração (determinística, sem relógio local):** `ts > closesAt` é voto tardio (4.4). Isso já impede que um `ts` absurdamente futuro vença a ordem: ele cai fora do prazo e não conta.
+- **Na admissão do voto vindo da rede (usa o relógio local):** voto com `ts` maior que o relógio local mais **5 minutos** não entra no registro; o aparelho guarda o motivo ("relógio do autor adiantado") e o autor pode reenviar. A tolerância absorve diferença de relógio entre aparelhos; ela **não** é prova de data (seção 7). Essa guarda **ainda não existe** no código da rede (a admissão de votos do gossip não olha `ts`) e fica fora do RS-13; o feed trata do assunto no RS-07.
 
-### 4.4 Voto após o prazo: tardio, visível, não conta
+### 4.4 Janela do voto: tardio e antes da abertura, visíveis, não contam
 
-- Voto com `ts ≥ closesAt` é **tardio**. Fronteira exclusiva: `ts = closesAt` já é tardio, no mesmo ponto em que a proposta passa a `encerrada` (`now ≥ closesAt`).
-- Voto tardio **não conta** e **não apaga** o voto anterior do mesmo autor.
-- Voto tardio **aparece** na lista de votos, marcado como "fora do prazo", para ninguém achar que o voto sumiu. Ele nunca soma na contagem nem no quórum.
-- **Encerramento assinado (reforço, opcional na v0):** a moderação pode publicar um post assinado `governance-close` com `proposalId`, `closedAt` e o SHA-256 da lista ordenada dos `id` dos votos contados. Ele não muda quem conta (isso é função do registro); serve para um aparelho que chega depois descobrir que o seu registro difere do que a moderação viu, e mostrar "registro incompleto". Sem ele, a apuração vale igual.
+A janela é **fechada nos dois extremos: `createdAt ≤ ts ≤ closesAt`**. A apuração só olha o `ts` do voto, nunca o relógio local.
+
+- Voto com `ts > closesAt` é **tardio**. A fronteira é **inclusiva**: `ts = closesAt` ainda vale, é o último instante do voto (o mesmo limite que a assembleia usa hoje, `signedAt > closesAt`). O rótulo da proposta passa a "encerrada" em `now ≥ closesAt`; a diferença é de um instante e só muda o rótulo.
+- Voto com `ts < createdAt` é **antes da abertura**: não pode ter sido dado a esta proposta. Caso típico: relógio atrasado de quem vota. O app evita assinar assim (4.2), então esse voto vem de outro cliente ou de um relógio que mudou depois.
+- Voto tardio ou antes da abertura **não conta** e **não apaga** o voto anterior do mesmo autor. Os dois nunca somam na contagem nem no quórum.
+- Os dois **aparecem**, para ninguém achar que o voto sumiu: o tardio em `lateVotes` ("fora do prazo") e ambos em `votesDetail` com o motivo.
+- **Encerramento assinado (`governance-close`): só reservado, sem efeito na v0.** O nome e os campos (`proposalId`, `closedAt`, SHA-256 da lista ordenada dos `id` dos votos contados) ficam reservados para a Onda 2 ou depois. Quando existir, ele não muda quem conta (isso é função do registro); serve para um aparelho que chega depois descobrir que o seu registro difere do que a moderação viu, e para tirar o "provisório" do resultado. Sem ele, a apuração vale igual.
 
 ### 4.5 Assinatura obrigatória
 
@@ -92,13 +95,14 @@ O `ts` é declarado pelo autor. Dois limites, em camadas diferentes:
 
 ### 4.7 Quórum
 
-- Quórum = quantidade de **votos contados** que são `sim` ou `não`. Voto tardio, forjado, inelegível ou substituído não entra. A abstenção **não** completa quórum (é como o código de hoje conta; ver decisão na seção 10).
+- Quórum = quantidade de **votos contados** de qualquer escolha: `sim + não + abstenção`. **A abstenção conta no quórum e não entra na maioria** (`sim > não`). Em círculo pequeno, quem comparece e se abstém não deve derrubar o quórum. Voto tardio, antes da abertura, forjado, inelegível ou substituído não entra. Hoje o código soma só `sim + não` (`governance.js`, `resolveProposalState`).
+- **Quórum atingido só por abstenções** (`sim = 0`, `não = 0`, abstenções ≥ `minQuorum`): o estado é `rejected`, porque aprovar exige `sim > não` e 0 não é maior que 0 (caso C30).
 - `minQuorum` ausente, `0` ou inválido vale `1`. O app cria propostas com `minQuorum = 2`. Um quórum de 1 é frágil: por isso a regra por comunidade fica para a spec das comunidades nichadas.
 - Encerrada sem quórum: `expired` (nem aprovada, nem rejeitada).
 
 ### 4.8 Resultado
 
-O resultado de uma apuração tem: contagem de `yes`, `no` e `abstain`; `state`; e a lista de votos com o motivo de cada exclusão. **Todo resultado diz "N chaves"**, nunca "N pessoas" (seção 7).
+O resultado de uma apuração tem: contagem de `yes`, `no` e `abstain`; `state`; `provisional` (verdadeiro depois do prazo, enquanto não houver encerramento assinado); `lateVotes` (votos tardios, visíveis e fora da contagem); e `votesDetail`, com o motivo de cada exclusão. `provisional` e `lateVotes` são contrato proposto: a base ainda não os tem. **Todo resultado diz "N chaves"**, nunca "N pessoas" (seção 7).
 
 ## 5. Propriedades que o teste confere
 
@@ -109,7 +113,7 @@ Para todo registro gerado e toda ordem dele:
 | P1 | Permutar votos e adesões não muda o resultado. |
 | P2 | Repetir um voto (mesmo `id`) não muda o resultado. |
 | P3 | Por chave, conta no máximo um voto, e é o de maior (`ts`, `id`). |
-| P4 | Voto com `ts ≥ closesAt` não conta, não apaga o anterior e não entra no quórum. |
+| P4 | Voto com `ts > closesAt` ou `ts < createdAt` não conta, não apaga o anterior e não entra no quórum. |
 | P5 | Voto ou adesão com assinatura inválida não conta. |
 | P6 | Não-membro, adesão posterior ao corte e voto de outra proposta não contam. |
 | P7 | A contagem não depende de `now`; só o rótulo `open` ou encerrada depende. |
@@ -148,9 +152,9 @@ Cenário fixo de todos os casos, salvo onde a linha diz outro:
 | C03 | o mesmo de C02, com o registro na ordem inversa | igual a C02 | ok |
 | C04 | A sim @1200 #v1, A não @1200 #v2 | vale o maior `id`: não 1; em qualquer ordem | viola |
 | C05 | A sim @1200 #v1 duas vezes | sim 1 | ok |
-| C06 | A sim @2000 #v1 (`ts` = `closesAt`) | 0 votos contados; `expired`; o voto aparece como fora do prazo | viola |
+| C06 | A sim @2001 #v1 (`ts` = `closesAt` + 1) | 0 votos contados; `expired`; o voto aparece em `lateVotes` | viola |
 | C07 | A sim @1500 #v1, A não @2500 #v2 | sim 1, não 0 (o tardio não apaga o anterior) | viola |
-| C08 | A sim @1999 #v1 | sim 1 (último instante do prazo) | ok |
+| C08 | A sim @2000 #v1 (`ts` = `closesAt`) | sim 1 (a fronteira é inclusiva) | ok |
 | C09 | A sim @1500 #v1 com assinatura inválida | 0 votos contados; `expired` | viola |
 | C10 | A sim @1500 #v1 assinado, depois `choice` trocada para não | 0 votos contados (assinatura não confere mais) | viola |
 | C11 | A sim @1200 #v1 válido, A não @1300 #v2 com assinatura inválida | sim 1, não 0 (o forjado não apaga o válido) | viola |
@@ -165,11 +169,15 @@ Cenário fixo de todos os casos, salvo onde a linha diz outro:
 | C20 | `closesAt = 1000` (igual a `createdAt`); A sim @500 #v1 | `invalid`; 0 votos contados | viola |
 | C21 | `minQuorum = 2`; A sim @1500 | sim 1; `expired` | ok |
 | C22 | `minQuorum = 2`; A sim @1500, B sim @2500 (tardio) | sim 1; `expired` (tardio não completa quórum) | viola |
-| C23 | `minQuorum = 2`; A sim @1500, B abstenção @1500 | `expired` (abstenção não completa quórum) | ok |
+| C23 | `minQuorum = 2`; A sim @1500, B abstenção @1500 | sim 1, abstenção 1; `merged` (a abstenção completa o quórum e fica fora da maioria) | viola |
 | C24 | A sim @1500, B não @1500 | sim 1, não 1; `rejected` | ok |
 | C25 | o registro de C01 com `now = 1500` e com `now = 3000` | a mesma contagem; estado `open` e `merged` | ok |
 | C26 | `minQuorum = 1`, `now = 1500`; A sim @1200 | sim 1; `open` | ok |
 | C27 | A sim @1200 #v1, A "talvez" @1300 #v2 | sim 1 (escolha desconhecida é ignorada) | viola |
+| C28 | `proposal.state` gravado como `merged`; nenhum voto | `expired` (o estado gravado não vale; 0 votos não atingem o quórum) | viola |
+| C29 | A sim @999 #v1 (`ts` < `createdAt`, relógio atrasado) | 0 votos contados; `expired`; o voto aparece em `votesDetail` como antes da abertura | viola |
+| C30 | `minQuorum = 2`; A abstenção @1500, B abstenção @1500 | abstenção 2; `rejected` (quórum atingido só por abstenções, sem maioria) | viola |
+| C31 | o registro de C01 com `now = 3000` e com `now = 1500` | `provisional` verdadeiro depois do prazo e falso antes | viola |
 
 ## 9. Os três apuradores de hoje
 
@@ -178,21 +186,29 @@ O código tem três contagens que podem dar resultado diferente para o mesmo reg
 | Apurador | Onde | Prazo | Assinatura | Desempate de `ts` | Corte de adesão |
 |---|---|---|---|---|---|
 | Governança | `computeTally` em `governance.js` | **não filtra** voto tardio | **não confere** | só `ts`; empate depende da ordem do array | sim |
-| Assembleia | `normalizeSingleVote` em `assembly-minutes.js` e `assembly-presence.js` | filtra, mas com fronteira **inclusiva** (`signedAt > closesAt`); `closesAt = 0` vira "sem prazo" | só exige o campo `sig` não vazio | `scripts/assembly-minutes.mjs` (`deduplicateByLatest`) mantém o `signedAt` maior e, no empate (`>=`), o último do array | não se aplica |
+| Assembleia | `normalizeSingleVote` em `assembly-minutes.js` e `assembly-presence.js` | filtra com fronteira inclusiva (`signedAt > closesAt`, igual à regra desta spec); `closesAt = 0` vira "sem prazo" | só exige o campo `sig` não vazio | `scripts/assembly-minutes.mjs` (`deduplicateByLatest`) mantém o `signedAt` maior e, no empate (`>=`), o último do array | não se aplica |
 | Enquete cívica | `tallyCivicVotes` em `civic-post.js` | **não tem** prazo | **não confere** | `>=` no `ts`/`editedAt`: o último do array vence o empate | não |
 
-Pontos que esta spec decide para os três: fronteira **exclusiva** no prazo, desempate por `id`, assinatura conferida por `verify` injetado, `closesAt` sem valor utilizável é inválido. Unificar os três num apurador só é o RS-03; esta spec não muda código.
+Pontos que esta spec decide para os três: fronteira **inclusiva** no prazo (`ts > closesAt` é tardio, como a assembleia já faz; só a governança e a enquete mudam), desempate por `id` com comparação binária, assinatura conferida por `verify` injetado, `closesAt` sem valor utilizável é inválido. Unificar os três num apurador só é o RS-03; esta spec não muda código.
 
-## 10. Decisões que ficam com o mantenedor
+## 10. Decisões do mantenedor
 
-Os padrões abaixo estão escritos acima como regra e são reversíveis editando esta spec e o teste:
+Decididas em 2026-12-11 (opção recomendada) e escritas acima como regra:
 
-1. **Voto mutável até o prazo** (4.2): padrão mantido, como hoje.
-2. **`ts` autodeclarado** (seção 7): aceito como limite da v0, dito na tela.
-3. **`closesAt = 0`** (4.1): `invalid`. Alternativa: tratar como "aberta até alguém encerrar", o que exigiria o encerramento assinado obrigatório.
-4. **Abstenção e quórum** (4.7): não completa quórum, como hoje. Alternativa comum em assembleia: completa.
-5. **Mínimo e máximo do prazo** (4.1): 1 hora e 30 dias.
-6. **Tolerância de relógio na admissão** (4.3): 5 minutos.
+1. **Quórum e abstenção** (4.7): a abstenção conta no quórum e não entra na maioria.
+2. **Janela** (4.4): `[createdAt, closesAt]` fechada nos dois extremos, voto tardio visível e fora da contagem, resultado "provisório" depois do prazo.
+3. **`closesAt = 0`** (4.1): `invalid`, nunca "aberta para sempre".
+4. **Desempate** (4.2): `(ts, id)`, comparação binária, a mesma regra nos três apuradores.
+5. **Encerramento assinado** (4.4): só reservado, sem efeito na v0.
+6. **`ts` no futuro** (4.3): a guarda de admissão fica fora do RS-13.
+
+Padrões mantidos desde o rascunho, ainda reversíveis editando esta spec e o teste:
+
+- **Voto mutável até o prazo** (4.2), como hoje.
+- **`ts` autodeclarado** (seção 7): limite aceito da v0, dito na tela.
+- **Mínimo e máximo do prazo** (4.1): 1 hora e 30 dias.
+- **Tolerância de relógio na admissão** (4.3): 5 minutos.
+- **Voto com `ts < createdAt`** (4.4): não conta e fica visível. Alternativa: contar, como hoje; seria aceitar o relógio atrasado ao custo de aceitar também voto antedatado.
 
 ---
 
