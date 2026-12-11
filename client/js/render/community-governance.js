@@ -151,21 +151,21 @@ export function renderProposalItem(item, { communityId = "", communityTitle: _co
 }
 
 /**
- * Selo colorido do estado da proposta (`open`, `merged`, `rejected`, `expired`).
+ * Selo do estado da proposta (`open`, `merged`, `rejected`, `expired`).
  * @param {string} state Chave de estado.
- * @returns {string} HTML do `.status-pill`.
+ * @returns {string} HTML do `.status-pill` (texto em português, símbolo e borda própria por estado).
  */
 export function renderProposalStatusBadge(state) {
   if (state === "merged") {
-    return `<span class="status-pill status-merged">🟣 Aprovada (Merged)</span>`;
+    return `<span class="status-pill status-merged">✔ Aprovada</span>`;
   }
   if (state === "rejected") {
-    return `<span class="status-pill status-rejected">🔴 Rejeitada</span>`;
+    return `<span class="status-pill status-rejected">✖ Rejeitada</span>`;
   }
   if (state === "expired") {
-    return `<span class="status-pill status-expired">⚪ Expirada</span>`;
+    return `<span class="status-pill status-expired">◌ Expirada</span>`;
   }
-  return `<span class="status-pill status-open">🟢 Em votação</span>`;
+  return `<span class="status-pill status-open">● Em votação</span>`;
 }
 
 /**
