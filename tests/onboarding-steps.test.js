@@ -70,7 +70,7 @@ test("ADR-032 §6: entrada 1-etapa com e-mail, senha sem confirmação, frase op
   }
   assert.ok(html.includes('autocomplete="username"') && html.includes('autocomplete="new-password"'));
   assert.ok(html.includes('autocomplete="current-password"'));
-  assert.ok(html.includes("Seu e-mail não sai deste aparelho"));
+  assert.ok(html.includes("Seu e-mail fica neste aparelho"));
   assert.match(html, /id="oauth-entry-include-phrase"[^>]*>/);
   assert.doesNotMatch(html, /id="oauth-entry-include-phrase"[^>]*checked/);
 

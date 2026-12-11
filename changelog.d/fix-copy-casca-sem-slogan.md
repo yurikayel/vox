@@ -1,0 +1,1 @@
+- Textos: o post de boas-vindas deixa de trazer slogan de causa; Pessoas e Votação param de prometer verificação e contagem (Votação passa a dizer que é enquete do círculo, com resultado provisório, voto tardio visível e abstenção no quórum); o aviso do e-mail na entrada não se contradiz mais; o botão "Entrar na roda" explica por que está desabilitado.

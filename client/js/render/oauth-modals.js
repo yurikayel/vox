@@ -104,7 +104,7 @@ export function resolvePeopleSearchBody(sections, results, query) {
     if (Array.isArray(sections.all)) {
       const total = sections.all.length;
       if (!total) return `<div class="empty"><p>Ninguém indexado ainda.</p></div>`;
-      const summaryHtml = `<p class="agora-citizen-summary"><span>Registros autenticados: <strong>${total} ${total === 1 ? "cidadão" : "cidadãos"}</strong></span></p>`;
+      const summaryHtml = `<p class="agora-citizen-summary"><span>Este aparelho já viu <strong>${total} ${total === 1 ? "pessoa" : "pessoas"}</strong></span></p>`;
       return summaryHtml + sections.all.map((p) => renderPeopleResultRow(p)).join("");
     }
     const cLen = sections.contacts?.length || 0;
@@ -199,7 +199,7 @@ export function renderPeopleSearch(main, { sections = null, results = [], query 
   const inviteHtml = renderPeopleInviteSection(query, routeId, inviteLink);
   const head = renderPageHead({
     title: "Diretório de Cidadãos",
-    subtitle: "Pessoas com identidade criptográfica verificada no aparelho de quem publicou. Sem servidor central decidindo quem existe.",
+    subtitle: "Pessoas que este aparelho já viu na rede. Cada perfil é assinado no aparelho de quem o criou, mas as contas não são verificadas.",
     wide: true,
   });
 
