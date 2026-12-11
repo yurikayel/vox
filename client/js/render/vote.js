@@ -125,7 +125,7 @@ function renderHero(items, activeFilter) {
   const head = renderPageHead({
     title: "Democracia Direta",
     subtitle:
-      "Pautas abertas nas comunidades que este aparelho conhece. Cada voto é assinado com a chave do seu aparelho e contado como 1 membro = 1 voto; quem entrou depois da pauta não altera o resultado.",
+      "Enquetes do seu círculo, nas comunidades que este aparelho conhece. As contas não são verificadas, então o resultado depois do prazo é provisório e um voto que chega tarde continua visível. A abstenção conta para o quórum e fica fora da maioria.",
     actionsHtml: `<a class="agora-btn agora-btn--primary" href="#/compose/proposal?c=vox">+ Propor votação</a>`,
   });
   return `
