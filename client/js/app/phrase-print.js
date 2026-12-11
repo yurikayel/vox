@@ -1,8 +1,9 @@
 /**
- * @file Impressão do cartão da frase de recuperação (ADR-032 §3.3). Uma cópia do cartão vai direto no `body`,
- * recebe o QR offline da frase apenas em memória na janela de impressão, o CSS esconde o resto da página na
- * impressão e a cópia sai assim que der: no `afterprint`, ao trocar de rota (`hashchange`), ao sair da página
- * (`pagehide`) ou quando a tela da frase segue para a conferência.
+ * @file Impressão do cartão da frase de recuperação (ADR-032 §3.3). O cartão com as palavras repetidas não existe
+ * no DOM até a pessoa clicar em "Imprimir cartão": o clique o cria direto no `body` (com o QR offline da frase,
+ * só em memória), o CSS de impressão esconde o resto da página e a cópia sai assim que der: no `afterprint`, ao
+ * trocar de rota (`hashchange`), ao sair da página (`pagehide`), quando a tela da frase segue para a conferência
+ * ou, se o navegador não avisar de nada, no temporizador de reserva.
  */
 
 import { modulesToSvg } from "../qr-url.js";
@@ -28,6 +29,10 @@ const QR_BOX_CLASS = "phrase-print-qr";
 const QR_SIZE_PX = 160;
 const SVG_NS = "http://www.w3.org/2000/svg";
 const CLEANUP_EVENTS = ["afterprint", "hashchange", "pagehide"];
+/** Depois deste tempo sem `afterprint`, `hashchange` ou `pagehide`, a cópia sai do `body` mesmo assim. */
+export const PRINT_RESERVE_MS = 120_000;
+const CARD_TITLE = "Vox — frase de recuperação";
+const CARD_HOWTO = "Para entrar: Vox → Já tenho conta → digite as palavras na ordem.";
 const DEFAULT_WARNING =
   "Quem tiver estas palavras entra como você. Escreva no papel, guarde longe do celular e não fotografe.";
 
@@ -98,7 +103,7 @@ export function buildPhrasePrintCardHtml({ words = [], warning = DEFAULT_WARNING
   const svg = buildPhraseQrSvg(list);
   const qrBlock = svg ? `<div class="${QR_BOX_CLASS}">${svg}</div>` : "";
   return `<div class="phrase-print-card" id="${PRINT_ROOT_ID}">
-      <h1>Vox — frase de recuperação</h1>
+      <h1>${CARD_TITLE}</h1>
       <p>${escapeHtml(warning)}</p>
       <ol class="phrase-words">${items}</ol>
       ${qrBlock}
@@ -158,26 +163,15 @@ function buildSvgDom(doc, modules) {
 }
 
 /**
- * Extrai palavras da lista numerada de um cartão já renderizado no DOM.
- * @param {Element} card Elemento do cartão.
- * @returns {string[]} Palavras extraídas.
- */
-function extractWordsFromCard(card) {
-  const items = card?.querySelectorAll?.(".phrase-words li") || card?.querySelectorAll?.("li");
-  return items ? [...items].map((el) => String(el.textContent || "").trim()).filter(Boolean) : [];
-}
-
-/**
- * Anexa o contêiner com o QR SVG offline ao clone do cartão em memória, degradando silenciosamente se vazio ou longo.
- * @param {Element} card Clone do cartão a imprimir.
+ * Anexa o contêiner com o QR SVG offline ao cartão em memória, degradando silenciosamente se vazio ou longo.
+ * @param {Element} card Cartão a imprimir.
  * @param {Document} doc Documento alvo.
- * @param {string[]|string|undefined} words Palavras em memória (opcional).
+ * @param {string[]} words Palavras da frase.
  */
 function attachQrToCard(card, doc, words) {
   if (typeof doc?.createElement !== "function" && typeof doc?.createElementNS !== "function") return;
   if (card.querySelector?.(`.${QR_BOX_CLASS}`)) return;
-  const resolved = words === undefined ? extractWordsFromCard(card) : words;
-  const encoded = encodePhraseQrModules(resolved);
+  const encoded = encodePhraseQrModules(words);
   if (!encoded) return;
   const box = typeof doc.createElement === "function" ? doc.createElement("div") : createSvgNode(doc, "div", {});
   box.className = QR_BOX_CLASS;
@@ -186,30 +180,68 @@ function attachQrToCard(card, doc, words) {
   appendCompat(card, box);
 }
 
+/** Temporizador de reserva em curso: janela que o agendou e o seu identificador. */
+let reserve = null;
+
 /**
- * Tira do `body` a cópia do cartão (com a frase) e a classe de impressão. Pode ser chamada a qualquer momento.
+ * Tira do `body` a cópia do cartão (com a frase), a classe de impressão e o temporizador de reserva. Pode ser
+ * chamada a qualquer momento.
  * @param {Document} [doc] documento (padrão: o da página)
  * @returns {void}
  */
 export function discardPhrasePrintCopy(doc = globalThis.document) {
+  if (reserve) reserve.win.clearTimeout?.(reserve.id);
+  reserve = null;
   if (!doc?.body) return;
   doc.body.classList.remove(PRINT_CLASS);
   doc.getElementById(PRINT_ROOT_ID)?.remove();
 }
 
 /**
- * Imprime só o cartão da frase com QR offline em memória. Sem `print()` no navegador, a cópia nem fica no `body`.
+ * Cria um elemento com texto (sem `innerHTML`: as palavras entram como texto, nunca como marcação).
+ * @param {Document} doc Documento alvo.
+ * @param {string} tag Nome da tag.
+ * @param {string} text Texto do elemento.
+ * @param {string} [className] Classe do elemento.
+ * @returns {Element} Elemento criado.
+ */
+function textElement(doc, tag, text, className) {
+  const el = doc.createElement(tag);
+  el.textContent = text;
+  if (className) el.className = className;
+  return el;
+}
+
+/**
+ * Monta, só em memória, o cartão imprimível: título, aviso, palavras numeradas e como entrar.
+ * @param {Document} doc Documento alvo.
+ * @param {string[]} words Palavras da frase.
+ * @returns {Element} Cartão pronto para ir ao `body`.
+ */
+function buildPrintCard(doc, words) {
+  const card = doc.createElement("div");
+  card.id = PRINT_ROOT_ID;
+  card.className = "phrase-print-card";
+  const list = doc.createElement("ol");
+  list.className = "phrase-words";
+  for (const word of words) appendCompat(list, textElement(doc, "li", word));
+  for (const part of [textElement(doc, "h1", CARD_TITLE), textElement(doc, "p", DEFAULT_WARNING), list]) appendCompat(card, part);
+  appendCompat(card, textElement(doc, "p", CARD_HOWTO));
+  return card;
+}
+
+/**
+ * Cria o cartão da frase no clique, com QR offline em memória, e pede a impressão. Sem palavras ou sem `print()`
+ * no navegador, nada é criado.
  * @param {{ doc?: Document, win?: Window, words?: string[]|string }} [env] documento, janela e palavras da frase
  * @returns {boolean} se o diálogo de impressão foi pedido
  */
 export function printPhraseCard({ doc = globalThis.document, win = globalThis, words } = {}) {
   discardPhrasePrintCopy(doc);
-  const card = doc?.getElementById("phrase-print-card")?.cloneNode(true);
-  if (!card) return false;
-  if (typeof win?.print !== "function") return false;
-  card.id = PRINT_ROOT_ID;
-  card.removeAttribute?.("aria-hidden");
-  attachQrToCard(card, doc, words);
+  const list = normalizePhraseWords(words);
+  if (!list.length || typeof win?.print !== "function" || typeof doc?.createElement !== "function") return false;
+  const card = buildPrintCard(doc, list);
+  attachQrToCard(card, doc, list);
   appendCompat(doc.body, card);
   doc.body.classList.add(PRINT_CLASS);
   /**
@@ -219,6 +251,8 @@ export function printPhraseCard({ doc = globalThis.document, win = globalThis, w
    */
   const cleanup = () => discardPhrasePrintCopy(doc);
   for (const type of CLEANUP_EVENTS) win.addEventListener?.(type, cleanup, { once: true });
+  const id = win.setTimeout?.(cleanup, PRINT_RESERVE_MS);
+  if (id !== undefined) reserve = { win, id };
   win.print();
   return true;
 }

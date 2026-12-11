@@ -31,22 +31,8 @@ const SAMPLE_24 = [
   "aberto", "abismo", "abotoar", "abranger", "abreviar", "abrigar",
 ];
 
-function makePrintableDom(words) {
-  const items = words.map((w) => makeEl({ tagName: "LI", textContent: w }));
-  const card = makeEl({
-    id: "phrase-print-card",
-    innerHTML: `<ol class="phrase-words">${words.map((w) => `<li>${w}</li>`).join("")}</ol>`,
-    kidsAll: { ".phrase-words li": items, li: items },
-    cloneNode() {
-      return makeEl({
-        id: this.id,
-        innerHTML: this.innerHTML,
-        kidsAll: this.kidsAll,
-        children: [...items],
-      });
-    },
-  });
-  const doc = installDom({ ids: { "phrase-print-card": card } });
+function makePrintableDom() {
+  const doc = installDom();
   const baseGetById = doc.getElementById;
   doc.getElementById = (id) => (doc.body.children || []).find((el) => el.id === id) || baseGetById(id);
   const listeners = new Map();
@@ -98,7 +84,7 @@ test("phrase-qr: HTML do cartão preserva palavras numeradas escapadas contra XS
 });
 
 test("phrase-qr: printPhraseCard anexa QR SVG via DOM na janela de impressão e descarta após imprimir", () => {
-  const { doc, win } = makePrintableDom(SAMPLE_12);
+  const { doc, win } = makePrintableDom();
   assert.equal(printPhraseCard({ doc, win, words: SAMPLE_12 }), true);
   assert.equal(win.printed, 1);
 
@@ -126,7 +112,7 @@ test("phrase-qr: nunca grava a frase em localStorage, sessionStorage, location.h
   console.log = console.warn = console.error = (...a) => writes.push(`console:${a.join(" ")}`);
   const prevHash = globalThis.location.hash;
   try {
-    const { doc, win } = makePrintableDom(SAMPLE_12);
+    const { doc, win } = makePrintableDom();
     buildPhraseQrSvg(SAMPLE_12);
     buildPhrasePrintCardHtml({ words: SAMPLE_12 });
     printPhraseCard({ doc, win, words: SAMPLE_12 });
@@ -147,10 +133,9 @@ test("phrase-qr: degrada com segurança quando a frase está vazia ou excede a c
     const html = buildPhrasePrintCardHtml({ words: empty });
     assert.match(html, /<ol class="phrase-words"><\/ol>/);
     assert.doesNotMatch(html, /<svg\b/);
-    const { doc, win } = makePrintableDom([]);
-    assert.equal(printPhraseCard({ doc, win, words: empty }), true);
-    const root = doc.body.children.find((el) => el.id === PRINT_ROOT_ID);
-    assert.equal(findSvgNode(root), null);
+    const { doc, win } = makePrintableDom();
+    assert.equal(printPhraseCard({ doc, win, words: empty }), false, "sem palavras não há cartão para imprimir");
+    assert.equal(doc.body.children?.find((el) => el.id === PRINT_ROOT_ID), undefined);
   }
 
   const huge = Array.from({ length: 45 }, (_, i) => `palavra${String(i).padStart(3, "0")}`);
@@ -168,11 +153,9 @@ test("phrase-qr: botão imprimir em screens-phrase passa a frase em memória par
   const screen = makeEl({ id: "phrase-screen" });
   const form = makeEl();
   const btnPrint = makeEl();
-  const card = makeEl({ id: "phrase-print-card", cloneNode: () => makeEl({ id: "phrase-print-card" }) });
   const ids = {
     "phrase-screen": screen, "form-phrase-show": form, "phrase-pass": makeEl({ value: "" }),
     "btn-phrase-show": makeEl(), "btn-phrase-print": btnPrint, "btn-phrase-written": makeEl(),
-    "phrase-print-card": card,
   };
   const doc = installDom({ ids });
   const prevPrint = globalThis.print;
