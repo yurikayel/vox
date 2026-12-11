@@ -46,7 +46,7 @@ Na raiz de `docs/` ficam só os documentos canônicos (tabela "Fonte de verdade"
 | [`audits/`](./audits/) | Auditorias de copy, branding, segurança/descoberta |
 | [`product/`](./product/) | Posicionamento, proposta pública, spikes e templates de produto |
 | [`process/`](./process/) | Como trabalhamos: mutex de agentes, operação Antigravity, lições |
-| [`legal/`](./legal/) | Conformidade (LGPD, Marco Civil) e licença |
+| [`legal/`](./legal/) | Conformidade (LGPD, Marco Civil), licença e [atribuições das fotos dos autores](./legal/atribuicoes-fotos-autores.md) |
 | [`design/`](./design/) · [`branding/`](./branding/) | Design system Sovereign Agora e arquivos de marca |
 | `docs/metrics/` | Métricas geradas localmente por `npm run audit:complexity`, fora do git |
 | [`security/`](./security/) | Triagens de CodeQL e notas de release de segurança |
@@ -119,6 +119,7 @@ Na raiz de `docs/` ficam só os documentos canônicos (tabela "Fonte de verdade"
 - [aviso-local-preventivo-v0.md](./specs/aviso-local-preventivo-v0.md): **aviso local preventivo e ocultação em 1 toque (brainstorm, F11 / PM-104)** — heurísticas consultivas pré-publicação 100% locais (nunca bloqueia) + borrão/ocultação em 1 toque integrado a `moderation.js` e `PM-69`, sem ML/pesos e sem `'wasm-unsafe-eval'`
 - [aviso-assinado-v0.md](./specs/aviso-assinado-v0.md): **aviso assinado** (implementado em laboratório, atrás da flag `vox.lab.aviso`): tópico com campos de aviso, texto pronto para o WhatsApp, página leve de conferência sem conta (verde, amarelo, vermelho), respostas assinadas e contagem das respostas coladas do WhatsApp
 - [modo-assembleia-v0.md](./specs/modo-assembleia-v0.md): **modo assembleia (stub PM-23)** — pauta, voto com `blockReason`, `decisionStatus`, rituais sobre aviso `convocacao`
+- [deliberacao-v0.md](./specs/deliberacao-v0.md): **deliberação e apuração do voto (rascunho, RS-01)** — estados da proposta, prazo obrigatório, uma chave um voto (ordem por `ts` e `id`), voto tardio, assinatura, corte de adesão, quórum, o que a Vox não promete sem proteção contra contas falsas e a tabela de casos que o teste confere
 - [sync-inventario-v0.md](./specs/sync-inventario-v0.md): sincronização ao conectar por inventário, só o que falta (implementada)
 - [mochila-dm-v0.md](./specs/mochila-dm-v0.md): caixa de saída das DMs (implementada) e repasse cego por outros aparelhos (não implementado)
 - [replicacao-por-grau-v0.md](./specs/replicacao-por-grau-v0.md): mídia no aparelho e replicação via **rede de seguidores** (diretriz base sem gravação no Arweave por enquanto; teto e regras por grau pendentes no PM-74)

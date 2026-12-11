@@ -192,7 +192,7 @@ export function renderProposalVotingBox(proposal, tally, { userVote, isEligible,
     return `<div class="banner-info">ℹ️ Para votar nesta proposta, você precisa estar conectado à sua conta Vox local.</div>`;
   }
   const currentChoice = userVote ? gov.normalizeVoteChoice(userVote.choice) : "";
-  const choiceHint = currentChoice ? `<br><strong>Seu voto atual:</strong> ${currentChoice.toUpperCase()} (você pode alterar até o encerramento).` : "";
+  const choiceHint = currentChoice ? `<br><strong>Seu voto atual:</strong> ${gov.voteChoiceLabel(currentChoice)} (você pode alterar até o encerramento).` : "";
   return `
     <div class="agora-stele agora-ballot">
       <h3 class="agora-proposal-side-title">Registrar seu voto</h3>

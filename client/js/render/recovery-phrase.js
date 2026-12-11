@@ -1,6 +1,6 @@
 /**
- * @file ADR-032 §3.3 — HTML da tela da frase de recuperação (`#/frase`): aviso, palavras, cartão para imprimir
- * e conferência de 3 palavras. Funções puras; quem liga os botões é `app/screens-phrase.js`.
+ * @file ADR-032 §3.3 — HTML da tela da frase de recuperação (`#/frase`): aviso, palavras e conferência
+ * de 3 palavras. Funções puras; quem liga os botões é `app/screens-phrase.js`.
  */
 
 import { escapeHtml } from "../shared/html.js";
@@ -48,7 +48,8 @@ function wordListHtml(words) {
 }
 
 /**
- * Segunda etapa: as palavras, o cartão para imprimir e o botão para conferir.
+ * Segunda etapa: as palavras (a única cópia no DOM) e os botões de imprimir o cartão e de conferir. O cartão de
+ * impressão não existe aqui: `app/phrase-print.js` o cria no clique em "Imprimir cartão" e o remove ao terminar.
  * @param {{ words: string[], kind: "semente"|"chave" }} phrase
  * @returns {string}
  */
@@ -64,13 +65,7 @@ export function renderPhraseWordsHtml({ words, kind }) {
     ${legacy}
     <div class="phrase-actions">
       <button type="button" class="agora-btn" id="btn-phrase-print">Imprimir cartão</button>
-      <button type="button" class="agora-btn agora-btn--primary" id="btn-phrase-written">Já anotei</button>
-    </div>
-    <div class="phrase-print-card" id="phrase-print-card" aria-hidden="true" tabindex="-1">
-      <h1>Vox — frase de recuperação</h1>
-      <p>${WARNING}</p>
-      ${wordListHtml(words)}
-      <p>Para entrar: Vox → Já tenho conta → digite as palavras na ordem.</p>
+      <button type="button" class="agora-btn agora-btn--primary" id="btn-phrase-written">Já guardei</button>
     </div>`;
 }
 

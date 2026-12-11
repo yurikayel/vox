@@ -65,7 +65,7 @@ test("LD-02: o aviso da Ficha (mochila) fica no canto superior, limitado a 22 re
 
 test("LD-02: o toast sai do centro de baixo, tem largura máxima, corta o excesso e tem ×", () => {
   const css = readCss("style.css");
-  const body = ruleBody(css, ".vox-toast");
+  const body = /\.vox-toast \{([^}]*)\}/.exec(css)[1]; // regra base (desktop); o celular sobe para a base em `--toast-bottom`
   assert.match(body, /top: 4\.5rem;/);
   assert.doesNotMatch(body, /bottom:/);
   assert.match(body, /max-width: min\(24rem/);

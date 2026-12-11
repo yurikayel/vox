@@ -210,7 +210,7 @@ function showEmailKitCard({ kit, routeId, email, form, finish }) {
   const done = (confirmExit) => {
     if (confirmExit) emailKit.confirmEmailKitSent(routeId);
     clearGenesisResume();
-    finish({ ok: true, routeId, email }, `Bem-vindo(a), ${localAccount.getDisplayName()}!`);
+    finish({ ok: true, routeId, email }, `Boas-vindas, ${localAccount.getDisplayName()}!`);
   };
   document.getElementById("btn-email-kit-confirm")?.addEventListener("click", () => done(true));
   document.getElementById("btn-email-kit-later")?.addEventListener("click", () => done(false));

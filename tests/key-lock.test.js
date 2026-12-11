@@ -89,9 +89,9 @@ test("PM-93 etapa 2 - conta travada só exporta com a mesma senha, e a chave nã
   assert.equal(storageHas(keystore.SEALED_TAG), false, "nenhuma cópia cifrada pelo aparelho sobra");
 });
 
-test("PM-93 etapa 2 - .voxid com senha curta não trava; com a Senha Soberana trava e restaura travado", async () => {
+test("PM-93 etapa 2 - .voxid com senha curta é recusado e não trava; com a Senha Soberana trava e restaura travado", async () => {
   const acc = await freshAccount();
-  await exportAccountBundle("curta-11ch");
+  await assert.rejects(() => exportAccountBundle("curta-11ch"), /12 caracteres/);
   assert.equal(keystore.isSealed(read("vox-local-account-v1").privateJwk), true);
   const file = await exportAccountBundle(PASS);
   assert.equal(keystore.isLocked(read("vox-local-account-v1").privateJwk), true);

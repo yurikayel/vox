@@ -94,8 +94,8 @@ function renderGenesisEntryHtml(currentName, invite = null) {
           <p class="genesis-lead">Sua conta é uma chave que nasce neste aparelho. Com nome, e-mail e senha você já sai com um acesso de volta.</p>
           <form id="form-oauth-custom-name" class="genesis-inline-form genesis-inline-form--stack">
             <input type="text" id="oauth-custom-name-input" class="agora-inscription genesis-input" maxlength="30" autocomplete="nickname" placeholder="Seu nome ou apelido" value="${currentName}" aria-label="Nome ou apelido" />
-            <input type="email" id="oauth-entry-email-input" class="agora-inscription genesis-input" autocomplete="username" placeholder="Seu e-mail (para enviar seu kit de volta)" aria-label="Seu e-mail" />
-            <p class="genesis-skip-note genesis-note-left">Seu e-mail não sai deste aparelho. Ele serve para você achar sua conta de volta.</p>
+            <input type="email" id="oauth-entry-email-input" class="agora-inscription genesis-input" autocomplete="username" placeholder="Seu e-mail (opcional)" aria-label="Seu e-mail" />
+            <p class="genesis-skip-note genesis-note-left">Seu e-mail fica neste aparelho. A Vox só prepara um rascunho com o seu kit no app de e-mail, e quem envia é você.</p>
             <div class="genesis-pass-row">
               <input type="password" id="oauth-entry-pass-input" class="agora-inscription genesis-input" autocomplete="new-password" minlength="12" placeholder="Crie uma senha (12 ou mais caracteres)" aria-label="Senha Soberana" />
               <button type="button" id="btn-oauth-toggle-pass" class="agora-btn agora-btn--secondary" aria-pressed="false">Mostrar senha</button>
@@ -122,7 +122,7 @@ export function renderEmailKitCardHtml({ email = "", mailtoUrl = "" } = {}) {
           <div class="card oauth-email-kit-card" id="oauth-email-kit-card" role="region" aria-label="Confirme o envio do seu e-mail de segurança">
             <h3 class="genesis-panel-title">Confirme o envio do seu e-mail de segurança</h3>
             <p class="genesis-lead">Para: <strong id="email-kit-recipient">${escapeHtml(email)}</strong> <button type="button" id="btn-email-kit-fix-email" class="genesis-link">Corrigir e-mail</button></p>
-            <p class="genesis-skip-note genesis-note-left">O rascunho já abriu no seu app de e-mail (a Vox não envia sozinho). Se não abriu, copie ou baixe uma cópia. A sua senha nunca vai no e-mail.</p>
+            <p class="genesis-skip-note genesis-note-left">O rascunho já abriu no seu app de e-mail (a Vox não envia sozinha). Se não abriu, copie ou baixe uma cópia. A sua senha nunca vai no e-mail.</p>
             <div class="oauth-email-kit-actions">
               <a id="btn-email-kit-open-app" class="agora-btn agora-btn--primary" href="${escapeHtml(mailtoUrl)}">Abrir app de e-mail</a>
               <button type="button" id="btn-email-kit-copy" class="agora-btn agora-btn--secondary">Copiar e-mail pronto</button>

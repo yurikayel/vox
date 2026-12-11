@@ -104,7 +104,7 @@ export function resolvePeopleSearchBody(sections, results, query) {
     if (Array.isArray(sections.all)) {
       const total = sections.all.length;
       if (!total) return `<div class="empty"><p>Ninguém indexado ainda.</p></div>`;
-      const summaryHtml = `<p class="agora-citizen-summary"><span>Registros autenticados: <strong>${total} ${total === 1 ? "cidadão" : "cidadãos"}</strong></span></p>`;
+      const summaryHtml = `<p class="agora-citizen-summary"><span>Este aparelho já viu <strong>${total} ${total === 1 ? "pessoa" : "pessoas"}</strong></span></p>`;
       return summaryHtml + sections.all.map((p) => renderPeopleResultRow(p)).join("");
     }
     const cLen = sections.contacts?.length || 0;
@@ -199,7 +199,7 @@ export function renderPeopleSearch(main, { sections = null, results = [], query 
   const inviteHtml = renderPeopleInviteSection(query, routeId, inviteLink);
   const head = renderPageHead({
     title: "Diretório de Cidadãos",
-    subtitle: "Pessoas com identidade criptográfica verificada no aparelho de quem publicou. Sem servidor central decidindo quem existe.",
+    subtitle: "Pessoas que este aparelho já viu na rede. Cada perfil é assinado no aparelho de quem o criou, mas as contas não são verificadas.",
     wide: true,
   });
 
@@ -335,7 +335,7 @@ function renderZapAmountButtonsHtml(initialAmount) {
       ${btn(2, "R$ 2")}${btn(5, "R$ 5")}${btn(10, "R$ 10")}${customBtn}
     </div>
     <div class="zap-custom-container" style="display:${isCustom ? "block" : "none"}; margin-bottom:0.75rem;">
-      <input type="text" id="zap-custom-input" class="form-control" placeholder="Ex: 15 ou R$ 20,00" value="${isCustom ? initialAmount : ""}" style="font-size:0.9rem;" />
+      <input type="text" id="zap-custom-input" aria-label="Valor do Pix em reais" class="form-control" placeholder="Ex: 15 ou R$ 20,00" value="${isCustom ? initialAmount : ""}" style="font-size:0.9rem;" />
     </div>`;
 }
 
@@ -362,7 +362,7 @@ export function renderZapModal(container, { author: _author = "", authorName = "
         ${renderZapAmountButtonsHtml(initialAmount)}
         <div class="form-group" style="margin-bottom:0.75rem;">
           <label style="font-size:0.82rem; font-weight:600; display:block; margin-bottom:4px;">Pix Copia e Cola (BR Code EMV):</label>
-          <textarea id="zap-payload-area" class="form-control" rows="3" readonly style="font-family:monospace; font-size:0.75rem; resize:none; word-break:break-all; background:var(--surface-soft);">${escapeHtml(initialPayload)}</textarea>
+          <textarea id="zap-payload-area" aria-label="Pix Copia e Cola" class="form-control" rows="3" readonly style="font-family:monospace; font-size:0.75rem; resize:none; word-break:break-all; background:var(--surface-soft);">${escapeHtml(initialPayload)}</textarea>
         </div>
         <button id="btn-copy-zap-payload" class="btn btn-primary" style="width:100%; margin-bottom:0.75rem; font-weight:600;">
           ⚡ Copiar Pix Copia e Cola

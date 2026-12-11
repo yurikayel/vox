@@ -52,7 +52,7 @@ function ensureSheet() {
     <p class="desc">${escapeHtml(photoTags.TAGS_HINT)}</p>
     <div class="photo-tag-pick-list">${contactRows()}</div>
     <form id="photo-tag-paste-form" class="photo-tag-paste">
-      <input id="photo-tag-paste" class="form-control" placeholder="vx_… ou @handle" />
+      <input id="photo-tag-paste" aria-label="Quem aparece na foto: chave vx_… ou @handle" class="form-control" placeholder="vx_… ou @handle" />
       <button type="submit" class="btn btn-sm btn-primary">Marcar</button>
     </form>
     <button type="button" class="btn btn-sm btn-outline" data-tag-pick-cancel>Cancelar</button>

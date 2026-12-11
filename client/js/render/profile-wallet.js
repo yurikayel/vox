@@ -169,7 +169,7 @@ function renderWalletImportHtml() {
             <div class="agora-tablet-head"><h3 class="agora-section-title">Importar carteira (JWK)</h3></div>
             <p class="meta">Cole o JSON da sua chave privada:</p>
             <form id="form-import-wallet">
-              <textarea id="wallet-jwk-input" rows="4" class="form-control agora-inscription" placeholder='{"kty":"RSA","n":"...","e":"AQAB",...}' required></textarea>
+              <textarea id="wallet-jwk-input" aria-label="JSON da chave privada da carteira" rows="4" class="form-control agora-inscription" placeholder='{"kty":"RSA","n":"...","e":"AQAB",...}' required></textarea>
               <div class="form-actions"><button type="submit" class="agora-btn agora-btn--solid btn-primary">Salvar carteira</button></div>
             </form>
           </section>`;

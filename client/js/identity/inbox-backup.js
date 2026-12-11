@@ -245,14 +245,15 @@ export async function buildInboxBackup(period, now = Date.now()) {
  * Registra o envio; o próximo do mesmo tipo começa daqui.
  * @param {"semana"|"mes"|"completo"} period Período enviado.
  * @param {number} to Fim do período enviado.
+ * @param {"email"|"arquivo"} [via] `email`: envio confirmado; `arquivo`: só baixado (saída de arquivo, não de e-mail).
  */
-export function markInboxBackupSent(period, to) {
+export function markInboxBackupSent(period, to, via = "email") {
   const s = readState();
   if (!s) return;
   if (period === "semana") s.lastWeekly = to;
   if (period === "mes") s.lastMonthly = to;
   writeState(s);
-  accountExit.markAccountExit("email");
+  accountExit.markAccountExit(via === "arquivo" ? "arquivo" : "email");
 }
 
 /**
