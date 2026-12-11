@@ -16,6 +16,9 @@ import {
 import { getActiveUser, makeShellProps } from "./context.js";
 import { discardPhrasePrintCopy, printPhraseCard } from "./phrase-print.js";
 
+/** Aviso quando o navegador não deixa imprimir daqui. */
+const PRINT_FAILED = "Este aparelho não deixou imprimir daqui. Escreva as palavras no papel.";
+
 /**
  * Mostra ou limpa o erro da tela da frase.
  *
@@ -54,7 +57,9 @@ export function printCard(opts) {
  */
 function showWords(phrase) {
   screenEl().innerHTML = renderPhraseWordsHtml(phrase);
-  document.getElementById("btn-phrase-print")?.addEventListener("click", () => printCard({ words: phrase.words }));
+  document.getElementById("btn-phrase-print")?.addEventListener("click", () => {
+    if (!printCard({ words: phrase.words })) share.showToast(PRINT_FAILED, "error");
+  });
   document.getElementById("btn-phrase-written")?.addEventListener("click", () => showConfirm(phrase));
 }
 

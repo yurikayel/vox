@@ -29,8 +29,13 @@ const QR_BOX_CLASS = "phrase-print-qr";
 const QR_SIZE_PX = 160;
 const SVG_NS = "http://www.w3.org/2000/svg";
 const CLEANUP_EVENTS = ["afterprint", "hashchange", "pagehide"];
-/** Depois deste tempo sem `afterprint`, `hashchange` ou `pagehide`, a cópia sai do `body` mesmo assim. */
-export const PRINT_RESERVE_MS = 120_000;
+/**
+ * Depois deste tempo sem `afterprint`, `hashchange` ou `pagehide`, a cópia sai do `body` mesmo assim. Limite
+ * conhecido: num navegador que não dispara `afterprint` e não segura o `print()` (algumas WebViews do Android), as
+ * palavras ficam no `body` por até este tempo. Por isso é curto. Se o diálogo ainda estiver aberto quando o prazo
+ * vencer, a pré-visualização pode sair em branco; a pessoa toca em "Imprimir cartão" de novo.
+ */
+export const PRINT_RESERVE_MS = 30_000;
 const CARD_TITLE = "Vox — frase de recuperação";
 const CARD_HOWTO = "Para entrar: Vox → Já tenho conta → digite as palavras na ordem.";
 const DEFAULT_WARNING =
@@ -180,18 +185,21 @@ function attachQrToCard(card, doc, words) {
   appendCompat(card, box);
 }
 
-/** Temporizador de reserva em curso: janela que o agendou e o seu identificador. */
-let reserve = null;
+/** Impressão em curso: janela, controlador dos ouvintes e temporizador de reserva. */
+let active = null;
 
 /**
- * Tira do `body` a cópia do cartão (com a frase), a classe de impressão e o temporizador de reserva. Pode ser
- * chamada a qualquer momento.
+ * Tira do `body` a cópia do cartão (com a frase) e a classe de impressão, cancela os ouvintes de limpeza e o
+ * temporizador de reserva. Pode ser chamada a qualquer momento.
  * @param {Document} [doc] documento (padrão: o da página)
  * @returns {void}
  */
 export function discardPhrasePrintCopy(doc = globalThis.document) {
-  if (reserve) reserve.win.clearTimeout?.(reserve.id);
-  reserve = null;
+  if (active) {
+    active.controller.abort();
+    active.win.clearTimeout?.(active.id);
+    active = null;
+  }
   if (!doc?.body) return;
   doc.body.classList.remove(PRINT_CLASS);
   doc.getElementById(PRINT_ROOT_ID)?.remove();
@@ -231,6 +239,20 @@ function buildPrintCard(doc, words) {
 }
 
 /**
+ * Arma a limpeza da cópia: `afterprint`, `hashchange` e `pagehide` (um `AbortController` por impressão, abortado
+ * por `discardPhrasePrintCopy`, para nenhum ouvinte sobrar) e o temporizador de reserva.
+ * @param {Document} doc Documento alvo.
+ * @param {Window} win Janela que imprime.
+ * @returns {void}
+ */
+function armCleanup(doc, win) {
+  const controller = new AbortController();
+  const cleanup = () => discardPhrasePrintCopy(doc);
+  for (const type of CLEANUP_EVENTS) win.addEventListener?.(type, cleanup, { once: true, signal: controller.signal });
+  active = { win, controller, id: win.setTimeout?.(cleanup, PRINT_RESERVE_MS) };
+}
+
+/**
  * Cria o cartão da frase no clique, com QR offline em memória, e pede a impressão. Sem palavras ou sem `print()`
  * no navegador, nada é criado.
  * @param {{ doc?: Document, win?: Window, words?: string[]|string }} [env] documento, janela e palavras da frase
@@ -244,15 +266,7 @@ export function printPhraseCard({ doc = globalThis.document, win = globalThis, w
   attachQrToCard(card, doc, list);
   appendCompat(doc.body, card);
   doc.body.classList.add(PRINT_CLASS);
-  /**
-   * Descarta a cópia impressa da frase.
-   *
-   * @returns {void}
-   */
-  const cleanup = () => discardPhrasePrintCopy(doc);
-  for (const type of CLEANUP_EVENTS) win.addEventListener?.(type, cleanup, { once: true });
-  const id = win.setTimeout?.(cleanup, PRINT_RESERVE_MS);
-  if (id !== undefined) reserve = { win, id };
+  armCleanup(doc, win);
   win.print();
   return true;
 }

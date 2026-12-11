@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { unrefLongTimers } from "./helpers/cov-t5-dom.mjs";
 import { openPhraseWords } from "./helpers/phrase-screen-dom.mjs";
 import { renderPhraseWordsHtml } from "../client/js/render/recovery-phrase.js";
-import { PRINT_ROOT_ID } from "../client/js/app/phrase-print.js";
+import { PRINT_RESERVE_MS, PRINT_ROOT_ID, discardPhrasePrintCopy } from "../client/js/app/phrase-print.js";
 
 unrefLongTimers();
 globalThis.fetch = async () => {
@@ -50,10 +50,12 @@ function installPrintEnv() {
   const saved = { print: globalThis.print, add: globalThis.addEventListener, set: globalThis.setTimeout, clear: globalThis.clearTimeout };
   const env = { printed: 0, listeners: {}, timers: [] };
   globalThis.print = () => { env.printed += 1; };
-  globalThis.addEventListener = (type, fn) => (env.listeners[type] ||= []).push(fn);
+  globalThis.addEventListener = (type, fn, opts) => (env.listeners[type] ||= []).push({ fn, signal: opts?.signal });
   globalThis.setTimeout = (fn, ms) => env.timers.push({ fn, ms, live: true });
   globalThis.clearTimeout = (id) => { if (env.timers[id - 1]) env.timers[id - 1].live = false; };
-  env.fire = (type) => (env.listeners[type] || []).forEach((fn) => fn());
+  env.fire = (type) => (env.listeners[type] || []).filter((l) => !l.signal?.aborted).forEach((l) => l.fn());
+  /** Ouvintes que o navegador ainda entregaria: sem sinal cancelado. */
+  env.live = () => Object.values(env.listeners).flat().filter((l) => !l.signal?.aborted).length;
   env.restore = () => {
     globalThis.print = saved.print;
     globalThis.setTimeout = saved.set;
@@ -115,7 +117,8 @@ test("SEG-04: sem afterprint, o temporizador de reserva tira o cartão", async (
     assert.ok(ui.doc.getElementById(PRINT_ROOT_ID), "cartão no ar");
     const reserve = env.timers.find((t) => t.live);
     assert.ok(reserve, "há um temporizador de reserva");
-    assert.ok(reserve.ms >= 30_000 && reserve.ms <= 600_000, `tempo razoável (${reserve.ms} ms)`);
+    assert.ok(reserve.ms >= 10_000 && reserve.ms <= 30_000, `reserva curta, no máximo 30 s (${reserve.ms} ms)`);
+    assert.equal(reserve.ms, PRINT_RESERVE_MS);
     reserve.fn();
     assert.equal(ui.doc.getElementById(PRINT_ROOT_ID), null, "o cartão some pelo temporizador");
   } finally {
@@ -136,6 +139,82 @@ test("SEG-04: imprimir de novo não empilha cartões; seguir para a conferência
     await ui.ids["btn-phrase-written"].fire("click");
     assert.equal(body.children.length, 0, "a conferência não deixa cartão no body");
   } finally {
+    env.restore();
+  }
+});
+
+test("SEG-04: quando a limpeza vem do temporizador, nenhum ouvinte de impressão fica vivo", async () => {
+  localStorage.clear();
+  await identity.ensureLocalAccount();
+  const ui = await openPhraseWords();
+  realisticBody(ui.doc);
+  const env = installPrintEnv();
+  try {
+    await ui.ids["btn-phrase-print"].fire("click");
+    assert.equal(env.live(), 3, "afterprint, hashchange e pagehide enquanto o cartão está no ar");
+    env.timers.find((t) => t.live).fn();
+    assert.equal(env.live(), 0, "o temporizador cancela os três ouvintes");
+  } finally {
+    env.restore();
+  }
+});
+
+test("SEG-04: descartar à mão, ou imprimir de novo, não deixa ouvinte acumulado", async () => {
+  localStorage.clear();
+  await identity.ensureLocalAccount();
+  const ui = await openPhraseWords();
+  realisticBody(ui.doc);
+  const env = installPrintEnv();
+  try {
+    for (let i = 0; i < 3; i++) await ui.ids["btn-phrase-print"].fire("click");
+    assert.equal(env.live(), 3, "só os ouvintes da última impressão");
+    discardPhrasePrintCopy(ui.doc);
+    assert.equal(env.live(), 0, "descartar cancela os ouvintes");
+    await ui.ids["btn-phrase-print"].fire("click");
+    env.fire("afterprint");
+    assert.equal(env.live(), 0, "o afterprint cancela os outros dois");
+  } finally {
+    env.restore();
+  }
+});
+
+/** Texto dos avisos (toasts) que a tela criou no documento falso. */
+const toasts = (doc) => doc.created.filter((el) => String(el.className).startsWith("vox-toast ")).map((el) => el.textContent);
+
+test("SEG-04: sem como imprimir, o botão avisa em vez de ficar mudo", async () => {
+  localStorage.clear();
+  await identity.ensureLocalAccount();
+  const ui = await openPhraseWords();
+  realisticBody(ui.doc);
+  const env = process.env.NODE_ENV;
+  process.env.NODE_ENV = "dev"; // fora do teste o aviso aparece; no modo de teste o `showToast` se cala
+  const saved = globalThis.print;
+  delete globalThis.print;
+  try {
+    await ui.ids["btn-phrase-print"].fire("click");
+    const [msg] = toasts(ui.doc);
+    assert.match(msg, /imprimir/i, "o aviso diz que não deu para imprimir");
+    assert.match(msg, /papel/i, "e aponta o caminho: escrever no papel");
+    assert.equal(ui.doc.getElementById(PRINT_ROOT_ID), null);
+  } finally {
+    process.env.NODE_ENV = env;
+    if (saved) globalThis.print = saved;
+  }
+});
+
+test("SEG-04: com print() disponível o botão não mostra aviso de falha", async () => {
+  localStorage.clear();
+  await identity.ensureLocalAccount();
+  const ui = await openPhraseWords();
+  realisticBody(ui.doc);
+  const env = installPrintEnv();
+  const mode = process.env.NODE_ENV;
+  process.env.NODE_ENV = "dev";
+  try {
+    await ui.ids["btn-phrase-print"].fire("click");
+    assert.deepEqual(toasts(ui.doc), []);
+  } finally {
+    process.env.NODE_ENV = mode;
     env.restore();
   }
 });
