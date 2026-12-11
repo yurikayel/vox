@@ -9,6 +9,7 @@ import "../../client/css/sv-agora.css";
 import "../../client/css/sv-estados.css";
 import "../../client/css/sv-ficha.css";
 import "./galeria.css";
+import "./amostra.css";
 
 const TEMAS = { escuro: "dark", claro: "light" };
 
