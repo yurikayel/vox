@@ -1,1 +1,1 @@
-- Apuração: base pura da contagem de votos (janela, desempate por data e identificador, abstenção no quórum), ainda sem uso na tela; os testes de invariantes passam a rodar também contra ela.
+- Apuração: a contagem de votos da governança passa a usar um núcleo único e puro (desempate por data e identificador, escolha desconhecida ignorada); o prazo do voto e o quórum com abstenção entram numa etapa seguinte. O teto do grafo de boot sobe de 370 para 371 módulos por esse módulo novo.

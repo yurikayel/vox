@@ -40,7 +40,9 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // (reexportado pela porta `identity/index.js`, que o boot importa por inteiro); os dois são pequenos e sem alternativa por `import()`.
   // 368 → 370: a Frase do dia da Praça (`render/frase-do-dia.js`, importado por `render/feed-chrome.js`, e o acervo `data/frases-dominio-publico.js`)
   // precisa estar no primeiro desenho do feed e funcionar offline; por `import()` o cartão piscaria depois do feed e o acervo igual entraria no precache.
-  maxGraphModules: 370,
+  // 370 → 371: `deliberation-tally.js`, o núcleo puro da apuração do voto, é importado por `governance.js` (já no boot); é a regra única da spec
+  // de deliberação e não tem alternativa por `import()`: o painel de votação precisa contar já no primeiro desenho.
+  maxGraphModules: 371,
 });
 
 /** Parâmetros do perfil simulado Slow 3G (LAN-23). */
