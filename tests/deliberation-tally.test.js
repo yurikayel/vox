@@ -72,8 +72,19 @@ test("estadoEm: quórum A (abstenção conta), maioria sem abstenção, empate r
   assert.equal(quando([b("v1", "A", "yes", 1500)]), "expired");
   assert.equal(quando([b("v1", "A", "yes", 1500), b("v2", "B", "abstain", 1500)]), "merged");
   assert.equal(quando([b("v1", "A", "yes", 1500), b("v2", "B", "no", 1500)]), "rejected");
-  assert.equal(quando([b("v1", "A", "abstain", 1500), b("v2", "B", "abstain", 1500)]), "rejected");
+  assert.equal(quando([b("v1", "A", "abstain", 1500), b("v2", "B", "abstain", 1500)]), "expired", "só abstenções: sem piso");
   assert.equal(quando([b("v1", "A", "yes", 1500), b("v2", "B", "yes", 2500)]), "expired", "o tardio não completa o quórum");
+});
+
+test("estadoEm: piso de votos decisivos ceil(minQuorum/2): sem piso é expired para os dois lados; no limite passa", () => {
+  const quando = (minQuorum, escolhas) => estadoEm(apurar(escolhas.map((c, i) => b(`v${i}`, `A${i}`, c, 1500))), { closesAt: 2000, minQuorum }, 3000).state;
+  assert.equal(quando(5, ["abstain", "abstain", "abstain", "abstain", "yes"]), "expired");
+  assert.equal(quando(5, ["abstain", "abstain", "abstain", "abstain", "no"]), "expired");
+  assert.equal(quando(5, ["abstain", "yes", "yes", "yes"]), "expired", "piso ok, quórum 4 < 5");
+  assert.equal(quando(5, ["abstain", "abstain", "yes", "yes", "yes"]), "merged");
+  assert.equal(quando(3, ["yes", "yes", "abstain"]), "merged", "piso ceil(3/2)=2 no limite");
+  assert.equal(quando(3, ["yes", "abstain", "abstain"]), "expired", "um abaixo do piso");
+  assert.equal(quando(1, ["no"]), "rejected");
 });
 
 test("estadoEm: minQuorum ausente, 0, negativo ou texto vale 1; aceita as regras da apuração (window)", () => {

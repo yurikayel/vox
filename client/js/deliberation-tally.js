@@ -265,8 +265,9 @@ function quorumOf(minQuorum) {
 
 /**
  * Estado da proposta num instante `now`. O `now` só decide aberta ou encerrada; a contagem não depende dele.
- * Fechada quando `now >= closesAt`. Quórum = sim + não + abstenção; maioria = sim > não (empate rejeita; a
- * abstenção não entra na maioria). Depois do prazo o resultado é sempre provisório: o encerramento assinado
+ * Fechada quando `now >= closesAt`. Quórum = sim + não + abstenção; piso de votos decisivos: sim + não >=
+ * ceil(quórum / 2); sem quórum ou sem piso é `expired`. Maioria = sim > não (empate rejeita; a abstenção não entra
+ * na maioria). Depois do prazo o resultado é sempre provisório: o encerramento assinado
  * (`governance-close`) está só reservado na spec.
  * @param {{ok: boolean, counts: {yes: number, no: number, abstain: number}}} result Resultado de `tally`.
  * @param {{closesAt?: number, minQuorum?: number, window?: {closesAt: number}|null}} rules Prazo e quórum.
@@ -279,6 +280,9 @@ export function estadoEm(result, rules, now) {
   if (!result?.ok || !Number.isFinite(closesAt) || closesAt <= 0) return { state: "invalid", provisional: false };
   if (now < closesAt) return { state: "open", provisional: false };
   const { yes, no, abstain } = result.counts;
-  if (yes + no + abstain < quorumOf(rules.minQuorum)) return { state: "expired", provisional: true };
+  const quorum = quorumOf(rules.minQuorum);
+  const semQuorum = yes + no + abstain < quorum;
+  const semPiso = yes + no < Math.ceil(quorum / 2);
+  if (semQuorum || semPiso) return { state: "expired", provisional: true };
   return { state: yes > no ? "merged" : "rejected", provisional: true };
 }

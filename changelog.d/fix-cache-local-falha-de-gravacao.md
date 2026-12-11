@@ -1,0 +1,1 @@
+- Cache local: se o aparelho não conseguir guardar um post ou uma mensagem (espaço cheio), a Vox agora avisa em vez de seguir como se tivesse gravado; e uma falha ao abrir o banco local não trava mais as tentativas seguintes.
