@@ -5722,19 +5722,19 @@ p.profile-grid-handle {
 .status-pill.status-merged {
   background: rgba(147, 51, 234, 0.15);
   color: #a855f7;
-  border: 1px solid rgba(147, 51, 234, 0.3);
+  border: 3px double rgba(147, 51, 234, 0.3);
 }
 
 .status-pill.status-rejected {
   background: rgba(239, 68, 68, 0.15);
   color: #ef4444;
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  border: 1px dashed rgba(239, 68, 68, 0.3);
 }
 
 .status-pill.status-expired {
   background: rgba(107, 114, 128, 0.15);
   color: #9ca3af;
-  border: 1px solid rgba(107, 114, 128, 0.3);
+  border: 2px dotted rgba(107, 114, 128, 0.3);
 }
 
 .diff-viewer {
