@@ -11,6 +11,27 @@ export const RELAY_HTTP_STORAGE_KEY = "vox-relay-http-url";
 export const RELAY_BUDDY_HTTP_STORAGE_KEY = "vox-relay-buddy-http-url";
 const DEFAULT_RELAY_HTTP = "http://127.0.0.1:3920";
 
+/**
+ * Diz se a página roda em desenvolvimento local (localhost, `*.localhost`, 127.x, `::1`).
+ * Sem `location.hostname` (testes em Node) conta como local. Só aí o cliente pode sondar o loopback.
+ * @returns {boolean} `true` em origem local; `false` em produção (origem não-local).
+ */
+export function isLocalDevOrigin() {
+  const host = String(globalThis.location?.hostname || "").toLowerCase();
+  if (!host) return true;
+  if (host === "localhost" || host.endsWith(".localhost")) return true;
+  if (host === "::1" || host === "[::1]") return true;
+  return /^127(?:\.\d{1,3}){3}$/.test(host);
+}
+
+/**
+ * Relay padrão de desenvolvimento: o loopback só existe em origem local; em produção não há padrão.
+ * @returns {string} Endereço do loopback, ou texto vazio fora de origem local.
+ */
+function defaultRelayHttp() {
+  return isLocalDevOrigin() ? DEFAULT_RELAY_HTTP : "";
+}
+
 /** Normaliza RelayHttpBase.
  * @param {*} [raw] Valor bruto de entrada.
  * @returns {*} Resultado da operação.
@@ -63,8 +84,8 @@ export function getRelayBuddyHttpUrl() {
   return null;
 }
 
-/** Obtém RelayHttpUrl.
- * @returns {*} Resultado da operação.
+/** Obtém RelayHttpUrl: o configurado, ou o loopback só em origem local (texto vazio em produção).
+ * @returns {string} Endereço do relay ou texto vazio.
  */
 export function getRelayHttpUrl() {
   try {
@@ -76,7 +97,7 @@ export function getRelayHttpUrl() {
     const fromSignaling = normalizeRelayHttpBase(custom);
     if (fromSignaling) return fromSignaling;
   } catch {}
-  return DEFAULT_RELAY_HTTP;
+  return defaultRelayHttp();
 }
 
 /** Obtém RelayHttpUrls.
@@ -86,11 +107,11 @@ export function getRelayHttpUrl() {
 export function getRelayHttpUrls(baseUrl = null) {
   if (baseUrl) {
     const normalized = normalizeRelayHttpBase(baseUrl);
-    return normalized ? [normalized] : [DEFAULT_RELAY_HTTP];
+    return normalized ? [normalized] : [defaultRelayHttp()].filter(Boolean);
   }
   const primary = getRelayHttpUrl();
   const buddy = getRelayBuddyHttpUrl();
-  const list = [primary];
+  const list = primary ? [primary] : [];
   if (buddy && buddy !== primary) {
     list.push(buddy);
   }
