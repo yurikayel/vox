@@ -1,0 +1,1 @@
+- Apuração: base pura da contagem de votos (janela, desempate por data e identificador, abstenção no quórum), ainda sem uso na tela; os testes de invariantes passam a rodar também contra ela.
