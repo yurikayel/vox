@@ -45,8 +45,8 @@ function fakeIdb() {
   return { db, writes };
 }
 
-/** Prazo curto: contra o código antigo a gravação abortada nunca resolve, e o teste deve falhar em vez de travar. */
-const within = (p) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("a gravação ficou pendurada")), 1500).unref())]);
+/** Prazo de cada teste de gravação: contra o código antigo a gravação abortada nunca resolve, e o corredor de testes reprova por tempo em vez de travar (sem espera fixa no teste). */
+const GRAVACAO_TIMEOUT_MS = 1500;
 
 /** Instala `window.indexedDB` e devolve o restaurador. */
 function install(openImpl) {
@@ -81,7 +81,7 @@ test("openDB: falha de abertura não fica em cache e a próxima chamada tenta de
 });
 
 for (const mode of ["error", "abort"]) {
-  test(`saveLocalPost: transação com ${mode} devolve false e avisa a interface`, async () => {
+  test(`saveLocalPost: transação com ${mode} devolve false e avisa a interface`, { timeout: GRAVACAO_TIMEOUT_MS }, async () => {
     state.mode = mode;
     const { db } = fakeIdb();
     const restore = install(openOk(db));
@@ -90,7 +90,7 @@ for (const mode of ["error", "abort"]) {
     globalThis.window.dispatchEvent = (e) => { if (e.type === "vox:storage-failed") seen.push(e.detail.kind); return true; };
     try {
       const { saveLocalPost } = await import("../client/js/cache-node-posts.js");
-      const ok = await within(saveLocalPost({ id: `p-${mode}`, type: "post", author: "vx_a", ts: 1, text: "oi" }));
+      const ok = await saveLocalPost({ id: `p-${mode}`, type: "post", author: "vx_a", ts: 1, text: "oi" });
       assert.equal(ok, false);
       assert.deepEqual(seen, ["post"]);
     } finally {
@@ -99,7 +99,7 @@ for (const mode of ["error", "abort"]) {
     }
   });
 
-  test(`saveDmMessage: transação com ${mode} devolve false e avisa a interface`, async () => {
+  test(`saveDmMessage: transação com ${mode} devolve false e avisa a interface`, { timeout: GRAVACAO_TIMEOUT_MS }, async () => {
     state.mode = mode;
     const { db } = fakeIdb();
     const restore = install(openOk(db));
@@ -108,7 +108,7 @@ for (const mode of ["error", "abort"]) {
     globalThis.window.dispatchEvent = (e) => { if (e.type === "vox:storage-failed") seen.push(e.detail.kind); return true; };
     try {
       const { saveDmMessage } = await import("../client/js/cache-node-dm.js");
-      const ok = await within(saveDmMessage({ id: `m-${mode}`, peerAddress: "vx_b", text: "oi" }));
+      const ok = await saveDmMessage({ id: `m-${mode}`, peerAddress: "vx_b", text: "oi" });
       assert.equal(ok, false);
       assert.deepEqual(seen, ["dm"]);
     } finally {
