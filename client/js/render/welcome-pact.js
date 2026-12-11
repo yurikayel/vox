@@ -84,8 +84,9 @@ export function renderPactStepHtml() {
     <h2 class="genesis-panel-title">Último passo</h2>
     ${renderAvatarStack()}
     ${renderAdultCheckHtml()}
+    <p class="genesis-skip-note" id="pact-accept-hint">Os botões liberam depois que você confirma a sua idade acima.</p>
     <div class="modal-actions modal-actions--stack">
-      <button id="btn-pact-accept" class="agora-btn agora-btn--primary agora-btn--block btn-pact-continue">Entrar na roda</button>
+      <button id="btn-pact-accept" class="agora-btn agora-btn--primary agora-btn--block btn-pact-continue" aria-describedby="pact-accept-hint">Entrar na roda</button>
       <button id="btn-pact-settings" class="agora-btn agora-btn--ghost agora-btn--block btn-pact-settings">Ajustar rede depois</button>
     </div>`;
 }
@@ -103,8 +104,9 @@ export function renderPactModalHtml() {
           ${renderAvatarStack()}
           <ul class="welcome-pillars">${PILLARS.map(renderPillar).join("")}</ul>
           ${renderAdultCheckHtml()}
+          <p class="genesis-skip-note" id="pact-accept-hint">Os botões liberam depois que você confirma a sua idade acima.</p>
           <div class="modal-actions modal-actions--stack">
-            <button id="btn-pact-accept" class="btn btn-primary btn-pact-continue">Entrar na roda</button>
+            <button id="btn-pact-accept" class="btn btn-primary btn-pact-continue" aria-describedby="pact-accept-hint">Entrar na roda</button>
             <button id="btn-pact-settings" class="btn btn-outline btn-pact-settings">Ajustar rede depois</button>
           </div>
         </div>
