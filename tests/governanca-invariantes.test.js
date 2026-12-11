@@ -126,6 +126,8 @@ function adesao({ author, ts, id = `m_${author}_${ts}`, sig }) {
 const proposta = (extra = {}) => ({ id: "P", communityId: "c1", createdAt: CRIADA, closesAt: PRAZO, minQuorum: 1, state: "open", ...extra });
 
 const MEMBROS = [adesao({ author: "A", ts: 500 }), adesao({ author: "B", ts: 800 }), adesao({ author: "C", ts: 1000 }), adesao({ author: "D", ts: 1500 })];
+/** Círculo maior para os casos de `minQuorum` alto: A, B, C do cenário fixo mais G e H, todos admitidos antes de `createdAt`. */
+const MEMBROS_5 = [...MEMBROS.slice(0, 3), adesao({ author: "G", ts: 600 }), adesao({ author: "H", ts: 700 })];
 
 /**
  * Chama a apuração de produção com o predicado de assinatura que a spec propõe.
@@ -189,7 +191,10 @@ function referencia({ proposal, votes, memberships, now }) {
   }
   for (const v of ultimo.values()) c[v.choice] += 1;
   if (now < proposal.closesAt) return { ...c, state: "open" };
-  if (c.yes + c.no + c.abstain < (Number(proposal.minQuorum) || 1)) return { ...c, state: "expired" };
+  const minQuorum = Number(proposal.minQuorum) || 1;
+  const semQuorum = c.yes + c.no + c.abstain < minQuorum;
+  const semPiso = c.yes + c.no < Math.ceil(minQuorum / 2);
+  if (semQuorum || semPiso) return { ...c, state: "expired" };
   return { ...c, state: c.yes > c.no ? "merged" : "rejected" };
 }
 
@@ -230,7 +235,7 @@ function gerarCaso(rng, opcoes = {}) {
   if (opcoes.adesoesRepetidas) adesoes.push(adesao({ author: "B", ts: 800 }), adesao({ author: "B", ts: 1700 }));
   const votes = [];
   for (let i = 0, n = inteiro(rng, 1, 6); i < n; i++) votes.push(gerarVoto(rng, i, votes, opcoes));
-  return { proposal: proposta({ minQuorum: inteiro(rng, 1, 2) }), votes, memberships: adesoes, now: sortear(rng, [1500, AGORA_ENCERRADA, 9000]) };
+  return { proposal: proposta({ minQuorum: inteiro(rng, 1, 5) }), votes, memberships: adesoes, now: sortear(rng, [1500, AGORA_ENCERRADA, 9000]) };
 }
 
 /**
@@ -350,7 +355,7 @@ test("P7 relógio: a contagem não depende de now; só o rótulo de estado depen
   });
 });
 
-test("P8 referência: caso geral sem defeitos bate com a implementação da spec, estado incluído", { todo: "o quórum de computeTally soma só sim e não; a abstenção deve completá-lo (RS-13)" }, () => {
+test("P8 referência: caso geral sem defeitos bate com a implementação da spec, estado incluído", { todo: "computeTally soma só sim e não no quórum e não tem o piso de votos decisivos (RS-13)" }, () => {
   paraCadaSemente((rng) => igualReferencia(gerarCaso(rng)));
 });
 
@@ -391,7 +396,13 @@ const CASOS = [
   { id: "C26", now: 1500, votes: [E("A", "yes", 1200, "v1")], esperado: { yes: 1, no: 0, abstain: 0, state: "open" } },
   { id: "C28", proposal: { state: "merged" }, votes: [], esperado: { yes: 0, no: 0, abstain: 0, state: "expired" }, viola: "resolveProposalState devolve proposal.state sem apurar: proposta gravada como merged aparece aprovada com 0 votos" },
   { id: "C29", votes: [E("A", "yes", 999, "v1")], esperado: { yes: 0, no: 0, abstain: 0, state: "expired" }, antesDaAbertura: ["A"], viola: "voto com ts anterior a createdAt conta" },
-  { id: "C30", proposal: { minQuorum: 2 }, votes: [E("A", "abstain", 1500, "v1"), E("B", "abstain", 1500, "v2")], esperado: { yes: 0, no: 0, abstain: 2, state: "rejected" }, viola: "quórum atingido só por abstenções fica expired" },
+  { id: "C30", proposal: { minQuorum: 2 }, votes: [E("A", "abstain", 1500, "v1"), E("B", "abstain", 1500, "v2")], esperado: { yes: 0, no: 0, abstain: 2, state: "expired" } },
+  { id: "C32", proposal: { minQuorum: 5 }, memberships: MEMBROS_5, votes: [E("A", "abstain", 1500, "v1"), E("B", "abstain", 1500, "v2"), E("C", "abstain", 1500, "v3"), E("G", "abstain", 1500, "v4"), E("H", "yes", 1500, "v5")], esperado: { yes: 1, no: 0, abstain: 4, state: "expired" } },
+  { id: "C33", proposal: { minQuorum: 5 }, memberships: MEMBROS_5, votes: [E("A", "abstain", 1500, "v1"), E("B", "abstain", 1500, "v2"), E("C", "yes", 1500, "v3"), E("G", "yes", 1500, "v4"), E("H", "yes", 1500, "v5")], esperado: { yes: 3, no: 0, abstain: 2, state: "merged" }, viola: "a abstenção não completa o quórum" },
+  { id: "C34", proposal: { minQuorum: 5 }, memberships: MEMBROS_5, votes: [E("A", "abstain", 1500, "v1"), E("B", "yes", 1500, "v2"), E("C", "yes", 1500, "v3"), E("G", "yes", 1500, "v4")], esperado: { yes: 3, no: 0, abstain: 1, state: "expired" } },
+  { id: "C35", proposal: { minQuorum: 5 }, memberships: MEMBROS_5, votes: [E("A", "yes", 1500, "v1"), E("B", "yes", 1500, "v2"), E("C", "yes", 1500, "v3"), E("G", "no", 1500, "v4"), E("H", "no", 1500, "v5")], esperado: { yes: 3, no: 2, abstain: 0, state: "merged" } },
+  { id: "C36", proposal: { minQuorum: 5 }, memberships: MEMBROS_5, votes: [E("A", "abstain", 1500, "v1"), E("B", "abstain", 1500, "v2"), E("C", "abstain", 1500, "v3"), E("G", "abstain", 1500, "v4"), E("H", "no", 1500, "v5")], esperado: { yes: 0, no: 1, abstain: 4, state: "expired" } },
+  { id: "C37", proposal: { minQuorum: 3 }, votes: [E("A", "yes", 1500, "v1"), E("B", "yes", 1500, "v2"), E("C", "abstain", 1500, "v3")], esperado: { yes: 2, no: 0, abstain: 1, state: "merged" }, viola: "a abstenção não completa o quórum" },
   { id: "C27", votes: [E("A", "yes", 1200, "v1"), E("A", "talvez", 1300, "v2")], esperado: { yes: 1, no: 0, abstain: 0, state: "merged" }, viola: "escolha desconhecida no último voto apaga o voto válido" },
 ];
 
