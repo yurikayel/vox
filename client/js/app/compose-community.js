@@ -213,6 +213,11 @@ async function signAndBroadcastCommunity(data) {
 async function handleCommunityCreate(state, e) {
   e.preventDefault();
   const btn = document.getElementById("btn-submit-comm");
+  if (!featureFlags.isFeatureEnabled("communityCreate")) {
+    // Kill-switch remoto pode chegar com o formulário já aberto: o envio também respeita a flag.
+    share.showToast(featureFlags.disabledMessage("communityCreate"), "error");
+    return;
+  }
   const data = readCommunityInputs(state);
   btn.disabled = true;
   btn.textContent = "Assinando…";
