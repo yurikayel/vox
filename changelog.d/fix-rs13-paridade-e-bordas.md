@@ -1,0 +1,1 @@
+- Apuração: alinha o CLI de atas (`scripts/assembly-minutes.mjs`) ao cliente (`client/js/assembly-minutes.js`) em prazo de fechamento, desempate binário e `minutesHash`; evita que votos tardios inflem `duplicateVotesRemoved`; protege `governance.js` contra adesões com `ts` inválido, `closesAt` booleano e voto sem `ts`; deduplica sinônimos em `deliberation-tally.js`.

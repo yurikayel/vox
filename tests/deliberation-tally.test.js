@@ -66,7 +66,7 @@ test("M8 estadoEm: now == closesAt já é encerrada; um instante antes ainda é 
   assert.deepEqual(estadoEm(r, regras, 2001), { state: "merged", provisional: true });
 });
 
-test("estadoEm: quórum A (abstenção conta), maioria sem abstenção, empate rejeita, só abstenções rejeita", () => {
+test("estadoEm: quórum A (abstenção conta), maioria sem abstenção, empate rejeita, só abstenções expira", () => {
   const regras = { closesAt: 2000, minQuorum: 2 };
   const quando = (log) => estadoEm(apurar(log), regras, 3000).state;
   assert.equal(quando([b("v1", "A", "yes", 1500)]), "expired");
@@ -169,9 +169,9 @@ test("mutabilidade: last_wins (padrão) fica com o maior (ts, id); first_wins co
   assert.throws(() => apurar(log, { ...REGRAS, mutability: "qualquer" }), TypeError);
 });
 
-test("duplicata exata conta uma vez e não aparece como substituída", () => {
+test("duplicata exata (inclusive com sinônimo em português) conta uma vez e não aparece como substituída", () => {
   const v = b("v1", "A", "yes", 1500);
-  const r = apurar([v, { ...v }, v]);
+  const r = apurar([v, { ...v }, b("v1", "A", "Sim", 1500), v]);
   assert.equal(r.counts.yes, 1);
   assert.deepEqual(r.superseded, []);
 });

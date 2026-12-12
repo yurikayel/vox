@@ -214,7 +214,7 @@ function deduplicateByLatest(items, keyFn) {
       continue;
     }
     duplicatesRemoved += 1;
-    if (item.signedAt > prev.signedAt || (item.signedAt === prev.signedAt && item.sig >= prev.sig)) byKey.set(key, item);
+    if (item.signedAt > prev.signedAt || (item.signedAt === prev.signedAt && item.sig > prev.sig)) byKey.set(key, item);
   }
   return { items: [...byKey.values()], duplicatesRemoved };
 }
@@ -400,7 +400,7 @@ function tallyAgendaVotes(votes, agenda, closedAt) {
     });
     const r = tally(log, rules, { verify: VERIFIED_UPSTREAM });
     if (!r.ok) throw new RangeError(`Ata inválida: ${r.error} (closedAt=${closedAt}).`);
-    duplicatesRemoved += log.length - r.excluded.filter((x) => x.reason !== "late").length - r.winners.length;
+    duplicatesRemoved += log.length - r.excluded.length - r.winners.length;
     items = items.concat(r.winners.map((b) => origem.get(b)));
   }
   items.sort((a, b) => compareBinary(a.agendaId, b.agendaId) || compareBinary(a.voterPubkey, b.voterPubkey));

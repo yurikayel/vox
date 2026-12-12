@@ -5,6 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildAssemblyBundleFromPosts, tallyAssemblyClient } from "../client/js/assembly-minutes.js";
+import { tallyAssembly } from "../scripts/assembly-minutes.mjs";
 
 const T0 = Date.UTC(2026, 10, 15, 14, 0, 0);
 const DUAS_HORAS = 7_200_000;
@@ -48,4 +49,49 @@ test("ata: a ordem é binária, não de localidade (maiúscula antes de minúscu
 test("ata: fechamento sem valor utilizável (closedAt = 0) recusa a apuração", async () => {
   const bundle = buildAssemblyBundleFromPosts({ convocacao: convocacao(), responses: [presenca("a")], votes: [] });
   await assert.rejects(() => tallyAssemblyClient({ ...bundle, closedAt: 0, votes: [voto("a", "yes", 1)] }), RangeError);
+});
+
+test("ata: cliente e CLI batem em minutesHash, contagem e duplicateVotesRemoved com voto tardio, empate e ordem binária", async () => {
+  const bundle = {
+    assemblyId: "asm-par", communityId: "vila", title: "Assembleia Paridade",
+    convenedAt: T0, closedAt: T0 + 2000, quorumMin: 1,
+    agenda: [{ id: "pauta-1", title: "Quadra", proposalId: "prop-1" }],
+    attendance: [
+      { pubkey: "a", displayName: "A", signedAt: T0 + 100, sig: "att_a" },
+      { pubkey: "Z", displayName: "Z", signedAt: T0 + 100, sig: "att_Z" },
+    ],
+    votes: [
+      { agendaId: "pauta-1", voterPubkey: "a", choice: "yes", blockReason: "", signedAt: T0 + 500, sig: "sig_1" },
+      { agendaId: "pauta-1", voterPubkey: "a", choice: "no", blockReason: "", signedAt: T0 + 500, sig: "sig_2" },
+      { agendaId: "pauta-1", voterPubkey: "Z", choice: "yes", blockReason: "", signedAt: T0 + 2500, sig: "sig_tardio" },
+    ],
+  };
+  const cli = tallyAssembly(bundle);
+  const cliRev = tallyAssembly({ ...bundle, votes: [...bundle.votes].reverse(), attendance: [...bundle.attendance].reverse() });
+  const client = await tallyAssemblyClient(bundle);
+  assert.equal(client.minutesHash, cli.minutesHash);
+  assert.equal(cliRev.minutesHash, cli.minutesHash);
+  assert.deepEqual(client.agenda[0].counts, { yes: 0, no: 1, abstain: 0, block: 0, total: 1 });
+  assert.equal(client.duplicateVotesRemoved, 1);
+  assert.equal(cli.duplicateVotesRemoved, 1);
+});
+
+test("ata: voto tardio sozinho não infla duplicateVotesRemoved nem no cliente nem no CLI", async () => {
+  const bundle = {
+    assemblyId: "asm-late", communityId: "vila", title: "Assembleia Tardio",
+    convenedAt: T0, closedAt: T0 + 2000, quorumMin: 1,
+    agenda: [{ id: "pauta-1", title: "Quadra", proposalId: "prop-1" }],
+    attendance: [{ pubkey: "a", displayName: "A", signedAt: T0 + 100, sig: "att_a" }],
+    votes: [
+      { agendaId: "pauta-1", voterPubkey: "a", choice: "yes", blockReason: "", signedAt: T0 + 500, sig: "sig_1" },
+      { agendaId: "pauta-1", voterPubkey: "b", choice: "no", blockReason: "", signedAt: T0 + 2500, sig: "sig_2" },
+    ],
+  };
+  const cli = tallyAssembly(bundle);
+  const client = await tallyAssemblyClient(bundle);
+  assert.equal(client.minutesHash, cli.minutesHash);
+  assert.equal(client.duplicateVotesRemoved, 0);
+  assert.equal(cli.duplicateVotesRemoved, 0);
+  assert.equal(client.decisionStatus, "approved");
+  assert.equal(cli.decisionStatus, "approved");
 });

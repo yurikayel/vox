@@ -18,6 +18,7 @@ const VALID_CHOICES = new Set(["yes", "no", "abstain", "block"]);
 const VALID_FORMATS = new Set(["md", "json"]);
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const MAX_BLOCK_REASON_LEN = 280;
+const compareBinary = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
  * Diz se o valor é um objeto simples (não nulo e não array).
@@ -152,7 +153,7 @@ function deduplicateByLatest(items, keyFn) {
       continue;
     }
     duplicatesRemoved += 1;
-    if (item.signedAt >= existing.signedAt) byKey.set(key, item);
+    if (item.signedAt > existing.signedAt || (item.signedAt === existing.signedAt && item.sig > existing.sig)) byKey.set(key, item);
   }
   return { items: [...byKey.values()], duplicatesRemoved };
 }
@@ -235,12 +236,13 @@ export function validateAssemblyBundle(bundle) {
   const agendaIds = new Set();
   const agenda = bundle.agenda.map((item, idx) => validateAgendaItem(item, idx, agendaIds));
   const dedupAtt = deduplicateByLatest(bundle.attendance.map(validateAttendanceEntry), (entry) => entry.pubkey);
-  const dedupVotes = deduplicateByLatest(bundle.votes.map((vote, idx) => validateVote(vote, idx, agendaIds)), (v) => `${v.agendaId}\u0000${v.voterPubkey}`);
+  const inWindowVotes = bundle.votes.map((vote, idx) => validateVote(vote, idx, agendaIds)).filter((v) => v.signedAt <= header.closedAt);
+  const dedupVotes = deduplicateByLatest(inWindowVotes, (v) => `${v.agendaId}\u0000${v.voterPubkey}`);
   return {
     ...header,
     agenda,
-    attendance: dedupAtt.items.sort((a, b) => a.pubkey.localeCompare(b.pubkey)),
-    votes: dedupVotes.items.sort((a, b) => a.agendaId.localeCompare(b.agendaId) || a.voterPubkey.localeCompare(b.voterPubkey)),
+    attendance: dedupAtt.items.sort((a, b) => compareBinary(a.pubkey, b.pubkey)),
+    votes: dedupVotes.items.sort((a, b) => compareBinary(a.agendaId, b.agendaId) || compareBinary(a.voterPubkey, b.voterPubkey)),
     duplicateAttendanceRemoved: dedupAtt.duplicatesRemoved,
     duplicateVotesRemoved: dedupVotes.duplicatesRemoved,
   };
@@ -289,7 +291,7 @@ function tallyAgendaItem(item, itemVotes, quorumMet) {
       blockReasons.push({ voterPubkey: vote.voterPubkey, reason: vote.blockReason, signedAt: vote.signedAt });
     }
   }
-  blockReasons.sort((a, b) => a.signedAt - b.signedAt || a.voterPubkey.localeCompare(b.voterPubkey));
+  blockReasons.sort((a, b) => a.signedAt - b.signedAt || compareBinary(a.voterPubkey, b.voterPubkey));
   return {
     id: item.id,
     title: item.title,
