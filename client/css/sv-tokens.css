@@ -260,3 +260,83 @@
     border: 1px solid CanvasText;
   }
 }
+
+/* ── Nova pele: tokens e utilitários (gradiente, vidro, sombra) ──
+ * Tudo aqui é opcional e degrada para cor sólida: o vidro só existe sob @supports e some com
+ * prefers-reduced-transparency; o gradiente do CTA é estático (sem animação). Sem imagens, sem fonte nova. */
+:root {
+  --sv-gradient-cta: linear-gradient(90deg, #4baca5 0%, #39b081 100%);
+  --sv-gradient-ring: linear-gradient(135deg, #e7c26b, #39b081, #4baca5);
+  --sv-gradient-scrim: linear-gradient(to right, transparent, rgba(0, 0, 0, 0.6));
+  --sv-gradient-wash: linear-gradient(180deg, color-mix(in srgb, var(--sa-primary) 10%, var(--sa-surface)) 0%, var(--sa-surface) 100%);
+  --sv-glass-bg: color-mix(in srgb, var(--sa-surface-container) 72%, transparent);
+  --sv-glass-border: color-mix(in srgb, var(--sa-on-surface) 12%, transparent);
+  --sv-glass-blur: blur(16px) saturate(140%);
+  --sv-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.25);
+  --sv-shadow-2: 0 4px 12px rgba(0, 0, 0, 0.4), 0 12px 28px rgba(0, 0, 0, 0.3);
+  --sv-shadow-3: 0 8px 24px rgba(0, 0, 0, 0.5), 0 24px 56px rgba(0, 0, 0, 0.35);
+  --sv-focus-ring: 0 0 0 2px var(--sa-surface), 0 0 0 4px var(--sa-primary);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-color-mode="dark"]) {
+    --sv-gradient-cta: linear-gradient(90deg, #006c4a 0%, #006a65 100%);
+    --sv-gradient-scrim: linear-gradient(to right, transparent, rgba(26, 28, 31, 0.5));
+    --sv-glass-bg: color-mix(in srgb, var(--sa-surface-lowest) 74%, transparent);
+    --sv-glass-border: color-mix(in srgb, var(--sa-on-surface) 10%, transparent);
+    --sv-shadow-1: 0 1px 2px rgba(60, 50, 30, 0.1), 0 2px 6px rgba(60, 50, 30, 0.06);
+    --sv-shadow-2: 0 4px 12px rgba(60, 50, 30, 0.1), 0 12px 28px rgba(60, 50, 30, 0.08);
+    --sv-shadow-3: 0 8px 24px rgba(60, 50, 30, 0.14), 0 24px 56px rgba(60, 50, 30, 0.1);
+  }
+}
+
+:root[data-color-mode="light"] {
+  --sv-gradient-cta: linear-gradient(90deg, #006c4a 0%, #006a65 100%);
+  --sv-gradient-scrim: linear-gradient(to right, transparent, rgba(26, 28, 31, 0.5));
+  --sv-glass-bg: color-mix(in srgb, var(--sa-surface-lowest) 74%, transparent);
+  --sv-glass-border: color-mix(in srgb, var(--sa-on-surface) 10%, transparent);
+  --sv-shadow-1: 0 1px 2px rgba(60, 50, 30, 0.1), 0 2px 6px rgba(60, 50, 30, 0.06);
+  --sv-shadow-2: 0 4px 12px rgba(60, 50, 30, 0.1), 0 12px 28px rgba(60, 50, 30, 0.08);
+  --sv-shadow-3: 0 8px 24px rgba(60, 50, 30, 0.14), 0 24px 56px rgba(60, 50, 30, 0.1);
+}
+
+.sa-glass {
+  background: var(--sa-surface-container);
+  border: 1px solid var(--sv-glass-border);
+}
+
+.sa-cta {
+  background: var(--sa-primary-container);
+  color: var(--on-gradient);
+}
+
+.sa-wash { background: var(--sa-surface); }
+.sa-elev-1 { box-shadow: var(--sv-shadow-1); }
+.sa-elev-2 { box-shadow: var(--sv-shadow-2); }
+.sa-elev-3 { box-shadow: var(--sv-shadow-3); }
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .sa-glass,
+  .agora-topbar {
+    background: var(--sv-glass-bg);
+    -webkit-backdrop-filter: var(--sv-glass-blur);
+    backdrop-filter: var(--sv-glass-blur);
+  }
+}
+
+@supports (background: color-mix(in srgb, red 10%, blue)) {
+  .sa-cta { background: var(--sv-gradient-cta); }
+  .sa-wash { background: var(--sv-gradient-wash); }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .sa-glass,
+  .agora-topbar {
+    background: var(--sa-surface-container);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .agora-topbar { background: var(--obsidian-oled); }
+  .sa-cta { background: var(--sa-primary-container); }
+  .sa-wash { background: var(--sa-surface); }
+}
