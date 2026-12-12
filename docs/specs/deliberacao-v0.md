@@ -30,7 +30,7 @@ Hoje o código não cumpre a promessa por inteiro. A seção 8 marca, caso a cas
  (criação) ─────────────────────────▶ invalid   (terminal: nada é apurado)
      │
      ▼
-   open ──── now ≥ closesAt ────┬─ sim + não + abstenção < quórum ▶ expired
+   open ──── now ≥ closesAt ────┬─ sem quórum ou sem piso ───────▶ expired
                                 ├─ sim > não ────────────────────▶ merged
                                 └─ sim ≤ não ────────────────────▶ rejected
 ```
@@ -38,7 +38,7 @@ Hoje o código não cumpre a promessa por inteiro. A seção 8 marca, caso a cas
 - **`open`**: `now < closesAt`. Aceita voto e mostra a contagem parcial.
 - **`merged`, `rejected`, `expired`**: o estado é função do registro e do prazo. **Depois do prazo o resultado é provisório** (`provisional: true`): voto com `ts` dentro da janela ainda pode chegar pela rede e mudar a contagem. Ele só deixa de ser provisório com o encerramento assinado (4.4), que na v0 está apenas reservado; até lá a tela diz "provisório" ao lado do resultado.
 - **`invalid`**: a proposta não tem prazo utilizável (seção 4.1). Terminal e sem contagem.
-- **Empate** (`sim` = `não`, inclusive 0 a 0) é `rejected`: aprovar exige maioria estrita. A abstenção não entra na maioria.
+- **Empate** (`sim` = `não`, com quórum e piso atendidos, logo ao menos 1 a 1) é `rejected`: aprovar exige maioria estrita. A abstenção não entra na maioria. Empate 0 a 0 não passa do piso (4.7): é `expired`.
 - **`now` só decide aberta ou encerrada.** Ele nunca muda a contagem de sim, não e abstenção. Duas pessoas com o mesmo registro e relógios diferentes veem a mesma contagem; só o rótulo "aberta" ou "encerrada" pode diferir, e só perto do prazo.
 - **O estado gravado na proposta (`proposal.state`) não vale para a apuração.** O estado sai só do registro e do prazo (seção 1). Hoje `resolveProposalState` devolve `proposal.state` sem apurar quando ele é diferente de `open` (`governance.js`, linhas 89 a 91): uma proposta gravada como `merged` aparece aprovada com 0 votos. É a brecha do caso C28. Proposta nova nasce `open`, e quem muda o estado é a apuração.
 
@@ -96,9 +96,10 @@ A janela é **fechada nos dois extremos: `createdAt ≤ ts ≤ closesAt`**. A ap
 ### 4.7 Quórum
 
 - Quórum = quantidade de **votos contados** de qualquer escolha: `sim + não + abstenção`. **A abstenção conta no quórum e não entra na maioria** (`sim > não`). Em círculo pequeno, quem comparece e se abstém não deve derrubar o quórum. Voto tardio, antes da abertura, forjado, inelegível ou substituído não entra. Hoje o código soma só `sim + não` (`governance.js`, `resolveProposalState`).
-- **Quórum atingido só por abstenções** (`sim = 0`, `não = 0`, abstenções ≥ `minQuorum`): o estado é `rejected`, porque aprovar exige `sim > não` e 0 não é maior que 0 (caso C30).
-- `minQuorum` ausente, `0` ou inválido vale `1`. O app cria propostas com `minQuorum = 2`. Um quórum de 1 é frágil: por isso a regra por comunidade fica para a spec das comunidades nichadas.
-- Encerrada sem quórum: `expired` (nem aprovada, nem rejeitada).
+- **Piso de votos decisivos**: além do quórum, o resultado só vale se `sim + não ≥ ceil(minQuorum / 2)`. Sem o piso, abstenções que completam o quórum bastariam para aprovar com um único `sim`. O piso é sempre pelo menos 1.
+- **Sem quórum ou sem piso: `expired`**, qualquer que seja o lado da maioria. Ninguém decidiu, e `rejected` seria uma decisão por maioria que não aconteceu (o mesmo estado que a spec já usa para quórum insuficiente). Casos: C30 (só abstenções), C32 e C36.
+- `minQuorum` ausente, `0` ou inválido vale `1` (piso 1). O app cria propostas com `minQuorum = 2`, piso 1. Um quórum de 1 é frágil: por isso a regra por comunidade fica para a spec das comunidades nichadas.
+- Com `sim + não ≥ minQuorum` o piso já está atendido; ele só age quando abstenções completam o quórum.
 
 ### 4.8 Resultado
 
@@ -169,15 +170,21 @@ Cenário fixo de todos os casos, salvo onde a linha diz outro:
 | C20 | `closesAt = 1000` (igual a `createdAt`); A sim @500 #v1 | `invalid`; 0 votos contados | viola |
 | C21 | `minQuorum = 2`; A sim @1500 | sim 1; `expired` | ok |
 | C22 | `minQuorum = 2`; A sim @1500, B sim @2500 (tardio) | sim 1; `expired` (tardio não completa quórum) | viola |
-| C23 | `minQuorum = 2`; A sim @1500, B abstenção @1500 | sim 1, abstenção 1; `merged` (a abstenção completa o quórum e fica fora da maioria) | viola |
+| C23 | `minQuorum = 2`; A sim @1500, B abstenção @1500 | sim 1, abstenção 1; `merged` (a abstenção completa o quórum e fica fora da maioria; piso 1 atendido) | viola |
 | C24 | A sim @1500, B não @1500 | sim 1, não 1; `rejected` | ok |
 | C25 | o registro de C01 com `now = 1500` e com `now = 3000` | a mesma contagem; estado `open` e `merged` | ok |
 | C26 | `minQuorum = 1`, `now = 1500`; A sim @1200 | sim 1; `open` | ok |
 | C27 | A sim @1200 #v1, A "talvez" @1300 #v2 | sim 1 (escolha desconhecida é ignorada) | viola |
 | C28 | `proposal.state` gravado como `merged`; nenhum voto | `expired` (o estado gravado não vale; 0 votos não atingem o quórum) | viola |
 | C29 | A sim @999 #v1 (`ts` < `createdAt`, relógio atrasado) | 0 votos contados; `expired`; o voto aparece em `votesDetail` como antes da abertura | viola |
-| C30 | `minQuorum = 2`; A abstenção @1500, B abstenção @1500 | abstenção 2; `rejected` (quórum atingido só por abstenções, sem maioria) | viola |
+| C30 | `minQuorum = 2`; A abstenção @1500, B abstenção @1500 | abstenção 2; `expired` (quórum atingido só por abstenções, piso 1 não atendido) | ok |
 | C31 | o registro de C01 com `now = 3000` e com `now = 1500` | `provisional` verdadeiro depois do prazo e falso antes | viola |
+| C32 | `minQuorum = 5`; 4 abstenções (A, B, C, G), H sim | sim 1, abstenção 4; `expired` (quórum 5 atingido, piso 3 não) | ok |
+| C33 | `minQuorum = 5`; 2 abstenções (A, B), 3 sim (C, G, H) | sim 3, abstenção 2; `merged` (quórum 5 e piso 3 atendidos) | viola |
+| C34 | `minQuorum = 5`; 1 abstenção (A), 3 sim (B, C, G) | sim 3, abstenção 1; `expired` (4 votos não chegam ao quórum 5, mesmo com o piso 3 atendido) | ok |
+| C35 | `minQuorum = 5`; 3 sim (A, B, C), 2 não (G, H) | sim 3, não 2; `merged` | ok |
+| C36 | `minQuorum = 5`; 4 abstenções (A, B, C, G), H não | não 1, abstenção 4; `expired`, não `rejected` (piso não atendido vale para os dois lados) | ok |
+| C37 | `minQuorum = 3`; 2 sim (A, B), 1 abstenção (C) | sim 2, abstenção 1; `merged` (piso `ceil(3/2) = 2` atendido no limite) | viola |
 
 ## 9. Os três apuradores de hoje
 
@@ -195,7 +202,7 @@ Pontos que esta spec decide para os três: fronteira **inclusiva** no prazo (`ts
 
 Decididas em 2026-12-11 (opção recomendada) e escritas acima como regra:
 
-1. **Quórum e abstenção** (4.7): a abstenção conta no quórum e não entra na maioria.
+1. **Quórum e abstenção** (4.7): a abstenção conta no quórum e não entra na maioria. Emenda de 2026-12-11: aprovar também exige um piso de votos decisivos, `sim + não ≥ ceil(minQuorum / 2)`; sem o piso o estado é `expired` (ninguém decidiu), não `rejected`.
 2. **Janela** (4.4): `[createdAt, closesAt]` fechada nos dois extremos, voto tardio visível e fora da contagem, resultado "provisório" depois do prazo.
 3. **`closesAt = 0`** (4.1): `invalid`, nunca "aberta para sempre".
 4. **Desempate** (4.2): `(ts, id)`, comparação binária, a mesma regra nos três apuradores.

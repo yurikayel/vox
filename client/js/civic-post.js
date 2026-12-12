@@ -8,6 +8,8 @@
  * Um post só é cívico quando carrega uma TAG CÍVICA **e** cumpre todos os requisitos abaixo.
  * Puro (sem DOM, sem IndexedDB) — testável em Node.*/
 
+import { tally, VERIFIED_UPSTREAM } from "./deliberation-tally.js";
+
 /** Tags cívicas canônicas (mesmo formato do seletor do compositor: `[Pauta]`…). 
  * @type {object}*/
 export const CIVIC_TAGS = {
@@ -184,21 +186,25 @@ export function isValidCivicChoice(classification, choice) {
 }
 
 /**
- * Apura votos `civic-vote`: vale o voto mais recente de cada autor por post.
- * @param {Array<{postId:string, author:string, choice:string, ts?:number, editedAt?:number}>} votes
- * @param {string} [me]
- * @returns {Map<string, { counts: Record<string, number>, total: number, mine: string }>}
+ * Voto mais recente de cada autor por post, escolhido pelo núcleo `deliberation-tally.js`: maior (ts, id), sem
+ * depender da ordem de chegada. A enquete cívica não tem prazo (`window: null`) e confia na assinatura já conferida
+ * na entrada pela rede (`VERIFIED_UPSTREAM`). A escolha cívica (`agree`, `opt:2`...) é opaca para o núcleo: vai
+ * dentro do `id` do voto, para o desempate final ser total, e o voto é traduzido para `yes` só para atravessá-lo.
+ * @param {Array<{postId:string, author:string, choice:string, id?:string, ts?:number, editedAt?:number}>} votes
+ * @returns {Array<object>} Votos vencedores (os objetos originais), um por (post, autor).
  */
 function latestVotePerAuthor(votes) {
-  const latest = new Map();
+  const porPost = new Map();
+  const origem = new Map();
   for (const v of votes) {
     if (!v?.postId || !v.author || !v.choice) continue;
-    const k = `${v.postId}\u0000${v.author}`;
-    const at = Number(v.editedAt || v.ts || 0);
-    const prev = latest.get(k);
-    if (!prev || at >= prev.at) latest.set(k, { ...v, at });
+    const ballot = { id: `${v.id || v.sig || ""}\u0000${v.choice}`, author: v.author, choice: "yes", ts: Number(v.editedAt || v.ts || 0) };
+    origem.set(ballot, v);
+    if (!porPost.has(v.postId)) porPost.set(v.postId, []);
+    porPost.get(v.postId).push(ballot);
   }
-  return latest;
+  const rules = { choices: ["yes"], window: null };
+  return [...porPost.values()].flatMap((log) => tally(log, rules, { verify: VERIFIED_UPSTREAM }).winners.map((b) => origem.get(b)));
 }
 
 /** Operação `tallyCivicVotes` do módulo.
@@ -207,9 +213,8 @@ function latestVotePerAuthor(votes) {
  * @returns {*} Resultado da operação.
  */
 export function tallyCivicVotes(votes = [], me = "") {
-  const latest = latestVotePerAuthor(votes);
   const out = new Map();
-  for (const v of latest.values()) {
+  for (const v of latestVotePerAuthor(votes)) {
     const t = out.get(v.postId) || { counts: {}, total: 0, mine: "" };
     t.counts[v.choice] = (t.counts[v.choice] || 0) + 1;
     t.total += 1;

@@ -9,6 +9,7 @@
  * @see scripts/assembly-minutes.mjs
  */
 import * as aviso from "./aviso.js";
+import { tally, VERIFIED_UPSTREAM } from "./deliberation-tally.js";
 
 /** Versão canônica do esquema da ata exportada (PM-23). */
 export const ASSEMBLY_SCHEMA_VERSION = "1.0.0";
@@ -188,7 +189,16 @@ function canonicalizeValue(value) {
 }
 
 /**
- * Deduplica registros mantendo o de maior `signedAt` (em empate, o último).
+ * Comparação binária de textos (unidades UTF-16), igual em qualquer aparelho. `localeCompare` muda entre o WebView
+ * Android e o Node e quebraria o `minutesHash`.
+ * @param {string} a Primeiro texto.
+ * @param {string} b Segundo texto.
+ * @returns {number} Negativo, zero ou positivo.
+ */
+const compareBinary = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * Deduplica registros mantendo o de maior `signedAt`; em empate, o de maior `sig` (comparação binária), não o último do array.
  * @param {object[]} items Registros de entrada.
  * @param {(item: object) => string} keyFn Extrator de chave.
  * @returns {{items: object[], duplicatesRemoved: number}}
@@ -204,7 +214,7 @@ function deduplicateByLatest(items, keyFn) {
       continue;
     }
     duplicatesRemoved += 1;
-    if (item.signedAt >= prev.signedAt) byKey.set(key, item);
+    if (item.signedAt > prev.signedAt || (item.signedAt === prev.signedAt && item.sig >= prev.sig)) byKey.set(key, item);
   }
   return { items: [...byKey.values()], duplicatesRemoved };
 }
@@ -308,7 +318,7 @@ export function buildAssemblyBundleFromPosts({ convocacao, responses = [], prese
     ...responsesToAttendance(responses, convocacao.id),
     ...presencesToAttendance(presences, convocacao.id),
   ];
-  const voteScope = { assemblyId: cleanText(convocacao.id), closesAt: Number(convocacao.assemblyClosesAt || 0) };
+  const voteScope = { assemblyId: cleanText(convocacao.id), closesAt: closedAt };
   return {
     assemblyId: cleanText(convocacao.id),
     communityId: cleanText(convocacao.communityId),
@@ -363,8 +373,38 @@ function tallyAgendaItem(item, itemVotes, quorumMet) {
       blockReasons.push({ voterPubkey: vote.voterPubkey, reason: vote.blockReason, signedAt: vote.signedAt });
     }
   }
-  blockReasons.sort((a, b) => a.signedAt - b.signedAt || a.voterPubkey.localeCompare(b.voterPubkey));
+  blockReasons.sort((a, b) => a.signedAt - b.signedAt || compareBinary(a.voterPubkey, b.voterPubkey));
   return { id: item.id, title: item.title, proposalId: item.proposalId, counts, blockReasons, decisionStatus: resolveAgendaStatus(quorumMet, counts) };
+}
+
+/**
+ * Apura os votos de cada item da pauta no núcleo `deliberation-tally.js`: um voto por autor (maior `signedAt`, depois
+ * `sig`), só até `closedAt` (inclusive); o que chega depois do fechamento não conta. A assinatura é só estrutural
+ * (`sig` não vazia, já exigida na normalização), por isso o `verify` é o de confiança declarada a montante.
+ * @param {object[]} votes Votos normalizados.
+ * @param {object[]} agenda Itens da pauta.
+ * @param {number} closedAt Fechamento da assembleia (ms); precisa ser positivo, senão a apuração é inválida.
+ * @returns {{items: object[], duplicatesRemoved: number}} Votos contados em ordem binária e quantos repetidos saíram.
+ * @throws {RangeError} Se `closedAt` não for um instante positivo.
+ */
+function tallyAgendaVotes(votes, agenda, closedAt) {
+  const rules = { choices: ["yes", "no", "abstain", "block"], reasonFor: ["block"], window: { openedAt: 0, closesAt: Number(closedAt) } };
+  let items = [];
+  let duplicatesRemoved = 0;
+  for (const item of agenda) {
+    const origem = new Map();
+    const log = votes.filter((v) => v.agendaId === item.id).map((v) => {
+      const ballot = { id: v.sig, author: v.voterPubkey, choice: v.choice, ts: v.signedAt, reason: v.blockReason };
+      origem.set(ballot, v);
+      return ballot;
+    });
+    const r = tally(log, rules, { verify: VERIFIED_UPSTREAM });
+    if (!r.ok) throw new RangeError(`Ata inválida: ${r.error} (closedAt=${closedAt}).`);
+    duplicatesRemoved += log.length - r.excluded.filter((x) => x.reason !== "late").length - r.winners.length;
+    items = items.concat(r.winners.map((b) => origem.get(b)));
+  }
+  items.sort((a, b) => compareBinary(a.agendaId, b.agendaId) || compareBinary(a.voterPubkey, b.voterPubkey));
+  return { items, duplicatesRemoved };
 }
 
 /**
@@ -376,9 +416,9 @@ export async function tallyAssemblyClient(bundle) {
   const agenda = parseAgendaLines(bundle.agenda);
   const agendaIds = new Set(agenda.map((i) => i.id));
   const dedupAtt = deduplicateByLatest(bundle.attendance || [], (e) => e.pubkey);
-  const dedupVotes = deduplicateByLatest(normalizeAssemblyVotes(bundle.votes, agendaIds), (v) => `${v.agendaId}\u0000${v.voterPubkey}`);
-  const attendance = dedupAtt.items.sort((a, b) => a.pubkey.localeCompare(b.pubkey));
-  const votes = dedupVotes.items.sort((a, b) => a.agendaId.localeCompare(b.agendaId) || a.voterPubkey.localeCompare(b.voterPubkey));
+  const dedupVotes = tallyAgendaVotes(normalizeAssemblyVotes(bundle.votes, agendaIds), agenda, bundle.closedAt);
+  const attendance = dedupAtt.items.sort((a, b) => compareBinary(a.pubkey, b.pubkey));
+  const votes = dedupVotes.items;
   const quorumMet = attendance.length >= bundle.quorumMin;
   const byAgenda = new Map(agenda.map((i) => [i.id, []]));
   for (const v of votes) byAgenda.get(v.agendaId).push(v);
