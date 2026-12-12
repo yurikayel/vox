@@ -5,7 +5,7 @@
  * Implementa propostas com diff, votação descentralizada assinada localmente (ECDSA P-256),
  * regra canônica de marco de corte anti-brigading (Eligibility-Cutoff) e apuração no cliente.*/
 
-import { tally, VERIFIED_UPSTREAM } from "./deliberation-tally.js";
+import { tally, estadoEm, VERIFIED_UPSTREAM } from "./deliberation-tally.js";
 
 /**
  * Valida os dados de entrada de uma proposta.
@@ -77,40 +77,19 @@ export function isEligibleToVote({ membershipTs, proposalCreatedAt }) {
 }
 
 /**
- * Determina o estado da proposta com base nos votos e no encerramento.
- 
- * @param {*} [proposal] Proposta de governança.
- * @param {*} [yesCount] Votos sim contabilizados.
- * @param {*} [noCount] Votos não contabilizados.
- * @param {*} [now] Instante de referência, em ms.
- * @returns {*} Resultado da operação.*/
-export function resolveProposalState(proposal, yesCount, noCount, now = Date.now()) {
-  const closesAt = Number(proposal.closesAt) || 0;
-  const isClosed = closesAt > 0 && now >= closesAt;
-
-  if (proposal.state && proposal.state !== "open") {
-    return proposal.state;
-  }
-
-  if (!isClosed) return "open";
-
-  const totalVotes = yesCount + noCount;
-  const minVotes = Number(proposal.minQuorum) || 1;
-  if (totalVotes < minVotes) return "expired";
-
-  return yesCount > noCount ? "merged" : "rejected";
-}
-
-/**
- * Monta o mapa de entrada de cada membro (autor para horário).
- * @param {object[]} memberships Entradas
+ * Monta o mapa de entrada de cada membro (autor para horário): só adesões com assinatura que confere, e vale a
+ * de menor `ts`, para que a ordem do registro não mude quem é elegível.
+ * @param {object[]} memberships Adesões.
+ * @param {(item: object) => boolean} verify Predicado síncrono de assinatura.
  * @returns {Map<string, number>} Horário de entrada por autor.
  */
-function buildMembershipTimestampMap(memberships) {
+function buildMembershipTimestampMap(memberships, verify) {
   const memberMap = new Map();
   for (const m of memberships) {
-    const author = m.author || m.owner;
-    if (author) memberMap.set(author, Number(m.ts || m.createdAt || 0));
+    const author = m?.author || m?.owner;
+    if (!author || verify(m) !== true) continue;
+    const ts = Number(m.ts || m.createdAt || 0);
+    memberMap.set(author, Math.min(memberMap.get(author) ?? Infinity, ts));
   }
   return memberMap;
 }
@@ -143,8 +122,16 @@ function cutoffEligibility(memberMap, proposalCreatedAt) {
   };
 }
 
+const MOTIVOS = Object.freeze({
+  before_open: "antes da abertura (ts anterior a createdAt)",
+  late: "fora do prazo",
+  unverified: "assinatura inválida",
+  invalid_choice: "escolha desconhecida",
+});
+
 /**
- * Detalhe por autor: os votos contados e, para quem ficou de fora por elegibilidade, o voto mais recente.
+ * Detalhe por autor: o voto contado e, para quem ficou de fora, o voto excluído mais recente com o motivo. Quem
+ * tem voto contado não aparece como excluído por um voto posterior (tardio, forjado) que não valeu.
  * @param {{winners: object[], excluded: {ballot: object, reason: string}[]}} r Resultado do núcleo.
  * @returns {object[]} Detalhe, do mais recente ao mais antigo.
  */
@@ -152,34 +139,22 @@ function buildVotesDetail(r) {
   const porAutor = new Map(r.winners.map((w) => [w.author, { author: w.author, choice: normalizeVoteChoice(w.choice), eligible: true, reason: "", ts: w.ts }]));
   for (const { ballot, reason } of r.excluded) {
     const atual = porAutor.get(ballot?.author);
-    if (!ballot?.author || reason === "malformed" || (atual && atual.ts >= ballot.ts)) continue;
-    porAutor.set(ballot.author, { author: ballot.author, choice: normalizeVoteChoice(ballot.choice) || "invalid", eligible: false, reason, ts: ballot.ts });
+    if (!ballot?.author || reason === "malformed" || atual?.eligible || (atual && atual.ts >= ballot.ts)) continue;
+    porAutor.set(ballot.author, { author: ballot.author, choice: normalizeVoteChoice(ballot.choice) || "invalid", eligible: false, reason: MOTIVOS[reason] ?? reason, ts: ballot.ts });
   }
   return [...porAutor.values()].sort((a, b) => b.ts - a.ts);
 }
 
 /**
- * Realiza a apuração (tally) no cliente, delegando ao núcleo `deliberation-tally.js`.
- * Regras canônicas:
- * 1. 1 membro = 1 voto (sem multiplicador de badges ou karma).
- * 2. Vale o voto de maior (ts, id) de cada autor; escolha desconhecida e voto de não elegível não entram.
- * 3. Votos de quem entrou depois do Eligibility-Cutoff são catalogados como inelegíveis (não alteram a contagem).
- * O prazo (janela do voto), o quórum com abstenção e o estado derivado do registro ainda não valem aqui (RS-13).
- *
- * @param {object} [options] `proposal`, `votes`, `memberships`, `now` e `verify` (predicado síncrono de assinatura;
- *   o padrão confia no que já foi verificado a montante).
- * @returns {*} Contagem, estado e detalhe por autor.*/
-export function computeTally({ proposal, votes = [], memberships = [], now = Date.now(), verify = VERIFIED_UPSTREAM }) {
-  if (!proposal) {
-    return { yes: 0, no: 0, abstain: 0, totalEligible: 0, totalVotes: 0, ineligibleCount: 0, state: "rejected", votesDetail: [] };
-  }
-  const proposalCreatedAt = Number(proposal.createdAt || proposal.ts) || 0;
-  const origem = new Map();
-  const rules = { choices: ["yes", "no", "abstain"], window: null, eligibility: cutoffEligibility(buildMembershipTimestampMap(memberships), proposalCreatedAt) };
-  const r = tally(votes.map((v) => toBallot(v, origem)), rules, { verify: (b) => verify(origem.get(b)) });
+ * Monta o resultado público de `computeTally`.
+ * @param {object} r Resultado do núcleo.
+ * @param {object[]} votesDetail Detalhe por autor.
+ * @param {{state: string, provisional: boolean}} estado Estado derivado da apuração.
+ * @param {Map<object, object>} origem Mapa do voto traduzido para o bruto.
+ * @returns {object} Contagem, estado, `provisional`, `lateVotes` (votos brutos) e detalhe.
+ */
+function resultOf(r, votesDetail, { state, provisional }, origem) {
   const { yes, no, abstain } = r.counts;
-  const votesDetail = buildVotesDetail(r);
-  const state = resolveProposalState(proposal, yes, no, now);
   return {
     yes,
     no,
@@ -188,9 +163,43 @@ export function computeTally({ proposal, votes = [], memberships = [], now = Dat
     totalVotes: votesDetail.length,
     ineligibleCount: votesDetail.filter((d) => !d.eligible).length,
     state,
-    isPassed: yes > no && state === "merged",
+    provisional,
+    isPassed: state === "merged",
+    lateVotes: r.lateVotes.map((b) => origem.get(b)),
     votesDetail,
   };
+}
+
+/**
+ * Realiza a apuração (tally) no cliente, delegando ao núcleo `deliberation-tally.js`.
+ * Regras canônicas (`docs/specs/deliberacao-v0.md`):
+ * 1. 1 membro = 1 voto (sem multiplicador de badges ou karma); vale o voto de maior (ts, id) de cada autor.
+ * 2. Só entram votos da própria proposta, com assinatura que confere, escolha conhecida e `ts` em `[createdAt, closesAt]`;
+ *    os posteriores ao prazo saem em `lateVotes` e não contam.
+ * 3. Elegível é quem tem adesão assinada até `createdAt` (Eligibility-Cutoff anti-brigading); vale a menor `ts`.
+ * 4. O estado vem sempre da apuração (`proposal.state` declarado não vale): `closesAt` sem valor utilizável é
+ *    `invalid`; a abstenção conta no quórum e não na maioria; sem quórum ou sem piso de votos decisivos é `expired`;
+ *    depois do prazo o resultado é `provisional`.
+ *
+ * @param {object} [options] `proposal`, `votes`, `memberships`, `now` e `verify` (predicado síncrono de assinatura,
+ *   aplicado a votos e adesões; o padrão confia no que já foi verificado a montante).
+ * @returns {*} Contagem, estado, `provisional`, `lateVotes` e detalhe por autor.*/
+export function computeTally({ proposal, votes = [], memberships = [], now = Date.now(), verify = VERIFIED_UPSTREAM }) {
+  if (!proposal) {
+    return { yes: 0, no: 0, abstain: 0, totalEligible: 0, totalVotes: 0, ineligibleCount: 0, state: "rejected", provisional: false, lateVotes: [], votesDetail: [] };
+  }
+  const proposalCreatedAt = Number(proposal.createdAt || proposal.ts) || 0;
+  const closesAt = Number(proposal.closesAt);
+  const origem = new Map();
+  const doEscopo = votes.filter((v) => v?.proposalId === proposal.id);
+  const rules = {
+    choices: ["yes", "no", "abstain"],
+    window: { openedAt: proposalCreatedAt, closesAt },
+    eligibility: cutoffEligibility(buildMembershipTimestampMap(memberships, verify), proposalCreatedAt),
+  };
+  const r = tally(doEscopo.map((v) => toBallot(v, origem)), rules, { verify: (b) => verify(origem.get(b)) });
+  const { state, provisional } = estadoEm(r, { closesAt, minQuorum: proposal.minQuorum }, now);
+  return resultOf(r, buildVotesDetail(r), { state, provisional }, origem);
 }
 
 /**

@@ -75,17 +75,17 @@ test("governance - computeTally apura 1 membro = 1 voto, descarta brigading e at
 
   const votes = [
     // Alice vota SIM
-    { author: "membro_alice", choice: "yes", ts: 11000 },
+    { proposalId: "prop-1", author: "membro_alice", choice: "yes", ts: 11000 },
     // Bob vota NÃO inicialmente
-    { author: "membro_bob", choice: "no", ts: 11100 },
+    { proposalId: "prop-1", author: "membro_bob", choice: "no", ts: 11100 },
     // Bob muda de ideia e vota SIM mais tarde (deve prevalecer)
-    { author: "membro_bob", choice: "yes", ts: 11500 },
+    { proposalId: "prop-1", author: "membro_bob", choice: "yes", ts: 11500 },
     // Carol vota ABSTENÇÃO
-    { author: "membro_carol", choice: "abstain", ts: 11200 },
+    { proposalId: "prop-1", author: "membro_carol", choice: "abstain", ts: 11200 },
     // David tenta votar NÃO, mas entrou depois do cutoff
-    { author: "membro_david", choice: "no", ts: 12500 },
+    { proposalId: "prop-1", author: "membro_david", choice: "no", ts: 12500 },
     // Estranho não-membro tenta votar
-    { author: "estranho_eve", choice: "no", ts: 13000 },
+    { proposalId: "prop-1", author: "estranho_eve", choice: "no", ts: 13000 },
   ];
 
   // 1. Tally durante votação aberta (now = 15000)
