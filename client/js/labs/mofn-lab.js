@@ -52,7 +52,7 @@ function resultBlock() {
  */
 export function renderMofnLab() {
   return `<div id="mofn-lab">
-    <a class="back-link" href="#/">← Início</a>
+    <a class="back-link" href="#/">← Ágora</a>
     <div class="card">
       <h2>Lab M-de-N (tese T02)</h2>
       <p><strong>${escapeHtml(mofn.LAB_SENTENCE)}</strong></p>
