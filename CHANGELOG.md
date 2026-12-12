@@ -10,6 +10,9 @@ Como manter: cada PR com mudança visível cria `changelog.d/<slug>.md` (ver `ch
 
 *Corte da develop para a main: apuração de votos por núcleo único com prazo e quórum, Ágora e primeiro minuto em português mais claro, toque de 44 px e campos de 16 px no celular, vitrine de entrada, frase do dia, menores só com texto, backup e apagar conta sem falso aviso, rede sem sondas em loopback.*
 
+- Ferramentas: adicionado `npm run test:changed` (`scripts/test-changed.mjs`) para rodar apenas os testes JS e Python afetados pelos arquivos alterados no desenvolvimento local.
+- Boot: o gate do shell passa a medir a profundidade da cascata de módulos e o boot a frio em Slow 3G (com o grafo de `app.js`), com teto que só impede piorar.
+- Votação: prazo inválido, resultado provisório e votos fora do prazo ganham frases claras em português, com símbolo e borda de forma própria, sem depender só de cor.
 - Celular: o nome do autor no feed tem área de toque de 44 px sem perder as reticências, e todos os campos de texto, seleção e área de texto usam 16 px (o navegador não dá mais zoom ao focar).
 - Apuração: a governança ignora adesão com `ts` inválido ou negativo (e aceita `joinedAt`), trata `closesAt` booleano como inválido, não coage voto sem `ts` para `0` e devolve `isPassed: false` sem proposta; o núcleo deduplica o mesmo voto escrito com sinônimos ("yes" e "Sim").
 - Texto: a página de proposta diz "Pertença a comunidades." no resumo de compartilhamento e no slogan, sem prometer comunidades reais, já que as contas não são verificadas.
