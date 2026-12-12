@@ -50,7 +50,7 @@ function renderPixNotFoundCard(queryStr) {
       <p class="desc">A chave <code>${queryStr}</code> não consta no seu índice local (perfis e tour neste navegador).</p>
       <p class="meta" style="margin-top:0.5rem;">Chaves Pix são atributos opcionais declarados localmente — não são posts públicos na malha.</p>
       <div class="actions-row" style="margin-top:1rem;">
-        <a class="btn btn-outline" href="#/">← Voltar ao Início</a>
+        <a class="btn btn-outline" href="#/">← Voltar à Ágora</a>
       </div>
     </div>`;
 }
