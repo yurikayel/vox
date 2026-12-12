@@ -193,7 +193,7 @@ O código tem três contagens que podem dar resultado diferente para o mesmo reg
 | Apurador | Onde | Prazo | Assinatura | Desempate de `ts` | Corte de adesão |
 |---|---|---|---|---|---|
 | Governança | `computeTally` em `governance.js` | **não filtra** voto tardio | **não confere** | só `ts`; empate depende da ordem do array | sim |
-| Assembleia | `normalizeSingleVote` em `assembly-minutes.js` e `assembly-presence.js` | filtra com fronteira inclusiva (`signedAt > closesAt`, igual à regra desta spec); `closesAt = 0` vira "sem prazo" | só exige o campo `sig` não vazio | `scripts/assembly-minutes.mjs` (`deduplicateByLatest`) mantém o `signedAt` maior e, no empate (`>=`), o último do array | não se aplica |
+| Assembleia | `normalizeSingleVote` em `assembly-minutes.js` e `assembly-presence.js` | filtra com fronteira inclusiva (`signedAt > closesAt`, igual à regra desta spec); `closesAt = 0` vira "sem prazo" | só exige o campo `sig` não vazio | `scripts/assembly-minutes.mjs` apura no mesmo núcleo (`tallyAgendaVotes`): `signedAt` maior e, no empate, a maior `sig` (binária); voto depois de `closedAt` não conta | não se aplica |
 | Enquete cívica | `tallyCivicVotes` em `civic-post.js` | **não tem** prazo | **não confere** | `>=` no `ts`/`editedAt`: o último do array vence o empate | não |
 
 Pontos que esta spec decide para os três: fronteira **inclusiva** no prazo (`ts > closesAt` é tardio, como a assembleia já faz; só a governança e a enquete mudam), desempate por `id` com comparação binária, assinatura conferida por `verify` injetado, `closesAt` sem valor utilizável é inválido. Unificar os três num apurador só é o RS-03; esta spec não muda código.
