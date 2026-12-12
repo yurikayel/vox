@@ -6,6 +6,7 @@
 import "../tests/setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 const render = await import("../client/js/render.js");
 const { OFFICIAL_WELCOME_POST_BODY } = await import("../client/js/vox-welcome-profile.js");
@@ -55,4 +56,11 @@ test("pacto: o botão 'Entrar na roda' aponta para o motivo de estar desabilitad
     assert.match(html, /id="pact-accept-hint">Os botões liberam depois que você confirma a sua idade acima\./);
     assert.match(html, /id="btn-pact-accept"[^>]*aria-describedby="pact-accept-hint"/);
   }
+});
+
+test("proposta: o slogan não promete comunidades reais, no og:description nem no tagline", () => {
+  const html = readFileSync(new URL("../docs/product/proposta-vox.html", import.meta.url), "utf8");
+  assert.match(html, /property="og:description"[^>]*content="Poste uma vez\. Pertença a comunidades\. Ecoe/);
+  assert.match(html, /<p class="tagline">\s*Poste uma vez\. Pertença a comunidades\. Ecoe/);
+  assert.doesNotMatch(html, /Pertença a comunidades reais/);
 });
