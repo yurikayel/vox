@@ -15,6 +15,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { computeTally } from "../client/js/governance.js";
+import { tally, estadoEm } from "../client/js/deliberation-tally.js";
 
 const SEMENTE_BASE = 0x52533032;
 const QTD_SEMENTES = 1000;
@@ -134,7 +135,7 @@ const MEMBROS_5 = [...MEMBROS.slice(0, 3), adesao({ author: "G", ts: 600 }), ade
  * @param {object} caso Proposta, votos, adesões e `now`.
  * @returns {object} Resultado de `computeTally`.
  */
-function apurar({ proposal = proposta(), votes = [], memberships = MEMBROS, now = AGORA_ENCERRADA }) {
+function apurarHoje({ proposal = proposta(), votes = [], memberships = MEMBROS, now = AGORA_ENCERRADA }) {
   return computeTally({ proposal, votes, memberships, now, verify: confere });
 }
 
@@ -239,125 +240,28 @@ function gerarCaso(rng, opcoes = {}) {
 }
 
 /**
- * Confere o resumo da produção contra a referência da spec.
- * @param {object} caso Caso gerado.
+ * Adaptador de teste do núcleo: traduz o cenário da spec para `tally` + `estadoEm` e devolve o formato de
+ * `computeTally`. O filtro por proposta e a regra de adesão (menor `ts` entre as assinadas, corte `<=` `createdAt`)
+ * ficam aqui porque são do adaptador, não do núcleo; o adaptador de produção virá no RS-03b.
+ * @param {{proposal: object, votes: object[], memberships: object[], now: number}} caso Entrada.
+ * @returns {object} `yes`, `no`, `abstain`, `state`, `provisional`, `lateVotes`, `votesDetail`.
  */
-function igualReferencia(caso) {
-  assert.deepEqual(resumo(apurar(caso)), referencia(caso), `votos=${JSON.stringify(caso.votes.map((v) => [v.id, v.author, v.choice, v.ts, v.proposalId, v.sig === assinar(v)]))}`);
+function apurarNucleo({ proposal = proposta(), votes = [], memberships = MEMBROS, now = AGORA_ENCERRADA }) {
+  const entrada = entradaPorAutor(memberships);
+  const eligibility = (autor) => {
+    if (!entrada.has(autor)) return "não é membro da comunidade";
+    return entrada.get(autor) <= proposal.createdAt ? "" : "adesão posterior ao marco de corte (anti-brigading)";
+  };
+  const regras = { window: { openedAt: proposal.createdAt, closesAt: proposal.closesAt }, eligibility };
+  const r = tally(votes.filter((v) => v.proposalId === proposal.id), regras, { verify: confere });
+  const { state, provisional } = estadoEm(r, { closesAt: proposal.closesAt, minQuorum: proposal.minQuorum }, now);
+  const motivos = { before_open: "antes da abertura (ts anterior a createdAt)", late: "fora do prazo", unverified: "assinatura inválida", invalid_choice: "escolha desconhecida" };
+  const votesDetail = [
+    ...r.winners.map((v) => ({ author: v.author, eligible: true, reason: "" })),
+    ...r.excluded.map((x) => ({ author: x.ballot?.author, eligible: false, reason: motivos[x.reason] ?? x.reason })),
+  ];
+  return { ...r.counts, state, provisional, lateVotes: r.lateVotes, votesDetail };
 }
-
-/**
- * Confere só a contagem (sim, não, abstenção) contra a referência; o estado (quórum, prazo) fica para `igualReferencia`.
- * @param {object} caso Caso gerado.
- */
-function igualContagem(caso) {
-  const { yes, no, abstain } = referencia(caso);
-  assert.deepEqual(contagem(apurar(caso)), { yes, no, abstain });
-}
-
-/* ---------- propriedades (P1 a P8 da spec) ---------- */
-
-test("P1 permutação: votos e adesões válidos, em qualquer ordem, dão o mesmo resultado", () => {
-  paraCadaSemente((rng) => {
-    const caso = gerarCaso(rng);
-    const base = resumo(apurar(caso));
-    for (let i = 0; i < 4; i++) {
-      const permutado = { ...caso, votes: embaralhar(rng, caso.votes), memberships: embaralhar(rng, caso.memberships) };
-      assert.deepEqual(resumo(apurar(permutado)), base);
-    }
-  });
-});
-
-test("P1 permutação com empate de ts do mesmo autor: desempata por id, não pela ordem do array", { todo: "computeTally desempata só por ts e o empate depende da ordem do array; falta o desempate por id (RS-13)" }, () => {
-  paraCadaSemente((rng) => {
-    const caso = gerarCaso(rng, { empate: true });
-    const base = resumo(apurar(caso));
-    for (let i = 0; i < 6; i++) {
-      assert.deepEqual(resumo(apurar({ ...caso, votes: embaralhar(rng, caso.votes) })), base);
-    }
-    assert.deepEqual(base, referencia(caso));
-  });
-});
-
-test("P1 permutação com adesões repetidas do mesmo autor: vale a menor, não a última do array", { todo: "buildMembershipTimestampMap fica com a última adesão do array em vez da de menor ts (RS-13)" }, () => {
-  paraCadaSemente((rng) => {
-    const caso = gerarCaso(rng, { adesoesRepetidas: true });
-    const base = resumo(apurar(caso));
-    for (let i = 0; i < 6; i++) {
-      assert.deepEqual(resumo(apurar({ ...caso, memberships: embaralhar(rng, caso.memberships) })), base);
-    }
-    assert.deepEqual(base, referencia(caso));
-  });
-});
-
-test("P2 duplicata: repetir o mesmo voto (mesmo id) não muda o resultado", () => {
-  paraCadaSemente((rng) => {
-    const caso = gerarCaso(rng);
-    const base = resumo(apurar(caso));
-    const repetidos = caso.votes.flatMap((v) => (rng() < 0.5 ? [v, v, { ...v }] : [v]));
-    assert.deepEqual(resumo(apurar({ ...caso, votes: embaralhar(rng, repetidos) })), base);
-  });
-});
-
-test("P3 uma chave, um voto: por autor conta o de maior ts e a soma não passa do número de autores", () => {
-  paraCadaSemente((rng) => {
-    const caso = gerarCaso(rng);
-    const t = apurar(caso);
-    const autores = new Set(caso.votes.map((v) => v.author));
-    assert.ok(t.yes + t.no + t.abstain <= autores.size, `contou ${t.yes + t.no + t.abstain} votos para ${autores.size} autores`);
-    igualContagem(caso);
-  });
-});
-
-test("P4 janela: voto com ts > closesAt ou ts < createdAt não conta nem apaga o voto anterior", { todo: "computeTally não filtra a janela do voto: o tardio e o anterior à abertura contam e viram o último voto do autor (RS-13)" }, () => {
-  paraCadaSemente((rng) => {
-    const caso = gerarCaso(rng, { tardio: true });
-    igualReferencia(caso);
-  });
-});
-
-test("P5 assinatura: voto com assinatura inválida ou adulterada depois de assinar não conta", { todo: "computeTally não confere assinatura nem aceita o verify injetado (RS-13)" }, () => {
-  paraCadaSemente((rng) => {
-    const caso = gerarCaso(rng, { forjado: true });
-    igualReferencia(caso);
-  });
-});
-
-test("P5 assinatura: adesão com assinatura inválida não faz de ninguém membro", { todo: "computeTally não confere a assinatura da adesão (RS-13)" }, () => {
-  paraCadaSemente((rng) => {
-    const caso = gerarCaso(rng);
-    const forjadas = caso.memberships.map((m) => (rng() < 0.4 ? { ...m, sig: "forjada" } : m));
-    igualReferencia({ ...caso, memberships: forjadas });
-  });
-});
-
-test("P6 elegibilidade: não-membro e adesão posterior ao corte não contam", () => {
-  paraCadaSemente((rng) => {
-    const caso = gerarCaso(rng);
-    const extra = [voto({ id: "vE", author: "E", ts: inteiro(rng, 1001, 1999) }), voto({ id: "vD", author: "D", ts: inteiro(rng, 1501, 1999) })];
-    const com = { ...caso, votes: embaralhar(rng, [...caso.votes, ...extra]), memberships: [...caso.memberships.filter((m) => m.author !== "D"), adesao({ author: "D", ts: 1500 })] };
-    assert.deepEqual(contagem(apurar(com)), contagem(apurar({ ...com, votes: com.votes.filter((v) => v.author !== "E" && v.author !== "D") })));
-    igualContagem(com);
-  });
-});
-
-test("P6 elegibilidade: voto de outra proposta não conta", { todo: "computeTally não filtra por proposalId; voto de outra proposta soma (RS-13)" }, () => {
-  paraCadaSemente((rng) => {
-    igualReferencia(gerarCaso(rng, { outraProposta: true }));
-  });
-});
-
-test("P7 relógio: a contagem não depende de now; só o rótulo de estado depende", () => {
-  paraCadaSemente((rng) => {
-    const caso = gerarCaso(rng);
-    const esperada = contagem(apurar({ ...caso, now: 1500 }));
-    for (const now of [0, 999, 1999, 2000, 3000, 1e12]) assert.deepEqual(contagem(apurar({ ...caso, now })), esperada, `now=${now}`);
-  });
-});
-
-test("P8 referência: caso geral sem defeitos bate com a implementação da spec, estado incluído", { todo: "computeTally soma só sim e não no quórum e não tem o piso de votos decisivos (RS-13)" }, () => {
-  paraCadaSemente((rng) => igualReferencia(gerarCaso(rng)));
-});
 
 /* ---------- tabela de casos da spec (seção 8) ---------- */
 
@@ -414,41 +318,186 @@ const CASOS = [
  */
 const montar = (c, troca = {}) => ({ proposal: proposta(c.proposal), votes: c.votes, memberships: c.memberships ?? MEMBROS, now: c.now ?? AGORA_ENCERRADA, ...troca });
 
-for (const c of CASOS) {
-  const opcoes = c.viola ? { todo: `${c.viola} (RS-13)` } : {};
-  test(`${c.id} caso da spec: ${JSON.stringify(c.esperado)}`, opcoes, () => {
-    assert.deepEqual(resumo(apurar(montar(c))), c.esperado);
-    assert.deepEqual(resumo(apurar(montar(c, { votes: [...c.votes].reverse() }))), c.esperado, "ordem inversa dos votos");
-    if (c.ordensDeAdesao) assert.deepEqual(resumo(apurar(montar(c, { memberships: [...(c.memberships ?? MEMBROS)].reverse() }))), c.esperado, "ordem inversa das adesões");
-    const detalhe = apurar(montar(c)).votesDetail;
-    if (c.inelegivel) {
-      const d = detalhe.find((x) => x.author === c.inelegivel[0]);
-      assert.equal(d?.eligible, false);
-      assert.ok(d.reason.includes(c.inelegivel[1]), d.reason);
-    }
-    const tardios = apurar(montar(c)).lateVotes ?? [];
-    for (const autor of c.foraDoPrazo ?? []) assert.ok(tardios.some((x) => x.author === autor), `voto tardio de ${autor} deve aparecer em lateVotes: ${JSON.stringify(tardios)}`);
-    for (const autor of c.antesDaAbertura ?? []) {
-      const d = detalhe.find((x) => x.author === autor);
-      assert.ok(d && d.eligible === false && /abertura/.test(d.reason), `voto de ${autor} anterior à abertura deve aparecer como tal: ${JSON.stringify(d)}`);
-    }
-  });
+/**
+ * Confere o resumo da produção contra a referência da spec.
+ * @param {(caso: object) => object} apurar Apuração em teste.
+ * @param {object} caso Caso gerado.
+ */
+function igualReferencia(apurar, caso) {
+  assert.deepEqual(resumo(apurar(caso)), referencia(caso), `votos=${JSON.stringify(caso.votes.map((v) => [v.id, v.author, v.choice, v.ts, v.proposalId, v.sig === assinar(v)]))}`);
 }
 
-test("C25 relógio local: o mesmo registro com now diferente dá a mesma contagem, e só o estado muda", () => {
-  const votes = [E("A", "yes", 1500, "v1")];
-  const aberto = apurar({ votes, now: 1500 });
-  const encerrado = apurar({ votes, now: 3000 });
-  assert.deepEqual(contagem(aberto), contagem(encerrado));
-  assert.equal(aberto.state, "open");
-  assert.equal(encerrado.state, "merged");
-});
+/**
+ * Confere só a contagem (sim, não, abstenção) contra a referência; o estado (quórum, prazo) fica para `igualReferencia`.
+ * @param {(caso: object) => object} apurar Apuração em teste.
+ * @param {object} caso Caso gerado.
+ */
+function igualContagem(apurar, caso) {
+  const { yes, no, abstain } = referencia(caso);
+  assert.deepEqual(contagem(apurar(caso)), { yes, no, abstain });
+}
 
-test("C31 resultado provisório: depois do prazo vem marcado provisório; antes, não", { todo: "computeTally não devolve provisional (RS-13)" }, () => {
-  const votes = [E("A", "yes", 1500, "v1")];
-  assert.equal(apurar({ votes, now: 3000 }).provisional, true);
-  assert.equal(apurar({ votes, now: 1500 }).provisional, false);
-});
+function definirPropriedadesBase(rotulo, apurar, pendente) {
+  /* ---------- propriedades (P1 a P8 da spec) ---------- */
+
+  test(`[${rotulo}] P1 permutação: votos e adesões válidos, em qualquer ordem, dão o mesmo resultado`, () => {
+    paraCadaSemente((rng) => {
+      const caso = gerarCaso(rng);
+      const base = resumo(apurar(caso));
+      for (let i = 0; i < 4; i++) {
+        const permutado = { ...caso, votes: embaralhar(rng, caso.votes), memberships: embaralhar(rng, caso.memberships) };
+        assert.deepEqual(resumo(apurar(permutado)), base);
+      }
+    });
+  });
+
+  test(`[${rotulo}] P1 permutação com empate de ts do mesmo autor: desempata por id, não pela ordem do array`, pendente("computeTally desempata só por ts e o empate depende da ordem do array; falta o desempate por id (RS-13)"), () => {
+    paraCadaSemente((rng) => {
+      const caso = gerarCaso(rng, { empate: true });
+      const base = resumo(apurar(caso));
+      for (let i = 0; i < 6; i++) {
+        assert.deepEqual(resumo(apurar({ ...caso, votes: embaralhar(rng, caso.votes) })), base);
+      }
+      assert.deepEqual(base, referencia(caso));
+    });
+  });
+
+  test(`[${rotulo}] P2 duplicata: repetir o mesmo voto (mesmo id) não muda o resultado`, () => {
+    paraCadaSemente((rng) => {
+      const caso = gerarCaso(rng);
+      const base = resumo(apurar(caso));
+      const repetidos = caso.votes.flatMap((v) => (rng() < 0.5 ? [v, v, { ...v }] : [v]));
+      assert.deepEqual(resumo(apurar({ ...caso, votes: embaralhar(rng, repetidos) })), base);
+    });
+  });
+
+  test(`[${rotulo}] P3 uma chave, um voto: por autor conta o de maior ts e a soma não passa do número de autores`, () => {
+    paraCadaSemente((rng) => {
+      const caso = gerarCaso(rng);
+      const t = apurar(caso);
+      const autores = new Set(caso.votes.map((v) => v.author));
+      assert.ok(t.yes + t.no + t.abstain <= autores.size, `contou ${t.yes + t.no + t.abstain} votos para ${autores.size} autores`);
+      igualContagem(apurar, caso);
+    });
+  });
+
+}
+
+function definirPropriedadesRegras(rotulo, apurar, pendente) {
+  test(`[${rotulo}] P1 permutação com adesões repetidas do mesmo autor: vale a menor, não a última do array`, pendente("buildMembershipTimestampMap fica com a última adesão do array em vez da de menor ts (RS-13)"), () => {
+    paraCadaSemente((rng) => {
+      const caso = gerarCaso(rng, { adesoesRepetidas: true });
+      const base = resumo(apurar(caso));
+      for (let i = 0; i < 6; i++) {
+        assert.deepEqual(resumo(apurar({ ...caso, memberships: embaralhar(rng, caso.memberships) })), base);
+      }
+      assert.deepEqual(base, referencia(caso));
+    });
+  });
+
+  test(`[${rotulo}] P4 janela: voto com ts > closesAt ou ts < createdAt não conta nem apaga o voto anterior`, pendente("computeTally não filtra a janela do voto: o tardio e o anterior à abertura contam e viram o último voto do autor (RS-13)"), () => {
+    paraCadaSemente((rng) => {
+      const caso = gerarCaso(rng, { tardio: true });
+      igualReferencia(apurar, caso);
+    });
+  });
+
+  test(`[${rotulo}] P5 assinatura: voto com assinatura inválida ou adulterada depois de assinar não conta`, pendente("computeTally não confere assinatura nem aceita o verify injetado (RS-13)"), () => {
+    paraCadaSemente((rng) => {
+      const caso = gerarCaso(rng, { forjado: true });
+      igualReferencia(apurar, caso);
+    });
+  });
+
+  test(`[${rotulo}] P5 assinatura: adesão com assinatura inválida não faz de ninguém membro`, pendente("computeTally não confere a assinatura da adesão (RS-13)"), () => {
+    paraCadaSemente((rng) => {
+      const caso = gerarCaso(rng);
+      const forjadas = caso.memberships.map((m) => (rng() < 0.4 ? { ...m, sig: "forjada" } : m));
+      igualReferencia(apurar, { ...caso, memberships: forjadas });
+    });
+  });
+
+}
+
+function definirPropriedadesElegibilidade(rotulo, apurar, pendente) {
+  test(`[${rotulo}] P6 elegibilidade: não-membro e adesão posterior ao corte não contam`, () => {
+    paraCadaSemente((rng) => {
+      const caso = gerarCaso(rng);
+      const extra = [voto({ id: "vE", author: "E", ts: inteiro(rng, 1001, 1999) }), voto({ id: "vD", author: "D", ts: inteiro(rng, 1501, 1999) })];
+      const com = { ...caso, votes: embaralhar(rng, [...caso.votes, ...extra]), memberships: [...caso.memberships.filter((m) => m.author !== "D"), adesao({ author: "D", ts: 1500 })] };
+      assert.deepEqual(contagem(apurar(com)), contagem(apurar({ ...com, votes: com.votes.filter((v) => v.author !== "E" && v.author !== "D") })));
+      igualContagem(apurar, com);
+    });
+  });
+
+  test(`[${rotulo}] P6 elegibilidade: voto de outra proposta não conta`, pendente("computeTally não filtra por proposalId; voto de outra proposta soma (RS-13)"), () => {
+    paraCadaSemente((rng) => {
+      igualReferencia(apurar, gerarCaso(rng, { outraProposta: true }));
+    });
+  });
+
+  test(`[${rotulo}] P7 relógio: a contagem não depende de now; só o rótulo de estado depende`, () => {
+    paraCadaSemente((rng) => {
+      const caso = gerarCaso(rng);
+      const esperada = contagem(apurar({ ...caso, now: 1500 }));
+      for (const now of [0, 999, 1999, 2000, 3000, 1e12]) assert.deepEqual(contagem(apurar({ ...caso, now })), esperada, `now=${now}`);
+    });
+  });
+
+  test(`[${rotulo}] P8 referência: caso geral sem defeitos bate com a implementação da spec, estado incluído`, pendente("computeTally soma só sim e não no quórum e não tem o piso de votos decisivos (RS-13)"), () => {
+    paraCadaSemente((rng) => igualReferencia(apurar, gerarCaso(rng)));
+  });
+
+}
+
+function definirCasos(rotulo, apurar, pendente) {
+  for (const c of CASOS) {
+    const opcoes = c.viola ? pendente(`${c.viola} (RS-13)`) : {};
+    test(`[${rotulo}] ${c.id} caso da spec: ${JSON.stringify(c.esperado)}`, opcoes, () => {
+      assert.deepEqual(resumo(apurar(montar(c))), c.esperado);
+      assert.deepEqual(resumo(apurar(montar(c, { votes: [...c.votes].reverse() }))), c.esperado, "ordem inversa dos votos");
+      if (c.ordensDeAdesao) assert.deepEqual(resumo(apurar(montar(c, { memberships: [...(c.memberships ?? MEMBROS)].reverse() }))), c.esperado, "ordem inversa das adesões");
+      const detalhe = apurar(montar(c)).votesDetail;
+      if (c.inelegivel) {
+        const d = detalhe.find((x) => x.author === c.inelegivel[0]);
+        assert.equal(d?.eligible, false);
+        assert.ok(d.reason.includes(c.inelegivel[1]), d.reason);
+      }
+      const tardios = apurar(montar(c)).lateVotes ?? [];
+      for (const autor of c.foraDoPrazo ?? []) assert.ok(tardios.some((x) => x.author === autor), `voto tardio de ${autor} deve aparecer em lateVotes: ${JSON.stringify(tardios)}`);
+      for (const autor of c.antesDaAbertura ?? []) {
+        const d = detalhe.find((x) => x.author === autor);
+        assert.ok(d && d.eligible === false && /abertura/.test(d.reason), `voto de ${autor} anterior à abertura deve aparecer como tal: ${JSON.stringify(d)}`);
+      }
+    });
+  }
+
+  test(`[${rotulo}] C25 relógio local: o mesmo registro com now diferente dá a mesma contagem, e só o estado muda`, () => {
+    const votes = [E("A", "yes", 1500, "v1")];
+    const aberto = apurar({ votes, now: 1500 });
+    const encerrado = apurar({ votes, now: 3000 });
+    assert.deepEqual(contagem(aberto), contagem(encerrado));
+    assert.equal(aberto.state, "open");
+    assert.equal(encerrado.state, "merged");
+  });
+
+  test(`[${rotulo}] C31 resultado provisório: depois do prazo vem marcado provisório; antes, não`, pendente("computeTally não devolve provisional (RS-13)"), () => {
+    const votes = [E("A", "yes", 1500, "v1")];
+    assert.equal(apurar({ votes, now: 3000 }).provisional, true);
+    assert.equal(apurar({ votes, now: 1500 }).provisional, false);
+  });
+
+}
+
+function definirSuite(rotulo, apurar, pendente) {
+  definirPropriedadesBase(rotulo, apurar, pendente);
+  definirPropriedadesRegras(rotulo, apurar, pendente);
+  definirPropriedadesElegibilidade(rotulo, apurar, pendente);
+  definirCasos(rotulo, apurar, pendente);
+}
+
+definirSuite("núcleo", apurarNucleo, () => ({}));
+definirSuite("governance.js hoje", apurarHoje, (motivo) => ({ todo: motivo }));
 
 test("a tabela da spec (seção 8) e os casos deste arquivo têm os mesmos IDs", () => {
   const markdown = fs.readFileSync(SPEC, "utf8");
