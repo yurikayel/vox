@@ -497,7 +497,7 @@ function definirSuite(rotulo, apurar, pendente) {
 }
 
 definirSuite("núcleo", apurarNucleo, () => ({}));
-definirSuite("governance.js hoje", apurarHoje, (motivo) => ({ todo: motivo }));
+definirSuite("governance.js", apurarHoje, () => ({}));
 
 test("a tabela da spec (seção 8) e os casos deste arquivo têm os mesmos IDs", () => {
   const markdown = fs.readFileSync(SPEC, "utf8");

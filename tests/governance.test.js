@@ -130,3 +130,30 @@ test("governance - parseUnifiedDiff divide em adições, remoções e contexto",
   assert.ok(parsed[2].text.includes("commercialEnabled: true"));
   assert.equal(parsed[3].type, "ctx");
 });
+
+test("governance - canCastVote valida prazo, membro e corte de adesão", () => {
+  const proposal = { id: "p1", createdAt: 1000, closesAt: 2000 };
+  assert.equal(gov.canCastVote({ proposal, membership: { author: "A", ts: 800 }, now: 1500 }).ok, true);
+  assert.equal(gov.canCastVote({ proposal, membership: { author: "A", ts: 800 }, now: 999 }).ok, false);
+  assert.equal(gov.canCastVote({ proposal, membership: { author: "A", ts: 800 }, now: 2000 }).ok, false);
+  assert.equal(gov.canCastVote({ proposal, membership: null, now: 1500 }).ok, false);
+  assert.equal(gov.canCastVote({ proposal, membership: { author: "D", ts: 1200 }, now: 1500 }).ok, false);
+  assert.equal(gov.canCastVote({ proposal: { ...proposal, closesAt: 0 }, membership: { author: "A", ts: 800 }, now: 1500 }).ok, false);
+});
+
+test("governance - computeTally protege votesDetail de voto inválido posterior e rejeita voto malformado", () => {
+  const proposal = { id: "p1", createdAt: 1000, closesAt: 2000, minQuorum: 1 };
+  const memberships = [{ author: "A", ts: 500 }];
+  const votes = [
+    null,
+    { id: "v0", proposalId: "p1", author: "A", choice: "yes" },
+    { id: "v1", proposalId: "p1", author: "A", choice: "yes", ts: 1200 },
+    { id: "v2", proposalId: "p1", author: "A", choice: "talvez", ts: 1300 },
+  ];
+  const r = gov.computeTally({ proposal, votes, memberships, now: 3000 });
+  assert.equal(r.yes, 1);
+  assert.equal(r.ineligibleCount, 0);
+  const det = r.votesDetail.find((d) => d.author === "A");
+  assert.equal(det?.eligible, true);
+  assert.equal(det?.choice, "yes");
+});
