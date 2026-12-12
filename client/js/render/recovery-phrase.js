@@ -6,6 +6,9 @@
 import { escapeHtml } from "../shared/html.js";
 import { formatPhraseSentInEmailNotice } from "../email-kit.js";
 
+/** Id do botão de convite da tela "Pronto"; `app/phrase-next-step.js` o liga. */
+export const INVITE_BUTTON_ID = "btn-phrase-invite";
+
 const WARNING =
   "Quem tiver estas palavras entra como você. Escreva no papel, guarde longe do celular e não fotografe.";
 
@@ -94,12 +97,21 @@ export function renderPhraseConfirmHtml(positions) {
 }
 
 /**
- * Fim: a frase passou a valer como saída.
+ * Fim: a frase passou a valer como saída. Em vez de só devolver ao feed, diz o próximo passo: chamar alguém do círculo
+ * (o botão é ligado em `app/phrase-next-step.js`) ou ver as comunidades. A frase não aparece aqui.
  * @returns {string}
  */
 export function renderPhraseDoneHtml() {
   return `
     <h2>Pronto: esta conta tem saída</h2>
     <p>Se você limpar o navegador ou perder o celular, escolha "Já tenho conta" e digite a frase.</p>
-    <a class="agora-btn agora-btn--primary" href="#/">Voltar para a Ágora</a>`;
+    <section class="phrase-next" aria-labelledby="phrase-next-title">
+      <h3 id="phrase-next-title">Próximo passo: chame alguém do seu círculo</h3>
+      <p>A Vox funciona com gente que você conhece. Mande o link para quem vai entrar com você.</p>
+      <div class="phrase-actions">
+        <button type="button" class="agora-btn agora-btn--primary" id="${INVITE_BUTTON_ID}">Copiar link de convite</button>
+        <a class="agora-btn" href="#/communities">Ver comunidades</a>
+      </div>
+    </section>
+    <p><a class="agora-btn agora-btn--ghost" href="#/">Voltar para a Ágora</a></p>`;
 }
