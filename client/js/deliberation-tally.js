@@ -178,7 +178,7 @@ function classify(b, cfg, verify) {
  * @returns {{winner: object, loser: object|null}} Vencedor e perdedor (`null` se são o mesmo voto repetido).
  */
 function disputar(atual, novo, mutability) {
-  const c = compareBallots(novo.ballot, atual.ballot);
+  const c = compareBallots({ ...novo.ballot, choice: novo.choice }, { ...atual.ballot, choice: atual.choice });
   if (c === 0) return { winner: atual, loser: null };
   const novoVence = mutability === "first_wins" ? c < 0 : c > 0;
   return novoVence ? { winner: novo, loser: atual } : { winner: atual, loser: novo };
