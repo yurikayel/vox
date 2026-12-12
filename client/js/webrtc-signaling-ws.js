@@ -186,6 +186,11 @@ async function connectSignaling() {
   if (typeof process !== "undefined" && process.env?.NODE_ENV === "test") return;
   const config = await loadSignalingConfig();
   const url = getSignalingUrl(config);
+  if (!url) {
+    reuseOrReleaseSignalingSocket("");
+    getSignalingHealth().update({ wsOpen: false, wsGaveUp: true });
+    return;
+  }
   if (!getIsWebRtcEnabled() || !reuseOrReleaseSignalingSocket(url)) return;
 
   const startedAt = Date.now();
@@ -210,10 +215,15 @@ async function connectSignaling() {
 function handleSignalingSocketClose(config, wasOpened) {
   setSignalingWs(null);
   if (!wasOpened) recordSignalingDial("ws", { ok: false });
-  const candidates = getSignalingCandidates(config);
+  const activeConfig = getConfigCache() || config;
+  const candidates = getSignalingCandidates(activeConfig);
+  if (candidates.length === 0) {
+    getSignalingHealth().update({ wsOpen: false, wsGaveUp: true });
+    return;
+  }
   if (!wasOpened && candidates.length > 1) {
     const prevIndex = getActiveSignalingIndex();
-    rotateSignalingUrl(config);
+    rotateSignalingUrl(activeConfig);
     const wrappedAround = getActiveSignalingIndex() <= prevIndex;
     getSignalingHealth().update(wrappedAround ? { wsOpen: false, wsGaveUp: true } : { wsOpen: false });
     scheduleReconnect(!wrappedAround);

@@ -449,3 +449,63 @@ summary {
     color: CanvasText;
   }
 }
+
+/* Celular e toque (QA ao vivo, alvos e legibilidade): campos com 16 px (abaixo disso o navegador dá zoom ao focar) e alvos de
+ * 44 px. Onde crescer o elemento mudaria o desenho (logo, avatar, nome, links de texto), a área extra é um ::after invisível.
+ * Só vale em tela estreita ou toque; no desktop com mouse nada muda. */
+@media (max-width: 47.99em), (pointer: coarse) {
+  /* Três :root empilhados sobem a especificidade (0,3,0) sem !important: vence .form-control, o compositor (.agora-ui
+   * .agora-composer .form-control / .agora-diff-input) e o textarea da carteira, que declaram 13 a 15 px. */
+  :root:root:root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="submit"]):not([type="color"]),
+  :root:root:root select,
+  :root:root:root textarea,
+  :root:root:root .form-control {
+    font-size: 1rem;
+  }
+
+  .agora-topbar-icon,
+  .agora-icon-btn {
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .agora-wordmark,
+  .theme-mode-toggle,
+  .agora-ui .profile-grid-btn,
+  .agora-ui .profile-note-bubble {
+    min-height: 2.75rem;
+  }
+
+  .agora-wordmark {
+    min-width: 2.75rem;
+  }
+
+  /* O nome do autor tem overflow: hidden (reticências) em style.css, que recortaria um ::after: a área de 44 px vem de padding
+   * dentro da caixa do próprio link, com margem negativa para o layout não crescer. */
+  .post-author {
+    padding-block: 0.8125rem;
+    margin-block: -0.8125rem;
+  }
+
+  .avatar-link,
+  .voxpedia-section .desc a {
+    position: relative;
+  }
+
+  .avatar-link::after,
+  .voxpedia-section .desc a::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100%;
+    height: max(100%, 2.75rem);
+    transform: translate(-50%, -50%);
+  }
+
+  .avatar-link::after {
+    width: max(100%, 2.75rem);
+  }
+}
