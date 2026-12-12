@@ -38,3 +38,32 @@ test("o estado declarado na proposta não vale; a apuração decide", () => {
   assert.equal(apurar([voto("A", "yes", 1500, "v1")], { proposal: { state: "rejected" } }).state, "merged");
   assert.equal(apurar([voto("A", "yes", 1500, "v1")], { proposal: { state: "expired" }, now: 1500 }).state, "open");
 });
+
+test("adesão corrompida (ts NaN ou ausente) não anula adesão válida do mesmo membro e joinedAt é aceito", () => {
+  const memberships = [
+    { author: "A", ts: 500 },
+    { author: "A", ts: "lixo" },
+    { author: "A" },
+    { author: "B", joinedAt: 600 },
+  ];
+  const r = computeTally({
+    proposal: proposta(),
+    votes: [voto("A", "yes", 1500, "v1"), voto("B", "yes", 1600, "v2")],
+    memberships,
+    now: 3000,
+  });
+  assert.deepEqual(resumo(r), { yes: 2, no: 0, abstain: 0, state: "merged" });
+});
+
+test("closesAt booleano é inválido e voto sem ts não é coagido para 0", () => {
+  const rBool = computeTally({ proposal: proposta({ createdAt: 0, closesAt: true }), votes: [], memberships: [], now: 3000 });
+  assert.equal(rBool.state, "invalid");
+  const rNoTs = computeTally({
+    proposal: proposta({ createdAt: 0, closesAt: 2000 }),
+    votes: [{ id: "v1", proposalId: "P", author: "A", choice: "yes" }],
+    memberships: [{ author: "A", ts: 0 }],
+    now: 3000,
+  });
+  assert.equal(rNoTs.yes, 0);
+  assert.equal(computeTally({ proposal: null }).isPassed, false);
+});

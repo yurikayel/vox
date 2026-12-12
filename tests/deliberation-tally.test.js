@@ -169,9 +169,9 @@ test("mutabilidade: last_wins (padrão) fica com o maior (ts, id); first_wins co
   assert.throws(() => apurar(log, { ...REGRAS, mutability: "qualquer" }), TypeError);
 });
 
-test("duplicata exata conta uma vez e não aparece como substituída", () => {
+test("duplicata exata (inclusive com sinônimo em português) conta uma vez e não aparece como substituída", () => {
   const v = b("v1", "A", "yes", 1500);
-  const r = apurar([v, { ...v }, v]);
+  const r = apurar([v, { ...v }, b("v1", "A", "Sim", 1500), v]);
   assert.equal(r.counts.yes, 1);
   assert.deepEqual(r.superseded, []);
 });
