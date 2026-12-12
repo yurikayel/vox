@@ -5,7 +5,7 @@
  * @module central-memory-urls
  */
 import { fetchWithTimeout, readResponseText } from "./fetch-timeout.js";
-import { getRelayHttpUrls } from "./inbox.js";
+import { getRelayHttpUrls, isLocalDevOrigin } from "./inbox.js";
 import * as serverChoice from "./memory-server-choice.js";
 
 const DEFAULT_MEMORY_URLS = ["http://127.0.0.1:3921", "http://127.0.0.1:3920"];
@@ -54,13 +54,14 @@ export function captureMemoryUrlFromLocation() {
   return serverChoice.suggestMemoryServer(extractMemoryParamFromLocation(), "link");
 }
 
-/** Obtém CentralMemoryUrls.
- * @returns {*} Resultado da operação.
+/** Candidatos da memória central: o escolhido, os relays configurados e, só em origem local, o loopback.
+ * @returns {string[]} Endereços sem repetição (vazio em produção sem servidor configurado).
  */
 export function getCentralMemoryUrls() {
   const storedMemoryUrl = serverChoice.getChosenMemoryServer();
   const configured = typeof getRelayHttpUrls === "function" ? getRelayHttpUrls() : [];
-  const merged = [storedMemoryUrl, ...configured, ...DEFAULT_MEMORY_URLS]
+  const defaults = isLocalDevOrigin() ? DEFAULT_MEMORY_URLS : [];
+  const merged = [storedMemoryUrl, ...configured, ...defaults]
     .map((u) => String(u || "").trim().replace(/\/+$/, ""))
     .filter(Boolean);
   return [...new Set(merged)];
