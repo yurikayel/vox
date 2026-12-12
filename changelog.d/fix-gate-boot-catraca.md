@@ -1,0 +1,1 @@
+- Boot: o gate do shell passa a medir a profundidade da cascata de módulos e o boot a frio em Slow 3G (com o grafo de `app.js`), com teto que só impede piorar.
