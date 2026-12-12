@@ -1845,7 +1845,8 @@ body,
     box-shadow: none;
   }
 
-  .agora-ui .tab-item--secondary {
+  /* Pessoas e Voxpedia seguem na gaveta, mas a aba aberta aparece na barra: quem está nelas vê onde está e volta pela Ágora. */
+  .agora-ui .tab-item--secondary:not(.active) {
     display: none !important;
   }
 

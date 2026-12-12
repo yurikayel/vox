@@ -98,3 +98,13 @@ test("civic-block — pendência lista requisitos e intro da aba mostra regras",
   assert.ok(intro.includes("Tag cívica"));
   assert.ok(intro.includes('href="#/compose/topic"'));
 });
+
+test("civic-post — empate de ts do mesmo autor desempata por id, não pela ordem de chegada", () => {
+  const a = { id: "v1", postId: "p1", author: "vx_a", choice: "concordo", ts: 7 };
+  const b = { id: "v2", postId: "p1", author: "vx_a", choice: "discordo", ts: 7 };
+  for (const votes of [[a, b], [b, a]]) {
+    const t = tallyCivicVotes(votes, "vx_a").get("p1");
+    assert.deepEqual(t.counts, { discordo: 1 });
+    assert.equal(t.mine, "discordo");
+  }
+});

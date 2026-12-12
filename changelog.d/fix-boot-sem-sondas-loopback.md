@@ -1,0 +1,1 @@
+- Rede: fora do desenvolvimento local, o app não tenta mais falar com o próprio aparelho (127.0.0.1, portas 3920 e 3921) a cada 15 segundos; menos dados gastos e console limpo. Em localhost nada muda, e um servidor configurado continua valendo.

@@ -1,0 +1,1 @@
+- Rede: quando não há servidor de sinalização WebSocket disponível fora de origem local, o cliente interrompe a discagem sem tentar `new WebSocket("")` nem entrar em loop de reconexão de 300 ms.
