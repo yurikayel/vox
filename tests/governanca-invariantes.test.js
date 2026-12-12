@@ -4,10 +4,9 @@
  * Regras em `docs/specs/deliberacao-v0.md`. Cada propriedade roda com `QTD_SEMENTES` sementes (mulberry32, sem
  * dependência nova). Falha imprime a semente e o comando para repetir só ela: `VOX_SEMENTE=<n> node --test tests/governanca-invariantes.test.js`.
  *
- * Os casos que o código de hoje viola levam `todo` do `node:test` com o motivo e "RS-13". O CI não fica vermelho e o
- * defeito continua visível na saída. A correção (RS-13) tira o `todo`; não se afrouxa a asserção.
- * Contrato novo que a spec propõe e a base ainda ignora: `computeTally({ ..., verify })`, com `verify(item) → boolean`,
- * e no resultado `provisional` e `lateVotes`. Decisão do mantenedor de 2026-12-11: a abstenção conta no quórum e fica
+ * Todos os casos valem para o núcleo e para `governance.js` (RS-13 fechado): nenhum `todo`, e um teste-guarda reprova
+ * se algum voltar. Contrato de `computeTally({ ..., verify })`: `verify(item) → boolean` (votos e adesões), e no
+ * resultado `provisional` e `lateVotes`. Decisão do mantenedor de 2026-12-11: a abstenção conta no quórum e fica
  * fora da maioria; a janela do voto é `[createdAt, closesAt]`, fechada nos dois extremos.
  */
 import test from "node:test";
@@ -269,45 +268,45 @@ const V = voto;
 const E = (autor, choice, ts, id, extra = {}) => V({ id, author: autor, choice, ts, ...extra });
 
 /**
- * Casos da tabela da spec. `hoje: "viola"` leva `todo`. `esperado` é o resumo `{yes, no, abstain, state}`;
+ * Casos da tabela da spec. `esperado` é o resumo `{yes, no, abstain, state}`;
  * `variantes` roda o mesmo caso com o registro embaralhado.
  */
 const CASOS = [
   { id: "C01", votes: [E("A", "yes", 1500, "v1")], esperado: { yes: 1, no: 0, abstain: 0, state: "merged" } },
   { id: "C02", votes: [E("A", "yes", 1200, "v1"), E("A", "no", 1300, "v2")], esperado: { yes: 0, no: 1, abstain: 0, state: "rejected" } },
   { id: "C03", votes: [E("A", "no", 1300, "v2"), E("A", "yes", 1200, "v1")], esperado: { yes: 0, no: 1, abstain: 0, state: "rejected" } },
-  { id: "C04", votes: [E("A", "yes", 1200, "v1"), E("A", "no", 1200, "v2")], esperado: { yes: 0, no: 1, abstain: 0, state: "rejected" }, viola: "empate de ts do mesmo autor depende da ordem do array" },
+  { id: "C04", votes: [E("A", "yes", 1200, "v1"), E("A", "no", 1200, "v2")], esperado: { yes: 0, no: 1, abstain: 0, state: "rejected" } },
   { id: "C05", votes: [E("A", "yes", 1200, "v1"), E("A", "yes", 1200, "v1")], esperado: { yes: 1, no: 0, abstain: 0, state: "merged" } },
-  { id: "C06", votes: [E("A", "yes", 2001, "v1")], esperado: { yes: 0, no: 0, abstain: 0, state: "expired" }, foraDoPrazo: ["A"], viola: "voto posterior a closesAt conta e não aparece em lateVotes" },
-  { id: "C07", votes: [E("A", "yes", 1500, "v1"), E("A", "no", 2500, "v2")], esperado: { yes: 1, no: 0, abstain: 0, state: "merged" }, viola: "voto tardio vira o último voto do autor" },
+  { id: "C06", votes: [E("A", "yes", 2001, "v1")], esperado: { yes: 0, no: 0, abstain: 0, state: "expired" }, foraDoPrazo: ["A"] },
+  { id: "C07", votes: [E("A", "yes", 1500, "v1"), E("A", "no", 2500, "v2")], esperado: { yes: 1, no: 0, abstain: 0, state: "merged" } },
   { id: "C08", votes: [E("A", "yes", 2000, "v1")], esperado: { yes: 1, no: 0, abstain: 0, state: "merged" } },
-  { id: "C09", votes: [E("A", "yes", 1500, "v1", { sig: "forjada" })], esperado: { yes: 0, no: 0, abstain: 0, state: "expired" }, viola: "assinatura não é conferida" },
-  { id: "C10", votes: [{ ...E("A", "yes", 1500, "v1"), choice: "no" }], esperado: { yes: 0, no: 0, abstain: 0, state: "expired" }, viola: "voto adulterado depois de assinado conta" },
-  { id: "C11", votes: [E("A", "yes", 1200, "v1"), E("A", "no", 1300, "v2", { sig: "forjada" })], esperado: { yes: 1, no: 0, abstain: 0, state: "merged" }, viola: "voto forjado apaga o voto válido anterior" },
+  { id: "C09", votes: [E("A", "yes", 1500, "v1", { sig: "forjada" })], esperado: { yes: 0, no: 0, abstain: 0, state: "expired" } },
+  { id: "C10", votes: [{ ...E("A", "yes", 1500, "v1"), choice: "no" }], esperado: { yes: 0, no: 0, abstain: 0, state: "expired" } },
+  { id: "C11", votes: [E("A", "yes", 1200, "v1"), E("A", "no", 1300, "v2", { sig: "forjada" })], esperado: { yes: 1, no: 0, abstain: 0, state: "merged" } },
   { id: "C12", votes: [E("E", "yes", 1500, "v1")], esperado: { yes: 0, no: 0, abstain: 0, state: "expired" }, inelegivel: ["E", "não é membro"] },
   { id: "C13", votes: [E("D", "yes", 1600, "v1")], esperado: { yes: 0, no: 0, abstain: 0, state: "expired" }, inelegivel: ["D", "marco de corte"] },
   { id: "C14", votes: [E("C", "yes", 1500, "v1")], esperado: { yes: 1, no: 0, abstain: 0, state: "merged" } },
-  { id: "C15", votes: [E("F", "yes", 1500, "v1")], memberships: [...MEMBROS, adesao({ author: "F", ts: 900, sig: "forjada" })], esperado: { yes: 0, no: 0, abstain: 0, state: "expired" }, viola: "adesão com assinatura inválida vale" },
-  { id: "C16", votes: [E("B", "yes", 1500, "v1")], memberships: [adesao({ author: "A", ts: 500 }), adesao({ author: "B", ts: 800 }), adesao({ author: "B", ts: 1700 })], ordensDeAdesao: true, esperado: { yes: 1, no: 0, abstain: 0, state: "merged" }, viola: "a última adesão do array vale, não a de menor ts" },
-  { id: "C17", votes: [E("A", "yes", 1500, "v1", { proposalId: "P2" })], esperado: { yes: 0, no: 0, abstain: 0, state: "expired" }, viola: "voto de outra proposta conta" },
-  { id: "C18", proposal: { closesAt: 0 }, votes: [E("A", "yes", 1500, "v1")], esperado: { yes: 0, no: 0, abstain: 0, state: "invalid" }, viola: "closesAt = 0 deixa a proposta aberta para sempre" },
-  ...[undefined, Number.NaN, -5, "abc"].map((closesAt, i) => ({ id: `C19.${i + 1}`, grupo: "C19", proposal: { closesAt }, votes: [E("A", "yes", 1500, "v1")], esperado: { yes: 0, no: 0, abstain: 0, state: "invalid" }, viola: "closesAt sem valor utilizável não invalida a proposta" })),
-  { id: "C20", proposal: { closesAt: 1000 }, votes: [E("A", "yes", 500, "v1")], esperado: { yes: 0, no: 0, abstain: 0, state: "invalid" }, viola: "closesAt igual a createdAt não invalida a proposta" },
+  { id: "C15", votes: [E("F", "yes", 1500, "v1")], memberships: [...MEMBROS, adesao({ author: "F", ts: 900, sig: "forjada" })], esperado: { yes: 0, no: 0, abstain: 0, state: "expired" } },
+  { id: "C16", votes: [E("B", "yes", 1500, "v1")], memberships: [adesao({ author: "A", ts: 500 }), adesao({ author: "B", ts: 800 }), adesao({ author: "B", ts: 1700 })], ordensDeAdesao: true, esperado: { yes: 1, no: 0, abstain: 0, state: "merged" } },
+  { id: "C17", votes: [E("A", "yes", 1500, "v1", { proposalId: "P2" })], esperado: { yes: 0, no: 0, abstain: 0, state: "expired" } },
+  { id: "C18", proposal: { closesAt: 0 }, votes: [E("A", "yes", 1500, "v1")], esperado: { yes: 0, no: 0, abstain: 0, state: "invalid" } },
+  ...[undefined, Number.NaN, -5, "abc"].map((closesAt, i) => ({ id: `C19.${i + 1}`, grupo: "C19", proposal: { closesAt }, votes: [E("A", "yes", 1500, "v1")], esperado: { yes: 0, no: 0, abstain: 0, state: "invalid" } })),
+  { id: "C20", proposal: { closesAt: 1000 }, votes: [E("A", "yes", 500, "v1")], esperado: { yes: 0, no: 0, abstain: 0, state: "invalid" } },
   { id: "C21", proposal: { minQuorum: 2 }, votes: [E("A", "yes", 1500, "v1")], esperado: { yes: 1, no: 0, abstain: 0, state: "expired" } },
-  { id: "C22", proposal: { minQuorum: 2 }, votes: [E("A", "yes", 1500, "v1"), E("B", "yes", 2500, "v2")], esperado: { yes: 1, no: 0, abstain: 0, state: "expired" }, viola: "voto tardio completa o quórum" },
-  { id: "C23", proposal: { minQuorum: 2 }, votes: [E("A", "yes", 1500, "v1"), E("B", "abstain", 1500, "v2")], esperado: { yes: 1, no: 0, abstain: 1, state: "merged" }, viola: "a abstenção não completa o quórum" },
+  { id: "C22", proposal: { minQuorum: 2 }, votes: [E("A", "yes", 1500, "v1"), E("B", "yes", 2500, "v2")], esperado: { yes: 1, no: 0, abstain: 0, state: "expired" } },
+  { id: "C23", proposal: { minQuorum: 2 }, votes: [E("A", "yes", 1500, "v1"), E("B", "abstain", 1500, "v2")], esperado: { yes: 1, no: 0, abstain: 1, state: "merged" } },
   { id: "C24", votes: [E("A", "yes", 1500, "v1"), E("B", "no", 1500, "v2")], esperado: { yes: 1, no: 1, abstain: 0, state: "rejected" } },
   { id: "C26", now: 1500, votes: [E("A", "yes", 1200, "v1")], esperado: { yes: 1, no: 0, abstain: 0, state: "open" } },
-  { id: "C28", proposal: { state: "merged" }, votes: [], esperado: { yes: 0, no: 0, abstain: 0, state: "expired" }, viola: "resolveProposalState devolve proposal.state sem apurar: proposta gravada como merged aparece aprovada com 0 votos" },
-  { id: "C29", votes: [E("A", "yes", 999, "v1")], esperado: { yes: 0, no: 0, abstain: 0, state: "expired" }, antesDaAbertura: ["A"], viola: "voto com ts anterior a createdAt conta" },
+  { id: "C28", proposal: { state: "merged" }, votes: [], esperado: { yes: 0, no: 0, abstain: 0, state: "expired" } },
+  { id: "C29", votes: [E("A", "yes", 999, "v1")], esperado: { yes: 0, no: 0, abstain: 0, state: "expired" }, antesDaAbertura: ["A"] },
   { id: "C30", proposal: { minQuorum: 2 }, votes: [E("A", "abstain", 1500, "v1"), E("B", "abstain", 1500, "v2")], esperado: { yes: 0, no: 0, abstain: 2, state: "expired" } },
   { id: "C32", proposal: { minQuorum: 5 }, memberships: MEMBROS_5, votes: [E("A", "abstain", 1500, "v1"), E("B", "abstain", 1500, "v2"), E("C", "abstain", 1500, "v3"), E("G", "abstain", 1500, "v4"), E("H", "yes", 1500, "v5")], esperado: { yes: 1, no: 0, abstain: 4, state: "expired" } },
-  { id: "C33", proposal: { minQuorum: 5 }, memberships: MEMBROS_5, votes: [E("A", "abstain", 1500, "v1"), E("B", "abstain", 1500, "v2"), E("C", "yes", 1500, "v3"), E("G", "yes", 1500, "v4"), E("H", "yes", 1500, "v5")], esperado: { yes: 3, no: 0, abstain: 2, state: "merged" }, viola: "a abstenção não completa o quórum" },
+  { id: "C33", proposal: { minQuorum: 5 }, memberships: MEMBROS_5, votes: [E("A", "abstain", 1500, "v1"), E("B", "abstain", 1500, "v2"), E("C", "yes", 1500, "v3"), E("G", "yes", 1500, "v4"), E("H", "yes", 1500, "v5")], esperado: { yes: 3, no: 0, abstain: 2, state: "merged" } },
   { id: "C34", proposal: { minQuorum: 5 }, memberships: MEMBROS_5, votes: [E("A", "abstain", 1500, "v1"), E("B", "yes", 1500, "v2"), E("C", "yes", 1500, "v3"), E("G", "yes", 1500, "v4")], esperado: { yes: 3, no: 0, abstain: 1, state: "expired" } },
   { id: "C35", proposal: { minQuorum: 5 }, memberships: MEMBROS_5, votes: [E("A", "yes", 1500, "v1"), E("B", "yes", 1500, "v2"), E("C", "yes", 1500, "v3"), E("G", "no", 1500, "v4"), E("H", "no", 1500, "v5")], esperado: { yes: 3, no: 2, abstain: 0, state: "merged" } },
   { id: "C36", proposal: { minQuorum: 5 }, memberships: MEMBROS_5, votes: [E("A", "abstain", 1500, "v1"), E("B", "abstain", 1500, "v2"), E("C", "abstain", 1500, "v3"), E("G", "abstain", 1500, "v4"), E("H", "no", 1500, "v5")], esperado: { yes: 0, no: 1, abstain: 4, state: "expired" } },
-  { id: "C37", proposal: { minQuorum: 3 }, votes: [E("A", "yes", 1500, "v1"), E("B", "yes", 1500, "v2"), E("C", "abstain", 1500, "v3")], esperado: { yes: 2, no: 0, abstain: 1, state: "merged" }, viola: "a abstenção não completa o quórum" },
-  { id: "C27", votes: [E("A", "yes", 1200, "v1"), E("A", "talvez", 1300, "v2")], esperado: { yes: 1, no: 0, abstain: 0, state: "merged" }, viola: "escolha desconhecida no último voto apaga o voto válido" },
+  { id: "C37", proposal: { minQuorum: 3 }, votes: [E("A", "yes", 1500, "v1"), E("B", "yes", 1500, "v2"), E("C", "abstain", 1500, "v3")], esperado: { yes: 2, no: 0, abstain: 1, state: "merged" } },
+  { id: "C27", votes: [E("A", "yes", 1200, "v1"), E("A", "talvez", 1300, "v2")], esperado: { yes: 1, no: 0, abstain: 0, state: "merged" } },
 ];
 
 /**
@@ -337,7 +336,7 @@ function igualContagem(apurar, caso) {
   assert.deepEqual(contagem(apurar(caso)), { yes, no, abstain });
 }
 
-function definirPropriedadesBase(rotulo, apurar, pendente) {
+function definirPropriedadesBase(rotulo, apurar) {
   /* ---------- propriedades (P1 a P8 da spec) ---------- */
 
   test(`[${rotulo}] P1 permutação: votos e adesões válidos, em qualquer ordem, dão o mesmo resultado`, () => {
@@ -351,7 +350,7 @@ function definirPropriedadesBase(rotulo, apurar, pendente) {
     });
   });
 
-  test(`[${rotulo}] P1 permutação com empate de ts do mesmo autor: desempata por id, não pela ordem do array`, pendente("computeTally desempata só por ts e o empate depende da ordem do array; falta o desempate por id (RS-13)"), () => {
+  test(`[${rotulo}] P1 permutação com empate de ts do mesmo autor: desempata por id, não pela ordem do array`, () => {
     paraCadaSemente((rng) => {
       const caso = gerarCaso(rng, { empate: true });
       const base = resumo(apurar(caso));
@@ -383,8 +382,8 @@ function definirPropriedadesBase(rotulo, apurar, pendente) {
 
 }
 
-function definirPropriedadesRegras(rotulo, apurar, pendente) {
-  test(`[${rotulo}] P1 permutação com adesões repetidas do mesmo autor: vale a menor, não a última do array`, pendente("buildMembershipTimestampMap fica com a última adesão do array em vez da de menor ts (RS-13)"), () => {
+function definirPropriedadesRegras(rotulo, apurar) {
+  test(`[${rotulo}] P1 permutação com adesões repetidas do mesmo autor: vale a menor, não a última do array`, () => {
     paraCadaSemente((rng) => {
       const caso = gerarCaso(rng, { adesoesRepetidas: true });
       const base = resumo(apurar(caso));
@@ -395,21 +394,21 @@ function definirPropriedadesRegras(rotulo, apurar, pendente) {
     });
   });
 
-  test(`[${rotulo}] P4 janela: voto com ts > closesAt ou ts < createdAt não conta nem apaga o voto anterior`, pendente("computeTally não filtra a janela do voto: o tardio e o anterior à abertura contam e viram o último voto do autor (RS-13)"), () => {
+  test(`[${rotulo}] P4 janela: voto com ts > closesAt ou ts < createdAt não conta nem apaga o voto anterior`, () => {
     paraCadaSemente((rng) => {
       const caso = gerarCaso(rng, { tardio: true });
       igualReferencia(apurar, caso);
     });
   });
 
-  test(`[${rotulo}] P5 assinatura: voto com assinatura inválida ou adulterada depois de assinar não conta`, pendente("computeTally não confere assinatura nem aceita o verify injetado (RS-13)"), () => {
+  test(`[${rotulo}] P5 assinatura: voto com assinatura inválida ou adulterada depois de assinar não conta`, () => {
     paraCadaSemente((rng) => {
       const caso = gerarCaso(rng, { forjado: true });
       igualReferencia(apurar, caso);
     });
   });
 
-  test(`[${rotulo}] P5 assinatura: adesão com assinatura inválida não faz de ninguém membro`, pendente("computeTally não confere a assinatura da adesão (RS-13)"), () => {
+  test(`[${rotulo}] P5 assinatura: adesão com assinatura inválida não faz de ninguém membro`, () => {
     paraCadaSemente((rng) => {
       const caso = gerarCaso(rng);
       const forjadas = caso.memberships.map((m) => (rng() < 0.4 ? { ...m, sig: "forjada" } : m));
@@ -419,7 +418,7 @@ function definirPropriedadesRegras(rotulo, apurar, pendente) {
 
 }
 
-function definirPropriedadesElegibilidade(rotulo, apurar, pendente) {
+function definirPropriedadesElegibilidade(rotulo, apurar) {
   test(`[${rotulo}] P6 elegibilidade: não-membro e adesão posterior ao corte não contam`, () => {
     paraCadaSemente((rng) => {
       const caso = gerarCaso(rng);
@@ -430,7 +429,7 @@ function definirPropriedadesElegibilidade(rotulo, apurar, pendente) {
     });
   });
 
-  test(`[${rotulo}] P6 elegibilidade: voto de outra proposta não conta`, pendente("computeTally não filtra por proposalId; voto de outra proposta soma (RS-13)"), () => {
+  test(`[${rotulo}] P6 elegibilidade: voto de outra proposta não conta`, () => {
     paraCadaSemente((rng) => {
       igualReferencia(apurar, gerarCaso(rng, { outraProposta: true }));
     });
@@ -444,16 +443,15 @@ function definirPropriedadesElegibilidade(rotulo, apurar, pendente) {
     });
   });
 
-  test(`[${rotulo}] P8 referência: caso geral sem defeitos bate com a implementação da spec, estado incluído`, pendente("computeTally soma só sim e não no quórum e não tem o piso de votos decisivos (RS-13)"), () => {
+  test(`[${rotulo}] P8 referência: caso geral sem defeitos bate com a implementação da spec, estado incluído`, () => {
     paraCadaSemente((rng) => igualReferencia(apurar, gerarCaso(rng)));
   });
 
 }
 
-function definirCasos(rotulo, apurar, pendente) {
+function definirCasos(rotulo, apurar) {
   for (const c of CASOS) {
-    const opcoes = c.viola ? pendente(`${c.viola} (RS-13)`) : {};
-    test(`[${rotulo}] ${c.id} caso da spec: ${JSON.stringify(c.esperado)}`, opcoes, () => {
+    test(`[${rotulo}] ${c.id} caso da spec: ${JSON.stringify(c.esperado)}`, () => {
       assert.deepEqual(resumo(apurar(montar(c))), c.esperado);
       assert.deepEqual(resumo(apurar(montar(c, { votes: [...c.votes].reverse() }))), c.esperado, "ordem inversa dos votos");
       if (c.ordensDeAdesao) assert.deepEqual(resumo(apurar(montar(c, { memberships: [...(c.memberships ?? MEMBROS)].reverse() }))), c.esperado, "ordem inversa das adesões");
@@ -481,7 +479,7 @@ function definirCasos(rotulo, apurar, pendente) {
     assert.equal(encerrado.state, "merged");
   });
 
-  test(`[${rotulo}] C31 resultado provisório: depois do prazo vem marcado provisório; antes, não`, pendente("computeTally não devolve provisional (RS-13)"), () => {
+  test(`[${rotulo}] C31 resultado provisório: depois do prazo vem marcado provisório; antes, não`, () => {
     const votes = [E("A", "yes", 1500, "v1")];
     assert.equal(apurar({ votes, now: 3000 }).provisional, true);
     assert.equal(apurar({ votes, now: 1500 }).provisional, false);
@@ -489,15 +487,15 @@ function definirCasos(rotulo, apurar, pendente) {
 
 }
 
-function definirSuite(rotulo, apurar, pendente) {
-  definirPropriedadesBase(rotulo, apurar, pendente);
-  definirPropriedadesRegras(rotulo, apurar, pendente);
-  definirPropriedadesElegibilidade(rotulo, apurar, pendente);
-  definirCasos(rotulo, apurar, pendente);
+function definirSuite(rotulo, apurar) {
+  definirPropriedadesBase(rotulo, apurar);
+  definirPropriedadesRegras(rotulo, apurar);
+  definirPropriedadesElegibilidade(rotulo, apurar);
+  definirCasos(rotulo, apurar);
 }
 
-definirSuite("núcleo", apurarNucleo, () => ({}));
-definirSuite("governance.js hoje", apurarHoje, (motivo) => ({ todo: motivo }));
+definirSuite("núcleo", apurarNucleo);
+definirSuite("governance.js", apurarHoje);
 
 test("a tabela da spec (seção 8) e os casos deste arquivo têm os mesmos IDs", () => {
   const markdown = fs.readFileSync(SPEC, "utf8");
@@ -505,4 +503,9 @@ test("a tabela da spec (seção 8) e os casos deste arquivo têm os mesmos IDs",
   const naSpec = [...secao.matchAll(/^\| (C\d\d) \|/gm)].map((m) => m[1]).sort();
   const noTeste = [...new Set([...CASOS.map((c) => c.grupo ?? c.id), "C25", "C31"])].sort();
   assert.deepEqual(noTeste, naSpec);
+});
+
+test("RS-13 fechado: nenhum teste deste arquivo usa `todo`", () => {
+  const fonte = fs.readFileSync(fileURLToPath(import.meta.url), "utf8");
+  assert.equal(/\btodo\s*:/.test(fonte.replace(/\/\*[\s\S]*?\*\//g, "")), false);
 });
