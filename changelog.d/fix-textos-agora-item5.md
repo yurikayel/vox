@@ -1,0 +1,1 @@
+- Textos: a tela principal passa a se chamar Ágora nas ajudas, na Voxpedia, na carteira do perfil, na Polis da tag e no laboratório M-de-N; o aviso de e-mail inválido na entrada diz "preparar" o kit, porque a Vox só abre um rascunho.
