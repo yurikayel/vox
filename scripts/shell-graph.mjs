@@ -34,25 +34,29 @@ function staticDeps(clientDir, rel, code) {
 }
 
 /**
- * Percorre o grafo estático a partir das entradas e chama `visit` uma vez por módulo alcançado.
+ * Percorre o grafo estático em largura a partir das entradas e chama `visit` uma vez por módulo alcançado, com a profundidade
+ * (entradas = 0; é a menor distância de import estático, ou seja, a "onda" de requisições em que o navegador o descobre).
  * @param {string} clientDir Pasta `client`.
  * @param {string[]} entries Módulos de entrada, relativos a `clientDir`.
- * @param {(rel: string, code: string) => void} visit Chamada em cada módulo, com o caminho e o código.
+ * @param {(rel: string, code: string, depth: number) => void} visit Chamada em cada módulo, com o caminho, o código e a profundidade.
  * @returns {void}
  * @throws {Error} Quando o percurso passa de `MAX_GRAPH_STEPS` passos.
  */
 function walkStaticGraph(clientDir, entries, visit) {
   const seen = new Set();
-  const stack = [...entries];
+  let level = entries.map((rel) => ({ rel, depth: 0 }));
   let steps = 0;
-  while (stack.length) {
-    if (++steps > MAX_GRAPH_STEPS) throw new Error(`Grafo estático: mais de ${MAX_GRAPH_STEPS} passos a partir de ${entries.join(", ")}; o percurso não termina (módulo visitado de novo e de novo).`);
-    const rel = stack.pop();
-    if (seen.has(rel) || !fs.existsSync(path.join(clientDir, rel))) continue;
-    seen.add(rel);
-    const code = fs.readFileSync(path.join(clientDir, rel), "utf8");
-    visit(rel, code);
-    stack.push(...staticDeps(clientDir, rel, code));
+  while (level.length) {
+    const next = [];
+    for (const { rel, depth } of level) {
+      if (++steps > MAX_GRAPH_STEPS) throw new Error(`Grafo estático: mais de ${MAX_GRAPH_STEPS} passos a partir de ${entries.join(", ")}; o percurso não termina (módulo visitado de novo e de novo).`);
+      if (seen.has(rel) || !fs.existsSync(path.join(clientDir, rel))) continue;
+      seen.add(rel);
+      const code = fs.readFileSync(path.join(clientDir, rel), "utf8");
+      visit(rel, code, depth);
+      next.push(...staticDeps(clientDir, rel, code).map((dep) => ({ rel: dep, depth: depth + 1 })));
+    }
+    level = next;
   }
 }
 
@@ -72,18 +76,44 @@ export function staticModules(clientDir, entries = [GRAPH_ENTRY]) {
  * Mede o grafo estático de módulos a partir de um módulo de entrada.
  * @param {string} clientDir Pasta `client`.
  * @param {string} [entry] Módulo de entrada, relativo a `clientDir`.
- * @returns {{ entry: string, moduleCount: number, modules: string[], rawBytes: number, gzipBytes: number }} Módulos alcançados
- *   (caminhos relativos a `clientDir`, em ordem alfabética) e seus bytes.
+ * @returns {{ entry: string, moduleCount: number, modules: string[], rawBytes: number, gzipBytes: number, maxDepth: number, deepest: string[] }}
+ *   Módulos alcançados (caminhos relativos a `clientDir`, em ordem alfabética), seus bytes, a profundidade máxima da cascata de
+ *   `import` estático (a entrada tem profundidade 0) e os módulos que a atingem.
  * @throws {Error} Quando o percurso passa de `MAX_GRAPH_STEPS` passos.
  */
 export function measureStaticGraph(clientDir, entry = GRAPH_ENTRY) {
   const modules = [];
   let rawBytes = 0;
   let gzipBytes = 0;
-  walkStaticGraph(clientDir, [entry], (rel, code) => {
+  let maxDepth = 0;
+  let deepest = [];
+  walkStaticGraph(clientDir, [entry], (rel, code, depth) => {
     modules.push(rel);
     rawBytes += Buffer.byteLength(code);
     gzipBytes += zlib.gzipSync(code).length;
+    if (depth > maxDepth) { maxDepth = depth; deepest = []; }
+    if (depth === maxDepth) deepest.push(rel);
   });
-  return { entry, moduleCount: modules.length, modules: modules.sort(), rawBytes, gzipBytes };
+  return { entry, moduleCount: modules.length, modules: modules.sort(), rawBytes, gzipBytes, maxDepth, deepest: deepest.sort() };
+}
+
+/**
+ * Avalia os tetos do grafo estático de `app.js` (módulos e profundidade) e o boot a frio; os bytes do grafo não têm teto próprio.
+ * @param {{ staticGraph: { moduleCount: number, maxDepth: number, deepest: string[] }, coldBoot: { slow3g: { totalMs: number } } }} state Medidas.
+ * @param {{ maxGraphModules: number, maxGraphDepth: number, maxColdBootMs: number }} budgets Tetos.
+ * @returns {string[]} Violações, vazio se tudo cabe nos tetos.
+ */
+export function evaluateGraphBudgets(state, budgets) {
+  const { staticGraph: graph, coldBoot } = state;
+  const breaches = [];
+  if (graph.moduleCount > budgets.maxGraphModules) {
+    breaches.push(`Static boot graph modules ${graph.moduleCount} exceeds ceiling ${budgets.maxGraphModules} (new boot module? load it with import(); if it must be in the boot, raise the ceiling in DEFAULT_BUDGETS in this PR, with the reason)`);
+  }
+  if (graph.maxDepth > budgets.maxGraphDepth) {
+    breaches.push(`Static boot graph depth ${graph.maxDepth} exceeds ceiling ${budgets.maxGraphDepth} (import chain too long, reached by ${graph.deepest.join(", ")}; each level is one more Slow 3G round trip: load the leaf with import() or flatten the chain; to lower the ceiling see docs/HARDENING.md)`);
+  }
+  if (coldBoot.slow3g.totalMs > budgets.maxColdBootMs) {
+    breaches.push(`Cold boot Slow 3G ${coldBoot.slow3g.totalMs} ms exceeds ceiling ${budgets.maxColdBootMs} ms (critical boot + static graph of ${graph.moduleCount} modules at depth ${graph.maxDepth}; move modules out of the boot with import() or flatten the chain)`);
+  }
+  return breaches;
 }
