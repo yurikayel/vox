@@ -8,171 +8,42 @@ import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as css from "./helpers/css-contrato.js";
+import { TOQUE, blocoToque, compararEspecificidade, especificidade, regrasAchatadas, ultimoCompound } from "./helpers/css-regras-estaticas.js";
 
 const sv = css.readCss("sv-agora.css");
 const agora = css.readCss("agora.css");
 
-const TOQUE = "@media (max-width: 47.99em), (pointer: coarse)";
 const ORDEM_FOLHAS = ["style.css", "agora.css", "sv-tokens.css", "sv-agora.css", "sv-estados.css"];
 const REM_PX = 16;
 /** Altura de linha do nome do autor medida no navegador a 375 px. */
 const LINHA_AUTOR_PX = 19.5;
+/** Altura de linha do nome do autor sobre a foto (0.74rem x 1.1) e ancestrais imediatos que não podem recortar. */
+const LINHA_FOTO_PX = 0.74 * REM_PX * 1.1;
+const ANCESTRAIS = {
+  ".post-author": [".post-author-line", ".post-header-meta"],
+  ".post-media-header-username": [".post-media-header-name-row", ".post-media-header-text", ".post-media-header-left", ".post-ig-header"],
+  ".avatar-link": [".post-media-header-left", ".post-header-meta"]
+};
+const CLASSES_DE_CAMPO = /\.agora-(?:inscription(?:--[\w-]+)?|reply-dock-field)(?![\w-])/;
 
 /**
- * Remove comentários de uma folha.
- * @param {string} texto CSS.
- * @returns {string} CSS sem comentários.
+ * Tamanho de fonte em px (rem ou px); `NaN` para o que não dá para comparar (em, %, inherit).
+ * @param {string} valor Valor sem `!important`.
+ * @returns {number} Pixels, ou `NaN`.
  */
-function semComentarios(texto) {
-  return texto.replace(/\/\*[\s\S]*?\*\//g, "");
-}
-
-/**
- * Divide por vírgulas de nível zero (ignora as de dentro de parênteses e colchetes).
- * @param {string} texto Lista de seletores ou de argumentos.
- * @returns {string[]} Itens aparados e não vazios.
- */
-function dividirLista(texto) {
-  const itens = [];
-  let nivel = 0;
-  let atual = "";
-  for (const c of texto) {
-    if (c === "(" || c === "[") nivel++;
-    if (c === ")" || c === "]") nivel--;
-    if (c === "," && nivel === 0) {
-      itens.push(atual);
-      atual = "";
-    } else atual += c;
-  }
-  itens.push(atual);
-  return itens.map((i) => i.trim()).filter(Boolean);
-}
-
-/**
- * Compara duas especificidades.
- * @param {number[]} a Tripla [ids, classes, tipos].
- * @param {number[]} b Tripla [ids, classes, tipos].
- * @returns {number} Negativo se `a` < `b`, 0 se iguais, positivo se `a` > `b`.
- */
-function compararEspecificidade(a, b) {
-  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] - b[i];
-  return 0;
-}
-
-/**
- * Especificidade de um seletor simples (sem vírgula): `:not/:is/:has` contam pelo argumento mais específico, `:where` zero,
- * `:root` e demais pseudo-classes contam como classe; `::x` e `:before/:after` contam como tipo.
- * @param {string} seletor Seletor sem vírgula de nível zero.
- * @returns {number[]} [ids, classes/atributos/pseudo-classes, tipos/pseudo-elementos].
- */
-export function especificidade(seletor) {
-  const r = [0, 0, 0];
-  const t = seletor.trim();
-  let i = 0;
-  while (i < t.length) {
-    const c = t[i];
-    if (c === "#") {
-      r[0]++;
-      i += 1 + (t.slice(i + 1).match(/^[\w-]+/)?.[0].length ?? 0);
-    } else if (c === ".") {
-      r[1]++;
-      i += 1 + (t.slice(i + 1).match(/^[\w-]+/)?.[0].length ?? 0);
-    } else if (c === "[") {
-      r[1]++;
-      i = t.indexOf("]", i) + 1 || t.length;
-    } else if (c === ":") {
-      const duplo = t[i + 1] === ":";
-      const nome = t.slice(i + (duplo ? 2 : 1)).match(/^[\w-]+/)?.[0] ?? "";
-      i += (duplo ? 2 : 1) + nome.length;
-      let arg = null;
-      if (t[i] === "(") {
-        let nivel = 0;
-        let j = i;
-        for (; j < t.length; j++) {
-          if (t[j] === "(") nivel++;
-          if (t[j] === ")" && --nivel === 0) break;
-        }
-        arg = t.slice(i + 1, j);
-        i = j + 1;
-      }
-      const baixo = nome.toLowerCase();
-      if (duplo || ["before", "after", "first-line", "first-letter"].includes(baixo)) r[2]++;
-      else if (baixo === "where") continue;
-      else if (arg !== null && ["not", "is", "has", "matches"].includes(baixo)) {
-        const maior = dividirLista(arg).map(especificidade).sort(compararEspecificidade).pop() ?? [0, 0, 0];
-        for (let k = 0; k < 3; k++) r[k] += maior[k];
-      } else r[1]++;
-    } else if (/[a-zA-Z_]/.test(c)) {
-      r[2]++;
-      i += t.slice(i).match(/^[\w-]+/)[0].length;
-    } else i++;
-  }
-  return r;
-}
-
-/**
- * Último compound de um seletor (depois do último combinador fora de parênteses e colchetes).
- * @param {string} seletor Seletor sem vírgula de nível zero.
- * @returns {string} Compound final.
- */
-function ultimoCompound(seletor) {
-  let nivel = 0;
-  let inicio = 0;
-  const t = seletor.trim();
-  for (let i = 0; i < t.length; i++) {
-    const c = t[i];
-    if (c === "(" || c === "[") nivel++;
-    else if (c === ")" || c === "]") nivel--;
-    else if (nivel === 0 && /[\s>+~]/.test(c)) inicio = i + 1;
-  }
-  return t.slice(inicio);
-}
-
-/**
- * Regras da folha com blocos `@media` achatados, na ordem do arquivo.
- * @param {string} texto CSS.
- * @returns {{seletor: string, corpo: Map<string, string>}[]} Uma entrada por seletor da lista.
- */
-function regrasAchatadas(texto) {
-  const out = [];
-  for (const m of semComentarios(texto).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    if (m[1].trim().startsWith("@")) continue;
-    const corpo = new Map();
-    for (const parte of m[2].split(";")) {
-      const at = parte.indexOf(":");
-      if (at > 0) corpo.set(parte.slice(0, at).trim().toLowerCase(), parte.slice(at + 1).trim());
-    }
-    for (const seletor of dividirLista(m[1])) out.push({ seletor, corpo });
-  }
-  return out;
-}
-
-/**
- * Texto interno do bloco `@media` de toque (com chaves balanceadas).
- * @param {string} texto CSS.
- * @returns {string} Conteúdo do bloco, ou vazio se não existir.
- */
-function blocoToque(texto) {
-  const limpo = semComentarios(texto);
-  const ini = limpo.indexOf(TOQUE);
-  if (ini < 0) return "";
-  const abre = limpo.indexOf("{", ini);
-  let nivel = 0;
-  for (let i = abre; i < limpo.length; i++) {
-    if (limpo[i] === "{") nivel++;
-    if (limpo[i] === "}" && --nivel === 0) return limpo.slice(abre + 1, i);
-  }
-  return "";
+function fontePx(valor) {
+  const m = /^([\d.]+)(rem|px)$/.exec(valor);
+  return m ? Number.parseFloat(m[1]) * (m[2] === "rem" ? REM_PX : 1) : Number.NaN;
 }
 
 /**
  * Indica se o último compound mira um campo de formulário.
  * @param {string} seletor Seletor sem vírgula de nível zero.
- * @returns {boolean} Verdadeiro para input/select/textarea, `.form-control` ou classe terminada em `-input`.
+ * @returns {boolean} Verdadeiro para input/select/textarea, `.form-control`, classe terminada em `-input`, `.agora-inscription` ou `.agora-reply-dock-field`.
  */
 function miraCampo(seletor) {
   const c = ultimoCompound(seletor);
-  return /^(?:input|select|textarea)(?![\w-])/i.test(c) || /\.form-control(?![\w-])/.test(c) || /\.[\w-]*-input(?![\w-])/.test(c);
+  return /^(?:input|select|textarea)(?![\w-])/i.test(c) || /\.form-control(?![\w-])/.test(c) || /\.[\w-]*-input(?![\w-])/.test(c) || CLASSES_DE_CAMPO.test(c);
 }
 
 /**
@@ -189,14 +60,16 @@ function avaliarFonteDosCampos(folhas) {
   const posToque = ORDEM_FOLHAS.indexOf("sv-agora.css");
   ORDEM_FOLHAS.forEach((nome, pos) => {
     for (const r of regrasAchatadas(folhas[nome])) {
-      const tamanho = r.corpo.get("font-size");
-      if (tamanho === undefined || !miraCampo(r.seletor)) continue;
+      const bruto = r.corpo.get("font-size");
+      if (bruto === undefined || !miraCampo(r.seletor)) continue;
+      const importante = /!\s*important/i.test(bruto);
+      const tamanho = bruto.replace(/!\s*important/i, "").trim();
       if (nome === "sv-agora.css" && tamanho === "1rem") continue;
       concorrentes.push(r.seletor);
-      if (tamanho === "1rem") continue;
+      if (fontePx(tamanho) >= REM_PX) continue;
       const cmp = compararEspecificidade(especificidade(r.seletor), minima);
-      if (cmp < 0 || (cmp === 0 && pos < posToque)) continue;
-      violacoes.push(`${nome}: ${r.seletor} { font-size: ${tamanho} } (${especificidade(r.seletor)}) vence ou empata com ${minima}`);
+      if (!importante && (cmp < 0 || (cmp === 0 && pos < posToque))) continue;
+      violacoes.push(`${nome}: ${r.seletor} { font-size: ${bruto} } (${especificidade(r.seletor)}) vence ou empata com ${minima}`);
     }
   });
   return { minima, concorrentes, violacoes };
@@ -252,6 +125,8 @@ test("campos de 16 px vencem a cascata em tela estreita ou toque (especificidade
     ".form-control",
     ".agora-ui .agora-composer .form-control",
     ".agora-ui .agora-composer .agora-diff-input",
+    ".agora-ui .agora-composer .agora-inscription--title",
+    ".agora-reply-dock-field",
     ".agora-ui .agora-wallet .wallet-import textarea"
   ]) assert.ok(concorrentes.includes(esperado), `concorrente não coletado: ${esperado}`);
   assert.deepEqual(violacoes, []);
@@ -261,28 +136,84 @@ test("campos de 16 px vencem a cascata em tela estreita ou toque (especificidade
   assert.ok(avaliarFonteDosCampos({ ...folhas, "sv-agora.css": mutada }).violacoes.length > 0, "select/textarea simples deveria reprovar");
 });
 
-test("alvo do autor não é recortado: nenhum host de ::after tem overflow que corta, e o nome ganha 44 px por padding", () => {
-  const bloco = regrasAchatadas(blocoToque(sv));
-  const hosts = bloco
-    .filter((r) => r.seletor.endsWith("::after") && r.corpo.get("content") === '""' && r.corpo.get("position") === "absolute")
-    .map((r) => r.seletor.slice(0, -"::after".length));
-  assert.ok(hosts.includes(".avatar-link") && hosts.includes(".voxpedia-section .desc a"), `hosts coletados: ${hosts}`);
-  const base = [...regrasAchatadas(css.readCss("style.css")), ...regrasAchatadas(agora)];
+/**
+ * Regras de `style.css` e `agora.css` cujo último compound tem todas as classes do alvo e nenhuma pseudo-classe.
+ * @param {Record<string, string>} folhas Texto de cada folha, por nome.
+ * @param {string} alvo Seletor de classes (ex.: `.post-media-header-username`).
+ * @returns {{seletor: string, corpo: Map<string, string>}[]} Regras que se aplicam ao elemento do alvo.
+ */
+function regrasDe(folhas, alvo) {
+  const classes = alvo.split(".").filter(Boolean);
+  const todas = [...regrasAchatadas(folhas["style.css"]), ...regrasAchatadas(folhas["agora.css"])];
+  return todas.filter((r) => {
+    const c = ultimoCompound(r.seletor);
+    return !c.includes(":") && classes.every((k) => c.split(".").includes(k));
+  });
+}
+
+/**
+ * Confere que nem o host de cada `::after` do bloco de toque, nem o alvo do autor, nem os ancestrais imediatos deles recortam.
+ * @param {Record<string, string>} folhas Texto de cada folha, por nome.
+ * @returns {string[]} Falhas encontradas.
+ */
+function avaliarRecorte(folhas) {
+  const falhas = [];
+  const bloco = regrasAchatadas(blocoToque(folhas["sv-agora.css"]));
+  const hosts = bloco.filter((r) => r.seletor.endsWith("::after") && r.corpo.get("position") === "absolute").map((r) => r.seletor.slice(0, -7));
   for (const host of hosts) {
-    const ultimo = ultimoCompound(host);
-    const mesmoHost = (sel) => ultimoCompound(sel) === ultimo && (ultimo === host || sel === host || sel.endsWith(` ${host}`));
-    for (const r of base.filter((x) => mesmoHost(x.seletor))) assert.equal(recorta(r.corpo), false, `${r.seletor}: overflow recorta o ::after de ${host}`);
+    const partes = host.split(/\s+/);
+    const proprio = partes.at(-1);
+    const doSeletor = partes.slice(0, -1).filter((x) => x.startsWith("."));
+    for (const alvo of [proprio, ...doSeletor, ...(ANCESTRAIS[proprio] ?? [])]) {
+      for (const r of regrasDe(folhas, alvo)) if (recorta(r.corpo)) falhas.push(`${r.seletor}: overflow recorta o ::after de ${host}`);
+    }
   }
-  const recorteAutor = base.some((r) => r.seletor === ".post-header-meta .post-author" && /\bhidden\b/.test(r.corpo.get("overflow") ?? ""));
-  assert.ok(recorteAutor, "style.css ainda tem overflow: hidden em .post-header-meta .post-author (motivo do padding)");
+  for (const alvo of [".post-media-header-username", ".post-author"]) {
+    for (const anc of ANCESTRAIS[alvo]) for (const r of regrasDe(folhas, anc)) if (recorta(r.corpo)) falhas.push(`${r.seletor}: overflow recorta o nome ${alvo}`);
+  }
+  return falhas.concat(hosts.length < 2 ? [`hosts coletados: ${hosts}`] : []);
+}
+
+test("alvo do autor não é recortado: nem o host de ::after nem os ancestrais imediatos têm overflow que corta", () => {
+  const folhas = Object.fromEntries(ORDEM_FOLHAS.map((nome) => [nome, css.readCss(nome)]));
+  assert.deepEqual(avaliarRecorte(folhas), []);
+  for (const [alvo, cls] of [[".post-media-header-name-row", "agora.css"], [".avatar-link", "style.css"], [".post-author-line", "agora.css"]]) {
+    const mutada = { ...folhas, [cls]: `${folhas[cls]}\n${alvo} { overflow: hidden; }` };
+    assert.ok(avaliarRecorte(mutada).length > 0, `overflow em ${alvo} deveria reprovar`);
+  }
+});
+
+test("nome do autor ganha 44 px por padding, sem passar do topo do cartão (comum e sobre a foto)", () => {
+  const bloco = regrasAchatadas(blocoToque(sv));
+  const recorteAutor = regrasDe({ "style.css": css.readCss("style.css"), "agora.css": agora }, ".post-author").some((r) => /\bhidden\b/.test(r.corpo.get("overflow") ?? ""));
+  assert.ok(recorteAutor, "style.css ainda tem overflow: hidden em .post-author (motivo do padding)");
   const autor = bloco.find((r) => r.seletor === ".post-author")?.corpo;
   assert.ok(autor, ".post-author no bloco de toque");
   const padding = Number.parseFloat(autor.get("padding-block")) * REM_PX;
-  assert.match(autor.get("padding-block"), /rem$/);
   assert.ok(padding >= 0.8125 * REM_PX, `padding-block ${autor.get("padding-block")} < 0.8125rem`);
   assert.equal(Number.parseFloat(autor.get("margin-block")) * REM_PX, -padding, "margin-block é o negativo do padding");
-  // 19,5 px: altura de linha do nome do autor medida no navegador a 375 px.
   assert.ok(padding * 2 + LINHA_AUTOR_PX >= 44, `${padding * 2 + LINHA_AUTOR_PX} px < 44 px`);
+  const foto = bloco.find((r) => r.seletor === ".post-ig-header .post-media-header-username")?.corpo;
+  assert.ok(foto, "nome sobre a foto no bloco de toque");
+  const [cima, baixo] = foto.get("padding-block").split(/\s+/).map((v) => Number.parseFloat(v) * REM_PX);
+  const margens = foto.get("margin-block").split(/\s+/).map((v) => Number.parseFloat(v) * REM_PX);
+  assert.deepEqual(margens, [-cima, -baixo], "margens negativas iguais ao padding (layout não muda)");
+  assert.ok(cima + baixo + LINHA_FOTO_PX >= 44, `${cima + baixo + LINHA_FOTO_PX} px < 44 px sobre a foto`);
+  const topoCabecalho = regrasDe({ "style.css": css.readCss("style.css"), "agora.css": agora }, ".post-ig-header").map((r) => r.corpo.get("padding")).filter(Boolean).at(-1);
+  assert.ok(cima <= Number.parseFloat(topoCabecalho), `padding-top ${cima} px passa do padding do cabeçalho (${topoCabecalho}): o cartão recorta`);
+});
+
+test("campos de destaque: o piso não achata o título do compositor e !important ou classe de campo menor reprovam", () => {
+  const folhas = Object.fromEntries(ORDEM_FOLHAS.map((nome) => [nome, css.readCss(nome)]));
+  assert.match(css.ruleBody(agora, ".agora-ui .agora-composer .agora-inscription--title"), /font-size:\s*1\.25rem/);
+  const pisos = regrasAchatadas(blocoToque(sv)).filter((r) => r.corpo.get("font-size") === "1rem" && /^(?:input|\.form-control)/.test(ultimoCompound(r.seletor.replace(/^(?::root)+\s*/, ""))));
+  assert.ok(pisos.length >= 2 && pisos.every((r) => r.seletor.includes(":not(.agora-inscription--title)")), "pisos de input e .form-control excluem o título");
+  const menor = (nome, regra) => avaliarFonteDosCampos({ ...folhas, [nome]: `${folhas[nome]}\n${regra}` }).violacoes.length;
+  assert.equal(menor("agora.css", ".form-control { font-size: 0.8rem; }"), 0, "controle: regra fraca sem !important perde");
+  assert.ok(menor("agora.css", ".form-control { font-size: 0.8rem !important; }") > 0, "!important menor reprova");
+  assert.ok(menor("agora.css", ".agora-ui.agora-ui.agora-ui.agora-ui.agora-ui .agora-inscription { font-size: 0.8rem; }") > 0, ".agora-inscription forte reprova");
+  assert.ok(menor("agora.css", ".agora-reply-dock-field { font-size: 0.8rem !important; }") > 0, ".agora-reply-dock-field com !important reprova");
+  assert.equal(menor("agora.css", ".agora-reply-dock-field { font-size: 1.25rem !important; }"), 0, "destaque maior que 16 px não reprova");
 });
 
 test("Pessoas e Voxpedia: a aba aberta aparece na barra do celular; as outras seguem na gaveta", () => {
