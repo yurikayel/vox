@@ -77,8 +77,19 @@ export function isEligibleToVote({ membershipTs, proposalCreatedAt }) {
 }
 
 /**
- * Monta o mapa de entrada de cada membro (autor para horário): só adesões com assinatura que confere, e vale a
- * de menor `ts`, para que a ordem do registro não mude quem é elegível.
+ * Converte carimbo de tempo numérico (ou string numérica não vazia) em número finito, ou `NaN`.
+ * @param {*} raw Valor bruto.
+ * @returns {number} Tempo em ms ou `NaN`.
+ */
+function parseTs(raw) {
+  if (typeof raw === "number") return raw;
+  if (typeof raw === "string" && raw.trim() !== "") return Number(raw);
+  return Number.NaN;
+}
+
+/**
+ * Monta o mapa de entrada de cada membro (autor para horário): só adesões com assinatura que confere e `ts` finito
+ * e não negativo, valendo o menor `ts`, para que a ordem do registro ou uma entrada corrompida não mude a elegibilidade.
  * @param {object[]} memberships Adesões.
  * @param {(item: object) => boolean} verify Predicado síncrono de assinatura.
  * @returns {Map<string, number>} Horário de entrada por autor.
@@ -88,21 +99,23 @@ function buildMembershipTimestampMap(memberships, verify) {
   for (const m of memberships) {
     const author = m?.author || m?.owner;
     if (!author || verify(m) !== true) continue;
-    const ts = Number(m.ts || m.createdAt || 0);
+    const ts = parseTs(m.joinedAt ?? m.ts ?? m.createdAt);
+    if (!Number.isFinite(ts) || ts < 0) continue;
     memberMap.set(author, Math.min(memberMap.get(author) ?? Infinity, ts));
   }
   return memberMap;
 }
 
 /**
- * Traduz um voto do post para o formato do núcleo, sem perder a referência ao voto bruto.
- * @param {object} v Voto bruto.
+ * Traduz um voto do post para o formato do núcleo, sem perder a referência ao voto bruto nem coagir `ts` ausente para `0`.
+ * @param {*} v Voto bruto.
  * @param {Map<object, object>} origem Mapa do voto traduzido para o bruto (alimentado aqui).
- * @returns {object} Voto no formato do núcleo.
+ * @returns {*} Voto no formato do núcleo (ou o valor cru se não for objeto).
  */
 function toBallot(v, origem) {
-  const author = v.author || v.owner || "";
-  const ts = Number(v.ts || 0);
+  if (!v || typeof v !== "object") return v;
+  const author = typeof v.author === "string" && v.author ? v.author : (typeof v.owner === "string" ? v.owner : "");
+  const ts = typeof v.ts === "number" ? v.ts : Number.NaN;
   const ballot = { id: String(v.id || v.sig || `${author}@${ts}`), author, choice: v.choice, ts };
   origem.set(ballot, v);
   return ballot;
@@ -186,10 +199,10 @@ function resultOf(r, votesDetail, { state, provisional }, origem) {
  * @returns {*} Contagem, estado, `provisional`, `lateVotes` e detalhe por autor.*/
 export function computeTally({ proposal, votes = [], memberships = [], now = Date.now(), verify = VERIFIED_UPSTREAM }) {
   if (!proposal) {
-    return { yes: 0, no: 0, abstain: 0, totalEligible: 0, totalVotes: 0, ineligibleCount: 0, state: "rejected", provisional: false, lateVotes: [], votesDetail: [] };
+    return { yes: 0, no: 0, abstain: 0, totalEligible: 0, totalVotes: 0, ineligibleCount: 0, state: "rejected", provisional: false, isPassed: false, lateVotes: [], votesDetail: [] };
   }
   const proposalCreatedAt = Number(proposal.createdAt || proposal.ts) || 0;
-  const closesAt = Number(proposal.closesAt);
+  const closesAt = typeof proposal.closesAt === "number" ? proposal.closesAt : Number.NaN;
   const origem = new Map();
   const doEscopo = votes.filter((v) => v?.proposalId === proposal.id);
   const rules = {

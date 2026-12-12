@@ -5,8 +5,7 @@
  * saída em qualquer aparelho e em qualquer ordem do registro. Quem precisa de assinatura (WebCrypto é assíncrono)
  * confere antes e entrega um predicado síncrono `verify`; sem ele a apuração não roda.
  *
- * Esta versão ainda não tem importador: governança, enquete cívica e assembleia passam a usar o núcleo nos PRs
- * seguintes. Por isso não muda o grafo de módulos do boot.
+ * Usado pela governança (`governance.js`), enquete cívica (`civic-post.js`) e ata de assembleia (`assembly-minutes.js`).
  *
  * Ordem do pipeline (a classificação vem antes do "último vale", para que voto tardio, forjado ou de escolha
  * desconhecida nunca apague o voto válido anterior do mesmo autor):
@@ -178,7 +177,7 @@ function classify(b, cfg, verify) {
  * @returns {{winner: object, loser: object|null}} Vencedor e perdedor (`null` se são o mesmo voto repetido).
  */
 function disputar(atual, novo, mutability) {
-  const c = compareBallots(novo.ballot, atual.ballot);
+  const c = compareBallots({ ...novo.ballot, choice: novo.choice }, { ...atual.ballot, choice: atual.choice });
   if (c === 0) return { winner: atual, loser: null };
   const novoVence = mutability === "first_wins" ? c < 0 : c > 0;
   return novoVence ? { winner: novo, loser: atual } : { winner: atual, loser: novo };

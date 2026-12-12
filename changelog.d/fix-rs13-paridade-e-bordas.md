@@ -1,0 +1,1 @@
+- Apuração: evita que votos tardios inflem `duplicateVotesRemoved` na ata (cliente e CLI); protege `governance.js` contra adesões com `ts` inválido, `closesAt` booleano e voto sem `ts`; deduplica sinônimos em `deliberation-tally.js`.

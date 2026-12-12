@@ -30,6 +30,8 @@ test("paridade: voto tardio fica fora nos dois; o do instante exato do fechament
   const { cli, cliente } = await ambos(bundle([voto("a", "yes", FECHA, "s1"), voto("b", "no", FECHA + 1, "s2"), voto("Z", "no", FECHA + 9000, "s3")]));
   assert.deepEqual(cli, cliente);
   assert.deepEqual(cli.agenda[0].counts, { yes: 1, no: 0, abstain: 0, block: 0, total: 1 });
+  assert.equal(cli.duplicateVotesRemoved, 0);
+  assert.equal(cliente.duplicateVotesRemoved, 0);
 });
 
 test("paridade: voto tardio do mesmo autor não apaga o voto válido anterior", async () => {
