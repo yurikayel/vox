@@ -25,24 +25,27 @@ function stubOfflineFetch() {
   };
 }
 
-test("email-kit: nunca inclui a senha e só inclui a frase quando a caixa está marcada (§6.4)", async () => {
+test("email-kit: a senha e a frase de recuperação nunca saem no mailto:, no corpo nem no texto copiado", async () => {
   const rec = await vaultCrypto.encryptVaultV2({ routeId: "vx_1", seed: "AAAAAAAAAAAAAAAAAAAAAA" }, PASS, undefined, "ana@exemplo.com");
   const encoded = vaultCrypto.encodeVaultBundleForUrl(rec);
   const common = { email: "  Ana@Exemplo.com ", displayName: "Ana", routeId: "vx_1", encodedVault: encoded, phrase: PHRASE_12, baseUrl: "https://vox.app/" };
-
-  const withoutPhrase = emailKit.buildEmailKit({ ...common, includePhrase: false });
-  assert.equal(withoutPhrase.to, "ana@exemplo.com");
-  assert.equal(withoutPhrase.includePhrase, false);
-  assert.ok(!withoutPhrase.body.includes(PASS), "a senha nunca pode ir no corpo");
-  assert.ok(!withoutPhrase.mailtoUrl.includes(encodeURIComponent(PASS)), "a senha nunca pode ir no mailto:");
-  assert.ok(!withoutPhrase.body.includes(PHRASE_12), "com caixa desmarcada, a frase não vai");
-  assert.ok(withoutPhrase.mailtoUrl.length < 1500, `mailto com semente deve caber folgado (<1500, deu ${withoutPhrase.mailtoUrl.length})`);
-
-  const withPhrase = emailKit.buildEmailKit({ ...common, includePhrase: true });
-  assert.equal(withPhrase.includePhrase, true);
-  assert.ok(withPhrase.body.includes(PHRASE_12));
-  assert.ok(!withPhrase.body.includes(PASS));
-  assert.ok(withPhrase.mailtoUrl.length < 2000);
+  const words = PHRASE_12.split(" ");
+  const pairs = words.slice(1).map((w, i) => `${words[i]} ${w}`);
+  for (const includePhrase of [undefined, false, true]) {
+    for (const baseUrl of ["https://vox.app/", "https://x.io/" + "p".repeat(900) + "/"]) {
+      const kit = emailKit.buildEmailKit({ ...common, baseUrl, includePhrase });
+      assert.equal(kit.to, "ana@exemplo.com");
+      assert.equal(kit.includePhrase, false, "o kit não carrega mais a frase");
+      for (const [nome, texto] of [["mailto", decodeURIComponent(kit.mailtoUrl)], ["corpo", kit.body], ["copyText", kit.copyText]]) {
+        assert.ok(!texto.includes(PASS), `a senha não pode ir no ${nome}`);
+        for (const par of pairs) assert.ok(!texto.includes(par), `a frase não pode ir no ${nome} (includePhrase=${includePhrase})`);
+      }
+      assert.ok(kit.mailtoUrl.length < 2000);
+    }
+  }
+  const plain = emailKit.buildEmailKit({ ...common });
+  assert.ok(plain.mailtoUrl.length < 1500, `mailto com semente deve caber folgado (<1500, deu ${plain.mailtoUrl.length})`);
+  assert.ok(plain.body.includes(plain.syncUrl) && plain.body.includes(plain.kitCode), "link e código do cofre cifrado seguem no kit");
 });
 
 test("email-kit: omite cópia dupla no mailto: de payload antigo grande mantendo < 2.000 chars (§6.7)", () => {
@@ -53,7 +56,7 @@ test("email-kit: omite cópia dupla no mailto: de payload antigo grande mantendo
   assert.ok(kit.body.includes(kit.syncUrl) && kit.body.includes(kit.kitCode), "copiar/baixar mantém link e VOX1:");
 });
 
-test("email-kit: cria cofre por e-mail/senha, corrige e-mail revogando o anterior e registra frase no Perfil", async () => {
+test("email-kit: cria cofre por e-mail/senha, corrige e-mail revogando o anterior e nunca grava envio de frase", async () => {
   localStorage.clear();
   localAccount.wipeLocalAccount();
   const restoreFetch = stubOfflineFetch();
@@ -62,6 +65,8 @@ test("email-kit: cria cofre por e-mail/senha, corrige e-mail revogando o anterio
     const first = await emailKit.createEmailAccountKit({ rawName: "Bia", email: "errado@exemplo.com", pass: PASS, includePhrase: true, draftState });
     assert.equal(first.ok, true);
     assert.equal(await accountExit.hasSovereignExit(first.routeId), false, "sem servidor e antes de confirmar envio, ainda não conta como saída (§6.5)");
+    assert.equal(emailKit.formatPhraseSentInEmailNotice(first.routeId), "", "includePhrase é inerte: nada é registrado");
+    emailKit.recordPhraseSentInEmail(first.routeId); // conta antiga que já enviou a frase: o aviso segue visível
     assert.ok(emailKit.formatPhraseSentInEmailNotice(first.routeId).includes("Frase enviada por e-mail"));
     const aboutWithNotice = renderProfileTabContent("about", { address: first.routeId, isCurrentWallet: true });
     assert.ok(aboutWithNotice.includes("phrase-in-email-notice"));
@@ -72,7 +77,7 @@ test("email-kit: cria cofre por e-mail/senha, corrige e-mail revogando o anterio
     assert.equal(fixed.ok, true);
     assert.equal(fixed.routeId, first.routeId);
     assert.equal(localStorage.getItem(`vox-vault-v2:${wrongAddr}`), null, "endereço anterior removido localmente");
-    assert.equal(emailKit.formatPhraseSentInEmailNotice(fixed.routeId), "", "aviso limpo ao desmarcar a frase");
+    assert.equal(emailKit.formatPhraseSentInEmailNotice(fixed.routeId), "", "aviso antigo limpo ao refazer o rascunho");
     emailKit.confirmEmailKitSent(fixed.routeId);
     assert.equal(await accountExit.hasSovereignExit(fixed.routeId), true, "após confirmar envio, conta como saída soberana");
   } finally {

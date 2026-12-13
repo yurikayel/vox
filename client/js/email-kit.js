@@ -3,7 +3,9 @@
  * @file ADR-032 §6.4–§6.7 — kit de recuperação enviado por `mailto:` para o próprio e-mail.
  *
  * O e-mail leva o link `#/sync?b=…` e o código cifrado `VOX1:…`, além de data, nome e `vx_…`.
- * A senha nunca vai no e-mail. A frase de recuperação é opcional e vem desmarcada por padrão.
+ * A senha nunca vai no e-mail. A frase de recuperação também nunca vai: ela é a chave da conta e
+ * `mailto:` passa por Intents do Android, pelo tratador do sistema e pelo provedor de e-mail.
+ * A frase só sai em papel (tela "Pronto") ou dentro do cofre cifrado por senha.
  */
 
 import { formatPtBrDateOnly } from "./shared/date-format.js";
@@ -26,7 +28,7 @@ const PHRASE_EMAIL_KEY_PREFIX = "vox-phrase-in-email-v1:";
 const phraseEmailKey = (routeId) => PHRASE_EMAIL_KEY_PREFIX + routeId;
 
 /**
- * Registra localmente quando a pessoa marcou a inclusão da frase no e-mail (§6.4).
+ * Registra o envio da frase por e-mail. Mantida só para testes de contas antigas: o kit não grava mais isso.
  * @param {string} [routeId] Identificador da conta (padrão: conta ativa).
  * @param {number} [now] Timestamp em ms.
  * @returns {boolean} `true` se gravou no armazenamento local.
@@ -117,10 +119,10 @@ function buildMailtoUri(email, subject, body) {
 
 /**
  * Monta o corpo do e-mail do kit de acesso.
- * @param {object} parts Dados do kit (nome, chave, data, link, código, frase, `includePhrase`, `compact`)
+ * @param {object} parts Dados do kit (nome, chave, data, link, código, `compact`). Nunca a frase.
  * @returns {string} Corpo do e-mail.
  */
-function formatKitBody({ displayName, routeId, dateIso, syncUrl, kitCode, phrase, includePhrase, compact }) {
+function formatKitBody({ displayName, routeId, dateIso, syncUrl, kitCode, compact }) {
   const lines = [
     `Conta: ${displayName || "Cidadão"}`,
     `Chave: ${routeId || "vox"}`,
@@ -131,9 +133,6 @@ function formatKitBody({ displayName, routeId, dateIso, syncUrl, kitCode, phrase
   ];
   if (!compact) {
     lines.push("", 'Codigo alternativo (cole em "Ja tenho conta"):', kitCode);
-  }
-  if (includePhrase && phrase) {
-    lines.push("", "Frase de recuperacao (quem ler este e-mail entra como voce, mesmo sem senha):", phrase);
   }
   return lines.join("\n");
 }
@@ -150,17 +149,14 @@ function selectMailtoUrl(email, subject, parts) {
   if (fullMailto.length <= MAILTO_MAX_CHARS) return { mailtoUrl: fullMailto, truncatedForMailto: false };
   const compactMailto = buildMailtoUri(email, subject, formatKitBody({ ...parts, compact: true }));
   if (compactMailto.length <= MAILTO_MAX_CHARS) return { mailtoUrl: compactMailto, truncatedForMailto: true };
-  const minimal = parts.includePhrase && parts.phrase ? `${parts.syncUrl}\n\n${parts.phrase}` : parts.syncUrl;
-  const minimalMailto = buildMailtoUri(email, subject, minimal);
-  const mailtoUrl = minimalMailto.length <= MAILTO_MAX_CHARS ? minimalMailto : buildMailtoUri(email, subject, parts.syncUrl);
-  return { mailtoUrl, truncatedForMailto: true };
+  return { mailtoUrl: buildMailtoUri(email, subject, parts.syncUrl), truncatedForMailto: true };
 }
 
 /**
  * Monta o kit de retorno por e-mail (assunto, corpo para copiar/baixar e URI `mailto:` dentro do teto).
- * Nunca aceita nem inclui a senha no texto.
- * @param {object} opts Opções (`email`, `displayName`, `routeId`, `encodedVault`, `phrase`, `includePhrase`, `baseUrl`, `now`).
- * @returns {{to: string, subject: string, body: string, copyText: string, filename: string, syncUrl: string, kitCode: string, mailtoUrl: string, includePhrase: boolean, truncatedForMailto: boolean}} Kit pronto.
+ * Nunca inclui a senha nem a frase de recuperação: `phrase` e `includePhrase` são ignorados de propósito.
+ * @param {object} opts Opções (`email`, `displayName`, `routeId`, `encodedVault`, `baseUrl`, `now`).
+ * @returns {{to: string, subject: string, body: string, copyText: string, filename: string, syncUrl: string, kitCode: string, mailtoUrl: string, includePhrase: false, truncatedForMailto: boolean}} Kit pronto.
  */
 export function buildEmailKit(opts = {}) {
   const to = normalizeVaultEmail(opts.email || "");
@@ -168,13 +164,11 @@ export function buildEmailKit(opts = {}) {
   if (!to || !to.includes("@")) throw new Error("Informe um e-mail válido.");
   if (!encodedVault) throw new Error("Cofre cifrado ausente para o kit.");
   const dateIso = new Date(opts.now || Date.now()).toISOString().slice(0, 10);
-  const cleanPhrase = String(opts.phrase || "").trim();
-  const includePhrase = Boolean(opts.includePhrase && cleanPhrase);
   const syncUrl = `${resolveSyncBaseUrl(opts.baseUrl)}#/sync?b=${encodedVault}`;
   const kitCode = `${VOX_KIT_PREFIX}${encodedVault}`;
   const label = String(opts.displayName || "").trim() || "sua conta";
   const subject = `Vox — acesso de ${label} (${dateIso})`;
-  const parts = { displayName: opts.displayName, routeId: opts.routeId, dateIso, syncUrl, kitCode, phrase: cleanPhrase, includePhrase };
+  const parts = { displayName: opts.displayName, routeId: opts.routeId, dateIso, syncUrl, kitCode };
   const body = formatKitBody({ ...parts, compact: false });
   const { mailtoUrl, truncatedForMailto } = selectMailtoUrl(to, subject, parts);
   return {
@@ -186,7 +180,7 @@ export function buildEmailKit(opts = {}) {
     syncUrl,
     kitCode,
     mailtoUrl,
-    includePhrase,
+    includePhrase: false,
     truncatedForMailto,
   };
 }
@@ -297,36 +291,28 @@ export function downloadEmailKitFile(kit, routeId = localAccount.getCachedRouteI
 /**
  * Define o nome, garante a conta local com semente, salva o cofre por e-mail/senha e gera o kit (§6.2–§6.4).
  * Ao corrigir e-mail (`draftState.pass` já preenchido), migra o cofre e revoga o endereço anterior (§6.3.7).
- * @param {object} opts `{ rawName, email, pass, includePhrase, draftState }`.
+ * @param {object} opts `{ rawName, email, pass, draftState }`. `includePhrase` é ignorado: a frase não sai por e-mail.
  * @returns {Promise<{ ok: boolean, reason?: string, routeId?: string, kit?: object }>} Resultado com `kit` pronto.
  */
-export async function createEmailAccountKit({ rawName, email, pass, includePhrase = false, draftState = { email: "", pass: "" } }) {
+export async function createEmailAccountKit({ rawName, email, pass, draftState = { email: "", pass: "" } }) {
   // Antes de gravar: e-mail inválido não pode revogar o cofre anterior para só então falhar em `buildEmailKit`.
   const normalizedEmail = normalizeVaultEmail(email || "");
   if (!normalizedEmail.includes("@")) return { ok: false, reason: "Informe um e-mail válido." };
   localAccount.setDisplayName(rawName);
   const acc = await localAccount.ensureLocalAccount();
   await localAccount.hasSovereignExit(acc.routeId);
-  let phrase = "";
-  if (includePhrase) {
-    const { getAccountPhrase } = await import("./identity/index.js");
-    phrase = (await getAccountPhrase(draftState.pass)).words.join(" ");
-  }
   const vaultOpts = draftState.pass ? { email, prevEmail: draftState.email, prevPassphrase: draftState.pass } : email;
   const saved = await oauthVault.savePassphraseVault(pass, vaultOpts);
   if (!saved.ok) return { ok: false, reason: saved.reason || "Não foi possível salvar seu cofre." };
   const hadPrevDraft = Boolean(draftState.pass);
   draftState.email = email;
   draftState.pass = pass;
-  if (includePhrase && phrase) recordPhraseSentInEmail(saved.routeId);
-  else if (hadPrevDraft) clearPhraseSentInEmail(saved.routeId);
+  if (hadPrevDraft) clearPhraseSentInEmail(saved.routeId);
   const kit = buildEmailKit({
     email,
     displayName: rawName,
     routeId: saved.routeId,
     encodedVault: encodeVaultBundleForUrl(saved.syncBundle || saved.bundle),
-    phrase,
-    includePhrase,
   });
   return { ok: true, routeId: saved.routeId, kit };
 }

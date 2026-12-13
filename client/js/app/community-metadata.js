@@ -72,6 +72,57 @@ export async function checkCommunityMembership(communityId, user, meta = null) {
 }
 
 /**
+ * Garante a adesão do fundador na lista: comunidades criadas antes de a fundação publicar a adesão não a têm.
+ * Vale a data de criação da comunidade; sem dono ou sem data, nada é inventado.
+ *
+ * @param {object[]} memberships Adesões conhecidas da comunidade.
+ * @param {{ owner?: string, createdAt?: number|null, id?: string }|null} meta Metadados da comunidade.
+ * @returns {object[]} A mesma lista, ou uma cópia com a adesão do fundador acrescentada.
+ */
+export function withFounderMembership(memberships, meta) {
+  const owner = meta?.owner;
+  const joinedAt = Number(meta?.createdAt);
+  if (!owner || !Number.isFinite(joinedAt) || joinedAt <= 0) return memberships;
+  if (memberships.some((m) => (m.author || m.owner) === owner)) return memberships;
+  return [...memberships, { id: `mem_${meta.id || ""}_${owner}`, type: "membership", communityId: meta.id, author: owner, joinedAt, ts: joinedAt }];
+}
+
+/**
+ * Mapa da saída mais recente de cada pessoa.
+ *
+ * @param {object[]} leaves Posts `membership_leave`.
+ * @returns {Map<string, number>} Instante da última saída por autor.
+ */
+function lastLeaveByAuthor(leaves) {
+  const lastLeave = new Map();
+  for (const l of leaves) {
+    const who = l.author || l.owner;
+    lastLeave.set(who, Math.max(lastLeave.get(who) || 0, Number(l.leftAt || l.ts || 0)));
+  }
+  return lastLeave;
+}
+
+/**
+ * Conta quem participa da comunidade neste aparelho: o fundador e cada pessoa com adesão que não saiu depois.
+ *
+ * @param {string} communityId Identificador da comunidade.
+ * @param {{ owner?: string, createdAt?: number|null }|null} meta Metadados da comunidade.
+ * @returns {Promise<number|null>} Total conhecido, ou `null` quando nada é conhecido.
+ */
+export async function countCommunityMembers(communityId, meta) {
+  const mems = await cacheNode.getLocalPosts({ type: "membership", communityId }).catch(() => []);
+  const leaves = await cacheNode.getLocalPosts({ type: "membership_leave", communityId }).catch(() => []);
+  const lastLeave = lastLeaveByAuthor(leaves);
+  const active = new Set();
+  for (const m of withFounderMembership(mems, { ...meta, id: communityId })) {
+    const who = m.author || m.owner;
+    const stayed = who === meta?.owner || Number(m.joinedAt || m.ts || 0) > (lastLeave.get(who) || 0);
+    if (who && stayed) active.add(who);
+  }
+  return active.size || null;
+}
+
+/**
  * Executa ação moderativa assinada na comunidade e propaga pela malha.
  *
  * @param {string} communityId Identificador da comunidade.

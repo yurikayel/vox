@@ -25,7 +25,7 @@ import { parseRoute } from "./route-parse.js";
 import { runButtonAction } from "./action-runner.js";
 import { getActiveUser, makeShellProps, attachPostShareHandlers } from "./context.js";
 import { getRouteScope, route } from "./navigation.js";
-import { resolveCommunityMetadata, checkCommunityMembership, dispatchCommunityModAction } from "./community-metadata.js";
+import { resolveCommunityMetadata, checkCommunityMembership, dispatchCommunityModAction, countCommunityMembers } from "./community-metadata.js";
 import { loadCommunityMetaAndTopics, loadCommunityTabSpecifics, buildCommunityRecentPeople, resolveCommunitySeedChecklist } from "./community-data.js";
 import { bindCommunityHeaderEvents } from "./community-controls.js";
 import { attachCommunityListingHandlers, handleListingStatusUpdate, handleListingRetract } from "./community-listing-handlers.js";
@@ -225,7 +225,8 @@ export async function showCommunity(communityId, tab = "posts") {
   }
   const isMember = await checkCommunityMembership(communityId, user, meta);
   const recentPeople = await buildCommunityRecentPeople({ filteredTopics: base.filteredTopics, meta, user, isMember, tab, communityId });
-  const memberCount = meta.memberCount != null ? Number(meta.memberCount) : (communityId === "vox" ? Math.max(1, recentPeople.length) : null);
+  const memberCount = meta.memberCount != null ? Number(meta.memberCount)
+    : (communityId === "vox" ? Math.max(1, recentPeople.length) : await countCommunityMembers(communityId, meta));
   const tabProps = buildCommunityTabProps({ communityId, meta, base, specifics, recentPeople, isMember, memberCount });
   if (routeScope?.signal?.aborted) return; // a pessoa já foi para outra rota: não desenhar por cima dela
 
