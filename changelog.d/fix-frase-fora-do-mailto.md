@@ -1,1 +1,0 @@
-- Segurança: a frase de recuperação não pode mais ser enviada por e-mail. A caixa "Incluir a frase de 12 palavras neste e-mail" saiu da criação de conta; o e-mail leva só o link e o código do cofre, que só abrem com a sua senha. Anote a frase em papel.

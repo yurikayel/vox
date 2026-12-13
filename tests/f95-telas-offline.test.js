@@ -24,6 +24,7 @@ const FACHADAS = {
   "./js/app/screens-status-view.js": "screens-status.js",
   "./js/app/screens-guardian-link.js": "route.js", // a ajuda do vínculo abre sem rede (E3)
   "./js/app/home-vitrine.js": "screens-home.js", // a vitrine de entrada abre sem rede
+  "./js/app/home-agora.js": "screens-home.js", // o painel Agora da Praça abre sem rede
 };
 
 test("cada raiz offline é o módulo que a fachada da tela importa por import()", () => {

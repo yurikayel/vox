@@ -101,8 +101,8 @@ test("readSwList lê as duas listas do sw.js e as telas essenciais listadas exis
   assert.ok(unplugged.size > 0);
   assert.deepEqual(
     [...OFFLINE_LAZY_ROOTS].sort(),
-    ["./js/app/home-vitrine.js", "./js/app/screens-guardian-link.js", "./js/app/screens-guardian-return-view.js", "./js/app/screens-guardians-view.js", "./js/app/screens-guided-view.js", "./js/app/screens-phrase-view.js", "./js/app/screens-status-view.js"],
-    "as 7 raízes offline: backup, guardiões, voltar, frase, status, a ajuda do vínculo e a vitrine de entrada",
+    ["./js/app/home-agora.js", "./js/app/home-vitrine.js", "./js/app/screens-guardian-link.js", "./js/app/screens-guardian-return-view.js", "./js/app/screens-guardians-view.js", "./js/app/screens-guided-view.js", "./js/app/screens-phrase-view.js", "./js/app/screens-status-view.js"],
+    "as 8 raízes offline: backup, guardiões, voltar, frase, status, a ajuda do vínculo, a vitrine de entrada e o painel Agora",
   );
   for (const fora of ["./js/app/screens-voxpedia.js", "./js/app/screens-ajuda-teste.js"]) {
     assert.equal(required.includes(fora), false, `${fora} fica fora do precache (PM-01)`);

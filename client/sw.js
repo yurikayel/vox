@@ -752,6 +752,9 @@ const SHELL_ASSETS = [
 
   "./js/app/home-vitrine.js",
   "./js/render/vitrine-entrada.js",
+
+  "./js/app/home-agora.js",
+  "./js/render/home-agora.js",
 ];
 
 /**

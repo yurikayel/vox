@@ -10,6 +10,11 @@ Como manter: cada PR com mudança visível cria `changelog.d/<slug>.md` (ver `ch
 
 *Corte da develop para a main: apuração de votos por núcleo único com prazo e quórum, Ágora e primeiro minuto em português mais claro, toque de 44 px e campos de 16 px no celular, vitrine de entrada, frase do dia, menores só com texto, backup e apagar conta sem falso aviso, rede sem sondas em loopback.*
 
+- Praça: o painel "Agora" da primeira tela passa a abrir também depois de recarregar sem rede (o módulo dele e o desenho entram no precache).
+- praça: quem já entrou vê no topo da Ágora a faixa "Agora", com as votações abertas em que ainda não votou, as mensagens novas e as novidades das comunidades; quem não está em nenhuma comunidade recebe o convite para ver as que existem. Sem nada pendente, a faixa não aparece, e ela lê só o que já está no aparelho, sem gastar franquia.
+- Segurança: a frase de recuperação não pode mais ser enviada por e-mail. A caixa "Incluir a frase de 12 palavras neste e-mail" saiu da criação de conta; o e-mail leva só o link e o código do cofre, que só abrem com a sua senha. Anote a frase em papel.
+- Comunidades: quem funda um círculo já entra como membro, então o voto do fundador conta, o contador de membros mostra pelo menos 1 e o quórum funciona num círculo novo. Círculos antigos sem a adesão do fundador passam a contá-lo como membro desde a data de criação.
+- Propor uma votação: quem propõe escolhe por quanto tempo ela fica aberta (1, 3 ou 7 dias) e quantas pessoas precisam votar. O quórum sugerido é um terço do círculo, no mínimo 2, e uma frase mostra o que vale ("A votação vale se pelo menos 4 pessoas votarem, até 20/12"). A regra de apuração não mudou.
 - Design: base da nova pele com gradiente, vidro fosco e sombras em camadas como variáveis, nos temas claro e escuro. O vidro do topo só liga onde o aparelho suporta e fica sólido com a opção "reduzir transparência".
 - Boot: o teto do boot a frio do gate ganha folga de 1% sobre o medido, para não quebrar a esteira por 1 ms de variação.
 - Rede: o arquivo de sinalização publicado deixa de listar o endereço local de desenvolvimento; ele só entra na lista em localhost, então fora do desenvolvimento nenhum endereço de loopback é tentado.
