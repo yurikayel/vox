@@ -2,7 +2,7 @@
 /**
  * @file LT-08 (docs/process/plano-testes-login.md §5) — login de ponta a ponta num Chromium real, só em loopback.
  * Sobe um servidor estático de `client/`, bloqueia toda rede que não seja ele e percorre:
- * criar só com nome → apagar; criar com e-mail + senha (+ frase) → kit → apagar → voltar por link, código `VOX1:`,
+ * criar só com nome → apagar; criar com e-mail + senha (sem frase no e-mail) → kit → apagar → voltar por link, código `VOX1:`,
  * arquivo `.txt` e frase; casos negativos (senha errada, cofre inexistente, link e frase inválidos).
  * Prova INV-1 (mesmo `routeId`), INV-2 (a senha não sai nem fica em claro), INV-4 (falha fechada) e INV-5/INV-3 só
  * no que um aparelho sozinho alcança. Guardiões, QR entre aparelhos e a malha precisam de mais de um aparelho e
@@ -160,7 +160,7 @@ async function createWithEmail(page, name) {
   await page.locator("#oauth-custom-name-input").fill(name);
   await page.locator("#oauth-entry-email-input").fill(EMAIL);
   await page.locator("#oauth-entry-pass-input").fill(PASS);
-  await page.locator("#oauth-entry-include-phrase").check();
+  check((await page.locator("#oauth-entry-include-phrase").count()) === 0, "a tela não oferece enviar a frase por e-mail");
   await page.locator("#btn-oauth-save-name").click();
   await page.locator("#btn-email-kit-download").waitFor({ state: "visible", timeout: 30000 });
   const mailto = await page.locator("#btn-email-kit-open-app").getAttribute("href");
@@ -348,13 +348,27 @@ async function refuses(dev, label, fields) {
 }
 
 /**
- * Extrai a frase de recuperação do corpo do e-mail enviado.
- * @param {string} body Corpo do e-mail.
- * @returns {string}
+ * Lê a frase de recuperação direto da conta, como quem a anota em papel (ela nunca vai no e-mail).
+ * @param {import("playwright-core").Page} page Página do aparelho com a conta.
+ * @returns {Promise<string>}
  */
-function phraseFromBody(body) {
-  const m = body.match(/mesmo sem senha\):\s*\n([^\n]+)/);
-  return m ? m[1].trim() : "";
+function readPhraseOnDevice(page) {
+  return page.evaluate(async (pass) => (await (await import("/js/identity/index.js")).getAccountPhrase(pass)).words.join(" "), PASS);
+}
+
+/**
+ * Lê a frase na conta e confere que ela não está no mailto, no corpo nem no arquivo do kit.
+ * @param {import("playwright-core").Page} page Página do aparelho com a conta.
+ * @param {{ mailto: string, body: string, file: string }} kit Kit gerado.
+ * @returns {Promise<string>} A frase de 12 palavras.
+ */
+async function checkPhraseStaysOffEmail(page, kit) {
+  const phrase = await readPhraseOnDevice(page);
+  check(phrase.split(/\s+/).length === 12, "frase de 12 palavras na conta");
+  const start = phrase.split(" ").slice(0, 2).join(" ");
+  const texts = [kit.mailto, decodeURIComponent(kit.mailto), kit.body, fs.readFileSync(kit.file, "utf8")];
+  check(!texts.some((t) => t.includes(start)), "a frase não vai no e-mail, no corpo nem no arquivo");
+  return phrase;
 }
 
 /**
@@ -369,8 +383,7 @@ async function scenarioEmail(env) {
     const kit = await createWithEmail(dev.page, "Bia E2E");
     check(/^vx_/.test(kit.routeId || ""), "conta com e-mail nasce com routeId");
     check(!kit.mailto.includes(PASS) && !kit.body.includes(PASS) && !fs.readFileSync(kit.file, "utf8").includes(PASS), "kit sem a senha");
-    const phrase = phraseFromBody(kit.body);
-    check(phrase.split(/\s+/).length === 12, "frase de 12 palavras no kit quando marcada");
+    const phrase = await checkPhraseStaysOffEmail(dev.page, kit);
     check(!(await storageDump(dev.page)).includes(PASS), "senha não fica no storage");
     const secrets = await keyMaterial(dev.page);
     await wipeDevice(dev.page, baseUrl);
