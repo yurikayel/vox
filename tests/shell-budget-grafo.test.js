@@ -10,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
-import { analyzeShellBudget, DEFAULT_BUDGETS, formatReport, parseCliArgs } from "../scripts/shell-budget-check.mjs";
+import { analyzeShellBudget, DEFAULT_BUDGETS, estimateSlow3gTransfer, formatReport, parseCliArgs } from "../scripts/shell-budget-check.mjs";
 import { measureStaticGraph } from "../scripts/shell-graph.mjs";
 
 const REAL_CLIENT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "client");
@@ -145,4 +145,11 @@ test("o boot a frio inclui o grafo (RTTs + profundidade, bytes do boot crítico 
   assert.match(formatReport(r), /Depth: \d+ \(ceiling \d+\)/);
   assert.match(formatReport(r), /Cold boot Slow 3G .*ceiling \d+ ms/);
   assert.deepEqual(parseCliArgs(["--max-graph-depth", "7", "--max-cold-boot-ms", "9000"]), { json: false, maxGraphDepth: 7, maxColdBootMs: 9000 });
+});
+
+test("o teto do boot a frio tem folga realista: aguenta 8 KiB gzip a mais e não passa de 3% acima do medido", () => {
+  const r = analyzeShellBudget();
+  const comCrescimento = estimateSlow3gTransfer(r.coldBoot.gzipBytes + 8 * 1024, { rtts: r.coldBoot.rtts }).totalMs;
+  assert.ok(comCrescimento <= DEFAULT_BUDGETS.maxColdBootMs, `8 KiB gzip a mais dão ${comCrescimento} ms e o teto é ${DEFAULT_BUDGETS.maxColdBootMs}: folga curta demais para variação de zlib e PR de texto/CSS`);
+  assert.ok(DEFAULT_BUDGETS.maxColdBootMs <= r.coldBoot.slow3g.totalMs * 1.03, "o teto está folgado demais: aperte-o para perto do medido (catraca)");
 });
