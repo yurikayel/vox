@@ -1,0 +1,1 @@
+- Comunidades: quem funda um círculo já entra como membro, então o voto do fundador conta, o contador de membros mostra pelo menos 1 e o quórum funciona num círculo novo. Círculos antigos sem a adesão do fundador passam a contá-lo como membro desde a data de criação.
