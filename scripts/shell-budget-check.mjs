@@ -6,7 +6,8 @@
  * `client/index.html` sem usar `eval`, medindo bytes brutos e comprimidos via `zlib.gzipSync`.
  * O precache não tem teto de bytes por padrão (`docs/HARDENING.md`, PM-02): só assets faltantes,
  * o tempo de boot crítico em Slow 3G e o número de módulos do grafo estático de `js/app.js` (PM-01,
- * catraca "não piora": o medido tem de ser menor ou igual ao teto; os bytes do grafo são informativos) reprovam o gate.
+ * catraca "não piora": o medido tem de ser menor ou igual ao teto), a profundidade da cascata de `import` e o boot a frio estimado
+ * (boot crítico + grafo) reprovam o gate; os bytes do grafo só entram no boot a frio, sem teto próprio.
  *
  * Modelo Slow 3G (`750 kbps` downlink, `400 ms` RTT):
  * - Boot crítico: `2` RTTs (`1` RTT HTML + `1` RTT paralelo de CSS/JS = `800 ms`) + `(gzipBytes * 8 / 750_000) * 1000` ms.
@@ -17,13 +18,14 @@
  *   node scripts/shell-budget-check.mjs --json
  *   node scripts/shell-budget-check.mjs --max-boot-ms 3000
  *   node scripts/shell-budget-check.mjs --max-graph-modules 368
+ *   node scripts/shell-budget-check.mjs --max-graph-depth 8 --max-cold-boot-ms 14750
  */
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
-import { measureStaticGraph } from "./shell-graph.mjs";
+import { evaluateGraphBudgets, measureStaticGraph } from "./shell-graph.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -43,6 +45,14 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // 370 → 371: `deliberation-tally.js`, o núcleo puro da apuração do voto, é importado por `governance.js` (já no boot); é a regra única da spec
   // de deliberação e não tem alternativa por `import()`: o painel de votação precisa contar já no primeiro desenho.
   maxGraphModules: 371,
+  // Cascata do grafo estático (PM-01): profundidade máxima de `import` a partir de `js/app.js` (a entrada é 0). Cada nível é uma ida e
+  // volta a mais em Slow 3G, porque o navegador só descobre o módulo filho depois de baixar e ler o pai. Catraca "não piora", calibrada
+  // no valor medido (8, de `js/aviso.js` para `aviso/aviso-link.js`). Para baixar: troque um import estático da ponta por `import()`
+  // ou achate a cadeia, rode o gate e aperte o teto para o novo valor medido, no mesmo PR.
+  maxGraphDepth: 8,
+  // Boot a frio estimado em Slow 3G (PM-01): `coldBoot` = (RTTs do boot crítico + profundidade do grafo) * RTT + transferência gzip do
+  // boot crítico somado ao grafo estático. É um modelo (sem DNS, TLS nem CPU). Medido hoje: 14.599 ms; catraca "não piora" com folga de cerca de 1% (150 ms, ~14 KiB gzip) para a variação do zlib entre versões do Node e o crescimento de um PR de texto ou CSS.
+  maxColdBootMs: 14_750,
 });
 
 /** Parâmetros do perfil simulado Slow 3G (LAN-23). */
@@ -297,14 +307,8 @@ function evaluateBudgets(state, budgets) {
   if (state.criticalBoot.slow3g.totalMs > budgets.maxBootMs) {
     breaches.push(`Critical boot Slow 3G ${state.criticalBoot.slow3g.totalMs} ms exceeds budget ${budgets.maxBootMs} ms`);
   }
-  breaches.push(...evaluateGraphBudgets(state.staticGraph, budgets));
+  breaches.push(...evaluateGraphBudgets(state, budgets));
   return breaches;
-}
-
-/** Avalia o teto de módulos do grafo estático de `app.js`; os bytes do grafo não têm teto. */
-function evaluateGraphBudgets(graph, budgets) {
-  if (graph.moduleCount <= budgets.maxGraphModules) return [];
-  return [`Static boot graph modules ${graph.moduleCount} exceeds ceiling ${budgets.maxGraphModules} (new boot module? load it with import(); if it must be in the boot, raise the ceiling in DEFAULT_BUDGETS in this PR, with the reason)`];
 }
 
 /** Seleciona os N assets mais pesados (por bytes brutos, desempate alfabético). */
@@ -332,6 +336,21 @@ function buildCriticalBootReport(clientDir, indexPath) {
   };
 }
 
+/**
+ * Estima o boot a frio em Slow 3G incluindo o grafo estático de `app.js` (o boot crítico sozinho enxerga só o `index.html`).
+ * RTTs = os do boot crítico + a profundidade da cascata de `import`; bytes = boot crítico + grafo, sem contar duas vezes o que está nos dois.
+ * @param {{ assets: Array<{ path: string, gzipBytes: number, missing: boolean }>, gzipBytes: number, slow3g: { rtts: number } }} critical Boot crítico.
+ * @param {{ modules: string[], gzipBytes: number, maxDepth: number }} graph Grafo estático medido.
+ * @returns {{ rtts: number, gzipBytes: number, slow3g: object }} Boot a frio estimado.
+ */
+export function buildColdBootReport(critical, graph) {
+  const inGraph = new Set(graph.modules);
+  const shared = critical.assets.filter((a) => !a.missing && inGraph.has(a.path)).reduce((n, a) => n + a.gzipBytes, 0);
+  const gzipBytes = critical.gzipBytes + graph.gzipBytes - shared;
+  const rtts = critical.slow3g.rtts + graph.maxDepth;
+  return { rtts, gzipBytes, slow3g: estimateSlow3gTransfer(gzipBytes, { rtts }) };
+}
+
 /** Resolve caminhos e limites padrão da análise. */
 function resolveAnalysisConfig(options) {
   const clientDir = path.resolve(options.clientDir ?? path.join(ROOT, "client"));
@@ -345,13 +364,15 @@ function resolveAnalysisConfig(options) {
       maxGzipBytes: options.maxGzipBytes ?? DEFAULT_BUDGETS.maxGzipBytes,
       maxBootMs: options.maxBootMs ?? DEFAULT_BUDGETS.maxBootMs,
       maxGraphModules: options.maxGraphModules ?? DEFAULT_BUDGETS.maxGraphModules,
+      maxGraphDepth: options.maxGraphDepth ?? DEFAULT_BUDGETS.maxGraphDepth,
+      maxColdBootMs: options.maxColdBootMs ?? DEFAULT_BUDGETS.maxColdBootMs,
     },
   };
 }
 
 /**
  * Executa a análise completa do orçamento do shell PWA e boot crítico.
- * @param {{ clientDir?: string, swPath?: string, indexPath?: string, maxRawBytes?: number, maxGzipBytes?: number, maxBootMs?: number, topN?: number }} [options] Configuração da análise.
+ * @param {{ clientDir?: string, swPath?: string, indexPath?: string, maxRawBytes?: number, maxGzipBytes?: number, maxBootMs?: number, maxGraphModules?: number, maxGraphDepth?: number, maxColdBootMs?: number, topN?: number }} [options] Configuração da análise.
  * @returns {object} Relatório completo com métricas, categorias, top assets e veredito `ok`.
  */
 export function analyzeShellBudget(options = {}) {
@@ -360,6 +381,8 @@ export function analyzeShellBudget(options = {}) {
   const uniquePaths = [...new Set(rawEntries.map(normalizeAssetPath))];
   const measured = uniquePaths.map((rel) => measureAsset(clientDir, rel));
   const totals = sumMeasured(measured);
+  const criticalBoot = buildCriticalBootReport(clientDir, indexPath);
+  const staticGraph = measureStaticGraph(clientDir);
   const report = {
     ok: true,
     clientDir,
@@ -371,8 +394,9 @@ export function analyzeShellBudget(options = {}) {
     totals: { rawBytes: totals.rawBytes, gzipBytes: totals.gzipBytes },
     categories: summarizeCategories(measured),
     topAssets: selectTopAssets(measured, topN),
-    criticalBoot: buildCriticalBootReport(clientDir, indexPath),
-    staticGraph: measureStaticGraph(clientDir),
+    criticalBoot,
+    staticGraph,
+    coldBoot: buildColdBootReport(criticalBoot, staticGraph),
     precacheTransfer: { slow3g: estimateSlow3gTransfer(totals.gzipBytes, { rtts: 1 }) },
     budgets,
     breaches: [],
@@ -403,8 +427,9 @@ export function formatReport(report) {
     `PWA Shell Budget Gate (LAN-23): ${report.ok ? "PASS" : "FAIL"}`,
     `Precache: ${report.assetCount} unique assets (${report.entryCount} entries) | Raw: ${formatBytes(report.totals.rawBytes)} (${formatBudgetCap(report.budgets.maxRawBytes)}) | Gzip: ${formatBytes(report.totals.gzipBytes)} (${formatBudgetCap(report.budgets.maxGzipBytes)})`,
     `Critical boot: ${report.criticalBoot.assetCount} assets | Raw: ${formatBytes(report.criticalBoot.rawBytes)} | Gzip: ${formatBytes(report.criticalBoot.gzipBytes)}`,
-    `Static boot graph (app.js): ${report.staticGraph.moduleCount} modules (ceiling ${report.budgets.maxGraphModules}) | Raw: ${formatBytes(report.staticGraph.rawBytes)} | Gzip: ${formatBytes(report.staticGraph.gzipBytes)} (bytes are informational, no ceiling)`,
+    `Static boot graph (app.js): ${report.staticGraph.moduleCount} modules (ceiling ${report.budgets.maxGraphModules}) | Depth: ${report.staticGraph.maxDepth} (ceiling ${report.budgets.maxGraphDepth}) | Raw: ${formatBytes(report.staticGraph.rawBytes)} | Gzip: ${formatBytes(report.staticGraph.gzipBytes)} (bytes are informational, no ceiling)`,
     `Slow 3G (750 kbps, 400 ms RTT): Critical boot ${report.criticalBoot.slow3g.totalMs} ms (${report.criticalBoot.slow3g.latencyMs} ms RTT + ${report.criticalBoot.slow3g.transferMs} ms xfer, budget ${report.budgets.maxBootMs} ms) | Full precache ${report.precacheTransfer.slow3g.totalMs} ms`,
+    `Cold boot Slow 3G (critical boot + static graph, model): ${report.coldBoot.slow3g.totalMs} ms (${report.coldBoot.slow3g.rtts} RTTs = ${report.coldBoot.slow3g.latencyMs} ms + ${report.coldBoot.slow3g.transferMs} ms xfer of ${formatBytes(report.coldBoot.gzipBytes)} gzip, ceiling ${report.budgets.maxColdBootMs} ms)`,
     "Categories:",
     ...CATEGORY_ORDER.map((cat) => {
       const c = report.categories[cat];
@@ -454,6 +479,8 @@ export function parseCliArgs(argv) {
     else if (arg === "--max-gzip-bytes") opts.maxGzipBytes = readPositiveIntArg(argv, i++, arg);
     else if (arg === "--max-boot-ms") opts.maxBootMs = readPositiveIntArg(argv, i++, arg);
     else if (arg === "--max-graph-modules") opts.maxGraphModules = readPositiveIntArg(argv, i++, arg);
+    else if (arg === "--max-graph-depth") opts.maxGraphDepth = readPositiveIntArg(argv, i++, arg);
+    else if (arg === "--max-cold-boot-ms") opts.maxColdBootMs = readPositiveIntArg(argv, i++, arg);
     else if (arg === "--client-dir") opts.clientDir = readStringArg(argv, i++, arg);
     else if (arg === "--sw") opts.swPath = readStringArg(argv, i++, arg);
     else if (arg === "--index") opts.indexPath = readStringArg(argv, i++, arg);

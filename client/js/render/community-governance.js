@@ -151,11 +151,12 @@ export function renderProposalItem(item, { communityId = "", communityTitle: _co
 }
 
 /**
- * Selo do estado da proposta (`open`, `merged`, `rejected`, `expired`).
+ * Selo do estado da proposta (`open`, `merged`, `rejected`, `expired`, `invalid`).
  * @param {string} state Chave de estado.
  * @returns {string} HTML do `.status-pill` (texto em português, símbolo e borda própria por estado).
  */
 export function renderProposalStatusBadge(state) {
+  if (isPrazoInvalido(state)) return renderSeloPrazoInvalido();
   if (state === "merged") {
     return `<span class="status-pill status-merged">✔ Aprovada</span>`;
   }
@@ -363,4 +364,68 @@ export function renderComposeProposal(main, communityId, commTitle = "") {
         ${renderSteps(steps, nav)}
       </form>
     </div>`;
+}
+
+/* Rótulos da apuração: prazo inválido, resultado provisório e votos fora do prazo. */
+/** Estado `invalid` da apuração (prazo ausente, zero ou ilegível). */
+export const ESTADO_PRAZO_INVALIDO = "invalid";
+
+/**
+ * Textos de cada situação da apuração.
+ * @type {Readonly<Record<"invalido"|"provisorio"|"tardio", {rotulo: string, apoio: string}>>}
+ */
+export const TEXTOS_APURACAO = Object.freeze({
+  invalido: { rotulo: "Prazo inválido", apoio: "Esta proposta não tem um prazo válido, então os votos não podem ser contados." },
+  provisorio: { rotulo: "Resultado provisório", apoio: "O prazo acabou, mas o registro oficial do resultado ainda não foi feito." },
+  tardio: { rotulo: "Votos fora do prazo", apoio: "Chegaram depois do fim da votação e não entram na contagem." },
+});
+
+/**
+ * Diz se o estado da apuração é o de prazo inválido.
+ * @param {string} state Estado vindo de `computeTally`.
+ * @returns {boolean} `true` para prazo inválido.
+ */
+export function isPrazoInvalido(state) {
+  return state === ESTADO_PRAZO_INVALIDO;
+}
+
+/**
+ * Selo de prazo inválido, com símbolo e borda de forma própria.
+ * @returns {string} HTML do `.status-pill`.
+ */
+export function renderSeloPrazoInvalido() {
+  return `<span class="status-pill status-invalid">⚠ ${escapeHtml(TEXTOS_APURACAO.invalido.rotulo)}</span>`;
+}
+
+/**
+ * Linha de apoio do prazo inválido, quando o estado é esse.
+ * @param {string} state Estado da apuração.
+ * @returns {string} HTML do parágrafo, ou vazio.
+ */
+export function renderApoioPrazoInvalido(state) {
+  if (!isPrazoInvalido(state)) return "";
+  return `<p class="apuracao-nota apuracao-nota-invalido" role="note">${escapeHtml(TEXTOS_APURACAO.invalido.apoio)}</p>`;
+}
+
+/**
+ * Aviso de resultado provisório (prazo encerrado sem registro oficial).
+ * @param {{provisional?: boolean}} tally Resultado de `computeTally`.
+ * @returns {string} HTML do aviso, ou vazio.
+ */
+export function renderAvisoProvisorio(tally) {
+  if (!tally?.provisional) return "";
+  const { rotulo, apoio } = TEXTOS_APURACAO.provisorio;
+  return `<p class="apuracao-nota apuracao-nota-provisorio" role="note"><strong>◐ ${escapeHtml(rotulo)}.</strong> ${escapeHtml(apoio)}</p>`;
+}
+
+/**
+ * Aviso dos votos que chegaram depois do prazo.
+ * @param {{lateVotes?: unknown[]}} tally Resultado de `computeTally`.
+ * @returns {string} HTML do aviso, ou vazio.
+ */
+export function renderAvisoVotosTardios(tally) {
+  const n = Array.isArray(tally?.lateVotes) ? tally.lateVotes.length : 0;
+  if (n === 0) return "";
+  const { rotulo, apoio } = TEXTOS_APURACAO.tardio;
+  return `<p class="apuracao-nota apuracao-nota-tardio" role="note"><strong>⏱ ${escapeHtml(rotulo)}: ${n}.</strong> ${escapeHtml(apoio)}</p>`;
 }
