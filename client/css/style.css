@@ -5737,6 +5737,24 @@ p.profile-grid-handle {
   border: 2px dotted rgba(107, 114, 128, 0.3);
 }
 
+.status-pill.status-invalid {
+  background: rgba(217, 119, 6, 0.15);
+  color: #b45309;
+  border: 2px groove rgba(217, 119, 6, 0.5);
+}
+
+.apuracao-nota {
+  margin: 0.5rem 0 0;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  border-left: 4px solid currentColor;
+}
+
+.apuracao-nota-provisorio { border-left-style: dashed; }
+.apuracao-nota-tardio { border-left-style: dotted; }
+.apuracao-nota-invalido { border-left-style: double; }
+
 .diff-viewer {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   font-size: 0.85rem;
