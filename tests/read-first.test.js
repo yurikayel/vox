@@ -61,7 +61,7 @@ test("read-first - rotas de leitura e faixa", () => {
   assert.equal(rf.isReadFirstRoute("dm-thread"), false);
   const html = rf.renderReadFirstBannerHtml();
   assert.ok(html.includes("btn-read-first-enter"));
-  assert.ok(html.includes("não pede CPF"));
+  assert.ok(html.includes("Não pede CPF"));
 });
 
 test("read-first - fluxo de entrada (#modal-container) e apontamento não pedem entrada; o resto pede", () => {

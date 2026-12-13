@@ -1,0 +1,1 @@
+- Textos: a faixa de leitura não afirma que a entrada dispensa e-mail, "Propor votação" é o único nome para criar pauta e o backup diz o próximo passo em vez de culpar.
