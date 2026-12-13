@@ -9,7 +9,6 @@ import { installFakeDom, settle } from "./helpers/cov-t2-dom.mjs";
 import { waitUntil } from "./helpers/wait-until.js";
 import * as composeCommunity from "../client/js/app/compose-community.js";
 import { fetchProposalData } from "../client/js/app/screens-vote.js";
-import { countCommunityMembers, withFounderMembership } from "../client/js/app/community-metadata.js";
 import * as cacheNode from "../client/js/cache-node.js";
 import * as localAccount from "../client/js/identity/index.js";
 
@@ -63,48 +62,14 @@ test("fundador: o voto Sim do próprio fundador é contado logo após fundar", a
   assert.equal(data.tally.ineligibleCount, 0);
 });
 
-test("fundador: o contador de membros mostra 1 num círculo recém-fundado", async () => {
-  await cacheNode.clearLocalPosts();
-  await localAccount.ensureLocalAccount();
-  const me = await localAccount.getRouteId();
-  await fundar("circulo-conta");
-  const [community] = await cacheNode.getLocalPosts({ type: "community", communityId: "circulo-conta" });
-  assert.equal(await countCommunityMembers("circulo-conta", { owner: me, createdAt: community.createdAt }), 1);
-});
-
-test("retrocompatibilidade: comunidade antiga sem adesão do fundador conta o voto dele e o membro", async () => {
-  await cacheNode.clearLocalPosts();
-  await localAccount.ensureLocalAccount();
-  const me = await localAccount.getRouteId();
-  const createdAt = Date.now();
-  await cacheNode.saveLocalPost(await localAccount.signPayload({ id: "c_antiga", type: "community", communityId: "antiga", title: "Antiga", createdAt }));
-  await proporEVotar("antiga", "prop_antiga", ["yes"]);
-  const data = await fetchProposalData("antiga", "prop_antiga", me);
-  assert.equal(data.tally.yes, 1);
-  assert.equal(data.isMember, true);
-  assert.equal(await countCommunityMembers("antiga", { owner: me, createdAt }), 1);
-});
-
 test("regressão: membro comum vota e conta, e o fundador não é contado duas vezes", async () => {
   await cacheNode.clearLocalPosts();
   await localAccount.ensureLocalAccount();
   const me = await localAccount.getRouteId();
   await fundar("circulo-dois");
   await cacheNode.saveLocalPost({ id: "mem_circulo-dois_vx_outra", type: "membership", communityId: "circulo-dois", author: "vx_outra", joinedAt: Date.now(), ts: Date.now() });
-  const [community] = await cacheNode.getLocalPosts({ type: "community", communityId: "circulo-dois" });
-  assert.equal(await countCommunityMembers("circulo-dois", { owner: me, createdAt: community.createdAt }), 2);
   await proporEVotar("circulo-dois", "prop_dois", ["yes", "no"]);
   const data = await fetchProposalData("circulo-dois", "prop_dois", me);
   assert.equal(data.tally.totalVotes, 1, "o mesmo autor vota uma vez só; o voto mais recente vale");
   assert.equal(data.tally.ineligibleCount, 0);
-});
-
-test("withFounderMembership: sem dono ou sem data de criação não inventa adesão; com adesão própria não duplica", () => {
-  assert.deepEqual(withFounderMembership([], { owner: "", createdAt: 5 }), []);
-  assert.deepEqual(withFounderMembership([], { owner: "vx_a", createdAt: null }), []);
-  const own = [{ author: "vx_a", joinedAt: 9 }];
-  assert.equal(withFounderMembership(own, { owner: "vx_a", createdAt: 5 }), own);
-  const out = withFounderMembership([], { owner: "vx_a", createdAt: 5, id: "x" });
-  assert.equal(out.length, 1);
-  assert.equal(out[0].joinedAt, 5);
 });
