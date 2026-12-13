@@ -1,0 +1,1 @@
+- Boot: o teto do boot a frio do gate ganha folga de 1% sobre o medido, para não quebrar a esteira por 1 ms de variação.
