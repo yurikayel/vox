@@ -23,6 +23,7 @@ const FACHADAS = {
   "./js/app/screens-phrase-view.js": "screens-phrase.js",
   "./js/app/screens-status-view.js": "screens-status.js",
   "./js/app/screens-guardian-link.js": "route.js", // a ajuda do vínculo abre sem rede (E3)
+  "./js/app/home-vitrine.js": "screens-home.js", // a vitrine de entrada abre sem rede
 };
 
 test("cada raiz offline é o módulo que a fachada da tela importa por import()", () => {
@@ -37,7 +38,7 @@ test("cada raiz offline é o módulo que a fachada da tela importa por import()"
 test("o fechamento exigido traz as raízes e o que a frase carrega (impressão e render)", () => {
   const { required } = requiredAssets(clientRoot);
   for (const raiz of OFFLINE_LAZY_ROOTS) assert.ok(required.includes(raiz), `${raiz} entra no fechamento`);
-  for (const dep of ["./js/app/phrase-print.js", "./js/render/recovery-phrase.js"]) assert.ok(required.includes(dep), `${dep} entra (a frase importa)`);
+  for (const dep of ["./js/app/phrase-print.js", "./js/render/recovery-phrase.js", "./js/render/vitrine-entrada.js"]) assert.ok(required.includes(dep), `${dep} entra (a frase importa)`);
 });
 
 test("sem as raízes o fechamento perde o que só elas carregam (a lista é o que decide)", () => {

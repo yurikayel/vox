@@ -1,1 +1,0 @@
-- Celular: o título do compositor volta a 20 px (os demais campos seguem em 16 px) e o nome do autor sobre a foto passa a ter 44 px de área de toque, sem sair do topo do cartão.

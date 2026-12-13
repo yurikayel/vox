@@ -747,6 +747,11 @@ const SHELL_ASSETS = [
   "./js/data/frases-dominio-publico.js",
   "./js/deliberation-tally.js",
   "./js/render/frase-do-dia.js",
+
+  "./js/app/phrase-next-step.js",
+
+  "./js/app/home-vitrine.js",
+  "./js/render/vitrine-entrada.js",
 ];
 
 /**

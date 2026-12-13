@@ -10,6 +10,13 @@ Como manter: cada PR com mudança visível cria `changelog.d/<slug>.md` (ver `ch
 
 *Corte da develop para a main: apuração de votos por núcleo único com prazo e quórum, Ágora e primeiro minuto em português mais claro, toque de 44 px e campos de 16 px no celular, vitrine de entrada, frase do dia, menores só com texto, backup e apagar conta sem falso aviso, rede sem sondas em loopback.*
 
+- Design: base da nova pele com gradiente, vidro fosco e sombras em camadas como variáveis, nos temas claro e escuro. O vidro do topo só liga onde o aparelho suporta e fica sólido com a opção "reduzir transparência".
+- Boot: o teto do boot a frio do gate ganha folga de 1% sobre o medido, para não quebrar a esteira por 1 ms de variação.
+- Rede: o arquivo de sinalização publicado deixa de listar o endereço local de desenvolvimento; ele só entra na lista em localhost, então fora do desenvolvimento nenhum endereço de loopback é tentado.
+- Entrada: a vitrine de boas-vindas da Praça passa a abrir também depois de recarregar sem rede (o módulo dela e o cartão entram no precache); a foto do autor da frase do dia continua fora do precache e, sem rede, mostra o monograma.
+- Primeira vez: ao conferir a frase de recuperação, a tela "Pronto" agora diz o próximo passo: chamar alguém do círculo (botão "Copiar link de convite", que usa o convite que já existe) ou ver as comunidades.
+- Celular: o título do compositor volta a 20 px (os demais campos seguem em 16 px) e o nome do autor sobre a foto passa a ter 44 px de área de toque, sem sair do topo do cartão.
+- Textos: a faixa de leitura não afirma que a entrada dispensa e-mail, "Propor votação" é o único nome para criar pauta e o backup diz o próximo passo em vez de culpar.
 - Ferramentas: adicionado `npm run test:changed` (`scripts/test-changed.mjs`) para rodar apenas os testes JS e Python afetados pelos arquivos alterados no desenvolvimento local.
 - Boot: o gate do shell passa a medir a profundidade da cascata de módulos e o boot a frio em Slow 3G (com o grafo de `app.js`), com teto que só impede piorar.
 - Votação: prazo inválido, resultado provisório e votos fora do prazo ganham frases claras em português, com símbolo e borda de forma própria, sem depender só de cor.
