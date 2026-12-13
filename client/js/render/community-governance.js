@@ -322,6 +322,27 @@ function proposalDiffStepHtml() {
 }
 
 /**
+ * Passo da proposta: prazo e quórum da votação.
+ *
+ * @param {{days?: number[], defaultDays?: number, quorum?: number, max?: number}} rules Opções do passo.
+ * @returns {string}
+ */
+function proposalRulesStepHtml({ days: options = [1, 3, 7], defaultDays = 7, quorum: q = 2, max = 2 }) {
+  const days = options.map((d) => `<option value="${d}"${d === defaultDays ? " selected" : ""}>${d === 1 ? "1 dia" : `${d} dias`}</option>`).join("");
+  return `
+        <div class="form-group agora-compose-field">
+          <label for="prop-days" class="agora-field-label">Por quanto tempo a votação fica aberta</label>
+          <select id="prop-days" class="form-control prop-rule-field">${days}</select>
+        </div>
+        <div class="form-group agora-compose-field">
+          <label for="prop-quorum" class="agora-field-label">Quantas pessoas precisam votar</label>
+          <input type="number" id="prop-quorum" class="form-control prop-rule-field" inputmode="numeric" min="2" max="${max}" step="1" value="${q}" />
+          <span class="agora-field-hint">Sugerido: um terço do círculo, no mínimo 2.</span>
+        </div>
+        <p class="compose-step-lead" id="prop-rules-summary" aria-live="polite"></p>`;
+}
+
+/**
  * Passo da proposta: revisão antes de enviar.
  *
  * @returns {string}
@@ -342,15 +363,17 @@ function proposalReviewStepHtml() {
  * @param {HTMLElement} main Container da rota.
  * @param {string} communityId Comunidade alvo.
  * @param {string} [commTitle=""] Título no kicker.
+ * @param {{days?: number[], defaultDays?: number, quorum?: number, max?: number}} [rules] Prazos oferecidos, quórum padrão e máximo.
  * @returns {void}
  */
-export function renderComposeProposal(main, communityId, commTitle = "") {
+export function renderComposeProposal(main, communityId, commTitle = "", rules = {}) {
   const backHref = `#/c/${encodeURIComponent(communityId)}?tab=governance`;
   const nav = { backHref, submitId: "btn-submit-proposal", submitLabel: "Publicar Proposta Assinada" };
   const steps = [
     { key: "what", title: "O que muda?", required: ["prop-title"], requiredMsg: "Dê um título à proposta.", body: proposalWhatStepHtml() },
     { key: "why", title: "Por quê?", required: ["prop-body"], requiredMsg: "Explique a motivação.", body: proposalWhyStepHtml() },
     { key: "diff", title: "Quais regras mudam? (opcional)", body: proposalDiffStepHtml() },
+    { key: "rules", title: "Prazo e quórum", body: proposalRulesStepHtml(rules) },
     { key: "review", title: "Revisar a proposta", body: proposalReviewStepHtml() },
   ];
   main.innerHTML = `

@@ -39,6 +39,57 @@ export function validateProposalInput({ title, body, diffText = "", communityId 
   };
 }
 
+/** Prazos oferecidos ao propor, em dias (a spec aceita de 1 hora a 30 dias; padrão 7). */
+export const PROPOSAL_DEADLINE_DAYS = [1, 3, 7];
+
+/** Prazo padrão, em dias. */
+export const PROPOSAL_DEFAULT_DAYS = 7;
+
+const DAY_MS = 24 * 3600 * 1000;
+
+/**
+ * Quórum padrão de uma proposta: um terço do círculo, no mínimo 2.
+ *
+ * @param {number} members Número de membros do círculo.
+ * @returns {number} Quórum sugerido.
+ */
+export function defaultMinQuorum(members) {
+  const n = Math.floor(Number(members)) || 0;
+  return Math.max(2, Math.ceil(n / 3));
+}
+
+/**
+ * Valida prazo e quórum escolhidos ao propor. O prazo fica entre 1 hora e 30 dias (spec de deliberação, 4.1);
+ * o quórum fica entre 2 e o número de membros (nunca abaixo de 2).
+ *
+ * @param {{days?: number, minQuorum?: number, members?: number, now?: number}} [input] Escolhas da pessoa.
+ * @returns {{valid: true, closesAt: number, minQuorum: number}|{valid: false, error: string}} Regras válidas ou o motivo da recusa.
+ */
+export function validateVotingRules({ days = PROPOSAL_DEFAULT_DAYS, minQuorum, members = 0, now = Date.now() } = {}) {
+  const d = Number(days);
+  if (!Number.isFinite(d) || d * DAY_MS < 3600 * 1000 || d > 30) {
+    return { valid: false, error: "O prazo deve ficar entre 1 hora e 30 dias." };
+  }
+  const max = Math.max(2, Math.floor(Number(members)) || 0);
+  const q = minQuorum === undefined || minQuorum === "" ? defaultMinQuorum(members) : Number(minQuorum);
+  if (!Number.isInteger(q) || q < 2) return { valid: false, error: "Peça pelo menos 2 pessoas votando." };
+  if (q > max) return { valid: false, error: `O círculo tem ${max} ${max === 1 ? "pessoa" : "pessoas"}: peça no máximo ${max}.` };
+  return { valid: true, closesAt: now + Math.round(d * DAY_MS), minQuorum: q };
+}
+
+/**
+ * Frase que diz, em uma linha, o que o prazo e o quórum significam.
+ *
+ * @param {{minQuorum: number, closesAt: number}} rules Quórum e prazo escolhidos.
+ * @returns {string} Ex.: "A votação vale se pelo menos 4 pessoas votarem, até 20/12."
+ */
+export function describeVotingRules({ minQuorum, closesAt }) {
+  const d = new Date(closesAt);
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  return `A votação vale se pelo menos ${minQuorum} pessoas votarem, até ${dd}/${mm}.`;
+}
+
 /**
  * Rótulo em português de uma escolha de voto ("Sim", "Não" ou "Abstenção"); vazio se a escolha não é conhecida.
  *

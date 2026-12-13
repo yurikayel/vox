@@ -130,3 +130,30 @@ test("governance - parseUnifiedDiff divide em adições, remoções e contexto",
   assert.ok(parsed[2].text.includes("commercialEnabled: true"));
   assert.equal(parsed[3].type, "ctx");
 });
+
+test("regras da votação — o quórum padrão acompanha o tamanho do círculo, com mínimo 2", () => {
+  assert.equal(gov.defaultMinQuorum(0), 2);
+  assert.equal(gov.defaultMinQuorum(4), 2);
+  assert.equal(gov.defaultMinQuorum(10), 4);
+  assert.equal(gov.defaultMinQuorum(20), 7);
+  assert.equal(gov.defaultMinQuorum(30), 10);
+});
+
+test("regras da votação — prazo e quórum escolhidos viram closesAt e minQuorum", () => {
+  const r = gov.validateVotingRules({ days: 3, minQuorum: 5, members: 20, now: 1000 });
+  assert.deepEqual(r, { valid: true, closesAt: 1000 + 3 * 24 * 3600 * 1000, minQuorum: 5 });
+  assert.equal(gov.validateVotingRules({ members: 20, now: 0 }).minQuorum, 7, "sem escolha, usa o padrão do círculo");
+});
+
+test("regras da votação — valores fora do limite são recusados com mensagem simples", () => {
+  for (const bad of [{ days: 0 }, { days: 31 }, { days: "x" }, { minQuorum: 1 }, { minQuorum: 2.5 }, { minQuorum: 21 }]) {
+    const r = gov.validateVotingRules({ members: 20, ...bad });
+    assert.equal(r.valid, false, JSON.stringify(bad));
+    assert.ok(r.error.length > 5);
+  }
+});
+
+test("regras da votação — a frase diz quórum e data", () => {
+  const closesAt = new Date(2026, 11, 20, 12).getTime();
+  assert.equal(gov.describeVotingRules({ minQuorum: 4, closesAt }), "A votação vale se pelo menos 4 pessoas votarem, até 20/12.");
+});

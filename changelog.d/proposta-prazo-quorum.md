@@ -1,0 +1,1 @@
+- Propor uma votação: quem propõe escolhe por quanto tempo ela fica aberta (1, 3 ou 7 dias) e quantas pessoas precisam votar. O quórum sugerido é um terço do círculo, no mínimo 2, e uma frase mostra o que vale ("A votação vale se pelo menos 4 pessoas votarem, até 20/12"). A regra de apuração não mudou.

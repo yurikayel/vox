@@ -34,8 +34,51 @@ export async function showComposeProposal(communityId) {
     else if (targetComm === mock.MOCK_DEMO_COMMUNITY.id) commMeta = mock.MOCK_DEMO_COMMUNITY;
   } catch {}
 
-  render.renderComposeProposal(main, targetComm, commMeta.title);
+  const members = await countMembers(targetComm);
+  render.renderComposeProposal(main, targetComm, commMeta.title, {
+    days: gov.PROPOSAL_DEADLINE_DAYS,
+    defaultDays: gov.PROPOSAL_DEFAULT_DAYS,
+    quorum: gov.defaultMinQuorum(members),
+    max: Math.max(2, members),
+  });
   attachComposeProposalHandlers(targetComm, user);
+}
+
+/**
+ * Conta os membros atuais do círculo (adesões menos saídas, por autor).
+ *
+ * @param {string} communityId Comunidade alvo.
+ * @returns {Promise<number>} Número de membros conhecidos neste aparelho.
+ */
+async function countMembers(communityId) {
+  const authorsOf = async (type) => {
+    const posts = await cacheNode.getLocalPosts({ type, communityId }).catch(() => []);
+    return new Map(posts.map((p) => [p.author || p.owner, Number(p.leftAt || p.joinedAt || p.ts || 0)]));
+  };
+  const [joined, left] = await Promise.all([authorsOf("membership"), authorsOf("membership_leave")]);
+  return [...joined].filter(([who, ts]) => !(left.has(who) && left.get(who) >= ts)).length;
+}
+
+/**
+ * Mantém a frase "A votação vale se…" em dia com o que a pessoa escolhe.
+ *
+ * @returns {void}
+ */
+function bindRulesSummary() {
+  const days = document.getElementById("prop-days");
+  const quorum = document.getElementById("prop-quorum");
+  const out = document.getElementById("prop-rules-summary");
+  if (!days || !quorum || !out) return;
+  const members = Number(quorum.max) || 2;
+  const update = () => {
+    const r = gov.validateVotingRules({ days: days.value, minQuorum: quorum.value, members });
+    out.textContent = r.valid ? gov.describeVotingRules(r) : r.error;
+  };
+  for (const el of [days, quorum]) {
+    el.addEventListener("input", update);
+    el.addEventListener("change", update);
+  }
+  update();
 }
 
 /**
@@ -49,6 +92,7 @@ export function attachComposeProposalHandlers(communityId, user) {
   const form = document.getElementById("form-compose-proposal");
   bindComposeStepper(form);
   if (!form) return;
+  bindRulesSummary();
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const title = document.getElementById("prop-title")?.value || "";
@@ -58,12 +102,19 @@ export function attachComposeProposalHandlers(communityId, user) {
     const val = gov.validateProposalInput({ title, body, diffText, communityId });
     if (!val.valid) return share.showToast(val.error, "error");
 
+    const rules = gov.validateVotingRules({
+      days: document.getElementById("prop-days")?.value || gov.PROPOSAL_DEFAULT_DAYS,
+      minQuorum: document.getElementById("prop-quorum")?.value || undefined,
+      members: await countMembers(communityId),
+    });
+    if (!rules.valid) return share.showToast(rules.error, "error");
+
     const btn = document.getElementById("btn-submit-proposal");
     if (btn) {
       btn.disabled = true;
       btn.textContent = "Publicando…";
     }
-    await publishProposal({ communityId, title: val.title, body: val.body, diffText: val.diffText, user, btn });
+    await publishProposal({ communityId, title: val.title, body: val.body, diffText: val.diffText, user, btn, rules });
   });
 }
 
@@ -73,9 +124,10 @@ export function attachComposeProposalHandlers(communityId, user) {
  * @param {object} arg0 Dados da proposta e botão de envio.
  * @returns {Promise<void>}
  */
-export async function publishProposal({ communityId, title, body, diffText, user, btn }) {
+export async function publishProposal({ communityId, title, body, diffText, user, btn, rules }) {
   try {
     const now = Date.now();
+    const { closesAt, minQuorum } = rules || gov.validateVotingRules({ now });
     const signedProposal = await localAccount.signPayload({
       id: `prop_${Date.now()}_${randomBase36(5)}`,
       type: "governance-proposal",
@@ -86,8 +138,8 @@ export async function publishProposal({ communityId, title, body, diffText, user
       author: user,
       owner: user,
       createdAt: now,
-      closesAt: now + 7 * 24 * 3600 * 1000,
-      minQuorum: 2,
+      closesAt,
+      minQuorum,
       state: "open",
       ts: now,
     });

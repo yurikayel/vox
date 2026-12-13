@@ -9809,3 +9809,6 @@ body {
   background: transparent;
   box-shadow: none;
 }
+
+/* Proposta: campos de prazo e quórum (toque de 44 px, texto de 16 px). */
+.prop-rule-field { min-height: 44px; font-size: 16px; }
