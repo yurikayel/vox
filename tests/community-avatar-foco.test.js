@@ -20,7 +20,25 @@ const ROUTES = [
   ["light", "attr"],
   ["light", "media"],
 ];
-const COLOR = /var\(--[a-z0-9-]+(?:\s*,[^)]*)?\)|#[0-9a-f]{6}\b/i;
+/**
+ * Cor de um valor `outline` ou `background`: o primeiro `var(...)` (com parênteses aninhados, como o anel
+ * `var(--focus-ring-color, var(--sa-primary, #78d6cf))`) ou `#rrggbb` que resolve para uma cor; ignora a espessura.
+ * @param {string|null} value Valor declarado.
+ * @param {Map<string, string>} tokens Variáveis do tema.
+ * @returns {string|null} Trecho da cor, ou `null`.
+ */
+function colorPart(value, tokens) {
+  const candidates = [];
+  for (let i = value?.indexOf("var(") ?? -1; i >= 0; i = value.indexOf("var(", i + 4)) {
+    let depth = 0;
+    for (let j = i + 3; j < value.length; j += 1) {
+      if (value[j] === "(") depth += 1;
+      if (value[j] === ")" && --depth === 0) { candidates.push(value.slice(i, j + 1)); break; }
+    }
+  }
+  candidates.push(...(value?.match(/#[0-9a-f]{6}\b/gi) ?? []));
+  return candidates.find((c) => hexOf(tokens, c)) ?? null;
+}
 
 /** Classes do cartão e do link do avatar, lidas do HTML real da lista de comunidades. */
 function renderedClasses() {
@@ -43,8 +61,8 @@ describe("link do avatar do cartão de comunidade (só imagem, sem texto)", () =
       const tokens = resolveTheme(theme, route);
       const outline = winner(AVATAR, ["outline", "outline-color"], ["focus-visible"]);
       assert.ok(outline && !/^\s*(0|none)\b/.test(outline), `o link precisa de contorno no :focus-visible (achou: ${outline})`);
-      const fg = outline.match(COLOR)?.[0];
-      const bg = winner(CARD, ["background", "background-color"])?.match(COLOR)?.[0];
+      const fg = colorPart(outline, tokens);
+      const bg = colorPart(winner(CARD, ["background", "background-color"]), tokens);
       assertRatio(`${theme}/${route}: contorno (${outline})`, hexOf(tokens, fg), hexOf(tokens, bg), 3);
     });
   }

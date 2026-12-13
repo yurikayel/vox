@@ -1,0 +1,1 @@
+- Design: base da nova pele com gradiente, vidro fosco e sombras em camadas como variáveis, nos temas claro e escuro. O vidro do topo só liga onde o aparelho suporta e fica sólido com a opção "reduzir transparência".

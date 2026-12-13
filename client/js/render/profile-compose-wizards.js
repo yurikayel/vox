@@ -29,7 +29,7 @@ function renderComposeCommunityPhotoSection() {
             📁 Escolher foto do aparelho
             <input type="file" id="comm-photo-file" class="sr-only" accept="${COMPOSER_IMAGE_ACCEPT_ATTR}" />
           </label>
-          <input type="url" id="comm-photo-url" class="form-control" placeholder="Ou cole a URL da imagem (opcional)" style="font-size:0.85rem;" />
+          <input type="url" id="comm-photo-url" aria-label="URL da imagem da comunidade" class="form-control" placeholder="Ou cole a URL da imagem (opcional)" style="font-size:0.85rem;" />
         </div>
       </div>
     </div>`;

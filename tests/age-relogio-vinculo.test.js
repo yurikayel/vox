@@ -52,7 +52,7 @@ test("atrasar o relógio depois de usar a Vox não devolve o vínculo: a conta f
   assert.equal(stateAt(s, NOW + 91 * DAY), "expirado");
   assert.equal(stateAt(s, NOW + 30 * DAY), "relogio_atrasado", "voltar para dentro do prazo não reabre a escrita");
   const r = age.ageRestrictions({ storage: s, now: NOW + 30 * DAY, ...ON });
-  assert.deepEqual({ ...r }, { state: "relogio_atrasado", canWrite: false, pix: false, listing: false, strangerDm: false, discoverable: false, likeCounts: false });
+  assert.deepEqual({ ...r }, { state: "relogio_atrasado", canWrite: false, pix: false, listing: false, strangerDm: false, discoverable: false, likeCounts: false, media: false });
   assert.equal(linkExpiryNotice({ storage: s, now: NOW + 30 * DAY, ...ON }), null);
 });
 

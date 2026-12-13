@@ -14,6 +14,8 @@ const config = {
   addons: ["@storybook/addon-a11y", "@storybook/addon-docs"],
   framework: { name: "@storybook/html-vite", options: {} },
   core: { disableTelemetry: true },
+  /** Retratos da Frase do dia, servidos em `/images/autores/` como no app (`client/images/autores/`). */
+  staticDirs: [{ from: "../../client/images/autores", to: "/images/autores" }],
   /**
    * Libera a leitura dos CSS reais em `client/css/` (fora da pasta da galeria).
    * @param {object} cfg Configuração do Vite.

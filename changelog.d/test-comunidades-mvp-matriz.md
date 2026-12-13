@@ -1,0 +1,1 @@
+- Comunidades: com a criação pausada pela equipe, o envio do formulário já aberto também é recusado, em vez de criar a comunidade mesmo assim.

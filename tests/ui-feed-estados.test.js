@@ -98,7 +98,7 @@ test("sem rede e erro: cartão próprio com Tentar de novo, e a falha vence o va
     assert.match(err, /^<div class="sv-state sv-state--error" role="status">/, feed);
     assert.match(sem(err), /Não deu para carregar o feed agora\./);
     assert.match(err, /data-feed-retry="1">Tentar de novo<\/button>/);
-    assert.doesNotMatch(off + err, /Você ainda não acompanha|Nenhuma publicação ainda|data-feed-go/, "o vazio não aparece junto da falha");
+    assert.doesNotMatch(off + err, /Você ainda não acompanha|Ainda é cedo por aqui|data-feed-go/, "o vazio não aparece junto da falha");
   }
 });
 
@@ -281,7 +281,7 @@ test("o vazio de Seguindo troca o texto só quando há alguém acompanhado, e o 
   assert.match(quieto, /data-feed-go="#\/pessoas">Encontrar pessoas<\/button>/);
   assert.match(quieto, /<a class="sv-state-link" href="#\/">Ver o feed Social<\/a>/);
   assert.match(sem(cartao("following", { watching: false })), /Você ainda não acompanha ninguém/);
-  assert.match(sem(cartao("for-you", { watching: true })), /Nenhuma publicação ainda/, "só o feed Seguindo troca o texto");
+  assert.match(sem(cartao("for-you", { watching: true })), /Ainda é cedo por aqui/, "só o feed Seguindo troca o texto");
   assert.match(sem(cartao("following", { watching: true, failure: "error" })), /Não deu para carregar o feed agora/, "a falha vence também aqui");
 });
 

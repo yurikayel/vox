@@ -35,6 +35,9 @@ jobs:
         with:
           node-version: "24"
 
+      - name: Instalar dependências do lock
+        run: npm ci
+
       - name: PWA e relay respondem e o SW é o do commit
         id: smoke
         # bash com pipefail: sem ele o passo sai com o código do tee (sempre 0) e a fumaça nunca reprova.

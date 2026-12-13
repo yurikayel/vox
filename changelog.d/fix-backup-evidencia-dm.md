@@ -1,0 +1,2 @@
+- Backup: o app só diz que o backup foi feito quando há evidência real. O cofre que nenhum servidor de memória guardou avisa que ficou só neste navegador; o arquivo cifrado exige Senha Soberana de 12 caracteres ou mais; o backup do e-mail só baixado conta como arquivo, não como envio.
+- Backup: a chave de DM agora vai no pacote do cofre e volta na restauração, também em contas sem semente (antes era trocada por uma nova e as conversas antigas deixavam de abrir).

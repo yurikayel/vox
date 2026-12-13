@@ -137,25 +137,33 @@ test("soberania: arquivo inválido e mistura de arquivos mostram o erro; sem arq
   });
 });
 
-test("apagar conta local: recusar a confirmação não apaga; confirmar apaga, limpa a senha e avisa", async () => {
+test("apagar conta local: recusar a confirmação não apaga; confirmar apaga, limpa a senha, avisa e sai do app sem recriar a conta", async () => {
   await withToasts(async () => {
     await localAccount.ensureLocalAccount();
     const btn = makeEl();
     const pass = makeEl({ value: "segredo" });
     const { toasts } = installDom({ ids: { "btn-wipe-local-account": btn, "input-sovereignty-passphrase": pass } });
-    const r = collectReloads();
-    account.bindLocalWipe(false, "about", r.fn);
-    assert.equal(btn.listeners.click, undefined);
-    account.bindLocalWipe(true, "about", r.fn);
-    globalThis.confirm = () => false;
-    await btn.fire("click");
-    assert.equal(pass.value, "segredo");
-    assert.equal(r.calls.length, 0);
-    globalThis.confirm = () => true;
-    await btn.fire("click");
-    await waitFor(() => r.calls.length > 0);
-    assert.equal(pass.value, "");
-    assert.deepEqual(r.calls, [[null, "about"]]);
+    const goneTo = [];
+    const prevWindow = globalThis.window;
+    globalThis.window = { location: { href: "http://vox.test/#/perfil", replace: (url) => goneTo.push(url) } };
+    try {
+      account.bindLocalWipe(false);
+      assert.equal(btn.listeners.click, undefined);
+      account.bindLocalWipe(true);
+      globalThis.confirm = () => false;
+      await btn.fire("click");
+      assert.equal(pass.value, "segredo");
+      assert.deepEqual(goneTo, []);
+      globalThis.confirm = () => true;
+      await btn.fire("click");
+      await waitFor(() => goneTo.length > 0);
+      assert.equal(pass.value, "");
+      assert.deepEqual(goneTo, ["http://vox.test/dados-apagados.html"], "a aba sai para a página estática: não redesenha o perfil, que recriaria a conta");
+      assert.equal(localAccount.getCachedRouteIdSync(), "", "nenhuma conta nova nasceu depois do apagamento");
+      assert.equal(globalThis.localStorage.getItem("vox-local-account-v1"), null);
+    } finally {
+      globalThis.window = prevWindow;
+    }
     assert.equal(toasts.at(-1).text, "Chaves deste navegador apagadas.");
   });
 });

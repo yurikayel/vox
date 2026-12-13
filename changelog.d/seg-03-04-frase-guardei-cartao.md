@@ -1,0 +1,1 @@
+- Frase de recuperação: o botão da tela das palavras agora diz "Já guardei", a conta só ganha a saída da frase depois de digitar certo as palavras sorteadas, e o cartão com as palavras para imprimir só existe na página a partir do clique em "Imprimir cartão" (sai ao terminar a impressão).

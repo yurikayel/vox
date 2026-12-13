@@ -86,7 +86,7 @@ test("account-backup - envelope com senha restaura identidade (roundtrip wrapped
 test("account-backup - senha errada rejeita envelope wrapped", async () => {
   localStorage.clear();
   await localAccount.ensureLocalAccount();
-  const wrappedStr = await exportAccountBundle("frase-certa");
+  const wrappedStr = await exportAccountBundle("frase-certa-longa");
 
   localStorage.clear();
   await assert.rejects(

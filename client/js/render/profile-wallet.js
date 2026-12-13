@@ -50,7 +50,7 @@ function renderPixNotFoundCard(queryStr) {
       <p class="desc">A chave <code>${queryStr}</code> não consta no seu índice local (perfis e tour neste navegador).</p>
       <p class="meta" style="margin-top:0.5rem;">Chaves Pix são atributos opcionais declarados localmente — não são posts públicos na malha.</p>
       <div class="actions-row" style="margin-top:1rem;">
-        <a class="btn btn-outline" href="#/">← Voltar ao Início</a>
+        <a class="btn btn-outline" href="#/">← Voltar à Ágora</a>
       </div>
     </div>`;
 }
@@ -169,7 +169,7 @@ function renderWalletImportHtml() {
             <div class="agora-tablet-head"><h3 class="agora-section-title">Importar carteira (JWK)</h3></div>
             <p class="meta">Cole o JSON da sua chave privada:</p>
             <form id="form-import-wallet">
-              <textarea id="wallet-jwk-input" rows="4" class="form-control agora-inscription" placeholder='{"kty":"RSA","n":"...","e":"AQAB",...}' required></textarea>
+              <textarea id="wallet-jwk-input" aria-label="JSON da chave privada da carteira" rows="4" class="form-control agora-inscription" placeholder='{"kty":"RSA","n":"...","e":"AQAB",...}' required></textarea>
               <div class="form-actions"><button type="submit" class="agora-btn agora-btn--solid btn-primary">Salvar carteira</button></div>
             </form>
           </section>`;

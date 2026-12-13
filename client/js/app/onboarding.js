@@ -131,7 +131,7 @@ async function finishNameOnlyEntry(rawName, modalContainer, onComplete) {
     await localAccount.ensureLocalAccount();
     warnIfAccountNotPersisted();
     localAccount.setDisplayName(rawName);
-    completeEntryOnboarding(modalContainer, onComplete, { ok: true, customName: rawName }, `Bem-vindo, ${rawName}!`);
+    completeEntryOnboarding(modalContainer, onComplete, { ok: true, customName: rawName }, `Boas-vindas, ${rawName}!`);
   } catch (err) {
     setOAuthEnrichError(err?.message || "Erro ao criar conta.");
   }
@@ -178,7 +178,7 @@ function bindSovereignPassphraseForm(modalContainer, onComplete) {
        * @param {{routeId: string, displayName?: string}} ok Resultado da restauração.
        * @returns {void}
        */
-      const done = (ok) => completeEntryOnboarding(modalContainer, onComplete, { ok: true, restored: true, routeId: ok.routeId }, `Identidade restaurada com sucesso! Bem-vindo(a), ${ok.displayName || "Cidadão"}!`);
+      const done = (ok) => completeEntryOnboarding(modalContainer, onComplete, { ok: true, restored: true, routeId: ok.routeId }, `Identidade restaurada com sucesso! Boas-vindas, ${ok.displayName || "Cidadão"}!`);
       if (res.ok) done(res);
       else handleRestoreFailure(res, inputs, done);
     } catch (err) {
@@ -218,7 +218,7 @@ function completeMeshRestoredOnboarding(modalContainer, onComplete, ok) {
     modalContainer,
     onComplete,
     { ok: true, restored: true, routeId: ok.routeId },
-    `Identidade restaurada com sucesso! Bem-vindo(a), ${ok.displayName || "Cidadão"}!`,
+    `Identidade restaurada com sucesso! Boas-vindas, ${ok.displayName || "Cidadão"}!`,
   );
 }
 

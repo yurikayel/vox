@@ -173,7 +173,7 @@ export function bindProfileButtons(user, address, isSelf, dmPub, activeTab = "po
   bindVaultAccountButtons(address, isSelf, refresh);
   bindWalletAndDmButtons(address, isSelf, dmPub, user, refresh);
   bindSovereigntyBackup(isSelf, activeTab, refresh);
-  bindLocalWipe(isSelf, activeTab, refresh);
+  bindLocalWipe(isSelf);
   bindBlockAndMuteButtons(address, activeTab, isSelf, refresh);
   bindVoxelButtons(address, activeTab, isSelf);
   const mount = isSelf && document.getElementById("guardian-mount");

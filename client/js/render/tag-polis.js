@@ -16,7 +16,7 @@ function renderTagFeedHeader(cleanSlug, countLabel) {
   return `
     <header class="page-header tag-feed-header">
       <div style="display:flex; align-items:center; gap:0.5rem; margin-bottom:0.25rem;">
-        <a class="back-link" href="#/" style="margin-bottom:0;">← Início</a>
+        <a class="back-link" href="#/" style="margin-bottom:0;">← Ágora</a>
       </div>
       <h2 class="tag-title" style="margin:0.25rem 0 0.15rem; font-size:1.5rem; display:flex; align-items:center; gap:6px;">
         <span class="tag-hash" style="color:var(--accent);">#</span><span>${escapeHtml(cleanSlug)}</span>
@@ -24,7 +24,7 @@ function renderTagFeedHeader(cleanSlug, countLabel) {
       <div class="tag-meta" style="font-size:0.82rem; color:var(--muted); display:flex; gap:0.75rem; align-items:center;">
         <span>📦 ${escapeHtml(countLabel)}</span>
         <span>·</span>
-        <span>Descoberta local gossip (Willow)</span>
+        <span>Tópicos encontrados neste aparelho e na rede</span>
       </div>
     </header>
   `;

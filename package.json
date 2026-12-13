@@ -7,6 +7,7 @@
   "scripts": {
     "start": "python relay/signaling.py",
     "test:client": "node --test tests/*.test.js",
+    "test:changed": "node scripts/test-changed.mjs",
     "test:mutation:pm112": "stryker run",
     "test:relay": "python -m unittest discover -s relay -p \"test_*.py\"",
     "test:e2e": "python -m unittest discover -s e2e -p \"test_*.py\" -v",
@@ -35,7 +36,9 @@
     "release-line": "python scripts/release_line.py",
     "release-metadata": "python scripts/release_line.py --metadata-only",
     "storybook": "npm --prefix design-system run storybook",
-    "storybook:build": "npm --prefix design-system run build"
+    "storybook:build": "npm --prefix design-system run build",
+    "ui:local": "npm --prefix design-system run ui:local --",
+    "ui:check": "npm --prefix design-system run ui:check --"
   },
   "devDependencies": {
     "@jsquash/avif": "2.1.1",

@@ -341,7 +341,7 @@ export function validateEmailEntryIssue({ rawName = "", email = "", pass = "", i
   if (!rawName) return { message: "Digite um nome ou apelido para continuar.", field: "name" };
   if (!email && !pass && !includePhrase) return null;
   if (!email || !email.includes("@")) {
-    return { message: "Informe um e-mail válido para enviar seu kit de volta.", field: "email" };
+    return { message: "Informe um e-mail válido para preparar seu kit de volta.", field: "email" };
   }
   if (pass.length < oauthVault.VAULT_PASSPHRASE_MIN) {
     return {

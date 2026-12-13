@@ -1,0 +1,1 @@
+- Governança: adicionado verificador CLI independente da apuração (`scripts/verify-deliberation.mjs`) que reproduz `docs/specs/deliberacao-v0.md` sem importar `client/`, exporta recibo com SHA-256 canônico e reprova adulteração de 1 byte (`--verify`).

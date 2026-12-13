@@ -27,6 +27,7 @@ jobs:
   lint-client:
     name: Cliente — auditorias e lint (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -74,6 +75,11 @@ jobs:
       - name: Auditoria de camadas (import só para baixo, ADR-035; catraca)
         run: npm run audit:layers
 
+      # PM-116: símbolo novo ou que piora contra a base (origin/develop) reprova. Uma vez por PR (Node 24): o resultado não depende da versão.
+      - name: Catraca por símbolo contra a base (PM-116)
+        if: github.event_name == 'pull_request' && github.base_ref == 'develop' && matrix.node-version == '24'
+        run: npm run audit:symbols
+
       - name: ESLint client, tests, scripts e tools (PM-115; limites de função e complexidade bloqueiam)
         run: npm run lint:all
 
@@ -85,6 +91,7 @@ jobs:
   test-client-shard:
     name: Cliente — testes (Node ${{ matrix.node-version }}, fatia ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -129,6 +136,7 @@ jobs:
     needs: [lint-client, test-client-shard]
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
@@ -174,6 +182,7 @@ jobs:
   audit-internal:
     name: Interno × público (catraca)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout com histórico (mensagens dos commits novos)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -199,6 +208,7 @@ jobs:
   test-relay:
     name: Relay & Signaling (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -237,6 +247,7 @@ jobs:
   test-rust:
     name: Rust Core (ADR-039)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     defaults:
@@ -261,6 +272,7 @@ jobs:
   security-audit:
     name: Auditoria de Segurança (Secrets / Chaves)
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Checkout do repositório
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -415,6 +427,7 @@ jobs:
     name: Piloto V-P09 — freeze client/js (opt-in)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Checkout do repositório
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

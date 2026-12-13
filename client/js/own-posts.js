@@ -10,6 +10,7 @@ import * as localAccount from "./identity/index.js";
 import * as mediaBlob from "./media-blob.js";
 import { isBeforeGenesisMs } from "./genesis.js";
 import { isSupersededLocally } from "./post-supersede.js";
+import { mediaAllowed, payloadCarriesMedia } from "./age-gate.js";
 
 /** Tipo do arquivo "Baixar meus posts". */
 export const OWN_POSTS_TYPE = "vox-meus-posts";
@@ -51,6 +52,7 @@ export async function collectOwnPostEntries(me, { filter = () => true, store = c
 async function restoreEntry(entry, me, d) {
   const post = entry?.post;
   if (!post?.id || !post.sig || post.author !== me || isBeforeGenesisMs(post.ts || 0)) return false;
+  if (payloadCarriesMedia(post) && !mediaAllowed()) return false;
   if (await d.isSuperseded(post)) return false;
   if (!(await d.verify(post))) return false;
   const blob = await d.blobForPost(post, entry.blob || null);

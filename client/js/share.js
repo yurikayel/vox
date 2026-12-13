@@ -47,6 +47,22 @@ function attachToastClose(toast) {
   toast.appendChild(btn);
 }
 
+/** Tempo mínimo que o aviso fica na tela, em ms (WCAG 2.2.1: dar tempo de ler). @type {number} */
+export const TOAST_MIN_VISIBLE_MS = 5000;
+
+/**
+ * Quanto tempo o aviso fica visível: no mínimo {@link TOAST_MIN_VISIBLE_MS}; textos longos e erros ganham mais, até 12 s
+ * (cerca de 40 ms por caractere acima de 80).
+ * @param {string} message Texto do aviso.
+ * @param {string} [type="info"] Tipo do toast; erro fica ao menos 7 s.
+ * @returns {number} Milissegundos.
+ */
+export function toastDurationMs(message, type = "info") {
+  const floor = type === "error" ? 7000 : TOAST_MIN_VISIBLE_MS;
+  const extra = Math.max(0, String(message ?? "").length - 80) * 40;
+  return Math.min(12_000, floor + extra);
+}
+
 /**
  * Exibe toast visual e anuncia o texto numa região `aria-live` (sem mover o foco).
  * @param {string} rawMessage Texto do aviso (erros técnicos crus são traduzidos).
@@ -80,7 +96,7 @@ export function showToast(rawMessage, type = "info") {
   setTimeout(() => {
     toast.classList.remove("visible");
     setTimeout(() => toast.remove(), 300);
-  }, 3500);
+  }, toastDurationMs(message, type));
 }
 
 /**

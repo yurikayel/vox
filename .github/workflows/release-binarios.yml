@@ -18,6 +18,11 @@ on:
 permissions:
   contents: read
 
+# Só PR cancela a rodada anterior; tag e manual nunca (um release não pode ser cancelado por outro push).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     name: Compilar Vox.exe, VoxPopuli.exe e APKs

@@ -12,7 +12,7 @@ export default { title: "Componentes/Aviso e toast" };
  * @returns {string} HTML do quadro.
  */
 function toast(tipo, texto) {
-  return `<div class="ds-quadro" style="min-height:120px"><div class="vox-toast visible ${tipo}" style="left:50%">${texto}</div></div>`;
+  return `<div class="ds-quadro" style="min-height:110px"><div class="vox-toast visible ${tipo}">${texto}</div></div>`;
 }
 
 /** Toast informativo e de erro (região viva fica fora da vista no app: `aria-hidden` no toast, texto na região). */
@@ -20,7 +20,7 @@ export const Toast = { render: () => toast("info", "Rascunho salvo neste aparelh
 
 /** Toast com ação de desfazer (`.vox-toast-undo`): o alvo de toque aparece no relatório. */
 export const ToastComDesfazer = {
-  render: () => `<div class="ds-quadro" style="min-height:120px"><div class="vox-toast visible" style="left:50%">Publicado. <button type="button" class="vox-toast-undo">Desfazer</button></div></div>`,
+  render: () => `<div class="ds-quadro" style="min-height:110px"><div class="vox-toast visible">Publicado. <button type="button" class="vox-toast-undo">Desfazer</button></div></div>`,
   play: ({ canvasElement }) => anexarRelatorioAlvos(canvasElement),
 };
 

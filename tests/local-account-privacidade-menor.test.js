@@ -109,6 +109,9 @@ test("MVP-27 A2.9: só os módulos de política tocam a faixa; relay e sinaliza�
     "client/js/dungeon/vtt-host-wire.js",
     // remetente provado na DM: só pergunta o estado de acesso para descartar, no aparelho, envelope sem prova
     "client/js/dm-envelope-ledger.js",
+    // mídia só para adulto (política única `mediaAllowed`): só perguntam se pode anexar e recusam; nada da faixa vai a post, cartão ou mensagem
+    "client/js/dm-messenger.js", "client/js/own-posts.js", "client/js/app/compose-community.js", "client/js/app/inline-composer-media.js",
+    "client/js/app/inline-composer-voice.js", "client/js/app/screens-dm-draft.js", "client/js/render/dm.js", "client/js/render/feed-composer.js",
   ]);
   /** Lista arquivos de código sem entrar em node_modules. */
   const walk = (dir) => readdirSync(dir).flatMap((n) => {
@@ -201,7 +204,7 @@ test("A4.2: apagar o aparelho remove toda chave de faixa, inclusive as guardadas
 test("A2: defaults protetivos do menor vinculado: sem Pix, Feira, oferta nem DM de desconhecido; sem faixa local nada mais é restringido (G1)", async () => {
   await menorEResponsavel();
   const r = age.ageRestrictions({ ...ON });
-  assert.deepEqual({ ...r }, { state: "vinculado", canWrite: true, pix: false, listing: false, strangerDm: false, discoverable: false, likeCounts: false });
+  assert.deepEqual({ ...r }, { state: "vinculado", canWrite: true, pix: false, listing: false, strangerDm: false, discoverable: false, likeCounts: false, media: false });
   for (const feature of ["pix", "listing", "strangerDm", "discoverable", "likeCounts"]) assert.equal(age.isAllowed(feature, { ...ON }), false, feature);
   assert.equal(age.MINORS_ENABLED, false, "a flag segue desligada em produção");
 });

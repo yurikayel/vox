@@ -84,7 +84,7 @@ export function renderReturnSentHtml({ viaRelay, pasteText }) {
     ? "Pronto: a resposta foi para a caixa temporária e chega no aparelho novo quando ele buscar."
     : "Pronto. Sem servidor da comunidade, a resposta não foi pela rede.";
   return `<p role="status">${how} Se vocês estão juntos, mande também este texto para o aparelho novo (ele só abre lá):</p>
-    <textarea class="genesis-input guardian-paste" id="guardian-return-paste" rows="4" readonly>${escapeHtml(pasteText)}</textarea>
+    <textarea class="genesis-input guardian-paste" id="guardian-return-paste" aria-label="Texto de retorno para o aparelho novo" rows="4" readonly>${escapeHtml(pasteText)}</textarea>
     <button type="button" class="agora-btn" id="btn-guardian-return-share">Copiar ou compartilhar</button>`;
 }
 

@@ -286,7 +286,7 @@ body,
 }
 
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--sa-primary, #78d6cf);
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--sa-primary, #78d6cf));
   outline-offset: 2px;
 }
 
@@ -537,9 +537,7 @@ body,
   align-items: center;
   gap: 1rem;
   padding: 0 1.5rem;
-  background: color-mix(in srgb, var(--obsidian-oled) 88%, transparent);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: var(--obsidian-oled);
   border-bottom: 1px solid var(--entablature-hairline);
 }
 
@@ -577,7 +575,6 @@ body,
 }
 
 .agora-search input:focus {
-  outline: none;
   border-color: var(--entablature-active);
   box-shadow: inset 0 -2px 0 var(--emerald-consensus);
 }
@@ -1117,7 +1114,6 @@ body,
 .agora-ui input[type="text"]:focus,
 .agora-ui input[type="search"]:focus,
 .agora-ui textarea:focus {
-  outline: none;
   box-shadow: inset 0 -2px 0 var(--emerald-consensus);
 }
 
@@ -1847,7 +1843,8 @@ body,
     box-shadow: none;
   }
 
-  .agora-ui .tab-item--secondary {
+  /* Pessoas e Voxpedia seguem na gaveta, mas a aba aberta aparece na barra: quem está nelas vê onde está e volta pela Ágora. */
+  .agora-ui .tab-item--secondary:not(.active) {
     display: none !important;
   }
 
@@ -2437,7 +2434,6 @@ body,
 .agora-ui .agora-inscription:focus,
 .agora-ui .compose-card input[type="text"]:focus,
 .agora-ui .compose-card textarea:focus {
-  outline: none;
   border-bottom-color: var(--sa-primary);
   box-shadow: none;
 }
@@ -2697,7 +2693,6 @@ body,
 }
 
 .genesis-overlay .agora-inscription:focus {
-  outline: none;
   border-bottom-color: var(--sa-primary);
 }
 
@@ -2800,7 +2795,6 @@ body,
 .modal-dialog .form-control:focus,
 .modal-dialog input:focus,
 .modal-dialog textarea:focus {
-  outline: none;
   border-bottom-color: var(--sa-primary);
   box-shadow: none;
 }
@@ -2871,7 +2865,7 @@ body,
   font-size: 0.9375rem;
 }
 
-.agora-ui .agora-directory-search input:focus { outline: none; box-shadow: inset 0 -2px 0 var(--sa-primary); }
+.agora-ui .agora-directory-search input:focus { box-shadow: inset 0 -2px 0 var(--sa-primary); }
 
 .agora-citizen-summary {
   display: flex;
@@ -3385,7 +3379,6 @@ body,
 
 .agora-ui .agora-composer .agora-inscription:focus,
 .agora-ui .agora-composer .form-control:focus {
-  outline: none;
   border-bottom-color: var(--sa-primary);
   box-shadow: none;
 }

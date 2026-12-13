@@ -10,6 +10,7 @@
  * - Estado local de não lidas (unread), conversas fixadas (pin) e busca instantânea*/
 
 import { getLastReadTs } from "./dm-read-state.js";
+import { assertMediaAllowed } from "./age-gate.js";
 
 export { DM_READ_STORAGE_KEY, readDmReadMap, getLastReadTs, markThreadRead } from "./dm-read-state.js";
 
@@ -176,6 +177,7 @@ export function serializeDmPayload({
   const cleanReply = normalizeReplyMeta(replyTo);
   const cleanCard = normalizeContextCard(contextCard);
   const cleanMedia = normalizeMediaDataUrl(mediaDataUrl);
+  if (cleanMedia) assertMediaAllowed();
   if (!cleanReply && !cleanCard && !cleanMedia) return cleanText;
   const out = {
     __vox_dm_v2: 1,

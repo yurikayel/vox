@@ -8,6 +8,7 @@
  * @module app/screens-dm-draft
  */
 import * as share from "../share.js";
+import { MEDIA_DENIED_MESSAGE, mediaAllowed } from "../age-gate.js";
 import * as dmMsg from "../dm-messenger.js";
 import { compressRasterFileToJpegDataUrl } from "../shared/raster-file-to-jpeg.js";
 import { isDmThreadOnScreen } from "./dm-thread-view.js";
@@ -94,6 +95,11 @@ function bindDmMediaAttachmentEvents(peerAddress) {
   fileInput?.addEventListener("change", async () => {
     const file = fileInput.files?.[0];
     if (!file) return;
+    if (!mediaAllowed()) {
+      fileInput.value = "";
+      share.showToast(MEDIA_DENIED_MESSAGE, "error");
+      return;
+    }
     try {
       const mediaDataUrl = dmMsg.normalizeMediaDataUrl(await compressDmImageFile(file));
       if (!mediaDataUrl) throw new Error("Imagem excede o limite de 24 KB do envelope E2E.");

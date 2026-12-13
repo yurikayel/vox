@@ -163,7 +163,7 @@ export function attachProposalVotingHandlers(proposal, user) {
       btn.textContent = "Assinando…";
       try {
         await castGovernanceVote(proposal, user, choice);
-        share.showToast(`Voto "${choice}" registrado!`);
+        share.showToast(`Voto registrado: ${gov.voteChoiceLabel(choice) || choice}.`);
         void showProposal(proposal.communityId, proposal.id);
       } catch (err) {
         share.showToast(`Erro ao votar: ${err.message}`, "error");

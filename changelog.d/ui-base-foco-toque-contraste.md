@@ -1,0 +1,1 @@
+- Acessibilidade: o contorno do foco por teclado deixa de sumir nos campos de texto e passa de 3:1 nos dois temas, os botões pequenos (Desfazer do toast, fechar, remover, menu e chave de conta, caixa de 18 anos) ganham área de toque de 44 px no celular sem mudar o desenho, e o modo de alto contraste do sistema passa a mostrar bordas e o foco.

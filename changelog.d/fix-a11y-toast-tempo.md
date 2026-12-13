@@ -1,0 +1,1 @@
+- Acessibilidade: os avisos rápidos (toast) ficam na tela por pelo menos 5 segundos (7 s nos erros e mais tempo nos textos longos), tempo de ler antes de sumir.

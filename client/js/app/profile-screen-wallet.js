@@ -306,7 +306,7 @@ function walletOwnerCardHtml(state, counts) {
   const options = listVaultAccountsSync().map((a) => `<option value="${escapeHtml(a.routeId)}">${escapeHtml(a.displayName || a.routeId)}</option>`).join("");
   return `<h3>De qual conta é esta carteira?</h3>
     <p>${counts.citing} conversa(s) antiga(s) escondida(s) citam esta carteira. Dizer a dona as passa a ela.</p>
-    <select id="wallet-owner-select">${options}</select>
+    <select id="wallet-owner-select" aria-label="Conta dona desta carteira">${options}</select>
     <button type="button" id="wallet-owner-save">Esta conta</button>
     <button type="button" id="wallet-owner-unsure">Não sei</button>`;
 }

@@ -15,6 +15,7 @@ import {
   renderMarkdownLight,
   renderAgoraBreadcrumbHtml,
 } from "./util.js";
+import { isPrazoInvalido, renderApoioPrazoInvalido, renderAvisoProvisorio, renderAvisoVotosTardios } from "./community-governance.js";
 
 /**
  * Artigo da proposta com autor, texto e diff.
@@ -155,6 +156,7 @@ export function renderProposalTally(tally, _proposal) {
       <h3 id="proposal-tally-title" class="agora-proposal-side-title">Apuração de Votos (1 membro = 1 voto)</h3>
       <div class="agora-tally">${rows}</div>
       <div class="agora-tally-foot"><span>👥 <strong>Total apurado:</strong> ${total}</span>${dropped}</div>
+      ${renderApoioPrazoInvalido(tally.state)}${renderAvisoProvisorio(tally)}${renderAvisoVotosTardios(tally)}
     </section>`;
 }
 
@@ -185,6 +187,9 @@ function renderProposalVoterWarning(isMember, isEligible) {
  */
 export function renderProposalVotingBox(proposal, tally, { userVote, isEligible, isMember, userAddress }) {
   const state = tally.state || proposal.state || "open";
+  if (isPrazoInvalido(state)) {
+    return `<div class="agora-stele agora-ballot"><p class="desc">🔒 ${renderProposalStatusBadge(state)} Não dá para votar nesta proposta.</p></div>`;
+  }
   if (state !== "open") {
     return `<div class="agora-stele agora-ballot"><p class="desc">🔒 Esta votação está encerrada (${renderProposalStatusBadge(state)}).</p></div>`;
   }
@@ -192,7 +197,7 @@ export function renderProposalVotingBox(proposal, tally, { userVote, isEligible,
     return `<div class="banner-info">ℹ️ Para votar nesta proposta, você precisa estar conectado à sua conta Vox local.</div>`;
   }
   const currentChoice = userVote ? gov.normalizeVoteChoice(userVote.choice) : "";
-  const choiceHint = currentChoice ? `<br><strong>Seu voto atual:</strong> ${currentChoice.toUpperCase()} (você pode alterar até o encerramento).` : "";
+  const choiceHint = currentChoice ? `<br><strong>Seu voto atual:</strong> ${gov.voteChoiceLabel(currentChoice)} (você pode alterar até o encerramento).` : "";
   return `
     <div class="agora-stele agora-ballot">
       <h3 class="agora-proposal-side-title">Registrar seu voto</h3>

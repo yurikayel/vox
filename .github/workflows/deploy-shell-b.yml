@@ -32,6 +32,7 @@ jobs:
   deploy:
     name: Publicar client/ no Cloudflare Pages (B)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     if: github.event_name == 'push' || github.event.inputs.confirm == 'DEPLOY'
     steps:
       - name: Checkout do repositório

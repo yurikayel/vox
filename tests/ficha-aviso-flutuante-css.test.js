@@ -72,7 +72,7 @@ test("g) CSS no celular e no tablet: o aviso fica no TOPO da janela (abaixo da �
   assert.match(mediaMobile, /bottom: auto;/, "no topo: o bottom da tela larga sai");
   const z = Number(/z-index: (\d+);/.exec(mediaMobile)?.[1]);
   const zDemo = Number(/z-index: (\d+);/.exec(ruleBody(readCss("style.css"), ".demo-mode-banner"))?.[1]);
-  const zConta = Number(/z-index: (\d+);/.exec(ruleBody(readCss("style.css"), ".account-exit-banner"))?.[1]);
+  const zConta = Number(/z-index: (?:var\(--z-faixa, )?(\d+)/.exec(ruleBody(readCss("style.css"), ".account-exit-banner"))?.[1]);
   assert.ok(z > zDemo && z < zConta, `z-index ${z}: acima da faixa de demonstração (${zDemo}), abaixo da faixa de conta (${zConta})`);
   assert.doesNotMatch(mediaMobile, /--exit-banner-clear/, "o aviso do celular não depende mais da distância da faixa de baixo");
 });

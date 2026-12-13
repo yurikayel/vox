@@ -1,0 +1,1 @@
+- Praça: a frase do dia virou um cartão-homenagem, sem rótulo, com o retrato do autor em preto e branco (só fotos de domínio público) e a citação em destaque; sem foto livre ou sem internet, o cartão mostra o monograma do autor.

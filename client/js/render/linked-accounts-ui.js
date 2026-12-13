@@ -117,8 +117,8 @@ function renderNetworkRow(net, acc) {
  */
 function renderAdvancedCredentials(net, acc) {
   const id = escapeHtml(net.id);
-  const pwd = net.supportsAtProto ? `<input type="password" class="input-net-app-password form-control" placeholder="App Password do Bluesky (opcional)" autocomplete="off" />` : "";
-  const hook = net.canAutoWebhook ? `<input type="url" class="input-net-webhook form-control" placeholder="Webhook pessoal (n8n / Make / Zapier)" />` : "";
+  const pwd = net.supportsAtProto ? `<input type="password" class="input-net-app-password aria-label="App Password do Bluesky" form-control" placeholder="App Password do Bluesky (opcional)" autocomplete="off" />` : "";
+  const hook = net.canAutoWebhook ? `<input type="url" class="input-net-webhook aria-label="Webhook pessoal" form-control" placeholder="Webhook pessoal (n8n / Make / Zapier)" />` : "";
   if (!pwd && !hook) return "";
   return `
         <form class="form-link-network link-adv-form" data-net-id="${id}">

@@ -301,45 +301,221 @@ summary {
 /* Barra de ações do post e do tópico: a 320 px o grupo de ações e o ⋯ não cabem lado a lado e alargavam a página (343 px). A barra quebra em duas linhas só quando o grupo e o ⋯ não cabem no cartão (com 0,25 rem entre eles cabem a partir de 390 px), sem esconder nenhuma ação. */
 .post-toolbar { flex-wrap: wrap; column-gap: 0.25rem; row-gap: 0.25rem; }
 
-/* Frase do dia (Praça): cartão pequeno e estático, só tokens do tema; cabe no feed vazio e some atrás de nada. */
+/* Frase do dia (Praça), cartão-homenagem: o retrato do autor e a citação, sem rótulo (o nome da região é o `h2.sr-only`).
+   A paleta é própria e fixa nos dois temas (tokens `--sv-frase-*` em `sv-tokens.css`): o texto fica sobre fundo escuro sólido, nunca sobre a foto, então o contraste
+   (claro sobre escuro, acima de 10:1) não depende da imagem. A foto já vem em preto e branco e o filtro a tinge de sépia suave (nunca colorida: `grayscale(1)` vem primeiro).
+   Sem controle interativo e sem movimento. Fonte: a pilha serifada do app (`--font-epigraphic`), sem arquivo de fonte novo. */
 .sv-frase {
+  container-type: inline-size;
   margin: 0 0 1rem;
-  padding: 0.75rem 1rem;
+  padding: 1.25rem 1.25rem 1.5rem;
+  border: 1px solid var(--sv-frase-borda);
+  border-top: 2px solid var(--sv-frase-filete);
   border-radius: var(--sv-radius);
-  border-inline-start: 3px solid var(--sa-outline);
-  background: var(--sa-surface-high);
-  color: var(--sa-on-surface);
+  background: var(--sv-frase-fundo);
+  color: var(--sv-frase-texto);
 }
 
-.sv-frase-titulo {
-  margin: 0 0 0.375rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--sa-on-surface-variant);
+.sv-frase-figura {
+  display: grid;
+  grid-template-columns: 6.25rem minmax(0, 1fr);
+  grid-template-areas: "retrato fonte" "texto texto";
+  column-gap: 1.25rem;
+  row-gap: 1.25rem;
+  align-items: center;
+  margin: 0;
 }
 
-.sv-frase-figura,
+.sv-frase-retrato {
+  position: relative;
+  grid-area: retrato;
+  width: 6.25rem;
+  height: 7.8125rem;
+  overflow: hidden;
+  background: var(--sv-frase-retrato);
+  box-shadow: 0 0 0 1px var(--sv-frase-moldura), 0 0 0 4px var(--sv-frase-fundo), 0 0 0 5px var(--sv-frase-filete-suave);
+}
+
+.sv-frase-retrato::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, var(--sv-frase-sombra), var(--sv-frase-sombra-zero) 50%);
+  pointer-events: none;
+}
+
+.sv-frase-foto {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(1) sepia(0.4) contrast(1.05) brightness(0.94);
+}
+
+.sv-frase-monograma {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-family: var(--font-epigraphic);
+  font-size: 2rem;
+  letter-spacing: 0.04em;
+  color: var(--sv-frase-suave);
+}
+
+.sv-frase-foto + .sv-frase-monograma {
+  display: none;
+}
+
 .sv-frase-texto {
+  grid-area: texto;
   margin: 0;
 }
 
 .sv-frase-texto p {
   margin: 0;
   overflow-wrap: anywhere;
-  font-size: 1rem;
-  line-height: 1.5;
-  font-style: italic;
+  font-family: var(--font-epigraphic);
+  font-size: 1.25rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.sv-frase-texto p::before {
+  content: "\201C";
+  content: "\201C" / "";
+}
+
+.sv-frase-texto p::after {
+  content: "\201D";
+  content: "\201D" / "";
 }
 
 .sv-frase-fonte {
-  margin-top: 0.5rem;
+  grid-area: fonte;
   overflow-wrap: anywhere;
   font-size: 0.8125rem;
   line-height: 1.4;
-  color: var(--sa-on-surface-variant);
+  color: var(--sv-frase-suave);
 }
 
 .sv-frase-autor {
+  display: block;
+  font-family: var(--font-epigraphic);
+  font-size: 0.9375rem;
   font-weight: 600;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.08em;
+  color: var(--sv-frase-texto);
+}
+
+.sv-frase-obra {
+  display: block;
+  margin-top: 0.125rem;
+}
+
+@container (min-width: 32rem) {
+  .sv-frase-figura {
+    grid-template-areas: "retrato texto" "retrato fonte";
+    align-items: start;
+    column-gap: 1.75rem;
+    row-gap: 0.875rem;
+  }
+
+  .sv-frase-texto p {
+    font-size: 1.375rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .sv-frase {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .sv-frase-retrato {
+    border: 1px solid CanvasText;
+  }
+
+  .sv-frase-retrato::after {
+    display: none;
+  }
+
+  .sv-frase-autor,
+  .sv-frase-fonte,
+  .sv-frase-monograma {
+    color: CanvasText;
+  }
+}
+
+/* Celular e toque (QA ao vivo, alvos e legibilidade): campos com 16 px (abaixo disso o navegador dá zoom ao focar) e alvos de
+ * 44 px. Onde crescer o elemento mudaria o desenho (logo, avatar, nome, links de texto), a área extra é um ::after invisível.
+ * Só vale em tela estreita ou toque; no desktop com mouse nada muda. */
+@media (max-width: 47.99em), (pointer: coarse) {
+  /* Três :root empilhados sobem a especificidade (0,3,0) sem !important: vence .form-control, o compositor (.agora-ui
+   * .agora-composer .form-control / .agora-diff-input) e o textarea da carteira, que declaram 13 a 15 px. O título do
+   * compositor (.agora-inscription--title) fica de fora: o destaque de 1.25rem de agora.css já passa do piso de 16 px. */
+  :root:root:root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="submit"]):not([type="color"]):not(.agora-inscription--title),
+  :root:root:root select,
+  :root:root:root textarea,
+  :root:root:root .form-control:not(.agora-inscription--title) {
+    font-size: 1rem;
+  }
+
+  .agora-topbar-icon,
+  .agora-icon-btn {
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .agora-wordmark,
+  .theme-mode-toggle,
+  .agora-ui .profile-grid-btn,
+  .agora-ui .profile-note-bubble {
+    min-height: 2.75rem;
+  }
+
+  .agora-wordmark {
+    min-width: 2.75rem;
+  }
+
+  /* O nome do autor tem overflow: hidden (reticências) em style.css, que recortaria um ::after: a área de 44 px vem de padding
+   * dentro da caixa do próprio link, com margem negativa para o layout não crescer. */
+  .post-author {
+    padding-block: 0.8125rem;
+    margin-block: -0.8125rem;
+  }
+
+  /* Cabeçalho sobre a foto: o nome também tem overflow: hidden e o cartão (.post-photo-bleed) recorta acima do topo. A área
+   * de 44 px usa o padding de cima que o cabeçalho já tem (0.375rem = 6 px) e o resto vai para baixo, sobre a linha do
+   * @usuário; position: relative põe o nome acima dela. As margens negativas mantêm o layout. */
+  .post-ig-header .post-media-header-username {
+    position: relative;
+    padding-block: 0.375rem 1.5625rem;
+    margin-block: -0.375rem -1.5625rem;
+  }
+
+  .avatar-link,
+  .voxpedia-section .desc a {
+    position: relative;
+  }
+
+  .avatar-link::after,
+  .voxpedia-section .desc a::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100%;
+    height: max(100%, 2.75rem);
+    transform: translate(-50%, -50%);
+  }
+
+  .avatar-link::after {
+    width: max(100%, 2.75rem);
+  }
 }

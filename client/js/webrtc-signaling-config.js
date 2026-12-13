@@ -3,6 +3,7 @@
  * @module webrtc-signaling-config
  */
 import { buildNostrSignalingCandidates } from "./nostr-signaling.js";
+import { isLocalDevOrigin } from "./inbox.js";
 import {
   CUSTOM_TURN_KEY,
   TURN_ONLY_KEY,
@@ -14,6 +15,21 @@ import {
   setActiveSignalingIndex,
 } from "./webrtc-peer-state.js";
 
+/** Sinalização local de desenvolvimento; o arquivo publicado não a lista, para não ir a produção. */
+const DEV_SIGNALING_URL = "ws://127.0.0.1:3921";
+
+/**
+ * Em origem local acrescenta o loopback de desenvolvimento à lista lida do arquivo; fora dela devolve a configuração como veio.
+ * @param {object} config Configuração lida de `config/signaling.json`.
+ * @returns {object} Configuração com o loopback ao fim da lista, só em origem local.
+ */
+function withDevLoopback(config) {
+  if (!isLocalDevOrigin() || !config || typeof config !== "object") return config;
+  const urls = Array.isArray(config.signalingUrls) ? config.signalingUrls : [];
+  if (urls.includes(DEV_SIGNALING_URL)) return config;
+  return { ...config, signalingUrls: [...urls, DEV_SIGNALING_URL] };
+}
+
 /**
  * Configuração de sinalização e ICE (`config/signaling.json`), lida uma vez e guardada em memória.
  * @returns {Promise<object>} Configuração com `stun`, `turn`, `signalingUrls`, `webtorrentTrackers`, `nostrRelays` e `maxRtcPeers`.
@@ -24,7 +40,7 @@ export async function loadSignalingConfig() {
   try {
     const res = await fetch("config/signaling.json");
     if (res.ok) {
-      const config = await res.json();
+      const config = withDevLoopback(await res.json());
       setConfigCache(config);
       return config;
     }
@@ -107,7 +123,16 @@ export function saveCustomTurnConfig({ urls = "", username = "", credential = ""
 }
 
 /**
- * Endereços de sinalização WebSocket a tentar.
+ * Indica se o endereço aponta para o loopback (que, em produção, só gasta dados do aparelho).
+ * @param {string} url Endereço de sinalização.
+ * @returns {boolean} `true` para localhost, 127.x ou `::1`.
+ */
+function isLoopbackUrl(url) {
+  return /^wss?:\/\/(localhost|127(?:\.\d{1,3}){3}|\[::1\])(?=[:/]|$)/i.test(String(url || ""));
+}
+
+/**
+ * Endereços de sinalização WebSocket a tentar (sem loopback fora de origem local).
  * @param {object} config
  * @returns {string[]}
  */
@@ -119,7 +144,9 @@ export function getSignalingCandidates(config) {
   const urls = Array.isArray(config?.signalingUrls)
     ? config.signalingUrls.map((u) => String(u || "").trim()).filter(Boolean)
     : [];
-  return urls.length > 0 ? urls : ["ws://127.0.0.1:3921"];
+  const reachable = isLocalDevOrigin() ? urls : urls.filter((u) => !isLoopbackUrl(u));
+  if (reachable.length > 0) return reachable;
+  return isLocalDevOrigin() ? ["ws://127.0.0.1:3921"] : [];
 }
 
 /** Volta ao primeiro endereço de sinalização. */
@@ -188,6 +215,7 @@ export function getDecentralizedSignalingMesh(config) {
  */
 export function getSignalingUrl(config) {
   const candidates = getSignalingCandidates(config);
+  if (candidates.length === 0) return "";
   return candidates[getActiveSignalingIndex() % candidates.length];
 }
 
@@ -198,6 +226,7 @@ export function getSignalingUrl(config) {
  */
 export function rotateSignalingUrl(config) {
   const candidates = getSignalingCandidates(config);
+  if (candidates.length === 0) return "";
   const next = (getActiveSignalingIndex() + 1) % candidates.length;
   setActiveSignalingIndex(next);
   return candidates[next];

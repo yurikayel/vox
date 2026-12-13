@@ -37,7 +37,7 @@ function headerIssues(doc) {
   if (!Number.isInteger(doc.format) || doc.format < 1) return ["Formato do arquivo ausente ou inválido."];
   if (doc.format > VOXCHAR_FORMAT) return [`Este arquivo é do formato ${doc.format}; esta versão da Vox lê até o ${VOXCHAR_FORMAT}. Atualize a Vox.`];
   const pack = getSystemPack(doc.system?.id);
-  if (!pack) return [`O sistema "${String(doc.system?.id).slice(0, 40)}" não está instalado neste Vox.`];
+  if (!pack) return [`O sistema "${String(doc.system?.id).slice(0, 40)}" não está instalado nesta Vox.`];
   if (!Number.isInteger(doc.system.version) || doc.system.version > pack.version) return [`O arquivo usa o sistema ${pack.id} na versão ${String(doc.system.version).slice(0, 12)}; esta instalação tem a ${pack.version}.`];
   return [];
 }

@@ -80,7 +80,7 @@ test("menor sem responsável só lê: escrita, Pix, Feira e DM de estranho bloqu
   const s = mem();
   age.declareTier("13-17", { storage: s, now: NOW, minorsEnabled: true });
   const r = age.ageRestrictions({ storage: s, minorsEnabled: true, now: NOW });
-  assert.deepEqual(r, { state: "sem_responsavel", canWrite: false, pix: false, listing: false, strangerDm: false, discoverable: false, likeCounts: false });
+  assert.deepEqual(r, { state: "sem_responsavel", canWrite: false, pix: false, listing: false, strangerDm: false, discoverable: false, likeCounts: false, media: false });
   age.createGuardianRequest("vx_menor", { storage: s, now: NOW, minorsEnabled: true });
   assert.equal(state(s), "pendente");
   assert.equal(age.createGuardianRequest("vx_menor", { storage: mem(), minorsEnabled: true }), null);
@@ -90,7 +90,7 @@ test("vínculo válido libera escrita mas mantém Pix, Feira e DM de estranho bl
   const c = await setup();
   assert.equal(await accept(c, await issue(c)), true);
   const r = age.ageRestrictions({ storage: c.minorStore, minorsEnabled: true, now: NOW + 1000 });
-  assert.deepEqual(r, { state: "vinculado", canWrite: true, pix: false, listing: false, strangerDm: false, discoverable: false, likeCounts: false });
+  assert.deepEqual(r, { state: "vinculado", canWrite: true, pix: false, listing: false, strangerDm: false, discoverable: false, likeCounts: false, media: false });
 });
 
 test("T-AGE-08: vínculo adulterado, de outra conta, auto-aval, nonce errado ou vencido não vale", async () => {

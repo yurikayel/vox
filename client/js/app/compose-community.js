@@ -9,6 +9,7 @@ import * as wallet from "../wallet.js";
 import * as upload from "../upload.js";
 import * as featureFlags from "../feature-flags.js";
 import * as share from "../share.js";
+import { MEDIA_DENIED_MESSAGE, mediaAllowed } from "../age-gate.js";
 import * as cacheNode from "../cache-node.js";
 import * as peers from "../peers.js";
 import * as localAccount from "../identity/index.js";
@@ -56,6 +57,11 @@ function bindPhotoFileInput(fileInput, previewEl, state) {
   fileInput?.addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!mediaAllowed()) {
+      share.showToast(MEDIA_DENIED_MESSAGE, "error");
+      e.target.value = "";
+      return;
+    }
     const check = validateCommunityAvatarFile(file);
     if (!check.ok) {
       share.showToast(check.message, "error");
@@ -86,7 +92,7 @@ function bindCommunityPhotoInputs(state) {
   bindPhotoFileInput(fileInput, previewEl, state);
 
   urlInput?.addEventListener("input", () => {
-    const url = acceptCommunityAvatarDataUrl(urlInput.value.trim());
+    const url = mediaAllowed() ? acceptCommunityAvatarDataUrl(urlInput.value.trim()) : "";
     if (url) {
       state.photoDataUrl = url;
       updateCommunityPhotoPreview(previewEl, url);
@@ -139,9 +145,9 @@ function readCommunityInputs(state) {
     newKeyQuarantine: Boolean(document.getElementById("comm-new-key-quarantine")?.checked),
     kitId: state.kitId || "",
     includeCartridges: Boolean(state.includeCartridges),
-    image: acceptCommunityAvatarDataUrl(
+    image: mediaAllowed() ? acceptCommunityAvatarDataUrl(
       state.photoDataUrl || document.getElementById("comm-photo-url")?.value.trim() || ""
-    ),
+    ) : "",
   };
 }
 
@@ -207,6 +213,11 @@ async function signAndBroadcastCommunity(data) {
 async function handleCommunityCreate(state, e) {
   e.preventDefault();
   const btn = document.getElementById("btn-submit-comm");
+  if (!featureFlags.isFeatureEnabled("communityCreate")) {
+    // Kill-switch remoto pode chegar com o formulário já aberto: o envio também respeita a flag.
+    share.showToast(featureFlags.disabledMessage("communityCreate"), "error");
+    return;
+  }
   const data = readCommunityInputs(state);
   btn.disabled = true;
   btn.textContent = "Assinando…";

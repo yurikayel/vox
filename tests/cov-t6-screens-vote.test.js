@@ -61,7 +61,7 @@ test("showProposal: proposta ausente mostra o aviso; presente mostra o voto atua
   assert.ok(main().querySelector('a[href="#/c/c-vote?tab=governance"]'));
   await vote.showProposal("c-vote", "prop_1");
   assert.match(main().textContent, /Reformar a praça/);
-  assert.match(main().textContent, /Seu voto atual:\s*YES/);
+  assert.match(main().textContent, /Seu voto atual:\s*Sim/);
   assert.equal(doc.querySelectorAll(".vote-btn").length, 3);
 });
 
@@ -81,10 +81,10 @@ test("votar na proposta: cancelar na confirmação não grava; confirmar assina 
   assert.equal(doc.querySelector(".vote-confirm-overlay"), null);
   click(doc.querySelector('.vote-btn[data-choice="no"]'));
   await confirmFlow("confirm");
-  await until(() => lastToast() === 'Voto "no" registrado!', "voto registrado");
+  await until(() => lastToast() === 'Voto registrado: Não.', "voto registrado");
   const votes = await vote.loadProposalVotes("prop_1");
   assert.deepEqual(votes.map((v) => v.choice).sort(), ["no", "yes"]);
-  await until(() => /Seu voto atual:\s*NO/.test(main()?.textContent || ""), "tela recarregada");
+  await until(() => /Seu voto atual:\s*Não/.test(main()?.textContent || ""), "tela recarregada");
 });
 
 test("botões da proposta: copiar resumo para o Discord e disparar webhook", async () => {

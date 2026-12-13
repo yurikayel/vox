@@ -246,12 +246,11 @@ test("digitar a senha na entrada não deixa o valor em sessionStorage nem localS
   }
 });
 
-test("frase de recuperação — cartão de impressão fora da ordem de Tab", () => {
+test("frase de recuperação — sem cartão escondido na tela; botões focáveis", () => {
   const html = renderPhraseWordsHtml({ words: ["a", "b", "c"], kind: "semente" });
-  assert.match(html, /id="phrase-print-card"[^>]*tabindex="-1"/);
+  assert.doesNotMatch(html, /phrase-print-card/, "o cartão só nasce no clique em Imprimir");
   for (const id of ["btn-phrase-print", "btn-phrase-written"]) {
     assert.ok(html.includes(`id="${id}"`) && html.includes('type="button"'));
-    assert.ok(html.indexOf(`id="${id}"`) < html.indexOf("phrase-print-card"));
   }
   const intro = renderPhraseIntroHtml({ needsPassphrase: true });
   assert.ok(intro.includes('id="btn-phrase-show"') && intro.includes('type="submit"'));

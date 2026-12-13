@@ -545,7 +545,7 @@ A sprint v5.11 implementa a governança aberta do Vox inspirada na democracia di
 
 ### 17.4 Interface da Comunidade: Aba Governança e Detalhe de Proposta
 - **Abas Segmentadas:** A comunidade agora possui 3 abas principais: `Posts | Classificados | Governança (N)`.
-- **Card de Proposta (`.proposal-card`):** Exibe título, autor, status (`🟢 Em votação`, `🟣 Aprovada (Merged)`, `🔴 Rejeitada`, `⚪ Expirada`), badge de diff unificado e link para a tela de deliberação.
+- **Card de Proposta (`.proposal-card`):** Exibe título, autor, status (`● Em votação`, `✔ Aprovada`, `✖ Rejeitada`, `◌ Expirada`, cada um com borda de forma própria), badge de diff unificado e link para a tela de deliberação.
 - **Visualizador de Apuração e Barra de Progresso (`.tally-bar`):** Visualização em tempo real das proporções de votos Sim, Não e Abstenção, total de votos computados e votos pós-corte descartados.
 - **Formulário de Nova Proposta (`#/compose/proposal?c=:id`):** Interface intuitiva com orientações FOSS para redigir propostas e colar patches de alteração de regras.
 

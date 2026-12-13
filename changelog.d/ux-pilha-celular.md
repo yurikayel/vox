@@ -1,0 +1,1 @@
+- Celular: a altura da barra de baixo vira um token só e a ordem fica barra, faixa fixa e aviso. O aviso de status pousa acima da barra e da faixa, sem cobrir o cabeçalho do Perfil nem a navegação, e em alto contraste do sistema o aviso, a faixa e a barra têm contorno.

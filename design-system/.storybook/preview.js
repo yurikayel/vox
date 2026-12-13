@@ -1,12 +1,13 @@
 /**
  * @file Preview da galeria: carrega os CSS reais do app (sem cópia), alternador de tema e viewports.
- * A ordem de import segue `client/index.html`: style → agora → sv-tokens → sv-agora → sv-estados.
+ * A ordem de import segue `client/index.html`: style → agora → sv-tokens → sv-agora → sv-estados; `sv-ficha` é da mesa (o app a injeta ao abrir o subVersus).
  */
 import "../../client/css/style.css";
 import "../../client/css/agora.css";
 import "../../client/css/sv-tokens.css";
 import "../../client/css/sv-agora.css";
 import "../../client/css/sv-estados.css";
+import "../../client/css/sv-ficha.css";
 import "./galeria.css";
 
 const TEMAS = { escuro: "dark", claro: "light" };

@@ -1,0 +1,1 @@
+- Textos de entrada em português mais claro: "Boas-vindas" no lugar de "Bem-vindo(a)", "a Vox" no feminino, estado vazio da Praça ("Ainda é cedo por aqui…"), votos como Sim/Não/Abstenção, aviso de apagar a conta local sem sigla técnica, tópicos e conversa manual sem jargão, e erros crus do navegador (como "SyntaxError") viram uma frase simples.
