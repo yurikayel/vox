@@ -14,7 +14,7 @@ import * as profileDirectory from "../profile-directory.js";
 import { buildProposalPossePayload, firePosseWebhooks, loadPosseWebhooks } from "../posse-dispatch.js";
 import { buildChatSummaryCopy } from "../chat-bridge.js";
 import { getActiveUser, makeShellProps } from "./context.js";
-import { resolveCommunityMetadata } from "./community-metadata.js";
+import { resolveCommunityMetadata, withFounderMembership } from "./community-metadata.js";
 
 /**
  * Monta tela de proposta de governança.
@@ -60,7 +60,9 @@ export async function fetchProposalData(communityId, proposalId, user) {
   if (!proposal) return null;
 
   const votes = await loadProposalVotes(proposalId);
-  const localMems = await cacheNode.getLocalPosts({ type: "membership", communityId: proposal.communityId });
+  const storedMems = await cacheNode.getLocalPosts({ type: "membership", communityId: proposal.communityId });
+  const meta = await resolveCommunityMetadata(proposal.communityId).catch(() => null);
+  const localMems = withFounderMembership(storedMems, meta); // comunidades antigas não publicaram a adesão do fundador
   const userMem = localMems.find((m) => m.author === user);
   const isMember = Boolean(userMem);
   const isEligible = isMember && gov.isEligibleToVote({
