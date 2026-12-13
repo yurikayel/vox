@@ -1,0 +1,1 @@
+- Interface: fundar comunidade, regras, proposta, voto e escrever post trocam o jargão por português simples ("Nome na internet", "Mudança nas regras", "pessoas do círculo", "Baixar cópia"). O aviso de backup só fala de Google para quem entrou com Google.
