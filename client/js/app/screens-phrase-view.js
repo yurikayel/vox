@@ -13,8 +13,9 @@ import {
   renderPhraseIntroHtml,
   renderPhraseWordsHtml,
 } from "../render/recovery-phrase.js";
-import { getActiveUser, makeShellProps } from "./context.js";
+import { getActiveUser, getLocalDisplayName, makeShellProps } from "./context.js";
 import { discardPhrasePrintCopy, printPhraseCard } from "./phrase-print.js";
+import { bindPhraseNextStep } from "./phrase-next-step.js";
 
 /** Aviso quando o navegador não deixa imprimir daqui. */
 const PRINT_FAILED = "Este aparelho não deixou imprimir daqui. Escreva as palavras no papel.";
@@ -89,6 +90,7 @@ function showConfirm(phrase) {
     e.preventDefault();
     if (!confirmPhraseWords(phrase.words, readTyped())) return showError("Alguma palavra não confere. Veja o papel e tente de novo.");
     screenEl().innerHTML = renderPhraseDoneHtml();
+    bindPhraseNextStep({ doc: document, getUser: getActiveUser, getName: getLocalDisplayName, shareConnect: share.shareConnect, notify: share.showToast });
     share.showToast("Frase conferida. Esta conta agora tem saída.");
   });
 }

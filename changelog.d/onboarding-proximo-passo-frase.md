@@ -1,0 +1,1 @@
+- Primeira vez: ao conferir a frase de recuperação, a tela "Pronto" agora diz o próximo passo: chamar alguém do círculo (botão "Copiar link de convite", que usa o convite que já existe) ou ver as comunidades.
