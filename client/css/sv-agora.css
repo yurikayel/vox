@@ -455,11 +455,12 @@ summary {
  * Só vale em tela estreita ou toque; no desktop com mouse nada muda. */
 @media (max-width: 47.99em), (pointer: coarse) {
   /* Três :root empilhados sobem a especificidade (0,3,0) sem !important: vence .form-control, o compositor (.agora-ui
-   * .agora-composer .form-control / .agora-diff-input) e o textarea da carteira, que declaram 13 a 15 px. */
-  :root:root:root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="submit"]):not([type="color"]),
+   * .agora-composer .form-control / .agora-diff-input) e o textarea da carteira, que declaram 13 a 15 px. O título do
+   * compositor (.agora-inscription--title) fica de fora: o destaque de 1.25rem de agora.css já passa do piso de 16 px. */
+  :root:root:root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="submit"]):not([type="color"]):not(.agora-inscription--title),
   :root:root:root select,
   :root:root:root textarea,
-  :root:root:root .form-control {
+  :root:root:root .form-control:not(.agora-inscription--title) {
     font-size: 1rem;
   }
 
@@ -487,6 +488,15 @@ summary {
   .post-author {
     padding-block: 0.8125rem;
     margin-block: -0.8125rem;
+  }
+
+  /* Cabeçalho sobre a foto: o nome também tem overflow: hidden e o cartão (.post-photo-bleed) recorta acima do topo. A área
+   * de 44 px usa o padding de cima que o cabeçalho já tem (0.375rem = 6 px) e o resto vai para baixo, sobre a linha do
+   * @usuário; position: relative põe o nome acima dela. As margens negativas mantêm o layout. */
+  .post-ig-header .post-media-header-username {
+    position: relative;
+    padding-block: 0.375rem 1.5625rem;
+    margin-block: -0.375rem -1.5625rem;
   }
 
   .avatar-link,
