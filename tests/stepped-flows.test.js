@@ -21,7 +21,8 @@ function routeFor(hash) {
 test("etapas — proposta, comunidade e feira preservam campos e declaram obrigatórios", () => {
   const m = { innerHTML: "" };
   render.renderComposeProposal(m, "vox", "Vox");
-  assert.equal(steps(m.innerHTML), 4);
+  assert.equal(steps(m.innerHTML), 5);
+  assert.ok(m.innerHTML.includes('id="prop-days"') && m.innerHTML.includes('id="prop-quorum"') && m.innerHTML.includes("Quantas pessoas precisam votar"));
   assert.ok(m.innerHTML.includes('data-step-required="prop-title"') && m.innerHTML.includes('id="btn-submit-proposal"'));
   render.renderComposeCommunity(m);
   assert.equal(steps(m.innerHTML), 5);
