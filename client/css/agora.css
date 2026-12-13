@@ -537,9 +537,7 @@ body,
   align-items: center;
   gap: 1rem;
   padding: 0 1.5rem;
-  background: color-mix(in srgb, var(--obsidian-oled) 88%, transparent);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: var(--obsidian-oled);
   border-bottom: 1px solid var(--entablature-hairline);
 }
 
