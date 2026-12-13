@@ -357,6 +357,21 @@ function readPhraseOnDevice(page) {
 }
 
 /**
+ * Lê a frase na conta e confere que ela não está no mailto, no corpo nem no arquivo do kit.
+ * @param {import("playwright-core").Page} page Página do aparelho com a conta.
+ * @param {{ mailto: string, body: string, file: string }} kit Kit gerado.
+ * @returns {Promise<string>} A frase de 12 palavras.
+ */
+async function checkPhraseStaysOffEmail(page, kit) {
+  const phrase = await readPhraseOnDevice(page);
+  check(phrase.split(/\s+/).length === 12, "frase de 12 palavras na conta");
+  const start = phrase.split(" ").slice(0, 2).join(" ");
+  const texts = [kit.mailto, decodeURIComponent(kit.mailto), kit.body, fs.readFileSync(kit.file, "utf8")];
+  check(!texts.some((t) => t.includes(start)), "a frase não vai no e-mail, no corpo nem no arquivo");
+  return phrase;
+}
+
+/**
  * Cenário: backup por e-mail e volta com e sem senha.
  * @param {object} env Ambiente do cenário (navegador e URL base).
  * @returns {Promise<void>}
@@ -368,10 +383,7 @@ async function scenarioEmail(env) {
     const kit = await createWithEmail(dev.page, "Bia E2E");
     check(/^vx_/.test(kit.routeId || ""), "conta com e-mail nasce com routeId");
     check(!kit.mailto.includes(PASS) && !kit.body.includes(PASS) && !fs.readFileSync(kit.file, "utf8").includes(PASS), "kit sem a senha");
-    const phrase = await readPhraseOnDevice(dev.page);
-    check(phrase.split(/\s+/).length === 12, "frase de 12 palavras na conta");
-    const fileText = fs.readFileSync(kit.file, "utf8");
-    check(![kit.mailto, decodeURIComponent(kit.mailto), kit.body, fileText].some((t) => t.includes(phrase.split(" ").slice(0, 2).join(" "))), "a frase não vai no e-mail, no corpo nem no arquivo");
+    const phrase = await checkPhraseStaysOffEmail(dev.page, kit);
     check(!(await storageDump(dev.page)).includes(PASS), "senha não fica no storage");
     const secrets = await keyMaterial(dev.page);
     await wipeDevice(dev.page, baseUrl);
