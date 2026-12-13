@@ -1,0 +1,1 @@
+- praça: quem já entrou vê no topo da Ágora a faixa "Agora", com as votações abertas em que ainda não votou, as mensagens novas e as novidades das comunidades; quem não está em nenhuma comunidade recebe o convite para ver as que existem. Sem nada pendente, a faixa não aparece, e ela lê só o que já está no aparelho, sem gastar franquia.
