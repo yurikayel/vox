@@ -127,7 +127,7 @@ export function attachComposeProposalHandlers(communityId, user) {
 export async function publishProposal({ communityId, title, body, diffText, user, btn, rules }) {
   try {
     const now = Date.now();
-    const { closesAt, minQuorum } = rules || gov.validateVotingRules({ now });
+    const { durationMs, minQuorum } = rules || gov.validateVotingRules({ now });
     const signedProposal = await localAccount.signPayload({
       id: `prop_${Date.now()}_${randomBase36(5)}`,
       type: "governance-proposal",
@@ -138,7 +138,7 @@ export async function publishProposal({ communityId, title, body, diffText, user
       author: user,
       owner: user,
       createdAt: now,
-      closesAt,
+      closesAt: now + durationMs,
       minQuorum,
       state: "open",
       ts: now,

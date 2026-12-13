@@ -63,7 +63,7 @@ export function defaultMinQuorum(members) {
  * o quórum fica entre 2 e o número de membros (nunca abaixo de 2).
  *
  * @param {{days?: number, minQuorum?: number, members?: number, now?: number}} [input] Escolhas da pessoa.
- * @returns {{valid: true, closesAt: number, minQuorum: number}|{valid: false, error: string}} Regras válidas ou o motivo da recusa.
+ * @returns {{valid: true, closesAt: number, durationMs: number, minQuorum: number}|{valid: false, error: string}} Regras válidas ou o motivo da recusa.
  */
 export function validateVotingRules({ days = PROPOSAL_DEFAULT_DAYS, minQuorum, members = 0, now = Date.now() } = {}) {
   const d = Number(days);
@@ -74,7 +74,8 @@ export function validateVotingRules({ days = PROPOSAL_DEFAULT_DAYS, minQuorum, m
   const q = minQuorum === undefined || minQuorum === "" ? defaultMinQuorum(members) : Number(minQuorum);
   if (!Number.isInteger(q) || q < 2) return { valid: false, error: "Peça pelo menos 2 pessoas votando." };
   if (q > max) return { valid: false, error: `O círculo tem ${max} ${max === 1 ? "pessoa" : "pessoas"}: peça no máximo ${max}.` };
-  return { valid: true, closesAt: now + Math.round(d * DAY_MS), minQuorum: q };
+  const durationMs = Math.round(d * DAY_MS);
+  return { valid: true, closesAt: now + durationMs, durationMs, minQuorum: q };
 }
 
 /**

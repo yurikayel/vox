@@ -141,7 +141,7 @@ test("regras da votação — o quórum padrão acompanha o tamanho do círculo,
 
 test("regras da votação — prazo e quórum escolhidos viram closesAt e minQuorum", () => {
   const r = gov.validateVotingRules({ days: 3, minQuorum: 5, members: 20, now: 1000 });
-  assert.deepEqual(r, { valid: true, closesAt: 1000 + 3 * 24 * 3600 * 1000, minQuorum: 5 });
+  assert.deepEqual(r, { valid: true, closesAt: 1000 + 3 * 24 * 3600 * 1000, durationMs: 3 * 24 * 3600 * 1000, minQuorum: 5 });
   assert.equal(gov.validateVotingRules({ members: 20, now: 0 }).minQuorum, 7, "sem escolha, usa o padrão do círculo");
 });
 
