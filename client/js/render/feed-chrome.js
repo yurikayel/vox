@@ -228,6 +228,7 @@ function renderFeedEmptyState(activeFeed, failure = "", watching = false) {
  * vazio; com posts (os que já estão no aparelho), o mesmo cartão vem acima da lista, sem escondê-la.
  * @param {boolean} [opts.watching] Há alguém acompanhado (muda o texto do vazio em "Seguindo").
  * @param {string} [opts.vitrineHtml] Cartão de boas-vindas para quem ainda não entrou (vem pronto de `app/home-vitrine.js`).
+ * @param {string} [opts.agoraHtml] Faixa "Agora" para quem já entrou (vem pronta de `app/home-agora.js`).
  * @returns {void}
  */
 export function renderFeed(main, topics = [], opts = {}) {
@@ -242,6 +243,7 @@ export function renderFeed(main, topics = [], opts = {}) {
     <div class="feed-chrome">
       <h1 class="sr-only">Ágora</h1>
       ${opts.vitrineHtml || ""}
+      ${opts.agoraHtml || ""}
       ${isCivic ? "" : renderStoriesStrip()}
       ${tabsBar}
       ${managerHtml}
