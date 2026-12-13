@@ -100,8 +100,7 @@ function renderGenesisEntryHtml(currentName, invite = null) {
               <input type="password" id="oauth-entry-pass-input" class="agora-inscription genesis-input" autocomplete="new-password" minlength="12" placeholder="Crie uma senha (12 ou mais caracteres)" aria-label="Senha Soberana" />
               <button type="button" id="btn-oauth-toggle-pass" class="agora-btn agora-btn--secondary" aria-pressed="false">Mostrar senha</button>
             </div>
-            <label class="guided-check genesis-phrase-check"><input type="checkbox" id="oauth-entry-include-phrase" /> <span>Incluir a frase de 12 palavras neste e-mail</span></label>
-            <p class="genesis-skip-note genesis-note-left">Com a frase no e-mail, quem ler sua caixa de entrada entra como você, mesmo sem a senha. Só marque se você confia mais no seu e-mail do que na sua memória.</p>
+            <p class="genesis-skip-note genesis-note-left">O e-mail leva só o link e o código do seu cofre, que só abrem com a sua senha. A frase de 12 palavras nunca vai por e-mail: anote em papel quando a Vox mostrar.</p>
             <button type="submit" id="btn-oauth-save-name" class="agora-btn agora-btn--primary">Criar conta</button>
           </form>
           <div id="oauth-email-kit-slot" class="oauth-email-kit-slot" hidden></div>
