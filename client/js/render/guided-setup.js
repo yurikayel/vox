@@ -103,10 +103,10 @@ export function renderBackupWizard(main) {
       <input type="email" id="bk-email" class="form-control agora-inscription" autocomplete="username" placeholder="Seu e-mail (opcional — para endereçar o cofre)" aria-label="Seu e-mail" />
       <input type="password" id="bk-prev-pass" class="form-control agora-inscription" autocomplete="current-password" placeholder="Senha atual (só se já tiver e quiser trocar)" aria-label="Senha Soberana atual" />
       <input type="password" id="bk-pass" class="form-control agora-inscription" minlength="12" required autocomplete="new-password" placeholder="Pelo menos 12 caracteres" aria-label="Senha Soberana" />` },
-    { key: "confirm", title: "Digite de novo", required: ["bk-pass2"], requiredMsg: "As senhas não conferem.", body: `
+    { key: "confirm", title: "Digite de novo", required: ["bk-pass2"], requiredMsg: "Digite a mesma senha da etapa anterior.", body: `
       <input type="password" id="bk-pass2" class="form-control agora-inscription" required autocomplete="new-password" placeholder="Repita a Senha Soberana" aria-label="Confirmar Senha Soberana" />` },
-    { key: "test", title: "Teste: você lembra?", required: ["bk-pass3"], requiredMsg: "Não confere — anote a senha antes de continuar.", body: `
-      <p class="compose-step-lead">Digite mais uma vez, sem olhar. Se não lembrar agora, não vai lembrar quando precisar.</p>
+    { key: "test", title: "Teste: você lembra?", required: ["bk-pass3"], requiredMsg: "Não é a mesma senha. Volte uma etapa e confira, ou crie outra.", body: `
+      <p class="compose-step-lead">Digite mais uma vez, sem olhar. Assim você sabe que guardou a senha certa.</p>
       <input type="password" id="bk-pass3" class="form-control agora-inscription" required autocomplete="off" placeholder="Senha Soberana" aria-label="Testar Senha Soberana" />` },
     { key: "review", title: "Salvar o cofre", body: `
       <p class="compose-step-lead">Vamos cifrar sua identidade com essa senha e guardar o cofre para que outro aparelho possa restaurá-lo. A senha nunca sai deste aparelho.</p>

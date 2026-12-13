@@ -280,7 +280,7 @@ function renderEmpty(activeFilter, hasAny) {
     <div class="agora-empty">
       <h2>Nenhuma pauta por aqui ainda</h2>
       <p>Pautas são propostas que uma comunidade decide em votação. Abra a primeira no fórum Vox ou na comunidade do seu bairro.</p>
-      <a class="agora-btn agora-btn--primary" href="#/compose/proposal?c=vox">+ Abrir uma pauta</a>
+      <a class="agora-btn agora-btn--primary" href="#/compose/proposal?c=vox">+ Propor votação</a>
     </div>`;
 }
 
