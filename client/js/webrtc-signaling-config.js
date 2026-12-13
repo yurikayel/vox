@@ -15,6 +15,21 @@ import {
   setActiveSignalingIndex,
 } from "./webrtc-peer-state.js";
 
+/** Sinalização local de desenvolvimento; o arquivo publicado não a lista, para não ir a produção. */
+const DEV_SIGNALING_URL = "ws://127.0.0.1:3921";
+
+/**
+ * Em origem local acrescenta o loopback de desenvolvimento à lista lida do arquivo; fora dela devolve a configuração como veio.
+ * @param {object} config Configuração lida de `config/signaling.json`.
+ * @returns {object} Configuração com o loopback ao fim da lista, só em origem local.
+ */
+function withDevLoopback(config) {
+  if (!isLocalDevOrigin() || !config || typeof config !== "object") return config;
+  const urls = Array.isArray(config.signalingUrls) ? config.signalingUrls : [];
+  if (urls.includes(DEV_SIGNALING_URL)) return config;
+  return { ...config, signalingUrls: [...urls, DEV_SIGNALING_URL] };
+}
+
 /**
  * Configuração de sinalização e ICE (`config/signaling.json`), lida uma vez e guardada em memória.
  * @returns {Promise<object>} Configuração com `stun`, `turn`, `signalingUrls`, `webtorrentTrackers`, `nostrRelays` e `maxRtcPeers`.
@@ -25,7 +40,7 @@ export async function loadSignalingConfig() {
   try {
     const res = await fetch("config/signaling.json");
     if (res.ok) {
-      const config = await res.json();
+      const config = withDevLoopback(await res.json());
       setConfigCache(config);
       return config;
     }
