@@ -95,7 +95,10 @@ export function confirmGovernanceVote(proposal, choice) {
      *
      * @param {boolean} ok A pessoa confirmou.
      */
+    let closed = false;
     const done = (ok) => {
+      if (closed) return;
+      closed = true;
       trap.deactivate();
       overlay.remove();
       resolve(ok);

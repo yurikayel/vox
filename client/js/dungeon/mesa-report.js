@@ -21,6 +21,22 @@ export function setMesaReportFocusTrap(factory) {
 }
 
 /**
+ * Preso mínimo de reserva, para quando ninguém injetou a fábrica: só o Esc fecha e o foco volta ao gatilho.
+ * Mantém o contrato do preso completo (`activate({ returnFocus })` e `deactivate()`).
+ * @param {Document} doc Documento que ouve o teclado.
+ * @param {() => void} onEscape Ação do Esc.
+ * @returns {{activate: (opts?: {returnFocus?: Element|null}) => void, deactivate: () => void}}
+ */
+function escapeOnlyTrap(doc, onEscape) {
+  let target = null;
+  const onKey = (ev) => { if (ev.key === "Escape") onEscape(); };
+  return {
+    activate: ({ returnFocus = null } = {}) => { target = returnFocus; doc.addEventListener("keydown", onKey, true); },
+    deactivate: () => { doc.removeEventListener("keydown", onKey, true); target?.focus?.(); target = null; },
+  };
+}
+
+/**
  * Registra a denúncia da mesa. Motivo comum: salva e entrega ao fluxo comunitário (`deliver`). Motivo grave: só salva e devolve os canais oficiais.
  * @param {{tableId: string, targetRoute?: string, reason: string, detail?: string}} fields Mesa, denunciado, motivo e detalhes.
  * @param {{save?: (rec: object) => void, deliver?: (rec: object) => void, now?: number}} [deps] Gravação e entrega (trocáveis nos testes).
@@ -93,7 +109,7 @@ export function renderMesaReportDoneHtml({ grave, channels }) {
 export function openMesaReport(ctx, { doc = globalThis.document, returnFocus = globalThis.document?.activeElement ?? null } = {}) {
   if (!doc?.body) return;
   const host = doc.getElementById(MODAL_ID) || doc.body.appendChild(Object.assign(doc.createElement("div"), { id: MODAL_ID }));
-  const trap = focusTrapFactory?.(host, { doc, onEscape: () => close() }) ?? { activate: () => {}, deactivate: () => {} };
+  const trap = focusTrapFactory?.(host, { doc, onEscape: () => close() }) ?? escapeOnlyTrap(doc, () => close());
   const close = () => {
     trap.deactivate();
     host.innerHTML = "";

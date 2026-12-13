@@ -126,3 +126,37 @@ describe("folha do QR", () => {
     assert.equal(doc.activeElement, opener);
   });
 });
+
+describe("sem a fábrica do preso de foco injetada", () => {
+  it("denúncia da mesa: Esc ainda fecha e o foco volta ao gatilho", () => {
+    mesa.setMesaReportFocusTrap(null);
+    mesa.openMesaReport({ tableId: "t1" }, { doc, returnFocus: opener });
+    assert.notEqual($("#mesa-report-container").innerHTML, "");
+    doc.press("Escape");
+    assert.equal($("#mesa-report-container").innerHTML, "");
+    assert.equal(doc.activeElement, opener);
+  });
+
+  it("denúncia da mesa: o botão Cancelar fecha e devolve o foco, e o Esc depois não age", () => {
+    mesa.setMesaReportFocusTrap(null);
+    mesa.openMesaReport({ tableId: "t1" }, { doc, returnFocus: opener });
+    $('[data-dungeon="safety-report-close"]').emit("click", {});
+    assert.equal($("#mesa-report-container").innerHTML, "");
+    assert.equal(doc.activeElement, opener);
+    doc.press("Escape");
+    assert.equal($("#mesa-report-container").innerHTML, "");
+  });
+});
+
+describe("confirmação de voto: fechar duas vezes", () => {
+  it("Esc seguido de clique em Cancelar resolve uma vez e não mexe no foco de novo", async () => {
+    const pending = confirmGovernanceVote({ title: "Pauta", body: "Texto" }, "yes");
+    const overlay = $(".vote-confirm-overlay");
+    const cancel = $("[data-vote-cancel]");
+    doc.press("Escape");
+    assert.equal(await pending, false);
+    opener.focus();
+    overlay.emit("click", { target: cancel });
+    assert.equal(doc.activeElement, opener);
+  });
+});
