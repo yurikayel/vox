@@ -1068,7 +1068,7 @@ OAuth e compartilhamento nativo citam provedores apenas onde exigido por integra
 
 **Código:** `client/js/posse-dispatch.js` · testes `tests/posse-dispatch.test.js`. A folha antiga pós-publicação (`vox-posse-sheet-skip`) saiu em 2026-11-12: nada a abria desde o cockpit Ecoe (2168dae).
 
-**Webhooks (Tier B):** `#/settings/network` → textarea **Ecoe POSSE — Webhooks** (`vox-posse-webhooks`); POST JSON ao usar **Exportar JSON** no cockpit Ecoe.
+**Webhooks (Tier B):** `#/settings/network` → textarea **Avisar o chat do grupo** (`vox-posse-webhooks`); POST JSON ao tocar em **Avisar o chat do grupo** numa proposta ou no disparo do cockpit Ecoe. Na tela o termo técnico não aparece (`tests/ui-jargao-restante.test.js`).
 
 **Markdown:** blocos fenced ` ```lang ` em corpo de post → `render/markdown-body.js` (feed, overlay, `#/t/:id`); sem HTML bruto; hashtags fora de fences.
 
