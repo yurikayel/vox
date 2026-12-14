@@ -69,6 +69,26 @@ function renderProposalArticle(proposal, labels, timeLabel, state, diffHtml) {
 }
 
 /**
+ * Faixa para conferir o resultado fora do app: baixa o pacote assinado e, havendo voto próprio, o recibo dele.
+ * @param {boolean} hasOwnVote A pessoa já votou nesta proposta.
+ * @returns {string} HTML da faixa.
+ */
+export function renderProposalExportBar(hasOwnVote) {
+  const receipt = hasOwnVote
+    ? `<button type="button" id="btn-proposal-export-receipt" class="btn btn-outline">Baixar recibo do meu voto</button>`
+    : "";
+  return `
+    <div class="agora-stele proposal-export-bar">
+      <h3 class="agora-proposal-side-title">Conferir o resultado</h3>
+      <p class="desc">Baixe os votos assinados e confira a contagem em outro aparelho. Nada sai pela rede.</p>
+      <div class="proposal-export-actions">
+        <button type="button" id="btn-proposal-export-bundle" class="btn btn-outline">Baixar pacote</button>
+        ${receipt}
+      </div>
+    </div>`;
+}
+
+/**
  * Tela da pauta (`#/c/:id/proposal/:id`, tela 8 do guia de design): trilha, estela da proposta e, em telas largas,
  * coluna com a apuração e a cédula; abaixo, a lista pública de votos.
  * @param {HTMLElement} main Contêiner da rota.
@@ -103,7 +123,7 @@ export function renderProposalDetail(main, proposal, tally, opts = {}) {
         <div class="agora-proposal-main">${renderProposalArticle(proposal, labels, timeLabel, state, diffHtml)}</div>
         <aside class="agora-proposal-aside" aria-label="Apuração e voto">
           ${renderProposalTally(tally, proposal)}
-          ${renderProposalVotingBox(proposal, tally, opts)}
+          ${renderProposalVotingBox(proposal, tally, opts)}${renderProposalExportBar(Boolean(opts.userVote))}
         </aside>
       </div>
       ${renderProposalVotesList(tally)}

@@ -538,3 +538,7 @@ summary {
   }
 }
 .agora-proposal-head > .btn-whatsapp { display: flex; width: 100%; margin-top: 1.25rem; }
+
+/* Faixa "Conferir o resultado" da proposta: alvos de 44 px e fonte de 16 px. */
+.proposal-export-actions { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.75rem; }
+.proposal-export-actions .btn { min-height: 44px; font-size: 1rem; justify-content: center; }
