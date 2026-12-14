@@ -165,7 +165,12 @@ async function deliverRemoteCard(gate, routeId) {
   gate.release();
   await waitFor(() => Boolean(profileDirectory.getProfileCard(routeId)));
   const centralMemory = await import("../client/js/central-memory.js");
-  for (let probe = await centralMemory.syncWithCentralMemory(); probe.skipped; probe = await centralMemory.syncWithCentralMemory()) await settle();
+  let probe = await centralMemory.syncWithCentralMemory();
+  for (let tries = 0; probe.skipped && tries < 200; tries += 1) {
+    await settle();
+    probe = await centralMemory.syncWithCentralMemory();
+  }
+  assert.ok(!probe.skipped, "a sincronização terminou");
   await settle();
 }
 
