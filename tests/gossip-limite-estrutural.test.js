@@ -41,9 +41,9 @@ test("a cota estrutural não consome a cota dos posts comuns, que seguem em 20",
 
 test("limitador: tipos estruturais têm teto próprio e o resto fica em 20", () => {
   const author = "vx_unit";
-  const count = (type, n) => Array.from({ length: n }, () => rateLimit.allowGossipFromAuthor(author, type)).filter(Boolean).length;
-  assert.equal(count("topic", 100), rateLimit.GOSSIP_MAX_PER_WINDOW);
-  assert.equal(count("governance-vote", 2000), rateLimit.GOSSIP_STRUCTURAL_MAX_PER_WINDOW);
+  const count = (item, n) => Array.from({ length: n }, () => rateLimit.allowGossipFromAuthor(author, item)).filter(Boolean).length;
+  assert.equal(count({ type: "topic" }, 100), rateLimit.GOSSIP_MAX_PER_WINDOW);
+  assert.equal(count({ type: "governance-vote", communityId: "c", proposalId: "p", choice: "yes" }, 2000), rateLimit.GOSSIP_STRUCTURAL_MAX_PER_WINDOW);
   assert.ok(rateLimit.GOSSIP_STRUCTURAL_MAX_PER_WINDOW > rateLimit.GOSSIP_MAX_PER_WINDOW);
   for (const type of ["community", "community_update", "membership", "membership_leave", "governance-proposal", "governance-vote", "vote"]) {
     assert.equal(rateLimit.isStructuralType(type), true, type);
