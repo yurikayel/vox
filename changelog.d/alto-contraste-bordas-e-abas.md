@@ -1,1 +1,0 @@
-- Acessibilidade: com o alto contraste do sistema ligado, botões, campos e cartões mantêm a borda, e a aba marcada aparece em destaque.

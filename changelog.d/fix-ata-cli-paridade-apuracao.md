@@ -1,1 +1,0 @@
-- Assembleia: a ata gerada pela linha de comando apura como a do aplicativo. Voto depois do fechamento não conta, empate de horário se resolve pela assinatura (não pela ordem do arquivo), a ordem é a mesma em qualquer aparelho, e sem `closedAt` vale o início mais 2 horas. `closedAt` inválido ou zero falha com mensagem clara.
