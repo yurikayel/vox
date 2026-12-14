@@ -1,0 +1,1 @@
+- Acessibilidade: o botão "Nome e foto da Meta" ganha um azul mais escuro no fundo (4,7:1 com o texto branco, antes 4,23:1) nos dois temas, também ao passar o mouse e ao pressionar.
