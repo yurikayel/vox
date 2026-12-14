@@ -1,0 +1,2 @@
+- Mesa: o grupo, as salvaguardas, a bandeja de tokens e a barra de status mostram todas as fichas da campanha aberta, e não só a ficha ativa.
+- Mesa: "Adicionar ao mapa" de qualquer ficha da campanha agora põe o token dela no mapa e guarda no aparelho.

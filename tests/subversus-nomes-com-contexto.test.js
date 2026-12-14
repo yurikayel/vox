@@ -11,6 +11,9 @@ import { ACTION_HANDLERS } from "../client/js/dungeon/dungeon-controller-actions
 import { renderCampScreen } from "../client/js/dungeon/screen-camp.js";
 import { renderInventoryPanel } from "../client/js/dungeon/screen-sheet-inventory.js";
 import { renderTableScreen } from "../client/js/dungeon/screen-table.js";
+import { hydrateStateFromCampaign } from "../client/js/dungeon/dungeon-sync-bridge.js";
+import { createCampaign } from "../client/js/dungeon/vtt-schema.js";
+import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
 
 /** Nome hostil (aspas, `<b>`, `&` e apóstrofo): em todo botão o nome acessível tem de sair escapado. */
 const HOSTIL = `Tio "Z" <b>&co'`;
@@ -54,9 +57,11 @@ test("mochila: Remover leva o nome do item", () => {
 
 test("mesa: Revelar, Ocultar GM e Remover dos tokens, e a bandeja, levam o nome", async () => {
   const state = createDungeonSessionState({ viewerRole: "gm", campaignId: "", syncPeer: null });
-  state.campaign = { sheetsById: { s1: { character_id: "s1", attributes_lww: { name: HOSTIL }, pools_base: { hp_max: 31 } }, s2: { character_id: "s2", attributes_lww: { name: `${HOSTIL} III` }, pools_base: { hp_max: 18 } } } };
+  const sheetsById = { s1: { schema_version: "1.0.0", character_id: "s1", attributes_lww: { name: HOSTIL }, pools_base: { hp_max: 31 } }, s2: { schema_version: "1.0.0", character_id: "s2", attributes_lww: { name: `${HOSTIL} III` }, pools_base: { hp_max: 18 } } };
+  const store = createVttStore(createMemoryVttBackend());
+  hydrateStateFromCampaign(state, await store.saveCampaign(createCampaign({ id: "mesa-nomes", name: "Mesa", sheetsById })));
   const root = (form) => ({ querySelector: (sel) => form[sel] ?? null });
-  const click = (attrs, form = {}) => ACTION_HANDLERS["tray-add"](state, { dataset: attrs, closest: () => root(form) }, null, {});
+  const click = (attrs, form = {}) => ACTION_HANDLERS["tray-add"](state, { dataset: attrs, closest: () => root(form) }, null, { store });
   await click({ trayKind: "sheet", sheetId: "s1" });
   await click({ trayKind: "simple" }, { "#dungeon-tray-name": { value: HOSTIL2 }, "#dungeon-tray-hidden": { checked: true } });
   const html = renderTableScreen(state); // a cena já traz Lyra e Sentinela da Cripta (tokens da semente, sem ficha ligada)
