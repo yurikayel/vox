@@ -81,7 +81,8 @@ function renderInviteLeadHtml(invite) {
 }
 
 /**
- * Tela de entrada (gênese) com os passos de criar ou recuperar conta.
+ * Tela de entrada (gênese): primeiro o nome e um só botão principal; e-mail e senha ficam recolhidos em "Proteger com
+ * e-mail e senha (opcional)". Só nome cria a conta; com senha, o e-mail é obrigatório (validado em `app/onboarding-email.js`).
  *
  * @param {string} currentName
  * @param {object|null} [invite=null]
@@ -91,21 +92,25 @@ function renderGenesisEntryHtml(currentName, invite = null) {
   return `
           <h2 id="oauth-enrich-title" class="genesis-panel-title">Entrar na Vox</h2>
           ${renderInviteLeadHtml(invite)}
-          <p class="genesis-lead">Sua conta é uma chave que nasce neste aparelho. Com nome, e-mail e senha você já sai com um acesso de volta.</p>
+          <p class="genesis-lead">Sua conta é uma chave que nasce neste aparelho. Para começar, basta o nome.</p>
           <form id="form-oauth-custom-name" class="genesis-inline-form genesis-inline-form--stack">
             <input type="text" id="oauth-custom-name-input" class="agora-inscription genesis-input" maxlength="30" autocomplete="nickname" placeholder="Seu nome ou apelido" value="${currentName}" aria-label="Nome ou apelido" />
-            <input type="email" id="oauth-entry-email-input" class="agora-inscription genesis-input" autocomplete="username" placeholder="Seu e-mail (opcional)" aria-label="Seu e-mail" />
-            <p class="genesis-skip-note genesis-note-left">Seu e-mail fica neste aparelho. A Vox só prepara um rascunho com o seu kit no app de e-mail, e quem envia é você.</p>
-            <div class="genesis-pass-row">
-              <input type="password" id="oauth-entry-pass-input" class="agora-inscription genesis-input" autocomplete="new-password" minlength="12" placeholder="Crie uma senha (12 ou mais caracteres)" aria-label="Senha Soberana" />
-              <button type="button" id="btn-oauth-toggle-pass" class="agora-btn agora-btn--secondary" aria-pressed="false">Mostrar senha</button>
-            </div>
-            <p class="genesis-skip-note genesis-note-left">O e-mail leva só o link e o código do seu cofre, que só abrem com a sua senha. A frase de 12 palavras nunca vai por e-mail: anote em papel quando a Vox mostrar.</p>
+            <details class="genesis-proteger" id="oauth-entry-protect">
+              <summary class="genesis-proteger__summary">Proteger com e-mail e senha (opcional)</summary>
+              <div class="genesis-proteger__body">
+                <input type="email" id="oauth-entry-email-input" class="agora-inscription genesis-input" autocomplete="username" placeholder="Seu e-mail" aria-label="Seu e-mail" />
+                <p class="genesis-skip-note genesis-note-left">Seu e-mail fica neste aparelho. A Vox só prepara um rascunho com o seu kit no app de e-mail, e quem envia é você.</p>
+                <div class="genesis-pass-row">
+                  <input type="password" id="oauth-entry-pass-input" class="agora-inscription genesis-input" autocomplete="new-password" minlength="12" placeholder="Senha de 12 ou mais" aria-label="Senha Soberana (12 ou mais caracteres)" />
+                  <button type="button" id="btn-oauth-toggle-pass" class="agora-btn agora-btn--secondary" aria-pressed="false">Mostrar senha</button>
+                </div>
+                <p class="genesis-skip-note genesis-note-left">O e-mail leva só o link e o código do seu cofre, que só abrem com a sua senha. A frase de 12 palavras nunca vai por e-mail: anote em papel quando a Vox mostrar.</p>
+              </div>
+            </details>
             <button type="submit" id="btn-oauth-save-name" class="agora-btn agora-btn--primary">Criar conta</button>
           </form>
           <div id="oauth-email-kit-slot" class="oauth-email-kit-slot" hidden></div>
           <div class="genesis-links">
-            <button type="button" id="btn-oauth-name-only" class="genesis-link">Entrar só com o nome</button>
             <button type="button" id="btn-oauth-skip" class="genesis-link">Pular, escolho o nome depois</button>
           </div>
           <p class="genesis-skip-note">Sem nome, você não aparece no diretório.</p>`;
