@@ -216,7 +216,7 @@ Para separar visualmente ficção colaborativa P2P de debates e votações cívi
 
 | Tela | Rota | Foco Visual & Baixa Carga Cognitiva |
 | :--- | :--- | :--- |
-| **1. Acampamento** | `#/dungeon` | Campanhas deste aparelho (criar, abrir, excluir, backup), notas, grupo e fogueira SVG offline com o atalho para a Mesa. |
+| **1. Acampamento** | `#/dungeon` | Campanhas deste aparelho (criar, abrir, excluir, backup), notas, grupo e fogueira SVG offline com o atalho para a Mesa. O atalho "Entrar na Mesa" só aparece com campanha aberta e leva à mesa dela; sem campanha, o botão principal é "Criar Campanha". |
 | **2. A Mesa de Jogo** | `#/dungeon/mesa/:id` | Vinheta da Cripta SVG, crônica epigráfica, bandeja D20 (sorteio local; Commit-Reveal² fica para mesa com outros aparelhos), chips de ação rápida e grade tática 5×5 interativa. |
 | **3. Grimório da Ficha** | `#/dungeon/ficha/:charId` | Emblema SVG local, medidores CRDT (`clamp` anti-overdraft), mochila rápida, histórico e notas públicas. |
 | **4. Escudo do Mestre** | `#/dungeon/mestre/:id` | Aviso de que o escudo fica neste aparelho, primeira mesa, convite, relógio, salvaguardas, rolagens do Mestre, notas e segredos do Mestre. |

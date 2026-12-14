@@ -1,6 +1,7 @@
 /**
  * @file Tela 1 do AI Social Dungeon: Acampamento — Campanhas Locais no topo, Notas/Backup e a chamada para a Mesa abaixo.
  * Os blocos de demonstração (mesas de exemplo, postos da fogueira, divisão entre comunidades) saíram da tela de jogo.
+ * A chamada "Entrar na Mesa" só aparece com campanha aberta e leva à mesa dela; sem campanha, o botão principal é criar uma.
  */
 import { escapeHtml } from "../shared/html.js";
 import { renderStateCard } from "../shared/state-card.js";
@@ -62,16 +63,24 @@ function renderFailoverNotice(state) {
         <p class="dungeon-inline-status" role="status">${escapeHtml(state.failoverNotice)}</p>`;
 }
 
+/** Nome da campanha aberta: o da lista de campanhas; se ela ainda não carregou, o nome da mesa no estado. */
+function activeCampaignName(state) {
+  const camp = Array.isArray(state.campaigns) ? state.campaigns.find((c) => c.id === state.campaignId) : null;
+  return camp?.name || state.tableName || "";
+}
+
+/** Chamada para a mesa da campanha aberta. Sem campanha aberta não há mesa para entrar: o herói não aparece. */
 function renderCampHero(state, lab) {
+  if (!state.campaignId) return "";
   return `
     <section class="dungeon-hero-camp">
       <div class="dungeon-hero-art">${renderCampfireSceneSvg()}</div>
       <div class="dungeon-hero-copy">
-        <span class="dungeon-eyebrow">Santuário da Guilda (exemplo)</span>
-        <h2>${escapeHtml(state.tableName)}</h2>
+        <span class="dungeon-eyebrow">Sua mesa</span>
+        <h2>${escapeHtml(activeCampaignName(state))}</h2>
         <p class="dungeon-lead">A mesa roda no seu aparelho, sem servidor guardando a partida e sem mensalidade.</p>
         <div class="dungeon-hero-actions">
-          <a class="dungeon-btn dungeon-btn-primary" href="#/dungeon/mesa/${encodeURIComponent(state.tableId)}">${dungeonIcon("sword", 16)}<span>Entrar na Mesa →</span></a>
+          <a class="dungeon-btn dungeon-btn-primary" href="#/dungeon/mesa/${encodeURIComponent(state.campaignId)}">${dungeonIcon("sword", 16)}<span>Entrar na Mesa →</span></a>
 ${lab ? renderFailoverLab() : ""}
         </div>${lab ? renderFailoverNotice(state) : ""}
       </div>
@@ -221,7 +230,7 @@ function renderCampaignsSection(state) {
           <input id="dungeon-campaign-name" class="dungeon-input" type="text" name="campaignName" maxlength="80" placeholder="Nome da campanha (ex.: Crônicas de Vila Nova)" autocomplete="off" />
           <label class="sr-only" for="dungeon-campaign-system">Sistema / preset da campanha</label>
           <select id="dungeon-campaign-system" class="dungeon-input dungeon-select-preset">${presetOpts}</select>
-          <button type="submit" class="dungeon-btn dungeon-btn-secondary">Criar Campanha</button>
+          <button type="submit" class="dungeon-btn ${state.campaignId ? "dungeon-btn-secondary" : "dungeon-btn-primary"}">Criar Campanha</button>
         </div>
       </form>
       ${noticeHtml}
@@ -233,7 +242,7 @@ function renderCampaignsSection(state) {
 }
 
 /**
- * Renderiza a Tela 1 (Acampamento): campanhas locais, notas, grupo e a chamada para entrar na Mesa.
+ * Renderiza a Tela 1 (Acampamento): campanhas locais, notas, grupo e, com campanha aberta, a chamada para entrar na Mesa dela.
  *
  * @param {object} state Estado atual da sessão AI Social Dungeon.
  * @param {{lab?: boolean}} [opts] `lab`: força o teste de queda de nó ligado ou desligado (padrão: a flag `vox.lab.mesa-rede`).

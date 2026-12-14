@@ -344,7 +344,7 @@ test("revisão completa: 0 guardiões, XSS SVG, multi-mesa, pluralização, vaul
   assert.ok(!renderD20DieSvg("<19>").includes("<19>"));
   assert.ok(!renderHeroPortraitSvg("<x>").includes("<X>"));
   const state = createDungeonSessionState({ tableId: "floresta-de-vidro" });
-  assert.match(renderCampScreen(state), /#\/dungeon\/mesa\/floresta-de-vidro/);
+  assert.match(renderCampScreen({ ...state, campaignId: "floresta-de-vidro" }), /#\/dungeon\/mesa\/floresta-de-vidro/, "o herói leva à mesa da campanha aberta");
   assert.match(renderTableScreen(state), /Assembleia na Floresta de Vidro/);
   state.vaultSecret.unlocked = true;
   state.vaultSecret.sharesSubmitted = 3;

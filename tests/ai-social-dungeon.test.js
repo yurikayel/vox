@@ -231,7 +231,8 @@ test("rpg-maritaca-router & lab: tier routing, XGrammar check and HTML lab rende
   assert.ok(!html.includes("data-dungeon=\"failover\""), "sem a flag de laboratório o teste de queda não aparece");
   globalThis.localStorage.setItem("vox.lab.mesa-rede", "1");
   try {
-    assert.ok(renderDungeonLab().includes("data-dungeon=\"failover\""), "com a flag de laboratório o botão aparece");
+    const aberta = { ...createDungeonSessionState(), campaignId: "mesa-1", campaigns: [{ id: "mesa-1", name: "Mesa Um" }] };
+    assert.ok(renderDungeonLab({ state: aberta }).includes("data-dungeon=\"failover\""), "com a flag de laboratório e campanha aberta o botão aparece");
   } finally {
     globalThis.localStorage.removeItem("vox.lab.mesa-rede");
   }
