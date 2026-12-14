@@ -111,7 +111,7 @@ test("painel do grupo: classe e nível de ficha alheia ficam sem dado", () => {
 
 test("sem token do viewer na cena, a ficha dele conta como alheia", () => {
   const camp = campaign();
-  camp.scenesById.s1.tokens = camp.scenesById.s1.tokens.filter((t) => t.tokenId !== "t-ana");
+  camp.scenesById.s1.tokens[0] = token("t-ana", "ana", "vx_outro", "exact");
   const ana = projectStateForPlayer(camp, "player", "vx_ana").sheetsById.ana;
   assert.equal(ana.pools_base, undefined);
   assert.equal(ana.inventory_orset, undefined);

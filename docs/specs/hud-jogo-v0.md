@@ -43,7 +43,8 @@ Critério de dono: uma ficha é **própria** quando um token ligado a ela (`toke
 - **Mestre:** vê tudo.
 - **Ficha própria:** completa, exceto as notas do Mestre.
 - **Ficha alheia (lista de permissão):** o jogador recebe só nome, CA e retrato (iniciais e cor), mais PV atual e máximo gravados no **token projetado**, e apenas quando o modo `hpVisible` permitir; com `status`, só o rótulo (`Ileso`, `Ferido`, `Crítico`, `Caído`). Todo o resto sai da projeção: inventário, favoritos e demais metadados, escolhas do sistema, recursos e histórico de recursos, atributos.
-- **Grupo:** retratos só de tokens visíveis na cena; condições de outros são só as do token.
+- **Ficha alheia sem token na camada do jogador:** não chega ao aparelho do jogador (fail-closed). Isso inclui a ficha que só tem token na Camada do Mestre e a ficha sem token. A ficha que o jogador declara como sua (`owner_pubkey_p256`) chega mesmo sem token. Quando o Mestre passa o token para a camada do jogador, o novo snapshot traz a ficha reduzida à lista de permissão. Código: `projectSheetsForPlayer` em `vtt-sheet-projection.js`; teste: `tests/vtt-projecao-ficha-camada-mestre.test.js`.
+- **Grupo:** retratos só de tokens visíveis na cena; condições de outros são só as do token. O painel "Grupo" do Acampamento não mostra o nome de ficha que o jogador não vê no mapa.
 - **Cinto, favoritos e magia:** só da ficha própria.
 - **Achado medido:** a projeção ainda entrega a jogadores dados de fichas alheias além do necessário; a D4 passa a filtrar por lista de permissão.
 

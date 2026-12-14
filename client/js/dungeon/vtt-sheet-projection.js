@@ -1,5 +1,6 @@
 /**
  * @file Projeção do jogador para fichas: fichas alheias só pela lista de permissão; o PV delas segue pelo token.
+ * Fail-closed: a ficha alheia sem token na camada do jogador (só na Camada do Mestre, ou sem token) não sai.
  */
 import { projectCharacterPools } from "../rpg-sheet-and-lore.js";
 
@@ -19,6 +20,19 @@ export function ownedSheetIds(scenesById, viewerRouteId) {
     }
   }
   return owned;
+}
+
+/**
+ * Ids das fichas ligadas a algum token da camada do jogador; ficha só com token da Camada do Mestre fica de fora.
+ * @param {object} scenesById Cenas completas da campanha.
+ * @returns {Set<string>} Ids de ficha que o jogador pode saber que existem.
+ */
+export function playerLayerSheetIds(scenesById) {
+  const ids = new Set();
+  for (const scene of Object.values(scenesById || {})) {
+    for (const t of scene?.tokens || []) if (t.sheetId && t.layer === "player") ids.add(t.sheetId);
+  }
+  return ids;
 }
 
 /**
@@ -69,15 +83,21 @@ export function withForeignSheetHp(scene, sheetsById, owned) {
 }
 
 /**
- * Fichas para o jogador: sem notas do Mestre; as alheias reduzidas à lista de permissão.
+ * Fichas para o jogador: sem notas do Mestre; as alheias reduzidas à lista de permissão, e só as que têm token na
+ * camada do jogador. As próprias passam sempre: a do token dele e a que ele declara como dono (`owner_pubkey_p256`),
+ * mesmo antes de ganhar token.
  * @param {{sheetsById?: object, scenesById?: object}} state Estado completo da campanha.
  * @param {string} viewerRouteId Identidade de quem lê.
  * @returns {{sheetsById: object, owned: Set<string>}} Fichas projetadas e ids próprios.
  */
 export function projectSheetsForPlayer(state, viewerRouteId) {
   const owned = ownedSheetIds(state.scenesById, viewerRouteId);
+  const visible = playerLayerSheetIds(state.scenesById);
+  const declared = (s) => Boolean(viewerRouteId) && s?.owner_pubkey_p256 === viewerRouteId;
   const noGmNotes = Object.fromEntries(
-    Object.entries(state.sheetsById || {}).map(([id, s]) => [id, s?.sheet_meta ? { ...s, sheet_meta: { ...s.sheet_meta, notes_gm: "" } } : s]),
+    Object.entries(state.sheetsById || {})
+      .filter(([id, s]) => owned.has(id) || visible.has(id) || declared(s))
+      .map(([id, s]) => [id, s?.sheet_meta ? { ...s, sheet_meta: { ...s.sheet_meta, notes_gm: "" } } : s]),
   );
   return { sheetsById: hideForeignSheetFields(noGmNotes, owned), owned };
 }
