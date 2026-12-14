@@ -15,6 +15,7 @@ const ARQUIVOS = [
   "client/js/render/community-toolbar.js",
   "client/js/render/proposal.js",
   "client/js/render/vote.js",
+  "client/js/render/community-neighbors.js",
   "client/js/app/account-exit-banner.js",
 ];
 
@@ -33,6 +34,10 @@ const PROIBIDOS = [
   /anti-spam/,
   /Quarentena para chave/,
   /chave ECDSA/,
+  /Ecoar no QG/,
+  /Disparar Webhook/,
+  /Espelho relay/,
+  /<code>\$\{escapeHtml\(code\)\}<\/code>/,
 ];
 
 /** Texto que a pessoa lê: tira comentários, para o aviso não pegar a documentação do código. */
