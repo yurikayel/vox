@@ -62,21 +62,29 @@ function download(bytes, name) {
   setTimeout(() => URL.revokeObjectURL(href), 1500);
 }
 
+/** Nome da campanha criada para guardar a ficha quando a conta ainda não tem nenhuma. */
+const TEMPLATE_CAMPAIGN_NAME = "Minhas fichas";
+
 /**
  * Sessão da Mesa pronta para receber a ficha, por qualquer porta de entrada: registra a conta ativa (o link pode ser a
- * primeira rota da aba) e, se a sessão ainda não leu o aparelho, abre a campanha salva, para a ficha ser gravada nela
- * em vez de ficar só na memória e sumir quando a Mesa abre. Sem onde ler (sem IndexedDB) ou falhando a leitura, segue
- * com a sessão como está.
+ * primeira rota da aba), abre a campanha salva se a sessão ainda não leu o aparelho e, se a conta não tem campanha
+ * nenhuma, cria uma, para a ficha ser gravada em vez de ficar só na memória e sumir ao recarregar. Sem onde gravar
+ * (sem IndexedDB, sem conta) ou falhando o disco, segue com a sessão como está.
  * @param {object} [store] `VttStore` (teste); sem ele, o padrão da aba.
  * @returns {Promise<object>} Estado da sessão da Mesa.
  */
 export async function sessionForTemplate(store) {
   await import("./vtt-account-wiring.js");
-  const [{ getDungeonSession }, { bootstrapDungeonPersistence }] = await Promise.all([import("../dungeon/dungeon-state.js"), import("../dungeon/dungeon-persistence.js")]);
+  const [{ getDungeonSession }, persistence, { currentVttAccount }] = await Promise.all([
+    import("../dungeon/dungeon-state.js"), import("../dungeon/dungeon-persistence.js"), import("../dungeon/vtt-store.js"),
+  ]);
   const state = getDungeonSession();
   const hasBackend = Boolean(store || typeof globalThis.indexedDB?.open === "function");
-  if (state.persistenceReady || state.joinMode === "p2p_player" || !hasBackend) return state;
-  try { await bootstrapDungeonPersistence(state, store); } catch { /* sem disco legível: a ficha fica na sessão, como antes */ }
+  if (state.joinMode === "p2p_player" || !hasBackend) return state;
+  try {
+    if (!state.persistenceReady) await persistence.bootstrapDungeonPersistence(state, store);
+    if (!state.campaignId && currentVttAccount()) await persistence.createAndSelectCampaign(state, TEMPLATE_CAMPAIGN_NAME, { store });
+  } catch { /* sem disco gravável: a ficha fica na sessão, como antes */ }
   return state;
 }
 

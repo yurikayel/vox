@@ -1,1 +1,1 @@
-- subVersus: "Usar como modelo" no link direto `#/ficha/ver` (aberto como primeira rota) grava a ficha na campanha salva da conta ativa; antes, a ficha ficava só na memória e sumia ao entrar na Mesa.
+- subVersus: "Usar como modelo" no link direto `#/ficha/ver` (aberto como primeira rota) grava a ficha na campanha salva da conta ativa; se a conta ainda não tem campanha, cria "Minhas fichas" para guardá-la. Antes, a ficha ficava só na memória e sumia ao entrar na Mesa ou ao recarregar.
