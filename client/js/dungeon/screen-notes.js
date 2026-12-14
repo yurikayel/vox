@@ -142,7 +142,7 @@ function renderWhoSees(visibility) {
 
 /**
  * Formulário do Mestre para criar ou editar nota: nome, texto e quem vê. Nota nova nasce "Só o Mestre"; o erro de nome
- * vazio aparece sob o campo, ligado por `aria-describedby`.
+ * vazio aparece sob o campo, ligado por `aria-describedby`. Sob o texto, a dica de que `%%...%%` fica só para o Mestre.
  * @param {object} state Sessão (`noteEditId`, `noteDraft`, `noteFormError`).
  * @returns {string} HTML do formulário.
  */
@@ -159,7 +159,8 @@ export function renderNoteForm(state) {
       <input id="dungeon-note-title" class="dungeon-input" name="noteTitle" maxlength="120" autocomplete="off" value="${escapeHtml(v.title)}"${invalid} />
       ${alert}
       <label for="dungeon-note-text">Texto</label>
-      <textarea id="dungeon-note-text" class="dungeon-input" name="noteText" maxlength="${NOTE_TEXT_MAX}" rows="4">${escapeHtml(v.text)}</textarea>
+      <textarea id="dungeon-note-text" class="dungeon-input" name="noteText" maxlength="${NOTE_TEXT_MAX}" rows="4" aria-describedby="dungeon-note-text-hint">${escapeHtml(v.text)}</textarea>
+      <p id="dungeon-note-text-hint" class="sv-nota-dica">O trecho entre %%...%% fica só para o Mestre, mesmo numa nota da mesa toda.</p>
       ${renderWhoSees(v.visibility)}
       <div class="dungeon-card-actions"><button type="submit" class="dungeon-btn dungeon-btn-secondary">Salvar nota</button>${cancel}</div>
     </form>`;

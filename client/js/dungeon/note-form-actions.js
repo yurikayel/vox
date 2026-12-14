@@ -4,10 +4,12 @@
  * o de sempre: nota só do Mestre não vai ao jogador (`projectStateForPlayer` e o filtro da sincronia). O controlador da
  * Mesa importa este módulo direto (sem `import()`), para o formulário funcionar sem rede: ele entra no precache da Mesa.
  * Enquanto o Mestre digita, o rascunho fica na sessão, e o redesenho trazido por uma jogada não apaga o que foi escrito.
+ * O trecho entre `%%...%%` vira segredo do Mestre (`gmSecretMarkdown`), como na importação de `.md`.
  * @module dungeon/note-form-actions
  */
 import { dispatchCampaignOp } from "./dungeon-sync-bridge.js";
 import { valOf } from "./dungeon-form-values.js";
+import { splitGmSecrets } from "./obsidian-bridge.js";
 import { NOTE_TEXT_MAX } from "./screen-notes.js";
 
 /** Erro do formulário de nota enviado sem nome. */
@@ -38,16 +40,27 @@ export function captureNoteDraft(state, target) {
   return true;
 }
 
+/** Junta ao segredo guardado o que veio entre `%%...%%`, sem repetir um trecho que a nota já guarda. */
+function mergeSecrets(saved, fresh) {
+  const kept = String(saved || "").trim();
+  const parts = String(fresh || "").split("\n\n").filter((part) => part && !kept.split("\n\n").includes(part));
+  return [kept, ...parts].filter(Boolean).join("\n\n");
+}
+
 /**
  * Nota pronta para `NOTE_UPSERT`. Na edição parte da nota guardada, para não perder o segredo do Mestre, o alfinete, a
  * pasta nem o quadro de uma nota importada; nota nova ganha um id próprio (o id pelo nome juntaria notas homônimas).
+ * O trecho entre `%%...%%` sai do texto público e se junta ao segredo do Mestre, como na importação de `.md`: o jogador
+ * nunca o recebe, mesmo numa nota da mesa toda.
  * @param {{ title: string, text: string, visibility: "shared"|"gm_only" }} fields Campos lidos do formulário.
  * @param {object|null|undefined} existing Nota em edição, ou nada para nota nova.
  * @returns {object} Nota parcial para o redutor.
  */
 export function buildNoteFromFields(fields, existing) {
   const base = existing || { id: `nota-${crypto.randomUUID().slice(0, 12)}` };
-  return { ...base, title: fields.title, publicMarkdown: fields.text, visibility: fields.visibility };
+  const { publicMarkdown, gmSecretMarkdown } = splitGmSecrets(fields.text);
+  const secret = mergeSecrets(base.gmSecretMarkdown, gmSecretMarkdown);
+  return { ...base, title: fields.title, publicMarkdown, gmSecretMarkdown: secret, visibility: fields.visibility };
 }
 
 function clearNoteForm(state) {
