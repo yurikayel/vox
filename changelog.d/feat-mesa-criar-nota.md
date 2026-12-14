@@ -1,0 +1,1 @@
+- subVersus: o Mestre escreve notas direto na tela, sem importar arquivo. No painel de notas dá para criar, editar e apagar (com confirmação), e escolher quem vê: "Só o Mestre" ou "A mesa toda". Nota nova nasce só do Mestre, e a nota do Mestre não aparece para jogador.

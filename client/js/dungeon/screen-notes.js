@@ -1,5 +1,6 @@
 /**
  * @file Painel de Notas/Pistas (E4) — pastas virtuais sem sprawl vazio, gestão GM de visibilidade/pin e canvas Obsidian.
+ * O Mestre cria, edita e apaga nota pelo formulário do painel (D8); as ações moram em `note-form-actions.js`.
  * @module dungeon/screen-notes
  */
 import { escapeHtml } from "../shared/html.js";
@@ -7,6 +8,12 @@ import { renderStateCard } from "../shared/state-card.js";
 import { canvasToInvestigationBoard } from "./obsidian-bridge.js";
 
 const FOLDERS = ["NPCs", "Locais", "Pistas", "Notas"];
+
+/** Id do aviso de nome vazio sob o campo do formulário de nota. */
+export const NOTE_ERROR_ID = "dungeon-note-error";
+
+/** Tamanho máximo do texto de uma nota escrita pela tela. */
+export const NOTE_TEXT_MAX = 4000;
 
 function folderOf(note) {
   return FOLDERS.includes(note.folder) ? note.folder : "Notas";
@@ -51,7 +58,21 @@ export function renderHandoutViewer(state) {
   return `<div class="dungeon-handout-stack" aria-label="Handouts compartilhados">${cards}</div>`;
 }
 
-function renderNoteCard(n, isGm) {
+/** Editar e Apagar da nota do Mestre; com a exclusão armada, o aviso e a confirmação tomam o lugar dos dois. */
+function renderNoteEditActions(n, pendingDeleteId) {
+  if (n.visibility === "player_private") return "";
+  const id = escapeHtml(n.id);
+  const title = escapeHtml(n.title);
+  if (pendingDeleteId === n.id) {
+    return `<p class="dungeon-delete-warning" role="alert">Isto apaga a nota neste aparelho e não dá para desfazer.</p>
+        <button type="button" class="dungeon-btn dungeon-btn-danger" data-dungeon="note-delete" data-note-id="${id}" data-note-delete-focus aria-label="Confirmar: apagar a nota ${title}">Apagar nota</button>
+        <button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="note-cancel-delete">Cancelar</button>`;
+  }
+  return `<button type="button" class="dungeon-chip-btn" data-dungeon="note-edit" data-note-id="${id}" aria-label="Editar a nota ${title}">Editar</button>
+        <button type="button" class="dungeon-chip-btn" data-dungeon="note-arm-delete" data-note-id="${id}" aria-label="Apagar a nota ${title}">Apagar</button>`;
+}
+
+function renderNoteCard(n, isGm, pendingDeleteId = "") {
   const isShared = n.visibility === "shared" || n.visibility === "public";
   const badge = isShared ? `<span class="dungeon-badge-ok">Compartilhado</span>` : `<span class="dungeon-code-tag">Só Mestre</span>`;
   const pinTag = n.pin ? `<span class="dungeon-code-tag">Alfinete (${n.pin.x},${n.pin.y})</span>` : "";
@@ -59,6 +80,7 @@ function renderNoteCard(n, isGm) {
     ? `<div class="dungeon-card-actions">
         <button type="button" class="dungeon-chip-btn" data-dungeon="note-toggle-vis" data-note-id="${escapeHtml(n.id)}" data-next-vis="${isShared ? "gm_only" : "shared"}">${isShared ? "Ocultar GM" : "Compartilhar na Mesa"}</button>
         <button type="button" class="dungeon-chip-btn" data-dungeon="note-pin" data-note-id="${escapeHtml(n.id)}">Pinar no Mapa</button>
+        ${renderNoteEditActions(n, pendingDeleteId)}
       </div>`
     : "";
   return `
@@ -78,15 +100,55 @@ function renderNoteCard(n, isGm) {
 export function renderNotesPanel(state) {
   const isGm = state.viewerRole === "gm";
   const notes = (state.notes || []).filter((n) => n.visibility !== "gm_only" || isGm);
+  const form = isGm && state.campaignId ? renderNoteForm(state) : "";
   if (!notes.length) {
-    return `<section class="dungeon-panel"><span class="dungeon-eyebrow">Obsidian · Notas</span><h2>Pistas e Lore</h2><p class="dungeon-muted">Importe <code>.md</code> ou quadros <code>.canvas</code> pelo backup.</p></section>`;
+    return `<section class="dungeon-panel"><span class="dungeon-eyebrow">Obsidian · Notas</span><h2>Pistas e Lore</h2><p class="dungeon-muted">Importe <code>.md</code> ou quadros <code>.canvas</code> pelo backup.</p>${form}</section>`;
   }
   const byFolder = Object.fromEntries(FOLDERS.map((f) => [f, []]));
   for (const n of notes) byFolder[folderOf(n)].push(n);
   const nonEmpty = FOLDERS.filter((f) => byFolder[f].length > 0);
   const cols = nonEmpty.map((folder) => {
-    const cards = byFolder[folder].map((n) => renderNoteCard(n, isGm)).join("");
+    const cards = byFolder[folder].map((n) => renderNoteCard(n, isGm, state.notePendingDeleteId || "")).join("");
     return `<section class="dungeon-panel"><span class="dungeon-eyebrow">${escapeHtml(folder)} (${byFolder[folder].length})</span><div class="dungeon-lore-grid">${cards}</div></section>`;
   }).join("");
-  return `<section class="dungeon-panel" aria-label="Notas por pasta">${cols}</section>`;
+  return `<section class="dungeon-panel" aria-label="Notas por pasta">${cols}${form}</section>`;
+}
+
+/** Valores do formulário: o rascunho recusado (sem nome), a nota em edição ou o formulário vazio de nota nova. */
+function noteFormValues(state) {
+  const editing = state.noteEditId ? (state.notes || []).find((n) => n.id === state.noteEditId) : null;
+  const base = editing
+    ? { title: editing.title, text: editing.publicMarkdown, visibility: editing.visibility === "shared" ? "shared" : "gm_only" }
+    : { title: "", text: "", visibility: "gm_only" };
+  return { ...base, ...(state.noteDraft || {}), editId: editing ? editing.id : "" };
+}
+
+function renderWhoSees(visibility) {
+  const opt = (value, label) => `<label><input type="radio" name="noteVisibility" value="${value}"${visibility === value ? " checked" : ""} /> ${label}</label>`;
+  return `<fieldset class="sv-nota-quem"><legend>Quem vê</legend>${opt("gm_only", "Só o Mestre")}${opt("shared", "A mesa toda")}</fieldset>`;
+}
+
+/**
+ * Formulário do Mestre para criar ou editar nota: nome, texto e quem vê. Nota nova nasce "Só o Mestre"; o erro de nome
+ * vazio aparece sob o campo, ligado por `aria-describedby`.
+ * @param {object} state Sessão (`noteEditId`, `noteDraft`, `noteFormError`).
+ * @returns {string} HTML do formulário.
+ */
+export function renderNoteForm(state) {
+  const v = noteFormValues(state);
+  const error = state.noteFormError || "";
+  const invalid = error ? ` aria-invalid="true" aria-describedby="${NOTE_ERROR_ID}"` : "";
+  const alert = error ? `<p id="${NOTE_ERROR_ID}" class="dungeon-delete-warning" role="alert">${escapeHtml(error)}</p>` : "";
+  const editAttr = v.editId ? ` data-note-id="${escapeHtml(v.editId)}"` : "";
+  const cancel = v.editId ? `<button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="note-cancel">Cancelar edição</button>` : "";
+  return `<form class="sv-nota-form" data-dungeon="note-form"${editAttr} aria-labelledby="dungeon-note-form-title">
+      <h3 id="dungeon-note-form-title">${v.editId ? "Editar nota" : "Nova nota"}</h3>
+      <label for="dungeon-note-title">Nome da nota</label>
+      <input id="dungeon-note-title" class="dungeon-input" name="noteTitle" maxlength="120" autocomplete="off" value="${escapeHtml(v.title)}"${invalid} />
+      ${alert}
+      <label for="dungeon-note-text">Texto</label>
+      <textarea id="dungeon-note-text" class="dungeon-input" name="noteText" maxlength="${NOTE_TEXT_MAX}" rows="4">${escapeHtml(v.text)}</textarea>
+      ${renderWhoSees(v.visibility)}
+      <div class="dungeon-card-actions"><button type="submit" class="dungeon-btn dungeon-btn-secondary">Salvar nota</button>${cancel}</div>
+    </form>`;
 }

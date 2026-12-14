@@ -95,6 +95,7 @@ export const SUBMIT_FORMS = new Set([
   "check-reveal-form",
   "edit-sheet-form",
   "safety-lines-form",
+  "note-form",
 ]);
 
 function openVaultIfTriggered(state) {
@@ -146,6 +147,11 @@ const WIZARD_ACTION_NAMES = [
   "wizard-open", "wizard-mode", "wizard-step", "wizard-add-item",
   "wizard-remove-item", "wizard-cancel", "wizard-keep", "wizard-discard",
 ];
+
+/** Ações do painel de notas do Mestre (D8), resolvidas em `note-form-actions.js`, carregado só no uso. */
+const NOTE_ACTION_NAMES = ["note-edit", "note-cancel", "note-arm-delete", "note-cancel-delete", "note-delete"];
+const loadNoteActions = () => import("./note-form-actions.js");
+const noteAction = (name) => (state, el, _c, opts) => loadNoteActions().then((m) => m.runNoteOp(name, state, el, opts));
 
 const wizardAction = (name) => (state, el, c, opts) => {
   const values = snapshotWizardForm(c);
@@ -202,6 +208,8 @@ export const FOCUS_AFTER_ACTION = {
   "fairplay-refuse": `#${FAIRPLAY_ACCESS_ID}`,
   "fairplay-retry": `#${FAIRPLAY_ACCESS_ID}`,
   "dismiss-first-table": '[data-dungeon="toggle-viewer-role"]',
+  "note-edit": "#dungeon-note-title",
+  "note-arm-delete": "[data-note-delete-focus]",
 };
 
 /** Mapa de handlers de clique `data-dungeon="..."`. */
@@ -285,6 +293,7 @@ export const ACTION_HANDLERS = gateTableHandlers({
   "level-up": (state, _el, _c, opts) => applySheetLevelUp(state, opts.store, state.levelUpPreset),
   "note-toggle-vis": (state, el, _c, opts) => updateNoteVisibility(state, el.dataset.noteId, el.dataset.nextVis || "shared", opts.store),
   "note-pin": (state, el, _c, opts) => pinNoteToScene(state, el.dataset.noteId, {}, opts.store),
+  ...Object.fromEntries(NOTE_ACTION_NAMES.map((name) => [name, noteAction(name)])),
   ...PREF_ACTION_HANDLERS,
 });
 
@@ -383,6 +392,7 @@ const FORM_DISPATCHERS = {
     damage: valOf(form, "#dungeon-action-damage"),
   }, { store: ctx.viewOpts.store })),
   "add-token-form": submitAddToken,
+  "note-form": (state, form, ctx) => ctx.settle(loadNoteActions().then((m) => m.submitNoteForm(state, form, ctx.viewOpts.store)), { focusSelector: "#dungeon-note-title" }),
   "create-campaign-form": (state, form, ctx) => {
     const name = valOf(form, "#dungeon-campaign-name");
     const system = valOf(form, "#dungeon-campaign-system", "d20_fantasy");

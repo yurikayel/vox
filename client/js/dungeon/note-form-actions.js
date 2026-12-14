@@ -1,0 +1,98 @@
+/**
+ * @file Notas do Mestre pela tela (D8): salvar o formulário do painel de notas (nota nova ou em edição), abrir e cancelar
+ * a edição, e apagar com confirmação. Quem vê a nota sai do formulário ("Só o Mestre" ou "A mesa toda"); o sigilo segue
+ * o de sempre: nota só do Mestre não vai ao jogador (`projectStateForPlayer` e o filtro da sincronia). Carregado só no
+ * uso, por `import()` do controlador da Mesa.
+ * @module dungeon/note-form-actions
+ */
+import { dispatchCampaignOp } from "./dungeon-sync-bridge.js";
+import { valOf } from "./dungeon-form-values.js";
+import { NOTE_TEXT_MAX } from "./screen-notes.js";
+
+/** Erro do formulário de nota enviado sem nome. */
+export const NOTE_TITLE_ERROR = "Dê um nome para a nota.";
+
+function readNoteFields(form) {
+  return {
+    title: valOf(form, "[name=noteTitle]").slice(0, 120),
+    text: valOf(form, "[name=noteText]").slice(0, NOTE_TEXT_MAX),
+    visibility: valOf(form, "[name=noteVisibility]:checked") === "shared" ? "shared" : "gm_only",
+  };
+}
+
+/**
+ * Nota pronta para `NOTE_UPSERT`. Na edição parte da nota guardada, para não perder o segredo do Mestre, o alfinete, a
+ * pasta nem o quadro de uma nota importada; nota nova ganha um id próprio (o id pelo nome juntaria notas homônimas).
+ * @param {{ title: string, text: string, visibility: "shared"|"gm_only" }} fields Campos lidos do formulário.
+ * @param {object|null|undefined} existing Nota em edição, ou nada para nota nova.
+ * @returns {object} Nota parcial para o redutor.
+ */
+export function buildNoteFromFields(fields, existing) {
+  const base = existing || { id: `nota-${crypto.randomUUID().slice(0, 12)}` };
+  return { ...base, title: fields.title, publicMarkdown: fields.text, visibility: fields.visibility };
+}
+
+function clearNoteForm(state) {
+  state.noteEditId = "";
+  state.noteDraft = null;
+  state.noteFormError = "";
+}
+
+/**
+ * Envio do formulário de nota. Sem campanha aberta não grava (a nota sumiria ao recarregar). Sem nome não grava: guarda o
+ * erro e o rascunho, para o texto digitado voltar no formulário. Com nome, grava na campanha e limpa o formulário.
+ * @param {object} state Sessão da Mesa.
+ * @param {HTMLFormElement|object} form Formulário (`data-note-id` quando é edição).
+ * @param {object} [store] Store da campanha.
+ * @returns {Promise<void>} Concluído depois de gravar (ou de recusar).
+ */
+export async function submitNoteForm(state, form, store) {
+  const fields = readNoteFields(form);
+  if (!state.campaignId) {
+    state.campaignNotice = "Abra uma campanha para guardar notas.";
+    state.noticeError = true;
+    return;
+  }
+  if (!fields.title) {
+    state.campaignNotice = "";
+    state.noteFormError = NOTE_TITLE_ERROR;
+    state.noteDraft = fields;
+    return;
+  }
+  const existing = state.campaignDoc?.notesById?.[String(form?.dataset?.noteId || "")];
+  await dispatchCampaignOp(state, "NOTE_UPSERT", { note: buildNoteFromFields(fields, existing) }, { store });
+  clearNoteForm(state);
+  state.campaignNotice = `Nota "${fields.title}" salva. ${fields.visibility === "shared" ? "A mesa toda vê." : "Só o Mestre vê."}`;
+}
+
+async function deleteNote(state, noteId, store) {
+  const note = state.campaignDoc?.notesById?.[noteId];
+  state.notePendingDeleteId = "";
+  if (!note) return;
+  await dispatchCampaignOp(state, "NOTE_REMOVE", { noteId }, { store });
+  if (state.noteEditId === noteId) clearNoteForm(state);
+  state.campaignNotice = `Nota "${note.title}" apagada.`;
+}
+
+const NOTE_OPS = {
+  "note-edit": (state, el) => {
+    clearNoteForm(state);
+    state.noteEditId = String(el?.dataset?.noteId || "");
+  },
+  "note-cancel": (state) => clearNoteForm(state),
+  "note-arm-delete": (state, el) => { state.notePendingDeleteId = String(el?.dataset?.noteId || ""); },
+  "note-cancel-delete": (state) => { state.notePendingDeleteId = ""; },
+  "note-delete": (state, el, opts) => deleteNote(state, String(el?.dataset?.noteId || ""), opts?.store),
+};
+
+/**
+ * Executa uma ação de clique do painel de notas.
+ * @param {string} name `note-edit`, `note-cancel`, `note-arm-delete`, `note-cancel-delete` ou `note-delete`.
+ * @param {object} state Sessão da Mesa.
+ * @param {HTMLElement|object} el Botão clicado (`data-note-id`).
+ * @param {{ store?: object }} [opts] Opções da tela.
+ * @returns {Promise<void>|void} Promessa quando grava na campanha.
+ */
+export function runNoteOp(name, state, el, opts = {}) {
+  return NOTE_OPS[name]?.(state, el, opts);
+}
