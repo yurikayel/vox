@@ -755,6 +755,8 @@ const SHELL_ASSETS = [
 
   "./js/app/home-agora.js",
   "./js/render/home-agora.js",
+
+  "./js/app/deliberation-export.js",
 ];
 
 /**
