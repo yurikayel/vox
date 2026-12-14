@@ -84,22 +84,23 @@ function portrait(token, name) {
 
 /**
  * Ficha do espectador: a ligada a um token cujo dono é a identidade dele. Com identidade e sem token dele, nada (não mostra ficha de outra pessoa);
- * a ficha ativa da sessão só vale quando não há nenhuma identidade.
- * @param {object} state Estado da sessão (`vttKeypair`, `localActor`, `campaign`, `sheet`).
+ * a ficha ativa da sessão só vale quando não há nenhuma identidade. Quem tem vários tokens (o Mestre, numa mesa num aparelho só) vê a ficha
+ * ativa quando ela tem token dele; senão, a do primeiro token dele que tem ficha. A ficha vem da campanha aberta (`campaignDoc`).
+ * @param {object} state Estado da sessão (`vttKeypair`, `localActor`, `campaignDoc`, `sheet`).
  * @param {object[]} tokens Tokens da cena.
  * @returns {object|null} Ficha própria.
  */
 export function resolveOwnSheet(state, tokens) {
   const viewer = state?.vttKeypair?.routeId || state?.localActor || "";
-  const mine = viewer ? tokens.find((t) => t.sheetId && t.ownerRouteId === viewer) : null;
-  if (viewer) return sheetOfToken(state, mine);
-  return state?.sheet || null;
+  if (!viewer) return state?.sheet || null;
+  const mine = tokens.filter((t) => t.sheetId && t.ownerRouteId === viewer).map((t) => sheetOfToken(state, t)).filter(Boolean);
+  return mine.find((s) => s.character_id === state.sheet?.character_id) || mine[0] || null;
 }
 
 function sheetOfToken(state, token) {
   if (!token) return null;
   const active = state.sheet?.character_id === token.sheetId ? state.sheet : null;
-  return state.campaign?.sheetsById?.[token.sheetId] || active;
+  return state.campaignDoc?.sheetsById?.[token.sheetId] || active;
 }
 
 /**
