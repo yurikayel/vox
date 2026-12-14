@@ -9,14 +9,14 @@ Posicionamento vs mesas hospedadas de referência (road map E5): **[mesa-referen
 
 | Parte | Estado |
 | :--- | :--- |
-| As 4 telas (`#/dungeon…`, `#/labs/dungeon`) | Bloco W-DRF/guardiões e narrador seguem como **demonstração** numa aba só (sem IA e sem rede); seção **Campanhas**, rolagem por fórmulas e fichas clicáveis já funcionam de verdade neste aparelho (E1). |
+| As 4 telas (`#/dungeon…`, `#/labs/dungeon`) | Seção **Campanhas**, rolagem por fórmulas e fichas clicáveis funcionam de verdade neste aparelho (E1). Desde 2026-12-14 os blocos de demonstração saíram da tela de jogo: mesas de exemplo, 5 postos, slider de comunidades e detalhes W-DRF (Acampamento); crônica `@tag` de boatos e teste de gasto além do saldo (Ficha); narrador de roteiro fixo, co-mestre, cofre e inspetor de contexto (Escudo). As funções continuam nos módulos e nos testes. |
 | Persistência local (`vox-vtt-db-v1`) | **De verdade (E1):** IndexedDB dedicado (`campaigns`, `snapshots`, `ops`, `blobs`) com compactação automática a cada 50 ops, medidor honesto de cota local (`storage-persistence.js`) e proteção contra limpeza solicitada na 1ª campanha. |
 | Motor de dados (`dice-engine.js`) | **De verdade (E1):** parser tokenizado sem `eval`, suportando `kh/kl/dh/dl/!`, mods `+/-`, refs `@for`/`@des`/`@prof`, modos Normal/Vantagem/Desvantagem e comandos `/roll`, `/gmroll` e `/blindroll` com amostragem sem viés via `crypto.getRandomValues`. |
 | Ficha CRDT clicável | **De verdade (E1):** alinhada a `attributes_lww.abilities` (`FOR`..`CAR` clicáveis), `sheet_meta.clickable_actions` e `projectCharacterPools`, gravando rolagens e deltas no log da campanha. |
 | Calendário, inventário OR-Set, level-up, `.canvas`, dados 3D lazy | **De verdade (E4):** `vtt-calendar.js`, `vtt-inventory.js`, `vtt-levelup.js`, notas por pasta (`screen-notes.js`), import/export `mapas/*.canvas`, overlay `dice-3d.js` (sem WebGL obrigatório, respeita `prefers-reduced-motion`). |
 | Backup portátil & Obsidian | **De verdade (E1+E4):** `.voxrpg.zip` (STORE zero deps, CRC32 + manifesto SHA-256 + pastas `fichas/`, `notas/`, `sessoes/` compatíveis com Vault Obsidian), ponte `.md`/YAML estrito (`%%...%%` e `> [!gm]` separados) e backup cifrado `.voxrpg.enc` via Senha Soberana (`vault/envelope.js`). |
 | Narrador | **Roteiro fixo** (3 frases), sem IA. O selo na crônica diz "Roteiro". |
-| Cofre de Shamir da tela | De verdade: `sealLoreVaultSecret` / `unlockLoreVaultSecret`, abre só com o gatilho do jogo e 3 de 5 partes. Na demo, as 5 partes ficam neste aparelho. |
+| Cofre de Shamir | De verdade: `sealLoreVaultSecret` / `unlockLoreVaultSecret`, abre só com o gatilho do jogo e 3 de 5 partes, com as 5 partes neste aparelho. Saiu do Escudo do Mestre; o aviso de cofre aberto ainda aparece na Mesa. |
 | Commit-Reveal² entre jogadores, W-DRF, leases, DataChannels | Escritos e testados como funções puras; **não usados** (P2P entre aparelhos fica para a Entrega 2). |
 | Roteador Maritaca | Só monta rota e payload; **não faz chamada de rede** e não tem tela. Usar exige as regras do ADR-033. |
 
@@ -216,10 +216,10 @@ Para separar visualmente ficção colaborativa P2P de debates e votações cívi
 
 | Tela | Rota | Foco Visual & Baixa Carga Cognitiva |
 | :--- | :--- | :--- |
-| **1. Acampamento dos Guardiões** | `#/dungeon` | Fogueira SVG offline, 5 guardiões de exemplo, recibo de exemplo, slider duplo de **2 comunidades favoritas (W-DRF)** e mesas da vizinhança. |
+| **1. Acampamento** | `#/dungeon` | Campanhas deste aparelho (criar, abrir, excluir, backup), notas, grupo e fogueira SVG offline com o atalho para a Mesa. |
 | **2. A Mesa de Jogo** | `#/dungeon/mesa/:id` | Vinheta da Cripta SVG, crônica epigráfica, bandeja D20 (sorteio local; Commit-Reveal² fica para mesa com outros aparelhos), chips de ação rápida e grade tática 5×5 interativa. |
-| **3. Grimório da Ficha & Crônica `@tag`** | `#/dungeon/ficha/:charId` | Emblema SVG local, medidores CRDT (`clamp` anti-overdraft), mochila rápida, histórico e cards `@tag` (*Fato Confirmado* vs *Boato de Taverna*). |
-| **4. Escudo do Mestre** | `#/dungeon/mestre/:id` | Aviso de que o escudo fica neste aparelho, painel "Roteiro fixo, sem IA" (sem seletor de modelo), dicas por regras, **cofre de Shamir 3-de-5 de verdade** e inspetor de contexto por papel. |
+| **3. Grimório da Ficha** | `#/dungeon/ficha/:charId` | Emblema SVG local, medidores CRDT (`clamp` anti-overdraft), mochila rápida, histórico e notas públicas. |
+| **4. Escudo do Mestre** | `#/dungeon/mestre/:id` | Aviso de que o escudo fica neste aparelho, primeira mesa, convite, relógio, salvaguardas, rolagens do Mestre, notas e segredos do Mestre. |
 
 Todos os ícones e ilustrações vetoriais residem offline em `client/js/dungeon/rpg-illustrations.js`, sem dependências de CDNs externas ou telemetria de rede.
 

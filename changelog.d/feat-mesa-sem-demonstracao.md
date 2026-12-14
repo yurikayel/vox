@@ -1,0 +1,1 @@
+- subVersus: o Acampamento, a Ficha e o Escudo do Mestre deixam de mostrar os blocos de demonstração que não serviam para jogar (mesas de exemplo, postos da fogueira, divisão entre comunidades, boatos, teste de gasto, co-mestre, cofre e inspetor). Na tela fica só o que funciona de verdade.
