@@ -298,7 +298,8 @@ export async function claimLegacyCampaign(state, campaignId, store = getDefaultV
 }
 
 /**
- * Persiste turnos narrativos recém-adicionados em `submitTableAction` e respectivos deltas CRDT quando há campanha ativa.
+ * Persiste as entradas de crônica recém-adicionadas (a frase da Mesa, em `submitTableAction`) e os deltas de ficha
+ * dados, quando há campanha ativa.
  * @param {object} state Estado da sessão.
  * @param {Array<object>} newEntries Entradas de crônica geradas no turno.
  * @param {Array<object>} newDeltas Operações de `delta_ledger` geradas no turno.

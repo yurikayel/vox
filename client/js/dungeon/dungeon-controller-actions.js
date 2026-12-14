@@ -297,7 +297,7 @@ function submitActionForm(state, form, ctx) {
   }
   const prevLen = state.chronicle.length;
   const prevLedger = state.sheet?.delta_ledger?.length || 0;
-  submitTableAction(state, cleanText);
+  submitTableAction(state, cleanText, { as: valOf(form, "[name=actionAuthor]") });
   ctx.redraw("#dungeon-action-input");
   if (!state.campaignId && !state.syncPeer) return undefined;
   const addedEntries = state.chronicle.slice(prevLen);

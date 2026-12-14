@@ -12,6 +12,7 @@ import { renderEntrySeal, renderFairplayStatus, isFairplayLabEnabled } from "./v
 import { renderFairplayAccess, renderFairplayPlayerAccess } from "./vtt-fairplay-acesso.js";
 import { renderVttConnection } from "./vtt-rede-escolha.js";
 import { visibleChatForViewer } from "./mesa-e1-menor.js";
+import { GM_SPEAKER } from "./dungeon-state.js";
 
 /** Atalhos de ação sugeridos na crônica da Mesa. */
 export const QUICK_CHIPS = [
@@ -71,7 +72,7 @@ export function canViewChronicleEntry(entry, state) {
  * @returns {string} HTML.
  */
 export function renderChronicleEntry(entry, state) {
-  const isDm = entry.speaker.includes("Narrador") || entry.speaker.includes("Guardião");
+  const isDm = entry.speaker === GM_SPEAKER || entry.speaker.includes("Narrador") || entry.speaker.includes("Guardião");
   const isSecret = entry.visibility === "gm" || entry.visibility === "blind";
   const secretCls = isSecret ? " is-secret-roll" : "";
   const secretIcon = isSecret ? `${dungeonIcon("lock", 13)} ` : "";
@@ -128,6 +129,20 @@ function renderFormulaTray(state) {
     ${renderLastFormulaSummary(state)}`;
 }
 
+/** Na visão de Mestre com ficha ativa, escolhe quem assina a frase: a ficha (padrão) ou o Mestre. */
+function renderActionAuthorPicker(state) {
+  const sheetName = String(state.sheet?.name || "").trim();
+  if (state.viewerRole !== "gm" || state.joinMode === "p2p_player" || !sheetName) return "";
+  return `
+        <div class="dungeon-input-row">
+          <label for="dungeon-action-author">Quem fala</label>
+          <select id="dungeon-action-author" class="dungeon-input" name="actionAuthor">
+            <option value="sheet" selected>${escapeHtml(sheetName)}</option>
+            <option value="gm">${GM_SPEAKER}</option>
+          </select>
+        </div>`;
+}
+
 /** E1: a faixa 13–17 não vê a fala de desconhecido (adulto vê tudo). */
 function visibleForMinor(state, entries) {
   return visibleChatForViewer(entries, { gmRouteId: state.campaignDoc?.gmRouteId || state.gmRouteId, selfRouteId: state.vttKeypair?.routeId || state.localActor });
@@ -152,6 +167,7 @@ export function renderChronicleColumn(state) {
       <div class="dungeon-chronicle-list">${turnsHtml}</div>
       <form class="dungeon-action-form" data-dungeon="action-form">
         <div class="dungeon-chips-row">${chipsHtml}</div>
+        ${renderActionAuthorPicker(state)}
         <label class="sr-only" for="dungeon-action-input">O que você faz neste turno?</label>
         <div class="dungeon-input-row">
           <input id="dungeon-action-input" class="dungeon-input" type="text" name="actionText" placeholder="Descreva o que ${escapeHtml(actorFirst)} faz agora (ou /roll 1d20)..." autocomplete="off" />

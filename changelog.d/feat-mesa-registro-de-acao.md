@@ -1,0 +1,1 @@
+- Mesa: o campo "O que você faz neste turno?" agora só anota a frase na crônica, com o nome da ficha ativa ou como Mestre (o Mestre escolhe em "Quem fala"). Não responde mais com uma narração pronta e não mexe em PV nem em moedas por palavra.
