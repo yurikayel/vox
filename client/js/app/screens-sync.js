@@ -10,6 +10,7 @@ import * as oauthProfile from "../oauth-profile.js";
 import { CANTINA_STORAGE_KEY } from "./cantina-gate.js";
 import { removeReadFirstBanner } from "./read-first.js";
 import { getActiveUser, makeShellProps } from "./context.js";
+import { route as redrawRoute } from "./navigation.js";
 
 /** Tira o cofre (e a senha de links antigos) da barra de endereço e do histórico. */
 function scrubSyncHash() {
@@ -67,6 +68,21 @@ async function restoreWith(pass, bundle, email = "") {
 }
 
 /**
+ * Fim da restauração em `#/sync`: avisa, leva à Praça e abre o passo que ainda falta (18+), sem recarregar.
+ * Faz por conta própria o que a troca de rota já faria, para não depender do evento do navegador.
+ * @param {{ displayName?: string }} res Resultado da restauração.
+ * @returns {Promise<void>}
+ */
+export async function finishSyncRestore(res) {
+  share.showToast(res.displayName ? `Conta sincronizada. Boas-vindas, ${res.displayName}!` : "Conta sincronizada.");
+  const { checkOAuthEnrichStep } = await import("./onboarding.js");
+  const sameRoute = window.location.hash === "#/";
+  window.location.hash = "#/";
+  checkOAuthEnrichStep();
+  if (sameRoute) await redrawRoute();
+}
+
+/**
  * Rota `#/sync?b=<cofre>`. O parâmetro `p` de links antigos é ignorado e só gera o aviso.
  * @param {{ bundle?: string, legacyPassphrase?: boolean }} [opts]
  * @returns {Promise<void>}
@@ -83,8 +99,7 @@ export async function showSyncScreen({ bundle = "", legacyPassphrase = false } =
       const email = main.querySelector("#sync-email")?.value || "";
       const res = await restoreWith(main.querySelector("#sync-pass")?.value || "", bundle, email);
       if (!res.ok) throw new Error(res.reason);
-      share.showToast(`Conta sincronizada. Boas-vindas, ${res.displayName || "Cidadão"}!`);
-      window.location.hash = "#/";
+      await finishSyncRestore(res);
     } catch (err) {
       share.showToast(`Não foi possível entrar: ${err?.message || "falha desconhecida"}`, "error");
       if (btn) btn.disabled = false;
