@@ -145,10 +145,11 @@
   outline-color: var(--sv-strip-link);
 }
 
-/* Anel sobre a mídia (escura nos dois temas); no layout foto, o do tema. */
-.post-ig-header { --sv-anel-midia: #78d6cf; }
-.post-layout-photo > .post-ig-header { --sv-anel-midia: var(--focus-ring-color); }
-.post-ig-header :is(a, button, .btn-post-more-menu):focus-visible { outline-color: var(--sv-anel-midia); }
+/* Anel sobre a mídia: teal claro sobre halo escuro (a foto embaixo pode ser clara); no layout foto, o do tema.
+   `.btn-post-more-menu` no `:is` leva a regra a (0,3,0), para empatar com a de `style.css`: não tire. */
+.post-ig-header { --sv-anel-midia: #78d6cf; --sv-halo-midia: 0 0 0 6px rgb(6 10 18 / 88%); }
+.post-layout-photo > .post-ig-header { --sv-anel-midia: var(--focus-ring-color); --sv-halo-midia: none; }
+.post-ig-header :is(a, button, .btn-post-more-menu):focus-visible { outline-color: var(--sv-anel-midia); box-shadow: var(--sv-halo-midia); }
 .explode-grid-btn:focus-visible { outline-color: var(--focus-ring-color); }
 
 /* Base de UI: anel de foco, alvo de toque e modo de alto contraste do sistema. */
@@ -278,6 +279,7 @@
 
   /* Fundo vira Canvas: botão, campo e cartão sem borda sumiam; a aba marcada (sombra ou fundo de cor) vira Highlight. */
   .btn,
+  .agora-ui .btn-primary,
   .agora-ui .btn.btn-primary {
     border: 1px solid ButtonText;
   }
@@ -285,6 +287,7 @@
   :is(.agora-ui, .modal-dialog) :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea),
   .agora-ui .compose-card input[type="text"],
   .agora-ui .agora-composer .agora-inscription,
+  .agora-ui .agora-composer .form-control,
   .post,
   .compose-card,
   .dungeon-lore-card,
@@ -299,7 +302,8 @@
 
   .agora-ui .tab-btn.active,
   .profile-grid-tab.active,
-  .sv-seg .sv-seg-btn[aria-current="page"] {
+  .sv-seg .sv-seg-btn[aria-current="page"],
+  .agora-ui .sv-feedbar .sv-seg-btn[aria-current="page"] {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
