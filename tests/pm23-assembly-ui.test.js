@@ -11,7 +11,6 @@ import * as localAccount from "../client/js/identity/index.js";
 import * as aviso from "../client/js/aviso.js";
 import {
   buildAssemblyBundleFromPosts,
-  buildAssemblyConvocacao,
   buildDecisionStatusUpdate,
   isAssemblyConvocacao,
   nextRitualOccurrence,
@@ -21,6 +20,7 @@ import {
   validateBlockReason,
   validatePostDecisionStatus,
 } from "../client/js/assembly-minutes.js";
+import { buildAssemblyConvocacao } from "../client/js/assembly-convocacao.js";
 import { renderAssemblyEntrySlot, renderAssemblyPanel } from "../client/js/render/assembly-panel.js";
 import { renderCommunityGovernanceTab } from "../client/js/render/community-governance.js";
 import {

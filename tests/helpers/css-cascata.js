@@ -1,7 +1,8 @@
 /**
  * @file Cascata de CSS para os testes de contraste e de estado: dado um elemento com os seus ancestrais (`buildChain`),
  * diz qual declaração vence para uma propriedade, como o navegador decide: `!important`, depois especificidade, depois
- * a ordem das folhas (`style.css`, `agora.css`, `sv-*.css`, a ordem do `index.html`). Entende seletor composto,
+ * a ordem das folhas (a dos `<link rel="stylesheet">` do `client/index.html`, lida dele a cada carga; as `sv-*.css` que
+ * ele não lista, carregadas depois pelo JS da mesa, entram ao fim em ordem alfabética). Entende seletor composto,
  * combinadores descendente e filho, `:is`, `:where`, `:not`, `:disabled`, estados (`:hover`, `:focus-visible`…) e
  * atributos. Lê `@media (prefers-color-scheme: …)` (inclusive o bloco do atributo `data-color-mode` dentro do `@media`
  * do outro tema) e o escolhe pelo ambiente `{scheme}` passado à busca; ignora o que não tem como ser medido num
@@ -10,9 +11,28 @@
  * `buildChain` o pede (`summary::before`), e então só regras que o trazem. É o que o `renderedDecl` de `css-tema.js` não faz (ele compara só o último
  * pedaço do seletor e ignora ancestral, classe de variante e `@media`).
  */
+import fs from "node:fs";
 import { blocks, readSheet, SV_SHEETS } from "./css-tema.js";
 
-const DEFAULT_FILES = ["style.css", "agora.css", ...SV_SHEETS];
+const INDEX_HTML = new URL("../../client/index.html", import.meta.url);
+
+/**
+ * Folhas de `client/css` na ordem do `client/index.html` (a ordem dos `<link rel="stylesheet" href="css/…">`), seguidas das
+ * `sv-*.css` que o `index.html` não lista (o JS da mesa as acrescenta depois), em ordem alfabética.
+ * @param {string} [html] Texto do `index.html`; por padrão, o arquivo do cliente.
+ * @param {string[]} [extras] Folhas `sv-*.css` existentes; por padrão, as de `client/css`.
+ * @returns {string[]} Nomes de arquivo na ordem de carga.
+ */
+export function sheetsInIndexOrder(html = fs.readFileSync(INDEX_HTML, "utf8"), extras = SV_SHEETS) {
+  const listed = [];
+  for (const [tag] of html.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<link\b[^>]*>/gi)) {
+    const href = tag.match(/\bhref\s*=\s*"css\/([^"/]+\.css)"/i)?.[1];
+    if (href && /\brel\s*=\s*"stylesheet"/i.test(tag) && !listed.includes(href)) listed.push(href);
+  }
+  return [...listed, ...extras.filter((f) => !listed.includes(f))];
+}
+
+const DEFAULT_FILES = sheetsInIndexOrder();
 const STATES = new Set(["hover", "active", "focus", "focus-visible", "focus-within", "visited", "checked"]);
 const PIECE = /^(?:(\*|[a-zA-Z][\w-]*)|#([\w-]+)|\.([\w-]+)|\[([^\]]*)\]|(::?)([\w-]+))/;
 const ATTR = /^\s*([\w-]+)\s*(?:([~|^$*]?=)\s*(?:"([^"]*)"|'([^']*)'|([^\s\]]+)))?\s*$/;
