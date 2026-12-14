@@ -17,6 +17,7 @@ import * as meshProfile from "../mesh-profile.js";
 import * as centralMemory from "../central-memory.js";
 import { syncIdentity } from "./screens-network.js";
 import { parseRoute } from "./route-parse.js";
+import { route as redrawRoute } from "./navigation.js";
 import * as ageGate from "../age-gate.js";
 import {
   CANTINA_STORAGE_KEY,
@@ -82,10 +83,36 @@ function applyOAuthProviderAvailability() {
 /**
  * Sincroniza identidade, cartão da malha e diretório depois do onboarding.
  */
-function syncIdentityAndDirectoryAfterOnboarding() {
+function syncIdentityAndDirectoryAfterOnboarding(restored = false) {
   void syncIdentity();
   void meshProfile.syncMeshProfileCard();
-  void centralMemory.syncWithCentralMemory();
+  const sync = centralMemory.syncWithCentralMemory();
+  // Conta recuperada: o nome pode chegar pela rede depois da entrada; redesenha a casca quando chegar.
+  if (restored) void sync.then((r) => (r?.hydratedCount > 0 ? redrawRoute() : undefined), () => {});
+  else void sync;
+}
+
+/** Verdadeiro entre o fim de uma recuperação de conta e o primeiro redesenho da casca (portão 18+ pode vir no meio). */
+let restoredAwaitingRedraw = false;
+
+/**
+ * Redesenha a rota atual depois de uma recuperação, para a barra e o perfil lerem a conta recuperada sem recarregar.
+ * @returns {boolean} `true` se havia recuperação esperando e a rota foi redesenhada.
+ */
+function redrawIfRestored() {
+  if (!restoredAwaitingRedraw) return false;
+  restoredAwaitingRedraw = false;
+  void redrawRoute();
+  return true;
+}
+
+/**
+ * Aviso ao concluir a recuperação: só chama a pessoa pelo nome quando ele é conhecido neste aparelho.
+ * @param {string} [displayName] Nome recuperado, se houver.
+ * @returns {string}
+ */
+function restoredToast(displayName) {
+  return displayName ? `Identidade restaurada com sucesso! Boas-vindas, ${displayName}!` : "Identidade restaurada com sucesso!";
 }
 
 /**
@@ -100,7 +127,8 @@ function completeEntryOnboarding(modalContainer, onComplete, result, toastMsg = 
   clearGenesisResume();
   oauthProfile.skipOAuthEnrichment();
   if (toastMsg) share.showToast(toastMsg);
-  syncIdentityAndDirectoryAfterOnboarding();
+  if (result?.restored) restoredAwaitingRedraw = true;
+  syncIdentityAndDirectoryAfterOnboarding(Boolean(result?.restored));
   endGenesis(modalContainer, onComplete, result);
 }
 
@@ -178,7 +206,7 @@ function bindSovereignPassphraseForm(modalContainer, onComplete) {
        * @param {{routeId: string, displayName?: string}} ok Resultado da restauração.
        * @returns {void}
        */
-      const done = (ok) => completeEntryOnboarding(modalContainer, onComplete, { ok: true, restored: true, routeId: ok.routeId }, `Identidade restaurada com sucesso! Boas-vindas, ${ok.displayName || "Cidadão"}!`);
+      const done = (ok) => completeEntryOnboarding(modalContainer, onComplete, { ok: true, restored: true, routeId: ok.routeId }, restoredToast(ok.displayName));
       if (res.ok) done(res);
       else handleRestoreFailure(res, inputs, done);
     } catch (err) {
@@ -204,6 +232,7 @@ function endGenesis(modalContainer, onComplete, res) {
   }
   render.closeOAuthEnrich(modalContainer);
   if (onComplete) onComplete(res);
+  redrawIfRestored();
 }
 
 /**
@@ -218,7 +247,7 @@ function completeMeshRestoredOnboarding(modalContainer, onComplete, ok) {
     modalContainer,
     onComplete,
     { ok: true, restored: true, routeId: ok.routeId },
-    `Identidade restaurada com sucesso! Boas-vindas, ${ok.displayName || "Cidadão"}!`,
+    restoredToast(ok.displayName),
   );
 }
 
@@ -422,11 +451,12 @@ async function finishPactAcceptance(modalContainer) {
   if (!acceptPact()) return;
   render.closePactModal(modalContainer);
   protectNewAccount();
-  if (returning) return; // só faltava confirmar os 18+: sem boas-vindas nem convite de novo
+  if (returning) return void redrawIfRestored(); // só faltava confirmar os 18+: sem boas-vindas nem convite de novo
   const user = await localAccount.getRouteId().catch(() => "");
   await ensureOnboardingSideEffects(user);
   share.showToast("Bem-vindo à Vox! 🔗🟢");
-  if (landOnInviter(user)) return;
+  if (landOnInviter(user)) return void (restoredAwaitingRedraw = false);
+  if (redrawIfRestored()) return;
   const cur = parseRoute();
   if (cur.name === "home") showHome(cur.feed);
 }
