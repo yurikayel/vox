@@ -32,7 +32,7 @@ export async function showProposal(communityId, proposalId) {
     main.innerHTML = `<div class="empty card"><p>Proposta não encontrada.</p><a href="#/c/${encodeURIComponent(communityId)}?tab=governance" class="btn btn-outline">← Voltar</a></div>`;
     return;
   }
-  const { proposal, tally, userVote, isEligible, isMember } = data;
+  const { proposal, votes, tally, userVote, isEligible, isMember } = data;
   const meta = await resolveCommunityMetadata(communityId).catch(() => ({}));
   main.innerHTML = "";
   render.renderProposalDetail(main, proposal, tally, {
@@ -44,6 +44,7 @@ export async function showProposal(communityId, proposalId) {
   });
   attachProposalVotingHandlers(proposal, user);
   attachProposalBridgeHandlers(proposal, tally);
+  attachProposalExportHandlers(proposal, votes, userVote, tally);
 }
 
 /**
@@ -122,6 +123,41 @@ function attachProposalBridgeHandlers(proposal, tally) {
     }
     const res = await firePosseWebhooks(payload, urls);
     share.showToast(res.sent > 0 ? `Proposta enviada para ${res.sent} webhook(s)!` : "Falha ao disparar webhook.", res.sent > 0 ? "info" : "error");
+  });
+}
+
+/**
+ * Liga os botões que baixam o pacote da deliberação e o recibo do voto próprio (módulo carregado no clique).
+ *
+ * @param {object} proposal Proposta.
+ * @param {object[]} votes Votos conhecidos da proposta.
+ * @param {object|null} userVote Voto mais recente da pessoa, se houver.
+ * @param {object} tally Apuração atual.
+ * @returns {void}
+ */
+function attachProposalExportHandlers(proposal, votes, userVote, tally) {
+  const run = (btnId, action) => {
+    const btn = document.getElementById(btnId);
+    btn?.addEventListener("click", async () => {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      try {
+        share.showToast(await action(await import("./deliberation-export.js")));
+      } catch {
+        share.showToast("Não deu para baixar agora. Sem internet este botão ainda não funciona; tente de novo quando voltar a conexão.", "error");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  };
+  run("btn-proposal-export-bundle", async (m) => {
+    const bundle = await m.downloadDeliberationBundle(proposal, votes);
+    const out = bundle.omitted.votes + bundle.omitted.memberships;
+    return out ? `Pacote baixado. ${out} item(ns) sem assinatura ficaram de fora (por exemplo, o fundador de comunidade antiga); a conferência fora do app pode contar diferente.` : "Pacote baixado.";
+  });
+  run("btn-proposal-export-receipt", async (m) => {
+    await m.downloadVoteReceipt(proposal, userVote, tally);
+    return "Recibo do seu voto baixado.";
   });
 }
 
