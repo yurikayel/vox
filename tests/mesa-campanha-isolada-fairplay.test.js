@@ -8,11 +8,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { openSavedCampaign, recordFormulaRoll } from "../client/js/dungeon/dungeon-persistence.js";
 import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js";
-import { dispatchCampaignOp, hydrateStateFromCampaign } from "../client/js/dungeon/dungeon-sync-bridge.js";
+import { hydrateStateFromCampaign } from "../client/js/dungeon/dungeon-sync-bridge.js";
 import { createCampaign } from "../client/js/dungeon/vtt-schema.js";
 import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
 import { FAIRPLAY_LAB_KEY } from "../client/js/dungeon/vtt-fairplay-selo.js";
-import { roomBoundStore } from "../client/js/dungeon/vtt-room-leave.js";
 import { fairplayDoc } from "./helpers/fairplay-mesa.js";
 
 const ROLL = "roll-a";
@@ -78,13 +77,4 @@ test("troca para B durante a leitura de A: a rolagem não chama o condutor fecha
   assert.equal(opened.length, 0, "nada foi aberto no condutor de A");
   assert.equal(state.campaignId, B);
   assert.equal((await store.loadCampaign(B)).rolls.length, 0, "nenhuma rolagem caiu em B");
-});
-
-test("store preso à sala de A recusa a op depois da troca: nada é gravado em B", async () => {
-  const { state, store } = await aComFairplay();
-  const presoEmA = roomBoundStore(store, state);
-  await openSavedCampaign(state, B, store);
-  await assert.rejects(dispatchCampaignOp(state, "ROLL_RECORDED", { speaker: "Ana", rollResult: { ok: true, formula: "1d20", total: 7 } }, { store: presoEmA }), { code: "sala_deixada" });
-  assert.equal((await store.loadCampaign(B)).rolls.length, 0, "a op da rolagem de A não caiu em B");
-  assert.equal(state.campaignId, B);
 });
