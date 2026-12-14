@@ -142,6 +142,9 @@ function ensureRenderer(st, opts) {
   return false;
 }
 
+/** Devolve já o contexto WebGL2 ao navegador, sem esperar o coletor de lixo. */
+const loseGl = (st) => st.gl?.getContext?.("webgl2")?.getExtension?.("WEBGL_lose_context")?.loseContext?.();
+
 /** Liga o fallback 2D a `webglcontextlost`; devolve a função que remove o listener. */
 function bindContextLoss(st, opts) {
   const gl = st.gl;
@@ -221,7 +224,7 @@ export function attachDioramaOverlay(canvas, floor, opts = {}) {
   st.cam = focusOnSelected(st, st.cam);
   if (mode !== "2d") ensureRenderer(st, opts);
   const gestures = bindGestures(st);
-  const unbinds = [bindContextLoss(st, opts), bindPicking(st, opts, gestures), () => gestures.destroy()];
+  const unbinds = [bindContextLoss(st, opts), bindPicking(st, opts, gestures), () => gestures.destroy(), () => loseGl(st)];
   return overlayApi(st, opts, setScene, unbinds);
 }
 

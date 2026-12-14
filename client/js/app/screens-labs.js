@@ -6,7 +6,8 @@ import { root } from "../render/util.js";
 import * as openFramesHost from "../open-frames-host.js";
 import { getActiveUser, getLocalDisplayName, makeShellProps } from "./context.js";
 import { renderMofnLab, wireMofnLab } from "../labs/mofn-lab.js";
-import { getDungeonSession, renderDungeonLab, setVttAccountResolver, setVttHostKeyVault, wireDungeonLab } from "../labs/ai-social-dungeon-lab.js";
+import { getDungeonSession, leaveDungeonArea, renderDungeonLab, setVttAccountResolver, setVttHostKeyVault, wireDungeonLab } from "../labs/ai-social-dungeon-lab.js";
+import { getRouteScope, onAreaUnmount, routeLeft } from "./navigation.js";
 import { getCachedRouteIdSync, onActiveAccountChange, tableHostKeys } from "../identity/index.js";
 
 /** Remove o listener `message` do host de frames da visita anterior (e o da própria saída da rota). */
@@ -96,13 +97,32 @@ export async function showLabsMofn() {
   wireMofnLab(main);
 }
 
+/** Área de telas do subVersus: as rotas `#/dungeon*` dividem a sincronia da mesa e os bitmaps decodificados. */
+export const SUBVERSUS_AREA = "subversus";
+/** Sair do subVersus fecha a sincronia da mesa e os bitmaps; a sessão fica para a volta. */
+const leaveSubversus = () => leaveDungeonArea(getDungeonSession());
+
+/**
+ * Liga a tela montada ao ciclo de rotas: a troca de rota desmonta a tela (escopo da rota) e sair do subVersus fecha a
+ * área. Rota que a pessoa já deixou enquanto montava desmonta na hora.
+ * @param {object|null} scope Escopo da rota que montou a tela.
+ * @param {(() => void)|undefined} unmountView Desmontagem devolvida por `wireDungeonLab`.
+ * @returns {void}
+ */
+function bindDungeonUnmount(scope, unmountView) {
+  if (routeLeft(scope)) return void unmountView?.();
+  if (unmountView) scope?.onCleanup?.(unmountView);
+  onAreaUnmount(SUBVERSUS_AREA, leaveSubversus);
+}
+
 /**
  * Monta e conecta a rota segregada AI Social Dungeon (`#/dungeon*`) fora do shell cívico.
  *
  * @param {object} [route={}] Parâmetros da sub-tela (`screen`, `tableId`, `charId`).
+ * @param {object|null} [scope] Escopo da rota (o 2º argumento do despacho); por padrão o atual.
  * @returns {Promise<void>} Concluído após montar a tela segregada e conectar eventos.
  */
-export async function showDungeonScreen(route = {}) {
+export async function showDungeonScreen(route = {}, scope = getRouteScope()) {
   const appRoot = root();
   if (!appRoot) return;
   const notice = render.renderOpsNotice?.(getFlags().notice) || "";
@@ -116,14 +136,15 @@ export async function showDungeonScreen(route = {}) {
   };
   appRoot.innerHTML = `${notice}${demoBanner}<div id="dungeon-host">${renderDungeonLab(opts)}</div>`;
   const host = appRoot.querySelector("#dungeon-host");
-  wireDungeonLab(host, opts);
+  bindDungeonUnmount(scope, wireDungeonLab(host, opts));
 }
 
 /**
  * Monta e conecta a rota experimental AI Social Dungeon (`#/labs/dungeon`).
  *
+ * @param {object|null} [scope] Escopo da rota; por padrão o atual.
  * @returns {Promise<void>} Concluído após renderizar e conectar eventos do lab.
  */
-export async function showLabsDungeon() {
-  return showDungeonScreen({ screen: "acampamento" });
+export async function showLabsDungeon(scope = getRouteScope()) {
+  return showDungeonScreen({ screen: "acampamento" }, scope);
 }

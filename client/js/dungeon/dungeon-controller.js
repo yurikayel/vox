@@ -52,6 +52,7 @@ import { currentVttAccount, getDefaultVttStore } from "./vtt-store.js";
 import { announceNotice, closeNotice, rememberNoticeFocus } from "./notice-live.js";
 import { activeFloor, dioramaScene } from "./diorama-scene.js";
 import { clearActionFormIssue, revealActionFormIssue } from "./action-form-issue.js";
+import { CANVAS_DETACHERS, DIORAMA_OVERLAYS, isDungeonUnmounted, resumeDungeonSync, unmountDungeonContainer } from "./dungeon-lifecycle.js";
 
 const SCREEN_RENDERERS = {
   acampamento: renderCampScreen,
@@ -61,7 +62,6 @@ const SCREEN_RENDERERS = {
 };
 
 const DICE3D_PREFS = loadDungeonPrefs();
-const CANVAS_DETACHERS = new WeakMap();
 
 /**
  * Renderiza qualquer uma das 4 telas isoladas do AI Social Dungeon dentro da moldura `.dungeon-sanctum`.
@@ -104,9 +104,6 @@ function bindActiveCanvas(container, opts) {
   CANVAS_DETACHERS.set(container, detach);
 }
 
-/** Overlay Diorama vivo por container (o `innerHTML` do redesenho apaga o DOM, não o overlay). */
-const DIORAMA_OVERLAYS = new WeakMap();
-
 function rebindDioramaOverlay(container, state) {
   const canvas = container.querySelector("#dungeon-vtt-canvas");
   const floor = activeFloor(state);
@@ -128,6 +125,7 @@ function handleDioramaPick(container, viewOpts, hit) {
 }
 
 function redrawContainer(container, opts, focusOverride = "", preserveDraft = false) {
+  if (isDungeonUnmounted(container)) return; // tarefa que assentou depois da saída: não remonta canvas nem lente
   const snap = captureUiViewState(container);
   const state = opts.state || getDungeonSession();
   rememberNoticeFocus(container, state);
@@ -357,6 +355,8 @@ function hydrateP2pJoin(container, viewOpts) {
 function hydrateViewPersistence(container, viewOpts) {
   if (hydrateP2pJoin(container, viewOpts)) return;
   const state = viewOpts.state || getDungeonSession();
+  const resumed = resumeDungeonSync(state, viewOpts); // volta ao subVersus: religa a sincronia que a saída fechou
+  if (resumed) return void settleAndRedraw(resumed, container, viewOpts);
   const hasBackend = Boolean(viewOpts.store || typeof globalThis.indexedDB?.open === "function");
   if (!hasBackend) return markPersistenceUnavailable(state, () => redrawContainer(container, viewOpts, "", true));
   if (state.persistenceReady && (state.accountRouteId ?? "") !== currentVttAccount()) resetSessionForAccountChange(state);
@@ -385,20 +385,32 @@ function applyDungeonWirePrefs(sessionState, viewOpts) {
   sessionState._dungeonPrefsApplied = true;
 }
 
+/** Digitação: limpa o erro do campo editado e move o controle deslizante das comunidades favoritas. */
+function handleDungeonInput(container, viewOpts, ev) {
+  const target = ev.target;
+  const state = viewOpts.state || getDungeonSession();
+  if (target?.name === "itemLabel") clearItemFormError(state, target);
+  if (target?.id?.startsWith("dungeon-action-")) clearActionFormIssue(state, target);
+  if (target?.dataset?.dungeon !== "slider-fav") return;
+  updateFavoriteSlider(state, target.value);
+  refreshFavoriteSlider(container, state);
+}
+
 /**
  * Conecta delegação de eventos interativos das 4 telas no contêiner montado, monta o canvas 2D e hidrata a persistência local.
  *
  * @param {HTMLElement} container Elemento raiz onde a UI do Dungeon está montada.
  * @param {object} [opts={}] Opções da sub-tela (`screen`, `tableId`, `charId`, `state`, `store`, `onDownload`).
- * @returns {void} Sem valor de retorno.
+ * @returns {(() => void)|undefined} Desmonta a tela (canvas, lente 3D, redesenhos pendentes); `undefined` se nada foi montado.
  */
 export function wireDungeonView(container, opts = {}) {
-  if (!container || container.dataset.dungeonWired === "1") return;
+  if (!container || container.dataset.dungeonWired === "1") return undefined;
   ensureDungeonLayoutStyles(container.ownerDocument ?? (typeof document !== "undefined" ? document : null));
   container.dataset.dungeonWired = "1";
   const viewOpts = { ...opts };
   const sessionState = viewOpts.state || getDungeonSession();
-  sessionState._onSyncUpdate = () => redrawContainer(container, viewOpts, "", true);
+  const onSync = () => redrawContainer(container, viewOpts, "", true);
+  sessionState._onSyncUpdate = onSync;
   sessionState.pendingRestore = null;
   applyDungeonWirePrefs(sessionState, viewOpts);
   bindInventoryDrag(container, viewOpts, (job, extra) => settleAndRedraw(job, container, viewOpts, extra));
@@ -407,18 +419,11 @@ export function wireDungeonView(container, opts = {}) {
     if (cls?.contains?.("dungeon-notice-float") && !cls.contains("dungeon-notice-erro")) return closeNotice(container, viewOpts.state || getDungeonSession(), () => redrawContainer(container, viewOpts));
     return handleDungeonClick(container, viewOpts, ev);
   });
-  container.addEventListener("input", (ev) => {
-    const target = ev.target;
-    const state = viewOpts.state || getDungeonSession();
-    if (target?.name === "itemLabel") clearItemFormError(state, target);
-    if (target?.id?.startsWith("dungeon-action-")) clearActionFormIssue(state, target);
-    if (target?.dataset?.dungeon !== "slider-fav") return;
-    updateFavoriteSlider(state, target.value);
-    refreshFavoriteSlider(container, state);
-  });
+  container.addEventListener("input", (ev) => handleDungeonInput(container, viewOpts, ev));
   container.addEventListener("submit", (ev) => handleDungeonSubmit(container, viewOpts, ev));
   container.addEventListener("change", (ev) => syncCheckRequestForm(ev.target) || handleDungeonChange(container, viewOpts, ev));
   container.addEventListener("keydown", (ev) => handleCanvasKeydown(container, viewOpts, ev));
   bindActiveCanvas(container, viewOpts);
   hydrateViewPersistence(container, viewOpts);
+  return () => unmountDungeonContainer(container, sessionState, onSync);
 }

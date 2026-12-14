@@ -185,6 +185,19 @@ export async function resumeHostSession(state, opts = {}, store = opts.store || 
 }
 
 /**
+ * Religa o par do Mestre com a chave e a sala que já estão na sessão: a Mesa fechou a sincronia quando a pessoa saiu
+ * do subVersus e a abre de novo na volta, sem gerar convite (os jogadores recebem o `HOST_BACK` e se reapresentam).
+ * @param {object} state Estado da sessão, com `vttKeypair`, `roomKey` e a campanha aberta.
+ * @param {object} [opts={}] Opções da tela (`store`, `onSyncUpdate`, `network`, `locks`, `hostLockWaitMs`).
+ * @returns {Promise<"resumed"|"elsewhere"|"none">} `"elsewhere"`: outra aba pegou a mesa; `"none"`: nada a religar.
+ */
+export async function reopenHostSyncPeer(state, opts = {}) {
+  if (!state.vttKeypair || !state.roomKey || !state.campaignId) return "none";
+  const store = opts.store || getDefaultVttStore();
+  return openHostPeer(state, opts, { pair: state.vttKeypair, tableId: state.campaignId, roomKey: state.roomKey, store });
+}
+
+/**
  * Par de chaves do Mestre para o convite: o já carregado, o retomado do aparelho, ou um novo na primeira vez.
  * @param {object} state Estado da sessão.
  * @param {object} opts Opções de {@link resumeHostSession}.

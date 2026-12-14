@@ -1,0 +1,1 @@
+- subVersus: sair da Mesa para a Praça desmonta o que ficava ligado. Os quadros de animação pendentes são cancelados, o contexto WebGL2 da lente 3D volta ao navegador, os bitmaps do mapa e dos retratos são fechados e a sincronia da mesa fecha. Na volta à mesma mesa a sincronia religa sozinha: o Mestre usa a mesma chave e a mesma sala, e o jogador entra pelo mesmo convite.

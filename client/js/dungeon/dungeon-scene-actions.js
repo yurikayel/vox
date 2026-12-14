@@ -6,7 +6,7 @@ import { attachCanvasInput } from "./canvas-input.js";
 import { renderSceneToCanvas } from "./canvas-renderer.js";
 import { hasStoredViewerRole, saveDungeonPrefs } from "./dungeon-persistence.js";
 import { loadTokenAvatars, sharedAvatarCache, tokenFichaRenderOpts } from "./canvas-token-layers.js";
-import { decodeBitmapCapped } from "./map-image-size.js";
+import { resolveMapBitmap } from "./map-image-size.js";
 import {
   buildCampaignFromSession,
   dispatchCampaignOp,
@@ -296,22 +296,6 @@ export function computeFitCamera(canvas, floor) {
     panX: Math.round((cssW - fw * zoom) / 2),
     panY: Math.round((cssH - fh * zoom) / 2),
   };
-}
-
-/** Maior lado do bitmap do mapa: 4096 px = 64 MiB decodificados (um mapa 8192×8192 pesaria 256 MiB num celular de entrada). */
-const MAP_BITMAP_MAX_SIDE = 4096;
-/** O bitmap do mapa ativo, por hash: o contêiner é remontado a cada mudança de estado e decodificar o mapa de novo custa centenas de ms. */
-let mapBitmapCache = { hash: "", promise: null };
-
-async function resolveMapBitmap(scene, store) {
-  const floor = scene.floors.find((f) => f.z === scene.activeFloorZ) || scene.floors[0];
-  if (!floor?.mapBlobHash || typeof globalThis.createImageBitmap !== "function") return null;
-  const hash = floor.mapBlobHash;
-  if (mapBitmapCache.hash === hash && mapBitmapCache.promise) return mapBitmapCache.promise;
-  const promise = store.getBlob(hash).then((bytes) => (bytes ? decodeBitmapCapped(bytes, MAP_BITMAP_MAX_SIDE) : null));
-  mapBitmapCache = { hash, promise };
-  promise.then((bmp) => { if (!bmp && mapBitmapCache.promise === promise) mapBitmapCache = { hash: "", promise: null }; }, () => { if (mapBitmapCache.promise === promise) mapBitmapCache = { hash: "", promise: null }; });
-  return promise;
 }
 
 /**
