@@ -47,7 +47,7 @@ Cada critério vira item medido no roteiro.
 
 - **Pessoas:** 1 Mestre, 3 a 5 jogadores e **1 observador** que não joga e só preenche a ficha de registro. Quem executa não pode ser quem implementou o recurso testado.
 - **Regra de ouro:** ninguém explica a interface. Se alguém travou, o observador anota o minuto e o que a pessoa tentou. Travar é um achado, não um erro da pessoa.
-- **Tela virada para a mesa:** quando os jogadores olham a tela (aparelho virado para eles ou espelhado), o Mestre deixa o app na visão de Jogador pelo botão **Papel atual**. Na visão de Mestre a tela fica só com ele.
+- **Tela virada para a mesa:** quando os jogadores olham a tela (aparelho virado para eles ou espelhado), o Mestre troca o app para a visão de Jogador na tela da Mesa, pelo botão **Visão: Mestre** (ele passa a mostrar **Visão: Jogador**), e deixa a Mesa aberta. Não troque de papel pelo Escudo do Mestre nem deixe o Escudo aberto com a tela virada para a mesa: o item 4.6 confere se ele esconde os segredos na visão de Jogador. Na visão de Mestre a tela fica só com ele.
 - **Rótulos:** os nomes em negrito vêm da interface atual. Rótulo em negrito que não existir é defeito de texto: registre, não adapte. Onde o roteiro descreve a ação sem nome de botão, o observador anota o rótulo que encontrou.
 - **Resultado:** cada item termina em `PASS`, `FAIL`, `NOT RUN` ou `BLOCKED` (seção 8). Nunca "mais ou menos".
 
@@ -99,7 +99,7 @@ Uma ficha por jogador (3 a 5), no sistema escolhido, com os valores combinados a
 
 | # | Ação | Passa quando |
 |---|---|---|
-| 2.1 | Criar cada ficha por **Nova ficha**, no sistema da sessão | O assistente oferece o sistema escolhido; cada ficha salva e reabre com os mesmos valores |
+| 2.1 | Criar cada ficha por **Nova ficha**. O assistente cria só ficha 5e; em Tormenta20, criar por **Nova ficha** e depois, na aba **Sobre**, abrir **Editar Dados da Ficha**, escolher **Sistema** > **Tormenta20 (estrutura)**, digitar os valores combinados e **Salvar Ficha** | Cada ficha salva e reabre com os mesmos valores, no sistema da sessão. Em Tormenta20, os valores conferidos são os de depois da troca de sistema |
 | 2.2 | Conferir os números calculados contra o livro: PV, CA ou Defesa, PM quando o sistema tiver | Batem com o cálculo feito à mão. Divergência de um valor = `FAIL`; anote esperado e obtido |
 | 2.3 | Abrir a Mesa e olhar o grupo | Todas as fichas criadas aparecem no grupo, não só a última aberta |
 | 2.4 | Adicionar um item a uma ficha, testar Enter com nome vazio, remover o item | O nome vazio avisa o que falta sem quebrar; o aviso fica visível |
@@ -115,7 +115,7 @@ Uma ficha por jogador (3 a 5), no sistema escolhido, com os valores combinados a
 
 ### Etapa 4 — Segredos do Mestre com a tela compartilhada (10 min)
 
-**Crítica.** Qualquer vazamento aqui aciona o aborto 2. Em cada item o Mestre prepara o segredo na visão de Mestre, com a tela virada para si, troca para a visão de Jogador e vira a tela para a mesa. **Outra pessoa** procura o segredo no mapa, na iniciativa, nas fichas, nas notas e na Crônica.
+**Crítica.** Qualquer vazamento aqui aciona o aborto 2. Nos itens 4.1 a 4.4 o Mestre prepara o segredo na visão de Mestre, com a tela virada para si, troca para a visão de Jogador na tela da Mesa e vira a tela para a mesa. **Outra pessoa** procura o segredo no mapa, na iniciativa, nas fichas, nas notas e na Crônica.
 
 | # | Preparar (Mestre) | Passa quando (visão de Jogador) |
 |---|---|---|
@@ -124,6 +124,7 @@ Uma ficha por jogador (3 a 5), no sistema escolhido, com os valores combinados a
 | 4.3 | O mesmo NPC com **Número exato** e depois com barra | O número aparece só com "Número exato"; a barra, só no modo barra. Voltar a "Só status" some os dois |
 | 4.4 | Criar pela tela uma nota do Mestre com o texto `VENENO_DO_SELO` e uma nota pública | A nota pública aparece; `VENENO_DO_SELO` não aparece em lugar nenhum (busque o texto nas telas e na Crônica) |
 | 4.5 | Trocar de volta para a visão de Mestre | A nota do Mestre, o NPC oculto e o PV exato voltam a aparecer, sem perda |
+| 4.6 | Com a visão de Jogador ligada e a tela fora da vista dos jogadores, o observador troca na barra de endereço `/mesa/` por `/mestre/` (rota do Escudo do Mestre) | Na visão de Jogador, a rota do Escudo não mostra nota do Mestre, NPC oculto nem PV exato. Se mostrar, é vazamento: aborto 2 |
 
 ### Etapa 5 — Cena com combate (25 min)
 
@@ -135,7 +136,7 @@ Combate curto: o grupo contra os dois NPCs, até um lado cair ou fugir. Os jogad
 | 5.2 | Avançar com **Próximo Turno →** por uma rodada inteira | O turno atual fica destacado e passa por todos na ordem |
 | 5.3 | Um jogador ataca: rolar ataque e dano pela ficha dele | O resultado entra na Crônica com a fórmula e o nome do personagem; o total confere com os dados mostrados |
 | 5.4 | Rolar uma fórmula livre pública (ex.: `1d20+5`) | Entra na Crônica; o total confere |
-| 5.5 | Na Mesa, ligar **Só para o Mestre** e rolar o ataque de um NPC | O botão está na própria Mesa; na visão de Jogador a rolagem não aparece; o botão desliga sozinho depois da rolagem |
+| 5.5 | Na Ficha, na visão de Mestre e com a tela virada para si, ligar **Só para o Mestre**. Voltar à Mesa e rolar a fórmula do ataque de um NPC (ex.: `1d20+4`) no campo de fórmula, com **Rolar**. O botão fica só na Ficha; o NPC não tem ficha própria | Trocada a visão para Jogador, a rolagem não aparece na Mesa nem na Crônica. De volta à Ficha, **Só para o Mestre** está desligado, sem toque. A Mesa não mostra que o botão está ligado: anote se isso confundiu o Mestre |
 | 5.6 | Pedir um teste de Percepção com CD 15 oculta, rolar pelo jogador e revelar | Antes de revelar, a visão de Jogador mostra o pedido sem a CD; depois de revelar, o resultado fica na Crônica |
 | 5.7 | Aplicar 7 de dano num token do grupo e depois curar 3, pelo valor | O PV cai 7 e sobe 3 no token e na ficha, sem reescrever o número à mão |
 | 5.8 | Aplicar a condição "Envenenado" num personagem do grupo | A condição aparece no token e na ficha, numa lista só, e na visão de Jogador |
@@ -251,7 +252,7 @@ Modelo da tabela, uma linha por item das etapas e das conferências:
 | 1.2 | NOT RUN | | | playtest humano pendente |
 | 2.1 a 2.4 | NOT RUN | | | playtest humano pendente |
 | 3.1 a 3.4 | NOT RUN | | | playtest humano pendente |
-| 4.1 a 4.5 | NOT RUN | | | playtest humano pendente |
+| 4.1 a 4.6 | NOT RUN | | | playtest humano pendente |
 | 5.1 a 5.9 | NOT RUN | | | playtest humano pendente |
 | 6.1 a 6.2 | NOT RUN | | | playtest humano pendente |
 | 7.1 a 7.4 | NOT RUN | | | playtest humano pendente |
