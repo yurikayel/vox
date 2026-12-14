@@ -67,7 +67,9 @@ async function chooseHostTransport(state, opts, { pair, tableId }) {
  */
 function acquireHostLock(state, tableId, opts, epoch = syncEpochOf(state)) {
   if (state._hostLockRelease) {
-    state._hostLockEpoch = epoch; // a abertura desta época adota a trava já pega
+    // A abertura desta época adota a trava já pega; a época da trava não regride, para uma abertura mais velha que
+    // chega depois não a soltar com o par da mais nova vivo.
+    state._hostLockEpoch = Math.max(state._hostLockEpoch ?? 0, epoch);
     return Promise.resolve(true);
   }
   const locks = opts.locks !== undefined ? opts.locks : opts.store ? null : globalThis.navigator?.locks;
@@ -133,22 +135,27 @@ async function closeDoorForMinorsBand(state, opts, { pair, tableId, store }) {
 }
 
 /**
- * A pessoa saiu do subVersus enquanto o par abria: fecha o transporte recém-escolhido, solta a trava (se é desta
- * abertura) e deixa a mesa pausada, para a volta religar (`resumeDungeonSync`).
+ * A pessoa saiu do subVersus enquanto o par abria: fecha o transporte recém-escolhido. Se uma abertura mais nova já
+ * ligou o par, a trava é dela e nada mais muda. Se a pessoa já voltou e a Mesa da mesma mesa está montada
+ * (`_onSyncUpdate`), abre de novo na época atual: a volta pode ter achado a sessão ainda sem sala e não religou nada.
+ * Senão solta a trava (se é desta abertura) e deixa a mesa pausada, para a volta religar (`resumeDungeonSync`).
  */
-function abandonHostOpen(state, tableId, epoch, transport) {
+function abandonHostOpen(state, opts, ctx, { epoch, transport }) {
   transport?.close?.();
+  if (state.syncPeer) return "none";
+  if (state._onSyncUpdate && state.campaignId === ctx.tableId) return openHostPeer(state, { ...opts, syncEpoch: undefined }, ctx);
   releaseHostLock(state, epoch);
-  state.syncPausedTable = tableId;
+  state.syncPausedTable = ctx.tableId;
   return "none";
 }
 
-async function openHostPeer(state, opts, { pair, tableId, roomKey, store }) {
+async function openHostPeer(state, opts, ctx) {
+  const { pair, tableId, roomKey, store } = ctx;
   const epoch = opts.syncEpoch ?? syncEpochOf(state);
   if (!(await acquireHostLock(state, tableId, opts, epoch))) return markHostElsewhere(state);
   await closeDoorForMinorsBand(state, opts, { pair, tableId, store });
   const transport = await chooseHostTransport(state, opts, { pair, tableId });
-  if (syncEpochOf(state) !== epoch) return abandonHostOpen(state, tableId, epoch, transport);
+  if (syncEpochOf(state) !== epoch) return abandonHostOpen(state, opts, ctx, { epoch, transport });
   if (!transport) return "none";
   state.syncPeer = createVttSyncPeer({ role: "gm", campaignId: tableId, keypair: pair, store, transport, roomKey, ...hostSyncCallbacks(state, opts) });
   wireFairplayDriver(state, { peer: state.syncPeer, peerId: pair.routeId, store, campaignId: tableId });

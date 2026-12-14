@@ -16,7 +16,7 @@ import { clampTokenToFloor, clampZoom, createCamera } from "./vtt-geometry.js";
 import { createDefaultScene } from "./vtt-scene-schema.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { buildRoomInviteHref, generateRoomKey } from "./vtt-sync-codec.js";
-import { hostInviteNotice, hostKeypairFor, wireHostSyncPeer } from "./vtt-host-wire.js";
+import { hostInviteNotice, hostKeypairFor, syncEpochOf, wireHostSyncPeer } from "./vtt-host-wire.js";
 import { assertTableWrite } from "./table-age-gate.js";
 import { MEDIA_DENIED_MESSAGE, mediaAllowed } from "../age-gate.js";
 
@@ -258,14 +258,16 @@ async function ensurePersistedCampaignForHost(state, pair, store) {
 /**
  * Gera um convite P2P local (`#/dungeon/entrar/:id?gm=...#k=...`), garante campanha salva no `VttStore`
  * e ativa o par de sincronização GM com broadcast ao vivo via `BroadcastChannel`.
+ * A época da sincronia é a do clique: se a pessoa sair do subVersus antes de o convite assentar, o par não liga na Praça.
  * @param {object} state Estado da sessão.
  * @param {object} [opts={}] Opções (`store`, `onSyncUpdate`, `network` para ajustar o transporte em testes).
  * @returns {Promise<string>} Link de convite gerado.
  */
 export async function generateTableInvite(state, opts = {}) {
   assertTableWrite(opts.ageGate);
+  const syncOpts = { ...opts, syncEpoch: opts.syncEpoch ?? syncEpochOf(state) };
   const store = opts.store || getDefaultVttStore();
-  const pair = await hostKeypairFor(state, opts, store);
+  const pair = await hostKeypairFor(state, syncOpts, store);
   state.vttKeypair = pair;
   const roomKey = state.roomKey || generateRoomKey();
   state.roomKey = roomKey;
@@ -273,7 +275,7 @@ export async function generateTableInvite(state, opts = {}) {
   if (state.viewerRole === "gm" && !hasStoredViewerRole()) saveDungeonPrefs({ viewerRole: "gm" });
   state.inviteHref = buildRoomInviteHref({ tableId, gmRouteId: pair.routeId, roomKey });
   if (!state.syncPeer) {
-    await wireHostSyncPeer(state, opts, { pair, tableId, roomKey, store });
+    await wireHostSyncPeer(state, syncOpts, { pair, tableId, roomKey, store });
   }
   state.campaignNotice = hostInviteNotice(state);
   return state.inviteHref;

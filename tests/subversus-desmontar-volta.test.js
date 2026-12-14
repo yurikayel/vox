@@ -14,7 +14,7 @@ import { bootstrapDungeonPersistence } from "../client/js/dungeon/dungeon-persis
 import { generateTableInvite } from "../client/js/dungeon/dungeon-scene-actions.js";
 import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js";
 import { attachVttPlayerJoin } from "../client/js/dungeon/dungeon-vtt-join.js";
-import { resumeHostAfter } from "../client/js/dungeon/vtt-host-wire.js";
+import { resumeHostAfter, wireHostSyncPeer } from "../client/js/dungeon/vtt-host-wire.js";
 import { createInMemorySyncHub } from "../client/js/dungeon/vtt-sync.js";
 import { cofreEmMemoria } from "./helpers/host-key-vault.js";
 import { releaseMapBitmap, resolveMapBitmap } from "../client/js/dungeon/map-image-size.js";
@@ -182,6 +182,88 @@ test("Mestre que sai durante a retomada do disco (bootstrap e resumeHostSession)
   await resumeDungeonSync(state, { ...opts, tableId: id });
   assert.ok(state.syncPeer, "na volta a sincronia religa com a chave retomada");
   state.syncPeer.close();
+});
+
+test("Mestre que clica em Convidar e sai antes de o convite assentar não deixa par nem trava; na volta religa", async () => {
+  const { opts, gm: velho } = await mesaDoMestre();
+  velho.syncPeer.close();
+  const gm = createDungeonSessionState({ viewerRole: "gm", campaignId: "", syncPeer: null });
+  const job = generateTableInvite(gm, opts); // clique em Convidar...
+  leaveDungeonArea(gm); // ...e saída para a Praça antes de a chave e a campanha assentarem
+  await job;
+  assert.equal(gm.syncPeer, null, "o convite que assentou depois da saída não liga o par na Praça");
+  assert.equal(gm._hostLockRelease ?? null, null, "a trava de anfitrião não fica presa");
+  assert.ok(await travaLivre(opts.locks, gm.campaignId), "outra aba consegue virar anfitriã");
+  await resumeDungeonSync(gm, opts);
+  assert.ok(gm.syncPeer, "na volta a sincronia religa com a chave do convite");
+  gm.syncPeer.close();
+});
+
+test("Mestre que sai e volta à Mesa durante a retomada do disco tem o par religado na volta", async () => {
+  const { opts, gm, id } = await mesaDoMestre();
+  gm.syncPeer.close();
+  const state = createDungeonSessionState({ campaignId: "", syncPeer: null });
+  const job = resumeHostAfter(bootstrapDungeonPersistence(state, opts.store, id), state, opts);
+  leaveDungeonArea(state); // saiu antes de a retomada gravar a sala na sessão...
+  const unmount = wireDungeonView(makeHost(), { screen: "mesa", state, ...opts, tableId: id }); // ...e voltou à Mesa
+  await job;
+  assert.ok(await waitUntil(() => state.syncPeer, 2000), "a Mesa montada de novo fica com o par do Mestre");
+  assert.equal(state.vttKeypair.routeId, gm.vttKeypair.routeId, "com a mesma chave");
+  unmount();
+  state.syncPeer.close();
+  assert.ok(await travaLivre(opts.locks, id), "fechar o par solta a trava");
+});
+
+/** Portão para segurar um passo assíncrono do store até o teste soltá-lo. */
+function portao() {
+  let soltar;
+  const aberto = new Promise((resolve) => { soltar = resolve; });
+  return { soltar, segura: (fn) => async (...args) => { await aberto; return fn(...args); } };
+}
+
+/** Convite em voo cuja gravação da chave espera o portão `save`; a época dele é a atual. */
+function conviteLento(gm, opts, save) {
+  const lento = { ...opts.store, saveHostSession: save.segura(opts.store.saveHostSession) };
+  return wireHostSyncPeer(gm, { ...opts, store: lento }, { pair: gm.vttKeypair, tableId: gm.campaignId, roomKey: gm.roomKey, store: lento });
+}
+
+test("abertura antiga que assenta depois da volta não solta a trava do par vivo nem pausa a mesa", async () => {
+  const { opts, gm, id } = await mesaDoMestre();
+  leaveDungeonArea(gm);
+  const save = portao();
+  const convite = conviteLento(gm, opts, save);
+  leaveDungeonArea(gm); // saiu com o convite gravando a chave devagar...
+  await resumeDungeonSync(gm, opts); // ...voltou, e a volta religou o par
+  const vivo = gm.syncPeer;
+  assert.ok(vivo, "a volta religou o par");
+  save.soltar(true);
+  await convite;
+  assert.equal(gm.syncPeer, vivo, "o par da volta segue ligado");
+  assert.equal(typeof gm._hostLockRelease, "function", "a trava segue com o par vivo");
+  assert.equal(gm.syncPausedTable, "", "a mesa com o par vivo não fica marcada como pausada");
+  let pegou = false;
+  opts.locks.request(`vox-vtt-host-${id}`, {}, () => { pegou = true; });
+  assert.equal(pegou, false);
+  vivo.close();
+  assert.ok(await waitUntil(() => pegou, 1000), "fechar o par vivo solta a trava");
+});
+
+test("abertura antiga que desiste com a volta ainda abrindo não solta a trava que a volta pegou", async () => {
+  const { opts, gm } = await mesaDoMestre();
+  leaveDungeonArea(gm);
+  const [save, porta] = [portao(), portao()];
+  const convite = conviteLento(gm, opts, save);
+  leaveDungeonArea(gm);
+  const lento = { ...opts.store, loadCampaign: porta.segura(opts.store.loadCampaign) };
+  const volta = resumeDungeonSync(gm, { ...opts, store: lento, minorsBand: true }); // a volta pega a trava e espera a porta
+  assert.ok(await waitUntil(() => gm._hostLockRelease, 1000), "a volta pegou a trava");
+  save.soltar(true);
+  await convite; // a abertura antiga adota a trava e desiste antes de a volta ligar o par
+  porta.soltar();
+  await volta;
+  assert.ok(gm.syncPeer, "a volta ligou o par");
+  assert.equal(typeof gm._hostLockRelease, "function", "a trava segue com o par da volta");
+  gm.syncPeer.close();
 });
 
 test("jogador que sai com a entrada ou a religação em voo não deixa par aberto nem aviso de erro", async () => {
