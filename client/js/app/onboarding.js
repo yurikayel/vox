@@ -88,7 +88,7 @@ function syncIdentityAndDirectoryAfterOnboarding(restored = false) {
   void meshProfile.syncMeshProfileCard();
   const sync = centralMemory.syncWithCentralMemory();
   // Conta recuperada: o nome pode chegar pela rede depois da entrada; redesenha a casca quando chegar.
-  if (restored) void sync.then((r) => (r?.hydratedCount > 0 ? redrawRoute() : undefined), () => {});
+  if (restored) void sync.then((r) => (r?.hydratedCount > 0 ? redrawWhenEntryDone() : undefined), () => {});
   else void sync;
 }
 
@@ -104,6 +104,20 @@ function redrawIfRestored() {
   restoredAwaitingRedraw = false;
   void redrawRoute();
   return true;
+}
+
+/**
+ * Redesenho pedido pela sincronização: com o 18+ ainda pendente só deixa o pedido anotado (quem aceita o 18+ redesenha),
+ * para não reabrir nem desmarcar o passo; com a entrada completa, redesenha agora.
+ * @returns {void}
+ */
+function redrawWhenEntryDone() {
+  if (!isPactComplete() || document.getElementById("oauth-enrich-overlay") || document.getElementById("pact-modal-overlay")) {
+    restoredAwaitingRedraw = true;
+    return;
+  }
+  restoredAwaitingRedraw = false;
+  void redrawRoute();
 }
 
 /**
@@ -127,7 +141,7 @@ function completeEntryOnboarding(modalContainer, onComplete, result, toastMsg = 
   clearGenesisResume();
   oauthProfile.skipOAuthEnrichment();
   if (toastMsg) share.showToast(toastMsg);
-  if (result?.restored) restoredAwaitingRedraw = true;
+  restoredAwaitingRedraw = Boolean(result?.restored);
   syncIdentityAndDirectoryAfterOnboarding(Boolean(result?.restored));
   endGenesis(modalContainer, onComplete, result);
 }
@@ -376,6 +390,7 @@ export function openEntryAt(step) {
 function leaveEntryWithoutAccount(modalContainer) {
   setOAuthEnrichError("");
   if (!isPactComplete()) localStorage.removeItem(CANTINA_STORAGE_KEY);
+  restoredAwaitingRedraw = false; // saiu sem aceitar o 18+: o pedido de redesenho não vale para a próxima entrada
   render.closeOAuthEnrich(modalContainer);
   if (readFirst.isReadFirstRoute(parseRoute().name)) checkCantinaGate();
   else location.hash = "#/";

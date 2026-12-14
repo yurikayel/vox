@@ -5,7 +5,7 @@
 import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { makeEl, installDom, settle } from "./helpers/cov-t5-dom.mjs";
+import { makeEl, installDom, settle, waitFor } from "./helpers/cov-t5-dom.mjs";
 
 globalThis.fetch = async () => {
   throw new TypeError("sem rede no teste");
@@ -15,6 +15,8 @@ const onboarding = await import("../client/js/app/onboarding.js");
 const localAccount = await import("../client/js/identity/index.js");
 const phrase = await import("../client/js/identity/account-phrase.js");
 const ageGate = await import("../client/js/age-gate.js");
+const MEMORY_KEY = "vox-central-memory-chosen-v2"; // servidor de memória escolhido
+const profileDirectory = await import("../client/js/profile-directory.js");
 const navigation = await import("../client/js/app/navigation.js");
 
 let redraws = 0;
@@ -23,15 +25,17 @@ navigation.setRoute(async () => {
 });
 
 /** Cria a conta, anota a frase, apaga o aparelho e abre a entrada com a frase digitada. */
-async function openRestoreWithPhrase({ pactDone = false } = {}) {
+async function openRestoreWithPhrase({ pactDone = false, remoteCard = null } = {}) {
   localStorage.clear();
   globalThis.location = { hash: "#/", search: "" };
   globalThis.window.location = globalThis.location;
   await localAccount.ensureLocalAccount();
   const words = (await phrase.getAccountPhrase()).words.join(" ");
   const routeId = await localAccount.getRouteId();
+  const card = Boolean(remoteCard);
   await localAccount.wipeLocalAccount();
   localStorage.clear();
+  if (card) localStorage.setItem(MEMORY_KEY, "http://memoria.teste");
   if (pactDone) {
     localStorage.setItem("vox-pact-accepted", "true");
     ageGate.declareTier(ageGate.TIER_ADULT);
@@ -56,6 +60,16 @@ async function openRestoreWithPhrase({ pactDone = false } = {}) {
     return append ? append(child) : child;
   };
   redraws = 0;
+  const gate = { release: () => {} };
+  if (card) {
+    const wait = new Promise((r) => { gate.release = r; });
+    globalThis.fetch = async (url) => {
+      if (!String(url).endsWith("/memory/sync")) throw new TypeError("sem rede no teste");
+      gate.asked = true;
+      await wait; // a rede responde depois da entrada
+      return { ok: true, status: 200, json: async () => ({ status: "ok", upToDate: false, revision: 1, profiles: [await remoteCard()] }) };
+    };
+  }
   const env = process.env.NODE_ENV;
   process.env.NODE_ENV = "development"; // `showToast` é mudo em teste
   try {
@@ -65,7 +79,7 @@ async function openRestoreWithPhrase({ pactDone = false } = {}) {
   } finally {
     process.env.NODE_ENV = env;
   }
-  return { ids, steps, routeId, toasts, container };
+  return { ids, steps, routeId, toasts, container, gate };
 }
 
 test("recuperar pela frase sem nome conhecido não chama a pessoa de 'Cidadão' no aviso", async () => {
@@ -91,4 +105,28 @@ test("recuperar pela frase com pacto e 18+ já dados: fecha o modal e redesenha 
   const { container } = await openRestoreWithPhrase({ pactDone: true });
   assert.equal(container.innerHTML, "", "modal fechado");
   assert.ok(redraws >= 1, "a rota foi redesenhada sem recarregar");
+});
+
+test("a rede responde com o nome durante o 18+ pendente: não redesenha por cima do passo; redesenha ao aceitar", async () => {
+  const remoteCard = async () => {
+    for (const t = Date.now(); Date.now() - t < 5; ); // cartão mais novo que o da entrada
+    localAccount.setDisplayName("Ana Teste");
+    const profileCard = await import("../client/js/profile-card.js");
+    const signed = await profileCard.buildSignedProfileCard();
+    return { routeId: signed.routeId, ts: signed.ts, signedCard: signed };
+  };
+  const { ids, steps, gate, routeId } = await openRestoreWithPhrase({ remoteCard });
+  assert.equal(steps[2].hidden, false, "18+ pendente");
+  gate.release();
+  await settle();
+  assert.equal(gate.asked, true, "a sincronização pediu à rede");
+  await waitFor(() => Boolean(profileDirectory.getProfileCard(routeId))); // a rede entregou o cartão
+  await settle();
+  assert.equal(redraws, 0, "a sincronização não redesenha enquanto o 18+ está aberto");
+  assert.equal(steps[2].hidden, false, "o passo do 18+ segue no lugar");
+  ids[ageGate.AGE_CHECKBOX_ID].checked = true;
+  await ids[ageGate.AGE_CHECKBOX_ID].fire("change");
+  await ids["btn-pact-accept"].fire("click");
+  await settle();
+  assert.equal(redraws, 1, "um único redesenho, ao aceitar o 18+");
 });
