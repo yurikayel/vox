@@ -1,3 +1,0 @@
-- voto: o pacote da votação e o recibo do voto baixados na tela da proposta agora levam os posts exatamente como foram assinados, então a conferência fora do app (`--signatures`) confere de verdade.
-- voto: a adesão do fundador de comunidade antiga, que não foi publicada, aparece no aviso e no arquivo como item de fora, com o motivo.
-- voto: dois downloads da mesma votação encerrada dão o mesmo resultado, e o aviso de falta de internet só aparece sem internet.

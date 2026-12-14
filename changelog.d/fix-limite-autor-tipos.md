@@ -1,1 +1,0 @@
-- Sincronia: o teto de 200 por autor vale só para item com a forma e o tamanho do tipo (voto, proposta, adesão, comunidade); presença, status e resposta da assembleia entram nele; e as edições recebidas (GOSSIP_UPDATE) passam a respeitar o limite por autor.

@@ -1,1 +1,0 @@
-- compartilhar: quem sai da tela de um link de votação ou comunidade enquanto o app confere se o item chegou não vê mais a tela nova trocada pela votação; e quem volta ao link depois de um tempo espera de novo em vez de cair direto em "não achamos".

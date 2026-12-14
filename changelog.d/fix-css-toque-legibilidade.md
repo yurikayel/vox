@@ -1,1 +1,0 @@
-- Celular: ícones do topo, logo, tema, botões do perfil e nota têm área de toque de 44 px, avatar, nome e links de texto ganham área extra invisível sem mudar o desenho, os campos de texto passam a 16 px (o navegador não dá mais zoom ao focar) e, em Pessoas e Voxpedia, a aba aberta aparece na barra de baixo com a Ágora ao lado para voltar.

@@ -1,1 +1,0 @@
-- Celular: o nome do autor no feed tem área de toque de 44 px sem perder as reticências, e todos os campos de texto, seleção e área de texto usam 16 px (o navegador não dá mais zoom ao focar).

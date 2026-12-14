@@ -1,1 +1,0 @@
-- Governança: o selo de estado da proposta diz "Aprovada" (sem "(Merged)") e cada estado ganha símbolo e borda de forma própria, para não depender só de cor.
