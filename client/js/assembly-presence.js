@@ -10,6 +10,7 @@
  */
 import {
   ASSEMBLY_SCHEMA_VERSION,
+  buildAssemblyBundleFromPosts,
   parseAgendaLines,
   sha256HexClient,
   validateBlockReason,
@@ -199,14 +200,28 @@ export function serializePresenceListJson(data) {
 }
 
 /**
- * Informa se a votação de uma assembleia ainda está dentro do prazo (`assemblyClosesAt`).
+ * Fechamento efetivo da votação, o mesmo instante que a ata assina: `max(eventAt, assemblyClosesAt || eventAt + 2 h)`.
+ * Vem do próprio montador da ata (`buildAssemblyBundleFromPosts`), para painel e ata nunca usarem prazos diferentes.
+ * Sem `assemblyClosesAt` não há prazo aberto: vale o `eventAt + 2 h`, e um `assemblyClosesAt` anterior ao `eventAt`
+ * vira o `eventAt`.
+ * @param {object} convocacao Post de convocação.
+ * @returns {number} Instante em ms, ou 0 quando a convocação não dá um instante positivo (a ata recusa esse caso).
+ */
+function effectiveClosesAt(convocacao) {
+  if (!isPlainObject(convocacao)) return 0;
+  const { closedAt } = buildAssemblyBundleFromPosts({ convocacao });
+  return Number.isFinite(closedAt) && closedAt > 0 ? closedAt : 0;
+}
+
+/**
+ * Informa se a votação de uma assembleia ainda está dentro do prazo efetivo da ata (ver `effectiveClosesAt`).
  * @param {object} convocacao Post de convocação.
  * @param {number} [now=Date.now()] Instante de referência em ms.
  * @returns {boolean}
  */
 export function isAssemblyVotingOpen(convocacao, now = Date.now()) {
-  const closesAt = Number(convocacao?.assemblyClosesAt || 0);
-  if (!Number.isFinite(closesAt) || closesAt <= 0) return true;
+  const closesAt = effectiveClosesAt(convocacao);
+  if (closesAt <= 0) return true;
   return now < closesAt;
 }
 
@@ -259,33 +274,33 @@ export function buildAssemblyVote({ convocacao, agendaId, choice, blockReason = 
 }
 
 /**
- * Confere se o voto pertence à convocação e foi assinado dentro do prazo.
+ * Confere se o voto pertence à convocação e foi assinado até o fechamento efetivo (inclusive), como na ata.
  * @param {object} vote Voto bruto.
- * @param {object} convocacao Convocação alvo.
+ * @param {{assemblyId: string, closesAt: number}} scope Assembleia alvo e fechamento efetivo.
  * @param {number} signedAt Timestamp do voto em ms.
  * @returns {boolean}
  */
-function isVoteForAssemblyInTime(vote, convocacao, signedAt) {
+function isVoteForAssemblyInTime(vote, scope, signedAt) {
   const voteAsmId = cleanText(vote.assemblyId);
-  if (voteAsmId && voteAsmId !== cleanText(convocacao?.id)) return false;
-  const closesAt = Number(convocacao?.assemblyClosesAt || 0);
-  return !(closesAt > 0 && signedAt > closesAt);
+  if (voteAsmId && voteAsmId !== scope.assemblyId) return false;
+  return !(scope.closesAt > 0 && signedAt > scope.closesAt);
 }
 
 /**
- * Valida e normaliza um voto de assembleia contra pauta e prazo (`assemblyClosesAt`).
+ * Valida e normaliza um voto de assembleia contra pauta e prazo efetivo. A escolha é estrita, como na ata: só
+ * `yes`/`no`/`abstain`/`block` em minúsculas; `"Yes"` não conta (a ata também não o conta).
  * @param {object} vote Voto bruto.
- * @param {object} convocacao Convocação alvo.
+ * @param {{assemblyId: string, closesAt: number}} scope Assembleia alvo e fechamento efetivo.
  * @param {Set<string>} agendaIds IDs válidos de pauta.
  * @returns {object|null}
  */
-function normalizeAssemblyVote(vote, convocacao, agendaIds) {
+function normalizeAssemblyVote(vote, scope, agendaIds) {
   if (!isPlainObject(vote)) return null;
   const signedAt = Number(vote.signedAt || vote.ts || 0);
-  if (!isVoteForAssemblyInTime(vote, convocacao, signedAt)) return null;
+  if (!isVoteForAssemblyInTime(vote, scope, signedAt)) return null;
   const agendaId = cleanText(vote.agendaId);
   const voterPubkey = cleanText(vote.voterPubkey || vote.author || vote.owner);
-  const choice = cleanText(vote.choice).toLowerCase();
+  const choice = cleanText(vote.choice);
   const sig = cleanText(vote.sig);
   if (!agendaIds.has(agendaId) || !voterPubkey || !VALID_CHOICE_SET.has(choice) || !sig) return null;
   const blockCheck = validateBlockReason(choice, vote.blockReason);
@@ -294,19 +309,22 @@ function normalizeAssemblyVote(vote, convocacao, agendaIds) {
 }
 
 /**
- * Filtra votos válidos de uma assembleia (respeitando `assemblyClosesAt` e `blockReason`) e fica com um voto por
- * `(agendaId, voterPubkey)` pelo núcleo `deliberation-tally.js`, a mesma regra da ata: maior `signedAt` e, em empate,
- * maior `sig`. O resultado não depende da ordem de chegada. A assinatura é só estrutural (`sig` não vazia).
+ * Filtra votos válidos de uma assembleia (escolha estrita, prazo efetivo da ata e `blockReason`) e fica com um voto por
+ * `(agendaId, voterPubkey)` pelo núcleo `deliberation-tally.js`, com o mesmo desempate da ata: maior `signedAt` e, em
+ * empate, maior `sig`. O resultado não depende da ordem de chegada. A assinatura é só estrutural (`sig` não vazia).
+ * O quórum não é decidido aqui: vem de quem chama.
  * @param {object[]} votes Votos recebidos.
  * @param {object} convocacao Convocação alvo.
  * @returns {Array<object>}
  */
 export function filterAssemblyVotes(votes = [], convocacao = {}) {
   const agendaIds = new Set(resolveAgendaItems(convocacao).map((item) => item.id));
+  const closesAt = effectiveClosesAt(convocacao);
+  const scope = { assemblyId: cleanText(convocacao?.id), closesAt };
   const origem = new Map();
   const log = [];
   for (const raw of votes || []) {
-    const normalized = normalizeAssemblyVote(raw, convocacao, agendaIds);
+    const normalized = normalizeAssemblyVote(raw, scope, agendaIds);
     if (!normalized) continue;
     const ballot = {
       id: normalized.sig,
@@ -318,7 +336,6 @@ export function filterAssemblyVotes(votes = [], convocacao = {}) {
     origem.set(ballot, normalized);
     log.push(ballot);
   }
-  const closesAt = Number(convocacao?.assemblyClosesAt || 0);
   const window = closesAt > 0 ? { openedAt: 0, closesAt } : null;
   const rules = { choices: VALID_ASSEMBLY_VOTE_CHOICES, reasonFor: ["block"], window };
   const resultado = tally(log, rules, { verify: VERIFIED_UPSTREAM });
