@@ -197,7 +197,7 @@ function renderVoteActions(item) {
     return `
       <div class="agora-vote-actions">
         ${detailBtn}
-        <p class="agora-vote-note">Você entrou na comunidade depois da abertura desta pauta, então seu voto não entra na contagem (regra anti-brigading).</p>
+        <p class="agora-vote-note">Você entrou na comunidade depois da abertura desta pauta, então seu voto não entra na contagem (só vota quem já era do grupo quando a pauta abriu).</p>
       </div>`;
   }
   return renderBallot(item, detailBtn);

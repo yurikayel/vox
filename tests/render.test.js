@@ -933,7 +933,7 @@ test("render - renderProposalDetail com diff, apuração e votos", () => {
 
   const html = main.innerHTML;
   assert.ok(html.includes("Moderação transparente"));
-  assert.ok(html.includes("Patch proposto (Diff unificado)"));
+  assert.ok(html.includes("Mudança proposta nas regras"));
   assert.ok(html.includes("diff-line-add"));
   assert.ok(html.includes("+ modPolicy: pública"));
   assert.ok(html.includes("diff-line-del"));

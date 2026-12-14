@@ -11,6 +11,7 @@ import { explodeDispatch } from "./lazy-module.js";
 import { hasPassedCantinaGate } from "./cantina-gate.js";
 import { renderStateCard } from "../shared/state-card.js";
 import { escapeHtml } from "../shared/html.js";
+import { getRouteScope, routeLeft } from "./navigation.js";
 
 /**
  * Identidade ativa no aparelho: carteira conectada ou rota da conta local.
@@ -180,13 +181,14 @@ export function attachPostShareHandlers() {
 const LINK_WAIT_MS = 30000;
 /** De quanto em quanto tempo a tela em espera confere se o item chegou. */
 const LINK_RETRY_MS = 5000;
-/** Primeira vez, por link, em que o item faltou (só conta depois que a pessoa entrou). */
-const linkFirstMiss = new Map();
+/** A espera da visita atual: qual link, quando o item faltou pela primeira vez e em que rota (só conta depois que a pessoa entrou). */
+let linkMiss = null;
 let linkRetryTimer = null;
 
 /**
  * Decide o que mostrar a quem abriu um link cujo item (votação, comunidade) não está no aparelho.
  * Sem conta: caminho para entrar. Com conta: espera até {@link LINK_WAIT_MS} e depois diz que não achou.
+ * Cada visita começa a espera do zero: quem saiu da rota e voltou ao link não cai direto em "não achamos".
  *
  * @param {string} key Identifica o link (por exemplo a rota).
  * @param {{entered: boolean, now?: number}} state Se a pessoa já entrou, e o relógio (para teste).
@@ -194,8 +196,9 @@ let linkRetryTimer = null;
  */
 export function linkVisitorKind(key, { entered, now = Date.now() }) {
   if (!entered) return "entry";
-  if (!linkFirstMiss.has(key)) linkFirstMiss.set(key, now);
-  return now - linkFirstMiss.get(key) < LINK_WAIT_MS ? "waiting" : "missing";
+  const scope = getRouteScope();
+  if (!linkMiss || linkMiss.key !== key || linkMiss.scope !== scope) linkMiss = { key, at: now, scope };
+  return now - linkMiss.at < LINK_WAIT_MS ? "waiting" : "missing";
 }
 
 /**
@@ -205,7 +208,19 @@ export function linkVisitorKind(key, { entered, now = Date.now() }) {
  * @returns {void}
  */
 export function forgetLinkMiss(key) {
-  linkFirstMiss.delete(key);
+  if (linkMiss?.key === key) linkMiss = null;
+}
+
+/**
+ * Anota onde a pessoa está agora. A função devolvida diz se ela ainda está nessa tela: conferências que terminam
+ * depois de a pessoa sair não podem desenhar nada por cima da tela nova.
+ *
+ * @returns {() => boolean} `true` enquanto a rota e o endereço são os mesmos de quando foi chamada.
+ */
+function stayGuard() {
+  const scope = getRouteScope();
+  const hash = globalThis.location?.hash;
+  return () => !routeLeft(scope) && globalThis.location?.hash === hash;
 }
 
 /**
@@ -271,18 +286,20 @@ function bindLinkVisitorButtons(main, { key, retry, openEntryAt }) {
 }
 
 /**
- * Enquanto espera, confere de tempos em tempos se o item chegou; chegando, refaz a tela. Vale só para a rota atual.
+ * Enquanto espera, confere de tempos em tempos se o item chegou; chegando, refaz a tela. Vale só para a rota atual:
+ * a conferência é feita de novo depois do `await`, porque a pessoa pode ter saído enquanto ela rodava.
  *
  * @param {Function} repaint Redesenha o cartão (passa a "não achou" quando o tempo acaba).
- * @param {{key: string, probe: () => Promise<boolean>, onArrived: () => void}} opts Conferência do item e o que fazer quando chega.
+ * @param {{key: string, probe: () => Promise<boolean>, onArrived: () => void, here: () => boolean}} opts Conferência do item, o que fazer quando chega e se a pessoa ainda está na tela.
  * @returns {void}
  */
-function scheduleLinkRetry(repaint, { key, probe, onArrived }) {
+function scheduleLinkRetry(repaint, { key, probe, onArrived, here }) {
   clearTimeout(linkRetryTimer);
-  const hash = globalThis.location?.hash;
   linkRetryTimer = setTimeout(async () => {
-    if (globalThis.location?.hash !== hash) return;
-    if (await probe().catch(() => false)) {
+    if (!here()) return;
+    const arrived = await probe().catch(() => false);
+    if (!here()) return;
+    if (arrived) {
       forgetLinkMiss(key);
       onArrived();
     } else repaint();
@@ -301,11 +318,13 @@ export function showLinkVisitorState(main, opts) {
   const { what, key, backHref, backLabel, probe, onArrived, openEntryAt = openEntryDoor } = opts;
   const kind = linkVisitorKind(key, { entered: hasPassedCantinaGate() });
   const repaint = () => showLinkVisitorState(main, opts);
+  const here = stayGuard();
   if (!main.querySelector(`[data-link-visitor-kind="${escapeHtml(kind)}"]`)) { // mesmo estado já na tela: não redesenha (o leitor de tela não repete o aviso)
     const online = globalThis.navigator?.onLine !== false;
     main.innerHTML = renderLinkVisitorCard({ kind, what, backHref, backLabel, online });
-    const retry = () => { probe().then((ok) => (ok ? onArrived() : repaint())).catch(repaint); };
+    const after = (ok) => { if (here()) (ok ? onArrived() : repaint()); };
+    const retry = () => { probe().then(after, () => after(false)); };
     bindLinkVisitorButtons(main, { key, retry, openEntryAt });
   }
-  if (kind === "waiting") scheduleLinkRetry(repaint, { key, probe, onArrived });
+  if (kind === "waiting") scheduleLinkRetry(repaint, { key, probe, onArrived, here });
 }
