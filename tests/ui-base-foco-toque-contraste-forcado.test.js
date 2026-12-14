@@ -202,3 +202,55 @@ test("forced-colors: o botão-chave com campo em opacity:0 ganha borda visível"
   const regra = regras(blocoDe(TOKENS, "@media (forced-colors: active)")).find(({ sel }) => sel === ".link-switch span");
   assert.match(regra?.corpo ?? "", /border:\s*\d+px\s+solid\s+CanvasText/);
 });
+
+const CASCATA = await import("./helpers/css-cascata.js");
+const TEMA = await import("./helpers/css-tema.js");
+/** Ordem de carga real: as três primeiras folhas `sv-*` vêm do `index.html`; as outras, sob demanda, depois. */
+const NO_INDEX = ["sv-tokens.css", "sv-agora.css", "sv-estados.css"];
+const FOLHAS = ["style.css", "agora.css", ...NO_INDEX, ...TEMA.SV_SHEETS.filter((f) => !NO_INDEX.includes(f))];
+
+/**
+ * Regras como o navegador as vê com o alto contraste do sistema ligado: o corpo de cada `@media (forced-colors: active)`
+ * entra no lugar do bloco, na ordem das folhas (`helpers/css-cascata.js` lê o resto da cascata).
+ * @returns {object[]} Regras de `parseRules`.
+ */
+function regrasForcadas() {
+  const into = { rules: [], unsupported: [] };
+  for (const folha of FOLHAS) {
+    const css = TEMA.blocks(TEMA.readSheet(folha))
+      .map((b) => (b.selector.startsWith("@media (forced-colors: active)") ? b.body : `${b.selector}{${b.body}}`))
+      .join("\n");
+    CASCATA.parseRules(css, folha, into);
+  }
+  return into.rules;
+}
+
+const APP_MAIN = "html > body > div.app-layout.agora-ui > main#app-main";
+const vencedor = (rules, el, props) => CASCATA.cascadeIn(rules, CASCATA.buildChain(`${APP_MAIN} > ${el}`), props, { scheme: "dark" });
+const semBorda = (v) => !v || /^\s*(none|0)\b|^\s*0px\b/.test(v.value);
+
+test("forced-colors: botões, campos e cartões mantêm borda visível (o fundo vira Canvas e some)", () => {
+  const rules = regrasForcadas();
+  const elementos = [
+    "button.btn.btn-primary", "a.btn.btn-primary", "button.btn.btn-outline", "button.agora-btn.agora-btn--primary",
+    "button.dungeon-btn.dungeon-btn-primary", "textarea.compose-textarea-seamless", "textarea.inline-composer-textarea",
+    "div.agora-directory-search > input", "div.compose-card > textarea", "input.compose-pill-input",
+    "article.post.insta-post", "div.card", "div.compose-card", "article.dungeon-lore-card", "article.dungeon-table-card",
+  ];
+  const ruins = elementos.filter((el) => semBorda(vencedor(rules, el, ["border", "border-style", "border-width"])))
+    .map((el) => `${el}: ${vencedor(rules, el, ["border", "border-style", "border-width"])?.value ?? "sem borda declarada"}`);
+  assert.deepEqual(ruins, []);
+});
+
+test("forced-colors: a aba marcada se distingue com Highlight (a sombra e o fundo de cor somem no alto contraste)", () => {
+  const rules = regrasForcadas();
+  const abas = ["a.tab-btn.active", "a.profile-grid-tab.active", 'nav.sv-seg > a.sv-seg-btn[aria-current="page"]'];
+  const ruins = [];
+  for (const aba of abas) {
+    const fundo = vencedor(rules, aba, ["background", "background-color"])?.value;
+    const texto = vencedor(rules, aba, ["color"])?.value;
+    const ajuste = vencedor(rules, aba, ["forced-color-adjust"])?.value;
+    if (fundo !== "Highlight" || texto !== "HighlightText" || ajuste !== "none") ruins.push(`${aba}: fundo ${fundo}, texto ${texto}, ajuste ${ajuste}`);
+  }
+  assert.deepEqual(ruins, []);
+});

@@ -275,6 +275,35 @@
   .modal-dialog {
     border: 1px solid CanvasText;
   }
+
+  /* Fundo vira Canvas: botão, campo e cartão sem borda sumiam; a aba marcada (sombra ou fundo de cor) vira Highlight. */
+  .btn,
+  .agora-ui .btn.btn-primary {
+    border: 1px solid ButtonText;
+  }
+
+  :is(.agora-ui, .modal-dialog) :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea),
+  .agora-ui .compose-card input[type="text"],
+  .agora-ui .agora-composer .agora-inscription,
+  .post,
+  .compose-card,
+  .dungeon-lore-card,
+  .dungeon-table-card {
+    border: 1px solid CanvasText;
+  }
+
+  /* `style.css` tira a borda com `!important`; só aqui, no alto contraste, ela volta. */
+  .compose-textarea-seamless {
+    border: 1px solid CanvasText !important;
+  }
+
+  .agora-ui .tab-btn.active,
+  .profile-grid-tab.active,
+  .sv-seg .sv-seg-btn[aria-current="page"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
 }
 
 /* ── Nova pele: tokens e utilitários (gradiente, vidro, sombra) ──
