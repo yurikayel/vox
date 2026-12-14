@@ -1,0 +1,1 @@
+- Vote: no celular, os filtros de pauta passam a ter 44 px de altura (antes 37 px) e o compositor recolhido garante 44 px de altura mínima.
