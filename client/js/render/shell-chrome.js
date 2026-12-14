@@ -97,7 +97,7 @@ export function readIdentitySummary(walletAddress) {
   const displayName = localAccount.getDisplayName?.() || enrichment.displayName || (walletAddress ? mock.getAuthorDisplay(walletAddress) : "") || "";
   return {
     address: walletAddress || "",
-    displayName: displayName || (walletAddress ? "Cidadão" : "Visitante"),
+    displayName: displayName || (walletAddress ? "Sua conta" : "Visitante"),
     avatarUrl: enrichment.avatarUrl || "",
   };
 }

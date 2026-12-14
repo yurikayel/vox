@@ -21,7 +21,7 @@ function renderChatTranscriptDetails() {
       <summary style="cursor:pointer; font-size:0.82rem; font-weight:600; color:var(--accent);">📥 Importar Ata / Conversa do Slack ou Discord (Memória Anti-90-dias)</summary>
       <div style="margin-top:0.6rem;">
         <p class="meta" style="margin:0 0 0.5rem; font-size:0.78rem;">Cole abaixo o trecho copiado do Slack ou Discord. A Vox formata os turnos de fala em ata Markdown permanente.</p>
-        <textarea id="chat-transcript-input" class="form-control" rows="4" placeholder="Ex:\nHelena — Hoje às 14:30\nAprovamos o mutirão de sábado.\nTiago — Hoje às 14:32\nFechado! Levo as mudas."></textarea>
+        <textarea id="chat-transcript-input" aria-label="Trecho da conversa copiado" class="form-control" rows="4" placeholder="Ex:\nHelena — Hoje às 14:30\nAprovamos o mutirão de sábado.\nTiago — Hoje às 14:32\nFechado! Levo as mudas."></textarea>
         <div style="display:flex; gap:0.5rem; align-items:center; margin-top:0.6rem; flex-wrap:wrap;">
           <button type="button" id="btn-convert-chat-transcript" class="btn btn-sm btn-outline">Converter em Ata</button>
           <button type="button" id="btn-convert-and-notarize" class="btn btn-sm btn-primary">🏛️ Converter & Selar Cartório (Arweave)</button>
@@ -226,7 +226,7 @@ export function renderComposeReply(main, topicId, communityId, { parentId = "", 
         ${replyContextHtml}
         <input type="hidden" id="reply-topic-id" value="${escapeHtml(topicId)}" />
         <input type="hidden" id="reply-comm-id" value="${escapeHtml(communityId)}" />
-        <textarea id="reply-body" class="compose-textarea-seamless" rows="4" placeholder="Escreva sua resposta..." required></textarea>
+        <textarea id="reply-body" aria-label="Sua resposta" class="compose-textarea-seamless" rows="4" placeholder="Escreva sua resposta..." required></textarea>
       </form>
     </div>`;
 }

@@ -1,10 +1,13 @@
 /**
- * @file ADR-032 §3.3 — HTML da tela da frase de recuperação (`#/frase`): aviso, palavras, cartão para imprimir
- * e conferência de 3 palavras. Funções puras; quem liga os botões é `app/screens-phrase.js`.
+ * @file ADR-032 §3.3 — HTML da tela da frase de recuperação (`#/frase`): aviso, palavras e conferência
+ * de 3 palavras. Funções puras; quem liga os botões é `app/screens-phrase.js`.
  */
 
 import { escapeHtml } from "../shared/html.js";
 import { formatPhraseSentInEmailNotice } from "../email-kit.js";
+
+/** Id do botão de convite da tela "Pronto"; `app/phrase-next-step.js` o liga. */
+export const INVITE_BUTTON_ID = "btn-phrase-invite";
 
 const WARNING =
   "Quem tiver estas palavras entra como você. Escreva no papel, guarde longe do celular e não fotografe.";
@@ -48,7 +51,8 @@ function wordListHtml(words) {
 }
 
 /**
- * Segunda etapa: as palavras, o cartão para imprimir e o botão para conferir.
+ * Segunda etapa: as palavras (a única cópia no DOM) e os botões de imprimir o cartão e de conferir. O cartão de
+ * impressão não existe aqui: `app/phrase-print.js` o cria no clique em "Imprimir cartão" e o remove ao terminar.
  * @param {{ words: string[], kind: "semente"|"chave" }} phrase
  * @returns {string}
  */
@@ -64,13 +68,7 @@ export function renderPhraseWordsHtml({ words, kind }) {
     ${legacy}
     <div class="phrase-actions">
       <button type="button" class="agora-btn" id="btn-phrase-print">Imprimir cartão</button>
-      <button type="button" class="agora-btn agora-btn--primary" id="btn-phrase-written">Já anotei</button>
-    </div>
-    <div class="phrase-print-card" id="phrase-print-card" aria-hidden="true" tabindex="-1">
-      <h1>Vox — frase de recuperação</h1>
-      <p>${WARNING}</p>
-      ${wordListHtml(words)}
-      <p>Para entrar: Vox → Já tenho conta → digite as palavras na ordem.</p>
+      <button type="button" class="agora-btn agora-btn--primary" id="btn-phrase-written">Já guardei</button>
     </div>`;
 }
 
@@ -99,12 +97,21 @@ export function renderPhraseConfirmHtml(positions) {
 }
 
 /**
- * Fim: a frase passou a valer como saída.
+ * Fim: a frase passou a valer como saída. Em vez de só devolver ao feed, diz o próximo passo: chamar alguém do círculo
+ * (o botão é ligado em `app/phrase-next-step.js`) ou ver as comunidades. A frase não aparece aqui.
  * @returns {string}
  */
 export function renderPhraseDoneHtml() {
   return `
     <h2>Pronto: esta conta tem saída</h2>
     <p>Se você limpar o navegador ou perder o celular, escolha "Já tenho conta" e digite a frase.</p>
-    <a class="agora-btn agora-btn--primary" href="#/">Voltar para a Ágora</a>`;
+    <section class="phrase-next" aria-labelledby="phrase-next-title">
+      <h3 id="phrase-next-title">Próximo passo: chame alguém do seu círculo</h3>
+      <p>A Vox funciona com gente que você conhece. Mande o link para quem vai entrar com você.</p>
+      <div class="phrase-actions">
+        <button type="button" class="agora-btn agora-btn--primary" id="${INVITE_BUTTON_ID}">Copiar link de convite</button>
+        <a class="agora-btn" href="#/communities">Ver comunidades</a>
+      </div>
+    </section>
+    <p><a class="agora-btn agora-btn--ghost" href="#/">Voltar para a Ágora</a></p>`;
 }

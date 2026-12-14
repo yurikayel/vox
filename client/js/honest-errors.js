@@ -26,6 +26,7 @@ const RAW_ERROR_RULES = [
   [/failed to fetch|networkerror|load failed|network request failed/i, "offline"],
   [/quotaexceeded|storage.*(full|quota)/i, "Sem espaço neste aparelho. Libere espaço (apague arquivos ou mídias antigas) e tente de novo."],
   [/notallowederror|permission denied|permissão negada/i, "O navegador não deu permissão. Libere o acesso nas configurações do site e tente de novo."],
+  [/syntaxerror|unexpected token|operationerror|rangeerror|invalidstateerror|dataerror|datacloneerror/i, "Não foi possível concluir isso agora. Tente de novo; se repetir, recarregue a página."],
   [/\[object object\]|\bundefined\b|\bis not a function\b|cannot read prop/i, "Algo deu errado por aqui. Tente de novo; se repetir, recarregue a página."],
 ];
 

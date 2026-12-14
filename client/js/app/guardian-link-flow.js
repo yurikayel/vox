@@ -4,12 +4,13 @@
  */
 import * as age from "../age-gate.js";
 import { leaveGuardianLink } from "../age-link-notice.js";
+import { ISSUED_STORAGE_KEY, readAccountList, writeAccountList } from "../age-guardian-store.js";
 import { encodeCode, decodeCode, toFrames, collectFrame, frameUrl } from "../age-link-code.js";
 import { encodeVoxUrl, modulesToSvg } from "../qr-url.js";
 import { signPayload, verifyPayload } from "../identity/index.js";
 
-/** Chave dos vínculos que este aparelho (de um responsável) emitiu. @type {string} */
-export const ISSUED_KEY = "vox-guardian-issued-v1";
+/** Base da chave dos vínculos emitidos; cada conta de responsável tem a sua (`<base>:<routeId>`). @type {string} */
+export const ISSUED_KEY = ISSUED_STORAGE_KEY;
 const MAX_ISSUED = 5;
 
 /**
@@ -22,17 +23,13 @@ export function frameQrSvg(frame) {
 }
 
 /**
- * Vínculos emitidos neste aparelho (lista pequena; lixo vira lista vazia).
+ * Vínculos emitidos pela conta do responsável (lista pequena; lixo vira lista vazia). Outra conta do aparelho não os vê.
+ * @param {string} guardianRouteId Conta ativa do responsável; vazia devolve lista vazia.
  * @param {Storage|null} [storage=globalThis.localStorage] Armazenamento local.
  * @returns {object[]}
  */
-export function listIssued(storage = globalThis.localStorage) {
-  try {
-    const list = JSON.parse(storage?.getItem(ISSUED_KEY) || "[]");
-    return Array.isArray(list) ? list.filter((l) => l?.minorRouteId && l.nonce) : [];
-  } catch {
-    return [];
-  }
+export function listIssued(guardianRouteId, storage = globalThis.localStorage) {
+  return readAccountList(ISSUED_KEY, guardianRouteId, storage).filter((l) => l.minorRouteId && l.nonce && l.guardianRouteId === guardianRouteId);
 }
 
 /**
@@ -64,11 +61,11 @@ export function readRequestCode(code, now = Date.now()) {
  * @returns {Promise<string[]|null>} Quadros, ou `null` se o aparelho não é 18+ ou o pedido não vale.
  */
 export async function approveRequest(request, { guardianRouteId, storage = globalThis.localStorage }) {
-  const issued = listIssued(storage).filter((l) => l.minorRouteId !== request.minorRouteId);
-  if (issued.length >= MAX_ISSUED) return null;
+  const issued = listIssued(guardianRouteId, storage).filter((l) => l.minorRouteId !== request.minorRouteId);
+  if (!guardianRouteId || issued.length >= MAX_ISSUED) return null;
   const link = await age.issueGuardianLink(request, { sign: signPayload, guardianRouteId, storage });
   if (!link) return null;
-  storage?.setItem(ISSUED_KEY, JSON.stringify([...issued, { minorRouteId: link.minorRouteId, nonce: link.nonce, expiresAt: link.expiresAt }]));
+  writeAccountList(ISSUED_KEY, guardianRouteId, [...issued, { minorRouteId: link.minorRouteId, nonce: link.nonce, expiresAt: link.expiresAt, guardianRouteId }], storage);
   return toFrames(encodeCode(link));
 }
 
@@ -76,13 +73,13 @@ export async function approveRequest(request, { guardianRouteId, storage = globa
  * Responsável encerra um vínculo que emitiu: gera o aviso assinado para levar ao aparelho do adolescente.
  * @param {string} minorRouteId Conta do adolescente.
  * @param {{guardianRouteId: string, storage?: Storage|null}} ctx Conta do responsável e armazenamento.
- * @returns {Promise<string[]|null>} Quadros do aviso, ou `null` se não há vínculo emitido para ela.
+ * @returns {Promise<string[]|null>} Quadros do aviso, ou `null` se esta conta não emitiu vínculo para ela.
  */
 export async function revokeIssued(minorRouteId, { guardianRouteId, storage = globalThis.localStorage }) {
-  const item = listIssued(storage).find((l) => l.minorRouteId === minorRouteId);
+  const item = listIssued(guardianRouteId, storage).find((l) => l.minorRouteId === minorRouteId);
   if (!item) return null;
   const notice = await age.issueGuardianRevoke({ ...item, guardianRouteId }, signPayload);
-  storage?.setItem(ISSUED_KEY, JSON.stringify(listIssued(storage).filter((l) => l.nonce !== item.nonce)));
+  writeAccountList(ISSUED_KEY, guardianRouteId, listIssued(guardianRouteId, storage).filter((l) => l.nonce !== item.nonce), storage);
   return toFrames(encodeCode(notice));
 }
 

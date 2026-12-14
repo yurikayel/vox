@@ -43,7 +43,7 @@ test("render - renderPactModal injeta o modal com termos e botoes", () => {
   const container = createContainer();
   render.renderPactModal(container);
 
-  assert.ok(container.innerHTML.includes("Bem-vindo ao Vox"));
+  assert.ok(container.innerHTML.includes("Bem-vindo à Vox"));
   assert.ok(container.innerHTML.includes("btn-pact-accept"));
   assert.ok(container.innerHTML.includes("btn-pact-settings"));
   assert.ok(container.innerHTML.includes("Seus dados são seus"));
@@ -933,7 +933,7 @@ test("render - renderProposalDetail com diff, apuração e votos", () => {
 
   const html = main.innerHTML;
   assert.ok(html.includes("Moderação transparente"));
-  assert.ok(html.includes("Patch proposto (Diff unificado)"));
+  assert.ok(html.includes("Mudança proposta nas regras"));
   assert.ok(html.includes("diff-line-add"));
   assert.ok(html.includes("+ modPolicy: pública"));
   assert.ok(html.includes("diff-line-del"));

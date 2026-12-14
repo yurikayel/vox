@@ -4,9 +4,10 @@
  * as da conta ativa. O armazém inteiro só é lido por {@link getAllDmMessagesOnDevice}, para conferir id repetido.
  */
 
-import { openDB, DM_STORE_NAME } from "./cache-node-db.js";
+import { openDB, DM_STORE_NAME, awaitTxCommit, reportStorageFailure } from "./cache-node-db.js";
 import { readDmReadMap } from "./dm-messenger.js";
 import { activeDmOwner, deviceAccountIds } from "./dm-owner.js";
+import { withoutUnproven } from "./dm-envelope-ledger.js";
 
 /**
  * Dono de uma DM antiga que nenhuma conta reconhece. Fica guardada, mas nenhuma conta a lê: nem a mostra, nem a leva no backup.
@@ -24,41 +25,51 @@ export function notifyDmChanged() {
 }
 
 /**
+ * Monta o registro guardado de uma mensagem de DM, com os valores padrão.
+ * @param {object} msg Mensagem (ver {@link saveDmMessage}).
+ * @returns {object} Registro para o armazém.
+ */
+function buildDmRecord(msg) {
+  return {
+    id: msg.id,
+    owner: typeof msg.owner === "string" ? msg.owner : activeDmOwner(),
+    peerAddress: msg.peerAddress,
+    from: msg.from || "",
+    to: msg.to || "",
+    text: msg.text || "",
+    ts: msg.ts || Date.now(),
+    status: msg.status || "delivered",
+    replyTo: msg.replyTo || null,
+    contextCard: msg.contextCard || null,
+    reactions: msg.reactions || {},
+    mediaDataUrl: msg.mediaDataUrl || "",
+    // a marca da readoção sobrevive a quem regrava a DM (leitura, reação, status): sem ela "Trocar dono" não a devolveria
+    ...(msg.ownerVia ? { ownerVia: msg.ownerVia } : {}),
+    // remetente não provado (DM v1 antiga): a conversa mostra "não verificada"; nunca vira `true` depois
+    ...(msg.unverified ? { unverified: true } : {}),
+  };
+}
+
+/**
  * Guarda (ou substitui) uma mensagem de DM e avisa a shell que as conversas mudaram.
  * @param {{id: string, peerAddress: string, owner?: string, from?: string, to?: string, text?: string, ts?: number, status?: string, replyTo?: string, contextCard?: object, reactions?: object, mediaDataUrl?: string}} msg
  *   Mensagem; sem `id` ou `peerAddress`, nada é gravado. Sem `owner`, a dona é a conta ativa.
- * @returns {Promise<void>} Resolve depois da gravação (ou da falha).
+ * @returns {Promise<boolean>} Verdadeiro se gravou; falso sem `id`/`peerAddress` ou se a gravação falhar (a interface é avisada).
  */
 export async function saveDmMessage(msg) {
-  if (!msg?.id || !msg?.peerAddress) return;
+  if (!msg?.id || !msg?.peerAddress) return false;
   try {
     const db = await openDB();
-    await new Promise((resolve) => {
-      const tx = db.transaction(DM_STORE_NAME, "readwrite");
-      const store = tx.objectStore(DM_STORE_NAME);
-      store.put({
-        id: msg.id,
-        owner: typeof msg.owner === "string" ? msg.owner : activeDmOwner(),
-        peerAddress: msg.peerAddress,
-        from: msg.from || "",
-        to: msg.to || "",
-        text: msg.text || "",
-        ts: msg.ts || Date.now(),
-        status: msg.status || "delivered",
-        replyTo: msg.replyTo || null,
-        contextCard: msg.contextCard || null,
-        reactions: msg.reactions || {},
-        mediaDataUrl: msg.mediaDataUrl || "",
-        // a marca da readoção sobrevive a quem regrava a DM (leitura, reação, status): sem ela "Trocar dono" não a devolveria
-        ...(msg.ownerVia ? { ownerVia: msg.ownerVia } : {}),
-        // remetente não provado (DM v1 antiga): a conversa mostra "não verificada"; nunca vira `true` depois
-        ...(msg.unverified ? { unverified: true } : {}),
-      });
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-    });
+    const tx = db.transaction(DM_STORE_NAME, "readwrite");
+    const store = tx.objectStore(DM_STORE_NAME);
+    store.put(buildDmRecord(msg));
+    await awaitTxCommit(tx);
     notifyDmChanged();
-  } catch {}
+    return true;
+  } catch {
+    reportStorageFailure("dm");
+    return false;
+  }
 }
 
 /**
@@ -211,13 +222,23 @@ export async function getAllDmMessages() {
 }
 
 /**
- * Mensagens de uma conversa da conta ativa, da mais antiga para a mais nova.
+ * Todas as mensagens guardadas de uma conversa da conta ativa, inclusive as que as telas não mostram.
+ * @param {string} peerAddress Conta do outro lado.
+ * @returns {Promise<object[]>} Mensagens, sem ordem.
+ */
+async function storedThread(peerAddress) {
+  return (await getAllDmMessages()).filter((m) => m.peerAddress === peerAddress);
+}
+
+/**
+ * Mensagens de uma conversa da conta ativa, da mais antiga para a mais nova. Em conta que exige remetente provado
+ * (`dm-envelope-ledger.js`), as "não verificadas" ficam de fora: mostrá-las no fio já as atribuiria a quem dizem ser.
  * @param {string} peerAddress Conta do outro lado.
  * @returns {Promise<object[]>} Mensagens; vazio sem conta.
  */
 export async function getDmMessages(peerAddress) {
   if (!peerAddress) return [];
-  return (await getAllDmMessages()).filter((m) => m.peerAddress === peerAddress).sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  return withoutUnproven(await storedThread(peerAddress)).sort((a, b) => (a.ts || 0) - (b.ts || 0));
 }
 
 /**
@@ -269,16 +290,17 @@ function aggregateDmConversations(all) {
 }
 
 /**
- * Lista de conversas da conta ativa: a última mensagem de cada uma e quantas recebidas ainda não foram lidas.
+ * Lista de conversas da conta ativa: a última mensagem de cada uma e quantas recebidas ainda não foram lidas. Em conta
+ * que exige remetente provado, as "não verificadas" não contam (ver {@link getDmMessages}).
  * @returns {Promise<{peerAddress: string, lastText: string, lastTs: number, lastStatus: string, unreadCount: number}[]>}
  *   Conversas, mais recentes primeiro; vazio se a leitura falhar.
  */
 export async function getDmConversations() {
-  return aggregateDmConversations(await getAllDmMessages());
+  return aggregateDmConversations(withoutUnproven(await getAllDmMessages()));
 }
 
 /**
- * Apaga todas as mensagens de uma conversa da conta ativa neste aparelho.
+ * Apaga todas as mensagens de uma conversa da conta ativa neste aparelho, inclusive as que as telas não mostram.
  * @param {string} peerAddress Conta do outro lado.
  * @returns {Promise<void>} Resolve depois de apagar (ou da falha).
  */
@@ -286,7 +308,7 @@ export async function deleteDmThread(peerAddress) {
   if (!peerAddress) return;
   try {
     const db = await openDB();
-    const msgs = await getDmMessages(peerAddress);
+    const msgs = await storedThread(peerAddress);
     await new Promise((resolve) => {
       const tx = db.transaction(DM_STORE_NAME, "readwrite");
       const store = tx.objectStore(DM_STORE_NAME);

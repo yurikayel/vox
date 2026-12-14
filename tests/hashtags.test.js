@@ -149,7 +149,7 @@ test("hashtags - renderTagFeed gera cabeçalho limpo e empty state honesto", () 
   assert.ok(html.includes("#"));
   assert.ok(html.includes("agroecologia"));
   assert.ok(html.includes("1 post no seu índice"));
-  assert.ok(html.includes("Descoberta local gossip (Willow)"));
+  assert.ok(html.includes("Tópicos encontrados neste aparelho e na rede"));
   assert.ok(html.includes("Horta Urbana"));
 
   // Teste empty state honesto (sem trending ou contagem global)

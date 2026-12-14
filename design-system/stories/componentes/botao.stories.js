@@ -55,3 +55,16 @@ export const OutrasFamilias = {
   ]),
   play: ({ canvasElement }) => anexarRelatorioAlvos(canvasElement),
 };
+
+/** Ações do próprio perfil (`.profile-grid-actions`): "Editar perfil" principal em linha inteira, as outras quatro em 2×2. */
+export const AcoesDoPerfil = {
+  render: () => `<div class="profile-grid-actions" style="max-width:340px">
+    <a class="profile-grid-btn profile-grid-btn-primary profile-grid-btn-main" href="#editar">Editar perfil</a>
+    <a class="profile-grid-btn profile-grid-btn-outline" href="#redes">🔗 Redes</a>
+    <button type="button" class="profile-grid-btn profile-grid-btn-outline">Compartilhar</button>
+    <button type="button" class="profile-grid-btn profile-grid-btn-outline">Copiar link de conexão</button>
+    <button type="button" class="profile-grid-btn profile-grid-btn-outline">QR deste link</button>
+  </div>`,
+  play: ({ canvasElement }) => anexarRelatorioAlvos(canvasElement),
+  globals: { viewport: { value: "mobile375" } },
+};

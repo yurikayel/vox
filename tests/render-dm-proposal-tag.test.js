@@ -104,7 +104,7 @@ test("proposal - cédula: encerrada, sem conta e aberta com voto atual", () => {
 
 test("proposal - cédula: avisa quem entrou depois do corte", () => {
   const late = proposal.renderProposalVotingBox({}, { state: "open" }, { isEligible: false, isMember: true, userAddress: ME });
-  assert.match(late, /marco de corte/);
+  assert.match(late, /não será computado/);
   const outsider = proposal.renderProposalVotingBox({}, { state: "open" }, { isEligible: false, isMember: false, userAddress: ME });
   assert.match(outsider, /ainda não é membro/);
 });
@@ -122,7 +122,7 @@ test("proposal - diff e detalhe escapam título, corpo e patch da pauta", () => 
   proposal.renderProposalDetail(main, { communityId: 'c"x', title: XSS, body: "texto", author: PEER, diffText: `+${XSS}`, ts: 1 }, TALLY, { community: { id: "c", title: XSS }, userAddress: ME, isEligible: true, isMember: true });
   assert.ok(!main.innerHTML.includes("<img src=x"));
   assert.ok(!main.innerHTML.includes('c"x'), "communityId codificado na URL");
-  assert.match(main.innerHTML, /Patch proposto/);
+  assert.match(main.innerHTML, /Mudança proposta nas regras/);
 });
 
 test("tag-polis - feed vazio mostra estado vazio com a tag escapada", () => {

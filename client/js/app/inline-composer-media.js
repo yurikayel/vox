@@ -3,6 +3,7 @@
  */
 import * as composerMedia from "../composer-media.js";
 import * as share from "../share.js";
+import { MEDIA_DENIED_MESSAGE, mediaAllowed } from "../age-gate.js";
 import {
   composerIsLive,
   clearMedia,
@@ -43,6 +44,18 @@ export async function renderLofiPreview(state) {
 }
 
 /**
+ * Recusa o arquivo escolhido quando a conta não pode anexar mídia: avisa o motivo e limpa o campo.
+ * @param {HTMLInputElement} input Campo de arquivo.
+ * @returns {boolean} `true` quando recusou.
+ */
+function refuseMediaFile(input) {
+  if (mediaAllowed()) return false;
+  input.value = "";
+  share.showToast(MEDIA_DENIED_MESSAGE, "error");
+  return true;
+}
+
+/**
  * Conecta o input de seleção de foto e processa com validação Lo-Fi.
  * @param {object} state Estado do controlador.
  * @returns {void}
@@ -51,7 +64,7 @@ export function bindImageFileInput(state) {
   const fileInput = document.getElementById("inline-topic-file");
   fileInput?.addEventListener("change", async () => {
     const file = fileInput.files?.[0];
-    if (!file) return;
+    if (!file || refuseMediaFile(fileInput)) return;
     const check = composerMedia.validateComposerImageFile(file);
     if (!check.ok) { share.showToast(check.message, "error"); clearMedia(state); return; }
     clearMedia(state);
@@ -76,7 +89,7 @@ export function bindAudioFileInput(state) {
   const audioInput = document.getElementById("inline-topic-audio");
   audioInput?.addEventListener("change", async () => {
     const file = audioInput.files?.[0];
-    if (!file) return;
+    if (!file || refuseMediaFile(audioInput)) return;
     const check = composerMedia.validateComposerAudioFile(file);
     if (!check.ok) { share.showToast(check.message, "error"); clearMedia(state); return; }
     clearMedia(state);
@@ -99,7 +112,7 @@ export function bindVideoFileInput(state) {
   const videoInput = document.getElementById("inline-topic-video");
   videoInput?.addEventListener("change", async () => {
     const file = videoInput.files?.[0];
-    if (!file) return;
+    if (!file || refuseMediaFile(videoInput)) return;
     const check = composerMedia.validateComposerVideoFile(file);
     if (!check.ok) { share.showToast(check.message, "error"); clearMedia(state); return; }
     clearMedia(state);

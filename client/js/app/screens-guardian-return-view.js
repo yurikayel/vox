@@ -111,7 +111,7 @@ async function onFinish() {
   const res = await flow.finishRecovery().catch(() => ({ ok: false, reason: "error" }));
   if (res.ok) {
     skipOAuthEnrichment();
-    share.showToast(`Conta de volta. Bem-vindo(a), ${res.displayName || "de novo"}!`);
+    share.showToast(`Conta de volta. Boas-vindas, ${res.displayName || "de novo"}!`);
     location.hash = "#/perfil";
     location.reload();
     return;

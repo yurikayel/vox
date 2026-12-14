@@ -185,10 +185,10 @@ function bindDmThreadFormEvents(main, user, peerAddress, peerDmPub) {
     try {
       const parsed = JSON.parse(document.getElementById("input-manual-dmpub")?.value.trim());
       gql.cacheUserDmPub(peerAddress, parsed);
-      share.showToast("Chave Dm-Pub salva localmente!");
+      share.showToast("Código da conversa salvo neste aparelho!");
       showDmThread(peerAddress);
     } catch {
-      share.showToast("JSON inválido.", "error");
+      share.showToast("Código inválido. Confira se copiou tudo.", "error");
     }
   });
 

@@ -112,7 +112,7 @@ test("community - botão de exportar gênesis presente na barra de ferramentas",
   const main = createContainer();
   renderCommunity.renderCommunity(main, "geral", [], { title: "Geral" });
   assert.ok(main.innerHTML.includes("btn-export-comm-genesis"));
-  assert.ok(main.innerHTML.includes("Gênesis"));
+  assert.ok(main.innerHTML.includes("Baixar cópia"));
 });
 
 test("profile-directory - resolve nomes e avatares de contas do cofre", async () => {

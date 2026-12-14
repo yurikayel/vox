@@ -29,7 +29,7 @@ function renderComposeCommunityPhotoSection() {
             📁 Escolher foto do aparelho
             <input type="file" id="comm-photo-file" class="sr-only" accept="${COMPOSER_IMAGE_ACCEPT_ATTR}" />
           </label>
-          <input type="url" id="comm-photo-url" class="form-control" placeholder="Ou cole a URL da imagem (opcional)" style="font-size:0.85rem;" />
+          <input type="url" id="comm-photo-url" aria-label="URL da imagem da comunidade" class="form-control" placeholder="Ou cole a URL da imagem (opcional)" style="font-size:0.85rem;" />
         </div>
       </div>
     </div>`;
@@ -43,7 +43,7 @@ function communityNameStepHtml() {
         <input type="text" id="comm-title" class="form-control" placeholder="ex: Cinema Brasileiro" required maxlength="100" />
       </div>
       <div class="form-group">
-        <label for="comm-id">Endereço (slug):</label>
+        <label for="comm-id">Nome na internet:</label>
         <input type="text" id="comm-id" class="form-control" placeholder="ex: cinema-nacional" required pattern="[a-z0-9\\-]+" title="Apenas letras minúsculas, números e hífens." />
       </div>`;
 }
@@ -65,9 +65,9 @@ function communityPhotoStepHtml() {
       <div class="form-group" style="display:flex; gap:0.5rem; align-items:flex-start;">
         <input type="checkbox" id="comm-new-key-quarantine" style="margin-top:0.25rem;" />
         <label for="comm-new-key-quarantine" style="margin:0; font-weight:normal;">
-          <strong>Quarentena para chave nova</strong> (anti-spam): posts de quem chegou à rede há menos de 24 h ficam recolhidos,
-          a menos que o aparelho da pessoa faça uma prova de trabalho leve (cerca de 1 segundo) ao publicar.
-          Moderação sempre vê tudo. Só dá para escolher agora, na criação.
+          <strong>Segurar posts de quem acabou de chegar</strong> (contra spam): posts de quem entrou há menos de 24 h ficam recolhidos,
+          a menos que o aparelho da pessoa faça uma checagem rápida (cerca de 1 segundo) ao publicar.
+          Quem modera sempre vê tudo. Só dá para escolher agora, na criação.
         </label>
       </div>
       <div class="form-group">

@@ -102,7 +102,7 @@ function renderProfileIdentitySettingsCard({ displayName, oauthProvider, current
     <div class="card profile-grid-settings-card" style="margin-top:0.75rem;">
       <h3>Identidade Local</h3>
       <form id="form-display-name" style="margin-top:0.5rem; display:flex; gap:0.5rem;">
-        <input type="text" id="input-display-name" class="form-control" placeholder="Seu apelido ou nome..." value="${escapeHtml(displayName || "")}" maxlength="30" />
+        <input type="text" id="input-display-name" aria-label="Apelido ou nome de exibição" class="form-control" placeholder="Seu apelido ou nome..." value="${escapeHtml(displayName || "")}" maxlength="30" />
         <button type="submit" class="btn btn-sm btn-primary" style="white-space:nowrap;">Salvar Nome</button>
       </form>
       ${renderOAuthEnrichmentBlock(oauthProvider)}
@@ -170,7 +170,7 @@ function renderProfileAdvancedSettingsDetails(handle, hasWallet, balance) {
         <form id="form-claim-handle" style="margin-top:0.75rem;">
           <label style="font-size:0.85rem; font-weight:600;">Reivindicar @handle on-chain:</label>
           <div style="display:flex; gap:0.5rem; margin-top:0.25rem;">
-            <input type="text" id="input-handle-slug" class="form-control" placeholder="ex: maria" value="${escapeHtml(handle || "")}" />
+            <input type="text" id="input-handle-slug" aria-label="Handle a reivindicar, sem o @" class="form-control" placeholder="ex: maria" value="${escapeHtml(handle || "")}" />
             <button type="submit" id="btn-submit-handle" class="btn btn-sm btn-primary" style="white-space:nowrap;">Salvar @handle</button>
           </div>
         </form>
@@ -241,7 +241,7 @@ function renderMultiAccountCard(currentAddress) {
       </p>
       <div class="vault-account-list" style="margin-bottom:0.75rem;">${itemsHtml}</div>
       <form id="form-create-vault-account" style="display:flex; gap:0.5rem; align-items:center;">
-        <input type="text" id="input-new-account-name" class="form-control" placeholder="Nome da nova conta (ex: Alice, Comunidade, Bob)" maxlength="30" required />
+        <input type="text" id="input-new-account-name" aria-label="Nome da nova conta" class="form-control" placeholder="Nome da nova conta (ex: Alice, Comunidade, Bob)" maxlength="30" required />
         <button type="submit" class="btn btn-sm btn-outline" style="white-space:nowrap;">➕ Nova Conta</button>
       </form>
     </div>`;

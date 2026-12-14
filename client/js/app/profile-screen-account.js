@@ -259,30 +259,27 @@ function clearPassphraseField() {
 /**
  * Apaga os dados deste aparelho depois de confirmar e mostra o resultado.
  *
- * @param {string} activeTab Aba ativa.
- * @param {Function} onReload Recarrega a tela.
  */
-async function runLocalWipe(activeTab, onReload) {
+async function runLocalWipe() {
   if (!localAccount.confirmLocalWipe()) return;
   clearPassphraseField();
   const outcome = await wipeLocalDevice();
   const { message, kind } = describeWipeOutcome(outcome);
   share.showToast(message, kind);
-  if (onReload) await onReload(null, activeTab);
+  // Sem redesenhar o perfil (pediria a identidade e recriaria a conta): com tudo apagado a aba sai para a porta de entrada.
+  if (outcome.complete) localAccount.leaveAfterOwnDeviceWipe();
 }
 
 /**
  * Associa botão de limpeza/wipe dos dados locais do aparelho.
  *
  * @param {boolean} isSelf Se é a própria conta.
- * @param {string} activeTab Aba ativa.
- * @param {(addr?: string, tab?: string) => Promise<void>|void} [onReload] Callback de recarga.
  * @returns {void}
  */
-export function bindLocalWipe(isSelf, activeTab, onReload) {
+export function bindLocalWipe(isSelf) {
   const btn = document.getElementById("btn-wipe-local-account");
   if (!isSelf || !btn) return;
   btn.addEventListener("click", () => {
-    void runLocalWipe(activeTab, onReload);
+    void runLocalWipe();
   });
 }

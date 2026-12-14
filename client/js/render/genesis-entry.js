@@ -1,7 +1,9 @@
 /**
  * @module render/genesis-entry
- * Modal de entrada (gênese): primeiro acesso com nome ou e-mail + Senha Soberana, cartão do kit de
- * e-mail (ADR-032 Emenda 1), volta para quem já tem conta e o passo do pacto. `oauth-modals.js` reexporta.
+ * Modal de entrada (gênese): as três portas (criar conta, já tenho conta, continuar sem conta), primeiro acesso com
+ * nome ou e-mail + Senha Soberana, cartão do kit de e-mail (ADR-032 Emenda 1), volta para quem já tem conta e o
+ * passo do pacto. A cena do cabeçalho (céu de fim de tarde no deserto, dois sóis) é desenhada só em CSS, sem imagem.
+ * `oauth-modals.js` reexporta.
  */
 import { renderPactStepHtml } from "./welcome-pact.js";
 import * as localAccount from "../identity/index.js";
@@ -11,8 +13,15 @@ import { createFocusTrap } from "./focus-trap.js";
 
 let genesisTrap = null;
 
+/** Passos em que as três portas ficam à vista; no pacto a escolha já foi feita. */
+const PORTA_STEPS = new Set(["entry", "have"]);
+
+/** Id do botão "Continuar sem conta" do modal de entrada (ligado em `app/onboarding.js`). */
+const GENESIS_CONTINUAR_ID = "btn-genesis-continuar";
+
 /**
- * Trata a tecla Esc na entrada: volta ao passo inicial quando está num passo interno.
+ * Trata a tecla Esc na entrada: volta ao passo inicial quando está num passo interno; no passo inicial sai sem
+ * conta ("Continuar sem conta") e, onde essa porta não existe, pula o nome.
  *
  * @param {HTMLElement|null} container
  */
@@ -22,7 +31,33 @@ function handleGenesisEscape(container) {
     showGenesisStep(container, "entry");
     return;
   }
-  container?.querySelector?.("#btn-oauth-skip")?.click?.();
+  const leave = container?.querySelector?.(`#${GENESIS_CONTINUAR_ID}`) || container?.querySelector?.("#btn-oauth-skip");
+  leave?.click?.();
+}
+
+/**
+ * Cena decorativa da vitrine: céu de fim de tarde no deserto, dois sóis e dunas, só com CSS (sem imagem, sem rede).
+ * Escondida do leitor de tela; a animação dos sóis só roda sem `prefers-reduced-motion`.
+ *
+ * @returns {string} Marcação da cena.
+ */
+export function renderVitrineCenaHtml() {
+  return `<div class="vitrine-cena" aria-hidden="true"><span class="vitrine-cena__sol vitrine-cena__sol--maior"></span><span class="vitrine-cena__sol vitrine-cena__sol--menor"></span><span class="vitrine-cena__duna vitrine-cena__duna--fundo"></span><span class="vitrine-cena__duna vitrine-cena__duna--frente"></span></div>`;
+}
+
+/**
+ * As três portas da entrada, sempre à vista acima do formulário: a porta do passo aberto fica marcada.
+ * "Continuar sem conta" fecha a entrada sem criar nada.
+ *
+ * @returns {string}
+ */
+function renderGenesisPortasHtml() {
+  return `
+          <div class="genesis-portas" role="group" aria-label="Como você quer seguir">
+            <button type="button" class="agora-btn agora-btn--secondary genesis-porta" data-genesis-go="entry" aria-pressed="true">Criar conta</button>
+            <button type="button" class="agora-btn agora-btn--secondary genesis-porta" data-genesis-go="have" aria-pressed="false">Já tenho conta</button>
+            <button type="button" class="agora-btn agora-btn--ghost genesis-porta" id="${GENESIS_CONTINUAR_ID}">Continuar sem conta</button>
+          </div>`;
 }
 
 /**
@@ -46,7 +81,8 @@ function renderInviteLeadHtml(invite) {
 }
 
 /**
- * Tela de entrada (gênese) com os passos de criar ou recuperar conta.
+ * Tela de entrada (gênese): primeiro o nome e um só botão principal; e-mail e senha ficam recolhidos em "Proteger com
+ * e-mail e senha (opcional)". Só nome cria a conta; com senha, o e-mail é obrigatório (validado em `app/onboarding-email.js`).
  *
  * @param {string} currentName
  * @param {object|null} [invite=null]
@@ -56,23 +92,25 @@ function renderGenesisEntryHtml(currentName, invite = null) {
   return `
           <h2 id="oauth-enrich-title" class="genesis-panel-title">Entrar na Vox</h2>
           ${renderInviteLeadHtml(invite)}
-          <p class="genesis-lead">Sua conta é uma chave que nasce neste aparelho. Com nome, e-mail e senha você já sai com um acesso de volta.</p>
+          <p class="genesis-lead">Sua conta é uma chave que nasce neste aparelho. Para começar, basta o nome.</p>
           <form id="form-oauth-custom-name" class="genesis-inline-form genesis-inline-form--stack">
             <input type="text" id="oauth-custom-name-input" class="agora-inscription genesis-input" maxlength="30" autocomplete="nickname" placeholder="Seu nome ou apelido" value="${currentName}" aria-label="Nome ou apelido" />
-            <input type="email" id="oauth-entry-email-input" class="agora-inscription genesis-input" autocomplete="username" placeholder="Seu e-mail (para enviar seu kit de volta)" aria-label="Seu e-mail" />
-            <p class="genesis-skip-note genesis-note-left">Seu e-mail não sai deste aparelho. Ele serve para você achar sua conta de volta.</p>
-            <div class="genesis-pass-row">
-              <input type="password" id="oauth-entry-pass-input" class="agora-inscription genesis-input" autocomplete="new-password" minlength="12" placeholder="Crie uma senha (12 ou mais caracteres)" aria-label="Senha Soberana" />
-              <button type="button" id="btn-oauth-toggle-pass" class="agora-btn agora-btn--secondary" aria-pressed="false">Mostrar senha</button>
-            </div>
-            <label class="guided-check genesis-phrase-check"><input type="checkbox" id="oauth-entry-include-phrase" /> <span>Incluir a frase de 12 palavras neste e-mail</span></label>
-            <p class="genesis-skip-note genesis-note-left">Com a frase no e-mail, quem ler sua caixa de entrada entra como você, mesmo sem a senha. Só marque se você confia mais no seu e-mail do que na sua memória.</p>
+            <details class="genesis-proteger" id="oauth-entry-protect">
+              <summary class="genesis-proteger__summary">Proteger com e-mail e senha (opcional)</summary>
+              <div class="genesis-proteger__body">
+                <input type="email" id="oauth-entry-email-input" class="agora-inscription genesis-input" autocomplete="username" placeholder="Seu e-mail" aria-label="Seu e-mail" />
+                <p class="genesis-skip-note genesis-note-left">Seu e-mail fica neste aparelho. A Vox só prepara um rascunho com o seu kit no app de e-mail, e quem envia é você.</p>
+                <div class="genesis-pass-row">
+                  <input type="password" id="oauth-entry-pass-input" class="agora-inscription genesis-input" autocomplete="new-password" minlength="12" placeholder="Senha de 12 ou mais" aria-label="Senha Soberana (12 ou mais caracteres)" />
+                  <button type="button" id="btn-oauth-toggle-pass" class="agora-btn agora-btn--secondary" aria-pressed="false">Mostrar senha</button>
+                </div>
+                <p class="genesis-skip-note genesis-note-left">O e-mail leva só o link e o código do seu cofre, que só abrem com a sua senha. A frase de 12 palavras nunca vai por e-mail: anote em papel quando a Vox mostrar.</p>
+              </div>
+            </details>
             <button type="submit" id="btn-oauth-save-name" class="agora-btn agora-btn--primary">Criar conta</button>
           </form>
           <div id="oauth-email-kit-slot" class="oauth-email-kit-slot" hidden></div>
           <div class="genesis-links">
-            <button type="button" class="genesis-link" data-genesis-go="have">Já tenho conta</button>
-            <button type="button" id="btn-oauth-name-only" class="genesis-link">Entrar só com o nome</button>
             <button type="button" id="btn-oauth-skip" class="genesis-link">Pular, escolho o nome depois</button>
           </div>
           <p class="genesis-skip-note">Sem nome, você não aparece no diretório.</p>`;
@@ -88,7 +126,7 @@ export function renderEmailKitCardHtml({ email = "", mailtoUrl = "" } = {}) {
           <div class="card oauth-email-kit-card" id="oauth-email-kit-card" role="region" aria-label="Confirme o envio do seu e-mail de segurança">
             <h3 class="genesis-panel-title">Confirme o envio do seu e-mail de segurança</h3>
             <p class="genesis-lead">Para: <strong id="email-kit-recipient">${escapeHtml(email)}</strong> <button type="button" id="btn-email-kit-fix-email" class="genesis-link">Corrigir e-mail</button></p>
-            <p class="genesis-skip-note genesis-note-left">O rascunho já abriu no seu app de e-mail (a Vox não envia sozinho). Se não abriu, copie ou baixe uma cópia. A sua senha nunca vai no e-mail.</p>
+            <p class="genesis-skip-note genesis-note-left">O rascunho já abriu no seu app de e-mail (a Vox não envia sozinha). Se não abriu, copie ou baixe uma cópia. A sua senha nunca vai no e-mail.</p>
             <div class="oauth-email-kit-actions">
               <a id="btn-email-kit-open-app" class="agora-btn agora-btn--primary" href="${escapeHtml(mailtoUrl)}">Abrir app de e-mail</a>
               <button type="button" id="btn-email-kit-copy" class="agora-btn agora-btn--secondary">Copiar e-mail pronto</button>
@@ -132,6 +170,7 @@ function renderGenesisHaveHtml() {
 function renderGenesisStepsHtml(currentName, invite = null) {
   return `
         <section class="genesis-panel genesis-panel--steps">
+          ${renderGenesisPortasHtml()}
           <div id="oauth-enrich-error" class="oauth-enrich-error" role="alert" hidden></div>
           ${genesisStep("entry", renderGenesisEntryHtml(currentName, invite), { hidden: false })}
           ${genesisStep("have", renderGenesisHaveHtml(), { back: "entry" })}
@@ -152,6 +191,7 @@ export function renderOAuthEnrich(container, { invite = null, mode = "entry" } =
     <div class="modal-overlay oauth-enrich-overlay genesis-overlay" id="oauth-enrich-overlay" role="dialog" aria-modal="true" aria-label="Entrar na Vox">
       <div class="genesis-shell genesis-shell--steps oauth-enrich-dialog">
         <header class="genesis-hero">
+          ${mode === "import" ? "" : renderVitrineCenaHtml()}
           <div class="genesis-brand">
             <img class="genesis-brand-mark" src="icons/icon-white-192.png" width="48" height="48" alt="" decoding="async" />
             <p class="genesis-brand-name">VOX · Rede cívica soberana</p>
@@ -170,6 +210,20 @@ export function renderOAuthEnrich(container, { invite = null, mode = "entry" } =
 }
 
 /**
+ * Marca a porta do passo aberto e esconde as portas fora dos passos de escolha (pacto).
+ *
+ * @param {ParentNode|null} root Contêiner do modal de entrada.
+ * @param {string} key Passo aberto.
+ * @returns {void}
+ */
+function syncGenesisPortas(root, key) {
+  const portas = root?.querySelector?.(".genesis-portas");
+  if (!portas) return;
+  portas.hidden = !PORTA_STEPS.has(key);
+  portas.querySelectorAll?.("[data-genesis-go]")?.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.genesisGo === key)));
+}
+
+/**
  * Mostra só a etapa `key` do onboarding e foca o primeiro campo dela.
  * @param {ParentNode|null} root contêiner do modal de entrada
  * @param {string} key nome da etapa (`data-genesis-step`)
@@ -183,6 +237,7 @@ export function showGenesisStep(root, key) {
     s.hidden = !on;
     if (on) target = s;
   });
+  syncGenesisPortas(root, key);
   target?.querySelector("input, button:not(.genesis-back)")?.focus({ preventScroll: true });
   return Boolean(target);
 }

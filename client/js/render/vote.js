@@ -125,7 +125,7 @@ function renderHero(items, activeFilter) {
   const head = renderPageHead({
     title: "Democracia Direta",
     subtitle:
-      "Pautas abertas nas comunidades que este aparelho conhece. Cada voto é assinado com a chave do seu aparelho e contado como 1 membro = 1 voto; quem entrou depois da pauta não altera o resultado.",
+      "Enquetes do seu círculo, nas comunidades que este aparelho conhece. As contas não são verificadas, então o resultado depois do prazo é provisório e um voto que chega tarde continua visível. A abstenção conta para o quórum e fica fora da maioria.",
     actionsHtml: `<a class="agora-btn agora-btn--primary" href="#/compose/proposal?c=vox">+ Propor votação</a>`,
   });
   return `
@@ -197,7 +197,7 @@ function renderVoteActions(item) {
     return `
       <div class="agora-vote-actions">
         ${detailBtn}
-        <p class="agora-vote-note">Você entrou na comunidade depois da abertura desta pauta, então seu voto não entra na contagem (regra anti-brigading).</p>
+        <p class="agora-vote-note">Você entrou na comunidade depois da abertura desta pauta, então seu voto não entra na contagem (só vota quem já era do grupo quando a pauta abriu).</p>
       </div>`;
   }
   return renderBallot(item, detailBtn);
@@ -224,7 +224,7 @@ function renderBallot(item, detailBtn) {
     `<button type="button" class="agora-btn agora-btn--secondary ${cls} agora-vote-btn" data-vote-choice="${choice}" data-proposal-id="${escapeHtml(item.id)}" aria-pressed="${current === choice}">${label}</button>`;
   const note = current ? `<p class="agora-vote-note">Seu voto atual: <strong>${escapeHtml(STATE_CHOICE_LABEL[current] || current)}</strong>. Você pode mudar até o encerramento — vale o mais recente.</p>` : "";
   return `
-    <div class="agora-vote-actions">
+    <div class="agora-vote-actions" role="group" aria-label="Votar na pauta: ${escapeHtml(item.title || "Pauta sem título")}">
       ${btn("yes", "✓ Votar sim", "agora-btn--yes")}
       ${btn("no", "✕ Votar não", "agora-btn--no")}
       ${btn("abstain", "Abster", "")}
@@ -280,7 +280,7 @@ function renderEmpty(activeFilter, hasAny) {
     <div class="agora-empty">
       <h2>Nenhuma pauta por aqui ainda</h2>
       <p>Pautas são propostas que uma comunidade decide em votação. Abra a primeira no fórum Vox ou na comunidade do seu bairro.</p>
-      <a class="agora-btn agora-btn--primary" href="#/compose/proposal?c=vox">+ Abrir uma pauta</a>
+      <a class="agora-btn agora-btn--primary" href="#/compose/proposal?c=vox">+ Propor votação</a>
     </div>`;
 }
 

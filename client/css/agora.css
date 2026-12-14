@@ -286,7 +286,7 @@ body,
 }
 
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--sa-primary, #78d6cf);
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--sa-primary, #78d6cf));
   outline-offset: 2px;
 }
 
@@ -537,9 +537,7 @@ body,
   align-items: center;
   gap: 1rem;
   padding: 0 1.5rem;
-  background: color-mix(in srgb, var(--obsidian-oled) 88%, transparent);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: var(--obsidian-oled);
   border-bottom: 1px solid var(--entablature-hairline);
 }
 
@@ -577,7 +575,6 @@ body,
 }
 
 .agora-search input:focus {
-  outline: none;
   border-color: var(--entablature-active);
   box-shadow: inset 0 -2px 0 var(--emerald-consensus);
 }
@@ -1117,7 +1114,6 @@ body,
 .agora-ui input[type="text"]:focus,
 .agora-ui input[type="search"]:focus,
 .agora-ui textarea:focus {
-  outline: none;
   box-shadow: inset 0 -2px 0 var(--emerald-consensus);
 }
 
@@ -1847,7 +1843,8 @@ body,
     box-shadow: none;
   }
 
-  .agora-ui .tab-item--secondary {
+  /* Pessoas e Voxpedia seguem na gaveta, mas a aba aberta aparece na barra: quem está nelas vê onde está e volta pela Ágora. */
+  .agora-ui .tab-item--secondary:not(.active) {
     display: none !important;
   }
 
@@ -2437,7 +2434,6 @@ body,
 .agora-ui .agora-inscription:focus,
 .agora-ui .compose-card input[type="text"]:focus,
 .agora-ui .compose-card textarea:focus {
-  outline: none;
   border-bottom-color: var(--sa-primary);
   box-shadow: none;
 }
@@ -2697,7 +2693,6 @@ body,
 }
 
 .genesis-overlay .agora-inscription:focus {
-  outline: none;
   border-bottom-color: var(--sa-primary);
 }
 
@@ -2800,7 +2795,6 @@ body,
 .modal-dialog .form-control:focus,
 .modal-dialog input:focus,
 .modal-dialog textarea:focus {
-  outline: none;
   border-bottom-color: var(--sa-primary);
   box-shadow: none;
 }
@@ -2871,7 +2865,7 @@ body,
   font-size: 0.9375rem;
 }
 
-.agora-ui .agora-directory-search input:focus { outline: none; box-shadow: inset 0 -2px 0 var(--sa-primary); }
+.agora-ui .agora-directory-search input:focus { box-shadow: inset 0 -2px 0 var(--sa-primary); }
 
 .agora-citizen-summary {
   display: flex;
@@ -3385,7 +3379,6 @@ body,
 
 .agora-ui .agora-composer .agora-inscription:focus,
 .agora-ui .agora-composer .form-control:focus {
-  outline: none;
   border-bottom-color: var(--sa-primary);
   box-shadow: none;
 }
@@ -3893,7 +3886,7 @@ body,
   --sa-squircle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 0C10 0 0 10 0 50s10 50 50 50 50-10 50-50S90 0 50 0z'/%3E%3C/svg%3E");
 }
 .avatar, .avatar-img, .avatar-wrap, .avatar-sm, .story-avatar, .skeleton-avatar,
-.agora-citizen-avatar, .agora-community-avatar, .post-media-header-avatar,
+.agora-citizen-avatar, .agora-community-avatar,
 .profile-grid-avatar-wrap, .profile-grid-avatar-img, .profile-grid-avatar-fallback,
 .community-avatar-img, .community-avatar-fallback, .community-avatar-md, .community-avatar-lg,
 .community-vox-avatar-wrap, .welcome-avatars > * {
@@ -4116,10 +4109,10 @@ body,
 .dungeon-exit-link:hover { text-decoration: underline; }
 .dungeon-fiction-badge {
   font-family: var(--font-hash, monospace);
-  font-size: 0.72rem;
-  letter-spacing: 0.08em;
+  font-size: 0.7rem;
+  letter-spacing: 0.02em;
   color: var(--sa-secondary, #e7c26b);
-  padding: 0.28rem 0.65rem;
+  padding: 0.15rem 0.55rem;
   background: rgba(231, 194, 107, 0.12);
   border-radius: var(--radius-sm, 0.25rem);
 }
@@ -4145,10 +4138,10 @@ body,
   text-decoration: none;
 }
 .dungeon-guardians-pill {
-  font-size: 0.78rem;
-  padding: 0.25rem 0.6rem;
+  font-size: 0.7rem;
+  padding: 0.15rem 0.5rem;
   border-radius: 999px;
-  background: rgba(105, 219, 169, 0.12);
+  background: rgba(105, 219, 169, 0.08);
   color: var(--sa-tertiary, #69dba9);
 }
 .dungeon-topnav { display: flex; flex-wrap: wrap; gap: 0.4rem; }
@@ -4656,3 +4649,10 @@ body,
   .dungeon-hud-panel-bar { flex-wrap: nowrap; overflow-x: auto; }
   .dungeon-hud-panel-bar kbd { display: none; }
 }
+
+/* Navegação móvel: Postar cabe na barra de baixo (58px); a gaveta mostra "Ir para" só no celular. */
+@media (max-width: 47.99em) {
+  .agora-ui .sidebar-compose-slot { bottom: calc(7px + env(safe-area-inset-bottom, 0px)); }
+  .agora-ui .sidebar-compose-slot .tab-item.compose-tab { width: 44px; height: 44px; min-height: 44px; box-shadow: 0 0 0 3px var(--sa-surface-low), var(--sa-chisel-shadow); }
+}
+@media (min-width: 48em) { .agora-drawer .agora-drawer-section--mobile { display: none; } }

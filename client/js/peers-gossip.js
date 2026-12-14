@@ -133,7 +133,7 @@ export async function handleGossipMessage(item, source = "rtc", sentBlob = null)
     return;
   }
 
-  if (!allowGossipFromAuthor(item.author)) return;
+  if (!allowGossipFromAuthor(item.author, item)) return;
   if (await isRejectedCommunityGossipItem(item)) return;
   noteKeySeen(item.author);
 
@@ -187,6 +187,7 @@ export async function handleGossipUpdateMessage(item, source = "rtc") {
     await applyAndRelayProfileCard(item, "GOSSIP_UPDATE", source);
     return;
   }
+  if (!allowGossipFromAuthor(item.author, item)) return;
   if (await isRejectedCommunityGossipItem(item)) return;
 
   await cacheNode.saveLocalPost(item);

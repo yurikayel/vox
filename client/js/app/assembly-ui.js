@@ -18,7 +18,6 @@ import { isModerator } from "../moderation.js";
 import { randomBase36 } from "../shared/html.js";
 import {
   buildAssemblyBundleFromPosts,
-  buildAssemblyConvocacao,
   buildDecisionStatusUpdate,
   isAssemblyConvocacao,
   renderAssemblyMinutesMarkdownClient,
@@ -26,6 +25,7 @@ import {
   tallyAssemblyClient,
   validatePostDecisionStatus,
 } from "../assembly-minutes.js";
+import { buildAssemblyConvocacao } from "../assembly-convocacao.js";
 import {
   buildAssemblyPresenceCheckin,
   buildAssemblyVote,

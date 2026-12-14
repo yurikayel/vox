@@ -77,7 +77,7 @@ export function renderCommunityGovernanceTab(communityId, commTitle, meta, propo
     </div>
     <div class="gov-info-card" style="padding: 1rem; margin-bottom: 1rem;">
       <p class="desc" style="margin:0; font-size:0.875rem;">
-        🏛️ <strong>Rede como repo público:</strong> Mudanças de regras e moderação são propostas abertas com diff unificado, apuração estrita de <strong>1 membro = 1 voto</strong> e marco de corte anti-brigading.
+        🏛️ <strong>Regras abertas a todos:</strong> mudanças de regras e de moderação viram propostas públicas, com <strong>1 pessoa = 1 voto</strong>. Só vota quem já era do grupo quando a proposta abriu.
       </p>
     </div>
     ${renderAssemblyEntrySlot(communityId)}`;
@@ -151,21 +151,22 @@ export function renderProposalItem(item, { communityId = "", communityTitle: _co
 }
 
 /**
- * Selo colorido do estado da proposta (`open`, `merged`, `rejected`, `expired`).
+ * Selo do estado da proposta (`open`, `merged`, `rejected`, `expired`, `invalid`).
  * @param {string} state Chave de estado.
- * @returns {string} HTML do `.status-pill`.
+ * @returns {string} HTML do `.status-pill` (texto em português, símbolo e borda própria por estado).
  */
 export function renderProposalStatusBadge(state) {
+  if (isPrazoInvalido(state)) return renderSeloPrazoInvalido();
   if (state === "merged") {
-    return `<span class="status-pill status-merged">🟣 Aprovada (Merged)</span>`;
+    return `<span class="status-pill status-merged">✔ Aprovada</span>`;
   }
   if (state === "rejected") {
-    return `<span class="status-pill status-rejected">🔴 Rejeitada</span>`;
+    return `<span class="status-pill status-rejected">✖ Rejeitada</span>`;
   }
   if (state === "expired") {
-    return `<span class="status-pill status-expired">⚪ Expirada</span>`;
+    return `<span class="status-pill status-expired">◌ Expirada</span>`;
   }
-  return `<span class="status-pill status-open">🟢 Em votação</span>`;
+  return `<span class="status-pill status-open">● Em votação</span>`;
 }
 
 /**
@@ -314,10 +315,31 @@ function proposalWhyStepHtml() {
 function proposalDiffStepHtml() {
   return `
         <div class="form-group agora-compose-field">
-          <label for="prop-diff" class="agora-field-label">Diff unificado das regras</label>
-          <textarea id="prop-diff" class="form-control agora-diff-input" rows="6" placeholder="@@ -1,2 +1,3 @@&#10;- regra antiga&#10;+ nova regra"></textarea>
-          <span class="agora-field-hint">Linhas com + indicam inclusões e - indicam exclusões. Pode pular.</span>
+          <label for="prop-diff" class="agora-field-label">Mudança nas regras</label>
+          <textarea id="prop-diff" class="form-control agora-diff-input" rows="6" placeholder="- regra antiga&#10;+ regra nova"></textarea>
+          <span class="agora-field-hint">Escreva + antes do que entra e - antes do que sai. Pode pular.</span>
         </div>`;
+}
+
+/**
+ * Passo da proposta: prazo e quórum da votação.
+ *
+ * @param {{days?: number[], defaultDays?: number, quorum?: number, max?: number}} rules Opções do passo.
+ * @returns {string}
+ */
+function proposalRulesStepHtml({ days: options = [1, 3, 7], defaultDays = 7, quorum: q = 2, max = 2 }) {
+  const days = options.map((d) => `<option value="${d}"${d === defaultDays ? " selected" : ""}>${d === 1 ? "1 dia" : `${d} dias`}</option>`).join("");
+  return `
+        <div class="form-group agora-compose-field">
+          <label for="prop-days" class="agora-field-label">Por quanto tempo a votação fica aberta</label>
+          <select id="prop-days" class="form-control prop-rule-field">${days}</select>
+        </div>
+        <div class="form-group agora-compose-field">
+          <label for="prop-quorum" class="agora-field-label">Quantas pessoas precisam votar</label>
+          <input type="number" id="prop-quorum" class="form-control prop-rule-field" inputmode="numeric" min="2" max="${max}" step="1" value="${q}" />
+          <span class="agora-field-hint">Sugerido: um terço do círculo, no mínimo 2.</span>
+        </div>
+        <p class="compose-step-lead" id="prop-rules-summary" aria-live="polite"></p>`;
 }
 
 /**
@@ -341,15 +363,17 @@ function proposalReviewStepHtml() {
  * @param {HTMLElement} main Container da rota.
  * @param {string} communityId Comunidade alvo.
  * @param {string} [commTitle=""] Título no kicker.
+ * @param {{days?: number[], defaultDays?: number, quorum?: number, max?: number}} [rules] Prazos oferecidos, quórum padrão e máximo.
  * @returns {void}
  */
-export function renderComposeProposal(main, communityId, commTitle = "") {
+export function renderComposeProposal(main, communityId, commTitle = "", rules = {}) {
   const backHref = `#/c/${encodeURIComponent(communityId)}?tab=governance`;
   const nav = { backHref, submitId: "btn-submit-proposal", submitLabel: "Publicar Proposta Assinada" };
   const steps = [
     { key: "what", title: "O que muda?", required: ["prop-title"], requiredMsg: "Dê um título à proposta.", body: proposalWhatStepHtml() },
     { key: "why", title: "Por quê?", required: ["prop-body"], requiredMsg: "Explique a motivação.", body: proposalWhyStepHtml() },
     { key: "diff", title: "Quais regras mudam? (opcional)", body: proposalDiffStepHtml() },
+    { key: "rules", title: "Prazo e quórum", body: proposalRulesStepHtml(rules) },
     { key: "review", title: "Revisar a proposta", body: proposalReviewStepHtml() },
   ];
   main.innerHTML = `
@@ -363,4 +387,68 @@ export function renderComposeProposal(main, communityId, commTitle = "") {
         ${renderSteps(steps, nav)}
       </form>
     </div>`;
+}
+
+/* Rótulos da apuração: prazo inválido, resultado provisório e votos fora do prazo. */
+/** Estado `invalid` da apuração (prazo ausente, zero ou ilegível). */
+export const ESTADO_PRAZO_INVALIDO = "invalid";
+
+/**
+ * Textos de cada situação da apuração.
+ * @type {Readonly<Record<"invalido"|"provisorio"|"tardio", {rotulo: string, apoio: string}>>}
+ */
+export const TEXTOS_APURACAO = Object.freeze({
+  invalido: { rotulo: "Prazo inválido", apoio: "Esta proposta não tem um prazo válido, então os votos não podem ser contados." },
+  provisorio: { rotulo: "Resultado provisório", apoio: "O prazo acabou, mas o registro oficial do resultado ainda não foi feito." },
+  tardio: { rotulo: "Votos fora do prazo", apoio: "Chegaram depois do fim da votação e não entram na contagem." },
+});
+
+/**
+ * Diz se o estado da apuração é o de prazo inválido.
+ * @param {string} state Estado vindo de `computeTally`.
+ * @returns {boolean} `true` para prazo inválido.
+ */
+export function isPrazoInvalido(state) {
+  return state === ESTADO_PRAZO_INVALIDO;
+}
+
+/**
+ * Selo de prazo inválido, com símbolo e borda de forma própria.
+ * @returns {string} HTML do `.status-pill`.
+ */
+export function renderSeloPrazoInvalido() {
+  return `<span class="status-pill status-invalid">⚠ ${escapeHtml(TEXTOS_APURACAO.invalido.rotulo)}</span>`;
+}
+
+/**
+ * Linha de apoio do prazo inválido, quando o estado é esse.
+ * @param {string} state Estado da apuração.
+ * @returns {string} HTML do parágrafo, ou vazio.
+ */
+export function renderApoioPrazoInvalido(state) {
+  if (!isPrazoInvalido(state)) return "";
+  return `<p class="apuracao-nota apuracao-nota-invalido" role="note">${escapeHtml(TEXTOS_APURACAO.invalido.apoio)}</p>`;
+}
+
+/**
+ * Aviso de resultado provisório (prazo encerrado sem registro oficial).
+ * @param {{provisional?: boolean}} tally Resultado de `computeTally`.
+ * @returns {string} HTML do aviso, ou vazio.
+ */
+export function renderAvisoProvisorio(tally) {
+  if (!tally?.provisional) return "";
+  const { rotulo, apoio } = TEXTOS_APURACAO.provisorio;
+  return `<p class="apuracao-nota apuracao-nota-provisorio" role="note"><strong>◐ ${escapeHtml(rotulo)}.</strong> ${escapeHtml(apoio)}</p>`;
+}
+
+/**
+ * Aviso dos votos que chegaram depois do prazo.
+ * @param {{lateVotes?: unknown[]}} tally Resultado de `computeTally`.
+ * @returns {string} HTML do aviso, ou vazio.
+ */
+export function renderAvisoVotosTardios(tally) {
+  const n = Array.isArray(tally?.lateVotes) ? tally.lateVotes.length : 0;
+  if (n === 0) return "";
+  const { rotulo, apoio } = TEXTOS_APURACAO.tardio;
+  return `<p class="apuracao-nota apuracao-nota-tardio" role="note"><strong>⏱ ${escapeHtml(rotulo)}: ${n}.</strong> ${escapeHtml(apoio)}</p>`;
 }

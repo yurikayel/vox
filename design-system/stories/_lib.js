@@ -2,9 +2,9 @@
  * @file Auxiliares das stories: vitrine de estados, relatório de alvos de toque e par claro/escuro.
  */
 import { userEvent } from "storybook/test";
+import { ALVO_MINIMO, medirAlvos } from "./_alvos.js";
 
-/** Menor alvo de toque aceito pelo projeto, em px. */
-export const ALVO_MINIMO = 44;
+export { ALVO_MINIMO };
 
 /**
  * Monta uma grade rotulada de estados.
@@ -18,19 +18,18 @@ export function vitrine(itens) {
 }
 
 /**
- * Mede os controles interativos e anexa um relatório ✔/✖ de alvo ≥44 px (não reprova: a galeria mostra o achado).
+ * Mede os controles interativos e anexa um relatório ✔/✖ de alvo ≥44 px (a galeria mostra o achado; `npm run alvos` reprova o build).
  * @param {HTMLElement} raiz Elemento com os controles.
  * @returns {{total: number, falhas: number}} Contagem da medição.
  */
 export function anexarRelatorioAlvos(raiz) {
-  const alvos = [...raiz.querySelectorAll("a[href], button, input:not([type=hidden]), select, textarea, [role=button]")];
-  const linhas = alvos.map((el) => {
-    const { width, height } = el.getBoundingClientRect();
-    const ok = Math.round(height) >= ALVO_MINIMO && Math.round(width) >= ALVO_MINIMO;
-    const nome = (el.textContent || el.getAttribute("aria-label") || el.tagName).trim().slice(0, 28);
-    return `<tr><td>${nome}</td><td>${Math.round(width)}×${Math.round(height)}</td><td class="${ok ? "ds-ok" : "ds-falha"}">${ok ? "✔ ≥44" : "✖ <44"}</td></tr>`;
+  const alvos = medirAlvos(raiz, ALVO_MINIMO);
+  const coarse = matchMedia("(pointer: coarse)").matches;
+  const linhas = alvos.map(({ nome, largura, altura, ok, ok24 }) => {
+    const resultado = ok ? "✔ ≥44" : ok24 && !coarse ? "▲ ≥24 (piso do mouse; 44 em toque)" : "✖ <44";
+    return `<tr><td>${nome}</td><td>${largura}×${altura}</td><td class="${ok || (ok24 && !coarse) ? "ds-ok" : "ds-falha"}">${resultado}</td></tr>`;
   });
-  const falhas = linhas.filter((l) => l.includes("ds-falha")).length;
+  const falhas = alvos.filter((a) => !a.ok && (coarse || !a.ok24)).length;
   const rel = document.createElement("section");
   rel.setAttribute("aria-label", "Alvo de toque");
   rel.innerHTML = `<h3 class="ds-titulo">Alvo de toque (mínimo ${ALVO_MINIMO}×${ALVO_MINIMO}px): ${falhas} de ${alvos.length} abaixo</h3>

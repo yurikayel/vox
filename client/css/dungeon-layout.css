@@ -16,12 +16,11 @@
 }
 
 .dungeon-demo-note {
-  font-size: 0.8rem;
+  font-size: 0.72rem;
   line-height: 1.3;
   margin: 0;
-  padding: 0.3rem 0.65rem;
+  padding: 0.1rem 0.65rem;
   border-radius: var(--radius-sm, 0.25rem);
-  background: rgba(231, 194, 107, 0.08);
   color: var(--sa-on-surface-variant, #bbc9c7);
 }
 

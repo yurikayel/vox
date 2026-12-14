@@ -2,7 +2,7 @@
  * @file Armazenamento e consulta de posts locais, respostas e contagens de atividade no cache persistente.
  */
 
-import { openDB, LOCAL_POSTS_STORE } from "./cache-node-db.js";
+import { openDB, LOCAL_POSTS_STORE, awaitTxCommit, reportStorageFailure } from "./cache-node-db.js";
 import { dispatchCentralMemory } from "./cache-node-sink.js";
 import { getTombstone, isTombstoneShaped, tombstoneAppliesTo } from "./cache-node-tombstones.js";
 import { normalizeLocalPost, toStoredRecord, toWireForm } from "./post-wire.js";
@@ -34,18 +34,13 @@ export async function saveLocalPost(post) {
   const record = toStoredRecord(post);
   try {
     const db = await openDB();
-    await new Promise((resolve) => {
-      const tx = db.transaction(LOCAL_POSTS_STORE, "readwrite");
-      tx.objectStore(LOCAL_POSTS_STORE).put(record);
-      tx.oncomplete = () => {
-        invalidateReplyCountsCache();
-        resolve();
-      };
-      tx.onerror = () => resolve();
-    });
+    const tx = db.transaction(LOCAL_POSTS_STORE, "readwrite");
+    tx.objectStore(LOCAL_POSTS_STORE).put(record);
+    await awaitTxCommit(tx, invalidateReplyCountsCache);
     dispatchCentralMemory({ type: "GOSSIP", item: toWireForm(record) });
     return true;
   } catch {
+    reportStorageFailure("post");
     return false;
   }
 }
@@ -87,16 +82,9 @@ export async function deleteLocalPost(id) {
   if (!id) return false;
   try {
     const db = await openDB();
-    await new Promise((resolve) => {
-      const tx = db.transaction(LOCAL_POSTS_STORE, "readwrite");
-      const store = tx.objectStore(LOCAL_POSTS_STORE);
-      store.delete(id);
-      tx.oncomplete = () => {
-        invalidateReplyCountsCache();
-        resolve();
-      };
-      tx.onerror = () => resolve();
-    });
+    const tx = db.transaction(LOCAL_POSTS_STORE, "readwrite");
+    tx.objectStore(LOCAL_POSTS_STORE).delete(id);
+    await awaitTxCommit(tx, invalidateReplyCountsCache);
     return true;
   } catch {
     return false;

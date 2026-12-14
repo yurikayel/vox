@@ -86,12 +86,13 @@ Rodar localmente: `node scripts/red-on-base.mjs origin/develop` com `PR_TITLE="f
 
 | Job | O que faz | Bloqueia merge? |
 |---|---|---|
-| `lint-client` + `test-client-shard` (3 fatias) agregados em `test-client` (Node 22, 24) | `npm audit --audit-level=high` (LAN-20) · `node --check` em todo `client/js` e no `sw.js` · `npm run audit:complexity` (grava `docs/metrics/baseline-*.json` como artefato) · `npm run audit:docs` e `npm run audit:layers` (catracas) · `npm run lint` (ESLint em `client/js`, `sw.js` e `workers/`; **não** cobre `tests/`) · `npm run test:client` (Node 22) ou `npm run coverage:js` (Node 24, com catraca de cobertura, §3.2) | Sim |
+| `lint-client` + `test-client-shard` (4 fatias) agregados em `test-client` (Node 22, 24) | `npm audit --audit-level=high` (LAN-20) · `node --check` em todo `client/js` e no `sw.js` · `npm run audit:complexity` (grava `docs/metrics/baseline-*.json` como artefato) · `npm run audit:docs` e `npm run audit:layers` (catracas) · `npm run lint` (ESLint em `client/js`, `sw.js` e `workers/`; **não** cobre `tests/`) · `npm run test:client` (Node 22) ou `npm run coverage:js` (Node 24, com catraca de cobertura, §3.2) | Sim |
 | `test-relay` (Python 3.11, 3.12, 3.15) | `py_compile` · `npm run test:relay` (3.11 e 3.15) ou `npm run coverage:py` (3.12, com catraca, §3.2) · `lint:relay` (ruff: pyflakes e complexidade acima de 15) · ruff de estilo e tamanho de função | Sim, exceto o ruff de estilo (só informa) |
 | `e2e-mesh` (PM-99) | Dois Chromium sem tela (`playwright-core` instalado sem `package.json`) trocam um post assinado por WebSocket e por Nostr (`scripts/mesh-e2e.mjs`); limite de 10 min | Sim |
 | `red-on-base` (só PR, PM-111) | Roda os testes novos ou alterados contra o código da base (§3.4); resultado no resumo do job | Sim em PR `fix:` (salvo rótulo `red-on-base:skip`); nos outros só informa |
 | `security-audit` | Grep por chaves privadas (`BEGIN … PRIVATE KEY`) | Sim |
 | `pilot-freeze` (só PR) | Com `PILOT_FREEZE=1` ou `.github/pilot-freeze.flag`, falha PRs que tocam `client/js/**`, salvo label `pilot-hotfix` | Sim, quando ativo |
+| `interno-publico-edicao.yml` (PR, só ao editar título ou corpo) | Roda só a catraca `Interno × público` (`scripts/internal-audit.mjs`) com o texto novo do PR; o `ci.yml` não recomeça na edição | Não (informativo) |
 | `codeql.yml` (PR e push em `main`/`develop`, e semanal) | Análise estática do GitHub CodeQL | Conforme o ruleset do repositório |
 | `vox-populi-windows-smoke.yml` | PyInstaller + smoke do Vox Populi no Windows | Sim |
 | `nostr-smoke.yml` (semanal) | Publica e lê um evento efêmero em cada relay Nostr do pool (REV-19) | Não (agenda) |
@@ -104,7 +105,7 @@ Rodar localmente: `node scripts/red-on-base.mjs origin/develop` com `PR_TITLE="f
 
 ### 4.1 Quais E2E rodam onde (PM-117)
 
-Hoje `scripts/mesh-e2e.mjs` roda em todo PR e, dos E2E Python, só `test_fairplay_e2e.py` e `test_mesa_rede_e2e.py` rodam em PR, no job `e2e-seletivo` do `ci.yml` e só quando o PR toca os caminhos deles ([#707](https://github.com/yurikayel/vox/pull/707), `scripts/e2e-seletivo.mjs`); a tabela gerada abaixo ainda mostra esses dois como nightly, porque o inventário só lê o gatilho do workflow. Os outros E2E Python (`npm run test:e2e`) rodam na agenda diária (`nightly-audit.yml`), então um defeito achado por eles só aparece no dia seguinte. Os de apoio e os manuais não rodam em workflow nenhum. A tabela sai de `npm run audit:e2e` e um teste a confere com os workflows: se um E2E mudar de lugar ou aparecer, a tabela precisa mudar junto. O gatilho é o do workflow que chama o E2E; `if:` de job não é lido.
+Hoje `scripts/mesh-e2e.mjs` roda em todo PR e, dos E2E Python, só `test_fairplay_e2e.py` e `test_mesa_rede_e2e.py` rodam em PR, no job `e2e-seletivo` do `ci.yml` (três jobs em paralelo, um por arquivo de teste) e só quando o PR toca os caminhos deles ([#707](https://github.com/yurikayel/vox/pull/707), `scripts/e2e-seletivo.mjs`); a tabela gerada abaixo ainda mostra esses dois como nightly, porque o inventário só lê o gatilho do workflow. Os outros E2E Python (`npm run test:e2e`) rodam na agenda diária (`nightly-audit.yml`), então um defeito achado por eles só aparece no dia seguinte. Os de apoio e os manuais não rodam em workflow nenhum. A tabela sai de `npm run audit:e2e` e um teste a confere com os workflows: se um E2E mudar de lugar ou aparecer, a tabela precisa mudar junto. O gatilho é o do workflow que chama o E2E; `if:` de job não é lido.
 
 | Arquivo | Onde roda |
 |---|---|
@@ -143,6 +144,7 @@ Hoje `scripts/mesh-e2e.mjs` roda em todo PR e, dos E2E Python, só `test_fairpla
 | `e2e/test_ui_inicio_praca_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_ui_toast_faixa_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_vinculo_parental_e2e.py` | nightly (nightly-audit.yml) |
+| `e2e/test_vitrine_entrada_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_vox_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/touch_targets.py` | manual (nenhum workflow) |
 | `e2e/verify_mesa_guide_refs.py` | manual (nenhum workflow) |
@@ -195,6 +197,7 @@ Medido em 28/11/2026, na máquina do mantenedor (Windows, Python 3.12.10 com Pla
 | `e2e/test_ui_inicio_praca_e2e.py` | Início na direção praça calma: abas sublinhadas na linha do Filtro, compositor e publicação sem moldura nem sombra, em 390 px e 1280 px (2 testes) | 4,4 s (`python -m unittest e2e.test_ui_inicio_praca_e2e -v`; uma medição em 05/12) | estável na medição de 05/12 (OK em 4 execuções), sem histórico longo |
 | `e2e/test_ui_toast_faixa_e2e.py` | UI geral, lote 1: o aviso não cobre a faixa de conta local (390 px e 1280 px) e a faixa tem alvos de 44 px (2 testes) | 11,8 s (`python -m unittest e2e.test_ui_toast_faixa_e2e -v`; uma medição em 04/12) | estável na medição de 04/12, sem histórico longo |
 | `e2e/test_vinculo_parental_e2e.py` | vínculo parental 13+ só em build de teste: pedido, aprovação presencial, aceite, vencimento e revogação bloqueiam a mesa, saída sem aviso ao responsável, página de ajuda, e vínculo vencido recusa a escrita mas aceita Carta X e denúncia (4 testes) | 21,8 s (`python -m unittest e2e.test_vinculo_parental_e2e -v`) | 4 testes OK na última execução (1 execução; sem reteste) |
+| `e2e/test_vitrine_entrada_e2e.py` | vitrine de boas-vindas: o cartão da Praça aparece para visitante, "Continuar sem conta" dispensa e persiste, "Criar conta" e "Já tenho conta" abrem a entrada na porta certa, some com conta, não aparece em link direto e cabe na 1ª dobra do celular; o modal de entrada traz as 3 portas e sai sem criar nada (botão e Esc); sóis parados com movimento reduzido (8 testes) | 31,2 s (`python -m unittest e2e.test_vitrine_entrada_e2e -v`; uma medição em 08/12) | 8 testes OK em 3 execuções seguidas em 08/12, sem histórico longo |
 | `e2e/test_vox_e2e.py` | onboarding e recarga do IndexedDB, rotas cívicas e tema, telas de demonstração honestas, viewport móvel, malha WebRTC entre dois pares, assistentes e quadros abertos (6 testes) | 87,5 s (`python -m unittest e2e.test_vox_e2e -v`; 42,6 a 98,9 s) | estável (3 de 3 verdes, 6 testes OK). O `test_03` estava vermelho em 27/11 porque o [#679](https://github.com/yurikayel/vox/pull/679) pôs o botão `failover` atrás da flag `vox.lab.mesa-rede` e o E2E clicava sem ligá-la; o [#725](https://github.com/yurikayel/vox/pull/725) liga a flag antes do teste |
 | `e2e/touch_targets.py` | helper de medição de alvos de toque (usado pelo relatório e pelo teste acima) | NOT RUN: não é teste, é biblioteca | n/a |
 | `e2e/verify_mesa_guide_refs.py` | confere referências do guia da Mesa | NOT RUN: não é teste, é verificação de referências | n/a |

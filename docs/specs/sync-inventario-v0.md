@@ -12,7 +12,7 @@ Princípio: nesta rede, CPU sobra; o que falta é tempo online e bytes. Gastar u
 ## Protocolo
 
 1. Ao abrir o canal, cada lado manda `SYNC_INV` com um `nonce` aleatório da conexão e três listas, do mesmo recorte que o envio completo usava:
-   - `posts`: `[hash(id), versão]`, versão = `editedAt || ts`;
+   - `posts`: `[hash(id), versão]`, versão = `editedAt || ts`; até 32 das 128 vagas (`STRUCTURAL_QUOTA`) vão primeiro para os registros `community` e, depois deles, para as adesões e atualizações de comunidades que estão no recorte; o resto segue por recência. Assim o limite de posts novos por autor de quem recebe não corta, na maioria dos casos, a comunidade nem a adesão do fundador (não vale além da cota);
    - `dels` (remoções): `[hash(id), versão]`;
    - `cards`: `[hash(routeId), hash(conteúdo)]` (o `updatedAt` do cartão é carimbado localmente em cada aparelho e não serve para comparar).
    `hash` = primeiros 64 bits do SHA-256 em base64url (11 caracteres).

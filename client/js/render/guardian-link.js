@@ -81,6 +81,7 @@ const MINOR_STATUS = Object.freeze({
   pendente: "Pedido aberto (vale 5 minutos). Mostre o código ao seu responsável, pessoalmente.",
   expirado: "O vínculo venceu. Você pode ler. Peça um novo, pessoalmente.",
   revogado: "O vínculo foi encerrado. Você pode ler, pedir um novo ou escolher outro responsável.",
+  relogio_atrasado: "A data ou a hora deste aparelho está atrasada em relação à última vez que a Vox foi usada. Acerte o relógio do aparelho para voltar a escrever. Enquanto isso, você pode ler.",
   bloqueado: "Não há faixa válida neste aparelho. Escolha sua idade no pacto.",
 });
 

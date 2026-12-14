@@ -6,6 +6,11 @@
  * Por padrão (`MINORS_ENABLED = false`) só vale 18+, como no ADR-020. Ligada, a faixa 13-17 entra
  * com um vínculo assinado pela chave de uma conta 18+ (`guardian_age_link`); sem vínculo válido a
  * conta fica só em leitura. Falha fechada: registro ausente, corrompido ou fora do enum não entra.
+ *
+ * Relógio: sem servidor não há hora confiável. O vencimento usa o relógio do aparelho com um piso: a data de emissão
+ * assinada pelo responsável e a última hora que a conta já viu (`seenAt`). Relógio atrás do piso deixa a conta só em
+ * leitura (`relogio_atrasado`). Isso impede esticar o prazo voltando a data; não impede quem mantém o relógio parado
+ * perto da última marca, edita o armazenamento do navegador ou limpa os dados (docs/product/politica-13-parental.md, seção 17).
  */
 
 /** Liga a faixa 13-17. Só passa a `true` depois do parecer jurídico (docs/product/politica-13-parental.md). @type {boolean} */
@@ -33,6 +38,10 @@ export const REVOKE_TYPE = "guardian_age_revoke";
 export const MAX_LINK_MS = 90 * 24 * 3600 * 1000;
 /** Validade do pedido do adolescente, em ms (5 minutos, uso único). @type {number} */
 export const REQUEST_TTL_MS = 5 * 60 * 1000;
+/** Folga para correções normais do relógio, em ms (10 minutos): só um atraso maior que isso conta como relógio atrasado. @type {number} */
+export const CLOCK_TOLERANCE_MS = 10 * 60 * 1000;
+/** Intervalo mínimo entre duas gravações da última hora vista, em ms (1 minuto). */
+const CLOCK_MARK_EVERY_MS = 60 * 1000;
 /** Versão do texto de consentimento do responsável, assinada junto com o vínculo. @type {number} */
 export const CONSENT_VERSION = 1;
 /** Id do botão de opção "13 a 17 anos" no pacto (só existe com `MINORS_ENABLED`). @type {string} */
@@ -79,7 +88,7 @@ export function renderAdultCheckHtml(minorsEnabled = minorsFlag()) {
   return `
     <label class="pact-age-check" for="${AGE_CHECKBOX_ID}">
       <input type="checkbox" id="${AGE_CHECKBOX_ID}" required>
-      <span>Tenho <strong>18 anos ou mais</strong>. Nesta fase de teste, o Vox é só para adultos.</span>
+      <span>Tenho <strong>18 anos ou mais</strong>. Nesta fase de teste, a Vox é só para adultos.</span>
     </label>`;
 }
 
@@ -155,7 +164,7 @@ export function selectedTier(doc) {
  * Lê o registro de faixa; qualquer valor inválido vira `null` (falha fechada). O registro antigo de 18+ vale como 18+.
  * @param {Storage|null} [storage=globalThis.localStorage] Armazenamento local.
  * @param {boolean} [minorsEnabled=MINORS_ENABLED] Se a faixa 13-17 está ligada.
- * @returns {{tier: string, confirmedAt: number, request: object|null, link: object|null, revoked: boolean}|null}
+ * @returns {{tier: string, confirmedAt: number, request: object|null, link: object|null, revoked: boolean, seenAt?: number}|null} `seenAt` é a última hora vista pela conta 13-17 com vínculo.
  */
 export function readTier(storage = globalThis.localStorage, minorsEnabled = minorsFlag()) {
   let saved = null;
@@ -173,11 +182,15 @@ export function readTier(storage = globalThis.localStorage, minorsEnabled = mino
 
 /**
  * Grava a faixa declarada (só a faixa e o instante). 13-17 é recusada com menores desligados.
+ * Conta que já declarou 13-17 não muda de faixa aqui, com a chave ligada ou não: declarar 18+ é recusado sem gravar nada
+ * (o vínculo, o pedido e as restrições ficam), e repetir 13-17 mantém o registro como está. Quem errou a faixa ou fez
+ * 18 anos recomeça apagando a conta deste aparelho.
  * @param {string} tier `"18+"` ou `"13-17"`.
  * @param {{now?: number, storage?: Storage|null, minorsEnabled?: boolean}} [opts] Instante, armazenamento e chave de ligação.
  * @returns {boolean} `false` quando a faixa é recusada.
  */
 export function declareTier(tier, { now = Date.now(), storage = globalThis.localStorage, minorsEnabled = minorsFlag() } = {}) {
+  if (readJson(storage, TIER_STORAGE_KEY)?.tier === TIER_MINOR) return tier === TIER_MINOR && minorsEnabled;
   if (tier === TIER_ADULT) confirmAdult(now, storage);
   else if (tier !== TIER_MINOR || !minorsEnabled) return false;
   storage?.setItem(TIER_STORAGE_KEY, JSON.stringify({ v: 2, tier, confirmedAt: now, request: null, link: null, revoked: false }));
@@ -195,19 +208,46 @@ export function hasDeclaredAge(storage = globalThis.localStorage, minorsEnabled 
 }
 
 /**
- * Estado do acesso (com menores desligados e sem registro novo vale o G1: nada é restringido; a barreira é o pacto): `"adulto"`, `"vinculado"`, `"pendente"`, `"expirado"`, `"revogado"`, `"sem_responsavel"` ou `"bloqueado"` (sem faixa válida).
+ * Estado do acesso (com menores desligados e sem registro novo vale o G1: nada é restringido; a barreira é o pacto): `"adulto"`, `"vinculado"`, `"pendente"`, `"expirado"`, `"revogado"`, `"sem_responsavel"`, `"relogio_atrasado"` (relógio atrás do piso do vínculo) ou `"bloqueado"` (sem faixa válida).
+ * Em conta 13-17 com vínculo, guarda a última hora vista (no máximo uma vez por minuto), que serve de piso nas próximas leituras.
  * @param {{storage?: Storage|null, now?: number, minorsEnabled?: boolean, routeId?: string}} [opts] Armazenamento, instante, chave de ligação e conta local (o vínculo de outra conta não vale).
  * @returns {string}
  */
 export function accessState({ storage = globalThis.localStorage, now = Date.now(), minorsEnabled = minorsFlag(), routeId } = {}) {
   const rec = readTier(storage, minorsEnabled);
   if (!rec) return !minorsEnabled && storage?.getItem(TIER_STORAGE_KEY) == null ? "adulto" : "bloqueado";
-  return rec.tier === TIER_ADULT ? "adulto" : minorState(rec, now, routeId);
+  if (rec.tier === TIER_ADULT) return "adulto";
+  markClock(storage, rec, now);
+  return minorState(rec, now, routeId);
 }
 
 /**
- * Estado de um registro 13-17: revogado, vínculo (de outra conta não vale), pedido aberto ou sem responsável.
- * @param {{revoked: boolean, link: object|null, request: object|null}} rec Registro lido.
+ * Piso do relógio de uma conta 13-17: o maior entre a emissão assinada do vínculo e a última hora já vista.
+ * @param {{seenAt?: number, link: object|null}} rec Registro lido.
+ * @returns {number}
+ */
+function clockFloor(rec) {
+  return Math.max(Number(rec.seenAt) || 0, Number(rec.link?.issuedAt) || 0);
+}
+
+/**
+ * Guarda a hora atual como a última vista pela conta, se ela tem vínculo e o relógio andou ao menos um minuto além do
+ * piso. Nunca anda para trás; armazenamento só de leitura ou cheio é ignorado (a leitura do acesso não pode falhar).
+ * @param {Storage|null} storage Armazenamento local.
+ * @param {object} rec Registro lido.
+ * @param {number} now Instante atual, em ms.
+ * @returns {void}
+ */
+function markClock(storage, rec, now) {
+  if (!rec.link || !(now >= clockFloor(rec) + CLOCK_MARK_EVERY_MS) || typeof storage?.setItem !== "function") return;
+  try {
+    storage.setItem(TIER_STORAGE_KEY, JSON.stringify({ v: 2, ...rec, seenAt: now }));
+  } catch { /* sem gravação a marca fica como estava */ }
+}
+
+/**
+ * Estado de um registro 13-17: revogado, vínculo (de outra conta não vale; relógio atrás do piso não vale), pedido aberto ou sem responsável.
+ * @param {{revoked: boolean, link: object|null, request: object|null, seenAt?: number}} rec Registro lido.
  * @param {number} now Instante atual, em ms.
  * @param {string} [routeId] Conta local; `undefined` = não confere, vazio = falha fechada.
  * @returns {string}
@@ -215,29 +255,89 @@ export function accessState({ storage = globalThis.localStorage, now = Date.now(
 function minorState(rec, now, routeId) {
   if (rec.revoked) return "revogado";
   if (rec.link && routeId !== undefined && rec.link.minorRouteId !== routeId) return "sem_responsavel";
+  if (rec.link && now < clockFloor(rec) - CLOCK_TOLERANCE_MS) return "relogio_atrasado";
   if (rec.link) return Number(rec.link.expiresAt) > now ? "vinculado" : "expirado";
   return rec.request ? "pendente" : "sem_responsavel";
 }
 
 /**
- * Restrições do aparelho: adulto sem limite; adolescente vinculado sem Pix, Feira e DM de desconhecido; os demais só leem.
+ * Restrições do aparelho: adulto sem limite; adolescente vinculado sem Pix, Feira e DM de desconhecido; os demais (inclusive com o relógio atrasado) só leem.
  * @param {{storage?: Storage|null, now?: number, minorsEnabled?: boolean}} [opts] Armazenamento, instante e chave de ligação.
- * @returns {{state: string, canWrite: boolean, pix: boolean, listing: boolean, strangerDm: boolean, discoverable: boolean, likeCounts: boolean}}
+ * @returns {{state: string, canWrite: boolean, pix: boolean, listing: boolean, strangerDm: boolean, discoverable: boolean, likeCounts: boolean, media: boolean}}
  */
 export function ageRestrictions(opts = {}) {
   const state = accessState(opts);
   const adult = state === "adulto";
-  return { state, canWrite: adult || state === "vinculado", pix: adult, listing: adult, strangerDm: adult, discoverable: adult, likeCounts: adult };
+  return { state, canWrite: adult || state === "vinculado", pix: adult, listing: adult, strangerDm: adult, discoverable: adult, likeCounts: adult, media: mediaAllowedFor(state) };
 }
 
 /**
  * Diz se uma regra de risco está liberada para este aparelho.
- * @param {"pix"|"listing"|"strangerDm"|"discoverable"|"likeCounts"} feature Recurso de risco.
+ * @param {"pix"|"listing"|"strangerDm"|"discoverable"|"likeCounts"|"media"} feature Recurso de risco.
  * @param {{storage?: Storage|null, now?: number, minorsEnabled?: boolean}} [opts] Armazenamento, instante e chave de ligação.
  * @returns {boolean}
  */
 export function isAllowed(feature, opts = {}) {
   return ageRestrictions(opts)[feature] === true;
+}
+
+/** Motivo mostrado quando uma conta de 13 a 17 anos tenta anexar foto, vídeo ou áudio, ou usar foto de perfil. @type {string} */
+export const MEDIA_DENIED_MESSAGE = "Contas de 13 a 17 anos publicam só texto: sem foto, vídeo nem áudio. O avatar do perfil é gerado, não uma foto.";
+/** Campos de um conteúdo assinado que carregam foto, vídeo ou áudio (ou a imagem de uma comunidade). @type {readonly string[]} */
+export const MEDIA_PAYLOAD_FIELDS = Object.freeze(["image", "audio", "video", "mediaRef", "mediaHash", "mediaDataUrl", "avatar"]);
+
+/**
+ * Política única de mídia: só o estado `"adulto"` libera foto, vídeo, áudio e foto de perfil. Qualquer outro estado
+ * (menor, vínculo vencido ou revogado, faixa ausente, corrompida ou desconhecida) recusa: falha fechada.
+ * @param {string|null|undefined} state Estado de `accessState`.
+ * @returns {boolean}
+ */
+export function mediaAllowedFor(state) {
+  return state === "adulto";
+}
+
+/**
+ * Diz se esta conta pode anexar mídia agora. É a pergunta que toda tela e todo envio fazem.
+ * @param {{storage?: Storage|null, now?: number, minorsEnabled?: boolean, routeId?: string}} [opts] Armazenamento, instante, chave de ligação e conta.
+ * @returns {boolean}
+ */
+export function mediaAllowed(opts = {}) {
+  return mediaAllowedFor(accessState(opts));
+}
+
+/**
+ * Diz se um conteúdo a assinar traz mídia (campos não vazios de `MEDIA_PAYLOAD_FIELDS`).
+ * @param {object|null|undefined} payload Conteúdo.
+ * @returns {boolean}
+ */
+export function payloadCarriesMedia(payload) {
+  return MEDIA_PAYLOAD_FIELDS.some((field) => Boolean(payload?.[field]));
+}
+
+/**
+ * Recusa com o motivo em português quando a conta não pode anexar mídia.
+ * @param {{storage?: Storage|null, now?: number, minorsEnabled?: boolean, routeId?: string}} [opts] Armazenamento, instante, chave de ligação e conta.
+ * @returns {void}
+ * @throws {Error} Com `MEDIA_DENIED_MESSAGE` e `code = "media_denied"`.
+ */
+export function assertMediaAllowed(opts = {}) {
+  if (mediaAllowed(opts)) return;
+  throw Object.assign(new Error(MEDIA_DENIED_MESSAGE), { code: "media_denied" });
+}
+
+/**
+ * Barra, na assinatura, o conteúdo que traz mídia vindo de conta que não pode anexá-la, mesmo se a tela foi burlada.
+ * A foto de perfil (`authorAvatar`, `avatarUrl`) não derruba o envio: sai em branco e o app mostra o avatar gerado.
+ * @param {object} payload Conteúdo a assinar.
+ * @param {{storage?: Storage|null, now?: number, minorsEnabled?: boolean, routeId?: string}} [opts] Armazenamento, instante, chave de ligação e conta.
+ * @returns {object} O conteúdo, sem foto de perfil quando a conta não pode ter uma.
+ * @throws {Error} Como `assertMediaAllowed`.
+ */
+export function assertPayloadMedia(payload, opts = {}) {
+  if (payloadCarriesMedia(payload)) assertMediaAllowed(opts);
+  if (mediaAllowed(opts)) return payload;
+  const blank = (field) => (payload?.[field] ? { [field]: "" } : {});
+  return { ...payload, ...blank("authorAvatar"), ...blank("avatarUrl") };
 }
 
 /**
@@ -290,20 +390,20 @@ export async function issueGuardianLink(request, { sign, guardianRouteId, now = 
 }
 
 /**
- * Forma do vínculo: tipo, versão, `sigv`, conta do menor, validade dentro do teto e responsável = autor, diferente do menor.
+ * Forma do vínculo: tipo, versão, `sigv`, conta do menor, validade dentro do teto, emissão que não está no futuro deste aparelho (além da folga) e responsável = autor, diferente do menor.
  * @param {object} link Vínculo recebido.
  * @param {string} minorRouteId Conta local do adolescente.
  * @param {number} now Instante atual, em ms.
  * @returns {boolean}
  */
 function isLinkWellFormed(link, minorRouteId, now) {
-  const fresh = Number(link?.expiresAt) > now && Number(link.expiresAt) - Number(link.issuedAt) <= MAX_LINK_MS;
+  const fresh = Number(link?.expiresAt) > now && Number(link.expiresAt) - Number(link.issuedAt) <= MAX_LINK_MS && Number(link.issuedAt) <= now + CLOCK_TOLERANCE_MS;
   const shape = link?.type === LINK_TYPE && link.version === 1 && link.consent === CONSENT_VERSION && link.sigv === 2 && link.minorRouteId === minorRouteId;
   return fresh && shape && link.guardianRouteId === link.author && link.guardianRouteId !== minorRouteId;
 }
 
 /**
- * Confere o vínculo no aparelho do adolescente e o guarda se tudo bater.
+ * Confere o vínculo no aparelho do adolescente e o guarda se tudo bater. A última hora vista recomeça da emissão assinada.
  * @param {object} link Vínculo assinado.
  * @param {{verify: (s: object) => Promise<boolean>, minorRouteId: string, now?: number, storage?: Storage|null, minorsEnabled?: boolean}} ctx Verificação, conta local, instante, armazenamento e chave de ligação.
  * @returns {Promise<boolean>} `true` só se o vínculo vale para este pedido; sem detalhar o motivo.
@@ -312,7 +412,7 @@ export async function acceptGuardianLink(link, { verify, minorRouteId, now = Dat
   const rec = readTier(storage, minorsEnabled);
   if (rec?.tier !== TIER_MINOR || !isLinkWellFormed(link, minorRouteId, now) || link.nonce !== rec.request?.nonce || !isRequestFresh(rec.request, now)) return false;
   if (!(await verify(link))) return false;
-  patchTier(storage, { link, request: null, revoked: false }, minorsEnabled);
+  patchTier(storage, { link, request: null, revoked: false, seenAt: Number(link.issuedAt) }, minorsEnabled);
   return true;
 }
 
@@ -424,17 +524,23 @@ function restoreStashed(storage, routeId, saved) {
 }
 
 /**
- * Apaga a faixa e o vínculo guardados de uma conta removida do aparelho.
+ * Bases das chaves guardadas por conta (`<base>:<routeId>`): a faixa e as duas listas do responsável, que vivem em
+ * `age-guardian-store.js` (carregado só pelas telas do vínculo; `tests/age-guardian-listas-por-conta.test.js` confere os nomes).
+ */
+const ACCOUNT_KEY_BASES = [TIER_STORAGE_KEY, "vox-guardian-wards-v1", "vox-guardian-issued-v1"];
+
+/**
+ * Apaga a faixa, o vínculo e as listas de responsável guardados de uma conta removida do aparelho.
  * @param {string} routeId Conta removida (`vx_…`).
  * @param {Storage|null} [storage=globalThis.localStorage] Armazenamento local.
  * @returns {void}
  */
 export function dropAccountTier(routeId, storage = globalThis.localStorage) {
-  if (routeId) storage?.removeItem(stashKey(routeId));
+  if (routeId) for (const base of ACCOUNT_KEY_BASES) storage?.removeItem(`${base}:${routeId}`);
 }
 
 /**
- * Apaga toda faixa e todo vínculo deste aparelho (excluir a conta): o ativo, o de maioridade e os guardados por conta.
+ * Apaga toda faixa, todo vínculo e toda lista de responsável deste aparelho (excluir a conta): o ativo, o de maioridade, os guardados por conta e as listas antigas, que eram do aparelho.
  * @param {Storage|null} [storage=globalThis.localStorage] Armazenamento local.
  * @returns {void}
  */
@@ -443,7 +549,7 @@ export function dropAllTiers(storage = globalThis.localStorage) {
   const stale = [];
   for (let i = 0; i < storage.length; i += 1) {
     const key = storage.key(i);
-    if (key?.startsWith(`${TIER_STORAGE_KEY}:`)) stale.push(key);
+    if (ACCOUNT_KEY_BASES.some((base) => key?.startsWith(`${base}:`))) stale.push(key);
   }
-  for (const key of [TIER_STORAGE_KEY, AGE_STORAGE_KEY, ...stale]) storage.removeItem(key);
+  for (const key of [...ACCOUNT_KEY_BASES, AGE_STORAGE_KEY, ...stale]) storage.removeItem(key);
 }

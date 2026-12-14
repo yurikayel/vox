@@ -28,7 +28,7 @@ class ContaFocoErrosE2ETests(PlaywrightE2EHarness):
     def test_01_entrar_vazio_nao_perde_o_foco(self):
         ctx, page = self._abrir_entrada()
         try:
-            page.get_by_role("button", name="Já tenho conta").click()
+            page.locator("#modal-container").get_by_role("button", name="Já tenho conta").click()
             page.locator("#btn-oauth-restore-passphrase").click()
             page.locator("#oauth-enrich-error:not([hidden])").wait_for(timeout=5000)
             page.wait_for_function("() => document.activeElement && document.activeElement !== document.body", timeout=3000)

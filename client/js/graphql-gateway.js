@@ -56,9 +56,12 @@ export async function queryOne(gqlUrl, query, variables) {
   }, { timeoutMs: GATEWAY_TIMEOUT_MS });
   let json;
   if (typeof res.text === "function") {
-    const raw = await readResponseText(res, 4096);
-    if (!res.ok) throw new Error(`HTTP ${res.status}${raw ? `: ${raw.slice(0, 200)}` : ""}`);
-    json = JSON.parse(raw);
+    // Só o corpo de erro é recortado (para a mensagem); o de sucesso é lido inteiro: cortá-lo quebrava o JSON.
+    if (!res.ok) {
+      const raw = await readResponseText(res, 4096);
+      throw new Error(`HTTP ${res.status}${raw ? `: ${raw.slice(0, 200)}` : ""}`);
+    }
+    json = JSON.parse(await res.text());
   } else {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     json = await res.json();

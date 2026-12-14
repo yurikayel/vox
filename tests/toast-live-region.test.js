@@ -114,3 +114,31 @@ test("toast live regions — showToast anuncia na região e o balão não rouba 
     globalThis.document = savedDoc;
   }
 });
+test("toast - o balão fica na tela por 5 s ou mais (tempo de ler)", () => {
+  const savedDoc = globalThis.document;
+  const savedEnv = process.env.NODE_ENV;
+  const realSetTimeout = globalThis.setTimeout;
+  const delays = [];
+  const { doc } = buildToastDom();
+  globalThis.document = doc;
+  process.env.NODE_ENV = "development";
+  globalThis.setTimeout = (fn, ms, ...rest) => {
+    delays.push(ms);
+    return realSetTimeout(() => {}, 0, ...rest);
+  };
+  try {
+    share.showToast("Link copiado", "info");
+    assert.ok(Math.max(...delays) >= 5000, `o toast sai antes de 5 s: ${delays.join(", ")}`);
+  } finally {
+    globalThis.setTimeout = realSetTimeout;
+    process.env.NODE_ENV = savedEnv;
+    globalThis.document = savedDoc;
+  }
+});
+
+test("toast - o tempo cresce com texto longo e erro, com teto", () => {
+  assert.ok(share.toastDurationMs("Link copiado") >= 5000);
+  assert.ok(share.toastDurationMs("x".repeat(200)) > share.toastDurationMs("curto"));
+  assert.ok(share.toastDurationMs("Falhou", "error") >= 7000);
+  assert.ok(share.toastDurationMs("x".repeat(5000), "error") <= 12_000);
+});

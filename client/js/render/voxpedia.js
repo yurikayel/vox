@@ -162,7 +162,7 @@ function renderComecar() {
       <li>Abra a Vox no navegador (funciona como app instalável — PWA).</li>
       <li>Na entrada, informe nome, e-mail e senha para gerar seu kit de volta ao próprio e-mail, ou entre só com nome.</li>
       <li>Leia o <strong>Pacto Vox</strong>: por padrão você atua como nó leve; pode pausar em <a href="#/settings/network">Sua rede</a>.</li>
-      <li>Use <strong>Início</strong> para ver posts; <strong>Postar</strong> para publicar.</li>
+      <li>Use <strong>Ágora</strong> para ver posts; <strong>Postar</strong> para publicar.</li>
     </ol>`
   );
   const layers = `${stepsLayer}\n${layerTresLogicas()}\n${layerContaCarteira()}\n${layerSaidaSoberana()}\n${layerFeeds()}`;
@@ -191,7 +191,7 @@ function renderMensagens() {
   return section(
     "voxpedia-mensagens",
     "Mensagens",
-    "Direct messages honestas: criptografia ponta a ponta, armazenamento local e entrega direta cooperativa.",
+    "Mensagens diretas honestas: criptografia ponta a ponta, armazenamento local e entrega direta cooperativa.",
     layers
   );
 }

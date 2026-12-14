@@ -45,7 +45,7 @@ function renderProfileReadme(address, displayName, readme, isCurrentWallet) {
       </div>
       ${isCurrentWallet ? `
         <form id="form-edit-readme" style="display:none; margin-top:0.6rem;">
-          <textarea id="input-profile-readme" class="form-control" rows="5" placeholder="Escreva seu README em Markdown...">${escapeHtml(readme || "")}</textarea>
+          <textarea id="input-profile-readme" aria-label="README do perfil em Markdown" class="form-control" rows="5" placeholder="Escreva seu README em Markdown...">${escapeHtml(readme || "")}</textarea>
           <div style="display:flex; gap:0.5rem; margin-top:0.5rem;">
             <button type="submit" class="btn btn-sm btn-primary">Salvar README</button>
             <button type="button" id="btn-cancel-readme" class="btn btn-sm btn-outline">Cancelar</button>

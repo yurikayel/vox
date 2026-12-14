@@ -83,6 +83,8 @@ test("friendlyErrorText traduz erro cru e preserva texto já claro", async () =>
   assert.match(friendlyErrorText("Erro ao publicar: Failed to fetch"), /^Erro ao publicar: Sem conexão/);
   assert.match(friendlyErrorText("Erro: undefined"), /Algo deu errado/);
   assert.equal(friendlyErrorText("Erro: título obrigatório."), "Erro: título obrigatório.");
+  assert.equal(friendlyErrorText("Erro ao importar: SyntaxError: Unexpected token"), "Erro ao importar: Não foi possível concluir isso agora. Tente de novo; se repetir, recarregue a página.");
+  assert.doesNotMatch(friendlyErrorText("OperationError"), /OperationError/);
 });
 
 test("mensagens honestas não usam jargão técnico (relay, gateway, HTTP, Arweave, steward)", () => {

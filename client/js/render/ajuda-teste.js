@@ -41,7 +41,7 @@ function renderAjudaHero() {
         <p class="voxpedia-kicker">Ajuda · teste aberto</p>
         <h1>Teste aberto (~15 min)</h1>
         <p class="desc voxpedia-hero-lead">
-          Você está ajudando a validar o <strong>Vox</strong> antes de convidar mais gente.
+          Você está ajudando a validar a <strong>Vox</strong> antes de convidar mais gente.
           Não prometemos rede perfeita no celular: gateways públicos, cache local e vizinhos na malha
           se complementam — com transparência.
         </p>
@@ -62,7 +62,7 @@ function renderAjudaRoteiro() {
           <li>Entre pelo site (PWA). Na <strong>Porta da Cantina</strong>, aceite entrar — cria sua identidade local <code>vx_…</code> no aparelho.</li>
           <li>Leia e aceite o <strong>Pacto Vox</strong> (ajuda leve à malha). Para pausar depois: <a href="#/settings/network">Sua rede</a> → marque <strong>Pausar ajuda à rede</strong>.</li>
           <li>Entre na comunidade demo <a href="#/c/${escapeHtml(DEMO_COMMUNITY)}">Aprenda Vox</a> ou na feira de teste <a href="#/c/${escapeHtml(DEMO_FEIRA)}?tab=listings">Feira demo</a>.</li>
-          <li>Publique <strong>um post</strong> (menu <strong>Postar</strong> ou compositor no Início). Texto curto basta.</li>
+          <li>Publique <strong>um post</strong> (menu <strong>Postar</strong> ou compositor na Ágora). Texto curto basta.</li>
           <li>Abra <a href="#/status">Status da malha</a> neste aparelho e veja gateways, relay e versão do cache (Service Worker).</li>
           <li>Encontrou bug ou texto confuso? Abra um issue no <a href="${VOX_GITHUB_ISSUES}" target="_blank" rel="noopener noreferrer">GitHub</a> (screenshot + navegador ajudam).</li>
         </ol>

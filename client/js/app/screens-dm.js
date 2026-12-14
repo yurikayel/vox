@@ -13,6 +13,7 @@ import { parseRoute } from "./route-parse.js";
 import { getActiveUser } from "./context.js";
 import { ingestDecryptedEnvelope } from "./dm-wire.js";
 import { showDmThread } from "./screens-dm-thread.js";
+import { shouldAnnounceIncoming } from "../dm-envelope-ledger.js";
 
 export { pollInboxMessages } from "./screens-dm-inbox.js";
 export { showDmList } from "./screens-dm-list.js";
@@ -30,7 +31,7 @@ export function initDmListeners() {
     try {
       const opened = await cryptoDm.openVerified(envelope, { expectedTo: user });
       const handled = await ingestDecryptedEnvelope(envelope, opened.text, opened);
-      if (handled === "contact_added" || !opened.from) return;
+      if (handled === "contact_added" || !opened.from || !shouldAnnounceIncoming(handled)) return;
       const cur = parseRoute();
       if (cur.name === "dm-thread" && cur.address === opened.from) {
         showDmThread(opened.from);

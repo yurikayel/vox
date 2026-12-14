@@ -17,6 +17,113 @@
   border-radius: var(--radius);
 }
 
+/* Vitrine de boas-vindas (cartão da Praça e portas da entrada): só tokens do tema. A cena do topo fica em style.css. */
+.vitrine-entrada {
+  margin: 0 0 1rem;
+  overflow: hidden;
+  border: 1px solid var(--sa-hairline, var(--sa-outline));
+  border-radius: var(--sv-radius, 0.75rem);
+  background: var(--sa-surface-high);
+  color: var(--sa-on-surface);
+}
+
+.vitrine-entrada__corpo {
+  padding: 0.75rem 1rem;
+}
+
+.vitrine-entrada__titulo {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.vitrine-entrada__texto {
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--sa-on-surface-variant);
+}
+
+.vitrine-entrada__acoes,
+.genesis-portas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.vitrine-entrada__acoes .agora-btn,
+.genesis-porta {
+  min-height: 44px;
+  flex: 1 1 auto;
+}
+
+.vitrine-entrada__detalhe {
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--sa-on-surface-variant);
+}
+
+.vitrine-entrada__detalhe > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.vitrine-entrada__detalhe > p {
+  margin: 0 0 0.5rem;
+  line-height: 1.45;
+}
+
+.vitrine-entrada__atalho {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.8125rem;
+  color: var(--sa-on-surface-variant);
+  text-decoration: underline;
+}
+
+.vitrine-entrada .agora-btn:focus-visible,
+.vitrine-entrada__detalhe > summary:focus-visible,
+.vitrine-entrada__atalho:focus-visible,
+.genesis-porta:focus-visible {
+  outline: 2px solid var(--sa-primary);
+  outline-offset: 2px;
+}
+
+/* Entrada: as três portas ficam acima do formulário; a porta aberta fica marcada. */
+.genesis-portas {
+  margin-bottom: 1rem;
+}
+
+.genesis-portas[hidden] {
+  display: none;
+}
+
+.genesis-porta[aria-pressed="true"] {
+  border-color: var(--sa-primary);
+  box-shadow: inset 0 -3px 0 var(--sa-primary);
+}
+
+/* Celular: o atalho some para o conteúdo real continuar na 1ª dobra. */
+@media (max-width: 30em) {
+  .vitrine-entrada__atalho {
+    display: none;
+  }
+
+  .vitrine-entrada__acoes .agora-btn,
+  .genesis-porta {
+    flex-basis: 40%;
+    padding: 0 0.5rem;
+    text-align: center;
+  }
+
+  .vitrine-entrada__acoes .agora-btn--primary {
+    flex-basis: 100%;
+  }
+}
+
 .sv-seg-btn {
   display: inline-flex;
   align-items: center;
@@ -193,3 +300,303 @@ summary {
 
 /* Barra de ações do post e do tópico: a 320 px o grupo de ações e o ⋯ não cabem lado a lado e alargavam a página (343 px). A barra quebra em duas linhas só quando o grupo e o ⋯ não cabem no cartão (com 0,25 rem entre eles cabem a partir de 390 px), sem esconder nenhuma ação. */
 .post-toolbar { flex-wrap: wrap; column-gap: 0.25rem; row-gap: 0.25rem; }
+
+/* ── Entrada em dois degraus: e-mail e senha recolhidos; nada de texto cortado a 375 px ── */
+.genesis-overlay .genesis-proteger { margin: 0.25rem 0 0.5rem; }
+.genesis-overlay .genesis-proteger__summary { display: flex; align-items: center; min-height: 44px; color: var(--sa-primary); font-size: 0.9375rem; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.genesis-overlay .genesis-proteger__body { display: flex; flex-direction: column; gap: 0.5rem; padding-top: 0.5rem; }
+.genesis-overlay .genesis-pass-row { flex-wrap: wrap; }
+.genesis-overlay .genesis-pass-row .genesis-input { flex: 1 1 100%; min-width: 0; }
+.genesis-overlay .genesis-pass-row .agora-btn { min-height: 44px; }
+
+/* Post com foto: o cabeçalho fica sobre a página (`--bg`), não sobre a imagem. O dourado claro e o branco fixos
+ * davam 1,50:1 e 1,12:1 no tema claro; aqui usam as cores de texto do tema, sem sombra. */
+.agora-ui .post-layout-photo > .post-ig-header .post-media-header-username {
+  color: var(--sa-secondary);
+  text-shadow: none;
+}
+
+.post-layout-photo > .post-ig-header :is(.post-media-header-dot, .post-media-header-time, .post-ig-header-handle, .post-ig-header-uf) {
+  color: var(--text-muted);
+  text-shadow: none;
+}
+
+/* Frase do dia (Praça), cartão-homenagem: o retrato do autor e a citação, sem rótulo (o nome da região é o `h2.sr-only`).
+   A paleta é própria e fixa nos dois temas (tokens `--sv-frase-*` em `sv-tokens.css`): o texto fica sobre fundo escuro sólido, nunca sobre a foto, então o contraste
+   (claro sobre escuro, acima de 10:1) não depende da imagem. A foto já vem em preto e branco e o filtro a tinge de sépia suave (nunca colorida: `grayscale(1)` vem primeiro).
+   Sem controle interativo e sem movimento. Fonte: a pilha serifada do app (`--font-epigraphic`), sem arquivo de fonte novo. */
+.sv-frase {
+  container-type: inline-size;
+  margin: 0 0 1rem;
+  padding: 1.25rem 1.25rem 1.5rem;
+  border: 1px solid var(--sv-frase-borda);
+  border-top: 2px solid var(--sv-frase-filete);
+  border-radius: var(--sv-radius);
+  background: var(--sv-frase-fundo);
+  color: var(--sv-frase-texto);
+}
+
+.sv-frase-figura {
+  display: grid;
+  grid-template-columns: 6.25rem minmax(0, 1fr);
+  grid-template-areas: "retrato fonte" "texto texto";
+  column-gap: 1.25rem;
+  row-gap: 1.25rem;
+  align-items: center;
+  margin: 0;
+}
+
+.sv-frase-retrato {
+  position: relative;
+  grid-area: retrato;
+  width: 6.25rem;
+  height: 7.8125rem;
+  overflow: hidden;
+  background: var(--sv-frase-retrato);
+  box-shadow: 0 0 0 1px var(--sv-frase-moldura), 0 0 0 4px var(--sv-frase-fundo), 0 0 0 5px var(--sv-frase-filete-suave);
+}
+
+.sv-frase-retrato::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, var(--sv-frase-sombra), var(--sv-frase-sombra-zero) 50%);
+  pointer-events: none;
+}
+
+.sv-frase-foto {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(1) sepia(0.4) contrast(1.05) brightness(0.94);
+}
+
+.sv-frase-monograma {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-family: var(--font-epigraphic);
+  font-size: 2rem;
+  letter-spacing: 0.04em;
+  color: var(--sv-frase-suave);
+}
+
+.sv-frase-foto + .sv-frase-monograma {
+  display: none;
+}
+
+.sv-frase-texto {
+  grid-area: texto;
+  margin: 0;
+}
+
+.sv-frase-texto p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-epigraphic);
+  font-size: 1.25rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.sv-frase-texto p::before {
+  content: "\201C";
+  content: "\201C" / "";
+}
+
+.sv-frase-texto p::after {
+  content: "\201D";
+  content: "\201D" / "";
+}
+
+.sv-frase-fonte {
+  grid-area: fonte;
+  overflow-wrap: anywhere;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--sv-frase-suave);
+}
+
+.sv-frase-autor {
+  display: block;
+  font-family: var(--font-epigraphic);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-variant-caps: all-small-caps;
+  letter-spacing: 0.08em;
+  color: var(--sv-frase-texto);
+}
+
+.sv-frase-obra {
+  display: block;
+  margin-top: 0.125rem;
+}
+
+@container (min-width: 32rem) {
+  .sv-frase-figura {
+    grid-template-areas: "retrato texto" "retrato fonte";
+    align-items: start;
+    column-gap: 1.75rem;
+    row-gap: 0.875rem;
+  }
+
+  .sv-frase-texto p {
+    font-size: 1.375rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .sv-frase {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+
+  .sv-frase-retrato {
+    border: 1px solid CanvasText;
+  }
+
+  .sv-frase-retrato::after {
+    display: none;
+  }
+
+  .sv-frase-autor,
+  .sv-frase-fonte,
+  .sv-frase-monograma {
+    color: CanvasText;
+  }
+}
+
+/* Celular e toque (QA ao vivo, alvos e legibilidade): campos com 16 px (abaixo disso o navegador dá zoom ao focar) e alvos de
+ * 44 px. Onde crescer o elemento mudaria o desenho (logo, avatar, nome, links de texto), a área extra é um ::after invisível.
+ * Só vale em tela estreita ou toque; no desktop com mouse nada muda. */
+@media (max-width: 47.99em), (pointer: coarse) {
+  /* Três :root empilhados sobem a especificidade (0,3,0) sem !important: vence .form-control, o compositor (.agora-ui
+   * .agora-composer .form-control / .agora-diff-input) e o textarea da carteira, que declaram 13 a 15 px. O título do
+   * compositor (.agora-inscription--title) fica de fora: o destaque de 1.25rem de agora.css já passa do piso de 16 px. */
+  :root:root:root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="submit"]):not([type="color"]):not(.agora-inscription--title),
+  :root:root:root select,
+  :root:root:root textarea,
+  :root:root:root .form-control:not(.agora-inscription--title) {
+    font-size: 1rem;
+  }
+
+  .agora-topbar-icon,
+  .agora-icon-btn {
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .agora-wordmark,
+  .theme-mode-toggle,
+  .agora-ui .profile-grid-btn,
+  .agora-ui .profile-note-bubble {
+    min-height: 2.75rem;
+  }
+
+  .agora-wordmark {
+    min-width: 2.75rem;
+  }
+
+  /* O nome do autor tem overflow: hidden (reticências) em style.css, que recortaria um ::after: a área de 44 px vem de padding
+   * dentro da caixa do próprio link, com margem negativa para o layout não crescer. */
+  .post-author {
+    padding-block: 0.8125rem;
+    margin-block: -0.8125rem;
+  }
+
+  /* Cabeçalho sobre a foto: o nome também tem overflow: hidden e o cartão (.post-photo-bleed) recorta acima do topo. A área
+   * de 44 px usa o padding de cima que o cabeçalho já tem (0.375rem = 6 px) e o resto vai para baixo, sobre a linha do
+   * @usuário; position: relative põe o nome acima dela. As margens negativas mantêm o layout. */
+  .post-ig-header .post-media-header-username {
+    position: relative;
+    padding-block: 0.375rem 1.5625rem;
+    margin-block: -0.375rem -1.5625rem;
+  }
+
+  .avatar-link,
+  .voxpedia-section .desc a {
+    position: relative;
+  }
+
+  .avatar-link::after,
+  .voxpedia-section .desc a::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100%;
+    height: max(100%, 2.75rem);
+    transform: translate(-50%, -50%);
+  }
+
+  .avatar-link::after {
+    width: max(100%, 2.75rem);
+  }
+
+  /* Vote: filtros de pauta com 37 px de altura. O compositor recolhido é o alvo do avatar (a linha inteira abre o formulário). */
+  .agora-filter-btn {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+
+  .inline-composer-collapsed {
+    min-height: 2.75rem;
+  }
+}
+.agora-proposal-head > .btn-whatsapp { display: flex; width: 100%; margin-top: 1.25rem; }
+
+/* Faixa "Conferir o resultado" da proposta: alvos de 44 px e fonte de 16 px. */
+.proposal-export-actions { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.75rem; }
+.proposal-export-actions .btn { min-height: 44px; font-size: 1rem; justify-content: center; }
+
+/* Botão "Nome e foto da Meta": o texto é branco e o azul `#1877f2` de `style.css` dava 4,23:1. O fundo vem de
+ * `--sv-meta-fundo` (4,7:1, WCAG 1.4.3); o estado ao passar o mouse (`#166fe5`, em `style.css`) e o ao pressionar ficam em 4,5:1 ou mais. */
+.oauth-btn--meta {
+  background: var(--sv-meta-fundo);
+  border-color: var(--sv-meta-fundo);
+}
+
+.oauth-btn--meta:active {
+  background: var(--sv-meta-fundo-ativo);
+  border-color: var(--sv-meta-fundo-ativo);
+}
+
+/* Conversa de DM no celular: a faixa "esta conta só existe neste navegador" é fixa em baixo e cobria o campo e o botão
+ * Enviar. A tela da conversa tem altura fixa (100dvh, só a lista rola), então ela cede à faixa a altura medida em
+ * `account-exit-banner.js` (`--exit-banner-h`, 0 quando a faixa não aparece) e o compositor fica acima dela. */
+@media (max-width: 47.99em) {
+  .app-layout:has(.dm-thread-container),
+  .app-layout.in-dm-thread {
+    height: calc(100dvh - var(--exit-banner-h, 0px));
+  }
+}
+
+/* Alvos de 44 px no celular e no toque (QA em navegador): voto da proposta, botões de ação, abas e pílulas da comunidade,
+ * "Conectar", links de comunidade e índice da Voxpedia. Pílula só é alvo quando é link (a de estado é só texto). */
+@media (max-width: 47.99em), (pointer: coarse) {
+  .vote-btn,
+  .agora-btn,
+  .agora-citizen-actions .agora-btn,
+  .btn-link-connect,
+  .agora-ui .tab-btn,
+  a.agora-pill,
+  .agora-ui .community-vox-join-pill,
+  .agora-circle-row,
+  .agora-ui .agora-codex-toc .voxpedia-toc-list a,
+  .community-orkut-members-more {
+    min-height: 2.75rem;
+  }
+
+  .agora-ui .tab-btn,
+  a.agora-pill,
+  .community-orkut-members-more {
+    display: inline-flex;
+    align-items: center;
+  }
+}

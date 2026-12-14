@@ -17,6 +17,7 @@ import * as meshProfile from "../mesh-profile.js";
 import * as centralMemory from "../central-memory.js";
 import { syncIdentity } from "./screens-network.js";
 import { parseRoute } from "./route-parse.js";
+import { route as redrawRoute } from "./navigation.js";
 import * as ageGate from "../age-gate.js";
 import {
   CANTINA_STORAGE_KEY,
@@ -82,10 +83,63 @@ function applyOAuthProviderAvailability() {
 /**
  * Sincroniza identidade, cartão da malha e diretório depois do onboarding.
  */
-function syncIdentityAndDirectoryAfterOnboarding() {
+function syncIdentityAndDirectoryAfterOnboarding(restored = false) {
   void syncIdentity();
   void meshProfile.syncMeshProfileCard();
-  void centralMemory.syncWithCentralMemory();
+  const sync = centralMemory.syncWithCentralMemory();
+  // Conta recuperada: o nome pode chegar pela rede depois da entrada; redesenha a casca quando chegar.
+  if (restored) void sync.then((r) => (r?.hydratedCount > 0 ? redrawWhenEntryDone() : undefined), () => {});
+  else void sync;
+}
+
+/** Verdadeiro entre o fim de uma recuperação de conta e o primeiro redesenho da casca (portão 18+ pode vir no meio). */
+let restoredAwaitingRedraw = false;
+
+/**
+ * Redesenha a rota atual depois de uma recuperação, para a barra e o perfil lerem a conta recuperada sem recarregar.
+ * @returns {boolean} `true` se havia recuperação esperando e a rota foi redesenhada.
+ */
+function redrawIfRestored() {
+  if (!restoredAwaitingRedraw) return false;
+  restoredAwaitingRedraw = false;
+  void redrawRoute();
+  return true;
+}
+
+/**
+ * Redesenho pedido pela sincronização: com o 18+ ainda pendente só deixa o pedido anotado (quem aceita o 18+ redesenha),
+ * para não reabrir nem desmarcar o passo; com a entrada completa, redesenha agora.
+ * @returns {void}
+ */
+function redrawWhenEntryDone() {
+  if (!isPactComplete() || document.getElementById("oauth-enrich-overlay") || document.getElementById("pact-modal-overlay")) {
+    restoredAwaitingRedraw = true;
+    return;
+  }
+  restoredAwaitingRedraw = false;
+  if (isTypingSomewhere()) return; // o nome tardio não pode apagar o que a pessoa está escrevendo
+  void redrawRoute();
+}
+
+const TEXT_FIELDS = 'textarea, [contenteditable="true"], input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"])';
+
+/**
+ * Há um campo de texto com foco ou com algo escrito na tela atual?
+ * @returns {boolean}
+ */
+function isTypingSomewhere() {
+  const active = document.activeElement;
+  if (active && active !== document.body && typeof active.matches === "function" && active.matches(TEXT_FIELDS)) return true;
+  return Array.from(document.querySelectorAll(TEXT_FIELDS)).some((el) => String(el.value ?? "") !== "");
+}
+
+/**
+ * Aviso ao concluir a recuperação: só chama a pessoa pelo nome quando ele é conhecido neste aparelho.
+ * @param {string} [displayName] Nome recuperado, se houver.
+ * @returns {string}
+ */
+function restoredToast(displayName) {
+  return displayName ? `Identidade restaurada com sucesso! Boas-vindas, ${displayName}!` : "Identidade restaurada com sucesso!";
 }
 
 /**
@@ -100,7 +154,8 @@ function completeEntryOnboarding(modalContainer, onComplete, result, toastMsg = 
   clearGenesisResume();
   oauthProfile.skipOAuthEnrichment();
   if (toastMsg) share.showToast(toastMsg);
-  syncIdentityAndDirectoryAfterOnboarding();
+  restoredAwaitingRedraw = Boolean(result?.restored);
+  syncIdentityAndDirectoryAfterOnboarding(Boolean(result?.restored));
   endGenesis(modalContainer, onComplete, result);
 }
 
@@ -131,7 +186,7 @@ async function finishNameOnlyEntry(rawName, modalContainer, onComplete) {
     await localAccount.ensureLocalAccount();
     warnIfAccountNotPersisted();
     localAccount.setDisplayName(rawName);
-    completeEntryOnboarding(modalContainer, onComplete, { ok: true, customName: rawName }, `Bem-vindo, ${rawName}!`);
+    completeEntryOnboarding(modalContainer, onComplete, { ok: true, customName: rawName }, `Boas-vindas, ${rawName}!`);
   } catch (err) {
     setOAuthEnrichError(err?.message || "Erro ao criar conta.");
   }
@@ -178,7 +233,7 @@ function bindSovereignPassphraseForm(modalContainer, onComplete) {
        * @param {{routeId: string, displayName?: string}} ok Resultado da restauração.
        * @returns {void}
        */
-      const done = (ok) => completeEntryOnboarding(modalContainer, onComplete, { ok: true, restored: true, routeId: ok.routeId }, `Identidade restaurada com sucesso! Bem-vindo(a), ${ok.displayName || "Cidadão"}!`);
+      const done = (ok) => completeEntryOnboarding(modalContainer, onComplete, { ok: true, restored: true, routeId: ok.routeId }, restoredToast(ok.displayName));
       if (res.ok) done(res);
       else handleRestoreFailure(res, inputs, done);
     } catch (err) {
@@ -204,6 +259,7 @@ function endGenesis(modalContainer, onComplete, res) {
   }
   render.closeOAuthEnrich(modalContainer);
   if (onComplete) onComplete(res);
+  redrawIfRestored();
 }
 
 /**
@@ -218,7 +274,7 @@ function completeMeshRestoredOnboarding(modalContainer, onComplete, ok) {
     modalContainer,
     onComplete,
     { ok: true, restored: true, routeId: ok.routeId },
-    `Identidade restaurada com sucesso! Bem-vindo(a), ${ok.displayName || "Cidadão"}!`,
+    restoredToast(ok.displayName),
   );
 }
 
@@ -238,6 +294,7 @@ export function openOAuthEnrichModal({ onComplete, withPact = false, mode = "ent
     setOAuthEnrichError("");
     render.showGenesisStep(modalContainer, go.dataset.genesisGo);
   });
+  document.getElementById("btn-genesis-continuar")?.addEventListener("click", () => leaveEntryWithoutAccount(modalContainer));
   applyOAuthProviderAvailability();
   bindCustomNameForm(modalContainer, onComplete);
   bindSovereignPassphraseForm(modalContainer, onComplete);
@@ -298,7 +355,7 @@ export function checkCantinaGate() {
   openEntry();
 }
 
-/** PM-54: leitura liberada, faixa "Entrar no Vox" e portão na primeira ação que escreve. */
+/** PM-54: leitura liberada, faixa "Entrar na Vox" e portão na primeira ação que escreve. */
 function startReadFirst() {
   installEntryGuards();
   readFirst.mountReadFirstBanner(document, openEntry);
@@ -324,6 +381,32 @@ function openEntry() {
   readFirst.removeReadFirstBanner();
   if (isPactComplete() && ageGate.accessState() !== "adulto") return void showGuardianWait();
   checkOAuthEnrichStep();
+}
+
+/**
+ * Abre a entrada já numa das portas, para quem escolheu na vitrine da Praça (`app/home-vitrine.js`).
+ * @param {"entry"|"have"} step Porta: criar conta (`entry`) ou já tenho conta (`have`).
+ * @returns {boolean} `false` se a entrada não abriu nesse passo (aparelho em outro ponto do pacto).
+ */
+export function openEntryAt(step) {
+  openEntry();
+  return render.showGenesisStep(document.getElementById("modal-container"), step);
+}
+
+/**
+ * "Continuar sem conta": fecha a entrada sem criar nada e devolve a pessoa à leitura. Desfaz só a marca de que a entrada
+ * foi aberta (senão ela reabriria a cada troca de tela); pacto, idade, chaves e contas ficam como estão.
+ * Numa tela que exige conta, leva à Praça.
+ * @param {HTMLElement} modalContainer Contêiner do modal.
+ * @returns {void}
+ */
+function leaveEntryWithoutAccount(modalContainer) {
+  setOAuthEnrichError("");
+  if (!isPactComplete()) localStorage.removeItem(CANTINA_STORAGE_KEY);
+  restoredAwaitingRedraw = false; // saiu sem aceitar o 18+: o pedido de redesenho não vale para a próxima entrada
+  render.closeOAuthEnrich(modalContainer);
+  if (readFirst.isReadFirstRoute(parseRoute().name)) checkCantinaGate();
+  else location.hash = "#/";
 }
 
 /** Pacto aceito E maioridade confirmada (ADR-020). Quem aceitou antes do aviso de 18+ vê o pacto uma vez mais. */
@@ -374,7 +457,7 @@ export function describeWipeOutcome(outcome) {
   if (outcome?.complete) return { message: "Chaves deste navegador apagadas.", kind: "info" };
   return {
     message:
-      "Apagamos o que deu, mas parte das chaves ainda está neste navegador: outra aba do Vox está usando. " +
+      "Apagamos o que deu, mas parte das chaves ainda está neste navegador: outra aba da Vox está usando. " +
       "Feche as outras abas e apague de novo.",
     kind: "error",
   };
@@ -396,11 +479,12 @@ async function finishPactAcceptance(modalContainer) {
   if (!acceptPact()) return;
   render.closePactModal(modalContainer);
   protectNewAccount();
-  if (returning) return; // só faltava confirmar os 18+: sem boas-vindas nem convite de novo
+  if (returning) return void redrawIfRestored(); // só faltava confirmar os 18+: sem boas-vindas nem convite de novo
   const user = await localAccount.getRouteId().catch(() => "");
   await ensureOnboardingSideEffects(user);
-  share.showToast("Bem-vindo ao Vox! 🔗🟢");
-  if (landOnInviter(user)) return;
+  share.showToast("Bem-vindo à Vox! 🔗🟢");
+  if (landOnInviter(user)) return void (restoredAwaitingRedraw = false);
+  if (redrawIfRestored()) return;
   const cur = parseRoute();
   if (cur.name === "home") showHome(cur.feed);
 }

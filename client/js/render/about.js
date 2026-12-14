@@ -33,7 +33,7 @@ function renderAboutHero() {
         <p class="voxpedia-kicker">Sobre &amp; DPO</p>
         <h1>Sobre a Vox &amp; Encarregado (DPO)</h1>
         <p class="desc voxpedia-hero-lead">
-          O <strong>Vox</strong> é um cliente web local-first e de código aberto para comunidades.
+          A <strong>Vox</strong> é um cliente web local-first e de código aberto para comunidades.
           Não há cadastro centralizado nem venda de dados: a identidade e o histórico ficam no seu aparelho.
         </p>
       </header>`;

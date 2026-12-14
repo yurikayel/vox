@@ -18,7 +18,7 @@ const GURPS4E_NOTICE =
 
 /** Aviso de conteúdo do pacote, mostrado em "Sobre este conteúdo". @type {string} */
 export const GURPS4E_ATTRIBUTION =
-  "Este pacote traz só fórmulas de mecânica de jogo implementadas pela Vox e nomes curtos de atributos. Nenhum texto do livro (perícias, vantagens, desvantagens, tabelas, descrições) está incluído; esses dados são escritos ou importados por você. GURPS é marca de Steve Jackson Games, sem vínculo com o Vox.";
+  "Este pacote traz só fórmulas de mecânica de jogo implementadas pela Vox e nomes curtos de atributos. Nenhum texto do livro (perícias, vantagens, desvantagens, tabelas, descrições) está incluído; esses dados são escritos ou importados por você. GURPS é marca de Steve Jackson Games, sem vínculo com a Vox.";
 
 const ability = (id, label, short) => Object.freeze({ id, label, short });
 

@@ -35,14 +35,16 @@ export function renderInboxBackupSection() {
  * Entrega o arquivo de backup: compartilha pelo sistema quando possível, senão baixa.
  *
  * @param {{name: string, text: string}} options Nome e conteúdo do arquivo.
+ * @returns {Promise<"email"|"arquivo">} Como saiu: compartilhado (envio confirmado) ou só baixado.
  */
 async function sendFile({ name, text }) {
   const file = new File([text], name, { type: "text/plain" });
   if (navigator.canShare?.({ files: [file] })) {
     await navigator.share({ files: [file], title: "Backup da Vox", text: "Guarde este e-mail. Só a sua Senha Soberana abre o arquivo." });
-    return;
+    return "email";
   }
   share.downloadBlob(file, name);
+  return "arquivo";
 }
 
 /**
@@ -53,9 +55,11 @@ async function sendFile({ name, text }) {
  */
 export async function sendInboxBackup(period, built) {
   try {
-    await sendFile(built);
-    backup.markInboxBackupSent(period, built.to);
-    share.showToast(`Backup ${LABEL[period]} pronto. Confira se chegou no seu e-mail.`);
+    const via = await sendFile(built);
+    backup.markInboxBackupSent(period, built.to, via);
+    share.showToast(via === "email"
+      ? `Backup ${LABEL[period]} pronto. Confira se chegou no seu e-mail.`
+      : `Backup ${LABEL[period]} baixado. Mande o arquivo para o seu e-mail ou guarde fora deste aparelho.`);
     return true;
   } catch (err) {
     if (err?.name !== "AbortError") share.showToast(`Backup não saiu: ${err.message}`, "error");

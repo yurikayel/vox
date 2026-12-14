@@ -18,6 +18,7 @@ import { getDefaultVttStore } from "./vtt-store.js";
 import { buildRoomInviteHref, generateRoomKey } from "./vtt-sync-codec.js";
 import { hostInviteNotice, hostKeypairFor, wireHostSyncPeer } from "./vtt-host-wire.js";
 import { assertTableWrite } from "./table-age-gate.js";
+import { MEDIA_DENIED_MESSAGE, mediaAllowed } from "../age-gate.js";
 
 /**
  * Retorna a cena ativa da sessão, garantindo fallback para a cena padrão da Cripta.
@@ -41,6 +42,10 @@ export function getActiveScene(state) {
  * @returns {Promise<{ sha256: string, deduplicated: boolean }>} Hash e status de deduplicação.
  */
 export async function uploadSceneMapBlob(state, fileSpec, opts = {}) {
+  if (!mediaAllowed()) {
+    state.mapNotice = MEDIA_DENIED_MESSAGE;
+    throw new Error(MEDIA_DENIED_MESSAGE);
+  }
   const store = opts.store || getDefaultVttStore();
   const { checkMapUpload, mapNoticeFor } = await import("./map-image-size.js");
   const check = checkMapUpload(fileSpec.bytes);

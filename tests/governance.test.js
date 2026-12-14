@@ -75,17 +75,17 @@ test("governance - computeTally apura 1 membro = 1 voto, descarta brigading e at
 
   const votes = [
     // Alice vota SIM
-    { author: "membro_alice", choice: "yes", ts: 11000 },
+    { proposalId: "prop-1", author: "membro_alice", choice: "yes", ts: 11000 },
     // Bob vota NÃO inicialmente
-    { author: "membro_bob", choice: "no", ts: 11100 },
+    { proposalId: "prop-1", author: "membro_bob", choice: "no", ts: 11100 },
     // Bob muda de ideia e vota SIM mais tarde (deve prevalecer)
-    { author: "membro_bob", choice: "yes", ts: 11500 },
+    { proposalId: "prop-1", author: "membro_bob", choice: "yes", ts: 11500 },
     // Carol vota ABSTENÇÃO
-    { author: "membro_carol", choice: "abstain", ts: 11200 },
+    { proposalId: "prop-1", author: "membro_carol", choice: "abstain", ts: 11200 },
     // David tenta votar NÃO, mas entrou depois do cutoff
-    { author: "membro_david", choice: "no", ts: 12500 },
+    { proposalId: "prop-1", author: "membro_david", choice: "no", ts: 12500 },
     // Estranho não-membro tenta votar
-    { author: "estranho_eve", choice: "no", ts: 13000 },
+    { proposalId: "prop-1", author: "estranho_eve", choice: "no", ts: 13000 },
   ];
 
   // 1. Tally durante votação aberta (now = 15000)
@@ -129,4 +129,46 @@ test("governance - parseUnifiedDiff divide em adições, remoções e contexto",
   assert.equal(parsed[2].type, "add");
   assert.ok(parsed[2].text.includes("commercialEnabled: true"));
   assert.equal(parsed[3].type, "ctx");
+});
+
+test("regras da votação — o quórum padrão acompanha o tamanho do círculo, com mínimo 2", () => {
+  assert.equal(gov.defaultMinQuorum(0), 2);
+  assert.equal(gov.defaultMinQuorum(4), 2);
+  assert.equal(gov.defaultMinQuorum(10), 4);
+  assert.equal(gov.defaultMinQuorum(20), 7);
+  assert.equal(gov.defaultMinQuorum(30), 10);
+});
+
+test("regras da votação — prazo e quórum escolhidos viram closesAt e minQuorum", () => {
+  const r = gov.validateVotingRules({ days: 3, minQuorum: 5, members: 20, now: 1000 });
+  assert.deepEqual(r, { valid: true, closesAt: 1000 + 3 * 24 * 3600 * 1000, durationMs: 3 * 24 * 3600 * 1000, minQuorum: 5 });
+  assert.equal(gov.validateVotingRules({ members: 20, now: 0 }).minQuorum, 7, "sem escolha, usa o padrão do círculo");
+});
+
+test("regras da votação — valores fora do limite são recusados com mensagem simples", () => {
+  for (const bad of [{ days: 0 }, { days: 31 }, { days: "x" }, { minQuorum: 1 }, { minQuorum: 2.5 }, { minQuorum: 21 }]) {
+    const r = gov.validateVotingRules({ members: 20, ...bad });
+    assert.equal(r.valid, false, JSON.stringify(bad));
+    assert.ok(r.error.length > 5);
+  }
+});
+
+test("regras da votação — a frase diz quórum e data", () => {
+  const closesAt = new Date(2026, 11, 20, 12).getTime();
+  assert.equal(gov.describeVotingRules({ minQuorum: 4, closesAt }), "A votação vale se pelo menos 4 pessoas votarem, até 20/12.");
+});
+
+test("governance - computeTally: sem verify equivale a VERIFIED_UPSTREAM e um verify que recusa tira o voto da contagem", () => {
+  const proposal = { id: "p-v", createdAt: 1000, closesAt: 2000, minQuorum: 1 };
+  const memberships = [{ author: "A", ts: 500 }, { author: "B", ts: 500 }];
+  const votes = [
+    { proposalId: "p-v", author: "A", choice: "yes", ts: 1500, id: "v1" },
+    { proposalId: "p-v", author: "B", choice: "yes", ts: 1600, id: "v2" },
+  ];
+  const padrao = gov.computeTally({ proposal, votes, memberships, now: 3000 });
+  const explicito = gov.computeTally({ proposal, votes, memberships, now: 3000, verify: () => true });
+  assert.deepEqual(explicito, padrao);
+  assert.equal(padrao.yes, 2);
+  const recusaB = gov.computeTally({ proposal, votes, memberships, now: 3000, verify: (item) => item.id !== "v2" });
+  assert.equal(recusaB.yes, 1);
 });

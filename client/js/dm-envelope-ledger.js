@@ -1,9 +1,21 @@
 /**
- * @file IDs de envelope DM já aplicados (reação/leitura) — evita replay que alterna estado — e de envelopes retidos
- * na caixa do relay porque este aparelho não pôde aplicá-los (v1 antigo sem prova de remetente).
+ * @file Regras locais para envelope de DM sem garantia própria: IDs já aplicados (reação/leitura), para o replay não
+ * alternar estado; envelopes retidos na caixa do relay porque este aparelho não pôde aplicá-los (v1 antigo sem prova
+ * de remetente); e as contas que só aceitam remetente provado (política 13+).
+ *
+ * Num envelope v1 antigo o remetente é só declarado: quem monta o envelope escreve o `from` que quiser. A conta adulta
+ * comum ainda abre esses envelopes durante a janela de compatibilidade, com a marca "não verificada". Numa conta 13-17,
+ * ou na de um responsável com vínculo, isso deixaria um adulto se passar por um contato (o responsável, o próprio
+ * adolescente) dentro da conversa verdadeira. Nessas contas só vale envelope com remetente provado: o resto é
+ * descartado na entrada e, se já estava guardado, não aparece ({@link requiresSenderProof}). A decisão é toda no
+ * aparelho: o relay não sabe a faixa de ninguém e nada aqui a envia.
  *
  * @module dm-envelope-ledger
+ * @see client/js/app/dm-wire.js
+ * @see docs/product/politica-13-parental.md
  */
+
+import { accessState, minorsFlag } from "./age-gate.js";
 
 /** Chave em `localStorage` (só neste aparelho). @type {string} */
 export const DM_SEEN_ENVELOPE_STORAGE_KEY = "vox-dm-seen-envelope-ids-v1";
@@ -96,4 +108,62 @@ export function holdDmEnvelope(id, { storage = globalThis.localStorage, now = Da
     return { keep: false, isNew: false };
   }
   return { keep: true, isNew: true };
+}
+
+/**
+ * Chaves em que o aparelho de um responsável guarda os vínculos que emitiu (`age-guardian.js` e
+ * `app/guardian-link-flow.js`). Lidas pelo nome para não carregar as telas de vínculo no início do app.
+ * @type {readonly string[]}
+ */
+export const GUARDIAN_RECORD_KEYS = Object.freeze(["vox-guardian-wards-v1", "vox-guardian-issued-v1"]);
+
+/**
+ * Diz se uma chave de vínculo tem registro. Conteúdo ilegível conta como registro (falha fechada).
+ * @param {Storage|null} storage Armazenamento local.
+ * @param {string} key Chave.
+ * @returns {boolean}
+ */
+function hasRecord(storage, key) {
+  const raw = storage?.getItem(key) ?? null;
+  if (raw === null) return false;
+  try {
+    const list = JSON.parse(raw);
+    return !Array.isArray(list) || list.length > 0;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Diz se a conta deste aparelho só pode aplicar DM com remetente provado: com a faixa 13-17 ligada, toda conta que não
+ * está no estado de adulto (13-17 com ou sem vínculo válido, ou sem faixa válida) e toda conta adulta com registro de
+ * vínculo como responsável. Com a faixa desligada devolve sempre `false`.
+ * @param {{storage?: Storage|null, now?: number, minorsEnabled?: boolean}} [opts] Armazenamento, instante e chave de ligação.
+ * @returns {boolean}
+ */
+export function requiresSenderProof({ storage = globalThis.localStorage, now = Date.now(), minorsEnabled = minorsFlag() } = {}) {
+  if (!minorsEnabled) return false;
+  if (accessState({ storage, now, minorsEnabled }) !== "adulto") return true;
+  return GUARDIAN_RECORD_KEYS.some((key) => hasRecord(storage, key));
+}
+
+/**
+ * Tira da lista as mensagens de remetente não provado quando a conta exige prova. A lista não é alterada.
+ * @param {object[]} messages Mensagens guardadas.
+ * @param {{storage?: Storage|null, now?: number, minorsEnabled?: boolean}} [opts] Como em {@link requiresSenderProof}.
+ * @returns {object[]} As mensagens que a conta pode mostrar.
+ */
+export function withoutUnproven(messages, opts = {}) {
+  return requiresSenderProof(opts) ? messages.filter((m) => !m.unverified) : messages;
+}
+
+/**
+ * Diz se a chegada de uma DM pode ser anunciada com o nome de quem mandou. Numa conta que exige prova, o que foi
+ * descartado na entrada não é anunciado: o aviso mostraria o remetente declarado.
+ * @param {boolean|string} handled Resultado de `ingestDecryptedEnvelope`.
+ * @param {{storage?: Storage|null, now?: number, minorsEnabled?: boolean}} [opts] Como em {@link requiresSenderProof}.
+ * @returns {boolean}
+ */
+export function shouldAnnounceIncoming(handled, opts = {}) {
+  return handled !== false || !requiresSenderProof(opts);
 }

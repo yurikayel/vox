@@ -43,3 +43,5 @@ android/build/
 # Galeria do design system
 design-system/storybook-static/
 design-system/node_modules/
+design-system/.playwright-mcp/
+.playwright-mcp/

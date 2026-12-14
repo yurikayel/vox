@@ -46,7 +46,7 @@ function resolveKind(payload = {}) {
 }
 
 const PROPOSAL_STATUS_CONFIG = {
-  merged: { color: 0x16a34a, label: "🟣 Aprovada (Merged)" },
+  merged: { color: 0x16a34a, label: "🟣 Aprovada" },
   rejected: { color: 0xdc2626, label: "🔴 Rejeitada" },
   open: { color: 0x2b5fb8, label: "🟢 Em votação" },
 };

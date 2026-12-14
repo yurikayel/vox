@@ -4,23 +4,27 @@
  * ela confere de novo e some quando a saída existe. Quem só está lendo não vê: ainda não há chave.
  * @module app/account-exit-banner
  */
+import { escapeHtml } from "../shared/html.js";
 import * as accountExit from "../identity/index.js";
 import * as localAccount from "../identity/index.js";
 
 /** Id da faixa, para não montar duas vezes. */
 export const EXIT_BANNER_ID = "accountExitBanner";
-/** Para onde "Criar minha saída" leva. */
+/** Para onde "Salvar cópia de segurança" leva. */
 export const EXIT_ROUTE = "#/frase";
 /** Telas que já criam uma saída: nelas a faixa só repetiria a tela. */
 const EXIT_SCREENS = [EXIT_ROUTE, "#/backup", "#/guardioes", "#/guardiao", "#/voltar"];
 
 /**
- * HTML da faixa.
+ * HTML da faixa. O aviso sobre o Google só aparece para quem entrou com Google.
+ * @param {{ google?: boolean }} [opts] `google`: a conta veio de um login com Google.
  * @returns {string}
  */
-export function renderAccountExitBannerHtml() {
-  return `<div class="account-exit-banner" id="${EXIT_BANNER_ID}" role="region" aria-label="Sua conta ainda não tem saída">
-    <p class="banner-text" title="Se você limpar os dados ou perder o aparelho, a conta some — e entrar com Google não traz de volta."><strong>Esta conta só existe neste navegador.</strong><span class="banner-detail"> Se você limpar os dados ou perder o aparelho, ela some — e entrar com Google não traz de volta. Salvar a cópia cria uma frase de recuperação só sua.</span></p>
+export function renderAccountExitBannerHtml({ google = false } = {}) {
+  const tail = google ? ", e entrar com Google não traz de volta" : "";
+  const lose = `Se você limpar os dados ou trocar de aparelho, a conta some${tail}. O backup guarda uma frase de recuperação só sua.`;
+  return `<div class="account-exit-banner" id="${EXIT_BANNER_ID}" role="region" aria-label="Sua conta ainda não tem cópia de segurança">
+    <p class="banner-text" title="${escapeHtml(lose)}"><strong>Esta conta só existe neste navegador.</strong><span class="banner-detail"> Se você limpar os dados ou trocar de aparelho, ela some${tail}. O backup guarda uma frase de recuperação só sua.</span></p>
     <div class="banner-actions">
       <a class="agora-btn agora-btn--primary" id="btnAccountExitCreate" href="${EXIT_ROUTE}">Salvar cópia de segurança</a>
       <button type="button" class="banner-dismiss" id="btnAccountExitLater">Agora não</button>
@@ -112,7 +116,7 @@ async function currentState() {
  */
 function mountBanner(doc, state) {
   const holder = doc.createElement("div");
-  holder.innerHTML = renderAccountExitBannerHtml();
+  holder.innerHTML = renderAccountExitBannerHtml({ google: localAccount.getProfileEnrichment?.()?.oauthProvider === "google" });
   const banner = holder.firstElementChild;
   doc.body.appendChild(banner);
   reserveBannerSpace(doc, banner);
