@@ -7,8 +7,8 @@
  */
 import { releaseSharedAvatars } from "./canvas-token-layers.js";
 import { releaseMapBitmap } from "./map-image-size.js";
-import { attachVttPlayerJoin, joinFailureRollMessage } from "./dungeon-vtt-join.js";
-import { reopenHostSyncPeer } from "./vtt-host-wire.js";
+import { attachVttPlayerJoin, joinRollError } from "./dungeon-vtt-join.js";
+import { releaseHostLock, reopenHostSyncPeer } from "./vtt-host-wire.js";
 import { buildRoomInviteHref } from "./vtt-sync-codec.js";
 
 /** Desconector do canvas 2D por contêiner (toques, `ResizeObserver` e quadro pendente). */
@@ -45,40 +45,47 @@ export function unmountDungeonContainer(container, state, onSync) {
 }
 
 /**
- * Fecha o que só vale dentro do subVersus: os bitmaps decodificados (mapa e retratos) e a sincronia da mesa (par,
- * condutor Fairplay e transporte). A sessão guarda a mesa cuja sincronia foi fechada, para {@link resumeDungeonSync}.
+ * Fecha o que só vale dentro do subVersus: os bitmaps decodificados (mapa e retratos), a sincronia da mesa (par,
+ * condutor Fairplay e transporte) e a trava de anfitrião. Avança a época da sincronia (`_syncEpoch`): uma abertura de
+ * par ainda em voo (religação, retomada do Mestre, entrada do jogador) desiste quando assentar. A sessão guarda a mesa
+ * pausada, para {@link resumeDungeonSync}.
  * @param {object} state Estado da sessão.
  * @returns {boolean} `true` se havia sincronia aberta.
  */
 export function leaveDungeonArea(state) {
   releaseSharedAvatars();
   releaseMapBitmap();
+  state._syncEpoch = (state._syncEpoch ?? 0) + 1;
+  if (state.campaignId) state.syncPausedTable = state.campaignId;
   const peer = state.syncPeer;
-  if (!peer) return false;
-  state.fairplayDriver?.close?.();
-  try { peer.close?.(); } catch { /* conexão já caída */ }
-  Object.assign(state, { syncPeer: null, fairplayDriver: null, vttConnection: null, connectedPeersCount: 0, syncPausedTable: state.campaignId });
-  return true;
+  if (peer) {
+    state.fairplayDriver?.close?.();
+    try { peer.close?.(); } catch { /* conexão já caída */ }
+  }
+  releaseHostLock(state);
+  Object.assign(state, { syncPeer: null, fairplayDriver: null, vttConnection: null, connectedPeersCount: 0 });
+  return Boolean(peer);
 }
 
 /** O jogador volta pelo mesmo convite: mesma mesa, mesmo Mestre e mesma sala. */
 function rejoinAsPlayer(state, tableId, viewOpts) {
   const href = buildRoomInviteHref({ tableId, gmRouteId: state.gmRouteId, roomKey: state.roomKey });
   return attachVttPlayerJoin(state, href, { store: viewOpts.store, displayName: viewOpts.displayName }).then((res) => {
-    if (res?.ok === false) state.rollError = joinFailureRollMessage(res.error);
+    state.rollError = joinRollError(res) || state.rollError;
     return res;
   });
 }
 
 /**
- * Religa a sincronia que {@link leaveDungeonArea} fechou, quando a pessoa volta ao subVersus na mesma mesa.
+ * Religa a sincronia que {@link leaveDungeonArea} fechou, quando a pessoa volta ao subVersus na mesma mesa. Mesa sem
+ * sala (o Mestre nunca convidou) não tem o que religar.
  * @param {object} state Estado da sessão.
  * @param {{tableId?: string, store?: object, displayName?: string}} [viewOpts={}] Opções da tela que está montando.
  * @returns {Promise<unknown>|null} Tarefa da religação, ou `null` quando não há o que religar.
  */
 export function resumeDungeonSync(state, viewOpts = {}) {
   const tableId = state.syncPausedTable;
-  if (!tableId || state.syncPeer || tableId !== state.campaignId) return null;
+  if (!tableId || state.syncPeer || tableId !== state.campaignId || !state.roomKey) return null;
   if (viewOpts.tableId && viewOpts.tableId !== tableId) return null;
   state.syncPausedTable = "";
   if (state.joinMode === "p2p_player") return rejoinAsPlayer(state, tableId, viewOpts);

@@ -104,13 +104,12 @@ const leaveSubversus = () => leaveDungeonArea(getDungeonSession());
 
 /**
  * Liga a tela montada ao ciclo de rotas: a troca de rota desmonta a tela (escopo da rota) e sair do subVersus fecha a
- * área. Rota que a pessoa já deixou enquanto montava desmonta na hora.
+ * área.
  * @param {object|null} scope Escopo da rota que montou a tela.
  * @param {(() => void)|undefined} unmountView Desmontagem devolvida por `wireDungeonLab`.
  * @returns {void}
  */
 function bindDungeonUnmount(scope, unmountView) {
-  if (routeLeft(scope)) return void unmountView?.();
   if (unmountView) scope?.onCleanup?.(unmountView);
   onAreaUnmount(SUBVERSUS_AREA, leaveSubversus);
 }
@@ -124,7 +123,9 @@ function bindDungeonUnmount(scope, unmountView) {
  */
 export async function showDungeonScreen(route = {}, scope = getRouteScope()) {
   const appRoot = root();
-  if (!appRoot) return;
+  // Rota que a pessoa deixou enquanto o módulo carregava não monta nada: nem desenha por cima da tela nova, nem abre
+  // a sincronia (a área do subVersus já foi decidida pela rota nova).
+  if (!appRoot || routeLeft(scope)) return;
   const notice = render.renderOpsNotice?.(getFlags().notice) || "";
   const demoBanner = mock.isDemoMode?.() ? render.renderDemoModeBanner?.() || "" : "";
   const opts = {

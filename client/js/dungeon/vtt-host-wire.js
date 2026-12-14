@@ -27,6 +27,29 @@ const HOST_UNSAVED_NOTICE = "Convite P2P ativo, mas este aparelho não conseguiu
 /** Espera pela trava: cobre a aba antiga ainda soltando a trava durante um recarregamento. */
 const HOST_LOCK_WAIT_MS = 1500;
 
+/**
+ * Época da sincronia da sessão: `leaveDungeonArea` a avança quando a pessoa sai do subVersus. Abertura de par que
+ * começou numa época e assenta em outra desiste (ver {@link openHostPeer} e `attachVttPlayerJoin`).
+ * @param {{_syncEpoch?: number}} state Estado da sessão.
+ * @returns {number} Época atual.
+ */
+export function syncEpochOf(state) {
+  return state._syncEpoch ?? 0;
+}
+
+/**
+ * Solta a trava de anfitrião da mesa. Com `epoch`, só solta se a trava é da abertura daquela época: uma abertura
+ * abandonada não tira a trava de outra mais nova que já a adotou.
+ * @param {object} state Estado da sessão.
+ * @param {number} [epoch] Época da abertura que solta.
+ * @returns {void}
+ */
+export function releaseHostLock(state, epoch) {
+  if (epoch !== undefined && state._hostLockEpoch !== epoch) return;
+  state._hostLockRelease?.();
+  state._hostLockRelease = null;
+}
+
 /** Escolhe o transporte do Mestre (rede com a flag, senão mesma origem) e devolve-o; `null` se nada serve ou o par já existe. */
 async function chooseHostTransport(state, opts, { pair, tableId }) {
   const chosen = await chooseVttTransport({
@@ -42,8 +65,11 @@ async function chooseHostTransport(state, opts, { pair, tableId }) {
  * compartilhado entre abas, então só trava se `opts.locks` vier; sem a API de travas, segue sem trava.
  * @returns {Promise<boolean>} `false` quando outra aba segura a trava além do prazo.
  */
-function acquireHostLock(state, tableId, opts) {
-  if (state._hostLockRelease) return Promise.resolve(true);
+function acquireHostLock(state, tableId, opts, epoch = syncEpochOf(state)) {
+  if (state._hostLockRelease) {
+    state._hostLockEpoch = epoch; // a abertura desta época adota a trava já pega
+    return Promise.resolve(true);
+  }
   const locks = opts.locks !== undefined ? opts.locks : opts.store ? null : globalThis.navigator?.locks;
   return new Promise((resolve) => {
     let late = false;
@@ -52,7 +78,7 @@ function acquireHostLock(state, tableId, opts) {
       clearTimeout(timer);
       if (late) return undefined; // chegou depois do prazo: solta na hora, esta aba já avisou que não é a anfitriã
       resolve(true);
-      return new Promise((release) => { state._hostLockRelease = release; });
+      return new Promise((release) => { Object.assign(state, { _hostLockRelease: release, _hostLockEpoch: epoch }); });
     }, { locks }).catch(() => resolve(false));
   });
 }
@@ -106,10 +132,23 @@ async function closeDoorForMinorsBand(state, opts, { pair, tableId, store }) {
   hydrateStateFromCampaign(state, (await store.appendOp(tableId, op)).campaign);
 }
 
+/**
+ * A pessoa saiu do subVersus enquanto o par abria: fecha o transporte recém-escolhido, solta a trava (se é desta
+ * abertura) e deixa a mesa pausada, para a volta religar (`resumeDungeonSync`).
+ */
+function abandonHostOpen(state, tableId, epoch, transport) {
+  transport?.close?.();
+  releaseHostLock(state, epoch);
+  state.syncPausedTable = tableId;
+  return "none";
+}
+
 async function openHostPeer(state, opts, { pair, tableId, roomKey, store }) {
-  if (!(await acquireHostLock(state, tableId, opts))) return markHostElsewhere(state);
+  const epoch = opts.syncEpoch ?? syncEpochOf(state);
+  if (!(await acquireHostLock(state, tableId, opts, epoch))) return markHostElsewhere(state);
   await closeDoorForMinorsBand(state, opts, { pair, tableId, store });
   const transport = await chooseHostTransport(state, opts, { pair, tableId });
+  if (syncEpochOf(state) !== epoch) return abandonHostOpen(state, tableId, epoch, transport);
   if (!transport) return "none";
   state.syncPeer = createVttSyncPeer({ role: "gm", campaignId: tableId, keypair: pair, store, transport, roomKey, ...hostSyncCallbacks(state, opts) });
   wireFairplayDriver(state, { peer: state.syncPeer, peerId: pair.routeId, store, campaignId: tableId });
@@ -149,13 +188,14 @@ function canResumeHost(state) {
  * do anfitrião no aparelho, para o recarregamento retomá-la. Se a chave não pôde ser guardada, a mesa segue nesta aba e
  * `state.hostSessionUnsaved` fica `true` (ver {@link hostInviteNotice}).
  * @param {object} state Estado da sessão.
- * @param {object} opts Opções (`onSyncUpdate`, `network`, `locks`, `hostLockWaitMs` e `minorsBand` para testes).
+ * @param {object} opts Opções (`onSyncUpdate`, `network`, `locks`, `hostLockWaitMs` e `minorsBand` para testes; `syncEpoch`, a época de quem pediu).
  * @param {{pair: object, tableId: string, roomKey: string, store: object}} ctx Par de chaves, mesa, chave da sala e store.
  * @returns {Promise<void>} Resolve com o par ligado (ou sem efeito se não há transporte, já existe par ou outra aba é a anfitriã).
  */
 export async function wireHostSyncPeer(state, opts, ctx) {
+  const syncOpts = { ...opts, syncEpoch: opts.syncEpoch ?? syncEpochOf(state) };
   state.hostSessionUnsaved = !(await saveHostSession(ctx.store, ctx.tableId, ctx.pair, ctx.roomKey));
-  await openHostPeer(state, opts, ctx);
+  await openHostPeer(state, syncOpts, ctx);
 }
 
 /**
@@ -164,23 +204,24 @@ export async function wireHostSyncPeer(state, opts, ctx) {
  * assina por ele; chave que não confere, ou que não está no aparelho, não é retomada e a tela avisa.
  * Quem retoma começa na Visão Mestre, salvo preferência gravada (a "Prévia Jogador" escolhida segue valendo).
  * @param {object} state Estado da sessão, com a campanha já aberta.
- * @param {object} [opts={}] Opções (`store`, `onSyncUpdate`, `network`, `locks`, `hostLockWaitMs`).
+ * @param {object} [opts={}] Opções (`store`, `onSyncUpdate`, `network`, `locks`, `hostLockWaitMs`; `syncEpoch`, a época de quem montou a tela).
  * @param {object} [store] Store já resolvido por quem chama (não altera a regra da trava de `opts.store`).
  * @returns {Promise<"resumed"|"elsewhere"|"none">} `"elsewhere"`: outra aba é a anfitriã; `"none"`: nada a retomar.
  */
 export async function resumeHostSession(state, opts = {}, store = opts.store || getDefaultVttStore()) {
   if (!canResumeHost(state)) return "none";
+  const syncOpts = { ...opts, syncEpoch: opts.syncEpoch ?? syncEpochOf(state) };
   const tableId = state.campaignId;
   state._hostResumeTried = tableId;
   const saved = typeof store.loadHostSession === "function" ? await store.loadHostSession(tableId) : null;
   const gmRouteId = state.campaignDoc?.gmRouteId;
   if (!saved?.privateKey || saved.routeId !== gmRouteId) return gmRouteId ? markHostKeyProblem(state, HOST_KEY_MISSING_NOTICE) : "none";
   if (!(await keypairMatchesRoute(saved))) return markHostKeyProblem(state, HOST_KEY_MISMATCH_NOTICE);
-  if (!(await acquireHostLock(state, tableId, opts))) return markHostElsewhere(state);
+  if (!(await acquireHostLock(state, tableId, opts, syncOpts.syncEpoch))) return markHostElsewhere(state);
   const { roomKey, ...pair } = saved;
   Object.assign(state, { vttKeypair: pair, roomKey, inviteHref: buildRoomInviteHref({ tableId, gmRouteId: pair.routeId, roomKey }) });
   if (!hasStoredViewerRole()) state.viewerRole = "gm";
-  await openHostPeer(state, opts, { pair, tableId, roomKey, store });
+  await openHostPeer(state, syncOpts, { pair, tableId, roomKey, store });
   return "resumed";
 }
 
@@ -215,12 +256,14 @@ export async function hostKeypairFor(state, opts, store) {
  * Encadeia a retomada do anfitrião depois da abertura da campanha (ou sozinha, se a campanha já está aberta).
  * @param {Promise<unknown>|null|undefined} work Abertura em andamento, se houver.
  * @param {object} state Estado da sessão.
- * @param {object} opts Opções da tela (`store`, `onSyncUpdate`).
+ * @param {object} opts Opções da tela (`store`, `onSyncUpdate`). A época da sincronia é a do momento da chamada: se a pessoa
+ * sair do subVersus antes de a retomada assentar, o par não liga.
  * @returns {Promise<unknown>|null} Tarefa a esperar antes de redesenhar, ou `null` quando não há nada a fazer.
  */
 export function resumeHostAfter(work, state, opts) {
-  if (work) return work.then((res) => resumeHostSession(state, opts).then(() => res));
-  return canResumeHost(state) ? resumeHostSession(state, opts) : null;
+  const syncOpts = { ...opts, syncEpoch: opts.syncEpoch ?? syncEpochOf(state) }; // a época de quem montou a tela
+  if (work) return work.then((res) => resumeHostSession(state, syncOpts).then(() => res));
+  return canResumeHost(state) ? resumeHostSession(state, syncOpts) : null;
 }
 
 /**

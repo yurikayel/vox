@@ -41,7 +41,7 @@ import {
   revealFogRectInScene,
   toggleDoorInScene,
 } from "./dungeon-tactics-actions.js";
-import { attachVttPlayerJoin, joinFailureRollMessage } from "./dungeon-vtt-join.js";
+import { attachVttPlayerJoin, joinRollError } from "./dungeon-vtt-join.js";
 import { hudPanelKeyJob, isHudPanelKey, takeHudPanelFocus } from "./hud-panels.js";
 import { refreshFavoriteSlider, renderCampScreen } from "./screen-camp.js";
 import { renderDmScreen } from "./screen-dm.js";
@@ -345,7 +345,7 @@ function hydrateP2pJoin(container, viewOpts) {
     displayName: viewOpts.displayName,
     onCampaign: () => (state._onSyncUpdate ? state._onSyncUpdate() : redrawContainer(container, viewOpts, "", true)),
   }).then((res) => {
-    if (res?.ok === false) state.rollError = joinFailureRollMessage(res.error);
+    state.rollError = joinRollError(res) || state.rollError;
     return res;
   });
   settleAndRedraw(job, container, viewOpts);

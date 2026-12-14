@@ -30,6 +30,18 @@ export function joinFailureRollMessage(code) {
   return "Não foi possível entrar na mesa.";
 }
 
+/** Código de {@link attachVttPlayerJoin} quando a pessoa saiu do subVersus antes de a entrada assentar: não é falha. */
+export const JOIN_LEFT_AREA = "area_left";
+
+/**
+ * Aviso de falha de entrada para gravar em `state.rollError`, ou `""` quando não há o que avisar (entrou, ou saiu no meio).
+ * @param {{ok?: boolean, error?: string}|undefined} res Resultado de {@link attachVttPlayerJoin}.
+ * @returns {string} Mensagem, ou `""`.
+ */
+export function joinRollError(res) {
+  return res?.ok === false && res.error !== JOIN_LEFT_AREA ? joinFailureRollMessage(res.error) : "";
+}
+
 /** Aviso ao jogador que espera na porta (admissão manual): o pedido chegou e a decisão é do Mestre. */
 export const TABLE_WAITING_NOTICE = "Pedido enviado. Aguardando o Mestre deixar você entrar na mesa.";
 /** Aviso ao jogador que o Mestre não deixou entrar (recusado ou expulso). */
@@ -115,14 +127,21 @@ function wirePlayerSyncPeer(state, invite, opts, transport) {
   wireFairplayDriver(state, { peer: state.syncPeer, peerId: state.vttKeypair.routeId, store, campaignId: invite.tableId, onStatus });
 }
 
+/** A pessoa saiu do subVersus enquanto a entrada abria: fecha o transporte recém-escolhido e não liga o par. */
+function abandonJoin(transport) {
+  transport.close?.();
+  return { ok: false, error: JOIN_LEFT_AREA };
+}
+
 /**
  * Conecta a sessão como jogador P2P em store isolado (sem sobrescrever o IndexedDB do Mestre na mesma origem).
  * @param {object} state Estado da sessão dungeon.
  * @param {string} locationHash `location.hash` com query `gm` e fragmento `#k=`.
  * @param {{ age?: object, store?: object, displayName?: string, onCampaign?: (campaign: object) => void, network?: object, schedule?: Function, cancel?: Function, playerKey?: object }} [opts] `displayName`: nome anunciado ao Mestre (vem da camada de app); `network`: ajustes do transporte (testes); `schedule` e `cancel`: relógio do reenvio do HELLO (testes). `playerKey`: armazenamentos do par da aba (`storage`, `keyStore`; testes).
- * @returns {Promise<{ ok: boolean, error?: string }>}
+ * @returns {Promise<{ ok: boolean, error?: string }>} `error` é {@link JOIN_LEFT_AREA} quando a pessoa saiu do subVersus no meio.
  */
 export async function attachVttPlayerJoin(state, locationHash, opts = {}) {
+  const epoch = state._syncEpoch ?? 0; // `leaveDungeonArea` avança a época: a entrada que assentar depois desiste
   if (tableWriteBlock(opts.ageGate)) return { ok: false, error: "age_blocked" };
   const gate = minorTableGate({ via: "invite", ...opts.age });
   if (!gate.allowed) return { ok: false, error: `menor_${gate.reason}` };
@@ -138,6 +157,7 @@ export async function attachVttPlayerJoin(state, locationHash, opts = {}) {
     onConnection: (conn) => { state.vttConnection = conn; notifyJoin(state, opts); },
   });
   if (!chosen) return { ok: false, error: "broadcast_channel_unavailable" };
+  if ((state._syncEpoch ?? 0) !== epoch) return abandonJoin(chosen.transport);
   stampPlayerJoinState(state, invite, keypair);
   wirePlayerSyncPeer(state, invite, opts, chosen.transport);
   return { ok: true };
