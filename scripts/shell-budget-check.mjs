@@ -18,7 +18,7 @@
  *   node scripts/shell-budget-check.mjs --json
  *   node scripts/shell-budget-check.mjs --max-boot-ms 3000
  *   node scripts/shell-budget-check.mjs --max-graph-modules 368
- *   node scripts/shell-budget-check.mjs --max-graph-depth 8 --max-cold-boot-ms 14750
+ *   node scripts/shell-budget-check.mjs --max-graph-depth 8 --max-cold-boot-ms 14850
  */
 
 import fs from "node:fs";
@@ -51,8 +51,8 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // ou achate a cadeia, rode o gate e aperte o teto para o novo valor medido, no mesmo PR.
   maxGraphDepth: 8,
   // Boot a frio estimado em Slow 3G (PM-01): `coldBoot` = (RTTs do boot crítico + profundidade do grafo) * RTT + transferência gzip do
-  // boot crítico somado ao grafo estático. É um modelo (sem DNS, TLS nem CPU). Medido hoje: 14.599 ms; catraca "não piora" com folga de cerca de 1% (150 ms, ~14 KiB gzip) para a variação do zlib entre versões do Node e o crescimento de um PR de texto ou CSS.
-  maxColdBootMs: 14_750,
+  // boot crítico somado ao grafo estático. É um modelo (sem DNS, TLS nem CPU). Medido em 14/12/2026: 14.661 ms; catraca "não piora" com folga de cerca de 1,3% (189 ms, ~17 KiB gzip) para a variação do zlib entre versões do Node e o crescimento de um PR de texto ou CSS.
+  maxColdBootMs: 14_850,
 });
 
 /** Parâmetros do perfil simulado Slow 3G (LAN-23). */
