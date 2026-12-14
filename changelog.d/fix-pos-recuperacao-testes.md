@@ -1,0 +1,1 @@
+- Entrada: depois de recuperar a conta, o nome que chega tarde pela rede não redesenha a tela se houver um campo com foco ou com texto escrito, para não apagar o que a pessoa digita. Mais testes cobrem o 18+ de quem já tinha o pacto, o nome tardio, e o pedido de redesenho ao sair sem conta ou ao entrar por convite.
