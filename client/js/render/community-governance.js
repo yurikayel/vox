@@ -77,7 +77,7 @@ export function renderCommunityGovernanceTab(communityId, commTitle, meta, propo
     </div>
     <div class="gov-info-card" style="padding: 1rem; margin-bottom: 1rem;">
       <p class="desc" style="margin:0; font-size:0.875rem;">
-        🏛️ <strong>Rede como repo público:</strong> Mudanças de regras e moderação são propostas abertas com diff unificado, apuração estrita de <strong>1 membro = 1 voto</strong> e marco de corte anti-brigading.
+        🏛️ <strong>Regras abertas a todos:</strong> mudanças de regras e de moderação viram propostas públicas, com <strong>1 pessoa = 1 voto</strong>. Só vota quem já era do grupo quando a proposta abriu.
       </p>
     </div>
     ${renderAssemblyEntrySlot(communityId)}`;
@@ -315,9 +315,9 @@ function proposalWhyStepHtml() {
 function proposalDiffStepHtml() {
   return `
         <div class="form-group agora-compose-field">
-          <label for="prop-diff" class="agora-field-label">Diff unificado das regras</label>
-          <textarea id="prop-diff" class="form-control agora-diff-input" rows="6" placeholder="@@ -1,2 +1,3 @@&#10;- regra antiga&#10;+ nova regra"></textarea>
-          <span class="agora-field-hint">Linhas com + indicam inclusões e - indicam exclusões. Pode pular.</span>
+          <label for="prop-diff" class="agora-field-label">Mudança nas regras</label>
+          <textarea id="prop-diff" class="form-control agora-diff-input" rows="6" placeholder="- regra antiga&#10;+ regra nova"></textarea>
+          <span class="agora-field-hint">Escreva + antes do que entra e - antes do que sai. Pode pular.</span>
         </div>`;
 }
 
