@@ -140,8 +140,9 @@ class BootOfflineE2ETests(unittest.TestCase):
         self.page.reload(wait_until="load")
         self.page.wait_for_timeout(2500)
         self.assertEqual(self.erros, [], "o boot offline não lança erro (um módulo ausente do precache aborta app.js)")
-        # `/config/*.json` é só rede por desenho (flags, sinalização): falhar offline é o esperado.
-        do_shell = [u for u in self.falhas if u.startswith(self.url) and "/config/" not in u]
+        # `/config/*.json` é só rede por desenho (flags, sinalização), e o retrato da frase do dia (`/images/autores/`)
+        # fica fora do precache e cai no monograma: falhar offline é o esperado nos dois.
+        do_shell = [u for u in self.falhas if u.startswith(self.url) and "/config/" not in u and "/images/autores/" not in u]
         self.assertEqual(do_shell, [], "nenhum arquivo do próprio shell falhou ao carregar")
         desenhado = self.page.evaluate("document.getElementById('app-root').innerText.trim().length")
         self.assertGreater(desenhado, 0, "o #app-root foi desenhado: a página não ficou vazia sem a rede")

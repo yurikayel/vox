@@ -1,1 +1,0 @@
-- voto: na proposta, "Baixar pacote" entrega os votos e as adesões de quem votou, assinados, e "Baixar recibo do meu voto" entrega o comprovante do seu voto; o arquivo é gerado no aparelho, sem rede, e a tela avisa o que ficou de fora.
