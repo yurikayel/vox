@@ -1,2 +1,3 @@
 - ficha: subir de nível soma o ganho de PV uma vez só, também em personagem ferido, e reaplicar a mesma subida não soma de novo.
 - ficha: moedas de prata e cobre entram no saldo em PO com centavos, sem zerar por arredondamento.
+- ficha: personagem que subiu de nível antes desta correção volta a mostrar o PV certo ao abrir a ficha ou carregar a campanha, sem o ganho de PV dobrado.
