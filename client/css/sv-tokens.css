@@ -58,6 +58,16 @@
   color: var(--sv-on-primary);
 }
 
+/* Texto sobre `--accent`: o branco fixo dava 1,70:1 no escuro (`tests/a11y-contraste-foco.test.js`). */
+.btn-frame-action.active,
+.composer-aspect-btn.active,
+.lofi-filter-btn.active,
+.pill-frame,
+.profile-grid-btn-primary,
+.profile-grid-verified {
+  color: var(--on-accent);
+}
+
 /* Contador de mensagens não lidas: fundo `--sa-secondary` (selo cívico). */
 .agora-dm-badge {
   color: var(--sv-on-civic);
