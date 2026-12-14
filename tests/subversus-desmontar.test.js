@@ -65,7 +65,6 @@ const { createDefaultScene } = await import("../client/js/dungeon/vtt-scene-sche
 const { resolveMapBitmap } = await import("../client/js/dungeon/map-image-size.js");
 const { createDungeonSessionState } = await import("../client/js/dungeon/dungeon-state.js");
 const { wireDungeonView } = await import("../client/js/dungeon/dungeon-controller.js");
-const { CANVAS_DETACHERS } = await import("../client/js/dungeon/dungeon-lifecycle.js");
 const { createMemoryVttBackend, createVttStore } = await import("../client/js/dungeon/vtt-store.js");
 const { generateRoomKey, generateVttKeypair } = await import("../client/js/dungeon/vtt-sync-codec.js");
 
@@ -170,6 +169,8 @@ test("trocar de tela dentro do subVersus desmonta a tela, mas mantém a sincroni
 });
 
 test("tarefa que assenta depois da desmontagem não remonta canvas, lente nem quadro", async () => {
+  // Import dentro do teste: o módulo é novo, e os outros testes do arquivo seguem rodando contra a base (vermelho na base).
+  const { CANVAS_DETACHERS } = await import("../client/js/dungeon/dungeon-lifecycle.js");
   const { container } = fakeDungeonHost(fakeGl().gl);
   let wired = "";
   let reads = 0;
