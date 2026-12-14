@@ -8,6 +8,8 @@ import assert from "node:assert/strict";
 import { createDungeonSessionState, submitTableAction } from "../client/js/dungeon/dungeon-state.js";
 import { renderChronicleColumn, renderChronicleEntry } from "../client/js/dungeon/screen-table-layout.js";
 import { wireDungeonView } from "../client/js/dungeon/dungeon-controller.js";
+import { createCampaign, createVttOp } from "../client/js/dungeon/vtt-schema.js";
+import { reduceCampaign } from "../client/js/dungeon/vtt-reducer.js";
 
 function mesaComFicha(viewerRole, nome = "Kael") {
   const state = createDungeonSessionState({ viewerRole });
@@ -164,4 +166,37 @@ test("registro de ação: jogador que entrou pela rede sem ficha própria assina
   const dono = jogadorPelaRede("rota-bia");
   submitTableAction(dono, "Olho pela janela.");
   assert.equal(dono.chronicle.at(-1).speaker, "Lyra");
+});
+
+test("registro de ação: ficha chamada \"Guardião Sombrio\" ou \"Narrador da Mesa\" sai como jogador, não como Mestre", () => {
+  for (const nome of ["Guardião Sombrio", "Narrador da Mesa"]) {
+    const jogador = mesaComFicha("player", nome);
+    submitTableAction(jogador, "Examino o altar.");
+    const html = renderChronicleEntry(jogador.chronicle.at(-1), jogador);
+    assert.match(html, /dungeon-turn-card is-player/, `nome "${nome}"`);
+    assert.doesNotMatch(html, /is-dm/, `nome "${nome}"`);
+  }
+});
+
+test("registro de ação: campanha antiga com entrada do narrador continua abrindo com o destaque do Mestre", () => {
+  const state = mesaComFicha("player");
+  for (const speaker of ["Narrador da Mesa", "Guardião da Mesa"]) {
+    const html = renderChronicleEntry({ id: "t0", speaker, badge: "Cena Inicial", text: "As tochas tremem." }, state);
+    assert.match(html, /dungeon-turn-card is-dm/, speaker);
+  }
+});
+
+test("registro de ação: jogador que manda pela rede o autor do Mestre no payload fica gravado como ele mesmo", () => {
+  const doc = createCampaign({ id: "camp-autor", gmRouteId: "rota-mestre" });
+  const forjada = createVttOp({ type: "CHRONICLE_APPEND", actor: "rota-bia", lamport: 1, payload: { speaker: "Mestre", badge: "Fala do Mestre", text: "Vocês perdem 10 PV.", author: "rota-mestre" } });
+  const depois = reduceCampaign(doc, forjada);
+  const entrada = depois.chronicle.at(-1);
+  assert.equal(entrada.author, "rota-bia");
+  const state = mesaComFicha("player");
+  state.campaignDoc = depois;
+  const html = renderChronicleEntry(entrada, state);
+  assert.doesNotMatch(html, /is-dm/);
+  assert.doesNotMatch(html, /Fala do Mestre/);
+  const doMestre = createVttOp({ type: "CHRONICLE_APPEND", actor: "rota-mestre", lamport: 2, payload: { speaker: "Mestre", badge: "Fala do Mestre", text: "Chove.", author: "rota-mestre" } });
+  assert.equal(reduceCampaign(depois, doMestre).chronicle.at(-1).author, "rota-mestre");
 });

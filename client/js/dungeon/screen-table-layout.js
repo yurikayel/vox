@@ -81,6 +81,13 @@ function isGmSpeech(entry, state) {
   return entry.speaker === GM_SPEAKER && entry.badge === GM_BADGE && isGmAuthored(entry, state);
 }
 
+const LEGACY_DM_SPEAKERS = new Set(["Narrador da Mesa", "Guardião da Mesa"]);
+
+/** Entrada antiga do narrador pronto: nome exato e selo que não é de ação nem de fala do Mestre. Nome de ficha não basta. */
+function isLegacyDmEntry(entry) {
+  return entry.badge !== "Ação" && entry.badge !== GM_BADGE && LEGACY_DM_SPEAKERS.has(entry.speaker);
+}
+
 /**
  * Cartão de uma entrada da crônica.
  * @param {object} entry Entrada da crônica.
@@ -89,7 +96,7 @@ function isGmSpeech(entry, state) {
  */
 export function renderChronicleEntry(entry, state) {
   const gmSpeech = isGmSpeech(entry, state);
-  const isDm = gmSpeech || entry.speaker.includes("Narrador") || entry.speaker.includes("Guardião");
+  const isDm = gmSpeech || isLegacyDmEntry(entry);
   const badge = entry.badge === GM_BADGE && !gmSpeech ? "Ação" : entry.badge;
   const isSecret = entry.visibility === "gm" || entry.visibility === "blind";
   const secretCls = isSecret ? " is-secret-roll" : "";

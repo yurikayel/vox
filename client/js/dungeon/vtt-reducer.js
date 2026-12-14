@@ -116,9 +116,12 @@ function formatRollSummary(roll) {
   return `${vis}${label}${roll.formula} → [${diceText}] = ${roll.total}${tag}`;
 }
 
+/** Só o Mestre pode gravar outro autor na entrada; de jogador, o autor é sempre quem enviou a op. */
 function applyChronicleAppend(state, op) {
   const id = op.payload?.id || `turn-${op.opId}`;
-  const entry = createChronicleEntry({ ...op.payload, fairplayRollId: "", fairplayValue: undefined, fairplayFaultRoll: op.payload?.fairplayFault === true && isGmActor(state, op.actor) ? op.payload.fairplayRollId : "", id, author: op.payload?.author || op.actor, ts: op.ts });
+  const isGm = isGmActor(state, op.actor);
+  const author = isGm ? op.payload?.author || op.actor : op.actor;
+  const entry = createChronicleEntry({ ...op.payload, fairplayRollId: "", fairplayValue: undefined, fairplayFaultRoll: op.payload?.fairplayFault === true && isGm ? op.payload.fairplayRollId : "", id, author, ts: op.ts });
   return { ...state, chronicle: [...state.chronicle, entry] };
 }
 
