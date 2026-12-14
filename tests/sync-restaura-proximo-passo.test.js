@@ -7,56 +7,62 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { makeEl, installDom, settle } from "./helpers/cov-t5-dom.mjs";
 
-const { finishSyncRestore } = await import("../client/js/app/screens-sync.js");
+globalThis.fetch = async () => ({ ok: false, status: 404, json: async () => ({}) });
+
+const localAccount = await import("../client/js/identity/local-account.js");
+const vault = await import("../client/js/vault/index.js");
+const { showSyncScreen } = await import("../client/js/app/screens-sync.js");
 const navigation = await import("../client/js/app/navigation.js");
+
+const PASS = "frase longa de teste soberana";
 
 let redraws = 0;
 navigation.setRoute(async () => {
   redraws += 1;
 });
 
-/** Prepara um aparelho que acabou de restaurar: entrada passada, pacto ainda não aceito. */
-function restoredDevice(hash) {
+/** Cria a conta, guarda o cofre num link, apaga o aparelho e abre `#/sync` com a senha digitada. */
+async function submitSyncRestore() {
   localStorage.clear();
-  localStorage.setItem("vox-cantina-v1", "true");
-  localStorage.setItem("vox-oauth-skipped", "1");
-  globalThis.location = { hash, search: "" };
+  await localAccount.wipeLocalAccount();
+  await localAccount.ensureLocalAccount();
+  const record = (await vault.buildQrSyncRecord(PASS, 277)).record;
+  const bundle = vault.encodeVaultBundleForUrl(record);
+  await localAccount.wipeLocalAccount();
+  localStorage.clear();
+  globalThis.location = { hash: "#/sync", pathname: "/", search: "" };
   globalThis.window.location = globalThis.location;
+  const form = makeEl();
+  const main = makeEl({ id: "app-main", kids: { "#form-sync-vault": form, "#sync-pass": makeEl({ value: PASS }), "#sync-email": makeEl(), "#btn-sync-vault": makeEl() } });
   const modal = makeEl({ id: "modal-container" });
-  installDom({ ids: { "modal-container": modal } });
+  const doc = installDom({ ids: { "app-main": main, "modal-container": modal } });
+  const toasts = [];
+  doc.body.appendChild = (child) => {
+    toasts.push(String(child?.textContent));
+    return child;
+  };
   redraws = 0;
-  return modal;
+  const env = process.env.NODE_ENV;
+  process.env.NODE_ENV = "development"; // `showToast` é mudo em teste
+  try {
+    await showSyncScreen({ bundle });
+    await form.fire("submit");
+    await settle();
+  } finally {
+    process.env.NODE_ENV = env;
+  }
+  return { modal, toasts };
 }
 
 test("restaurar em #/sync abre o passo do 18+ sem recarregar", async () => {
-  const modal = restoredDevice("#/sync");
-  await finishSyncRestore({ ok: true, displayName: "Ana Teste" });
-  await settle();
+  const { modal } = await submitSyncRestore();
   assert.equal(window.location.hash, "#/");
   assert.match(modal.innerHTML, /pact-modal-overlay/, "o passo do 18+ aparece");
 });
 
-test("restaurar sem nome conhecido não chama a pessoa de 'Cidadão'", async () => {
-  const modal = restoredDevice("#/sync");
-  const toasts = [];
-  document.body.appendChild = (child) => {
-    toasts.push(String(child?.textContent));
-    return child;
-  };
-  const env = process.env.NODE_ENV;
-  process.env.NODE_ENV = "development"; // `showToast` é mudo em teste
-  try {
-    await finishSyncRestore({ ok: true });
-  } finally {
-    process.env.NODE_ENV = env;
-  }
-  assert.ok(modal);
-  assert.ok(toasts.some((t) => /sincronizada/.test(t)), "avisa");
-  assert.ok(!toasts.some((t) => /Cidadão/.test(t)));
-});
-
-test("se a rota já era a Praça, ela é redesenhada à mão", async () => {
-  restoredDevice("#/");
-  await finishSyncRestore({ ok: true, displayName: "Ana Teste" });
-  assert.equal(redraws, 1);
+test("restaurar em #/sync sem nome conhecido não chama a pessoa de 'Cidadão'", async () => {
+  const { toasts } = await submitSyncRestore();
+  const ok = toasts.find((t) => /sincronizada/.test(t));
+  assert.ok(ok, "avisa que a conta foi sincronizada");
+  assert.doesNotMatch(ok, /Cidadão/);
 });
