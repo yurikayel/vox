@@ -1,1 +1,0 @@
-- Rede: o arquivo de sinalização publicado deixa de listar o endereço local de desenvolvimento; ele só entra na lista em localhost, então fora do desenvolvimento nenhum endereço de loopback é tentado.

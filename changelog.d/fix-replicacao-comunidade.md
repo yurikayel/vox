@@ -1,1 +1,0 @@
-- Sincronização: quem conecta depois recebe a comunidade e as adesões antes dos demais posts, mesmo com muitos posts novos; antes o limite de posts novos por autor cortava o registro da comunidade e a adesão do fundador.

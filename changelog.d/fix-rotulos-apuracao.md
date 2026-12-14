@@ -1,1 +1,0 @@
-- Votação: prazo inválido, resultado provisório e votos fora do prazo ganham frases claras em português, com símbolo e borda de forma própria, sem depender só de cor.
