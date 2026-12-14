@@ -1,0 +1,1 @@
+- Desempenho: o boot a frio estimado em Slow 3G cai de 14,7 s para 13,9 s: a convocação da assembleia sai do boot e leva junto o código do aviso, que só carrega quando alguém publica uma convocação.
