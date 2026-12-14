@@ -128,6 +128,10 @@ Para todo registro gerado e toda ordem dele:
 | Admissão (rede) | assinatura; `ts` até 5 min no futuro; formato | sim |
 | Apuração (função pura) | tudo da seção 4 | **não** (o `now` só rotula o estado) |
 
+### 6.1 Conferência fora do app
+
+`node scripts/verify-deliberation.mjs <pacote.json> --signatures` apura o pacote exportado pela tela da proposta e confere a assinatura ECDSA P-256 de cada post (modo `ecdsa_p256` no recibo). Além da autoria (a rota do autor vem da chave anexada), confere a função: voto é `governance-vote`, adesão é `membership` e proposta é `governance-proposal`, todos da comunidade da proposta. A proposta tem de ter assinatura válida: sem ela o recibo sai `invalid` (prazo e quórum forjados não apuram). Sem `--signatures` só a forma é conferida (`structural_only`). O pacote lista em `omitted` o que não pôde entrar (post sem assinatura, como a adesão sintética do fundador de comunidade antiga); quem depende disso aparece como "não é membro" na conferência, e a CLI avisa.
+
 ## 7. O que a Vox não promete
 
 - **Não promete "1 pessoa = 1 voto".** Só "1 chave = 1 voto, entre chaves admitidas antes do corte". Sem proteção contra contas falsas (verificação de pessoa, prova de identidade, limite de entrada), quem controla muitas chaves e entra **antes** da criação da proposta tem muitos votos. Resultado nunca é "à prova de fazenda de contas". A tela mostra "N chaves", não "N pessoas" (THREAT-MODEL, ameaça de contas falsas).
