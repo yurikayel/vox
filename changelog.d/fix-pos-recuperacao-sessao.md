@@ -1,0 +1,1 @@
+- Entrada: ao recuperar a conta pela frase, o aviso não chama mais a pessoa de "Cidadão" quando o nome ainda não é conhecido. Ao fim do 18+ (ou na hora, se ele já foi dado), a tela é redesenhada e a barra e o perfil mostram a conta recuperada, sem recarregar. Se o nome chegar depois pela rede, a tela atualiza.

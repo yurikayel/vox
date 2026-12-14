@@ -1,0 +1,1 @@
+- Entrar: ao restaurar a conta por e-mail e senha em `#/sync`, o aviso não chama mais a pessoa de Cidadão quando o nome ainda não chegou, e o passo do 18+ abre sem depender do evento de troca de rota. Se algo falhar depois de a conta voltar, o app não mostra erro de entrada.

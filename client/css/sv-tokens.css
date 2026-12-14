@@ -58,6 +58,16 @@
   color: var(--sv-on-primary);
 }
 
+/* Texto sobre `--accent`: o branco fixo dava 1,70:1 no escuro (`tests/a11y-contraste-foco.test.js`). */
+.btn-frame-action.active,
+.composer-aspect-btn.active,
+.lofi-filter-btn.active,
+.pill-frame,
+.profile-grid-btn-primary,
+.profile-grid-verified {
+  color: var(--on-accent);
+}
+
 /* Contador de mensagens não lidas: fundo `--sa-secondary` (selo cívico). */
 .agora-dm-badge {
   color: var(--sv-on-civic);
@@ -134,6 +144,13 @@
 .dungeon-segregation-strip .dungeon-exit-link:focus-visible {
   outline-color: var(--sv-strip-link);
 }
+
+/* Anel sobre a mídia: teal claro sobre halo escuro (a foto embaixo pode ser clara); no layout foto, o do tema.
+   `.btn-post-more-menu` no `:is` leva a regra a (0,3,0), para empatar com a de `style.css`: não tire. */
+.post-ig-header { --sv-anel-midia: #78d6cf; --sv-halo-midia: 0 0 0 6px rgb(6 10 18 / 88%); }
+.post-layout-photo > .post-ig-header { --sv-anel-midia: var(--focus-ring-color); --sv-halo-midia: none; }
+.post-ig-header :is(a, button, .btn-post-more-menu):focus-visible { outline-color: var(--sv-anel-midia); box-shadow: var(--sv-halo-midia); }
+.explode-grid-btn:focus-visible { outline-color: var(--focus-ring-color); }
 
 /* Base de UI: anel de foco, alvo de toque e modo de alto contraste do sistema. */
 :root {
@@ -258,6 +275,38 @@
   .vox-toast,
   .modal-dialog {
     border: 1px solid CanvasText;
+  }
+
+  /* Fundo vira Canvas: botão, campo e cartão sem borda sumiam; a aba marcada (sombra ou fundo de cor) vira Highlight. */
+  .btn,
+  .agora-ui .btn-primary,
+  .agora-ui .btn.btn-primary {
+    border: 1px solid ButtonText;
+  }
+
+  :is(.agora-ui, .modal-dialog) :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea),
+  .agora-ui .compose-card input[type="text"],
+  .agora-ui .agora-composer .agora-inscription,
+  .agora-ui .agora-composer .form-control,
+  .post,
+  .compose-card,
+  .dungeon-lore-card,
+  .dungeon-table-card {
+    border: 1px solid CanvasText;
+  }
+
+  /* `style.css` tira a borda com `!important`; só aqui, no alto contraste, ela volta. */
+  .compose-textarea-seamless {
+    border: 1px solid CanvasText !important;
+  }
+
+  .agora-ui .tab-btn.active,
+  .profile-grid-tab.active,
+  .sv-seg .sv-seg-btn[aria-current="page"],
+  .agora-ui .sv-feedbar .sv-seg-btn[aria-current="page"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
   }
 }
 

@@ -1,0 +1,1 @@
+- Assembleia: o painel ao vivo dá sempre o mesmo resultado da ata assinada. Escolha com maiúscula ("Yes") não conta mais no painel, e sem prazo de fechamento a votação fecha 2 h após o início, como na ata.

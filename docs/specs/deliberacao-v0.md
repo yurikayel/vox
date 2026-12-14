@@ -128,6 +128,10 @@ Para todo registro gerado e toda ordem dele:
 | Admissão (rede) | assinatura; `ts` até 5 min no futuro; formato | sim |
 | Apuração (função pura) | tudo da seção 4 | **não** (o `now` só rotula o estado) |
 
+### 6.1 Conferência fora do app
+
+`node scripts/verify-deliberation.mjs <pacote.json> --signatures` apura o pacote exportado pela tela da proposta e confere a assinatura ECDSA P-256 de cada post (modo `ecdsa_p256` no recibo). Além da autoria (a rota do autor vem da chave anexada), confere a função: voto é `governance-vote`, adesão é `membership` e proposta é `governance-proposal`, todos da comunidade da proposta. A proposta tem de ter assinatura válida: sem ela o recibo sai `invalid` (prazo e quórum forjados não apuram). Sem `--signatures` só a forma é conferida (`structural_only`). O pacote lista em `omitted` o que não pôde entrar (post sem assinatura, como a adesão sintética do fundador de comunidade antiga); quem depende disso aparece como "não é membro" na conferência, e a CLI avisa.
+
 ## 7. O que a Vox não promete
 
 - **Não promete "1 pessoa = 1 voto".** Só "1 chave = 1 voto, entre chaves admitidas antes do corte". Sem proteção contra contas falsas (verificação de pessoa, prova de identidade, limite de entrada), quem controla muitas chaves e entra **antes** da criação da proposta tem muitos votos. Resultado nunca é "à prova de fazenda de contas". A tela mostra "N chaves", não "N pessoas" (THREAT-MODEL, ameaça de contas falsas).
@@ -216,6 +220,10 @@ Padrões mantidos desde o rascunho, ainda reversíveis editando esta spec e o te
 - **Mínimo e máximo do prazo** (4.1): 1 hora e 30 dias.
 - **Tolerância de relógio na admissão** (4.3): 5 minutos.
 - **Voto com `ts < createdAt`** (4.4): não conta e fica visível. Alternativa: contar, como hoje; seria aceitar o relógio atrasado ao custo de aceitar também voto antedatado.
+
+## 11. Pacote e recibo exportados pela tela
+
+Na tela da proposta, "Baixar pacote" gera `vox-deliberation-bundle-v0`: `proposal`, `votes`, `memberships` e `now` no topo (entrada válida de `scripts/verify-deliberation.mjs`), mais `omitted` (`votes`, `memberships` e `details` com o motivo). Só entram posts com `sig` e `pubKey`, e das adesões só as de quem votou nesta proposta. A adesão sintética do fundador de comunidade antiga não tem assinatura: fica em `omitted`, e a conferência fora do app conta esse fundador como "não é membro" (a tela o conta). "Baixar recibo do meu voto" gera `vox-vote-receipt-v0`, **informativo**: traz o voto assinado inteiro e o resumo SHA-256 dele; o verificador não lê esse arquivo, e quem quer saber se o voto entrou na contagem procura `voteId` em `winners` do recibo de apuração. Os arquivos são gerados no aparelho, sem rede. Hoje o módulo da exportação carrega sob demanda e **ainda não está no precache**: offline o botão avisa que não funciona (pendência do PR de release, que mexe em `client/sw.js`).
 
 ---
 

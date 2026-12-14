@@ -1,0 +1,1 @@
+- Acessibilidade: no tema escuro, o texto dos botões ativos do compositor e do quadro, da pílula de quadro e do botão e selo do perfil passa de 1,70:1 para 10:1 de contraste.

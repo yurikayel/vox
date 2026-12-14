@@ -1,0 +1,1 @@
+- voto: o verificador de deliberação ganha `--signatures`, que confere de verdade a assinatura de cada voto, adesão e da proposta (ECDSA P-256, tipo e comunidade); voto adulterado, post de outro tipo ou proposta forjada deixam de contar.

@@ -8,12 +8,30 @@
  *
  * Parâmetros (ajuste aqui e em docs/strategy/backlog-lancamento-publico-2026-11.md):
  *   GOSSIP_WINDOW_MS = 10 min · GOSSIP_MAX_PER_WINDOW = 20 posts por autor.
+ *
+ * Votos, propostas, adesões e registros de comunidade (tipos estruturais) têm um teto próprio e maior,
+ * `GOSSIP_STRUCTURAL_MAX_PER_WINDOW`, contado à parte: quem volta da rede depois de votar e propor bastante não
+ * perde a apuração, e o flood de itens estruturais continua barrado no teto deles sem gastar a cota dos posts comuns.
  */
 
 /** Janela deslizante do limitador de gossip em milissegundos (10 min). */
 export const GOSSIP_WINDOW_MS = 10 * 60 * 1000;
 /** Máximo de posts novos aceitos por autor dentro da janela de gossip. */
 export const GOSSIP_MAX_PER_WINDOW = 20;
+/**
+ * Máximo de itens estruturais aceitos por autor dentro da janela de gossip. 200 cobre o recorte inteiro de uma
+ * sincronia (128 posts) mais o que chega ao vivo, para um círculo de 10 a 30 pessoas; flood segue barrado acima disso.
+ */
+export const GOSSIP_STRUCTURAL_MAX_PER_WINDOW = 200;
+const STRUCTURAL_TYPES = new Set([
+  "community",
+  "community_update",
+  "membership",
+  "membership_leave",
+  "governance-proposal",
+  "governance-vote",
+  "vote",
+]);
 const MAX_TRACKED_KEYS = 5000;
 
 /**
@@ -54,12 +72,24 @@ export function createRateLimiter({ windowMs = GOSSIP_WINDOW_MS, max = GOSSIP_MA
 }
 
 const gossipLimiter = createRateLimiter();
+const structuralLimiter = createRateLimiter({ max: GOSSIP_STRUCTURAL_MAX_PER_WINDOW });
+
+/**
+ * Diz se o tipo de post forma a comunidade ou a apuração (voto, proposta, adesão, registro da comunidade).
+ * @param {string} [type] Tipo do post.
+ * @returns {boolean} `true` para tipos estruturais.
+ */
+export function isStructuralType(type) {
+  return STRUCTURAL_TYPES.has(type);
+}
 
 /**
  * Verifica e contabiliza se o autor ainda pode propagar um item novo de gossip nesta janela.
+ * Tipos estruturais usam o teto próprio e maior; os demais ficam no teto comum.
  * @param {string} author Identificador/chave pública do autor.
+ * @param {string} [type] Tipo do item recebido.
  * @returns {boolean} `true` quando dentro do limite.
  */
-export function allowGossipFromAuthor(author) {
-  return gossipLimiter.allow(author);
+export function allowGossipFromAuthor(author, type) {
+  return (isStructuralType(type) ? structuralLimiter : gossipLimiter).allow(author);
 }

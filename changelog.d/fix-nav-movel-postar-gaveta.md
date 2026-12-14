@@ -1,0 +1,1 @@
+- Celular: o botão Postar cabe dentro da barra de baixo (antes invadia a barra e a faixa de cima), e a gaveta mostra Pessoas e Voxpedia no alto, sem precisar rolar.

@@ -6,7 +6,7 @@ import { currentInvite } from "./vox-link.js";
 import { friendlyErrorText, resolveToastLiveRegion } from "./honest-errors.js";
 
 /**
- * Baixa um arquivo; o endereço temporário só sai depois (liberar no clique cancela o download em alguns navegadores).
+ * Baixa um arquivo.
  * @param {Blob} blob Conteúdo.
  * @param {string} name Nome do arquivo.
  */
@@ -31,8 +31,7 @@ export const SHARE_CLIPBOARD_SUCCESS_TOAST = "Link copiado — cole onde quiser 
 export const SHARE_CLIPBOARD_RICH_TOAST = "Texto formatado copiado — cole no Zap ou onde quiser.";
 
 /**
- * Botão × do toast: o texto longo não pode ficar preso na tela até o tempo acabar. O toast é só visual (o anúncio sai pela
- * região `aria-live`), então o botão fica fora da árvore de acessibilidade e do foco; o teclado dispensa pelo tempo.
+ * Botão × do toast, fora da árvore de acessibilidade e do foco (o anúncio sai pela região `aria-live`).
  * @param {HTMLElement} toast Toast já com o texto.
  */
 function attachToastClose(toast) {
@@ -41,7 +40,7 @@ function attachToastClose(toast) {
   btn.type = "button";
   btn.className = "vox-toast-close";
   btn.tabIndex = -1;
-  btn.title = "Fechar aviso"; // o × vem do CSS (::before): assim o texto do toast continua sendo só a mensagem
+  btn.title = "Fechar aviso";
   btn.setAttribute?.("aria-label", "Fechar aviso");
   btn.addEventListener?.("click", () => toast.remove());
   toast.appendChild(btn);
@@ -51,8 +50,7 @@ function attachToastClose(toast) {
 export const TOAST_MIN_VISIBLE_MS = 5000;
 
 /**
- * Quanto tempo o aviso fica visível: no mínimo {@link TOAST_MIN_VISIBLE_MS}; textos longos e erros ganham mais, até 12 s
- * (cerca de 40 ms por caractere acima de 80).
+ * Tempo do aviso: no mínimo {@link TOAST_MIN_VISIBLE_MS}; textos longos e erros ganham mais, até 12 s.
  * @param {string} message Texto do aviso.
  * @param {string} [type="info"] Tipo do toast; erro fica ao menos 7 s.
  * @returns {number} Milissegundos.
@@ -101,7 +99,7 @@ export function showToast(rawMessage, type = "info") {
 
 /**
  * Web Share quando o aparelho tem; senão copia para a área de transferência. Avisa por toast.
- * @param {object} [options={}] Dados para montar o compartilhamento.
+ * @param {object} [options={}] Dados do post.
  * @returns {Promise<boolean>} true se abriu o compartilhamento ou copiou; false se cancelou ou falhou.
  */
 export async function shareOrCopy({ title, text, url = "", copyText, copiedToast = SHARE_CLIPBOARD_SUCCESS_TOAST, failToast = "Não foi possível copiar o link." }) {
@@ -124,8 +122,8 @@ export async function shareOrCopy({ title, text, url = "", copyText, copiedToast
   }
 }
 
-/** Operação `formatShareBaseUrl` do módulo.
- * @returns {*} Resultado da operação.
+/** formatShareBaseUrl.
+ * @returns {*} Resultado.
  */
 export function formatShareBaseUrl() {
   if (typeof window !== "undefined" && window.location) {
@@ -134,40 +132,40 @@ export function formatShareBaseUrl() {
   return "https://yurikayel.github.io/vox/";
 }
 
-/** Operação `topicShareUrl` do módulo.
- * @param {*} [topicId] Parâmetro `topicId`.
- * @returns {*} Resultado da operação.
+/** topicShareUrl.
+ * @param {*} [topicId] Id.
+ * @returns {*} Resultado.
  */
 export function topicShareUrl(topicId) {
   return `${formatShareBaseUrl()}#/t/${encodeURIComponent(topicId)}`;
 }
 
-/** Operação `connectShareUrl` do módulo.
- * @param {*} [routeId] Parâmetro `routeId`.
- * @returns {*} Resultado da operação.
+/** connectShareUrl.
+ * @param {*} [routeId] Rota.
+ * @returns {*} Resultado.
  */
 export function connectShareUrl(routeId) {
   return `${formatShareBaseUrl()}#/connect/${encodeURIComponent(routeId)}`;
 }
 
 /** PM-82: o próprio link de conexão com o token do convite em uso (vínculo assinado). 
- * @param {*} [routeId] Parâmetro `routeId`.
+ * @param {*} [routeId] Rota.
  * @returns {*} Resultado da operação.*/
 export function inviteShareUrl(routeId) {
   return `${connectShareUrl(routeId)}?convite=${currentInvite().token}`;
 }
 
-/** Operação `communityShareUrl` do módulo.
+/** communityShareUrl.
  * @param {*} [communityId] Id da comunidade.
- * @returns {*} Resultado da operação.
+ * @returns {*} Resultado.
  */
 export function communityShareUrl(communityId) {
   return `${formatShareBaseUrl()}#/c/${encodeURIComponent(communityId)}`;
 }
 
-/** Monta TopicShareText para uso no cliente.
- * @param {object} [options={}] Dados para montar o compartilhamento.
- * @returns {*} Resultado da operação.
+/** Texto do post.
+ * @param {object} [options={}] Dados do post.
+ * @returns {*} Resultado.
  */
 export function buildTopicShareText({ title, topicId, communityId: _communityId = "", author = "", body = "" }) {
   const base = formatShareBaseUrl().replace(/\/+$/, "");
@@ -180,18 +178,18 @@ export function buildTopicShareText({ title, topicId, communityId: _communityId 
   return `📢 *${cleanTitle}*${authorTag}${excerptBlock}\n\n👉 Veja e debata na Vox:\n${url}`;
 }
 
-/** Monta WhatsAppShareUrl para uso no cliente.
- * @param {object} [options={}] Dados para montar o compartilhamento.
- * @returns {*} Resultado da operação.
+/** Link do post no WhatsApp.
+ * @param {object} [options={}] Dados do post.
+ * @returns {*} Resultado.
  */
 export function buildWhatsAppShareUrl({ title, topicId, communityId = "", author = "", body = "" }) {
   const text = buildTopicShareText({ title, topicId, communityId, author, body });
   return `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
 }
 
-/** Operação `shareTopic` do módulo.
- * @param {object} [options={}] Dados para montar o compartilhamento.
- * @returns {*} Resultado da operação.
+/** shareTopic.
+ * @param {object} [options={}] Dados do post.
+ * @returns {*} Resultado.
  */
 export async function shareTopic({ title, topicId, communityId, author = "", body = "" }) {
   const url = topicShareUrl(topicId);
@@ -199,14 +197,71 @@ export async function shareTopic({ title, topicId, communityId, author = "", bod
   return shareOrCopy({ title: `${title} | Vox`, text: formattedFull, url, copyText: formattedFull, copiedToast: SHARE_CLIPBOARD_RICH_TOAST });
 }
 
-/** Operação `shareCommunity` do módulo.
- * @param {object} [options={}] Dados para montar o compartilhamento.
- * @returns {*} Resultado da operação.
+/** shareCommunity.
+ * @param {object} [options={}] Dados do post.
+ * @returns {*} Resultado.
  */
 export async function shareCommunity({ title, communityId }) {
   const url = communityShareUrl(communityId);
   const text = `Participe da comunidade "${title}" na Vox:`;
   return shareOrCopy({ title: `${title} | Comunidade Vox`, text, url });
+}
+
+const LOCAL_HOST = /^(localhost|127\.|10\.|192\.168\.|\[?::1)|\.local$/;
+
+/**
+ * Texto e link público (`#/c/<id>`); localhost ou rede local usa o endereço público. Título em até 80 pontos de código.
+ * @param {string} text Texto antes do título.
+ * @param {string} title Título.
+ * @param {string} id Comunidade.
+ * @param {string} [tail=""] Resto da rota.
+ * @returns {{text: string, url: string}}
+ */
+function publicMessage(text, title, id, tail = "") {
+  const t = Array.from(String(title || "").replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "").replace(/\s+/g, " ").trim());
+  const loc = globalThis.window?.location;
+  const local = !loc || !/^https?:/.test(loc.protocol || "https:") || LOCAL_HOST.test(loc.hostname || "");
+  return { text: `${text} "${t.length > 80 ? `${t.slice(0, 79).join("")}…` : t.join("")}" na Vox:`, url: `${local ? "https://yurikayel.github.io/vox/" : formatShareBaseUrl()}#/c/${encodeURIComponent(id)}${tail}` };
+}
+
+/**
+ * Convite à comunidade.
+ * @param {{title: string, communityId: string}} arg0 Título e id.
+ * @returns {{text: string, url: string}}
+ */
+export function communityInviteMessage({ title, communityId }) {
+  return publicMessage("Entre na nossa comunidade", title, communityId);
+}
+
+/**
+ * Chamada para votar.
+ * @param {{title: string, communityId: string, proposalId: string}} arg0 Título, comunidade e proposta.
+ * @returns {{text: string, url: string}}
+ */
+export function proposalShareMessage({ title, communityId, proposalId }) {
+  return publicMessage("Vote na votação", title, communityId, `/proposal/${encodeURIComponent(proposalId)}`);
+}
+
+/**
+ * Endereço `wa.me` com a mensagem codificada.
+ * @param {{text: string, url: string}} message Mensagem pronta.
+ * @returns {string}
+ */
+export function whatsAppLink({ text, url }) {
+  return `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`;
+}
+
+/**
+ * Abre o `wa.me`; com menu do sistema, sem rede ou janela barrada, usa `shareOrCopy`.
+ * @param {{text: string, url: string}} message Mensagem pronta.
+ * @param {string} [title="Vox"] Título do menu do sistema.
+ * @returns {Promise<boolean>} true se saiu (WhatsApp, menu ou cópia); false se cancelou ou falhou.
+ */
+export async function shareViaWhatsApp(message, title = "Vox") {
+  const win = navigator.share || navigator.onLine === false ? null : window.open(whatsAppLink(message), "_blank");
+  if (!win) return shareOrCopy({ title, ...message });
+  win.opener = null;
+  return true;
 }
 
 /**
@@ -221,9 +276,9 @@ export async function shareConnect({ routeId, displayName = "", invite = false }
   return shareOrCopy({ title: `${who} | Vox`, text, url });
 }
 
-/** Operação `shareListing` do módulo.
- * @param {object} [options={}] Dados para montar o compartilhamento.
- * @returns {*} Resultado da operação.
+/** shareListing.
+ * @param {object} [options={}] Dados do post.
+ * @returns {*} Resultado.
  */
 export async function shareListing({ title, communityId, priceLabel = "" }) {
   const commPart = communityId ? `#/c/${encodeURIComponent(communityId)}?tab=listings` : "#/";
