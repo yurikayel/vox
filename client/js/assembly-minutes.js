@@ -1,14 +1,12 @@
 /**
  * @file PM-23 — Lógica de domínio do Modo Assembleia (v0) no cliente.
- * Estende `aviso` (`convocacao`) com campos planos compatíveis com `sigv` 1/2,
- * valida `blockReason` e `decisionStatus`, calcula recorrência de rituais
+ * Valida a pauta, `blockReason` e `decisionStatus`, calcula recorrência de rituais
  * e produz atas em JSON e Markdown com paridade exata a `scripts/assembly-minutes.mjs`.
  *
  * @module assembly-minutes
  * @see docs/specs/modo-assembleia-v0.md
  * @see scripts/assembly-minutes.mjs
  */
-import * as aviso from "./aviso.js";
 import { tally, VERIFIED_UPSTREAM } from "./deliberation-tally.js";
 
 /** Versão canônica do esquema da ata exportada (PM-23). */
@@ -23,9 +21,11 @@ export const VALID_RITUAL_RULES = Object.freeze(["monthly"]);
 /** Tamanho máximo do motivo de bloqueio (`blockReason`). */
 export const MAX_BLOCK_REASON_LEN = 280;
 
+/** Duração padrão da assembleia (2 h) quando a convocação não traz `assemblyClosesAt`. */
+export const DEFAULT_DURATION_MS = 7_200_000;
+
 const VALID_VOTE_CHOICES = new Set(["yes", "no", "abstain", "block"]);
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
-const DEFAULT_DURATION_MS = 7_200_000;
 
 /**
  * Converte valor em string aparada.
@@ -104,33 +104,6 @@ export function buildDecisionStatusUpdate({ communityId, assemblyId, decisionSta
     decisionStatus: validStatus,
     ts: now,
   };
-}
-
-/**
- * Monta convocação de assembleia estendendo `aviso` (`convocacao`) com campos planos.
- * @param {object} draft Rascunho da convocação com pauta, data, quórum e ritual opcional.
- * @param {number} [now=Date.now()] Instante de criação em ms.
- * @returns {object} Payload pronto para `signPayload`.
- */
-export function buildAssemblyConvocacao(draft = {}, now = Date.now()) {
-  const agenda = parseAgendaLines(draft.assemblyAgenda ?? draft.agenda);
-  if (!agenda.length) throw new Error("Assembleia precisa de pelo menos 1 item de pauta.");
-  const rule = cleanText(draft.ritualRule);
-  if (rule && !VALID_RITUAL_RULES.includes(rule)) throw new RangeError(`ritualRule inválida: ${rule}`);
-  const quorum = draft.quorumMin == null || draft.quorumMin === "" ? 1 : Number(draft.quorumMin);
-  if (!Number.isInteger(quorum) || quorum < 0) throw new RangeError("quorumMin deve ser inteiro >= 0.");
-  const base = aviso.buildAviso({
-    communityId: draft.communityId,
-    avisoKind: "convocacao",
-    title: draft.title,
-    body: draft.body || "",
-    eventAt: draft.eventAt,
-    eventPlace: draft.eventPlace || "",
-  }, now);
-  const closesAt = Number(draft.assemblyClosesAt) > 0 ? Number(draft.assemblyClosesAt) : base.eventAt + DEFAULT_DURATION_MS;
-  const out = { ...base, assemblyAgenda: agenda.map((a) => a.title).join("\n"), assemblyQuorumMin: quorum, assemblyClosesAt: closesAt };
-  if (rule) out.ritualRule = rule;
-  return out;
 }
 
 /**
