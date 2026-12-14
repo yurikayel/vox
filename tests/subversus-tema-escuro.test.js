@@ -5,6 +5,8 @@
  * 4,5:1. Medido na cascata real (`helpers/css-cascata.js`): as folhas na ordem do `index.html`, a `dungeon-layout.css`
  * e as `sv-*.css` que a mesa injeta, com os `var()` resolvidos no nível em que foram declarados (o que a raiz declara
  * chega à mesa já resolvido com os valores da raiz). O atributo da moldura vem do HTML que `renderDungeonChrome` monta.
+ * Nós fora da moldura: o modal de denúncia da mesa é anexado ao `<body>`, fora de `.dungeon-sanctum`; o host dele
+ * também leva o escopo escuro (atributo lido do nó que `openMesaReport` cria), e o texto e os botões passam de 4,5:1.
  * Skip-link: o `index.html` aponta para `#app-main`, que só existe na Praça; ao montar cada área, o link passa a
  * apontar para o conteúdo principal dela, e o clique leva o foco até ele sem trocar o hash (o roteador leria a âncora
  * como rota).
@@ -15,6 +17,7 @@ import assert from "node:assert/strict";
 import { buildChain, cascade, computedTokens, sheetsInIndexOrder, substituteVars } from "./helpers/css-cascata.js";
 import { assertRatio, hexOf, SV_SHEETS } from "./helpers/css-tema.js";
 import { renderDungeonChrome } from "../client/js/dungeon/dungeon-chrome.js";
+import { openMesaReport } from "../client/js/dungeon/mesa-report.js";
 import { showDungeonScreen } from "../client/js/app/screens-labs.js";
 import { renderShell } from "../client/js/render/shell.js";
 
@@ -70,6 +73,55 @@ describe("subVersus sempre escuro com o tema claro ligado", () => {
     it(`o texto da mesa passa de 4,5:1 (${nome})`, () => {
       for (const [label, fg, bg] of PARES) {
         const base = sanctumPath(env);
+        assertRatio(`${nome}: ${label}`, colorAt(`${base}${fg}`, ["color"], env), colorAt(`${base}${bg}`, ["background", "background-color"], env), 4.5);
+      }
+    });
+  }
+});
+
+/** Abre a denúncia da mesa num documento falso e devolve o pedaço do caminho do host, com id e `data-realm` do nó criado. */
+function mesaReportHostPiece() {
+  const nodes = [];
+  const el = () => ({ attrs: {}, innerHTML: "", setAttribute(n, v) { this.attrs[n] = String(v); }, getAttribute(n) { return this.attrs[n] ?? null; }, querySelector: () => null });
+  const doc = {
+    body: { appendChild: (n) => (nodes.push(n), n) },
+    createElement: () => el(),
+    getElementById: () => null,
+  };
+  openMesaReport({ tableId: "t1" }, { doc, returnFocus: null });
+  const host = nodes[0];
+  const realm = host.getAttribute("data-realm");
+  return `div#${host.id}${realm ? `[data-realm="${realm}"]` : ""}`;
+}
+
+const reportPath = (env) => `${htmlOf(env)} > body > ${mesaReportHostPiece()}`;
+const FORM = " > div.modal-overlay.modal-sheet > form.modal-dialog.modal-card.report-modal";
+const ACTIONS = `${FORM} > div.sv-safety-actions.sv-report-actions`;
+/** Pares texto/fundo do modal de denúncia (caminhos relativos ao host). */
+const PARES_DENUNCIA = [
+  ["título da denúncia", `${FORM} > h2`, FORM],
+  ["rótulo dos detalhes", `${FORM} > label.desc`, FORM],
+  ["motivo", `${FORM} > fieldset > label.report-reason.sv-report-reason > span`, FORM],
+  ["botão Guardar denúncia", `${ACTIONS} > button.dungeon-btn.dungeon-btn-primary.sv-safety-btn`, `${ACTIONS} > button.dungeon-btn.dungeon-btn-primary.sv-safety-btn`],
+  ["botão Cancelar", `${ACTIONS} > button.dungeon-btn.dungeon-btn-ghost.sv-safety-btn`, FORM],
+];
+
+describe("denúncia da mesa (fora da moldura) também é escura", () => {
+  const dark = computedTokens(htmlOf({ mode: "dark" }), { scheme: "dark" }, FILES);
+  it("o host do modal leva o escopo do subVersus", () => {
+    assert.match(mesaReportHostPiece(), /\[data-realm="subversus"\]$/);
+  });
+  for (const [env, nome] of LIGHT) {
+    it(`as variáveis no host do modal são as do tema escuro (${nome})`, () => {
+      const inHost = computedTokens(reportPath(env), env, FILES);
+      const diff = [...dark].filter(([k, v]) => inHost.get(k) !== v).map(([k, v]) => `${k}: ${inHost.get(k)} (escuro: ${v})`);
+      assert.deepEqual(diff, []);
+    });
+    it(`texto e botões do modal passam de 4,5:1 e usam o fundo escuro (${nome})`, () => {
+      const base = reportPath(env);
+      const darkBase = `${htmlOf({ mode: "dark" })} > body > ${mesaReportHostPiece()}`;
+      assert.equal(colorAt(`${base}${FORM}`, ["background", "background-color"], env), colorAt(`${darkBase}${FORM}`, ["background", "background-color"], { scheme: "dark", mode: "dark" }));
+      for (const [label, fg, bg] of PARES_DENUNCIA) {
         assertRatio(`${nome}: ${label}`, colorAt(`${base}${fg}`, ["color"], env), colorAt(`${base}${bg}`, ["background", "background-color"], env), 4.5);
       }
     });
