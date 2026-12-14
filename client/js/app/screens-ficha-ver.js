@@ -62,15 +62,42 @@ function download(bytes, name) {
   setTimeout(() => URL.revokeObjectURL(href), 1500);
 }
 
+/** Nome da campanha criada para guardar a ficha quando a conta ainda não tem nenhuma. */
+const TEMPLATE_CAMPAIGN_NAME = "Minhas fichas";
+
+/**
+ * Sessão da Mesa pronta para receber a ficha, por qualquer porta de entrada: registra a conta ativa (o link pode ser a
+ * primeira rota da aba), abre a campanha salva se a sessão ainda não leu o aparelho e, se a conta não tem campanha
+ * nenhuma, cria uma, para a ficha ser gravada em vez de ficar só na memória e sumir ao recarregar. Sem onde gravar
+ * (sem IndexedDB, sem conta) ou falhando o disco, segue com a sessão como está.
+ * @param {object} [store] `VttStore` (teste); sem ele, o padrão da aba.
+ * @returns {Promise<object>} Estado da sessão da Mesa.
+ */
+export async function sessionForTemplate(store) {
+  await import("./vtt-account-wiring.js");
+  const [{ getDungeonSession }, persistence, { currentVttAccount }] = await Promise.all([
+    import("../dungeon/dungeon-state.js"), import("../dungeon/dungeon-persistence.js"), import("../dungeon/vtt-store.js"),
+  ]);
+  const state = getDungeonSession();
+  const hasBackend = Boolean(store || typeof globalThis.indexedDB?.open === "function");
+  if (state.joinMode === "p2p_player" || !hasBackend) return state;
+  try {
+    if (!state.persistenceReady) await persistence.bootstrapDungeonPersistence(state, store);
+    if (!state.campaignId && currentVttAccount()) await persistence.createAndSelectCampaign(state, TEMPLATE_CAMPAIGN_NAME, { store });
+  } catch { /* sem disco gravável: a ficha fica na sessão, como antes */ }
+  return state;
+}
+
 /**
  * "Usar como modelo": cria a ficha nova (id novo; campanha e dono desta instalação) pelo mesmo import do arquivo e vai para a ficha.
  * @param {Uint8Array} bytes Conteúdo `.voxchar` já validado.
  * @param {{textContent: string}} status Região de aviso para os motivos de uma recusa.
+ * @param {{store?: object}} [deps] Substitutos para teste (`VttStore`).
  * @returns {Promise<void>} Conclui após criar a ficha e trocar o hash, ou após mostrar os motivos.
  */
-export async function useAsTemplate(bytes, status) {
-  const [{ importVoxchar }, { getDungeonSession }] = await Promise.all([import("../dungeon/voxchar.js"), import("../dungeon/dungeon-state.js")]);
-  const out = await importVoxchar(getDungeonSession(), { bytes });
+export async function useAsTemplate(bytes, status, deps = {}) {
+  const [{ importVoxchar }, state] = await Promise.all([import("../dungeon/voxchar.js"), sessionForTemplate(deps.store)]);
+  const out = await importVoxchar(state, { bytes }, { store: deps.store });
   if (out.ok) { location.hash = "#/dungeon/ficha"; return; }
   status.textContent = out.issues.join(" ");
 }
