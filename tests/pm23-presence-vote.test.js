@@ -311,3 +311,24 @@ test("PM-23 UI fluxo de voto: exige blockReason no submit e registra bloqueio vÃ
     globalThis.FormData = origFormData;
   }
 });
+
+test("PM-23 painel e ata desempatam igual: mesmo signedAt do mesmo autor fica com a maior sig, em qualquer ordem", async () => {
+  const conv = makeConvocacao({ assemblyAgenda: "1. OrÃ§amento" });
+  const mk = (choice, sig) => ({ assemblyId: conv.id, agendaId: "pauta-1", author: "pk_ana", choice, ts: T0 + 100, sig });
+  const sim = mk("yes", "zzz");
+  const nao = mk("no", "aaa");
+  for (const ordem of [[sim, nao], [nao, sim]]) {
+    const painel = filterAssemblyVotes(ordem, conv);
+    assert.equal(painel.length, 1);
+    assert.equal(painel[0].sig, "zzz");
+    const bundle = buildAssemblyBundleFromPosts({ convocacao: conv, votes: ordem });
+    const ata = await tallyAssemblyClient(bundle);
+    assert.equal(ata.agenda[0].counts.yes, 1);
+    assert.equal(painel[0].choice, "yes");
+  }
+  const checkin = (sig) => ({ type: "assembly-presence", assemblyId: conv.id, author: "pk_ana", present: true, ts: T0 + 100, sig });
+  for (const ordem of [[checkin("zzz"), checkin("aaa")], [checkin("aaa"), checkin("zzz")]]) {
+    const resumo = summarizeAssemblyPresence(ordem, conv.id);
+    assert.equal(resumo.entries[0].sig, "zzz");
+  }
+});
