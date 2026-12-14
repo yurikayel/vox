@@ -1,6 +1,6 @@
 # Mesa entre aparelhos pela rede (v0)
 
-> **Status:** aceita (v0; decisões da §8 registradas em 2026-11-25; código liberado) · **Owner:** mantenedor · **Revisado:** 2026-11-25
+> **Status:** aceita (v0; decisões da §8 registradas em 2026-11-25; código liberado) · **Owner:** mantenedor · **Revisado:** 2026-12-14
 > **Relacionados:** [subversus-vtt-v0.md](./subversus-vtt-v0.md) · [relay-api.md](./relay-api.md) · [ADR-040](../adr/040-fairplay-rolagem-verificavel-na-mesa.md) · [ADR-024](../adr/024-divulgacao-responsavel-e-honestidade-de-seguranca.md) · ROADMAP `SUB-08`
 
 Item `SUB-08` do [ROADMAP](../ROADMAP.md): hoje a entrada na mesa só funciona entre abas da mesma origem; falta ligar a mesa a um canal que cruze aparelhos. Esta spec descreve o que existe (com arquivo e linha), o que falta, as opções e o que depende do mantenedor. **Convenção:** o que está no código ou nos docs vai como fato, com a fonte; o que não está vai marcado **(proposta)**. O teste com pessoas é o `SUB-14` e fica fora.
@@ -108,6 +108,18 @@ O teste com pessoas e redes reais é o `SUB-14` e fica fora.
 - **Liveness:** esgotadas as 4 ofertas por elo, um Mestre que reinicia só é reofertado quando o app cria um elo novo para ele.
 - **STUN:** sem configuração o padrão do produto segue o decidido (STUN público). `vox.lab.mesa-rede.ice` aceita até 4 entradas `stun:host[:porta]`; texto vazio = só candidatos locais (nenhum tráfego externo, o que os testes usam); entrada inválida também vira lista vazia.
 - **Prova de posse no canal:** com `auth` (par de chaves da mesa), o transporte manda um `VTT_AUTH` ao abrir o canal e só libera a mesa depois de conferir o do outro lado; prazo de 10 s. O `chooseVttTransport` sempre passa o par de chaves; sem ele a rede não abre e a Mesa usa `BroadcastChannel`. Estado novo na tela do jogador: `auth_failed` ("Não foi possível confirmar que este é o Mestre da Mesa.").
+
+## Convite que liga a rede (cada jogador no próprio celular)
+
+Código: `vtt-sync-codec.js` (`buildRoomInviteHref`, `parseRoomInviteHref`), `vtt-rede-escolha.js` (`chooseVttTransport`), `vtt-signaling-client.js` (`VTT_WAKE_TIMEOUT_MS`), `vtt-host-wire.js`, `dungeon-vtt-join.js`, `mesa-convite-rede.js` e `screen-dm.js`. Testes: `tests/mesa-convite-liga-rede.test.js`.
+
+- **Marcação do Mestre:** no painel do convite, "Jogadores em outros celulares" liga a mesa em rede sem console. A escolha fica gravada por mesa no aparelho (`vox.mesa-rede.convite:<mesa>` = `"1"` no `localStorage`; não sai do aparelho) e volta com a sessão do anfitrião depois de recarregar. Marcar ou desmarcar com o convite já gerado refaz o link e religa o Mestre; quem entrou pelo link antigo precisa do novo.
+- **Marca no link:** o convite ganha `&r=1` no fim do fragmento, depois de `#k=` (`#/dungeon/entrar/<mesa>?gm=<routeId>#k=<roomKey>&r=1`). Não leva dado pessoal nem chave além da `roomKey` que o convite já levava, e o fragmento não vai ao servidor. Link sem a marca continua valendo e entra pela mesma origem (`BroadcastChannel`), como antes.
+- **Jogador:** quem abre um link com a marca entra pela rede, sem a flag de laboratório. A marca liga a rede só para aquela mesa.
+- **Endereço do nó:** vem de `getSignalingCandidates()` sobre o `config/signaling.json` publicado (o mesmo da Praça), carregado por `import()`; o endereço próprio que a pessoa configurou na Rede tem prioridade. A flag `vox.lab.mesa-rede` e o endereço em `vox.lab.mesa-rede.url` seguem valendo como antes; com a marca, o `.url` salvo também vale, para teste.
+- **Acordar o nó:** antes do socket, um `GET /health` (`no-cors`, resposta não lida) acorda o servidor gratuito, que dorme quando fica parado. Um prazo só, de 60 s (`VTT_WAKE_TIMEOUT_MS`), cobre acordar e receber o `registered`; no lugar da desistência em 10 s. Enquanto isso a tela diz "Conectando à mesa pela rede… Na primeira vez do dia pode levar até 1 minuto."; passados os 60 s, o estado vira `error` e a tela diz que a rede não está disponível. A flag de laboratório sem a marca mantém o prazo de 10 s.
+- **HELLO do jogador:** enquanto a rede ainda liga (`connecting` ou `waiting_peer`), o fim do reenvio do `HELLO_SYNC` (~12 s) não vira "Mestre inacessível"; quando o elo com o Mestre abre, o jogador se reapresenta.
+- **Limites:** sem ping nem reconexão da sinalização (fila do caminho A, PR 3); sem tela acesa (PR 4); sem TURN, cada um no próprio 4G pode não ligar (D4).
 
 ## Sessão do anfitrião (recarregar a página do Mestre)
 

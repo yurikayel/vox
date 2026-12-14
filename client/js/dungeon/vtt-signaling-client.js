@@ -14,6 +14,12 @@ export const VTT_MAX_SIGNAL_CHARS = 64 * 1024;
 const MAX_PENDING = 32;
 /** Quanto esperar o `registered` do nó antes de declarar erro de conexão. */
 export const VTT_REGISTER_TIMEOUT_MS = 10_000;
+/**
+ * Prazo único da Mesa aberta pelo convite em rede, em ms: acordar o nó e receber o `registered`. O nó gratuito dorme
+ * quando fica parado e leva cerca de 13 s para responder; 60 s dão margem sem deixar ninguém em "Conectando…" para sempre.
+ * @type {number}
+ */
+export const VTT_WAKE_TIMEOUT_MS = 60_000;
 const MAX_PEER_ID = 256;
 /** Teto de pares lembrados como presentes; acompanha o `DEFAULT_MAX_CONNECTIONS` (64) do relay, que é configurável por `VOX_SIGNAL_MAX_CONNECTIONS`. */
 const MAX_ONLINE = 64;
@@ -97,10 +103,10 @@ function sendSignal(ctx, data) {
   return true;
 }
 
-function newContext(opts, ws) {
+function newContext(opts) {
   const ctx = {
-    opts, handlers: new Set(), joinHandlers: new Set(), online: new Set(), pending: [], state: "connecting",
-    transmit: (data) => ws.send(JSON.stringify(pickFields(data))),
+    opts, handlers: new Set(), joinHandlers: new Set(), online: new Set(), pending: [], state: "connecting", ws: null,
+    transmit: (data) => ctx.ws.send(JSON.stringify(pickFields(data))),
     cancel: opts.cancel || ((handle) => clearTimeout(handle)),
   };
   ctx.setState = (next) => {
@@ -110,8 +116,42 @@ function newContext(opts, ws) {
     opts.onStatus?.(next);
   };
   const schedule = opts.schedule || ((fn, ms) => setTimeout(fn, ms));
-  ctx.timer = schedule(() => { if (ctx.state === "connecting") { ctx.setState("error"); try { ws.close(); } catch { /* já fechado */ } } }, opts.registerTimeoutMs ?? VTT_REGISTER_TIMEOUT_MS);
+  const timeoutMs = opts.registerTimeoutMs ?? (opts.wake ? VTT_WAKE_TIMEOUT_MS : VTT_REGISTER_TIMEOUT_MS);
+  ctx.timer = schedule(() => { if (ctx.state === "connecting") { ctx.setState("error"); try { ctx.ws?.close(); } catch { /* já fechado */ } } }, timeoutMs);
   return ctx;
+}
+
+/** Endereço de saúde do nó (`wss:` vira `https:`, `ws:` vira `http:`), na raiz do host, como o relay serve `/health`. */
+function healthUrl(url) {
+  const u = new URL(url);
+  u.protocol = u.protocol === "wss:" ? "https:" : "http:";
+  u.pathname = "/health";
+  return u.href;
+}
+
+/**
+ * Acorda o nó com um `GET /health` antes de abrir o socket: o plano gratuito dorme, e o socket aberto com ele dormindo
+ * pode cair antes do `registered`. A resposta é opaca (`no-cors`) e não é lida; falha ou demora não reprovam aqui,
+ * quem decide é o prazo único do registro. Resolve sempre.
+ */
+function wakeNode(opts) {
+  const fetchImpl = opts.fetchImpl || globalThis.fetch;
+  try {
+    if (typeof fetchImpl !== "function") return Promise.resolve();
+    return Promise.resolve(fetchImpl(healthUrl(opts.url), { mode: "no-cors", cache: "no-store", credentials: "omit" })).then(() => undefined, () => undefined);
+  } catch {
+    return Promise.resolve();
+  }
+}
+
+/** Abre o socket depois de acordar o nó, se o prazo ainda não venceu e ninguém fechou; falha ao abrir vira `error`. */
+function openAfterWake(ctx, open) {
+  if (ctx.state !== "connecting") return;
+  try {
+    open();
+  } catch {
+    ctx.setState("error");
+  }
 }
 
 /**
@@ -120,7 +160,10 @@ function newContext(opts, ws) {
  * @param {string} opts.url Endereço do nó de sinalização, com esquema `ws:` (só em loopback) ou `wss:`.
  * @param {string} opts.peerId `routeId` local, registrado no nó.
  * @param {typeof WebSocket} [opts.WebSocketImpl] Implementação de WebSocket (testes); padrão: a global.
- * @param {number} [opts.registerTimeoutMs] Espera máxima pelo `registered` (padrão `VTT_REGISTER_TIMEOUT_MS`); estourou, estado `error`.
+ * @param {number} [opts.registerTimeoutMs] Espera máxima pelo `registered` (padrão `VTT_REGISTER_TIMEOUT_MS`, ou
+ *   `VTT_WAKE_TIMEOUT_MS` com `wake`); estourou, estado `error`.
+ * @param {boolean} [opts.wake] Acorda o nó (`GET /health`) antes de abrir o socket; o prazo conta desde a criação.
+ * @param {typeof fetch} [opts.fetchImpl] `fetch` usado para acordar o nó (testes); padrão: o global.
  * @param {(fn: Function, ms: number) => unknown} [opts.schedule] Agendador do prazo (testes); padrão `setTimeout`.
  * @param {(handle: unknown) => void} [opts.cancel] Cancela o prazo (testes); padrão `clearTimeout`.
  * @param {(state: "connecting"|"open"|"closed"|"error") => void} [opts.onStatus] Estado do enlace: `open` só depois de o nó
@@ -131,9 +174,10 @@ function newContext(opts, ws) {
 export function createVttSignalingClient(opts) {
   const Impl = opts.WebSocketImpl || globalThis.WebSocket;
   if (typeof Impl !== "function") throw new Error("WebSocket indisponível neste navegador.");
-  const ws = new Impl(opts.url);
-  const ctx = newContext(opts, ws);
-  wireSocket(ws, ctx);
+  const ctx = newContext(opts);
+  const open = () => { ctx.ws = new Impl(opts.url); wireSocket(ctx.ws, ctx); };
+  if (opts.wake) wakeNode(opts).then(() => openAfterWake(ctx, open));
+  else open();
   return {
     state: () => ctx.state,
     isPeerOnline: (id) => ctx.online.has(id),
@@ -144,7 +188,7 @@ export function createVttSignalingClient(opts) {
       ctx.handlers.clear();
       ctx.joinHandlers.clear();
       ctx.setState("closed");
-      try { ws.close(); } catch { /* já fechado */ }
+      try { ctx.ws?.close(); } catch { /* já fechado */ }
     },
   };
 }

@@ -1,5 +1,6 @@
 /**
- * @file Entrada P2P do jogador via convite `#/dungeon/entrar/:id?gm=...#k=...` (BroadcastChannel na mesma origem, ou rede atrás da flag de laboratório).
+ * @file Entrada P2P do jogador via convite `#/dungeon/entrar/:id?gm=...#k=...` (BroadcastChannel na mesma origem; rede
+ * quando o link traz a marca `&r=1` de "Jogadores em outros celulares", ou com a flag de laboratório).
  * @module dungeon/dungeon-vtt-join
  */
 import { hydrateStateFromCampaign } from "./dungeon-persistence.js";
@@ -46,7 +47,7 @@ function stampPlayerJoinState(state, invite, keypair) {
   state.gmRouteId = invite.gmRouteId;
   state.persistenceReady = true;
   state.accountRouteId = currentVttAccount(); // sem isto, a próxima rota da mesa lê "conta trocou" e derruba o jogador
-  state.campaignNotice = "Sincronizando com a Mesa do Mestre (aba paralela na mesma origem)…";
+  state.campaignNotice = invite.rede ? "Conectando à mesa do Mestre pela internet…" : "Sincronizando com a Mesa do Mestre (aba paralela na mesma origem)…";
   // Até o primeiro estado do Mestre o jogador não vê a cena, a crônica nem a iniciativa de demonstração: nada disso é desta mesa.
   const blank = createDefaultScene(keypair.routeId);
   Object.assign(state, { syncStatus: "conectando", scene: { ...blank, name: "", tokens: [], floors: blank.floors.map((f) => ({ ...f, doors: [] })) }, chronicle: [], initiative: createInitiativeState() });
@@ -59,6 +60,30 @@ function createGuestStore(opts) {
 /** Avisa a tela de que o estado mudou (a mesma saída para atualização, aviso e status do Fairplay). */
 function notifyJoin(state, opts, camp) {
   (opts.onCampaign || state._onSyncUpdate)?.(camp);
+}
+
+/** A rede ainda está ligando (o servidor de encontro pode estar acordando, ou o Mestre ainda não entrou). */
+function networkPending(state) {
+  const conn = state.vttConnection;
+  return conn?.transport === "rede" && (conn.status === "connecting" || conn.status === "waiting_peer");
+}
+
+/**
+ * Estado da conexão do jogador. Quando o elo com o Mestre abre, o jogador se reapresenta: o reenvio do HELLO (~12 s)
+ * pode ter acabado enquanto o servidor de encontro acordava (até 60 s).
+ */
+function playerConnectionListener(state, opts) {
+  let wasOpen = false;
+  return (conn) => {
+    state.vttConnection = conn;
+    const open = conn?.transport === "rede" && conn.status === "open";
+    if (open && !wasOpen && (state.syncStatus === "conectando" || state.syncStatus === "mestre_inacessivel")) {
+      Object.assign(state, { syncStatus: "conectando", fairplayHelloGaveUp: false });
+      state.syncPeer?.join();
+    }
+    wasOpen = open;
+    notifyJoin(state, opts);
+  };
 }
 
 /** Callbacks do par jogador: estado da mesa, recusa de ops e aviso de que o Mestre não respondeu. */
@@ -76,6 +101,7 @@ function playerSyncCallbacks(state, opts) {
       notifyJoin(state, opts);
     },
     onHelloGaveUp: () => {
+      if (networkPending(state)) return; // ainda ligando pela rede: o HELLO volta quando o elo abrir
       Object.assign(state, { fairplayHelloGaveUp: true, syncStatus: "mestre_inacessivel" });
       notifyJoin(state, opts);
     },
@@ -118,7 +144,7 @@ function wirePlayerSyncPeer(state, invite, opts, transport) {
 /**
  * Conecta a sessão como jogador P2P em store isolado (sem sobrescrever o IndexedDB do Mestre na mesma origem).
  * @param {object} state Estado da sessão dungeon.
- * @param {string} locationHash `location.hash` com query `gm` e fragmento `#k=`.
+ * @param {string} locationHash `location.hash` com query `gm` e fragmento `#k=` (com a marca `&r=1`, entra pela rede).
  * @param {{ age?: object, store?: object, displayName?: string, onCampaign?: (campaign: object) => void, network?: object, schedule?: Function, cancel?: Function, playerKey?: object }} [opts] `displayName`: nome anunciado ao Mestre (vem da camada de app); `network`: ajustes do transporte (testes); `schedule` e `cancel`: relógio do reenvio do HELLO (testes). `playerKey`: armazenamentos do par da aba (`storage`, `keyStore`; testes).
  * @returns {Promise<{ ok: boolean, error?: string }>}
  */
@@ -134,8 +160,8 @@ export async function attachVttPlayerJoin(state, locationHash, opts = {}) {
   // O par vive na aba (chave não extraível no IndexedDB): recarregar mantém o `routeId`; aba nova nasce com outro.
   const keypair = state.vttKeypair || await tabPlayerKeypair({ tableId: invite.tableId, account: currentVttAccount(), ...opts.playerKey });
   const chosen = await chooseVttTransport({
-    tableId: invite.tableId, peerId: keypair.routeId, keypair, initiate: true, ...opts.network,
-    onConnection: (conn) => { state.vttConnection = conn; notifyJoin(state, opts); },
+    tableId: invite.tableId, peerId: keypair.routeId, keypair, initiate: true, rede: invite.rede, ...opts.network,
+    onConnection: playerConnectionListener(state, opts),
   });
   if (!chosen) return { ok: false, error: "broadcast_channel_unavailable" };
   stampPlayerJoinState(state, invite, keypair);

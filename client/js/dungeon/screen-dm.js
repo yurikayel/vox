@@ -113,6 +113,13 @@ function renderInviteBox(fullUrl) {
   </div>`;
 }
 
+/** "Jogadores em outros celulares": caixa de marcar (alvo de 44 px) que liga a mesa em rede e põe a marca no link. */
+function renderMesaRedeOption(state) {
+  const checked = state.mesaRede ? " checked" : "";
+  return `<label class="sv-mesa-rede-opcao"><input type="checkbox" data-dungeon="hud-op" data-hud-op="mesa-rede"${checked} /> <span>Jogadores em outros celulares</span></label>
+    <p class="dungeon-muted">Marque se cada jogador vai usar o próprio celular. A mesa liga pela internet; a primeira conexão do dia pode levar até 1 minuto.</p>`;
+}
+
 function renderP2pInvitePanel(state) {
   const tokens = state.scene?.tokens || [];
   const gmCount = tokens.filter((t) => t.layer === "gm").length;
@@ -134,6 +141,7 @@ function renderP2pInvitePanel(state) {
         <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="toggle-viewer-role" aria-label="Papel atual: ${escapeHtml(roleLabel)}. Ative para trocar de papel">Papel atual: ${escapeHtml(roleLabel)}</button>
         <button type="button" class="dungeon-btn dungeon-btn-primary" data-dungeon="generate-invite">Gerar Convite da Mesa (P2P)</button>
       </div>
+      ${renderMesaRedeOption(state)}
       ${notice}
       ${renderInviteBox(buildFullInviteUrl(state.inviteHref))}
     </section>`;

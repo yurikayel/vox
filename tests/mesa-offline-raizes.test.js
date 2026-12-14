@@ -16,10 +16,11 @@ import { SV_SHEETS } from "../client/js/dungeon/dungeon-layout-style.js";
 const clientRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "client");
 const shell = new Set(readSwList(fs.readFileSync(path.join(clientRoot, "sw.js"), "utf8"), "SHELL_ASSETS"));
 /**
- * Sob demanda de propósito, fora do precache: rede (WebRTC e sinalização) e a dieta PM-01 (diorama 3D, assistente de
- * ficha e `.voxchar`, cada um com teste próprio que os proíbe no `SHELL_ASSETS`).
+ * Sob demanda de propósito, fora do precache: rede (WebRTC, sinalização e "Jogadores em outros celulares", que liga a
+ * mesa pela internet) e a dieta PM-01 (diorama 3D, assistente de ficha e `.voxchar`, cada um com teste próprio que os
+ * proíbe no `SHELL_ASSETS`).
  */
-const SO_COM_REDE = new Set(["./js/dungeon/vtt-rtc-transport.js", "./js/dungeon/vtt-signaling-client.js"]);
+const SO_COM_REDE = new Set(["./js/dungeon/vtt-rtc-transport.js", "./js/dungeon/vtt-signaling-client.js", "./js/dungeon/mesa-convite-rede.js"]);
 const DIETA_PM01 = new Set([
   "./js/dungeon/sheet-wizard-actions.js",
   "./js/dungeon/voxchar.js",

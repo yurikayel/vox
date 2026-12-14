@@ -1,9 +1,12 @@
 /**
  * @file Escolha do transporte da Mesa (SUB-08, fatia 2c): `BroadcastChannel` (mesma origem, o padrão) ou rede
- * (WebRTC + sinalização), esta só atrás da flag de laboratório `vox.lab.mesa-rede` e com o endereço do nó em
- * `vox.lab.mesa-rede.url`. Qualquer falha ao montar a rede cai para `BroadcastChannel`, dizendo o motivo na tela. O
- * transporte de rede e a sinalização carregam sob demanda (`import()`), fora do shell. Também resume o estado da conexão
- * (`connecting`, `waiting_peer`, `open`, `error`) e o desenha com texto acessível (`aria-live`).
+ * (WebRTC + sinalização). A rede liga de dois jeitos: pelo convite marcado "Jogadores em outros celulares" (marca
+ * `&r=1` no link; o endereço do nó vem do `config/signaling.json` publicado, o mesmo da Praça, e o nó é acordado com
+ * prazo de 60 s), ou pela flag de laboratório `vox.lab.mesa-rede` com o endereço em `vox.lab.mesa-rede.url`, que
+ * continua valendo para teste. Qualquer falha ao montar a rede cai para `BroadcastChannel`, dizendo o motivo na tela. O
+ * transporte de rede, a sinalização e a configuração carregam sob demanda (`import()`), fora do shell. Também resume o
+ * estado da conexão (`connecting`, `waiting_peer`, `open`, `error`) e o desenha com texto acessível (`aria-live`).
+ * @see docs/specs/mesa-rede-v0.md (seção "Convite que liga a rede")
  * @module dungeon/vtt-rede-escolha
  */
 import { createBroadcastChannelTransport } from "./vtt-sync.js";
@@ -28,6 +31,19 @@ export const loadRtcVttTransport = () => import("./vtt-rtc-transport.js");
  */
 export const loadVttSignalingClient = () => import("./vtt-signaling-client.js");
 
+/**
+ * Carrega sob demanda a leitura do `config/signaling.json` publicado (a mesma da Praça), que dá o endereço do nó.
+ * @returns {Promise<typeof import("../webrtc-signaling-config.js")>} Módulo de configuração da sinalização.
+ */
+export const loadSignalingConfigModule = () => import("../webrtc-signaling-config.js");
+
+/**
+ * Prefixo da preferência do Mestre "Jogadores em outros celulares", uma chave por mesa (`<prefixo><id da mesa>`) no
+ * `localStorage`. Guarda só `"1"`; não sai do aparelho. Serve para o Mestre que recarrega a página voltar pela rede.
+ * @type {string}
+ */
+export const MESA_REDE_CONVITE_PREFIX = "vox.mesa-rede.convite:";
+
 function readKey(storage, key) {
   try {
     return storage?.getItem?.(key) ?? null;
@@ -43,6 +59,31 @@ function readKey(storage, key) {
  */
 export function isMesaRedeLabEnabled(storage = globalThis.localStorage) {
   return readKey(storage, MESA_REDE_LAB_KEY) === "1";
+}
+
+/**
+ * O Mestre marcou "Jogadores em outros celulares" para esta mesa neste aparelho?
+ * @param {string} tableId Id da mesa.
+ * @param {Storage|null} [storage] Armazenamento local (padrão `globalThis.localStorage`).
+ * @returns {boolean} `true` só com a preferência gravada.
+ */
+export function readMesaRedeConvite(tableId, storage = globalThis.localStorage) {
+  return Boolean(tableId) && readKey(storage, MESA_REDE_CONVITE_PREFIX + tableId) === "1";
+}
+
+/**
+ * Grava (ou apaga) a preferência "Jogadores em outros celulares" da mesa; sem armazenamento, não faz nada.
+ * @param {string} tableId Id da mesa.
+ * @param {boolean} on Ligada ou desligada.
+ * @param {Storage|null} [storage] Armazenamento local (padrão `globalThis.localStorage`).
+ * @returns {void}
+ */
+export function saveMesaRedeConvite(tableId, on, storage = globalThis.localStorage) {
+  if (!tableId) return;
+  try {
+    if (on) storage?.setItem?.(MESA_REDE_CONVITE_PREFIX + tableId, "1");
+    else storage?.removeItem?.(MESA_REDE_CONVITE_PREFIX + tableId);
+  } catch { /* sem armazenamento: vale só nesta aba */ }
 }
 
 const STUN_ENTRY = /^stun:[A-Za-z0-9.-]{1,253}(:\d{1,5})?$|^stun:\[[0-9A-Fa-f:]{2,45}\](:\d{1,5})?$/;
@@ -78,11 +119,30 @@ function isAllowedNodeUrl(url) {
  * @returns {string} `href` normalizado ou texto vazio.
  */
 export function readMesaRedeUrl(storage = globalThis.localStorage) {
-  const raw = String(readKey(storage, MESA_REDE_URL_KEY) || "").trim();
+  return normalizeNodeUrl(readKey(storage, MESA_REDE_URL_KEY));
+}
+
+/** Valida e normaliza um endereço de nó (as regras de {@link readMesaRedeUrl}); inválido vira texto vazio. */
+function normalizeNodeUrl(value) {
+  const raw = String(value || "").trim();
   if (!raw || raw.length > 512 || /[\\?#\s\x00-\x1f]|%00/i.test(raw)) return "";
   try {
     const url = new URL(raw);
     return isAllowedNodeUrl(url) ? url.href : "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Endereço do nó para a Mesa aberta pelo convite: o primeiro válido de `getSignalingCandidates`, que lê o
+ * `config/signaling.json` publicado e respeita o endereço próprio que a pessoa configurou na Rede. Falhou, texto vazio.
+ */
+async function signalingJsonUrl(opts) {
+  try {
+    const mod = await (opts.loadSignalingConfig || loadSignalingConfigModule)();
+    const candidates = mod.getSignalingCandidates(await mod.loadSignalingConfig());
+    return candidates.map(normalizeNodeUrl).find(Boolean) || "";
   } catch {
     return "";
   }
@@ -103,7 +163,7 @@ export function summarizeConnection({ signaling, links, initiate, authFailed = f
 }
 
 const TEXTS = {
-  connecting: "Conectando à Mesa pela rede…",
+  connecting: "Conectando à mesa pela rede… Na primeira vez do dia pode levar até 1 minuto.",
   waiting_peer: "Aguardando o Mestre entrar na Mesa…",
   open: "Conectado à Mesa pela rede.",
   error: "Sem conexão com o nó de sinalização. A Mesa pela rede não está disponível.",
@@ -143,9 +203,15 @@ function broadcastResult(opts, fallback) {
   return { kind: "mesma_origem", transport: make(opts.tableId, opts.peerId), fallback };
 }
 
+/** Opções da sinalização: a Mesa aberta pelo convite em rede acorda o nó antes do socket e espera até 60 s (`wake`). */
+function signalingOptions(opts, url, onStatus) {
+  const wake = Boolean(opts.rede);
+  return { url, peerId: opts.peerId, WebSocketImpl: opts.WebSocketImpl, onStatus, wake, fetchImpl: opts.fetchImpl, schedule: opts.schedule, cancel: opts.cancel };
+}
+
 /** Cria sinalização e transporte; se o transporte não nascer, fecha a sinalização (e o que existir) antes de repassar o erro. */
 function openNetwork(opts, url, { rtc, sig, onSignaling, onLink, onAbort }) {
-  const signaling = sig.createVttSignalingClient({ url, peerId: opts.peerId, WebSocketImpl: opts.WebSocketImpl, onStatus: onSignaling });
+  const signaling = sig.createVttSignalingClient(signalingOptions(opts, url, onSignaling));
   try {
     const transport = rtc.createRtcVttTransport({ peerId: opts.peerId, initiate: opts.initiate, signaling, createPeerConnection: opts.createPeerConnection, iceServers: opts.iceServers, auth: { keypair: opts.keypair }, onStatus: onLink });
     return { signaling, transport };
@@ -169,13 +235,16 @@ async function buildNetwork(opts, url) {
 }
 
 /**
- * Escolhe e monta o transporte da Mesa. Com a flag e o endereço do nó, usa a rede; sem eles, ou se a rede falhar ao montar,
- * usa `BroadcastChannel`. `onConnection` recebe `{transport, status, fallback}` a cada mudança.
+ * Escolhe e monta o transporte da Mesa. Usa a rede com `rede` (convite marcado; endereço de `vox.lab.mesa-rede.url` ou,
+ * sem ele, do `config/signaling.json`) ou com a flag de laboratório e o endereço salvo; sem nenhum dos dois usa
+ * `BroadcastChannel`, e também quando a rede falha ao montar. `onConnection` recebe `{transport, status, fallback}` a cada mudança.
  * @param {object} opts Opções.
  * @param {string} opts.tableId Id da mesa (sala do `BroadcastChannel`).
  * @param {string} opts.peerId `routeId` local.
  * @param {boolean} opts.initiate `true` no jogador (oferta), `false` no Mestre.
  * @param {{privateKey: CryptoKey, publicJwk: object, routeId: string}} [opts.keypair] Par de chaves da mesa: prova de posse no canal; sem ele a rede não abre e cai na mesma origem.
+ * @param {boolean} [opts.rede] A mesa foi aberta em rede pelo convite ("Jogadores em outros celulares"): liga a rede sem
+ *   a flag, só para esta mesa, e acorda o nó com prazo de 60 s.
  * @param {Storage|null} [opts.storage] Onde ler a flag e o endereço (padrão `localStorage`).
  * @param {(conn: object) => void} [opts.onConnection] Ouvinte do estado de conexão.
  * @param {Function} [opts.loadRtc] Carregador do transporte de rede (testes).
@@ -184,12 +253,16 @@ async function buildNetwork(opts, url) {
  * @param {Array} [opts.iceServers] Servidores ICE (testes); padrão: `readMesaRedeIce`.
  * @param {Function} [opts.createPeerConnection] Fábrica de `RTCPeerConnection` (testes).
  * @param {Function} [opts.createBroadcast] Fábrica do transporte local (testes).
+ * @param {Function} [opts.loadSignalingConfig] Carregador da configuração da sinalização (testes); padrão {@link loadSignalingConfigModule}.
+ * @param {typeof fetch} [opts.fetchImpl] `fetch` que acorda o nó (testes).
+ * @param {Function} [opts.schedule] Agendador do prazo da sinalização (testes); padrão `setTimeout`.
+ * @param {Function} [opts.cancel] Cancela o prazo (testes); padrão `clearTimeout`.
  * @returns {Promise<{kind: "rede"|"mesma_origem", transport: object, fallback: boolean}|null>} Escolha; `null` sem nenhum transporte possível.
  */
 export async function chooseVttTransport(opts) {
   const storage = opts.storage ?? globalThis.localStorage;
-  if (!isMesaRedeLabEnabled(storage)) return broadcastResult(opts, false);
-  const url = readMesaRedeUrl(storage);
+  if (!opts.rede && !isMesaRedeLabEnabled(storage)) return broadcastResult(opts, false);
+  const url = readMesaRedeUrl(storage) || (opts.rede ? await signalingJsonUrl(opts) : "");
   if (!url || !opts.keypair) return broadcastResult(opts, true);
   try {
     return await buildNetwork({ ...opts, iceServers: opts.iceServers ?? readMesaRedeIce(storage) }, url);
