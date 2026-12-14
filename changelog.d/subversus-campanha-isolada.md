@@ -1,0 +1,1 @@
+- Mesa: trocar, criar, restaurar ou excluir campanha fecha a sala da anterior (par de sincronização e trava de Mestre) antes de abrir a nova, então o que se faz numa campanha não cai mais no disco da outra e o convite da nova ganha sala própria.

@@ -26,6 +26,7 @@ import { getDefaultVttStore } from "./vtt-store.js";
 import { tryStartFairplayRoll } from "./vtt-fairplay-roll-flow.js";
 import { migrateLegacySheet } from "./system-migrate.js";
 import { mergePatchedAbilities, systemFieldsForSave, withSpeed } from "./dungeon-persistence-sheet-system.js";
+import { leaveCampaignRoom, leaveRoomUnlessSame } from "./vtt-room-leave.js";
 
 export { buildCampaignFromSession, hydrateStateFromCampaign };
 
@@ -79,7 +80,7 @@ export async function createAndSelectCampaign(state, name, opts = {}) {
     ],
   });
   const saved = await store.saveCampaign(doc);
-  hydrateStateFromCampaign(state, saved);
+  hydrateStateFromCampaign(leaveCampaignRoom(state), saved);
   await refreshStoreSummary(state, store);
   state.campaignNotice = `Campanha "${saved.name}" salva neste aparelho.`;
   return saved;
@@ -98,7 +99,7 @@ export async function openSavedCampaign(state, campaignId, store = getDefaultVtt
     state.campaignNotice = "Campanha não encontrada no armazenamento local.";
     return null;
   }
-  hydrateStateFromCampaign(state, loaded);
+  hydrateStateFromCampaign(leaveRoomUnlessSame(state, campaignId), loaded);
   await refreshStoreSummary(state, store);
   state.campaignNotice = `Campanha "${loaded.name}" aberta.`;
   return loaded;
@@ -264,17 +265,13 @@ export async function updateSheetBasicInfo(state, patch = {}, opts = {}) {
  * @returns {Promise<void>} Concluído após atualizar o estado.
  */
 export async function deleteSavedCampaign(state, campaignId, store = getDefaultVttStore()) {
+  const isOpen = state.campaignId === campaignId;
+  if (isOpen) Object.assign(leaveCampaignRoom(state), { campaignId: "", campaignDoc: null }); // fecha a sala antes de apagar: o par não grava mais nela
   await store.deleteCampaign(campaignId);
   state.pendingDeleteId = "";
   await refreshStoreSummary(state, store);
-  if (state.campaignId === campaignId) {
-    state.campaignId = "";
-    state.campaignDoc = null;
-    if (state.campaigns[0]?.id) {
-      const next = await store.loadCampaign(state.campaigns[0].id);
-      if (next) hydrateStateFromCampaign(state, next);
-    }
-  }
+  const next = isOpen && state.campaigns[0]?.id ? await store.loadCampaign(state.campaigns[0].id) : null;
+  if (next) hydrateStateFromCampaign(state, next);
   state.campaignNotice = `Campanha "${campaignId}" removida deste aparelho.`;
 }
 

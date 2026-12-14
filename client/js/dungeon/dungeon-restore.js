@@ -8,6 +8,7 @@ import { createDungeonSessionState } from "./dungeon-state.js";
 import { hydrateStateFromCampaign } from "./dungeon-sync-bridge.js";
 import { currentVttAccount, getDefaultVttStore } from "./vtt-store.js";
 import { forgetTabPlayerKey } from "./vtt-sync-codec.js";
+import { leaveRoomUnlessSame } from "./vtt-room-leave.js";
 
 /**
  * Atualiza a lista de campanhas, a de campanhas antigas sem conta (só leitura: listar não reivindica), o medidor de
@@ -113,7 +114,7 @@ export async function saveRestoredPackage(state, unpacked, store, label, opts = 
   state.pendingRestore = null;
   for (const bytes of unpacked.blobs.values()) await store.putBlob(bytes);
   const saved = await store.saveCampaign(unpacked.campaign);
-  hydrateStateFromCampaign(state, saved);
+  hydrateStateFromCampaign(leaveRoomUnlessSame(state, saved.id), saved);
   await refreshStoreSummary(state, store);
   state.campaignNotice = `Campanha "${saved.name}" restaurada (${label}).`;
   return { ok: true, kind: label, campaignId: saved.id };
