@@ -554,3 +554,15 @@ summary {
 /* Faixa "Conferir o resultado" da proposta: alvos de 44 px e fonte de 16 px. */
 .proposal-export-actions { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.75rem; }
 .proposal-export-actions .btn { min-height: 44px; font-size: 1rem; justify-content: center; }
+
+/* Botão "Nome e foto da Meta": o texto é branco e o azul `#1877f2` de `style.css` dava 4,23:1. O fundo vem de
+ * `--sv-meta-fundo` (4,7:1, WCAG 1.4.3); o estado ao passar o mouse (`#166fe5`, em `style.css`) e o ao pressionar ficam em 4,5:1 ou mais. */
+.oauth-btn--meta {
+  background: var(--sv-meta-fundo);
+  border-color: var(--sv-meta-fundo);
+}
+
+.oauth-btn--meta:active {
+  background: var(--sv-meta-fundo-ativo);
+  border-color: var(--sv-meta-fundo-ativo);
+}

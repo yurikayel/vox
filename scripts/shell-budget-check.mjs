@@ -18,7 +18,7 @@
  *   node scripts/shell-budget-check.mjs --json
  *   node scripts/shell-budget-check.mjs --max-boot-ms 3000
  *   node scripts/shell-budget-check.mjs --max-graph-modules 368
- *   node scripts/shell-budget-check.mjs --max-graph-depth 8 --max-cold-boot-ms 14850
+ *   node scripts/shell-budget-check.mjs --max-graph-depth 6 --max-cold-boot-ms 14050
  */
 
 import fs from "node:fs";
@@ -44,15 +44,18 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // precisa estar no primeiro desenho do feed e funcionar offline; por `import()` o cartão piscaria depois do feed e o acervo igual entraria no precache.
   // 370 → 371: `deliberation-tally.js`, o núcleo puro da apuração do voto, é importado por `governance.js` (já no boot); é a regra única da spec
   // de deliberação e não tem alternativa por `import()`: o painel de votação precisa contar já no primeiro desenho.
-  maxGraphModules: 371,
+  // 371 → 369: a convocação da assembleia (`assembly-convocacao.js`) saiu de `assembly-minutes.js`; o painel da aba Governança deixou de
+  // puxar `aviso.js` e `aviso/aviso-link.js`, que só o `app/assembly-ui.js` (por `import()`) usa ao publicar.
+  maxGraphModules: 369,
   // Cascata do grafo estático (PM-01): profundidade máxima de `import` a partir de `js/app.js` (a entrada é 0). Cada nível é uma ida e
   // volta a mais em Slow 3G, porque o navegador só descobre o módulo filho depois de baixar e ler o pai. Catraca "não piora", calibrada
-  // no valor medido (8, de `js/aviso.js` para `aviso/aviso-link.js`). Para baixar: troque um import estático da ponta por `import()`
-  // ou achate a cadeia, rode o gate e aperte o teto para o novo valor medido, no mesmo PR.
-  maxGraphDepth: 8,
+  // no valor medido (6, nas pontas `assembly-minutes.js`, `assembly-presence.js`, `bsky-oauth.js`, `linked-accounts-secrets.js`,
+  // `nostr-event.js` e `data/frases-dominio-publico.js`; era 8 até a convocação da assembleia sair do boot). Para baixar: troque um import
+  // estático da ponta por `import()` ou achate a cadeia, rode o gate e aperte o teto para o novo valor medido, no mesmo PR.
+  maxGraphDepth: 6,
   // Boot a frio estimado em Slow 3G (PM-01): `coldBoot` = (RTTs do boot crítico + profundidade do grafo) * RTT + transferência gzip do
-  // boot crítico somado ao grafo estático. É um modelo (sem DNS, TLS nem CPU). Medido em 14/12/2026: 14.661 ms; catraca "não piora" com folga de cerca de 1,3% (189 ms, ~17 KiB gzip) para a variação do zlib entre versões do Node e o crescimento de um PR de texto ou CSS.
-  maxColdBootMs: 14_850,
+  // boot crítico somado ao grafo estático. É um modelo (sem DNS, TLS nem CPU). Medido em 14/12/2026: 13.858 ms (eram 14.736 ms antes de a convocação da assembleia sair do boot: 2 níveis de cascata e 7 KiB gzip a menos); catraca "não piora" com folga de cerca de 1,4% (192 ms, ~17 KiB gzip) para a variação do zlib entre versões do Node e o crescimento de um PR de texto ou CSS.
+  maxColdBootMs: 14_050,
 });
 
 /** Parâmetros do perfil simulado Slow 3G (LAN-23). */
