@@ -32,9 +32,11 @@ test("MVP-29 carta X: o ts escolhido pelo remetente não silencia a carta X de o
   assert.equal(s.safety.xCard.count, 3);
 });
 
-test("MVP-29 carta X: a op segue ao jogador como está e o rastro do autor não entra no estado", () => {
-  const o = op("SAFETY_XCARD", P1);
-  assert.equal(filterOpForPlayer(mesa(), o, P2), o);
+test("MVP-29 carta X: a op segue ao jogador sem o autor e o rastro do autor não entra no estado", () => {
+  const out = filterOpForPlayer(mesa(), op("SAFETY_XCARD", P1), P2);
+  assert.equal(out.type, "SAFETY_XCARD");
+  assert.equal(out.actor, GM, "quem repassa é o Mestre");
+  assert.ok(!JSON.stringify(out).includes(P1));
 });
 
 test("MVP-29 linhas e véus: só o Mestre edita, com limite e saneamento", () => {

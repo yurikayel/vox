@@ -7,6 +7,7 @@ import { sha256Hex } from "../rpg-crypto-table.js";
 import { decryptVaultRecord, encryptVaultV2 } from "../vault/envelope.js";
 import { chronicleToMarkdown, exportNoteCanvas, noteToMarkdown, sheetToMarkdown } from "./obsidian-bridge.js";
 import { createCampaign, validateCampaignDoc } from "./vtt-schema.js";
+import { projectStateForPlayer } from "./vtt-reducer.js";
 
 /** Tamanho máximo aceito por entrada no ZIP (16 MiB — INV-4/INV-6). */
 export const MAX_ZIP_ENTRY_BYTES = 16 * 1024 * 1024;
@@ -204,28 +205,49 @@ export function referencedBlobHashes(campaign) {
 }
 
 /**
+ * Campanha sem segredo do Mestre, para a exportação "sem segredos": a mesma projeção fechada que o jogador recebe
+ * (`projectStateForPlayer`: sem Camada GM, porta secreta, o que está na névoa, nota só do Mestre, `%%segredo%%`,
+ * iniciativa oculta nem rolagem do Mestre ou às cegas), mas com as fichas inteiras, só sem a nota do Mestre.
+ * @param {object} campaign Documento `CampaignDoc` completo.
+ * @returns {object} Documento sem segredo do Mestre.
+ */
+function withoutGmSecrets(campaign) {
+  const sheetsById = Object.fromEntries(
+    Object.entries(campaign.sheetsById || {}).map(([id, s]) => [id, s?.sheet_meta ? { ...s, sheet_meta: { ...s.sheet_meta, notes_gm: "" } } : s]),
+  );
+  return { ...projectStateForPlayer(campaign, "player", ""), sheetsById };
+}
+
+/** Só os blobs que a campanha exportada ainda usa: o avatar de token da Camada GM não vai sem segredos. */
+function exportedBlobs(source, blobs) {
+  const used = referencedBlobHashes(source);
+  return [...(blobs instanceof Map ? blobs.entries() : [])].filter(([hash]) => used.has(hash));
+}
+
+/**
  * Empacota uma campanha completa em `.voxrpg.zip` (Vault Obsidian + `campaign.json` + `manifest.json` SHA-256).
  * @param {object} campaign Documento `CampaignDoc`.
  * @param {Map<string, Uint8Array>} [blobs] Blobs binários opcionais (`sha256 -> Uint8Array`).
- * @param {{ includeGmSecrets?: boolean }} [opts={}] Se `false`, omite segredos GM nos `.md`.
+ * @param {{ includeGmSecrets?: boolean }} [opts={}] Se `false`, nenhum arquivo leva segredo do Mestre: nem os `.md`,
+ * nem o `campaign.json`, nem os blobs que só a Camada GM usa.
  * @returns {Promise<Uint8Array>} Bytes do arquivo `.voxrpg.zip`.
  */
 export async function packVoxRpg(campaign, blobs = new Map(), { includeGmSecrets = true } = {}) {
   const valid = validateCampaignDoc(campaign);
   if (!valid.valid) throw new Error(valid.error);
-  const rawEntries = [{ name: "campaign.json", data: ENC.encode(JSON.stringify(campaign, null, 2)) }];
-  for (const sheet of Object.values(campaign.sheetsById || {})) {
+  const source = includeGmSecrets ? campaign : withoutGmSecrets(campaign);
+  const rawEntries = [{ name: "campaign.json", data: ENC.encode(JSON.stringify(source, null, 2)) }];
+  for (const sheet of Object.values(source.sheetsById || {})) {
     rawEntries.push({ name: `fichas/${sheet.character_id}.md`, data: ENC.encode(sheetToMarkdown(sheet, { includeGmNotes: includeGmSecrets })) });
   }
-  for (const note of Object.values(campaign.notesById || {})) {
+  for (const note of Object.values(source.notesById || {})) {
     rawEntries.push({ name: `notas/${note.id}.md`, data: ENC.encode(noteToMarkdown(note, { includeGmSecrets })) });
     const canvas = exportNoteCanvas(note);
     if (canvas) rawEntries.push({ name: `mapas/${note.id}.canvas`, data: ENC.encode(canvas) });
   }
-  rawEntries.push({ name: "sessoes/cronica.md", data: ENC.encode(chronicleToMarkdown(campaign, { includePrivate: includeGmSecrets })) });
-  for (const [hash, bytes] of blobs instanceof Map ? blobs.entries() : []) {
-    rawEntries.push({ name: `assets/${hash}`, data: bytes });
-  }
+  rawEntries.push({ name: "sessoes/cronica.md", data: ENC.encode(chronicleToMarkdown(source, { includePrivate: includeGmSecrets })) });
+  const assets = includeGmSecrets ? [...(blobs instanceof Map ? blobs.entries() : [])] : exportedBlobs(source, blobs);
+  for (const [hash, bytes] of assets) rawEntries.push({ name: `assets/${hash}`, data: bytes });
   const files = {};
   for (const item of rawEntries) files[item.name] = await sha256Hex(item.data);
   const manifest = { format: "voxrpg-zip-v1", campaignId: campaign.id, exportedAt: Date.now(), files };
