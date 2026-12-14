@@ -1,0 +1,1 @@
+- Acessibilidade: no alto contraste do sistema, a aba atual da barra de feeds volta a ser legível e os botões da carteira e os campos do compositor ganham borda; o foco sobre fotos claras ganha um halo escuro atrás do anel.

@@ -99,9 +99,9 @@ const NO_CABECALHO = ["a.avatar-link.post-media-header-avatar", "button.btn-over
  * @returns {string|null} `#rrggbb` ou `null` se não houver cor.
  */
 function corComposta(valor, tokens, fundo) {
-  const rgba = valor.match(/rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)(?:\s*[,/]\s*([\d.]+))?\s*\)/);
+  const rgba = valor.match(/rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)/);
   if (rgba) {
-    const a = Number(rgba[4] ?? 1);
+    const a = rgba[4]?.endsWith("%") ? Number(rgba[4].slice(0, -1)) / 100 : Number(rgba[4] ?? 1);
     const f = parseInt(fundo.slice(1), 16);
     const canal = (i, c) => Math.round(a * Number(c) + (1 - a) * ((f >> (16 - 8 * i)) & 255));
     return `#${[rgba[1], rgba[2], rgba[3]].map((c, i) => canal(i, c).toString(16).padStart(2, "0")).join("")}`;
@@ -128,22 +128,35 @@ function tokensHerdados(chain, valor, env) {
   return tokens;
 }
 
-/** Fundo atrás do anel: a foto escurecida (a camada de cima do degradê sobre uma foto branca, o pior caso) ou o cartão. */
-function fundoAtras(layoutFoto, tokens) {
-  if (layoutFoto) return hexOf(tokens, "--surface");
-  const degrade = cascade(buildChain(`${POST} > ${CABECALHO}`), ["background"])?.value ?? "";
-  return corComposta(degrade, tokens, "#ffffff");
+/**
+ * Fundo atrás do anel. No layout foto, o fundo da página (`--bg`: o cartão é transparente). Sobre a foto, o degradê
+ * clareia até sumir embaixo, então o pior caso de um anel claro é a foto branca pura; o anel só passa se tiver atrás
+ * um halo escuro (`box-shadow` de 4 px ou mais, que cobre o contorno de 2 px afastado 2 px), composto sobre o branco.
+ * @param {boolean} layoutFoto Cabeçalho sobre o cartão (layout foto) ou sobre a mídia.
+ * @param {Map<string, string>} tokens Variáveis do tema.
+ * @param {(props: string[]) => string} vence Valor que vence no elemento focado, com a variável já resolvida.
+ * @returns {string|null} `#rrggbb`.
+ */
+function fundoAtras(layoutFoto, tokens, vence) {
+  if (layoutFoto) return hexOf(tokens, "--bg");
+  const halo = vence(["box-shadow"]).match(/^\s*0\s+0\s+0\s+(\d+)px\s+(.+)$/);
+  return halo && Number(halo[1]) >= 4 ? corComposta(halo[2], tokens, "#ffffff") : "#ffffff";
 }
 
 for (const [env, tema] of [[{ scheme: "dark" }, "escuro"], [{ scheme: "light" }, "claro"], [{ scheme: "light", mode: "dark" }, "escuro (escolhido)"]]) {
   for (const layoutFoto of [false, true]) {
-    test(`cabeçalho da mídia (${layoutFoto ? "layout foto, sobre o cartão" : "sobre a foto"}): anel visível e >= 3:1, tema ${tema}`, () => {
+    test(`cabeçalho da mídia (${layoutFoto ? "layout foto, sobre a página" : "sobre a foto, com halo"}): anel visível e >= 3:1, tema ${tema}`, () => {
       const tokens = themeTokens(env);
-      const fundo = fundoAtras(layoutFoto, tokens);
       const ruins = [];
       for (const el of NO_CABECALHO) {
         const chain = buildChain(`${POST}${layoutFoto ? ".post-layout-photo" : ""} > ${CABECALHO} > ${el}`, ["focus-visible"]);
         const vence = (props) => cascade(chain, props, undefined, env)?.value ?? "";
+        const herdado = (props) => {
+          const v = vence(props);
+          const nome = v.match(/^var\(\s*(--[\w-]+)\s*\)$/)?.[1];
+          return nome ? (tokensHerdados(chain, v, env).get(nome) ?? "") : v;
+        };
+        const fundo = fundoAtras(layoutFoto, tokens, herdado);
         const contorno = vence(["outline"]);
         const cor = vence(["outline-color"]) || contorno;
         if (/^\s*(0|none)\b/.test(contorno) || /^\s*0/.test(vence(["outline-width"]))) ruins.push(`${el}: sem contorno (${contorno})`);
@@ -201,4 +214,58 @@ test("forced-colors: o botão-chave com campo em opacity:0 ganha borda visível"
   assert.match(AGORA, /\.link-switch input\s*\{[^}]*opacity:\s*0/);
   const regra = regras(blocoDe(TOKENS, "@media (forced-colors: active)")).find(({ sel }) => sel === ".link-switch span");
   assert.match(regra?.corpo ?? "", /border:\s*\d+px\s+solid\s+CanvasText/);
+});
+
+const CASCATA = await import("./helpers/css-cascata.js");
+const TEMA = await import("./helpers/css-tema.js");
+/** Ordem de carga real: as três primeiras folhas `sv-*` vêm do `index.html`; as outras, sob demanda, depois. */
+const NO_INDEX = ["sv-tokens.css", "sv-agora.css", "sv-estados.css"];
+const FOLHAS = ["style.css", "agora.css", ...NO_INDEX, ...TEMA.SV_SHEETS.filter((f) => !NO_INDEX.includes(f))];
+
+/**
+ * Regras como o navegador as vê com o alto contraste do sistema ligado: o corpo de cada `@media (forced-colors: active)`
+ * entra no lugar do bloco, na ordem das folhas (`helpers/css-cascata.js` lê o resto da cascata).
+ * @returns {object[]} Regras de `parseRules`.
+ */
+function regrasForcadas() {
+  const into = { rules: [], unsupported: [] };
+  for (const folha of FOLHAS) {
+    const css = TEMA.blocks(TEMA.readSheet(folha))
+      .map((b) => (b.selector.startsWith("@media (forced-colors: active)") ? b.body : `${b.selector}{${b.body}}`))
+      .join("\n");
+    CASCATA.parseRules(css, folha, into);
+  }
+  return into.rules;
+}
+
+const APP_MAIN = "html > body > div.app-layout.agora-ui > main#app-main";
+const vencedor = (rules, el, props) => CASCATA.cascadeIn(rules, CASCATA.buildChain(`${APP_MAIN} > ${el}`), props, { scheme: "dark" });
+const semBorda = (v) => !v || /^\s*(none|0)\b|^\s*0px\b/.test(v.value);
+
+test("forced-colors: botões, campos e cartões mantêm borda visível (o fundo vira Canvas e some)", () => {
+  const rules = regrasForcadas();
+  const elementos = [
+    "button.btn.btn-primary", "a.btn.btn-primary", "button.btn.btn-outline", "button.agora-btn.agora-btn--primary",
+    "button.dungeon-btn.dungeon-btn-primary", "textarea.compose-textarea-seamless", "textarea.inline-composer-textarea",
+    "div.agora-directory-search > input", "div.compose-card > textarea", "input.compose-pill-input",
+    "article.post.insta-post", "div.card", "div.compose-card", "article.dungeon-lore-card", "article.dungeon-table-card",
+    "button.agora-btn.agora-btn--primary.btn-primary", 'div.compose-card > input[type="text"]',
+    "div.agora-composer > input.agora-inscription", "div.agora-composer > input.form-control",
+  ];
+  const ruins = elementos.filter((el) => semBorda(vencedor(rules, el, ["border", "border-style", "border-width"])))
+    .map((el) => `${el}: ${vencedor(rules, el, ["border", "border-style", "border-width"])?.value ?? "sem borda declarada"}`);
+  assert.deepEqual(ruins, []);
+});
+
+test("forced-colors: a aba marcada se distingue com Highlight (a sombra e o fundo de cor somem no alto contraste)", () => {
+  const rules = regrasForcadas();
+  const abas = ["a.tab-btn.active", "a.profile-grid-tab.active", 'nav.sv-feedbar > div.sv-seg > a.sv-seg-btn[aria-current="page"]'];
+  const ruins = [];
+  for (const aba of abas) {
+    const fundo = vencedor(rules, aba, ["background", "background-color"])?.value;
+    const texto = vencedor(rules, aba, ["color"])?.value;
+    const ajuste = vencedor(rules, aba, ["forced-color-adjust"])?.value;
+    if (fundo !== "Highlight" || texto !== "HighlightText" || ajuste !== "none") ruins.push(`${aba}: fundo ${fundo}, texto ${texto}, ajuste ${ajuste}`);
+  }
+  assert.deepEqual(ruins, []);
 });

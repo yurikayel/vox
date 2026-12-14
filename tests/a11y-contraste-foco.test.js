@@ -263,3 +263,45 @@ describe("WCAG 2.2 AA — Texto sobre o destaque (--accent), na cascata real", (
     });
   }
 });
+
+const POST_FOTO = "html > body > div.app-layout.agora-ui > main#app-main > div.feed-container > article.post.insta-post.post-layout-photo.post-photo-bleed";
+const TEXTO_CABECALHO = `${POST_FOTO} > div.post-media-header.post-ig-header > div.post-media-header-left > div.post-media-header-text`;
+/** Textos do cabeçalho do post com foto, como `renderPostMediaHeader` os monta. */
+const NO_CABECALHO_FOTO = [
+  "div.post-media-header-name-row > a.post-media-header-username",
+  "div.post-media-header-name-row > span.post-ig-header-uf",
+  "div.post-media-header-handle-row > span.post-ig-header-handle",
+  "div.post-media-header-handle-row > span.post-media-header-time",
+];
+
+/**
+ * Cor do texto que vence na cascata, com a transparência de `rgba()` composta sobre o fundo.
+ * @param {string} el Caminho do elemento.
+ * @param {{scheme?: string, mode?: string}} env Ambiente.
+ * @param {string} fundo `#rrggbb` atrás do texto.
+ * @returns {string|null} `#rrggbb`.
+ */
+function corDoTexto(el, env, fundo) {
+  const valor = cascade(buildChain(el), ["color"], undefined, env)?.value ?? "";
+  const rgba = valor.match(/rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)(?:\s*[,/]\s*([\d.]+))?\s*\)/);
+  if (!rgba) return hexOf(new Map([...themeTokens(env), ["--medida", valor]]), "--medida");
+  const a = Number(rgba[4] ?? 1);
+  const f = parseInt(fundo.slice(1), 16);
+  return `#${[1, 2, 3].map((i) => Math.round(a * Number(rgba[i]) + (1 - a) * ((f >> (24 - 8 * i)) & 255)).toString(16).padStart(2, "0")).join("")}`;
+}
+
+describe("WCAG 2.2 AA — Cabeçalho do post com foto (layout foto: o texto fica sobre a página, não sobre a imagem)", () => {
+  for (const [env, nome] of AMBIENTES) {
+    it(`nome, UF, @usuário e hora passam de 4,5:1 sobre o fundo do post (${nome})`, () => {
+      const tokens = new Map(themeTokens(env));
+      tokens.set("--medida", cascade(buildChain(POST_FOTO), ["background", "background-color"], undefined, env)?.value ?? "");
+      // O post do feed é transparente (`.feed-container .post`): atrás do cabeçalho fica o fundo da página.
+      const fundo = hexOf(tokens, "--medida") ?? hexOf(tokens, "--bg");
+      assert.ok(fundo, "o fundo atrás do cabeçalho resolve para uma cor");
+      const ruins = NO_CABECALHO_FOTO.map((el) => [el, corDoTexto(`${TEXTO_CABECALHO} > ${el}`, env, fundo)])
+        .filter(([, cor]) => !cor || contrast(cor, fundo) < 4.5)
+        .map(([el, cor]) => `${el.split(" > ").pop()}: ${cor} sobre ${fundo} = ${cor ? contrast(cor, fundo).toFixed(2) : "?"}:1`);
+      assert.deepEqual(ruins, []);
+    });
+  }
+});

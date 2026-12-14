@@ -1,0 +1,1 @@
+- Acessibilidade: no tema claro, o nome, o @usuário, a hora e a UF do cabeçalho dos posts com foto passam de 1,12 a 1,50:1 para mais de 5,5:1 de contraste.
