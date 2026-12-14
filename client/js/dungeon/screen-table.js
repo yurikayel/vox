@@ -166,9 +166,9 @@ function renderInteractiveMapSection(state, scene) {
         ${initHtml}
       </div>
       <p id="sv-map-hint" class="sv-map-hint">Arraste tokens para mover · Ctrl+roda ou pinça para zoom</p>
-      ${renderTableGaveta(state)}
       ${renderMapHud(state, scene)}
       ${notice}
+      ${renderTableGaveta(state)}
       <ul class="dungeon-clean-list dungeon-token-roster">${rosterHtml}</ul>
       ${renderSelectedTokenEditor(scene, state.selectedTokenId, isGm)}
       ${renderTokenTray(state, scene)}

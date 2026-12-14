@@ -1,1 +1,1 @@
-- subVersus: na Mesa, os dados e as últimas linhas da crônica ficam numa gaveta logo abaixo do mapa, e a Mesa ganha o botão "Só para o Mestre" para a rolagem secreta; a rolagem secreta não aparece para o jogador nem no dado grande da bandeja, nem no dado 3D.
+- subVersus: na Mesa, os dados e as últimas linhas da crônica ficam numa gaveta logo abaixo do mapa e dos atalhos dele, e a Mesa ganha o botão "Só para o Mestre" para a rolagem secreta; a rolagem secreta não aparece para o jogador nem no dado grande da bandeja, nem no dado 3D.

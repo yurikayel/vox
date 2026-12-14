@@ -31,12 +31,15 @@ function gaveta(html) {
 
 const linha = (speaker, text, visibility = "public") => ({ id: `${speaker}-${text}`, speaker, badge: "Rolagem", text, visibility });
 
-test("a gaveta fica logo abaixo do mapa, antes do HUD e da crônica longa, com dados e o botão Só para o Mestre", () => {
+test("a gaveta fica abaixo do mapa e dos atalhos dele, antes da lista de tokens e da crônica longa, com dados e o botão Só para o Mestre", () => {
   for (const role of ["gm", "player"]) {
     const html = renderTableScreen(fresh(role));
     const at = html.indexOf('data-dungeon-details="mesa-gaveta"');
+    const hud = html.indexOf('data-dungeon-zone="mapHud"');
     assert.ok(at > html.indexOf('id="dungeon-vtt-canvas"'), `${role}: depois do mapa`);
-    assert.ok(at < html.indexOf('data-dungeon-zone="mapHud"'), `${role}: antes do HUD`);
+    assert.ok(hud > html.indexOf('id="dungeon-vtt-canvas"'), `${role}: o HUD segue colado ao mapa`);
+    assert.ok(at > hud, `${role}: depois do HUD (Mover, Rolar d20 e os painéis não ficam longe do mapa no celular)`);
+    assert.ok(at < html.indexOf("dungeon-token-roster"), `${role}: antes da lista de tokens`);
     assert.ok(at < html.indexOf('aria-label="Crônica da Mesa"'), `${role}: antes da crônica longa`);
     const g = gaveta(html);
     assert.match(g, /data-dungeon="roll-d20"/);

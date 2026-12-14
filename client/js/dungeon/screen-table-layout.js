@@ -238,7 +238,7 @@ function renderGavetaLine(entry, state) {
 }
 
 /**
- * Gaveta "Dados e crônica" logo abaixo do mapa: a bandeja de dados com as últimas linhas visíveis da crônica logo abaixo
+ * Gaveta "Dados e crônica" logo abaixo do mapa e dos atalhos dele (o HUD segue colado ao mapa): a bandeja de dados com as últimas linhas visíveis da crônica logo abaixo
  * dos botões de rolar, ao alcance no celular sem rolar para longe do mapa. Recolhível; o aberto ou fechado sobrevive ao redesenho (`data-dungeon-details`).
  * @param {object} state Estado da sessão dungeon.
  * @returns {string} HTML da gaveta.
