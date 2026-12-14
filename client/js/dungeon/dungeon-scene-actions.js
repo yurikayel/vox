@@ -12,7 +12,7 @@ import {
   dispatchCampaignOp,
   hydrateStateFromCampaign,
 } from "./dungeon-sync-bridge.js";
-import { clampTokenToFloor, clampZoom, createCamera } from "./vtt-geometry.js";
+import { clampTokenToFloor, clampZoom, createCamera, spawnCellNearView } from "./vtt-geometry.js";
 import { createDefaultScene } from "./vtt-scene-schema.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { buildRoomInviteHref, generateRoomKey } from "./vtt-sync-codec.js";
@@ -72,10 +72,10 @@ function resolveTokenOwner(state, layer) {
 }
 
 /**
- * Adiciona um token na cena ativa (na camada `player` ou `gm`).
+ * Adiciona um token na cena ativa (na camada `player` ou `gm`). Sem `x` e `y`, nasce na casa livre mais perto do centro do mapa na tela.
  * @param {object} state Estado da sessão.
  * @param {{ name: string, layer?: "player"|"gm", x?: number, y?: number, color?: string, hpMax?: number, sizeCells?: number }} rawToken Dados do token.
- * @param {object} [opts={}] Opções (`store`).
+ * @param {object} [opts={}] Opções (`store`, `viewport`: tamanho do mapa na tela `{ w, h }`).
  * @returns {Promise<object>} Cena atualizada.
  */
 export async function addTokenToScene(state, rawToken, opts = {}) {
@@ -90,8 +90,7 @@ export async function addTokenToScene(state, rawToken, opts = {}) {
     token: {
       name,
       layer,
-      x: rawToken.x ?? 1,
-      y: rawToken.y ?? 1,
+      ...spawnCellNearView(scene, rawToken, state.camera, opts.viewport),
       color: rawToken.color,
       sizeCells: rawToken.sizeCells ?? 1,
       hpMax,
