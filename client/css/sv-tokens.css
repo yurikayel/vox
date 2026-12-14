@@ -393,3 +393,124 @@
   .sa-cta { background: var(--sa-primary-container); }
   .sa-wash { background: var(--sa-surface); }
 }
+
+/* subVersus sempre escuro (`[data-realm="subversus"]`, na moldura `.dungeon-sanctum`). O tema claro da Praça redefine os
+   tokens na raiz, e a mesa herdava o claro (texto da mesa a 1,6 a 2,4:1). Aqui o escopo volta aos valores do tema escuro.
+   Os tokens que a raiz declara com `var()` chegam à mesa já resolvidos com os valores da raiz, por isso também são
+   declarados de novo aqui, para se resolverem com os tokens escuros do escopo. Conferido na cascata real, token a token,
+   por `tests/subversus-tema-escuro.test.js`. */
+[data-realm="subversus"] {
+  color-scheme: dark;
+  --brand-chrome: var(--sa-primary-container);
+  --brand-chrome-hover: var(--sa-primary);
+  --brand-navy: var(--sa-primary-container);
+  --brand-green: var(--sa-tertiary-container);
+  --theme-chrome: var(--sa-surface-low);
+  --bg: var(--sa-surface);
+  --surface-1: var(--sa-surface-container);
+  --surface-2: var(--sa-surface-high);
+  --surface-3: var(--sa-surface-highest);
+  --outline: var(--sa-hairline);
+  --elevation-1: none;
+  --elevation-2: none;
+  --elevation-3: 0 6px 18px rgba(0, 0, 0, 0.5), 0 20px 40px rgba(0, 0, 0, 0.38);
+  --paper-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --surface: var(--sa-surface-container);
+  --surface-solid: var(--sa-surface-container);
+  --surface-soft: var(--sa-surface-high);
+  --border: var(--sa-hairline);
+  --border-subtle: var(--sa-hairline);
+  --border-glow: rgba(255, 255, 255, 0.08);
+  --text: var(--sa-on-surface);
+  --muted: var(--sa-outline);
+  --link: var(--sa-primary);
+  --accent: var(--sa-primary);
+  --accent-soft: rgba(120, 214, 207, 0.12);
+  --accent-hover: #94f3eb;
+  --accent-glow: rgba(120, 214, 207, 0.25);
+  --accent-gradient: var(--sa-gradient-sovereign);
+  --nav-active-bg: var(--sa-surface-high);
+  --nav-active-indicator: var(--sa-primary);
+  --surface-card: var(--sa-surface-container);
+  --signal-soft: rgba(245, 196, 0, 0.14);
+  --warning: var(--brand-yellow);
+  --warning-soft: rgba(245, 196, 0, 0.14);
+  --warning-border: rgba(245, 196, 0, 0.32);
+  --amber: var(--brand-yellow);
+  --amber-soft: rgba(245, 196, 0, 0.14);
+  --overlay: rgba(12, 14, 17, 0.85);
+  --on-accent: var(--sa-on-primary-fixed);
+  --glass-bg: var(--surface-1);
+  --glass-border: var(--outline);
+  --danger: var(--sa-error);
+  --danger-soft: rgba(255, 180, 171, 0.12);
+  --success: var(--sa-tertiary);
+  --success-soft: rgba(105, 219, 169, 0.12);
+  --text-muted: var(--sa-outline);
+  --text-secondary: var(--sa-on-surface-variant);
+  --surface-hover: var(--sa-surface-high);
+  --border-hover: var(--entablature-active);
+  --community-accent: var(--brand-chrome);
+  --warn-bg: rgba(245, 196, 0, 0.14);
+  --color-warning: var(--warning);
+  --accent-emerald: var(--success);
+  --shadow: none;
+  --ui-elev-1: var(--elevation-1);
+  --ui-elev-2: var(--elevation-2);
+  --ui-elev-3: var(--elevation-3);
+  --ui-focus-ring: 0 0 0 3px var(--accent-glow);
+  --sa-surface: #111316;
+  --sa-surface-lowest: #0c0e11;
+  --sa-surface-low: #1a1c1f;
+  --sa-surface-container: #1e2023;
+  --sa-surface-high: #282a2d;
+  --sa-surface-highest: #333538;
+  --sa-on-surface: #e2e2e6;
+  --sa-on-surface-variant: #bdc9c7;
+  --sa-outline: #879391;
+  --sa-hairline: #2a3032;
+  --sa-primary: #78d6cf;
+  --sa-primary-container: #4baca5;
+  --sa-on-primary-fixed: #00201e;
+  --sa-secondary: #e7c26b;
+  --sa-tertiary: #69dba9;
+  --sa-tertiary-container: #39b081;
+  --sa-error: #ffb4ab;
+  --sa-terracotta: #e8907e;
+  --sa-gradient-sovereign: linear-gradient(90deg, #39b081 0%, #4baca5 55%, #78d6cf 100%);
+  --obsidian-oled: var(--sa-surface);
+  --slate-deep: var(--sa-surface-container);
+  --surface-monolith: var(--sa-surface-high);
+  --surface-column: var(--sa-surface-highest);
+  --travertine-linen: var(--sa-on-surface);
+  --travertine-muted: var(--sa-on-surface-variant);
+  --emerald-consensus: var(--sa-tertiary);
+  --emerald-bright: var(--sa-primary);
+  --emerald-primary: var(--sa-primary);
+  --cobalt-telemetry: var(--sa-primary-container);
+  --cobalt-soft: var(--sa-primary);
+  --cobalt-pure: var(--sa-primary-container);
+  --cyan-bridge: var(--sa-tertiary);
+  --bronze: var(--sa-secondary);
+  --entablature-hairline: var(--sa-hairline);
+  --aurora-gradient: var(--sa-gradient-sovereign);
+  --on-gradient: var(--sa-on-primary-fixed);
+  --text-tertiary: var(--sa-outline);
+  --sv-on-primary: var(--sa-on-primary-fixed);
+  --sv-on-civic: var(--sa-on-secondary);
+  --sv-on-primary-container: var(--sa-on-primary-fixed);
+  --sv-on-error-container: var(--sa-on-surface);
+  --sv-disabled-bg: var(--sa-surface-highest);
+  --sv-disabled-text: var(--sa-on-surface-variant);
+  --sv-disabled-line: var(--sa-outline);
+  --focus-ring-color: var(--sa-primary);
+  --sv-gradient-cta: linear-gradient(90deg, #4baca5 0%, #39b081 100%);
+  --sv-gradient-scrim: linear-gradient(to right, transparent, rgba(0, 0, 0, 0.6));
+  --sv-gradient-wash: linear-gradient(180deg, color-mix(in srgb, var(--sa-primary) 10%, var(--sa-surface)) 0%, var(--sa-surface) 100%);
+  --sv-glass-bg: color-mix(in srgb, var(--sa-surface-container) 72%, transparent);
+  --sv-glass-border: color-mix(in srgb, var(--sa-on-surface) 12%, transparent);
+  --sv-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.25);
+  --sv-shadow-2: 0 4px 12px rgba(0, 0, 0, 0.4), 0 12px 28px rgba(0, 0, 0, 0.3);
+  --sv-shadow-3: 0 8px 24px rgba(0, 0, 0, 0.5), 0 24px 56px rgba(0, 0, 0, 0.35);
+  --sv-focus-ring: 0 0 0 2px var(--sa-surface), 0 0 0 4px var(--sa-primary);
+}
