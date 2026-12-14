@@ -11,7 +11,7 @@ import { describedByAttr, fieldErrorAttrs, issueId } from "./field-issues.js";
 import { getSystemPack } from "./system-pack.js";
 import { deriveSheet } from "./system-derive.js";
 import { HIT_DIE_SIDES } from "./system-rest.js";
-import { stepKey, wizardSteps, wizardSystem, wizardSystemIds, WIZARD_TEXT_MAX } from "./sheet-wizard.js";
+import { draftAbilityScores, stepKey, WIZARD_BONUS_RANGE, wizardSteps, wizardSystem, wizardSystemIds, WIZARD_TEXT_MAX } from "./sheet-wizard.js";
 import { poolKeys } from "./voxchar-pools.js";
 
 const esc = (v) => escapeHtml(String(v ?? ""));
@@ -36,6 +36,25 @@ function textField(wz, name, label, value, max = WIZARD_TEXT_MAX) {
 
 function numberField(wz, name, label, value, { min, max }) {
   return `<label class="dungeon-field-mini"><span>${label}</span><input class="dungeon-input" name="${name}" type="number" min="${min}" max="${max}" value="${esc(value)}"${focusAttr(wz, name)}${fieldErrorAttrs(wz.issues, name, ISSUE_PREFIX)} /></label>`;
+}
+
+const signed = (n) => (Number(n) > 0 ? `+${n}` : String(n));
+const BONUS_HINT_ID = "wizard-abilities-hint";
+
+/** Campo do valor do livro (Tormenta20): `aria-describedby` aponta para a dica e, com erro, também para o aviso. */
+function bonusField(wz, a, value) {
+  const { min, max } = WIZARD_BONUS_RANGE;
+  const issues = wz.issues.map((i, n) => (i.field === a.id ? issueId(ISSUE_PREFIX, n) : "")).filter(Boolean);
+  const invalid = issues.length ? ' aria-invalid="true"' : "";
+  return `<label class="dungeon-field-mini"><span>${esc(a.label || a.id)}</span><input class="dungeon-input" name="${esc(a.id)}" type="number" min="${min}" max="${max}" step="1" value="${esc(value)}"${focusAttr(wz, a.id)}${invalid} aria-describedby="${[BONUS_HINT_ID, ...issues].join(" ")}" /></label>`;
+}
+
+/** Atributos: o valor de 1 a 30 (5e) ou o valor do livro, com a dica de que 0 é a média (Tormenta20). */
+function abilitiesBody(wz, pack) {
+  const d = wz.draft;
+  if (!wizardSystem(d.systemId).abilityBonus) return pack.abilities.map((a) => numberField(wz, a.id, esc(a.label || a.id), d.abilities[a.id], { min: 1, max: 30 })).join("");
+  const hint = `<p class="dungeon-muted" id="${BONUS_HINT_ID}">Escreva o valor do livro, de ${WIZARD_BONUS_RANGE.min} a +${WIZARD_BONUS_RANGE.max}: 0 é a média, 2 é bom, -1 é fraco.</p>`;
+  return `${hint}${pack.abilities.map((a) => bonusField(wz, a, d.abilities[a.id])).join("")}`;
 }
 
 function checkGroup(wz, name, legend, options, chosen) {
@@ -63,7 +82,7 @@ function stepBody(wz, pack) {
   const d = wz.draft;
   const bodies = {
     who: () => `${textField(wz, "sheetName", "Nome", d.name)}${textField(wz, "className", "Classe / Título", d.class_name)}${textField(wz, "ancestry", wizardSystem(d.systemId).ancestry, d.ancestry)}`,
-    abilities: () => pack.abilities.map((a) => numberField(wz, a.id, esc(a.label || a.id), d.abilities[a.id], { min: 1, max: 30 })).join(""),
+    abilities: () => abilitiesBody(wz, pack),
     skills: () => skillsBody(wz, pack),
     saves: () => checkGroup(wz, "saveProf", "Salvaguardas treinadas", pack.abilities.map((a) => ({ id: a.id, label: a.label || a.id })), d.proficientSaves),
     defense: () => defenseBody(wz, pack),
@@ -107,10 +126,17 @@ function summaryDefense(d, pack) {
   return [...parts, `${d.items.length} item(ns)`].join(" · ");
 }
 
+/** Atributos do resumo: valor e modificador (5e) ou só o valor do livro com sinal (Tormenta20). */
+function summaryAbilities(d, pack, view) {
+  const mod = (id) => view.abilities.find((x) => x.id === id)?.modifier ?? "";
+  const bonus = wizardSystem(d.systemId).abilityBonus;
+  return pack.abilities.map((a) => `<li>${esc(a.label || a.id)} ${bonus ? esc(signed(mod(a.id))) : `${esc(d.abilities[a.id])} (mod. ${esc(mod(a.id))})`}</li>`).join("");
+}
+
 function summaryBody(wz, pack) {
   const d = wz.draft;
-  const view = deriveSheet(pack, { level: 1, abilities: d.abilities, proficientSkills: d.proficientSkills, expertSkills: d.expertSkills, proficientSaves: d.proficientSaves }, {});
-  const mods = pack.abilities.map((a) => `<li>${esc(a.label || a.id)} ${esc(d.abilities[a.id])} (mod. ${esc(view.abilities.find((x) => x.id === a.id)?.modifier ?? "")})</li>`).join("");
+  const view = deriveSheet(pack, { level: 1, abilities: draftAbilityScores(d, pack), proficientSkills: d.proficientSkills, expertSkills: d.expertSkills, proficientSaves: d.proficientSaves }, {});
+  const mods = summaryAbilities(d, pack, view);
   const extras = wizardSystem(d.systemId).derivedExtras ? `Bônus de proficiência +${esc(view.proficiency)} · Iniciativa ${esc(view.initiative)} · Percepção passiva ${esc(view.passivePerception)}` : `Iniciativa ${esc(view.initiative)}`;
   return `<p><strong>${esc(d.name)}</strong> · ${esc(d.class_name)} ${esc(d.ancestry)} · nível 1</p>
     <p>${summaryDefense(d, pack)}</p><ul>${mods}</ul>

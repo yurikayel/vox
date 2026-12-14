@@ -27,6 +27,8 @@ async function ready() {
 const next = (state, values, store) => actions.stepWizard(state, { dataset: { dir: "next" } }, values, { store });
 const finish = (state, store) => actions.stepWizard(state, { dataset: { dir: "finish" } }, {}, { store });
 const ABILITIES = { str: "12", dex: "14", con: "13", int: "10", wis: "10", cha: "8" };
+/** No Tormenta20 o assistente pede o valor do livro (0 é a média). */
+const T20_ABILITIES = { str: "1", dex: "2", con: "1", int: "0", wis: "0", cha: "-1" };
 
 async function openGuided(state, system) {
   await actions.openWizard(state);
@@ -72,7 +74,7 @@ test("criar Tormenta20 pelo Guiado: Raça, perícias do T20, Defesa, PV e PM; se
   assert.deepEqual(wizard.wizardSteps?.("t20"), ["Quem é", "Atributos", "Perícias", "Defesa, PV e PM", "Equipamento", "Resumo"]);
   assert.match(renderWizard(state.sheetWizard), /<span>Raça<\/span>/);
   await next(state, { sheetName: "Kaia", className: "Guerreira", ancestry: "Humana" }, store);
-  await next(state, ABILITIES, store);
+  await next(state, T20_ABILITIES, store);
   const skills = renderWizard(state.sheetWizard);
   assert.match(skills, /value="luta"/);
   assert.doesNotMatch(skills, /Especialização|value="stealth"/);

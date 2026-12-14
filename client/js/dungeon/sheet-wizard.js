@@ -26,18 +26,23 @@ const STEP_TITLES = { who: "Quem é", abilities: "Atributos", skills: "Perícias
 
 /**
  * Passos e nomes de cada sistema do assistente. `expertise`: tem especialização em perícia; `pools`: pergunta os
- * máximos de PV e das reservas do pacote (PM); `derivedExtras`: o resumo mostra proficiência e percepção passiva.
- * @type {Readonly<Object<string, {label: string, steps: string[], ancestry: string, defenseTitle?: string, expertise: boolean, pools: boolean, derivedExtras: boolean}>>}
+ * máximos de PV e das reservas do pacote (PM); `derivedExtras`: o resumo mostra proficiência e percepção passiva;
+ * `abilityBonus`: o passo Atributos pede o valor do livro (o bônus, 0 = média) e grava bônus + base do pacote.
+ * @type {Readonly<Object<string, {label: string, steps: string[], ancestry: string, defenseTitle?: string, expertise: boolean, pools: boolean, derivedExtras: boolean, abilityBonus: boolean}>>}
  */
 export const WIZARD_SYSTEMS = Object.freeze({
-  "5e": Object.freeze({ label: "5e", steps: Object.freeze(["who", "abilities", "skills", "saves", "defense", "items", "summary"]), ancestry: "Ancestralidade", expertise: true, pools: false, derivedExtras: true }),
-  t20: Object.freeze({ label: "Tormenta20", steps: Object.freeze(["who", "abilities", "skills", "defense", "items", "summary"]), ancestry: "Raça", defenseTitle: "Defesa, PV e PM", expertise: false, pools: true, derivedExtras: false }),
+  "5e": Object.freeze({ label: "5e", steps: Object.freeze(["who", "abilities", "skills", "saves", "defense", "items", "summary"]), ancestry: "Ancestralidade", expertise: true, pools: false, derivedExtras: true, abilityBonus: false }),
+  t20: Object.freeze({ label: "Tormenta20", steps: Object.freeze(["who", "abilities", "skills", "defense", "items", "summary"]), ancestry: "Raça", defenseTitle: "Defesa, PV e PM", expertise: false, pools: true, derivedExtras: false, abilityBonus: true }),
 });
+
+/** Faixa do valor do livro nos sistemas que pedem o bônus do atributo (Tormenta20). */
+export const WIZARD_BONUS_RANGE = Object.freeze({ min: -5, max: 10 });
 
 /** Limite de texto de nome, classe e ancestralidade. */
 export const WIZARD_TEXT_MAX = 60;
 
 const ENC = new TextEncoder();
+const ABILITY_IDS = ["str", "dex", "con", "int", "wis", "cha"];
 const STEP_FIELDS = {
   who: ["sheetName", "className", "ancestry"],
   abilities: ["str", "dex", "con", "int", "wis", "cha"],
@@ -109,7 +114,7 @@ export function createDraft(systemId = WIZARD_SYSTEM_ID) {
   const id = pickWizardSystem(systemId);
   return {
     systemId: id, name: "", class_name: "", ancestry: "",
-    abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+    abilities: Object.fromEntries(ABILITY_IDS.map((k) => [k, WIZARD_SYSTEMS[id].abilityBonus ? 0 : 10])),
     proficientSkills: [], expertSkills: [], proficientSaves: [],
     armor_class: 10, speed_ft: 30, hitDie: String(DEFAULT_HIT_DIE), items: [],
     pools: WIZARD_SYSTEMS[id].pools ? defaultPools(getSystemPack(id)) : {},
@@ -167,6 +172,29 @@ function listIssues(draft, pack) {
   return draft.proficientSkills.filter((id) => !skills.has(id)).map((id) => ({ field: "skill", message: `Perícia: "${id}" não existe neste sistema.` }));
 }
 
+/** Valor do livro de cada atributo (sistemas com `abilityBonus`): inteiro de -5 a +10, nunca em branco. */
+function bonusIssues(draft, pack) {
+  if (!wizardSystem(draft.systemId).abilityBonus) return [];
+  const { min, max } = WIZARD_BONUS_RANGE;
+  return pack.abilities.flatMap(({ id, label }) => {
+    const raw = String(draft.abilities?.[id] ?? "").trim();
+    const ok = raw !== "" && Number.isInteger(Number(raw)) && Number(raw) >= min && Number(raw) <= max;
+    return ok ? [] : [{ field: id, message: `${label || id}: use o valor do livro, um número inteiro de ${min} a +${max} (0 é a média).` }];
+  });
+}
+
+/**
+ * Valores guardados dos atributos do rascunho, em número: o digitado, ou bônus + base do pacote quando o sistema pede o
+ * valor do livro (no Tormenta20, 2 vira 12).
+ * @param {object} draft Rascunho.
+ * @param {object} pack Pacote de sistema.
+ * @returns {Object<string, number>} Atributos (`str`…`cha`).
+ */
+export function draftAbilityScores(draft, pack) {
+  const shift = wizardSystem(draft.systemId).abilityBonus ? pack.formulas.modifier.base : 0;
+  return Object.fromEntries(Object.entries(draft.abilities).map(([k, v]) => [k, Number(v) + shift]));
+}
+
 function newRuleIssues(draft) {
   const hitDie = validHitDie(draft.hitDie) === null ? [{ field: "hitDie", message: "Dado de Vida: use d4, d6, d8, d10 ou d12." }] : [];
   return [...textIssues(draft), ...hitDie];
@@ -174,7 +202,8 @@ function newRuleIssues(draft) {
 
 function editPatch(draft, pack) {
   const speed = pack.formulas.speed ? { speedFt: draft.speed_ft } : {};
-  return { name: draft.name, armor_class: draft.armor_class, ...speed, proficientSaves: draft.proficientSaves, expertSkills: draft.expertSkills, ...draft.abilities };
+  const abilities = wizardSystem(draft.systemId).abilityBonus ? {} : draft.abilities;
+  return { name: draft.name, armor_class: draft.armor_class, ...speed, proficientSaves: draft.proficientSaves, expertSkills: draft.expertSkills, ...abilities };
 }
 
 /**
@@ -187,7 +216,7 @@ export function validateStep(step, draft) {
   const pack = getSystemPack(pickWizardSystem(draft.systemId));
   const fields = STEP_FIELDS[stepKey(draft.systemId, step)] || [];
   const base = validateSheetEdit(editPatch(draft, pack), { pack, trainedSkills: draft.proficientSkills }).issues;
-  const extra = [...newRuleIssues(draft), ...listIssues(draft, pack), ...itemIssues(draft.items, pack), ...poolIssues(draft, pack)];
+  const extra = [...newRuleIssues(draft), ...listIssues(draft, pack), ...itemIssues(draft.items, pack), ...poolIssues(draft, pack), ...bonusIssues(draft, pack)];
   return withSystemNames([...base, ...extra], pack).filter((i) => fields.includes(i.field));
 }
 
@@ -214,14 +243,15 @@ function itemsToOrset(items) {
 
 /**
  * Converte o rascunho num documento no formato `.voxchar`, para passar pelo mesmo `checkVoxchar` do import. O que vem
- * do formulário chega como texto; atributos, CA e Deslocamento viram número aqui.
+ * do formulário chega como texto; atributos, CA e Deslocamento viram número aqui (o valor do livro do Tormenta20 vira
+ * bônus + 10, o valor guardado).
  * @param {object} draft Rascunho validado.
  * @param {object} pack Pacote de sistema.
  * @returns {object} Documento `.voxchar` (sem identidade, sem estado de jogo).
  */
 export function draftToDoc(draft, pack) {
   const speed = pack.formulas.speed ? Number(draft.speed_ft) : undefined;
-  const abilities = Object.fromEntries(Object.entries(draft.abilities).map(([k, v]) => [k, Number(v)]));
+  const abilities = draftAbilityScores(draft, pack);
   const attrs = { name: draft.name.trim(), ancestry: draft.ancestry.trim(), class_name: draft.class_name.trim(), level: 1, armor_class: Number(draft.armor_class), speed_ft: speed, abilities };
   const hitDie = pack.formulas.hitDice ? validHitDie(draft.hitDie) : undefined;
   const choices = { level: 1, abilities: { ...abilities }, proficientSkills: draft.proficientSkills, expertSkills: draft.expertSkills, proficientSaves: draft.proficientSaves, speedFt: speed, hitDie };

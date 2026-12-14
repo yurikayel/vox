@@ -98,12 +98,13 @@ A tela de entrada pergunta o **Sistema** antes das três entradas. Rápido e Gui
 | # | Passo | Campos |
 | :-- | :--- | :--- |
 | 1 | Quem é | Nome, Classe / Título e **Raça** |
-| 2 | Atributos | Os seis atributos (valor 1–30, igual ao Editar; o bônus é o valor menos 10) |
+| 2 | Atributos | Os seis atributos pelo **valor do livro** (o bônus, inteiro de -5 a +10, padrão 0), com a dica "0 é a média" ligada a cada campo por `aria-describedby`; grava bônus + 10, o valor guardado da ficha |
 | 3 | Perícias | Perícias treinadas do pacote `t20`; sem especialização |
 | 4 | Defesa, PV e PM | **Defesa**, **PV máximo** (1–9999) e **PM máximo** (0–9999); sem Deslocamento em pés e sem Dado de Vida |
 | 5 | Equipamento | Itens; sem tipo de armadura (o pacote não tem) |
-| 6 | Resumo | Defesa, PV, PM, atributos com o bônus e Iniciativa |
+| 6 | Resumo | Defesa, PV, PM, atributos com o bônus ("Força +2") e Iniciativa |
 
 - Os avisos usam os nomes do sistema (Raça, Defesa, PV máximo).
 - Os valores digitados chegam como texto e viram número antes do `checkVoxchar` (antes, o Guiado pelo formulário real era recusado no resumo).
-- Testes: `tests/subversus-ficha-assistente-sistemas.test.js`.
+- Por que o valor do livro: o Tormenta20 escreve o atributo como bônus (Força 2). Pedir o valor guardado (10 = +0) fazia quem copia o livro criar, sem aviso, Força -8. O valor fora de -5 a +10, em branco ou quebrado é recusado no passo, em termos do livro. O painel Editar continua com o valor guardado (1–30).
+- Testes: `tests/subversus-ficha-assistente-sistemas.test.js` e `tests/subversus-ficha-assistente-t20-bonus.test.js`.
