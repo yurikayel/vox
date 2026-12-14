@@ -45,7 +45,7 @@ test("entrada: o e-mail é opcional e o aviso não se contradiz", () => {
   const c = { innerHTML: "" };
   render.renderOAuthEnrich(c);
   const html = c.innerHTML;
-  assert.match(html, /placeholder="Seu e-mail \(opcional\)"/);
+  assert.match(html, /Proteger com e-mail e senha \(opcional\)/);
   assert.match(html, /Seu e-mail fica neste aparelho\. A Vox só prepara um rascunho/);
   assert.doesNotMatch(html, /para enviar seu kit de volta/);
   assert.doesNotMatch(html, /não sai deste aparelho/);

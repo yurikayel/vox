@@ -418,25 +418,24 @@ test("formulário de entrada: mostrar/ocultar senha alterna o tipo e o aria-pres
   assert.equal(email.readGenesisResume(), null);
 });
 
-test("formulário de entrada: e-mail sem senha mostra o erro no campo certo; só nome chama finishNameOnly", async () => {
+test("formulário de entrada: e-mail sem senha mostra o erro no campo certo; só nome chama finishNameOnly e o bloco recolhido abre no erro", async () => {
   reset();
   const emailInput = makeEl({ value: "ana@exemplo.com" });
   const name = makeEl({ value: "Ana" });
-  const nameOnly = makeEl();
   const form = makeEl();
   const error = makeEl({ hidden: true });
   const passInput = makeEl({ value: "" });
-  installDom({ ids: { "oauth-entry-email-input": emailInput, "oauth-custom-name-input": name, "btn-oauth-name-only": nameOnly, "oauth-enrich-error": error, "oauth-entry-pass-input": passInput } });
+  const protect = makeEl();
+  installDom({ ids: { "oauth-entry-protect": protect, "oauth-entry-email-input": emailInput, "oauth-custom-name-input": name, "oauth-enrich-error": error, "oauth-entry-pass-input": passInput } });
   const seen = [];
   email.bindEmailEntryForm(form, { finish() {}, finishNameOnly: (n) => seen.push(n) });
   await form.fire("submit");
   assert.match(error.textContent, /senha/i);
   assert.equal(passInput.focused, 1, "o foco vai para a senha");
+  assert.equal(protect.open, true, "o bloco recolhido abre para mostrar o campo com erro");
   emailInput.value = "";
   await form.fire("submit");
   assert.deepEqual(seen, ["Ana"]);
-  await nameOnly.fire("click");
-  assert.deepEqual(seen, ["Ana", "Ana"]);
 });
 
 test("entrada com e-mail e senha: cria a conta, mostra o cartão do kit e 'Fiz o envio' conclui", async () => {
