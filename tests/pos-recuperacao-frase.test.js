@@ -24,22 +24,26 @@ navigation.setRoute(async () => {
   redraws += 1;
 });
 
-/** Cria a conta, anota a frase, apaga o aparelho e abre a entrada com a frase digitada. */
-async function openRestoreWithPhrase({ pactDone = false, remoteCard = null } = {}) {
+/** Cria a conta, anota a frase e apaga o aparelho (com ou sem pacto e 18+ já dados). */
+async function prepareWipedDevice({ pactDone, withMemoryServer }) {
   localStorage.clear();
   globalThis.location = { hash: "#/", search: "" };
   globalThis.window.location = globalThis.location;
   await localAccount.ensureLocalAccount();
   const words = (await phrase.getAccountPhrase()).words.join(" ");
   const routeId = await localAccount.getRouteId();
-  const card = Boolean(remoteCard);
   await localAccount.wipeLocalAccount();
   localStorage.clear();
-  if (card) localStorage.setItem(MEMORY_KEY, "http://memoria.teste");
+  if (withMemoryServer) localStorage.setItem(MEMORY_KEY, "http://memoria.teste");
   if (pactDone) {
     localStorage.setItem("vox-pact-accepted", "true");
     ageGate.declareTier(ageGate.TIER_ADULT);
   }
+  return { words, routeId };
+}
+
+/** Monta a entrada falsa (três etapas) com a frase digitada e captura os toasts. */
+function mountEntryDom(words) {
   const steps = ["entry", "have", "pact"].map((k) => makeEl({ dataset: { genesisStep: k }, hidden: k !== "entry" }));
   const container = makeEl({ id: "modal-container", kids: { ".genesis-panel--steps": makeEl() }, kidsAll: { "[data-genesis-step]": steps } });
   const ids = {
@@ -59,27 +63,38 @@ async function openRestoreWithPhrase({ pactDone = false, remoteCard = null } = {
     if (String(child?.className).startsWith("vox-toast")) toasts.push({ text: child.textContent });
     return append ? append(child) : child;
   };
+  return { ids, steps, container, toasts };
+}
+
+/** Rede que só responde à sincronização depois de `gate.release()`, entregando o cartão de `remoteCard`. */
+function slowMemoryServer(remoteCard) {
+  const gate = { asked: false, release: () => {} };
+  const wait = new Promise((r) => { gate.release = r; });
+  globalThis.fetch = async (url) => {
+    if (!String(url).endsWith("/memory/sync")) throw new TypeError("sem rede no teste");
+    gate.asked = true;
+    await wait; // a rede responde depois da entrada
+    return { ok: true, status: 200, json: async () => ({ status: "ok", upToDate: false, revision: 1, profiles: [await remoteCard()] }) };
+  };
+  return gate;
+}
+
+/** Cria a conta, anota a frase, apaga o aparelho e abre a entrada com a frase digitada. */
+async function openRestoreWithPhrase({ pactDone = false, remoteCard = null } = {}) {
+  const { words, routeId } = await prepareWipedDevice({ pactDone, withMemoryServer: Boolean(remoteCard) });
+  const dom = mountEntryDom(words);
   redraws = 0;
-  const gate = { release: () => {} };
-  if (card) {
-    const wait = new Promise((r) => { gate.release = r; });
-    globalThis.fetch = async (url) => {
-      if (!String(url).endsWith("/memory/sync")) throw new TypeError("sem rede no teste");
-      gate.asked = true;
-      await wait; // a rede responde depois da entrada
-      return { ok: true, status: 200, json: async () => ({ status: "ok", upToDate: false, revision: 1, profiles: [await remoteCard()] }) };
-    };
-  }
+  const gate = remoteCard ? slowMemoryServer(remoteCard) : { release: () => {} };
   const env = process.env.NODE_ENV;
   process.env.NODE_ENV = "development"; // `showToast` é mudo em teste
   try {
     onboarding.openOAuthEnrichModal({ withPact: true });
-    await ids["form-oauth-restore-passphrase"].fire("submit");
+    await dom.ids["form-oauth-restore-passphrase"].fire("submit");
     await settle();
   } finally {
     process.env.NODE_ENV = env;
   }
-  return { ids, steps, routeId, toasts, container, gate };
+  return { ...dom, routeId, gate };
 }
 
 test("recuperar pela frase sem nome conhecido não chama a pessoa de 'Cidadão' no aviso", async () => {
