@@ -371,12 +371,25 @@ function startMeshPollLoop(getInputs, onRestored) {
   })();
 }
 
+/** Operações da malha trocadas por testes; `null` usa o fluxo e o cofre reais. */
+let meshOpsOverride = null;
+
+/**
+ * Troca as operações da busca em malha (coleta, abertura do cofre e cancelamento). Só para testes.
+ * @param {{ vault: object, ops: { collect: Function, restore: Function, cancel: Function }, flow?: object }|null} next `null` volta ao real.
+ * @returns {void}
+ */
+export function setMeshOpsForTest(next) {
+  meshOpsOverride = next;
+}
+
 /**
  * Carrega o fluxo e o cofre usados na busca em malha.
  *
  * @returns {Promise<{flow: object, vault: object, ops: object}>}
  */
 async function meshOps() {
+  if (meshOpsOverride) return meshOpsOverride;
   const [flow, vault] = await Promise.all([import("./mesh-vault-flow.js"), import("../vault/index.js")]);
   return { flow, vault, ops: { collect: () => flow.collectMeshReply(), restore: vault.restoreFromPassphraseVault, cancel: flow.cancelMeshRequest } };
 }
