@@ -180,9 +180,11 @@ function renderSecretToggle(state) {
 /**
  * Bandeja de dados da Mesa: dado deste aparelho, "Rolar d20", "Só para o Mestre", modo de rolagem, fórmula e atalhos.
  * @param {object} state Estado da sessão dungeon.
+ * @param {string} [between=""] HTML posto logo abaixo dos botões de rolar (a gaveta põe ali as últimas linhas da
+ *   crônica, para que o resultado fique à vista de quem acabou de rolar).
  * @returns {string} HTML da bandeja (uma por tela: os ids do formulário são únicos).
  */
-export function renderDiceTray(state) {
+export function renderDiceTray(state, between = "") {
   return `
       <div class="dungeon-panel dungeon-dice-tray sv-dice">
         <div class="sv-dice-head">
@@ -197,6 +199,7 @@ export function renderDiceTray(state) {
           <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="roll-d20">${dungeonIcon("casino", 16)}<span>Rolar d20</span></button>
           ${renderSecretToggle(state)}
         </div>
+        ${between}
         ${renderFormulaTray(state)}
       </div>`;
 }
@@ -235,8 +238,8 @@ function renderGavetaLine(entry, state) {
 }
 
 /**
- * Gaveta "Dados e crônica" logo abaixo do mapa: as últimas linhas visíveis da crônica e a bandeja de dados, ao alcance
- * no celular sem rolar para longe do mapa. Recolhível; o aberto ou fechado sobrevive ao redesenho (`data-dungeon-details`).
+ * Gaveta "Dados e crônica" logo abaixo do mapa: a bandeja de dados com as últimas linhas visíveis da crônica logo abaixo
+ * dos botões de rolar, ao alcance no celular sem rolar para longe do mapa. Recolhível; o aberto ou fechado sobrevive ao redesenho (`data-dungeon-details`).
  * @param {object} state Estado da sessão dungeon.
  * @returns {string} HTML da gaveta.
  */
@@ -248,8 +251,7 @@ export function renderTableGaveta(state) {
   return `
     <details class="sv-mesa-gaveta" data-dungeon-details="mesa-gaveta" data-dungeon-zone="mesaGaveta" open>
       <summary>Dados e crônica</summary>
-      ${log}
-      ${renderDiceTray(state)}
+      ${renderDiceTray(state, log)}
     </details>`;
 }
 
