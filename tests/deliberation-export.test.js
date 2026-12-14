@@ -176,7 +176,7 @@ test("determinismo: dois downloads da mesma votação encerrada dão o mesmo res
   assert.ok(await waitUntil(() => doc.getElementById("btn-proposal-export-bundle"), 3000));
   const n = saved.length;
   const first = await downloadVia("btn-proposal-export-bundle", n);
-  await new Promise((r) => setTimeout(r, 15));
+  await waitUntil(() => Date.now() > JSON.parse(first).exportedAt, 1000); // o relógio avança entre os dois downloads
   const second = await downloadVia("btn-proposal-export-bundle", n + 1);
   assert.notEqual(JSON.parse(first).exportedAt, JSON.parse(second).exportedAt);
   const a = cliVerify(first).out;
