@@ -301,6 +301,14 @@ summary {
 /* Barra de ações do post e do tópico: a 320 px o grupo de ações e o ⋯ não cabem lado a lado e alargavam a página (343 px). A barra quebra em duas linhas só quando o grupo e o ⋯ não cabem no cartão (com 0,25 rem entre eles cabem a partir de 390 px), sem esconder nenhuma ação. */
 .post-toolbar { flex-wrap: wrap; column-gap: 0.25rem; row-gap: 0.25rem; }
 
+/* ── Entrada em dois degraus: e-mail e senha recolhidos; nada de texto cortado a 375 px ── */
+.genesis-overlay .genesis-proteger { margin: 0.25rem 0 0.5rem; }
+.genesis-overlay .genesis-proteger__summary { display: flex; align-items: center; min-height: 44px; color: var(--sa-primary); font-size: 0.9375rem; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.genesis-overlay .genesis-proteger__body { display: flex; flex-direction: column; gap: 0.5rem; padding-top: 0.5rem; }
+.genesis-overlay .genesis-pass-row { flex-wrap: wrap; }
+.genesis-overlay .genesis-pass-row .genesis-input { flex: 1 1 100%; min-width: 0; }
+.genesis-overlay .genesis-pass-row .agora-btn { min-height: 44px; }
+
 /* Frase do dia (Praça), cartão-homenagem: o retrato do autor e a citação, sem rótulo (o nome da região é o `h2.sr-only`).
    A paleta é própria e fixa nos dois temas (tokens `--sv-frase-*` em `sv-tokens.css`): o texto fica sobre fundo escuro sólido, nunca sobre a foto, então o contraste
    (claro sobre escuro, acima de 10:1) não depende da imagem. A foto já vem em preto e branco e o filtro a tinge de sépia suave (nunca colorida: `grayscale(1)` vem primeiro).
@@ -517,5 +525,15 @@ summary {
 
   .avatar-link::after {
     width: max(100%, 2.75rem);
+  }
+
+  /* Vote: filtros de pauta com 37 px de altura. O compositor recolhido é o alvo do avatar (a linha inteira abre o formulário). */
+  .agora-filter-btn {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+
+  .inline-composer-collapsed {
+    min-height: 2.75rem;
   }
 }

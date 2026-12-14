@@ -1,0 +1,1 @@
+- Entrada: a primeira tela pede só o nome e tem um botão principal. E-mail e senha ficam recolhidos em "Proteger com e-mail e senha (opcional)" (abrem sozinhos se der erro), o atalho repetido "Entrar só com o nome" saiu, e o texto da senha não é mais cortado no celular. Só o nome continua criando a conta; a caixa de 18 anos segue no passo seguinte.
