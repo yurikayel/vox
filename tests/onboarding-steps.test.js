@@ -61,7 +61,6 @@ test("ADR-032 §6: entrada 1-etapa com e-mail, senha sem confirmação, sem fras
     "oauth-entry-email-input",
     "oauth-entry-pass-input",
     "btn-oauth-toggle-pass",
-    "btn-oauth-name-only",
     "oauth-restore-email-input",
     "oauth-restore-kit-text",
   ]) {
