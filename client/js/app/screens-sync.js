@@ -10,7 +10,6 @@ import * as oauthProfile from "../oauth-profile.js";
 import { CANTINA_STORAGE_KEY } from "./cantina-gate.js";
 import { removeReadFirstBanner } from "./read-first.js";
 import { getActiveUser, makeShellProps } from "./context.js";
-import { route as redrawRoute } from "./navigation.js";
 
 /** Tira o cofre (e a senha de links antigos) da barra de endereço e do histórico. */
 function scrubSyncHash() {
@@ -68,18 +67,20 @@ async function restoreWith(pass, bundle, email = "") {
 }
 
 /**
- * Fim da restauração em `#/sync`: avisa, leva à Praça e abre o passo que ainda falta (18+), sem recarregar.
- * Faz por conta própria o que a troca de rota já faria, para não depender do evento do navegador.
+ * Fim da restauração em `#/sync`: leva à Praça, abre o passo que ainda falta (18+) sem esperar o evento de rota e só
+ * então avisa. A conta já está restaurada aqui: qualquer falha só impede o passo extra, nunca vira "não foi possível entrar".
  * @param {{ displayName?: string }} res Resultado da restauração.
  * @returns {Promise<void>}
  */
 export async function finishSyncRestore(res) {
+  try {
+    window.location.hash = "#/";
+    const { checkOAuthEnrichStep } = await import("./onboarding.js");
+    checkOAuthEnrichStep();
+  } catch {
+    /* o roteador abre o passo do 18+ ao trocar de rota */
+  }
   share.showToast(res.displayName ? `Conta sincronizada. Boas-vindas, ${res.displayName}!` : "Conta sincronizada.");
-  const { checkOAuthEnrichStep } = await import("./onboarding.js");
-  const sameRoute = window.location.hash === "#/";
-  window.location.hash = "#/";
-  checkOAuthEnrichStep();
-  if (sameRoute) await redrawRoute();
 }
 
 /**
@@ -95,14 +96,16 @@ export async function showSyncScreen({ bundle = "", legacyPassphrase = false } =
     e.preventDefault();
     const btn = main.querySelector("#btn-sync-vault");
     if (btn) btn.disabled = true;
+    let res;
     try {
       const email = main.querySelector("#sync-email")?.value || "";
-      const res = await restoreWith(main.querySelector("#sync-pass")?.value || "", bundle, email);
+      res = await restoreWith(main.querySelector("#sync-pass")?.value || "", bundle, email);
       if (!res.ok) throw new Error(res.reason);
-      await finishSyncRestore(res);
     } catch (err) {
       share.showToast(`Não foi possível entrar: ${err?.message || "falha desconhecida"}`, "error");
       if (btn) btn.disabled = false;
+      return;
     }
+    await finishSyncRestore(res);
   });
 }
