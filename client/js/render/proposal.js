@@ -18,6 +18,21 @@ import {
 import { isPrazoInvalido, renderApoioPrazoInvalido, renderAvisoProvisorio, renderAvisoVotosTardios } from "./community-governance.js";
 
 /**
+ * Botão de mandar a votação no WhatsApp e barra de ecos para chats do QG.
+ * @returns {string} HTML das duas barras.
+ */
+function renderProposalShareBars() {
+  return `<div class="proposal-whatsapp-bar">
+        <button type="button" id="btn-proposal-whatsapp" class="btn btn-primary btn-whatsapp">Mandar no WhatsApp</button>
+      </div>
+      <div class="proposal-bridge-bar">
+        <span class="meta">📣 Ecoar no QG:</span>
+        <button type="button" id="btn-proposal-copy-discord" class="btn btn-sm btn-outline">📋 Copiar resumo (Discord / Slack)</button>
+        <button type="button" id="btn-proposal-webhook-echo" class="btn btn-sm btn-outline">🔔 Disparar Webhook</button>
+      </div>`;
+}
+
+/**
  * Artigo da proposta com autor, texto e diff.
  *
  * @param {object} proposal
@@ -50,11 +65,7 @@ function renderProposalArticle(proposal, labels, timeLabel, state, diffHtml) {
       </div>
       <div class="post-text agora-proposal-body">${renderMarkdownLight(proposal.body)}</div>
       ${diffHtml}
-      <div class="proposal-bridge-bar">
-        <span class="meta">📣 Ecoar no QG:</span>
-        <button type="button" id="btn-proposal-copy-discord" class="btn btn-sm btn-outline">📋 Copiar resumo (Discord / Slack)</button>
-        <button type="button" id="btn-proposal-webhook-echo" class="btn btn-sm btn-outline">🔔 Disparar Webhook</button>
-      </div>
+      ${renderProposalShareBars()}
     </article>`;
 }
 

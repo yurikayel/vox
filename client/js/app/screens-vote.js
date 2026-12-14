@@ -101,6 +101,10 @@ export async function loadProposalVotes(proposalId) {
  */
 function attachProposalBridgeHandlers(proposal, tally) {
   const payload = buildProposalPossePayload(proposal, tally);
+  document.getElementById("btn-proposal-whatsapp")?.addEventListener("click", () => {
+    const message = share.proposalShareMessage({ title: proposal.title, communityId: proposal.communityId, proposalId: proposal.id });
+    void share.shareViaWhatsApp(message, "Votação na Vox");
+  });
   document.getElementById("btn-proposal-copy-discord")?.addEventListener("click", async () => {
     const summary = buildChatSummaryCopy(payload, { format: "discord" });
     try {

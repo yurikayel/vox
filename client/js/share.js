@@ -209,6 +209,75 @@ export async function shareCommunity({ title, communityId }) {
   return shareOrCopy({ title: `${title} | Comunidade Vox`, text, url });
 }
 
+/** Número máximo de caracteres do título dentro da mensagem do WhatsApp. */
+const WHATSAPP_TITLE_MAX = 80;
+
+/**
+ * Deixa o título numa linha só e curto, para a mensagem caber bem na conversa.
+ * @param {string} title Título da comunidade ou da votação.
+ * @returns {string}
+ */
+function shortTitle(title) {
+  const t = String(title || "").replace(/\s+/g, " ").trim();
+  return t.length > WHATSAPP_TITLE_MAX ? `${t.slice(0, WHATSAPP_TITLE_MAX - 1)}…` : t;
+}
+
+/**
+ * Link público de uma votação (pauta) da comunidade.
+ * @param {string} communityId Id da comunidade.
+ * @param {string} proposalId Id da proposta.
+ * @returns {string}
+ */
+export function proposalShareUrl(communityId, proposalId) {
+  return `${communityShareUrl(communityId)}/proposal/${encodeURIComponent(proposalId)}`;
+}
+
+/**
+ * Mensagem de convite para a comunidade: texto curto e link público. Não leva nada da conta.
+ * @param {{title: string, communityId: string}} arg0 Título e id da comunidade.
+ * @returns {{text: string, url: string}}
+ */
+export function communityInviteMessage({ title, communityId }) {
+  return { text: `Entre na nossa comunidade "${shortTitle(title)}" na Vox:`, url: communityShareUrl(communityId) };
+}
+
+/**
+ * Mensagem para chamar o círculo a votar: texto curto e link público da pauta. Não leva nada da conta.
+ * @param {{title: string, communityId: string, proposalId: string}} arg0 Título, comunidade e proposta.
+ * @returns {{text: string, url: string}}
+ */
+export function proposalShareMessage({ title, communityId, proposalId }) {
+  return { text: `Vote na votação "${shortTitle(title)}" na Vox:`, url: proposalShareUrl(communityId, proposalId) };
+}
+
+/**
+ * Endereço `wa.me` com a mensagem (texto e link) já codificada.
+ * @param {{text: string, url: string}} message Mensagem montada por `communityInviteMessage` ou `proposalShareMessage`.
+ * @returns {string}
+ */
+export function whatsAppLink({ text, url }) {
+  return `https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`;
+}
+
+/**
+ * Manda a mensagem pelo menu de compartilhar do aparelho, se houver; senão abre o WhatsApp pelo `wa.me`.
+ * @param {{text: string, url: string}} message Mensagem pronta.
+ * @param {string} [title="Vox"] Título do menu do sistema.
+ * @returns {Promise<boolean>} false se a pessoa cancelou o menu do sistema.
+ */
+export async function shareViaWhatsApp(message, title = "Vox") {
+  if (navigator.share) {
+    try {
+      await navigator.share({ title, text: message.text, url: message.url });
+      return true;
+    } catch (e) {
+      if (e.name === "AbortError") return false;
+    }
+  }
+  window.open(whatsAppLink(message), "_blank", "noopener,noreferrer"); // com noopener o retorno é sempre null
+  return true;
+}
+
 /**
  * Compartilha link de conexão; com `invite`, ativa fluxo de convite/padrinho.
  * @param {object} [options={}] Rota, nome e modo convite.

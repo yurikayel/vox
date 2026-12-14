@@ -4008,6 +4008,8 @@ body,
   padding: 0.85rem 0; margin-bottom: 1rem; border-block: 1px solid var(--sa-hairline);
 }
 .agora-proposal-body { font-size: 1rem; line-height: 1.7; color: var(--sa-on-surface); }
+.proposal-whatsapp-bar { margin-top: 1.25rem; }
+.proposal-whatsapp-bar .btn-whatsapp { width: 100%; }
 .proposal-bridge-bar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
   margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--sa-hairline);
