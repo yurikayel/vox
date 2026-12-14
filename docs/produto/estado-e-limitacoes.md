@@ -1,6 +1,6 @@
 # Estado e limitações (dez/2026, MVP/Alpha)
 
-> **Status:** canônico · **Owner:** mantenedor · **Revisado:** 2026-12-07
+> **Status:** canônico · **Owner:** mantenedor · **Revisado:** 2026-12-14
 
 [← Raiz](../../README.md) · [← Produto](./README.md)
 
@@ -15,8 +15,8 @@
 
 ## Limitações conhecidas
 
-- **Campanhas sem filtro por dono:** a lista lê todas as campanhas salvas no navegador, sem separar por conta.
-- **Recarga totalmente offline:** os módulos do subVersus (`client/js/dungeon/`) não estão no cache do Service Worker; sem internet, recarregar a página pode impedir a mesa de abrir. Mantenha a aba aberta.
+- **Campanhas separadas por conta, no mesmo armazenamento:** cada conta do aparelho vê e grava só as próprias campanhas. Campanha gravada antes dessa separação fica sem dono: aparece para qualquer conta do aparelho e só passa a ser de uma conta quando ela a assume. A separação vale para a tela e para a API da mesa, não para quem controla o aparelho, porque todas as contas usam o mesmo armazenamento do navegador (`client/js/dungeon/vtt-store.js`).
+- **Mesa offline, com exceções:** depois de uma visita com internet, a mesa abre sem internet, também ao recarregar a página: os módulos de `client/js/dungeon/` estão no cache do Service Worker (teste `e2e/test_offline_boot_e2e.py`). Ficam fora do cache o assistente de criação de ficha ("Nova ficha"), a ficha portátil (`.voxchar`) e a ligação entre aparelhos; sem internet, esses três não abrem. Crie as fichas com a internet ligada.
 - **Conta provisória:** sem backup ou saída, perder o aparelho é perder a conta.
 - **Sinalização frágil:** poucos nós e sem TURN; a malha entre aparelhos distantes pode não conectar.
 - **Iniciativa do Mestre no jogador ([#955](https://github.com/yurikayel/vox/issues/955)) está parcial.** A sincronização tem teste de regressão (`tests/mesa-iniciativa-chega-ao-jogador.test.js`), mas a falha relatada em sessão manual (o jogador vê só o próprio personagem) não foi reproduzida nem confirmada como resolvida na tela. A issue segue aberta.
