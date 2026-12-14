@@ -158,3 +158,149 @@ test("sv-estados.css: botão e link do cartão têm 44 px e fonte de 16 px", () 
     assert.match(css.ruleBody(folha, seletor), /font-size:\s*(1rem|16px)\s*;/, `${seletor} com fonte de 16 px`);
   }
 });
+
+const navegacao = await import("../client/js/app/navigation.js");
+const metadados = await import("../client/js/app/community-metadata.js");
+
+/** Roda `fn` com `location.hash` valendo `hash` (o ambiente de teste não tem `location`). */
+async function comEndereco(hash, fn) {
+  const tinha = Object.getOwnPropertyDescriptor(globalThis, "location");
+  globalThis.location = { hash };
+  try { return await fn(); } finally {
+    if (tinha) Object.defineProperty(globalThis, "location", tinha); else delete globalThis.location;
+  }
+}
+
+/** Faz a pessoa sair da tela: troca o endereço ou descarta o escopo da rota, e põe uma tela nova no lugar. */
+function sairDaTela(modo, caixa, escopo) {
+  if (modo === "endereço") globalThis.location.hash = "#/settings";
+  else escopo.abort();
+  caixa.innerHTML = "<p>tela nova</p>";
+}
+
+/** Abre o cartão de espera numa caixa nova e devolve o que o teste precisa para provocar a saída. */
+function abrirEspera(key, probe, chegou) {
+  entrar();
+  mount(doc, '<div id="caixa-saida"></div>');
+  const caixa = doc.getElementById("caixa-saida");
+  const escopo = new AbortController();
+  navegacao.setRouteScope({ signal: escopo.signal });
+  context.showLinkVisitorState(caixa, {
+    what: "votação", key, backHref: "#/", backLabel: "Voltar", probe, onArrived: () => chegou.push("chegou"), openEntryAt: async () => true,
+  });
+  return { caixa, escopo };
+}
+
+for (const modo of ["endereço", "rota"]) {
+  test(`saiu da tela (${modo}) enquanto esperava: o temporizador não confere nem desenha nada`, async () => {
+    await comEndereco("#/v/espera", () => comTemporizadores(async (pedidos) => {
+      const chegou = [];
+      let conferencias = 0;
+      const { caixa, escopo } = abrirEspera(`t-espera-${modo}`, async () => { conferencias += 1; return true; }, chegou);
+      const retry = pedidos.find((p) => p.ms >= 1000 && p.ms <= 15000);
+      assert.ok(retry, "a espera pediu uma nova tentativa");
+      sairDaTela(modo, caixa, escopo);
+      await retry.cb();
+      assert.equal(conferencias, 0, "não conferiu o item de uma tela que a pessoa já deixou");
+      assert.deepEqual(chegou, []);
+      assert.equal(caixa.textContent, "tela nova");
+    }));
+    navegacao.setRouteScope(null);
+  });
+
+  for (const achou of [true, false]) {
+    test(`saiu da tela (${modo}) durante a conferência (${achou ? "item chegou" : "não chegou"}): nada é desenhado nem reagendado`, async () => {
+      await comEndereco("#/v/conferencia", () => comTemporizadores(async (pedidos) => {
+        const chegou = [];
+        let liberar;
+        const lenta = new Promise((r) => { liberar = r; });
+        const { caixa, escopo } = abrirEspera(`t-conf-${modo}-${achou}`, () => lenta, chegou);
+        const retry = pedidos.find((p) => p.ms >= 1000 && p.ms <= 15000);
+        const pedidosAntes = pedidos.length;
+        const andamento = retry.cb(); // a conferência está no ar
+        sairDaTela(modo, caixa, escopo);
+        liberar(achou);
+        await andamento;
+        assert.deepEqual(chegou, [], "não refez a votação por cima da tela nova");
+        assert.equal(caixa.textContent, "tela nova", "não redesenhou o cartão por cima da tela nova");
+        assert.equal(pedidos.length, pedidosAntes, "não reagendou a espera com o endereço da tela nova");
+      }));
+      navegacao.setRouteScope(null);
+    });
+  }
+}
+
+test("tentar de novo: quem sai da tela antes da resposta não vê a tela nova trocada", async () => {
+  await comEndereco("#/v/retry", async () => {
+    const chegou = [];
+    let liberar;
+    const lenta = new Promise((r) => { liberar = r; });
+    const { caixa, escopo } = abrirEspera("t-retry-saida", () => lenta, chegou);
+    context.showLinkVisitorState(caixa, { what: "votação", key: "t-retry-saida", backHref: "#/", backLabel: "Voltar", probe: () => lenta, onArrived: () => chegou.push("chegou") });
+    await comRelogioEm(60000, async () => {
+      context.showLinkVisitorState(caixa, { what: "votação", key: "t-retry-saida", backHref: "#/", backLabel: "Voltar", probe: () => lenta, onArrived: () => chegou.push("chegou") });
+      click(caixa.querySelector('[data-link-visitor="retry"]'));
+      sairDaTela("rota", caixa, escopo);
+      liberar(true);
+      await new Promise((r) => setImmediate(r));
+    });
+    assert.deepEqual(chegou, []);
+    assert.equal(caixa.textContent, "tela nova");
+  });
+  navegacao.setRouteScope(null);
+});
+
+test("quem sai e volta ao link recomeça a espera do zero; na mesma visita a espera continua", async () => {
+  const visita1 = { signal: new AbortController().signal };
+  const visita2 = { signal: new AbortController().signal };
+  const t0 = 1_000_000;
+  navegacao.setRouteScope(visita1);
+  assert.equal(context.linkVisitorKind("t-visita", { entered: true, now: t0 }), "waiting");
+  assert.equal(context.linkVisitorKind("t-visita", { entered: true, now: t0 + 60000 }), "missing", "na mesma visita o prazo vale");
+  navegacao.setRouteScope(visita2);
+  assert.equal(context.linkVisitorKind("t-visita", { entered: true, now: t0 + 61000 }), "waiting", "visita nova espera de novo");
+  assert.equal(context.linkVisitorKind("t-visita", { entered: true, now: t0 + 62000 }), "waiting");
+  navegacao.setRouteScope(null);
+});
+
+test("votação revisitada depois do prazo volta a mostrar a espera, não 'não achamos'", async () => {
+  entrar();
+  navegacao.setRouteScope({ signal: new AbortController().signal });
+  await vote.showProposal("c-revisita", "p-revisita");
+  await comRelogioEm(60000, () => vote.showProposal("c-revisita", "p-revisita"));
+  assert.match(text(), /Não achamos esta votação/);
+  navegacao.setRouteScope({ signal: new AbortController().signal });
+  await comRelogioEm(61000, () => vote.showProposal("c-revisita", "p-revisita"));
+  assert.match(text(), /Estamos buscando esta votação/);
+  navegacao.setRouteScope(null);
+});
+
+test("comunidade desconhecida: quem saiu da rota durante a leitura não vê o cartão por cima da tela nova", async () => {
+  entrar();
+  const escopo = new AbortController();
+  navegacao.setRouteScope({ signal: escopo.signal });
+  main().innerHTML = "<p>tela nova</p>";
+  const andamento = community.showCommunity("comunidade-aborta");
+  escopo.abort();
+  await andamento;
+  assert.equal(main().textContent, "tela nova");
+  navegacao.setRouteScope(null);
+});
+
+test("comunidade com cadastro neste aparelho não é 'desconhecida', mesmo sem nenhum post", async () => {
+  await cache.saveLocalPost({ id: "c_c-cadastrada", type: "community", communityId: "c-cadastrada", title: "Horta", author: "vx_dona", ts: Date.now() });
+  const meta = await metadados.resolveCommunityMetadata("c-cadastrada");
+  assert.ok(!meta.unknown, "a comunidade cadastrada aqui é conhecida");
+  assert.equal(meta.title, "Horta");
+  assert.equal((await metadados.resolveCommunityMetadata("c-ninguem-conhece")).unknown, true);
+});
+
+test("comunidade só com adesão guardada e sem cadastro não cai em 'não achamos'", async () => {
+  entrar();
+  const base = { meta: { id: "c-so-adesao", unknown: true }, filteredTopics: [], localTopics: [] };
+  assert.equal(await metadados.isUnknownCommunity("c-so-adesao", base), true, "sem nada guardado é desconhecida");
+  await cache.saveLocalPost({ id: "m-so-adesao", type: "membership", communityId: "c-so-adesao", author: "vx_alguem", ts: Date.now() });
+  assert.equal(await metadados.isUnknownCommunity("c-so-adesao", base), false, "com adesão guardada há o que mostrar");
+  await community.showCommunity("c-so-adesao");
+  assert.equal(main().querySelector("[data-link-visitor-kind]"), null, "não mostra o cartão de link sem item");
+});
