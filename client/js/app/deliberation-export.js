@@ -11,6 +11,7 @@
 import * as cacheNode from "../cache-node.js";
 import * as gov from "../governance.js";
 import { downloadBlob } from "../share.js";
+import { resolveCommunityMetadata, withFounderMembership } from "./community-metadata.js";
 
 /** Versão do esquema do pacote exportado. */
 export const BUNDLE_SCHEMA = "vox-deliberation-bundle-v0";
@@ -29,29 +30,52 @@ function isVerifiable(item) {
 /**
  * Separa o que entra no pacote do que não pode ser conferido (demonstração, adesão sintética do fundador).
  * @param {object[]} items Lista bruta.
+ * @param {Set<string>} [synthetic] Ids de itens criados só em memória (adesão do fundador de comunidade antiga).
  * @returns {{kept: object[], omitted: number, details: {id: string, author: string, reason: string}[]}} Conferíveis, quantos ficaram de fora e quem.
  */
-function splitVerifiable(items) {
+function splitVerifiable(items, synthetic = new Set()) {
   const list = items || [];
   const kept = list.filter(isVerifiable);
-  const details = list.filter((x) => !isVerifiable(x)).map((x) => ({ id: String(x?.id ?? ""), author: String(x?.author ?? x?.owner ?? ""), reason: "sem_assinatura" }));
+  const reasonOf = (x) => (synthetic.has(x?.id) ? "adesao_sintetica_do_fundador" : "sem_assinatura");
+  const details = list.filter((x) => !isVerifiable(x)).map((x) => ({ id: String(x?.id ?? ""), author: String(x?.author ?? x?.owner ?? ""), reason: reasonOf(x) }));
   return { kept, omitted: details.length, details };
+}
+
+/**
+ * Ordem estável (instante e depois id), para dois aparelhos com o mesmo registro gerarem a mesma lista.
+ * @param {object[]} items Lista de posts.
+ * @returns {object[]} Cópia ordenada.
+ */
+function byTsThenId(items) {
+  return [...items].sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0) || String(a.id).localeCompare(String(b.id)));
+}
+
+/**
+ * Instante da apuração gravado no pacote: depois do prazo vale o próprio prazo, para a mesma votação encerrada dar o mesmo resultado em qualquer aparelho.
+ * @param {object} proposal Proposta.
+ * @param {number} now Relógio atual.
+ * @returns {number} Instante usado na apuração.
+ */
+function auditNow(proposal, now) {
+  const closesAt = Number(proposal?.closesAt);
+  return Number.isFinite(closesAt) && closesAt > 0 && now > closesAt ? closesAt : now;
 }
 
 /**
  * Monta o pacote da deliberação, só com posts assinados, e diz quais itens não puderam entrar e por quê.
  * As adesões levadas são só as de quem votou nesta proposta, o que a apuração precisa.
- * @param {{proposal: object, votes: object[], memberships: object[], now?: number}} input Registro conhecido no aparelho.
+ * @param {{proposal: object, votes: object[], memberships: object[], now?: number, syntheticIds?: string[]}} input Registro conhecido no aparelho, na forma assinada.
  * @returns {object} Pacote `vox-deliberation-bundle-v0`, que também é entrada válida do verificador.
  */
-export function buildDeliberationBundle({ proposal, votes, memberships, now = Date.now() }) {
-  const v = splitVerifiable((votes || []).filter((x) => x?.proposalId === proposal.id));
-  const voters = new Set((votes || []).filter((x) => x?.proposalId === proposal.id).map((x) => x.author));
-  const m = splitVerifiable((memberships || []).filter((x) => voters.has(x?.author)));
+export function buildDeliberationBundle({ proposal, votes, memberships, now = Date.now(), syntheticIds = [] }) {
+  const own = (votes || []).filter((x) => x?.proposalId === proposal.id);
+  const v = splitVerifiable(byTsThenId(own));
+  const voters = new Set(own.map((x) => x.author));
+  const m = splitVerifiable(byTsThenId((memberships || []).filter((x) => voters.has(x?.author))), new Set(syntheticIds));
   return {
     schemaVersion: BUNDLE_SCHEMA,
     exportedAt: now,
-    now,
+    now: auditNow(proposal, now),
     proposal,
     votes: v.kept,
     memberships: m.kept,
@@ -97,7 +121,7 @@ export async function buildVoteReceipt({ proposal, vote, tally, now = Date.now()
     informativo: true,
     leitura: `Voto "${gov.voteChoiceLabel(choice) || choice}" na proposta "${proposal.title || proposal.id}", registrado em ${when}.`,
     verificacao: "O voto abaixo é assinado: quem tem a chave pública (pubKey) confere sig e autor. Este arquivo não é lido pelo verificador."
-      + " Para ver se o voto entrou na contagem, baixe o pacote da proposta, rode node scripts/verify-deliberation.mjs pacote.json --signatures e procure voteId em winners.",
+      + " Para ver se o voto entrou na contagem, baixe o pacote da proposta, rode node scripts/verify-deliberation.mjs pacote.json --signatures e procure o valor de voteId no campo id de winners.",
     proposalId: proposal.id,
     communityId: proposal.communityId,
     voteId: vote.id,
@@ -121,27 +145,43 @@ function saveJson(data, name) {
 }
 
 /**
- * Baixa o pacote da deliberação (proposta, adesões e votos assinados).
- * @param {object} proposal Proposta.
- * @param {object[]} votes Votos conhecidos da proposta.
+ * Posts na forma assinada (a que `sig` cobre), indexados por id. O leitor normal do cache acrescenta campos de tela
+ * e quebra a assinatura; o pacote precisa do registro como foi assinado.
+ * @returns {Promise<Map<string, object>>} Posts assinados por id.
+ */
+async function wirePostsById() {
+  return new Map((await cacheNode.getWirePosts()).map((p) => [p.id, p]));
+}
+
+/**
+ * Baixa o pacote da deliberação (proposta, adesões e votos, na forma assinada).
+ * @param {object} proposal Proposta (a lida pela tela; a assinada é buscada pelo id).
+ * @param {object[]} votes Votos conhecidos da proposta (os assinados são buscados pelo id).
  * @returns {Promise<object>} O pacote entregue.
  */
 export async function downloadDeliberationBundle(proposal, votes) {
-  const memberships = await cacheNode.getLocalPosts({ type: "membership", communityId: proposal.communityId });
-  const bundle = buildDeliberationBundle({ proposal, votes, memberships });
+  const wire = await wirePostsById();
+  const signed = (x) => wire.get(x.id) ?? x;
+  const stored = [...wire.values()].filter((p) => p.type === "membership" && p.communityId === proposal.communityId);
+  const meta = await resolveCommunityMetadata(proposal.communityId).catch(() => null);
+  const memberships = withFounderMembership(stored, meta);
+  const syntheticIds = memberships.filter((x) => !stored.includes(x)).map((x) => x.id);
+  const bundle = buildDeliberationBundle({ proposal: signed(proposal), votes: (votes || []).map(signed), memberships, syntheticIds });
   saveJson(bundle, `vox-pacote-${proposal.id}.json`);
   return bundle;
 }
 
 /**
- * Baixa o recibo do voto próprio.
+ * Baixa o recibo do voto próprio, com o voto na forma assinada.
  * @param {object} proposal Proposta.
- * @param {object} vote Voto assinado da pessoa.
+ * @param {object} vote Voto da pessoa (o assinado é buscado pelo id).
  * @param {object} [tally] Apuração atual.
  * @returns {Promise<object>} O recibo entregue.
  */
 export async function downloadVoteReceipt(proposal, vote, tally) {
-  const receipt = await buildVoteReceipt({ proposal, vote, tally });
+  const signed = (await wirePostsById()).get(vote.id);
+  if (!signed) throw new Error("voto assinado não encontrado neste aparelho");
+  const receipt = await buildVoteReceipt({ proposal, vote: signed, tally });
   saveJson(receipt, `vox-recibo-${proposal.id}.json`);
   return receipt;
 }
