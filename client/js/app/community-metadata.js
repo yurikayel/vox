@@ -13,32 +13,50 @@ import * as upload from "../upload.js";
 import * as peers from "../peers.js";
 
 /**
- * Resolve metadados da comunidade (cache local, atualizações assinadas e remoto).
+ * Resolve metadados da comunidade (cache local, atualizações assinadas e remoto). Comunidade que nenhuma fonte conhece
+ * volta com `unknown: true` (e só o código no título), para a tela poder dizer isso em vez de mostrar uma página vazia.
  *
  * @param {string} communityId Identificador da comunidade.
  * @returns {Promise<object>} Metadados consolidados da comunidade.
  */
 export async function resolveCommunityMetadata(communityId) {
   let meta = { id: communityId, title: communityId, owner: "" };
+  let known = false;
   try {
     const comms = await gql.fetchCommunities().catch(() => mock.mockCommunities());
     const found = comms?.items?.find((c) => c.id === communityId);
-    if (found) meta = found;
+    if (found) { meta = found; known = true; }
   } catch {}
-  const localComms = await cacheNode.getLocalCommunities();
-  const localFound = localComms.find((c) => c.id === communityId);
-  if (localFound) meta = { ...meta, ...localFound };
+  const localFound = (await cacheNode.getLocalCommunities()).find((c) => c.id === communityId);
+  if (localFound) { meta = { ...meta, ...localFound }; known = true; }
   try {
     const localUpdates = await cacheNode.getLocalPosts({ type: communityUpdates.COMMUNITY_UPDATE_TYPE, communityId });
     meta = communityUpdates.applyCommunityUpdates(meta, localUpdates);
+    known = known || localUpdates.length > 0;
   } catch {}
   if (!meta.commercialEnabled && communityId === mock.MOCK_DEMO_COMMUNITY_FEIRA.id) {
     meta = { ...mock.MOCK_DEMO_COMMUNITY_FEIRA, ...meta, commercialEnabled: true };
+    known = true;
   }
   if (communityId === "vox" || communityId === mock.MOCK_OFFICIAL_COMMUNITY_VOX?.id) {
     meta = { ...mock.MOCK_OFFICIAL_COMMUNITY_VOX, ...meta };
+    known = true;
   }
-  return meta;
+  return known ? meta : { ...meta, unknown: true };
+}
+
+/**
+ * Diz se o link aponta para uma comunidade que este aparelho não conhece: nenhuma fonte a lista, e não há post nem
+ * publicação dela guardada. Quem tem conteúdo da comunidade não cai aqui, mesmo sem o cadastro.
+ *
+ * @param {string} communityId Identificador da comunidade.
+ * @param {{meta: object, filteredTopics: object[], localTopics: object[]}} base Dados já carregados da comunidade.
+ * @returns {Promise<boolean>} `true` quando não há nada a mostrar além do código.
+ */
+export async function isUnknownCommunity(communityId, base) {
+  if (!base.meta?.unknown || base.filteredTopics.length || base.localTopics.length) return false;
+  const stored = await cacheNode.getLocalPosts({ communityId }).catch(() => []);
+  return stored.length === 0;
 }
 
 /**

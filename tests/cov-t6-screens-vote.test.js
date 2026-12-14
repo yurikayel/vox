@@ -55,9 +55,10 @@ test("castGovernanceVote: escolha inválida é recusada; válida assina, grava e
   assert.deepEqual(votes.map((v) => v.choice), ["yes"]);
 });
 
-test("showProposal: proposta ausente mostra o aviso; presente mostra o voto atual e liga os botões", async () => {
+test("showProposal: proposta ausente espera e leva de volta; presente mostra o voto atual e liga os botões", async () => {
+  localStorage.setItem("vox-cantina-v1", "true");
   await vote.showProposal("c-vote", "nao_existe");
-  assert.match(main().textContent, /Proposta não encontrada\./);
+  assert.match(main().textContent, /Estamos buscando esta votação/);
   assert.ok(main().querySelector('a[href="#/c/c-vote?tab=governance"]'));
   await vote.showProposal("c-vote", "prop_1");
   assert.match(main().textContent, /Reformar a praça/);
