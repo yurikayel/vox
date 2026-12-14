@@ -14,7 +14,7 @@
  */
 import { minorsFlag } from "../age-gate.js";
 import { withWebLock } from "../shared/lead-tab.js";
-import { hasStoredViewerRole, hydrateStateFromCampaign } from "./dungeon-persistence.js";
+import { buildCampaignFromSession, hasStoredViewerRole, hydrateStateFromCampaign } from "./dungeon-persistence.js";
 import { createVttOp } from "./vtt-schema.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { createVttSyncPeer } from "./vtt-sync.js";
@@ -192,8 +192,31 @@ function canResumeHost(state) {
  * @returns {Promise<void>} Resolve com o par ligado (ou sem efeito se não há transporte, já existe par ou outra aba é a anfitriã).
  */
 export async function wireHostSyncPeer(state, opts, ctx) {
-  state.hostSessionUnsaved = !(await saveHostSession(ctx.store, ctx.tableId, ctx.pair, ctx.roomKey));
+  const room = roomToken(state, ctx.tableId);
+  const saved = await saveHostSession(ctx.store, ctx.tableId, ctx.pair, ctx.roomKey);
+  if (!stillInRoom(state, room)) return; // trocou de campanha enquanto gravava: nem o aviso nem o par vão para a outra
+  state.hostSessionUnsaved = !saved;
   await openHostPeer(state, opts, ctx);
+}
+
+/**
+ * Garante a campanha do convite gravada com `gmRouteId` apontando para o par do Mestre (ou cria uma a partir da sessão,
+ * quando não há campanha aberta). Confere a sala depois de cada `await`: se a sessão trocou de campanha, desiste sem
+ * regravar a campanha aberta agora e sem hidratar a anterior por cima dela.
+ * @param {object} state Estado da sessão.
+ * @param {object} pair Par de chaves do Mestre.
+ * @param {object} store Store da mesa.
+ * @param {{epoch: number, tableId: string}} room Marca da sala em que o convite foi pedido.
+ * @returns {Promise<string>} Mesa do convite; `""` quando a sessão saiu da sala.
+ */
+export async function persistCampaignForHost(state, pair, store, room) {
+  const cur = room.tableId ? await store.loadCampaign(room.tableId) : null;
+  if (!stillInRoom(state, room)) return "";
+  if (cur?.gmRouteId === pair.routeId) return room.tableId;
+  const saved = await store.saveCampaign({ ...(cur || buildCampaignFromSession(state)), gmRouteId: pair.routeId });
+  if (!stillInRoom(state, room)) return "";
+  hydrateStateFromCampaign(state, saved);
+  return saved.id;
 }
 
 /**

@@ -6,7 +6,8 @@
  *
  * Cada saída avança `state._roomEpoch`. O que estava em andamento na sala deixada (retomada do anfitrião, pedido da
  * trava, escolha do transporte) guarda um {@link roomToken} no início e confere {@link stillInRoom} depois de cada
- * `await`: se a sala mudou, desiste sem gravar nada na sessão da campanha nova.
+ * `await`: se a sala mudou, desiste sem gravar nada na sessão da campanha nova. Quem só recebe o store (a rolagem pela
+ * mesa, que espera o fechamento por minutos) recebe um {@link roomBoundStore}, que recusa ler ou gravar fora da sala.
  * @module dungeon/vtt-room-leave
  */
 
@@ -25,6 +26,7 @@ function roomlessFields() {
     connectedPeersCount: 0,
     tablePendingPeers: [],
     fairplayPendingPeers: [],
+    fairplayPending: {}, // rolagens pela mesa abertas na sala deixada: não aparecem como "rolando com a mesa…" na outra
     fairplayNames: {},
     hostElsewhere: false,
     hostSessionUnsaved: false,
@@ -78,4 +80,38 @@ export function stillInRoom(state, token) {
  */
 export function leaveRoomUnlessSame(state, nextCampaignId) {
   return state.campaignId === nextCampaignId ? state : leaveCampaignRoom(state);
+}
+
+const ROOM_LEFT_NOTICE = "A campanha mudou antes de a rolagem pela mesa terminar. Role de novo nesta campanha.";
+
+/**
+ * Store preso à sala aberta agora: `loadCampaign` confere a sala antes e depois de ler, e `assertRoom` (conferido por
+ * `dispatchCampaignOp`) recusa a op depois de a sessão sair da sala. Os outros métodos são os do store original.
+ * @param {object} store Store da mesa.
+ * @param {object} state Estado da sessão dungeon.
+ * @returns {object} Store com `assertRoom`; fora da sala, lança erro com `code: "sala_deixada"`.
+ */
+export function roomBoundStore(store, state) {
+  const room = roomToken(state);
+  const assertRoom = () => {
+    if (!stillInRoom(state, room)) throw Object.assign(new Error(ROOM_LEFT_NOTICE), { code: "sala_deixada" });
+  };
+  const loadCampaign = async (id) => {
+    assertRoom();
+    const doc = await store.loadCampaign(id);
+    assertRoom();
+    return doc;
+  };
+  return Object.assign(Object.create(store), { assertRoom, loadCampaign });
+}
+
+/**
+ * Converte a recusa de {@link roomBoundStore} no resultado de uma rolagem que não aconteceu; outros erros seguem.
+ * @param {Error} err Erro da rolagem.
+ * @returns {{ok: false, error: string, roomLeft: true}} Rolagem desistida, sem nada gravado.
+ * @throws {Error} O próprio `err` quando não é de sala deixada.
+ */
+export function roomLeftAsResult(err) {
+  if (err?.code !== "sala_deixada") throw err;
+  return { ok: false, error: err.message, roomLeft: true };
 }
