@@ -3,6 +3,10 @@
  * condutor Fairplay, solta a trava de anfitrião (`vox-vtt-host-<mesa>`) e limpa da sessão a chave do Mestre, a chave
  * da sala e o convite. Sem isso, o par da campanha anterior seguia ligado e as ops da nova iam para o disco da
  * anterior, e o convite da nova herdava a sala da anterior.
+ *
+ * Cada saída avança `state._roomEpoch`. O que estava em andamento na sala deixada (retomada do anfitrião, pedido da
+ * trava, escolha do transporte) guarda um {@link roomToken} no início e confere {@link stillInRoom} depois de cada
+ * `await`: se a sala mudou, desiste sem gravar nada na sessão da campanha nova.
  * @module dungeon/vtt-room-leave
  */
 
@@ -38,11 +42,32 @@ function roomlessFields() {
  * @returns {object} O mesmo estado, sem sala.
  */
 export function leaveCampaignRoom(state) {
+  state._roomEpoch = (state._roomEpoch || 0) + 1; // antes de fechar: o que estava em andamento já se vê fora da sala
   try { state.fairplayDriver?.close?.(); } catch { /* condutor já parado */ }
   try { state.syncPeer?.close?.(); } catch { /* conexão já caída */ }
   state._hostLockRelease?.(); // trava pega sem par ligado (sem transporte) não é solta pelo `close` do par
-  state._hostLockRelease = null;
+  Object.assign(state, { _hostLockRelease: null, _hostLockTable: "" });
   return Object.assign(state, roomlessFields());
+}
+
+/**
+ * Marca da sala aberta agora: a campanha e a quantidade de saídas até aqui.
+ * @param {object} state Estado da sessão dungeon.
+ * @param {string} [tableId] Mesa que quem chama pretende usar (padrão: a campanha aberta).
+ * @returns {{epoch: number, tableId: string}} Marca a conferir com {@link stillInRoom}.
+ */
+export function roomToken(state, tableId = state.campaignId) {
+  return { epoch: state._roomEpoch || 0, tableId };
+}
+
+/**
+ * A sessão segue na sala da marca? Falso depois de qualquer saída ou com outra campanha aberta.
+ * @param {object} state Estado da sessão dungeon.
+ * @param {{epoch: number, tableId: string}} token Marca de {@link roomToken}.
+ * @returns {boolean} `true` quando ainda é a mesma sala.
+ */
+export function stillInRoom(state, token) {
+  return (state._roomEpoch || 0) === token.epoch && state.campaignId === token.tableId;
 }
 
 /**

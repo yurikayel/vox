@@ -5,7 +5,6 @@
 import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js";
 import { generateTableInvite } from "../client/js/dungeon/dungeon-scene-actions.js";
 import {
   createAndSelectCampaign,
@@ -16,69 +15,42 @@ import {
 import { saveRestoredPackage } from "../client/js/dungeon/dungeon-restore.js";
 import { resumeHostSession } from "../client/js/dungeon/vtt-host-wire.js";
 import { createCampaign } from "../client/js/dungeon/vtt-schema.js";
+import { createVttSyncPeer } from "../client/js/dungeon/vtt-sync.js";
+import { generateVttKeypair } from "../client/js/dungeon/vtt-sync-codec.js";
 import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
-import { createInMemorySyncHub } from "../client/js/dungeon/vtt-sync.js";
-import { cofreEmMemoria } from "./helpers/host-key-vault.js";
-import { waitUntil } from "./helpers/wait-until.js";
+import { assertAIntacta, duasCampanhasComAHospedada, espiarClose, travaLivre } from "./helpers/mesa-duas-campanhas.js";
+import { settlePeers } from "./helpers/wait-until.js";
 
 /**
- * Trava entre abas mínima: quem pede uma trava ocupada espera até ela ser solta.
- * @returns {{request: Function}} Gerenciador de travas.
+ * Jogador que entra na sala de A pelo convite e manda uma rolagem: prova se o par de A ainda escuta e grava na sessão.
+ * @param {object} mesa Peças da mesa (`hub`, `a`).
+ * @param {{routeId: string, roomKey: string}} sala Mestre e chave da sala de A, lidos antes da troca.
+ * @returns {Promise<{peer: object, rolar: Function}>} Par do jogador e a ação de rolar.
  */
-function travasDoPerfil() {
-  const tails = new Map();
-  return {
-    request(name, _opts, fn) {
-      const prev = tails.get(name) || Promise.resolve();
-      const run = prev.then(() => fn({ name }));
-      tails.set(name, run.catch(() => {}));
-      return run;
-    },
+async function jogadorNaSalaDeA(mesa, sala) {
+  const kp = await generateVttKeypair();
+  const peer = createVttSyncPeer({ role: "player", campaignId: mesa.a, keypair: kp, store: createVttStore(createMemoryVttBackend()), transport: mesa.hub.connect(kp.routeId), roomKey: sala.roomKey, gmRouteId: sala.routeId });
+  peer.join();
+  const rolar = async (gm) => {
+    await peer.dispatchOp({ type: "ROLL_RECORDED", payload: { speaker: "Jogador", rollResult: { ok: true, formula: "1d20", total: 7 } }, actor: kp.routeId });
+    await settlePeers(peer, ...(gm ? [gm] : []));
   };
-}
-
-/**
- * Duas campanhas no mesmo disco; a primeira (A) já tem convite, par do Mestre ligado e trava de anfitrião.
- * @returns {Promise<{state: object, opts: object, store: object, a: string, b: string, aAntes: object}>} Peças da mesa.
- */
-async function duasCampanhasComAHospedada() {
-  const hub = createInMemorySyncHub();
-  const cofre = cofreEmMemoria();
-  const store = createVttStore(createMemoryVttBackend(), { hostKeyVaultFn: () => cofre });
-  const opts = { store, network: { createBroadcast: (_r, id) => hub.connect(id) }, locks: travasDoPerfil(), hostLockWaitMs: 20 };
-  const state = createDungeonSessionState({ viewerRole: "gm", campaignId: "", syncPeer: null });
-  const b = (await createAndSelectCampaign(state, "Campanha B", { store })).id;
-  const a = (await createAndSelectCampaign(state, "Campanha A", { store })).id;
-  await generateTableInvite(state, opts);
-  assert.ok(state.syncPeer, "A está hospedada");
-  return { state, opts, store, a, b, aAntes: await store.loadCampaign(a) };
-}
-
-/**
- * A trava de anfitrião da sala está livre? Pede a trava pelo mesmo gerenciador e vê se entra logo.
- * @returns {Promise<boolean>} `true` quando outra aba conseguiria hospedar a sala.
- */
-async function travaLivre(locks, id) {
-  let entrou = false;
-  locks.request(`vox-vtt-host-${id}`, {}, () => { entrou = true; });
-  return waitUntil(() => entrou, 300);
-}
-
-/** A campanha A no disco segue como estava antes da troca (nenhuma op da outra sala caiu nela). */
-async function assertAIntacta({ store, a, aAntes }) {
-  const aDepois = await store.loadCampaign(a);
-  assert.equal(aDepois.rolls.length, aAntes.rolls.length, "nenhuma rolagem da outra sala caiu em A");
-  assert.equal(aDepois.lamport, aAntes.lamport);
-  assert.equal(aDepois.name, "Campanha A");
+  await settlePeers(peer, mesa.state.syncPeer);
+  return { peer, rolar };
 }
 
 test("trocar de campanha fecha a sala anterior: a rolagem vai para B e A fica intacta", async () => {
   const mesa = await duasCampanhasComAHospedada();
   const { state, store, a, b } = mesa;
+  const par = espiarClose(state.syncPeer);
+  const condutor = espiarClose((state.fairplayDriver = { close() {}, onUpdate() {} }));
   await openSavedCampaign(state, b, store);
-  assert.equal(state.syncPeer, null, "o par da sala A foi fechado");
+  assert.equal(par.vezes, 1, "o par da sala A foi fechado de fato, não só esquecido");
+  assert.equal(condutor.vezes, 1, "o condutor Fairplay de A foi fechado");
+  assert.equal(state.syncPeer, null, "o par da sala A saiu da sessão");
   assert.equal(state.vttKeypair, null, "a chave do Mestre de A não segue para B");
   assert.equal(state.roomKey, "", "a chave da sala A não segue para B");
+  assert.equal(state.inviteHref, "", "o convite de A não aparece na tela de B");
   assert.ok(await travaLivre(mesa.opts.locks, a), "a trava de anfitrião de A foi solta");
   await recordFormulaRoll(state, "1d20", { store });
   assert.equal(state.campaignId, b);
@@ -157,4 +129,28 @@ test("restaurar outra campanha de um arquivo fecha a sala aberta antes de abrir 
   await recordFormulaRoll(state, "1d4", { store });
   assert.equal((await store.loadCampaign("campanha-restaurada")).rolls.length, 1);
   await assertAIntacta(mesa);
+});
+
+test("jogador que segue na sala de A depois da troca não traz a sessão de volta para A", async () => {
+  const mesa = await duasCampanhasComAHospedada();
+  const { state, store, a, b } = mesa;
+  const gm = state.syncPeer;
+  const jogador = await jogadorNaSalaDeA(mesa, { routeId: state.vttKeypair.routeId, roomKey: state.roomKey });
+  await jogador.rolar(gm);
+  assert.equal((await store.loadCampaign(a)).rolls.length, 1, "antes da troca, a rolagem do jogador chega à sala de A");
+  await openSavedCampaign(state, b, store);
+  await jogador.rolar(gm);
+  assert.equal(state.campaignId, b, "a sessão continua em B");
+  assert.equal(state.rolls.length, 0, "a rolagem da sala de A não aparece na tela de B");
+  assert.equal((await store.loadCampaign(a)).rolls.length, 1, "a sala de A, fechada, não grava mais");
+  jogador.peer.close();
+});
+
+test("trava pega sem transporte (sem par ligado) é solta ao trocar de campanha", async () => {
+  const mesa = await duasCampanhasComAHospedada({ network: { BroadcastChannelImpl: null } });
+  const { state, store, a, b } = mesa;
+  assert.equal(state.syncPeer, null, "sem transporte, não há par cujo close solte a trava");
+  assert.equal(await travaLivre(mesa.opts.locks, a), false, "A segura a trava de anfitrião");
+  await openSavedCampaign(state, b, store);
+  assert.ok(await travaLivre(mesa.opts.locks, a), "a trava de A foi solta na troca");
 });
