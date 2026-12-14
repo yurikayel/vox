@@ -133,7 +133,7 @@ export async function handleGossipMessage(item, source = "rtc", sentBlob = null)
     return;
   }
 
-  if (!allowGossipFromAuthor(item.author)) return;
+  if (!allowGossipFromAuthor(item.author, item.type)) return;
   if (await isRejectedCommunityGossipItem(item)) return;
   noteKeySeen(item.author);
 
