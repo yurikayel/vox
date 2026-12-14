@@ -1,0 +1,1 @@
+- Sincronia: votos, propostas e adesões assinados de um mesmo autor deixam de ser cortados no limite de 20 posts a cada 10 minutos; esses tipos têm teto próprio de 200 e o flood continua barrado.
