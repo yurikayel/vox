@@ -89,11 +89,10 @@ export function renderCommunityMirrorHint(mirrorStatus) {
   if (!mirrorStatus) return "";
   if (mirrorStatus.ok) {
     const timeLabel = formatMirrorTime(mirrorStatus.at);
-    const label = timeLabel ? `atualizado ${timeLabel}` : "atualizado";
-    return `<p class="community-vox-mirror-hint meta" role="status">Espelho relay ${escapeHtml(label)}.</p>`;
+    const label = timeLabel ? `atualizada ${timeLabel}` : "atualizada";
+    return `<p class="community-vox-mirror-hint meta" role="status">Cópia de segurança ${escapeHtml(label)}.</p>`;
   }
-  const code = mirrorStatus.code || "erro";
-  return `<p class="community-vox-mirror-hint meta community-vox-mirror-hint--warn" role="status">Último espelho: falha (<code>${escapeHtml(code)}</code>).</p>`;
+  return `<p class="community-vox-mirror-hint meta community-vox-mirror-hint--warn" role="status">A cópia de segurança desta comunidade não foi atualizada. Tente de novo mais tarde.</p>`;
 }
 
 /**

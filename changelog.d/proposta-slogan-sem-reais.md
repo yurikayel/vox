@@ -1,1 +1,0 @@
-- Texto: a página de proposta diz "Pertença a comunidades." no resumo de compartilhamento e no slogan, sem prometer comunidades reais, já que as contas não são verificadas.

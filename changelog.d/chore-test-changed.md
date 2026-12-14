@@ -1,1 +1,0 @@
-- Ferramentas: adicionado `npm run test:changed` (`scripts/test-changed.mjs`) para rodar apenas os testes JS e Python afetados pelos arquivos alterados no desenvolvimento local.

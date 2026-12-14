@@ -1,1 +1,0 @@
-- Entrar: quem restaura a conta pela malha (de outro aparelho) tem o mesmo tratamento do e-mail e da frase. A barra e a gaveta de identidade não chamam mais a conta sem nome de Cidadão: mostram "Sua conta". O 18+ abre quando falta e a tela é redesenhada depois, o que agora tem teste.

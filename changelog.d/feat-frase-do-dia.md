@@ -1,1 +1,0 @@
-- Praça: a Frase do dia traz uma citação de domínio público (autor, obra e ano), que muda a cada dia, funciona sem internet e fica acima da lista de posts.
