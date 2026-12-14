@@ -7,16 +7,13 @@ import { renderSceneToCanvas } from "./canvas-renderer.js";
 import { hasStoredViewerRole, saveDungeonPrefs } from "./dungeon-persistence.js";
 import { loadTokenAvatars, sharedAvatarCache, tokenFichaRenderOpts } from "./canvas-token-layers.js";
 import { decodeBitmapCapped } from "./map-image-size.js";
-import {
-  buildCampaignFromSession,
-  dispatchCampaignOp,
-  hydrateStateFromCampaign,
-} from "./dungeon-sync-bridge.js";
+import { dispatchCampaignOp } from "./dungeon-sync-bridge.js";
 import { clampTokenToFloor, clampZoom, createCamera } from "./vtt-geometry.js";
 import { createDefaultScene } from "./vtt-scene-schema.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { buildRoomInviteHref, generateRoomKey } from "./vtt-sync-codec.js";
-import { hostInviteNotice, hostKeypairFor, wireHostSyncPeer } from "./vtt-host-wire.js";
+import { hostInviteNotice, hostKeypairFor, persistCampaignForHost, wireHostSyncPeer } from "./vtt-host-wire.js";
+import { roomToken, stillInRoom } from "./vtt-room-leave.js";
 import { assertTableWrite } from "./table-age-gate.js";
 import { MEDIA_DENIED_MESSAGE, mediaAllowed } from "../age-gate.js";
 
@@ -238,43 +235,29 @@ export async function toggleSceneGridType(state, opts = {}) {
   return getActiveScene(state);
 }
 
-async function ensurePersistedCampaignForHost(state, pair, store) {
-  if (state.campaignId) {
-    const cur = await store.loadCampaign(state.campaignId);
-    if (cur) {
-      if (cur.gmRouteId !== pair.routeId) {
-        const updated = await store.saveCampaign({ ...cur, gmRouteId: pair.routeId });
-        hydrateStateFromCampaign(state, updated);
-      }
-      return state.campaignId;
-    }
-  }
-  const seeded = { ...buildCampaignFromSession(state), gmRouteId: pair.routeId };
-  const saved = await store.saveCampaign(seeded);
-  hydrateStateFromCampaign(state, saved);
-  return saved.id;
-}
-
 /**
  * Gera um convite P2P local (`#/dungeon/entrar/:id?gm=...#k=...`), garante campanha salva no `VttStore`
- * e ativa o par de sincronização GM com broadcast ao vivo via `BroadcastChannel`.
+ * e ativa o par de sincronização GM com broadcast ao vivo via `BroadcastChannel`. Se a sessão trocar de campanha no
+ * meio de um `await`, o convite desiste e devolve `""`: a chave, a sala e o aviso não vão para a campanha aberta agora.
  * @param {object} state Estado da sessão.
  * @param {object} [opts={}] Opções (`store`, `onSyncUpdate`, `network` para ajustar o transporte em testes).
- * @returns {Promise<string>} Link de convite gerado.
+ * @returns {Promise<string>} Link de convite gerado; `""` quando a sessão trocou de campanha no meio.
  */
 export async function generateTableInvite(state, opts = {}) {
   assertTableWrite(opts.ageGate);
   const store = opts.store || getDefaultVttStore();
+  const room = roomToken(state);
   const pair = await hostKeypairFor(state, opts, store);
+  if (!stillInRoom(state, room)) return ""; // trocou de campanha no meio: a chave deste convite não vai para a outra
   state.vttKeypair = pair;
   const roomKey = state.roomKey || generateRoomKey();
   state.roomKey = roomKey;
-  const tableId = await ensurePersistedCampaignForHost(state, pair, store);
+  const tableId = await persistCampaignForHost(state, pair, store, room);
+  if (!tableId) return "";
   if (state.viewerRole === "gm" && !hasStoredViewerRole()) saveDungeonPrefs({ viewerRole: "gm" });
   state.inviteHref = buildRoomInviteHref({ tableId, gmRouteId: pair.routeId, roomKey });
-  if (!state.syncPeer) {
-    await wireHostSyncPeer(state, opts, { pair, tableId, roomKey, store });
-  }
+  if (!state.syncPeer) await wireHostSyncPeer(state, opts, { pair, tableId, roomKey, store });
+  if (!stillInRoom(state, { ...room, tableId })) return "";
   state.campaignNotice = hostInviteNotice(state);
   return state.inviteHref;
 }

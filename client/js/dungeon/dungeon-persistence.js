@@ -18,7 +18,7 @@ import { getDefaultVttStore } from "./vtt-store.js";
 import { tryStartFairplayRoll } from "./vtt-fairplay-roll-flow.js";
 import { migrateLegacySheet } from "./system-migrate.js";
 import { mergePatchedAbilities, systemFieldsForSave, withSpeed } from "./dungeon-persistence-sheet-system.js";
-import { leaveCampaignRoom, leaveRoomUnlessSame } from "./vtt-room-leave.js";
+import { leaveCampaignRoom, leaveRoomUnlessSame, roomBoundStore, roomLeftAsResult } from "./vtt-room-leave.js";
 
 export { buildCampaignFromSession, hydrateStateFromCampaign };
 
@@ -110,7 +110,8 @@ export async function openSavedCampaign(state, campaignId, store = getDefaultVtt
  * @param {object} state Estado da sessão.
  * @param {string} rawInput Comando ou fórmula de dados.
  * @param {object} [opts={}] Opções (`mode`, `randomBytesFn`, `store`, `requestId` do pedido de teste, `secret`).
- * @returns {Promise<object>} Resultado de `rollDiceFormula`.
+ * @returns {Promise<object>} Resultado de `rollDiceFormula`; `{ok: false, roomLeft: true}` quando a sessão trocou de
+ * campanha antes de a rolagem pela mesa abrir (nada é gravado na campanha aberta agora).
  */
 export async function recordFormulaRoll(state, rawInput, opts = {}) {
   const chip = Boolean(state.rollSecret);
@@ -119,7 +120,7 @@ export async function recordFormulaRoll(state, rawInput, opts = {}) {
   const input = secret ? asGmRoll(rawInput) : rawInput;
   const store = opts.store || getDefaultVttStore();
   const mode = opts.mode || state.rollMode || "normal";
-  const viaTable = await tryStartFairplayRoll(state, input, { ...opts, store, mode });
+  const viaTable = await tryStartFairplayRoll(state, input, { ...opts, store: roomBoundStore(store, state), mode }).catch(roomLeftAsResult); // a rolagem pela mesa só grava na sala em que foi pedida
   if (viaTable) return viaTable;
   const result = rollDiceFormula(input, { sheet: state.sheet, mode, randomBytesFn: opts.randomBytesFn });
   if (!result.ok) {
@@ -267,7 +268,7 @@ export async function deleteSavedCampaign(state, campaignId, store = getDefaultV
   state.pendingDeleteId = "";
   await refreshStoreSummary(state, store);
   const next = isOpen && state.campaigns[0]?.id ? await store.loadCampaign(state.campaigns[0].id) : null;
-  if (next) hydrateStateFromCampaign(state, next);
+  if (next && !state.campaignId) hydrateStateFromCampaign(state, next); // outra campanha aberta no meio da exclusão fica na tela
   state.campaignNotice = `Campanha "${campaignId}" removida deste aparelho.`;
 }
 

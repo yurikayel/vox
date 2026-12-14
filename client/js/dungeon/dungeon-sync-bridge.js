@@ -137,6 +137,11 @@ async function dispatchViaSyncPeer(state, type, payload) {
   return res;
 }
 
+/** Store preso a uma sala (rolagem pela mesa, ver `roomBoundStore`): fora dela, a op não vai para a campanha aberta agora. */
+function assertStoreRoom(store) {
+  if (typeof store?.assertRoom === "function") store.assertRoom();
+}
+
 const OP_REFUSED_NOTICE = "Esta ação não foi aplicada: a mesa não reconheceu este aparelho como o Mestre. Gere um novo convite para retomar o controle.";
 
 /**
@@ -157,9 +162,11 @@ function refusedOpError() {
  * @param {{ store?: object, refreshCampaignsList?: boolean }} [opts={}] Opções de store.
  * @returns {Promise<object>} Documento `CampaignDoc` atualizado ou operação enviada ao GM.
  * @throws {Error} `code: "op_recusada"` quando o documento salvo recusa a op; nada é gravado e a tela mostra o erro.
+ * @throws {Error} `code: "sala_deixada"` quando `opts.store` é preso a uma sala que a sessão já deixou; nada é gravado.
  */
 export async function dispatchCampaignOp(state, type, payload, opts = {}) {
   if (!ALWAYS_ALLOWED_OPS.has(type)) assertTableWrite(opts.ageGate);
+  assertStoreRoom(opts.store);
   if (state.syncPeer && typeof state.syncPeer.dispatchOp === "function") {
     return dispatchViaSyncPeer(state, type, payload);
   }
