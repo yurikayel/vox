@@ -6,7 +6,7 @@
 import { hydrateStateFromCampaign } from "./dungeon-persistence.js";
 import { createMemoryVttBackend, createVttStore, currentVttAccount } from "./vtt-store.js";
 import { createVttSyncPeer } from "./vtt-sync.js";
-import { chooseVttTransport, loadRtcVttTransport, loadVttSignalingClient } from "./vtt-rede-escolha.js";
+import { chooseVttTransport, connectionNeedsRetry, loadRtcVttTransport, loadVttSignalingClient } from "./vtt-rede-escolha.js";
 import { parseRoomInviteHref, tabPlayerKeypair } from "./vtt-sync-codec.js";
 import { wireFairplayDriver } from "./vtt-fairplay-wire.js";
 import { tableWriteBlock } from "./table-age-gate.js";
@@ -50,7 +50,7 @@ function stampPlayerJoinState(state, invite, keypair) {
   state.campaignNotice = invite.rede ? "Conectando à mesa do Mestre pela internet…" : "Sincronizando com a Mesa do Mestre (aba paralela na mesma origem)…";
   // Até o primeiro estado do Mestre o jogador não vê a cena, a crônica nem a iniciativa de demonstração: nada disso é desta mesa.
   const blank = createDefaultScene(keypair.routeId);
-  Object.assign(state, { syncStatus: "conectando", scene: { ...blank, name: "", tokens: [], floors: blank.floors.map((f) => ({ ...f, doors: [] })) }, chronicle: [], initiative: createInitiativeState() });
+  Object.assign(state, { syncStatus: "conectando", _helloGaveUpPending: false, scene: { ...blank, name: "", tokens: [], floors: blank.floors.map((f) => ({ ...f, doors: [] })) }, chronicle: [], initiative: createInitiativeState() });
 }
 
 function createGuestStore(opts) {
@@ -69,20 +69,36 @@ function networkPending(state) {
 }
 
 /**
+ * O Mestre não respondeu: a tela sai do "Conectando…". Se a rede desistiu, o "Tentar de novo" é o da conexão (refaz a
+ * ligação inteira); senão, o do Fairplay (reenvia o HELLO).
+ */
+function markHelloGaveUp(state, opts) {
+  Object.assign(state, { _helloGaveUpPending: false, fairplayHelloGaveUp: !connectionNeedsRetry(state.vttConnection), syncStatus: "mestre_inacessivel" });
+  notifyJoin(state, opts);
+}
+
+/** O elo com o Mestre abriu: quem ainda não tem o estado se reapresenta (o reenvio do HELLO pode ter acabado antes). */
+function rejoinOnOpen(state) {
+  state._helloGaveUpPending = false;
+  if (state.syncStatus !== "conectando" && state.syncStatus !== "mestre_inacessivel") return;
+  Object.assign(state, { syncStatus: "conectando", fairplayHelloGaveUp: false });
+  state.syncPeer?.join();
+}
+
+/**
  * Estado da conexão do jogador. Quando o elo com o Mestre abre, o jogador se reapresenta: o reenvio do HELLO (~12 s)
- * pode ter acabado enquanto o servidor de encontro acordava (até 60 s).
+ * pode ter acabado enquanto o servidor de encontro acordava (até 60 s). Se a rede sai de "ligando" sem abrir (nó fora,
+ * elo que esgotou o prazo), a desistência do HELLO guardada vale na hora: ninguém fica em "Conectando…" para sempre.
  */
 function playerConnectionListener(state, opts) {
   let wasOpen = false;
   return (conn) => {
     state.vttConnection = conn;
     const open = conn?.transport === "rede" && conn.status === "open";
-    if (open && !wasOpen && (state.syncStatus === "conectando" || state.syncStatus === "mestre_inacessivel")) {
-      Object.assign(state, { syncStatus: "conectando", fairplayHelloGaveUp: false });
-      state.syncPeer?.join();
-    }
+    if (open && !wasOpen) rejoinOnOpen(state);
     wasOpen = open;
-    notifyJoin(state, opts);
+    if (state._helloGaveUpPending && !open && !networkPending(state)) markHelloGaveUp(state, opts);
+    else notifyJoin(state, opts);
   };
 }
 
@@ -92,7 +108,7 @@ function playerSyncCallbacks(state, opts) {
     onUpdate: (camp) => {
       hydrateStateFromCampaign(state, camp);
       state.campaignNotice = "Conectado à Mesa (visão de jogador).";
-      Object.assign(state, { fairplayHelloGaveUp: false, syncStatus: "ao_vivo", tableAccess: "ok" });
+      Object.assign(state, { fairplayHelloGaveUp: false, _helloGaveUpPending: false, syncStatus: "ao_vivo", tableAccess: "ok" });
       notifyJoin(state, opts, camp);
       state.fairplayDriver?.onUpdate(camp);
     },
@@ -101,9 +117,9 @@ function playerSyncCallbacks(state, opts) {
       notifyJoin(state, opts);
     },
     onHelloGaveUp: () => {
-      if (networkPending(state)) return; // ainda ligando pela rede: o HELLO volta quando o elo abrir
-      Object.assign(state, { fairplayHelloGaveUp: true, syncStatus: "mestre_inacessivel" });
-      notifyJoin(state, opts);
+      // Ainda ligando pela rede: guarda a desistência. O HELLO volta quando o elo abrir; se a rede desistir, ela vale.
+      if (networkPending(state)) state._helloGaveUpPending = true;
+      else markHelloGaveUp(state, opts);
     },
     onRejected: (msg) => {
       state.rollError = "Ação recusada pelo Mestre ou assinatura inválida.";
@@ -141,12 +157,20 @@ function wirePlayerSyncPeer(state, invite, opts, transport) {
   wireFairplayDriver(state, { peer: state.syncPeer, peerId: state.vttKeypair.routeId, store, campaignId: invite.tableId, onStatus });
 }
 
+/** "Tentar de novo" da rede: fecha o par (e com ele a sinalização) e refaz a entrada pelo mesmo convite. */
+function retryPlayerJoin(state, locationHash, opts) {
+  try { state.syncPeer?.close?.(); } catch { /* conexão já caída */ }
+  try { state.fairplayDriver?.close?.(); } catch { /* condutor já parado */ }
+  Object.assign(state, { syncPeer: null, fairplayDriver: null, vttConnection: null });
+  return attachVttPlayerJoin(state, locationHash, opts);
+}
+
 /**
  * Conecta a sessão como jogador P2P em store isolado (sem sobrescrever o IndexedDB do Mestre na mesma origem).
  * @param {object} state Estado da sessão dungeon.
  * @param {string} locationHash `location.hash` com query `gm` e fragmento `#k=` (com a marca `&r=1`, entra pela rede).
  * @param {{ age?: object, store?: object, displayName?: string, onCampaign?: (campaign: object) => void, network?: object, schedule?: Function, cancel?: Function, playerKey?: object }} [opts] `displayName`: nome anunciado ao Mestre (vem da camada de app); `network`: ajustes do transporte (testes); `schedule` e `cancel`: relógio do reenvio do HELLO (testes). `playerKey`: armazenamentos do par da aba (`storage`, `keyStore`; testes).
- * @returns {Promise<{ ok: boolean, error?: string }>}
+ * @returns {Promise<{ ok: boolean, error?: string }>} Na entrada, `state._redeRetry` passa a refazê-la ("Tentar de novo" da rede).
  */
 export async function attachVttPlayerJoin(state, locationHash, opts = {}) {
   if (tableWriteBlock(opts.ageGate)) return { ok: false, error: "age_blocked" };
@@ -165,6 +189,7 @@ export async function attachVttPlayerJoin(state, locationHash, opts = {}) {
   });
   if (!chosen) return { ok: false, error: "broadcast_channel_unavailable" };
   stampPlayerJoinState(state, invite, keypair);
+  state._redeRetry = () => retryPlayerJoin(state, locationHash, opts);
   wirePlayerSyncPeer(state, invite, opts, chosen.transport);
   return { ok: true };
 }

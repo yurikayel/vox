@@ -20,6 +20,12 @@ export const VTT_REGISTER_TIMEOUT_MS = 10_000;
  * @type {number}
  */
 export const VTT_WAKE_TIMEOUT_MS = 60_000;
+/**
+ * Com `wake`, quanto esperar antes de abrir outro socket quando o anterior caiu antes do `registered` (o nó ainda
+ * acordando, ou o 3G oscilando). As tentativas seguem até o prazo único {@link VTT_WAKE_TIMEOUT_MS} vencer.
+ * @type {number}
+ */
+export const VTT_WAKE_RETRY_MS = 3_000;
 const MAX_PEER_ID = 256;
 /** Teto de pares lembrados como presentes; acompanha o `DEFAULT_MAX_CONNECTIONS` (64) do relay, que é configurável por `VOX_SIGNAL_MAX_CONNECTIONS`. */
 const MAX_ONLINE = 64;
@@ -81,13 +87,26 @@ function onFrame(ctx, raw) {
   ctx.handlers.forEach((fn) => { try { fn(data); } catch { /* um ouvinte ruim não derruba a sinalização */ } });
 }
 
-/** Liga os eventos do WebSocket: registra o par ao abrir; falha antes do registro vira `error`, depois vira `closed`. */
+/**
+ * O socket caiu. Antes do `registered` e com `wake`, abre outro depois de {@link VTT_WAKE_RETRY_MS} (o prazo único
+ * continua contando); sem `wake`, vira `error`. Depois do registro, vira `closed`. Eventos de um socket já trocado são ignorados.
+ */
+function socketLost(ctx, ws) {
+  if (ws !== ctx.ws) return;
+  if (ctx.state !== "connecting" || !ctx.reopen) return ctx.setState(ctx.state === "connecting" ? "error" : "closed");
+  ctx.ws = null;
+  try { ws.close(); } catch { /* já fechado */ }
+  ctx.retryTimer = ctx.schedule(() => openAfterWake(ctx, ctx.reopen), VTT_WAKE_RETRY_MS);
+  return undefined;
+}
+
+/** Liga os eventos do WebSocket: registra o par ao abrir; a queda é tratada por {@link socketLost}. */
 function wireSocket(ws, ctx) {
   ws.onopen = () => {
     if (ctx.state === "closed") ws.close();
     else ws.send(JSON.stringify({ type: "register", peerId: ctx.opts.peerId }));
   };
-  const lost = () => ctx.setState(ctx.state === "connecting" ? "error" : "closed");
+  const lost = () => socketLost(ctx, ws);
   ws.onclose = lost;
   ws.onerror = lost;
   ws.onmessage = (ev) => onFrame(ctx, ev.data);
@@ -112,12 +131,13 @@ function newContext(opts, ws) {
   ctx.setState = (next) => {
     if (ctx.state === next || ctx.state === "closed") return;
     ctx.state = next;
+    if (ctx.retryTimer) ctx.cancel(ctx.retryTimer);
     if (next !== "open") { ctx.cancel(ctx.timer); ctx.pending.length = 0; }
     opts.onStatus?.(next);
   };
-  const schedule = opts.schedule || ((fn, ms) => setTimeout(fn, ms));
+  ctx.schedule = opts.schedule || ((fn, ms) => setTimeout(fn, ms));
   const timeoutMs = opts.registerTimeoutMs ?? (opts.wake ? VTT_WAKE_TIMEOUT_MS : VTT_REGISTER_TIMEOUT_MS);
-  ctx.timer = schedule(() => { if (ctx.state === "connecting") { ctx.setState("error"); try { ctx.ws?.close(); } catch { /* já fechado */ } } }, timeoutMs);
+  ctx.timer = ctx.schedule(() => { if (ctx.state === "connecting") { ctx.setState("error"); try { ctx.ws?.close(); } catch { /* já fechado */ } } }, timeoutMs);
   return ctx;
 }
 
@@ -144,7 +164,7 @@ function wakeNode(opts) {
   }
 }
 
-/** Abre o socket depois de acordar o nó, se o prazo ainda não venceu e ninguém fechou; falha ao abrir vira `error`. */
+/** Abre o socket (depois de acordar o nó, ou numa nova tentativa), se o prazo ainda não venceu e ninguém fechou; falha ao abrir vira `error`. */
 function openAfterWake(ctx, open) {
   if (ctx.state !== "connecting") return;
   try {
@@ -162,7 +182,8 @@ function openAfterWake(ctx, open) {
  * @param {typeof WebSocket} [opts.WebSocketImpl] Implementação de WebSocket (testes); padrão: a global.
  * @param {number} [opts.registerTimeoutMs] Espera máxima pelo `registered` (padrão `VTT_REGISTER_TIMEOUT_MS`, ou
  *   `VTT_WAKE_TIMEOUT_MS` com `wake`); estourou, estado `error`.
- * @param {boolean} [opts.wake] Acorda o nó (`GET /health`) antes de abrir o socket; o prazo conta desde a criação.
+ * @param {boolean} [opts.wake] Acorda o nó (`GET /health`) antes de abrir o socket; o prazo conta desde a criação, e um
+ *   socket que cai antes do `registered` é aberto de novo a cada {@link VTT_WAKE_RETRY_MS} até o prazo vencer.
  * @param {typeof fetch} [opts.fetchImpl] `fetch` usado para acordar o nó (testes); padrão: o global.
  * @param {(fn: Function, ms: number) => unknown} [opts.schedule] Agendador do prazo (testes); padrão `setTimeout`.
  * @param {(handle: unknown) => void} [opts.cancel] Cancela o prazo (testes); padrão `clearTimeout`.
@@ -177,7 +198,10 @@ export function createVttSignalingClient(opts) {
   // Sem `wake`, o socket nasce antes do prazo, como sempre: se o construtor lança, nenhum prazo fica agendado.
   const ctx = newContext(opts, opts.wake ? null : new Impl(opts.url));
   if (ctx.ws) wireSocket(ctx.ws, ctx);
-  else wakeNode(opts).then(() => openAfterWake(ctx, () => { ctx.ws = new Impl(opts.url); wireSocket(ctx.ws, ctx); }));
+  else {
+    ctx.reopen = () => { ctx.ws = new Impl(opts.url); wireSocket(ctx.ws, ctx); };
+    wakeNode(opts).then(() => openAfterWake(ctx, ctx.reopen));
+  }
   return {
     state: () => ctx.state,
     isPeerOnline: (id) => ctx.online.has(id),

@@ -5,7 +5,8 @@
  * prazo de 60 s), ou pela flag de laboratório `vox.lab.mesa-rede` com o endereço em `vox.lab.mesa-rede.url`, que
  * continua valendo para teste. Qualquer falha ao montar a rede cai para `BroadcastChannel`, dizendo o motivo na tela. O
  * transporte de rede, a sinalização e a configuração carregam sob demanda (`import()`), fora do shell. Também resume o
- * estado da conexão (`connecting`, `waiting_peer`, `open`, `error`) e o desenha com texto acessível (`aria-live`).
+ * estado da conexão (`connecting`, `waiting_peer`, `open`, `unreachable`, `error`) e o desenha com texto acessível
+ * (`aria-live`); quando a rede desistiu, junto vem o botão "Tentar de novo", que refaz a ligação.
  * @see docs/specs/mesa-rede-v0.md (seção "Convite que liga a rede")
  * @module dungeon/vtt-rede-escolha
  */
@@ -148,42 +149,80 @@ async function signalingJsonUrl(opts) {
   }
 }
 
+/** Estados de elo que não voltam sozinhos: o canal não abriu no prazo, ou não havia vaga. */
+const LINK_GAVE_UP = new Set(["timeout", "link_limit"]);
+
+/** Resumo de quem inicia, com o nó aberto: aberto, esperando o Mestre, desistido (todos os elos esgotados) ou ligando. */
+function initiatorStatus(states) {
+  if (states.includes("open")) return "open";
+  if (states.length > 0 && states.every((s) => LINK_GAVE_UP.has(s))) return "unreachable";
+  return states.includes("waiting_peer") ? "waiting_peer" : "connecting";
+}
+
 /**
  * Junta o estado do nó e dos elos num estado só. Quem inicia (jogador) só está `open` com um elo aberto; o Mestre, com o nó.
+ * Para quem inicia, `unreachable` é final: todo elo esgotou o prazo de abrir (`timeout`, o caso de 4G sem TURN) e nenhum
+ * tenta de novo sozinho.
  * @param {{signaling: string, links: Record<string, string>, initiate: boolean, authFailed?: boolean}} parts Estados parciais (`authFailed`: o Mestre não provou a chave da mesa; vale só para o jogador).
- * @returns {"connecting"|"waiting_peer"|"open"|"error"|"auth_failed"} Estado resumido.
+ * @returns {"connecting"|"waiting_peer"|"open"|"unreachable"|"error"|"auth_failed"} Estado resumido.
  */
 export function summarizeConnection({ signaling, links, initiate, authFailed = false }) {
   if (signaling === "error" || signaling === "closed") return "error";
   if (signaling !== "open") return "connecting";
   if (initiate && authFailed) return "auth_failed";
-  const states = Object.values(links);
-  if (!initiate || states.includes("open")) return "open";
-  return states.includes("waiting_peer") ? "waiting_peer" : "connecting";
+  return initiate ? initiatorStatus(Object.values(links)) : "open";
 }
 
 const TEXTS = {
   connecting: "Conectando à mesa pela rede… Na primeira vez do dia pode levar até 1 minuto.",
   waiting_peer: "Aguardando o Mestre entrar na Mesa…",
   open: "Conectado à Mesa pela rede.",
+  unreachable: "Não deu para ligar ao celular do Mestre. Confiram se estão no mesmo Wi-Fi e tentem de novo.",
   error: "Sem conexão com o nó de sinalização. A Mesa pela rede não está disponível.",
   auth_failed: "Não foi possível confirmar que este é o Mestre da Mesa.",
 };
 const FALLBACK_TEXT = "Mesa pela rede indisponível neste aparelho; usando a mesma origem (outra aba).";
+/** Mesa aberta pelo convite em rede que não ligou: texto simples e com ação, sem jargão. */
+const CONVITE_ERROR_TEXT = "Não deu para ligar à mesa pela internet. Confira a conexão e toque em Tentar de novo.";
+const OFFLINE_TEXT = "Você está sem internet. A mesa em outros celulares precisa de internet para começar.";
+/** Estados de rede que já desistiram e não voltam sozinhos: a tela oferece "Tentar de novo". */
+const RETRY_STATUSES = new Set(["error", "unreachable"]);
+
+/**
+ * A rede da mesa desistiu (nó fora do ar, sem internet, ou elo que não abriu) e só volta com "Tentar de novo"?
+ * @param {{transport?: string, status?: string}|null|undefined} conn Estado de conexão da sessão.
+ * @returns {boolean} `true` em `error` ou `unreachable` pela rede.
+ */
+export function connectionNeedsRetry(conn) {
+  return conn?.transport === "rede" && RETRY_STATUSES.has(conn.status);
+}
+
+/** Texto da rede; na mesa do convite, sem internet ou sem o nó, a tela diz o que fazer. */
+function redeText(conn) {
+  const convite = Boolean(conn.convite) && RETRY_STATUSES.has(conn.status);
+  if (convite && globalThis.navigator?.onLine === false) return OFFLINE_TEXT;
+  if (convite && conn.status === "error") return CONVITE_ERROR_TEXT;
+  return TEXTS[conn.status] || "";
+}
 
 /**
  * Texto leigo do estado da conexão.
- * @param {{transport?: string, status?: string, fallback?: boolean}|undefined} conn Estado de conexão da sessão.
+ * @param {{transport?: string, status?: string, fallback?: boolean, convite?: boolean}|undefined} conn Estado de conexão
+ *   da sessão (`convite`: a mesa foi aberta pelo convite em rede, com texto próprio para a falha e para quem está sem internet).
  * @returns {string} Texto, ou vazio quando não há o que dizer.
  */
 export function connectionText(conn) {
   if (conn?.transport === "mesma_origem") return conn.fallback ? FALLBACK_TEXT : "";
-  return conn?.transport === "rede" ? TEXTS[conn.status] || "" : "";
+  return conn?.transport === "rede" ? redeText(conn) : "";
 }
+
+/** "Tentar de novo" da rede (alvo de 44 px do `.dungeon-btn`): refaz a ligação, recriando a sinalização. */
+const RETRY_BUTTON = `<button type="button" class="dungeon-btn" data-dungeon="hud-op" data-hud-op="mesa-rede-retry">Tentar de novo</button>`;
 
 /**
  * Bloco de estado da conexão (região `aria-live` educada); vazio quando a Mesa usa só a mesma origem sem queda.
- * O jogador que ainda não recebeu o primeiro estado do Mestre vê "Conectando à mesa do Mestre…".
+ * O jogador que ainda não recebeu o primeiro estado do Mestre vê "Conectando à mesa do Mestre…". Rede que desistiu
+ * ({@link connectionNeedsRetry}) leva o botão "Tentar de novo", fora da região viva.
  * @param {object} state Estado da sessão (`vttConnection`, `joinMode`, `syncStatus`).
  * @returns {string} HTML.
  */
@@ -193,7 +232,7 @@ export function renderVttConnection(state) {
   const text = connectionText(conn) || (waiting ? "Conectando à mesa do Mestre…" : "");
   if (!text) return "";
   const kind = conn?.transport === "rede" ? conn.status : waiting ? "connecting" : "fallback";
-  return `<p class="dungeon-vtt-connection is-${kind}" role="status" aria-live="polite">${text}</p>`;
+  return `<p class="dungeon-vtt-connection is-${kind}" role="status" aria-live="polite">${text}</p>${connectionNeedsRetry(conn) ? RETRY_BUTTON : ""}`;
 }
 
 function broadcastResult(opts, fallback) {
@@ -201,6 +240,27 @@ function broadcastResult(opts, fallback) {
   if (typeof (opts.BroadcastChannelImpl !== undefined ? opts.BroadcastChannelImpl : globalThis.BroadcastChannel) !== "function") return null;
   opts.onConnection?.({ transport: "mesma_origem", status: "open", fallback });
   return { kind: "mesma_origem", transport: make(opts.tableId, opts.peerId), fallback };
+}
+
+/**
+ * A rede não montou. Na mesa do convite, a tela diz que não ligou pela internet (estado `error`, com "Tentar de novo"),
+ * nunca "outra aba"; o transporte por baixo é o local só para a mesa seguir de pé. Com a flag, cai na mesma origem.
+ */
+function networkFallback(opts) {
+  if (!opts.rede) return broadcastResult(opts, true);
+  const result = broadcastResult({ ...opts, onConnection: null }, true);
+  if (result) opts.onConnection?.({ transport: "rede", status: "error", convite: true });
+  return result;
+}
+
+/** Ouvinte dos elos: guarda o estado de cada um. O elo que esgotou o prazo e caiu continua contando como `timeout`. */
+function linkListener(parts, publish) {
+  return (id, s) => {
+    if (s === "closed" && parts.links[id] === "timeout") return;
+    parts.links[id] = s;
+    if (s === "auth_failed") parts.authFailed = true;
+    publish();
+  };
 }
 
 /** Opções da sinalização: a Mesa aberta pelo convite em rede acorda o nó antes do socket e espera até 60 s (`wake`). */
@@ -226,8 +286,8 @@ async function buildNetwork(opts, url) {
   const [rtc, sig] = await Promise.all([(opts.loadRtc || loadRtcVttTransport)(), (opts.loadSignaling || loadVttSignalingClient)()]);
   const parts = { signaling: "connecting", links: {}, initiate: Boolean(opts.initiate) };
   let live = true;
-  const publish = () => { if (live) opts.onConnection?.({ transport: "rede", status: summarizeConnection(parts) }); };
-  const hooks = { rtc, sig, onSignaling: (s) => { parts.signaling = s; publish(); }, onLink: (id, s) => { parts.links[id] = s; if (s === "auth_failed") parts.authFailed = true; publish(); }, onAbort: () => { live = false; } };
+  const publish = () => { if (live) opts.onConnection?.({ transport: "rede", status: summarizeConnection(parts), convite: Boolean(opts.rede) }); };
+  const hooks = { rtc, sig, onSignaling: (s) => { parts.signaling = s; publish(); }, onLink: linkListener(parts, publish), onAbort: () => { live = false; } };
   const net = openNetwork(opts, url, hooks);
   publish();
   const close = () => { live = false; net.transport.close(); net.signaling.close(); };
@@ -237,7 +297,8 @@ async function buildNetwork(opts, url) {
 /**
  * Escolhe e monta o transporte da Mesa. Usa a rede com `rede` (convite marcado; endereço de `vox.lab.mesa-rede.url` ou,
  * sem ele, do `config/signaling.json`) ou com a flag de laboratório e o endereço salvo; sem nenhum dos dois usa
- * `BroadcastChannel`, e também quando a rede falha ao montar. `onConnection` recebe `{transport, status, fallback}` a cada mudança.
+ * `BroadcastChannel`, e também quando a rede falha ao montar (com `rede`, a tela diz que a rede não ligou, nunca "outra
+ * aba"). `onConnection` recebe `{transport, status, fallback, convite}` a cada mudança.
  * @param {object} opts Opções.
  * @param {string} opts.tableId Id da mesa (sala do `BroadcastChannel`).
  * @param {string} opts.peerId `routeId` local.
@@ -263,10 +324,10 @@ export async function chooseVttTransport(opts) {
   const storage = opts.storage ?? globalThis.localStorage;
   if (!opts.rede && !isMesaRedeLabEnabled(storage)) return broadcastResult(opts, false);
   const url = readMesaRedeUrl(storage) || (opts.rede ? await signalingJsonUrl(opts) : "");
-  if (!url || !opts.keypair) return broadcastResult(opts, true);
+  if (!url || !opts.keypair) return networkFallback(opts);
   try {
     return await buildNetwork({ ...opts, iceServers: opts.iceServers ?? readMesaRedeIce(storage) }, url);
   } catch {
-    return broadcastResult(opts, true);
+    return networkFallback(opts);
   }
 }
