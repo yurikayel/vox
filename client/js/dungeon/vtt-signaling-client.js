@@ -103,9 +103,9 @@ function sendSignal(ctx, data) {
   return true;
 }
 
-function newContext(opts) {
+function newContext(opts, ws) {
   const ctx = {
-    opts, handlers: new Set(), joinHandlers: new Set(), online: new Set(), pending: [], state: "connecting", ws: null,
+    opts, handlers: new Set(), joinHandlers: new Set(), online: new Set(), pending: [], state: "connecting", ws,
     transmit: (data) => ctx.ws.send(JSON.stringify(pickFields(data))),
     cancel: opts.cancel || ((handle) => clearTimeout(handle)),
   };
@@ -174,10 +174,10 @@ function openAfterWake(ctx, open) {
 export function createVttSignalingClient(opts) {
   const Impl = opts.WebSocketImpl || globalThis.WebSocket;
   if (typeof Impl !== "function") throw new Error("WebSocket indisponível neste navegador.");
-  const ctx = newContext(opts);
-  const open = () => { ctx.ws = new Impl(opts.url); wireSocket(ctx.ws, ctx); };
-  if (opts.wake) wakeNode(opts).then(() => openAfterWake(ctx, open));
-  else open();
+  // Sem `wake`, o socket nasce antes do prazo, como sempre: se o construtor lança, nenhum prazo fica agendado.
+  const ctx = newContext(opts, opts.wake ? null : new Impl(opts.url));
+  if (ctx.ws) wireSocket(ctx.ws, ctx);
+  else wakeNode(opts).then(() => openAfterWake(ctx, () => { ctx.ws = new Impl(opts.url); wireSocket(ctx.ws, ctx); }));
   return {
     state: () => ctx.state,
     isPeerOnline: (id) => ctx.online.has(id),

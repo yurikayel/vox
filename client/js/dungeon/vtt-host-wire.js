@@ -163,8 +163,8 @@ export async function wireHostSyncPeer(state, opts, ctx) {
 
 /**
  * Retoma a sessão do anfitrião da campanha aberta: devolve à sessão o par de chaves, a `roomKey`, a preferência de rede
- * da mesa e o convite gravados e religa o par do Mestre, sem clique. Só vale quando a chave gravada é a que o documento aponta em `gmRouteId` e
- * assina por ele; chave que não confere, ou que não está no aparelho, não é retomada e a tela avisa.
+ * da mesa e o convite gravados e religa o par do Mestre, sem clique. Só vale quando a chave gravada é a que o documento
+ * aponta em `gmRouteId` e assina por ele; chave que não confere, ou que não está no aparelho, não é retomada e a tela avisa.
  * Quem retoma começa na Visão Mestre, salvo preferência gravada (a "Prévia Jogador" escolhida segue valendo).
  * @param {object} state Estado da sessão, com a campanha já aberta.
  * @param {object} [opts={}] Opções (`store`, `onSyncUpdate`, `network`, `locks`, `hostLockWaitMs`).
