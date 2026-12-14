@@ -1,8 +1,9 @@
 /**
  * @file Notas do Mestre pela tela (D8): salvar o formulário do painel de notas (nota nova ou em edição), abrir e cancelar
  * a edição, e apagar com confirmação. Quem vê a nota sai do formulário ("Só o Mestre" ou "A mesa toda"); o sigilo segue
- * o de sempre: nota só do Mestre não vai ao jogador (`projectStateForPlayer` e o filtro da sincronia). Carregado só no
- * uso, por `import()` do controlador da Mesa.
+ * o de sempre: nota só do Mestre não vai ao jogador (`projectStateForPlayer` e o filtro da sincronia). O controlador da
+ * Mesa importa este módulo direto (sem `import()`), para o formulário funcionar sem rede: ele entra no precache da Mesa.
+ * Enquanto o Mestre digita, o rascunho fica na sessão, e o redesenho trazido por uma jogada não apaga o que foi escrito.
  * @module dungeon/note-form-actions
  */
 import { dispatchCampaignOp } from "./dungeon-sync-bridge.js";
@@ -12,12 +13,29 @@ import { NOTE_TEXT_MAX } from "./screen-notes.js";
 /** Erro do formulário de nota enviado sem nome. */
 export const NOTE_TITLE_ERROR = "Dê um nome para a nota.";
 
-function readNoteFields(form) {
+/** Lê nome, texto e quem vê; `read` decide se o valor sai aparado (envio) ou como foi digitado (rascunho). */
+function readNoteFields(form, read = valOf) {
   return {
-    title: valOf(form, "[name=noteTitle]").slice(0, 120),
-    text: valOf(form, "[name=noteText]").slice(0, NOTE_TEXT_MAX),
-    visibility: valOf(form, "[name=noteVisibility]:checked") === "shared" ? "shared" : "gm_only",
+    title: read(form, "[name=noteTitle]").slice(0, 120),
+    text: read(form, "[name=noteText]").slice(0, NOTE_TEXT_MAX),
+    visibility: read(form, "[name=noteVisibility]:checked") === "shared" ? "shared" : "gm_only",
   };
+}
+
+const rawOf = (form, sel) => String(form?.querySelector?.(sel)?.value ?? "");
+
+/**
+ * Guarda na sessão o que o Mestre está digitando no formulário de nota (nome, texto e quem vê), para o redesenho da tela
+ * (uma jogada que chega de outro aparelho) trazer o formulário como estava. Campo fora do formulário de nota não conta.
+ * @param {object} state Sessão da Mesa.
+ * @param {HTMLElement|object|null|undefined} target Campo onde houve a digitação ou a escolha.
+ * @returns {boolean} `true` quando o campo é do formulário de nota e o rascunho foi guardado.
+ */
+export function captureNoteDraft(state, target) {
+  const form = target?.closest?.('[data-dungeon="note-form"]');
+  if (!form) return false;
+  state.noteDraft = readNoteFields(form, rawOf);
+  return true;
 }
 
 /**
@@ -36,6 +54,16 @@ function clearNoteForm(state) {
   state.noteEditId = "";
   state.noteDraft = null;
   state.noteFormError = "";
+}
+
+/**
+ * Nota que o jogador via e que passa a ser só do Mestre: primeiro sai `NOTE_VISIBILITY`, que pede ao aparelho do jogador
+ * a cópia nova da campanha (sem a nota). Só o `NOTE_UPSERT` não basta: ele não segue para o jogador quando a nota já é
+ * só do Mestre, e o jogador ficaria com a cópia antiga.
+ */
+async function hideBeforeUpsert(state, existing, visibility, store) {
+  if (!existing || visibility !== "gm_only" || existing.visibility === "gm_only") return;
+  await dispatchCampaignOp(state, "NOTE_VISIBILITY", { noteId: existing.id, visibility: "gm_only" }, { store });
 }
 
 /**
@@ -60,6 +88,7 @@ export async function submitNoteForm(state, form, store) {
     return;
   }
   const existing = state.campaignDoc?.notesById?.[String(form?.dataset?.noteId || "")];
+  await hideBeforeUpsert(state, existing, fields.visibility, store);
   await dispatchCampaignOp(state, "NOTE_UPSERT", { note: buildNoteFromFields(fields, existing) }, { store });
   clearNoteForm(state);
   state.campaignNotice = `Nota "${fields.title}" salva. ${fields.visibility === "shared" ? "A mesa toda vê." : "Só o Mestre vê."}`;

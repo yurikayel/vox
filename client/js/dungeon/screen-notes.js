@@ -114,7 +114,19 @@ export function renderNotesPanel(state) {
   return `<section class="dungeon-panel" aria-label="Notas por pasta">${cols}${form}</section>`;
 }
 
-/** Valores do formulário: o rascunho recusado (sem nome), a nota em edição ou o formulário vazio de nota nova. */
+/**
+ * Notas no Escudo do Mestre: o painel com as notas; sem nota nenhuma, só o formulário de nota nova, para o Mestre criar a
+ * primeira ali mesmo. Sem campanha aberta, ou no papel de jogador, a tela sem notas não mostra nada.
+ * @param {object} state Sessão (`notes`, `viewerRole`, `campaignId`).
+ * @returns {string} HTML do painel, ou vazio.
+ */
+export function renderDmNotesPanel(state) {
+  if ((state.notes || []).length) return renderNotesPanel(state);
+  if (state.viewerRole !== "gm" || !state.campaignId) return "";
+  return `<section class="dungeon-panel" aria-label="Notas do Mestre">${renderNoteForm(state)}</section>`;
+}
+
+/** Valores do formulário: o rascunho (o que o Mestre digitou, ou o envio recusado sem nome), a nota em edição ou o formulário vazio de nota nova. */
 function noteFormValues(state) {
   const editing = state.noteEditId ? (state.notes || []).find((n) => n.id === state.noteEditId) : null;
   const base = editing

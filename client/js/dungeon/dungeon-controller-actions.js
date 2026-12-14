@@ -30,6 +30,7 @@ import { SHEET_ROLL_HANDLERS, clickOpts } from "./dungeon-sheet-rolls.js";
 import { handleTrayAdd, submitAddToken } from "./token-tray-actions.js";
 import { submitAddItem } from "./item-form-actions.js";
 import { valOf } from "./dungeon-form-values.js";
+import { runNoteOp, submitNoteForm } from "./note-form-actions.js";
 import { validateSheetEdit } from "./sheet-edit-validate.js";
 import { resolveSheetSystem } from "./screen-sheet-derived.js";
 import { markSheetDeathSave } from "./dungeon-persistence-sheet-system.js";
@@ -148,10 +149,12 @@ const WIZARD_ACTION_NAMES = [
   "wizard-remove-item", "wizard-cancel", "wizard-keep", "wizard-discard",
 ];
 
-/** Ações do painel de notas do Mestre (D8), resolvidas em `note-form-actions.js`, carregado só no uso. */
+/**
+ * Ações do painel de notas do Mestre (D8), resolvidas em `note-form-actions.js`. O import é direto, não `import()`: assim o
+ * módulo entra no precache da Mesa e salvar, editar, apagar e cancelar funcionam sem rede.
+ */
 const NOTE_ACTION_NAMES = ["note-edit", "note-cancel", "note-arm-delete", "note-cancel-delete", "note-delete"];
-const loadNoteActions = () => import("./note-form-actions.js");
-const noteAction = (name) => (state, el, _c, opts) => loadNoteActions().then((m) => m.runNoteOp(name, state, el, opts));
+const noteAction = (name) => (state, el, _c, opts) => runNoteOp(name, state, el, opts);
 
 const wizardAction = (name) => (state, el, c, opts) => {
   const values = snapshotWizardForm(c);
@@ -392,7 +395,7 @@ const FORM_DISPATCHERS = {
     damage: valOf(form, "#dungeon-action-damage"),
   }, { store: ctx.viewOpts.store })),
   "add-token-form": submitAddToken,
-  "note-form": (state, form, ctx) => ctx.settle(loadNoteActions().then((m) => m.submitNoteForm(state, form, ctx.viewOpts.store)), { focusSelector: "#dungeon-note-title" }),
+  "note-form": (state, form, ctx) => ctx.settle(submitNoteForm(state, form, ctx.viewOpts.store), { focusSelector: "#dungeon-note-title" }),
   "create-campaign-form": (state, form, ctx) => {
     const name = valOf(form, "#dungeon-campaign-name");
     const system = valOf(form, "#dungeon-campaign-system", "d20_fantasy");

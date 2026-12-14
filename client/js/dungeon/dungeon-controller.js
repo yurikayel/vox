@@ -52,6 +52,7 @@ import { currentVttAccount, getDefaultVttStore } from "./vtt-store.js";
 import { announceNotice, closeNotice, rememberNoticeFocus } from "./notice-live.js";
 import { activeFloor, dioramaScene } from "./diorama-scene.js";
 import { clearActionFormIssue, revealActionFormIssue } from "./action-form-issue.js";
+import { captureNoteDraft } from "./note-form-actions.js";
 
 const SCREEN_RENDERERS = {
   acampamento: renderCampScreen,
@@ -385,6 +386,16 @@ function applyDungeonWirePrefs(sessionState, viewOpts) {
   sessionState._dungeonPrefsApplied = true;
 }
 
+/** Digitação na Mesa: limpa o erro do formulário tocado, guarda o rascunho da nota do Mestre e move o controle favorito. */
+function handleDungeonInput(container, state, target) {
+  if (target?.name === "itemLabel") clearItemFormError(state, target);
+  if (target?.id?.startsWith("dungeon-action-")) clearActionFormIssue(state, target);
+  captureNoteDraft(state, target);
+  if (target?.dataset?.dungeon !== "slider-fav") return;
+  updateFavoriteSlider(state, target.value);
+  refreshFavoriteSlider(container, state);
+}
+
 /**
  * Conecta delegação de eventos interativos das 4 telas no contêiner montado, monta o canvas 2D e hidrata a persistência local.
  *
@@ -407,15 +418,7 @@ export function wireDungeonView(container, opts = {}) {
     if (cls?.contains?.("dungeon-notice-float") && !cls.contains("dungeon-notice-erro")) return closeNotice(container, viewOpts.state || getDungeonSession(), () => redrawContainer(container, viewOpts));
     return handleDungeonClick(container, viewOpts, ev);
   });
-  container.addEventListener("input", (ev) => {
-    const target = ev.target;
-    const state = viewOpts.state || getDungeonSession();
-    if (target?.name === "itemLabel") clearItemFormError(state, target);
-    if (target?.id?.startsWith("dungeon-action-")) clearActionFormIssue(state, target);
-    if (target?.dataset?.dungeon !== "slider-fav") return;
-    updateFavoriteSlider(state, target.value);
-    refreshFavoriteSlider(container, state);
-  });
+  container.addEventListener("input", (ev) => handleDungeonInput(container, viewOpts.state || getDungeonSession(), ev.target));
   container.addEventListener("submit", (ev) => handleDungeonSubmit(container, viewOpts, ev));
   container.addEventListener("change", (ev) => syncCheckRequestForm(ev.target) || handleDungeonChange(container, viewOpts, ev));
   container.addEventListener("keydown", (ev) => handleCanvasKeydown(container, viewOpts, ev));
