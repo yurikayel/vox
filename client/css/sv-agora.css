@@ -566,3 +566,37 @@ summary {
   background: var(--sv-meta-fundo-ativo);
   border-color: var(--sv-meta-fundo-ativo);
 }
+
+/* Conversa de DM no celular: a faixa "esta conta só existe neste navegador" é fixa em baixo e cobria o campo e o botão
+ * Enviar. A tela da conversa tem altura fixa (100dvh, só a lista rola), então ela cede à faixa a altura medida em
+ * `account-exit-banner.js` (`--exit-banner-h`, 0 quando a faixa não aparece) e o compositor fica acima dela. */
+@media (max-width: 47.99em) {
+  .app-layout:has(.dm-thread-container),
+  .app-layout.in-dm-thread {
+    height: calc(100dvh - var(--exit-banner-h, 0px));
+  }
+}
+
+/* Alvos de 44 px no celular e no toque (QA em navegador): voto da proposta, botões de ação, abas e pílulas da comunidade,
+ * "Conectar", links de comunidade e índice da Voxpedia. Pílula só é alvo quando é link (a de estado é só texto). */
+@media (max-width: 47.99em), (pointer: coarse) {
+  .vote-btn,
+  .agora-btn,
+  .agora-citizen-actions .agora-btn,
+  .btn-link-connect,
+  .agora-ui .tab-btn,
+  a.agora-pill,
+  .agora-ui .community-vox-join-pill,
+  .agora-circle-row,
+  .agora-ui .agora-codex-toc .voxpedia-toc-list a,
+  .community-orkut-members-more {
+    min-height: 2.75rem;
+  }
+
+  .agora-ui .tab-btn,
+  a.agora-pill,
+  .community-orkut-members-more {
+    display: inline-flex;
+    align-items: center;
+  }
+}
