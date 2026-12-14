@@ -76,9 +76,11 @@ function slowMemoryServer(remoteCard) {
   const wait = new Promise((r) => { gate.release = r; });
   globalThis.fetch = async (url) => {
     if (!String(url).endsWith("/memory/sync")) throw new TypeError("sem rede no teste");
+    const first = !gate.asked;
     gate.asked = true;
     await wait; // a rede responde depois da entrada
-    return { ok: true, status: 200, json: async () => ({ status: "ok", upToDate: false, revision: 1, profiles: [await remoteCard()] }) };
+    // só a primeira resposta traz o cartão; pedidos seguintes (a sonda do teste) voltam vazios e sem efeito
+    return { ok: true, status: 200, json: async () => ({ status: "ok", upToDate: !first, revision: 1, profiles: first ? [await remoteCard()] : [] }) };
   };
   return gate;
 }
