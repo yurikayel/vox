@@ -134,14 +134,23 @@ function visibleForMinor(state, entries) {
 }
 
 /**
+ * Entradas da crônica que quem olha pode ver: o segredo do Mestre fica fora para o jogador, e a faixa 13–17 não vê a
+ * fala de desconhecido. Mesmo filtro para a crônica longa e para a gaveta perto do mapa.
+ * @param {object} state Estado da sessão.
+ * @returns {object[]} Entradas visíveis, na ordem da crônica.
+ */
+export function visibleChronicle(state) {
+  return visibleForMinor(state, (state.chronicle || []).filter((e) => canViewChronicleEntry(e, state)));
+}
+
+/**
  * Coluna de crônica + entrada de ação do turno (com filtro Zero-Spoiler em visão Jogador).
  *
  * @param {object} state Estado da sessão dungeon.
  * @returns {string} HTML interno.
  */
 export function renderChronicleColumn(state) {
-  const visibleTurns = visibleForMinor(state, (state.chronicle || []).filter((e) => canViewChronicleEntry(e, state)));
-  const turnsHtml = visibleTurns.map((e) => renderChronicleEntry(e, state)).join("");
+  const turnsHtml = visibleChronicle(state).map((e) => renderChronicleEntry(e, state)).join("");
   const fairplayOn = state.fairplayLabEnabled || isFairplayLabEnabled();
   const unclosedHtml = `${renderVttConnection(state)}${fairplayOn ? `${renderFairplayAccess(state)}${renderFairplayStatus(state)}` : renderFairplayPlayerAccess(state)}`;
   const chipsHtml = QUICK_CHIPS.map((txt) => `<button type="button" class="dungeon-chip-btn" data-dungeon="chip" data-text="${escapeHtml(txt)}">${escapeHtml(txt)}</button>`).join("");
@@ -161,25 +170,20 @@ export function renderChronicleColumn(state) {
     </section>`;
 }
 
+/** Botão "Só para o Mestre" da Mesa: a próxima rolagem (d20, fórmula, atalho ou teste pedido) sai só para o Mestre. */
+function renderSecretToggle(state) {
+  const on = Boolean(state.rollSecret);
+  const hint = on ? "A próxima rolagem sai só para o Mestre." : "Vale para a próxima rolagem, uma por vez.";
+  return `<button type="button" class="dungeon-chip-btn${on ? " is-selected" : ""}" data-dungeon="roll-secret" aria-pressed="${on}" aria-describedby="sv-mesa-secret-hint">Só para o Mestre</button><span id="sv-mesa-secret-hint" class="dungeon-muted sv-secret-hint">${hint}</span>`;
+}
+
 /**
- * Aside com bandeja de dados e mini-grade 5×5 (recolhida por padrão para não competir com o Mapa 2D).
- *
+ * Bandeja de dados da Mesa: dado deste aparelho, "Rolar d20", "Só para o Mestre", modo de rolagem, fórmula e atalhos.
  * @param {object} state Estado da sessão dungeon.
- * @param {{ hideTacticalDemo?: boolean }} [opts] Opções de renderização.
- * @returns {string} HTML interno.
+ * @returns {string} HTML da bandeja (uma por tela: os ids do formulário são únicos).
  */
-export function renderDiceAside(state, opts = {}) {
-  const hideTactical = Boolean(opts.hideTacticalDemo);
-  const gridCells = renderTacticalGridCells(state.playerPos);
-  const tactical = hideTactical
-    ? ""
-    : `<details class="dungeon-panel dungeon-tactical-box" data-dungeon-details="legacy-grid">
-        <summary>Mini-grade da Cripta (5×5 · compatibilidade do Cofre)</summary>
-        <div class="dungeon-tactical-grid">${gridCells}</div>
-        <p class="dungeon-muted"><code>LY</code> Você · <code>AL</code> Altar [3,1] · <code>SA</code> Saída [0,4]</p>
-      </details>`;
+export function renderDiceTray(state) {
   return `
-    <aside class="dungeon-dice-col">
       <div class="dungeon-panel dungeon-dice-tray sv-dice">
         <div class="sv-dice-head">
           <div class="dungeon-d20-stage">${renderD20DieSvg(state.lastRoll.value, state.lastRoll.committed)}</div>
@@ -189,13 +193,72 @@ export function renderDiceAside(state, opts = {}) {
             <p class="dungeon-muted">Resultado atual: <strong>d20 = ${escapeHtml(String(state.lastRoll.value))}</strong> · sorteado neste aparelho, sem viés.</p>
           </div>
         </div>
-        <div class="dungeon-card-actions">
+        <div class="dungeon-card-actions sv-dice-actions">
           <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="roll-d20">${dungeonIcon("casino", 16)}<span>Rolar d20</span></button>
+          ${renderSecretToggle(state)}
         </div>
         ${renderFormulaTray(state)}
-      </div>
+      </div>`;
+}
+
+/**
+ * Aside com bandeja de dados e mini-grade 5×5 (recolhida por padrão para não competir com o Mapa 2D).
+ *
+ * @param {object} state Estado da sessão dungeon.
+ * @param {{ hideTacticalDemo?: boolean, withoutTray?: boolean }} [opts] Opções: `withoutTray` deixa a bandeja de fora
+ *   (na tela da Mesa ela mora na gaveta perto do mapa).
+ * @returns {string} HTML interno.
+ */
+export function renderDiceAside(state, opts = {}) {
+  const gridCells = renderTacticalGridCells(state.playerPos);
+  const tactical = opts.hideTacticalDemo
+    ? ""
+    : `<details class="dungeon-panel dungeon-tactical-box" data-dungeon-details="legacy-grid">
+        <summary>Mini-grade da Cripta (5×5 · compatibilidade do Cofre)</summary>
+        <div class="dungeon-tactical-grid">${gridCells}</div>
+        <p class="dungeon-muted"><code>LY</code> Você · <code>AL</code> Altar [3,1] · <code>SA</code> Saída [0,4]</p>
+      </details>`;
+  return `
+    <aside class="dungeon-dice-col">
+      ${opts.withoutTray ? "" : renderDiceTray(state)}
       ${tactical}
     </aside>`;
+}
+
+/** Quantas linhas recentes da crônica a gaveta perto do mapa mostra. */
+export const GAVETA_LINES = 3;
+
+function renderGavetaLine(entry, state) {
+  const secret = entry.visibility === "gm" || entry.visibility === "blind";
+  const lock = secret ? `${dungeonIcon("lock", 13)}<span class="sr-only">Só para o Mestre:</span> ` : "";
+  return `<li${secret ? ' class="is-secret-roll"' : ""}>${lock}<strong>${escapeHtml(entry.speaker)}</strong> ${escapeHtml(checkEntryText(entry, state.campaignDoc || state))}</li>`;
+}
+
+/**
+ * Gaveta "Dados e crônica" logo abaixo do mapa: as últimas linhas visíveis da crônica e a bandeja de dados, ao alcance
+ * no celular sem rolar para longe do mapa. Recolhível; o aberto ou fechado sobrevive ao redesenho (`data-dungeon-details`).
+ * @param {object} state Estado da sessão dungeon.
+ * @returns {string} HTML da gaveta.
+ */
+export function renderTableGaveta(state) {
+  const lines = visibleChronicle(state).slice(-GAVETA_LINES);
+  const log = lines.length
+    ? `<ol class="sv-gaveta-linhas" aria-label="Últimas linhas da crônica">${lines.map((e) => renderGavetaLine(e, state)).join("")}</ol>`
+    : `<p class="dungeon-muted sv-gaveta-vazia">A crônica ainda está vazia.</p>`;
+  return `
+    <details class="sv-mesa-gaveta" data-dungeon-details="mesa-gaveta" data-dungeon-zone="mesaGaveta" open>
+      <summary>Dados e crônica</summary>
+      ${log}
+      ${renderDiceTray(state)}
+    </details>`;
+}
+
+function renderDiceSegment(dice) {
+  return `
+      <details class="dungeon-drawer-segment" data-dungeon-details="z3-dice" open>
+        <summary>Bandeja de dados</summary>
+        ${dice}
+      </details>`;
 }
 
 /**
@@ -203,11 +266,12 @@ export function renderDiceAside(state, opts = {}) {
  *
  * @param {object} state Estado da sessão.
  * @param {boolean} [playerSession=false] Se true, usa layout drawer; se false, grade 2 colunas.
+ * @param {{ diceNearMap?: boolean }} [opts] `diceNearMap`: a bandeja já está na gaveta perto do mapa e sai daqui.
  * @returns {string} HTML do bloco Z3.
  */
-export function renderZ3SessionBlock(state, playerSession = false) {
+export function renderZ3SessionBlock(state, playerSession = false, opts = {}) {
   const chronicle = renderChronicleColumn(state);
-  const dice = renderDiceAside(state, { hideTacticalDemo: playerSession });
+  const dice = renderDiceAside(state, { hideTacticalDemo: playerSession, withoutTray: opts.diceNearMap });
   const handouts = renderHandoutViewer(state);
   const hasShared = (state.notes || []).some((n) => n.visibility === "shared" || n.visibility === "public");
   if (!playerSession) {
@@ -222,10 +286,7 @@ export function renderZ3SessionBlock(state, playerSession = false) {
         <summary>Crônica da mesa</summary>
         ${chronicle}
       </details>
-      <details class="dungeon-drawer-segment" data-dungeon-details="z3-dice" open>
-        <summary>Bandeja de dados</summary>
-        ${dice}
-      </details>
+      ${opts.diceNearMap ? "" : renderDiceSegment(dice)}
       <details class="dungeon-drawer-segment dungeon-drawer-handouts" data-dungeon-details="z3-handouts"${hasShared ? " open" : ""}>
         <summary>Handouts</summary>
         ${handouts}
