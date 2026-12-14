@@ -1,0 +1,1 @@
+- Assembleia: o painel ao vivo e a lista de presença desempatam voto e check-in de mesmo `signedAt` pela maior `sig`, a mesma regra da ata, em vez da ordem de chegada; a ata e o `minutesHash` não mudam.
