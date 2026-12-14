@@ -85,14 +85,14 @@ test("PV alheio vem pelo token: número com hpVisible exact, só rótulo com sta
 
 test("painel do grupo e tokenHp mostram o PV certo com a projeção", () => {
   const camp = projectStateForPlayer(campaign("exact"), "player", "vx_ana");
-  const view = buildPartyView({ campaign: camp });
+  const view = buildPartyView({ campaignDoc: camp });
   assert.deepEqual(view.map((m) => m.hp), ["30 / 30 PV", "7822 / 7822 PV"]);
   assert.deepEqual(tokenHp(camp.scenesById.s1.tokens[1], camp.sheetsById.bia), { hpCurrent: 7822, hpMax: 7822 });
 });
 
 test("painel do grupo mostra só o rótulo quando o PV alheio está em status", () => {
   const camp = projectStateForPlayer(campaign("status"), "player", "vx_ana");
-  assert.equal(buildPartyView({ campaign: camp })[1].hp, "Ileso");
+  assert.equal(buildPartyView({ campaignDoc: camp })[1].hp, "Ileso");
 });
 
 test("token da ficha própria não é reescrito pela projeção", () => {
@@ -103,7 +103,7 @@ test("token da ficha própria não é reescrito pela projeção", () => {
 
 test("painel do grupo: classe e nível de ficha alheia ficam sem dado", () => {
   const camp = projectStateForPlayer(campaign("exact"), "player", "vx_ana");
-  const [own, other] = buildPartyView({ campaign: camp });
+  const [own, other] = buildPartyView({ campaignDoc: camp });
   assert.equal(own.level, "2");
   assert.equal(other.level, "—");
   assert.equal(other.role, "—");
