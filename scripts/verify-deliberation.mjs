@@ -8,6 +8,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildSignatureVerifier } from "./deliberation-signatures.mjs";
 
 /** Versão do esquema do recibo exportado. */
 export const SCHEMA_VERSION = "vox-deliberation-receipt-v0";
@@ -83,7 +84,7 @@ function buildEarliestMembers(memberships, verify) {
   for (const m of memberships) {
     const author = typeof m?.author === "string" ? m.author : "";
     const ts = Number(m?.ts ?? m?.createdAt);
-    if (!author || !Number.isFinite(ts) || ts < 0 || verify(m) !== true) continue;
+    if (!author || !Number.isFinite(ts) || ts < 0 || verify(m, "membership") !== true) continue;
     if (!map.has(author) || ts < map.get(author)) map.set(author, ts);
   }
   return map;
@@ -96,7 +97,7 @@ function parseSignedVote(v, ctx) {
   const id = typeof v.id === "string" ? v.id : "";
   const ts = typeof v.ts === "number" && Number.isFinite(v.ts) && v.ts >= 0 ? v.ts : -1;
   const choice = normalizeChoice(v.choice);
-  if (!author || !id || ts < 0 || !choice || ctx.verify(v) !== true) return null;
+  if (!author || !id || ts < 0 || !choice || ctx.verify(v, "vote") !== true) return null;
   return { id, author, choice, ts };
 }
 
@@ -152,12 +153,13 @@ function resolveState(counts, closesAt, minQuorumRaw, now) {
 }
 
 /** Recibo padrão para proposta com prazo inválido. */
-function invalidReceipt(bundle, now, signatureMode) {
+function invalidReceipt(bundle, now, signatureMode, reason = "") {
   const logHash = sha256Hex(canonicalJson(bundle));
   const core = {
     schemaVersion: SCHEMA_VERSION, proposalId: bundle?.proposal?.id ?? "", now, signatureMode,
     counts: { yes: 0, no: 0, abstain: 0 }, state: "invalid", provisional: false,
     winners: [], lateVotes: [], votesDetail: [], logHash,
+    ...(reason ? { reason } : {}),
   };
   return { ...core, resultHash: sha256Hex(canonicalJson(core)), bundle };
 }
@@ -165,15 +167,18 @@ function invalidReceipt(bundle, now, signatureMode) {
 /**
  * Executa a apuração independente de um bundle `{ proposal, votes, memberships }` e gera recibo SHA-256.
  * @param {{proposal: object, votes?: object[], memberships?: object[]}} bundle Registro exportado.
- * @param {{now?: number, verify?: (item: object) => boolean}} [options={}] Relógio e verificador de assinatura.
+ * @param {{now?: number, verify?: (item: object) => boolean, signatureMode?: string, requireSignedProposal?: boolean}} [options={}] Relógio, verificador de assinatura, rótulo do modo gravado no recibo e exigência de proposta com assinatura válida.
  * @returns {object} Recibo completo com `counts`, `state`, `provisional`, `logHash`, `resultHash` e `bundle`.
  */
 export function verifyDeliberation(bundle, options = {}) {
   const now = Number.isFinite(options.now) ? options.now : Number(bundle?.now ?? 0);
   const hasCustom = typeof options.verify === "function";
   const verify = hasCustom ? options.verify : (item) => typeof item?.sig === "string" && item.sig.trim().length > 0;
-  const signatureMode = hasCustom ? "custom_verifier" : "structural_only";
+  const signatureMode = options.signatureMode ?? (hasCustom ? "custom_verifier" : "structural_only");
   const win = readWindow(bundle?.proposal);
+  if (options.requireSignedProposal && verify(bundle?.proposal, "proposal") !== true) {
+    return invalidReceipt(bundle, now, signatureMode, "proposta sem assinatura válida: prazo e quórum não são confiáveis");
+  }
   if (!win.valid) return invalidReceipt(bundle, now, signatureMode);
   const ctx = {
     proposalId: bundle.proposal.id, createdAt: win.createdAt, closesAt: win.closesAt,
@@ -199,20 +204,21 @@ function extractClaimedCore(receipt) {
     signatureMode: receipt.signatureMode, counts: receipt.counts, state: receipt.state,
     provisional: receipt.provisional, winners: receipt.winners, lateVotes: receipt.lateVotes,
     votesDetail: receipt.votesDetail, logHash: receipt.logHash,
+    ...(receipt.reason ? { reason: receipt.reason } : {}),
   };
 }
 
 /**
  * Reapura o `bundle` embutido num recibo e confere se os campos declarados, `logHash` e `resultHash` batem bit a bit.
  * @param {object} receipt Recibo gerado por `verifyDeliberation`.
- * @param {{verify?: (item: object) => boolean}} [options={}] Verificador de assinatura opcional.
+ * @param {{verify?: (item: object, kind?: string) => boolean, signatureMode?: string, requireSignedProposal?: boolean}} [options={}] Verificador de assinatura opcional, modo gravado e exigência de proposta assinada.
  * @returns {{ok: boolean, errors: string[], recomputed: object|null}} Resultado da verificação de integridade.
  */
 export function verifyReceipt(receipt, options = {}) {
   if (!receipt || typeof receipt !== "object" || !receipt.bundle) {
     return { ok: false, errors: ["recibo sem bundle"], recomputed: null };
   }
-  const recomputed = verifyDeliberation(receipt.bundle, { now: receipt.now, verify: options.verify });
+  const recomputed = verifyDeliberation(receipt.bundle, { now: receipt.now, verify: options.verify, signatureMode: options.signatureMode, requireSignedProposal: options.requireSignedProposal });
   const claimedHash = sha256Hex(canonicalJson(extractClaimedCore(receipt)));
   const errors = [];
   if (claimedHash !== receipt.resultHash) errors.push("campos do resultado divergem de resultHash (recibo adulterado)");
@@ -222,33 +228,71 @@ export function verifyReceipt(receipt, options = {}) {
 }
 
 /**
+ * Primeiro argumento que não é opção nem valor de `--now`/`--out`.
+ * @param {string[]} argv Argumentos.
+ * @returns {string|undefined} Caminho do arquivo de entrada.
+ */
+function positionalArg(argv) {
+  return argv.find((a, i) => !a.startsWith("--") && !["--now", "--out"].includes(argv[i - 1]));
+}
+
+/**
+ * Avisa quando o pacote deixou itens de fora: o efeito é a pessoa aparecer como "não é membro" aqui.
+ * @param {{omitted?: {votes?: number, memberships?: number}}} bundle Pacote lido.
+ * @returns {void}
+ */
+function warnOmitted(bundle) {
+  const o = bundle?.omitted;
+  if (!o || !(o.votes > 0 || o.memberships > 0)) return;
+  console.error(`aviso: o pacote deixou de fora ${o.votes ?? 0} voto(s) e ${o.memberships ?? 0} adesão(ões) sem assinatura conferível (por exemplo, a adesão do fundador de comunidade antiga). Quem depende delas aparece como "não é membro" nesta apuração, e a tela do app pode contar diferente.`);
+}
+
+/**
  * Ponto de entrada CLI: apura um bundle (`<bundle.json> [--now <ms>] [--out <file>]`) ou valida recibo (`--verify <receipt.json>`).
  * @param {string[]} [argv=[]] Argumentos de linha de comando.
+ * @param {{verify?: (item: object, kind?: string) => boolean, signatureMode?: string, requireSignedProposal?: boolean}} [deps={}] Conferência de assinatura já preparada (ver `runCli`).
  * @returns {number} Código de saída (0 = válido, 1 = adulterado/inválido, 2 = uso incorreto).
  */
-export function main(argv = []) {
+export function main(argv = [], deps = {}) {
   const verifyIdx = argv.indexOf("--verify");
   if (verifyIdx !== -1 && argv[verifyIdx + 1]) {
     const receipt = JSON.parse(fs.readFileSync(argv[verifyIdx + 1], "utf8"));
-    const check = verifyReceipt(receipt);
+    const check = verifyReceipt(receipt, deps);
     console.log(JSON.stringify({ ok: check.ok, errors: check.errors, resultHash: check.recomputed?.resultHash }, null, 2));
     return check.ok ? 0 : 1;
   }
-  const inputPath = argv.find((a) => !a.startsWith("--"));
+  const inputPath = positionalArg(argv);
   if (!inputPath) {
-    console.error("Uso: node scripts/verify-deliberation.mjs <bundle.json> [--now <ms>] [--out <recibo.json>] | --verify <recibo.json>");
+    console.error("Uso: node scripts/verify-deliberation.mjs <bundle.json> [--now <ms>] [--out <recibo.json>] [--signatures] | --verify <recibo.json> [--signatures]");
     return 2;
   }
   const nowIdx = argv.indexOf("--now");
   const outIdx = argv.indexOf("--out");
   const bundle = JSON.parse(fs.readFileSync(inputPath, "utf8"));
-  const receipt = verifyDeliberation(bundle, { now: nowIdx !== -1 ? Number(argv[nowIdx + 1]) : undefined });
+  warnOmitted(bundle);
+  const receipt = verifyDeliberation(bundle, { now: nowIdx !== -1 ? Number(argv[nowIdx + 1]) : undefined, ...deps });
   const json = `${JSON.stringify(receipt, null, 2)}\n`;
   if (outIdx !== -1 && argv[outIdx + 1]) fs.writeFileSync(argv[outIdx + 1], json, "utf8");
   else process.stdout.write(json);
   return 0;
 }
 
+/**
+ * Entrada da linha de comando. Com `--signatures`, confere de verdade a assinatura ECDSA de cada voto e adesão
+ * (modo `ecdsa_p256`) antes de apurar; sem a opção, a assinatura só é conferida na forma.
+ * @param {string[]} [argv=[]] Argumentos de linha de comando.
+ * @returns {Promise<number>} Código de saída de `main`.
+ */
+export async function runCli(argv = []) {
+  if (!argv.includes("--signatures")) return main(argv);
+  const verifyIdx = argv.indexOf("--verify");
+  const file = verifyIdx !== -1 ? argv[verifyIdx + 1] : positionalArg(argv);
+  if (!file) return main(argv);
+  const doc = JSON.parse(fs.readFileSync(file, "utf8"));
+  const verify = await buildSignatureVerifier(doc?.bundle ?? doc);
+  return main(argv.filter((a) => a !== "--signatures"), { verify, signatureMode: "ecdsa_p256", requireSignedProposal: true });
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  process.exit(main(process.argv.slice(2)));
+  process.exit(await runCli(process.argv.slice(2)));
 }
