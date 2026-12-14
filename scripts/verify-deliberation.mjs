@@ -142,6 +142,18 @@ function pickLatestByAuthor(validItems) {
   return [...byAuthor.values()].sort(compareOrder);
 }
 
+/**
+ * O que o `logHash` cobre: o registro apurado, sem o envelope de quem exportou (`exportedAt` e `omitted`),
+ * para dois aparelhos com o mesmo registro darem o mesmo resultado.
+ * @param {object} bundle Pacote lido.
+ * @returns {object} Pacote sem os campos de envelope.
+ */
+function logOf(bundle) {
+  if (!bundle || typeof bundle !== "object" || Array.isArray(bundle)) return bundle;
+  const { exportedAt: _at, omitted: _omitted, ...log } = bundle;
+  return log;
+}
+
 /** Resolve o estado da proposta e a marca `provisional` em `now`. */
 function resolveState(counts, closesAt, minQuorumRaw, now) {
   if (now < closesAt) return { state: "open", provisional: false };
@@ -154,7 +166,7 @@ function resolveState(counts, closesAt, minQuorumRaw, now) {
 
 /** Recibo padrão para proposta com prazo inválido. */
 function invalidReceipt(bundle, now, signatureMode, reason = "") {
-  const logHash = sha256Hex(canonicalJson(bundle));
+  const logHash = sha256Hex(canonicalJson(logOf(bundle)));
   const core = {
     schemaVersion: SCHEMA_VERSION, proposalId: bundle?.proposal?.id ?? "", now, signatureMode,
     counts: { yes: 0, no: 0, abstain: 0 }, state: "invalid", provisional: false,
@@ -192,7 +204,7 @@ export function verifyDeliberation(bundle, options = {}) {
   const core = {
     schemaVersion: SCHEMA_VERSION, proposalId: bundle.proposal.id, now, signatureMode,
     counts, state, provisional, winners, lateVotes, votesDetail: sortedDetail,
-    logHash: sha256Hex(canonicalJson(bundle)),
+    logHash: sha256Hex(canonicalJson(logOf(bundle))),
   };
   return { ...core, resultHash: sha256Hex(canonicalJson(core)), bundle };
 }
