@@ -7,7 +7,8 @@
 import "./setup.js";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { buildChain, cascadeIn, parseRules, themeTokens, tokensIn } from "./helpers/css-cascata.js";
+import { buildChain, cascadeIn, parseRules, sheetsInIndexOrder, themeTokens, tokensIn } from "./helpers/css-cascata.js";
+import fs from "node:fs";
 import { hexOf } from "./helpers/css-tema.js";
 
 const rulesOf = (css) => parseRules(css, "teste.css").rules;
@@ -111,5 +112,23 @@ describe("variáveis das folhas reais (themeTokens)", () => {
     assert.equal(hexOf(claro, "--warning"), "#7a5c00");
     assert.equal(hexOf(claro, "--amber"), "#7a5c00");
     assert.equal(claro.get("--warning-soft"), "rgba(245, 196, 0, 0.18)");
+  });
+});
+
+describe("ordem das folhas (sheetsInIndexOrder)", () => {
+  const link = (href, rel = "stylesheet") => `<link rel="${rel}" href="${href}" />`;
+
+  it("segue os <link rel=stylesheet> do HTML, ignora comentário, ícone e duplicata, e põe as outras sv-* ao fim", () => {
+    const html = `<!-- ${link("css/fantasma.css")} -->${link("css/b.css")}${link("icons/x.png", "icon")}<link id="x" href="css/sv-z.css" rel="stylesheet">${link("css/b.css")}${link("https://cdn/y.css")}`;
+    assert.deepEqual(sheetsInIndexOrder(html, ["sv-a.css", "sv-z.css"]), ["b.css", "sv-z.css", "sv-a.css"]);
+  });
+
+  it("no index.html real, cada folha listada vem na ordem do arquivo e antes das sv-* que ele não lista", () => {
+    const html = fs.readFileSync(new URL("../client/index.html", import.meta.url), "utf8");
+    const noHtml = [...html.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*href="css\/([^"]+)"/g)].map((m) => m[1]);
+    const ordem = sheetsInIndexOrder();
+    assert.ok(noHtml.length >= 3, "o index.html lista folhas");
+    assert.deepEqual(ordem.slice(0, noHtml.length), noHtml);
+    assert.ok(ordem.indexOf("sv-tokens.css") < ordem.indexOf("sv-agora.css"), "sv-tokens vem antes de sv-agora, como no HTML (não em ordem alfabética)");
   });
 });
