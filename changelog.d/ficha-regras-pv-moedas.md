@@ -1,0 +1,2 @@
+- ficha: subir de nível soma o ganho de PV uma vez só, também em personagem ferido, e reaplicar a mesma subida não soma de novo.
+- ficha: moedas de prata e cobre entram no saldo em PO com centavos, sem zerar por arredondamento.
