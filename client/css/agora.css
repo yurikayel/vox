@@ -4650,3 +4650,10 @@ body,
   .dungeon-hud-panel-bar { flex-wrap: nowrap; overflow-x: auto; }
   .dungeon-hud-panel-bar kbd { display: none; }
 }
+
+/* Navegação móvel: Postar cabe na barra de baixo (58px); a gaveta mostra "Ir para" só no celular. */
+@media (max-width: 47.99em) {
+  .agora-ui .sidebar-compose-slot { bottom: calc(7px + env(safe-area-inset-bottom, 0px)); }
+  .agora-ui .sidebar-compose-slot .tab-item.compose-tab { width: 44px; height: 44px; min-height: 44px; box-shadow: 0 0 0 3px var(--sa-surface-low), var(--sa-chisel-shadow); }
+}
+@media (min-width: 48em) { .agora-drawer .agora-drawer-section--mobile { display: none; } }

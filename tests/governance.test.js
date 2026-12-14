@@ -157,3 +157,18 @@ test("regras da votação — a frase diz quórum e data", () => {
   const closesAt = new Date(2026, 11, 20, 12).getTime();
   assert.equal(gov.describeVotingRules({ minQuorum: 4, closesAt }), "A votação vale se pelo menos 4 pessoas votarem, até 20/12.");
 });
+
+test("governance - computeTally: sem verify equivale a VERIFIED_UPSTREAM e um verify que recusa tira o voto da contagem", () => {
+  const proposal = { id: "p-v", createdAt: 1000, closesAt: 2000, minQuorum: 1 };
+  const memberships = [{ author: "A", ts: 500 }, { author: "B", ts: 500 }];
+  const votes = [
+    { proposalId: "p-v", author: "A", choice: "yes", ts: 1500, id: "v1" },
+    { proposalId: "p-v", author: "B", choice: "yes", ts: 1600, id: "v2" },
+  ];
+  const padrao = gov.computeTally({ proposal, votes, memberships, now: 3000 });
+  const explicito = gov.computeTally({ proposal, votes, memberships, now: 3000, verify: () => true });
+  assert.deepEqual(explicito, padrao);
+  assert.equal(padrao.yes, 2);
+  const recusaB = gov.computeTally({ proposal, votes, memberships, now: 3000, verify: (item) => item.id !== "v2" });
+  assert.equal(recusaB.yes, 1);
+});

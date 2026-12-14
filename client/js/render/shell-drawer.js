@@ -80,6 +80,19 @@ function renderDrawerKeyRow(identity) {
 }
 
 /**
+ * Atalhos de Pessoas e Voxpedia na gaveta (só no celular: no desktop eles ficam na barra lateral).
+ *
+ * @returns {string}
+ */
+function renderDrawerDestinos() {
+  return `<section class="agora-drawer-section agora-drawer-section--mobile" aria-label="Pessoas e Voxpedia">
+        <p class="agora-title-monument">Ir para</p>
+        <a class="agora-drawer-link" href="#/people">Pessoas<span aria-hidden="true">›</span></a>
+        <a class="agora-drawer-link" href="#/voxpedia">Voxpedia<span aria-hidden="true">›</span></a>
+      </section>`;
+}
+
+/**
  * Gaveta de identidade com chave, rede e atalhos.
  *
  * @param {object} identity
@@ -99,6 +112,7 @@ export function renderIdentityDrawer(identity, chipHtml) {
         <button type="button" class="agora-icon-btn" id="agora-drawer-close" aria-label="Fechar">✕</button>
       </div>
       ${keyRow}
+      ${renderDrawerDestinos()}
       <section class="agora-drawer-section">
         <p class="agora-title-monument">Rede deste aparelho</p>
         <div class="agora-drawer-network">${chipHtml}</div>
@@ -110,8 +124,6 @@ export function renderIdentityDrawer(identity, chipHtml) {
         <a class="agora-drawer-link" href="#/perfil">Ver e editar perfil<span aria-hidden="true">›</span></a>
         <a class="agora-drawer-link" href="#/settings/linked-accounts">Contas vinculadas<span aria-hidden="true">›</span></a>
         <a class="agora-drawer-link" href="#/backup">Backup da Senha Soberana<span aria-hidden="true">›</span></a>
-        <a class="agora-drawer-link agora-drawer-link--mobile" href="#/people">Pessoas<span aria-hidden="true">›</span></a>
-        <a class="agora-drawer-link agora-drawer-link--mobile" href="#/voxpedia">Voxpedia<span aria-hidden="true">›</span></a>
       </section>
     </aside>`;
 }

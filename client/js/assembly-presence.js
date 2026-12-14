@@ -14,6 +14,7 @@ import {
   sha256HexClient,
   validateBlockReason,
 } from "./assembly-minutes.js";
+import { tally, VERIFIED_UPSTREAM } from "./deliberation-tally.js";
 
 /** Tamanho máximo da observação opcional no check-in de presença. */
 export const MAX_PRESENCE_NOTE_LEN = 140;
@@ -109,7 +110,7 @@ function parsePresenceRecord(item, targetId) {
 
 /**
  * Consolida registros assinados `assembly-presence` em lista de presentes únicos.
- * Mantém o check-in mais recente de cada `pubkey` (em empate, o último).
+ * Mantém o check-in mais recente de cada `pubkey`; em empate de `signedAt`, o de maior `sig` (a regra da ata, não a ordem do array).
  * @param {object[]} presences Registros `assembly-presence`.
  * @param {string} assemblyId ID da assembleia.
  * @returns {{assemblyId: string, uniqueCount: number, duplicatesRemoved: number, entries: Array<object>}}
@@ -127,7 +128,8 @@ export function summarizeAssemblyPresence(presences = [], assemblyId = "") {
       continue;
     }
     duplicatesRemoved += 1;
-    if (entry.signedAt >= prev.signedAt) byPubkey.set(entry.pubkey, entry);
+    const maisNovo = entry.signedAt > prev.signedAt || (entry.signedAt === prev.signedAt && entry.sig >= prev.sig);
+    if (maisNovo) byPubkey.set(entry.pubkey, entry);
   }
   const entries = [...byPubkey.values()].sort((a, b) => a.pubkey.localeCompare(b.pubkey));
   return { assemblyId: targetId, uniqueCount: entries.length, duplicatesRemoved, entries };
@@ -292,23 +294,35 @@ function normalizeAssemblyVote(vote, convocacao, agendaIds) {
 }
 
 /**
- * Filtra votos válidos de uma assembleia (respeitando `assemblyClosesAt` e `blockReason`)
- * e deduplica mantendo o voto mais recente por `(agendaId, voterPubkey)`.
+ * Filtra votos válidos de uma assembleia (respeitando `assemblyClosesAt` e `blockReason`) e fica com um voto por
+ * `(agendaId, voterPubkey)` pelo núcleo `deliberation-tally.js`, a mesma regra da ata: maior `signedAt` e, em empate,
+ * maior `sig`. O resultado não depende da ordem de chegada. A assinatura é só estrutural (`sig` não vazia).
  * @param {object[]} votes Votos recebidos.
  * @param {object} convocacao Convocação alvo.
  * @returns {Array<object>}
  */
 export function filterAssemblyVotes(votes = [], convocacao = {}) {
   const agendaIds = new Set(resolveAgendaItems(convocacao).map((item) => item.id));
-  const byKey = new Map();
+  const origem = new Map();
+  const log = [];
   for (const raw of votes || []) {
     const normalized = normalizeAssemblyVote(raw, convocacao, agendaIds);
     if (!normalized) continue;
-    const key = `${normalized.agendaId}\u0000${normalized.voterPubkey}`;
-    const prev = byKey.get(key);
-    if (!prev || normalized.signedAt >= prev.signedAt) byKey.set(key, normalized);
+    const ballot = {
+      id: normalized.sig,
+      author: `${normalized.agendaId}\u0000${normalized.voterPubkey}`,
+      choice: normalized.choice,
+      ts: normalized.signedAt,
+      reason: normalized.blockReason,
+    };
+    origem.set(ballot, normalized);
+    log.push(ballot);
   }
-  return [...byKey.values()].sort(
+  const closesAt = Number(convocacao?.assemblyClosesAt || 0);
+  const window = closesAt > 0 ? { openedAt: 0, closesAt } : null;
+  const rules = { choices: VALID_ASSEMBLY_VOTE_CHOICES, reasonFor: ["block"], window };
+  const resultado = tally(log, rules, { verify: VERIFIED_UPSTREAM });
+  return resultado.winners.map((ballot) => origem.get(ballot)).sort(
     (a, b) => a.agendaId.localeCompare(b.agendaId) || a.voterPubkey.localeCompare(b.voterPubkey),
   );
 }
