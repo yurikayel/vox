@@ -1,14 +1,21 @@
 /**
- * @file Ações táticas da Entrega 3 (Iniciativa, Condições, Névoa, Desenho, AoE, Portas e Andares)
+ * @file Ações táticas da Entrega 3 (Iniciativa, Condições, Dano e cura, Névoa, Desenho, AoE, Portas e Andares)
  * integradas à ponte de persistência/P2P (`dungeon-sync-bridge.js`) e ao redutor determinístico.
+ * Token ligado a uma ficha: o dano e a cura vão para os PV da ficha, e as condições da lista do sistema
+ * vão para a ficha (`token-ficha.js`), para a ficha e o token mostrarem sempre a mesma coisa.
  * @module dungeon/dungeon-tactics-actions
  */
 import { rollDiceFormula } from "./dice-engine.js";
-import { getActiveScene } from "./dungeon-scene-actions.js";
+import { getActiveScene, updateTokenPropsInScene } from "./dungeon-scene-actions.js";
 import { dispatchCampaignOp } from "./dungeon-sync-bridge.js";
 import { resolveSheetSystem } from "./screen-sheet-derived.js";
+import { migrateLegacySheet } from "./system-migrate.js";
+import { linkedSheet, sheetConditionState, tokenHp } from "./token-ficha.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { normalizeTokenConditions } from "./vtt-tactics-schema.js";
+
+/** Maior valor de uma vez em "Aplicar dano" e "Curar", igual ao teto do campo. @type {number} */
+export const HP_STEP_MAX = 999;
 
 function getActiveFloor(scene) {
   return scene.floors.find((f) => f.z === scene.activeFloorZ) || scene.floors[0];
@@ -75,10 +82,33 @@ export async function resetInitiativeTracker(state, opts = {}) {
 }
 
 /**
- * Alterna uma condição de combate no token alvo (adiciona com duração opcional ou remove se já ativa).
+ * Marca ou desmarca, na ficha ligada, uma condição da lista do sistema; se o token guardava a mesma condição
+ * (marcada antes da lista única), ela sai junto ao desmarcar.
+ * @param {object} state Estado da sessão.
+ * @param {{scene: object, tok: object, sheet: object, linked: {pack: object, marked: string[]}}} ctx Token e ficha.
+ * @param {string} conditionId Id da condição no pacote.
+ * @param {object} store `VttStore`.
+ * @returns {Promise<void>}
+ */
+async function toggleLinkedCondition(state, ctx, conditionId, store) {
+  const { scene, tok, sheet, linked } = ctx;
+  const label = linked.pack.conditions.find((c) => c.id === conditionId)?.label;
+  const legacy = normalizeTokenConditions(tok.conditions).find((c) => c.label === label);
+  const active = linked.marked.includes(conditionId) || Boolean(legacy);
+  const next = active ? linked.marked.filter((id) => id !== conditionId) : [...linked.marked, conditionId];
+  if (next.length !== linked.marked.length) {
+    const base = migrateLegacySheet(sheet);
+    await dispatchCampaignOp(state, "SHEET_UPSERT", { sheet: { ...base, system_choices: { ...base.system_choices, conditions: next } }, setActive: false }, { store });
+  }
+  if (active && legacy) await dispatchCampaignOp(state, "TOKEN_CONDITION_REMOVE", { sceneId: scene.sceneId, tokenId: tok.tokenId, conditionId: legacy.id }, { store });
+}
+
+/**
+ * Alterna uma condição no token alvo. Token ligado a ficha com lista de condições: as da lista ficam na ficha
+ * (uma lista só); as demais, no token. Sem `durationRounds`, a condição fica até alguém tirar.
  * @param {object} state Estado da sessão.
  * @param {string} tokenId Identificador do token.
- * @param {string} conditionId Chave da condição (`envenenado`, `caido`, etc.).
+ * @param {string} conditionId Chave da condição (`envenenado`, `caido`, ou `poisoned` da ficha 5e).
  * @param {object} [opts={}] Opções (`durationRounds`, `store`).
  * @returns {Promise<object>} Cena atualizada.
  */
@@ -88,12 +118,58 @@ export async function toggleConditionOnToken(state, tokenId, conditionId, opts =
   const tok = (scene.tokens || []).find((t) => t.tokenId === tokenId);
   if (!tok) return scene;
   const cleanId = String(conditionId || "").trim().toLowerCase();
+  const sheet = linkedSheet(state, tok);
+  const linked = sheetConditionState(sheet);
+  if (linked?.pack.conditions.some((c) => c.id === cleanId)) {
+    await toggleLinkedCondition(state, { scene, tok, sheet, linked }, cleanId, store);
+    return getActiveScene(state);
+  }
   const hasIt = normalizeTokenConditions(tok.conditions).some((c) => c.id === cleanId);
   const type = hasIt ? "TOKEN_CONDITION_REMOVE" : "TOKEN_CONDITION_SET";
   const payload = hasIt
     ? { sceneId: scene.sceneId, tokenId, conditionId: cleanId }
-    : { sceneId: scene.sceneId, tokenId, condition: { id: cleanId, durationRounds: opts.durationRounds ?? 2 } };
+    : { sceneId: scene.sceneId, tokenId, condition: { id: cleanId, durationRounds: opts.durationRounds ?? null } };
   await dispatchCampaignOp(state, type, payload, { store });
+  return getActiveScene(state);
+}
+
+/** Valor pedido em "Aplicar dano"/"Curar": inteiro de 1 a `HP_STEP_MAX`, ou 0 quando não vale. */
+function hpStep(amount) {
+  const text = String(amount ?? "").trim();
+  const n = /^\d+$/.test(text) ? Number(text) : 0;
+  return Math.min(HP_STEP_MAX, n);
+}
+
+function hpNotice(name, applied, now) {
+  const tail = `(${now.cur}/${now.max})`;
+  return applied < 0 ? `${name} perdeu ${-applied} PV ${tail}.` : `${name} recuperou ${applied} PV ${tail}.`;
+}
+
+/**
+ * "Aplicar dano" ou "Curar" no token pelo valor digitado: os PV não passam do máximo nem descem de 0. Token ligado a
+ * ficha muda os PV da ficha (`SHEET_DELTA`, o que o mapa mostra); sem ficha, os PV do próprio token.
+ * @param {object} state Estado da sessão.
+ * @param {string} tokenId Identificador do token.
+ * @param {{kind: "damage"|"heal", amount: number|string}} change Dano ou cura e quantos PV.
+ * @param {object} [opts={}] Opções (`store`).
+ * @returns {Promise<object>} Cena atualizada (a mesma, sem mudança, quando o valor não vale ou os PV já estão no limite).
+ */
+export async function applyTokenHpChange(state, tokenId, change, opts = {}) {
+  const scene = getActiveScene(state);
+  const tok = (scene.tokens || []).find((t) => t.tokenId === tokenId);
+  if (!tok) return scene;
+  const step = hpStep(change?.amount);
+  if (!step) { state.mapNotice = `Digite quantos PV, de 1 a ${HP_STEP_MAX}.`; return scene; }
+  const sheet = linkedSheet(state, tok);
+  const hp = tokenHp(tok, sheet);
+  const max = Math.max(1, Number(hp.hpMax) || 1);
+  const cur = Math.max(0, Math.min(max, Number(hp.hpCurrent) || 0));
+  const applied = Math.max(0, Math.min(max, cur + (change.kind === "heal" ? step : -step))) - cur;
+  if (!applied) { state.mapNotice = change.kind === "heal" ? `${tok.name} já está com os PV cheios.` : `${tok.name} já está com 0 PV.`; return scene; }
+  const store = opts.store || getDefaultVttStore();
+  if (sheet?.pools_base) await dispatchCampaignOp(state, "SHEET_DELTA", { sheetId: tok.sheetId, target_pool: "hp_current", delta: applied, reason: applied < 0 ? "Dano" : "Cura" }, { store });
+  else await updateTokenPropsInScene(state, tokenId, { hpCurrent: cur + applied }, { store });
+  state.mapNotice = hpNotice(tok.name, applied, { cur: cur + applied, max });
   return getActiveScene(state);
 }
 

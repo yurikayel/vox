@@ -1,9 +1,10 @@
 /**
- * @file Painéis auxiliares da Tela 2 (Mesa): editor de token selecionado (com movimento acessível por teclado),
- * criador rápido de portas (GM) e Relógio do Mundo compacto para Mesa/Escudo do Mestre.
+ * @file Painéis auxiliares da Tela 2 (Mesa): editor de token selecionado (com movimento acessível por teclado,
+ * "Aplicar dano" e "Curar" por valor), criador rápido de portas (GM) e Relógio do Mundo compacto para Mesa/Escudo do Mestre.
  * @module dungeon/screen-table-panels
  */
 import { escapeHtml } from "../shared/html.js";
+import { tokenHp } from "./token-ficha.js";
 
 const HP_VIS_OPTIONS = [
   { id: "exact", label: "Número exato" },
@@ -25,14 +26,36 @@ function renderNudgePad(tok) {
     </div>`;
 }
 
-function renderGmTokenForm(tok) {
+/** Campos de PV do formulário: token ligado a ficha guarda os PV do token escondidos (quem manda é a ficha). */
+function renderHpFields(tok, linked) {
+  if (linked) {
+    return `<input type="hidden" name="hpCurrent" value="${escapeHtml(String(tok.hpCurrent ?? 20))}" /><input type="hidden" name="hpMax" value="${escapeHtml(String(tok.hpMax ?? 20))}" />`;
+  }
+  return `<label class="dungeon-field-mini"><span>PV atual</span><input class="dungeon-input" name="hpCurrent" type="number" min="0" max="999" value="${tok.hpCurrent ?? 20}" /></label>
+      <label class="dungeon-field-mini"><span>PV máx</span><input class="dungeon-input" name="hpMax" type="number" min="1" max="999" value="${tok.hpMax ?? 20}" /></label>`;
+}
+
+/** Dano e cura por valor: o botão lê o campo do mesmo grupo (`data-token-hp`). */
+function renderTokenHpControls(tok, sheet) {
+  const id = escapeHtml(tok.tokenId);
+  const hp = tokenHp(tok, sheet?.pools_base ? sheet : null);
+  const now = hp.hpCurrent === null || hp.hpCurrent === undefined ? "" : `<span class="sv-token-hp-now">PV agora: ${escapeHtml(String(hp.hpCurrent))} de ${escapeHtml(String(hp.hpMax))}${sheet?.pools_base ? " (da ficha)" : ""}</span>`;
+  return `
+    <div class="sv-token-hp" role="group" aria-label="Dano e cura de ${escapeHtml(tok.name)}" data-token-hp>
+      ${now}
+      <label class="dungeon-field-mini"><span>Quantos PV</span><input class="dungeon-input" name="hpAmount" type="number" inputmode="numeric" min="1" max="999" /></label>
+      <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="token-hp" data-hp-kind="damage" data-token-id="${id}">Aplicar dano</button>
+      <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="token-hp" data-hp-kind="heal" data-token-id="${id}">Curar</button>
+    </div>`;
+}
+
+function renderGmTokenForm(tok, linked) {
   const visOpts = HP_VIS_OPTIONS.map((o) => `<option value="${o.id}"${tok.hpVisible === o.id ? " selected" : ""}>${o.label}</option>`).join("");
   const sizeOpts = [1, 2, 3, 4].map((s) => `<option value="${s}"${(tok.sizeCells || 1) === s ? " selected" : ""}>${s}×${s}</option>`).join("");
   const colorOpts = COLOR_SWATCHES.map((hex) => `<option value="${hex}"${tok.color === hex ? " selected" : ""}>${hex}</option>`).join("");
   return `
     <form class="dungeon-token-edit-form" data-dungeon="edit-token-form" data-token-id="${escapeHtml(tok.tokenId)}">
-      <label class="dungeon-field-mini"><span>PV atual</span><input class="dungeon-input" name="hpCurrent" type="number" min="0" max="999" value="${tok.hpCurrent ?? 20}" /></label>
-      <label class="dungeon-field-mini"><span>PV máx</span><input class="dungeon-input" name="hpMax" type="number" min="1" max="999" value="${tok.hpMax ?? 20}" /></label>
+      ${renderHpFields(tok, linked)}
       <label class="dungeon-field-mini"><span>Exibir PV</span><select class="dungeon-input" name="hpVisible">${visOpts}</select></label>
       <label class="dungeon-field-mini"><span>Tamanho</span><select class="dungeon-input" name="sizeCells">${sizeOpts}</select></label>
       <label class="dungeon-field-mini"><span>Cor</span><select class="dungeon-input" name="color">${colorOpts}</select></label>
@@ -41,16 +64,19 @@ function renderGmTokenForm(tok) {
 }
 
 /**
- * Renderiza controles do token selecionado: setas acessíveis para mover por teclado e (para GM) editor de PV/tamanho/cor.
+ * Renderiza controles do token selecionado: setas acessíveis para mover por teclado e (para GM) dano e cura por valor
+ * e editor de PV/tamanho/cor. Token ligado a ficha mostra e muda os PV da ficha.
  * @param {object} scene Cena ativa.
  * @param {string} selectedId `tokenId` selecionado.
  * @param {boolean} isGm `true` quando em visão Mestre.
+ * @param {(token: object) => object|null} [sheetOf] Ficha ligada ao token (`linkedSheet` de `token-ficha.js`).
  * @returns {string} HTML ou vazio.
  */
-export function renderSelectedTokenEditor(scene, selectedId, isGm) {
+export function renderSelectedTokenEditor(scene, selectedId, isGm, sheetOf = () => null) {
   if (!selectedId) return "";
   const tok = (scene?.tokens || []).find((t) => t.tokenId === selectedId && (isGm || t.layer === "player"));
   if (!tok) return "";
+  const sheet = isGm ? sheetOf(tok) : null;
   return `
     <div class="dungeon-action-form dungeon-token-inspector" aria-label="Controles do token selecionado">
       <div class="dungeon-section-head">
@@ -60,7 +86,7 @@ export function renderSelectedTokenEditor(scene, selectedId, isGm) {
         </div>
         ${renderNudgePad(tok)}
       </div>
-      ${isGm ? renderGmTokenForm(tok) : ""}
+      ${isGm ? `${renderTokenHpControls(tok, sheet)}${renderGmTokenForm(tok, Boolean(sheet?.pools_base))}` : ""}
     </div>`;
 }
 

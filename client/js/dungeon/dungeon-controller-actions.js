@@ -58,6 +58,7 @@ import {
 import {
   addFloorToScene,
   advanceInitiativeTurn,
+  applyTokenHpChange,
   clearSceneAoes,
   clearSceneDrawings,
   moveTokenToFloor,
@@ -198,6 +199,7 @@ export const FOCUS_AFTER_ACTION = {
   "wizard-cancel": "[data-wizard-focus]",
   "wizard-keep": "[data-wizard-focus]",
   "remove-action": "[data-actions-focus]",
+  "token-hp": "[name=hpAmount]",
   "fairplay-approve": `#${FAIRPLAY_ACCESS_ID}`,
   "fairplay-refuse": `#${FAIRPLAY_ACCESS_ID}`,
   "fairplay-retry": `#${FAIRPLAY_ACCESS_ID}`,
@@ -267,6 +269,7 @@ export const ACTION_HANDLERS = gateTableHandlers({
   "next-turn": (state, _el, _c, opts) => advanceInitiativeTurn(state, { store: opts.store }),
   "reset-initiative": (state, _el, _c, opts) => resetInitiativeTracker(state, { store: opts.store }),
   "toggle-condition": (state, el, _c, opts) => toggleConditionOnToken(state, el.dataset.tokenId, el.dataset.conditionId, { store: opts.store }),
+  "token-hp": (state, el, _c, opts) => applyTokenHpChange(state, el.dataset.tokenId, { kind: el.dataset.hpKind, amount: valOf(el.closest?.("[data-token-hp]"), "[name=hpAmount]") }, { store: opts.store }),
   "calendar-round": (state, _el, _c, opts) => advanceCampaignCalendar(state, "round", opts.store),
   "calendar-10m": (state, _el, _c, opts) => advanceCampaignCalendar(state, "minutes_10", opts.store),
   "calendar-short-rest": (state, _el, _c, opts) => advanceCampaignCalendar(state, "short_rest", opts.store),
