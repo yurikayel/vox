@@ -309,6 +309,18 @@ summary {
 .genesis-overlay .genesis-pass-row .genesis-input { flex: 1 1 100%; min-width: 0; }
 .genesis-overlay .genesis-pass-row .agora-btn { min-height: 44px; }
 
+/* Post com foto: o cabeçalho fica sobre a página (`--bg`), não sobre a imagem. O dourado claro e o branco fixos
+ * davam 1,50:1 e 1,12:1 no tema claro; aqui usam as cores de texto do tema, sem sombra. */
+.agora-ui .post-layout-photo > .post-ig-header .post-media-header-username {
+  color: var(--sa-secondary);
+  text-shadow: none;
+}
+
+.post-layout-photo > .post-ig-header :is(.post-media-header-dot, .post-media-header-time, .post-ig-header-handle, .post-ig-header-uf) {
+  color: var(--text-muted);
+  text-shadow: none;
+}
+
 /* Frase do dia (Praça), cartão-homenagem: o retrato do autor e a citação, sem rótulo (o nome da região é o `h2.sr-only`).
    A paleta é própria e fixa nos dois temas (tokens `--sv-frase-*` em `sv-tokens.css`): o texto fica sobre fundo escuro sólido, nunca sobre a foto, então o contraste
    (claro sobre escuro, acima de 10:1) não depende da imagem. A foto já vem em preto e branco e o filtro a tinge de sépia suave (nunca colorida: `grayscale(1)` vem primeiro).
