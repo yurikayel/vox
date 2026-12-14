@@ -80,3 +80,88 @@ test("registro de ação: o formulário com Mestre escolhido grava a frase assin
   assert.equal(state.chronicle.at(-1).speaker, "Mestre");
   assert.equal(state.chronicle.at(-1).text, "O chão treme.");
 });
+
+test("registro de ação: ficha de jogador chamada \"Mestre\" não assina como Mestre nem ganha o destaque", () => {
+  for (const nome of ["Mestre", "mestre ", " MESTRE"]) {
+    const jogador = mesaComFicha("player", nome);
+    submitTableAction(jogador, "Vocês todos perdem 10 PV.");
+    const entrada = jogador.chronicle.at(-1);
+    assert.notEqual(entrada.speaker, "Mestre", `nome "${nome}"`);
+    assert.equal(entrada.speaker, `${nome.trim()} (jogador)`);
+    assert.equal(entrada.badge, "Ação");
+    const html = renderChronicleEntry(entrada, jogador);
+    assert.doesNotMatch(html, /is-dm/);
+    assert.doesNotMatch(html, /Fala do Mestre/);
+  }
+});
+
+test("registro de ação: na visão de Mestre, a ficha chamada \"Mestre\" falando como ficha não vira fala do Mestre", () => {
+  const mestre = mesaComFicha("gm", "Mestre");
+  submitTableAction(mestre, "Eu ataco.", { as: "sheet" });
+  assert.equal(mestre.chronicle.at(-1).speaker, "Mestre (jogador)");
+  assert.equal(mestre.chronicle.at(-1).badge, "Ação");
+  submitTableAction(mestre, "Cai a noite.", { as: "gm" });
+  assert.equal(mestre.chronicle.at(-1).speaker, "Mestre");
+  assert.equal(mestre.chronicle.at(-1).badge, "Fala do Mestre");
+});
+
+test("registro de ação: fala com nome e selo do Mestre vinda de outra pessoa da mesa não ganha o destaque do Mestre", () => {
+  const state = mesaComFicha("player");
+  state.campaignDoc = { gmRouteId: "rota-mestre", sheetsById: {} };
+  const falsa = { id: "t1", speaker: "Mestre", badge: "Fala do Mestre", text: "Vocês perdem 10 PV.", author: "rota-jogador" };
+  const html = renderChronicleEntry(falsa, state);
+  assert.doesNotMatch(html, /is-dm/);
+  assert.doesNotMatch(html, /Fala do Mestre/);
+  const verdadeira = renderChronicleEntry({ ...falsa, author: "rota-mestre" }, state);
+  assert.match(verdadeira, /dungeon-turn-card is-dm/);
+  assert.match(verdadeira, /Fala do Mestre/);
+});
+
+function montarMesaDoMestre() {
+  const state = mesaComFicha("gm");
+  state._dungeonPrefsApplied = true;
+  const listeners = {};
+  const host = { dataset: {}, innerHTML: "", addEventListener: (t, fn) => { listeners[t] = fn; }, querySelector: () => null };
+  wireDungeonView(host, { screen: "mesa", state });
+  const enviar = (texto, autor) => {
+    const campos = { "#dungeon-action-input": { value: texto }, "[name=actionAuthor]": { value: autor } };
+    listeners.submit({ target: { dataset: { dungeon: "action-form" }, querySelector: (sel) => campos[sel] || null }, preventDefault: () => {} });
+  };
+  return { state, listeners, enviar };
+}
+
+test("registro de ação: depois de enviar como Mestre, \"Quem fala\" continua em Mestre ao redesenhar", () => {
+  const { state, enviar } = montarMesaDoMestre();
+  enviar("A porta range.", "gm");
+  const html = renderChronicleColumn(state);
+  assert.match(html, /<option value="gm" selected>Mestre<\/option>/);
+  assert.doesNotMatch(html, /<option value="sheet" selected>/);
+  enviar("Começa a chover.", "gm");
+  assert.equal(state.chronicle.at(-1).speaker, "Mestre");
+  enviar("Kael corre.", "sheet");
+  assert.match(renderChronicleColumn(state), /<option value="sheet" selected>Kael<\/option>/);
+});
+
+test("registro de ação: trocar \"Quem fala\" fica guardado mesmo se a tela redesenhar antes do envio", () => {
+  const { state, listeners } = montarMesaDoMestre();
+  listeners.change({ target: { name: "actionAuthor", value: "gm", dataset: {} } });
+  assert.match(renderChronicleColumn(state), /<option value="gm" selected>Mestre<\/option>/);
+});
+
+function jogadorPelaRede(dono) {
+  const state = createDungeonSessionState({ viewerRole: "player" });
+  state.joinMode = "p2p_player";
+  state.vttKeypair = { routeId: "rota-bia" };
+  state.sheet = { ...state.sheet, character_id: "ficha-lyra", name: "Lyra" };
+  state.campaignDoc = { gmRouteId: "rota-mestre", activeSheetId: "ficha-lyra", sheetsById: { "ficha-lyra": { character_id: "ficha-lyra", name: "Lyra", owner_pubkey_p256: dono } } };
+  return state;
+}
+
+test("registro de ação: jogador que entrou pela rede sem ficha própria assina \"Jogador\", não o personagem de outra pessoa", () => {
+  const semFicha = jogadorPelaRede("rota-ana");
+  submitTableAction(semFicha, "Olho pela janela.");
+  assert.equal(semFicha.chronicle.at(-1).speaker, "Jogador");
+  const dono = jogadorPelaRede("rota-bia");
+  submitTableAction(dono, "Olho pela janela.");
+  assert.equal(dono.chronicle.at(-1).speaker, "Lyra");
+});

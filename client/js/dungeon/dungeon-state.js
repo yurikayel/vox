@@ -34,6 +34,7 @@ import { ensureSheetMeta } from "./vtt-schema.js";
 import { createDefaultScene } from "./vtt-scene-schema.js";
 import { createInitiativeState } from "./vtt-tactics-schema.js";
 import { applyInventoryMutation, listInventoryItems, totalCarriedWeight } from "./vtt-inventory.js";
+import { isSheetOwner } from "./vtt-sheet-auth.js";
 
 /** Segredo do mestre na demonstração. Só existe em claro aqui e depois de aberto pelas partes. */
 const VAULT_DEMO_SECRET = "O antigo sino sob a praça foi silenciado pelo próprio Conselho de Pedra para ocultar a nascente.";
@@ -343,20 +344,26 @@ function markVaultTrigger(state) {
 /** Assinatura da fala do Mestre na crônica. */
 export const GM_SPEAKER = "Mestre";
 
+/** Selo da fala do Mestre na crônica. Só sai quando o Mestre escolhe falar como Mestre, nunca pelo nome da ficha. */
+export const GM_BADGE = "Fala do Mestre";
+
 /**
- * Diz quem assina a frase do campo da Mesa: o Mestre, quando ele escolhe falar como Mestre na visão de Mestre;
- * senão, o nome da ficha ativa. Sem ficha com nome, assina "Mestre" na visão de Mestre e "Jogador" na de jogador.
+ * Diz quem assina a frase do campo da Mesa e se é fala do Mestre. A fala do Mestre vem só da escolha "Mestre" na
+ * visão de Mestre (ou da visão de Mestre sem ficha com nome); o nome da ficha nunca a produz. Ficha chamada
+ * "Mestre" assina "Mestre (jogador)". Sem ficha própria com nome, o jogador assina "Jogador".
  *
  * @param {object} state Estado da sessão atual.
  * @param {string} [as] `"gm"` quando o Mestre escolheu falar como Mestre; qualquer outro valor usa a ficha.
- * @returns {string} Nome que assina a entrada.
+ * @returns {{ speaker: string, isGm: boolean }} Nome que assina a entrada e se ela é fala do Mestre.
  */
 export function resolveTableActionAuthor(state, as) {
   const gmView = state.viewerRole === "gm" && state.joinMode !== "p2p_player";
-  if (gmView && as === "gm") return GM_SPEAKER;
-  const sheetName = String(state.sheet?.name || "").trim();
-  if (sheetName) return sheetName;
-  return gmView ? GM_SPEAKER : "Jogador";
+  // Jogador que entrou pela rede só assina com o nome da ficha se ela for dele: a ficha ativa pode ser de outra pessoa.
+  const mine = state.joinMode !== "p2p_player" || isSheetOwner(state.campaignDoc || {}, state.sheet?.character_id, state.vttKeypair?.routeId || state.localActor);
+  const name = mine ? String(state.sheet?.name || "").trim() : "";
+  if (gmView && (as === "gm" || !name)) return { speaker: GM_SPEAKER, isGm: true };
+  if (!name) return { speaker: "Jogador", isGm: false };
+  return { speaker: name.toLowerCase() === GM_SPEAKER.toLowerCase() ? `${name} (jogador)` : name, isGm: false };
 }
 
 /**
@@ -371,9 +378,8 @@ export function resolveTableActionAuthor(state, as) {
 export function submitTableAction(state, actionText, opts = {}) {
   const clean = String(actionText || "").trim();
   if (!clean) return state;
-  const speaker = resolveTableActionAuthor(state, opts.as);
-  const badge = speaker === GM_SPEAKER ? "Fala do Mestre" : "Ação";
-  state.chronicle.push({ id: `turn-${state.chronicle.length + 1}`, speaker, badge, text: clean, rollNote: "" });
+  const { speaker, isGm } = resolveTableActionAuthor(state, opts.as);
+  state.chronicle.push({ id: `turn-${state.chronicle.length + 1}`, speaker, badge: isGm ? GM_BADGE : "Ação", text: clean, rollNote: "" });
   // Sugestão de teste só para o Escudo do Mestre: não entra na crônica nem mexe na ficha.
   state.coDmWhispers = buildOverhearingCoDmSuggestion({ speaker, text: clean, locationName: "Cripta Subterrânea", hasDisputedRumor: (state.loreNodes || []).some((n) => !n.verified) });
   return state;

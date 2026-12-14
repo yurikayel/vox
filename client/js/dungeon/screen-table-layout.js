@@ -12,7 +12,7 @@ import { renderEntrySeal, renderFairplayStatus, isFairplayLabEnabled } from "./v
 import { renderFairplayAccess, renderFairplayPlayerAccess } from "./vtt-fairplay-acesso.js";
 import { renderVttConnection } from "./vtt-rede-escolha.js";
 import { visibleChatForViewer } from "./mesa-e1-menor.js";
-import { GM_SPEAKER } from "./dungeon-state.js";
+import { GM_SPEAKER, GM_BADGE } from "./dungeon-state.js";
 
 /** Atalhos de ação sugeridos na crônica da Mesa. */
 export const QUICK_CHIPS = [
@@ -66,17 +66,35 @@ export function canViewChronicleEntry(entry, state) {
 }
 
 /**
+ * Entrada gravada pela rede só conta como do Mestre se o autor for o Mestre da mesa (mesma regra do redutor: sem
+ * Mestre definido ou mesa só neste aparelho, vale). Entrada sem autor nunca passou pela rede: o selo veio do envio.
+ */
+function isGmAuthored(entry, state) {
+  const author = String(entry.author || "");
+  if (!author) return true;
+  const gmId = String(state.campaignDoc?.gmRouteId || state.gmRouteId || "");
+  return !gmId || gmId === "local" || author === gmId;
+}
+
+/** Fala do Mestre: nome e selo do Mestre, vindos do Mestre. Nome de ficha igual a "Mestre" não basta. */
+function isGmSpeech(entry, state) {
+  return entry.speaker === GM_SPEAKER && entry.badge === GM_BADGE && isGmAuthored(entry, state);
+}
+
+/**
  * Cartão de uma entrada da crônica.
  * @param {object} entry Entrada da crônica.
  * @param {object} state Estado da sessão.
  * @returns {string} HTML.
  */
 export function renderChronicleEntry(entry, state) {
-  const isDm = entry.speaker === GM_SPEAKER || entry.speaker.includes("Narrador") || entry.speaker.includes("Guardião");
+  const gmSpeech = isGmSpeech(entry, state);
+  const isDm = gmSpeech || entry.speaker.includes("Narrador") || entry.speaker.includes("Guardião");
+  const badge = entry.badge === GM_BADGE && !gmSpeech ? "Ação" : entry.badge;
   const isSecret = entry.visibility === "gm" || entry.visibility === "blind";
   const secretCls = isSecret ? " is-secret-roll" : "";
   const secretIcon = isSecret ? `${dungeonIcon("lock", 13)} ` : "";
-  const metaText = entry.rollNote ? `${entry.badge} · ${entry.rollNote}` : entry.badge;
+  const metaText = entry.rollNote ? `${badge} · ${entry.rollNote}` : badge;
   return `
     <article class="dungeon-turn-card${isDm ? " is-dm" : " is-player"}${secretCls}">
       <header class="dungeon-turn-head">
@@ -129,16 +147,17 @@ function renderFormulaTray(state) {
     ${renderLastFormulaSummary(state)}`;
 }
 
-/** Na visão de Mestre com ficha ativa, escolhe quem assina a frase: a ficha (padrão) ou o Mestre. */
+/** Na visão de Mestre com ficha ativa, escolhe quem assina a frase: a ficha (padrão) ou o Mestre; a escolha fica até o Mestre trocar. */
 function renderActionAuthorPicker(state) {
   const sheetName = String(state.sheet?.name || "").trim();
   if (state.viewerRole !== "gm" || state.joinMode === "p2p_player" || !sheetName) return "";
+  const asGm = state.actionAuthor === "gm";
   return `
         <div class="dungeon-input-row">
           <label for="dungeon-action-author">Quem fala</label>
           <select id="dungeon-action-author" class="dungeon-input" name="actionAuthor">
-            <option value="sheet" selected>${escapeHtml(sheetName)}</option>
-            <option value="gm">${GM_SPEAKER}</option>
+            <option value="sheet"${asGm ? "" : " selected"}>${escapeHtml(sheetName)}</option>
+            <option value="gm"${asGm ? " selected" : ""}>${GM_SPEAKER}</option>
           </select>
         </div>`;
 }

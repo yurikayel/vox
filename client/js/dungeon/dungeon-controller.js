@@ -9,6 +9,7 @@ import {
   FOCUS_AFTER_ACTION,
   FILE_CHANGE_ACTIONS,
   dispatchDungeonFormSubmit,
+  syncActionAuthor,
   SUBMIT_FORMS,
 } from "./dungeon-controller-actions.js";
 import { clearItemFormError } from "./item-form-actions.js";
@@ -417,7 +418,7 @@ export function wireDungeonView(container, opts = {}) {
     refreshFavoriteSlider(container, state);
   });
   container.addEventListener("submit", (ev) => handleDungeonSubmit(container, viewOpts, ev));
-  container.addEventListener("change", (ev) => syncCheckRequestForm(ev.target) || handleDungeonChange(container, viewOpts, ev));
+  container.addEventListener("change", (ev) => syncCheckRequestForm(ev.target) || syncActionAuthor(viewOpts.state || getDungeonSession(), ev.target) || handleDungeonChange(container, viewOpts, ev));
   container.addEventListener("keydown", (ev) => handleCanvasKeydown(container, viewOpts, ev));
   bindActiveCanvas(container, viewOpts);
   hydrateViewPersistence(container, viewOpts);
