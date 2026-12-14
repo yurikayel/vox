@@ -1,7 +1,8 @@
 /**
  * @file Combate, parte 1 da mesa num aparelho só: o token criado pelo formulário nasce na casa livre mais perto do
  * centro do mapa que está na tela (não mais sempre em (1,1)), e a iniciativa de cada token ligado a uma ficha soma
- * o bônus da própria ficha, não só o da ficha ativa.
+ * o bônus da própria ficha, não só o da ficha ativa. A bandeja lê as fichas da mesa carregada (`campaignDoc`), então
+ * uma ficha que não é a ativa também entra no mapa pelo botão.
  */
 import "./setup.js";
 import test, { beforeEach } from "node:test";
@@ -10,7 +11,9 @@ import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js
 import { addTokenToScene, getActiveScene } from "../client/js/dungeon/dungeon-scene-actions.js";
 import { rollInitiativeForScene } from "../client/js/dungeon/dungeon-tactics-actions.js";
 import { hydrateStateFromCampaign } from "../client/js/dungeon/dungeon-sync-bridge.js";
-import { addTrayToken, submitAddToken } from "../client/js/dungeon/token-tray-actions.js";
+import { listPartySheets } from "../client/js/dungeon/party-view-model.js";
+import { resolveOwnSheet } from "../client/js/dungeon/hud-status-model.js";
+import { addTrayToken, handleTrayAdd, submitAddToken } from "../client/js/dungeon/token-tray-actions.js";
 import { createCampaign } from "../client/js/dungeon/vtt-schema.js";
 import { createDefaultScene, createTokenDoc } from "../client/js/dungeon/vtt-scene-schema.js";
 import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
@@ -91,7 +94,7 @@ const sheetT20 = (id, dex) => ({
   inventory_orset: {},
 });
 
-async function mesaComTresFichas() {
+async function mesaComTresFichas(semToken = "") {
   const store = createVttStore(createMemoryVttBackend());
   const scene = createDefaultScene("local");
   scene.tokens = [
@@ -99,7 +102,7 @@ async function mesaComTresFichas() {
     createTokenDoc({ tokenId: "tok-agil", sheetId: "agil", name: "Ágil", x: 2, y: 1 }),
     createTokenDoc({ tokenId: "tok-lerda", sheetId: "lerda", name: "Lerda", x: 3, y: 1 }),
     createTokenDoc({ tokenId: "tok-npc", name: "Goblin", x: 4, y: 1, layer: "gm" }),
-  ];
+  ].filter((t) => !semToken || t.sheetId !== semToken);
   const campaign = createCampaign({
     id: "mesa-ini", name: "Mesa", gmRouteId: "local", activeSheetId: "ativa",
     sheetsById: { ativa: sheetT20("ativa", 12), agil: sheetT20("agil", 18), lerda: sheetT20("lerda", 6) },
@@ -127,4 +130,34 @@ test("iniciativa: token ligado a uma ficha que não está na mesa rola 1d20 puro
   const init = await rollInitiativeForScene(state, { store, randomBytesFn: fixedBytes });
   const roll = (id) => init.entries.find((e) => e.tokenId === id).roll;
   assert.equal(roll("tok-sumida"), roll("tok-npc"));
+});
+
+test("bandeja pela tela: o clique em \"Adicionar ao mapa\" lê o mapa na tela e o token nasce no centro dele", async () => {
+  state.camera = { panX: -320, panY: -192, zoom: 1 };
+  const fields = { "#dungeon-tray-name": { value: "Orc" }, "#dungeon-tray-hidden": { checked: false } };
+  const root = { querySelector: (sel) => fields[sel] ?? null };
+  const canvas = { clientWidth: 120, clientHeight: 116 };
+  const el = {
+    dataset: { trayKind: "simple" },
+    ownerDocument: { getElementById: (id) => (id === "dungeon-vtt-canvas" ? canvas : null) },
+    closest: () => root,
+  };
+  await handleTrayAdd(state, el);
+  assert.deepEqual(cellOf("Orc"), [5, 3], "centro da tela em (380, 250) no mundo, casa (5, 3)");
+});
+
+test("bandeja: a ficha que não é a ativa aparece no grupo e entra no mapa pelo botão", async () => {
+  const store = await mesaComTresFichas("agil");
+  assert.deepEqual(listPartySheets(state).map((s) => s.character_id), ["ativa", "agil", "lerda"]);
+  await addTrayToken(state, { kind: "sheet", sheetId: "agil" }, { store });
+  const tok = getActiveScene(state).tokens.filter((t) => t.sheetId === "agil");
+  assert.equal(tok.length, 1, "a ficha não ativa ganhou um token no mapa");
+  assert.equal(tok[0].name, "agil");
+});
+
+test("visor do jogador: a ficha própria vem da mesa carregada, mesmo sem ser a ficha ativa", async () => {
+  await mesaComTresFichas();
+  state.localActor = "vx_bia";
+  const own = resolveOwnSheet(state, [{ sheetId: "lerda", ownerRouteId: "vx_bia" }]);
+  assert.equal(own?.character_id, "lerda");
 });

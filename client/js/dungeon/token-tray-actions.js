@@ -6,7 +6,7 @@
  */
 import { dispatchCampaignOp } from "./dungeon-sync-bridge.js";
 import { addTokenToScene, getActiveScene } from "./dungeon-scene-actions.js";
-import { spawnCellNearView } from "./vtt-geometry.js";
+import { spawnCellNearView } from "./token-spawn.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 
 const DEFAULT_HP = 20;

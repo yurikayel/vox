@@ -1,2 +1,3 @@
 - subVersus: o token novo, do formulário ou da bandeja, aparece na casa livre mais perto do meio do mapa que está na tela, e não mais sempre no canto.
 - subVersus: na iniciativa, cada token ligado a uma ficha soma o bônus da própria ficha; antes só a ficha aberta somava e as outras rolavam o dado puro.
+- subVersus: na mesa aberta, a bandeja e o painel do grupo mostram todas as fichas da mesa, e "Adicionar ao mapa" põe no mapa também a ficha que não está aberta; antes só a ficha aberta aparecia e o botão das outras não fazia nada.

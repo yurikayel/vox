@@ -12,7 +12,8 @@ import {
   dispatchCampaignOp,
   hydrateStateFromCampaign,
 } from "./dungeon-sync-bridge.js";
-import { clampTokenToFloor, clampZoom, createCamera, spawnCellNearView } from "./vtt-geometry.js";
+import { spawnCellNearView } from "./token-spawn.js";
+import { clampTokenToFloor, clampZoom, createCamera } from "./vtt-geometry.js";
 import { createDefaultScene } from "./vtt-scene-schema.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { buildRoomInviteHref, generateRoomKey } from "./vtt-sync-codec.js";
