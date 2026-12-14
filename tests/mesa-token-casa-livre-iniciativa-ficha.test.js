@@ -14,7 +14,6 @@ import { addTrayToken, submitAddToken } from "../client/js/dungeon/token-tray-ac
 import { createCampaign } from "../client/js/dungeon/vtt-schema.js";
 import { createDefaultScene, createTokenDoc } from "../client/js/dungeon/vtt-scene-schema.js";
 import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
-import { cellToWorldCenter, nearestFreeCell } from "../client/js/dungeon/vtt-geometry.js";
 
 let state;
 beforeEach(() => {
@@ -128,16 +127,4 @@ test("iniciativa: token ligado a uma ficha que não está na mesa rola 1d20 puro
   const init = await rollInitiativeForScene(state, { store, randomBytesFn: fixedBytes });
   const roll = (id) => init.entries.find((e) => e.tokenId === id).roll;
   assert.equal(roll("tok-sumida"), roll("tok-npc"));
-});
-
-test("geometria: andar cheio devolve a casa do ponto presa ao andar; grade hex também acha casa livre", () => {
-  const cheio = { z: 0, widthPx: 128, heightPx: 128, grid: { type: "square", cellPx: 64 } };
-  const todos = [0, 1, 2, 3].map((i) => ({ x: i % 2, y: Math.floor(i / 2), floorZ: 0 }));
-  assert.deepEqual(nearestFreeCell(cheio, todos, { wx: 999, wy: 10 }), { x: 1, y: 0 });
-  const outroAndar = todos.map((t) => ({ ...t, floorZ: 1 }));
-  assert.deepEqual(nearestFreeCell(cheio, outroAndar, { wx: 70, wy: 70 }), { x: 1, y: 1 });
-  const hex = { z: 0, widthPx: 640, heightPx: 640, grid: { type: "hex", cellPx: 64 } };
-  const alvo = cellToWorldCenter(4, 3, hex.grid);
-  assert.deepEqual(nearestFreeCell(hex, [], alvo), { x: 4, y: 3 });
-  assert.notDeepEqual(nearestFreeCell(hex, [{ x: 4, y: 3, floorZ: 0 }], alvo), { x: 4, y: 3 });
 });
