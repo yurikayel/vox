@@ -239,7 +239,7 @@ export function renderLinkVisitorCard({ kind, what, backHref, backLabel, online 
       link: voltar,
     });
   }
-  return `<div class="sv-link-visitor" data-link-visitor-kind="${kind}">${card}</div>`;
+  return `<div class="sv-link-visitor" data-link-visitor-kind="${escapeHtml(kind)}">${card}</div>`;
 }
 
 /**
@@ -301,7 +301,7 @@ export function showLinkVisitorState(main, opts) {
   const { what, key, backHref, backLabel, probe, onArrived, openEntryAt = openEntryDoor } = opts;
   const kind = linkVisitorKind(key, { entered: hasPassedCantinaGate() });
   const repaint = () => showLinkVisitorState(main, opts);
-  if (!main.querySelector(`[data-link-visitor-kind="${kind}"]`)) { // mesmo estado já na tela: não redesenha (o leitor de tela não repete o aviso)
+  if (!main.querySelector(`[data-link-visitor-kind="${escapeHtml(kind)}"]`)) { // mesmo estado já na tela: não redesenha (o leitor de tela não repete o aviso)
     const online = globalThis.navigator?.onLine !== false;
     main.innerHTML = renderLinkVisitorCard({ kind, what, backHref, backLabel, online });
     const retry = () => { probe().then((ok) => (ok ? onArrived() : repaint())).catch(repaint); };
