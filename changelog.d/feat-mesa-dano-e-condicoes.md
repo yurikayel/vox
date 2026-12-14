@@ -1,2 +1,3 @@
 - Mesa: o Mestre digita quantos PV e aperta "Aplicar dano" ou "Curar" no token; a vida para em 0 e no máximo, e no token de um personagem muda a vida da ficha, que é a que o mapa mostra.
 - Mesa: a condição marcada no token aparece na ficha e a marcada na ficha aparece no token, numa lista só; e ela fica até alguém tirar, sem sumir sozinha depois de duas rodadas.
+- Mesa: a condição que o Mestre marca no token de um personagem aparece no mapa de todos da mesa, não só do Mestre e do dono.

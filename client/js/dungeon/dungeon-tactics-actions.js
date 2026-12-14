@@ -2,7 +2,7 @@
  * @file Ações táticas da Entrega 3 (Iniciativa, Condições, Dano e cura, Névoa, Desenho, AoE, Portas e Andares)
  * integradas à ponte de persistência/P2P (`dungeon-sync-bridge.js`) e ao redutor determinístico.
  * Token ligado a uma ficha: o dano e a cura vão para os PV da ficha, e as condições da lista do sistema
- * vão para a ficha (`token-ficha.js`), para a ficha e o token mostrarem sempre a mesma coisa.
+ * vão para a ficha (`token-ficha.js`), com uma cópia pública no token para o resto da mesa ver no mapa.
  * @module dungeon/dungeon-tactics-actions
  */
 import { rollDiceFormula } from "./dice-engine.js";
@@ -10,7 +10,7 @@ import { getActiveScene, updateTokenPropsInScene } from "./dungeon-scene-actions
 import { dispatchCampaignOp } from "./dungeon-sync-bridge.js";
 import { resolveSheetSystem } from "./screen-sheet-derived.js";
 import { migrateLegacySheet } from "./system-migrate.js";
-import { linkedSheet, sheetConditionState, tokenHp } from "./token-ficha.js";
+import { linkedSheet, sheetConditionState, tokenConditionCopy, tokenHp } from "./token-ficha.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { normalizeTokenConditions } from "./vtt-tactics-schema.js";
 
@@ -82,8 +82,8 @@ export async function resetInitiativeTracker(state, opts = {}) {
 }
 
 /**
- * Marca ou desmarca, na ficha ligada, uma condição da lista do sistema; se o token guardava a mesma condição
- * (marcada antes da lista única), ela sai junto ao desmarcar.
+ * Marca ou desmarca, na ficha ligada, uma condição da lista do sistema. O token leva junto uma cópia pública
+ * (o resto da mesa não recebe a ficha inteira); ao desmarcar, a cópia sai, e também a marcada antes da lista única.
  * @param {object} state Estado da sessão.
  * @param {{scene: object, tok: object, sheet: object, linked: {pack: object, marked: string[]}}} ctx Token e ficha.
  * @param {string} conditionId Id da condição no pacote.
@@ -92,15 +92,17 @@ export async function resetInitiativeTracker(state, opts = {}) {
  */
 async function toggleLinkedCondition(state, ctx, conditionId, store) {
   const { scene, tok, sheet, linked } = ctx;
-  const label = linked.pack.conditions.find((c) => c.id === conditionId)?.label;
-  const legacy = normalizeTokenConditions(tok.conditions).find((c) => c.label === label);
-  const active = linked.marked.includes(conditionId) || Boolean(legacy);
+  const packCond = linked.pack.conditions.find((c) => c.id === conditionId);
+  const onToken = normalizeTokenConditions(tok.conditions).find((c) => c.label === packCond.label);
+  const active = linked.marked.includes(conditionId) || Boolean(onToken);
   const next = active ? linked.marked.filter((id) => id !== conditionId) : [...linked.marked, conditionId];
   if (next.length !== linked.marked.length) {
     const base = migrateLegacySheet(sheet);
     await dispatchCampaignOp(state, "SHEET_UPSERT", { sheet: { ...base, system_choices: { ...base.system_choices, conditions: next } }, setActive: false }, { store });
   }
-  if (active && legacy) await dispatchCampaignOp(state, "TOKEN_CONDITION_REMOVE", { sceneId: scene.sceneId, tokenId: tok.tokenId, conditionId: legacy.id }, { store });
+  const target = { sceneId: scene.sceneId, tokenId: tok.tokenId };
+  if (!active) await dispatchCampaignOp(state, "TOKEN_CONDITION_SET", { ...target, condition: tokenConditionCopy(packCond) }, { store });
+  else if (onToken) await dispatchCampaignOp(state, "TOKEN_CONDITION_REMOVE", { ...target, conditionId: onToken.id }, { store });
 }
 
 /**

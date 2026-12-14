@@ -17,6 +17,8 @@ import { renderSelectedTokenEditor } from "../client/js/dungeon/screen-table-pan
 import { renderInitiativePanel } from "../client/js/dungeon/screen-table-tactics.js";
 import { renderSceneToCanvas } from "../client/js/dungeon/canvas-renderer.js";
 import { tokenFichaRenderOpts } from "../client/js/dungeon/canvas-token-layers.js";
+import { tokenConditions } from "../client/js/dungeon/token-ficha.js";
+import { projectStateForPlayer } from "../client/js/dungeon/vtt-reducer.js";
 import { ACTION_HANDLERS, FOCUS_AFTER_ACTION } from "../client/js/dungeon/dungeon-controller-actions.js";
 import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
 
@@ -96,7 +98,7 @@ test("condição marcada no token ligado vai para a ficha, e a da ficha aparece 
   const state = gmState();
   await toggleConditionOnToken(state, "tok-lyra", "poisoned");
   assert.deepEqual(state.sheet.system_choices?.conditions, ["poisoned"]);
-  assert.deepEqual(tok(state, "tok-lyra").conditions, [], "o token não guarda uma segunda cópia");
+  assert.deepEqual(tok(state, "tok-lyra").conditions.map((c) => c.id), ["envenenado"], "o token leva uma cópia pública para a mesa");
   await toggleSheetCondition(state, "prone");
   const shown = badgesOf(state);
   assert.ok(shown.includes("☠") && shown.includes("↓"), "o mapa desenha Envenenado e Caído no token da ficha");
@@ -145,6 +147,29 @@ test("campanha salva: dano e condição pelo token chegam à ficha gravada", asy
   assert.deepEqual(state.campaignDoc.sheetsById[sheetId].system_choices.conditions, ["stunned"]);
   const saved = await store.loadCampaign(state.campaignId);
   assert.deepEqual(saved.sheetsById[sheetId].system_choices.conditions, ["stunned"]);
+});
+
+test("campanha salva: condição marcada pelo Mestre no token ligado aparece para o dono e para o resto da mesa", async () => {
+  const store = createVttStore(createMemoryVttBackend());
+  const state = gmState();
+  await createAndSelectCampaign(state, "Mesa", { system: "5e", store });
+  await updateSheetBasicInfo(state, { name: "Kael" }, { store });
+  const sheetId = state.sheet.character_id;
+  const sceneId = getActiveScene(state).sceneId;
+  await dispatchCampaignOp(state, "TOKEN_UPSERT", { sceneId, token: { tokenId: "tok-kael", name: "Kael", sheetId, layer: "player", ownerRouteId: "peerA", x: 2, y: 2 } }, { store });
+  const seenBy = (peer) => {
+    const doc = projectStateForPlayer(state.campaignDoc, "player", peer);
+    const t = doc.scenesById[sceneId].tokens.find((x) => x.tokenId === "tok-kael");
+    return tokenConditions(t, doc.sheetsById[sheetId]).map((c) => c.label).sort();
+  };
+  await toggleConditionOnToken(state, "tok-kael", "poisoned", { store });
+  await toggleConditionOnToken(state, "tok-kael", "deafened", { store });
+  assert.deepEqual(seenBy("peerA"), ["Envenenado", "Surdo"], "o dono vê cada condição uma vez só");
+  assert.deepEqual(seenBy("peerB"), ["Envenenado", "Surdo"], "o resto da mesa também vê no mapa");
+  await toggleConditionOnToken(state, "tok-kael", "poisoned", { store });
+  assert.deepEqual(state.campaignDoc.sheetsById[sheetId].system_choices.conditions, ["deafened"]);
+  assert.deepEqual(seenBy("peerB"), ["Surdo"], "desmarcar tira para todos");
+  assert.deepEqual(seenBy("peerA"), ["Surdo"]);
 });
 
 test("painel do token: Mestre tem valor, Aplicar dano e Curar; jogador não; PV vêm da ficha ligada", () => {
