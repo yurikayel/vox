@@ -1,0 +1,1 @@
+- Acessibilidade: o foco de teclado aparece no avatar, no Seguir e no menu ⋯ do cabeçalho das fotos e vídeos, nos dois temas, e o contorno dos botões da folha de ações passa de 3:1 no tema claro.
