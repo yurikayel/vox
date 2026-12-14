@@ -126,7 +126,9 @@ test("PM-23 voto com prazo: valida assemblyClosesAt, blockReason obrigatório e 
   const conv = makeConvocacao();
   assert.equal(isAssemblyVotingOpen(conv, T_CLOSE - 1), true);
   assert.equal(isAssemblyVotingOpen(conv, T_CLOSE), false);
-  assert.equal(isAssemblyVotingOpen({ id: "x" }, T_CLOSE), true);
+  // Sem assemblyClosesAt vale o fechamento da ata (eventAt + 2 h), não um prazo aberto.
+  assert.equal(isAssemblyVotingOpen({ id: "x", eventAt: T0 }, T_CLOSE - 1), true);
+  assert.equal(isAssemblyVotingOpen({ id: "x", eventAt: T0 }, T_CLOSE), false);
 
   assert.throws(() => buildAssemblyVote({ convocacao: {}, agendaId: "pauta-1", choice: "yes" }, T0), TypeError);
   assert.throws(() => buildAssemblyVote({ convocacao: conv, agendaId: "pauta-1", choice: "yes" }, T_CLOSE), /Prazo de votação encerrado/);
