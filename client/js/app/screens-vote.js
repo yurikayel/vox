@@ -147,6 +147,12 @@ function attachProposalBridgeHandlers(proposal, tally) {
   });
 }
 
+/** Carregador do módulo de exportação (por `import()`, fora do boot); trocável em teste para simular a falha de carga. */
+export const exportModule = { load: () => import("./deliberation-export.js") };
+const EXPORT_OFFLINE_MSG = "Sem internet, este botão ainda não abre. Tente de novo quando a conexão voltar.";
+const EXPORT_LOAD_MSG = "Não consegui abrir o download agora. Tente de novo em instantes.";
+const EXPORT_FAIL_MSG = "Não deu para montar o arquivo. Nada foi alterado; tente de novo.";
+
 /**
  * Liga os botões que baixam o pacote da deliberação e o recibo do voto próprio (módulo carregado no clique).
  *
@@ -163,9 +169,11 @@ function attachProposalExportHandlers(proposal, votes, userVote, tally) {
       if (btn.disabled) return;
       btn.disabled = true;
       try {
-        share.showToast(await action(await import("./deliberation-export.js")));
+        const m = await exportModule.load().catch(() => null);
+        if (!m) share.showToast(navigator.onLine === false ? EXPORT_OFFLINE_MSG : EXPORT_LOAD_MSG, "error");
+        else share.showToast(await action(m));
       } catch {
-        share.showToast("Não deu para baixar agora. Sem internet este botão ainda não funciona; tente de novo quando voltar a conexão.", "error");
+        share.showToast(EXPORT_FAIL_MSG, "error");
       } finally {
         btn.disabled = false;
       }
