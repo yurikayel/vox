@@ -115,6 +115,7 @@ export async function showDungeonScreen(route = {}) {
     displayName: getLocalDisplayName(),
   };
   appRoot.innerHTML = `${notice}${demoBanner}<div id="dungeon-host">${renderDungeonLab(opts)}</div>`;
+  render.pointSkipLink(); // o skip-link do index.html aponta para #app-main, que não existe nesta área
   const host = appRoot.querySelector("#dungeon-host");
   wireDungeonLab(host, opts);
 }
