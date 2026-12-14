@@ -75,9 +75,11 @@ test("faixa de saída — some quando a conta ganha uma saída", async () => {
   assert.equal(doc.getElementById(banner.EXIT_BANNER_ID), null);
 });
 
-test("faixa de saída — o texto diz que entrar com Google não traz a conta de volta", () => {
-  const html = banner.renderAccountExitBannerHtml();
-  assert.match(html, /só existe neste navegador/);
+test("faixa de saída — só fala de Google quando a conta veio de um login com Google", () => {
+  const plain = banner.renderAccountExitBannerHtml();
+  assert.match(plain, /só existe neste navegador/);
+  assert.doesNotMatch(plain, /Google/);
+  const html = banner.renderAccountExitBannerHtml({ google: true });
   assert.match(html, /Google não traz de volta/);
   assert.ok(html.includes(`href="${banner.EXIT_ROUTE}"`));
 });

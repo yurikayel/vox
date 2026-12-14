@@ -23,6 +23,7 @@ export {
   renderDemoModeBanner,
   renderOpsNotice,
   renderGatewayBanner,
+  pointSkipLink,
 } from "./render/shell.js";
 
 export {

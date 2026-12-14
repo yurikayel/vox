@@ -1,0 +1,2 @@
+- subVersus: a mesa fica sempre no tema escuro, mesmo com o tema claro ligado na Praça (o texto da mesa caía para 1,6 a 2,4:1). O modal de denúncia da mesa também fica escuro.
+- Acessibilidade: o link "Pular para o conteúdo principal" leva o foco ao conteúdo da área aberta, na Praça e no subVersus, sem sair da tela.
