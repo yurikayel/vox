@@ -80,6 +80,28 @@ export async function shortHash(text) {
   return hash;
 }
 
+/** Vagas do recorte reservadas ao que forma a comunidade (um quarto das 128): o resto continua por recência. */
+export const STRUCTURAL_QUOTA = 32;
+
+/**
+ * Põe na frente do recorte, até `STRUCTURAL_QUOTA`, o que forma a comunidade: primeiro os registros `community`, depois
+ * as adesões e as atualizações de comunidades que estão no próprio recorte. Quem recebe aceita um número limitado de
+ * posts novos por autor (`rate-limit.js`) e o recorte tem teto: a comunidade e as adesões são os posts mais antigos e,
+ * indo atrás dos mais novos, eram os primeiros a ficar de fora. O que passa da cota segue pela ordem de recência, de
+ * modo que muitas adesões de autores diferentes não expulsam os posts novos.
+ * @param {object[]} posts Posts do aparelho, do mais novo ao mais antigo.
+ * @returns {object[]} Os mesmos posts, com os estruturais da cota na frente.
+ */
+function structuralFirst(posts) {
+  const signed = (type) => posts.filter((p) => p?.type === type && isSigned(p));
+  const communities = signed("community");
+  const known = new Set(communities.map((c) => c.communityId));
+  const ofKnown = (type) => signed(type).filter((p) => known.has(p.communityId));
+  const head = [...communities, ...ofKnown("membership"), ...ofKnown("community_update")].slice(0, STRUCTURAL_QUOTA);
+  const taken = new Set(head);
+  return [...head, ...posts.filter((p) => !taken.has(p))];
+}
+
 /**
  * O mesmo recorte que o envio completo sempre mandou: 128 posts, 64 remoções, 256 cartões. Posts e remoções sem
  * assinatura ficam de fora; cartões sem `routeId` também.
@@ -88,7 +110,7 @@ export async function shortHash(text) {
  */
 export function selectShared({ posts = [], tombstones = [], cards = [] }) {
   return {
-    posts: posts.slice(0, SYNC_LIMITS.posts).filter(isSigned),
+    posts: structuralFirst(posts).slice(0, SYNC_LIMITS.posts).filter(isSigned),
     dels: tombstones.slice(0, SYNC_LIMITS.dels).filter(isSigned),
     cards: cards.slice(0, SYNC_LIMITS.cards).filter((c) => c?.routeId),
   };
