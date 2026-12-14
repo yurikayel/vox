@@ -427,9 +427,9 @@ export function bindCommunityHeaderEvents({ main, communityId, meta, user, peerS
     share.shareCommunity({ title: meta.title || communityId, communityId });
     if (user && communitySeed.shouldOfferSeedRitual(communityId, user, meta)) communitySeed.recordSeedInvite(communityId);
   });
-  document.getElementById("btn-whatsapp-comm")?.addEventListener("click", () => {
-    void share.shareViaWhatsApp(share.communityInviteMessage({ title: meta.title || communityId, communityId }), "Comunidade Vox");
-    if (user && communitySeed.shouldOfferSeedRitual(communityId, user, meta)) communitySeed.recordSeedInvite(communityId);
+  document.getElementById("btn-whatsapp-comm")?.addEventListener("click", async () => {
+    const sent = await share.shareViaWhatsApp(share.communityInviteMessage({ title: meta.title || communityId, communityId }), "Comunidade Vox");
+    if (sent && user && communitySeed.shouldOfferSeedRitual(communityId, user, meta)) communitySeed.recordSeedInvite(communityId);
   });
   bindGenesisExport(communityId, meta, filteredTopics);
   bindSeedAndNeighborControls(communityId, meta, peerSettings);

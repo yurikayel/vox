@@ -19,13 +19,15 @@ import { isPrazoInvalido, renderApoioPrazoInvalido, renderAvisoProvisorio, rende
 
 /**
  * Botão de mandar a votação no WhatsApp e barra de ecos para chats do QG.
- * @returns {string} HTML das duas barras.
+ * @param {string} state Estado da pauta; o botão do WhatsApp só aparece com a votação aberta.
+ * @returns {string} HTML das barras.
  */
-function renderProposalShareBars() {
-  return `<div class="proposal-whatsapp-bar">
+function renderProposalShareBars(state) {
+  const whatsapp = state === "open" ? `<div class="proposal-whatsapp-bar">
         <button type="button" id="btn-proposal-whatsapp" class="btn btn-primary btn-whatsapp">Mandar no WhatsApp</button>
       </div>
-      <div class="proposal-bridge-bar">
+      ` : "";
+  return `${whatsapp}<div class="proposal-bridge-bar">
         <span class="meta">📣 Ecoar no QG:</span>
         <button type="button" id="btn-proposal-copy-discord" class="btn btn-sm btn-outline">📋 Copiar resumo (Discord / Slack)</button>
         <button type="button" id="btn-proposal-webhook-echo" class="btn btn-sm btn-outline">🔔 Disparar Webhook</button>
@@ -65,7 +67,7 @@ function renderProposalArticle(proposal, labels, timeLabel, state, diffHtml) {
       </div>
       <div class="post-text agora-proposal-body">${renderMarkdownLight(proposal.body)}</div>
       ${diffHtml}
-      ${renderProposalShareBars()}
+      ${renderProposalShareBars(state)}
     </article>`;
 }
 

@@ -209,17 +209,41 @@ export async function shareCommunity({ title, communityId }) {
   return shareOrCopy({ title: `${title} | Comunidade Vox`, text, url });
 }
 
-/** Número máximo de caracteres do título dentro da mensagem do WhatsApp. */
+/** Máximo de caracteres do título na mensagem. */
 const WHATSAPP_TITLE_MAX = 80;
 
 /**
- * Deixa o título numa linha só e curto, para a mensagem caber bem na conversa.
+ * Título numa linha só e curto.
  * @param {string} title Título da comunidade ou da votação.
  * @returns {string}
  */
 function shortTitle(title) {
-  const t = String(title || "").replace(/\s+/g, " ").trim();
-  return t.length > WHATSAPP_TITLE_MAX ? `${t.slice(0, WHATSAPP_TITLE_MAX - 1)}…` : t;
+  const t = String(title || "").replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "").replace(/\s+/g, " ").trim();
+  const chars = Array.from(t); // por ponto de código: emoji nunca é cortado ao meio
+  return chars.length > WHATSAPP_TITLE_MAX ? `${chars.slice(0, WHATSAPP_TITLE_MAX - 1).join("")}…` : t;
+}
+
+/** Endereço público do app. */
+const PUBLIC_SHARE_BASE = "https://yurikayel.github.io/vox/";
+
+/**
+ * Base do link a mandar: o endereço atual, ou o público se o app roda em localhost, arquivo ou rede local.
+ * @returns {string}
+ */
+function whatsAppShareBase() {
+  const loc = typeof window !== "undefined" ? window.location : null;
+  const host = String(loc?.hostname || "");
+  const local = !loc || !/^https?:/.test(loc.protocol || "https:") || host === "localhost" || host === "[::1]" || host === "::1" || /^(127\.|10\.|192\.168\.)/.test(host) || host.endsWith(".local");
+  return local ? PUBLIC_SHARE_BASE : formatShareBaseUrl();
+}
+
+/**
+ * Link público da comunidade para mandar.
+ * @param {string} communityId Id da comunidade.
+ * @returns {string}
+ */
+function communityWhatsAppUrl(communityId) {
+  return `${whatsAppShareBase()}#/c/${encodeURIComponent(communityId)}`;
 }
 
 /**
@@ -229,20 +253,20 @@ function shortTitle(title) {
  * @returns {string}
  */
 export function proposalShareUrl(communityId, proposalId) {
-  return `${communityShareUrl(communityId)}/proposal/${encodeURIComponent(proposalId)}`;
+  return `${communityWhatsAppUrl(communityId)}/proposal/${encodeURIComponent(proposalId)}`;
 }
 
 /**
- * Mensagem de convite para a comunidade: texto curto e link público. Não leva nada da conta.
+ * Mensagem de convite à comunidade: texto curto e link público.
  * @param {{title: string, communityId: string}} arg0 Título e id da comunidade.
  * @returns {{text: string, url: string}}
  */
 export function communityInviteMessage({ title, communityId }) {
-  return { text: `Entre na nossa comunidade "${shortTitle(title)}" na Vox:`, url: communityShareUrl(communityId) };
+  return { text: `Entre na nossa comunidade "${shortTitle(title)}" na Vox:`, url: communityWhatsAppUrl(communityId) };
 }
 
 /**
- * Mensagem para chamar o círculo a votar: texto curto e link público da pauta. Não leva nada da conta.
+ * Mensagem para chamar a votar: texto curto e link público da pauta.
  * @param {{title: string, communityId: string, proposalId: string}} arg0 Título, comunidade e proposta.
  * @returns {{text: string, url: string}}
  */
@@ -251,8 +275,8 @@ export function proposalShareMessage({ title, communityId, proposalId }) {
 }
 
 /**
- * Endereço `wa.me` com a mensagem (texto e link) já codificada.
- * @param {{text: string, url: string}} message Mensagem montada por `communityInviteMessage` ou `proposalShareMessage`.
+ * Endereço `wa.me` com a mensagem codificada.
+ * @param {{text: string, url: string}} message Mensagem pronta.
  * @returns {string}
  */
 export function whatsAppLink({ text, url }) {
@@ -260,10 +284,27 @@ export function whatsAppLink({ text, url }) {
 }
 
 /**
+ * Plano B: copia texto e link e avisa.
+ * @param {{text: string, url: string}} message Mensagem pronta.
+ * @returns {Promise<boolean>} true se copiou.
+ */
+async function copyWhatsAppMessage({ text, url }) {
+  try {
+    await navigator.clipboard.writeText(`${text} ${url}`);
+    showToast("Não deu para abrir o WhatsApp. Link copiado: cole na conversa.");
+    return true;
+  } catch {
+    showToast("Não foi possível abrir o WhatsApp nem copiar o link.", "error");
+    return false;
+  }
+}
+
+/**
  * Manda a mensagem pelo menu de compartilhar do aparelho, se houver; senão abre o WhatsApp pelo `wa.me`.
+ * Sem rede, janela barrada ou erro: copia o link e avisa. Nunca lança.
  * @param {{text: string, url: string}} message Mensagem pronta.
  * @param {string} [title="Vox"] Título do menu do sistema.
- * @returns {Promise<boolean>} false se a pessoa cancelou o menu do sistema.
+ * @returns {Promise<boolean>} true se saiu (menu, WhatsApp ou cópia); false se cancelou ou falhou.
  */
 export async function shareViaWhatsApp(message, title = "Vox") {
   if (navigator.share) {
@@ -271,11 +312,18 @@ export async function shareViaWhatsApp(message, title = "Vox") {
       await navigator.share({ title, text: message.text, url: message.url });
       return true;
     } catch (e) {
-      if (e.name === "AbortError") return false;
+      if (e?.name === "AbortError") return false;
     }
   }
-  window.open(whatsAppLink(message), "_blank", "noopener,noreferrer"); // com noopener o retorno é sempre null
-  return true;
+  if (navigator.onLine === false) return copyWhatsAppMessage(message);
+  try {
+    const win = window.open(whatsAppLink(message), "_blank");
+    if (!win) return copyWhatsAppMessage(message);
+    try { win.opener = null; } catch { /* isolada */ }
+    return true;
+  } catch {
+    return copyWhatsAppMessage(message);
+  }
 }
 
 /**
