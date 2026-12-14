@@ -8,6 +8,34 @@ import { escapeHtml } from "../shared/html.js";
 
 const MODAL_ID = "mesa-report-container";
 
+/** Fábrica do preso de foco, injetada pela camada de aplicação (esta camada não importa a de renderização). @type {Function|null} */
+let focusTrapFactory = null;
+
+/**
+ * Injeta a fábrica do preso de foco (`createFocusTrap`) da denúncia da mesa.
+ * @param {Function|null} factory Fábrica, ou `null` para tirar.
+ * @returns {void}
+ */
+export function setMesaReportFocusTrap(factory) {
+  focusTrapFactory = factory;
+}
+
+/**
+ * Preso mínimo de reserva, para quando ninguém injetou a fábrica: só o Esc fecha e o foco volta ao gatilho.
+ * Mantém o contrato do preso completo (`activate({ returnFocus })` e `deactivate()`).
+ * @param {Document} doc Documento que ouve o teclado.
+ * @param {() => void} onEscape Ação do Esc.
+ * @returns {{activate: (opts?: {returnFocus?: Element|null}) => void, deactivate: () => void}}
+ */
+function escapeOnlyTrap(doc, onEscape) {
+  let target = null;
+  const onKey = (ev) => { if (ev.key === "Escape") onEscape(); };
+  return {
+    activate: ({ returnFocus = null } = {}) => { target = returnFocus; doc.addEventListener("keydown", onKey, true); },
+    deactivate: () => { doc.removeEventListener("keydown", onKey, true); target?.focus?.(); target = null; },
+  };
+}
+
 /**
  * Registra a denúncia da mesa. Motivo comum: salva e entrega ao fluxo comunitário (`deliver`). Motivo grave: só salva e devolve os canais oficiais.
  * @param {{tableId: string, targetRoute?: string, reason: string, detail?: string}} fields Mesa, denunciado, motivo e detalhes.
@@ -72,8 +100,8 @@ export function renderMesaReportDoneHtml({ grave, channels }) {
 }
 
 /**
- * Abre o modal da denúncia da mesa: Esc fecha e o foco volta ao botão que o abriu. Camada própria (sem `render/`):
- * o módulo fica em `dungeon/`, que não importa a camada de render.
+ * Abre o modal da denúncia da mesa: Tab e Shift+Tab circulam dentro dele, Esc fecha e o foco volta ao botão que o abriu.
+ * O preso de foco vem de {@link setMesaReportFocusTrap} (o módulo fica em `dungeon/`, que não importa a camada de render).
  * @param {{tableId?: string, targetRoute?: string}} ctx Mesa atual e, se houver, a pessoa denunciada.
  * @param {{returnFocus?: Element|null, doc?: Document}} [opts] Gatilho para onde o foco volta e documento.
  * @returns {void}
@@ -81,15 +109,15 @@ export function renderMesaReportDoneHtml({ grave, channels }) {
 export function openMesaReport(ctx, { doc = globalThis.document, returnFocus = globalThis.document?.activeElement ?? null } = {}) {
   if (!doc?.body) return;
   const host = doc.getElementById(MODAL_ID) || doc.body.appendChild(Object.assign(doc.createElement("div"), { id: MODAL_ID }));
+  const trap = focusTrapFactory?.(host, { doc, onEscape: () => close() }) ?? escapeOnlyTrap(doc, () => close());
   const close = () => {
+    trap.deactivate();
     host.innerHTML = "";
-    host.onkeydown = null;
-    returnFocus?.focus?.();
   };
   const wireClose = () => host.querySelector('[data-dungeon="safety-report-close"]')?.addEventListener("click", close);
   host.innerHTML = renderMesaReportFormHtml();
-  host.onkeydown = (e) => { if (e.key === "Escape") close(); };
   wireClose();
+  trap.activate({ returnFocus });
   host.querySelector("input")?.focus?.();
   host.querySelector("form")?.addEventListener("submit", (e) => {
     e.preventDefault();

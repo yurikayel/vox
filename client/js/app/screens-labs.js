@@ -6,6 +6,8 @@ import { root } from "../render/util.js";
 import * as openFramesHost from "../open-frames-host.js";
 import { getActiveUser, getLocalDisplayName, makeShellProps } from "./context.js";
 import { renderMofnLab, wireMofnLab } from "../labs/mofn-lab.js";
+import { setMesaReportFocusTrap } from "../dungeon/mesa-report.js";
+import { createFocusTrap } from "../render/focus-trap.js";
 import { getDungeonSession, renderDungeonLab, setVttAccountResolver, setVttHostKeyVault, wireDungeonLab } from "../labs/ai-social-dungeon-lab.js";
 import { getCachedRouteIdSync, onActiveAccountChange, tableHostKeys } from "../identity/index.js";
 
@@ -13,6 +15,7 @@ import { getCachedRouteIdSync, onActiveAccountChange, tableHostKeys } from "../i
 onActiveAccountChange(() => getDungeonSession()); // trocar de conta descarta já a sessão da Mesa (e o aviso lido), em qualquer rota
 setVttAccountResolver(getCachedRouteIdSync); // a Mesa guarda as campanhas por conta; quem injeta é a camada app
 setVttHostKeyVault(tableHostKeys); // a chave privada do Mestre fica no cofre de chaves da conta, não na linha da campanha
+setMesaReportFocusTrap(createFocusTrap); // a denúncia da mesa prende o foco; a fábrica vem da camada app
 let detachFramesHost = null;
 
 /** Solta o host de frames atual, se houver. */
