@@ -127,10 +127,13 @@ function hydrateEphemeralReduction(state, reduced) {
   return reduced;
 }
 
+/** Despacha pelo par; a resposta só volta para a tela se a sessão segue na mesma campanha e no mesmo par. */
 async function dispatchViaSyncPeer(state, type, payload) {
+  const { syncPeer: peer, campaignId } = state;
   const actor = state.vttKeypair?.routeId || state.localActor || "local";
-  const res = await state.syncPeer.dispatchOp({ type, payload, actor });
-  if (state.joinMode !== "p2p_player" && res?.id) hydrateStateFromCampaign(state, res);
+  const res = await peer.dispatchOp({ type, payload, actor });
+  const sameRoom = state.syncPeer === peer && state.campaignId === campaignId; // trocou de campanha no meio: a tela é da outra
+  if (sameRoom && state.joinMode !== "p2p_player" && res?.id) hydrateStateFromCampaign(state, res);
   return res;
 }
 
@@ -167,10 +170,11 @@ export async function dispatchCampaignOp(state, type, payload, opts = {}) {
     actor: state.vttKeypair?.routeId || state.localActor || "local",
     lamport: (state.campaignDoc?.lamport || 0) + 1,
   });
-  if (state.campaignId) {
-    const res = await store.appendOp(state.campaignId, op);
+  const campaignId = state.campaignId;
+  if (campaignId) {
+    const res = await store.appendOp(campaignId, op);
     if (res.duplicate) throw refusedOpError();
-    hydrateStateFromCampaign(state, res.campaign);
+    if (state.campaignId === campaignId) hydrateStateFromCampaign(state, res.campaign); // a op fica na campanha dela; a tela não volta para ela
     if (opts.refreshCampaignsList) state.campaigns = await store.listCampaigns();
     return res.campaign;
   }
