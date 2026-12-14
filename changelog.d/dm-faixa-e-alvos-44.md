@@ -1,1 +1,0 @@
-- Celular: a faixa de conta local deixa de cobrir o campo e o botão Enviar da conversa de DM, e o voto da proposta, os botões, as abas, as pílulas de comunidade, o Conectar e os links de comunidade e Voxpedia passam a ter 44 px de altura.

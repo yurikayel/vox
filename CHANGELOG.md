@@ -10,6 +10,15 @@ Como manter: cada PR com mudança visível cria `changelog.d/<slug>.md` (ver `ch
 
 *Corte da develop para a main: apuração de votos por núcleo único com prazo e quórum, Ágora e primeiro minuto em português mais claro, toque de 44 px e campos de 16 px no celular, vitrine de entrada, frase do dia, menores só com texto, backup e apagar conta sem falso aviso, rede sem sondas em loopback.*
 
+- Celular: a faixa de conta local deixa de cobrir o campo e o botão Enviar da conversa de DM, e o voto da proposta, os botões, as abas, as pílulas de comunidade, o Conectar e os links de comunidade e Voxpedia passam a ter 44 px de altura.
+- Sincronia: o teto de 200 por autor vale só para item com a forma e o tamanho do tipo (voto, proposta, adesão, comunidade); presença, status e resposta da assembleia entram nele; e as edições recebidas (GOSSIP_UPDATE) passam a respeitar o limite por autor.
+- Entrada: depois de recuperar a conta, o nome que chega tarde pela rede não redesenha a tela se houver um campo com foco ou com texto escrito, para não apagar o que a pessoa digita. Mais testes cobrem o 18+ de quem já tinha o pacto, o nome tardio, e o pedido de redesenho ao sair sem conta ou ao entrar por convite.
+- compartilhar: quem sai da tela de um link de votação ou comunidade enquanto o app confere se o item chegou não vê mais a tela nova trocada pela votação; e quem volta ao link depois de um tempo espera de novo em vez de cair direto em "não achamos".
+- Interface: fundar comunidade, regras, proposta, voto e escrever post trocam o jargão por português simples ("Nome na internet", "Mudança nas regras", "pessoas do círculo", "Baixar cópia"). O aviso de backup só fala de Google para quem entrou com Google.
+- Comunidade: o aviso de cópia de segurança não mostra mais o código técnico da falha e fala em português simples.
+- voto: o pacote da votação e o recibo do voto baixados na tela da proposta agora levam os posts exatamente como foram assinados, então a conferência fora do app (`--signatures`) confere de verdade.
+- voto: a adesão do fundador de comunidade antiga, que não foi publicada, aparece no aviso e no arquivo como item de fora, com o motivo.
+- voto: dois downloads da mesma votação encerrada dão o mesmo resultado, e o aviso de falta de internet só aparece sem internet.
 - Acessibilidade: o botão "Nome e foto da Meta" ganha um azul mais escuro no fundo (4,7:1 com o texto branco, antes 4,23:1) nos dois temas, também ao passar o mouse e ao pressionar.
 - Desempenho: o boot a frio estimado em Slow 3G cai de 14,7 s para 13,9 s: a convocação da assembleia sai do boot e leva junto o código do aviso, que só carrega quando alguém publica uma convocação.
 - Acessibilidade: no alto contraste do sistema, a aba atual da barra de feeds volta a ser legível e os botões da carteira e os campos do compositor ganham borda; o foco sobre fotos claras ganha um halo escuro atrás do anel.
