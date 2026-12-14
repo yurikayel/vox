@@ -18,16 +18,13 @@ import {
 import { isPrazoInvalido, renderApoioPrazoInvalido, renderAvisoProvisorio, renderAvisoVotosTardios } from "./community-governance.js";
 
 /**
- * Botão de mandar a votação no WhatsApp e barra de ecos para chats do QG.
- * @param {string} state Estado da pauta; o botão do WhatsApp só aparece com a votação aberta.
- * @returns {string} HTML das barras.
+ * Botão do WhatsApp (só com a votação aberta) e barra de ecos para chats do QG.
+ * @param {string} state Estado da pauta.
+ * @returns {string} HTML.
  */
 function renderProposalShareBars(state) {
-  const whatsapp = state === "open" ? `<div class="proposal-whatsapp-bar">
-        <button type="button" id="btn-proposal-whatsapp" class="btn btn-primary btn-whatsapp">Mandar no WhatsApp</button>
-      </div>
-      ` : "";
-  return `${whatsapp}<div class="proposal-bridge-bar">
+  const wa = state === "open" ? `<button type="button" id="btn-proposal-whatsapp" class="btn btn-primary btn-whatsapp">Mandar no WhatsApp</button>` : "";
+  return `${wa}<div class="proposal-bridge-bar">
         <span class="meta">📣 Ecoar no QG:</span>
         <button type="button" id="btn-proposal-copy-discord" class="btn btn-sm btn-outline">📋 Copiar resumo (Discord / Slack)</button>
         <button type="button" id="btn-proposal-webhook-echo" class="btn btn-sm btn-outline">🔔 Disparar Webhook</button>

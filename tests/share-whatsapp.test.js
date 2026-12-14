@@ -73,31 +73,23 @@ test("cancelar o menu do sistema devolve false e não abre o wa.me", async () =>
   assert.equal(opened.length, 0);
 });
 
-test("erro do menu do sistema cai no wa.me", async () => {
-  const opened = [];
-  globalThis.window.open = (...a) => { opened.push(a); return {}; };
-  setNavigator({ share: async () => { throw new Error("falhou"); }, onLine: true });
-  assert.equal(await share.shareViaWhatsApp({ text: "t", url: "https://v.org/#/c/a" }), true);
-  assert.equal(opened.length, 1);
-});
-
-test("janela barrada ou sem rede copia o link e avisa", async () => {
+test("erro do menu do sistema copia o link; janela barrada ou sem rede também", async () => {
   const copied = [];
-  globalThis.window.open = () => null;
-  setNavigator({ share: undefined, onLine: true, clipboard: { writeText: async (t) => { copied.push(t); } } });
+  const clipboard = { writeText: async (t) => { copied.push(t); } };
   const msg = { text: "Vote:", url: "https://v.org/#/c/a/proposal/p" };
-  assert.equal(await share.shareViaWhatsApp(msg), true);
-  assert.deepEqual(copied, ["Vote: https://v.org/#/c/a/proposal/p"]);
-
   const opened = [];
-  globalThis.window.open = (...a) => { opened.push(a); return {}; };
-  setNavigator({ share: undefined, onLine: false, clipboard: { writeText: async (t) => { copied.push(t); } } });
+  globalThis.window.open = (...a) => { opened.push(a); return null; };
+  setNavigator({ share: async () => { throw new Error("falhou"); }, onLine: true, clipboard });
   assert.equal(await share.shareViaWhatsApp(msg), true);
-  assert.equal(opened.length, 0);
-  assert.equal(copied.length, 2);
+  setNavigator({ share: undefined, onLine: true, clipboard });
+  assert.equal(await share.shareViaWhatsApp(msg), true);
+  setNavigator({ share: undefined, onLine: false, clipboard });
+  assert.equal(await share.shareViaWhatsApp(msg), true);
+  assert.equal(opened.length, 1);
+  assert.deepEqual(copied, Array(3).fill("Vote: https://v.org/#/c/a/proposal/p"));
 });
 
-test("sem como abrir nem copiar: false e aviso de erro, sem lançar", async () => {
+test("sem como abrir nem copiar: false, sem lançar", async () => {
   globalThis.window.open = () => null;
   setNavigator({ share: undefined, onLine: true, clipboard: { writeText: async () => { throw new Error("no"); } } });
   assert.equal(await share.shareViaWhatsApp({ text: "t", url: "u" }), false);
