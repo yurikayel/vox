@@ -145,7 +145,7 @@ function filterNoteUpsert(campaign, op, viewerRouteId) {
   return { ...op, payload: { ...op.payload, note: { ...note, gmSecretMarkdown: "" } } };
 }
 
-/** Piscinas da ficha que o jogador enxerga por fora dela: o PV vai ao token (`withForeignSheetHp`). */
+/** Piscinas da ficha que o jogador enxerga por fora dela: o PV vai ao token (`withForeignSheetOnToken`). */
 const PUBLIC_SHEET_POOLS = new Set(["hp_current", "hp_max"]);
 
 /** A ficha alvo da op é do jogador (token ligado a ela e a ele), a mesma regra da projeção do snapshot. */
@@ -155,8 +155,8 @@ function isViewerSheet(campaign, op, viewerRouteId) {
 }
 
 /**
- * Op de ficha: só o dono da ficha recebe a op inteira. Os outros jogadores veem da ficha alheia só o nome, a CA e o PV pelo
- * token (`projectStateForPlayer`), então a op não vai (`null`) ou pede o snapshot quando muda o que eles veem.
+ * Op de ficha: só o dono da ficha recebe a op inteira. Os outros jogadores veem da ficha alheia só o nome, a CA, e o PV e as
+ * condições pelo token (`projectStateForPlayer`), então a op não vai (`null`) ou pede o snapshot quando muda o que eles veem.
  * @param {(op: object) => boolean} changesPublicView Diz se a op mexe no que o jogador de fora enxerga.
  * @returns {(campaign: object, op: object, viewerRouteId: string) => object|null} Filtro da op.
  */
@@ -195,6 +195,7 @@ const OP_FILTERS = {
   INVENTORY_MUTATE: sheetOwnerFilter(() => false),
   CURRENCY_DELTA: sheetOwnerFilter(() => false),
   LEVEL_UP_APPLY: sheetOwnerFilter(() => true),
+  SHEET_CONDITION_SET: sheetOwnerFilter(() => true),
   TOKEN_CONDITION_SET: filterTokenMove,
   TOKEN_CONDITION_REMOVE: filterTokenMove,
   ROLL_RECORDED: filterRollOp,

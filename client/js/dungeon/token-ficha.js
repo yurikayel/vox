@@ -3,8 +3,9 @@
  * alcance/caminho do deslocamento (`speed_ft`) na grade. Não lê nem altera `screen-sheet.js`.
  *
  * Condições: quando a ficha ligada tem a lista do sistema (hoje a 5e), a lista única é a da ficha
- * (`system_choices.conditions`). O token guarda as que o sistema não tem, as marcadas antes dessa regra e uma cópia
- * pública das da ficha, para o resto da mesa (que não recebe a ficha inteira) ver no mapa; o nome não se repete.
+ * (`system_choices.conditions`), a fonte única. O token guarda só as que o sistema não tem e as marcadas antes dessa
+ * regra; o nome não se repete. O resto da mesa, que não recebe a ficha inteira, vê as da ficha no token pela projeção
+ * (`vtt-sheet-projection.js`), como já vê os PV.
  * @module dungeon/token-ficha
  */
 import { projectCharacterPools } from "../rpg-sheet-and-lore.js";
@@ -95,18 +96,6 @@ export function sheetConditionState(sheet) {
 function catalogLook(label) {
   const meta = CONDITION_CATALOG.find((c) => c.label === label);
   return { glyph: meta?.glyph || "•", color: meta?.color || "#e7c26b", catalogId: meta?.id || "" };
-}
-
-/**
- * Cópia pública, para o token, de uma condição da lista do sistema marcada na ficha: o resto da mesa não recebe a
- * ficha inteira, então é o token que leva a condição ao mapa de todos. Usa o id do catálogo do token quando há
- * equivalente (mesmo ícone e cor) e fica até alguém tirar.
- *
- * @param {{id: string, label: string}} packCondition Condição do pacote do sistema.
- * @returns {{id: string, label: string, durationRounds: null}} Condição para `TOKEN_CONDITION_SET`.
- */
-export function tokenConditionCopy(packCondition) {
-  return { id: catalogLook(packCondition.label).catalogId || packCondition.id, label: packCondition.label, durationRounds: null };
 }
 
 /**

@@ -1,7 +1,9 @@
 /**
- * @file Projeção do jogador para fichas: fichas alheias só pela lista de permissão; o PV delas segue pelo token.
+ * @file Projeção do jogador para fichas: fichas alheias só pela lista de permissão; o PV e as condições delas seguem
+ * pelo token.
  */
 import { projectCharacterPools } from "../rpg-sheet-and-lore.js";
+import { sheetConditionState, tokenConditions } from "./token-ficha.js";
 
 /**
  * Ids das fichas próprias: ficha ligada (`token.sheetId`) a um token cujo `ownerRouteId` é o do viewer.
@@ -52,18 +54,26 @@ function sheetHp(sheet) {
   return Number.isFinite(cur) ? { hpCurrent: cur, hpMax: max } : null;
 }
 
+/** Token com o PV e as condições da ficha alheia ligada a ele (o que já está no token, se a ficha não tem). */
+function foreignSheetOnToken(token, sheet) {
+  const hp = sheetHp(sheet);
+  const withHp = hp ? { ...token, ...hp } : token;
+  return sheetConditionState(sheet) ? { ...withHp, conditions: tokenConditions(token, sheet) } : withHp;
+}
+
 /**
- * Grava no token o PV calculado da ficha alheia ligada a ele; o modo `hpVisible` ainda decide o que o jogador vê.
+ * Grava no token o que a mesa vê da ficha alheia ligada a ele: o PV calculado (o modo `hpVisible` ainda decide o que o
+ * jogador vê) e as condições marcadas na ficha, que é a fonte única delas. Quem não é dono não recebe a ficha inteira,
+ * então é o token que leva a condição ao mapa dele, marcada no token ou na ficha. O dono lê a própria ficha.
  * @param {object} scene Cena completa.
  * @param {object} sheetsById Fichas completas.
  * @param {Set<string>} owned Ids de ficha próprios.
- * @returns {object} Cena com PV de fichas alheias nos tokens.
+ * @returns {object} Cena com PV e condições de fichas alheias nos tokens.
  */
-export function withForeignSheetHp(scene, sheetsById, owned) {
+export function withForeignSheetOnToken(scene, sheetsById, owned) {
   const tokens = (scene.tokens || []).map((t) => {
-    if (!t.sheetId || owned.has(t.sheetId)) return t;
-    const hp = sheetHp(sheetsById?.[t.sheetId]);
-    return hp ? { ...t, ...hp } : t;
+    if (!t.sheetId || owned.has(t.sheetId) || !sheetsById?.[t.sheetId]) return t;
+    return foreignSheetOnToken(t, sheetsById[t.sheetId]);
   });
   return { ...scene, tokens };
 }

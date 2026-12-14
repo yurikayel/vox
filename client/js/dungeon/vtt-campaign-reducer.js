@@ -1,5 +1,5 @@
 /**
- * @file Sub-redutor E4: calendário, inventário, level-up e pin de notas.
+ * @file Sub-redutor E4: calendário, inventário, level-up, condições da ficha (`SHEET_CONDITION_SET`) e pin de notas.
  * @module dungeon/vtt-campaign-reducer
  */
 import { createDefaultCalendar, advanceTime } from "./vtt-calendar.js";
@@ -8,6 +8,7 @@ import { applyLevelUp } from "./vtt-levelup.js";
 import { CHECK_OP_HANDLERS } from "./vtt-check-request.js";
 import { createNoteDoc } from "./vtt-schema.js";
 import { isSheetOwner } from "./vtt-sheet-auth.js";
+import { applySheetConditionSet } from "./vtt-sheet-condition.js";
 
 function applyCalendarSet(state, op) {
   const calendar = createDefaultCalendar(op.payload?.calendar || {});
@@ -107,13 +108,17 @@ export const CAMPAIGN_OP_HANDLERS = {
   INVENTORY_MUTATE: applyInventoryOp,
   CURRENCY_DELTA: applyCurrencyOp,
   LEVEL_UP_APPLY: applyLevelUpOp,
+  SHEET_CONDITION_SET: applySheetConditionSet,
   NOTE_PIN: applyNotePin,
   NOTE_VISIBILITY: applyNoteVisibility,
   ...CHECK_OP_HANDLERS,
 };
 
+/** Ops E4 de ficha que o jogador assina só na ficha de que é dono. */
+const SHEET_OWNER_OPS = new Set(["INVENTORY_MUTATE", "CURRENCY_DELTA", "LEVEL_UP_APPLY", "SHEET_CONDITION_SET"]);
+
 /**
- * Autorização de ops E4 para jogadores (calendário e pin só GM).
+ * Autorização de ops E4 para jogadores (calendário e pin só GM; inventário, level-up e condição da ficha só o dono dela).
  * @param {object} state Estado.
  * @param {object} op Operação.
  * @param {boolean} isGm Se ator é GM.
@@ -123,7 +128,7 @@ export function isPlayerAuthorizedForCampaignOp(state, op, isGm) {
   if (isGm) return true;
   const gmOnly = new Set(["CALENDAR_SET", "CALENDAR_ADVANCE", "NOTE_PIN", "NOTE_VISIBILITY", "CHECK_REQUEST", "CHECK_REVEAL"]);
   if (gmOnly.has(op.type)) return false;
-  if (op.type === "INVENTORY_MUTATE" || op.type === "CURRENCY_DELTA" || op.type === "LEVEL_UP_APPLY") {
+  if (SHEET_OWNER_OPS.has(op.type)) {
     const sheetId = op.payload?.sheetId || state.activeSheetId;
     const sheet = state.sheetsById?.[sheetId];
     return Boolean(sheet && isSheetOwner(state, sheetId, op.actor));

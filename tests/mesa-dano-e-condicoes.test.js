@@ -98,7 +98,7 @@ test("condição marcada no token ligado vai para a ficha, e a da ficha aparece 
   const state = gmState();
   await toggleConditionOnToken(state, "tok-lyra", "poisoned");
   assert.deepEqual(state.sheet.system_choices?.conditions, ["poisoned"]);
-  assert.deepEqual(tok(state, "tok-lyra").conditions.map((c) => c.id), ["envenenado"], "o token leva uma cópia pública para a mesa");
+  assert.deepEqual(tok(state, "tok-lyra").conditions, [], "a ficha é a fonte única: o token não guarda cópia");
   await toggleSheetCondition(state, "prone");
   const shown = badgesOf(state);
   assert.ok(shown.includes("☠") && shown.includes("↓"), "o mapa desenha Envenenado e Caído no token da ficha");

@@ -21,7 +21,7 @@ import {
   TACTICS_OP_HANDLERS,
 } from "./vtt-tactics-reducer.js";
 import { CAMPAIGN_OP_HANDLERS, isPlayerAuthorizedForCampaignOp, isPlayerAuthorizedForNoteUpsert } from "./vtt-campaign-reducer.js";
-import { projectSheetsForPlayer, withForeignSheetHp } from "./vtt-sheet-projection.js";
+import { projectSheetsForPlayer, withForeignSheetOnToken } from "./vtt-sheet-projection.js";
 import { FAIRPLAY_OP_HANDLERS } from "./vtt-fairplay-log.js";
 import { SAFETY_OP_HANDLERS, safetyAllowsOp } from "./vtt-safety-reducer.js";
 import { activeSheetAfterUpsert, isPlayerAuthorizedForSheetOp, isSheetOp, ownerForUpsert } from "./vtt-sheet-auth.js";
@@ -419,7 +419,7 @@ export function projectStateForPlayer(state, viewerRole = "player", viewerRouteI
   const { sheetsById, owned } = projectSheetsForPlayer(state, viewerRouteId);
   const notesById = projectNotesForPlayer(state.notesById, viewerRouteId);
   const scenesById = Object.fromEntries(
-    Object.entries(state.scenesById || {}).map(([id, sc]) => [id, projectSceneForPlayer(withForeignSheetHp(sc, state.sheetsById, owned), viewerRouteId)]),
+    Object.entries(state.scenesById || {}).map(([id, sc]) => [id, projectSceneForPlayer(withForeignSheetOnToken(sc, state.sheetsById, owned), viewerRouteId)]),
   );
   return {
     ...state,
