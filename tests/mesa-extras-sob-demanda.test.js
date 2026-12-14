@@ -32,10 +32,29 @@ test("o grafo estático de #/dungeon não leva a ponte Markdown/Canvas, o pacote
 test("sem exportar nem importar, a ponte e o pacote não carregam; ao exportar a crônica, carregam", { skip: typeof module.registerHooks !== "function" && "Node sem module.registerHooks" }, async () => {
   const persistence = await import("../client/js/dungeon/dungeon-persistence.js");
   const notes = await import("../client/js/dungeon/screen-notes.js");
-  notes.renderHandoutViewer({ notes: [{ id: "n1", title: "Pista", visibility: "shared", canvasJson: { nodes: [{ id: "a", type: "text", text: "Porta" }] } }] });
+  const html = notes.renderHandoutViewer({ notes: [{ id: "n1", title: "Pista", visibility: "shared", canvasJson: { nodes: [{ id: "a", type: "text", text: "Porta" }] } }] });
+  assert.match(html, /<li>Porta<\/li>/, "a pista de texto do quadro aparece no handout sem a ponte");
   for (const extra of EXTRAS) assert.equal(wasLoaded(extra), false, `${extra} não carrega só por abrir a mesa`);
   const store = { loadCampaign: async () => null };
   const out = await persistence.exportCampaignBackup({ campaignId: "", tableName: "Mesa" }, { format: "md", store });
   assert.match(new TextDecoder().decode(out.bytes), /tipo: sessao/);
   assert.equal(wasLoaded("js/dungeon/obsidian-bridge.js"), true, "exportar a crônica carrega a ponte sob demanda");
+});
+
+test("pistas do quadro no handout: só nós de texto, aparados, com até 120 caracteres e escapados; formato estranho não quebra", async () => {
+  const { renderHandoutViewer } = await import("../client/js/dungeon/screen-notes.js");
+  const nodes = [
+    { id: "a", type: "text", text: "  Porta  " },
+    { id: "f", type: "file", file: "Mapa.png", text: "Arquivo" },
+    { id: "g", type: "group", label: "Grupo" },
+    { id: "l", type: "text", text: "x".repeat(130) },
+    { id: "h", type: "text", text: "<b>Cofre</b>" },
+  ];
+  const html = renderHandoutViewer({ notes: [{ id: "n1", title: "Pista", visibility: "shared", canvasJson: { nodes } }] });
+  const pins = [...html.matchAll(/<li>(.*?)<\/li>/g)].map((m) => m[1]);
+  assert.deepEqual(pins, ["Porta", "x".repeat(120), "&lt;b&gt;Cofre&lt;/b&gt;"], "nó file/group fica fora; texto é aparado, cortado e escapado");
+  for (const canvasJson of [{ nodes: "x" }, { nodes: [{ type: "text", text: 7 }, null] }, null]) {
+    const out = renderHandoutViewer({ notes: [{ id: "n2", title: "Vazia", visibility: "shared", canvasJson }] });
+    assert.doesNotMatch(out, /<li>/, "quadro fora do formato não gera pista nem lança");
+  }
 });
