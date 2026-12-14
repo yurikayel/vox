@@ -76,7 +76,19 @@ test("exportar sem segredos: nenhum arquivo do pacote leva segredo do Mestre (ca
       plano: createNoteDoc({ id: "plano", title: "Plano", publicMarkdown: `${MARCA} nota só do Mestre`, visibility: "gm_only" }),
       pista: createNoteDoc({ id: "pista", title: "Pista", publicMarkdown: "porta sul", gmSecretMarkdown: `${MARCA} na nota` }),
     },
-    scenesById: { s1: { sceneId: "s1", tokens: [{ tokenId: "vilao", name: `${MARCA} vilao`, layer: "gm", avatarBlobHash: "hashdovilao" }] } },
+    sheetsById: {
+      heroi: { character_id: "heroi", name: "Heroína", class_name: "Guerreira" },
+      "ficha-vilao": { character_id: "ficha-vilao", name: `${MARCA} Lorde Sombrio`, class_name: "Necromante" },
+    },
+    scenesById: {
+      s1: {
+        sceneId: "s1",
+        tokens: [
+          { tokenId: "heroina", name: "Heroína", layer: "player", sheetId: "heroi", x: 0, y: 0 },
+          { tokenId: "vilao", name: `${MARCA} vilao`, layer: "gm", sheetId: "ficha-vilao", avatarBlobHash: "hashdovilao" },
+        ],
+      },
+    },
     chronicle: [{ id: "c1", speaker: "Mestre", text: `${MARCA} na crônica`, visibility: "gm" }],
   });
   const zip = await packVoxRpg(camp, new Map([["hashdovilao", new Uint8Array([1, 2, 3])]]), { includeGmSecrets: false });
@@ -84,6 +96,24 @@ test("exportar sem segredos: nenhum arquivo do pacote leva segredo do Mestre (ca
   const vazam = [...files].filter(([name, data]) => name === "assets/hashdovilao" || DEC.decode(data).includes(MARCA)).map(([name]) => name);
   assert.deepEqual(vazam, [], "arquivos com segredo do Mestre");
   assert.ok(files.has("notas/pista.md"), "a nota pública continua no pacote");
+  assert.ok(files.has("fichas/heroi.md"), "a ficha de token visível continua no pacote");
+  assert.ok(!files.has("fichas/ficha-vilao.md"), "a ficha ligada só a token escondido fica fora");
+});
+
+test("exportar sem segredos: a ficha do monstro escondido na névoa fica fora; a do token revelado vai", async () => {
+  const base = mesaComNevoa();
+  const tokens = [
+    { tokenId: "guarda", name: "Guarda", layer: "player", sheetId: "ficha-guarda", x: 1, y: 1 },
+    { tokenId: "orc", name: "Orc", layer: "player", sheetId: "ficha-orc", x: 20, y: 20 },
+  ];
+  const camp = createCampaign({
+    ...base,
+    sheetsById: { "ficha-guarda": { character_id: "ficha-guarda", name: "Guarda" }, "ficha-orc": { character_id: "ficha-orc", name: `${MARCA} Orc` } },
+    scenesById: { s1: { ...base.scenesById.s1, tokens } },
+  });
+  const files = decodeZipStore(await packVoxRpg(camp, new Map(), { includeGmSecrets: false }));
+  const vazam = [...files].filter(([, data]) => DEC.decode(data).includes(MARCA)).map(([name]) => name);
+  assert.deepEqual({ vazam, guarda: files.has("fichas/ficha-guarda.md") }, { vazam: [], guarda: true });
 });
 
 test("Carta X: chega aos outros jogadores sem o autor (nem rota, nem chave, nem assinatura) e ainda conta no estado deles", async () => {

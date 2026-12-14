@@ -204,18 +204,43 @@ export function referencedBlobHashes(campaign) {
   return hashes;
 }
 
+/** Ids de ficha ligados (`token.sheetId`) a algum token das cenas. */
+function linkedSheetIds(scenesById) {
+  const ids = new Set();
+  for (const scene of Object.values(scenesById || {})) for (const t of scene?.tokens || []) if (t.sheetId) ids.add(t.sheetId);
+  return ids;
+}
+
+/**
+ * Fichas para a exportação sem segredos: inteiras e sem a nota do Mestre, menos a ficha cujos tokens a projeção do
+ * jogador tirou todos (Camada GM ou névoa). Essa fica fora do pacote, nome inclusive: é o vilão escondido.
+ * @param {object} campaign Documento `CampaignDoc` completo.
+ * @param {object} projected Projeção do jogador da mesma campanha.
+ * @returns {object} `sheetsById` exportável.
+ */
+function exportableSheets(campaign, projected) {
+  const visible = linkedSheetIds(projected.scenesById);
+  const hidden = [...linkedSheetIds(campaign.scenesById)].filter((id) => !visible.has(id));
+  return Object.fromEntries(
+    Object.entries(campaign.sheetsById || {})
+      .filter(([id]) => !hidden.includes(id))
+      .map(([id, s]) => [id, s?.sheet_meta ? { ...s, sheet_meta: { ...s.sheet_meta, notes_gm: "" } } : s]),
+  );
+}
+
 /**
  * Campanha sem segredo do Mestre, para a exportação "sem segredos": a mesma projeção fechada que o jogador recebe
  * (`projectStateForPlayer`: sem Camada GM, porta secreta, o que está na névoa, nota só do Mestre, `%%segredo%%`,
- * iniciativa oculta nem rolagem do Mestre ou às cegas), mas com as fichas inteiras, só sem a nota do Mestre.
+ * iniciativa oculta nem rolagem do Mestre ou às cegas). As fichas vão inteiras, só sem a nota do Mestre, menos a
+ * ficha ligada só a tokens escondidos, que fica fora (`exportableSheets`).
  * @param {object} campaign Documento `CampaignDoc` completo.
  * @returns {object} Documento sem segredo do Mestre.
  */
 function withoutGmSecrets(campaign) {
-  const sheetsById = Object.fromEntries(
-    Object.entries(campaign.sheetsById || {}).map(([id, s]) => [id, s?.sheet_meta ? { ...s, sheet_meta: { ...s.sheet_meta, notes_gm: "" } } : s]),
-  );
-  return { ...projectStateForPlayer(campaign, "player", ""), sheetsById };
+  const projected = projectStateForPlayer(campaign, "player", "");
+  const sheetsById = exportableSheets(campaign, projected);
+  const activeSheetId = sheetsById[projected.activeSheetId] ? projected.activeSheetId : Object.keys(sheetsById)[0] || "";
+  return { ...projected, sheetsById, activeSheetId };
 }
 
 /** Só os blobs que a campanha exportada ainda usa: o avatar de token da Camada GM não vai sem segredos. */
