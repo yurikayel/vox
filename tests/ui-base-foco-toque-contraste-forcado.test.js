@@ -2,11 +2,15 @@
  * @file Base de UI no CSS real: (1) nenhuma regra `:focus` tira o contorno (ele vence o `:focus-visible` global) e o anel
  * passa de 3:1 nos dois temas; (2) o token `--touch-min` vira 44 px em tela de toque e cobre os controles que mediam de
  * 18 a 40 px; (3) o modo de alto contraste do sistema tem bloco global com `Canvas`, `CanvasText` e `Highlight` e dá
- * borda ao botão-chave cujo campo fica em `opacity: 0`. Os testes leem os arquivos de `client/css/` e reprovam por asserção.
+ * borda ao botão-chave cujo campo fica em `opacity: 0`; (4) no cabeçalho da mídia do post (avatar, seguir, "⋯"), medido na
+ * cascata real (`helpers/css-cascata.js`), o anel aparece e passa de 3:1 nos dois temas, sobre a foto escurecida e sobre o
+ * cartão (layout foto). Os testes leem os arquivos de `client/css/` e reprovam por asserção.
  */
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { buildChain, cascade, themeTokens } from "./helpers/css-cascata.js";
+import { hexOf } from "./helpers/css-tema.js";
 
 const lerCss = (nome) => fs.readFileSync(new URL(`../client/css/${nome}`, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 const AGORA = lerCss("agora.css");
@@ -80,6 +84,87 @@ test("o anel de foco global usa o token e tem pelo menos 3:1 sobre as superfíci
       const cor = token(bloco, fundo);
       assert.ok(razao(anel, cor) >= 3, `${tema}: anel ${anel} sobre ${fundo} ${cor} = ${razao(anel, cor).toFixed(2)}:1`);
     }
+  }
+});
+
+const CABECALHO = "div.post-media-header.post-ig-header";
+const POST = "html > body > div.app-layout.agora-ui > main#app-main > article.post.insta-post";
+const NO_CABECALHO = ["a.avatar-link.post-media-header-avatar", "button.btn-overlay-follow", "button.btn-post-more-menu"];
+
+/**
+ * Cor hexadecimal de um valor (`var(...)`, `#rrggbb` ou `rgba(...)`), com a transparência composta sobre `fundo`.
+ * @param {string} valor Valor declarado (o contorno inteiro serve: a espessura e o estilo são ignorados).
+ * @param {Map<string, string>} tokens Variáveis do tema.
+ * @param {string} fundo Cor de fundo `#rrggbb` para compor a transparência.
+ * @returns {string|null} `#rrggbb` ou `null` se não houver cor.
+ */
+function corComposta(valor, tokens, fundo) {
+  const rgba = valor.match(/rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)(?:\s*[,/]\s*([\d.]+))?\s*\)/);
+  if (rgba) {
+    const a = Number(rgba[4] ?? 1);
+    const f = parseInt(fundo.slice(1), 16);
+    const canal = (i, c) => Math.round(a * Number(c) + (1 - a) * ((f >> (16 - 8 * i)) & 255));
+    return `#${[rgba[1], rgba[2], rgba[3]].map((c, i) => canal(i, c).toString(16).padStart(2, "0")).join("")}`;
+  }
+  const ref = valor.match(/var\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|#[0-9a-f]{6}\b|#[0-9a-f]{3}\b/i)?.[0];
+  return ref ? hexOf(tokens, ref) : null;
+}
+
+/**
+ * Variáveis do tema mais as que o elemento herda dos ancestrais (a mais próxima vence), como o navegador faz.
+ * @param {object[]} chain Árvore de `buildChain`.
+ * @param {string} valor Valor que cita as variáveis.
+ * @param {object} env Ambiente da cascata.
+ * @returns {Map<string, string>} Variáveis para `hexOf`.
+ */
+function tokensHerdados(chain, valor, env) {
+  const tokens = new Map(themeTokens(env));
+  for (const [, nome] of valor.matchAll(/var\(\s*(--[\w-]+)/g)) {
+    for (let i = chain.length; i > 0; i -= 1) {
+      const achou = cascade(chain.slice(0, i), [nome], undefined, env)?.value;
+      if (achou) { tokens.set(nome, achou); break; }
+    }
+  }
+  return tokens;
+}
+
+/** Fundo atrás do anel: a foto escurecida (a camada de cima do degradê sobre uma foto branca, o pior caso) ou o cartão. */
+function fundoAtras(layoutFoto, tokens) {
+  if (layoutFoto) return hexOf(tokens, "--surface");
+  const degrade = cascade(buildChain(`${POST} > ${CABECALHO}`), ["background"])?.value ?? "";
+  return corComposta(degrade, tokens, "#ffffff");
+}
+
+for (const [env, tema] of [[{ scheme: "dark" }, "escuro"], [{ scheme: "light" }, "claro"], [{ scheme: "light", mode: "dark" }, "escuro (escolhido)"]]) {
+  for (const layoutFoto of [false, true]) {
+    test(`cabeçalho da mídia (${layoutFoto ? "layout foto, sobre o cartão" : "sobre a foto"}): anel visível e >= 3:1, tema ${tema}`, () => {
+      const tokens = themeTokens(env);
+      const fundo = fundoAtras(layoutFoto, tokens);
+      const ruins = [];
+      for (const el of NO_CABECALHO) {
+        const chain = buildChain(`${POST}${layoutFoto ? ".post-layout-photo" : ""} > ${CABECALHO} > ${el}`, ["focus-visible"]);
+        const vence = (props) => cascade(chain, props, undefined, env)?.value ?? "";
+        const contorno = vence(["outline"]);
+        const cor = vence(["outline-color"]) || contorno;
+        if (/^\s*(0|none)\b/.test(contorno) || /^\s*0/.test(vence(["outline-width"]))) ruins.push(`${el}: sem contorno (${contorno})`);
+        else if (vence(["mask", "-webkit-mask"])) ruins.push(`${el}: a máscara corta o contorno`);
+        const hex = corComposta(cor, tokensHerdados(chain, cor, env), fundo);
+        const r = hex ? razao(hex, fundo) : 0;
+        if (r < 3) ruins.push(`${el}: anel ${cor} (${hex}) sobre ${fundo} = ${r.toFixed(2)}:1`);
+      }
+      assert.deepEqual(ruins, []);
+    });
+  }
+}
+
+test("folha de ações do post: o anel dos botões da grade passa de 3:1 sobre o painel, nos dois temas", () => {
+  const chain = buildChain(`${POST} > div.explode-sheet.is-open > div.post-more-sheet-panel > button.explode-grid-btn`, ["focus-visible"]);
+  for (const env of [{ scheme: "dark" }, { scheme: "light" }]) {
+    const cor = cascade(chain, ["outline-color"], undefined, env)?.value ?? cascade(chain, ["outline"], undefined, env)?.value ?? "";
+    const tokens = tokensHerdados(chain, cor, env);
+    const fundo = hexOf(tokens, "--surface");
+    const hex = corComposta(cor, tokens, fundo);
+    assert.ok(hex && razao(hex, fundo) >= 3, `${env.scheme}: anel ${cor} (${hex}) sobre ${fundo} = ${hex ? razao(hex, fundo).toFixed(2) : "?"}:1`);
   }
 });
 
