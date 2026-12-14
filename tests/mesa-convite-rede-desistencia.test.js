@@ -17,12 +17,15 @@ import { resumeHostSession } from "../client/js/dungeon/vtt-host-wire.js";
 import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
 import { buildRoomInviteHref, generateRoomKey, generateVttKeypair, parseRoomInviteHref } from "../client/js/dungeon/vtt-sync-codec.js";
 import { chooseVttTransport, connectionText, MESA_REDE_LAB_KEY, MESA_REDE_URL_KEY, renderVttConnection, summarizeConnection } from "../client/js/dungeon/vtt-rede-escolha.js";
-import { createVttSignalingClient, VTT_WAKE_RETRY_MS, VTT_WAKE_TIMEOUT_MS } from "../client/js/dungeon/vtt-signaling-client.js";
+import * as signalingClient from "../client/js/dungeon/vtt-signaling-client.js";
 import { cofreEmMemoria } from "./helpers/host-key-vault.js";
 
 const EMPTY = { getItem: () => null };
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 const RETRY_OP = 'data-hud-op="mesa-rede-retry"';
+const { createVttSignalingClient, VTT_WAKE_TIMEOUT_MS } = signalingClient;
+/** Espera entre tentativas de socket com `wake` (lida por namespace: na base, sem a constante, o teste reprova por asserção). */
+const VTT_WAKE_RETRY_MS = 3_000;
 
 /** Relógio falso: guarda cada prazo pedido; `fire(ms)` dispara os daquele prazo, `runAll` esvazia a fila em ordem. */
 function fakeClock() {
@@ -161,6 +164,7 @@ function fakeWs() {
 }
 
 test("com wake, o socket que cai antes do registered é aberto de novo dentro dos 60 s; vencido o prazo, para", async () => {
+  assert.equal(signalingClient.VTT_WAKE_RETRY_MS, VTT_WAKE_RETRY_MS, "nova tentativa a cada 3 s");
   const clock = fakeClock();
   const { FakeWebSocket, sockets } = fakeWs();
   const seen = [];
