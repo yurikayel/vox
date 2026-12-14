@@ -537,3 +537,4 @@ summary {
     min-height: 2.75rem;
   }
 }
+.agora-proposal-head > .btn-whatsapp { display: flex; width: 100%; margin-top: 1.25rem; }
