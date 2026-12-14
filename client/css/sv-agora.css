@@ -518,4 +518,14 @@ summary {
   .avatar-link::after {
     width: max(100%, 2.75rem);
   }
+
+  /* Vote: filtros de pauta com 37 px de altura. O compositor recolhido é o alvo do avatar (a linha inteira abre o formulário). */
+  .agora-filter-btn {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+
+  .inline-composer-collapsed {
+    min-height: 2.75rem;
+  }
 }

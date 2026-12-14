@@ -222,6 +222,21 @@ test("Pessoas e Voxpedia: a aba aberta aparece na barra do celular; as outras se
   assert.equal(css.ruleBody(agora, ".agora-ui .tab-item--secondary").includes("display: none"), false);
 });
 
+test("Vote: filtros de pauta e compositor recolhido têm 44 px, sem regra concorrente que os ganhe", () => {
+  const bloco = regrasAchatadas(blocoToque(sv));
+  for (const seletor of [".agora-filter-btn", ".inline-composer-collapsed"]) {
+    const regra = bloco.find((r) => r.seletor === seletor);
+    assert.ok(regra, `${seletor}: regra no bloco de toque`);
+    assert.equal(regra.corpo.get("min-height"), "2.75rem", `${seletor}: min-height de 44 px`);
+  }
+  assert.equal(bloco.find((r) => r.seletor === ".agora-filter-btn").corpo.get("min-width"), "2.75rem");
+  const folhas = { "style.css": css.readCss("style.css"), "agora.css": agora };
+  for (const [seletor, folha] of [[".agora-filter-btn", "agora.css"], [".inline-composer-collapsed", "style.css"]]) {
+    const concorrentes = regrasAchatadas(folhas[folha]).filter((r) => r.seletor === seletor && /^(?:max-)?height$/.test([...r.corpo.keys()].find((k) => /^(?:max-)?height$/.test(k)) ?? ""));
+    assert.deepEqual(concorrentes.map((r) => r.seletor), [], `${seletor}: height/max-height fixo venceria o piso`);
+  }
+});
+
 test("a folha continua sem !important", () => {
   css.assertNoImportant(sv, "sv-agora.css");
 });
