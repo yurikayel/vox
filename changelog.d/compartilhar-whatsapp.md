@@ -1,0 +1,1 @@
+- compartilhar: botão "Mandar no WhatsApp" na comunidade e na votação criada; usa o menu do aparelho quando existe e, senão, o wa.me, só com o link público.

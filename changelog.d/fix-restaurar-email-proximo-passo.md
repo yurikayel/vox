@@ -1,0 +1,1 @@
+- Entrar: depois de restaurar a conta por e-mail e senha em `#/sync`, o app abre o passo do 18+ e redesenha a tela na hora, sem recarregar. O aviso não chama mais a pessoa de Cidadão quando o nome ainda não chegou.
