@@ -10,6 +10,8 @@ Como manter: cada PR com mudança visível cria `changelog.d/<slug>.md` (ver `ch
 
 *Corte da develop para a main: apuração de votos por núcleo único com prazo e quórum, Ágora e primeiro minuto em português mais claro, toque de 44 px e campos de 16 px no celular, vitrine de entrada, frase do dia, menores só com texto, backup e apagar conta sem falso aviso, rede sem sondas em loopback.*
 
+- Acessibilidade: o botão "Nome e foto da Meta" ganha um azul mais escuro no fundo (4,7:1 com o texto branco, antes 4,23:1) nos dois temas, também ao passar o mouse e ao pressionar.
+- Desempenho: o boot a frio estimado em Slow 3G cai de 14,7 s para 13,9 s: a convocação da assembleia sai do boot e leva junto o código do aviso, que só carrega quando alguém publica uma convocação.
 - Acessibilidade: no alto contraste do sistema, a aba atual da barra de feeds volta a ser legível e os botões da carteira e os campos do compositor ganham borda; o foco sobre fotos claras ganha um halo escuro atrás do anel.
 - Acessibilidade: com o alto contraste do sistema ligado, botões, campos e cartões mantêm a borda, e a aba marcada aparece em destaque.
 - compartilhar: botão "Mandar no WhatsApp" na comunidade e na votação criada; usa o menu do aparelho quando existe e, senão, o wa.me, só com o link público.
