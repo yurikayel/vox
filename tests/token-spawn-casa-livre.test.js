@@ -7,9 +7,10 @@ import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as geometry from "../client/js/dungeon/vtt-geometry.js";
-import { nearestFreeCell, spawnCellNearView, viewCenterWorld } from "../client/js/dungeon/token-spawn.js";
 
+const spawn = await import("../client/js/dungeon/token-spawn.js").catch(() => ({}));
 const { cellToWorldCenter } = geometry;
+const { nearestFreeCell, spawnCellNearView, viewCenterWorld } = spawn;
 
 test("geometria: andar cheio devolve a casa do ponto presa ao andar; grade hex também acha casa livre", () => {
   const cheio = { z: 0, widthPx: 128, heightPx: 128, grid: { type: "square", cellPx: 64 } };
@@ -31,8 +32,9 @@ test("geometria: andar sem tamanho usa 12 x 9 casas e a grade sem cellPx usa 64 
   assert.deepEqual(spawnCellNearView(cena, { x: 2, y: 7 }, null, null), { x: 2, y: 7 });
 });
 
-test("geometria protegida: vtt-geometry.js não ganha as funções da casa livre", () => {
+test("geometria protegida: a casa livre mora em token-spawn.js, e vtt-geometry.js não ganha essas funções", () => {
   for (const nome of ["nearestFreeCell", "viewCenterWorld", "spawnCellNearView"]) {
-    assert.equal(nome in geometry, false, `${nome} deve morar em token-spawn.js`);
+    assert.equal(typeof spawn[nome], "function", `${nome} exportada por token-spawn.js`);
+    assert.equal(nome in geometry, false, `${nome} fora de vtt-geometry.js`);
   }
 });
