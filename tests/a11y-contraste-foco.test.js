@@ -1,7 +1,8 @@
 /**
  * @file Contraste e foco calculados no CSS (F82 e F83, WCAG 1.4.3, 1.4.11 e 2.4.7): o texto terciário passa de 4,5:1 nos
  * dois temas mesmo quando o tema não define o token; foco só com sombra precisa de sombra a ≥ 3:1; a dica de alterações
- * locais mostra o foco com contorno. As funções de tokens vêm de `a11y-wcag-aa.test.js`, sem mudança (aquele arquivo está no
+ * locais mostra o foco com contorno; texto sobre o fundo `--accent` (botão ativo, selo, pílula) passa de 4,5:1 nos
+ * dois temas, medido na cascata real (`helpers/css-cascata.js`). As funções de tokens vêm de `a11y-wcag-aa.test.js`, sem mudança (aquele arquivo está no
  * limite de linhas; extrair um helper compartilhado fica para depois).
  */
 import { describe, it } from "node:test";
@@ -9,6 +10,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildChain, cascade, themeTokens } from "./helpers/css-cascata.js";
+import { contrast, hexOf } from "./helpers/css-tema.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const STYLE_CSS = fs.readFileSync(path.join(ROOT, "client/css/style.css"), "utf8");
@@ -213,4 +216,50 @@ describe("WCAG 2.2 AA — Contraste e foco calculados (F82, F83)", () => {
       }
     }
   });
+});
+
+/** Elementos com fundo `--accent` como o app os monta (composer, quadro, perfil). */
+const SOBRE_DESTAQUE = [
+  "button.btn-frame-action.active",
+  "button.composer-aspect-btn.active",
+  "button.lofi-filter-btn.active",
+  "span.pill-frame",
+  "button.profile-grid-btn-primary",
+  "span.profile-grid-verified",
+];
+const AMBIENTES = [
+  [{ scheme: "dark" }, "escuro (sistema)"],
+  [{ scheme: "light", mode: "dark" }, "escuro (escolhido)"],
+  [{ scheme: "light" }, "claro (sistema)"],
+  [{ scheme: "dark", mode: "light" }, "claro (escolhido)"],
+];
+
+/**
+ * Razão de contraste entre o texto e o fundo que vencem na cascata para o elemento, no ambiente.
+ * @param {string} el Elemento (tag, classes) dentro do app.
+ * @param {{scheme?: string, mode?: string}} env Tema do sistema e atributo da raiz.
+ * @returns {{ratio: number, texto: string, fundo: string}} Razão e as cores resolvidas.
+ */
+function razaoNaCascata(el, env) {
+  const chain = buildChain(`html > body > div.app-layout.agora-ui > ${el}`);
+  const tokens = new Map(themeTokens(env));
+  const cor = (props) => {
+    tokens.set("--medida", cascade(chain, props, undefined, env)?.value ?? "");
+    return hexOf(tokens, "--medida");
+  };
+  const texto = cor(["color"]);
+  const fundo = cor(["background", "background-color"]);
+  assert.ok(texto && fundo, `${el}: texto ou fundo não resolveu (${texto} / ${fundo})`);
+  return { ratio: contrast(texto, fundo), texto, fundo };
+}
+
+describe("WCAG 2.2 AA — Texto sobre o destaque (--accent), na cascata real", () => {
+  for (const [env, nome] of AMBIENTES) {
+    it(`botões ativos, selos e pílulas com fundo --accent passam de 4,5:1 (${nome})`, () => {
+      const ruins = SOBRE_DESTAQUE.map((el) => [el, razaoNaCascata(el, env)])
+        .filter(([, r]) => r.ratio < 4.5)
+        .map(([el, r]) => `${el}: ${r.texto} sobre ${r.fundo} = ${r.ratio.toFixed(2)}:1`);
+      assert.deepEqual(ruins, []);
+    });
+  }
 });
