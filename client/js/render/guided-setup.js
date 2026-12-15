@@ -114,7 +114,7 @@ export function renderBackupWizard(main) {
   ];
   main.innerHTML = wizardShell({
     backHref: "#/perfil",
-    kicker: "Backup da identidade",
+    kicker: "Cópia de segurança",
     formId: "form-backup-wizard",
     stepsHtml: renderSteps(steps, { backHref: "#/perfil", submitId: "btn-backup-wizard-save", submitLabel: "Cifrar e salvar cofre" }),
   });

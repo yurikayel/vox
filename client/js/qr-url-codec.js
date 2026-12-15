@@ -37,8 +37,8 @@ export function countBits(version) {
   return version <= 9 ? 8 : 16;
 }
 
-/** Expressão que reconhece rotas válidas para QR compartilhável da Vox. */
-export const VOX_SHARE_HASH = /#\/(t|connect|c|sync|guardiao|vinculo)(\/|\?|$)/;
+/** Expressão que reconhece rotas válidas para QR compartilhável da Vox (inclui o convite da mesa, `#/dungeon/entrar/`). */
+export const VOX_SHARE_HASH = /#\/(t|connect|c|sync|guardiao|vinculo|dungeon\/entrar)(\/|\?|$)/;
 
 /**
  * Indica se a URL pertence às rotas compartilháveis da Vox aceitas no QR.
@@ -57,7 +57,7 @@ export function isVoxShareUrl(url) {
 export function assertVoxShareUrl(url) {
   const text = String(url || "").trim();
   if (!isVoxShareUrl(text)) {
-    throw new Error("QR: expected Vox share URL (#/t/, #/connect/, #/c/, #/sync or #/guardiao)");
+    throw new Error("QR: expected Vox share URL (#/t/, #/connect/, #/c/, #/sync, #/guardiao or #/dungeon/entrar/)");
   }
   return text;
 }
