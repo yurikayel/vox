@@ -20,8 +20,10 @@ const CORE = ["math", "geom", "camera", "gl", "view"].map((n) => `diorama-${n}.j
  * mesmo quando os extras (gestos e picking) não carregam.
  * Trilha B2 (1ª Pessoa, portais, WASD): fonte 41.874 B → 43.635 B (+1.761 B) e gzip 14.381 B → 14.927 B (+546 B): modo `fp`
  * na câmera, geometria e picking dos portais e `b2` ligado no GL. Sobe ao medido (catraca), sem corte; extras seguem lazy.
+ * Desmontagem ao sair do subVersus: fonte 43.635 B → 43.845 B (+210 B) e gzip 14.927 B → 15.022 B (+95 B): a lente
+ * destruída devolve o contexto WebGL2 ao navegador (`WEBGL_lose_context`), sem esperar o coletor de lixo.
  */
-const CEILING = { sourceBytes: 43_635, gzipBytes: 14_927 + 64 };
+const CEILING = { sourceBytes: 43_845, gzipBytes: 15_022 + 64 };
 const SPEC = { sourceBytes: 25 * 1024, gzipBytes: 12 * 1024 };
 
 function measure(files) {
