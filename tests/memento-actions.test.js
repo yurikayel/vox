@@ -87,27 +87,3 @@ test("o delegador de cliques trata os botões do memento antes do resto e deixa 
   assert.equal(dispatchMementoClick(dentro), true);
   assert.ok(dentro.prevented, "o clique no botão não segue para o link do cartão");
 });
-
-test("compartilhar sem rede: se o módulo não carrega, copia o link do perfil com a citação e avisa", async () => {
-  const { dispatchMementoClick } = await import("../client/js/app/init-social-actions.js");
-  const { btn } = botao("data-memento-share");
-  const card = btn.closest(".sv-memento");
-  card.querySelector = (sel) => (sel === ".sv-memento-link" ? { getAttribute: () => "#/memento/mary-wollstonecraft" } : null);
-  const copiados = [];
-  const avisos = [];
-  const original = Object.getOwnPropertyDescriptor(globalThis.navigator, "clipboard");
-  Object.defineProperty(globalThis.navigator, "clipboard", { configurable: true, value: { writeText: async (t) => { copiados.push(t); } } });
-  try {
-    const ev = clique(btn);
-    const carregar = () => Promise.reject(new Error("sem rede"));
-    assert.equal(dispatchMementoClick(ev, { carregar, avisar: (...a) => avisos.push(a) }), true);
-    const { waitUntil } = await import("./helpers/wait-until.js");
-    await waitUntil(() => avisos.length === 1);
-    const { formatShareBaseUrl } = await import("../client/js/share.js");
-    assert.deepEqual(copiados, [`${formatShareBaseUrl()}#/memento/mary-wollstonecraft?c=${frase.id}`]);
-    assert.deepEqual(avisos, [["Link copiado."]]);
-  } finally {
-    if (original) Object.defineProperty(globalThis.navigator, "clipboard", original);
-    else delete globalThis.navigator.clipboard;
-  }
-});

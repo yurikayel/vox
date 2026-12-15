@@ -405,7 +405,6 @@ summary {
   position: relative;
 }
 
-/* Entra 8 px no padding: a coluna de 30 px da aspa não estreita a citação. */
 .sv-memento-meio {
   flex: 1;
   display: flex;

@@ -220,10 +220,7 @@ function renderFeedEmptyState(activeFeed, failure = "", watching = false) {
 let pararMementos = () => {};
 let desenho = 0;
 
-/**
- * Post memento do dia (só no Social). Todo desenho desliga o observador do anterior, mesmo o de outro feed; o encaixe
- * vem por `import()` e só observa se nenhum desenho veio depois.
- */
+/** Memento do dia (só no Social); cada desenho desliga o encaixe anterior. */
 function mementoDaPraca(activeFeed, main) {
   pararMementos();
   pararMementos = () => {};

@@ -151,6 +151,24 @@ class MementoE2ETests(PlaywrightE2EHarness):
         finally:
             _close_ctx(ctx)
 
+    def test_10_compartilhar_offline_copia_o_link(self):
+        # Sem o módulo de compartilhar (offline antes de entrar no cache): o clique copia o link e avisa.
+        ctx, page = self._praca(375, 812)
+        try:
+            ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=self.base_url)
+            page.route("**/js/app/memento-actions.js", lambda r: r.abort())
+            card = page.locator(".sv-memento").first
+            mid = card.get_attribute("data-memento-id")
+            slug = card.locator(".sv-memento-link").get_attribute("href")
+            card.locator("[data-memento-share]").click()
+            page.locator(".vox-toast").filter(has_text="Link copiado.").wait_for(state="attached", timeout=10000)
+            copiado = page.evaluate("() => navigator.clipboard.readText()")
+            self.assertTrue(copiado.endswith(f"{slug}?c={mid}"), copiado)
+            self.assertTrue(copiado.startswith(self.base_url), copiado)
+            self.assertIn(page.evaluate("() => location.hash"), ("", "#/"), "compartilhar não navega")
+        finally:
+            _close_ctx(ctx)
+
     def test_03_slug_inexistente(self):
         ctx, page = self._praca(375, 812)
         try:

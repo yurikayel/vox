@@ -22,9 +22,8 @@
 export const MORTE_MAXIMA_ACEITA = 1955;
 
 /**
- * Retrato livre de cada autor: nome (como em `autor`) → arquivo `client/images/autores/<nome>.webp` (200×250, preto e
- * branco), fora do `SHELL_ASSETS`. Licença e origem em `docs/legal/atribuicoes-fotos-autores.md`; quem não está aqui
- * aparece com monograma.
+ * Retrato livre de cada autor (`images/autores/<nome>.webp`, fora do precache; licenças em
+ * `docs/legal/atribuicoes-fotos-autores.md`). Sem retrato, monograma.
  * @type {Readonly<Record<string, string>>}
  */
 export const FOTOS_AUTORES = Object.freeze({

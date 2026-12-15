@@ -1,7 +1,5 @@
 /**
- * @file Post memento: citação do acervo de domínio público num cartão quadrado com o retrato de fundo. Na Praça sai a
- * do dia, pela data LOCAL do aparelho; o cartão leva ao perfil memento, menos os dois botões. Retrato fora do
- * precache (sem ele, fundo liso e monograma); o encaixe da citação vem por `import()` (`render/memento-fit.js`).
+ * @file Post memento (citação do acervo num cartão quadrado); na Praça, a do dia pela data local.
  * @module render/frase-do-dia
  */
 import { FRASES, FOTOS_AUTORES, slugDoAutor } from "../data/frases-dominio-publico.js";
@@ -83,7 +81,7 @@ export function mementoSaveId(fraseId) {
   return `memento:${fraseId}`;
 }
 
-/** Imagem do retrato; `data-fallback-next` esconde a que não carregou (`app/dom-delegates.js`). */
+/** Retrato; `data-fallback-next` esconde o que não carregou. */
 const img = (classe, foto, extra = "") => `<img class="${classe}" src="images/autores/${foto}.webp" alt=""${extra} loading="lazy" decoding="async" data-fallback-next>`;
 
 const ORNAMENTO = '<svg class="sv-memento-orn" viewBox="0 0 120 12" aria-hidden="true"><path d="M0 6h52m16 0h52M60 1l5 5-5 5-5-5z" fill="none" stroke="currentColor" stroke-width=".8"/><circle cx="60" cy="6" r="1.3" fill="currentColor"/></svg>';
