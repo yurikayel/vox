@@ -211,3 +211,96 @@ test("adesão antiga de comunidade com _vx_ no nome e carteira no id continua va
   await entrega({ type: "GOSSIP", item: await ana.sign({ id, type: "membership", communityId: "clube_vx_rpg", joinedAt: AGORA, ts: AGORA }) });
   assert.equal((await cacheNode.getLocalPost(id))?.author, ana.routeId);
 });
+
+test("proposta sem createdAt não entra (a abertura cairia no ts, que a edição muda)", async () => {
+  ligaMalha();
+  const autora = await person();
+  const id = `prop_${AGORA}_sem_abertura`;
+  await entrega({ type: "GOSSIP", item: await autora.sign({ id, type: "governance-proposal", communityId: "c1", title: "t", body: "b", closesAt: AGORA + 86_400_000, minQuorum: 2, ts: AGORA - 60_000 }) });
+  assert.equal(await cacheNode.getLocalPost(id), null);
+});
+
+test("proposta guardada sem createdAt não tem a abertura movida por edição do ts", async () => {
+  ligaMalha();
+  const autora = await person();
+  const id = `prop_${AGORA}_antiga`;
+  const antiga = await autora.sign({ id, type: "governance-proposal", communityId: "c1", title: "t", body: "b", closesAt: AGORA + 86_400_000, minQuorum: 2, ts: AGORA - 60_000 });
+  await cacheNode.saveLocalPost(antiga);
+  await entrega({ type: "GOSSIP_UPDATE", item: await autora.sign({ ...corpo(antiga), ts: AGORA - 1000, editedAt: AGORA }) });
+  assert.equal((await cacheNode.getLocalPost(id))?.ts, antiga.ts);
+});
+
+test("convocação com quórum em texto não tem o quórum de reserva trocado por edição", async () => {
+  ligaMalha();
+  const convocante = await person();
+  const id = `asm_${AGORA}_quorum_texto`;
+  const conv = await convocante.sign({ id, type: "topic", avisoKind: "convocacao", communityId: "c1", title: "A", body: "b", eventAt: AGORA + 3_600_000, assemblyAgenda: "Item", assemblyQuorumMin: "5", quorumMin: 5, ts: AGORA - 60_000 });
+  await entrega({ type: "GOSSIP", item: conv });
+  await entrega({ type: "GOSSIP_UPDATE", item: await convocante.sign({ ...corpo(conv), quorumMin: 1, editedAt: AGORA }) });
+  assert.equal((await cacheNode.getLocalPost(id))?.quorumMin, 5);
+});
+
+test("convocação sem eventAt não entra (início e fim cairiam no ts)", async () => {
+  ligaMalha();
+  const convocante = await person();
+  const id = `asm_${AGORA}_sem_evento`;
+  await entrega({ type: "GOSSIP", item: await convocante.sign({ id, type: "topic", avisoKind: "convocacao", communityId: "c1", title: "A", body: "b", assemblyAgenda: "Item", assemblyQuorumMin: 5, ts: AGORA - 60_000 }) });
+  assert.equal(await cacheNode.getLocalPost(id), null);
+});
+
+test("convocação guardada sem eventAt não tem início e fim movidos por edição do ts", async () => {
+  ligaMalha();
+  const convocante = await person();
+  const id = `asm_${AGORA}_evento_antigo`;
+  const antiga = await convocante.sign({ id, type: "topic", avisoKind: "convocacao", communityId: "c1", title: "A", body: "b", assemblyAgenda: "Item", assemblyQuorumMin: 5, ts: AGORA - 60_000 });
+  await cacheNode.saveLocalPost(antiga);
+  await entrega({ type: "GOSSIP_UPDATE", item: await convocante.sign({ ...corpo(antiga), ts: AGORA - 1000, editedAt: AGORA }) });
+  assert.equal((await cacheNode.getLocalPost(id))?.ts, antiga.ts);
+});
+
+test("edição não tira a regra de ritual da convocação", async () => {
+  ligaMalha();
+  const convocante = await person();
+  const id = `asm_${AGORA}_ritual`;
+  const conv = await convocante.sign({ id, type: "topic", avisoKind: "convocacao", communityId: "c1", title: "A", body: "b", eventAt: AGORA + 3_600_000, ritualRule: "monthly", assemblyQuorumMin: 1, ts: AGORA - 60_000 });
+  await entrega({ type: "GOSSIP", item: conv });
+  const semRitual = corpo(conv);
+  delete semRitual.ritualRule;
+  await entrega({ type: "GOSSIP_UPDATE", item: await convocante.sign({ ...semRitual, editedAt: AGORA }) });
+  assert.equal((await cacheNode.getLocalPost(id))?.ritualRule, "monthly");
+});
+
+test("edição só de texto em forma de fio, sem os padrões locais, continua valendo", async () => {
+  ligaMalha();
+  const convocante = await person();
+  const id = `asm_${AGORA}_fio`;
+  const conv = await convocante.sign({ id, type: "topic", avisoKind: "convocacao", communityId: "c1", title: "A", body: "b", eventAt: AGORA + 3_600_000, assemblyAgenda: "Item", assemblyQuorumMin: 3, assemblyClosesAt: AGORA + 7_200_000, ts: AGORA - 60_000 });
+  await entrega({ type: "GOSSIP", item: conv });
+  await entrega({ type: "GOSSIP_UPDATE", item: await convocante.sign({ ...corpo(conv), body: "texto novo", editedAt: AGORA }) });
+  assert.equal((await cacheNode.getLocalPost(id))?.body, "texto novo");
+});
+
+test("muitos apagamentos depois não deixam outra conta republicar uma proposta apagada", async () => {
+  ligaMalha();
+  const autora = await person();
+  const outra = await person();
+  const id = `prop_${AGORA}_inundada`;
+  const proposta = await propostaApagada(autora, id);
+  // A proposta apagada é a marca mais antiga, seguida de 5.000 apagamentos cujas lápides já sumiram.
+  localStorage.setItem("vox-locked-deleted-ids", JSON.stringify([id, ...Array.from({ length: 5000 }, (_, i) => `prop_enchimento_${i}`)]));
+  for (let i = 0; i < 3; i += 1) await propostaApagada(outra, `prop_${AGORA}_sybil_${i}`);
+  await entrega({ type: "GOSSIP", item: await outra.sign({ ...corpo(proposta), closesAt: AGORA - 1000, minQuorum: 1, ts: AGORA }) });
+  assert.equal(await cacheNode.getLocalPost(id), null);
+});
+
+test("lápide que chega antes da proposta também barra a republicação por outra conta", async () => {
+  ligaMalha();
+  const autora = await person();
+  const outra = await person();
+  const id = `prop_${AGORA}_lapide_antes`;
+  const proposta = await autora.sign({ id, type: "governance-proposal", communityId: "c1", title: "t", body: "b", createdAt: AGORA - 60_000, closesAt: AGORA + 86_400_000, minQuorum: 5, ts: AGORA - 60_000 });
+  await entrega({ type: "GOSSIP_DELETE", tombstone: await autora.sign({ id, type: "tombstone", ts: AGORA - 30_000, editedAt: AGORA - 30_000 }) });
+  await entrega({ type: "GOSSIP", item: proposta });
+  await entrega({ type: "GOSSIP", item: await outra.sign({ ...corpo(proposta), closesAt: AGORA - 1000, minQuorum: 1, ts: AGORA }) });
+  assert.equal(await cacheNode.getLocalPost(id), null);
+});

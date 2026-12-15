@@ -14,8 +14,8 @@ import * as gossipProfile from "./peers-gossip-profile.js";
 import * as profileDirectory from "./profile-directory.js";
 import { isBeforeGenesisMs, isTestRouteId } from "./genesis.js";
 import {
-  changesLockedRules, flipsLockedRules, isIdBoundToOtherAuthor, isSupersededLocally, noteDeletedLockedRules,
-  reclaimsSquattedId, republishesDeletedRules, reusesDeletedLockedId,
+  changesLockedRules, flipsLockedRules, isRefusedOnArrival, isSupersededLocally, noteDeletedLockedRules,
+  reclaimsSquattedId, republishesDeletedRules,
 } from "./post-supersede.js";
 import { isTombstoneShaped, tombstoneAppliesTo } from "./cache-node-tombstones.js";
 import {
@@ -153,10 +153,13 @@ export async function handleGossipMessage(item, source = "rtc", sentBlob = null)
  * @returns {Promise<boolean>} `true` se superada.
  */
 async function isGossipUpdateSuperseded(item) {
-  if (isIdBoundToOtherAuthor(item) || reusesDeletedLockedId(item)) return true;
+  if (isRefusedOnArrival(item)) return true;
   const tombstone = await cacheNode.getTombstone(item.id, item.author);
   if (tombstone && tombstoneAppliesTo(tombstone, item) && (tombstone.editedAt || 0) >= item.editedAt) return true;
-  if (republishesDeletedRules(tombstone, item)) return true;
+  if (republishesDeletedRules(tombstone, item)) {
+    await noteDeletedLockedRules(item);
+    return true;
+  }
 
   const existing = await cacheNode.getLocalPost(item.id);
   if (!existing) return false;
@@ -254,7 +257,7 @@ export async function handleGossipDeleteMessage(tombstone, source = "rtc") {
   }
 
   const deleted = await cacheNode.getLocalPost(tombstone.id);
-  if (await cacheNode.saveTombstone(tombstone)) noteDeletedLockedRules(deleted);
+  if (await cacheNode.saveTombstone(tombstone)) await noteDeletedLockedRules(deleted);
   dispatchGossipTombstone(tombstone, source);
   relayToMesh({ type: "GOSSIP_DELETE", item: tombstone, tombstone, fromPeer: myPeerId }, source);
 }

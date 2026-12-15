@@ -49,11 +49,68 @@ export function isIdBoundToOtherAuthor(item) {
   return !author || ROUTE_TAIL.test(id);
 }
 
-/** Campos que fixam as regras de uma votação ou assembleia. */
-export const LOCKED_RULE_FIELDS = Object.freeze([
-  "type", "communityId", "createdAt", "closesAt", "minQuorum", "avisoKind", "eventAt", "assemblyClosesAt",
-  "assemblyQuorumMin", "assemblyAgenda",
-]);
+/** Número usado pela apuração: só `number` finito vale; o resto conta como "sem valor". */
+const asRuleNumber = (value) => (typeof value === "number" && Number.isFinite(value) ? value : null);
+
+/**
+ * As regras que a apuração usa de fato, com os mesmos valores de reserva dela: abertura `createdAt || ts`
+ * (`governance.js`), início da assembleia `eventAt || ts`, quórum `assemblyQuorumMin` inteiro senão `quorumMin`
+ * (`assembly-minutes.js`). Campo ausente e o padrão local (`0`, vazio) dão o mesmo valor, então a forma de fio e a
+ * forma guardada de uma mesma versão comparam iguais.
+ * @param {object} item Proposta ou convocação.
+ * @returns {object} Regras efetivas.
+ */
+export function effectiveLockedRules(item) {
+  const it = item || {};
+  const base = { type: it.type || "", communityId: it.communityId || "", avisoKind: it.avisoKind || "" };
+  return { ...base, ...(it.type === "governance-proposal" ? proposalRules(it) : convocacaoRules(it)) };
+}
+
+/**
+ * Regras efetivas de uma proposta de governança (as de `computeTally`).
+ * @param {object} it Proposta.
+ * @returns {{openedAt: number, closesAt: number, minQuorum: number}}
+ */
+function proposalRules(it) {
+  return { openedAt: Number(it.createdAt || it.ts) || 0, closesAt: asRuleNumber(it.closesAt) || 0, minQuorum: Number(it.minQuorum) || 0 };
+}
+
+/**
+ * Regras efetivas de uma convocação (as de `buildAssemblyBundleFromPosts`).
+ * @param {object} it Convocação.
+ * @returns {object}
+ */
+function convocacaoRules(it) {
+  return {
+    eventAt: Number(it.eventAt || it.ts) || 0,
+    closesAt: Number(it.assemblyClosesAt) || 0,
+    quorum: Number.isInteger(it.assemblyQuorumMin) ? it.assemblyQuorumMin : Number(it.quorumMin || 0),
+    agenda: String(it.assemblyAgenda || ""),
+    ritualRule: String(it.ritualRule || ""),
+  };
+}
+
+/**
+ * Recusas que não dependem do que está guardado: id com a rota de outra pessoa, id de proposta ou convocação já
+ * apagada e proposta ou convocação sem âncora de tempo. Mesma regra na malha, na edição e na memória central.
+ * @param {object} item Item que chega.
+ * @returns {boolean}
+ */
+export function isRefusedOnArrival(item) {
+  return isIdBoundToOtherAuthor(item) || reusesDeletedLockedId(item) || lacksLockedAnchor(item);
+}
+
+/**
+ * Proposta ou convocação sem a âncora de tempo própria? Sem `createdAt` (proposta) ou `eventAt` (convocação) a
+ * apuração cairia no `ts`, que a edição muda; o app sempre grava os dois.
+ * @param {object} item Item que chega.
+ * @returns {boolean}
+ */
+export function lacksLockedAnchor(item) {
+  if (item?.type === "governance-proposal") return !(Number(item.createdAt) > 0);
+  if (item?.avisoKind === "convocacao") return !(Number(item.eventAt) > 0);
+  return false;
+}
 
 const LOCKED_DELETED_KEY = "vox-locked-deleted-ids";
 const LOCKED_DELETED_MAX = 5000;
@@ -70,18 +127,37 @@ function readLockedDeleted() {
 
 /**
  * Anota que o id de uma proposta ou convocação foi apagado. A lápide some quando o mesmo id é publicado de novo, então
- * a marca fica à parte: nenhuma conta publica de novo esse id, com ou sem regras.
- * @param {object|null} deleted Item guardado que a lápide apaga.
- * @returns {void}
+ * a marca fica à parte: nenhuma conta publica de novo esse id, com ou sem regras. Acima do teto, só sai da lista um id
+ * antigo cuja lápide já não está guardada; enquanto todas existirem, a lista cresce (inundar de apagamentos não empurra
+ * para fora a marca de uma proposta com votos).
+ * @param {object|null} deleted Item apagado ou recusado por lápide.
+ * @param {{ getTombstone: Function }} [store] para testes
+ * @returns {Promise<void>}
  */
-export function noteDeletedLockedRules(deleted) {
+export async function noteDeletedLockedRules(deleted, store = cacheNode) {
   if (!hasLockedRules(deleted) || !deleted.id) return;
   const list = readLockedDeleted().filter((id) => id !== deleted.id);
   list.push(String(deleted.id));
+  if (list.length > LOCKED_DELETED_MAX) await dropOneWithoutTombstone(list, store);
   try {
-    localStorage.setItem(LOCKED_DELETED_KEY, JSON.stringify(list.slice(-LOCKED_DELETED_MAX)));
+    localStorage.setItem(LOCKED_DELETED_KEY, JSON.stringify(list));
   } catch {
     /* armazenamento cheio: segue valendo a lápide enquanto ela existir */
+  }
+}
+
+/**
+ * Tira da lista o id mais antigo, entre os primeiros, que já não tem lápide guardada.
+ * @param {string[]} list Lista em ordem de chegada (muda no lugar).
+ * @param {{ getTombstone: Function }} store Armazém das lápides.
+ * @returns {Promise<void>}
+ */
+async function dropOneWithoutTombstone(list, store) {
+  for (let i = 0; i < Math.min(list.length - 1, 64); i += 1) {
+    if (!(await store.getTombstone(list[i]))) {
+      list.splice(i, 1);
+      return;
+    }
   }
 }
 
@@ -135,7 +211,7 @@ export function republishesDeletedRules(tombstone, item) {
  */
 export function changesLockedRules(existing, incoming) {
   if (!hasLockedRules(existing)) return false;
-  return LOCKED_RULE_FIELDS.some((field) => JSON.stringify(existing[field]) !== JSON.stringify(incoming?.[field]));
+  return JSON.stringify(effectiveLockedRules(existing)) !== JSON.stringify(effectiveLockedRules(incoming));
 }
 
 /**
@@ -156,10 +232,14 @@ export function reclaimsSquattedId(existing, item) {
  * @returns {Promise<boolean>}
  */
 export async function isSupersededLocally(item, store = cacheNode) {
-  if (isIdBoundToOtherAuthor(item) || reusesDeletedLockedId(item)) return true;
+  if (isRefusedOnArrival(item)) return true;
   const incomingTime = item.editedAt || item.ts || 0;
   const tombstone = await store.getTombstone(item.id, item.author);
-  if (tombstoneWins(tombstone, item, incomingTime) || republishesDeletedRules(tombstone, item)) return true;
+  if (republishesDeletedRules(tombstone, item)) {
+    await noteDeletedLockedRules(item, store);
+    return true;
+  }
+  if (tombstoneWins(tombstone, item, incomingTime)) return true;
 
   return losesToStored(await store.getLocalPost(item.id), item, incomingTime);
 }
