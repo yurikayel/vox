@@ -23,7 +23,7 @@ test("crônica: o autor ganha avatar decorativo e o texto continua escapado", ()
   const html = renderChronicleEntry({ speaker: "Guardião <b>", badge: "Cena", text: "x", visibility: "public" }, { viewerRole: "gm" });
   assert.match(html, /class="sv-turn-who"><span class="sv-avatar" aria-hidden="true">/, "nome de ficha com \"Guardião\" não vira Mestre");
   assert.doesNotMatch(html, /<b>/);
-  const antiga = renderChronicleEntry({ speaker: "Guardião da Mesa", badge: "Cena", text: "x", visibility: "public" }, { viewerRole: "gm" });
+  const antiga = renderChronicleEntry({ speaker: "Guardião da Mesa", badge: "Cena Inicial", text: "x", visibility: "public" }, { viewerRole: "gm" });
   assert.match(antiga, /class="sv-turn-who"><span class="sv-avatar is-gm" aria-hidden="true">/);
 });
 
