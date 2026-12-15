@@ -258,7 +258,8 @@ async function ensurePersistedCampaignForHost(state, pair, store) {
 
 /**
  * Gera um convite P2P local (`#/dungeon/entrar/:id?gm=...#k=...`), garante campanha salva no `VttStore`
- * e ativa o par de sincronização GM com broadcast ao vivo via `BroadcastChannel`.
+ * e ativa o par de sincronização GM com broadcast ao vivo via `BroadcastChannel`, ou pela rede quando
+ * `state.mesaRede` ("Jogadores em outros celulares") está marcado: aí o link ganha a marca `&r=1`.
  * @param {object} state Estado da sessão.
  * @param {object} [opts={}] Opções (`store`, `onSyncUpdate`, `network` para ajustar o transporte em testes).
  * @returns {Promise<string>} Link de convite gerado.
@@ -272,7 +273,7 @@ export async function generateTableInvite(state, opts = {}) {
   state.roomKey = roomKey;
   const tableId = await ensurePersistedCampaignForHost(state, pair, store);
   if (state.viewerRole === "gm" && !hasStoredViewerRole()) saveDungeonPrefs({ viewerRole: "gm" });
-  state.inviteHref = buildRoomInviteHref({ tableId, gmRouteId: pair.routeId, roomKey });
+  state.inviteHref = buildRoomInviteHref({ tableId, gmRouteId: pair.routeId, roomKey, rede: Boolean(state.mesaRede) });
   if (!state.syncPeer) {
     await wireHostSyncPeer(state, opts, { pair, tableId, roomKey, store });
   }

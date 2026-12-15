@@ -1,6 +1,7 @@
 /**
- * @file Liga o par de sincronização do Mestre ao transporte escolhido (rede com a flag de laboratório, senão
- * `BroadcastChannel`); tirado de `dungeon-scene-actions.js` para o arquivo legado não crescer (SUB-08, fatia 2c).
+ * @file Liga o par de sincronização do Mestre ao transporte escolhido (rede com "Jogadores em outros celulares" marcado
+ * ou com a flag de laboratório, senão `BroadcastChannel`); tirado de `dungeon-scene-actions.js` para o arquivo legado
+ * não crescer (SUB-08, fatia 2c). A preferência de rede fica gravada por mesa no aparelho e volta com a sessão.
  *
  * Também guarda e retoma a **sessão do anfitrião**: o par de chaves da mesa e a `roomKey` ficam na linha de meta da
  * campanha (`VttStore.saveHostSession`), fora do documento exportado. Sem isso, recarregar a página deixava o disco
@@ -16,21 +17,22 @@ import { createVttOp } from "./vtt-schema.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { createVttSyncPeer } from "./vtt-sync.js";
 import { buildRoomInviteHref, generateVttKeypair, signVttOp, verifyVttOpSignature } from "./vtt-sync-codec.js";
-import { chooseVttTransport } from "./vtt-rede-escolha.js";
+import { chooseVttTransport, readMesaRedeConvite, saveMesaRedeConvite } from "./vtt-rede-escolha.js";
 import { wireFairplayDriver } from "./vtt-fairplay-wire.js";
 
 const HOST_ELSEWHERE_NOTICE = "Esta mesa já está aberta como Mestre em outra aba deste aparelho. Use aquela aba, ou feche-a e recarregue esta.";
 const HOST_KEY_MISMATCH_NOTICE = "A chave do Mestre guardada neste aparelho não confere com esta mesa. Gere um novo convite para voltar a conduzir; os convites antigos deixam de valer.";
 const HOST_KEY_MISSING_NOTICE = "A chave do Mestre desta mesa não está neste aparelho. Gere um novo convite para voltar a conduzir; os convites antigos deixam de valer.";
 const HOST_INVITE_NOTICE = "Convite P2P ativo: a mesa sincroniza alterações com abas convidadas.";
+const HOST_INVITE_REDE_NOTICE = "Convite ativo: cada jogador entra pelo link no próprio celular. A mesa liga pela internet.";
 const HOST_UNSAVED_NOTICE = "Convite P2P ativo, mas este aparelho não conseguiu guardar a chave do Mestre: se você recarregar a página, vai precisar gerar um novo convite.";
 /** Espera pela trava: cobre a aba antiga ainda soltando a trava durante um recarregamento. */
 const HOST_LOCK_WAIT_MS = 1500;
 
-/** Escolhe o transporte do Mestre (rede com a flag, senão mesma origem) e devolve-o; `null` se nada serve ou o par já existe. */
+/** Escolhe o transporte do Mestre (rede com a preferência da mesa ou a flag, senão mesma origem) e devolve-o; `null` se nada serve ou o par já existe. */
 async function chooseHostTransport(state, opts, { pair, tableId }) {
   const chosen = await chooseVttTransport({
-    tableId, peerId: pair.routeId, keypair: pair, initiate: false, ...opts.network,
+    tableId, peerId: pair.routeId, keypair: pair, initiate: false, rede: Boolean(state.mesaRede), ...opts.network,
     onConnection: (conn) => { state.vttConnection = conn; (state._onSyncUpdate || opts.onSyncUpdate)?.(); },
   });
   if (chosen && state.syncPeer) chosen.transport.close?.();
@@ -154,14 +156,15 @@ function canResumeHost(state) {
  * @returns {Promise<void>} Resolve com o par ligado (ou sem efeito se não há transporte, já existe par ou outra aba é a anfitriã).
  */
 export async function wireHostSyncPeer(state, opts, ctx) {
+  saveMesaRedeConvite(ctx.tableId, Boolean(state.mesaRede));
   state.hostSessionUnsaved = !(await saveHostSession(ctx.store, ctx.tableId, ctx.pair, ctx.roomKey));
   await openHostPeer(state, opts, ctx);
 }
 
 /**
- * Retoma a sessão do anfitrião da campanha aberta: devolve à sessão o par de chaves, a `roomKey` e o convite gravados
- * e religa o par do Mestre, sem clique. Só vale quando a chave gravada é a que o documento aponta em `gmRouteId` e
- * assina por ele; chave que não confere, ou que não está no aparelho, não é retomada e a tela avisa.
+ * Retoma a sessão do anfitrião da campanha aberta: devolve à sessão o par de chaves, a `roomKey`, a preferência de rede
+ * da mesa e o convite gravados e religa o par do Mestre, sem clique. Só vale quando a chave gravada é a que o documento
+ * aponta em `gmRouteId` e assina por ele; chave que não confere, ou que não está no aparelho, não é retomada e a tela avisa.
  * Quem retoma começa na Visão Mestre, salvo preferência gravada (a "Prévia Jogador" escolhida segue valendo).
  * @param {object} state Estado da sessão, com a campanha já aberta.
  * @param {object} [opts={}] Opções (`store`, `onSyncUpdate`, `network`, `locks`, `hostLockWaitMs`).
@@ -178,7 +181,8 @@ export async function resumeHostSession(state, opts = {}, store = opts.store || 
   if (!(await keypairMatchesRoute(saved))) return markHostKeyProblem(state, HOST_KEY_MISMATCH_NOTICE);
   if (!(await acquireHostLock(state, tableId, opts))) return markHostElsewhere(state);
   const { roomKey, ...pair } = saved;
-  Object.assign(state, { vttKeypair: pair, roomKey, inviteHref: buildRoomInviteHref({ tableId, gmRouteId: pair.routeId, roomKey }) });
+  const rede = readMesaRedeConvite(tableId);
+  Object.assign(state, { vttKeypair: pair, roomKey, mesaRede: rede, inviteHref: buildRoomInviteHref({ tableId, gmRouteId: pair.routeId, roomKey, rede }) });
   if (!hasStoredViewerRole()) state.viewerRole = "gm";
   await openHostPeer(state, opts, { pair, tableId, roomKey, store });
   return "resumed";
@@ -211,10 +215,12 @@ export function resumeHostAfter(work, state, opts) {
 }
 
 /**
- * Aviso do convite recém-gerado: diz também quando a chave do Mestre não pôde ser guardada neste aparelho.
+ * Aviso do convite recém-gerado: diz também quando a chave do Mestre não pôde ser guardada neste aparelho, e se a mesa
+ * é para jogadores em outros celulares.
  * @param {object} state Estado da sessão, depois de {@link wireHostSyncPeer}.
  * @returns {string} Texto para `state.campaignNotice`.
  */
 export function hostInviteNotice(state) {
-  return state.hostSessionUnsaved ? HOST_UNSAVED_NOTICE : HOST_INVITE_NOTICE;
+  if (state.hostSessionUnsaved) return HOST_UNSAVED_NOTICE;
+  return state.mesaRede ? HOST_INVITE_REDE_NOTICE : HOST_INVITE_NOTICE;
 }
