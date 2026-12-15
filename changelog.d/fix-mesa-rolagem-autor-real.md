@@ -1,0 +1,1 @@
+- Mesa: rolagem de jogador aparece sempre com o próprio jogador como autor; só o Mestre rola com o nome de um personagem dele.
