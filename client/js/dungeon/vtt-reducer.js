@@ -22,6 +22,7 @@ import {
 } from "./vtt-tactics-reducer.js";
 import { CAMPAIGN_OP_HANDLERS, isPlayerAuthorizedForCampaignOp, isPlayerAuthorizedForNoteUpsert } from "./vtt-campaign-reducer.js";
 import { projectSheetsForPlayer, withForeignSheetOnToken } from "./vtt-sheet-projection.js";
+import { sheetAfterUpsert } from "./vtt-sheet-upsert.js";
 import { FAIRPLAY_OP_HANDLERS } from "./vtt-fairplay-log.js";
 import { SAFETY_OP_HANDLERS, safetyAllowsOp } from "./vtt-safety-reducer.js";
 import { activeSheetAfterUpsert, isPlayerAuthorizedForSheetOp, isSheetOp, ownerForUpsert } from "./vtt-sheet-auth.js";
@@ -154,10 +155,12 @@ function applyRollRecorded(state, op) {
 }
 
 function applySheetUpsert(state, op) {
-  const incoming = ensureSheetMeta({ ...op.payload?.sheet, campaign_id: state.id });
-  incoming.owner_pubkey_p256 = ownerForUpsert(state, incoming.character_id, op.actor, isGmActor(state, op.actor), incoming.owner_pubkey_p256);
+  const isGm = isGmActor(state, op.actor);
+  const sent = ensureSheetMeta({ ...op.payload?.sheet, campaign_id: state.id });
+  const incoming = sheetAfterUpsert(state.sheetsById?.[sent.character_id], sent, { isGm });
+  incoming.owner_pubkey_p256 = ownerForUpsert(state, incoming.character_id, op.actor, isGm, incoming.owner_pubkey_p256);
   const sheetsById = { ...state.sheetsById, [incoming.character_id]: incoming };
-  const activeSheetId = activeSheetAfterUpsert(state, { isGm: isGmActor(state, op.actor), setActive: Boolean(op.payload?.setActive), sheetId: incoming.character_id });
+  const activeSheetId = activeSheetAfterUpsert(state, { isGm, setActive: Boolean(op.payload?.setActive), sheetId: incoming.character_id });
   return { ...state, sheetsById, activeSheetId };
 }
 

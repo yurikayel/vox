@@ -6,6 +6,7 @@
  * (`vtt-sheet-projection.js`).
  * @module dungeon/dungeon-tactics-actions
  */
+import { projectCharacterPools } from "../rpg-sheet-and-lore.js";
 import { rollDiceFormula } from "./dice-engine.js";
 import { getActiveScene, updateTokenPropsInScene } from "./dungeon-scene-actions.js";
 import { dispatchCampaignOp } from "./dungeon-sync-bridge.js";
@@ -143,6 +144,23 @@ function hpNotice(name, applied, now) {
 }
 
 /**
+ * Grava os PV novos do token: na ficha ligada, o delta vai da soma ainda não presa do histórico até o valor novo. O
+ * histórico pode estar acima do máximo (Dado de Vida perto do máximo) ou abaixo de 0 (-1 PV em 0); somar só o que o
+ * aviso mostra deixaria a ficha diferente do aviso.
+ * @param {object} state Estado da sessão.
+ * @param {{tok: object, sheet: object|null, cur: number, next: number}} target Token, ficha ligada, PV de agora e finais.
+ * @param {object} store `VttStore`.
+ * @returns {Promise<void>}
+ */
+async function writeTokenHp(state, target, store) {
+  const { tok, sheet, cur, next } = target;
+  if (!sheet?.pools_base) { await updateTokenPropsInScene(state, tok.tokenId, { hpCurrent: next }, { store }); return; }
+  const raw = Number(projectCharacterPools(sheet.pools_base, sheet.delta_ledger).raw.hp_current) || 0;
+  const payload = { sheetId: tok.sheetId, target_pool: "hp_current", delta: next - raw, reason: next < cur ? "Dano" : "Cura" };
+  await dispatchCampaignOp(state, "SHEET_DELTA", payload, { store });
+}
+
+/**
  * "Aplicar dano" ou "Curar" no token pelo valor digitado: os PV não passam do máximo nem descem de 0. Token ligado a
  * ficha muda os PV da ficha (`SHEET_DELTA`, o que o mapa mostra); sem ficha, os PV do próprio token.
  * @param {object} state Estado da sessão.
@@ -161,12 +179,10 @@ export async function applyTokenHpChange(state, tokenId, change, opts = {}) {
   const hp = tokenHp(tok, sheet);
   const max = Math.max(1, Number(hp.hpMax) || 1);
   const cur = Math.max(0, Math.min(max, Number(hp.hpCurrent) || 0));
-  const applied = Math.max(0, Math.min(max, cur + (change.kind === "heal" ? step : -step))) - cur;
-  if (!applied) { state.mapNotice = change.kind === "heal" ? `${tok.name} já está com os PV cheios.` : `${tok.name} já está com 0 PV.`; return scene; }
-  const store = opts.store || getDefaultVttStore();
-  if (sheet?.pools_base) await dispatchCampaignOp(state, "SHEET_DELTA", { sheetId: tok.sheetId, target_pool: "hp_current", delta: applied, reason: applied < 0 ? "Dano" : "Cura" }, { store });
-  else await updateTokenPropsInScene(state, tokenId, { hpCurrent: cur + applied }, { store });
-  state.mapNotice = hpNotice(tok.name, applied, { cur: cur + applied, max });
+  const next = Math.max(0, Math.min(max, cur + (change.kind === "heal" ? step : -step)));
+  if (next === cur) { state.mapNotice = change.kind === "heal" ? `${tok.name} já está com os PV cheios.` : `${tok.name} já está com 0 PV.`; return scene; }
+  await writeTokenHp(state, { tok, sheet, cur, next }, opts.store || getDefaultVttStore());
+  state.mapNotice = hpNotice(tok.name, next - cur, { cur: next, max });
   return getActiveScene(state);
 }
 
