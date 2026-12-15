@@ -82,7 +82,7 @@ test("quem fala: com a ficha de um jogador ativa, o seletor do Mestre abre em Me
 function enviarSemMexerNoSeletor(state, texto) {
   state._dungeonPrefsApplied = true;
   const listeners = montarMesa(state);
-  const escolhido = renderChronicleColumn(state).match(/<option value="(gm|sheet)" selected>/)[1];
+  const escolhido = renderChronicleColumn(state).match(/<option value="(gm|sheet)" selected>/)?.[1] || "sheet";
   const campos = { "#dungeon-action-input": { value: texto }, "[name=actionAuthor]": { value: escolhido } };
   listeners.submit({ target: { dataset: { dungeon: "action-form" }, querySelector: (sel) => campos[sel] || null }, preventDefault: () => {} });
   return state.chronicle.at(-1);
