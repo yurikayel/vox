@@ -421,6 +421,16 @@ function projectNotesForPlayer(notesById, viewerRouteId) {
 }
 
 /**
+ * Cena que o jogador vê: a ativa ou, sem ativa válida, a primeira (mesma regra do `createCampaign`).
+ * @param {object} state Campanha completa
+ * @returns {string} Id da cena, ou vazio.
+ */
+function playerVisibleSceneId(state) {
+  const scenes = state.scenesById || {};
+  return scenes[state.activeSceneId] ? state.activeSceneId : Object.keys(scenes)[0] || "";
+}
+
+/**
  * Projeta o estado da campanha de forma fail-closed: apenas `viewerRole === "gm"` recebe segredos;
  * qualquer outro papel recebe projeção sem camada GM, portas secretas, iniciativa oculta, segredos `%%...%%`, PV exato oculto e rolagens cegas.
  * @param {object} state Estado completo da campanha.
@@ -433,8 +443,12 @@ export function projectStateForPlayer(state, viewerRole = "player", viewerRouteI
   if (viewerRole === "gm") return structuredClone(state);
   const { sheetsById, owned } = projectSheetsForPlayer(state, viewerRouteId);
   const notesById = projectNotesForPlayer(state.notesById, viewerRouteId);
+  // Só a cena ativa vai ao jogador: as preparadas (mapa, tokens, PV, nome) são segredo do Mestre até ele abri-las.
+  const activeId = playerVisibleSceneId(state);
   const scenesById = Object.fromEntries(
-    Object.entries(state.scenesById || {}).map(([id, sc]) => [id, projectSceneForPlayer(withForeignSheetOnToken(sc, state.sheetsById, owned), viewerRouteId)]),
+    Object.entries(state.scenesById || {})
+      .filter(([id]) => id === activeId)
+      .map(([id, sc]) => [id, projectSceneForPlayer(withForeignSheetOnToken(sc, state.sheetsById, owned), viewerRouteId)]),
   );
   return {
     ...state,
