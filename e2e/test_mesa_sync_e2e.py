@@ -80,6 +80,28 @@ def _watch_errors(page, errors):
     )
 
 
+# Casa onde o próximo token do Mestre vai nascer, pela mesma regra do app (#1108): a casa livre mais perto do centro do
+# mapa na tela, com a câmera e o tamanho do canvas de agora. Sem posição cravada no teste.
+_NEXT_SPAWN_CELL_JS = """async () => {
+  const st = (await import('/js/dungeon/dungeon-state.js')).getDungeonSession();
+  const { getActiveScene, spawnCellNearView } = await import('/js/dungeon/dungeon-scene-actions.js');
+  const { mapViewportOf } = await import('/js/dungeon/token-tray-actions.js');
+  const at = spawnCellNearView(getActiveScene(st), null, st.camera, mapViewportOf(document.body));
+  return [at.x, at.y];
+}"""
+
+
+def _next_spawn_cell(page):
+    """Devolve `(x, y)` da casa onde o próximo token sem posição nasce, lida da regra `spawnCellNearView`."""
+    return tuple(page.evaluate(_NEXT_SPAWN_CELL_JS))
+
+
+def _reset_camera(page):
+    """Volta a câmera a 100% sem deslocamento, para que a casa (x, y) fique em `(x + 0.5) * 64` pixels do canvas."""
+    page.locator("#dungeon-vtt-canvas").scroll_into_view_if_needed()
+    page.locator("button[data-dungeon='canvas-reset']").click()
+
+
 def _drag_cell(page, src, dst):
     """Arrasta de uma célula (x, y) a outra no canvas, após resetar a câmera."""
     canvas = page.locator("#dungeon-vtt-canvas")
@@ -146,18 +168,21 @@ class MesaSyncPlaywrightE2ETests(PlaywrightE2EHarness):
     def test_03b_player_cannot_move_token_owned_by_gm(self):
         ctx, gm, player, errors = self._open_pair("Sync Move")
         try:
+            _reset_camera(gm)  # com a câmera em 100%, a casa onde o token nasce fica dentro do canvas
+            sx, sy = _next_spawn_cell(gm)
             _add_token(gm, "PeaoDoMestre", "player")
             roster = player.locator(".dungeon-token-roster")
-            expect(roster).to_contain_text("PeaoDoMestre (1,1)", timeout=SYNC_TIMEOUT)
+            expect(roster).to_contain_text(f"PeaoDoMestre ({sx},{sy})", timeout=SYNC_TIMEOUT)
             self.assertEqual(_player_memory(player)["err"], "")
-            _drag_cell(gm, (1, 1), (4, 1))  # controle: o mesmo gesto, feito pelo Mestre, move o token
-            expect(roster).to_contain_text("PeaoDoMestre (4,1)", timeout=SYNC_TIMEOUT)
-            _drag_cell(player, (4, 1), (6, 1))
+            gx, gy = _next_spawn_cell(gm)  # outra casa livre perto do centro, para o Mestre mover o token
+            _drag_cell(gm, (sx, sy), (gx, gy))  # controle: o mesmo gesto, feito pelo Mestre, move o token
+            expect(roster).to_contain_text(f"PeaoDoMestre ({gx},{gy})", timeout=SYNC_TIMEOUT)
+            _drag_cell(player, (gx, gy), (sx, sy))
             player.wait_for_function(
                 "async () => (await import('/js/dungeon/dungeon-state.js')).getDungeonSession().rollError.includes('recusada')"
             )
-            expect(roster).to_contain_text("PeaoDoMestre (4,1)")
-            expect(gm.locator(".dungeon-token-roster")).to_contain_text("PeaoDoMestre (4,1)")
+            expect(roster).to_contain_text(f"PeaoDoMestre ({gx},{gy})")
+            expect(gm.locator(".dungeon-token-roster")).to_contain_text(f"PeaoDoMestre ({gx},{gy})")
             self.assertEqual(errors, [])
         finally:
             _close_ctx(ctx)
