@@ -129,6 +129,30 @@ function renderInitiativeRows(init, scene, isGm) {
   }).join("");
 }
 
+/** Diz se o combatente da vez é do jogador que olha: o token é dele pela rede ou está ligado à ficha dele. */
+function isViewerTurn(state, tok) {
+  if (!tok) return false;
+  const myRoute = state.vttKeypair?.routeId;
+  if (myRoute && tok.ownerRouteId === myRoute) return true;
+  return Boolean(tok.sheetId && tok.sheetId === state.sheet?.character_id);
+}
+
+/**
+ * Faixa "de quem é a vez" para o jogador, fora do mapa: lê a mesma iniciativa projetada do rastreador (sem o
+ * combatente oculto do Mestre) e destaca quando a vez é de quem olha. Sem combate, devolve vazio.
+ * @param {object} state Estado da sessão (`initiative`, `sheet`, `vttKeypair`).
+ * @param {object} scene Cena ativa.
+ * @returns {string} HTML da faixa ou string vazia.
+ */
+export function renderTurnBanner(state, scene) {
+  const init = projectInitiativeForPlayer(createInitiativeState(state.initiative), { [scene.sceneId]: scene });
+  const entry = init.active ? init.entries[init.turnIndex] : null;
+  if (!entry) return "";
+  const mine = isViewerTurn(state, (scene.tokens || []).find((t) => t.tokenId === entry.tokenId));
+  const text = mine ? "Sua vez!" : `Vez de ${escapeHtml(entry.name)}`;
+  return `<p class="sv-vez${mine ? " is-minha-vez" : ""}" role="status" aria-live="polite" data-dungeon-zone="mesaVez"${mine ? ' data-minha-vez="true"' : ""}><strong>${text}</strong> <span class="sv-vez-rodada">Rodada ${init.round}</span></p>`;
+}
+
 /**
  * Renderiza o Rastreador de Iniciativa (ocultando combatentes secretos na visão jogador) e condições do token selecionado.
  * @param {object} state Estado da sessão.
