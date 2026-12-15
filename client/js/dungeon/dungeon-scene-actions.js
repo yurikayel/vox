@@ -1,12 +1,13 @@
 /**
- * @file Operações da Entrega 2 (Mapa 2D, tokens, portas, Camada GM, blobs de mapa, convite P2P e montagem do `<canvas>`).
+ * @file Operações da Entrega 2 (Mapa 2D, tokens, portas, Camada GM, blobs de mapa, convite P2P, montagem do `<canvas>`
+ * e desmontagem da tela da Mesa ao trocar de rota ou sair do subVersus).
  * @module dungeon/dungeon-scene-actions
  */
 import { attachCanvasInput } from "./canvas-input.js";
 import { renderSceneToCanvas } from "./canvas-renderer.js";
 import { hasStoredViewerRole, saveDungeonPrefs } from "./dungeon-persistence.js";
-import { loadTokenAvatars, sharedAvatarCache, tokenFichaRenderOpts } from "./canvas-token-layers.js";
-import { decodeBitmapCapped } from "./map-image-size.js";
+import { loadTokenAvatars, releaseSharedAvatars, sharedAvatarCache, tokenFichaRenderOpts } from "./canvas-token-layers.js";
+import { releaseMapBitmap, resolveMapBitmap } from "./map-image-size.js";
 import {
   buildCampaignFromSession,
   dispatchCampaignOp,
@@ -299,22 +300,6 @@ export function computeFitCamera(canvas, floor) {
   };
 }
 
-/** Maior lado do bitmap do mapa: 4096 px = 64 MiB decodificados (um mapa 8192×8192 pesaria 256 MiB num celular de entrada). */
-const MAP_BITMAP_MAX_SIDE = 4096;
-/** O bitmap do mapa ativo, por hash: o contêiner é remontado a cada mudança de estado e decodificar o mapa de novo custa centenas de ms. */
-let mapBitmapCache = { hash: "", promise: null };
-
-async function resolveMapBitmap(scene, store) {
-  const floor = scene.floors.find((f) => f.z === scene.activeFloorZ) || scene.floors[0];
-  if (!floor?.mapBlobHash || typeof globalThis.createImageBitmap !== "function") return null;
-  const hash = floor.mapBlobHash;
-  if (mapBitmapCache.hash === hash && mapBitmapCache.promise) return mapBitmapCache.promise;
-  const promise = store.getBlob(hash).then((bytes) => (bytes ? decodeBitmapCapped(bytes, MAP_BITMAP_MAX_SIDE) : null));
-  mapBitmapCache = { hash, promise };
-  promise.then((bmp) => { if (!bmp && mapBitmapCache.promise === promise) mapBitmapCache = { hash: "", promise: null }; }, () => { if (mapBitmapCache.promise === promise) mapBitmapCache = { hash: "", promise: null }; });
-  return promise;
-}
-
 /**
  * Agrupa os pedidos de desenho no próximo quadro: o `pointermove` chega mais vezes que a tela atualiza, e cada desenho
  * completo (mapa, grade, tokens, névoa) custa de milissegundos a dezenas deles num celular. Sem `requestAnimationFrame`
@@ -397,7 +382,7 @@ function observeCanvasResize(canvas, onResize) {
  * @param {ParentNode} container Contêiner da tela da Mesa.
  * @param {object} state Estado da sessão.
  * @param {object} [opts={}] Opções (`store`, `onStateMutated`, callbacks táticos).
- * @returns {() => void} Função para desconectar listeners e observadores do canvas atual.
+ * @returns {() => void} Função para desconectar listeners e observadores do canvas atual e parar o carregamento dos retratos.
  */
 export function mountSceneCanvas(container, state, opts = {}) {
   const canvas = container?.querySelector?.("#dungeon-vtt-canvas");
@@ -422,12 +407,58 @@ export function mountSceneCanvas(container, state, opts = {}) {
   const frames = createFrameScheduler(draw);
   draw();
   resolveMapBitmap(scene, store).then((bmp) => { if (bmp) { ov.mapImage = bmp; frames.schedule(); } }).catch(() => {});
-  loadTokenAvatars(scene, store, ov.avatars).then((n) => { if (n) frames.schedule(); }).catch(() => {});
+  const stop = new AbortController();
+  loadTokenAvatars(scene, store, ov.avatars, stop.signal).then((n) => { if (n) frames.schedule(); }).catch(() => {});
   const detachInput = attachCanvasInput(canvas, buildCanvasCallbacks(container, state, ov, frames.schedule, opts));
   const detachResize = observeCanvasResize(canvas, frames.schedule);
   return () => {
+    stop.abort();
     frames.cancel();
     detachInput();
     detachResize();
   };
+}
+
+/** Desconector do canvas 2D por contêiner (toques, `ResizeObserver` e quadro pendente). */
+export const CANVAS_DETACHERS = new WeakMap();
+/** Lente 3D viva por contêiner (o `innerHTML` do redesenho apaga o DOM, não a lente). */
+export const DIORAMA_OVERLAYS = new WeakMap();
+/** Valor de `data-dungeon-wired` do contêiner que saiu da tela. */
+const UNMOUNTED = "off";
+
+/**
+ * Diz se o contêiner já saiu da tela: o redesenho de uma tarefa que assenta depois da saída não remonta nada.
+ * @param {{dataset?: object}} container Contêiner da Mesa.
+ * @returns {boolean}
+ */
+export function isDungeonUnmounted(container) {
+  return container?.dataset?.dungeonWired === UNMOUNTED;
+}
+
+/**
+ * Desmonta a tela da Mesa montada no contêiner: solta o canvas 2D (quadro pendente, toques, `ResizeObserver`), destrói
+ * a lente 3D (que devolve o contexto WebGL2) e desliga o redesenho pela sincronia, se ainda for o desta tela. A sessão
+ * (campanha, ficha e sincronia) continua viva para a próxima tela.
+ * @param {{dataset?: object}} container Contêiner da Mesa.
+ * @param {object} state Estado da sessão.
+ * @param {Function} onSync Redesenho pela sincronia que esta tela registrou em `state._onSyncUpdate`.
+ * @returns {void}
+ */
+export function unmountDungeonContainer(container, state, onSync) {
+  CANVAS_DETACHERS.get(container)?.();
+  CANVAS_DETACHERS.delete(container);
+  DIORAMA_OVERLAYS.get(container)?.destroy();
+  DIORAMA_OVERLAYS.delete(container);
+  if (state._onSyncUpdate === onSync) state._onSyncUpdate = null;
+  if (container.dataset) container.dataset.dungeonWired = UNMOUNTED;
+}
+
+/**
+ * Fecha o que só vale dentro do subVersus: os bitmaps decodificados do mapa e dos retratos. A volta decodifica de novo.
+ * A sincronia da mesa fica como está.
+ * @returns {void}
+ */
+export function leaveDungeonArea() {
+  releaseSharedAvatars();
+  releaseMapBitmap();
 }

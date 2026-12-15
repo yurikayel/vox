@@ -294,7 +294,7 @@ test("dungeon-state: interações de slider W-DRF, mesa, ficha CRDT e escudo do 
   simulatePillarFailover(state);
   assert.ok(state.failoverNotice.includes("Falha simulada absorvida"));
   submitTableAction(state, "Examinar o altar e beber poção");
-  assert.ok(state.chronicle.length >= 4);
+  assert.equal(state.chronicle.length, 3, "a frase entra sozinha: sem resposta de narrador pronto");
   state.lastRoll.value = 8;
   movePlayerOnGrid(state, 3, 1);
   assert.equal(state.vaultSecret.triggerMet, false);
