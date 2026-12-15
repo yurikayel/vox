@@ -8,6 +8,7 @@ import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { quickExit } from "../client/js/app/screens-guardian-link.js";
+import { holdMesaTabLock } from "../client/js/app/storage-durability-flow.js";
 import { generateTableInvite } from "../client/js/dungeon/dungeon-scene-actions.js";
 import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js";
 import { dispatchCampaignOp } from "../client/js/dungeon/dungeon-sync-bridge.js";
@@ -49,6 +50,11 @@ function perfilDoNavegador() {
     };
     const fecha = () => { minhas.forEach((n) => presas.delete(n)); minhas.clear(); };
     return { storage: novoArmazenamento(), locks, fecha };
+  };
+  /** Recarrega a aba: a página solta as travas, a sessão da aba (`sessionStorage`) fica. */
+  perfil.recarrega = (aba) => {
+    aba.fecha();
+    return { ...perfil.aba(), storage: aba.storage };
   };
   return perfil;
 }
@@ -154,4 +160,37 @@ test("outra conta no mesmo aparelho não herda a identidade da aba fechada", asy
   } finally {
     setVttAccountResolver(() => "");
   }
+});
+
+test("aba recarregada fora da Mesa segura o id: a aba nova que abre o link é outro jogador", async () => {
+  const mesa = await mesaComConvite();
+  const perfil = perfilDoNavegador();
+  const a = perfil.aba();
+  const antes = await abreConvite(mesa, perfil, a);
+  antes.syncPeer.close();
+  const aRecarregada = perfil.recarrega(a); // recarrega na Praça: o boot do app roda, a Mesa não
+  assert.equal(await holdMesaTabLock({ storage: aRecarregada.storage, locks: aRecarregada.locks }), true, "o boot pega a trava do id da aba");
+  const b = await abreConvite(mesa, perfil, perfil.aba());
+  const aDeVolta = await abreConvite(mesa, perfil, aRecarregada);
+  assert.equal(aDeVolta.vttKeypair.routeId, antes.vttKeypair.routeId, "a aba A volta à Mesa com a mesma identidade");
+  assert.notEqual(b.vttKeypair.routeId, aDeVolta.vttKeypair.routeId, "a aba nova não toma o id da aba viva");
+  b.syncPeer.close();
+  aDeVolta.syncPeer.close();
+});
+
+test("aba cujo id foi tomado por outra enquanto recarregava entra com outro id, sem dividir a identidade", async () => {
+  const mesa = await mesaComConvite();
+  const perfil = perfilDoNavegador();
+  const a = perfil.aba();
+  const antes = await abreConvite(mesa, perfil, a);
+  antes.syncPeer.close();
+  const aRecarregada = perfil.recarrega(a); // a aba nova abre o link antes do boot da aba A pegar a trava
+  const b = await abreConvite(mesa, perfil, perfil.aba());
+  assert.equal(b.vttKeypair.routeId, antes.vttKeypair.routeId, "a aba nova retomou o assento livre");
+  assert.equal(await holdMesaTabLock({ storage: aRecarregada.storage, locks: aRecarregada.locks }), false);
+  const aDeVolta = await abreConvite(mesa, perfil, aRecarregada);
+  assert.notEqual(aDeVolta.vttKeypair.routeId, b.vttKeypair.routeId, "as duas abas abertas são dois jogadores");
+  assert.notEqual(aRecarregada.storage.getItem("vox-vtt-tab"), b.storage?.getItem?.("vox-vtt-tab"));
+  b.syncPeer.close();
+  aDeVolta.syncPeer.close();
 });

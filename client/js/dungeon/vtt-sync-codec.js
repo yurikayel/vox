@@ -5,6 +5,7 @@
  */
 import { sha256Hex } from "../rpg-crypto-table.js";
 import { isValidVttId } from "./vtt-schema.js";
+import { claimMesaTabLock, holdsMesaTabLock } from "../shared/lead-tab.js";
 
 /** Tamanho padrão de cada bloco `BLOB_CHUNK` em bytes (16 KiB). */
 export const BLOB_CHUNK_BYTES = 16 * 1024;
@@ -199,33 +200,22 @@ function writeSeats(local, map, { now = Date.now(), drop = () => false } = {}) {
   } catch { /* sem armazenamento: a aba nova entra com outro id, como antes */ }
 }
 
-/** Travas de aba que esta página já segura, por gerenciador de travas. */
-const heldTabLocks = new WeakMap();
-
-/**
- * Pega a trava da aba (`vox-vtt-jogador-<id>`, Web Locks, sem esperar) e a segura enquanto a página viver: outra aba vê
- * que o id está em uso. Sem a API, ninguém retoma assento. Resolve `true` quando esta página segura a trava.
- */
-function claimTabLock(locks, tabId) {
-  if (!tabId || typeof locks?.request !== "function") return Promise.resolve(false);
-  const mine = heldTabLocks.get(locks) || new Set();
-  heldTabLocks.set(locks, mine);
-  if (mine.has(tabId)) return Promise.resolve(true);
-  return new Promise((resolve) => {
-    Promise.resolve(locks.request(`vox-vtt-jogador-${tabId}`, { ifAvailable: true }, (lock) => {
-      if (lock) mine.add(tabId);
-      resolve(Boolean(lock));
-      return lock ? new Promise(() => {}) : undefined;
-    })).catch(() => resolve(false));
-  });
-}
-
 /** Aba sem id: retoma o id do assento desta conta e mesa, se a aba que o usava fechou (trava livre) e não foi esquecida. */
 async function adoptSeat({ tableId, account, storage, local, locks }) {
   const seat = readSeats(local)[`${account}|${tableId}`];
   if (typeof seat?.tab !== "string" || !seat.tab || readForgottenTabs(local).includes(seat.tab)) return;
-  if (heldTabLocks.get(locks)?.has(seat.tab)) return; // esta mesma página ainda usa aquele id: não é aba fechada
-  if (await claimTabLock(locks, seat.tab)) storage.setItem(PLAYER_TAB_KEY, seat.tab);
+  if (holdsMesaTabLock(locks, seat.tab)) return; // esta mesma página ainda usa aquele id: não é aba fechada
+  if (await claimMesaTabLock(locks, seat.tab)) storage.setItem(PLAYER_TAB_KEY, seat.tab);
+}
+
+/**
+ * Aba com id cuja trava está presa por outra aba (a outra tomou o id enquanto esta recarregava): esta larga o id e
+ * entra com outro, para duas abas abertas nunca dividirem o mesmo `routeId`. Sem a API de travas, nada muda.
+ */
+async function dropTabIdInUse(storage, locks) {
+  const tabId = readTabId(storage);
+  if (!tabId || typeof locks?.request !== "function" || await claimMesaTabLock(locks, tabId)) return;
+  storage.removeItem(PLAYER_TAB_KEY);
 }
 
 /** Lê o par guardado desta aba para a mesa e a conta; par de outra conta apaga tudo o que a aba guardava. */
@@ -264,10 +254,11 @@ export async function tabPlayerKeypair({ tableId, account = "", storage = global
   if (!storage || !(keyStore || globalThis.indexedDB?.open)) return generateVttKeypair();
   const ctx = { tableId, account, storage, keyStore: keyStore || idbPlayerKeyStore(), now, local };
   try {
+    await dropTabIdInUse(storage, locks);
     if (!readTabId(storage)) await adoptSeat({ ...ctx, locks });
     const pair = (await loadTabPair(ctx)) || (await newTabPair(ctx));
     const tab = readTabId(storage);
-    claimTabLock(locks, tab);
+    claimMesaTabLock(locks, tab);
     writeSeats(local, { ...readSeats(local), [`${account}|${tableId}`]: { tab, at: now } }, { now });
     return { publicKey: pair.publicKey, privateKey: pair.privateKey, publicJwk: pair.publicJwk, routeId: pair.routeId };
   } catch {
