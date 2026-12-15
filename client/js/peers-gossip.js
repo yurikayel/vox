@@ -80,7 +80,7 @@ function syncProfileDirectoryFromGossip(item) {
       name: item.authorDisplay || "",
       avatarUrl: item.authorAvatar || "",
       handle: item.authorHandle || "",
-    });
+    }, { fromNetwork: true });
   }
 }
 
