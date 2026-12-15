@@ -1,0 +1,1 @@
+- interface: títulos em texto simples. A entrada mostra só "Vox", sem o slogan; a tela de votações se chama "Vote", como a aba; o guia de backup vira "Cópia de segurança", e os avisos de salvar dizem o que aconteceu sem falar em cofre ou cifra.
