@@ -158,7 +158,7 @@ export function sortInitiativeEntries(entries = []) {
 
 /**
  * Cria o estado do rastreador de iniciativa da campanha.
- * @param {object} [opts={}] Estado parcial (`active`, `round`, `turnIndex`, `entries`).
+ * @param {object} [opts={}] Estado parcial (`active`, `round`, `turnIndex`, `entries`); `turnIndex` -1 é preservado.
  * @returns {{ active: boolean, round: number, turnIndex: number, entries: Array<object> }} Estado normalizado.
  */
 export function createInitiativeState(opts = {}) {
@@ -173,11 +173,13 @@ export function createInitiativeState(opts = {}) {
     }))
     : [];
   const sorted = sortInitiativeEntries(entries);
-  const rawIdx = Math.max(0, Math.trunc(numOr(opts?.turnIndex, 0)));
+  const rawIdx = Math.trunc(numOr(opts?.turnIndex, 0));
+  // -1 é a vez de um combatente oculto na projeção do jogador ("vez do Mestre") e atravessa a normalização.
+  const turnIndex = rawIdx === -1 ? -1 : Math.min(Math.max(0, rawIdx), sorted.length - 1);
   return {
     active: Boolean(opts?.active),
     round: Math.max(1, Math.trunc(numOr(opts?.round, 1))),
-    turnIndex: sorted.length ? Math.min(rawIdx, sorted.length - 1) : 0,
+    turnIndex: sorted.length ? turnIndex : 0,
     entries: sorted,
   };
 }
