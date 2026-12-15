@@ -12,7 +12,7 @@ import { generateTableInvite } from "../client/js/dungeon/dungeon-scene-actions.
 import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js";
 import { resumeHostSession } from "../client/js/dungeon/vtt-host-wire.js";
 import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
-import { VTT_RECONNECT_BASE_MS, VTT_WAITING_PEER_TIMEOUT_MS } from "../client/js/dungeon/vtt-rede-escolha.js";
+import * as rede from "../client/js/dungeon/vtt-rede-escolha.js";
 import { VTT_WAKE_TIMEOUT_MS } from "../client/js/dungeon/vtt-signaling-client.js";
 import { createFakeRtcNetwork } from "./helpers/fake-rtc.js";
 import { createFakeSignalingNode } from "./helpers/fake-signaling-node.js";
@@ -20,6 +20,9 @@ import { cofreEmMemoria } from "./helpers/host-key-vault.js";
 import { drainMicrotasks, waitUntil } from "./helpers/wait-until.js";
 
 const EMPTY = { getItem: () => null };
+/** Prazos lidos por namespace: na base, sem as constantes novas, os testes reprovam por asserção, não por import. */
+const VTT_RECONNECT_BASE_MS = 2_000;
+const { VTT_WAITING_PEER_TIMEOUT_MS } = rede;
 const flush = () => drainMicrotasks(200);
 const config = async () => ({ loadSignalingConfig: async () => ({ signalingUrls: ["wss://no.exemplo"] }), getSignalingCandidates: (c) => c.signalingUrls });
 
@@ -105,6 +108,7 @@ test("sem sinal por um tempo: a volta tenta de novo com espera maior, volta quan
   assert.ok(await waitUntil(() => pl.syncStatus === "ao_vivo", 8000));
   trocaDeRede(t, pl);
   await flush();
+  assert.equal(rede.VTT_RECONNECT_BASE_MS, VTT_RECONNECT_BASE_MS, "a primeira volta espera 2 s");
   assert.deepEqual(voltas(clock), [VTT_RECONNECT_BASE_MS], "a primeira volta sai depois da espera base");
   const send = t.node.WebSocket.prototype.send;
   t.node.WebSocket.prototype.send = () => {}; // sem sinal: o nó nunca confirma o registro

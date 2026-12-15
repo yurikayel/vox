@@ -7,12 +7,12 @@
 import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MESA_INVITE_KEY, quickExit } from "../client/js/app/screens-guardian-link.js";
+import * as guardian from "../client/js/app/screens-guardian-link.js";
 import { wireDungeonView } from "../client/js/dungeon/dungeon-controller.js";
 import { generateTableInvite } from "../client/js/dungeon/dungeon-scene-actions.js";
 import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js";
 import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
-import { GUEST_INVITE_KEY, PLAYER_SEAT_KEY } from "../client/js/dungeon/vtt-sync-codec.js";
+import * as codec from "../client/js/dungeon/vtt-sync-codec.js";
 import { isPersonalStorageKey } from "../client/js/identity/local-wipe.js";
 import { waitUntil } from "./helpers/wait-until.js";
 
@@ -111,7 +111,7 @@ test("aba que nunca entrou por convite abre o Grimório como sempre, sem entrar 
 test("Sair rápido: recarregar depois não devolve a aba à mesa do convite", async () => {
   const mesa = await mesaDoMestre();
   const antes = await entrouPeloConvite(mesa);
-  quickExit({ storage: globalThis.sessionStorage, local: novaAba(), go: () => {} });
+  guardian.quickExit({ storage: globalThis.sessionStorage, local: novaAba(), go: () => {} });
   const depois = recarrega(antes, "#/dungeon/ficha/lyra", { screen: "ficha", charId: "lyra" });
   await waitUntil(() => depois.persistenceReady, 1000);
   assert.notEqual(depois.joinMode, "p2p_player", "o convite guardado saiu com o Sair rápido");
@@ -119,7 +119,9 @@ test("Sair rápido: recarregar depois não devolve a aba à mesa do convite", as
 });
 
 test("a chave do convite guardado é a mesma na Mesa e no Sair rápido, e sai no apagar-conta", () => {
-  assert.equal(MESA_INVITE_KEY, GUEST_INVITE_KEY);
-  assert.equal(isPersonalStorageKey(GUEST_INVITE_KEY), true);
-  assert.equal(isPersonalStorageKey(PLAYER_SEAT_KEY), true, "o assento de jogador (localStorage) também é pessoal");
+  assert.equal(codec.GUEST_INVITE_KEY, "vox-vtt-convite");
+  assert.equal(guardian.MESA_INVITE_KEY, codec.GUEST_INVITE_KEY, "a tela de ajuda usa a mesma chave que a mesa");
+  assert.equal(isPersonalStorageKey(codec.GUEST_INVITE_KEY), true);
+  assert.equal(codec.PLAYER_SEAT_KEY, "vox-vtt-assentos");
+  assert.equal(isPersonalStorageKey(codec.PLAYER_SEAT_KEY), true, "o assento de jogador (localStorage) também é pessoal");
 });
