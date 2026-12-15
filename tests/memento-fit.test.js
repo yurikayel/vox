@@ -76,9 +76,10 @@ test("cabeEm: quebra por palavra, as três últimas presas contam como uma", () 
 
 // Guarda do acervo (spec do post memento, "Regras de texto"): o menor cartão real é o do perfil a 320 px de tela
 // (288 px, com o padding da página); a guarda usa 280 px para sobrar folga às serifas de cada aparelho. CSS de `sv-agora.css`:
-// largura útil = 280 − 40 (padding lateral de 20 px) − 22 (margem da aspa pendurada) = 218 px; altura útil = 280 − 24
+// largura útil = 280 − 40 (padding lateral de 20 px) − 22 (coluna de 30 px da aspa pendurada, menos os 8 px que o miolo
+// entra no padding) = 218 px; altura útil = 280 − 24
 // (padding de cima) − 12 (de baixo) − 18 (fonte, 13/18 px) − 32 (ornamento, 12 px e margens de 10 px) − 44 (rodapé) = 150 px.
-// Largura média de caractere: 0,5 em, calibrada no Chromium com o CSS real (`e2e/test_memento_e2e.py`, teste 04): com ela,
+// Largura média de caractere: 0,5 em, calibrada no navegador com o CSS real (`e2e/test_memento_e2e.py`, teste 04): com ela,
 // esta guarda reprova as mesmas citações que o navegador corta.
 const MENOR_CARTAO = 280;
 const LARGURA_UTIL = MENOR_CARTAO - 40 - 22;
