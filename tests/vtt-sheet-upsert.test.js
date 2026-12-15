@@ -1,11 +1,11 @@
 /**
- * @file Regra do `SHEET_UPSERT` por cima da ficha atual (`vtt-sheet-upsert.js`): o histórico de PV gravado pelo jogador
- * junta o que a ficha já tem; o do Mestre substitui; as condições ficam as da ficha atual; ficha nova fica como veio.
+ * @file Regra do `SHEET_UPSERT` por cima da ficha atual (`sheetAfterUpsert`, em `vtt-sheet-auth.js`): o histórico de
+ * PV gravado pelo jogador junta o que a ficha já tem; o do Mestre substitui; as condições ficam as da ficha atual; ficha nova fica como veio.
  */
 import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sheetAfterUpsert } from "../client/js/dungeon/vtt-sheet-upsert.js";
+import { sheetAfterUpsert } from "../client/js/dungeon/vtt-sheet-auth.js";
 
 test("SHEET_UPSERT: histórico do jogador junta o da ficha atual; o do Mestre substitui; condições ficam as da ficha", () => {
   const op = (id, delta) => ({ op_id: id, lamport_clock: 1, target_pool: "hp_current", delta });

@@ -31,6 +31,41 @@ export const POOL_BOUNDS_MAP = Object.freeze({
 });
 
 /**
+ * Unidades inteiras por unidade do recurso. `currency_gp` guarda PO com centavos (1 PC = 0,01 PO), para que prata e
+ * cobre não sumam ao virar PO; os outros recursos são inteiros.
+ * @param {string} pool Recurso.
+ * @returns {number} 100 para moedas, 1 para o resto.
+ */
+function poolScale(pool) {
+  return pool === "currency_gp" ? 100 : 1;
+}
+
+/**
+ * Delta em unidades inteiras do recurso (centavos de PO para moedas; truncado para os demais).
+ * @param {string} pool Recurso.
+ * @param {unknown} delta Delta bruto.
+ * @returns {number} Inteiro.
+ */
+function deltaUnits(pool, delta) {
+  const n = Number(delta) || 0;
+  const scale = poolScale(pool);
+  return scale === 1 ? Math.trunc(n) : Math.round(n * scale);
+}
+
+/**
+ * Valor inicial do recurso somado aos deltas em unidades inteiras. Moedas somam em centavos para não acumular erro de
+ * ponto flutuante (0,1 + 0,2); os demais somam direto, como antes.
+ * @param {string} pool Recurso.
+ * @param {number} start Valor inicial.
+ * @param {number} units Soma dos deltas em unidades de `poolScale`.
+ * @returns {number} Valor sem o `clamp`.
+ */
+function withDeltaUnits(pool, start, units) {
+  const scale = poolScale(pool);
+  return scale === 1 ? start + units : (Math.round(start * scale) + units) / scale;
+}
+
+/**
  * Pesos de confiança $\tau(d)$ aplicados ao boost de grafo por estado de atestação no DAG.
  * @type {Readonly<Record<string, number>>}
  */
@@ -144,7 +179,7 @@ function buildNormalizedDeltaOp(opInput, opId, fallbackClock) {
     op_id: opId,
     lamport_clock: Math.max(1, Number(opInput.lamport_clock) || fallbackClock),
     target_pool: pool,
-    delta: Math.trunc(Number(opInput.delta) || 0),
+    delta: deltaUnits(pool, opInput.delta) / poolScale(pool),
     min_bound: Math.trunc(Number(opInput.min_bound ?? 0)),
     max_bound_ref: String(opInput.max_bound_ref || POOL_BOUNDS_MAP[pool] || "UNBOUNDED"),
     reason: String(opInput.reason || "").slice(0, 120),
@@ -219,7 +254,7 @@ function sortLedgerOps(deltaLedger) {
 }
 
 /**
- * Soma os deltas por recurso, com os limites mínimo e máximo.
+ * Soma os deltas por recurso em unidades inteiras (`poolScale`), com os limites mínimo e máximo.
  * @param {object[]} ops Operações ordenadas
  * @returns {object} Somas, mínimos e referências de máximo.
  */
@@ -230,7 +265,7 @@ function accumulatePoolDeltas(ops) {
   for (const op of ops) {
     const pool = op?.target_pool;
     if (!pool) continue;
-    sums[pool] = (sums[pool] || 0) + (Math.trunc(Number(op.delta) || 0));
+    sums[pool] = (sums[pool] || 0) + deltaUnits(pool, op.delta);
     minBounds[pool] = Math.max(minBounds[pool] ?? 0, Math.trunc(Number(op.min_bound ?? 0)));
     maxRefs[pool] = op.max_bound_ref || POOL_BOUNDS_MAP[pool] || "UNBOUNDED";
   }
@@ -256,7 +291,7 @@ export function projectCharacterPools(poolsBase = {}, deltaLedger = []) {
   for (const [pool, startVal] of Object.entries(initial)) {
     const minB = minBounds[pool] ?? 0;
     const maxB = resolveMaxBound(maxRefs[pool] || POOL_BOUNDS_MAP[pool], base);
-    const unclamped = startVal + (sums[pool] || 0);
+    const unclamped = withDeltaUnits(pool, startVal, sums[pool] || 0);
     raw[pool] = unclamped;
     const clamped = Math.max(minB, Math.min(maxB, unclamped));
     pools[pool] = clamped;

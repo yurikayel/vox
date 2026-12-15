@@ -141,7 +141,9 @@ test("dungeon-state & renderers: fallbacks, bordas, ícones offline e abas vazia
   const sheetOverdraft = renderSheetScreen(s2);
   const dmUnlocked = renderDmScreen({ ...s2, aiBrainMode: "maritaca", vaultSecret: { ...s2.vaultSecret, unlocked: true, sharesSubmitted: 3 }, coDmWhispers: { silentToolCall: {}, sensoryOptionsPtBr: [], rumorAlertPtBr: "" } });
   const dmMinimal = renderDmScreen({ ...s2, coDmWhispers: null, activeRoute: null });
-  assert.ok(campEmpty.includes("CUSTOM_ROLE") && sheetRich.includes("Histórico da Mesa") && sheetEdge.includes("Contestado") && sheetEmptyProps.includes("H") && sheetOverdraft.includes("gasto além do saldo") && dmUnlocked.includes("Segredo Já Aberto") && dmMinimal.includes("Sussurros"));
+  // Os blocos de demonstração (postos da fogueira, crônica de boatos, cofre e co-mestre) saíram da tela de jogo: os
+  // estados de borda continuam desenhando sem quebrar, e nenhum deles reaparece.
+  assert.ok(!campEmpty.includes("CUSTOM_ROLE") && sheetRich.includes("Histórico da Mesa") && !sheetEdge.includes("Contestado") && sheetEmptyProps.includes("H") && sheetOverdraft.includes("gasto além do saldo") && !dmUnlocked.includes("Segredo Já Aberto") && !dmMinimal.includes("Sussurros"));
 });
 
 test("community-pillar-pool: todos os ramos de elegibilidade, W-DRF e failover sem backup", () => {
@@ -342,14 +344,14 @@ test("revisão completa: 0 guardiões, XSS SVG, multi-mesa, pluralização, vaul
   assert.ok(!renderD20DieSvg("<19>").includes("<19>"));
   assert.ok(!renderHeroPortraitSvg("<x>").includes("<X>"));
   const state = createDungeonSessionState({ tableId: "floresta-de-vidro" });
-  assert.match(renderCampScreen(state), /#\/dungeon\/mesa\/floresta-de-vidro/);
+  assert.match(renderCampScreen({ ...state, campaignId: "floresta-de-vidro" }), /#\/dungeon\/mesa\/floresta-de-vidro/, "o herói leva à mesa da campanha aberta");
   assert.match(renderTableScreen(state), /Assembleia na Floresta de Vidro/);
   state.vaultSecret.unlocked = true;
   state.vaultSecret.sharesSubmitted = 3;
   assert.match(renderTableScreen(state), /Aberto com 3 de 5 partes/);
-  assert.match(renderDmScreen(state), /disabled>Segredo Já Aberto/);
+  assert.doesNotMatch(renderDmScreen(state), /Segredo Já Aberto/, "o cofre de demonstração saiu do Escudo");
   state.loreNodes = [{ ...state.loreNodes[0], attestations: [{ actorPubkey: "pk1", verdict: "CONFIRM" }], verified: true }];
-  assert.match(renderSheetScreen(state), /Assinado por 1 testemunha<\/span>/);
+  assert.doesNotMatch(renderSheetScreen(state), /testemunha/, "a crônica de boatos saiu da Ficha");
   const host = makeMockDomHost();
   wireDungeonView(host, { screen: "mesa", state });
   host.innerHTML = "UNTOUCHED";

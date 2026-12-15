@@ -49,15 +49,17 @@ function filterTokenChangeFloor(campaign, op) {
 /**
  * Token do jogador revelado segue com a mesma projeção do snapshot: ligado a ficha alheia, leva o PV e as condições da
  * ficha (o token cru do Mestre não guarda cópia delas); PV numérico só para o dono (`hpVisible: "status"`).
+ * Camada, posição e piso valem os do estado já aplicado, não os do payload. Token que o estado não acha pelo id do
+ * payload (token novo sem `tokenId`, ou id que o redutor normalizou) pede o snapshot, que é fechado: senão o payload
+ * cru passaria por cima da névoa.
  */
 function filterTokenUpsert(campaign, op, viewerRouteId) {
-  const token = op.payload?.token;
-  if (token?.layer === "gm") return null;
+  if (op.payload?.token?.layer === "gm") return null;
   const { tok, floor } = findSceneToken(campaign, op);
-  if (tok && !isTokenRevealedByFog(tok, floor)) return { refreshSnapshot: true };
-  if (!token) return op;
-  const seen = foreignSheetTokenView(token, campaign?.sheetsById, ownedSheetIds(campaign?.scenesById, viewerRouteId));
-  if (seen === token && (token.hpVisible !== "status" || token.ownerRouteId === viewerRouteId)) return op;
+  if (!tok) return { refreshSnapshot: true };
+  if (tok.layer !== "player") return null;
+  if (!isTokenRevealedByFog(tok, floor)) return { refreshSnapshot: true };
+  const seen = foreignSheetTokenView(tok, campaign?.sheetsById, ownedSheetIds(campaign?.scenesById, viewerRouteId));
   return { ...op, payload: { ...op.payload, token: projectTokenForPlayer(seen, viewerRouteId) } };
 }
 
@@ -124,7 +126,6 @@ export const PLAYER_PASS_OPS = new Set([
   "FAIRPLAY_REVEAL",
   "FAIRPLAY_SHARE",
   "FAIRPLAY_CLOSE",
-  "SAFETY_XCARD",
   "SAFETY_LINES_SET",
   "SAFETY_PAUSE_SET",
   "SAFETY_MUTE_SET",
@@ -179,6 +180,18 @@ function filterSheetUpsert(campaign, op, viewerRouteId) {
   return { ...op, payload: { ...op.payload, sheet: { ...sheet, sheet_meta: { ...sheet.sheet_meta, notes_gm: "" } } } };
 }
 
+/**
+ * Carta X anônima para os outros jogadores: segue só o que o redutor usa (o contador), sem a rota, a chave pública, a
+ * assinatura e o payload de quem a acionou. O autor vira o Mestre, que é quem repassa a op, para o redutor do jogador
+ * aceitá-la (a Carta X não exige assinatura no jogador; ver `needsSignature`).
+ * @param {object} campaign Estado completo da campanha no Mestre.
+ * @param {object} op `SAFETY_XCARD` já aplicada no Mestre.
+ * @returns {object} Cópia anônima da op.
+ */
+function filterXCard(campaign, op) {
+  return { opId: op.opId, type: op.type, payload: {}, actor: String(campaign?.gmRouteId || ""), lamport: op.lamport, ts: op.ts };
+}
+
 const OP_FILTERS = {
   TOKEN_LAYER_SET: () => ({ refreshSnapshot: true }),
   TOKEN_UPSERT: filterTokenUpsert,
@@ -205,6 +218,7 @@ const OP_FILTERS = {
   TOKEN_CONDITION_REMOVE: filterTokenMove,
   ROLL_RECORDED: filterRollOp,
   CHRONICLE_APPEND: filterRollOp,
+  SAFETY_XCARD: filterXCard,
 };
 
 /** Tipos de op com filtro próprio para o jogador (cada um decide o que sai); os demais seguem `PLAYER_PASS_OPS` ou pedem snapshot. */

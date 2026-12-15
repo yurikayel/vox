@@ -56,8 +56,8 @@ test("exibir uma ficha legada não grava nada nela", () => {
   assert.deepEqual(sheet, legacy());
 });
 
-test("editar: o seletor de sistema lista o pacote, vem marcado e vai dentro do formulário de edição", () => {
-  assert.match(renderSystemSelect(legacy()), /<select class="dungeon-input" name="sheetSystem" aria-describedby="sheet-system-notices"><option value="5e" selected>5e \(SRD 5\.2\)<\/option><option value="t20">Tormenta20 \(estrutura\)<\/option><option value="gurps4e">GURPS 4e \(matemática\)<\/option><\/select>/);
+test("editar: o seletor de sistema lista os pacotes que a ficha rola (sem GURPS), vem marcado e vai dentro do formulário de edição", () => {
+  assert.match(renderSystemSelect(legacy()), /<select class="dungeon-input" name="sheetSystem" aria-describedby="sheet-system-notices"><option value="5e" selected>5e \(SRD 5\.2\)<\/option><option value="t20">Tormenta20 \(estrutura\)<\/option><\/select>/);
   const about = panel(renderSheetScreen({ ...createDungeonSessionState(), sheet: legacy() }), "about");
   assert.match(about, /<form class="dungeon-token-edit-form" data-dungeon="edit-sheet-form" novalidate>[\s\S]*name="sheetSystem"[\s\S]*<\/form>/);
 });

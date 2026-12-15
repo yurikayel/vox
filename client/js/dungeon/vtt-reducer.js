@@ -22,10 +22,9 @@ import {
 } from "./vtt-tactics-reducer.js";
 import { CAMPAIGN_OP_HANDLERS, isPlayerAuthorizedForCampaignOp, isPlayerAuthorizedForNoteUpsert } from "./vtt-campaign-reducer.js";
 import { projectSheetsForPlayer, withForeignSheetOnToken } from "./vtt-sheet-projection.js";
-import { sheetAfterUpsert } from "./vtt-sheet-upsert.js";
 import { FAIRPLAY_OP_HANDLERS } from "./vtt-fairplay-log.js";
 import { SAFETY_OP_HANDLERS, safetyAllowsOp } from "./vtt-safety-reducer.js";
-import { activeSheetAfterUpsert, isPlayerAuthorizedForSheetOp, isSheetOp, ownerForUpsert } from "./vtt-sheet-auth.js";
+import { activeSheetAfterUpsert, isPlayerAuthorizedForSheetOp, isSheetOp, ownerForUpsert, sheetAfterUpsert } from "./vtt-sheet-auth.js";
 
 const GM_ONLY_OPS = new Set([
   "FAIRPLAY_ADMIT",

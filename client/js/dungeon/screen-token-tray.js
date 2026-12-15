@@ -32,7 +32,7 @@ function renderSimpleRow() {
 
 /**
  * Bandeja de tokens da Mesa. Vazia para quem não é o Mestre.
- * @param {{viewerRole?: string, campaign?: object, sheet?: object}} state Estado da sessão.
+ * @param {{viewerRole?: string, campaignDoc?: object|null, sheet?: object}} state Estado da sessão (fichas da campanha aberta).
  * @param {{tokens?: object[]}} scene Cena ativa.
  * @returns {string} HTML da bandeja, ou texto vazio para o jogador.
  */
