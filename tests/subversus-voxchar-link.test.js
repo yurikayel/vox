@@ -209,7 +209,9 @@ test("15. 'Usar como modelo' cria a ficha com id novo, dono da instalação e va
   const src = await kaelState();
   const out = await parseVoxcharLink((await buildVoxcharLink(src.sheet)).href);
   const session = getDungeonSession(true);
-  session.sheet = { ...session.sheet, owner_pubkey_p256: "DONO-DESTA-INSTALACAO" };
+  session.sheet = { ...session.sheet, owner_pubkey_p256: "DONO-DA-FICHA-ABERTA" };
+  const realKeypair = session.vttKeypair;
+  session.vttKeypair = { routeId: "DONO-DESTA-INSTALACAO" };
   const before = session.sheet.character_id;
   const realLocation = globalThis.location;
   globalThis.location = { hash: "#/ficha/ver", pathname: "/", search: "" };
@@ -221,10 +223,10 @@ test("15. 'Usar como modelo' cria a ficha com id novo, dono da instalação e va
     assert.equal(getDungeonSession().sheet.character_id, before);
     await useAsTemplate(out.bytes, status);
     assert.equal(globalThis.location.hash, "#/dungeon/ficha");
-  } finally { globalThis.location = realLocation; }
+  } finally { globalThis.location = realLocation; session.vttKeypair = realKeypair; }
   const made = getDungeonSession().sheet;
   assert.equal(made.attributes_lww.name, "Kael");
   assert.notEqual(made.character_id, before);
   assert.notEqual(made.character_id, src.sheet.character_id);
-  assert.equal(made.owner_pubkey_p256, "DONO-DESTA-INSTALACAO");
+  assert.equal(made.owner_pubkey_p256, "DONO-DESTA-INSTALACAO", "dono é quem cria, não o dono da ficha aberta");
 });

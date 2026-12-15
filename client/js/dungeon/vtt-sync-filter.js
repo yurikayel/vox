@@ -5,7 +5,7 @@
  */
 import { isDoorRevealedByFog, isPointRevealedByFog, isTokenRevealedByFog } from "./vtt-tactics-geometry.js";
 import { canPlayerSeeNote, projectTokenForPlayer } from "./vtt-reducer.js";
-import { ownedSheetIds } from "./vtt-sheet-projection.js";
+import { viewerSheetIds } from "./vtt-sheet-projection.js";
 import { isExpelledIn } from "./vtt-sync-expel.js";
 import { isTableAdmittedIn } from "./vtt-safety-reducer.js";
 
@@ -152,10 +152,10 @@ function filterNoteUpsert(campaign, op, viewerRouteId) {
 /** Piscinas da ficha que o jogador enxerga por fora dela: o PV vai ao token (`withForeignSheetHp`). */
 const PUBLIC_SHEET_POOLS = new Set(["hp_current", "hp_max"]);
 
-/** A ficha alvo da op é do jogador (token ligado a ela e a ele), a mesma regra da projeção do snapshot. */
+/** A ficha alvo da op é do jogador (token dele ou dono declarado), a mesma regra da projeção do snapshot. */
 function isViewerSheet(campaign, op, viewerRouteId) {
   const sheetId = String(op.payload?.sheetId || campaign?.activeSheetId || "");
-  return Boolean(sheetId) && ownedSheetIds(campaign?.scenesById, viewerRouteId).has(sheetId);
+  return Boolean(sheetId) && viewerSheetIds(campaign, viewerRouteId).has(sheetId);
 }
 
 /**
@@ -172,7 +172,7 @@ const sheetOwnerFilter = (changesPublicView) => (campaign, op, viewerRouteId) =>
 /** `SHEET_UPSERT`: o dono recebe a ficha sem a nota do Mestre; os outros pedem o snapshot (que traz só nome e CA). */
 function filterSheetUpsert(campaign, op, viewerRouteId) {
   const sheet = op.payload?.sheet;
-  const own = ownedSheetIds(campaign?.scenesById, viewerRouteId).has(String(sheet?.character_id || ""));
+  const own = viewerSheetIds(campaign, viewerRouteId).has(String(sheet?.character_id || ""));
   if (!own) return { refreshSnapshot: true };
   if (!sheet?.sheet_meta) return op;
   return { ...op, payload: { ...op.payload, sheet: { ...sheet, sheet_meta: { ...sheet.sheet_meta, notes_gm: "" } } } };
