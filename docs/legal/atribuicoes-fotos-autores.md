@@ -1,8 +1,8 @@
-# Atribuições das fotos dos autores (cartão da Frase do dia)
+# Atribuições das fotos dos autores (post memento)
 
 > **Status:** canônico (registro de atribuições) · **Owner:** mantenedor · **Revisado:** 2026-12-08
 
-O cartão da Frase do dia, na Praça, mostra o retrato do autor da citação. Este arquivo registra a origem e a licença de cada retrato em `client/images/autores/`, e quais autores do acervo (`client/js/data/frases-dominio-publico.js`) ficam sem foto. `tests/frase-do-dia.test.js` confere que cada foto do app tem uma linha aqui, com licença livre e link de origem.
+O post memento, na Praça e no perfil memento, mostra o retrato do autor da citação de fundo e no avatar. Os critérios do acervo de citações estão em [acervo-memento.md](./acervo-memento.md). Este arquivo registra a origem e a licença de cada retrato em `client/images/autores/`, e quais autores do acervo (`client/js/data/frases-dominio-publico.js`) ficam sem foto. `tests/frase-do-dia.test.js` confere que cada foto do app tem uma linha aqui, com licença livre e link de origem.
 
 ## Regra
 

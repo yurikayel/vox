@@ -1,19 +1,17 @@
 /**
- * @file Cartão-homenagem da Praça: uma citação de domínio público do acervo `data/frases-dominio-publico.js` com o
- * retrato do autor, sem rótulo visível (o nome da região fica só para leitor de tela). A frase muda a cada dia pela data
- * LOCAL do aparelho (sem rede, sem relógio do servidor, sem sorteio): o índice é o número do dia do calendário civil
- * local, módulo o tamanho do acervo. O retrato é um arquivo do próprio app (`images/autores/`, fora do precache); sem
- * ele (autor sem foto livre, ou aparelho offline que ainda não o baixou) o cartão mostra o monograma do autor.
+ * @file Post memento: citação do acervo de domínio público num cartão quadrado com o retrato de fundo. Na Praça sai a
+ * do dia, pela data LOCAL do aparelho; o cartão leva ao perfil memento, menos os dois botões. Retrato fora do
+ * precache (sem ele, fundo liso e monograma); o encaixe da citação vem por `import()` (`render/memento-fit.js`).
  * @module render/frase-do-dia
  */
-import { FRASES, FOTOS_AUTORES } from "../data/frases-dominio-publico.js";
+import { FRASES, FOTOS_AUTORES, slugDoAutor } from "../data/frases-dominio-publico.js";
 import { escapeHtml } from "./util.js";
+import { iconBookmark, iconShare } from "./ig-toolbar.js";
 
 const MS_POR_DIA = 86_400_000;
 
 /**
- * Número do dia do calendário civil LOCAL de `data` (a mesma data local dá o mesmo número, em qualquer fuso e em
- * horário de verão, porque usa só ano, mês e dia locais).
+ * Número do dia do calendário civil LOCAL de `data` (só ano, mês e dia locais).
  *
  * @param {Date} data Momento de referência.
  * @returns {number} Dias desde 1970-01-01 no calendário local.
@@ -23,7 +21,7 @@ export function numeroDoDiaLocal(data) {
 }
 
 /**
- * Frase do dia: determinística pela data local.
+ * Citação do dia: determinística pela data local.
  *
  * @param {Date} [data] Momento de referência (padrão: agora).
  * @param {readonly object[]} [acervo] Acervo (padrão: o do app).
@@ -48,67 +46,77 @@ export function formatarAno(ano, aprox = false) {
 }
 
 const PARTICULAS = new Set(["de", "da", "do", "das", "dos", "e", "em", "von", "van", "la", "le", "di"]);
-const AUTOR_OFICIAL = "Texto oficial";
 
 /**
- * Monograma do autor: inicial do primeiro nome e do último sobrenome ("Machado de Assis" vira "MA"); nome simples dá
- * uma letra; texto oficial leva o "§". Só o que vem antes da vírgula conta ("Sócrates, em Platão" vira "S").
+ * Monograma: inicial do primeiro nome e do último sobrenome ("Machado de Assis" vira "MA"), só antes da vírgula; texto
+ * oficial leva "§".
  *
  * @param {string} autor Nome como no acervo.
  * @returns {string} Uma ou duas letras maiúsculas, ou "§".
  */
 export function monogramaDoAutor(autor) {
-  if (autor === AUTOR_OFICIAL) return "§";
+  if (autor === "Texto oficial") return "§";
   const nomes = autor.split(",")[0].split(/\s+/).filter((n) => n && !PARTICULAS.has(n.toLowerCase()));
   const letras = [nomes[0], nomes.length > 1 ? nomes[nomes.length - 1] : ""].map((n) => Array.from(n || "")[0] || "");
   return letras.join("").toLocaleUpperCase("pt-BR");
 }
 
 /**
- * Retrato do cartão: foto em preto e branco com `alt` e dimensões fixas (o cartão não se mexe quando ela chega), com o
- * monograma logo depois. Sem foto, só o monograma. O `data-fallback-next` faz o ouvinte global de erro de imagem
- * (`app/dom-delegates.js`) esconder a foto que não carregou e mostrar o monograma.
+ * Une as `n` últimas palavras com U+00A0 (a última linha nunca fica com uma ou duas). Até 5 palavras, volta igual.
  *
- * @param {{autor: string}} f Item do acervo.
- * @returns {string} HTML do retrato.
+ * @param {string} texto Citação.
+ * @param {number} [n=3] Quantas palavras prender.
+ * @returns {string}
  */
-function htmlRetrato(f) {
+export function prenderUltimas(texto, n = 3) {
+  const p = texto.split(" ");
+  return p.length > 5 ? `${p.slice(0, -n).join(" ")} ${p.slice(-n).join(" ")}` : texto;
+}
+
+/**
+ * Id do memento na lista de guardados (a dos posts), com prefixo para não colidir com post.
+ *
+ * @param {string} fraseId Id da frase no acervo.
+ * @returns {string} `memento:<id>`.
+ */
+export function mementoSaveId(fraseId) {
+  return `memento:${fraseId}`;
+}
+
+/** Imagem do retrato; `data-fallback-next` esconde a que não carregou (`app/dom-delegates.js`). */
+const img = (classe, foto, extra = "") => `<img class="${classe}" src="images/autores/${foto}.webp" alt=""${extra} loading="lazy" decoding="async" data-fallback-next>`;
+
+const ORNAMENTO = '<svg class="sv-memento-orn" viewBox="0 0 120 12" aria-hidden="true"><path d="M0 6h52m16 0h52M60 1l5 5-5 5-5-5z" fill="none" stroke="currentColor" stroke-width=".8"/><circle cx="60" cy="6" r="1.3" fill="currentColor"/></svg>';
+
+/**
+ * HTML do post memento (texto escapado; sem datas de vida nem nota de tradução).
+ *
+ * @param {import("../data/frases-dominio-publico.js").FraseDominioPublico} f Item do acervo.
+ * @param {object} [options={}] Estado.
+ * @param {boolean} [options.saved] Já está guardado (`aria-pressed` do botão).
+ * @returns {string} HTML do `article.sv-memento`.
+ */
+export function renderMementoPost(f, { saved = false } = {}) {
   const foto = FOTOS_AUTORES[f.autor];
-  const mono = `<span class="sv-frase-monograma" aria-hidden="true">${escapeHtml(monogramaDoAutor(f.autor))}</span>`;
-  const img = foto
-    ? `<img class="sv-frase-foto" src="images/autores/${escapeHtml(foto)}.webp" alt="Retrato de ${escapeHtml(f.autor)}" width="100" height="125" loading="lazy" decoding="async" data-fallback-next>`
-    : "";
-  return `<div class="sv-frase-retrato">${img}${mono}</div>`;
+  const autor = escapeHtml(f.autor);
+  return `<article class="sv-memento" data-memento-id="${escapeHtml(f.id)}">${foto ? img("sv-memento-fundo", foto) : ""}<div class="sv-memento-veu"></div>`
+    + `<a class="sv-memento-link" href="#/memento/${slugDoAutor(f.autor)}" aria-label="${autor}, abrir perfil"></a>`
+    + `<div class="sv-memento-meio"><blockquote class="sv-memento-texto"><p>${escapeHtml(prenderUltimas(f.texto))}</p></blockquote></div>`
+    + `<p class="sv-memento-fonte"><cite>${escapeHtml(f.obra)}</cite>, ${formatarAno(f.ano, f.aprox)}</p>${ORNAMENTO}`
+    + `<div class="sv-memento-rodape"><button type="button" class="sv-memento-acao" data-memento-share aria-label="Compartilhar">${iconShare()}</button>`
+    + `<button type="button" class="sv-memento-acao" data-memento-save aria-label="Guardar" aria-pressed="${saved}">${iconBookmark(saved)}</button>`
+    + `<span class="sv-memento-nome">${autor}</span><span class="sv-memento-avatar">${foto ? img("sv-memento-foto", foto, ' width="32" height="32"') : ""}`
+    + `<span class="sv-memento-mono" aria-hidden="true">${escapeHtml(monogramaDoAutor(f.autor))}</span></span></div></article>`;
 }
 
 /**
- * Nome da região para leitor de tela (o cartão não mostra rótulo).
- *
- * @param {{autor: string}} f Item do acervo.
- * @returns {string} Texto, sem HTML.
- */
-function nomeDaRegiao(f) {
-  return f.autor === AUTOR_OFICIAL ? "Frase do dia: texto oficial" : `Frase do dia, de ${f.autor}`;
-}
-
-/**
- * HTML do cartão-homenagem. Texto sempre escapado; a única imagem é o retrato do próprio app, sem rede nem emoji.
+ * Post memento da citação do dia, para a Praça.
  *
  * @param {Date} [data] Momento de referência (padrão: agora).
- * @returns {string} HTML do cartão, ou "" se não há frase.
+ * @param {(id: string) => boolean} [isSaved] Diz se o id guardado (`memento:<id>`) está na lista.
+ * @returns {string} HTML do cartão, ou "" se não há citação.
  */
-export function renderFraseDoDia(data = new Date()) {
+export function renderFraseDoDia(data = new Date(), isSaved = () => false) {
   const f = fraseDoDia(data);
-  if (!f) return "";
-  const nota = f.traducao ? " Tradução própria." : "";
-  const ano = formatarAno(f.ano, f.aprox);
-  return `
-    <aside class="sv-frase" aria-labelledby="sv-frase-titulo">
-      <h2 id="sv-frase-titulo" class="sr-only">${escapeHtml(nomeDaRegiao(f))}</h2>
-      <figure class="sv-frase-figura">
-        ${htmlRetrato(f)}
-        <blockquote class="sv-frase-texto"><p>${escapeHtml(f.texto)}</p></blockquote>
-        <figcaption class="sv-frase-fonte"><span class="sv-frase-autor">${escapeHtml(f.autor)}</span><span class="sr-only">, </span><span class="sv-frase-obra"><cite>${escapeHtml(f.obra)}</cite>, ${escapeHtml(ano)}${ano.endsWith(".") ? "" : "."}${nota}</span></figcaption>
-      </figure>
-    </aside>`;
+  return f ? renderMementoPost(f, { saved: isSaved(mementoSaveId(f.id)) }) : "";
 }

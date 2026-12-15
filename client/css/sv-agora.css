@@ -346,152 +346,192 @@ summary {
   font-size: 0.8125rem;
 }
 
-/* Frase do dia (Praça), cartão-homenagem: o retrato do autor e a citação, sem rótulo (o nome da região é o `h2.sr-only`).
-   A paleta é própria e fixa nos dois temas (tokens `--sv-frase-*` em `sv-tokens.css`): o texto fica sobre fundo escuro sólido, nunca sobre a foto, então o contraste
-   (claro sobre escuro, acima de 10:1) não depende da imagem. A foto já vem em preto e branco e o filtro a tinge de sépia suave (nunca colorida: `grayscale(1)` vem primeiro).
-   Sem controle interativo e sem movimento. Fonte: a pilha serifada do app (`--font-epigraphic`), sem arquivo de fonte novo. */
-.sv-frase {
-  container-type: inline-size;
-  margin: 0 0 1rem;
-  padding: 1.25rem 1.25rem 1.5rem;
-  border: 1px solid var(--sv-frase-borda);
-  border-top: 2px solid var(--sv-frase-filete);
-  border-radius: var(--sv-radius);
-  background: var(--sv-frase-fundo);
-  color: var(--sv-frase-texto);
-}
-
-.sv-frase-figura {
-  display: grid;
-  grid-template-columns: 6.25rem minmax(0, 1fr);
-  grid-template-areas: "retrato fonte" "texto texto";
-  column-gap: 1.25rem;
-  row-gap: 1.25rem;
-  align-items: center;
-  margin: 0;
-}
-
-.sv-frase-retrato {
+/* Post memento (Praça e perfil memento): cartão quadrado com o retrato de fundo (preto e branco, desfoque leve e o tom
+   do tema em `--sv-mt-filtro`) e um véu de 50%. O filtro segura o contraste do texto no pior pixel do retrato (preto ou
+   branco puro), conferido por `tests/memento-post-css.test.js`. O link cobre o cartão (`::after`); os botões ficam acima.
+   A citação encaixa de 26 a 15 px por `render/memento-fit.js` (marca `data-fit`); sem ele, o cartão cresce e nada corta. */
+.sv-memento {
   position: relative;
-  grid-area: retrato;
-  width: 6.25rem;
-  height: 7.8125rem;
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: 1;
+  margin: 0 0 1rem;
+  padding: 24px 20px 12px;
   overflow: hidden;
-  background: var(--sv-frase-retrato);
-  box-shadow: 0 0 0 1px var(--sv-frase-moldura), 0 0 0 4px var(--sv-frase-fundo), 0 0 0 5px var(--sv-frase-filete-suave);
+  border: 0.5px solid var(--sv-mt-borda);
+  border-radius: 12px;
+  background: var(--sv-mt-base);
+  color: var(--sv-mt-tx);
 }
 
-.sv-frase-retrato::after {
-  content: "";
+.sv-memento:hover,
+.sv-memento:has(:focus-visible) {
+  --sv-mt-tx: var(--sv-mt-menta);
+  --sv-mt-ap: var(--sv-mt-menta);
+  --sv-mt-br: var(--sv-mt-menta);
+  border-color: var(--sv-mt-patina);
+}
+
+.sv-memento-fundo,
+.sv-memento-veu,
+.sv-memento-link::after {
   position: absolute;
   inset: 0;
-  background: linear-gradient(to top, var(--sv-frase-sombra), var(--sv-frase-sombra-zero) 50%);
-  pointer-events: none;
 }
 
-.sv-frase-foto {
-  display: block;
+.sv-memento-fundo {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: grayscale(1) sepia(0.4) contrast(1.05) brightness(0.94);
+  filter: grayscale(1) blur(2px) var(--sv-mt-filtro);
+  transform: scale(1.05);
 }
 
-.sv-frase-monograma {
+.sv-memento-veu {
+  background: var(--sv-mt-veu);
+}
+
+.sv-memento-link::after {
+  content: "";
+  z-index: 1;
+}
+
+.sv-memento:has(.sv-memento-link:focus-visible) {
+  outline: 2px solid var(--sv-mt-menta);
+  outline-offset: 2px;
+}
+
+.sv-memento-meio,
+.sv-memento-fonte,
+.sv-memento-orn,
+.sv-memento-rodape {
+  position: relative;
+}
+
+.sv-memento-meio {
+  flex: 1;
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  font-family: var(--font-epigraphic);
-  font-size: 2rem;
-  letter-spacing: 0.04em;
-  color: var(--sv-frase-suave);
 }
 
-.sv-frase-foto + .sv-frase-monograma {
-  display: none;
+.sv-memento[data-fit] .sv-memento-meio {
+  min-height: 0;
+  overflow: hidden;
 }
 
-.sv-frase-texto {
-  grid-area: texto;
-  margin: 0;
-}
-
-.sv-frase-texto p {
-  margin: 0;
-  overflow-wrap: anywhere;
-  font-family: var(--font-epigraphic);
-  font-size: 1.25rem;
-  line-height: 1.55;
+.sv-memento-texto {
+  position: relative;
+  margin: 0 0 0 22px;
+  font: 1.25rem/1.4 var(--font-epigraphic);
+  overflow-wrap: break-word;
   text-wrap: pretty;
 }
 
-.sv-frase-texto p::before {
+.sv-memento-texto p {
+  margin: 0;
+}
+
+.sv-memento-texto::before {
   content: "\201C";
   content: "\201C" / "";
+  position: absolute;
+  top: -0.2em;
+  left: -0.62em;
+  font-size: 2.4em;
+  line-height: 1;
+  color: var(--sv-mt-br);
 }
 
-.sv-frase-texto p::after {
-  content: "\201D";
-  content: "\201D" / "";
+.sv-memento-fonte,
+.sv-memento-nome {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.sv-frase-fonte {
-  grid-area: fonte;
-  overflow-wrap: anywhere;
-  font-size: 0.8125rem;
-  line-height: 1.4;
-  color: var(--sv-frase-suave);
+.sv-memento-fonte {
+  margin: 0;
+  font: 13px/18px var(--font-epigraphic);
+  text-align: right;
+  color: var(--sv-mt-ap);
 }
 
-.sv-frase-autor {
+.sv-memento-orn {
   display: block;
-  font-family: var(--font-epigraphic);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  font-variant-caps: all-small-caps;
-  letter-spacing: 0.08em;
-  color: var(--sv-frase-texto);
+  width: 120px;
+  height: 12px;
+  margin: 10px auto;
+  color: var(--sv-mt-br);
 }
 
-.sv-frase-obra {
-  display: block;
-  margin-top: 0.125rem;
+.sv-memento-rodape {
+  display: flex;
+  align-items: center;
+  height: 44px;
 }
 
-@container (min-width: 32rem) {
-  .sv-frase-figura {
-    grid-template-areas: "retrato texto" "retrato fonte";
-    align-items: start;
-    column-gap: 1.75rem;
-    row-gap: 0.875rem;
-  }
+.sv-memento-acao {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sv-mt-ap);
+  cursor: pointer;
+}
 
-  .sv-frase-texto p {
-    font-size: 1.375rem;
-  }
+.sv-memento-acao:first-child {
+  margin-left: -14px;
+}
+
+.sv-memento-acao:focus-visible {
+  outline: 2px solid var(--sv-mt-menta);
+  outline-offset: -6px;
+}
+
+.sv-memento-nome {
+  min-width: 0;
+  margin-left: auto;
+  font: 500 16px/1.25 var(--font-sans);
+}
+
+.sv-memento-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-left: 10px;
+  overflow: hidden;
+  border: 1.5px solid var(--sv-mt-br);
+  border-radius: 50%;
+  font: 13px var(--font-epigraphic);
+  color: var(--sv-mt-ap);
+}
+
+.sv-memento-foto {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(1);
+}
+
+.sv-memento-foto + .sv-memento-mono {
+  display: none;
 }
 
 @media (forced-colors: active) {
-  .sv-frase {
+  .sv-memento {
     border-color: CanvasText;
-    background: Canvas;
-    color: CanvasText;
   }
 
-  .sv-frase-retrato {
-    border: 1px solid CanvasText;
-  }
-
-  .sv-frase-retrato::after {
+  .sv-memento-fundo,
+  .sv-memento-veu {
     display: none;
-  }
-
-  .sv-frase-autor,
-  .sv-frase-fonte,
-  .sv-frase-monograma {
-    color: CanvasText;
   }
 }
 

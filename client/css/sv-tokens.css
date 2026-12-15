@@ -24,18 +24,17 @@
   --sv-disabled-bg: var(--sa-surface-highest);
   --sv-disabled-text: var(--sa-on-surface-variant);
   --sv-disabled-line: var(--sa-outline);
-  /* Cartão-homenagem da Frase do dia (`.sv-frase`): paleta fixa nos dois temas, texto claro sobre fundo escuro sólido
-     (nunca sobre a foto). Contraste de texto e suave sobre o fundo conferido por `tests/frase-do-dia.test.js`. */
-  --sv-frase-fundo: #15130f;
-  --sv-frase-texto: #f4efe4;
-  --sv-frase-suave: #cfc7b5;
-  --sv-frase-filete: #b8a06a;
-  --sv-frase-filete-suave: rgb(184 160 106 / 60%);
-  --sv-frase-retrato: #26221b;
-  --sv-frase-borda: rgb(255 255 255 / 14%);
-  --sv-frase-moldura: rgb(255 255 255 / 20%);
-  --sv-frase-sombra: rgb(21 19 15 / 55%);
-  --sv-frase-sombra-zero: rgb(21 19 15 / 0%);
+  /* Post memento (`.sv-memento`, tema escuro): texto, apoio, bronze, menta (hover e foco), véu de 50% e o tom do retrato.
+     Contraste no pior pixel do retrato conferido por `tests/memento-post-css.test.js`. */
+  --sv-mt-base: #121417;
+  --sv-mt-tx: #f1efe8;
+  --sv-mt-ap: #d3d1c7;
+  --sv-mt-br: #e7c26b;
+  --sv-mt-menta: #78d6cf;
+  --sv-mt-patina: #4baca5;
+  --sv-mt-veu: rgb(18 20 23 / 50%);
+  --sv-mt-borda: rgb(128 128 128 / 35%);
+  --sv-mt-filtro: brightness(0.55);
   /* Botão "Nome e foto da Meta" (`.oauth-btn--meta`): azul da marca escurecido para o texto branco chegar a 4,5:1
      (o `#1877f2` de `style.css` dá 4,23:1). Igual nos dois temas; medido em `tests/oauth-meta-contraste.test.js`. */
   --sv-meta-fundo: #166fe5;
@@ -46,12 +45,26 @@
   :root:not([data-color-mode="dark"]) {
     --sv-on-civic: #ffffff;
     --sv-on-error-container: #ffffff;
+    --sv-mt-base: #faf7f0;
+    --sv-mt-tx: #2c2c2a;
+    --sv-mt-ap: #444441;
+    --sv-mt-br: #854f0b;
+    --sv-mt-menta: #006a65;
+    --sv-mt-veu: rgb(250 247 240 / 50%);
+    --sv-mt-filtro: contrast(0.4) brightness(1.5);
   }
 }
 
 :root[data-color-mode="light"] {
   --sv-on-civic: #ffffff;
   --sv-on-error-container: #ffffff;
+  --sv-mt-base: #faf7f0;
+  --sv-mt-tx: #2c2c2a;
+  --sv-mt-ap: #444441;
+  --sv-mt-br: #854f0b;
+  --sv-mt-menta: #006a65;
+  --sv-mt-veu: rgb(250 247 240 / 50%);
+  --sv-mt-filtro: contrast(0.4) brightness(1.5);
 }
 
 /* Fundo `--sa-primary`: botão primário da mesa, célula do jogador e chip selecionado (agora.css fixa #00201e; no tema

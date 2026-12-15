@@ -1,21 +1,7 @@
 /**
- * @file Acervo da "Frase do dia": citações de domínio público, curadas à mão, para a Praça (feed) da Vox.
- *
- * Critérios de entrada (conferidos por `tests/frase-do-dia.test.js`):
- * - autor morto há mais de 70 anos (Lei 9.610/1998, art. 41: o prazo conta de 1º de janeiro do ano seguinte à morte;
- *   o acervo só aceita morte até 1955), ou texto oficial sem proteção (Lei 9.610, art. 8º, IV), marcado `oficial: true`
- *   e com `morte: null`;
- * - texto em português: original em português, ou tradução própria curta (`traducao: true`) feita do original, nunca
- *   cópia de tradução de terceiros;
- * - fonte verificável (`obra` e `ano`); `aprox: true` quando o ano é aproximado; ano antes da era comum é negativo;
- * - ficam de fora as frases famosas de atribuição duvidosa ou apócrifa (por exemplo "Discordo do que dizes, mas
- *   defenderei até a morte o teu direito de dizê-lo", que é de 1906 e não de Voltaire; "Para o triunfo do mal basta
- *   que os bons não façam nada", sem fonte em Burke; "E pur si muove", atribuída a Galileu sem documento; "Somos o
- *   que repetidamente fazemos", que é de Will Durant e não de Aristóteles). Na dúvida, não entra;
- * - sem propaganda partidária: o acervo mistura pensamento político de várias tradições, literatura, direitos,
- *   ciência e resistência cultural.
- *
- * A ordem do array já alterna os temas; `render/frase-do-dia.js` escolhe a do dia por data local.
+ * @file Acervo do post memento: citações de domínio público, curadas à mão (autor morto há mais de 70 anos ou texto
+ * oficial, texto em português, fonte verificável, sem apócrifas nem propaganda partidária). Os critérios completos estão
+ * em `docs/legal/acervo-memento.md` e `tests/frase-do-dia.test.js` os confere. A ordem do array alterna os temas.
  * @module data/frases-dominio-publico
  */
 
@@ -37,11 +23,9 @@
 export const MORTE_MAXIMA_ACEITA = 1955;
 
 /**
- * Retrato de cada autor que tem foto livre: nome do autor (como em `autor`) → nome do arquivo em
- * `client/images/autores/<nome>.webp` (200×250, preto e branco, WebP). Só entra retrato de domínio público ou CC0
- * com licença conferida; autor, licença e origem de cada um estão em `docs/legal/atribuicoes-fotos-autores.md`.
- * Quem não está aqui (os textos oficiais, os antigos de busto idealizado e os sem foto livre) aparece com monograma.
- * Os arquivos ficam fora do `SHELL_ASSETS`: a Praça funciona offline com o monograma no lugar da foto.
+ * Retrato livre de cada autor: nome (como em `autor`) → arquivo `client/images/autores/<nome>.webp` (200×250, preto e
+ * branco), fora do `SHELL_ASSETS`. Licença e origem em `docs/legal/atribuicoes-fotos-autores.md`; quem não está aqui
+ * aparece com monograma.
  * @type {Readonly<Record<string, string>>}
  */
 export const FOTOS_AUTORES = Object.freeze({
@@ -86,6 +70,13 @@ export const FOTOS_AUTORES = Object.freeze({
   "Gonçalves Dias": "goncalves-dias",
   "Galileu Galilei": "galileu"
 });
+
+/**
+ * Slug do perfil memento (`#/memento/<slug>`): sem acento, minúsculas e hífen ("Texto oficial" vira "texto-oficial").
+ * @param {string} autor Nome como no acervo.
+ * @returns {string}
+ */
+export const slugDoAutor = (autor) => autor.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 /** @type {readonly FraseDominioPublico[]} */
 export const FRASES = Object.freeze([

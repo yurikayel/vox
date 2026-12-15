@@ -1,7 +1,7 @@
 /**
- * @file Frase do dia: acervo de domínio público (autor, fonte, ano da morte, sem duplicata, sem apócrifas conhecidas),
- * escolha determinística por data local e cartão-homenagem: sem rótulo visível, com nome para leitor de tela, retrato
- * com `alt`, monograma quando não há foto, fotos livres e leves fora do precache, e CSS sem fonte nem cor fora do contrato.
+ * @file Acervo do post memento: domínio público (autor, fonte, ano da morte, sem duplicata, sem apócrifas conhecidas),
+ * escolha determinística da citação do dia por data local, o cartão da Praça, e fotos livres e leves fora do precache.
+ * O HTML do cartão é conferido em `tests/memento-post.test.js` e o CSS em `tests/memento-post-css.test.js`.
  */
 import "./setup.js";
 import test from "node:test";
@@ -12,8 +12,6 @@ import { fraseDoDia, formatarAno, monogramaDoAutor, numeroDoDiaLocal, renderFras
 
 const ler = (caminho) => fs.readFileSync(new URL(`../${caminho}`, import.meta.url), "utf8");
 const DIAS_DO_CICLO = Array.from({ length: FRASES.length }, (_, i) => new Date(2026, 0, 1 + i, 12));
-const cartaoComFoto = () => DIAS_DO_CICLO.map((d) => renderFraseDoDia(d)).find((h) => h.includes("<img"));
-const cartaoSemFoto = () => DIAS_DO_CICLO.map((d) => renderFraseDoDia(d)).find((h) => !h.includes("<img"));
 
 const TEMAS = ["politica", "literatura", "direitos", "ciencia", "resistencia"];
 const norm = (s) => s.toLowerCase().replace(/\s+/g, " ").trim();
@@ -75,36 +73,20 @@ test("formatarAno cobre era comum, a.C. e aproximado", () => {
   assert.equal(formatarAno(-51), "51 a.C.");
 });
 
-test("o cartão é uma região nomeada só para leitor de tela, com citação e fonte", () => {
-  const html = renderFraseDoDia(new Date(2026, 11, 8, 12));
-  assert.match(html, /<aside class="sv-frase" aria-labelledby="sv-frase-titulo">/);
-  assert.match(html, /<h2 id="sv-frase-titulo" class="sr-only">Frase do dia(, de [^<]+|: texto oficial)<\/h2>/);
-  assert.match(html, /<blockquote[^>]*><p>.+<\/p><\/blockquote>/s);
-  assert.match(html, /<figcaption[^>]*>.*<cite>.+<\/cite>/s);
+test("o cartão da Praça é o post memento da citação do dia, com o estado de guardado", () => {
+  const dia = new Date(2026, 11, 8, 12);
+  const f = fraseDoDia(dia);
+  const html = renderFraseDoDia(dia);
+  assert.ok(html.startsWith(`<article class="sv-memento" data-memento-id="${f.id}">`));
+  assert.match(html, /aria-pressed="false"/);
+  const vistos = [];
+  assert.match(renderFraseDoDia(dia, (id) => vistos.push(id) > 0), /aria-pressed="true"/);
+  assert.deepEqual(vistos, [`memento:${f.id}`]);
+  assert.equal(renderFraseDoDia(new Date("x")), "");
 });
 
-test("o rótulo \"Frase do dia\" não aparece na tela, em nenhum dia do ciclo", () => {
-  for (const d of DIAS_DO_CICLO) {
-    const visivel = renderFraseDoDia(d).replace(/<(\w+)[^>]*class="sr-only"[^>]*>.*?<\/\1>/gs, "").replace(/<[^>]+>/g, " ");
-    assert.doesNotMatch(visivel, /frase do dia/i);
-  }
-});
-
-test("o retrato tem alt com o nome do autor, tamanho fixo, carga preguiçosa e fallback de erro", () => {
-  const html = cartaoComFoto();
-  const [, alt] = html.match(/<img[^>]*alt="Retrato de ([^"]+)"/);
-  assert.match(html, /<span class="sv-frase-autor">/);
-  assert.ok(html.includes(`<span class="sv-frase-autor">${alt}</span>`), "o alt leva o mesmo nome da legenda");
-  for (const atributo of ['width="100"', 'height="125"', 'loading="lazy"', 'decoding="async"', "data-fallback-next"]) assert.ok(html.includes(atributo), atributo);
-  assert.match(html, /src="images\/autores\/[a-z-]+\.webp"/);
-  assert.match(html, /<img[^>]*>\s*<span class="sv-frase-monograma" aria-hidden="true">/, "o monograma vem logo depois da foto, para o fallback");
-});
-
-test("sem foto livre o cartão mostra só o monograma, sem imagem", () => {
-  const html = cartaoSemFoto();
-  assert.ok(html, "algum autor do acervo não tem foto");
-  assert.doesNotMatch(html, /<img/);
-  assert.match(html, /<div class="sv-frase-retrato"><span class="sv-frase-monograma" aria-hidden="true">[^<]+<\/span><\/div>/);
+test("o rótulo \"Frase do dia\" e a nota de tradução não aparecem em nenhum dia do ciclo", () => {
+  for (const d of DIAS_DO_CICLO) assert.doesNotMatch(renderFraseDoDia(d), /frase do dia|tradução própria/i);
 });
 
 test("nenhum cartão do ciclo leva URL externa, script, emoji nem ponto duplicado", () => {
@@ -162,36 +144,4 @@ test("toda foto tem linha de atribuição com licença livre e origem na Commons
 
 test("as fotos ficam fora do precache e do cache da versão", () => {
   assert.doesNotMatch(ler("client/sw.js"), /images\/autores/);
-});
-
-/** Trecho do CSS do cartão (do comentário de abertura ao fim do arquivo). */
-const cssDoCartao = () => {
-  const css = ler("client/css/sv-agora.css");
-  return css.slice(css.indexOf("/* Frase do dia (Praça)"));
-};
-const tokens = () => ler("client/css/sv-tokens.css");
-
-/** Luminância relativa de `#rrggbb` (WCAG 2.x). */
-const luminancia = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
-  .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
-  .reduce((acc, c, i) => acc + c * [0.2126, 0.7152, 0.0722][i], 0);
-const contraste = (a, b) => (Math.max(luminancia(a), luminancia(b)) + 0.05) / (Math.min(luminancia(a), luminancia(b)) + 0.05);
-
-test("o texto do cartão tem contraste de pelo menos 4,5:1 sobre o fundo sólido, nos dois temas", () => {
-  const cor = (nome) => tokens().match(new RegExp(`--sv-frase-${nome}:\\s*(#[0-9a-f]{6})`, "i"))[1];
-  for (const texto of ["texto", "suave"]) assert.ok(contraste(cor(texto), cor("fundo")) >= 4.5, `--sv-frase-${texto}`);
-  assert.doesNotMatch(cssDoCartao().replace(/\/\*.*?\*\//gs, ""), /var\(--sa-/, "o cartão não depende de token de tema");
-});
-
-test("o CSS do cartão usa só a pilha serifada do app, sem fonte nova, sem movimento e com forced-colors", () => {
-  const css = cssDoCartao();
-  assert.doesNotMatch(css, /@font-face|@import|url\(|fonts\.googleapis/);
-  const familias = [...css.matchAll(/font-family:\s*([^;]+);/g)].map((m) => m[1]);
-  assert.ok(familias.length > 0 && familias.every((f) => f === "var(--font-epigraphic)"), familias.join(" | "));
-  assert.doesNotMatch(css, /\b(transition|animation)\b/);
-  assert.match(css, /@media \(forced-colors: active\)/);
-  const foto = css.match(/\.sv-frase-foto \{[^}]*\}/)[0];
-  assert.match(foto, /filter: grayscale\(1\) sepia\(0?\.\d+\)/, "retrato em preto e branco com sépia suave, nunca colorido");
-  assert.doesNotMatch(css.slice(css.indexOf("@media (forced-colors")), /filter:/, "forced-colors não tira o filtro da foto");
-  assert.doesNotMatch(css, /\bbutton\b|cursor:\s*pointer|:hover/, "o cartão não tem controle interativo");
 });
