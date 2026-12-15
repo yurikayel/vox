@@ -40,6 +40,9 @@ class MockLockManager {
   async request(name, optionsOrFn, maybeFn) {
     const fn = typeof optionsOrFn === "function" ? optionsOrFn : maybeFn;
     if (!fn) throw new TypeError("MockLockManager.request: callback ausente");
+    // `ifAvailable`, como na API real: com a trava presa, chama o callback com `null` na hora, sem entrar na fila.
+    if (optionsOrFn?.ifAvailable && this.held?.has(name)) return fn(null);
+    this.held = this.held || new Set();
     const prev = this.tails.get(name) || Promise.resolve();
     let release;
     const slot = new Promise((resolve) => {
@@ -47,9 +50,11 @@ class MockLockManager {
     });
     this.tails.set(name, prev.then(() => slot));
     await prev;
+    this.held.add(name);
     try {
-      return await fn();
+      return await fn({ name });
     } finally {
+      this.held.delete(name);
       release();
     }
   }
