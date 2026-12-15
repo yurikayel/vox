@@ -418,8 +418,9 @@ summary {
 }
 
 .sv-memento-texto {
-  position: relative;
-  margin: 0 0 0 30px;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  margin: 0;
   font: 1.25rem/1.4 var(--font-epigraphic);
   overflow-wrap: break-word;
   text-wrap: pretty;
@@ -432,11 +433,10 @@ summary {
 .sv-memento-texto::before {
   content: "\201C";
   content: "\201C" / "";
-  position: absolute;
-  top: 0;
-  left: -30px;
+  height: 32px;
+  overflow: clip;
   font-size: 52px;
-  line-height: 1;
+  line-height: 52px;
   color: var(--sv-mt-br);
 }
 

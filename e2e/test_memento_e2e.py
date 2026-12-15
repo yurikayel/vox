@@ -59,7 +59,8 @@ _ACERVO = """async (encaixe) => {
 
 
 # Aspa pendurada: o retângulo da aspa (o `::before` de `.sv-memento-texto`, medido pelo estilo calculado, que o
-# navegador resolve em px) tem de ficar inteiro dentro do miolo, que corta o que sai dele com o encaixe ligado.
+# navegador resolve em px) tem de ficar inteiro dentro do miolo, que corta o que sai dele com o encaixe ligado, e à
+# esquerda da citação, sem cobrir o texto.
 # Cada caso: a citação mais curta a 26 px e a mais longa a 15 px, com a marca `data-fit` e sem transbordar.
 _ASPA = """async (px) => {
   const [{ FRASES }, { renderMementoPost }] = await Promise.all([
@@ -76,10 +77,20 @@ _ASPA = """async (px) => {
   const meio = card.querySelector('.sv-memento-meio').getBoundingClientRect();
   const t = texto.getBoundingClientRect();
   const cs = getComputedStyle(texto, '::before');
-  const aspa = {left: t.left + parseFloat(cs.left), top: t.top + parseFloat(cs.top),
+  // Posicionada, a aspa sai do canto da citação pelo left/top; na coluna da grade, começa no canto.
+  const solta = cs.position === 'absolute';
+  const aspa = {left: t.left + (solta ? parseFloat(cs.left) : 0), top: t.top + (solta ? parseFloat(cs.top) : 0),
                 width: parseFloat(cs.width), height: parseFloat(cs.height)};
+  const inicioDoTexto = texto.querySelector('p').getBoundingClientRect().left;
+  // Tinta do glifo dentro da própria caixa (que corta o que sai dela): linha de base = meia entrelinha + ascendente.
+  const ctx = document.createElement('canvas').getContext('2d');
+  ctx.font = `${cs.fontSize} ${cs.fontFamily}`;
+  const g = ctx.measureText('\u201C');
+  const base = (parseFloat(cs.lineHeight) - g.fontBoundingBoxAscent - g.fontBoundingBoxDescent) / 2 + g.fontBoundingBoxAscent;
+  const tinta = {top: base - g.actualBoundingBoxAscent, bottom: base + g.actualBoundingBoxDescent,
+                 left: -g.actualBoundingBoxLeft, right: g.actualBoundingBoxRight};
   const m = card.querySelector('.sv-memento-meio');
-  return {id: f.id, cabe: m.scrollHeight <= m.clientHeight, cor: cs.color, fonte: parseFloat(cs.fontSize),
+  return {id: f.id, cabe: m.scrollHeight <= m.clientHeight, cor: cs.color, fonte: parseFloat(cs.fontSize), inicioDoTexto, tinta,
           aspa, meio: {left: meio.left, top: meio.top, right: meio.right, bottom: meio.bottom}};
 }"""
 
@@ -202,6 +213,10 @@ class MementoE2ETests(PlaywrightE2EHarness):
                     self.assertGreaterEqual(a["top"], meio["top"] - 0.5, f"aspa cortada em cima: {caso}")
                     self.assertLessEqual(a["left"] + a["width"], meio["right"] + 0.5, caso)
                     self.assertLessEqual(a["top"] + a["height"], meio["bottom"] + 0.5, f"aspa cortada embaixo: {caso}")
+                    self.assertLessEqual(a["left"] + a["width"], m["inicioDoTexto"] + 0.5, f"aspa sobre a citação: {caso}")
+                    tinta = m["tinta"]
+                    self.assertTrue(tinta["top"] >= 0 and tinta["bottom"] <= a["height"], f"glifo cortado pela caixa: {caso}")
+                    self.assertTrue(tinta["left"] >= 0 and tinta["right"] <= a["width"], f"glifo cortado pela caixa: {caso}")
                     self.assertGreaterEqual(m["fonte"], 40, f"aspa grande: {caso}")
                     self.assertIn(m["cor"], bronzes, f"aspa em bronze: {caso}")
             finally:
