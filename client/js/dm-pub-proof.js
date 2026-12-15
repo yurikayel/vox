@@ -10,6 +10,9 @@ import { verifyPayload } from "./signed-verify.js";
 /** Tipo do corpo assinado do anúncio. */
 export const DM_PUB_PROOF_TYPE = "vox-dm-pub-v1";
 
+/** Formato da rota de conta (`vx_` + 20 caracteres). */
+const ROUTE_ID_RE = /^vx_[A-Za-z0-9_-]{20}$/;
+
 /** Último `ts` aceito por endereço, para não voltar a uma prova mais antiga. @type {Map<string, number>} */
 const lastTsByAddress = new Map();
 
@@ -109,9 +112,9 @@ function readProven() {
  * @returns {void}
  */
 export function rememberProvenDmPub(address, dmPub) {
-  if (!address || !dmPub?.proof || address === "__proto__") return;
+  if (!ROUTE_ID_RE.test(String(address || "")) || !dmPub?.proof) return;
   try {
-    const map = readProven();
+    const map = Object.assign(Object.create(null), readProven());
     map[address] = { kty: dmPub.kty, crv: dmPub.crv, x: dmPub.x, y: dmPub.y, proof: dmPub.proof };
     localStorage.setItem(PROVEN_KEY, JSON.stringify(map));
   } catch {
