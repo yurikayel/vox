@@ -32,7 +32,8 @@ describe("vote-layout — rotas e painel de votação", () => {
   it("renderVoteDashboard sem pautas mostra estado vazio honesto (sem números inventados)", () => {
     const html = renderVoteDashboard([]);
     assert.ok(html.includes("agora-vote-hero"));
-    assert.ok(html.includes("Democracia Direta"));
+    assert.ok(html.includes(">Vote<"));
+    assert.ok(!html.includes("Democracia Direta"));
     assert.ok(html.includes("Nenhuma pauta por aqui ainda"));
     assert.ok(html.includes("#/compose/proposal?c=vox"));
     for (const fake of ["82.4%", "ZK-BRL", "Tesouro", "ed25519", "13.071", "Fradique"]) {
