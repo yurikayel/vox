@@ -129,27 +129,37 @@ function renderInitiativeRows(init, scene, isGm) {
   }).join("");
 }
 
-/** Diz se o combatente da vez é do jogador que olha: o token é dele pela rede ou está ligado à ficha dele. */
+/**
+ * Diz se o combatente da vez é do jogador que olha. Com par de rede, decide só pela rota dona do token: a ficha local
+ * pode ser a reserva da campanha (a ficha ativa do Mestre) e não prova que o token é de quem olha. Sem par, na mesa
+ * local, vale a ficha ligada ao token.
+ */
 function isViewerTurn(state, tok) {
   if (!tok) return false;
   const myRoute = state.vttKeypair?.routeId;
-  if (myRoute && tok.ownerRouteId === myRoute) return true;
+  if (myRoute) return tok.ownerRouteId === myRoute;
   return Boolean(tok.sheetId && tok.sheetId === state.sheet?.character_id);
+}
+
+/** Iniciativa vista pelo jogador: sem combatentes ocultos; `turnIndex` -1 quando a vez é de um deles. */
+function playerInitiative(state, scene) {
+  return projectInitiativeForPlayer(createInitiativeState(state.initiative), { [scene.sceneId]: scene });
 }
 
 /**
  * Faixa "de quem é a vez" para o jogador, fora do mapa: lê a mesma iniciativa projetada do rastreador (sem o
- * combatente oculto do Mestre) e destaca quando a vez é de quem olha. Sem combate, devolve vazio.
+ * combatente oculto do Mestre) e destaca quando a vez é de quem olha. Na vez de um combatente oculto, mostra "Vez do
+ * Mestre". Sem combate, devolve vazio.
  * @param {object} state Estado da sessão (`initiative`, `sheet`, `vttKeypair`).
  * @param {object} scene Cena ativa.
  * @returns {string} HTML da faixa ou string vazia.
  */
 export function renderTurnBanner(state, scene) {
-  const init = projectInitiativeForPlayer(createInitiativeState(state.initiative), { [scene.sceneId]: scene });
-  const entry = init.active ? init.entries[init.turnIndex] : null;
-  if (!entry) return "";
-  const mine = isViewerTurn(state, (scene.tokens || []).find((t) => t.tokenId === entry.tokenId));
-  const text = mine ? "Sua vez!" : `Vez de ${escapeHtml(entry.name)}`;
+  const init = playerInitiative(state, scene);
+  if (!init.active || !init.entries.length) return "";
+  const entry = init.entries[init.turnIndex];
+  const mine = Boolean(entry) && isViewerTurn(state, (scene.tokens || []).find((t) => t.tokenId === entry.tokenId));
+  const text = mine ? "Sua vez!" : (entry ? `Vez de ${escapeHtml(entry.name)}` : "Vez do Mestre");
   return `<p class="sv-vez${mine ? " is-minha-vez" : ""}" role="status" aria-live="polite" data-dungeon-zone="mesaVez"${mine ? ' data-minha-vez="true"' : ""}><strong>${text}</strong> <span class="sv-vez-rodada">Rodada ${init.round}</span></p>`;
 }
 
@@ -161,8 +171,7 @@ export function renderTurnBanner(state, scene) {
  * @returns {string} HTML do painel de iniciativa e condições.
  */
 export function renderInitiativePanel(state, scene, isGm) {
-  const rawInit = createInitiativeState(state.initiative);
-  const init = isGm ? rawInit : projectInitiativeForPlayer(rawInit, { [scene.sceneId]: scene });
+  const init = isGm ? createInitiativeState(state.initiative) : playerInitiative(state, scene);
   const rows = renderInitiativeRows(init, scene, isGm);
   const gmControls = isGm
     ? `<div class="dungeon-card-actions">

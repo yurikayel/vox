@@ -17,6 +17,8 @@ import { createCampaign } from "../client/js/dungeon/vtt-schema.js";
 import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
 import { generateRoomKey, generateVttKeypair } from "../client/js/dungeon/vtt-sync-codec.js";
 import { createInMemorySyncHub, createVttSyncPeer } from "../client/js/dungeon/vtt-sync.js";
+import { projectInitiativeForPlayer } from "../client/js/dungeon/vtt-tactics-reducer.js";
+import { createInitiativeState } from "../client/js/dungeon/vtt-tactics-schema.js";
 import { settlePeers } from "./helpers/wait-until.js";
 
 const tok = (tokenId, name, layer, owner, extra = {}) => ({ tokenId, ownerRouteId: owner, name, initials: name.slice(0, 2), color: "#78d6cf", floorZ: 0, x: 1, y: 1, sizeCells: 1, layer, hpVisible: "status", hpCurrent: 10, hpMax: 10, ...extra });
@@ -105,10 +107,10 @@ test("#955 na tela: o jogador vê a vez mudar quando o Mestre passa o turno pela
   const state = createDungeonSessionState({ viewerRole: "player", joinMode: "p2p_player", vttKeypair: p1, campaignId: "", syncPeer: null });
   const screen = async () => renderTableScreen(hydrateStateFromCampaign(state, await p1Store.loadCampaign("mesa-vez")));
   const before = vez(await screen());
-  assert.match(before, /Vez de Kael/);
+  assert.match(before, /Vez do Mestre/, "na vez do NPC oculto a faixa não aponta outro combatente");
   assert.doesNotMatch(before, /is-minha-vez/);
 
-  // O turno do Mestre começa no NPC oculto (o jogador já vê Kael); o primeiro "Próximo Turno" chega em Kael, o segundo na Lyra.
+  // O turno do Mestre começa no NPC oculto; o primeiro "Próximo Turno" chega em Kael, o segundo na Lyra.
   await gmPeer.dispatchOp({ type: "INITIATIVE_NEXT", payload: {} });
   await settlePeers(gmPeer, p1Peer);
   assert.match(vez(await screen()), /Vez de Kael/);
@@ -127,4 +129,55 @@ test("folha da faixa de vez: sem !important, variáveis do tema e mapa mais baix
   assertVarsDefined(css, "sv-mesa-cartas.css");
   assert.match(css, /\.sv-vez\.is-minha-vez \{[^}]*background: var\(--sa-primary\)/);
   assert.match(css, /@media \(max-width: 40em\) \{\s*\.dungeon-sanctum\[data-dungeon-ui-mode="player_session"\] \.sv-stage \.dungeon-vtt-canvas \{[^}]*height:/);
+});
+
+test("NPC oculto na vez e o token do jogador primeiro entre os visíveis: faixa neutra, sem 'Sua vez!' nem TURNO", () => {
+  const state = playerState(0);
+  state.initiative.entries[1].roll = 12;
+  state.initiative.entries[2].roll = 18;
+  const html = renderTableScreen(state);
+  assert.match(vez(html), /<strong>Vez do Mestre<\/strong>/);
+  assert.doesNotMatch(vez(html), /is-minha-vez|Sua vez!/);
+  assert.doesNotMatch(html, /◀ TURNO/, "o rastreador não marca a vez em ninguém visível");
+  assert.doesNotMatch(html, /Espreitador/, "o NPC oculto segue sem aparecer");
+  state.initiative.turnIndex = 1;
+  assert.match(vez(renderTableScreen(state)), /class="sv-vez is-minha-vez"[\s\S]*Sua vez!/, "quando a vez passa para a Lyra, a faixa muda");
+});
+
+test("em rede, jogador sem ficha própria não vê 'Sua vez!' na vez do token do Mestre ligado à ficha ativa", async () => {
+  const gm = await generateVttKeypair();
+  const p1 = await generateVttKeypair();
+  const roomKey = generateRoomKey();
+  const gmStore = createVttStore(createMemoryVttBackend());
+  const p1Store = createVttStore(createMemoryVttBackend());
+  const camp = createCampaign({ id: "mesa-reserva", name: "Mesa", gmRouteId: gm.routeId });
+  camp.scenesById["sc-cripta"].tokens = [tok("t-kael", "Kael", "player", gm.routeId, { sheetId: camp.activeSheetId }), tok("t-lyra", "Lyra", "player", p1.routeId)];
+  await gmStore.saveCampaign(camp);
+  const hub = createInMemorySyncHub();
+  const gmPeer = createVttSyncPeer({ role: "gm", campaignId: "mesa-reserva", keypair: gm, store: gmStore, transport: hub.connect(gm.routeId), roomKey });
+  const p1Peer = createVttSyncPeer({ role: "player", campaignId: "mesa-reserva", keypair: p1, store: p1Store, transport: hub.connect(p1.routeId), roomKey, gmRouteId: gm.routeId });
+  p1Peer.join();
+  await settlePeers(gmPeer, p1Peer);
+  for (const [tokenId, name, roll] of [["t-kael", "Kael", 18], ["t-lyra", "Lyra", 12]]) {
+    await gmPeer.dispatchOp({ type: "INITIATIVE_SET_ENTRY", payload: { entry: { tokenId, name, roll, tieBreak: 0, hidden: false } } });
+  }
+  await settlePeers(gmPeer, p1Peer);
+  const base = createDungeonSessionState({ viewerRole: "player", joinMode: "p2p_player", vttKeypair: p1, campaignId: "", syncPeer: null });
+  const state = hydrateStateFromCampaign(base, await p1Store.loadCampaign("mesa-reserva"));
+  assert.equal(state.sheet.character_id, camp.activeSheetId, "pré-condição: o jogador usa a ficha ativa como reserva");
+  const banner = vez(renderTableScreen(state));
+  assert.match(banner, /Vez de Kael/);
+  assert.doesNotMatch(banner, /is-minha-vez|Sua vez!/);
+  gmPeer.close();
+  p1Peer.close();
+});
+
+test("projeção do jogador: vez de combatente oculto vira turnIndex -1 e sobrevive à normalização da rede", () => {
+  const state = playerState(0);
+  const projected = projectInitiativeForPlayer(createInitiativeState(state.initiative), { [state.scene.sceneId]: state.scene });
+  assert.deepEqual(projected.entries.map((e) => e.name), ["Kael", "Lyra"]);
+  assert.equal(projected.turnIndex, -1);
+  assert.equal(createInitiativeState(projected).turnIndex, -1, "o jogador recebe -1 e a normalização não o troca por 0");
+  assert.equal(createInitiativeState({ ...projected, turnIndex: -7 }).turnIndex, 0, "outros negativos seguem indo para 0");
+  assert.equal(projectInitiativeForPlayer(createInitiativeState({ ...state.initiative, turnIndex: 2 }), { [state.scene.sceneId]: state.scene }).turnIndex, 1);
 });
