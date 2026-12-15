@@ -61,10 +61,21 @@ export function readLockedDeleted() {
   }
 }
 
-/** @param {object|null} deleted Item apagado. @param {object} [store] Lápides. @returns {Promise<void>} Anota o id apagado. */
+/**
+ * Anota o id apagado. Sem o módulo das regras, grava direto na lista; o corte pelo teto fica para quando ele carregar.
+ * @param {object|null} deleted Item apagado. @param {object} [store] Lápides. @returns {Promise<void>}
+ */
 export async function noteDeletedLockedRules(deleted, store = cacheNode) {
-  const rules = hasLockedRules(deleted) && deleted.id ? await lockedRules() : null;
-  if (rules) await rules.noteDeletedId(String(deleted.id), store);
+  if (!hasLockedRules(deleted) || !deleted.id) return;
+  const id = String(deleted.id);
+  const rules = await lockedRules();
+  if (rules) return rules.noteDeletedId(id, store);
+  const list = readLockedDeleted();
+  try {
+    if (!list.includes(id)) localStorage.setItem(LOCKED_DELETED_KEY, JSON.stringify([...list, id]));
+  } catch {
+    /* armazenamento cheio: segue valendo a lápide */
+  }
 }
 
 /** @param {{ id?: string }} item Item. @returns {boolean} Reusa id de proposta ou convocação apagada? */
