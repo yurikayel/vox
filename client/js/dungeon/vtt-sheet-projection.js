@@ -1,9 +1,10 @@
 /**
- * @file Projeção do jogador para fichas: fichas alheias só pela lista de permissão; o PV delas segue pelo token.
- * Fail-closed: a ficha alheia só sai quando um token ligado a ela está à vista do jogador (camada do jogador, cena ativa,
- * fora da névoa). A própria (token dele ou dono declarado em `owner_pubkey_p256`) sai sempre, inteira.
+ * @file Projeção do jogador para fichas: fichas alheias só pela lista de permissão; o PV e as condições delas seguem
+ * pelo token. Fail-closed: a ficha alheia só sai quando um token ligado a ela está à vista do jogador (camada do jogador,
+ * cena ativa, fora da névoa). A própria (token dele ou dono declarado em `owner_pubkey_p256`) sai sempre, inteira.
  */
 import { projectCharacterPools } from "../rpg-sheet-and-lore.js";
+import { sheetConditionState, tokenConditions } from "./token-ficha.js";
 import { isTokenRevealedByFog } from "./vtt-tactics-geometry.js";
 
 /**
@@ -83,19 +84,37 @@ function sheetHp(sheet) {
   return Number.isFinite(cur) ? { hpCurrent: cur, hpMax: max } : null;
 }
 
+/** Token com o PV e as condições da ficha alheia ligada a ele (o que já está no token, se a ficha não tem). */
+function foreignSheetOnToken(token, sheet) {
+  const hp = sheetHp(sheet);
+  const withHp = hp ? { ...token, ...hp } : token;
+  return sheetConditionState(sheet) ? { ...withHp, conditions: tokenConditions(token, sheet) } : withHp;
+}
+
 /**
- * Grava no token o PV calculado da ficha alheia ligada a ele; o modo `hpVisible` ainda decide o que o jogador vê.
+ * Um token como a mesa o vê pela ficha alheia ligada a ele: o PV calculado (o modo `hpVisible` ainda decide o que o
+ * jogador vê) e as condições marcadas na ficha, que é a fonte única delas. Quem não é dono não recebe a ficha inteira,
+ * então é o token que leva a condição ao mapa dele, marcada no token ou na ficha. O dono lê a própria ficha. Vale para o
+ * snapshot (`withForeignSheetOnToken`) e para o delta `TOKEN_UPSERT` (`vtt-sync-filter.js`), que dão a mesma visão.
+ * @param {object} token Token completo.
+ * @param {object} sheetsById Fichas completas.
+ * @param {Set<string>} owned Ids de ficha próprios.
+ * @returns {object} O mesmo token (sem ficha alheia ligada) ou uma cópia com PV e condições da ficha.
+ */
+export function foreignSheetTokenView(token, sheetsById, owned) {
+  if (!token?.sheetId || owned.has(token.sheetId) || !sheetsById?.[token.sheetId]) return token;
+  return foreignSheetOnToken(token, sheetsById[token.sheetId]);
+}
+
+/**
+ * Grava em cada token da cena o que a mesa vê da ficha alheia ligada a ele (`foreignSheetTokenView`).
  * @param {object} scene Cena completa.
  * @param {object} sheetsById Fichas completas.
  * @param {Set<string>} owned Ids de ficha próprios.
- * @returns {object} Cena com PV de fichas alheias nos tokens.
+ * @returns {object} Cena com PV e condições de fichas alheias nos tokens.
  */
-export function withForeignSheetHp(scene, sheetsById, owned) {
-  const tokens = (scene.tokens || []).map((t) => {
-    if (!t.sheetId || owned.has(t.sheetId)) return t;
-    const hp = sheetHp(sheetsById?.[t.sheetId]);
-    return hp ? { ...t, ...hp } : t;
-  });
+export function withForeignSheetOnToken(scene, sheetsById, owned) {
+  const tokens = (scene.tokens || []).map((t) => foreignSheetTokenView(t, sheetsById, owned));
   return { ...scene, tokens };
 }
 

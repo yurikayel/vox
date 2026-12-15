@@ -92,3 +92,31 @@
   background: var(--sv-on-primary);
   color: var(--sa-primary);
 }
+
+/* Dano e cura por valor no token (Mestre): campo e dois botões que quebram linha em 375 px, alvos de 44 px. */
+.sv-token-hp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+  margin-block: 0.5rem;
+}
+
+.sv-token-hp-now {
+  flex: 1 1 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.sv-token-hp .dungeon-field-mini {
+  flex: 0 1 7rem;
+  min-width: 0;
+}
+
+.sv-token-hp .dungeon-btn,
+.sv-token-hp .dungeon-field-mini .dungeon-input {
+  min-height: 2.75rem;
+}
+
+.sv-token-hp .dungeon-btn {
+  flex: 1 1 7rem;
+}

@@ -15,6 +15,7 @@ import { buildCoinsView, buildVitalsView } from "./sheet-view-model.js";
 import { createDefaultScene } from "./vtt-scene-schema.js";
 import { isDioramaFlagEnabled, renderDioramaModePill } from "./diorama-lens.js";
 import { renderAvatar } from "./sv-avatar.js";
+import { linkedSheet, tokenConditions } from "./token-ficha.js";
 import { renderTokenTray } from "./screen-token-tray.js";
 import { formatFairplayBadge } from "./vtt-fairplay-roll.js";
 import { projectInitiativeForPlayer } from "./vtt-tactics-reducer.js";
@@ -37,7 +38,7 @@ function renderUnlockedVaultBanner(vaultSecret) {
 
 function renderStatusChip(state, scene) {
   const tok = (scene?.tokens || []).find((t) => t.sheetId && t.sheetId === state.sheet?.character_id);
-  const firstCond = tok?.conditions?.[0];
+  const firstCond = tok ? tokenConditions(tok, state.sheet)[0] : null;
   if (firstCond?.label) return `<span class="dungeon-chip">${escapeHtml(firstCond.label)}</span>`;
   const lastRoll = state.campaignDoc?.rolls?.[state.campaignDoc.rolls.length - 1];
   const fairplay = formatFairplayBadge(lastRoll);
@@ -170,7 +171,7 @@ function renderInteractiveMapSection(state, scene) {
       ${notice}
       ${renderTableGaveta(state)}
       <ul class="dungeon-clean-list dungeon-token-roster">${rosterHtml}</ul>
-      ${renderSelectedTokenEditor(scene, state.selectedTokenId, isGm)}
+      ${renderSelectedTokenEditor(scene, state.selectedTokenId, isGm, (t) => linkedSheet(state, t))}
       ${renderTokenTray(state, scene)}
       ${renderMapFormsRow(isGm, state)}
     </section>`;

@@ -3,7 +3,7 @@
  * @module dungeon/canvas-token-layers
  */
 import { decodeBitmapCapped } from "./map-image-size.js";
-import { activeTurnTokenId, movementPath, reachableCells, speedInCells } from "./token-ficha.js";
+import { activeTurnTokenId, linkedSheetsById, movementPath, reachableCells, speedInCells } from "./token-ficha.js";
 
 /**
  * Desenha o alcance (células) e o caminho do deslocamento do token selecionado.
@@ -82,7 +82,7 @@ export function drawTurnBadge(ctx, b) {
 }
 
 /**
- * Opções do renderizador 2D para tokens ligados à ficha: PV da ficha, token da vez, retratos e,
+ * Opções do renderizador 2D para tokens ligados à ficha: PV e condições da ficha (sem campanha salva, a ficha aberta), token da vez, retratos e,
  * para o token selecionado com ficha, o alcance do deslocamento e o caminho até `ov.moveTarget`.
  *
  * @param {object} state Estado da sessão (`campaignDoc`, `selectedTokenId`).
@@ -91,7 +91,7 @@ export function drawTurnBadge(ctx, b) {
  * @returns {{sheetsById: object, turnTokenId: string, avatars: Map<string, object>, movePreview: object|null}} Opções extras.
  */
 export function tokenFichaRenderOpts(state, scene, ov) {
-  const sheetsById = state?.campaignDoc?.sheetsById || {};
+  const sheetsById = linkedSheetsById(state);
   const base = { sheetsById, turnTokenId: activeTurnTokenId(state?.campaignDoc?.initiative), avatars: ov.avatars || new Map() };
   return { ...base, movePreview: buildMovePreview(state, scene, ov) };
 }

@@ -277,7 +277,8 @@ function accumulatePoolDeltas(ops) {
  *
  * @param {object} [poolsBase={}] Tetos base da época da ficha.
  * @param {Array<object>} [deltaLedger=[]] Lista de operações assinadas do `delta_ledger`.
- * @returns {{pools: Object<string, number>, overdraftConflicts: Array<object>, orderedOpsCount: number}} Projeção efetiva.
+ * @returns {{pools: Object<string, number>, raw: Object<string, number>, overdraftConflicts: Array<object>, orderedOpsCount: number}}
+ * Projeção efetiva; `raw` é a soma de cada recurso antes de prender nos limites (o histórico pode passar do máximo ou de 0).
  */
 export function projectCharacterPools(poolsBase = {}, deltaLedger = []) {
   const base = defaultPoolsBase(poolsBase);
@@ -285,11 +286,13 @@ export function projectCharacterPools(poolsBase = {}, deltaLedger = []) {
   const ordered = sortLedgerOps(Array.isArray(deltaLedger) ? deltaLedger : []);
   const { sums, minBounds, maxRefs } = accumulatePoolDeltas(ordered);
   const pools = {};
+  const raw = {};
   const overdraftConflicts = [];
   for (const [pool, startVal] of Object.entries(initial)) {
     const minB = minBounds[pool] ?? 0;
     const maxB = resolveMaxBound(maxRefs[pool] || POOL_BOUNDS_MAP[pool], base);
     const unclamped = withDeltaUnits(pool, startVal, sums[pool] || 0);
+    raw[pool] = unclamped;
     const clamped = Math.max(minB, Math.min(maxB, unclamped));
     pools[pool] = clamped;
     if (unclamped < minB) {
@@ -302,7 +305,7 @@ export function projectCharacterPools(poolsBase = {}, deltaLedger = []) {
       });
     }
   }
-  return { pools, overdraftConflicts, orderedOpsCount: ordered.length };
+  return { pools, raw, overdraftConflicts, orderedOpsCount: ordered.length };
 }
 
 /**

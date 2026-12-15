@@ -5,7 +5,7 @@
  */
 import { isDoorRevealedByFog, isPointRevealedByFog, isTokenRevealedByFog } from "./vtt-tactics-geometry.js";
 import { canPlayerSeeNote, projectTokenForPlayer } from "./vtt-reducer.js";
-import { viewerSheetIds } from "./vtt-sheet-projection.js";
+import { foreignSheetTokenView, viewerSheetIds } from "./vtt-sheet-projection.js";
 import { isExpelledIn } from "./vtt-sync-expel.js";
 import { isTableAdmittedIn } from "./vtt-safety-reducer.js";
 
@@ -47,7 +47,8 @@ function filterTokenChangeFloor(campaign, op) {
 }
 
 /**
- * Token do jogador revelado segue com a mesma projeção do snapshot: PV numérico só para o dono (`hpVisible: "status"`).
+ * Token do jogador revelado segue com a mesma projeção do snapshot: ligado a ficha alheia, leva o PV e as condições da
+ * ficha (o token cru do Mestre não guarda cópia delas); PV numérico só para o dono (`hpVisible: "status"`).
  * Camada, posição e piso valem os do estado já aplicado, não os do payload. Token que o estado não acha pelo id do
  * payload (token novo sem `tokenId`, ou id que o redutor normalizou) pede o snapshot, que é fechado: senão o payload
  * cru passaria por cima da névoa.
@@ -58,7 +59,8 @@ function filterTokenUpsert(campaign, op, viewerRouteId) {
   if (!tok) return { refreshSnapshot: true };
   if (tok.layer !== "player") return null;
   if (!isTokenRevealedByFog(tok, floor)) return { refreshSnapshot: true };
-  return { ...op, payload: { ...op.payload, token: projectTokenForPlayer(tok, viewerRouteId) } };
+  const seen = foreignSheetTokenView(tok, campaign?.sheetsById, viewerSheetIds(campaign, viewerRouteId));
+  return { ...op, payload: { ...op.payload, token: projectTokenForPlayer(seen, viewerRouteId) } };
 }
 
 function filterDoorUpsert(campaign, op) {
@@ -149,7 +151,7 @@ function filterNoteUpsert(campaign, op, viewerRouteId) {
   return { ...op, payload: { ...op.payload, note: { ...note, gmSecretMarkdown: "" } } };
 }
 
-/** Piscinas da ficha que o jogador enxerga por fora dela: o PV vai ao token (`withForeignSheetHp`). */
+/** Piscinas da ficha que o jogador enxerga por fora dela: o PV vai ao token (`withForeignSheetOnToken`). */
 const PUBLIC_SHEET_POOLS = new Set(["hp_current", "hp_max"]);
 
 /** A ficha alvo da op é do jogador (token dele ou dono declarado), a mesma regra da projeção do snapshot. */
@@ -159,8 +161,8 @@ function isViewerSheet(campaign, op, viewerRouteId) {
 }
 
 /**
- * Op de ficha: só o dono da ficha recebe a op inteira. Os outros jogadores veem da ficha alheia só o nome, a CA e o PV pelo
- * token (`projectStateForPlayer`), então a op não vai (`null`) ou pede o snapshot quando muda o que eles veem.
+ * Op de ficha: só o dono da ficha recebe a op inteira. Os outros jogadores veem da ficha alheia só o nome, a CA, e o PV e as
+ * condições pelo token (`projectStateForPlayer`), então a op não vai (`null`) ou pede o snapshot quando muda o que eles veem.
  * @param {(op: object) => boolean} changesPublicView Diz se a op mexe no que o jogador de fora enxerga.
  * @returns {(campaign: object, op: object, viewerRouteId: string) => object|null} Filtro da op.
  */
@@ -211,6 +213,7 @@ const OP_FILTERS = {
   INVENTORY_MUTATE: sheetOwnerFilter(() => false),
   CURRENCY_DELTA: sheetOwnerFilter(() => false),
   LEVEL_UP_APPLY: sheetOwnerFilter(() => true),
+  SHEET_CONDITION_SET: sheetOwnerFilter(() => true),
   TOKEN_CONDITION_SET: filterTokenMove,
   TOKEN_CONDITION_REMOVE: filterTokenMove,
   ROLL_RECORDED: filterRollOp,
