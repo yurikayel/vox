@@ -1246,7 +1246,7 @@ test("render - renderNetworkSettings inclui toggle malha", () => {
     meshDiscoverable: true,
   });
   assert.ok(main.innerHTML.includes("net-mesh-discoverable"));
-  assert.ok(main.innerHTML.includes("busca da malha"));
+  assert.ok(main.innerHTML.includes("busca de outros aparelhos"));
   assert.ok(main.innerHTML.includes("🔗❌"));
 });
 

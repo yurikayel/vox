@@ -1,0 +1,1 @@
+- interface: Praça, Comunidades, DM e Mesa sem jargão de rede nos textos de tela. Avisos de publicação, selo de mídia leve, dica de editar e apagar, painel de vizinhos da comunidade, campo do código da conversa e convite da Mesa agora falam em aparelhos e na mesa, sem "P2P", "malha", "relay" nem "chave pública".

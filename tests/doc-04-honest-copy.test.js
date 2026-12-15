@@ -62,8 +62,8 @@ test("DOC-04 - compositor e feed: badges Lo-Fi sem '100% Grátis' ou 'Permaweb A
   assert.doesNotMatch(feedSrc, /100% Grátis/i);
   assert.doesNotMatch(composerSrc, /100% Grátis/i);
   assert.doesNotMatch(composerSrc, /Permaweb Arweave/i);
-  assert.match(feedSrc, /mídia leve para a malha/);
-  assert.match(composerSrc, /mídia leve para a malha/);
+  assert.match(feedSrc, /mídia leve para enviar/);
+  assert.match(readClientJs("app/inline-composer-state.js"), /mídia leve para enviar/);
 });
 
 test("DOC-04 - termos proibidos ausentes na UI renderizada, i18n, mock e inline-composer", () => {

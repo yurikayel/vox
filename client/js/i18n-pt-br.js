@@ -1,5 +1,5 @@
 /**
- * @file Microcopy pt-BR — feira, malha e edição/apagar com propagação entre aparelhos.
+ * @file Microcopy pt-BR — feira, rede entre aparelhos e edição/apagar com propagação entre aparelhos.
  */
 
 /** Export `appShellFooterTagline` do módulo. @type {string} */
@@ -7,27 +7,27 @@ export const appShellFooterTagline = "Voz do povo, aparelho a aparelho";
 
 /** Export `localMutateEditDeleteTooltip` do módulo. @type {string} */
 export const localMutateEditDeleteTooltip =
-  "Alterações valem já aqui. Com outros aparelhos online, editar e apagar se espalham na malha com aviso assinado.";
+  "Alterações valem já aqui. Com outros aparelhos online, editar e apagar chegam a eles com aviso assinado.";
 
 /** Export `localMutateEditDeleteHint` do módulo. @type {string} */
 export const localMutateEditDeleteHint =
-  "Efeito imediato aqui; com aparelhos online a correção se sincroniza na malha.";
+  "Efeito imediato aqui; com aparelhos online a correção chega a eles.";
 
 /** Export `localMutateComposerHint` do módulo. @type {string} */
 export const localMutateComposerHint =
-  "Editar/apagar: efeito imediato aqui; a correção na malha quando houver aparelhos online.";
+  "Editar/apagar: efeito imediato aqui; a correção chega quando houver aparelhos online.";
 
 /** Export `localMutateUpdatedToast` do módulo. @type {string} */
 export const localMutateUpdatedToast =
-  "Publicação atualizada aqui; correção na malha quando houver aparelhos online.";
+  "Publicação atualizada aqui; a correção chega quando houver aparelhos online.";
 
 /** Export `localMutateDeletedToast` do módulo. @type {string} */
 export const localMutateDeletedToast =
-  "Publicação apagada aqui; aviso na malha quando houver aparelhos online.";
+  "Publicação apagada aqui; o aviso chega quando houver aparelhos online.";
 
 /** Export `listingMutateStatusTooltip` do módulo. @type {string} */
 export const listingMutateStatusTooltip =
-  "Status atualiza já aqui. Com aparelhos online, a mudança se espalha na malha.";
+  "Status atualiza já aqui. Com aparelhos online, a mudança chega a eles.";
 
 /** Export `listingRetractLabel` do módulo. @type {string} */
 export const listingRetractLabel = "Retirar da feira";
@@ -49,7 +49,7 @@ export const listingVerifiedBadgeTitle =
   "Oferta assinada e conferida neste aparelho.";
 
 /** Export `meshDiscoverableLabel` do módulo. @type {string} */
-export const meshDiscoverableLabel = "Aparecer na busca da malha";
+export const meshDiscoverableLabel = "Aparecer na busca de outros aparelhos";
 
 /** Export `meshDiscoverableHint` do módulo. @type {string} */
 export const meshDiscoverableHint =

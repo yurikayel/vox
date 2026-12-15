@@ -87,11 +87,11 @@ test("inline-publish — showPublishToast descreve cada resultado da Permaweb", 
     pub.showPublishToast({ success: false, skipped: "arweave-disabled" });
     pub.showPublishToast(null);
     assert.deepEqual(toasts.list().map((t) => t.text), [
-      "Post publicado no P2P e gravado na Permaweb (Turbo ⚡)!",
-      "Post publicado no P2P e gravado na Permaweb (Arweave)!",
-      "Post publicado só na malha P2P (não permanente).",
+      "Post publicado e guardado para sempre!",
+      "Post publicado e guardado para sempre!",
+      "Post publicado entre aparelhos. Ele não fica guardado para sempre.",
       "Post publicado na rede de seguidores!",
-      "Post publicado na rede P2P!",
+      "Post publicado na rede!",
     ]);
   } finally {
     toasts.stop();

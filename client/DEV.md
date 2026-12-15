@@ -335,6 +335,8 @@ Para manter a clareza e acolhimento para o usuário leigo, jargões técnicos s�
 
 Regra de ouro: frases curtas (≤ ~8 palavras na interface principal), contraste WCAG testado e zero dependências externas de ícones ou frameworks.
 
+**Varredura das telas principais:** `tests/ui-jargao-telas.test.js` lê os módulos da Praça, Comunidades, Vote, DM e Mesa pela árvore sintática (`tests/helpers/texto-de-tela.js`) e reprova se o texto que a pessoa lê (texto entre tags, `title`, `aria-label`, `placeholder`, `alt`, avisos) trouxer peer, relay, sync, hash, snapshot, payload, P2P, WebRTC, nó, malha ou chave pública. Ids, classes, chaves de armazenamento, comentários e logs ficam de fora. Ao criar um módulo novo de uma dessas telas com outro prefixo de nome, inclua o prefixo na lista `TELAS` do teste.
+
 ### 10.2 Tokens de Design & Estética Futurista (Glass / Deep Space)
 
 A interface utiliza uma estética translúcida (*glass / deep space*) com profundidade e acabamento refinado:
