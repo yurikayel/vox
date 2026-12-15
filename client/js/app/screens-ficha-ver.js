@@ -74,7 +74,7 @@ const TEMPLATE_CAMPAIGN_NAME = "Minhas fichas";
  * @returns {Promise<object>} Estado da sessão da Mesa.
  */
 export async function sessionForTemplate(store) {
-  await import("./vtt-account-wiring.js");
+  await import("./screens-labs.js"); // a fachada da Mesa registra a conta ativa ao carregar (e a rota seguinte é a Mesa)
   const [{ getDungeonSession }, persistence, { currentVttAccount }] = await Promise.all([
     import("../dungeon/dungeon-state.js"), import("../dungeon/dungeon-persistence.js"), import("../dungeon/vtt-store.js"),
   ]);

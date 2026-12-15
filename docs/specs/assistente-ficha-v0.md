@@ -3,7 +3,7 @@
 > **Status:** aceita (v0; decisões da §7 registradas em 2026-11-25; código liberado) · **Owner:** mantenedor · **Revisado:** 2026-11-25
 > **Relacionados:** [ficha-personagem-brainstorm-v0.md](./ficha-personagem-brainstorm-v0.md) (§6) · [voxchar-v0.md](./voxchar-v0.md) · [subversus-vtt-v0.md](./subversus-vtt-v0.md)
 
-Define o assistente que cria uma ficha nova no pacote `5e`, com três entradas: **Rápido**, **Guiado** e **Importar**. Nada aqui está implementado.
+Define o assistente que cria uma ficha nova, com três entradas: **Rápido**, **Guiado** e **Importar**. Escrito para o pacote `5e`; a §9 acrescenta a escolha do sistema e o Tormenta20 (14/12/2026). Implementado em `client/js/dungeon/sheet-wizard*.js`.
 
 ## 1. O que a spec anterior já define e o que falta
 
@@ -86,3 +86,25 @@ Reaproveita o `.voxchar` ([voxchar-v0.md](./voxchar-v0.md)):
 12. Equipamento do passo 6 não grava nada antes do resumo (o teste espia o store e prova zero escritas); o resumo grava ficha e inventário num único `SHEET_UPSERT`.
 13. Abandonar o assistente (Cancelar ou Esc confirmado) não deixa estado parcial: o teste de `node:test` espia o store e `localStorage` e prova zero escritas. A parte "recarregar (F5)" vai no teste e2e (Playwright, `page.reload`), não no `node:test`.
 14. Acessibilidade: cada passo anuncia "Passo X de Y", todo campo tem `label`, os avisos estão em `role="alert"` e o foco vai ao primeiro campo com erro; Esc pede confirmação de descarte.
+
+## 9. Escolha do sistema (14/12/2026)
+
+A tela de entrada pergunta o **Sistema** antes das três entradas. Rápido e Guiado criam a ficha no sistema escolhido; Importar usa o sistema do arquivo.
+
+- **Oferecidos:** só os pacotes cujo teste a ficha rola de verdade (`listPlayableSystemIds` em `system-pack.js`, hoje só o d20): **5e** e **Tormenta20**. GURPS (3d6 sob o NH) não é oferecido para ficha nova nem na troca de sistema do painel Editar até a ficha rolar 3d6; a ficha GURPS que já existe continua abrindo e mantém o seu sistema no Editar. Um valor forjado no formulário vira 5e.
+- **5e:** os sete passos da §4, sem mudança.
+- **Tormenta20:** seis passos, com os campos do sistema:
+
+| # | Passo | Campos |
+| :-- | :--- | :--- |
+| 1 | Quem é | Nome, Classe / Título e **Raça** |
+| 2 | Atributos | Os seis atributos pelo **valor do livro** (o bônus, inteiro de -5 a +10, padrão 0), com a dica "0 é a média" ligada a cada campo por `aria-describedby`; grava bônus + 10, o valor guardado da ficha |
+| 3 | Perícias | Perícias treinadas do pacote `t20`; sem especialização |
+| 4 | Defesa, PV e PM | **Defesa**, **PV máximo** (1–9999) e **PM máximo** (0–9999); sem Deslocamento em pés e sem Dado de Vida |
+| 5 | Equipamento | Itens; sem tipo de armadura (o pacote não tem) |
+| 6 | Resumo | Defesa, PV, PM, atributos com o bônus ("Força +2") e Iniciativa |
+
+- Os avisos usam os nomes do sistema (Raça, Defesa, PV máximo).
+- Os valores digitados chegam como texto e viram número antes do `checkVoxchar` (antes, o Guiado pelo formulário real era recusado no resumo).
+- Por que o valor do livro: o Tormenta20 escreve o atributo como bônus (Força 2). Pedir o valor guardado (10 = +0) fazia quem copia o livro criar, sem aviso, Força -8. O valor fora de -5 a +10, em branco ou quebrado é recusado no passo, em termos do livro. O painel Editar continua com o valor guardado (1–30).
+- Testes: `tests/subversus-ficha-assistente-sistemas.test.js` e `tests/subversus-ficha-assistente-t20-bonus.test.js`.
