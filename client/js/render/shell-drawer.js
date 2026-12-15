@@ -116,7 +116,7 @@ export function renderIdentityDrawer(identity, chipHtml) {
       <section class="agora-drawer-section">
         <p class="agora-title-monument">Rede deste aparelho</p>
         <div class="agora-drawer-network">${chipHtml}</div>
-        <a class="agora-drawer-link" href="#/status">Saúde do nó e aparelhos conectados<span aria-hidden="true">›</span></a>
+        <a class="agora-drawer-link" href="#/status">Saúde da rede e aparelhos conectados<span aria-hidden="true">›</span></a>
         <a class="agora-drawer-link" href="#/settings/network">Configurar participação na rede<span aria-hidden="true">›</span></a>
       </section>
       <section class="agora-drawer-section">

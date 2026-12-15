@@ -62,7 +62,7 @@ function detectPiiExposure(text) {
   return {
     code: "pii-exposure",
     title: "Possível dado pessoal no texto",
-    detail: `Encontramos sinal de ${kinds.join(", ")} no rascunho. Em publicação pública, esse dado fica visível na malha.`,
+    detail: `Encontramos sinal de ${kinds.join(", ")} no rascunho. Em publicação pública, qualquer pessoa da rede pode ver esse dado.`,
     kinds,
   };
 }

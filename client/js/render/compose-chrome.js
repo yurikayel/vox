@@ -4,7 +4,7 @@ import { escapeHtml } from "./util.js";
 const COMPOSE_TYPES = [
   { key: "topic", label: "Publicação social", hint: "Fotos e diálogo", href: (c) => `#/compose/topic${c ? `?c=${encodeURIComponent(c)}` : ""}` },
   { key: "proposal", label: "Deliberação cívica", hint: "Votação da comunidade", href: (c) => `#/compose/proposal?c=${encodeURIComponent(c || "vox")}` },
-  { key: "listing", label: "Feira local", hint: "Economia P2P", href: (c) => `#/compose/listing${c ? `?c=${encodeURIComponent(c)}` : ""}` },
+  { key: "listing", label: "Feira local", hint: "Troca entre vizinhos", href: (c) => `#/compose/listing${c ? `?c=${encodeURIComponent(c)}` : ""}` },
   { key: "community", label: "Nova comunidade", hint: "Fundar um círculo", href: () => "#/compose/community" },
 ];
 

@@ -50,10 +50,10 @@ test("DOC-04 - tópico: badge de origem honesta", () => {
   assert.ok(!main.innerHTML.includes(">Guardado<"));
 });
 
-test("DOC-04 - demo: mock tour e banner citam malha sem permaweb automático", () => {
+test("DOC-04 - demo: mock tour e banner dizem que nada é gravado para sempre sozinho", () => {
   assert.match(MOCK_DEMO_COMMUNITY.welcomeRecado, /fictícios/);
   assert.match(MOCK_DEMO_COMMUNITY.description, /sem Arweave/);
-  assert.match(renderDemoModeBanner(), /sem gravação Arweave/);
+  assert.match(renderDemoModeBanner(), /nada é gravado para sempre por padrão/);
 });
 
 test("DOC-04 - compositor e feed: badges Lo-Fi sem '100% Grátis' ou 'Permaweb Arweave'", () => {

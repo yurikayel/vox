@@ -35,11 +35,28 @@ const TERMOS = [
 
 /** Módulos de cada tela, por prefixo de nome dentro de uma pasta de `client/js`. */
 const TELAS = {
-  Praça: [["render", /^(feed|topic|repost|home-agora)/], ["app", /^(inline-composer|compose-topic|compose-reply|compose-inline|screens-home|home-agora)/], [".", /^i18n-pt-br\.js$/]],
+  Praça: [
+    ["render", /^(feed|topic|repost|home-agora|shell|compose-)/],
+    ["app", /^(inline-composer|compose-topic|compose-reply|compose-inline|screens-home|home-agora)/],
+    [".", /^(i18n-pt-br|permanence-notice)\.js$/],
+    ["shared", /^local-advisory\.js$/],
+  ],
   Comunidades: [["render", /^community/], ["app", /^(community|compose-community|screens-community)/]],
-  Vote: [["render", /^(vote|proposal|assembly)/], ["app", /^(screens-vote|vote-|compose-proposal|compose-poll)/]],
+  Vote: [["render", /^(vote|proposal|assembly)/], ["app", /^(screens-vote|vote-|assembly-|compose-proposal|compose-poll)/]],
   DM: [["render", /^dm/], ["app", /^(screens-dm|dm-|aviso-roles-dm)/]],
-  Mesa: [["dungeon", /^(screen-|dungeon-vtt-join|vtt-host-wire|check-|notice-live)/]],
+  Mesa: [["dungeon", /^(screen-|dungeon-vtt-join|vtt-host-wire|vtt-rede-escolha|check-|notice-live)/]],
+};
+
+/**
+ * Fora da varredura nesta rodada (parte 3), com teto: o número de textos com jargão só pode cair.
+ * `render/voxpedia.js` é o glossário técnico (explica relay, WebRTC e P2P de propósito) e pede outra regra;
+ * `render/network-steward.js` é o guia de quem sobe um servidor da comunidade, com termos de operação;
+ * `dungeon/vtt-fairplay-driver.js` está travado para outra frente (aviso "não bate com o hash publicado").
+ */
+const PENDENTES = {
+  "render/voxpedia.js": 25,
+  "render/network-steward.js": 4,
+  "dungeon/vtt-fairplay-driver.js": 1,
 };
 
 /** Arquivos `.js` de uma tela. */
@@ -66,6 +83,24 @@ for (const [tela, regras] of Object.entries(TELAS)) {
     assert.deepEqual(arquivos.flatMap(achados), []);
   });
 }
+
+/** Quantos textos de tela do arquivo trazem algum termo técnico. */
+function textosComJargao(rel) {
+  return screenTexts(path.join(ROOT, rel)).filter((texto) => TERMOS.some((re) => re.test(texto))).length;
+}
+
+for (const [rel, teto] of Object.entries(PENDENTES)) {
+  test(`jargão nas telas — pendente da parte 3, ${rel}: no máximo ${teto} textos com jargão`, () => {
+    assert.ok(textosComJargao(rel) <= teto, `${rel} passou do teto de ${teto} textos com jargão`);
+  });
+}
+
+test("jargão nas telas — os módulos achados na revisão entram na varredura", () => {
+  const cobertos = Object.values(TELAS).flatMap(arquivosDaTela).map((f) => path.relative(ROOT, f).replace(/\\/g, "/"));
+  const esperados = ["permanence-notice.js", "shared/local-advisory.js", "render/shell-chrome.js", "render/shell-drawer.js",
+    "render/shell-layout.js", "render/compose-chrome.js", "app/assembly-ui.js", "dungeon/vtt-rede-escolha.js"];
+  assert.deepEqual(esperados.filter((rel) => !cobertos.includes(rel)), []);
+});
 
 test("jargão nas telas — a varredura pega o termo no texto e ignora id, classe e comentário", async () => {
   const { visibleFromHtml } = await import("./helpers/texto-de-tela.js");
