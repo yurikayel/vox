@@ -42,7 +42,7 @@ describe("a11y: título e foco por rota", () => {
     const h1 = fakeH1();
     const doc = fakeDoc(h1);
     assert.equal(announceRoute({ name: "status" }, doc), true);
-    assert.equal(doc.title, "Saúde do nó · Vox");
+    assert.equal(doc.title, "Saúde da rede · Vox");
     assert.equal(h1.getAttribute("tabindex"), "-1");
     assert.equal(h1.focused, 1);
   });

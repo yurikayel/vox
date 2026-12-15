@@ -55,7 +55,7 @@ Reaproveita o `.voxchar` ([voxchar-v0.md](./voxchar-v0.md)):
 
 ## 6. Interface e código
 
-- **Novo:** hoje não existe botão nem fluxo "Nova ficha". O assistente acrescenta o botão "Nova ficha" à aba da ficha (markup mínimo no shell; a tela do assistente vem por `import()`), com as três entradas como três cartões.
+- **Novo:** hoje não existe botão nem fluxo "Nova ficha". O assistente acrescenta o botão "Nova ficha" à aba da ficha (markup mínimo no shell; a tela do assistente vem por `import()`), com as entradas como cartões (Rápido, Guiado, Importar e, desde a §10, Do aparelho).
 - **Acessibilidade:** cada passo anuncia "Passo X de Y"; cada campo tem `label`; os avisos ficam numa região `role="alert"` e o foco vai para o primeiro campo com erro; teclado completo; Cancelar e a tecla Esc pedem confirmação de descarte antes de apagar o rascunho.
 - Módulo `client/js/dungeon/sheet-wizard.js` carregado por `import()` dinâmico; nenhum byte em `SHELL_ASSETS`.
 - Estado do rascunho só em memória (`state.sheetWizard`), nunca em `localStorage` nem no store; recarregar a página (F5) descarta o rascunho sem deixar nada parcial.
@@ -108,3 +108,13 @@ A tela de entrada pergunta o **Sistema** antes das três entradas. Rápido e Gui
 - Os valores digitados chegam como texto e viram número antes do `checkVoxchar` (antes, o Guiado pelo formulário real era recusado no resumo).
 - Por que o valor do livro: o Tormenta20 escreve o atributo como bônus (Força 2). Pedir o valor guardado (10 = +0) fazia quem copia o livro criar, sem aviso, Força -8. O valor fora de -5 a +10, em branco ou quebrado é recusado no passo, em termos do livro. O painel Editar continua com o valor guardado (1–30).
 - Testes: `tests/subversus-ficha-assistente-sistemas.test.js` e `tests/subversus-ficha-assistente-t20-bonus.test.js`.
+
+## 10. Entrada Do aparelho e a ficha do jogador na mesa (15/12/2026)
+
+Quem entra pelo convite cria a ficha no próprio celular, pelo assistente (Rápido, Guiado ou Importar) ou por uma quarta entrada, **Do aparelho**: a lista das fichas guardadas nas outras campanhas deste aparelho (a mesa aberta fica de fora), com o nome e a campanha de cada uma.
+
+- **Trazer** cria uma cópia na mesa aberta. A cópia passa pelo mesmo filtro e pelas mesmas defesas do `.voxchar` (`exportVoxchar` e `checkVoxchar`): vai só o que a ficha leva de uma mesa para outra, sem PV gastos nem condições. A original fica onde está.
+- A ficha nova nasce com quem a cria como dono (`owner_pubkey_p256` = a chave do jogador, `freshSheet`) e chega ao Mestre num único `SHEET_UPSERT`.
+- Só o dono e o Mestre editam a ficha (`isPlayerAuthorizedForSheetOp` em `vtt-sheet-auth.js`); o `SHEET_UPSERT` ou o `SHEET_DELTA` de outro jogador é recusado pelo Mestre e nada muda. O Mestre continua aplicando dano (`SHEET_DELTA`) e condições (`SHEET_CONDITION_SET`), e a ficha do jogador mostra. Depois do F5 o jogador volta com a mesma chave e continua dono.
+- Sem ficha guardada, a entrada diz "Nenhuma ficha guardada neste aparelho" e não grava nada. Ficha que sumiu entre a lista e o toque mostra o aviso no assistente e não grava nada.
+- Testes: `tests/mesa-ficha-do-jogador.test.js` (pela rede simulada: nó de sinalização falso e RTC falso).

@@ -1,0 +1,1 @@
+- Mesa: quem entra pelo convite cria a própria ficha no celular, ou traz uma cópia de uma ficha que já tem no aparelho pela nova entrada "Do aparelho" do assistente. A ficha chega ao Mestre com o jogador como dono; só o dono e o Mestre podem mudá-la.

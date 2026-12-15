@@ -6,8 +6,9 @@
  * @module dungeon/sheet-wizard-actions
  */
 import { checkVoxchar, VOXCHAR_MAX_BYTES } from "./voxchar-check.js";
-import { buildImportedSheet } from "./voxchar.js";
+import { buildImportedSheet, exportVoxchar } from "./voxchar.js";
 import { dispatchCampaignOp } from "./dungeon-sync-bridge.js";
+import { getDefaultVttStore } from "./vtt-store.js";
 import { createDraft, createWizard, finishGuided, finishQuick, pickWizardSystem, stepKey, validateStep, wizardSteps } from "./sheet-wizard.js";
 import { renderWizard } from "./sheet-wizard-view.js";
 
@@ -52,15 +53,39 @@ export async function openWizard(state) {
  * @param {object} state Estado da sessão.
  * @param {{dataset: {mode?: string}}} el Botão do cartão.
  * @param {Object<string, string|string[]>} [values] Foto do formulário da entrada (`sheetSystem`; ausente ou não oferecido vira 5e).
+ * @param {{store?: object}} [opts] Opções (`store`, de onde "Do aparelho" lista as fichas guardadas).
  * @returns {Promise<void>} Conclui após trocar o modo.
  */
-export async function chooseMode(state, el, values = {}) {
+export async function chooseMode(state, el, values = {}, opts = {}) {
   const wz = state.sheetWizard;
   if (!wz) return;
   wz.mode = el.dataset.mode || "";
   wz.issues = [];
   const systemId = pickWizardSystem(values.sheetSystem);
   if (wz.draft.systemId !== systemId) wz.draft = createDraft(systemId);
+  if (wz.mode === "device") wz.deviceSheets = await deviceSheets(state, opts.store || getDefaultVttStore());
+}
+
+/** Ficha guardada com nome e sistema que o arquivo `.voxchar` aceita: as demais não dão para trazer. */
+const canBring = (sheet) => Boolean(sheet?.character_id && sheet.attributes_lww?.name && exportVoxchar(sheet));
+
+/**
+ * Fichas guardadas neste aparelho, nas outras campanhas da conta (a mesa aberta fica de fora): nome e onde estão.
+ * Campanha que não abre é pulada; a lista nunca falha por causa de uma delas.
+ * @param {object} state Estado da sessão.
+ * @param {object} store Armazém das campanhas do aparelho.
+ * @returns {Promise<Array<{campaignId: string, sheetId: string, name: string, campaignName: string}>>} Fichas a oferecer.
+ */
+export async function deviceSheets(state, store) {
+  const out = [];
+  for (const meta of await store.listCampaigns().catch(() => [])) {
+    if (!meta?.id || meta.id === state.campaignId) continue;
+    const doc = await store.loadCampaign(meta.id).catch(() => null);
+    for (const sheet of Object.values(doc?.sheetsById || {}).filter(canBring)) {
+      out.push({ campaignId: meta.id, sheetId: sheet.character_id, name: String(sheet.attributes_lww.name), campaignName: String(doc.name || "") });
+    }
+  }
+  return out;
 }
 
 function close(state) {
@@ -150,17 +175,46 @@ export async function importInWizard(state, file, opts = {}) {
   const fail = (messages) => { wz.issues = messages.map((message) => ({ field: "voxchar", message })); };
   if (file.size > VOXCHAR_MAX_BYTES) return fail([`Arquivo grande demais (${file.size} bytes; o limite é ${VOXCHAR_MAX_BYTES}).`]);
   const bytes = file.bytes instanceof Uint8Array ? file.bytes : new Uint8Array(await file.arrayBuffer());
+  return createFromBytes(state, bytes, opts, "do arquivo .voxchar");
+}
+
+/**
+ * Cria a ficha nova a partir dos bytes de um `.voxchar`, com as defesas do import; o dono é quem cria (este aparelho).
+ * Inválido mostra os motivos no assistente e não grava.
+ */
+async function createFromBytes(state, bytes, opts, origin) {
+  const wz = state.sheetWizard;
   const out = checkVoxchar(bytes);
-  if (!out.ok) return fail(out.issues);
+  if (!out.ok) { wz.issues = out.issues.map((message) => ({ field: "voxchar", message })); return; }
   const sheet = buildImportedSheet(state, out.doc, out.pack);
   await dispatchCampaignOp(state, "SHEET_UPSERT", { sheet, setActive: true }, { store: opts.store });
-  state.campaignNotice = `Ficha "${sheet.attributes_lww.name}" criada do arquivo .voxchar.`;
+  state.campaignNotice = `Ficha "${sheet.attributes_lww.name}" criada ${origin}.`;
   close(state);
+}
+
+/**
+ * Traz para esta mesa uma cópia da ficha escolhida em "Do aparelho" (`data-index` da lista): passa pelo mesmo filtro do
+ * `.voxchar` (só o que a ficha leva de uma mesa para outra) e nasce com quem a traz como dono. A original fica onde está.
+ * @param {object} state Estado da sessão.
+ * @param {{dataset: {index?: string}}} el Botão da ficha.
+ * @param {{store?: object}} [opts] Opções (`store`).
+ * @returns {Promise<void>} Conclui com a ficha criada (assistente fechado) ou o aviso no assistente.
+ */
+export async function bringDeviceSheet(state, el, opts = {}) {
+  const wz = state.sheetWizard;
+  const pick = wz?.deviceSheets?.[Number(el.dataset.index)];
+  if (!pick) return;
+  const store = opts.store || getDefaultVttStore();
+  const doc = await store.loadCampaign(pick.campaignId).catch(() => null);
+  const file = exportVoxchar(doc?.sheetsById?.[pick.sheetId]);
+  if (!file) { wz.issues = [{ field: "voxchar", message: "Essa ficha não está mais neste aparelho." }]; return; }
+  return createFromBytes(state, file.bytes, opts, "a partir da ficha deste aparelho");
 }
 
 const WIZARD_OPS = {
   "wizard-open": (state) => openWizard(state),
-  "wizard-mode": (state, el, values) => chooseMode(state, el, values),
+  "wizard-mode": (state, el, values, opts) => chooseMode(state, el, values, opts),
+  "wizard-device-pick": (state, el, _values, opts) => bringDeviceSheet(state, el, opts),
   "wizard-step": (state, el, values, opts) => stepWizard(state, el, values, opts),
   "wizard-add-item": (state, el, values) => addItem(state, el, values),
   "wizard-remove-item": (state, el) => removeItem(state, el),

@@ -218,7 +218,7 @@ const TEXTS = {
   unreachable: "Não deu para ligar ao celular do Mestre. Confiram se estão no mesmo Wi-Fi e tentem de novo.",
   in_use: "Sua conexão anterior ainda está no servidor; tentando de novo…",
   in_use_error: "Sua conexão anterior ainda está no servidor. Espere alguns minutos e toque em Tentar de novo.",
-  error: "Sem conexão com o nó de sinalização. A Mesa pela rede não está disponível.",
+  error: "Sem conexão com o servidor de encontro. A Mesa pela rede não está disponível.",
   auth_failed: "Não foi possível confirmar que este é o Mestre da Mesa.",
 };
 const FALLBACK_TEXT = "Mesa pela rede indisponível neste aparelho; usando a mesma origem (outra aba).";

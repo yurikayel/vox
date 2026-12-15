@@ -289,7 +289,7 @@ function renderLazyMediaHero(t, layer, overlayHeaderHtml, overlayFooterHtml) {
   return `
     <div class="post-media-container post-media-hero post-media-lazy" data-media-hash="${escapeHtml(t.mediaRef.hash)}">
       <div class="media-placeholder" style="aspect-ratio:4/5; display:flex; align-items:center; justify-content:center; background:var(--surface-soft); color:var(--muted); font-size:0.85rem;">
-        <span>📦 Mídia P2P (${escapeHtml(t.mediaRef.mime || "mídia")})</span>
+        <span>📦 Mídia chegando de outro aparelho…</span>
       </div>
       ${layer}
       ${overlayHeaderHtml}

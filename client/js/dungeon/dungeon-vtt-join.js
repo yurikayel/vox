@@ -31,13 +31,13 @@ import { createInitiativeState } from "./vtt-tactics-schema.js";
 export { loadRtcVttTransport, loadVttSignalingClient };
 
 /**
- * Texto de aviso para cada código de falha da entrada P2P.
+ * Texto de aviso para cada código de falha da entrada pelo convite.
  * @param {string} [code] Código de erro de {@link attachVttPlayerJoin}.
  * @returns {string} Mensagem para o jogador.
  */
 export function joinFailureRollMessage(code) {
   if (code === "broadcast_channel_unavailable") {
-    return "Convite P2P exige duas abas na mesma origem (BroadcastChannel indisponível neste contexto).";
+    return "Este convite precisa de duas abas abertas no mesmo navegador, e este navegador não deixa.";
   }
   if (code === "age_blocked") return "Para entrar numa mesa você precisa de um responsável vinculado.";
   if (code === "invalid_invite") return "Link de convite inválido ou incompleto.";

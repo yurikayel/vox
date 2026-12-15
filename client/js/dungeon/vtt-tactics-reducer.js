@@ -331,7 +331,7 @@ export function projectTacticsFloorForPlayer(floor) {
  * Filtra entradas ocultas/camada GM do rastreador de iniciativa para jogadores (Zero-Spoiler).
  * @param {object} initiative Estado de iniciativa completo.
  * @param {Record<string, object>} scenesById Mapa de cenas da campanha.
- * @returns {object} Iniciativa projetada sem combatentes secretos.
+ * @returns {object} Iniciativa projetada sem combatentes secretos; `turnIndex` -1 quando a vez é de um deles.
  */
 export function projectInitiativeForPlayer(initiative, scenesById = {}) {
   const init = createInitiativeState(initiative);
@@ -344,6 +344,7 @@ export function projectInitiativeForPlayer(initiative, scenesById = {}) {
   }
   const activeEntryId = init.entries[init.turnIndex]?.id || "";
   const visible = init.entries.filter((e) => !e.hidden && !gmTokenIds.has(e.tokenId));
-  const nextTurnIdx = Math.max(0, visible.findIndex((e) => e.id === activeEntryId));
-  return { ...init, entries: visible, turnIndex: visible.length ? nextTurnIdx : 0 };
+  // Vez de um combatente oculto: -1 ("vez do Mestre"), para ninguém visível herdar a vez que não é dele.
+  const turnIndex = visible.length ? visible.findIndex((e) => e.id === activeEntryId) : 0;
+  return { ...init, entries: visible, turnIndex };
 }

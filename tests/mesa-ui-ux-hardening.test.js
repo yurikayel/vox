@@ -121,7 +121,7 @@ test("P0-5: convite auto-salva campanha, dispatchCampaignOp usa syncPeer e p2p_p
 
   const p2pState = createDungeonSessionState({ viewerRole: "player", joinMode: "p2p_player" });
   assert.ok(!renderTableScreen(p2pState).includes('data-dungeon="toggle-viewer-role"'));
-  assert.ok(renderTableScreen(p2pState).includes("Visão: Jogador (P2P)"));
+  assert.ok(renderTableScreen(p2pState).includes("Visão: Jogador (convidado)"));
   const listeners = {};
   const host = { dataset: {}, innerHTML: "", addEventListener: (k, f) => { listeners[k] = f; }, querySelector: () => null };
   wireDungeonView(host, { screen: "mesa", state: p2pState, store });
