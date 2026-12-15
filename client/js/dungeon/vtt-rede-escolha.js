@@ -121,15 +121,21 @@ export function connectionText(conn) {
   return conn?.transport === "rede" ? TEXTS[conn.status] || "" : "";
 }
 
+/** Faixa do jogador com o Mestre fora da mesa (foi à Praça): vale mais que o estado do transporte, que segue aberto. */
+const HOST_AWAY_TEXT = "O Mestre saiu da mesa por um instante. Suas ações seguem para ele quando ele voltar.";
+
 /**
  * Bloco de estado da conexão (região `aria-live` educada); vazio quando a Mesa usa só a mesma origem sem queda.
- * O jogador que ainda não recebeu o primeiro estado do Mestre vê "Conectando à mesa do Mestre…".
+ * O jogador que ainda não recebeu o primeiro estado do Mestre vê "Conectando à mesa do Mestre…"; com o Mestre fora da
+ * mesa (`syncStatus` `mestre_ausente`), vê que ele saiu e que as ações seguem quando ele voltar.
  * @param {object} state Estado da sessão (`vttConnection`, `joinMode`, `syncStatus`).
  * @returns {string} HTML.
  */
 export function renderVttConnection(state) {
   const conn = state?.vttConnection;
-  const waiting = state?.joinMode === "p2p_player" && state.syncStatus === "conectando";
+  const player = state?.joinMode === "p2p_player";
+  if (player && state.syncStatus === "mestre_ausente") return `<p class="dungeon-vtt-connection is-away" role="status" aria-live="polite">${HOST_AWAY_TEXT}</p>`;
+  const waiting = player && state.syncStatus === "conectando";
   const text = connectionText(conn) || (waiting ? "Conectando à mesa do Mestre…" : "");
   if (!text) return "";
   const kind = conn?.transport === "rede" ? conn.status : waiting ? "connecting" : "fallback";

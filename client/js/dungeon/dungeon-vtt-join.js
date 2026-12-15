@@ -5,6 +5,7 @@
 import { hydrateStateFromCampaign } from "./dungeon-persistence.js";
 import { createMemoryVttBackend, createVttStore, currentVttAccount } from "./vtt-store.js";
 import { createVttSyncPeer } from "./vtt-sync.js";
+import { isFairplayOp } from "./vtt-sync-fairplay-guard.js";
 import { chooseVttTransport, loadRtcVttTransport, loadVttSignalingClient } from "./vtt-rede-escolha.js";
 import { parseRoomInviteHref, tabPlayerKeypair } from "./vtt-sync-codec.js";
 import { wireFairplayDriver } from "./vtt-fairplay-wire.js";
@@ -75,13 +76,80 @@ function notifyJoin(state, opts, camp) {
   (opts.onCampaign || state._onSyncUpdate)?.(camp);
 }
 
+/** Aviso ao jogador quando o Mestre sai da mesa (foi à Praça): o que ele fizer fica guardado até o Mestre voltar. */
+export const HOST_AWAY_NOTICE = "O Mestre saiu da mesa por um instante. O que você fizer agora segue para ele quando ele voltar.";
+/** Teto de ações guardadas enquanto o Mestre está fora; passou disso, a ação não é guardada e a tela avisa. */
+export const MAX_HELD_OPS = 100;
+const HELD_FULL_NOTICE = "O Mestre está fora há muito tempo: esta ação não foi guardada. Espere ele voltar à mesa.";
+
+/**
+ * Presença do Mestre vista pelo jogador. `phase`: `""` (na mesa), `"away"` (mandou `HOST_AWAY`), `"back"` (mandou
+ * `HOST_BACK` ou o jogador voltou com ações guardadas; espera o snapshot) e `"flushing"` (entregando as guardadas).
+ * As ações guardadas ficam na sessão (`state.heldSyncOps`), por mesa: sobrevivem à ida do próprio jogador à Praça.
+ */
+function createHostPresence(state, tableId) {
+  if (state.heldSyncOps?.tableId !== tableId) state.heldSyncOps = { tableId, ops: [] };
+  const held = state.heldSyncOps.ops;
+  return { phase: held.length ? "back" : "", held, send: null };
+}
+
+/** Entrega as ações guardadas, na ordem, até acabar ou o Mestre sair de novo; o que chega no meio entra na fila. */
+async function flushHeldOps(presence) {
+  presence.phase = "flushing";
+  while (presence.phase === "flushing" && presence.held.length) {
+    await Promise.resolve(presence.send(presence.held.shift())).catch(() => {});
+  }
+  if (presence.phase === "flushing") presence.phase = "";
+}
+
+/** Guarda a ação enquanto o Mestre está fora. Op de Fairplay segue direto: o condutor reenvia o passo que não pegar. */
+function holdOp(state, presence, raw) {
+  if (isFairplayOp(raw)) return presence.send(raw);
+  if (presence.held.length >= MAX_HELD_OPS) {
+    state.rollError = HELD_FULL_NOTICE;
+    return Promise.resolve(null);
+  }
+  presence.held.push(raw);
+  return Promise.resolve(null);
+}
+
+/** Troca o envio do par: com o Mestre fora (ou entregando as guardadas), a ação vai para a fila em vez de sumir. */
+function holdWhileHostAway(state, peer, presence) {
+  const send = peer.dispatchOp;
+  presence.send = send;
+  peer.dispatchOp = (raw) => (presence.phase ? holdOp(state, presence, raw) : send(raw));
+}
+
+/** O estado do Mestre chegou: o jogador está ao vivo e, se o Mestre acabou de voltar, entrega o que guardou. */
+function markLive(state, presence) {
+  state.campaignNotice = "Conectado à Mesa (visão de jogador).";
+  Object.assign(state, { fairplayHelloGaveUp: false, syncStatus: "ao_vivo", tableAccess: "ok" });
+  if (presence.phase === "back") flushHeldOps(presence);
+}
+
+/** `HOST_AWAY`, `HOST_BACK`: o Mestre foi à Praça e voltou (mesma chave, mesma sala). Só valem do Mestre do convite. */
+function listenHostPresence(state, transport, { invite, presence, notify }) {
+  transport.onMessage((msg) => {
+    if (msg?.from !== invite.gmRouteId || msg.roomKey !== invite.roomKey) return;
+    if (msg.kind === "HOST_AWAY") {
+      presence.phase = "away";
+      Object.assign(state, { syncStatus: "mestre_ausente", campaignNotice: HOST_AWAY_NOTICE });
+      notify();
+    } else if (msg.kind === "HOST_BACK") {
+      if (presence.phase === "away") presence.phase = "back";
+      state.syncStatus = "conectando"; // o jogador se reapresenta para voltar a receber
+      state.syncPeer?.join();
+      notify();
+    }
+  });
+}
+
 /** Callbacks do par jogador: estado da mesa, recusa de ops e aviso de que o Mestre não respondeu. */
-function playerSyncCallbacks(state, opts) {
+function playerSyncCallbacks(state, opts, presence) {
   return {
     onUpdate: (camp) => {
       hydrateStateFromCampaign(state, camp);
-      state.campaignNotice = "Conectado à Mesa (visão de jogador).";
-      Object.assign(state, { fairplayHelloGaveUp: false, syncStatus: "ao_vivo", tableAccess: "ok" });
+      if (presence.phase !== "away") markLive(state, presence); // op atrasada que chega depois do aviso não traz o Mestre de volta
       notifyJoin(state, opts, camp);
       state.fairplayDriver?.onUpdate(camp);
     },
@@ -102,10 +170,14 @@ function playerSyncCallbacks(state, opts) {
   };
 }
 
-/** @param {object} state @param {object} invite @param {object} opts */
+/**
+ * Liga o par do jogador: o Mestre do convite, a fila das ações feitas com o Mestre fora e a despedida (`farewell`, que
+ * `leaveDungeonArea` chama antes de fechar) com `PLAYER_BYE`, para o Mestre deixar de contar quem foi à Praça.
+ */
 function wirePlayerSyncPeer(state, invite, opts, transport) {
   if (state.syncPeer?.close) state.syncPeer.close();
   const store = createGuestStore(opts);
+  const presence = createHostPresence(state, invite.tableId);
   state.syncPeer = createVttSyncPeer({
     role: "player",
     campaignId: invite.tableId,
@@ -117,10 +189,11 @@ function wirePlayerSyncPeer(state, invite, opts, transport) {
     displayName: opts.displayName,
     schedule: opts.schedule,
     cancel: opts.cancel,
-    ...playerSyncCallbacks(state, opts),
+    ...playerSyncCallbacks(state, opts, presence),
   });
-  // Mestre que recarregou a página volta com a mesma chave e avisa: o jogador se reapresenta para voltar a receber.
-  transport.onMessage((msg) => { if (msg?.kind === "HOST_BACK" && msg.from === invite.gmRouteId && msg.roomKey === invite.roomKey) { state.syncStatus = "conectando"; state.syncPeer?.join(); } });
+  holdWhileHostAway(state, state.syncPeer, presence);
+  state.syncPeer.farewell = () => transport.send(invite.gmRouteId, { kind: "PLAYER_BYE", roomKey: invite.roomKey });
+  listenHostPresence(state, transport, { invite, presence, notify: () => notifyJoin(state, opts) });
   state.syncPeer.join();
   const onStatus = (status) => {
     state.fairplayAccess = status;

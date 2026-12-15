@@ -112,11 +112,16 @@ function hostSyncCallbacks(state, opts) {
   };
 }
 
-/** Fechar o par solta a trava de anfitrião; `HOST_BACK` chama de volta os jogadores que já estavam na mesa. */
+/**
+ * Fechar o par solta a trava de anfitrião; `HOST_BACK` chama de volta os jogadores que já estavam na mesa. A despedida
+ * (`farewell`, chamada por `leaveDungeonArea` antes de fechar) manda `HOST_AWAY`: o jogador vê o Mestre ausente e guarda
+ * as ações até a volta, em vez de mandá-las a um par que ninguém escuta.
+ */
 function announceHost(state, transport, roomKey) {
   const peer = state.syncPeer;
   const close = peer.close;
   peer.close = () => { state._hostLockRelease?.(); state._hostLockRelease = null; close(); };
+  peer.farewell = () => transport.send("*", { kind: "HOST_AWAY", roomKey });
   try { transport.send("*", { kind: "HOST_BACK", roomKey }); } catch { /* transporte sem difusão: o jogador reenvia o HELLO sozinho */ }
 }
 

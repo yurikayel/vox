@@ -48,7 +48,8 @@ export function unmountDungeonContainer(container, state, onSync) {
 
 /**
  * Fecha o que só vale dentro do subVersus: os bitmaps decodificados (mapa e retratos), a sincronia da mesa (par,
- * condutor Fairplay e transporte) e a trava de anfitrião. Avança a época da sincronia (`_syncEpoch`): uma abertura de
+ * condutor Fairplay e transporte) e a trava de anfitrião. Antes de fechar, o par se despede (`farewell`): o Mestre avisa
+ * os jogadores (`HOST_AWAY`) e o jogador avisa o Mestre (`PLAYER_BYE`). Avança a época da sincronia (`_syncEpoch`): uma abertura de
  * par ainda em voo (religação, retomada do Mestre, entrada do jogador) desiste quando assentar. A sessão guarda como
  * pausada a mesa do par (`state.syncSeat.tableId`), para {@link resumeDungeonSync}; sem par aberto nem tentado, a pausa
  * que já havia fica como está.
@@ -62,6 +63,7 @@ export function leaveDungeonArea(state) {
   if (state.syncSeat?.tableId) state.syncPausedTable = state.syncSeat.tableId;
   const peer = state.syncPeer;
   if (peer) {
+    try { peer.farewell?.(); } catch { /* transporte já caído: os outros percebem pela falta de resposta */ }
     state.fairplayDriver?.close?.();
     try { peer.close?.(); } catch { /* conexão já caída */ }
   }
@@ -73,7 +75,7 @@ export function leaveDungeonArea(state) {
 /** O jogador volta pelo mesmo convite: mesma mesa, mesmo Mestre e mesma sala, os do par que fechou. */
 function rejoinAsPlayer(state, seat, viewOpts) {
   const href = buildRoomInviteHref({ tableId: seat.tableId, gmRouteId: seat.gmRouteId, roomKey: seat.roomKey });
-  return attachVttPlayerJoin(state, href, { store: viewOpts.store, displayName: viewOpts.displayName }).then((res) => {
+  return attachVttPlayerJoin(state, href, { store: viewOpts.store, displayName: viewOpts.displayName, network: viewOpts.network }).then((res) => {
     state.rollError = joinRollError(res) || state.rollError;
     return res;
   });
@@ -100,7 +102,8 @@ function resumableSeat(state, viewOpts) {
  * {@link resumeSyncAfterOpen}). O Mestre só religa se a chave do par for a que a campanha aponta em `gmRouteId`. Mesa
  * sem sala (o Mestre nunca convidou) não tem o que religar.
  * @param {object} state Estado da sessão.
- * @param {{tableId?: string, store?: object, displayName?: string}} [viewOpts={}] Opções da tela que está montando.
+ * @param {{tableId?: string, store?: object, displayName?: string, network?: object}} [viewOpts={}] Opções da tela que está
+ * montando (`network`: ajustes do transporte, para testes).
  * @returns {Promise<unknown>|null} Tarefa da religação, ou `null` quando não há o que religar.
  */
 export function resumeDungeonSync(state, viewOpts = {}) {

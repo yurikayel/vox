@@ -115,12 +115,14 @@ function isRelayedOp(msg) {
  * Porteiro das mensagens do Mestre. De expulso nada passa (o `HELLO_SYNC` dele recebe a recusa final). Op repassada
  * (`op.actor` diferente de `msg.from`) é recusada. Com a admissão manual, quem não está em `safety.admitted` fica na
  * porta ({@link MAX_TABLE_QUEUE}, {@link DOOR_RATE_LIMIT}). Só quem passa por tudo isso segue para o tratador normal.
+ * `PLAYER_BYE` (o jogador saiu do subVersus) só tira o remetente de `connectedPlayers`; o próximo `HELLO_SYNC` o devolve.
  * @param {object} ctx Contexto do par do Mestre (`store`, `campaignId`, `transport`, `roomKey`, `now`, presença e filas).
  * @param {{kind?: string, from?: string, op?: object, name?: string}} msg Mensagem recebida.
  * @param {(ctx: object, msg: object) => Promise<unknown>} next Tratador normal do Mestre.
  * @returns {Promise<unknown>} Resultado do tratador, ou `undefined` quando a mensagem ficou na porta.
  */
 export async function handleUnlessExpelled(ctx, msg, next) {
+  if (msg.kind === "PLAYER_BYE") return leavePresence(ctx, msg.from); // o jogador foi à Praça: sai da contagem, nada mais
   if (!msg.from) return isRelayedOp(msg) ? undefined : next(ctx, msg);
   const seenAtDoor = doorOf(ctx).rate.has(msg.from); // já ficou na porta: conta antes de ler o disco
   if (seenAtDoor && strangerOverRate(ctx, msg.from)) return undefined;
