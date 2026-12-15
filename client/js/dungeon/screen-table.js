@@ -10,7 +10,7 @@ import { renderMapHud } from "./screen-map-hud.js";
 import { renderTableGaveta, renderZ3SessionBlock } from "./screen-table-layout.js";
 import { renderCheckRequestForm } from "./check-request-ui.js";
 import { renderAddDoorForm, renderCompactWorldClock, renderSelectedTokenEditor } from "./screen-table-panels.js";
-import { renderInitiativePanel, renderTacticalToolbar } from "./screen-table-tactics.js";
+import { renderInitiativePanel, renderTacticalToolbar, renderTurnBanner } from "./screen-table-tactics.js";
 import { buildCoinsView, buildVitalsView } from "./sheet-view-model.js";
 import { createDefaultScene } from "./vtt-scene-schema.js";
 import { isDioramaFlagEnabled, renderDioramaModePill } from "./diorama-lens.js";
@@ -160,6 +160,7 @@ function renderInteractiveMapSection(state, scene) {
   return `
     <section class="dungeon-panel dungeon-map-hero" aria-label="Mapa tático 2D" data-dungeon-zone="mapHero">
       ${renderMapControlsBar(scene, floor, state, isGm)}
+      ${isGm ? "" : renderTurnBanner(state, scene)}
       ${emptyHtml}
       <div class="sv-stage" data-sv-stage>
         <canvas id="dungeon-vtt-canvas" class="dungeon-vtt-canvas" width="768" height="480" tabindex="0" aria-label="Tabuleiro 2D da cena" aria-describedby="sv-map-hint"></canvas>
