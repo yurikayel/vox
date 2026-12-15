@@ -1,1 +1,0 @@
-- subVersus: sair da Mesa para a Praça desmonta a tela. Os quadros de animação pendentes são cancelados, o contexto WebGL2 da lente 3D volta ao navegador e os bitmaps do mapa e dos retratos são fechados, e o carregamento de retratos em curso para na saída. Voltar à mesa redesenha a tela. A sincronia da mesa não muda.

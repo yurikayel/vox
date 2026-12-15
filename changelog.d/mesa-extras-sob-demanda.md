@@ -1,1 +1,0 @@
-- Mesa: abrir o #/dungeon não baixa mais a ponte Markdown/Canvas nem o pacote de backup .voxrpg; os dois chegam só ao exportar ou importar (a rota cai de 135 para 133 módulos próprios e de 366,4 para 356,4 KiB gzip) e seguem no precache para funcionar sem rede.
