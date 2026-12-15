@@ -8,6 +8,7 @@ import {
   advanceCampaignCalendar,
   claimLegacyCampaign,
   applySheetLevelUp,
+  chooseActionAuthor,
   createAndSelectCampaign,
   deleteSavedCampaign,
   exportCampaignBackup,
@@ -288,24 +289,11 @@ export const ACTION_HANDLERS = gateTableHandlers({
   ...PREF_ACTION_HANDLERS,
 });
 
-/**
- * Troca do seletor "Quem fala" na Mesa: guarda a escolha (`"gm"` ou `"sheet"`) para o seletor não voltar sozinho
- * para a ficha quando a tela redesenha.
- * @param {object} state Estado da sessão.
- * @param {EventTarget|null} target Campo alterado.
- * @returns {boolean} `true` quando o campo era o seletor "Quem fala" (o evento já foi tratado).
- */
-export function syncActionAuthor(state, target) {
-  if (target?.name !== "actionAuthor") return false;
-  state.actionAuthor = target.value === "gm" ? "gm" : "sheet";
-  return true;
-}
-
 function submitActionForm(state, form, ctx) {
   const cleanText = valOf(form, "#dungeon-action-input");
   if (!cleanText) return undefined;
   const author = valOf(form, "[name=actionAuthor]"); // vazio na visão de jogador: não mexe na escolha guardada
-  if (author) state.actionAuthor = author === "gm" ? "gm" : "sheet";
+  if (author) chooseActionAuthor(state, author);
   if (SLASH_ROLL_RE.test(cleanText)) {
     const job = recordFormulaRoll(state, cleanText, { store: ctx.viewOpts.store });
     return ctx.settle(job, { focusSelector: "#dungeon-action-input", showDice3d: true });

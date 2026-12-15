@@ -68,10 +68,12 @@ export function canViewChronicleEntry(entry, state) {
 /**
  * Entrada gravada pela rede só conta como do Mestre se o autor for o Mestre da mesa (mesma regra do redutor: sem
  * Mestre definido ou mesa só neste aparelho, vale). Entrada sem autor nunca passou pela rede: o selo veio do envio.
+ * Autor "local" é o Mestre antes do convite: o convite troca a rota do Mestre, mas o que ele gravou antes fica com
+ * "local", e o redutor nunca grava "local" para um jogador da rede (o autor dele é a rota que assinou a op).
  */
 function isGmAuthored(entry, state) {
   const author = String(entry.author || "");
-  if (!author) return true;
+  if (!author || author === "local") return true;
   const gmId = String(state.campaignDoc?.gmRouteId || state.gmRouteId || "");
   return !gmId || gmId === "local" || author === gmId;
 }
@@ -86,13 +88,9 @@ const LEGACY_DM_SPEAKERS = new Set(["Narrador da Mesa", "Guardião da Mesa"]);
 /** Selos que só o narrador pronto e a cena inicial usavam. Rolagem, ação e qualquer outro selo ficam de fora. */
 const LEGACY_DM_BADGES = new Set(["Roteiro", "Cena Inicial"]);
 
-/**
- * Entrada antiga do narrador pronto: nome e selo antigos exatos, gravada pelo Mestre. Campanha antiga levada à rede
- * depois guarda essas entradas com autor "local"; o redutor nunca grava "local" para um jogador da rede.
- */
+/** Entrada antiga do narrador pronto: nome e selo antigos exatos, gravada pelo Mestre (inclusive como "local"). */
 function isLegacyDmEntry(entry, state) {
-  if (!LEGACY_DM_SPEAKERS.has(entry.speaker) || !LEGACY_DM_BADGES.has(entry.badge)) return false;
-  return entry.author === "local" || isGmAuthored(entry, state);
+  return LEGACY_DM_SPEAKERS.has(entry.speaker) && LEGACY_DM_BADGES.has(entry.badge) && isGmAuthored(entry, state);
 }
 
 /**
@@ -161,16 +159,55 @@ function renderFormulaTray(state) {
     ${renderLastFormulaSummary(state)}`;
 }
 
-/** Na visão de Mestre com ficha ativa, escolhe quem assina a frase: a ficha (padrão) ou o Mestre; a escolha fica até o Mestre trocar. */
+/** Rotas que respondem pela ficha: o dono declarado e os donos dos tokens ligados a ela. */
+function sheetOwnerRoutes(doc, sheetId) {
+  const tokens = Object.values(doc.scenesById || {}).flatMap((scene) => scene?.tokens || []);
+  const tokenOwners = tokens.filter((t) => t?.sheetId === sheetId).map((t) => t.ownerRouteId);
+  return [doc.sheetsById?.[sheetId]?.owner_pubkey_p256, ...tokenOwners];
+}
+
+/**
+ * Diz se a ficha ativa é de outra pessoa da mesa: tem dono (declarado ou por token) que não é o Mestre. Ficha sem
+ * dono, ou gravada como "local" antes do convite, é do Mestre que a criou.
+ * @param {object} state Estado da sessão.
+ * @returns {boolean} `true` quando a ficha ativa é de um jogador.
+ */
+export function isOtherPersonSheet(state) {
+  const doc = state.campaignDoc;
+  const sheetId = state.sheet?.character_id;
+  if (!doc || !sheetId) return false;
+  const gmId = String(doc.gmRouteId || state.gmRouteId || "");
+  return sheetOwnerRoutes(doc, sheetId).some((id) => id && id !== "local" && id !== gmId);
+}
+
+/**
+ * Quem o seletor "Quem fala" mostra escolhido (e o envio usa): a escolha guardada ou, sem escolha, a ficha. Com a ficha de um jogador
+ * ativa, o padrão é o Mestre; a ficha só vale se o Mestre a escolheu com essa mesma ficha ativa, para ele não falar
+ * pelo personagem de outra pessoa sem perceber.
+ * @param {object} state Estado da sessão (`actionAuthor`, `actionAuthorSheetId`).
+ * @returns {"gm"|"sheet"} Quem assina.
+ */
+export function chosenActionAuthor(state) {
+  if (state.actionAuthor === "gm") return "gm";
+  if (!isOtherPersonSheet(state)) return "sheet";
+  const chosenHere = state.actionAuthor === "sheet" && state.actionAuthorSheetId === state.sheet?.character_id;
+  return chosenHere ? "sheet" : "gm";
+}
+
+/**
+ * Na visão de Mestre com ficha ativa, escolhe quem assina a frase: a ficha ou o Mestre (padrão em `chosenActionAuthor`);
+ * a escolha fica até o Mestre trocar. Ficha de jogador aparece marcada, para o Mestre ver que assina pelo personagem dele.
+ */
 function renderActionAuthorPicker(state) {
   const sheetName = String(state.sheet?.name || "").trim();
   if (state.viewerRole !== "gm" || state.joinMode === "p2p_player" || !sheetName) return "";
-  const asGm = state.actionAuthor === "gm";
+  const asGm = chosenActionAuthor(state) === "gm";
+  const sheetLabel = isOtherPersonSheet(state) ? `${sheetName} (ficha de jogador)` : sheetName;
   return `
         <div class="dungeon-input-row">
           <label for="dungeon-action-author">Quem fala</label>
           <select id="dungeon-action-author" class="dungeon-input" name="actionAuthor">
-            <option value="sheet"${asGm ? "" : " selected"}>${escapeHtml(sheetName)}</option>
+            <option value="sheet"${asGm ? "" : " selected"}>${escapeHtml(sheetLabel)}</option>
             <option value="gm"${asGm ? " selected" : ""}>${GM_SPEAKER}</option>
           </select>
         </div>`;
