@@ -8,6 +8,7 @@ import {
   advanceCampaignCalendar,
   claimLegacyCampaign,
   applySheetLevelUp,
+  chooseActionAuthor,
   createAndSelectCampaign,
   deleteSavedCampaign,
   exportCampaignBackup,
@@ -291,13 +292,15 @@ export const ACTION_HANDLERS = gateTableHandlers({
 function submitActionForm(state, form, ctx) {
   const cleanText = valOf(form, "#dungeon-action-input");
   if (!cleanText) return undefined;
+  const author = valOf(form, "[name=actionAuthor]"); // vazio na visão de jogador: não mexe na escolha guardada
+  if (author) chooseActionAuthor(state, author);
   if (SLASH_ROLL_RE.test(cleanText)) {
     const job = recordFormulaRoll(state, cleanText, { store: ctx.viewOpts.store });
     return ctx.settle(job, { focusSelector: "#dungeon-action-input", showDice3d: true });
   }
   const prevLen = state.chronicle.length;
   const prevLedger = state.sheet?.delta_ledger?.length || 0;
-  submitTableAction(state, cleanText);
+  submitTableAction(state, cleanText, { as: state.actionAuthor });
   ctx.redraw("#dungeon-action-input");
   if (!state.campaignId && !state.syncPeer) return undefined;
   const addedEntries = state.chronicle.slice(prevLen);

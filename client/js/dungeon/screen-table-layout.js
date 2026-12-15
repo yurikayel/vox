@@ -12,6 +12,7 @@ import { renderEntrySeal, renderFairplayStatus, isFairplayLabEnabled } from "./v
 import { renderFairplayAccess, renderFairplayPlayerAccess } from "./vtt-fairplay-acesso.js";
 import { renderVttConnection } from "./vtt-rede-escolha.js";
 import { visibleChatForViewer } from "./mesa-e1-menor.js";
+import { GM_SPEAKER, GM_BADGE } from "./dungeon-state.js";
 
 /** Atalhos de ação sugeridos na crônica da Mesa. */
 export const QUICK_CHIPS = [
@@ -65,17 +66,47 @@ export function canViewChronicleEntry(entry, state) {
 }
 
 /**
+ * Entrada gravada pela rede só conta como do Mestre se o autor for o Mestre da mesa (mesma regra do redutor: sem
+ * Mestre definido ou mesa só neste aparelho, vale). Entrada sem autor nunca passou pela rede: o selo veio do envio.
+ * Autor "local" é o Mestre antes do convite: o convite troca a rota do Mestre, mas o que ele gravou antes fica com
+ * "local", e o redutor nunca grava "local" para um jogador da rede (o autor dele é a rota que assinou a op).
+ */
+function isGmAuthored(entry, state) {
+  const author = String(entry.author || "");
+  if (!author || author === "local") return true;
+  const gmId = String(state.campaignDoc?.gmRouteId || state.gmRouteId || "");
+  return !gmId || gmId === "local" || author === gmId;
+}
+
+/** Fala do Mestre: nome e selo do Mestre, vindos do Mestre. Nome de ficha igual a "Mestre" não basta. */
+function isGmSpeech(entry, state) {
+  return entry.speaker === GM_SPEAKER && entry.badge === GM_BADGE && isGmAuthored(entry, state);
+}
+
+const LEGACY_DM_SPEAKERS = new Set(["Narrador da Mesa", "Guardião da Mesa"]);
+
+/** Selos que só o narrador pronto e a cena inicial usavam. Rolagem, ação e qualquer outro selo ficam de fora. */
+const LEGACY_DM_BADGES = new Set(["Roteiro", "Cena Inicial"]);
+
+/** Entrada antiga do narrador pronto: nome e selo antigos exatos, gravada pelo Mestre (inclusive como "local"). */
+function isLegacyDmEntry(entry, state) {
+  return LEGACY_DM_SPEAKERS.has(entry.speaker) && LEGACY_DM_BADGES.has(entry.badge) && isGmAuthored(entry, state);
+}
+
+/**
  * Cartão de uma entrada da crônica.
  * @param {object} entry Entrada da crônica.
  * @param {object} state Estado da sessão.
  * @returns {string} HTML.
  */
 export function renderChronicleEntry(entry, state) {
-  const isDm = entry.speaker.includes("Narrador") || entry.speaker.includes("Guardião");
+  const gmSpeech = isGmSpeech(entry, state);
+  const isDm = gmSpeech || isLegacyDmEntry(entry, state);
+  const badge = entry.badge === GM_BADGE && !gmSpeech ? "Ação" : entry.badge;
   const isSecret = entry.visibility === "gm" || entry.visibility === "blind";
   const secretCls = isSecret ? " is-secret-roll" : "";
   const secretIcon = isSecret ? `${dungeonIcon("lock", 13)} ` : "";
-  const metaText = entry.rollNote ? `${entry.badge} · ${entry.rollNote}` : entry.badge;
+  const metaText = entry.rollNote ? `${badge} · ${entry.rollNote}` : badge;
   return `
     <article class="dungeon-turn-card${isDm ? " is-dm" : " is-player"}${secretCls}">
       <header class="dungeon-turn-head">
@@ -128,6 +159,60 @@ function renderFormulaTray(state) {
     ${renderLastFormulaSummary(state)}`;
 }
 
+/** Rotas que respondem pela ficha: o dono declarado e os donos dos tokens ligados a ela. */
+function sheetOwnerRoutes(doc, sheetId) {
+  const tokens = Object.values(doc.scenesById || {}).flatMap((scene) => scene?.tokens || []);
+  const tokenOwners = tokens.filter((t) => t?.sheetId === sheetId).map((t) => t.ownerRouteId);
+  return [doc.sheetsById?.[sheetId]?.owner_pubkey_p256, ...tokenOwners];
+}
+
+/**
+ * Diz se a ficha ativa é de outra pessoa da mesa: tem dono (declarado ou por token) que não é o Mestre. Ficha sem
+ * dono, ou gravada como "local" antes do convite, é do Mestre que a criou.
+ * @param {object} state Estado da sessão.
+ * @returns {boolean} `true` quando a ficha ativa é de um jogador.
+ */
+export function isOtherPersonSheet(state) {
+  const doc = state.campaignDoc;
+  const sheetId = state.sheet?.character_id;
+  if (!doc || !sheetId) return false;
+  const gmId = String(doc.gmRouteId || state.gmRouteId || "");
+  return sheetOwnerRoutes(doc, sheetId).some((id) => id && id !== "local" && id !== gmId);
+}
+
+/**
+ * Quem o seletor "Quem fala" mostra escolhido (e o envio usa): a escolha guardada ou, sem escolha, a ficha. Com a ficha de um jogador
+ * ativa, o padrão é o Mestre; a ficha só vale se o Mestre a escolheu com essa mesma ficha ativa, para ele não falar
+ * pelo personagem de outra pessoa sem perceber.
+ * @param {object} state Estado da sessão (`actionAuthor`, `actionAuthorSheetId`).
+ * @returns {"gm"|"sheet"} Quem assina.
+ */
+export function chosenActionAuthor(state) {
+  if (state.actionAuthor === "gm") return "gm";
+  if (!isOtherPersonSheet(state)) return "sheet";
+  const chosenHere = state.actionAuthor === "sheet" && state.actionAuthorSheetId === state.sheet?.character_id;
+  return chosenHere ? "sheet" : "gm";
+}
+
+/**
+ * Na visão de Mestre com ficha ativa, escolhe quem assina a frase: a ficha ou o Mestre (padrão em `chosenActionAuthor`);
+ * a escolha fica até o Mestre trocar. Ficha de jogador aparece marcada, para o Mestre ver que assina pelo personagem dele.
+ */
+function renderActionAuthorPicker(state) {
+  const sheetName = String(state.sheet?.name || "").trim();
+  if (state.viewerRole !== "gm" || state.joinMode === "p2p_player" || !sheetName) return "";
+  const asGm = chosenActionAuthor(state) === "gm";
+  const sheetLabel = isOtherPersonSheet(state) ? `${sheetName} (ficha de jogador)` : sheetName;
+  return `
+        <div class="dungeon-input-row">
+          <label for="dungeon-action-author">Quem fala</label>
+          <select id="dungeon-action-author" class="dungeon-input" name="actionAuthor">
+            <option value="sheet"${asGm ? "" : " selected"}>${escapeHtml(sheetLabel)}</option>
+            <option value="gm"${asGm ? " selected" : ""}>${GM_SPEAKER}</option>
+          </select>
+        </div>`;
+}
+
 /** E1: a faixa 13–17 não vê a fala de desconhecido (adulto vê tudo). */
 function visibleForMinor(state, entries) {
   return visibleChatForViewer(entries, { gmRouteId: state.campaignDoc?.gmRouteId || state.gmRouteId, selfRouteId: state.vttKeypair?.routeId || state.localActor });
@@ -161,6 +246,7 @@ export function renderChronicleColumn(state) {
       <div class="dungeon-chronicle-list">${turnsHtml}</div>
       <form class="dungeon-action-form" data-dungeon="action-form">
         <div class="dungeon-chips-row">${chipsHtml}</div>
+        ${renderActionAuthorPicker(state)}
         <label class="sr-only" for="dungeon-action-input">O que você faz neste turno?</label>
         <div class="dungeon-input-row">
           <input id="dungeon-action-input" class="dungeon-input" type="text" name="actionText" placeholder="Descreva o que ${escapeHtml(actorFirst)} faz agora (ou /roll 1d20)..." autocomplete="off" />
