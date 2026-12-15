@@ -346,10 +346,8 @@ summary {
   font-size: 0.8125rem;
 }
 
-/* Post memento (Praça e perfil memento): cartão quadrado com o retrato de fundo (preto e branco, desfoque leve e o tom
-   do tema em `--sv-mt-filtro`) e um véu de 50%. O filtro segura o contraste do texto no pior pixel do retrato (preto ou
-   branco puro), conferido por `tests/memento-post-css.test.js`. O link cobre o cartão (`::after`); os botões ficam acima.
-   A citação encaixa de 26 a 15 px por `render/memento-fit.js` (marca `data-fit`); sem ele, o cartão cresce e nada corta. */
+/* Post memento: retrato de fundo com o tom do tema (`--sv-mt-filtro`, contraste no pior pixel conferido por
+   `tests/memento-post-css.test.js`) e véu de 50%. `data-fit` vem de `render/memento-fit.js`; sem ele, o cartão cresce. */
 .sv-memento {
   position: relative;
   display: flex;

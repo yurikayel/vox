@@ -15,6 +15,7 @@ import { renderInlineComposer } from "./feed-composer.js";
 import { renderPostItem } from "./feed-post-item.js";
 import { renderStateCard } from "../shared/state-card.js";
 import { renderFraseDoDia } from "./frase-do-dia.js";
+import { isSaved } from "../social.js";
 
 /**
  * Faixa horizontal de stories (perfis demo ou lista customizada).
@@ -216,6 +217,13 @@ function renderFeedEmptyState(activeFeed, failure = "", watching = false) {
   return renderStateCard({ kind: "empty", ...(EMPTY_STATES[key] || EMPTY_STATES.default) });
 }
 
+/** Post memento do dia (só no Social); o encaixe da citação chega por `import()` depois do desenho. */
+function mementoDaPraca(activeFeed, main) {
+  if (activeFeed !== "for-you") return "";
+  import("./memento-fit.js").then((m) => m.observarMementos(main)).catch(() => {});
+  return renderFraseDoDia(new Date(), isSaved);
+}
+
 /**
  * Página do feed principal: stories, abas, composer e lista de posts.
  * @param {HTMLElement} main Container da Ágora.
@@ -250,7 +258,7 @@ export function renderFeed(main, topics = [], opts = {}) {
       ${isCivic ? renderCivicFeedIntro() : `<div class="feed-composer-section">
         ${renderInlineComposer({ userRouteId, displayName })}
       </div>`}
-      ${activeFeed === "for-you" ? renderFraseDoDia() : ""}
+      ${mementoDaPraca(activeFeed, main)}
     </div>`;
 
   if (!topics.length) {

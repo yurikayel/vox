@@ -24,8 +24,7 @@
   --sv-disabled-bg: var(--sa-surface-highest);
   --sv-disabled-text: var(--sa-on-surface-variant);
   --sv-disabled-line: var(--sa-outline);
-  /* Post memento (`.sv-memento`, tema escuro): texto, apoio, bronze, menta (hover e foco), véu de 50% e o tom do retrato.
-     Contraste no pior pixel do retrato conferido por `tests/memento-post-css.test.js`. */
+  /* Post memento (`.sv-memento`): texto, apoio, bronze, menta, véu e tom do retrato (`tests/memento-post-css.test.js`). */
   --sv-mt-base: #121417;
   --sv-mt-tx: #f1efe8;
   --sv-mt-ap: #d3d1c7;
