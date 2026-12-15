@@ -114,14 +114,41 @@ function normalizeAction(raw, idx) {
   };
 }
 
+const LEGACY_LEVEL_HP_REASON = /^Nível (\d+)$/;
+
+/** Op `+ganho` em `hp_current` que a subida de nível antiga gravava, de um nível que está nos marcos da ficha. */
+function isLegacyLevelHpOp(op, levels) {
+  const ok = op?.target_pool === "hp_current" && Number(op.delta) > 0;
+  const m = ok ? LEGACY_LEVEL_HP_REASON.exec(String(op.reason || "")) : null;
+  return Boolean(m) && levels.has(Number(m[1]));
+}
+
 /**
- * Garante o bloco opcional `sheet_meta` (ações clicáveis, perícias e notas) sobre um `VoxCRDTCharacterSheet`.
+ * Migração na leitura: a subida de nível antiga subia o PV máximo e ainda gravava uma op `+ganho` em `hp_current`
+ * com motivo "Nível N". A projeção parte do máximo, então o ganho entrava duas vezes. Sai só a op positiva cujo nível
+ * está em `level_milestones`; o resto do livro-razão fica como está.
+ * @param {object} base Ficha.
+ * @param {object[]} milestones Marcos de nível da ficha.
+ * @returns {object} A mesma ficha, ou uma cópia sem as ops dobradas.
+ */
+export function dropLegacyLevelHpOps(base, milestones) {
+  const ledger = base?.delta_ledger;
+  if (!Array.isArray(ledger) || !milestones.length) return base;
+  const levels = new Set(milestones.map((m) => Number(m?.level)));
+  const kept = ledger.filter((op) => !isLegacyLevelHpOp(op, levels));
+  return kept.length === ledger.length ? base : { ...base, delta_ledger: kept };
+}
+
+/**
+ * Garante o bloco opcional `sheet_meta` (ações clicáveis, perícias e notas) sobre um `VoxCRDTCharacterSheet`, e tira
+ * do livro-razão o PV de nível dobrado da subida antiga (`dropLegacyLevelHpOps`).
  * @param {object} [sheet={}] Documento de ficha CRDT existente ou parcial.
  * @returns {object} Cópia da ficha com `sheet_meta` normalizado.
  */
 export function ensureSheetMeta(sheet = {}) {
-  const base = sheet?.schema_version ? { ...sheet } : createCharacterSheetDoc(sheet);
   const meta = sheet?.sheet_meta || {};
+  const milestones = Array.isArray(meta.level_milestones) ? [...meta.level_milestones] : [];
+  const base = dropLegacyLevelHpOps(sheet?.schema_version ? { ...sheet } : createCharacterSheetDoc(sheet), milestones);
   const rawActions = Array.isArray(meta.clickable_actions) ? meta.clickable_actions : packOf(base.system?.id).seedActions;
   const actions = rawActions.map(normalizeAction).filter(Boolean);
   const skills = Array.isArray(meta.skill_refs) ? meta.skill_refs.map((s) => String(s).trim()).filter(Boolean) : [];
@@ -133,7 +160,7 @@ export function ensureSheetMeta(sheet = {}) {
       proficiency_bonus: Number.isFinite(Number(meta.proficiency_bonus)) ? Math.trunc(Number(meta.proficiency_bonus)) : undefined,
       notes_public: String(meta.notes_public || ""),
       notes_gm: String(meta.notes_gm || ""),
-      level_milestones: Array.isArray(meta.level_milestones) ? [...meta.level_milestones] : [],
+      level_milestones: milestones,
       favorites: normalizeFavorites(meta.favorites),
     },
   };

@@ -274,14 +274,18 @@ async function applyCommittedOp(ctx, msg) {
   }
 }
 
+/**
+ * O jogador só ouve o Mestre: estado, op confirmada, pedaço de blob e recusa de op de outro par são ignorados (de outro
+ * par, plantariam estado ou blob, ou cortariam a entrada na mesa com uma recusa falsa).
+ */
 async function handlePlayerMessage(ctx, msg) {
-  const fromGm = msg.from === ctx.gmRouteId;
+  if (msg.from !== ctx.gmRouteId) return;
   if (msg.kind === "SNAPSHOT_FILTERED" && msg.campaign) {
-    if (fromGm && snapshotFromInvitedGm(ctx, msg)) await applySnapshot(ctx, msg); // estado de outra mesa nunca é salvo
+    if (snapshotFromInvitedGm(ctx, msg)) await applySnapshot(ctx, msg); // estado de outra mesa nunca é salvo
     return;
   }
   if (msg.kind === "COMMIT_OP" && msg.op) {
-    if (fromGm) await applyCommittedOp(ctx, msg);
+    await applyCommittedOp(ctx, msg);
     return;
   }
   if (msg.kind === "BLOB_CHUNK") {

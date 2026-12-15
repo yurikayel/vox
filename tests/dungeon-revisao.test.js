@@ -15,23 +15,23 @@ import {
   applySheetResourceDelta,
   attestLoreNodeInState,
 } from "../client/js/dungeon/dungeon-state.js";
-import { renderDmScreen } from "../client/js/dungeon/screen-dm.js";
-import { renderCampScreen } from "../client/js/dungeon/screen-camp.js";
+import { renderFavoriteSliderLabels } from "../client/js/dungeon/screen-camp.js";
 import { wireDungeonView } from "../client/js/dungeon/dungeon-controller.js";
 import { createCharacterSheetDoc, applyTurnResolutionToSheet, appendPoolDeltaOp } from "../client/js/rpg-sheet-and-lore.js";
 
 test("CD da sugestão do co-mestre segue a regra da ação (Persuasão = 13, Investigação = 15)", () => {
+  // O painel do co-mestre saiu do Escudo (era demonstração); a regra continua no estado.
   const state = createDungeonSessionState();
   submitTableAction(state, "Tento convencer o taverneiro a falar");
-  assert.match(renderDmScreen(state), /Persuasão \(CD 13\)/);
+  assert.deepEqual([state.coDmWhispers.silentToolCall.skill, state.coDmWhispers.silentToolCall.suggestedDc], ["Persuasão", 13]);
   submitTableAction(state, "Examino o altar com cuidado");
-  assert.match(renderDmScreen(state), /Investigação \(CD 15\)/);
+  assert.deepEqual([state.coDmWhispers.silentToolCall.skill, state.coDmWhispers.silentToolCall.suggestedDc], ["Investigação", 15]);
 });
 
 test("slider em 0% mostra 0 MB para a comunidade sem fatia", () => {
   const state = createDungeonSessionState();
   updateFavoriteSlider(state, 0);
-  const html = renderCampScreen(state);
+  const html = renderFavoriteSliderLabels(state);
   assert.match(html, /0% \(0 MB\)/);
   assert.match(html, /100% \(1024 MB\)/);
 });

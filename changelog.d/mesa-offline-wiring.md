@@ -1,0 +1,1 @@
+- subVersus: a Mesa volta a abrir sem internet depois da primeira visita. A ligação da Mesa com a conta ativa estava num arquivo novo que não fica guardado no aparelho, e sem rede a tela da Mesa não carregava. O link direto `#/ficha/ver` continua gravando a ficha usada como modelo na campanha da conta.

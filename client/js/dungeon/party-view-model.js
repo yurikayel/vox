@@ -1,6 +1,6 @@
 /**
- * @file Visão do grupo, dos espólios e das salvaguardas a partir das fichas que a campanha já guarda
- * (`campaign.sheetsById`). Lógica pura, sem DOM; as telas só formatam o que sai daqui.
+ * @file Visão do grupo, dos espólios e das salvaguardas a partir das fichas que a campanha aberta já guarda
+ * (`state.campaignDoc.sheetsById`). Lógica pura, sem DOM; as telas só formatam o que sai daqui.
  *
  * Não inventa dado: sem ficha não há linha, sem PV o texto é "—", e a salvaguarda é só o modificador do
  * atributo (a ficha ainda não guarda proficiência por salvaguarda, então nada é somado além disso).
@@ -27,12 +27,12 @@ export const SAVE_ABILITIES = Object.freeze([
 ]);
 
 /**
- * Fichas do grupo: as da campanha; sem campanha carregada, só a ficha ativa da sessão.
- * @param {{campaign?: {sheetsById?: object}, sheet?: object}} state Estado da sessão.
+ * Fichas do grupo: todas as da campanha aberta; sem campanha aberta, só a ficha ativa da sessão.
+ * @param {{campaignDoc?: {sheetsById?: object}|null, sheet?: object}} state Estado da sessão.
  * @returns {object[]} Fichas, na ordem de inserção.
  */
 export function listPartySheets(state) {
-  const fromCampaign = Object.values(state?.campaign?.sheetsById || {}).filter((s) => s && typeof s === "object");
+  const fromCampaign = Object.values(state?.campaignDoc?.sheetsById || {}).filter((s) => s && typeof s === "object");
   if (fromCampaign.length) return fromCampaign;
   return state?.sheet && typeof state.sheet === "object" ? [state.sheet] : [];
 }
@@ -62,7 +62,7 @@ function tokenHpText(token) {
 
 function tokensBySheet(state) {
   const map = new Map();
-  for (const scene of Object.values(state?.campaign?.scenesById || {})) {
+  for (const scene of Object.values(state?.campaignDoc?.scenesById || {})) {
     for (const t of scene?.tokens || []) if (t.sheetId && !map.has(t.sheetId)) map.set(t.sheetId, t);
   }
   return map;

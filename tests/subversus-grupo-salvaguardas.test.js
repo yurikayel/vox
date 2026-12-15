@@ -23,7 +23,7 @@ const sheet = (id, name, extra = {}) => ({
 
 function stateWith(sheets) {
   const state = createDungeonSessionState({});
-  state.campaign = { sheetsById: Object.fromEntries(sheets.map((s) => [s.character_id, s])) };
+  state.campaignDoc = { sheetsById: Object.fromEntries(sheets.map((s) => [s.character_id, s])) };
   return state;
 }
 
