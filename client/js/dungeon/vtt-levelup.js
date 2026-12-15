@@ -2,7 +2,6 @@
  * @file Evolução de nível guiada (E4): marcos imutáveis e ajuste de PV/slots.
  * @module dungeon/vtt-levelup
  */
-import { appendPoolDeltaOp } from "../rpg-sheet-and-lore.js";
 import { ensureSheetMeta } from "./vtt-schema.js";
 
 const PRESET_TABLE = Object.freeze({
@@ -63,20 +62,16 @@ function pushMilestone(meta, plan, opMeta) {
   return milestones;
 }
 
-function withHpGain(sheet, plan, opMeta) {
-  const next = {
-    ...sheet,
-    ...appendPoolDeltaOp(sheet, {
-      op_id: opMeta.op_id_hp || `hp-${plan.milestoneId}`,
-      lamport_clock: opMeta.lamport_clock || 1,
-      actor_pubkey: opMeta.actor_pubkey || "",
-      target_pool: "hp_current",
-      delta: plan.hpGain,
-      reason: `Nível ${plan.toLevel}`,
-    }),
-  };
-  const hpMax = Math.max(1, Number(next.pools_base?.hp_max) || 20) + plan.hpGain;
-  return { ...next, pools_base: { ...next.pools_base, hp_max: hpMax } };
+/**
+ * Sobe o PV máximo pelo ganho do nível. O PV atual sobe junto sem op no livro-razão: a projeção parte do máximo e
+ * soma os deltas, então dano já sofrido continua descontado e o ganho entra uma vez só.
+ * @param {object} sheet Ficha.
+ * @param {object} plan Plano com `hpGain`.
+ * @returns {object} Ficha com `pools_base.hp_max` novo.
+ */
+function withHpGain(sheet, plan) {
+  const hpMax = Math.max(1, Number(sheet.pools_base?.hp_max) || 20) + plan.hpGain;
+  return { ...sheet, pools_base: { ...sheet.pools_base, hp_max: hpMax } };
 }
 
 function withSlotGain(sheet, plan) {
@@ -89,21 +84,23 @@ function withSlotGain(sheet, plan) {
 }
 
 /**
- * Aplica o plano na ficha (marco + ledger + nível).
+ * Aplica o plano na ficha (marco + PV máximo + espaços + nível). Plano de nível já alcançado é no-op, então reaplicar
+ * a mesma op não soma o ganho de novo.
  * @param {object} sheet Ficha.
  * @param {object} plan Plano de `buildLevelUpPlan`.
- * @param {object} [opMeta] Metadados de operação.
+ * @param {object} [opMeta] Metadados de operação (`ts` do marco).
  * @returns {object} Nova ficha.
  */
 export function applyLevelUp(sheet, plan, opMeta = {}) {
   if (!plan?.toLevel) return sheet;
   const base = ensureSheetMeta(sheet);
+  if ((Number(base.attributes_lww?.level) || 1) >= plan.toLevel) return base;
   const milestones = pushMilestone(base.sheet_meta, plan, opMeta);
   let next = {
     ...base,
     attributes_lww: { ...base.attributes_lww, level: plan.toLevel },
     sheet_meta: { ...base.sheet_meta, proficiency_bonus: plan.proficiencyBonus, level_milestones: milestones },
   };
-  if (plan.hpGain) next = withHpGain(next, plan, opMeta);
+  if (plan.hpGain) next = withHpGain(next, plan);
   return withSlotGain(next, plan);
 }

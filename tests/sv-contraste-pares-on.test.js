@@ -6,14 +6,14 @@
  * variante, `@media` e especificidade), um teste por seletor, em quatro ambientes: atributo `data-color-mode` claro e
  * escuro, e modo automático claro e escuro. O escuro pelo atributo com o sistema claro cai no bloco que `style.css`
  * aninha em `@media (prefers-color-scheme: light)`. O chevron das sanfonas (`::before` de `.sv-camp-details > summary`) é
- * medido contra os fundos em que a sanfona aparece, no mínimo de 3:1 (WCAG 1.4.11, componente gráfico). As folhas `sv-*.css` não redeclaram nenhum `--sa-*`.
+ * medido contra os fundos em que a sanfona aparece, no mínimo de 3:1 (WCAG 1.4.11, componente gráfico). As folhas `sv-*.css` não redeclaram nenhum `--sa-*`, fora do escopo do subVersus (`[data-realm="subversus"]`, que repete o tema escuro).
  */
 import "./setup.js";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { buildChain, cascade, themeTokens } from "./helpers/css-cascata.js";
-import { assertRatio, contrast, hexOf, readSheet, SV_SHEETS } from "./helpers/css-tema.js";
+import { assertRatio, blocks, contrast, hexOf, readSheet, SV_SHEETS } from "./helpers/css-tema.js";
 
 const PAIRS = [
   ["--sv-on-primary", "--sa-primary"],
@@ -83,8 +83,11 @@ describe("contraste do texto sobre cor cheia (pares --sv-on-* e seletores na cas
     assert.ok(tokens > agora, "sv-tokens.css precisa vir depois de agora.css no index.html");
   });
   it("nenhuma folha sv-*.css redeclara um token --sa-* (só --sv-*: o tema vem de agora.css)", () => {
+    // Exceção: o escopo do subVersus (`[data-realm="subversus"]`) repete os valores do tema escuro de agora.css, e
+    // `tests/subversus-tema-escuro.test.js` confere, token a token, que são iguais aos do escuro.
+    const semEscopoSubversus = (css) => blocks(css).filter((b) => b.selector !== '[data-realm="subversus"]').map((b) => `${b.selector}{${b.body}}`).join("\n");
     for (const file of SV_SHEETS) {
-      const redeclarados = readSheet(file).match(/(?:^|[;{\s])--sa-[\w-]+\s*:/g) || [];
+      const redeclarados = semEscopoSubversus(readSheet(file)).match(/(?:^|[;{\s])--sa-[\w-]+\s*:/g) || [];
       assert.deepEqual(redeclarados, [], `${file} redeclara ${redeclarados.join(" ")}`);
     }
   });

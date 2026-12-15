@@ -11,16 +11,21 @@ import { getActiveScene } from "../client/js/dungeon/dungeon-scene-actions.js";
 import { ACTION_HANDLERS } from "../client/js/dungeon/dungeon-controller-actions.js";
 import { renderTableScreen } from "../client/js/dungeon/screen-table.js";
 import { ensureDungeonLayoutStyles, SV_SHEETS } from "../client/js/dungeon/dungeon-layout-style.js";
+import { hydrateStateFromCampaign } from "../client/js/dungeon/dungeon-sync-bridge.js";
+import { createCampaign } from "../client/js/dungeon/vtt-schema.js";
+import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
 
 const SHEETS = {
-  s1: { character_id: "s1", attributes_lww: { name: "Gareth" }, pools_base: { hp_max: 31 } },
-  s2: { character_id: "s2", attributes_lww: { name: "Lyra" }, pools_base: { hp_max: 18 } },
+  s1: { schema_version: "1.0.0", character_id: "s1", attributes_lww: { name: "Gareth" }, pools_base: { hp_max: 31 } },
+  s2: { schema_version: "1.0.0", character_id: "s2", attributes_lww: { name: "Lyra" }, pools_base: { hp_max: 18 } },
 };
 
 let state;
-beforeEach(() => {
+let store;
+beforeEach(async () => {
+  store = createVttStore(createMemoryVttBackend());
   state = createDungeonSessionState({ viewerRole: "gm", campaignId: "", syncPeer: null });
-  state.campaign = { sheetsById: SHEETS };
+  hydrateStateFromCampaign(state, await store.saveCampaign(createCampaign({ id: "mesa-bandeja", name: "Mesa", sheetsById: SHEETS })));
 });
 
 const tokens = () => getActiveScene(state).tokens;
@@ -31,7 +36,7 @@ function trayButton(attrs, form = {}) {
   return { dataset: attrs, closest: (sel) => (sel === "[data-token-tray]" ? root : null) };
 }
 
-const click = (el) => ACTION_HANDLERS["tray-add"](state, el, null, {});
+const click = (el) => ACTION_HANDLERS["tray-add"](state, el, null, { store });
 
 test("o Mestre vê a bandeja com as fichas da mesa e o token simples; o jogador não vê nada", () => {
   const gm = renderTableScreen(state);

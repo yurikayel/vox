@@ -15,13 +15,13 @@ import {
   attachThemeModeToggle, attachTopBarSearch, networkChipText, readIdentitySummary, renderNetworkChip, renderTopBar, renderWalletBadge,
 } from "./shell-chrome.js";
 import { attachIdentityDrawerBehavior, attachSidebarBehavior, renderIdentityDrawer, renderSidebar } from "./shell-drawer.js";
-import { mountDemoModeBanner, mountOpsNotice } from "./shell-layout.js";
+import { mountDemoModeBanner, mountOpsNotice, pointSkipLink } from "./shell-layout.js";
 
 export { renderFeedNav, sumUnreadDms, formatDmBadge, renderCirclesList } from "./shell-nav.js";
 export { BRAND_MARK_SRC, brandMarkSrcForColorScheme, renderNetworkChip, renderMeshStatusChip } from "./shell-chrome.js";
 export { updateTopBarSync } from "./shell-drawer.js";
 export {
-  renderOpsNotice, renderDemoModeBanner, renderPageHead, renderLoading, renderError, renderDemoBanner, renderGatewayBanner,
+  renderOpsNotice, renderDemoModeBanner, renderPageHead, renderLoading, renderError, renderDemoBanner, renderGatewayBanner, pointSkipLink,
 } from "./shell-layout.js";
 
 /** @type {Set<() => void>} Callbacks da camada `app` após cada montagem da shell. */
@@ -108,5 +108,6 @@ export function renderShell({
   if (breadcrumb) main.insertAdjacentHTML("afterbegin", breadcrumb);
   if (mock.isDemoMode()) mountDemoModeBanner(main);
   mountOpsNotice(main);
+  pointSkipLink();
   return main;
 }
