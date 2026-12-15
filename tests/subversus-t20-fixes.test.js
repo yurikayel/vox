@@ -10,7 +10,7 @@ import { getActiveScene } from "../client/js/dungeon/dungeon-scene-actions.js";
 import { rollInitiativeForScene } from "../client/js/dungeon/dungeon-tactics-actions.js";
 import { renderDerivedStrip, renderSystemEditFields } from "../client/js/dungeon/screen-sheet-derived.js";
 import { renderWizard } from "../client/js/dungeon/sheet-wizard-view.js";
-import { createWizard } from "../client/js/dungeon/sheet-wizard.js";
+import { createDraft, createWizard } from "../client/js/dungeon/sheet-wizard.js";
 import { longRestPlan, spendHitDie } from "../client/js/dungeon/system-rest.js";
 import { getSystemPack } from "../client/js/dungeon/system-pack.js";
 import { T20_PACK } from "../client/js/dungeon/system-pack-t20.js";
@@ -79,8 +79,8 @@ test("g) T20: o descanso longo não aplica cura automática; a 5e segue curando 
   assert.deepEqual(dnd.deltas, [{ pool: "hp_current", delta: 15 }]);
 });
 
-test("f) o passo 5 do assistente com pacote T20 não mostra Dado de Vida; a 5e mostra", () => {
+test("f) o passo de defesa do assistente com pacote T20 não mostra Dado de Vida; a 5e mostra", () => {
   const wz = { ...createWizard(), mode: "guided", step: 5 };
   assert.match(renderWizard(wz), /Dado de Vida/);
-  assert.doesNotMatch(renderWizard({ ...wz, systemId: "t20" }), /Dado de Vida/);
+  assert.doesNotMatch(renderWizard({ ...wz, step: 4, draft: createDraft("t20") }), /Dado de Vida/);
 });

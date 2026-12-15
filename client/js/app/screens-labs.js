@@ -1,4 +1,4 @@
-/** @file Labs — Open Frames iframe demo + T02 M-de-N. */
+/** @file Labs — Open Frames iframe demo, T02 M-de-N e a rota da Mesa (`#/dungeon*`), que liga a Mesa à conta ativa ao carregar. */
 import * as render from "../render.js";
 import * as mock from "../mock.js";
 import { getFlags } from "../feature-flags.js";
@@ -6,8 +6,16 @@ import { root } from "../render/util.js";
 import * as openFramesHost from "../open-frames-host.js";
 import { getActiveUser, getLocalDisplayName, makeShellProps } from "./context.js";
 import { renderMofnLab, wireMofnLab } from "../labs/mofn-lab.js";
-import { renderDungeonLab, wireDungeonLab } from "../labs/ai-social-dungeon-lab.js";
-import "./vtt-account-wiring.js"; // conta ativa, cofre da chave do Mestre e troca de conta da Mesa
+import { getDungeonSession, renderDungeonLab, setVttAccountResolver, setVttHostKeyVault, wireDungeonLab } from "../labs/ai-social-dungeon-lab.js";
+import { getCachedRouteIdSync, onActiveAccountChange, tableHostKeys } from "../identity/index.js";
+
+// Liga a Mesa à conta ativa, uma vez por aba, na avaliação do módulo. `dungeon/` não importa `identity/`: quem injeta é a
+// camada app, por qualquer porta de entrada da Mesa (esta rota e o link direto `#/ficha/ver`, que importa este módulo).
+// A fiação mora aqui, e não num arquivo próprio, porque este módulo já está no precache: um import novo fora do
+// `SHELL_ASSETS` impede a Mesa de abrir sem rede, e o `sw.js` só muda no corte.
+onActiveAccountChange(() => getDungeonSession()); // trocar de conta descarta já a sessão da Mesa (e o aviso lido), em qualquer rota
+setVttAccountResolver(getCachedRouteIdSync); // a Mesa guarda as campanhas por conta
+setVttHostKeyVault(tableHostKeys); // a chave privada do Mestre fica no cofre de chaves da conta, não na linha da campanha
 
 /** Remove o listener `message` do host de frames da visita anterior (e o da própria saída da rota). */
 let detachFramesHost = null;

@@ -1,31 +1,40 @@
 /**
  * @file Ações do assistente de criar ficha: leem o formulário do passo para o rascunho em memória (o que foi digitado
- * nunca se perde), navegam, pedem confirmação de descarte e gravam só no resumo. Carregado sob demanda (`import()`).
+ * nunca se perde), navegam, pedem confirmação de descarte e gravam só no resumo. A entrada lê o sistema escolhido
+ * (5e ou Tormenta20; outro valor vira 5e). Carregado sob demanda (`import()`).
  *
  * @module dungeon/sheet-wizard-actions
  */
 import { checkVoxchar, VOXCHAR_MAX_BYTES } from "./voxchar-check.js";
 import { buildImportedSheet } from "./voxchar.js";
 import { dispatchCampaignOp } from "./dungeon-sync-bridge.js";
-import { createWizard, finishGuided, finishQuick, validateStep, WIZARD_STEPS } from "./sheet-wizard.js";
+import { createDraft, createWizard, finishGuided, finishQuick, pickWizardSystem, stepKey, validateStep, wizardSteps } from "./sheet-wizard.js";
 import { renderWizard } from "./sheet-wizard-view.js";
 
 const val = (values, name) => String(values[name] ?? "");
 const checked = (values, name) => [].concat(values[name] ?? []);
 const ABILITIES = ["str", "dex", "con", "int", "wis", "cha"];
 
+/** Copia os campos da defesa que o passo mostra (cada sistema tem os seus: Deslocamento e Dado de Vida, ou PV e PM). */
+function readDefense(f, d) {
+  d.armor_class = val(f, "armorClass");
+  if (Object.hasOwn(f, "speedFt")) d.speed_ft = val(f, "speedFt");
+  if (Object.hasOwn(f, "hitDie")) d.hitDie = val(f, "hitDie");
+  for (const key of Object.keys(d.pools || {})) if (Object.hasOwn(f, key)) d.pools[key] = val(f, key);
+}
+
 const READERS = {
-  1: (f, d) => { d.name = val(f, "sheetName"); d.class_name = val(f, "className"); d.ancestry = val(f, "ancestry"); },
-  2: (f, d) => { for (const id of ABILITIES) d.abilities[id] = val(f, id); },
-  3: (f, d) => { d.proficientSkills = checked(f, "skill"); d.expertSkills = checked(f, "expertSkill").filter((id) => d.proficientSkills.includes(id)); },
-  4: (f, d) => { d.proficientSaves = checked(f, "saveProf"); },
-  5: (f, d) => { d.armor_class = val(f, "armorClass"); d.speed_ft = val(f, "speedFt"); d.hitDie = val(f, "hitDie"); },
+  who: (f, d) => { d.name = val(f, "sheetName"); d.class_name = val(f, "className"); d.ancestry = val(f, "ancestry"); },
+  abilities: (f, d) => { for (const id of ABILITIES) d.abilities[id] = val(f, id); },
+  skills: (f, d) => { d.proficientSkills = checked(f, "skill"); d.expertSkills = checked(f, "expertSkill").filter((id) => d.proficientSkills.includes(id)); },
+  saves: (f, d) => { d.proficientSaves = checked(f, "saveProf"); },
+  defense: readDefense,
 };
 
 /** Copia os campos do passo atual (foto do formulário) para o rascunho: o que foi digitado fica, mesmo com erro. */
 function collect(values, wz) {
   if (wz.mode === "quick") { wz.draft.name = val(values, "sheetName"); return; }
-  READERS[wz.step]?.(values, wz.draft);
+  READERS[stepKey(wz.draft.systemId, wz.step)]?.(values, wz.draft);
 }
 
 /**
@@ -39,15 +48,19 @@ export async function openWizard(state) {
 }
 
 /**
- * Escolhe a entrada: Rápido, Guiado ou Importar.
+ * Escolhe a entrada (Rápido, Guiado ou Importar) e o sistema da ficha; trocar de sistema começa um rascunho novo.
  * @param {object} state Estado da sessão.
  * @param {{dataset: {mode?: string}}} el Botão do cartão.
+ * @param {Object<string, string|string[]>} [values] Foto do formulário da entrada (`sheetSystem`; ausente ou não oferecido vira 5e).
  * @returns {Promise<void>} Conclui após trocar o modo.
  */
-export async function chooseMode(state, el) {
-  if (!state.sheetWizard) return;
-  state.sheetWizard.mode = el.dataset.mode || "";
-  state.sheetWizard.issues = [];
+export async function chooseMode(state, el, values = {}) {
+  const wz = state.sheetWizard;
+  if (!wz) return;
+  wz.mode = el.dataset.mode || "";
+  wz.issues = [];
+  const systemId = pickWizardSystem(values.sheetSystem);
+  if (wz.draft.systemId !== systemId) wz.draft = createDraft(systemId);
 }
 
 function close(state) {
@@ -56,10 +69,10 @@ function close(state) {
 }
 
 async function finish(state, wz, opts) {
-  const out = wz.mode === "quick" ? await finishQuick(state, wz.draft.name, opts) : await finishGuided(state, wz.draft, opts);
+  const out = wz.mode === "quick" ? await finishQuick(state, wz.draft.name, { ...opts, systemId: wz.draft.systemId }) : await finishGuided(state, wz.draft, opts);
   if (out.ok) { close(state); return; }
   wz.issues = out.issues;
-  if (out.step) wz.step = Math.min(out.step, WIZARD_STEPS.length);
+  if (out.step) wz.step = Math.min(out.step, wizardSteps(wz.draft.systemId).length);
 }
 
 /**
@@ -93,7 +106,7 @@ export async function addItem(state, _el, values) {
   if (!wz) return;
   const item = { label: val(values, "itemLabel"), qty: val(values, "itemQty"), weightLb: val(values, "itemWeight"), armorKind: val(values, "itemArmorKind"), armorAc: val(values, "itemArmorAc") };
   const trial = { ...wz.draft, items: [...wz.draft.items, item] };
-  wz.issues = validateStep(6, trial);
+  wz.issues = validateStep(wz.step, trial);
   if (!wz.issues.length) wz.draft.items.push(item);
 }
 
@@ -147,7 +160,7 @@ export async function importInWizard(state, file, opts = {}) {
 
 const WIZARD_OPS = {
   "wizard-open": (state) => openWizard(state),
-  "wizard-mode": (state, el) => chooseMode(state, el),
+  "wizard-mode": (state, el, values) => chooseMode(state, el, values),
   "wizard-step": (state, el, values, opts) => stepWizard(state, el, values, opts),
   "wizard-add-item": (state, el, values) => addItem(state, el, values),
   "wizard-remove-item": (state, el) => removeItem(state, el),
