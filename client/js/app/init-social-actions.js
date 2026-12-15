@@ -269,18 +269,32 @@ function guardarMemento(btn) {
   share.showToast(saved ? "Citação guardada." : "Citação tirada dos guardados.");
 }
 
+/** Compartilhar sem o módulo (offline): copia `#/memento/<slug>?c=<id>`, com o slug do link que cobre o cartão. */
+function copiarLinkMemento(btn, avisar) {
+  const card = btn.closest(".sv-memento");
+  const href = card?.querySelector(".sv-memento-link")?.getAttribute("href");
+  const url = `${share.formatShareBaseUrl()}${href}?c=${encodeURIComponent(card?.dataset.mementoId)}`;
+  Promise.resolve()
+    .then(() => (href ? navigator.clipboard.writeText(url) : Promise.reject()))
+    .then(() => avisar("Link copiado."), () => avisar("Não foi possível copiar o link.", "error"));
+}
+
 /**
- * Botões do post memento: guardar na hora; compartilhar por `import()` (`app/memento-actions.js`).
+ * Botões do post memento: guardar na hora; compartilhar por `import()` (`app/memento-actions.js`) e, se ele não
+ * carregar (offline), copiar o link direto.
  *
  * @param {Event} e Clique delegado.
+ * @param {object} [deps={}] Trocáveis nos testes.
+ * @param {() => Promise<typeof import("./memento-actions.js")>} [deps.carregar] Carrega o módulo de compartilhar.
+ * @param {(msg: string, tipo?: string) => void} [deps.avisar] Aviso (toast).
  * @returns {boolean}
  */
-export function dispatchMementoClick(e) {
+export function dispatchMementoClick(e, { carregar = () => import("./memento-actions.js"), avisar = share.showToast } = {}) {
   const btn = e.target.closest?.("[data-memento-share], [data-memento-save]");
   if (!btn) return false;
   e.preventDefault();
   if (btn.hasAttribute("data-memento-save")) guardarMemento(btn);
-  else import("./memento-actions.js").then((m) => m.handleMementoClick(e), () => share.showToast("Sem conexão.", "error"));
+  else carregar().then((m) => m.handleMementoClick(e), () => copiarLinkMemento(btn, avisar));
   return true;
 }
 
