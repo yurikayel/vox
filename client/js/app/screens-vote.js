@@ -131,7 +131,7 @@ function attachProposalBridgeHandlers(proposal, tally) {
     const summary = buildChatSummaryCopy(payload, { format: "discord" });
     try {
       await navigator.clipboard.writeText(summary);
-      share.showToast("Resumo da proposta copiado para Discord / Slack!");
+      share.showToast("Resumo da proposta copiado. Cole no chat do grupo.");
     } catch {
       share.showToast(summary.slice(0, 120), "info");
     }
@@ -139,11 +139,11 @@ function attachProposalBridgeHandlers(proposal, tally) {
   document.getElementById("btn-proposal-webhook-echo")?.addEventListener("click", async () => {
     const urls = loadPosseWebhooks();
     if (!urls.length) {
-      share.showToast("Configure webhooks do Discord/Slack em Configurações → Rede.", "info");
+      share.showToast("Cadastre o endereço do chat do grupo em Configurações → Rede.", "info");
       return;
     }
     const res = await firePosseWebhooks(payload, urls);
-    share.showToast(res.sent > 0 ? `Proposta enviada para ${res.sent} webhook(s)!` : "Falha ao disparar webhook.", res.sent > 0 ? "info" : "error");
+    share.showToast(res.sent > 0 ? `Aviso enviado para ${res.sent} ${res.sent === 1 ? "chat" : "chats"}!` : "Não deu para avisar o chat do grupo.", res.sent > 0 ? "info" : "error");
   });
 }
 

@@ -1,5 +1,6 @@
 /**
  * @file Ações do HUD (spec hud-jogo-v0): usar um consumível do cinto e marcar favorito. Carregado por `import()`.
+ * Também despacha, sob demanda, "Jogadores em outros celulares" do convite e o "Tentar de novo" da rede (`mesa-convite-rede.js`).
  * @module dungeon/dungeon-hud-actions
  */
 import { setReserveMaxFor, spendReserve } from "./dungeon-reserve-actions.js";
@@ -46,11 +47,14 @@ export async function toggleHudFavorite(state, key, opts = {}) {
   return dispatchCampaignOp(state, "SHEET_UPSERT", { sheet, setActive: true }, { store: opts.store || getDefaultVttStore() });
 }
 
+/** Ops da mesa em rede, carregadas sob demanda: "Jogadores em outros celulares" e o "Tentar de novo" da rede. */
+const MESA_REDE_OPS = { "mesa-rede": "toggleMesaRedeConvite", "mesa-rede-retry": "retryMesaRede" };
+
 /**
- * Despacha uma ação do HUD pelo `data-hud-op` do botão (`belt-use`, `favorite`, `reserve-spend`, `reserve-max`, `panel-open` ou `panel-close`); op desconhecida não faz nada.
+ * Despacha uma ação do HUD pelo `data-hud-op` do botão (`belt-use`, `favorite`, `reserve-spend`, `reserve-max`, `panel-open`, `panel-close`, `voxchar-over`, `mesa-rede` ou `mesa-rede-retry`); op desconhecida não faz nada.
  * @param {object} state Estado da sessão.
  * @param {HTMLElement} el Botão clicado.
- * @param {{store?: object}} [opts] Opções.
+ * @param {{store?: object, onSyncUpdate?: Function}} [opts] Opções.
  * @returns {Promise<object|undefined>} Resultado da ação, ou nada.
  */
 export async function runHudOp(state, el, opts = {}) {
@@ -62,5 +66,6 @@ export async function runHudOp(state, el, opts = {}) {
   if (op === "panel-open") return toggleHudPanel(state, el.dataset.panelId);
   if (op === "panel-close") return closeHudPanel(state);
   if (op === "voxchar-over") return (await import("./voxchar-over.js")).runVoxcharOver(state, el.dataset.step, { checked: el.checked, store: opts.store });
+  if (Object.hasOwn(MESA_REDE_OPS, op)) return (await import("./mesa-convite-rede.js"))[MESA_REDE_OPS[op]](state, { store: opts.store, onSyncUpdate: opts.onSyncUpdate });
   return undefined;
 }
