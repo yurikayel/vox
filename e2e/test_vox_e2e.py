@@ -20,7 +20,7 @@ import time
 import unittest
 import urllib.request
 
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect, sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 CLIENT_DIR = ROOT / "client"
@@ -237,14 +237,22 @@ class VoxPlaywrightE2ETests(PlaywrightE2EHarness):
         finally:
             _close_ctx(ctx)
 
-    def _roll_until_at_least(self, page, minimum, tries=80):
+    def _roll_until_vault_opens(self, page, tries=80):
+        # Com campanha aberta a rolagem é gravada sem esperar: o banner do cofre é o sinal estável de d20 >= 15 no altar.
+        banner = page.locator(".dungeon-unlocked-banner")
         for _ in range(tries):
             page.locator("button[data-dungeon='roll-d20']:not([data-hud-shortcut])").click()
-            text = page.locator(".dungeon-dice-tray").inner_text()
-            match = re.search(r"d20 = (\d+)", text)
-            if match and int(match.group(1)) >= minimum:
-                return int(match.group(1))
-        self.fail(f"d20 não chegou a {minimum} em {tries} rolagens")
+            try:
+                banner.wait_for(state="visible", timeout=400)
+                return
+            except PlaywrightTimeoutError:
+                continue
+        self.fail(f"o cofre não abriu em {tries} rolagens no altar")
+
+    def _create_camp_campaign(self, page, name):
+        page.locator("#dungeon-campaign-name").fill(name)
+        page.locator("form[data-dungeon='create-campaign-form']").evaluate("f => f.requestSubmit()")
+        expect(page.locator(".dungeon-hero-camp h2")).to_contain_text(name, timeout=15000)
 
     def _run_dungeon_camp_and_table(self, page):
         page.locator("#voxpedia-tecnico summary", has_text="Testes e release").click()
@@ -260,11 +268,13 @@ class VoxPlaywrightE2ETests(PlaywrightE2EHarness):
         page.evaluate("localStorage.setItem('vox.lab.mesa-rede', '1')")
         page.reload(wait_until="domcontentloaded")
         page.locator(".dungeon-sanctum").wait_for(state="visible", timeout=10000)
+        # O herói do Acampamento (com o botão de queda) só aparece com uma campanha aberta: criar uma antes.
+        self._create_camp_campaign(page, "E2E Dungeon Demo")
         page.locator("button[data-dungeon='failover']").wait_for(state="visible", timeout=10000)
         # O bloco de divisão entre comunidades era demonstração e saiu do Acampamento.
         self.assertEqual(page.locator("#dungeon-fav-slider").count(), 0)
         page.locator("button[data-dungeon='failover']").click()
-        self.assertIn("Falha simulada", page.locator(".dungeon-inline-status").inner_text())
+        self.assertIn("Falha simulada", page.locator(".dungeon-hero-camp .dungeon-inline-status").inner_text())
         page.locator(".dungeon-topnav a[href^='#/dungeon/mesa/']").click()
         page.locator("button[data-dungeon='chip']").first.click()
         page.locator("button[data-dungeon='submit-action']").click()
@@ -273,11 +283,10 @@ class VoxPlaywrightE2ETests(PlaywrightE2EHarness):
         self.assertNotIn("Narrador da Mesa", chronicle)
         self.assertNotIn("IA Local", chronicle)
         self.assertNotIn("Sabiá", chronicle)
-        self._roll_until_at_least(page, 15)
-        # A mini-grade 5×5 fica num <details> fechado desde o redesenho da Mesa: abrir antes de clicar no altar.
+        # A mini-grade 5×5 fica num <details> fechado desde o redesenho da Mesa: abrir, ir ao altar e então rolar.
         page.locator("details[data-dungeon-details='legacy-grid'] > summary").click()
         page.locator("button[data-dungeon='grid-cell'][data-x='3'][data-y='1']").click()
-        page.locator(".dungeon-unlocked-banner").wait_for(state="visible", timeout=10000)
+        self._roll_until_vault_opens(page)
         self.assertIn("Aberto com 3 de 5 partes", page.locator(".dungeon-unlocked-banner").inner_text())
 
     def test_03_ai_social_dungeon_honest_demo_screens_and_exit(self):
@@ -289,8 +298,9 @@ class VoxPlaywrightE2ETests(PlaywrightE2EHarness):
             self._run_dungeon_camp_and_table(page)
             external.clear()
             page.goto(f"{self.base_url}/#/dungeon/mesa/floresta-de-vidro", wait_until="domcontentloaded")
+            # Mesa que não está salva neste aparelho: a tela diz isso em vez de inventar uma mesa de exemplo.
             # Mudar só o hash não recarrega a página: esperar a rota remontar em vez de ler o título da mesa anterior.
-            expect(page.locator(".dungeon-scene-caption h1")).to_contain_text("Floresta de Vidro", timeout=10000)
+            expect(page.locator("#dungeon-table-missing")).to_have_text("Mesa não encontrada", timeout=10000)
             page.locator(".dungeon-topnav a[href^='#/dungeon/ficha/']").click()
             page.locator("button[data-dungeon='spend-10']").click()
             page.locator("label[for='sheet-tab-about']").click()
