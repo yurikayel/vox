@@ -26,8 +26,16 @@ export function firstFreeCell(scene) {
   return { x: 0, y: 0 };
 }
 
+/** Ficha pelo id: da campanha aberta; sem ela, a ficha ativa da sessão (mesa ainda não salva). */
+function findSheet(state, sheetId) {
+  if (!sheetId) return null;
+  const fromCampaign = state.campaignDoc?.sheetsById?.[sheetId];
+  if (fromCampaign) return fromCampaign;
+  return state.sheet?.character_id === sheetId ? state.sheet : null;
+}
+
 function sheetToken(state, sheetId) {
-  const sheet = state.campaign?.sheetsById?.[sheetId];
+  const sheet = findSheet(state, sheetId);
   if (!sheet) return null;
   const hp = Math.trunc(Number(sheet.pools_base?.hp_max));
   const hpMax = hp > 0 ? hp : DEFAULT_HP;
@@ -62,7 +70,7 @@ export async function addTrayToken(state, spec, opts = {}) {
   const token = spec.kind === "sheet" ? sheetToken(state, spec.sheetId) : simpleToken(spec);
   if (!token) return scene;
   const at = firstFreeCell(scene);
-  const ownerRouteId = state.vttKeypair?.routeId || "gm";
+  const ownerRouteId = state.vttKeypair?.routeId || state.localActor || "gm";
   await dispatchCampaignOp(state, "TOKEN_UPSERT", { sceneId: scene.sceneId, token: { ...token, ...at, ownerRouteId } }, { store: opts.store || getDefaultVttStore() });
   state.mapNotice = token.layer === "gm" ? `Token "${token.name}" adicionado à Camada do Mestre (oculto).` : `Token "${token.name}" adicionado ao mapa.`;
   return getActiveScene(state);

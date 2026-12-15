@@ -11,7 +11,7 @@ import { renderReserveControls } from "./screen-sheet-reserves.js";
 import { projectReserves } from "./sheet-reserves.js";
 import { totalCarriedWeight } from "./vtt-inventory.js";
 import { deriveSheet } from "./system-derive.js";
-import { getSystemPack, listSystemPackIds } from "./system-pack.js";
+import { getSystemPack, listPlayableSystemIds, listSystemPackIds } from "./system-pack.js";
 import { liveTrainedSkills, migrateLegacySheet } from "./system-migrate.js";
 import { normalizeChoices } from "./system-derive.js";
 import { normalizeRestChoices } from "./system-rest.js";
@@ -103,14 +103,17 @@ export function renderSystemEditFields(sheet, draft = {}) {
 }
 
 /**
- * Seletor de sistema do painel Editar, com um campo para cada pacote registrado.
+ * Seletor de sistema do painel Editar: os pacotes que a ficha rola de verdade (`listPlayableSystemIds`) e o sistema
+ * atual da ficha, mesmo que não seja oferecido (ficha GURPS existente continua com o seu).
  * @param {object|null|undefined} sheet Ficha ativa.
  * @param {string} [chosen] Sistema digitado num Salvar recusado; vence o da ficha quando existe na lista.
  * @returns {string} HTML do campo `sheetSystem`.
  */
 export function renderSystemSelect(sheet, chosen = "") {
-  const current = chosen || migrateLegacySheet(sheet || {})?.system?.id || "";
-  const options = listSystemPackIds().map((id) => {
+  const own = migrateLegacySheet(sheet || {})?.system?.id || "";
+  const current = chosen || own;
+  const ids = listSystemPackIds().filter((id) => id === own || id === current || listPlayableSystemIds().includes(id));
+  const options = ids.map((id) => {
     const pack = getSystemPack(id);
     return `<option value="${escapeHtml(id)}"${id === current ? " selected" : ""}>${escapeHtml(pack.name)}</option>`;
   }).join("");

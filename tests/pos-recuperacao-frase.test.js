@@ -6,6 +6,7 @@ import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { makeEl, installDom, settle, waitFor } from "./helpers/cov-t5-dom.mjs";
+import { waitUntil } from "./helpers/wait-until.js";
 
 globalThis.fetch = async () => {
   throw new TypeError("sem rede no teste");
@@ -167,12 +168,9 @@ async function deliverRemoteCard(gate, routeId) {
   gate.release();
   await waitFor(() => Boolean(profileDirectory.getProfileCard(routeId)));
   const centralMemory = await import("../client/js/central-memory.js");
-  let probe = await centralMemory.syncWithCentralMemory();
-  for (let tries = 0; probe.skipped && tries < 200; tries += 1) {
-    await settle();
-    probe = await centralMemory.syncWithCentralMemory();
-  }
-  assert.ok(!probe.skipped, "a sincronização terminou");
+  // a sonda só roda quando a sincronização anterior terminou (`skipped` enquanto ela está em curso); teto generoso, sem tempo fixo
+  const finished = await waitUntil(async () => !(await centralMemory.syncWithCentralMemory()).skipped, 30_000);
+  assert.ok(finished, "a sincronização terminou");
   await settle();
 }
 

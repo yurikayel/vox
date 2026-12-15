@@ -342,14 +342,85 @@ export function themeTokens(env = {}, files = DEFAULT_FILES) {
  * @returns {Map<string, string>} Nome da variável para o valor declarado.
  */
 export function tokensIn(rules, { scheme, mode } = {}) {
-  const chain = buildChain(mode ? `html[data-color-mode="${mode}"]` : "html");
+  return declaredIn(rules, buildChain(mode ? `html[data-color-mode="${mode}"]` : "html"), { scheme });
+}
+
+/** Variáveis `--x` declaradas no último elemento de `chain`: a que vence por `!important`, especificidade e ordem. */
+function declaredIn(rules, chain, env) {
   const best = new Map();
   for (const rule of rules) {
-    if (!appliesIn(rule, { scheme }) || !matchComplex(rule.sel, chain)) continue;
+    if (!appliesIn(rule, env) || !matchComplex(rule.sel, chain)) continue;
     for (const [prop, d] of rule.decls) {
       const cand = { value: d.value, important: d.important, spec: rule.spec, order: rule.order };
       if (prop.startsWith("--") && (!best.has(prop) || beats(cand, best.get(prop)))) best.set(prop, cand);
     }
   }
   return new Map([...best].map(([prop, c]) => [prop, c.value]));
+}
+
+/** Índice da primeira vírgula fora de parênteses, ou -1. */
+function firstTopComma(text) {
+  let depth = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    depth += text[i] === "(" ? 1 : text[i] === ")" ? -1 : 0;
+    if (text[i] === "," && depth === 0) return i;
+  }
+  return -1;
+}
+
+/**
+ * Troca cada `var(--x, fallback)` de `value` pelo valor de `lookup(--x)` (ou pelo fallback, também substituído).
+ * @param {string} value Valor declarado.
+ * @param {(name: string) => string|undefined} lookup Valor computado de uma variável.
+ * @returns {string|undefined} Valor sem `var()`, ou `undefined` quando uma variável sem fallback não existe.
+ */
+export function substituteVars(value, lookup) {
+  const at = value.indexOf("var(");
+  if (at < 0) return value;
+  const end = closeParen(value, at + 3);
+  const inner = value.slice(at + 4, end);
+  const comma = firstTopComma(inner);
+  const name = (comma < 0 ? inner : inner.slice(0, comma)).trim();
+  const got = lookup(name) ?? (comma < 0 ? undefined : substituteVars(inner.slice(comma + 1).trim(), lookup));
+  if (got === undefined) return undefined;
+  const rest = substituteVars(value.slice(end + 1), lookup);
+  return rest === undefined ? undefined : `${value.slice(0, at)}${got}${rest}`;
+}
+
+/** Valores computados de um nível: os declarados no elemento, com `var()` resolvido; o resto herda do pai. */
+function computeLevel(own, inherited) {
+  const done = new Map();
+  const lookup = (name, seen) => {
+    if (!own.has(name)) return inherited.get(name);
+    if (done.has(name)) return done.get(name);
+    if (seen.has(name)) return undefined; // ciclo: valor inválido
+    const v = substituteVars(own.get(name), (n) => lookup(n, new Set([...seen, name])));
+    done.set(name, v);
+    return v;
+  };
+  const out = new Map(inherited);
+  for (const name of own.keys()) {
+    const v = lookup(name, new Set());
+    if (v === undefined) out.delete(name);
+    else out.set(name, v);
+  }
+  return out;
+}
+
+/**
+ * Variáveis `--x` computadas num elemento, como o navegador as entrega: cada nível de `path` declara as suas (pela
+ * cascata, no ambiente `env`), o `var()` se resolve no nível em que foi declarado, e o resto herda do pai. É o que
+ * mostra um escopo que redefine tokens num contêiner (os `var()` declarados na raiz já chegam resolvidos com os valores
+ * da raiz, e só mudam se o escopo os declarar de novo).
+ * @param {string} path Caminho de `buildChain`, do `html` ao elemento.
+ * @param {{scheme?: "light"|"dark"}} [env] Tema do sistema (`prefers-color-scheme`).
+ * @param {string[]} [files] Folhas na ordem de carga.
+ * @returns {Map<string, string>} Nome da variável para o valor computado (sem `var()`).
+ */
+export function computedTokens(path, env = {}, files = DEFAULT_FILES) {
+  const { rules } = loadRules(files);
+  const chain = buildChain(path);
+  let inherited = new Map();
+  for (let i = 1; i <= chain.length; i += 1) inherited = computeLevel(declaredIn(rules, chain.slice(0, i), env), inherited);
+  return inherited;
 }

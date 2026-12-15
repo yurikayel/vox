@@ -1,10 +1,9 @@
 /**
- * @file Painel de Notas/Pistas (E4) — pastas virtuais sem sprawl vazio, gestão GM de visibilidade/pin e canvas Obsidian.
+ * @file Painel de Notas/Pistas (E4) — pastas virtuais sem sprawl vazio, gestão GM de visibilidade/pin e pistas do quadro `.canvas`.
  * @module dungeon/screen-notes
  */
 import { escapeHtml } from "../shared/html.js";
 import { renderStateCard } from "../shared/state-card.js";
-import { canvasToInvestigationBoard } from "./obsidian-bridge.js";
 
 const FOLDERS = ["NPCs", "Locais", "Pistas", "Notas"];
 
@@ -18,10 +17,21 @@ function safeExternalHref(raw) {
   return /^https?:\/\//i.test(u) ? u : "";
 }
 
+/**
+ * Pistas de texto do quadro da nota. O `.canvas` já chega normalizado da importação (`parseObsidianCanvas`, sob demanda na
+ * persistência); aqui só se lê, sem carregar a ponte Markdown/Canvas, e o nó fora do formato é ignorado.
+ * @param {object|null} canvas `canvasJson` da nota.
+ * @returns {string[]} Rótulos dos nós de texto, aparados e com até 120 caracteres.
+ */
+function canvasPinLabels(canvas) {
+  const nodes = Array.isArray(canvas?.nodes) ? canvas.nodes : [];
+  return nodes.filter((n) => n?.type === "text" && typeof n.text === "string" && n.text.trim()).map((n) => n.text.trim().slice(0, 120));
+}
+
 function renderCanvasPins(note, limit = 4) {
-  const board = note.canvasJson ? canvasToInvestigationBoard(note.canvasJson).slice(0, limit) : [];
+  const board = canvasPinLabels(note.canvasJson).slice(0, limit);
   if (!board.length) return "";
-  return `<ul class="dungeon-clean-list">${board.map((b) => `<li>${escapeHtml(b.label)}</li>`).join("")}</ul>`;
+  return `<ul class="dungeon-clean-list">${board.map((label) => `<li>${escapeHtml(label)}</li>`).join("")}</ul>`;
 }
 
 /**

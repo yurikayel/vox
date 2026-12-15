@@ -1,107 +1,15 @@
 /**
- * @file Tela 4 do AI Social Dungeon: Escudo do Mestre Sovereign (#/dungeon/mestre/:id).
+ * @file Tela 4 do AI Social Dungeon: Escudo do Mestre Sovereign (#/dungeon/mestre/:id). Os painéis de demonstração
+ * (narrador de roteiro fixo, sugestões do co-mestre, cofre de partes e inspetor de papéis) saíram da tela de jogo.
  */
 import { escapeHtml } from "../shared/html.js";
 import { buildFullInviteUrl } from "./dungeon-dom-focus.js";
-import { inspectPeerPromptForRole } from "./dungeon-state.js";
 import { renderDmRollPanel } from "./dm-roll-panel.js";
 import { renderFirstTablePanel } from "./first-table-checklist.js";
-import { dungeonIcon, renderShamirSealSvg } from "./rpg-illustrations.js";
+import { dungeonIcon } from "./rpg-illustrations.js";
 import { renderNotesPanel } from "./screen-notes.js";
 import { renderSavesPanel } from "./screen-party-panels.js";
 import { renderCompactWorldClock } from "./screen-table-panels.js";
-
-const INSPECT_ROLES = [
-  { id: "STAGE1_JUDGE_RULES", label: "Juiz de Regras" },
-  { id: "STAGE1_LORE_RAG", label: "Guardião de Lore" },
-  { id: "STAGE1_NPC_ACTOR", label: "Voz NPC" },
-];
-
-function renderNarratorPanel() {
-  return `
-    <section class="dungeon-panel">
-      <span class="dungeon-eyebrow">Narrador</span>
-      <h2>Roteiro fixo, sem IA</h2>
-      <p class="dungeon-muted">Nesta demonstração o narrador responde com frases prontas. Nenhum modelo roda e nada é enviado a serviço nenhum.</p>
-      <p class="dungeon-muted">IA na Vox fica só no RPG, primeiro no próprio aparelho. Serviço externo (como a Maritaca) só com a chave da própria mesa e o consentimento de todos os jogadores (ADR-033).</p>
-    </section>`;
-}
-
-function renderCoDmSection(state) {
-  const w = state.coDmWhispers || {};
-  const sensory = (w.sensoryOptionsPtBr || []).map((opt) => `<li>${escapeHtml(opt)}</li>`).join("");
-  const rumorBadge = w.rumorAlertPtBr
-    ? `<p class="dungeon-alert-warn">${escapeHtml(w.rumorAlertPtBr)}</p>`
-    : "";
-  return `
-    <section class="dungeon-panel">
-      <span class="dungeon-eyebrow">Dicas por regras (sem IA)</span>
-      <h2>Sussurros Silenciosos do Co-Mestre</h2>
-      <div class="dungeon-whisper-box">
-        <strong>Sugestão Imediata: ${escapeHtml(w.silentToolCall?.skill || "Investigação")} (CD ${w.silentToolCall?.suggestedDc ?? 14})</strong>
-        <p class="dungeon-muted">${escapeHtml(w.pacingHintPtBr || "Ofereça pistas antes de rolagens punitivas.")}</p>
-        <ul class="dungeon-clean-list">${sensory}</ul>
-        ${rumorBadge}
-      </div>
-    </section>`;
-}
-
-function renderVaultNotes(vault) {
-  const attempt = !vault.unlocked && vault.lastAttemptPtBr
-    ? `<p class="dungeon-alert-warn" role="status">${escapeHtml(vault.lastAttemptPtBr)}</p>`
-    : "";
-  return `<p class="dungeon-muted">O segredo é dividido em ${vault.totalPeers} partes e abre com ${vault.threshold}. Nesta demonstração todas as partes ficam neste aparelho; numa mesa de verdade, cada jogador guardaria a sua.</p>${attempt}`;
-}
-
-function renderVaultCard(vault) {
-  const pct = Math.min(100, Math.round((vault.sharesSubmitted / vault.threshold) * 100));
-  const statusLabel = vault.unlocked ? "SEGREDO ABERTO" : "LACRE FECHADO";
-  const statusCls = vault.unlocked ? "is-unlocked" : "is-locked";
-  const secretBlock = vault.unlocked
-    ? `<p class="dungeon-vault-revealed">${escapeHtml(vault.revealedText)}</p>`
-    : `<p class="dungeon-muted">${escapeHtml(vault.ruleLabel)}</p>`;
-  return `
-    <section class="dungeon-panel">
-      <span class="dungeon-eyebrow">Cofre de Shamir · demonstração</span>
-      <h2>Cofres de Shamir (${vault.threshold}-de-${vault.totalPeers})</h2>
-      <article class="dungeon-vault-card ${statusCls}">
-        <div class="dungeon-vault-head">
-          ${renderShamirSealSvg(vault.unlocked)}
-          <div>
-            <span class="dungeon-code-tag">${statusLabel}</span>
-            <h3>${escapeHtml(vault.title)}</h3>
-            ${secretBlock}
-          </div>
-        </div>
-        ${renderVaultNotes(vault)}
-        <div class="dungeon-hp-label"><span>Quórum de Partes</span><strong>${vault.sharesSubmitted} / ${vault.threshold} partes</strong></div>
-        <div class="dungeon-bar"><div class="dungeon-bar-fill" style="width:${pct}%"></div></div>
-        <div class="dungeon-card-actions">
-          <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="unlock-vault"${vault.unlocked ? " disabled" : ""}>${vault.unlocked ? "Segredo Já Aberto" : "Tentar abrir o cofre"}</button>
-        </div>
-      </article>
-    </section>`;
-}
-
-function renderPromptInspector(state) {
-  const inspection = inspectPeerPromptForRole(state, state.inspectedRole);
-  const roleBtns = INSPECT_ROLES.map((r) => {
-    const active = r.id === state.inspectedRole;
-    return `<button type="button" class="dungeon-chip-btn${active ? " is-selected" : ""}" data-dungeon="inspect-role" data-role="${r.id}" aria-pressed="${active}">${escapeHtml(r.label)}</button>`;
-  }).join("");
-  return `
-    <section class="dungeon-panel">
-      <span class="dungeon-eyebrow">O que cada papel veria</span>
-      <h2>Inspetor de Contexto por Papel</h2>
-      <p class="dungeon-muted">Escolha um papel para ver o texto que ele receberia, já sem os segredos do mestre:</p>
-      <div class="dungeon-chips-row">${roleBtns}</div>
-      <div class="dungeon-inspector-meta">
-        <span class="dungeon-badge-ok">Escopo: ${escapeHtml(inspection.epistemicScope)}</span>
-        <span class="dungeon-code-tag">Filtro de segredos: ${inspection.leaksPrevented ? "aplicado" : "não aplicado"}</span>
-      </div>
-      <pre class="dungeon-prompt-preview">${escapeHtml(inspection.promptText)}</pre>
-    </section>`;
-}
 
 function renderInviteBox(fullUrl) {
   if (!fullUrl) {
@@ -164,7 +72,7 @@ function renderDmScreenLocked() {
 }
 
 /**
- * Renderiza a Tela 4 (Escudo do Mestre): convite P2P, relógio, handouts/notas, segredos GM e ferramentas demo.
+ * Renderiza a Tela 4 (Escudo do Mestre): convite P2P, relógio, salvaguardas, rolagens do Mestre, notas e segredos.
  *
  * @param {object} state Estado atual da sessão AI Social Dungeon.
  * @returns {string} HTML interno para a moldura `.dungeon-sanctum`.
@@ -185,13 +93,5 @@ export function renderDmScreen(state) {
     ${renderSavesPanel(state)}
     ${renderDmRollPanel(state)}
     ${renderGmNotesPanel(state)}
-    ${(state.notes || []).length ? renderNotesPanel(state) : ""}
-    <div class="dungeon-two-col">
-      ${renderNarratorPanel()}
-      ${renderCoDmSection(state)}
-    </div>
-    <div class="dungeon-two-col">
-      ${renderVaultCard(state.vaultSecret)}
-      ${renderPromptInspector(state)}
-    </div>`;
+    ${(state.notes || []).length ? renderNotesPanel(state) : ""}`;
 }

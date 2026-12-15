@@ -1,7 +1,7 @@
 /**
  * @file Fachada de persistência, rolagem por fórmula, notas, ficha e backup/importação da Mesa Soberana (E1 + E4).
- * Conecta `dungeon-sync-bridge.js`, `vtt-store.js`, `dice-engine.js`, `vtt-portable.js` e `obsidian-bridge.js`
- * ao estado de sessão do `#/dungeon` sem acoplamento circular com `dungeon-state.js`.
+ * Conecta `dungeon-sync-bridge.js`, `vtt-store.js` e `dice-engine.js` ao estado de sessão do `#/dungeon` sem acoplamento
+ * circular com `dungeon-state.js`; `vtt-portable.js` e `obsidian-bridge.js` chegam por `import()` só ao exportar ou importar.
  * @module dungeon/dungeon-persistence
  */
 import { asGmRoll, parseDiceCommand, rollDiceFormula } from "./dice-engine.js";
@@ -10,16 +10,8 @@ import {
   dispatchCampaignOp,
   hydrateStateFromCampaign,
 } from "./dungeon-sync-bridge.js";
-import {
-  chronicleToMarkdown,
-  markdownToNote,
-  markdownToSheet,
-  parseObsidianCanvas,
-  splitFrontmatter,
-} from "./obsidian-bridge.js";
 import { formatInWorldDate } from "./vtt-calendar.js";
 import { buildLevelUpPlan } from "./vtt-levelup.js";
-import { packEncryptedVoxRpg, packVoxRpg, referencedBlobHashes, unpackEncryptedVoxRpg, unpackVoxRpg } from "./vtt-portable.js";
 import { createCampaign, createNoteDoc, ensureSheetMeta, sanitizeVttId } from "./vtt-schema.js";
 import { dropPendingRestore, isExplicitTable, refreshStoreSummary, saveRestoredPackage } from "./dungeon-restore.js";
 import { getDefaultVttStore } from "./vtt-store.js";
@@ -30,6 +22,10 @@ import { mergePatchedAbilities, systemFieldsForSave, withSpeed } from "./dungeon
 export { buildCampaignFromSession, hydrateStateFromCampaign };
 
 const DUNGEON_PREFS_KEY = "vox-dungeon-prefs-v1";
+/** Ponte Markdown/Canvas, sob demanda: só exportar a crônica e importar `.md`/`.canvas` a usam (abrir a mesa não a baixa). */
+const loadBridge = () => import("./obsidian-bridge.js");
+/** Pacote portátil `.voxrpg`, sob demanda: só o backup e a restauração o usam. */
+const loadPortable = () => import("./vtt-portable.js");
 const ENC = new TextEncoder();
 const DEC = new TextDecoder();
 
@@ -340,9 +336,11 @@ export async function exportCampaignBackup(state, opts = {}) {
   const doc = state.campaignId ? (await store.loadCampaign(state.campaignId)) || buildCampaignFromSession(state) : buildCampaignFromSession(state);
   const format = opts.format || "zip";
   if (format === "md") {
+    const { chronicleToMarkdown } = await loadBridge();
     const md = chronicleToMarkdown(doc, { includePrivate: opts.includeGmSecrets !== false });
     return { filename: `${doc.id}-cronica.md`, bytes: ENC.encode(md), mime: "text/markdown;charset=utf-8" };
   }
+  const { packEncryptedVoxRpg, packVoxRpg, referencedBlobHashes } = await loadPortable();
   const blobs = await store.getBlobsMap(referencedBlobHashes(doc));
   if (format === "enc") {
     const json = await packEncryptedVoxRpg(doc, opts.passphrase, blobs);
@@ -354,6 +352,7 @@ export async function exportCampaignBackup(state, opts = {}) {
 
 async function importMarkdownIntoCampaign(state, text, fileName, store) {
   if (!state.campaignId) await createAndSelectCampaign(state, state.tableName || "Campanha Importada", { store });
+  const { markdownToNote, markdownToSheet, splitFrontmatter } = await loadBridge();
   const { data } = splitFrontmatter(text);
   const isSheet = data.tipo === "ficha" || data.tipo === "npc" || data.vox_tipo === "ficha" || Boolean(data.atributos) || Boolean(data.abilities);
   if (isSheet) {
@@ -381,7 +380,7 @@ export async function importCampaignFile(state, fileSpec, opts = {}) {
   const name = String(fileSpec?.name || "").trim();
   const rawBytes = fileSpec?.bytes instanceof Uint8Array ? fileSpec.bytes : ENC.encode(String(fileSpec?.bytes ?? ""));
   if (/\.canvas$/i.test(name)) {
-    const canvasJson = parseObsidianCanvas(JSON.parse(DEC.decode(rawBytes)));
+    const canvasJson = (await loadBridge()).parseObsidianCanvas(JSON.parse(DEC.decode(rawBytes)));
     const note = createNoteDoc({ title: name.replace(/\.canvas$/i, ""), folder: "Pistas", canvasJson, visibility: "shared" });
     if (!state.campaignId) await createAndSelectCampaign(state, state.tableName || "Campanha Importada", { store });
     await upsertCampaignNote(state, note, store);
@@ -389,6 +388,7 @@ export async function importCampaignFile(state, fileSpec, opts = {}) {
     return { ok: true, kind: "canvas", campaignId: state.campaignId };
   }
   if (/\.md$/i.test(name)) return importMarkdownIntoCampaign(state, DEC.decode(rawBytes), name, store);
+  const { unpackEncryptedVoxRpg, unpackVoxRpg } = await loadPortable();
   if (/\.enc$/i.test(name) || rawBytes[0] === 0x7b) {
     const unpacked = await unpackEncryptedVoxRpg(DEC.decode(rawBytes), opts.passphrase);
     return saveRestoredPackage(state, unpacked, store, "voxrpg-enc", opts);

@@ -24,10 +24,10 @@ test("linguagem leiga: a ficha, com gasto além do saldo e mochila, não usa sig
   assert.match(html, /Inventário compartilhado/);
 });
 
-test("linguagem leiga: a ficha mantém o botão de teste da proteção, agora com texto claro", () => {
+test("linguagem leiga: a ficha não tem mais o botão de teste da proteção nem os números internos de confiança", () => {
   const html = renderSheetScreen(createDungeonSessionState({ peerAliases: {} }));
-  assert.match(html, /data-dungeon="test-overdraft">Testar proteção contra gasto além do saldo</);
-  assert.match(html, /<summary>Para conferir: como a ficha é guardada<\/summary>/);
+  assert.doesNotMatch(html, /data-dungeon="test-overdraft"/);
+  assert.doesNotMatch(html, /Para conferir: como a ficha é guardada/);
   assert.match(html, /Editar Dados da Ficha/);
 });
 

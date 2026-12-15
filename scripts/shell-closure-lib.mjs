@@ -33,7 +33,8 @@ export const OFFLINE_LAZY_ROOTS = Object.freeze([
 /**
  * Mesa subVersus (`#/dungeon`): a rota carrega `screens-labs.js` por `import()` e a mesa linka folhas de estilo em
  * tempo de execução; sem eles no precache a mesa não reabre sem rede. Além da fachada da rota entram os módulos locais
- * que a mesa carrega sob demanda no uso comum (dado 3D, ações do HUD, medida da imagem do mapa). Ficam FORA, por decisão
+ * que a mesa carrega sob demanda no uso comum (dado 3D, ações do HUD, medida da imagem do mapa) e o backup da mesa
+ * (`vtt-portable.js`, que leva a ponte Markdown/Canvas): saem do grafo da rota, mas exportar e restaurar seguem sem rede. Ficam FORA, por decisão
  * já travada em testes (dieta PM-01): o diorama 3D, o assistente de ficha e o `.voxchar` (importar/exportar/link);
  * e, por exigirem rede, o transporte WebRTC e a sinalização. Esses seguem sob demanda e só funcionam com rede na 1ª vez.
  */
@@ -43,6 +44,7 @@ export const OFFLINE_MESA_ROOTS = Object.freeze([
   "./js/dungeon/dungeon-hud-actions.js",
   "./js/dungeon/dungeon-safety-actions.js",
   "./js/dungeon/map-image-size.js",
+  "./js/dungeon/vtt-portable.js",
 ]);
 
 /**
