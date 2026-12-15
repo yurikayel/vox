@@ -6,6 +6,7 @@
 import { renderDungeonView, wireDungeonView } from "../dungeon/dungeon-controller.js";
 export { setVttAccountResolver, setVttHostKeyVault } from "../dungeon/vtt-store.js";
 export { getDungeonSession } from "../dungeon/dungeon-state.js";
+export { leaveDungeonArea } from "../dungeon/dungeon-scene-actions.js";
 
 /**
  * Renderiza a tela inicial do Acampamento AI Social Dungeon (`renderDungeonLab` preservado p/ compatibilidade).
@@ -22,8 +23,8 @@ export function renderDungeonLab(opts = {}) {
  *
  * @param {HTMLElement} rootEl Nó DOM onde o HTML foi inserido.
  * @param {object} [opts={}] Parâmetros da sub-tela montada.
- * @returns {void} Sem valor de retorno.
+ * @returns {(() => void)|undefined} Desmonta a tela (chamar ao sair da rota); `undefined` se nada foi montado.
  */
 export function wireDungeonLab(rootEl, opts = {}) {
-  wireDungeonView(rootEl, opts);
+  return wireDungeonView(rootEl, opts);
 }

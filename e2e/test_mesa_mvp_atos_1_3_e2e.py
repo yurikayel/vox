@@ -269,7 +269,7 @@ class MesaMvpAtos1a3E2ETests(PlaywrightE2EHarness):
             expect(chip).to_have_attribute("aria-pressed", "false")  # o chip vale uma rolagem só
             chip.click()
             gm.locator("button[data-dungeon='roll-action']:visible").first.click()  # ataque + dano: duas rolagens
-            chip.click()  # arma o chip na ficha e rola a fórmula livre na Mesa (o chip não aparece lá)
+            chip.click()  # arma o chip na ficha e rola a fórmula livre na Mesa (o chip armado vale lá também)
             _goto_mesa(gm, self.base_url, table_id)
             _set_viewer_gm(gm)
             for formula in ("1d20 # Livre", "/gmroll 1d20 # Segredo"):

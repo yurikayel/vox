@@ -39,3 +39,18 @@
     bottom: calc(3.75rem + var(--exit-banner-h, 0px));
   }
 }
+
+/* "Jogadores em outros celulares" no convite do Mestre: a caixa e o texto formam um alvo de 44 px em qualquer tela. */
+.dungeon-sanctum .sv-mesa-rede-opcao {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.dungeon-sanctum .sv-mesa-rede-opcao input {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  margin: 0;
+}

@@ -1,6 +1,7 @@
 /**
  * @file Leitura do tamanho de uma imagem de mapa direto dos bytes (PNG, JPEG, WebP, GIF), ajuste à faixa do
- * `FloorDoc` mantendo a proporção e checagem do teto de envio, tudo puro e sem decodificar a imagem.
+ * `FloorDoc` mantendo a proporção e checagem do teto de envio, tudo puro e sem decodificar a imagem. No fim, a
+ * decodificação com teto de lado e o cache do bitmap do mapa ativo, que a Mesa fecha ao sair do subVersus.
  * @module dungeon/map-image-size
  */
 import { MAX_SYNC_BLOB_BYTES } from "./vtt-sync-codec.js";
@@ -155,4 +156,42 @@ export function decodeBitmapCapped(bytes, maxSide) {
     resizeHeight: Math.max(1, Math.round(size.height * scale)),
     resizeQuality: "medium",
   });
+}
+
+/** Maior lado do bitmap do mapa: 4096 px = 64 MiB decodificados (um mapa 8192×8192 pesaria 256 MiB num celular de entrada). */
+const MAP_BITMAP_MAX_SIDE = 4096;
+/** O bitmap do mapa ativo, por hash: o contêiner é remontado a cada mudança de estado e decodificar o mapa de novo custa centenas de ms. */
+let mapBitmapCache = { hash: "", promise: null };
+
+/** Esquece a entrada do cache se ela ainda é a desta promessa (falhou ou não achou o mapa). */
+function dropMapBitmap(promise) {
+  if (mapBitmapCache.promise === promise) mapBitmapCache = { hash: "", promise: null };
+}
+
+/**
+ * Bitmap do mapa do piso ativo, decodificado uma vez por hash e guardado para as remontagens seguintes da Mesa.
+ * @param {{floors: object[], activeFloorZ?: number}} scene Cena ativa.
+ * @param {{getBlob: (hash: string) => Promise<Uint8Array|null>}} store Store da mesa.
+ * @returns {Promise<ImageBitmap|null>} Bitmap, ou `null` sem mapa, sem blob ou sem `createImageBitmap`.
+ */
+export async function resolveMapBitmap(scene, store) {
+  const floor = scene.floors.find((f) => f.z === scene.activeFloorZ) || scene.floors[0];
+  if (!floor?.mapBlobHash || typeof globalThis.createImageBitmap !== "function") return null;
+  const hash = floor.mapBlobHash;
+  if (mapBitmapCache.hash === hash && mapBitmapCache.promise) return mapBitmapCache.promise;
+  const promise = store.getBlob(hash).then((bytes) => (bytes ? decodeBitmapCapped(bytes, MAP_BITMAP_MAX_SIDE) : null));
+  mapBitmapCache = { hash, promise };
+  promise.then((bmp) => { if (!bmp) dropMapBitmap(promise); }, () => dropMapBitmap(promise));
+  return promise;
+}
+
+/**
+ * Fecha o bitmap do mapa guardado e esvazia o cache. Só quando a Mesa saiu da tela: aí nenhum desenho o usa.
+ * @returns {boolean} `true` se havia um bitmap (ou uma decodificação em curso) no cache.
+ */
+export function releaseMapBitmap() {
+  const { promise } = mapBitmapCache;
+  mapBitmapCache = { hash: "", promise: null };
+  promise?.then((bmp) => bmp?.close?.(), () => {});
+  return Boolean(promise);
 }
