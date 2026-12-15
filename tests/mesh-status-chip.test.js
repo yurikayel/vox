@@ -7,7 +7,7 @@ const render = await import("../client/js/render.js");
 
 test("selo de malha — segue o estado do chip de rede (ativa, offline, só leitura)", () => {
   const ativa = renderMeshStatusChip(renderNetworkChip({}, { remotePeersConnected: 2 }, { enabled: true }));
-  assert.ok(ativa.includes("is-active") && ativa.includes(">Malha ativa<"));
+  assert.ok(ativa.includes("is-active") && ativa.includes(">Rede ligada<"));
   assert.ok(ativa.includes('title="2 aparelhos"'), "detalhe no title");
   assert.ok(ativa.includes('href="#/status"'));
   const offline = renderMeshStatusChip(renderNetworkChip({}, { isOnline: false }, { enabled: true }));

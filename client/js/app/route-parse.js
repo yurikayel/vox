@@ -320,7 +320,7 @@ const ROUTE_TITLES = {
   voxpedia: "Voxpedia",
   about: "Sobre & DPO",
   "ajuda-teste": "Teste aberto",
-  status: "Saúde do nó",
+  status: "Saúde da rede",
   "labs-frames": "Laboratório",
   "labs-mofn": "Laboratório",
   "labs-dungeon": "Laboratório",

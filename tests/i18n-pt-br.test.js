@@ -5,7 +5,8 @@ import * as i18n from "../client/js/i18n-pt-br.js";
 
 test("i18n-pt-br - microcopy de edição/apagar e malha", () => {
   assert.match(i18n.localMutateEditDeleteTooltip, /aparelhos online/i);
-  assert.match(i18n.localMutateEditDeleteTooltip, /malha/i);
+  assert.match(i18n.localMutateEditDeleteTooltip, /chegam a eles/i);
+  assert.doesNotMatch(i18n.localMutateEditDeleteTooltip, /malha/i);
   assert.match(i18n.localMutateEditDeleteHint, /aparelhos online/i);
   assert.match(i18n.localMutateComposerHint, /aparelhos online/i);
   assert.doesNotMatch(i18n.localMutateEditDeleteTooltip, /só neste aparelho/i);
@@ -16,7 +17,7 @@ test("i18n-pt-br - microcopy de edição/apagar e malha", () => {
 });
 
 test("i18n-pt-br - descoberta na malha (V-MESH)", () => {
-  assert.match(i18n.meshDiscoverableLabel, /busca da malha/i);
+  assert.match(i18n.meshDiscoverableLabel, /busca de outros aparelhos/i);
   assert.match(i18n.meshDiscoverableHint, /nome, foto|Se você quiser/i);
   assert.equal(i18n.peopleSectionMesh, "🔗🟢");
 });

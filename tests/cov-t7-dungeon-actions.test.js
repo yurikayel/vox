@@ -208,7 +208,7 @@ test("generateTableInvite - cria chave, salva a campanha e monta o link do convi
   assert.equal((await store.loadCampaign(state.campaignId)).gmRouteId, state.vttKeypair.routeId);
   const again = await scene.generateTableInvite(state, { store });
   assert.equal(again, href);
-  assert.match(state.campaignNotice, /Convite P2P ativo/);
+  assert.match(state.campaignNotice, /Convite ativo/);
   state.syncPeer?.destroy?.();
   state.syncPeer?.stop?.();
 });

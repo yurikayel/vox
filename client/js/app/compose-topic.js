@@ -41,7 +41,7 @@ async function buildNotarizedBadge(parsed, title, user) {
     author: user?.routeId || "comunidade",
     witnesses: parsed.participants,
   });
-  return `\n\n> 🏛️ **Cartório Cívico Arweave** • Prova de Existência Imutável\n> Hash SHA-256: \`${notary.documentHash}\`\n> Testemunhas registradas: ${notary.witnesses.join(", ") || "Assembleia"}`;
+  return `\n\n> 🏛️ **Cartório Cívico** • Prova de que este texto existia nesta data\n> Código de conferência: \`${notary.documentHash}\`\n> Testemunhas registradas: ${notary.witnesses.join(", ") || "Assembleia"}`;
 }
 
 /**
@@ -185,14 +185,13 @@ async function signAndBroadcastTopic(topicId, finalComm, title, body, civicTag =
  */
 function showTopicPublishToast(permawebResult) {
   if (permawebResult?.success) {
-    const badge = permawebResult.via === "turbo" ? "Turbo ⚡" : "Arweave";
-    share.showToast(`Post publicado no P2P e gravado na Permaweb (${badge})!`);
+    share.showToast("Post publicado e guardado para sempre!");
   } else if (permawebResult?.skipped === permanence.CHOICE_MESH) {
-    share.showToast("Post publicado só na malha P2P (não permanente).");
+    share.showToast("Post publicado entre aparelhos. Ele não fica guardado para sempre.");
   } else if (permawebResult?.skipped === "arweave-disabled") {
     share.showToast("Post publicado na rede de seguidores!");
   } else if (wallet.hasWallet()) {
-    share.showToast("Post publicado no P2P local (Permaweb indisponível).", "warning");
+    share.showToast("Post publicado neste aparelho. Não deu para guardar para sempre agora.", "warning");
   } else {
     share.showToast("Post publicado na rede!");
   }
@@ -210,7 +209,7 @@ async function triggerTopicReplicationAndPosse(topicPayload) {
       dispatchAutoReplication(topicPayload)
         .then((rep) => {
           if (rep.dispatched && rep.count > 0) {
-            share.showToast(`🚀 Replicado para ${rep.count} webhook(s) de redes vinculadas!`);
+            share.showToast(`🚀 Enviado para ${rep.count} ${rep.count === 1 ? "conta vinculada" : "contas vinculadas"}!`);
           }
         })
         .catch(() => {});
