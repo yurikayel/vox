@@ -229,7 +229,23 @@ function presencesToAttendance(presences, assemblyId) {
 }
 
 /**
- * Confere se um voto pertence à assembleia e respeita o prazo (`closesAt`) quando informados.
+ * Quem votou. No voto assinado é o `author`, que a assinatura prende à chave: voto sem `author` não vale, e um
+ * `voterPubkey` diferente dele também não, porque só o autor fala por si. Só a ata já normalizada (`normalized`, lida
+ * por `tallyAssemblyClient`) traz o votante em `voterPubkey`, sem `author`.
+ * @param {object} vote Voto assinado, ou entrada da ata normalizada.
+ * @param {{normalized?: boolean}} [options] `normalized` para a entrada da ata.
+ * @returns {string} Rota de quem votou, ou vazio quando o voto não vale.
+ */
+export function assemblyVoterOf(vote, { normalized = false } = {}) {
+  const declared = cleanText(vote?.voterPubkey);
+  if (normalized) return declared;
+  const author = cleanText(vote?.author);
+  return !author || (declared && declared !== author) ? "" : author;
+}
+
+/**
+ * Confere se um voto pertence à assembleia e respeita o prazo (`closesAt`) quando informados. Com a assembleia
+ * informada, o voto precisa dizer que é dela: voto sem `assemblyId` não vale em toda assembleia da comunidade.
  * @param {object} vote Voto bruto.
  * @param {{assemblyId?: string, closesAt?: number}} scope Escopo da assembleia.
  * @param {number} signedAt Timestamp do voto em ms.
@@ -237,7 +253,7 @@ function presencesToAttendance(presences, assemblyId) {
  */
 function isVoteInScope(vote, scope, signedAt) {
   const voteAsmId = cleanText(vote.assemblyId);
-  if (scope.assemblyId && voteAsmId && voteAsmId !== scope.assemblyId) return false;
+  if (scope.assemblyId && voteAsmId !== scope.assemblyId) return false;
   return !(scope.closesAt > 0 && signedAt > scope.closesAt);
 }
 
@@ -245,7 +261,8 @@ function isVoteInScope(vote, scope, signedAt) {
  * Normaliza e valida um único voto contra a pauta e prazo opcional; retorna `null` se inválido.
  * @param {object} vote Voto bruto.
  * @param {Set<string>} agendaIds Ids da pauta.
- * @param {{assemblyId?: string, closesAt?: number}} [scope={}] Escopo opcional de assembleia e prazo.
+ * @param {{assemblyId?: string, closesAt?: number, normalized?: boolean}} [scope={}] Escopo opcional de assembleia e
+ *   prazo; `normalized` para entradas da ata já normalizada.
  * @returns {object|null}
  */
 function normalizeSingleVote(vote, agendaIds, scope = {}) {
@@ -253,7 +270,7 @@ function normalizeSingleVote(vote, agendaIds, scope = {}) {
   const signedAt = Number(vote.signedAt || vote.ts || 0);
   if (!isVoteInScope(vote, scope, signedAt)) return null;
   const agendaId = cleanText(vote.agendaId);
-  const voterPubkey = cleanText(vote.voterPubkey || vote.author || vote.owner);
+  const voterPubkey = assemblyVoterOf(vote, { normalized: Boolean(scope.normalized) });
   const choice = cleanText(vote.choice);
   const sig = cleanText(vote.sig);
   if (!agendaIds.has(agendaId) || !voterPubkey || !VALID_VOTE_CHOICES.has(choice) || !sig) return null;
@@ -266,7 +283,7 @@ function normalizeSingleVote(vote, agendaIds, scope = {}) {
  * Converte votos locais em entradas válidas do bundle, rejeitando `block` sem `blockReason`.
  * @param {object[]} votes Votos recebidos.
  * @param {Set<string>} agendaIds Ids da pauta.
- * @param {{assemblyId?: string, closesAt?: number}} [scope={}] Escopo opcional de assembleia e prazo.
+ * @param {{assemblyId?: string, closesAt?: number, normalized?: boolean}} [scope={}] Escopo opcional.
  * @returns {Array<object>}
  */
 function normalizeAssemblyVotes(votes, agendaIds, scope = {}) {
@@ -389,7 +406,7 @@ export async function tallyAssemblyClient(bundle) {
   const agenda = parseAgendaLines(bundle.agenda);
   const agendaIds = new Set(agenda.map((i) => i.id));
   const dedupAtt = deduplicateByLatest(bundle.attendance || [], (e) => e.pubkey);
-  const dedupVotes = tallyAgendaVotes(normalizeAssemblyVotes(bundle.votes, agendaIds), agenda, bundle.closedAt);
+  const dedupVotes = tallyAgendaVotes(normalizeAssemblyVotes(bundle.votes, agendaIds, { normalized: true }), agenda, bundle.closedAt);
   const attendance = dedupAtt.items.sort((a, b) => compareBinary(a.pubkey, b.pubkey));
   const votes = dedupVotes.items;
   const quorumMet = attendance.length >= bundle.quorumMin;

@@ -25,7 +25,7 @@ import { startVoxLinks } from "./app/vox-link-flow.js";
 import { startVaultMigration } from "./vault/index.js";
 import { startKeysAtRest } from "./identity/index.js";
 import { showDueInboxBackup } from "./app/inbox-backup-ui.js";
-import { startStorageDurability, sweepForgottenMesaTabs } from "./app/storage-durability-flow.js";
+import { holdMesaTabLock, startStorageDurability, sweepForgottenMesaTabs } from "./app/storage-durability-flow.js";
 import { startAccountExitBanner } from "./app/account-exit-banner.js";
 import { startMeshVault } from "./app/mesh-vault-ui.js";
 import { setNaturalHideLoader } from "./moderation.js";
@@ -62,6 +62,7 @@ attachQrUrlHandlers();
 attachPostOverlayActionMenuHandlers();
 attachQuarantineHandlers();
 syncIdentity();
+void holdMesaTabLock();
 Promise.allSettled([loadRemoteFlags(), demoSeed.purgeMockDemoSeed()]).finally(() => {
   route();
   setTimeout(() => void showDueInboxBackup(), 3000);
