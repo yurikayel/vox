@@ -177,19 +177,19 @@ export function renderStatusLinkBlock() {
 }
 
 /**
- * Renderiza seção de webhooks POSSE.
- * @param {string[]} [webhooks=[]] URLs de webhooks cadastradas.
+ * Seção de Configurações de rede com os endereços que recebem o aviso para o chat do grupo.
+ * @param {string[]} [urls=[]] Endereços cadastrados (guardados em `vox-posse-webhooks`).
  * @returns {string}
  */
-export function renderPosseWebhooksSection(webhooks = []) {
-  const lines = escapeHtml((webhooks || []).join("\n"));
+export function renderPosseWebhooksSection(urls = []) {
+  const lines = escapeHtml((urls || []).join("\n"));
   return `
     <div class="card" style="margin-top:1.25rem;">
-      <h3>Ecoe POSSE — Webhooks</h3>
-      <p class="desc" style="font-size:0.85rem;">Recebem JSON apenas ao tocar em <strong>Exportar JSON</strong> no Ecoe (máx. 8 URLs).</p>
+      <h3>Avisar o chat do grupo</h3>
+      <p class="desc" style="font-size:0.85rem;">Endereços que recebem o resumo quando você toca em <strong>Avisar o chat do grupo</strong> numa proposta ou no Ecoe (até 8).</p>
       <div class="form-group">
-        <label for="net-posse-webhooks">URLs de webhook (uma por linha)</label>
-        <textarea id="net-posse-webhooks" class="form-control" rows="3" placeholder="https://discord.com/api/webhooks/…">${lines}</textarea>
+        <label for="net-posse-webhooks">Endereços de aviso (um por linha)</label>
+        <textarea id="net-posse-webhooks" class="form-control" rows="3" placeholder="https://…">${lines}</textarea>
       </div>
     </div>`;
 }

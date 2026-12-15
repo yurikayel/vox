@@ -25,6 +25,7 @@ import {
   hasStoredViewerRole,
   importCampaignFile,
   loadDungeonPrefs,
+  syncActionAuthor,
   openSavedCampaign,
 } from "./dungeon-persistence.js";
 import { CANVAS_DETACHERS, DIORAMA_OVERLAYS, isDungeonUnmounted, mountSceneCanvas, unmountDungeonContainer, uploadSceneMapBlob } from "./dungeon-scene-actions.js";
@@ -360,7 +361,7 @@ function hydrateViewPersistence(container, viewOpts) {
 }
 
 /**
- * Aplica à sessão as preferências salvas (dado 3D e papel de quem vê), uma vez só; a Mesa sem preferências começa como jogador.
+ * Aplica à sessão as preferências salvas (dado 3D, papel de quem vê e "Quem fala"), uma vez só; a Mesa sem preferências começa como jogador.
  * @param {object} sessionState Estado da sessão.
  * @param {{screen?: string}} viewOpts Opções da tela.
  * @returns {void}
@@ -368,7 +369,7 @@ function hydrateViewPersistence(container, viewOpts) {
 function applyDungeonWirePrefs(sessionState, viewOpts) {
   if (sessionState._dungeonPrefsApplied || sessionState.joinMode === "p2p_player") return;
   const prefs = loadDungeonPrefs();
-  Object.assign(sessionState, { dice3dEnabled: prefs.dice3d, dungeonPrefs: { firstTableDismissed: prefs.firstTableDismissed } });
+  Object.assign(sessionState, { dice3dEnabled: prefs.dice3d, dungeonPrefs: { firstTableDismissed: prefs.firstTableDismissed }, actionAuthor: prefs.actionAuthor, actionAuthorSheetId: prefs.actionAuthorSheetId });
   const screen = viewOpts.screen || "acampamento";
   const stored = hasStoredViewerRole();
   sessionState.viewerRole = !stored && screen === "mesa"
@@ -415,7 +416,7 @@ export function wireDungeonView(container, opts = {}) {
   });
   container.addEventListener("input", (ev) => handleDungeonInput(container, viewOpts, ev));
   container.addEventListener("submit", (ev) => handleDungeonSubmit(container, viewOpts, ev));
-  container.addEventListener("change", (ev) => syncCheckRequestForm(ev.target) || handleDungeonChange(container, viewOpts, ev));
+  container.addEventListener("change", (ev) => syncCheckRequestForm(ev.target) || syncActionAuthor(viewOpts.state || getDungeonSession(), ev.target) || handleDungeonChange(container, viewOpts, ev));
   container.addEventListener("keydown", (ev) => handleCanvasKeydown(container, viewOpts, ev));
   bindActiveCanvas(container, viewOpts);
   hydrateViewPersistence(container, viewOpts);

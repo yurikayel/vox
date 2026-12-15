@@ -55,7 +55,7 @@ function bindGenesisExport(communityId, meta, filteredTopics) {
     const data = buildCommunityGenesisPayload(communityId, meta, filteredTopics);
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     share.downloadBlob(blob, `comunidade-${communityId}-genesis.json`);
-    share.showToast("Gênesis da comunidade exportado com sucesso!");
+    share.showToast("Cópia da comunidade baixada.");
   });
 }
 
