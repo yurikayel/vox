@@ -171,6 +171,63 @@ function newTabId(storage) {
   return id;
 }
 
+/**
+ * Chave do `localStorage` com o assento de jogador de cada mesa, por conta: `{ "<conta>|<mesa>": { tab, at } }`, só o id
+ * da aba que entrou e a hora. A aba nova que abre o mesmo link, com a aba anterior já fechada, retoma aquele id e, com
+ * ele, o mesmo par e o mesmo `routeId` ({@link tabPlayerKeypair}).
+ */
+export const PLAYER_SEAT_KEY = "vox-vtt-assentos";
+/** Teto de assentos guardados (os mais recentes ficam). */
+const MAX_SEATS = 50;
+
+function readSeats(local) {
+  try {
+    const map = JSON.parse(local?.getItem(PLAYER_SEAT_KEY) || "{}");
+    return map && typeof map === "object" && !Array.isArray(map) ? map : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Grava o mapa de assentos sem os vencidos e sem os que `drop` recusa, até {@link MAX_SEATS}. */
+function writeSeats(local, map, { now = Date.now(), drop = () => false } = {}) {
+  const keep = Object.entries(map).filter(([, s]) => typeof s?.tab === "string" && !drop(s) && now - (Number(s.at) || 0) <= PLAYER_KEY_TTL_MS);
+  keep.sort((a, b) => b[1].at - a[1].at);
+  try {
+    if (keep.length) local?.setItem(PLAYER_SEAT_KEY, JSON.stringify(Object.fromEntries(keep.slice(0, MAX_SEATS))));
+    else local?.removeItem(PLAYER_SEAT_KEY);
+  } catch { /* sem armazenamento: a aba nova entra com outro id, como antes */ }
+}
+
+/** Travas de aba que esta página já segura, por gerenciador de travas. */
+const heldTabLocks = new WeakMap();
+
+/**
+ * Pega a trava da aba (`vox-vtt-jogador-<id>`, Web Locks, sem esperar) e a segura enquanto a página viver: outra aba vê
+ * que o id está em uso. Sem a API, ninguém retoma assento. Resolve `true` quando esta página segura a trava.
+ */
+function claimTabLock(locks, tabId) {
+  if (!tabId || typeof locks?.request !== "function") return Promise.resolve(false);
+  const mine = heldTabLocks.get(locks) || new Set();
+  heldTabLocks.set(locks, mine);
+  if (mine.has(tabId)) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    Promise.resolve(locks.request(`vox-vtt-jogador-${tabId}`, { ifAvailable: true }, (lock) => {
+      if (lock) mine.add(tabId);
+      resolve(Boolean(lock));
+      return lock ? new Promise(() => {}) : undefined;
+    })).catch(() => resolve(false));
+  });
+}
+
+/** Aba sem id: retoma o id do assento desta conta e mesa, se a aba que o usava fechou (trava livre) e não foi esquecida. */
+async function adoptSeat({ tableId, account, storage, local, locks }) {
+  const seat = readSeats(local)[`${account}|${tableId}`];
+  if (typeof seat?.tab !== "string" || !seat.tab || readForgottenTabs(local).includes(seat.tab)) return;
+  if (heldTabLocks.get(locks)?.has(seat.tab)) return; // esta mesma página ainda usa aquele id: não é aba fechada
+  if (await claimTabLock(locks, seat.tab)) storage.setItem(PLAYER_TAB_KEY, seat.tab);
+}
+
 /** Lê o par guardado desta aba para a mesa e a conta; par de outra conta apaga tudo o que a aba guardava. */
 async function loadTabPair({ tableId, account, storage, keyStore, now, local }) {
   const tabId = readTabId(storage);
@@ -180,43 +237,122 @@ async function loadTabPair({ tableId, account, storage, keyStore, now, local }) 
     markPlayerKeyUse(local, now);
     return saved;
   }
-  if (saved) await forgetTabPlayerKey({ storage, keyStore });
+  if (saved) await forgetTabPlayerKey({ storage, keyStore, local });
   return null;
+}
+
+/** Par novo, não extraível, guardado no armazém sob o id da aba (criado agora se a aba ainda não tinha). */
+async function newTabPair({ tableId, account, storage, keyStore, now, local }) {
+  await sweepForgottenTabKeys({ keyStore, local, now });
+  const pair = await generateVttKeypair({ extractable: false });
+  await keyStore.put({ ...pair, id: `${readTabId(storage) || newTabId(storage)}|${tableId}`, tableId, account, usedAt: now });
+  markPlayerKeyUse(local, now);
+  return pair;
 }
 
 /**
  * Par de chaves do jogador nesta aba para uma mesa: o mesmo depois de recarregar a página (o `routeId` não muda, então
- * o jogador admitido não volta à fila e o expulso segue expulso), outro em aba nova. A chave privada é gerada **não
- * extraível** e fica no IndexedDB; o `sessionStorage` guarda só o id da aba. O par vale para a conta que o criou.
- * Sem `sessionStorage` ou sem o armazém (modo restrito do navegador), devolve um par só de memória, como antes.
- * @param {{tableId: string, account?: string, storage?: Storage|null, keyStore?: object, now?: number}} opts Mesa, conta ativa e os armazenamentos (injetáveis em teste).
+ * o jogador admitido não volta à fila e o expulso segue expulso). Aba nova sem id retoma o assento da conta nesta mesa
+ * ({@link PLAYER_SEAT_KEY}) quando a aba que o usava já fechou: quem fecha a aba e abre o link de novo volta com o mesmo
+ * `routeId`. Com a outra aba aberta (a trava dela presa), ou depois do "Sair rápido", entra com outro. A chave privada
+ * é gerada **não extraível** e fica no IndexedDB; o `sessionStorage` guarda só o id da aba. O par vale para a conta que o
+ * criou. Sem `sessionStorage` ou sem o armazém (modo restrito do navegador), devolve um par só de memória, como antes.
+ * @param {{tableId: string, account?: string, storage?: Storage|null, keyStore?: object, now?: number, local?: Storage|null, locks?: object}} opts Mesa, conta ativa, os armazenamentos e as travas entre abas (injetáveis em teste).
  * @returns {Promise<{ publicKey: CryptoKey, privateKey: CryptoKey, publicJwk: object, routeId: string }>} Par de chaves.
  */
-export async function tabPlayerKeypair({ tableId, account = "", storage = globalThis.sessionStorage, keyStore, now = Date.now(), local = globalThis.localStorage }) {
+export async function tabPlayerKeypair({ tableId, account = "", storage = globalThis.sessionStorage, keyStore, now = Date.now(), local = globalThis.localStorage, locks = globalThis.navigator?.locks }) {
   if (!storage || !(keyStore || globalThis.indexedDB?.open)) return generateVttKeypair();
-  const ks = keyStore || idbPlayerKeyStore();
+  const ctx = { tableId, account, storage, keyStore: keyStore || idbPlayerKeyStore(), now, local };
   try {
-    const saved = await loadTabPair({ tableId, account, storage, keyStore: ks, now, local });
-    if (saved) return { publicKey: saved.publicKey, privateKey: saved.privateKey, publicJwk: saved.publicJwk, routeId: saved.routeId };
-    await sweepForgottenTabKeys({ keyStore: ks, local, now });
-    const pair = await generateVttKeypair({ extractable: false });
-    await ks.put({ ...pair, id: `${readTabId(storage) || newTabId(storage)}|${tableId}`, tableId, account, usedAt: now });
-    markPlayerKeyUse(local, now);
-    return pair;
+    if (!readTabId(storage)) await adoptSeat({ ...ctx, locks });
+    const pair = (await loadTabPair(ctx)) || (await newTabPair(ctx));
+    const tab = readTabId(storage);
+    claimTabLock(locks, tab);
+    writeSeats(local, { ...readSeats(local), [`${account}|${tableId}`]: { tab, at: now } }, { now });
+    return { publicKey: pair.publicKey, privateKey: pair.privateKey, publicJwk: pair.publicJwk, routeId: pair.routeId };
   } catch {
     return generateVttKeypair();
   }
 }
 
+/** Chave do `sessionStorage` com o convite pelo qual esta aba entrou como jogador e o painel aberto: `{ href, panel }`. */
+export const GUEST_INVITE_KEY = "vox-vtt-convite";
+
+function readGuestInvite(storage) {
+  try {
+    const saved = JSON.parse(storage?.getItem(GUEST_INVITE_KEY) || "null");
+    return parseRoomInviteHref(saved?.href) ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Guarda na sessão da aba o convite pelo qual ela entrou na mesa como jogador, para o recarregamento numa tela interna
+ * voltar à mesma mesa. Devolve o painel guardado com este mesmo convite (o que estava aberto antes de recarregar).
+ * @param {string} href Convite (`#/dungeon/entrar/...`).
+ * @param {Storage|null} [storage] `sessionStorage` da aba.
+ * @returns {string} Painel aberto antes de recarregar, ou texto vazio.
+ */
+export function rememberGuestInvite(href, storage = globalThis.sessionStorage) {
+  const saved = readGuestInvite(storage);
+  const panel = saved?.href === href && typeof saved.panel === "string" ? saved.panel : "";
+  try { storage?.setItem(GUEST_INVITE_KEY, JSON.stringify({ href, panel })); } catch { /* sem armazenamento: recarregar pede o link de novo */ }
+  return panel;
+}
+
+/**
+ * Jogador que entrou pelo convite: guarda o convite na sessão da aba, reabre o painel que estava aberto antes de
+ * recarregar e, ao sair da página (`pagehide`), guarda o painel aberto agora. Um ouvinte só por sessão da Mesa.
+ * @param {object} state Estado da sessão (`hudPanel`, `joinMode`).
+ * @param {string} href Convite (`#/dungeon/entrar/...`).
+ * @param {Storage|null} [storage] `sessionStorage` da aba.
+ * @returns {void}
+ */
+export function rememberGuestView(state, href, storage = globalThis.sessionStorage) {
+  const panel = rememberGuestInvite(href, storage);
+  if (panel && !state.hudPanel) state.hudPanel = panel;
+  if (state._guestPanelWatch || typeof globalThis.addEventListener !== "function") return;
+  state._guestPanelWatch = true;
+  globalThis.addEventListener("pagehide", () => saveGuestPanel(state.joinMode === "p2p_player" ? state.hudPanel : "", storage));
+}
+
+/**
+ * Guarda o painel aberto (Crônica, Ficha…) junto do convite desta aba; sem convite guardado, nada.
+ * @param {string} panel Id do painel aberto, ou vazio.
+ * @param {Storage|null} [storage] `sessionStorage` da aba.
+ * @returns {void}
+ */
+export function saveGuestPanel(panel, storage = globalThis.sessionStorage) {
+  const saved = readGuestInvite(storage);
+  if (!saved) return;
+  try { storage.setItem(GUEST_INVITE_KEY, JSON.stringify({ href: saved.href, panel: String(panel || "") })); } catch { /* sem armazenamento */ }
+}
+
+/**
+ * Convite pelo qual esta aba entrou como jogador, se a rota aberta é uma tela interna da mesma mesa (Grimório,
+ * Acampamento, ou Mapa e Escudo desta mesa). Rota de outra mesa, ou aba que nunca entrou por convite: texto vazio.
+ * @param {{tableId?: string}} route Rota aberta.
+ * @param {Storage|null} [storage] `sessionStorage` da aba.
+ * @returns {string} Convite (`#/dungeon/entrar/...`) ou texto vazio.
+ */
+export function guestInviteFor(route, storage = globalThis.sessionStorage) {
+  const href = readGuestInvite(storage)?.href || "";
+  const invite = parseRoomInviteHref(href);
+  return invite && (!route?.tableId || route.tableId === invite.tableId) ? href : "";
+}
+
 /**
  * Esquece a identidade de jogador desta aba (Sair rápido, troca de conta): tira o id do `sessionStorage` na hora
- * (síncrono, antes de qualquer navegação) e depois apaga os pares dessa aba do armazém.
- * @param {{storage?: Storage|null, keyStore?: object}} [opts] Armazenamentos (injetáveis em teste).
+ * (síncrono, antes de qualquer navegação), junto da fila e do convite guardado, solta os assentos que apontavam para a
+ * aba e depois apaga os pares dessa aba do armazém.
+ * @param {{storage?: Storage|null, keyStore?: object, local?: Storage|null}} [opts] Armazenamentos (injetáveis em teste).
  * @returns {Promise<void>} Resolve com os pares apagados (falha do armazém não impede o esquecimento do id).
  */
-export function forgetTabPlayerKey({ storage = globalThis.sessionStorage, keyStore } = {}) {
+export function forgetTabPlayerKey({ storage = globalThis.sessionStorage, keyStore, local = globalThis.localStorage } = {}) {
   const tabId = readTabId(storage);
-  try { storage?.removeItem(PLAYER_TAB_KEY); storage?.removeItem("vox-vtt-fila"); } catch { /* armazenamento indisponível: não há id a tirar */ } // a fila do jogador (`HELD_OPS_KEY`) vai junto
+  try { [PLAYER_TAB_KEY, "vox-vtt-fila", GUEST_INVITE_KEY].forEach((k) => storage?.removeItem(k)); } catch { /* armazenamento indisponível: não há id a tirar */ } // a fila do jogador (`HELD_OPS_KEY`) vai junto
+  if (tabId && local?.getItem?.(PLAYER_SEAT_KEY)) writeSeats(local, readSeats(local), { drop: (s) => s.tab === tabId });
   if (!tabId || !(keyStore || globalThis.indexedDB?.open)) return Promise.resolve();
   return (keyStore || idbPlayerKeyStore()).deleteWhere((r) => String(r.id).startsWith(`${tabId}|`)).catch(() => {});
 }
@@ -232,7 +368,7 @@ function readForgottenTabs(local) {
 
 /**
  * Faxina dos pares de jogador órfãos: apaga do armazém os pares das abas que o "Sair rápido" esqueceu e os que passaram
- * de {@link PLAYER_KEY_TTL_MS} sem uso (aba fechada, app nunca mais aberto em mesa), e limpa as anotações.
+ * de {@link PLAYER_KEY_TTL_MS} sem uso (aba fechada, app nunca mais aberto em mesa), solta os assentos dessas abas ({@link PLAYER_SEAT_KEY}) e limpa as anotações.
  * Roda na abertura do app e antes de cada entrada em mesa. Se o armazém falhar, as anotações ficam para a próxima vez.
  * @param {{local?: Storage|null, keyStore?: object, now?: number}} [opts] `localStorage`, armazém e hora (injetáveis em teste).
  * @returns {Promise<number>} Quantas abas esquecidas foram tratadas (0 quando não havia nada ou o armazém falhou).
@@ -243,6 +379,7 @@ export async function sweepForgottenTabKeys({ local = globalThis.localStorage, k
   if (!(ids.length || expired) || !(keyStore || globalThis.indexedDB?.open)) return 0;
   try {
     await (keyStore || idbPlayerKeyStore()).deleteWhere((r) => ids.some((id) => String(r.id).startsWith(`${id}|`)) || now - (Number(r.usedAt) || 0) > PLAYER_KEY_TTL_MS);
+    writeSeats(local, readSeats(local), { now, drop: (s) => ids.includes(s.tab) });
     local.removeItem(PLAYER_TAB_FORGET_KEY);
     if (expired) local.removeItem(PLAYER_KEY_SEEN_KEY);
     return ids.length;
