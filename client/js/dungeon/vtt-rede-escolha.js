@@ -8,6 +8,8 @@
  * estado da conexão (`connecting`, `waiting_peer`, `gm_absent`, `open`, `signaling_lost`, `unreachable`, `in_use`,
  * `in_use_error`, `error`) e o desenha com texto acessível (`aria-live`); quando a rede desistiu, junto vem o botão
  * "Tentar de novo", que refaz a ligação. A sinalização que cai com a mesa ligada não vira erro nem mostra o botão.
+ * Esses estados novos, o prazo pelo Mestre, o botão e os textos novos valem só na mesa do convite (`convite`); a flag de
+ * laboratório sem a marca segue com o resumo e os textos de antes.
  * @see docs/specs/mesa-rede-v0.md (seção "Convite que liga a rede")
  * @module dungeon/vtt-rede-escolha
  */
@@ -163,6 +165,12 @@ const LINK_GAVE_UP = new Set(["timeout", "failed", "link_limit"]);
  */
 export const VTT_WAITING_PEER_TIMEOUT_MS = 90_000;
 
+/** Resumo de quem inicia, com o nó aberto, na flag de laboratório sem a marca (como antes): aberto, esperando ou ligando. */
+function labInitiatorStatus(states) {
+  if (states.includes("open")) return "open";
+  return states.includes("waiting_peer") ? "waiting_peer" : "connecting";
+}
+
 /** Resumo de quem inicia, com o nó aberto: aberto, desistido (todos os elos esgotados), Mestre ausente além do prazo, esperando ou ligando. */
 function initiatorStatus(states, absent) {
   if (states.includes("open")) return "open";
@@ -179,25 +187,30 @@ function signalingDown(signaling, states, busy) {
 
 /**
  * Junta o estado do nó e dos elos num estado só. Quem inicia (jogador) só está `open` com um elo aberto; o Mestre, com o nó.
- * Para quem inicia, `unreachable` é final: todo elo esgotou o prazo de abrir (`timeout`) ou caiu sem nunca abrir
- * (`failed`, o caso de 4G sem TURN) e nenhum tenta de novo sozinho. O nó que cai com um elo aberto vira `signaling_lost`
- * (a mesa segue; só quem chegar agora não entra), não `error`.
- * @param {{signaling: string, links: Record<string, string>, initiate: boolean, authFailed?: boolean, absent?: boolean, busy?: boolean}} parts
- *   Estados parciais. `authFailed`: o Mestre não provou a chave da mesa (só jogador). `absent`: a espera pelo Mestre
- *   passou de {@link VTT_WAITING_PEER_TIMEOUT_MS}. `busy`: o nó respondeu `peer_id_in_use` (a sinalização emite `busy`).
+ * Só na mesa do convite (`convite`): para quem inicia, `unreachable` é final (todo elo esgotou o prazo de abrir,
+ * `timeout`, ou caiu sem nunca abrir, `failed`, o caso de 4G sem TURN, e nenhum tenta de novo sozinho); o nó que cai com
+ * um elo aberto vira `signaling_lost` (a mesa segue; só quem chegar agora não entra), não `error`; e há `gm_absent`,
+ * `in_use` e `in_use_error`. Sem `convite` (flag de laboratório), o resumo é o de antes: `error`, `connecting`,
+ * `waiting_peer`, `open` ou `auth_failed`.
+ * @param {{signaling: string, links: Record<string, string>, initiate: boolean, convite?: boolean, authFailed?: boolean, absent?: boolean, busy?: boolean}} parts
+ *   Estados parciais. `convite`: a mesa foi aberta pelo convite em rede. `authFailed`: o Mestre não provou a chave da
+ *   mesa (só jogador). `absent`: a espera pelo Mestre passou de {@link VTT_WAITING_PEER_TIMEOUT_MS}. `busy`: o nó
+ *   respondeu `peer_id_in_use` (a sinalização emite `busy`).
  * @returns {"connecting"|"waiting_peer"|"gm_absent"|"open"|"unreachable"|"signaling_lost"|"in_use"|"in_use_error"|"error"|"auth_failed"} Estado resumido.
  */
 export function summarizeConnection(parts) {
   const states = Object.values(parts.links || {});
-  if (parts.signaling === "busy") return "in_use";
-  if (parts.signaling === "error" || parts.signaling === "closed") return signalingDown(parts.signaling, states, parts.busy);
+  const convite = Boolean(parts.convite);
+  if (convite && parts.signaling === "busy") return "in_use";
+  if (parts.signaling === "error" || parts.signaling === "closed") return convite ? signalingDown(parts.signaling, states, parts.busy) : "error";
   if (parts.signaling !== "open") return "connecting";
   if (parts.initiate && parts.authFailed) return "auth_failed";
-  return parts.initiate ? initiatorStatus(states, parts.absent) : "open";
+  if (!parts.initiate) return "open";
+  return convite ? initiatorStatus(states, parts.absent) : labInitiatorStatus(states);
 }
 
 const TEXTS = {
-  connecting: "Conectando à mesa pela rede… Na primeira vez do dia pode levar até 1 minuto.",
+  connecting: "Conectando à Mesa pela rede…",
   waiting_peer: "Aguardando o Mestre entrar na Mesa…",
   gm_absent: "O Mestre não está na mesa agora. Peça para ele abrir a Mesa e toque em Tentar de novo.",
   open: "Conectado à Mesa pela rede.",
@@ -209,6 +222,8 @@ const TEXTS = {
   auth_failed: "Não foi possível confirmar que este é o Mestre da Mesa.",
 };
 const FALLBACK_TEXT = "Mesa pela rede indisponível neste aparelho; usando a mesma origem (outra aba).";
+/** Mesa aberta pelo convite em rede, ligando: o nó pode estar acordando (prazo de 60 s). O laboratório segue com 10 s e o texto de antes. */
+const CONVITE_CONNECTING_TEXT = "Conectando à mesa pela rede… Na primeira vez do dia pode levar até 1 minuto.";
 /** Mesa aberta pelo convite em rede que não ligou: texto simples e com ação, sem jargão. */
 const CONVITE_ERROR_TEXT = "Não deu para ligar à mesa pela internet. Confira a conexão e toque em Tentar de novo.";
 const OFFLINE_TEXT = "Você está sem internet. A mesa em outros celulares precisa de internet para começar.";
@@ -216,28 +231,29 @@ const OFFLINE_TEXT = "Você está sem internet. A mesa em outros celulares preci
 const RETRY_STATUSES = new Set(["error", "unreachable", "gm_absent", "in_use_error"]);
 
 /**
- * A rede da mesa desistiu (nó fora do ar, sem internet, elo que não abriu, Mestre ausente além do prazo, conexão anterior
- * presa no nó) e só volta com "Tentar de novo"? A sinalização que caiu com a mesa ligada (`signaling_lost`) não conta:
- * o botão refaria a ligação e derrubaria quem já está jogando.
- * @param {{transport?: string, status?: string}|null|undefined} conn Estado de conexão da sessão.
- * @returns {boolean} `true` em `error`, `unreachable`, `gm_absent` ou `in_use_error` pela rede.
+ * A rede da mesa do convite desistiu (nó fora do ar, sem internet, elo que não abriu, Mestre ausente além do prazo,
+ * conexão anterior presa no nó) e só volta com "Tentar de novo"? A sinalização que caiu com a mesa ligada
+ * (`signaling_lost`) não conta: o botão refaria a ligação e derrubaria quem já está jogando. A flag de laboratório sem a
+ * marca não tem esse botão, como antes.
+ * @param {{transport?: string, status?: string, convite?: boolean}|null|undefined} conn Estado de conexão da sessão.
+ * @returns {boolean} `true` em `error`, `unreachable`, `gm_absent` ou `in_use_error` pela rede, na mesa do convite.
  */
 export function connectionNeedsRetry(conn) {
-  return conn?.transport === "rede" && RETRY_STATUSES.has(conn.status);
+  return conn?.transport === "rede" && Boolean(conn.convite) && RETRY_STATUSES.has(conn.status);
 }
 
-/** Texto da rede; na mesa do convite, sem internet ou sem o nó, a tela diz o que fazer. */
+/** Texto da rede; na mesa do convite, ligando, sem internet ou sem o nó, a tela diz o que esperar ou o que fazer. */
 function redeText(conn) {
-  const convite = Boolean(conn.convite) && RETRY_STATUSES.has(conn.status);
-  if (convite && globalThis.navigator?.onLine === false) return OFFLINE_TEXT;
-  if (convite && conn.status === "error") return CONVITE_ERROR_TEXT;
-  return TEXTS[conn.status] || "";
+  if (!conn.convite) return TEXTS[conn.status] || "";
+  if (conn.status === "connecting") return CONVITE_CONNECTING_TEXT;
+  if (RETRY_STATUSES.has(conn.status) && globalThis.navigator?.onLine === false) return OFFLINE_TEXT;
+  return conn.status === "error" ? CONVITE_ERROR_TEXT : TEXTS[conn.status] || "";
 }
 
 /**
  * Texto leigo do estado da conexão.
  * @param {{transport?: string, status?: string, fallback?: boolean, convite?: boolean}|undefined} conn Estado de conexão
- *   da sessão (`convite`: a mesa foi aberta pelo convite em rede, com texto próprio para a falha e para quem está sem internet).
+ *   da sessão (`convite`: a mesa foi aberta pelo convite em rede, com texto próprio para o "ligando", para a falha e para quem está sem internet).
  * @returns {string} Texto, ou vazio quando não há o que dizer.
  */
 export function connectionText(conn) {
@@ -364,10 +380,13 @@ function openNetwork(opts, url, { rtc, sig, onSignaling, onLink, onAbort }) {
   }
 }
 
-/** Publicador do estado resumido; também arma e desarma o prazo da espera pelo Mestre. `stop()` cala os dois. */
+/** Sem prazo da espera pelo Mestre: a flag de laboratório sem a marca, como antes. */
+const NO_WATCH = { update() {}, stop() {} };
+
+/** Publicador do estado resumido; na mesa do convite, também arma e desarma o prazo da espera pelo Mestre. `stop()` cala os dois. */
 function connectionPublisher(opts, parts) {
   let live = true;
-  const watch = absenceWatch(parts, opts, () => publish());
+  const watch = opts.rede ? absenceWatch(parts, opts, () => publish()) : NO_WATCH;
   function publish() {
     if (!live) return;
     const status = summarizeConnection(parts);
@@ -379,11 +398,11 @@ function connectionPublisher(opts, parts) {
 
 async function buildNetwork(opts, url) {
   const [rtc, sig] = await Promise.all([(opts.loadRtc || loadRtcVttTransport)(), (opts.loadSignaling || loadVttSignalingClient)()]);
-  const parts = { signaling: "connecting", links: {}, opened: new Set(), initiate: Boolean(opts.initiate) };
+  const parts = { signaling: "connecting", links: {}, opened: new Set(), initiate: Boolean(opts.initiate), convite: Boolean(opts.rede) };
   const out = connectionPublisher(opts, parts);
   const hooks = { rtc, sig, onSignaling: signalingListener(parts, out.publish), onLink: linkListener(parts, out.publish), onAbort: out.stop };
   const net = openNetwork(opts, url, hooks);
-  net.signaling.onPeerJoined?.(peerJoinedListener(parts, out.publish));
+  if (opts.rede) net.signaling.onPeerJoined?.(peerJoinedListener(parts, out.publish));
   out.publish();
   const close = () => { out.stop(); net.transport.close(); net.signaling.close(); };
   return { kind: "rede", transport: Object.assign(Object.create(net.transport), { close }), fallback: false };

@@ -98,14 +98,14 @@ test("com a marca, o HELLO esgotado enquanto a sinalização liga não vira \"Me
   state.syncPeer.close();
 });
 
-test("resumo: para quem inicia, todos os elos esgotados é \"unreachable\"; o Mestre e o elo ainda ligando não", () => {
-  const s = (links, initiate = true) => summarizeConnection({ signaling: "open", links, initiate });
+test("resumo da mesa do convite: para quem inicia, todos os elos esgotados é \"unreachable\"; o Mestre e o elo ainda ligando não", () => {
+  const s = (links, initiate = true) => summarizeConnection({ signaling: "open", links, initiate, convite: true });
   assert.equal(s({ gm: "timeout" }), "unreachable");
   assert.equal(s({ gm: "link_limit" }), "unreachable");
   assert.equal(s({ gm: "timeout", outro: "connecting" }), "connecting");
   assert.equal(s({ gm: "timeout" }, false), "open");
   assert.equal(s({}), "connecting");
-  assert.equal(summarizeConnection({ signaling: "connecting", links: { gm: "timeout" }, initiate: true }), "connecting");
+  assert.equal(summarizeConnection({ signaling: "connecting", links: { gm: "timeout" }, initiate: true, convite: true }), "connecting");
 });
 
 test("Tentar de novo refaz a ligação: fecha a sinalização morta e cria outra", async () => {

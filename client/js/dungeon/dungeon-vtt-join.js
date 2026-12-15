@@ -67,10 +67,13 @@ const NETWORK_PENDING = new Set(["connecting", "waiting_peer", "in_use"]);
 /** Estados com o elo do Mestre aberto: `signaling_lost` é a mesa ligada com o servidor de encontro fora. */
 const LINK_UP = new Set(["open", "signaling_lost"]);
 
-/** A rede ainda está ligando (o servidor de encontro pode estar acordando, ou o Mestre ainda não entrou). */
+/** Conexão da mesa aberta pelo convite em rede (a marca `&r=1`); a flag de laboratório sem a marca segue como antes. */
+const conviteRede = (conn) => conn?.transport === "rede" && Boolean(conn.convite);
+
+/** A rede do convite ainda está ligando (o servidor de encontro pode estar acordando, ou o Mestre ainda não entrou). */
 function networkPending(state) {
   const conn = state.vttConnection;
-  return conn?.transport === "rede" && NETWORK_PENDING.has(conn.status);
+  return conviteRede(conn) && NETWORK_PENDING.has(conn.status);
 }
 
 /**
@@ -95,15 +98,16 @@ function rejoinOnOpen(state) {
 }
 
 /**
- * Estado da conexão do jogador. A cada vez que o elo com o Mestre abre, o jogador se reapresenta ({@link rejoinOnOpen}).
- * Se a rede sai de "ligando" sem abrir (nó fora, elo que não abriu, Mestre ausente além do prazo), a desistência do
- * HELLO guardada vale na hora: ninguém fica em "Conectando…" para sempre.
+ * Estado da conexão do jogador. Na mesa do convite, a cada vez que o elo com o Mestre abre, o jogador se reapresenta
+ * ({@link rejoinOnOpen}); se a rede sai de "ligando" sem abrir (nó fora, elo que não abriu, Mestre ausente além do
+ * prazo), a desistência do HELLO guardada vale na hora: ninguém fica em "Conectando…" para sempre. Na flag de
+ * laboratório sem a marca, nada disso: só guarda o estado e avisa, como antes.
  */
 function playerConnectionListener(state, opts) {
   let wasUp = false;
   return (conn) => {
     state.vttConnection = conn;
-    const up = conn?.transport === "rede" && LINK_UP.has(conn.status);
+    const up = conviteRede(conn) && LINK_UP.has(conn.status);
     if (up && !wasUp) rejoinOnOpen(state);
     wasUp = up;
     if (state._helloGaveUpPending && !up && !networkPending(state)) markHelloGaveUp(state, opts);
@@ -126,7 +130,8 @@ function playerSyncCallbacks(state, opts) {
       notifyJoin(state, opts);
     },
     onHelloGaveUp: () => {
-      // Ainda ligando pela rede: guarda a desistência. O HELLO volta quando o elo abrir; se a rede desistir, ela vale.
+      // Mesa do convite ainda ligando: guarda a desistência. O HELLO volta quando o elo abrir; se a rede desistir, ela
+      // vale. Fora dela (mesma origem, flag de laboratório), vale na hora, como antes.
       if (networkPending(state)) state._helloGaveUpPending = true;
       else markHelloGaveUp(state, opts);
     },
