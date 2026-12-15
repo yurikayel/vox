@@ -15,11 +15,10 @@ import { generateTableInvite } from "../client/js/dungeon/dungeon-scene-actions.
 import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js";
 import { attachVttPlayerJoin } from "../client/js/dungeon/dungeon-vtt-join.js";
 import { resumeHostAfter, wireHostSyncPeer } from "../client/js/dungeon/vtt-host-wire.js";
-import { createInMemorySyncHub } from "../client/js/dungeon/vtt-sync.js";
-import { cofreEmMemoria } from "./helpers/host-key-vault.js";
 import { releaseMapBitmap, resolveMapBitmap } from "../client/js/dungeon/map-image-size.js";
 import { currentVttAccount, createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
 import { generateRoomKey, generateVttKeypair } from "../client/js/dungeon/vtt-sync-codec.js";
+import { mesaDoMestre, travaLivre } from "./helpers/mesa-do-mestre.js";
 import { waitUntil } from "./helpers/wait-until.js";
 
 function makeHost() {
@@ -112,7 +111,9 @@ test("Mestre que saiu do subVersus e voltou à mesa religa o par com a mesma cha
   const pair = await generateVttKeypair({ extractable: false });
   const roomKey = generateRoomKey();
   let closed = 0;
-  const state = createDungeonSessionState({ campaignId: "mesa-mestre", vttKeypair: pair, roomKey, persistenceReady: true, accountRouteId: currentVttAccount(), syncPeer: { close: () => { closed += 1; } } });
+  const syncSeat = { tableId: "mesa-mestre", role: "gm", pair, roomKey, gmRouteId: pair.routeId };
+  const campaignDoc = { id: "mesa-mestre", gmRouteId: pair.routeId };
+  const state = createDungeonSessionState({ campaignId: "mesa-mestre", campaignDoc, syncSeat, vttKeypair: pair, roomKey, persistenceReady: true, accountRouteId: currentVttAccount(), syncPeer: { close: () => { closed += 1; } } });
   assert.equal(leaveDungeonArea(state), true);
   assert.equal(closed, 1);
   wireDungeonView(makeHost(), { screen: "mesa", state, store, tableId: "mesa-mestre", minorsBand: false });
@@ -122,35 +123,6 @@ test("Mestre que saiu do subVersus e voltou à mesa religa o par com a mesma cha
   state.syncPeer.close();
 });
 
-
-/** Travas do perfil (Web Locks) em memória: um pedido por vez por nome, na ordem de chegada. */
-function travasDoPerfil() {
-  const tails = new Map();
-  return {
-    request(name, _opts, fn) {
-      const run = (tails.get(name) || Promise.resolve()).then(() => fn({ name }));
-      tails.set(name, run.catch(() => {}));
-      return run;
-    },
-  };
-}
-
-/** A trava de anfitrião da mesa está livre: outra aba a pega na hora. */
-async function travaLivre(locks, tableId) {
-  let got = false;
-  locks.request(`vox-vtt-host-${tableId}`, {}, () => { got = true; });
-  return waitUntil(() => got, 1000);
-}
-
-/** Mesa do Mestre com convite (chave guardada no cofre), sobre um hub em memória e travas do perfil. */
-async function mesaDoMestre() {
-  const cofre = cofreEmMemoria();
-  const hub = createInMemorySyncHub();
-  const opts = { store: createVttStore(createMemoryVttBackend(), { hostKeyVaultFn: () => cofre }), network: { createBroadcast: (_r, id) => hub.connect(id) }, locks: travasDoPerfil(), hostLockWaitMs: 200, minorsBand: false };
-  const gm = createDungeonSessionState({ viewerRole: "gm", campaignId: "", syncPeer: null });
-  const href = await generateTableInvite(gm, opts);
-  return { opts, gm, href, id: gm.campaignId };
-}
 
 test("Mestre que sai com a religação em voo não deixa par aberto nem a trava presa; na volta religa", async () => {
   const { opts, gm, id } = await mesaDoMestre();
@@ -273,7 +245,8 @@ test("jogador que sai com a entrada ou a religação em voo não deixa par abert
   leaveDungeonArea(player);
   await entrada;
   assert.equal(player.syncPeer, null, "a entrada que assentou depois da saída não liga o par");
-  const rejoin = createDungeonSessionState({ campaignId: id, joinMode: "p2p_player", roomKey: gm.roomKey, gmRouteId: gm.vttKeypair.routeId, syncPausedTable: id, rollError: "" });
+  const syncSeat = { tableId: id, role: "player", roomKey: gm.roomKey, gmRouteId: gm.vttKeypair.routeId };
+  const rejoin = createDungeonSessionState({ campaignId: id, joinMode: "p2p_player", roomKey: gm.roomKey, gmRouteId: gm.vttKeypair.routeId, syncSeat, syncPausedTable: id, rollError: "" });
   const job = resumeDungeonSync(rejoin, {});
   assert.ok(job, "há religação a fazer");
   leaveDungeonArea(rejoin);
@@ -302,7 +275,9 @@ test("mesa sem sala (o Mestre nunca convidou) não tem o que religar: a volta se
 
 test("voltar ao subVersus por outra mesa não religa a mesa pausada", async () => {
   const pair = await generateVttKeypair({ extractable: false });
-  const state = createDungeonSessionState({ campaignId: "mesa-a", vttKeypair: pair, roomKey: generateRoomKey(), syncPausedTable: "mesa-a", syncPeer: null });
+  const roomKey = generateRoomKey();
+  const syncSeat = { tableId: "mesa-a", role: "gm", pair, roomKey, gmRouteId: pair.routeId };
+  const state = createDungeonSessionState({ campaignId: "mesa-a", campaignDoc: { id: "mesa-a", gmRouteId: pair.routeId }, syncSeat, vttKeypair: pair, roomKey, syncPausedTable: "mesa-a", syncPeer: null });
   assert.equal(resumeDungeonSync(state, { tableId: "mesa-b" }), null);
   assert.equal(state.syncPausedTable, "mesa-a", "a pausa da mesa A fica para quando a pessoa voltar a ela");
   assert.equal(state.syncPeer, null);

@@ -56,6 +56,8 @@ function stampPlayerJoinState(state, invite, keypair) {
   state.tableId = invite.tableId;
   state.roomKey = invite.roomKey;
   state.gmRouteId = invite.gmRouteId;
+  // Assento do par: a saída do subVersus pausa esta mesa e a volta entra de novo por este convite.
+  state.syncSeat = { tableId: invite.tableId, role: "player", roomKey: invite.roomKey, gmRouteId: invite.gmRouteId };
   state.persistenceReady = true;
   state.accountRouteId = currentVttAccount(); // sem isto, a próxima rota da mesa lê "conta trocou" e derruba o jogador
   state.campaignNotice = "Sincronizando com a Mesa do Mestre (aba paralela na mesma origem)…";

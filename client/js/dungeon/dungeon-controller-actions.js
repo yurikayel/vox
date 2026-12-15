@@ -12,7 +12,6 @@ import {
   deleteSavedCampaign,
   exportCampaignBackup,
   mutateSheetInventory,
-  openSavedCampaign,
   persistD20RollIfActive,
   persistSheetDeltaIfActive,
   persistTableTurnIfActive,
@@ -71,6 +70,7 @@ import {
 import { clampZoom } from "./vtt-geometry.js";
 import { FAIRPLAY_ACCESS_ID, handleFairplayRequest, handleFairplayRetry } from "./vtt-fairplay-acesso.js";
 import { gateTableHandlers, refuseIfBlocked } from "./table-age-gate.js";
+import { openCampaignAndResume } from "./dungeon-lifecycle.js";
 import { runVoxcharExport, runVoxcharLinkPrepare, runVoxcharLinkCopy } from "./dungeon-voxchar-actions.js";
 import { SAFETY_ACTION_HANDLERS, SAFETY_FORM_DISPATCHERS } from "./dungeon-safety-handlers.js";
 
@@ -220,7 +220,7 @@ export const ACTION_HANDLERS = gateTableHandlers({
   "dispute-lore": (state, el) => attestLoreNodeInState(state, el.dataset.loreId, "REJECT"),
   "unlock-vault": (state) => triggerShamirVaultUnlock(state),
   "inspect-role": (state, el) => inspectPeerPromptForRole(state, el.dataset.role),
-  "open-campaign": (state, el, _c, opts) => openSavedCampaign(state, el.dataset.campaignId, opts.store),
+  "open-campaign": (state, el, _c, opts) => openCampaignAndResume(state, el.dataset.campaignId, opts), // religa a mesa pausada
   "confirm-restore": (state, _el, _c, opts) => import("./dungeon-restore.js").then((m) => m.confirmPendingRestore(state, opts)),
   "arm-delete-campaign": (state, el) => { state.pendingDeleteId = el.dataset.campaignId || ""; },
   "cancel-delete-campaign": (state) => { state.pendingDeleteId = ""; },

@@ -21,11 +21,9 @@ import {
 import { ensureDungeonLayoutStyles } from "./dungeon-layout-style.js";
 import { bindInventoryDrag } from "./inventory-drag-ui.js";
 import {
-  bootstrapDungeonPersistence,
   hasStoredViewerRole,
   importCampaignFile,
   loadDungeonPrefs,
-  openSavedCampaign,
 } from "./dungeon-persistence.js";
 import {
   mountSceneCanvas,
@@ -52,7 +50,7 @@ import { currentVttAccount, getDefaultVttStore } from "./vtt-store.js";
 import { announceNotice, closeNotice, rememberNoticeFocus } from "./notice-live.js";
 import { activeFloor, dioramaScene } from "./diorama-scene.js";
 import { clearActionFormIssue, revealActionFormIssue } from "./action-form-issue.js";
-import { CANVAS_DETACHERS, DIORAMA_OVERLAYS, isDungeonUnmounted, resumeDungeonSync, unmountDungeonContainer } from "./dungeon-lifecycle.js";
+import { CANVAS_DETACHERS, DIORAMA_OVERLAYS, isDungeonUnmounted, openRouteCampaign, resumeDungeonSync, unmountDungeonContainer } from "./dungeon-lifecycle.js";
 
 const SCREEN_RENDERERS = {
   acampamento: renderCampScreen,
@@ -360,9 +358,7 @@ function hydrateViewPersistence(container, viewOpts) {
   const hasBackend = Boolean(viewOpts.store || typeof globalThis.indexedDB?.open === "function");
   if (!hasBackend) return markPersistenceUnavailable(state, () => redrawContainer(container, viewOpts, "", true));
   if (state.persistenceReady && (state.accountRouteId ?? "") !== currentVttAccount()) resetSessionForAccountChange(state);
-  const switchTable = viewOpts.tableId && viewOpts.tableId !== state.campaignId && state.campaigns?.some((c) => c.id === viewOpts.tableId);
-  const work = !state.persistenceReady ? bootstrapDungeonPersistence(state, viewOpts.store, viewOpts.tableId) : switchTable ? openSavedCampaign(state, viewOpts.tableId, viewOpts.store) : null;
-  settleAndRedraw(resumeHostAfter(work, state, viewOpts), container, viewOpts, { get focusSelector() { return tableRouteStatus(state, viewOpts.tableId) === "missing" ? "#dungeon-table-missing" : ""; } }); // dono retoma a chave e o par do Mestre
+  settleAndRedraw(resumeHostAfter(openRouteCampaign(state, viewOpts), state, viewOpts), container, viewOpts, { get focusSelector() { return tableRouteStatus(state, viewOpts.tableId) === "missing" ? "#dungeon-table-missing" : ""; } }); // dono retoma a chave e o par do Mestre
 }
 
 /**

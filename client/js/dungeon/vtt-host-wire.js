@@ -149,9 +149,18 @@ function abandonHostOpen(state, opts, ctx, { epoch, transport }) {
   return "none";
 }
 
+/**
+ * Assento de sincronia que a sessão tenta segurar: a mesa do par, o papel e a chave e a sala com que ele abre. A saída do
+ * subVersus pausa esta mesa (não a campanha que está na tela) e a volta religa com esta chave e esta sala.
+ */
+function hostSeat({ pair, tableId, roomKey }) {
+  return { tableId, role: "gm", pair, roomKey, gmRouteId: pair.routeId };
+}
+
 async function openHostPeer(state, opts, ctx) {
   const { pair, tableId, roomKey, store } = ctx;
   const epoch = opts.syncEpoch ?? syncEpochOf(state);
+  state.syncSeat = hostSeat(ctx);
   if (!(await acquireHostLock(state, tableId, opts, epoch))) return markHostElsewhere(state);
   await closeDoorForMinorsBand(state, opts, { pair, tableId, store });
   const transport = await chooseHostTransport(state, opts, { pair, tableId });
@@ -233,16 +242,18 @@ export async function resumeHostSession(state, opts = {}, store = opts.store || 
 }
 
 /**
- * Religa o par do Mestre com a chave e a sala que já estão na sessão: a Mesa fechou a sincronia quando a pessoa saiu
- * do subVersus e a abre de novo na volta, sem gerar convite (os jogadores recebem o `HOST_BACK` e se reapresentam).
- * @param {object} state Estado da sessão, com `vttKeypair`, `roomKey` e a campanha aberta.
+ * Religa o par do Mestre com a chave e a sala do par que fechou quando a pessoa saiu do subVersus (o assento pausado),
+ * sem gerar convite: os jogadores recebem o `HOST_BACK` e se reapresentam. A chave e a sala voltam para a sessão.
+ * @param {object} state Estado da sessão, com a campanha do assento aberta.
  * @param {object} [opts={}] Opções da tela (`store`, `onSyncUpdate`, `network`, `locks`, `hostLockWaitMs`).
+ * @param {{tableId?: string, pair?: object, roomKey?: string}|null} [seat=null] Assento pausado (`state.syncSeat`).
  * @returns {Promise<"resumed"|"elsewhere"|"none">} `"elsewhere"`: outra aba pegou a mesa; `"none"`: nada a religar.
  */
-export async function reopenHostSyncPeer(state, opts = {}) {
-  if (!state.vttKeypair || !state.roomKey || !state.campaignId) return "none";
-  const store = opts.store || getDefaultVttStore();
-  return openHostPeer(state, opts, { pair: state.vttKeypair, tableId: state.campaignId, roomKey: state.roomKey, store });
+export async function reopenHostSyncPeer(state, opts = {}, seat = null) {
+  if (!seat?.pair || !seat.roomKey || !seat.tableId || seat.tableId !== state.campaignId) return "none";
+  const { pair, tableId, roomKey } = seat;
+  Object.assign(state, { vttKeypair: pair, roomKey, inviteHref: buildRoomInviteHref({ tableId, gmRouteId: pair.routeId, roomKey }) });
+  return openHostPeer(state, opts, { pair, tableId, roomKey, store: opts.store || getDefaultVttStore() });
 }
 
 /**
