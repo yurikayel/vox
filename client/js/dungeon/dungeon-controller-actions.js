@@ -8,6 +8,7 @@ import {
   advanceCampaignCalendar,
   claimLegacyCampaign,
   applySheetLevelUp,
+  chooseActionAuthor,
   createAndSelectCampaign,
   deleteSavedCampaign,
   exportCampaignBackup,
@@ -212,7 +213,7 @@ export const ACTION_HANDLERS = gateTableHandlers({
   "fairplay-refuse": (state, el) => handleFairplayRequest(state, el),
   "fairplay-retry": (state) => handleFairplayRetry(state),
   failover: (state) => simulatePillarFailover(state),
-  "roll-d20": (state, _el, _c, opts) => rollD20AndPersist(state, opts),
+  "roll-d20": (state, el, _c, opts) => (state.rollSecret ? recordFormulaRoll(state, "1d20 # Rolar d20", clickOpts(el, opts)) : rollD20AndPersist(state, opts)),
   "grid-cell": (state, el) => openVaultIfTriggered(movePlayerOnGrid(state, el.dataset.x, el.dataset.y)),
   "hp-minus": (state, _el, _c, opts) => deltaAndPersist(state, "hp_current", -1, "Ajuste manual (-1 PV)", opts),
   "hp-plus": (state, _el, _c, opts) => deltaAndPersist(state, "hp_current", 1, "Ajuste manual (+1 PV)", opts),
@@ -294,13 +295,15 @@ export const ACTION_HANDLERS = gateTableHandlers({
 function submitActionForm(state, form, ctx) {
   const cleanText = valOf(form, "#dungeon-action-input");
   if (!cleanText) return undefined;
+  const author = valOf(form, "[name=actionAuthor]"); // vazio na visão de jogador: não mexe na escolha guardada
+  if (author) chooseActionAuthor(state, author);
   if (SLASH_ROLL_RE.test(cleanText)) {
     const job = recordFormulaRoll(state, cleanText, { store: ctx.viewOpts.store });
     return ctx.settle(job, { focusSelector: "#dungeon-action-input", showDice3d: true });
   }
   const prevLen = state.chronicle.length;
   const prevLedger = state.sheet?.delta_ledger?.length || 0;
-  submitTableAction(state, cleanText);
+  submitTableAction(state, cleanText, { as: state.actionAuthor });
   ctx.redraw("#dungeon-action-input");
   if (!state.campaignId && !state.syncPeer) return undefined;
   const addedEntries = state.chronicle.slice(prevLen);

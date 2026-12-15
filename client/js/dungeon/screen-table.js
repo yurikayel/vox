@@ -7,7 +7,7 @@ import { projectCharacterPools } from "../rpg-sheet-and-lore.js";
 import { resolveSessionMode, SESSION_MODES } from "./dungeon-ui-contract.js";
 import { dungeonIcon, renderCavernArchSvg } from "./rpg-illustrations.js";
 import { renderMapHud } from "./screen-map-hud.js";
-import { renderZ3SessionBlock } from "./screen-table-layout.js";
+import { renderTableGaveta, renderZ3SessionBlock } from "./screen-table-layout.js";
 import { renderCheckRequestForm } from "./check-request-ui.js";
 import { renderAddDoorForm, renderCompactWorldClock, renderSelectedTokenEditor } from "./screen-table-panels.js";
 import { renderInitiativePanel, renderTacticalToolbar } from "./screen-table-tactics.js";
@@ -169,6 +169,7 @@ function renderInteractiveMapSection(state, scene) {
       <p id="sv-map-hint" class="sv-map-hint">Arraste tokens para mover · Ctrl+roda ou pinça para zoom</p>
       ${renderMapHud(state, scene)}
       ${notice}
+      ${renderTableGaveta(state)}
       <ul class="dungeon-clean-list dungeon-token-roster">${rosterHtml}</ul>
       ${renderSelectedTokenEditor(scene, state.selectedTokenId, isGm, (t) => linkedSheet(state, t))}
       ${renderTokenTray(state, scene)}
@@ -230,6 +231,6 @@ export function renderTableScreen(state) {
     ${clockHtml}
     ${renderSafetyBar(state, { adolescente: viewerIsMinor() })}
     ${renderSafetyGmPanel(state)}
-    ${renderZ3SessionBlock(state, playerLayout)}
+    ${renderZ3SessionBlock(state, playerLayout, { diceNearMap: true })}
     ${renderDiceAuditBlock()}`
 }

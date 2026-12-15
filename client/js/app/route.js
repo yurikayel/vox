@@ -1,7 +1,7 @@
 /** @file Hash router — dispatches to screen modules. */
 import { closePostMoreMenu } from "./post-more-menu.js";
 import { parseRoute, routeTitle } from "./route-parse.js";
-import { getRouteScope, setRoute, setRouteScope } from "./navigation.js";
+import { beginAreaMount, getRouteScope, setRoute, setRouteScope, settleAreaMount } from "./navigation.js";
 import { checkCantinaGate } from "./onboarding.js";
 import { showHome, showCommunities, showTagFeed } from "./screens-home.js";
 import { showCommunity } from "./screens-community.js";
@@ -148,9 +148,9 @@ const ROUTE_DISPATCH_TABLE = {
   status: () => showStatus(),
   "labs-frames": async () => { (await loadLabsRoute()).showLabsFrames(); },
   "labs-mofn": async () => { (await loadLabsRoute()).showLabsMofn(); },
-  "labs-dungeon": async () => { (await loadLabsRoute()).showLabsDungeon(); },
+  "labs-dungeon": async (_r, scope) => { (await loadLabsRoute()).showLabsDungeon(scope); },
   "ficha-ver": async (r) => { (await import("./screens-ficha-ver.js")).showFichaVer(r); },
-  dungeon: async (r) => { (await loadLabsRoute()).showDungeonScreen(r); },
+  dungeon: async (r, scope) => { (await loadLabsRoute()).showDungeonScreen(r, scope); },
   community: (r) => showCommunity(r.id, r.tab),
   "community-avisos": async (r) => { (await loadAvisoRoute()).showAvisos(r.communityId); },
   "compose-aviso": async (r) => { (await loadAvisoRoute()).showComposeAviso(r.communityId); },
@@ -291,7 +291,8 @@ export async function runWithViewTransition(update, doc = globalThis.document, e
 }
 
 /**
- * Aplica a rota atual: fecha menus, checa portão, despacha e restaura rolagem.
+ * Aplica a rota atual: fecha menus, checa portão, desmonta a tela anterior (escopo da rota), despacha, restaura a
+ * rolagem e, no fim, desmonta as áreas de tela que a rota nova não reivindicou (`onAreaUnmount` em `navigation.js`).
  *
  * @returns {Promise<void>}
  */
@@ -308,13 +309,18 @@ export async function routeImpl() {
   setRouteScope(scope);
   const r = parseRoute();
   const handler = ROUTE_DISPATCH_TABLE[r.name] || ((_route, _scope) => showHome());
-  return await runWithViewTransition(async () => {
-    const result = await handler(r, scope);
-    announceRoute(r);
-    lastRenderedHash = nextHash;
-    restoreRouteScroll(nextHash, isBack);
-    return result;
-  });
+  const claim = beginAreaMount();
+  try {
+    return await runWithViewTransition(async () => {
+      const result = await handler(r, scope);
+      announceRoute(r);
+      lastRenderedHash = nextHash;
+      restoreRouteScroll(nextHash, isBack);
+      return result;
+    });
+  } finally {
+    settleAreaMount(claim); // a tela nova já reivindicou a sua área; as outras fecham o que abriram
+  }
 }
 
 /**
