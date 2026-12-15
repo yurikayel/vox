@@ -26,6 +26,13 @@ export const VTT_WAKE_TIMEOUT_MS = 60_000;
  * @type {number}
  */
 export const VTT_WAKE_RETRY_MS = 3_000;
+/**
+ * Com `wake`, quanto esperar antes de registrar de novo quando o nó responde `peer_id_in_use`: a conexão anterior deste
+ * par (página recarregada, celular que trocou de Wi-Fi para 4G, aba morta em segundo plano) ainda está no nó. As
+ * tentativas seguem até o prazo único {@link VTT_WAKE_TIMEOUT_MS} vencer.
+ * @type {number}
+ */
+export const VTT_IN_USE_RETRY_MS = 10_000;
 const MAX_PEER_ID = 256;
 /** Teto de pares lembrados como presentes; acompanha o `DEFAULT_MAX_CONNECTIONS` (64) do relay, que é configurável por `VOX_SIGNAL_MAX_CONNECTIONS`. */
 const MAX_ONLINE = 64;
@@ -77,10 +84,31 @@ function confirmRegistration(ctx, data) {
   ctx.pending.splice(0).forEach(ctx.transmit);
 }
 
+/**
+ * O nó ainda guarda a conexão anterior deste par e recusou o registro (o socket fica aberto). Com `wake`, avisa `busy`
+ * (uma vez), fecha este socket e tenta outro depois de {@link VTT_IN_USE_RETRY_MS}, dentro do prazo único; sem `wake`
+ * (flag de laboratório), segue como antes e o prazo do registro decide.
+ */
+function peerIdInUse(ctx) {
+  if (ctx.state !== "connecting" || !ctx.reopen) return;
+  if (!ctx.busy) {
+    ctx.busy = true;
+    ctx.opts.onStatus?.("busy");
+  }
+  const ws = ctx.ws;
+  ctx.ws = null;
+  try { ws?.close(); } catch { /* já fechado */ }
+  ctx.retryTimer = ctx.schedule(() => openAfterWake(ctx, ctx.reopen), VTT_IN_USE_RETRY_MS);
+}
+
 function onFrame(ctx, raw) {
   if (ctx.state === "closed" || ctx.state === "error") return;
   const data = parseFrame(raw);
   if (!data) return;
+  if (data.type === "error" && data.error === "peer_id_in_use") {
+    peerIdInUse(ctx);
+    return;
+  }
   confirmRegistration(ctx, data);
   trackPresence(ctx, data);
   if (!SIGNAL_TYPES.has(data.type)) return;
@@ -187,8 +215,9 @@ function openAfterWake(ctx, open) {
  * @param {typeof fetch} [opts.fetchImpl] `fetch` usado para acordar o nó (testes); padrão: o global.
  * @param {(fn: Function, ms: number) => unknown} [opts.schedule] Agendador do prazo (testes); padrão `setTimeout`.
  * @param {(handle: unknown) => void} [opts.cancel] Cancela o prazo (testes); padrão `clearTimeout`.
- * @param {(state: "connecting"|"open"|"closed"|"error") => void} [opts.onStatus] Estado do enlace: `open` só depois de o nó
- *   confirmar o registro; `error` quando o nó não responde a tempo ou cai antes de registrar.
+ * @param {(state: "connecting"|"busy"|"open"|"closed"|"error") => void} [opts.onStatus] Estado do enlace: `open` só depois
+ *   de o nó confirmar o registro; `error` quando o nó não responde a tempo ou cai antes de registrar; `busy` (só com
+ *   `wake`) quando o nó responde `peer_id_in_use` e o cliente segue tentando dentro do prazo.
  * @returns {{ send: Function, onMessage: Function, onPeerJoined: Function, isPeerOnline: Function, close: Function, state: Function }}
  *   Objeto no formato que `createRtcVttTransport` espera em `signaling` (com presença: `isPeerOnline` e `onPeerJoined`).
  */

@@ -62,10 +62,15 @@ function notifyJoin(state, opts, camp) {
   (opts.onCampaign || state._onSyncUpdate)?.(camp);
 }
 
+/** Estados em que a rede ainda tenta sozinha: ligando, esperando o Mestre (dentro do prazo) ou com a conexão anterior presa no nó. */
+const NETWORK_PENDING = new Set(["connecting", "waiting_peer", "in_use"]);
+/** Estados com o elo do Mestre aberto: `signaling_lost` é a mesa ligada com o servidor de encontro fora. */
+const LINK_UP = new Set(["open", "signaling_lost"]);
+
 /** A rede ainda está ligando (o servidor de encontro pode estar acordando, ou o Mestre ainda não entrou). */
 function networkPending(state) {
   const conn = state.vttConnection;
-  return conn?.transport === "rede" && (conn.status === "connecting" || conn.status === "waiting_peer");
+  return conn?.transport === "rede" && NETWORK_PENDING.has(conn.status);
 }
 
 /**
@@ -77,27 +82,31 @@ function markHelloGaveUp(state, opts) {
   notifyJoin(state, opts);
 }
 
-/** O elo com o Mestre abriu: quem ainda não tem o estado se reapresenta (o reenvio do HELLO pode ter acabado antes). */
+/**
+ * O elo com o Mestre (re)abriu: o jogador se reapresenta a cada abertura, qualquer que seja o `syncStatus`. O reenvio do
+ * HELLO pode ter acabado antes, e o Mestre que tocou "Tentar de novo" ou recarregou nasce sem ninguém na mesa (o
+ * `HOST_BACK` dele sai antes de o elo reabrir e se perde). O Mestre trata HELLO repetido mandando o estado de novo.
+ */
 function rejoinOnOpen(state) {
   state._helloGaveUpPending = false;
-  if (state.syncStatus !== "conectando" && state.syncStatus !== "mestre_inacessivel") return;
-  Object.assign(state, { syncStatus: "conectando", fairplayHelloGaveUp: false });
+  if (state.syncStatus === "recusado") return;
+  if (state.syncStatus === "mestre_inacessivel") Object.assign(state, { syncStatus: "conectando", fairplayHelloGaveUp: false });
   state.syncPeer?.join();
 }
 
 /**
- * Estado da conexão do jogador. Quando o elo com o Mestre abre, o jogador se reapresenta: o reenvio do HELLO (~12 s)
- * pode ter acabado enquanto o servidor de encontro acordava (até 60 s). Se a rede sai de "ligando" sem abrir (nó fora,
- * elo que esgotou o prazo), a desistência do HELLO guardada vale na hora: ninguém fica em "Conectando…" para sempre.
+ * Estado da conexão do jogador. A cada vez que o elo com o Mestre abre, o jogador se reapresenta ({@link rejoinOnOpen}).
+ * Se a rede sai de "ligando" sem abrir (nó fora, elo que não abriu, Mestre ausente além do prazo), a desistência do
+ * HELLO guardada vale na hora: ninguém fica em "Conectando…" para sempre.
  */
 function playerConnectionListener(state, opts) {
-  let wasOpen = false;
+  let wasUp = false;
   return (conn) => {
     state.vttConnection = conn;
-    const open = conn?.transport === "rede" && conn.status === "open";
-    if (open && !wasOpen) rejoinOnOpen(state);
-    wasOpen = open;
-    if (state._helloGaveUpPending && !open && !networkPending(state)) markHelloGaveUp(state, opts);
+    const up = conn?.transport === "rede" && LINK_UP.has(conn.status);
+    if (up && !wasUp) rejoinOnOpen(state);
+    wasUp = up;
+    if (state._helloGaveUpPending && !up && !networkPending(state)) markHelloGaveUp(state, opts);
     else notifyJoin(state, opts);
   };
 }

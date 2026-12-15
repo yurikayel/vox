@@ -5,8 +5,9 @@
  * prazo de 60 s), ou pela flag de laboratório `vox.lab.mesa-rede` com o endereço em `vox.lab.mesa-rede.url`, que
  * continua valendo para teste. Qualquer falha ao montar a rede cai para `BroadcastChannel`, dizendo o motivo na tela. O
  * transporte de rede, a sinalização e a configuração carregam sob demanda (`import()`), fora do shell. Também resume o
- * estado da conexão (`connecting`, `waiting_peer`, `open`, `unreachable`, `error`) e o desenha com texto acessível
- * (`aria-live`); quando a rede desistiu, junto vem o botão "Tentar de novo", que refaz a ligação.
+ * estado da conexão (`connecting`, `waiting_peer`, `gm_absent`, `open`, `signaling_lost`, `unreachable`, `in_use`,
+ * `in_use_error`, `error`) e o desenha com texto acessível (`aria-live`); quando a rede desistiu, junto vem o botão
+ * "Tentar de novo", que refaz a ligação. A sinalização que cai com a mesa ligada não vira erro nem mostra o botão.
  * @see docs/specs/mesa-rede-v0.md (seção "Convite que liga a rede")
  * @module dungeon/vtt-rede-escolha
  */
@@ -149,35 +150,61 @@ async function signalingJsonUrl(opts) {
   }
 }
 
-/** Estados de elo que não voltam sozinhos: o canal não abriu no prazo, ou não havia vaga. */
-const LINK_GAVE_UP = new Set(["timeout", "link_limit"]);
+/**
+ * Estados de elo que não voltam sozinhos: o canal não abriu no prazo (`timeout`), caiu sem nunca ter aberto (`failed`,
+ * o ICE que falha antes do prazo no 4G sem TURN), ou não havia vaga (`link_limit`).
+ */
+const LINK_GAVE_UP = new Set(["timeout", "failed", "link_limit"]);
 
-/** Resumo de quem inicia, com o nó aberto: aberto, esperando o Mestre, desistido (todos os elos esgotados) ou ligando. */
-function initiatorStatus(states) {
+/**
+ * Prazo, em ms, para o Mestre aparecer no nó depois que o jogador se registrou e o espera (`waiting_peer`). Vencido, a
+ * tela diz que o Mestre não está na mesa e oferece "Tentar de novo"; o Mestre que chega depois ainda liga sozinho.
+ * @type {number}
+ */
+export const VTT_WAITING_PEER_TIMEOUT_MS = 90_000;
+
+/** Resumo de quem inicia, com o nó aberto: aberto, desistido (todos os elos esgotados), Mestre ausente além do prazo, esperando ou ligando. */
+function initiatorStatus(states, absent) {
   if (states.includes("open")) return "open";
   if (states.length > 0 && states.every((s) => LINK_GAVE_UP.has(s))) return "unreachable";
-  return states.includes("waiting_peer") ? "waiting_peer" : "connecting";
+  if (!states.includes("waiting_peer")) return "connecting";
+  return absent ? "gm_absent" : "waiting_peer";
+}
+
+/** Nó fora (`closed` depois de aberto, ou `error`): com um elo aberto a mesa segue ligada; senão é erro (o do `peer_id_in_use`, se foi ele). */
+function signalingDown(signaling, states, busy) {
+  if (signaling === "closed" && states.includes("open")) return "signaling_lost";
+  return busy ? "in_use_error" : "error";
 }
 
 /**
  * Junta o estado do nó e dos elos num estado só. Quem inicia (jogador) só está `open` com um elo aberto; o Mestre, com o nó.
- * Para quem inicia, `unreachable` é final: todo elo esgotou o prazo de abrir (`timeout`, o caso de 4G sem TURN) e nenhum
- * tenta de novo sozinho.
- * @param {{signaling: string, links: Record<string, string>, initiate: boolean, authFailed?: boolean}} parts Estados parciais (`authFailed`: o Mestre não provou a chave da mesa; vale só para o jogador).
- * @returns {"connecting"|"waiting_peer"|"open"|"unreachable"|"error"|"auth_failed"} Estado resumido.
+ * Para quem inicia, `unreachable` é final: todo elo esgotou o prazo de abrir (`timeout`) ou caiu sem nunca abrir
+ * (`failed`, o caso de 4G sem TURN) e nenhum tenta de novo sozinho. O nó que cai com um elo aberto vira `signaling_lost`
+ * (a mesa segue; só quem chegar agora não entra), não `error`.
+ * @param {{signaling: string, links: Record<string, string>, initiate: boolean, authFailed?: boolean, absent?: boolean, busy?: boolean}} parts
+ *   Estados parciais. `authFailed`: o Mestre não provou a chave da mesa (só jogador). `absent`: a espera pelo Mestre
+ *   passou de {@link VTT_WAITING_PEER_TIMEOUT_MS}. `busy`: o nó respondeu `peer_id_in_use` (a sinalização emite `busy`).
+ * @returns {"connecting"|"waiting_peer"|"gm_absent"|"open"|"unreachable"|"signaling_lost"|"in_use"|"in_use_error"|"error"|"auth_failed"} Estado resumido.
  */
-export function summarizeConnection({ signaling, links, initiate, authFailed = false }) {
-  if (signaling === "error" || signaling === "closed") return "error";
-  if (signaling !== "open") return "connecting";
-  if (initiate && authFailed) return "auth_failed";
-  return initiate ? initiatorStatus(Object.values(links)) : "open";
+export function summarizeConnection(parts) {
+  const states = Object.values(parts.links || {});
+  if (parts.signaling === "busy") return "in_use";
+  if (parts.signaling === "error" || parts.signaling === "closed") return signalingDown(parts.signaling, states, parts.busy);
+  if (parts.signaling !== "open") return "connecting";
+  if (parts.initiate && parts.authFailed) return "auth_failed";
+  return parts.initiate ? initiatorStatus(states, parts.absent) : "open";
 }
 
 const TEXTS = {
   connecting: "Conectando à mesa pela rede… Na primeira vez do dia pode levar até 1 minuto.",
   waiting_peer: "Aguardando o Mestre entrar na Mesa…",
+  gm_absent: "O Mestre não está na mesa agora. Peça para ele abrir a Mesa e toque em Tentar de novo.",
   open: "Conectado à Mesa pela rede.",
+  signaling_lost: "Mesa ligada. O servidor de encontro caiu: quem chegar agora não consegue entrar.",
   unreachable: "Não deu para ligar ao celular do Mestre. Confiram se estão no mesmo Wi-Fi e tentem de novo.",
+  in_use: "Sua conexão anterior ainda está no servidor; tentando de novo…",
+  in_use_error: "Sua conexão anterior ainda está no servidor. Espere alguns minutos e toque em Tentar de novo.",
   error: "Sem conexão com o nó de sinalização. A Mesa pela rede não está disponível.",
   auth_failed: "Não foi possível confirmar que este é o Mestre da Mesa.",
 };
@@ -186,12 +213,14 @@ const FALLBACK_TEXT = "Mesa pela rede indisponível neste aparelho; usando a mes
 const CONVITE_ERROR_TEXT = "Não deu para ligar à mesa pela internet. Confira a conexão e toque em Tentar de novo.";
 const OFFLINE_TEXT = "Você está sem internet. A mesa em outros celulares precisa de internet para começar.";
 /** Estados de rede que já desistiram e não voltam sozinhos: a tela oferece "Tentar de novo". */
-const RETRY_STATUSES = new Set(["error", "unreachable"]);
+const RETRY_STATUSES = new Set(["error", "unreachable", "gm_absent", "in_use_error"]);
 
 /**
- * A rede da mesa desistiu (nó fora do ar, sem internet, ou elo que não abriu) e só volta com "Tentar de novo"?
+ * A rede da mesa desistiu (nó fora do ar, sem internet, elo que não abriu, Mestre ausente além do prazo, conexão anterior
+ * presa no nó) e só volta com "Tentar de novo"? A sinalização que caiu com a mesa ligada (`signaling_lost`) não conta:
+ * o botão refaria a ligação e derrubaria quem já está jogando.
  * @param {{transport?: string, status?: string}|null|undefined} conn Estado de conexão da sessão.
- * @returns {boolean} `true` em `error` ou `unreachable` pela rede.
+ * @returns {boolean} `true` em `error`, `unreachable`, `gm_absent` ou `in_use_error` pela rede.
  */
 export function connectionNeedsRetry(conn) {
   return conn?.transport === "rede" && RETRY_STATUSES.has(conn.status);
@@ -253,12 +282,65 @@ function networkFallback(opts) {
   return result;
 }
 
-/** Ouvinte dos elos: guarda o estado de cada um. O elo que esgotou o prazo e caiu continua contando como `timeout`. */
+/** `closed` do elo: o que esgotou o prazo segue `timeout`; o que caiu sem nunca ter aberto vira `failed` (desistência). */
+function closedState(parts, id) {
+  if (LINK_GAVE_UP.has(parts.links[id])) return parts.links[id];
+  return parts.opened.has(id) ? "closed" : "failed";
+}
+
+/**
+ * Ouvinte dos elos: guarda o estado de cada um e se o elo atual já abriu. Elo novo (`connecting`/`waiting_peer`) zera a
+ * marca; elo que cai sem nunca ter aberto não volta sozinho (o transporte só reoferta o que já abriu) e conta como desistência.
+ */
 function linkListener(parts, publish) {
   return (id, s) => {
-    if (s === "closed" && parts.links[id] === "timeout") return;
-    parts.links[id] = s;
+    if (s === "open") parts.opened.add(id);
+    else if (s === "connecting" || s === "waiting_peer") parts.opened.delete(id);
+    parts.links[id] = s === "closed" ? closedState(parts, id) : s;
     if (s === "auth_failed") parts.authFailed = true;
+    publish();
+  };
+}
+
+/** Estado da sinalização: `busy` (`peer_id_in_use`) fica marcado até o registro passar, para o erro final dizer o motivo. */
+function signalingListener(parts, publish) {
+  return (s) => {
+    if (s === "busy") parts.busy = true;
+    else if (s === "open") parts.busy = false;
+    parts.signaling = s;
+    publish();
+  };
+}
+
+function unrefTimeout(fn, ms) {
+  const timer = setTimeout(fn, ms);
+  timer?.unref?.();
+  return timer;
+}
+
+/**
+ * Prazo da espera pelo Mestre: armado quando o resumo vira `waiting_peer`, desarmado quando sai dele. Vencido, marca
+ * `parts.absent` e republica (`gm_absent`).
+ */
+function absenceWatch(parts, opts, republish) {
+  const schedule = opts.schedule || unrefTimeout;
+  const cancel = opts.cancel || clearTimeout;
+  let timer = null;
+  const stop = () => { if (timer) cancel(timer); timer = null; };
+  const update = (status) => {
+    if (status !== "waiting_peer") return stop();
+    if (!timer) timer = schedule(() => { timer = null; parts.absent = true; republish(); }, VTT_WAITING_PEER_TIMEOUT_MS);
+    return undefined;
+  };
+  return { update, stop };
+}
+
+/** O Mestre apareceu no nó: o transporte já reofertou; o elo que o esperava passa a "ligando" e o prazo da ausência some. */
+function peerJoinedListener(parts, publish) {
+  return (id) => {
+    if (parts.links[id] !== "waiting_peer") return;
+    parts.links[id] = "connecting";
+    parts.absent = false;
     publish();
   };
 }
@@ -282,15 +364,28 @@ function openNetwork(opts, url, { rtc, sig, onSignaling, onLink, onAbort }) {
   }
 }
 
+/** Publicador do estado resumido; também arma e desarma o prazo da espera pelo Mestre. `stop()` cala os dois. */
+function connectionPublisher(opts, parts) {
+  let live = true;
+  const watch = absenceWatch(parts, opts, () => publish());
+  function publish() {
+    if (!live) return;
+    const status = summarizeConnection(parts);
+    watch.update(status);
+    opts.onConnection?.({ transport: "rede", status, convite: Boolean(opts.rede) });
+  }
+  return { publish, stop: () => { live = false; watch.stop(); } };
+}
+
 async function buildNetwork(opts, url) {
   const [rtc, sig] = await Promise.all([(opts.loadRtc || loadRtcVttTransport)(), (opts.loadSignaling || loadVttSignalingClient)()]);
-  const parts = { signaling: "connecting", links: {}, initiate: Boolean(opts.initiate) };
-  let live = true;
-  const publish = () => { if (live) opts.onConnection?.({ transport: "rede", status: summarizeConnection(parts), convite: Boolean(opts.rede) }); };
-  const hooks = { rtc, sig, onSignaling: (s) => { parts.signaling = s; publish(); }, onLink: linkListener(parts, publish), onAbort: () => { live = false; } };
+  const parts = { signaling: "connecting", links: {}, opened: new Set(), initiate: Boolean(opts.initiate) };
+  const out = connectionPublisher(opts, parts);
+  const hooks = { rtc, sig, onSignaling: signalingListener(parts, out.publish), onLink: linkListener(parts, out.publish), onAbort: out.stop };
   const net = openNetwork(opts, url, hooks);
-  publish();
-  const close = () => { live = false; net.transport.close(); net.signaling.close(); };
+  net.signaling.onPeerJoined?.(peerJoinedListener(parts, out.publish));
+  out.publish();
+  const close = () => { out.stop(); net.transport.close(); net.signaling.close(); };
   return { kind: "rede", transport: Object.assign(Object.create(net.transport), { close }), fallback: false };
 }
 
