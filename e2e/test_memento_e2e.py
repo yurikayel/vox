@@ -130,6 +130,27 @@ class MementoE2ETests(PlaywrightE2EHarness):
     def test_02_desktop(self):
         self._confere(1280, 800)
 
+    def test_09_salvos_mostra_citacoes_guardadas(self):
+        ctx, page = self._praca(375, 812)
+        try:
+            card = page.locator(".sv-memento").first
+            mid = card.get_attribute("data-memento-id")
+            card.locator("[data-memento-save]").click()
+            page.wait_for_function("() => document.querySelector('[data-memento-save]').getAttribute('aria-pressed') === 'true'", timeout=10000)
+            page.evaluate("""async () => {
+              const me = await (await import('./js/identity/index.js')).getRouteId();
+              location.hash = `#/u/${encodeURIComponent(me)}?tab=saved`;
+            }""")
+            secao = page.locator("#profile-tab-content .sv-memento-salvos")
+            secao.wait_for(state="visible", timeout=15000)
+            self.assertEqual(secao.get_by_role("heading", name="Citações guardadas").count(), 1)
+            self.assertEqual(secao.locator(f'.sv-memento[data-memento-id="{mid}"]').count(), 1)
+            primeiro = page.evaluate("() => document.querySelector('#profile-tab-content').firstElementChild.className")
+            self.assertIn("sv-memento-salvos", primeiro, "a seção vem acima dos posts")
+            page.wait_for_function("() => document.querySelector('.sv-memento-salvos .sv-memento')?.hasAttribute('data-fit')", timeout=15000)
+        finally:
+            _close_ctx(ctx)
+
     def test_03_slug_inexistente(self):
         ctx, page = self._praca(375, 812)
         try:

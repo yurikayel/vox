@@ -405,7 +405,7 @@ summary {
   position: relative;
 }
 
-/* O miolo entra 8 px no padding do cartão: a coluna de 30 px da aspa cabe sem estreitar a citação (42 px da borda, como antes). */
+/* Entra 8 px no padding: a coluna de 30 px da aspa não estreita a citação. */
 .sv-memento-meio {
   flex: 1;
   display: flex;

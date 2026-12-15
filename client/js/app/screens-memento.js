@@ -18,8 +18,13 @@ import { getActiveUser, makeShellProps } from "./context.js";
 
 const FOLHA_ID = "sv-memento-perfil-stylesheet";
 
-/** Linka a folha do perfil uma vez (idempotente). */
-function garantirFolha(doc = globalThis.document) {
+/**
+ * Linka a folha do perfil memento uma vez (idempotente); a aba Salvos também a usa (`render/memento-salvos.js`).
+ *
+ * @param {Document} [doc] Documento (padrão: o global).
+ * @returns {void}
+ */
+export function garantirFolha(doc = globalThis.document) {
   if (!doc?.head || doc.getElementById(FOLHA_ID)) return;
   const link = doc.createElement("link");
   link.id = FOLHA_ID;

@@ -34,3 +34,15 @@ test("salvos com um memento e um post real: a aba mostra o post real e não queb
     data.invalidateProfileCache();
   }
 });
+
+test("Citações guardadas: um post memento por citação guardada, na ordem em que foram guardadas, ou nada", async () => {
+  const { renderMementosSalvos } = await import("../client/js/render/memento-salvos.js");
+  const { FRASES } = await import("../client/js/data/frases-dominio-publico.js");
+  const [a, b] = [FRASES[3], FRASES[0]];
+  const html = renderMementosSalvos([`memento:${a.id}`, "post-qualquer", `memento:${b.id}`, "memento:nao-existe"]);
+  assert.match(html, /<h2[^>]*>Citações guardadas<\/h2>/);
+  const ids = [...html.matchAll(/data-memento-id="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(ids, [a.id, b.id]);
+  assert.equal((html.match(/aria-pressed="true"/g) || []).length, 2, "os dois aparecem como guardados");
+  assert.equal(renderMementosSalvos(["post-qualquer"]), "", "sem memento guardado, a seção não aparece");
+});
