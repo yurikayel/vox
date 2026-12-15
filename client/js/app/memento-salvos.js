@@ -6,13 +6,13 @@
  * Carrega por `import()` quando a aba Salvos abre (`app/screens-profile.js`), fora do boot e fora do precache até o
  * corte, como o perfil memento: sem rede na primeira vez, a aba mostra só os posts. A folha do perfil memento
  * (`css/sv-memento-perfil.css`) traz o título e a largura da seção.
- * @module render/memento-salvos
+ * @module app/memento-salvos
  */
 import { FRASES } from "../data/frases-dominio-publico.js";
 import { getSavedPostIds } from "../social.js";
-import { renderMementoPost } from "./frase-do-dia.js";
-import { observarMementos } from "./memento-fit.js";
-import { garantirFolha } from "../app/screens-memento.js";
+import { renderMementoPost } from "../render/frase-do-dia.js";
+import { observarMementos } from "../render/memento-fit.js";
+import { garantirFolha } from "./screens-memento.js";
 
 const PREFIXO = "memento:";
 

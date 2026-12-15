@@ -179,7 +179,7 @@ export function bindProfileButtons(user, address, isSelf, dmPub, activeTab = "po
   const mount = isSelf && document.getElementById("guardian-mount");
   if (mount) void mountGuardian(mount);
   const salvos = isSelf && activeTab === "saved" && document.getElementById("profile-tab-content");
-  if (salvos) import("../render/memento-salvos.js").then((m) => m.mostrarMementosSalvos(salvos), () => {});
+  if (salvos) import("./memento-salvos.js").then((m) => m.mostrarMementosSalvos(salvos), () => {});
 }
 
 /**

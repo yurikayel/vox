@@ -88,7 +88,7 @@
   }
 }
 
-/* Citações guardadas na aba Salvos (`render/memento-salvos.js`): acima dos posts, na largura de um post do feed. */
+/* Citações guardadas na aba Salvos (`app/memento-salvos.js`): acima dos posts, na largura de um post do feed. */
 .sv-memento-salvos {
   max-width: 36rem;
   margin: 0 auto 1.5rem;
