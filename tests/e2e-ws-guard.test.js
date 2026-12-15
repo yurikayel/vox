@@ -6,6 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizeWsUrl, isLoopbackWsUrl, bridgeWebSocket, guardExternalWebSockets } from "../scripts/e2e-ws-guard.mjs";
 import { startEphemeralNostrRelay } from "../scripts/nostr-ephemeral-relay.mjs";
+import { waitUntil } from "./helpers/wait-until.js";
 
 /**
  * Rota falsa no formato do `WebSocketRoute` do Playwright.
@@ -20,20 +21,6 @@ function fakeRoute(url) {
   route.onMessage = (fn) => { route.onMsg = fn; };
   route.onClose = (fn) => { route.onCls = fn; };
   return route;
-}
-
-/**
- * Espera até a condição valer ou o prazo acabar.
- * @param {() => boolean} cond Condição.
- * @param {number} [ms=3000] Prazo.
- * @returns {Promise<void>}
- */
-async function until(cond, ms = 3000) {
-  const end = Date.now() + ms;
-  while (!cond()) {
-    if (Date.now() > end) throw new Error("prazo esgotado");
-    await new Promise((r) => setTimeout(r, 20));
-  }
 }
 
 test("e2e-ws-guard - loopback fica de fora; relay público entra na guarda", () => {
@@ -69,7 +56,7 @@ test("e2e-ws-guard - a ponte leva REQ e EVENT ao relay local e devolve o EVENT �
     route.onMsg(JSON.stringify(["REQ", "s1", { kinds: [25050], "#t": ["sala"] }]));
     const event = { id: "a".repeat(64), pubkey: "b".repeat(64), kind: 25050, tags: [["t", "sala"]], content: "{}" };
     route.onMsg(JSON.stringify(["EVENT", event]));
-    await until(() => route.sent.some((m) => JSON.parse(m)[0] === "EVENT"));
+    assert.ok(await waitUntil(() => route.sent.some((m) => JSON.parse(m)[0] === "EVENT"), 3000), "o EVENT não voltou à página");
     assert.equal(relay.getStats().events, 1);
     assert.deepEqual(JSON.parse(route.sent.find((m) => JSON.parse(m)[0] === "EVENT"))[2], event);
     route.onCls();
