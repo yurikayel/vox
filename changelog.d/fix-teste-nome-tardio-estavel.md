@@ -1,1 +1,0 @@
-- Testes: o teste do nome tardio na recuperação pela frase espera a sincronização terminar por condição observável, com teto generoso, e não mais por um número fixo de voltas; deixa de falhar de vez em quando sob carga.
