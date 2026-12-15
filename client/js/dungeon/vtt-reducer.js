@@ -126,8 +126,18 @@ function applyChronicleAppend(state, op) {
 }
 
 /** Autor da rolagem: a prova de justiça e o vínculo com pedido de teste exigem quem enviou a op; senão vale o rótulo do payload. */
-function rollAuthor(op, result) {
-  return result?.fairplay?.rollId || result?.requestId ? op.actor : op.payload?.author || op.actor;
+/**
+ * Autor da rolagem na Crônica. Com prova de justiça ou pedido do Mestre, é quem enviou a op. O rótulo do payload só
+ * vale para o Mestre (rolar por um NPC): vindo de jogador, deixaria rolagem e texto livre passarem como do Mestre,
+ * inclusive pelo filtro de desconhecidos da faixa 13–17.
+ * @param {object} state Campanha
+ * @param {object} op Op de rolagem
+ * @param {object} result Resultado da rolagem
+ * @returns {string} Rota do autor.
+ */
+function rollAuthor(state, op, result) {
+  if (result?.fairplay?.rollId || result?.requestId || !isGmActor(state, op.actor)) return op.actor;
+  return op.payload?.author || op.actor;
 }
 
 function applyRollRecorded(state, op) {
@@ -135,7 +145,7 @@ function applyRollRecorded(state, op) {
   const fairplay = result?.fairplay || {};
   const created = createDiceRollEntry({
     id: op.payload?.id || `roll-${op.opId}`,
-    author: rollAuthor(op, result),
+    author: rollAuthor(state, op, result),
     speaker: op.payload?.speaker,
     rollResult: result,
     ts: op.ts,
