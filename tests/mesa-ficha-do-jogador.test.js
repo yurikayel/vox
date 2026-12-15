@@ -15,7 +15,7 @@ import { dispatchCampaignOp, leaveCampaignRoom } from "../client/js/dungeon/dung
 import { attachVttPlayerJoin } from "../client/js/dungeon/dungeon-vtt-join.js";
 import { createAndSelectCampaign } from "../client/js/dungeon/dungeon-persistence.js";
 import { finishQuick } from "../client/js/dungeon/sheet-wizard.js";
-import { bringDeviceSheet, chooseMode, openWizard, stepWizard } from "../client/js/dungeon/sheet-wizard-actions.js";
+import { chooseMode, openWizard, runWizardOp, stepWizard } from "../client/js/dungeon/sheet-wizard-actions.js";
 import { renderWizard } from "../client/js/dungeon/sheet-wizard-view.js";
 import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
 import { createFakeRtcNetwork } from "./helpers/fake-rtc.js";
@@ -138,12 +138,12 @@ test("o jogador traz uma ficha que já tem no aparelho: chega uma cópia ao Mest
   await createAndSelectCampaign(casa, "Aventura de casa", { system: "5e", store: doAparelho });
   assert.equal((await finishQuick(casa, "Kael", { store: doAparelho, systemId: "5e" })).ok, true);
   await openWizard(mesa.pl);
-  await chooseMode(mesa.pl, { dataset: { mode: "device" } }, {}, { store: doAparelho });
-  const lista = mesa.pl.sheetWizard.deviceSheets;
+  await runWizardOp("wizard-mode", mesa.pl, { dataset: { mode: "device" } }, {}, { store: doAparelho });
+  const lista = mesa.pl.sheetWizard.deviceSheets || [];
   const n = lista.findIndex((f) => f.name === "Kael");
   assert.ok(n >= 0, JSON.stringify(lista));
   assert.match(renderWizard(mesa.pl.sheetWizard), /Trazer Kael/);
-  await bringDeviceSheet(mesa.pl, { dataset: { index: String(n) } }, { store: doAparelho });
+  await runWizardOp("wizard-device-pick", mesa.pl, { dataset: { index: String(n) } }, {}, { store: doAparelho });
   assert.equal(mesa.pl.sheetWizard, null, `o assistente fechou (${mesa.pl.campaignNotice})`);
   assert.ok(await waitUntil(async () => fichaPorNome(await discoDoMestre(mesa), "Kael"), 8000), "a cópia chegou ao Mestre");
   const copia = fichaPorNome(await discoDoMestre(mesa), "Kael");
@@ -157,9 +157,9 @@ test("o jogador traz uma ficha que já tem no aparelho: chega uma cópia ao Mest
 test("Do aparelho sem fichas guardadas: o assistente diz e não grava nada", async () => {
   const pl = createDungeonSessionState({ campaignId: "", syncPeer: null });
   await openWizard(pl);
-  await chooseMode(pl, { dataset: { mode: "device" } }, {}, { store: createVttStore(createMemoryVttBackend()) });
+  await runWizardOp("wizard-mode", pl, { dataset: { mode: "device" } }, {}, { store: createVttStore(createMemoryVttBackend()) });
   assert.deepEqual(pl.sheetWizard.deviceSheets, []);
   assert.match(renderWizard(pl.sheetWizard), /Nenhuma ficha guardada neste aparelho/);
-  await bringDeviceSheet(pl, { dataset: { index: "0" } }, {});
+  await runWizardOp("wizard-device-pick", pl, { dataset: { index: "0" } }, {}, {});
   assert.ok(pl.sheetWizard, "nada a trazer: o assistente continua aberto");
 });
