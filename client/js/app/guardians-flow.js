@@ -16,15 +16,15 @@ import { clearAccountExit, markAccountExit } from "../identity/index.js";
  * @returns {Promise<object>}
  */
 async function defaultDeps() {
-  const [gql, peers, localAccount, wire, phrase, contacts, social, notice, share] = await Promise.all([
-    import("../graphql.js"), import("../peers.js"), import("../identity/index.js"),
+  const [gql, localAccount, wire, phrase, contacts, social, notice, share] = await Promise.all([
+    import("../graphql.js"), import("../identity/index.js"),
     import("./dm-wire.js"), import("../identity/index.js"), import("../contacts.js"), import("../social.js"),
     import("../contact-notify.js"), import("../share.js"),
   ]);
   return {
     getMe: () => localAccount.getRouteId(),
     getOwnerName: () => localAccount.getDisplayName() || localAccount.getProfileEnrichment()?.displayName || "",
-    getDmPub: async (addr) => peers.getPeerDmPub(addr) || gql.getCachedUserDmPub(addr) || (await gql.fetchUserDmPub(addr)),
+    getDmPub: (addr) => gql.resolveDmPub(addr, { requireProof: true }),
     sign: (body) => localAccount.signPayload(body),
     verify: (signed) => localAccount.verifyPayload(signed),
     seal: async (pub, text, meta) => (await import("./dm-seal.js")).sealDm(pub, text, meta),

@@ -20,14 +20,14 @@ import * as mesh from "../vault/index.js";
  * @returns {Promise<object>}
  */
 async function defaultDeps() {
-  const [gql, peers, cryptoDm, account, wire, inbox, contacts, social, guardiansFlow, share] = await Promise.all([
-    import("../graphql.js"), import("../peers.js"), import("../crypto-dm.js"), import("../identity/index.js"),
+  const [gql, cryptoDm, account, wire, inbox, contacts, social, guardiansFlow, share] = await Promise.all([
+    import("../graphql.js"), import("../crypto-dm.js"), import("../identity/index.js"),
     import("./dm-wire.js"), import("../inbox.js"), import("../contacts.js"), import("../social.js"),
     import("./guardians-flow.js"), import("../share.js"),
   ]);
   return {
     getMe: () => account.getRouteId(),
-    getDmPub: async (addr) => peers.getPeerDmPub(addr) || gql.getCachedUserDmPub(addr) || (await gql.fetchUserDmPub(addr)),
+    getDmPub: (addr) => gql.resolveDmPub(addr, { requireProof: true }),
     sign: (body) => account.signPayload(body),
     verify: (signed) => account.verifyPayload(signed),
     seal: async (pub, text, meta) => (await import("./dm-seal.js")).sealDm(pub, text, meta),

@@ -181,16 +181,14 @@ function bindDmThreadBubbleActions(main, user, peerAddress, peerDmPub) {
  * @param {object|null} peerDmPub Chave pública do par.
  */
 function bindDmThreadFormEvents(main, user, peerAddress, peerDmPub) {
-  document.getElementById("btn-save-manual-dmpub")?.addEventListener("click", () => {
-    try {
-      const parsed = gql.asPublicDmJwk(document.getElementById("input-manual-dmpub")?.value.trim());
-      if (!parsed) throw new TypeError("código da conversa inválido");
-      gql.cacheUserDmPub(peerAddress, parsed);
+  document.getElementById("btn-save-manual-dmpub")?.addEventListener("click", async () => {
+    // Conta da Vox: o código só vale com a assinatura da própria pessoa (o app copia o código já assinado).
+    if (await gql.acceptPastedDmPub(peerAddress, document.getElementById("input-manual-dmpub")?.value)) {
       share.showToast("Código da conversa salvo neste aparelho!");
       showDmThread(peerAddress);
-    } catch {
-      share.showToast("Código inválido. Confira se copiou tudo.", "error");
+      return;
     }
+    share.showToast("Código inválido ou sem a assinatura da pessoa. Peça para ela copiar o código de novo.", "error");
   });
 
   bindDmThreadDraftAndCardActions(main, peerAddress);
@@ -316,10 +314,7 @@ async function refreshDmThreadFromInbox(user, peerAddress, mountId) {
 async function loadThreadData(peerAddress) {
   const messages = await cacheNode.getDmMessages(peerAddress);
   const isRtcOnline = peers.isAddressConnectedRtc(peerAddress);
-  const peerDmPub =
-    peers.getPeerDmPub(peerAddress) ||
-    gql.getCachedUserDmPub(peerAddress) ||
-    (await gql.fetchUserDmPub(peerAddress));
+  const peerDmPub = await gql.resolveDmPub(peerAddress);
   return { messages, isRtcOnline, peerDmPub };
 }
 

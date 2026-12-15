@@ -70,6 +70,66 @@ export async function acceptDmPubAnnouncement(address, peerId, dmPub) {
   return true;
 }
 
+/** Par usado na prova que vai no código da conversa copiado à mão (não há par da malha nesse caminho). */
+export const MANUAL_PEER_ID = "codigo-da-conversa";
+const PROVEN_KEY = "vox-proven-dm-pubs";
+
+/**
+ * A chave traz uma prova assinada pela dona da rota que descreve exatamente esta chave? Vale para a chave guardada e
+ * para o código colado; o par é o que a própria prova declara. Nunca lança.
+ * @param {string} address Rota (`vx_…`).
+ * @param {object|null} dmPub Chave com `proof`.
+ * @returns {Promise<boolean>}
+ */
+export async function verifyDmPubProof(address, dmPub) {
+  const proof = dmPub?.proof;
+  if (!address || !proof || typeof proof !== "object") return false;
+  if (!proofMatches(proof, address, String(proof.peerId || ""), dmPub)) return false;
+  try {
+    return await verifyPayload(proof);
+  } catch {
+    return false;
+  }
+}
+
+/** @returns {Record<string, object>} chaves provadas guardadas, por rota. */
+function readProven() {
+  try {
+    const map = JSON.parse(localStorage.getItem(PROVEN_KEY) || "{}");
+    return map && typeof map === "object" && !Array.isArray(map) ? map : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Guarda a chave de conversa provada, com a prova, para valer quando a pessoa estiver fora da malha.
+ * @param {string} address Rota (`vx_…`).
+ * @param {object} dmPub Chave com `proof` já conferida.
+ * @returns {void}
+ */
+export function rememberProvenDmPub(address, dmPub) {
+  if (!address || !dmPub?.proof || address === "__proto__") return;
+  try {
+    const map = readProven();
+    map[address] = { kty: dmPub.kty, crv: dmPub.crv, x: dmPub.x, y: dmPub.y, proof: dmPub.proof };
+    localStorage.setItem(PROVEN_KEY, JSON.stringify(map));
+  } catch {
+    /* armazenamento cheio ou bloqueado: a chave segue valendo enquanto o par estiver na malha */
+  }
+}
+
+/**
+ * Chave de conversa provada guardada para a rota, com a prova conferida de novo na leitura.
+ * @param {string} address Rota (`vx_…`).
+ * @returns {Promise<{kty: string, crv: string, x: string, y: string}|null>} Só os campos públicos, ou `null`.
+ */
+export async function getProvenDmPub(address) {
+  const stored = Object.hasOwn(readProven(), address) ? readProven()[address] : null;
+  if (!stored || !(await verifyDmPubProof(address, stored))) return null;
+  return { kty: stored.kty, crv: stored.crv, x: stored.x, y: stored.y };
+}
+
 /**
  * Esquece os `ts` guardados (só para testes).
  * @returns {void}

@@ -159,7 +159,7 @@ test("dm extras — cancelar a foto esconde a barra e o envio vazio deixa de lev
   assert.equal(relay.pushed.length, 0, "sem texto e sem foto não há o que enviar");
 });
 
-test("dm extras — sem chave de DM conhecida o envio não é ligado e a chave manual é salva", async () => {
+test("dm extras — sem chave de DM conhecida o envio não é ligado e a chave manual sem assinatura não é salva", async () => {
   const peer = nextPeer();
   installRelay(me);
   const f = addSendForm();
@@ -169,10 +169,12 @@ test("dm extras — sem chave de DM conhecida o envio não é ligado e a chave m
   assert.equal(f.form.listeners.size, 0);
   field.value = "{ não é json";
   save.fire("click");
+  await settle(20);
   assert.equal(gql.getCachedUserDmPub(peer), null);
   field.value = JSON.stringify(myPub);
   save.fire("click");
-  assert.deepEqual(gql.getCachedUserDmPub(peer), { kty: "EC", crv: "P-256", x: myPub.x, y: myPub.y }, "só os campos públicos");
+  await settle(20);
+  assert.equal(gql.getCachedUserDmPub(peer), null, "conta vx_: chave colada sem a assinatura da pessoa não entra");
   await settle(80);
 });
 

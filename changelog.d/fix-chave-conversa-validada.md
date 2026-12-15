@@ -1,1 +1,2 @@
 - Conversas: o aparelho só guarda chave de conversa pública P-256 válida; a chave de uma conta da Vox vem só da rede com a prova assinada dela, que passa na frente da chave guardada.
+- Conversas: a chave de conversa assinada pela própria pessoa fica guardada e vale mesmo com ela fora da rede; o código da conversa copiado vai assinado e só é aceito com a assinatura da pessoa; pedaço de guardião e cópia do cofre só vão para chave assinada.
