@@ -7,7 +7,7 @@ import { buildFullInviteUrl } from "./dungeon-dom-focus.js";
 import { renderDmRollPanel } from "./dm-roll-panel.js";
 import { renderFirstTablePanel } from "./first-table-checklist.js";
 import { dungeonIcon } from "./rpg-illustrations.js";
-import { renderNotesPanel } from "./screen-notes.js";
+import { renderDmNotesPanel } from "./screen-notes.js";
 import { renderSavesPanel } from "./screen-party-panels.js";
 import { renderCompactWorldClock } from "./screen-table-panels.js";
 
@@ -93,5 +93,5 @@ export function renderDmScreen(state) {
     ${renderSavesPanel(state)}
     ${renderDmRollPanel(state)}
     ${renderGmNotesPanel(state)}
-    ${(state.notes || []).length ? renderNotesPanel(state) : ""}`;
+    ${renderDmNotesPanel(state)}`;
 }

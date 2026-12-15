@@ -1,5 +1,5 @@
 /**
- * @file Sub-redutor E4: calendário, inventário, level-up, condições da ficha (`SHEET_CONDITION_SET`) e pin de notas.
+ * @file Sub-redutor E4: calendário, inventário, level-up, condições da ficha (`SHEET_CONDITION_SET`), alfinete, visibilidade e remoção de notas.
  * @module dungeon/vtt-campaign-reducer
  */
 import { createDefaultCalendar, advanceTime } from "./vtt-calendar.js";
@@ -125,6 +125,15 @@ function applyNoteVisibility(state, op) {
   return { ...state, notesById: { ...state.notesById, [next.id]: next } };
 }
 
+/** Apaga a nota (e o alfinete dela no mapa); nota que não existe deixa o estado como está. */
+function applyNoteRemove(state, op) {
+  const noteId = String(op.payload?.noteId || "");
+  if (!state.notesById?.[noteId]) return state;
+  const notesById = { ...state.notesById };
+  delete notesById[noteId];
+  return { ...state, notesById };
+}
+
 /** @type {Record<string, (state: object, op: object) => object>} */
 export const CAMPAIGN_OP_HANDLERS = {
   CALENDAR_SET: applyCalendarSet,
@@ -135,6 +144,7 @@ export const CAMPAIGN_OP_HANDLERS = {
   SHEET_CONDITION_SET: applySheetConditionSet,
   NOTE_PIN: applyNotePin,
   NOTE_VISIBILITY: applyNoteVisibility,
+  NOTE_REMOVE: applyNoteRemove,
   ...CHECK_OP_HANDLERS,
 };
 
@@ -142,7 +152,7 @@ export const CAMPAIGN_OP_HANDLERS = {
 const SHEET_OWNER_OPS = new Set(["INVENTORY_MUTATE", "CURRENCY_DELTA", "LEVEL_UP_APPLY", "SHEET_CONDITION_SET"]);
 
 /**
- * Autorização de ops E4 para jogadores (calendário e pin só GM; inventário, level-up e condição da ficha só o dono dela).
+ * Autorização de ops E4 para jogadores (calendário, alfinete, visibilidade e remoção de nota só GM; inventário, level-up e condição da ficha só o dono dela).
  * @param {object} state Estado.
  * @param {object} op Operação.
  * @param {boolean} isGm Se ator é GM.
@@ -150,7 +160,7 @@ const SHEET_OWNER_OPS = new Set(["INVENTORY_MUTATE", "CURRENCY_DELTA", "LEVEL_UP
  */
 export function isPlayerAuthorizedForCampaignOp(state, op, isGm) {
   if (isGm) return true;
-  const gmOnly = new Set(["CALENDAR_SET", "CALENDAR_ADVANCE", "NOTE_PIN", "NOTE_VISIBILITY", "CHECK_REQUEST", "CHECK_REVEAL"]);
+  const gmOnly = new Set(["CALENDAR_SET", "CALENDAR_ADVANCE", "NOTE_PIN", "NOTE_VISIBILITY", "NOTE_REMOVE", "CHECK_REQUEST", "CHECK_REVEAL"]);
   if (gmOnly.has(op.type)) return false;
   if (SHEET_OWNER_OPS.has(op.type)) {
     const sheetId = op.payload?.sheetId || state.activeSheetId;

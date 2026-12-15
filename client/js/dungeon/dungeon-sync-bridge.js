@@ -64,12 +64,26 @@ function viewerSheetId(state, campaign) {
 }
 
 /**
- * Hidrata o estado de sessão da UI a partir de um `CampaignDoc` completo sem sobrescrever blocos demo W-DRF.
+ * O formulário de nota do Mestre (rascunho, edição, erro e confirmação de apagar) pertence à campanha aberta: ao trocar
+ * de campanha ele volta vazio, para o texto de uma não aparecer nem ser gravado em outra (as notas importadas repetem ids).
+ */
+function resetNoteFormOnSwitch(state, campaign) {
+  if (state.campaignId === campaign.id) return;
+  state.noteEditId = "";
+  state.noteDraft = null;
+  state.noteFormError = "";
+  state.notePendingDeleteId = "";
+}
+
+/**
+ * Hidrata o estado de sessão da UI a partir de um `CampaignDoc` completo sem sobrescrever blocos demo W-DRF. Trocar de
+ * campanha descarta o formulário de nota da anterior; a mesma campanha redesenhada (uma jogada que chega) o mantém.
  * @param {object} state Estado de sessão do `#/dungeon`.
  * @param {object} campaign Documento `CampaignDoc` carregado ou reduzido.
  * @returns {object} Estado atualizado.
  */
 export function hydrateStateFromCampaign(state, campaign) {
+  resetNoteFormOnSwitch(state, campaign);
   state.campaignId = campaign.id;
   state.campaignDoc = campaign;
   state.tableId = campaign.id;

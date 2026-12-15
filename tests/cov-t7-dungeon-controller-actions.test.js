@@ -45,7 +45,8 @@ const form = (fields, dataset = {}) => ({
 });
 
 test("tabelas de ações - formulários e rolagens com overlay 3D conhecidos", () => {
-  assert.equal(SUBMIT_FORMS.size, 12);
+  assert.equal(SUBMIT_FORMS.size, 13);
+  assert.ok(SUBMIT_FORMS.has("note-form"));
   assert.ok(SUBMIT_FORMS.has("add-door-form"));
   assert.deepEqual([...DICE3D_CLICK_ACTIONS].sort(), ["check-roll", "roll-ability", "roll-action", "roll-d20", "roll-quick", "roll-skill"]);
 });
