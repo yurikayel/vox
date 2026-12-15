@@ -219,7 +219,26 @@ function roomlessFields() {
     syncStatus: undefined,
     tableAccess: undefined,
     _hostResumeTried: "", // voltar a uma campanha deixada tenta de novo retomar a sessão do anfitrião dela
+    _hostAwayTable: "", // o Mestre que saiu do subVersus volta a esta sala; outra campanha aberta não volta a ela
+    _hostSeat: "", // a aba anfitriã que abriu o próprio convite: só ela volta a ser Mestre pela rota da Mesa
+    _heldOps: null, // fila de ações do jogador: fica gravada na sessão da aba e volta quando ele reabre o convite
+    heldOpsCount: 0,
   };
+}
+
+/**
+ * Fecha o que a sala aberta segura agora (par, condutor Fairplay e trava de anfitrião) e avança `state._roomEpoch`, sem
+ * esquecer a sala: a campanha, a chave e o convite ficam. É a parte comum de sair da campanha ({@link leaveCampaignRoom})
+ * e de o Mestre sair do subVersus (ver `pauseHostSync` em `vtt-host-wire.js`), que religa a mesma sala ao voltar.
+ * @param {object} state Estado da sessão dungeon.
+ * @returns {object} O mesmo estado, sem par nem trava.
+ */
+export function closeRoomLinks(state) {
+  state._roomEpoch = (state._roomEpoch || 0) + 1; // antes de fechar: o que estava em andamento já se vê fora da sala
+  try { state.fairplayDriver?.close?.(); } catch { /* condutor já parado */ }
+  try { state.syncPeer?.close?.(); } catch { /* conexão já caída */ }
+  state._hostLockRelease?.(); // trava pega sem par ligado (sem transporte) não é solta pelo `close` do par
+  return Object.assign(state, { _hostLockRelease: null, _hostLockTable: "", syncPeer: null, fairplayDriver: null, connectedPeersCount: 0 });
 }
 
 /**
@@ -229,12 +248,7 @@ function roomlessFields() {
  * @returns {object} O mesmo estado, sem sala.
  */
 export function leaveCampaignRoom(state) {
-  state._roomEpoch = (state._roomEpoch || 0) + 1; // antes de fechar: o que estava em andamento já se vê fora da sala
-  try { state.fairplayDriver?.close?.(); } catch { /* condutor já parado */ }
-  try { state.syncPeer?.close?.(); } catch { /* conexão já caída */ }
-  state._hostLockRelease?.(); // trava pega sem par ligado (sem transporte) não é solta pelo `close` do par
-  Object.assign(state, { _hostLockRelease: null, _hostLockTable: "" });
-  return Object.assign(state, roomlessFields());
+  return Object.assign(closeRoomLinks(state), roomlessFields());
 }
 
 /**

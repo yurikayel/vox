@@ -5,8 +5,21 @@
  */
 import { renderDungeonView, wireDungeonView } from "../dungeon/dungeon-controller.js";
 export { setVttAccountResolver, setVttHostKeyVault } from "../dungeon/vtt-store.js";
-export { getDungeonSession } from "../dungeon/dungeon-state.js";
-export { leaveDungeonArea } from "../dungeon/dungeon-scene-actions.js";
+import { getDungeonSession } from "../dungeon/dungeon-state.js";
+import { leaveDungeonArea as releaseDungeonBitmaps } from "../dungeon/dungeon-scene-actions.js";
+import { pauseHostSync } from "../dungeon/vtt-host-wire.js";
+export { getDungeonSession };
+
+/**
+ * Sair do subVersus (a rota nova é de fora da área): fecha os bitmaps decodificados do mapa e dos retratos e, na aba
+ * anfitriã, fecha a sincronia com o aviso de saída (`HOST_AWAY`); a volta religa a mesma sala. A aba de jogador segue
+ * na mesa: o que ela fizer sem o Mestre fica guardado até ele voltar.
+ * @returns {void}
+ */
+export function leaveDungeonArea() {
+  releaseDungeonBitmaps();
+  pauseHostSync(getDungeonSession());
+}
 
 /**
  * Renderiza a tela inicial do Acampamento AI Social Dungeon (`renderDungeonLab` preservado p/ compatibilidade).

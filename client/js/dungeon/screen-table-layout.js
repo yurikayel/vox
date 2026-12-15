@@ -10,7 +10,7 @@ import { renderAvatar } from "./sv-avatar.js";
 import { renderHandoutViewer } from "./screen-notes.js";
 import { renderEntrySeal, renderFairplayStatus, isFairplayLabEnabled } from "./vtt-fairplay-selo.js";
 import { renderFairplayAccess, renderFairplayPlayerAccess } from "./vtt-fairplay-acesso.js";
-import { renderVttConnection } from "./vtt-rede-escolha.js";
+import { renderPlayerConnection } from "./dungeon-vtt-join.js";
 import { visibleChatForViewer } from "./mesa-e1-menor.js";
 import { GM_SPEAKER, GM_BADGE } from "./dungeon-state.js";
 
@@ -237,7 +237,7 @@ export function visibleChronicle(state) {
 export function renderChronicleColumn(state) {
   const turnsHtml = visibleChronicle(state).map((e) => renderChronicleEntry(e, state)).join("");
   const fairplayOn = state.fairplayLabEnabled || isFairplayLabEnabled();
-  const unclosedHtml = `${renderVttConnection(state)}${fairplayOn ? `${renderFairplayAccess(state)}${renderFairplayStatus(state)}` : renderFairplayPlayerAccess(state)}`;
+  const unclosedHtml = `${renderPlayerConnection(state)}${fairplayOn ? `${renderFairplayAccess(state)}${renderFairplayStatus(state)}` : renderFairplayPlayerAccess(state)}`;
   const chipsHtml = QUICK_CHIPS.map((txt) => `<button type="button" class="dungeon-chip-btn" data-dungeon="chip" data-text="${escapeHtml(txt)}">${escapeHtml(txt)}</button>`).join("");
   const actorFirst = String(state.sheet?.name || "seu personagem").split(/[,\s]+/)[0] || "seu personagem";
   return `

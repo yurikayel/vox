@@ -22,7 +22,7 @@ import { createVttSyncPeer } from "./vtt-sync.js";
 import { buildRoomInviteHref, generateVttKeypair, signVttOp, verifyVttOpSignature } from "./vtt-sync-codec.js";
 import { chooseVttTransport, readMesaRedeConvite, saveMesaRedeConvite } from "./vtt-rede-escolha.js";
 import { wireFairplayDriver } from "./vtt-fairplay-wire.js";
-import { roomToken, stillInRoom } from "./dungeon-sync-bridge.js";
+import { closeRoomLinks, leaveCampaignRoom, roomToken, stillInRoom } from "./dungeon-sync-bridge.js";
 
 const HOST_ELSEWHERE_NOTICE = "Esta mesa já está aberta como Mestre em outra aba deste aparelho. Use aquela aba, ou feche-a e recarregue esta.";
 const HOST_KEY_MISMATCH_NOTICE = "A chave do Mestre guardada neste aparelho não confere com esta mesa. Gere um novo convite para voltar a conduzir; os convites antigos deixam de valer.";
@@ -103,20 +103,85 @@ function hostSyncCallbacks(state, opts, room) {
   return Object.fromEntries(Object.entries(callbacks).map(([name, fn]) => [name, inRoom(fn)]));
 }
 
+/** Pares de sincronização abertos por esta aba como anfitriã: só eles avisam a saída e voltam com o Mestre. */
+const HOST_PEERS = new WeakSet();
+
+/** Difunde um aviso do anfitrião na sala; transporte sem difusão segue sem aviso (o jogador cai no reenvio do HELLO). */
+function broadcastHostNotice(transport, kind, roomKey) {
+  try { transport.send("*", { kind, roomKey }); } catch { /* transporte sem difusão */ }
+}
+
+/** Liga `fn` ao `pagehide` da aba (fechar a aba ou sair do app) e devolve quem o desliga; fora do navegador, nada. */
+function onPageHide(fn) {
+  const target = globalThis;
+  if (typeof target.addEventListener !== "function") return () => {};
+  target.addEventListener("pagehide", fn);
+  return () => target.removeEventListener?.("pagehide", fn);
+}
+
 /**
- * Fechar o par solta a trava de anfitrião desta mesa (a que estava pega quando o par nasceu, não a de outra campanha
- * aberta depois); `HOST_BACK` chama de volta os jogadores que já estavam na mesa.
+ * Fechar o par avisa os jogadores (`HOST_AWAY`: o Mestre saiu da mesa e o que eles fizerem fica guardado até ele
+ * voltar), também quando a aba fecha, e solta a trava de anfitrião desta mesa (a que estava pega quando o par nasceu,
+ * não a de outra campanha aberta depois); `HOST_BACK` chama de volta os jogadores que já estavam na mesa.
  */
 function announceHost(state, transport, roomKey) {
   const peer = state.syncPeer;
   const close = peer.close;
   const release = state._hostLockRelease;
+  const away = () => broadcastHostNotice(transport, "HOST_AWAY", roomKey);
+  const offPageHide = onPageHide(away);
   peer.close = () => {
+    offPageHide();
+    away();
     release?.();
     if (state._hostLockRelease === release) Object.assign(state, { _hostLockRelease: null, _hostLockTable: "" });
     close();
   };
-  try { transport.send("*", { kind: "HOST_BACK", roomKey }); } catch { /* transporte sem difusão: o jogador reenvia o HELLO sozinho */ }
+  HOST_PEERS.add(peer);
+  broadcastHostNotice(transport, "HOST_BACK", roomKey);
+}
+
+/**
+ * O Mestre saiu do subVersus (foi à Praça): fecha a sincronia com o aviso de saída (`HOST_AWAY`) e guarda a sala para
+ * religá-la ao voltar ({@link resumeHostAfter}). Só a aba que abriu o par como anfitriã faz isso; a aba de jogador
+ * segue na mesa como estava.
+ * @param {object} state Estado da sessão.
+ * @returns {boolean} `true` quando a sincronia do Mestre foi fechada.
+ */
+export function pauseHostSync(state) {
+  if (!state || !HOST_PEERS.has(state.syncPeer)) return false;
+  const tableId = state.campaignId;
+  closeRoomLinks(state);
+  Object.assign(state, { vttConnection: null, tablePendingPeers: [], fairplayPendingPeers: [], _hostAwayTable: tableId });
+  return true;
+}
+
+/** O Mestre desta aba saiu do subVersus com esta campanha aberta e ainda tem a chave: volta a abrir a mesma sala. */
+function hostAwayHere(state) {
+  if (!state._hostAwayTable || state._hostAwayTable !== state.campaignId) return false;
+  return !state.syncPeer && Boolean(state.vttKeypair) && state.joinMode !== "p2p_player";
+}
+
+/** Religa a sala que o Mestre deixou ao sair do subVersus, com a mesma chave e o mesmo convite: os jogadores voltam sozinhos. */
+function reopenHostSync(state, opts) {
+  const tableId = state._hostAwayTable;
+  state._hostAwayTable = "";
+  const store = opts.store || getDefaultVttStore();
+  return openHostPeer(state, opts, { pair: state.vttKeypair, tableId, roomKey: state.roomKey, store });
+}
+
+/**
+ * A rota da Mesa desta campanha na aba anfitriã que abriu o próprio convite (está na sala como convidada) sai da sala de
+ * convidado, para a tela abrir a campanha do disco e retomar a sessão de anfitrião. Aba de jogador no mesmo perfil não
+ * tem a marca (`_hostSeat`) e segue na sala dela, gravando só pelo par.
+ * @param {object} state Estado da sessão.
+ * @param {string} tableId Mesa da rota.
+ * @returns {boolean} `true` quando a aba deixou a sala de convidado.
+ */
+export function leaveGuestSeatFor(state, tableId) {
+  if (state.joinMode !== "p2p_player" || !tableId || state._hostSeat !== tableId) return false;
+  leaveCampaignRoom(state);
+  return true;
 }
 
 /**
@@ -267,7 +332,8 @@ export async function hostKeypairFor(state, opts, store) {
 }
 
 /**
- * Encadeia a retomada do anfitrião depois da abertura da campanha (ou sozinha, se a campanha já está aberta).
+ * Encadeia a retomada do anfitrião depois da abertura da campanha (ou sozinha, se a campanha já está aberta). O Mestre
+ * que volta ao subVersus com a mesma campanha religa a sala que fechou ao sair ({@link pauseHostSync}).
  * @param {Promise<unknown>|null|undefined} work Abertura em andamento, se houver.
  * @param {object} state Estado da sessão.
  * @param {object} opts Opções da tela (`store`, `onSyncUpdate`).
@@ -275,6 +341,7 @@ export async function hostKeypairFor(state, opts, store) {
  */
 export function resumeHostAfter(work, state, opts) {
   if (work) return work.then((res) => resumeHostSession(state, opts).then(() => res));
+  if (hostAwayHere(state)) return reopenHostSync(state, opts);
   return canResumeHost(state) ? resumeHostSession(state, opts) : null;
 }
 

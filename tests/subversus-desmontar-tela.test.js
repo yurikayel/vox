@@ -2,7 +2,8 @@
  * @file Sair do subVersus desmonta a tela da Mesa: entrar pela rota `#/dungeon/mesa/...`, abrir a lente 3D e voltar à
  * Praça pelo roteador real (`routeImpl`) tem de cancelar os quadros pendentes, devolver o contexto WebGL2 e fechar os
  * bitmaps decodificados. Trocar de tela dentro do subVersus desmonta a tela e guarda os bitmaps; voltar redesenha a
- * mesa. A sincronia da mesa não muda: o par segue aberto na Praça, e o redesenho pela sincronia não toca a tela que saiu.
+ * mesa. O par que não é o do Mestre (aqui, um par falso) segue aberto na Praça, e o redesenho pela sincronia não toca a
+ * tela que saiu; o par do Mestre fecha com o aviso de saída (`tests/mesa-presenca-mestre.test.js`).
  * Sair no meio do carregamento dos retratos para o laço: nada volta ao cache compartilhado e o bitmap que terminava de
  * decodificar é fechado.
  */

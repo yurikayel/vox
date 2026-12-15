@@ -1,12 +1,19 @@
 /**
  * @file Entrada P2P do jogador via convite `#/dungeon/entrar/:id?gm=...#k=...` (BroadcastChannel na mesma origem; rede
  * quando o link traz a marca `&r=1` de "Jogadores em outros celulares", ou com a flag de laboratório).
+ *
+ * Presença do Mestre: quando o Mestre sai da mesa (`HOST_AWAY`: foi à Praça, fechou a aba; ou o elo com ele caiu), o
+ * jogador fica em `mestre_ausente` e continua jogando. Cada ação dele (menos as do Fairplay, que têm trilha própria) entra
+ * numa fila guardada na sessão da aba (`sessionStorage`, {@link HELD_OPS_KEY}) com um id que ordena como foi feita; a op
+ * só sai da fila depois que o envio deu certo com o Mestre ao vivo, e volta para a fila se o Mestre sair no meio da
+ * entrega. O Mestre ignora a op repetida pelo id, então ela vale uma vez só.
  * @module dungeon/dungeon-vtt-join
  */
 import { hydrateStateFromCampaign } from "./dungeon-persistence.js";
+import { roomToken, stillInRoom } from "./dungeon-sync-bridge.js";
 import { createMemoryVttBackend, createVttStore, currentVttAccount } from "./vtt-store.js";
 import { createVttSyncPeer } from "./vtt-sync.js";
-import { chooseVttTransport, connectionNeedsRetry, loadRtcVttTransport, loadVttSignalingClient } from "./vtt-rede-escolha.js";
+import { chooseVttTransport, connectionNeedsRetry, loadRtcVttTransport, loadVttSignalingClient, renderVttConnection } from "./vtt-rede-escolha.js";
 import { parseRoomInviteHref, tabPlayerKeypair } from "./vtt-sync-codec.js";
 import { wireFairplayDriver } from "./vtt-fairplay-wire.js";
 import { tableWriteBlock } from "./table-age-gate.js";
@@ -35,6 +42,16 @@ export function joinFailureRollMessage(code) {
 export const TABLE_WAITING_NOTICE = "Pedido enviado. Aguardando o Mestre deixar você entrar na mesa.";
 /** Aviso ao jogador que o Mestre não deixou entrar (recusado ou expulso). */
 export const TABLE_REFUSED_NOTICE = "O Mestre não liberou a sua entrada nesta mesa.";
+/** Aviso ao jogador quando o Mestre sai da mesa (foi à Praça, fechou a aba, caiu a conexão). */
+export const HOST_AWAY_NOTICE = "O Mestre saiu da mesa. Suas ações ficam guardadas e chegam quando ele voltar.";
+/**
+ * Chave do `sessionStorage` (a sessão da aba, a mesma do id de jogador em `vtt-sync-codec.js`) com as ações guardadas por
+ * mesa: `{ [tableId]: { routeId, ops } }`. Cada op guarda só id, tipo e carga: a assinatura é refeita a cada envio.
+ * O "Sair rápido" apaga a chave junto com o id da aba (`forgetTabPlayerKey`).
+ */
+export const HELD_OPS_KEY = "vox-vtt-fila";
+/** Ops já entregues e ainda sem confirmação guardadas para reenvio, se o Mestre sair antes de gravá-las (as mais novas). */
+const SENT_KEEP = 50;
 
 /** @param {object} state @param {object} invite @param {object} keypair */
 function stampPlayerJoinState(state, invite, keypair) {
@@ -93,7 +110,7 @@ function markHelloGaveUp(state, opts) {
 function rejoinOnOpen(state) {
   state._helloGaveUpPending = false;
   if (state.syncStatus === "recusado") return;
-  if (state.syncStatus === "mestre_inacessivel") Object.assign(state, { syncStatus: "conectando", fairplayHelloGaveUp: false });
+  if (state.syncStatus === "mestre_inacessivel" || state.syncStatus === "mestre_ausente") Object.assign(state, { syncStatus: "conectando", fairplayHelloGaveUp: false });
   state.syncPeer?.join();
 }
 
@@ -109,10 +126,31 @@ function playerConnectionListener(state, opts) {
     state.vttConnection = conn;
     const up = conviteRede(conn) && LINK_UP.has(conn.status);
     if (up && !wasUp) rejoinOnOpen(state);
+    if (wasUp && !up && state.syncStatus === "ao_vivo") markHostAway(state); // o elo com o Mestre caiu: o que vier fica guardado
     wasUp = up;
     if (state._helloGaveUpPending && !up && !networkPending(state)) markHelloGaveUp(state, opts);
     else notifyJoin(state, opts);
   };
+}
+
+/** O estado do Mestre chegou: o jogador está ao vivo na mesa. */
+function markLive(state) {
+  state.campaignNotice = "Conectado à Mesa (visão de jogador).";
+  Object.assign(state, { fairplayHelloGaveUp: false, _helloGaveUpPending: false, syncStatus: "ao_vivo", tableAccess: "ok" });
+}
+
+/**
+ * O Mestre saiu da mesa (`HOST_AWAY` ou o elo com ele caiu): o jogador segue jogando e o que fizer fica guardado. As ops
+ * entregues e ainda sem confirmação voltam para a frente da fila: se o Mestre saiu antes de gravá-las, chegam na volta.
+ * Quem espera na porta ou foi recusado não muda de estado.
+ */
+function markHostAway(state) {
+  if (state.syncStatus === "recusado" || state.syncStatus === "na_porta") return;
+  Object.assign(state, { syncStatus: "mestre_ausente", campaignNotice: HOST_AWAY_NOTICE });
+  const hold = state._heldOps;
+  if (!hold) return;
+  Object.assign(hold, { cut: true, ops: [...hold.sent, ...hold.ops], sent: [] });
+  saveHold(state, hold);
 }
 
 /** Callbacks do par jogador: estado da mesa, recusa de ops e aviso de que o Mestre não respondeu. */
@@ -120,8 +158,8 @@ function playerSyncCallbacks(state, opts) {
   return {
     onUpdate: (camp) => {
       hydrateStateFromCampaign(state, camp);
-      state.campaignNotice = "Conectado à Mesa (visão de jogador).";
-      Object.assign(state, { fairplayHelloGaveUp: false, _helloGaveUpPending: false, syncStatus: "ao_vivo", tableAccess: "ok" });
+      if (state.syncStatus !== "mestre_ausente") markLive(state); // op que chegou depois do aviso de saída não traz o Mestre de volta
+      settleHeldOps(state, camp);
       notifyJoin(state, opts, camp);
       state.fairplayDriver?.onUpdate(camp);
     },
@@ -137,6 +175,7 @@ function playerSyncCallbacks(state, opts) {
     },
     onRejected: (msg) => {
       state.rollError = "Ação recusada pelo Mestre ou assinatura inválida.";
+      dropHeldOp(state, msg?.opId); // recusada não volta a ser enviada
       if (msg?.reason === "revoked" && msg.scope === "table") Object.assign(state, { tableAccess: "refused", syncStatus: "recusado", campaignNotice: TABLE_REFUSED_NOTICE });
       state.fairplayDriver?.onRejected(msg);
       if (state.tableAccess === "refused") notifyJoin(state, opts);
@@ -144,16 +183,35 @@ function playerSyncCallbacks(state, opts) {
   };
 }
 
+/**
+ * Avisos de presença do Mestre desta mesa: `HOST_AWAY` (saiu; as ações ficam guardadas) e `HOST_BACK` (voltou com a
+ * mesma chave: o jogador se reapresenta para voltar a receber). Aviso de outro par ou de outra sala é ignorado.
+ */
+function hostPresenceListener(state, invite, opts) {
+  return (msg) => {
+    if (msg?.from !== invite.gmRouteId || msg.roomKey !== invite.roomKey) return;
+    if (msg.kind === "HOST_AWAY") {
+      markHostAway(state);
+      notifyJoin(state, opts);
+    }
+    if (msg.kind === "HOST_BACK") {
+      state.syncStatus = "conectando";
+      state.syncPeer?.join();
+    }
+  };
+}
+
 /** @param {object} state @param {object} invite @param {object} opts */
 function wirePlayerSyncPeer(state, invite, opts, transport) {
   if (state.syncPeer?.close) state.syncPeer.close();
   const store = createGuestStore(opts);
+  const hold = createHold(state, invite, opts);
   state.syncPeer = createVttSyncPeer({
     role: "player",
     campaignId: invite.tableId,
     keypair: state.vttKeypair,
     store,
-    transport,
+    transport: watchActionSends(transport, hold),
     roomKey: invite.roomKey,
     gmRouteId: invite.gmRouteId,
     displayName: opts.displayName,
@@ -161,14 +219,185 @@ function wirePlayerSyncPeer(state, invite, opts, transport) {
     cancel: opts.cancel,
     ...playerSyncCallbacks(state, opts),
   });
-  // Mestre que recarregou a página volta com a mesma chave e avisa: o jogador se reapresenta para voltar a receber.
-  transport.onMessage((msg) => { if (msg?.kind === "HOST_BACK" && msg.from === invite.gmRouteId && msg.roomKey === invite.roomKey) { state.syncStatus = "conectando"; state.syncPeer?.join(); } });
+  holdPlayerOps(state, hold);
+  transport.onMessage(hostPresenceListener(state, invite, opts));
   state.syncPeer.join();
   const onStatus = (status) => {
     state.fairplayAccess = status;
     notifyJoin(state, opts);
   };
   wireFairplayDriver(state, { peer: state.syncPeer, peerId: state.vttKeypair.routeId, store, campaignId: invite.tableId, onStatus });
+}
+
+let heldSeq = 0;
+
+/** Id de op que ordena como foi feita (hora, sequência): com o mesmo `lamport`, o Mestre grava na ordem do jogador. */
+function nextHeldOpId() {
+  heldSeq = (heldSeq + 1) % 1679616;
+  const rand = crypto.getRandomValues(new Uint32Array(1))[0].toString(36).padStart(7, "0");
+  return `op-${Date.now().toString(36).padStart(9, "0")}${heldSeq.toString(36).padStart(4, "0")}-${rand}`;
+}
+
+/** Armazenamento da fila: o da sessão da aba, ou o injetado em `opts.playerKey.storage` (testes); `null` deixa só na memória. */
+function heldStorage(opts) {
+  return opts.playerKey && "storage" in opts.playerKey ? opts.playerKey.storage : globalThis.sessionStorage;
+}
+
+/** Mapa das filas por mesa gravado na sessão da aba; ilegível vale vazio. */
+function readHeldMap(storage) {
+  try {
+    const map = JSON.parse(storage?.getItem(HELD_OPS_KEY) || "{}");
+    return map && typeof map === "object" && !Array.isArray(map) ? map : {};
+  } catch {
+    return {};
+  }
+}
+
+const isHeldEntry = (e) => typeof e?.opId === "string" && typeof e.type === "string" && Boolean(e.payload) && typeof e.payload === "object";
+
+/** Fila gravada desta mesa e deste jogador (o `routeId` da aba); de outra conta ou mesa, nada. */
+function readHeldOps(storage, meta) {
+  const saved = readHeldMap(storage)[meta.tableId];
+  return saved?.routeId === meta.routeId && Array.isArray(saved.ops) ? saved.ops.filter(isHeldEntry) : [];
+}
+
+/** Grava a fila (entregues sem confirmação primeiro, na ordem) e atualiza a contagem da tela. */
+function saveHold(state, hold) {
+  const map = readHeldMap(hold.storage);
+  const ops = [...hold.sent, ...hold.ops];
+  if (ops.length) map[hold.meta.tableId] = { routeId: hold.meta.routeId, ops };
+  else delete map[hold.meta.tableId];
+  try {
+    if (Object.keys(map).length) hold.storage?.setItem(HELD_OPS_KEY, JSON.stringify(map));
+    else hold.storage?.removeItem(HELD_OPS_KEY);
+  } catch { /* sessão cheia ou bloqueada: a fila segue na memória da aba */ }
+  if (state._heldOps === hold) state.heldOpsCount = hold.ops.length;
+}
+
+/** Fila do jogador nesta entrada: a da entrada anterior na mesma mesa (Tentar de novo) ou a gravada na sessão (F5). */
+function createHold(state, invite, opts) {
+  const meta = { tableId: invite.tableId, routeId: state.vttKeypair.routeId };
+  const prev = state._heldOps;
+  const same = prev?.meta.tableId === meta.tableId && prev.meta.routeId === meta.routeId;
+  const storage = heldStorage(opts);
+  const ops = same ? [...prev.sent, ...prev.ops] : readHeldOps(storage, meta);
+  return { storage, meta, ops, sent: [], sendOk: new Map(), cut: false, chain: Promise.resolve(), room: roomToken(state), notify: () => notifyJoin(state, opts), send: null };
+}
+
+/** Transporte que anota se cada `ACTION_OP` saiu (o RTC devolve `false` quando não entrega); o resto passa como está. */
+function watchActionSends(transport, hold) {
+  return Object.assign(Object.create(transport), {
+    send: (to, msg) => {
+      const ok = transport.send(to, msg);
+      if (msg?.kind === "ACTION_OP") hold.sendOk.set(msg.op?.opId, ok !== false);
+      return ok;
+    },
+  });
+}
+
+/** Toda ação do jogador passa pela fila; as do Fairplay seguem direto (têm prazo e reenvio próprios). */
+function holdPlayerOps(state, hold) {
+  const peer = state.syncPeer;
+  const send = peer.dispatchOp;
+  hold.send = (entry) => send({ type: entry.type, payload: entry.payload, opId: entry.opId });
+  peer.dispatchOp = (rawOp) => (String(rawOp?.type).startsWith("FAIRPLAY_") ? send(rawOp) : holdOp(state, hold, rawOp));
+  Object.assign(state, { _heldOps: hold, heldOpsCount: hold.ops.length });
+}
+
+/** Guarda a op na fila (gravada antes de qualquer envio) e tenta entregar; resolve com a op guardada. */
+function holdOp(state, hold, rawOp) {
+  const entry = { opId: nextHeldOpId(), type: String(rawOp.type), payload: rawOp.payload || {} };
+  hold.ops.push(entry);
+  saveHold(state, hold);
+  hold.notify();
+  return flushHeldOps(state, hold).then(() => entry);
+}
+
+/** Entrega a fila em ordem, uma entrega por vez; quem chama de novo enquanto entrega espera a vez. */
+function flushHeldOps(state, hold) {
+  hold.chain = hold.chain.then(() => drainHeldOps(state, hold)).catch(() => {});
+  return hold.chain;
+}
+
+/** Só entrega com o Mestre ao vivo, na mesma sala e na fila desta entrada. */
+const canDeliver = (state, hold) => state._heldOps === hold && state.syncStatus === "ao_vivo" && stillInRoom(state, hold.room);
+
+async function drainHeldOps(state, hold) {
+  hold.cut = false;
+  while (hold.ops.length && canDeliver(state, hold)) {
+    if (!(await deliverFirst(state, hold))) return;
+  }
+}
+
+/**
+ * Entrega a primeira op da fila. Ela só sai da fila se o envio deu certo e o Mestre não saiu no meio; senão fica, e a
+ * entrega para. Reenviar uma op que já tinha chegado não pesa: o Mestre a ignora pelo id.
+ * @returns {Promise<boolean>} `true` quando a entrega pode seguir para a próxima.
+ */
+async function deliverFirst(state, hold) {
+  const entry = hold.ops[0];
+  hold.sendOk.delete(entry.opId);
+  try {
+    await hold.send(entry);
+  } catch {
+    return false; // o envio falhou: a op fica na fila
+  }
+  if (!hold.ops.includes(entry)) return true; // o Mestre já confirmou enquanto ela saía
+  if (hold.sendOk.get(entry.opId) !== true || hold.cut || !canDeliver(state, hold)) return false;
+  hold.ops = hold.ops.filter((e) => e !== entry);
+  hold.sent = [...hold.sent, entry].slice(-SENT_KEEP);
+  saveHold(state, hold);
+  hold.notify();
+  return true;
+}
+
+/** Estado do Mestre chegou: tira da fila o que ele já gravou (pelo id) e entrega o resto, se estiver ao vivo. */
+function settleHeldOps(state, camp) {
+  const hold = state._heldOps;
+  if (!hold) return;
+  const applied = new Set(camp?.appliedOpIds || []);
+  const keep = (e) => !applied.has(e.opId);
+  if (!hold.ops.every(keep) || !hold.sent.every(keep)) {
+    Object.assign(hold, { ops: hold.ops.filter(keep), sent: hold.sent.filter(keep) });
+    saveHold(state, hold);
+  }
+  if (hold.ops.length) flushHeldOps(state, hold);
+}
+
+/** Op recusada pelo Mestre sai da fila: reenviá-la teria a mesma resposta. */
+function dropHeldOp(state, opId) {
+  const hold = state._heldOps;
+  if (!hold || !opId) return;
+  Object.assign(hold, { ops: hold.ops.filter((e) => e.opId !== opId), sent: hold.sent.filter((e) => e.opId !== opId) });
+  saveHold(state, hold);
+}
+
+/**
+ * Bloco de estado da conexão do jogador: o da rede ({@link renderVttConnection}) e, na mesa do convite, a ausência do
+ * Mestre e quantas ações esperam por ele. O anúncio do aviso de saída é o da região viva dos avisos (`campaignNotice`).
+ * @param {object} state Estado da sessão (`joinMode`, `syncStatus`, `heldOpsCount`).
+ * @returns {string} HTML.
+ */
+export function renderPlayerConnection(state) {
+  const base = renderVttConnection(state);
+  if (state?.joinMode !== "p2p_player") return base;
+  const n = Number(state.heldOpsCount) || 0;
+  const away = state.syncStatus === "mestre_ausente" ? HOST_AWAY_NOTICE : "";
+  const waiting = n ? `${n} ${n === 1 ? "ação esperando" : "ações esperando"} o Mestre.` : "";
+  const text = [away, waiting].filter(Boolean).join(" ");
+  return text ? `${base}<p class="dungeon-vtt-connection is-mestre-ausente" data-held-ops="${n}">${text}</p>` : base;
+}
+
+/**
+ * Par de chaves do jogador nesta entrada. O par vive na aba (chave não extraível no IndexedDB): recarregar mantém o
+ * `routeId`; aba nova nasce com outro. O par do Mestre (a aba anfitriã que abre o próprio convite) não serve de chave de
+ * jogador: essa aba ganha a marca da sala dela (`hostSeat`), e só ela volta a ser Mestre pela rota da Mesa.
+ */
+async function playerKeyFor(state, invite, opts) {
+  const hostSeat = state.joinMode !== "p2p_player" && state.vttKeypair?.routeId === invite.gmRouteId ? invite.tableId : "";
+  const own = state.vttKeypair?.routeId === invite.gmRouteId ? null : state.vttKeypair;
+  const keypair = own || await tabPlayerKeypair({ tableId: invite.tableId, account: currentVttAccount(), ...opts.playerKey });
+  return { keypair, hostSeat };
 }
 
 /** "Tentar de novo" da rede: fecha o par (e com ele a sinalização) e refaz a entrada pelo mesmo convite. */
@@ -195,15 +424,14 @@ export async function attachVttPlayerJoin(state, locationHash, opts = {}) {
   if (state.joinMode === "p2p_player" && state.syncPeer && state.campaignId === invite.tableId && state.roomKey === invite.roomKey) {
     return { ok: true };
   }
-  // O par vive na aba (chave não extraível no IndexedDB): recarregar mantém o `routeId`; aba nova nasce com outro.
-  const keypair = state.vttKeypair || await tabPlayerKeypair({ tableId: invite.tableId, account: currentVttAccount(), ...opts.playerKey });
+  const { keypair, hostSeat } = await playerKeyFor(state, invite, opts);
   const chosen = await chooseVttTransport({
     tableId: invite.tableId, peerId: keypair.routeId, keypair, initiate: true, rede: invite.rede, ...opts.network,
     onConnection: playerConnectionListener(state, opts),
   });
   if (!chosen) return { ok: false, error: "broadcast_channel_unavailable" };
   stampPlayerJoinState(state, invite, keypair);
-  state._redeRetry = () => retryPlayerJoin(state, locationHash, opts);
+  Object.assign(state, { _hostSeat: hostSeat || state._hostSeat || "", _redeRetry: () => retryPlayerJoin(state, locationHash, opts) });
   wirePlayerSyncPeer(state, invite, opts, chosen.transport);
   return { ok: true };
 }
