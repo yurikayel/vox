@@ -31,15 +31,21 @@ export function isIdBoundToOtherAuthor(item) {
   return !author || ROUTE_TAIL.test(id);
 }
 
-/** Carregada só para proposta ou convocação (fora do boot). */
-const lockedRules = () => import("./vote-locked-rules.js");
+/** @returns {Promise<object|null>} Conta das regras (fora do boot), ou `null` se o módulo não carrega (sem rede). */
+async function lockedRules() {
+  try {
+    return await import("./vote-locked-rules.js");
+  } catch {
+    return null;
+  }
+}
 
-/** @param {object} item Item que chega. @returns {Promise<boolean>} Recusado sem olhar o guardado? */
+/** @param {object} item Item que chega. @returns {Promise<boolean>} Recusado sem olhar o guardado? Sem o módulo das regras, recusa. */
 export async function isRefusedOnArrival(item) {
   if (isIdBoundToOtherAuthor(item) || reusesDeletedLockedId(item)) return true;
   if (!hasLockedRules(item)) return false;
   const rules = await lockedRules();
-  return rules.lacksLockedAnchor(item) || rules.hasMalformedLockedRules(item);
+  return !rules || rules.lacksLockedAnchor(item) || rules.hasMalformedLockedRules(item);
 }
 
 /** Ids apagados de proposta ou convocação. */
@@ -57,7 +63,8 @@ export function readLockedDeleted() {
 
 /** @param {object|null} deleted Item apagado. @param {object} [store] Lápides. @returns {Promise<void>} Anota o id apagado. */
 export async function noteDeletedLockedRules(deleted, store = cacheNode) {
-  if (hasLockedRules(deleted) && deleted.id) await (await lockedRules()).noteDeletedId(String(deleted.id), store);
+  const rules = hasLockedRules(deleted) && deleted.id ? await lockedRules() : null;
+  if (rules) await rules.noteDeletedId(String(deleted.id), store);
 }
 
 /** @param {{ id?: string }} item Item. @returns {boolean} Reusa id de proposta ou convocação apagada? */
@@ -80,10 +87,11 @@ export function republishesDeletedRules(tombstone, item) {
   return Boolean(tombstone) && tombstoneAppliesTo(tombstone, item) && hasLockedRules(item);
 }
 
-/** @param {object|null} existing Guardado. @param {object} incoming Novo. @returns {Promise<boolean>} Muda as regras efetivas da votação? */
+/** @param {object|null} existing Guardado. @param {object} incoming Novo. @returns {Promise<boolean>} Muda as regras efetivas da votação? Sem o módulo, conta que muda. */
 export async function changesLockedRules(existing, incoming) {
   if (!hasLockedRules(existing)) return false;
-  return (await lockedRules()).differsInLockedRules(existing, incoming);
+  const rules = await lockedRules();
+  return !rules || rules.differsInLockedRules(existing, incoming);
 }
 
 /** @param {object} existing Guardado. @param {object} item Novo. @returns {boolean} O guardado ocupa o id e o novo é o dono? */
