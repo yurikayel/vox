@@ -9,6 +9,10 @@ import {
   buildCampaignFromSession,
   dispatchCampaignOp,
   hydrateStateFromCampaign,
+  leaveCampaignRoom,
+  leaveRoomUnlessSame,
+  roomBoundStore,
+  roomLeftAsResult,
 } from "./dungeon-sync-bridge.js";
 import { formatInWorldDate } from "./vtt-calendar.js";
 import { buildLevelUpPlan } from "./vtt-levelup.js";
@@ -75,7 +79,7 @@ export async function createAndSelectCampaign(state, name, opts = {}) {
     ],
   });
   const saved = await store.saveCampaign(doc);
-  hydrateStateFromCampaign(state, saved);
+  hydrateStateFromCampaign(leaveCampaignRoom(state), saved);
   await refreshStoreSummary(state, store);
   state.campaignNotice = `Campanha "${saved.name}" salva neste aparelho.`;
   return saved;
@@ -94,7 +98,7 @@ export async function openSavedCampaign(state, campaignId, store = getDefaultVtt
     state.campaignNotice = "Campanha não encontrada no armazenamento local.";
     return null;
   }
-  hydrateStateFromCampaign(state, loaded);
+  hydrateStateFromCampaign(leaveRoomUnlessSame(state, campaignId), loaded);
   await refreshStoreSummary(state, store);
   state.campaignNotice = `Campanha "${loaded.name}" aberta.`;
   return loaded;
@@ -109,7 +113,8 @@ export async function openSavedCampaign(state, campaignId, store = getDefaultVtt
  * @param {object} state Estado da sessão.
  * @param {string} rawInput Comando ou fórmula de dados.
  * @param {object} [opts={}] Opções (`mode`, `randomBytesFn`, `store`, `requestId` do pedido de teste, `secret`).
- * @returns {Promise<object>} Resultado de `rollDiceFormula`.
+ * @returns {Promise<object>} Resultado de `rollDiceFormula`; `{ok: false, roomLeft: true}` quando a sessão trocou de
+ * campanha antes de a rolagem pela mesa abrir (nada é gravado na campanha aberta agora).
  */
 export async function recordFormulaRoll(state, rawInput, opts = {}) {
   const chip = Boolean(state.rollSecret);
@@ -118,7 +123,7 @@ export async function recordFormulaRoll(state, rawInput, opts = {}) {
   const input = secret ? asGmRoll(rawInput) : rawInput;
   const store = opts.store || getDefaultVttStore();
   const mode = opts.mode || state.rollMode || "normal";
-  const viaTable = await tryStartFairplayRoll(state, input, { ...opts, store, mode });
+  const viaTable = await tryStartFairplayRoll(state, input, { ...opts, store: roomBoundStore(store, state), mode }).catch(roomLeftAsResult); // a rolagem pela mesa só grava na sala em que foi pedida
   if (viaTable) return viaTable;
   const result = rollDiceFormula(input, { sheet: state.sheet, mode, randomBytesFn: opts.randomBytesFn });
   if (!result.ok) {
@@ -260,17 +265,13 @@ export async function updateSheetBasicInfo(state, patch = {}, opts = {}) {
  * @returns {Promise<void>} Concluído após atualizar o estado.
  */
 export async function deleteSavedCampaign(state, campaignId, store = getDefaultVttStore()) {
+  const isOpen = state.campaignId === campaignId;
+  if (isOpen) Object.assign(leaveCampaignRoom(state), { campaignId: "", campaignDoc: null }); // fecha a sala antes de apagar: o par não grava mais nela
   await store.deleteCampaign(campaignId);
   state.pendingDeleteId = "";
   await refreshStoreSummary(state, store);
-  if (state.campaignId === campaignId) {
-    state.campaignId = "";
-    state.campaignDoc = null;
-    if (state.campaigns[0]?.id) {
-      const next = await store.loadCampaign(state.campaigns[0].id);
-      if (next) hydrateStateFromCampaign(state, next);
-    }
-  }
+  const next = isOpen && state.campaigns[0]?.id ? await store.loadCampaign(state.campaigns[0].id) : null;
+  if (next && !state.campaignId) hydrateStateFromCampaign(state, next); // outra campanha aberta no meio da exclusão fica na tela
   state.campaignNotice = `Campanha "${campaignId}" removida deste aparelho.`;
 }
 

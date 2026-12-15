@@ -1,6 +1,11 @@
 /**
  * @file Ponte unificada de projeção de estado e despacho de operações (`VttOp`) para a Mesa Soberana:
  * sincroniza P2P (`syncPeer.dispatchOp`), persiste em `VttStore` ou reduz em memória preservando `sheet`, `scene`, `initiative`, `calendar` e `notes`.
+ *
+ * Também guarda a sala da campanha aberta: {@link leaveCampaignRoom} fecha o par, o condutor Fairplay e a trava de
+ * anfitrião antes de abrir, criar, restaurar ou excluir outra campanha e avança `state._roomEpoch`. O que estava em
+ * andamento na sala deixada guarda um {@link roomToken} e confere {@link stillInRoom} depois de cada `await`; quem só
+ * recebe o store (a rolagem pela mesa) recebe um {@link roomBoundStore}, que recusa ler ou gravar fora da sala.
  * @module dungeon/dungeon-sync-bridge
  */
 import { formatInWorldDate } from "./vtt-calendar.js";
@@ -143,11 +148,19 @@ function hydrateEphemeralReduction(state, reduced) {
   return reduced;
 }
 
+/** Despacha pelo par; a resposta só volta para a tela se a sessão segue na mesma campanha e no mesmo par. */
 async function dispatchViaSyncPeer(state, type, payload) {
+  const { syncPeer: peer, campaignId } = state;
   const actor = state.vttKeypair?.routeId || state.localActor || "local";
-  const res = await state.syncPeer.dispatchOp({ type, payload, actor });
-  if (state.joinMode !== "p2p_player" && res?.id) hydrateStateFromCampaign(state, res);
+  const res = await peer.dispatchOp({ type, payload, actor });
+  const sameRoom = state.syncPeer === peer && state.campaignId === campaignId; // trocou de campanha no meio: a tela é da outra
+  if (sameRoom && state.joinMode !== "p2p_player" && res?.id) hydrateStateFromCampaign(state, res);
   return res;
+}
+
+/** Store preso a uma sala (rolagem pela mesa, ver `roomBoundStore`): fora dela, a op não vai para a campanha aberta agora. */
+function assertStoreRoom(store) {
+  if (typeof store?.assertRoom === "function") store.assertRoom();
 }
 
 const OP_REFUSED_NOTICE = "Esta ação não foi aplicada: a mesa não reconheceu este aparelho como o Mestre. Gere um novo convite para retomar o controle.";
@@ -170,9 +183,11 @@ function refusedOpError() {
  * @param {{ store?: object, refreshCampaignsList?: boolean }} [opts={}] Opções de store.
  * @returns {Promise<object>} Documento `CampaignDoc` atualizado ou operação enviada ao GM.
  * @throws {Error} `code: "op_recusada"` quando o documento salvo recusa a op; nada é gravado e a tela mostra o erro.
+ * @throws {Error} `code: "sala_deixada"` quando `opts.store` é preso a uma sala que a sessão já deixou; nada é gravado.
  */
 export async function dispatchCampaignOp(state, type, payload, opts = {}) {
   if (!ALWAYS_ALLOWED_OPS.has(type)) assertTableWrite(opts.ageGate);
+  assertStoreRoom(opts.store);
   if (state.syncPeer && typeof state.syncPeer.dispatchOp === "function") {
     return dispatchViaSyncPeer(state, type, payload);
   }
@@ -183,13 +198,135 @@ export async function dispatchCampaignOp(state, type, payload, opts = {}) {
     actor: state.vttKeypair?.routeId || state.localActor || "local",
     lamport: (state.campaignDoc?.lamport || 0) + 1,
   });
-  if (state.campaignId) {
-    const res = await store.appendOp(state.campaignId, op);
+  const campaignId = state.campaignId;
+  if (campaignId) {
+    const res = await store.appendOp(campaignId, op);
     if (res.duplicate) throw refusedOpError();
-    hydrateStateFromCampaign(state, res.campaign);
+    if (state.campaignId === campaignId) hydrateStateFromCampaign(state, res.campaign); // a op fica na campanha dela; a tela não volta para ela
     if (opts.refreshCampaignsList) state.campaigns = await store.listCampaigns();
     return res.campaign;
   }
   const reduced = reduceCampaign(buildCampaignFromSession(state), op);
   return hydrateEphemeralReduction(state, reduced);
+}
+
+/**
+ * Campos da sessão que pertencem à sala aberta e não seguem para outra campanha.
+ * @returns {object} Valores de sessão sem sala.
+ */
+function roomlessFields() {
+  return {
+    syncPeer: null,
+    fairplayDriver: null,
+    vttKeypair: null,
+    roomKey: "",
+    inviteHref: "",
+    vttConnection: null,
+    connectedPeersCount: 0,
+    tablePendingPeers: [],
+    fairplayPendingPeers: [],
+    fairplayPending: {}, // rolagens pela mesa abertas na sala deixada: não aparecem como "rolando com a mesa…" na outra
+    fairplayNames: {},
+    hostElsewhere: false,
+    hostSessionUnsaved: false,
+    joinMode: undefined,
+    syncStatus: undefined,
+    tableAccess: undefined,
+    _hostResumeTried: "", // voltar a uma campanha deixada tenta de novo retomar a sessão do anfitrião dela
+    _hostAwayTable: "", // o Mestre que saiu do subVersus volta a esta sala; outra campanha aberta não volta a ela
+    _hostSeat: "", // a aba anfitriã que abriu o próprio convite: só ela volta a ser Mestre pela rota da Mesa
+    _heldOps: null, // fila de ações do jogador: fica gravada na sessão da aba e volta quando ele reabre o convite
+    heldOpsCount: 0,
+  };
+}
+
+/**
+ * Fecha o que a sala aberta segura agora (par, condutor Fairplay, trava de anfitrião e a nova tentativa de entrega da
+ * fila do jogador) e avança `state._roomEpoch`, sem esquecer a sala: a campanha, a chave e o convite ficam. É a parte
+ * comum de sair da campanha ({@link leaveCampaignRoom}) e de o Mestre sair do subVersus (ver `pauseHostSync` em
+ * `vtt-host-wire.js`), que religa a mesma sala ao voltar.
+ * @param {object} state Estado da sessão dungeon.
+ * @returns {object} O mesmo estado, sem par nem trava.
+ */
+export function closeRoomLinks(state) {
+  state._roomEpoch = (state._roomEpoch || 0) + 1; // antes de fechar: o que estava em andamento já se vê fora da sala
+  try { state.fairplayDriver?.close?.(); } catch { /* condutor já parado */ }
+  try { state.syncPeer?.close?.(); } catch { /* conexão já caída */ }
+  state._hostLockRelease?.(); // trava pega sem par ligado (sem transporte) não é solta pelo `close` do par
+  state._heldOps?.stopRetry?.(); // a nova tentativa de entrega do jogador não sobrevive à sala
+  return Object.assign(state, { _hostLockRelease: null, _hostLockTable: "", syncPeer: null, fairplayDriver: null, connectedPeersCount: 0 });
+}
+
+/**
+ * Fecha a sala da campanha aberta (par, condutor Fairplay e trava de anfitrião) e limpa os campos dela na sessão.
+ * A sessão gravada do anfitrião (chave e sala no aparelho) fica: reabrir a campanha retoma a mesma sala.
+ * @param {object} state Estado da sessão dungeon.
+ * @returns {object} O mesmo estado, sem sala.
+ */
+export function leaveCampaignRoom(state) {
+  return Object.assign(closeRoomLinks(state), roomlessFields());
+}
+
+/**
+ * Marca da sala aberta agora: a campanha e a quantidade de saídas até aqui.
+ * @param {object} state Estado da sessão dungeon.
+ * @param {string} [tableId] Mesa que quem chama pretende usar (padrão: a campanha aberta).
+ * @returns {{epoch: number, tableId: string}} Marca a conferir com {@link stillInRoom}.
+ */
+export function roomToken(state, tableId = state.campaignId) {
+  return { epoch: state._roomEpoch || 0, tableId };
+}
+
+/**
+ * A sessão segue na sala da marca? Falso depois de qualquer saída ou com outra campanha aberta.
+ * @param {object} state Estado da sessão dungeon.
+ * @param {{epoch: number, tableId: string}} token Marca de {@link roomToken}.
+ * @returns {boolean} `true` quando ainda é a mesma sala.
+ */
+export function stillInRoom(state, token) {
+  return (state._roomEpoch || 0) === token.epoch && state.campaignId === token.tableId;
+}
+
+/**
+ * Sai da sala aberta só quando a campanha pedida é outra: reabrir a mesma campanha não derruba a sala dela.
+ * @param {object} state Estado da sessão dungeon.
+ * @param {string} nextCampaignId Campanha que vai ser aberta.
+ * @returns {object} O mesmo estado.
+ */
+export function leaveRoomUnlessSame(state, nextCampaignId) {
+  return state.campaignId === nextCampaignId ? state : leaveCampaignRoom(state);
+}
+
+const ROOM_LEFT_NOTICE = "A campanha mudou antes de a rolagem pela mesa terminar. Role de novo nesta campanha.";
+
+/**
+ * Store preso à sala aberta agora: `loadCampaign` confere a sala antes e depois de ler, e `assertRoom` (conferido por
+ * `dispatchCampaignOp`) recusa a op depois de a sessão sair da sala. Os outros métodos são os do store original.
+ * @param {object} store Store da mesa.
+ * @param {object} state Estado da sessão dungeon.
+ * @returns {object} Store com `assertRoom`; fora da sala, lança erro com `code: "sala_deixada"`.
+ */
+export function roomBoundStore(store, state) {
+  const room = roomToken(state);
+  const assertRoom = () => {
+    if (!stillInRoom(state, room)) throw Object.assign(new Error(ROOM_LEFT_NOTICE), { code: "sala_deixada" });
+  };
+  const loadCampaign = async (id) => {
+    assertRoom();
+    const doc = await store.loadCampaign(id);
+    assertRoom();
+    return doc;
+  };
+  return Object.assign(Object.create(store), { assertRoom, loadCampaign });
+}
+
+/**
+ * Converte a recusa de {@link roomBoundStore} no resultado de uma rolagem que não aconteceu; outros erros seguem.
+ * @param {Error} err Erro da rolagem.
+ * @returns {{ok: false, error: string, roomLeft: true}} Rolagem desistida, sem nada gravado.
+ * @throws {Error} O próprio `err` quando não é de sala deixada.
+ */
+export function roomLeftAsResult(err) {
+  if (err?.code !== "sala_deixada") throw err;
+  return { ok: false, error: err.message, roomLeft: true };
 }

@@ -107,7 +107,7 @@ export const SUBVERSUS_AREA = "subversus";
 
 /**
  * Liga a tela montada ao ciclo de rotas: a troca de rota desmonta a tela (escopo da rota) e sair do subVersus fecha
- * os bitmaps da área. A sincronia da mesa não entra aqui: segue aberta como antes.
+ * os bitmaps da área e, na aba do Mestre, a sincronia da mesa (com o aviso de saída aos jogadores; a volta a religa).
  * @param {object|null} scope Escopo da rota que montou a tela.
  * @param {(() => void)|undefined} unmountView Desmontagem devolvida por `wireDungeonLab`.
  * @returns {void}

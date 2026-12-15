@@ -76,7 +76,9 @@ test("cinto na ficha alheia: o gate recusa e o reducer não gasta; na própria e
 test("favoritos não aparecem na ficha alheia na projeção do jogador; a própria os mantém", () => {
   const t = table();
   for (const id of ["ficha_ana", "ficha_bia"]) t.sheetsById[id].sheet_meta = { favorites: ["item:p"] };
-  t.scenesById[t.activeSceneId].tokens.push({ tokenId: "t-ana", sheetId: "ficha_ana", ownerRouteId: ANA, layer: "player", name: "Ana", floorZ: 0 });
+  const tokens = t.scenesById[t.activeSceneId].tokens;
+  tokens.push({ tokenId: "t-ana", sheetId: "ficha_ana", ownerRouteId: ANA, layer: "player", name: "Ana", floorZ: 0 });
+  tokens.push({ tokenId: "t-bia", sheetId: "ficha_bia", ownerRouteId: BIA, layer: "player", name: "Bia", floorZ: 0 });
   const view = projectStateForPlayer(t, "player", ANA);
   assert.deepEqual(view.sheetsById.ficha_ana.sheet_meta.favorites, ["item:p"]);
   assert.equal(view.sheetsById.ficha_bia.sheet_meta, undefined);

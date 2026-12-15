@@ -216,7 +216,7 @@ export async function tabPlayerKeypair({ tableId, account = "", storage = global
  */
 export function forgetTabPlayerKey({ storage = globalThis.sessionStorage, keyStore } = {}) {
   const tabId = readTabId(storage);
-  try { storage?.removeItem(PLAYER_TAB_KEY); } catch { /* armazenamento indisponível: não há id a tirar */ }
+  try { storage?.removeItem(PLAYER_TAB_KEY); storage?.removeItem("vox-vtt-fila"); } catch { /* armazenamento indisponível: não há id a tirar */ } // a fila do jogador (`HELD_OPS_KEY`) vai junto
   if (!tabId || !(keyStore || globalThis.indexedDB?.open)) return Promise.resolve();
   return (keyStore || idbPlayerKeyStore()).deleteWhere((r) => String(r.id).startsWith(`${tabId}|`)).catch(() => {});
 }

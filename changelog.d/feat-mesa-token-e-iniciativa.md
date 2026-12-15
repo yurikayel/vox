@@ -1,0 +1,4 @@
+- subVersus: o token novo, do formulário ou da bandeja, aparece na casa livre mais perto do meio do mapa que está na tela, e não mais sempre no canto.
+- subVersus: na iniciativa, cada token ligado a uma ficha soma o bônus da própria ficha; antes só a ficha aberta somava e as outras rolavam o dado puro.
+- subVersus: a ficha que o jogador fez no celular chega inteira a ele mesmo antes de ganhar token; antes chegava só com nome e CA, e a tela dele podia abrir outra ficha no lugar.
+- subVersus: a ficha de um token sob a névoa ou de outra cena não chega mais ao celular do jogador, nem pelo nome no painel do grupo.

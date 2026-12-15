@@ -31,7 +31,7 @@ import {
 import { CANVAS_DETACHERS, DIORAMA_OVERLAYS, isDungeonUnmounted, mountSceneCanvas, unmountDungeonContainer, uploadSceneMapBlob } from "./dungeon-scene-actions.js";
 import { nudgeTokenAnnounced } from "./token-nudge-live.js";
 import { markPersistenceUnavailable, resetSessionForAccountChange, tableRouteStatus } from "./dungeon-restore.js";
-import { resumeHostAfter } from "./vtt-host-wire.js";
+import { leaveGuestSeatFor, resumeHostAfter } from "./vtt-host-wire.js";
 import { getDungeonSession, updateFavoriteSlider } from "./dungeon-state.js";
 import {
   commitAoeTemplate,
@@ -356,7 +356,8 @@ function hydrateViewPersistence(container, viewOpts) {
   const hasBackend = Boolean(viewOpts.store || typeof globalThis.indexedDB?.open === "function");
   if (!hasBackend) return markPersistenceUnavailable(state, () => redrawContainer(container, viewOpts, "", true));
   if (state.persistenceReady && (state.accountRouteId ?? "") !== currentVttAccount()) resetSessionForAccountChange(state);
-  const switchTable = viewOpts.tableId && viewOpts.tableId !== state.campaignId && state.campaigns?.some((c) => c.id === viewOpts.tableId);
+  // A aba anfitriã que abriu o próprio convite volta a ser Mestre pela rota da Mesa; aba de jogador não (ver leaveGuestSeatFor).
+  const switchTable = viewOpts.tableId && (viewOpts.tableId !== state.campaignId || leaveGuestSeatFor(state, viewOpts.tableId)) && state.campaigns?.some((c) => c.id === viewOpts.tableId);
   const work = !state.persistenceReady ? bootstrapDungeonPersistence(state, viewOpts.store, viewOpts.tableId) : switchTable ? openSavedCampaign(state, viewOpts.tableId, viewOpts.store) : null;
   settleAndRedraw(resumeHostAfter(work, state, viewOpts), container, viewOpts, { get focusSelector() { return tableRouteStatus(state, viewOpts.tableId) === "missing" ? "#dungeon-table-missing" : ""; } }); // dono retoma a chave e o par do Mestre
 }

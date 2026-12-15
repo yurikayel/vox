@@ -15,9 +15,9 @@ function getActiveFloor(scene) {
 }
 
 /**
- * Fórmula de iniciativa da ficha ativa: o mesmo número que a faixa de derivados mostra quando o pacote
+ * Fórmula de iniciativa de uma ficha: o mesmo número que a faixa de derivados mostra quando o pacote
  * é conhecido; sem pacote, o modificador de Destreza da 5e (`@des`).
- * @param {object|null} sheet Ficha ativa.
+ * @param {object} sheet Ficha ligada ao token.
  * @returns {string} Fórmula de dados (`1d20+4`, `1d20-1`, `1d20` ou `1d20+@des`).
  */
 function initiativeFormulaFor(sheet) {
@@ -28,8 +28,15 @@ function initiativeFormulaFor(sheet) {
   return n > 0 ? `1d20+${n}` : `1d20-${Math.abs(n)}`;
 }
 
+function tokenSheet(state, tok) {
+  if (!tok.sheetId) return null;
+  if (tok.sheetId === state.sheet?.character_id) return state.sheet;
+  return state.campaignDoc?.sheetsById?.[tok.sheetId] || null;
+}
+
 /**
- * Rola iniciativa (ficha ativa pelo derivado do pacote ou `1d20` p/ NPCs) para todos os tokens do piso ativo.
+ * Rola iniciativa para todos os tokens do piso ativo: cada token ligado a uma ficha soma o bônus da própria ficha
+ * (a ativa vem da sessão, as outras da mesa); token sem ficha, ou com ficha que não está na mesa, rola `1d20`.
  * @param {object} state Estado da sessão.
  * @param {object} [opts={}] Opções (`store`, `randomBytesFn`).
  * @returns {Promise<object>} Estado de iniciativa atualizado.
@@ -39,8 +46,8 @@ export async function rollInitiativeForScene(state, opts = {}) {
   const scene = getActiveScene(state);
   const tokens = (scene.tokens || []).filter((t) => t.floorZ === scene.activeFloorZ);
   for (const tok of tokens) {
-    const formula = tok.sheetId && tok.sheetId === state.sheet?.character_id ? initiativeFormulaFor(state.sheet) : "1d20";
-    const rolled = rollDiceFormula(formula, { sheet: state.sheet, randomBytesFn: opts.randomBytesFn });
+    const sheet = tokenSheet(state, tok);
+    const rolled = rollDiceFormula(sheet ? initiativeFormulaFor(sheet) : "1d20", { sheet, randomBytesFn: opts.randomBytesFn });
     const rollVal = rolled.ok ? rolled.total : 10;
     await dispatchCampaignOp(state, "INITIATIVE_SET_ENTRY", {
       entry: { tokenId: tok.tokenId, name: tok.name, roll: rollVal, tieBreak: tok.layer === "player" ? 1 : 0, hidden: tok.layer === "gm" },
