@@ -10,6 +10,7 @@ import { projectCharacterPools } from "../rpg-sheet-and-lore.js";
 import { rollDiceFormula } from "./dice-engine.js";
 import { getActiveScene, updateTokenPropsInScene } from "./dungeon-scene-actions.js";
 import { dispatchCampaignOp } from "./dungeon-sync-bridge.js";
+import { valOf } from "./dungeon-form-values.js";
 import { resolveSheetSystem } from "./screen-sheet-derived.js";
 import { linkedSheet, sheetConditionState, tokenHp } from "./token-ficha.js";
 import { getDefaultVttStore } from "./vtt-store.js";
@@ -363,3 +364,18 @@ export async function moveTokenToFloor(state, tokenId, targetFloorZ, opts = {}) 
   await dispatchCampaignOp(state, "TOKEN_CHANGE_FLOOR", { sceneId: scene.sceneId, tokenId, floorZ: Number(targetFloorZ) }, { store });
   return getActiveScene(state);
 }
+
+/**
+ * Handlers de clique `data-dungeon="..."` de iniciativa, condição do token e dano/cura, no formato de `ACTION_HANDLERS`.
+ * @type {Record<string, (state: object, el: HTMLElement, container: unknown, opts: { store?: object }) => Promise<unknown>>}
+ */
+export const TACTICS_ACTION_HANDLERS = {
+  "roll-initiative": (state, _el, _c, opts) => rollInitiativeForScene(state, { store: opts.store }),
+  "next-turn": (state, _el, _c, opts) => advanceInitiativeTurn(state, { store: opts.store }),
+  "reset-initiative": (state, _el, _c, opts) => resetInitiativeTracker(state, { store: opts.store }),
+  "toggle-condition": (state, el, _c, opts) => toggleConditionOnToken(state, el.dataset.tokenId, el.dataset.conditionId, { store: opts.store }),
+  "token-hp": (state, el, _c, opts) => applyTokenHpChange(state, el.dataset.tokenId, { kind: el.dataset.hpKind, amount: valOf(el.closest?.("[data-token-hp]"), "[name=hpAmount]") }, { store: opts.store }),
+};
+
+/** Seletor que recebe o foco depois de redesenhar, por ação tática. */
+export const TACTICS_FOCUS_AFTER_ACTION = { "token-hp": "[name=hpAmount]" };
