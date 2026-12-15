@@ -180,7 +180,7 @@ test("o Mestre não está no nó: a espera tem prazo, a tela diz o que fazer, e 
   assert.equal(state.vttConnection.status, "gm_absent");
   assert.equal(state.syncStatus, "mestre_inacessivel", "a desistência do HELLO guardada vale");
   const html = renderVttConnection(state);
-  assert.match(html, /O Mestre não está na mesa agora\. Peça para ele abrir a Mesa e toque em Tentar de novo\./);
+  assert.match(html, /O Mestre ainda não abriu a mesa\. Você entra sozinho assim que ele abrir; não precisa fazer nada\./);
   assert.ok(html.includes(RETRY_OP));
   node.attach("vx_gm");
   await flush();

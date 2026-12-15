@@ -106,7 +106,9 @@ test("DM e handle: copiar a chave pública e desconectar a carteira (com confirm
     const reloads = [];
     walletUi.bindWalletAndDmButtons("vx_a", true, { kty: "EC" }, "vx_a", (a) => reloads.push(a));
     await copy.fire("click");
-    assert.deepEqual(copied, ['{"kty":"EC"}']);
+    const codigo = JSON.parse(copied[0]);
+    assert.equal(codigo.kty, "EC");
+    assert.equal(codigo.proof?.type, "vox-dm-pub-v1", "o código copiado vai assinado pela conta");
     globalThis.confirm = () => false;
     await disc.fire("click");
     assert.equal(wallet.hasWallet(), true, "cancelar mantém a carteira");

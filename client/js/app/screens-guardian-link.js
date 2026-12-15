@@ -22,6 +22,8 @@ export const QUICK_EXIT_URL = "https://pt.wikipedia.org/";
 export const MESA_TAB_KEY = "vox-vtt-tab";
 /** Lista de abas esquecidas pelo "Sair rápido" (`PLAYER_TAB_FORGET_KEY` do mesmo módulo, repetido pelo mesmo motivo). @type {string} */
 export const MESA_TAB_FORGET_KEY = "vox-vtt-tab-forget";
+/** Convite guardado pela aba de jogador para voltar à mesa ao recarregar (`GUEST_INVITE_KEY` do mesmo módulo, repetido pelo mesmo motivo). @type {string} */
+export const MESA_INVITE_KEY = "vox-vtt-convite";
 
 function forgottenTabs(local) {
   try {
@@ -34,7 +36,8 @@ function forgottenTabs(local) {
 
 /**
  * "Sair rápido": esquece a identidade de jogador de mesa desta aba **antes** de trocar a página, para o botão Voltar
- * do navegador não devolver a mesa com o mesmo `routeId`. A saída é imediata e não espera o IndexedDB: o id da aba
+ * do navegador não devolver a mesa com o mesmo `routeId` (o convite guardado pela aba sai junto: recarregar não volta à
+ * mesa). A saída é imediata e não espera o IndexedDB: o id da aba
  * vai para uma lista no `localStorage` e o par guardado, já inalcançável, é apagado na próxima abertura do app
  * (`sweepForgottenMesaTabs`). Depois troca a página pelo destino neutro, sem deixar esta no histórico.
  * @param {{storage?: Storage|null, local?: Storage|null, go?: (url: string) => void}} [opts] Armazenamentos da aba e do aparelho e a navegação (injetáveis em teste).
@@ -44,6 +47,7 @@ export function quickExit({ storage = globalThis.sessionStorage, local = globalT
   try {
     const tabId = storage?.getItem(MESA_TAB_KEY);
     storage?.removeItem(MESA_TAB_KEY);
+    storage?.removeItem(MESA_INVITE_KEY);
     if (tabId) local?.setItem(MESA_TAB_FORGET_KEY, JSON.stringify([...forgottenTabs(local), tabId].slice(-50)));
   } catch { /* armazenamento indisponível: nada a esquecer */ }
   go(QUICK_EXIT_URL);

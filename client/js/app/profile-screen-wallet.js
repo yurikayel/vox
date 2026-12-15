@@ -18,6 +18,8 @@ import { listVaultAccountsSync } from "../identity/index.js";
 import { clearWalletOwner, markWalletOwnerNotSure, resolveWalletOwner, setWalletOwner } from "../dm-owner.js";
 import { countHiddenDms, readoptWalletDms, releaseWalletDms } from "../cache-node.js";
 import { escapeHtml } from "../shared/html.js";
+import { buildDmPubProof, MANUAL_PEER_ID } from "../dm-pub-proof.js";
+import * as localAccount from "../identity/index.js";
 
 /**
  * Valida se upload Arweave está habilitado e se existe carteira configurada.
@@ -162,8 +164,11 @@ export function bindWalletAndDmButtons(address, isSelf, dmPub, user, onReload) {
 
   const btnCopy = document.getElementById("btn-copy-dmpub");
   if (btnCopy && dmPub) {
-    btnCopy.addEventListener("click", () => {
-      navigator.clipboard.writeText(JSON.stringify(dmPub));
+    btnCopy.addEventListener("click", async () => {
+      // O código vai assinado pela conta: quem cola confere que a chave é mesmo desta pessoa.
+      const { kty, crv, x, y } = dmPub;
+      const proof = await buildDmPubProof(localAccount.signPayload, { kty, crv, x, y }, MANUAL_PEER_ID).catch(() => null);
+      navigator.clipboard.writeText(JSON.stringify(proof ? { kty, crv, x, y, proof } : { kty, crv, x, y }));
       share.showToast("Chave pública Dm-Pub copiada!");
     });
   }

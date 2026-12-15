@@ -16,6 +16,7 @@ import {
   validateBlockReason,
 } from "./assembly-minutes.js";
 import { tally, VERIFIED_UPSTREAM } from "./deliberation-tally.js";
+import { assemblyVoterOf } from "./assembly-minutes.js";
 
 /** Tamanho máximo da observação opcional no check-in de presença. */
 export const MAX_PRESENCE_NOTE_LEN = 140;
@@ -274,7 +275,7 @@ export function buildAssemblyVote({ convocacao, agendaId, choice, blockReason = 
 }
 
 /**
- * Confere se o voto pertence à convocação e foi assinado até o fechamento efetivo (inclusive), como na ata.
+ * Confere se o voto diz ser desta convocação e foi assinado até o fechamento efetivo (inclusive), como na ata.
  * @param {object} vote Voto bruto.
  * @param {{assemblyId: string, closesAt: number}} scope Assembleia alvo e fechamento efetivo.
  * @param {number} signedAt Timestamp do voto em ms.
@@ -282,7 +283,7 @@ export function buildAssemblyVote({ convocacao, agendaId, choice, blockReason = 
  */
 function isVoteForAssemblyInTime(vote, scope, signedAt) {
   const voteAsmId = cleanText(vote.assemblyId);
-  if (voteAsmId && voteAsmId !== scope.assemblyId) return false;
+  if (voteAsmId !== scope.assemblyId) return false;
   return !(scope.closesAt > 0 && signedAt > scope.closesAt);
 }
 
@@ -299,7 +300,7 @@ function normalizeAssemblyVote(vote, scope, agendaIds) {
   const signedAt = Number(vote.signedAt || vote.ts || 0);
   if (!isVoteForAssemblyInTime(vote, scope, signedAt)) return null;
   const agendaId = cleanText(vote.agendaId);
-  const voterPubkey = cleanText(vote.voterPubkey || vote.author || vote.owner);
+  const voterPubkey = assemblyVoterOf(vote);
   const choice = cleanText(vote.choice);
   const sig = cleanText(vote.sig);
   if (!agendaIds.has(agendaId) || !voterPubkey || !VALID_CHOICE_SET.has(choice) || !sig) return null;

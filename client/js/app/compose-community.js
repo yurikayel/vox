@@ -185,7 +185,8 @@ async function resolveKitMetadata(data) {
  * @param {number} joinedAt Instante da criação (a adesão vale desde a fundação).
  */
 async function publishFounderMembership(communityId, joinedAt) {
-  const user = await getActiveUser();
+  // O id leva a rota que assina (não o endereço da carteira): os outros aparelhos só aceitam o id com a rota do autor.
+  const user = (await localAccount.getRouteId()) || (await getActiveUser());
   const signed = await localAccount.signPayload({ id: `mem_${communityId}_${user}`, type: "membership", communityId, joinedAt });
   await cacheNode.saveLocalPost(signed);
   peers.broadcastGossip(signed);

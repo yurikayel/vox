@@ -6,9 +6,12 @@
  *   2. PM-113 Smoke 2: Feed e rota #/status sem erros com rede externa bloqueada;
  *   3. PM-99 Rodada WebSocket de sinalização P2P (dois navegadores);
  *   4. PM-99 Rodada Nostr de sinalização P2P (dois navegadores).
+ * A rodada Nostr é hermética: o relay `wss://` da configuração vira ponte para o relay efêmero local, os relays
+ * públicos são recusados e a sala é única por rodada. A rodada só passa se o relay local repassou os eventos.
  */
 import path from "node:path";
 import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { startEphemeralNostrRelay } from "./nostr-ephemeral-relay.mjs";
 import {
@@ -25,6 +28,11 @@ import {
 } from "./e2e-lib.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+/**
+ * Relay `wss://` da rodada Nostr. O cliente só aceita relay `wss://` (o `ws://` local seria descartado em silêncio
+ * e a página iria aos relays públicos); a guarda de WebSocket liga este endereço ao relay efêmero local.
+ */
+const E2E_NOSTR_RELAY = "wss://relay.vox-e2e.test/";
 
 /**
  * Sobe o servidor de sinalização WebSocket local do relay.
@@ -53,12 +61,12 @@ async function startWsSignalingServer() {
  * Executa uma rodada de pareamento e troca de posts entre dois navegadores isolados.
  * @param {any} browser Instância do Chromium.
  * @param {string} baseUrl URL base do servidor estático.
- * @param {object} spec Parâmetros da rodada ({ label, expectedPath, signalingConfig, forbiddenPath }).
+ * @param {object} spec Parâmetros da rodada ({ label, expectedPath, signalingConfig, forbiddenPath, wsBridges }).
  * @returns {Promise<void>}
  */
-async function runSignalingRound(browser, baseUrl, { label, expectedPath, signalingConfig, forbiddenPath }) {
-  const peerA = await createIsolatedPage(browser, baseUrl, { signalingConfig });
-  const peerB = await createIsolatedPage(browser, baseUrl, { signalingConfig });
+async function runSignalingRound(browser, baseUrl, { label, expectedPath, signalingConfig, forbiddenPath, wsBridges }) {
+  const peerA = await createIsolatedPage(browser, baseUrl, { signalingConfig, wsBridges });
+  const peerB = await createIsolatedPage(browser, baseUrl, { signalingConfig, wsBridges });
   try {
     await completeOnboarding(peerA.page, `Alice ${label}`);
     await completeOnboarding(peerB.page, `Bruno ${label}`);
@@ -137,19 +145,34 @@ async function runMeshRounds(browser, baseUrl, wsSrv, nostrSrv) {
     },
   });
 
+  await runNostrRound(browser, baseUrl, nostrSrv);
+}
+
+/**
+ * Rodada Nostr hermética: sala única, relay `wss://` em ponte para o relay efêmero e relays públicos recusados.
+ * @param {any} browser Instância do Chromium.
+ * @param {string} baseUrl URL base local.
+ * @param {object} nostrSrv Relay Nostr efêmero.
+ * @returns {Promise<void>}
+ */
+async function runNostrRound(browser, baseUrl, nostrSrv) {
   console.log("--- PM-99 Malha P2P: Rodada Nostr ---");
+  const eventsBefore = nostrSrv.getStats().events;
   await runSignalingRound(browser, baseUrl, {
     label: "Nostr",
     expectedPath: "nostr",
     forbiddenPath: "ws",
     signalingConfig: {
       signalingUrls: ["ws://127.0.0.1:1"],
-      nostrRelays: [nostrSrv.url],
-      nostrSignaling: { enabled: true, room: "vox-ci-mesh-e2e" },
+      nostrRelays: [E2E_NOSTR_RELAY],
+      nostrSignaling: { enabled: true, room: `vox-ci-mesh-e2e-${randomBytes(6).toString("hex")}` },
       stun: [],
       turn: [],
     },
+    wsBridges: { [E2E_NOSTR_RELAY]: nostrSrv.url },
   });
+  const relayed = nostrSrv.getStats().events - eventsBefore;
+  if (relayed < 1) throw new Error("Rodada Nostr passou sem evento no relay local: a sinalização não foi por ele");
 }
 
 /**
