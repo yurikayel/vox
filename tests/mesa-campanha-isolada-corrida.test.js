@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { generateTableInvite } from "../client/js/dungeon/dungeon-scene-actions.js";
 import { hydrateStateFromCampaign, openSavedCampaign, recordFormulaRoll } from "../client/js/dungeon/dungeon-persistence.js";
 import { resumeHostSession } from "../client/js/dungeon/vtt-host-wire.js";
-import { leaveRoomUnlessSame } from "../client/js/dungeon/vtt-room-leave.js";
+import { leaveRoomUnlessSame } from "../client/js/dungeon/dungeon-sync-bridge.js";
 import { assertAIntacta, duasCampanhasComAHospedada, espiarClose, travaLivre, travasDoPerfil } from "./helpers/mesa-duas-campanhas.js";
 
 /**

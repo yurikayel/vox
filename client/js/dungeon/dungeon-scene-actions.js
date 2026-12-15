@@ -7,13 +7,12 @@ import { renderSceneToCanvas } from "./canvas-renderer.js";
 import { hasStoredViewerRole, saveDungeonPrefs } from "./dungeon-persistence.js";
 import { loadTokenAvatars, sharedAvatarCache, tokenFichaRenderOpts } from "./canvas-token-layers.js";
 import { decodeBitmapCapped } from "./map-image-size.js";
-import { dispatchCampaignOp } from "./dungeon-sync-bridge.js";
+import { dispatchCampaignOp, roomToken, stillInRoom } from "./dungeon-sync-bridge.js";
 import { clampTokenToFloor, clampZoom, createCamera } from "./vtt-geometry.js";
 import { createDefaultScene } from "./vtt-scene-schema.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { buildRoomInviteHref, generateRoomKey } from "./vtt-sync-codec.js";
 import { hostInviteNotice, hostKeypairFor, persistCampaignForHost, wireHostSyncPeer } from "./vtt-host-wire.js";
-import { roomToken, stillInRoom } from "./vtt-room-leave.js";
 import { assertTableWrite } from "./table-age-gate.js";
 import { MEDIA_DENIED_MESSAGE, mediaAllowed } from "../age-gate.js";
 

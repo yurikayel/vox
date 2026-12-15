@@ -5,10 +5,9 @@
  */
 import { clearNoticeLive } from "./notice-live.js";
 import { createDungeonSessionState } from "./dungeon-state.js";
-import { hydrateStateFromCampaign } from "./dungeon-sync-bridge.js";
+import { hydrateStateFromCampaign, leaveRoomUnlessSame } from "./dungeon-sync-bridge.js";
 import { currentVttAccount, getDefaultVttStore } from "./vtt-store.js";
 import { forgetTabPlayerKey } from "./vtt-sync-codec.js";
-import { leaveRoomUnlessSame } from "./vtt-room-leave.js";
 
 /**
  * Atualiza a lista de campanhas, a de campanhas antigas sem conta (só leitura: listar não reivindica), o medidor de

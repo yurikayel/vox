@@ -7,9 +7,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createAndSelectCampaign, openSavedCampaign } from "../client/js/dungeon/dungeon-persistence.js";
 import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js";
-import { dispatchCampaignOp } from "../client/js/dungeon/dungeon-sync-bridge.js";
+import { dispatchCampaignOp, roomBoundStore, roomLeftAsResult } from "../client/js/dungeon/dungeon-sync-bridge.js";
 import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
-import { roomBoundStore, roomLeftAsResult } from "../client/js/dungeon/vtt-room-leave.js";
 
 const ROLAGEM = { speaker: "Ana", rollResult: { ok: true, formula: "1d20", total: 7 } };
 
