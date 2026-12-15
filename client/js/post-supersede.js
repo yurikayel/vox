@@ -10,6 +10,7 @@
 
 import * as cacheNode from "./cache-node.js";
 import { tombstoneAppliesTo } from "./cache-node-tombstones.js";
+import { buildAssemblyBundleFromPosts, isAssemblyConvocacao } from "./assembly-minutes.js";
 
 /**
  * A lápide guardada vale para o item que chega e é igual ou mais nova que ele?
@@ -53,10 +54,10 @@ export function isIdBoundToOtherAuthor(item) {
 const asRuleNumber = (value) => (typeof value === "number" && Number.isFinite(value) ? value : null);
 
 /**
- * As regras que a apuração usa de fato, com os mesmos valores de reserva dela: abertura `createdAt || ts`
- * (`governance.js`), início da assembleia `eventAt || ts`, quórum `assemblyQuorumMin` inteiro senão `quorumMin`
- * (`assembly-minutes.js`). Campo ausente e o padrão local (`0`, vazio) dão o mesmo valor, então a forma de fio e a
- * forma guardada de uma mesma versão comparam iguais.
+ * As regras que a apuração usa de fato, já calculadas como ela calcula: proposta com abertura `createdAt || ts`
+ * (`governance.js`); convocação com início, fim, quórum e pauta tirados de `buildAssemblyBundleFromPosts`, a mesma
+ * função da ata. Numa assembleia sem pauta o título vira o item único, então ele entra na pauta travada. Campo
+ * ausente e o padrão local (`0`, vazio) dão o mesmo valor, então a forma de fio e a forma guardada comparam iguais.
  * @param {object} item Proposta ou convocação.
  * @returns {object} Regras efetivas.
  */
@@ -76,28 +77,71 @@ function proposalRules(it) {
 }
 
 /**
- * Regras efetivas de uma convocação (as de `buildAssemblyBundleFromPosts`).
+ * Regras efetivas de uma convocação: os valores do bundle da ata. A pauta só conta numa assembleia; num aviso de
+ * convocação comum o título segue editável.
  * @param {object} it Convocação.
  * @returns {object}
  */
 function convocacaoRules(it) {
+  const bundle = buildAssemblyBundleFromPosts({ convocacao: it });
   return {
-    eventAt: Number(it.eventAt || it.ts) || 0,
-    closesAt: Number(it.assemblyClosesAt) || 0,
-    quorum: Number.isInteger(it.assemblyQuorumMin) ? it.assemblyQuorumMin : Number(it.quorumMin || 0),
-    agenda: String(it.assemblyAgenda || ""),
-    ritualRule: String(it.ritualRule || ""),
+    eventAt: bundle.convenedAt,
+    closesAt: bundle.closedAt,
+    quorum: bundle.quorumMin,
+    agenda: isAssemblyConvocacao(it) ? bundle.agenda : [],
+    ritualRule: String(it.ritualRule ?? ""),
   };
 }
 
 /**
+ * Chave de comparação das regras: número vira `String(n)`, para `Infinity`, `-Infinity` e `NaN` não virarem todos
+ * `null` como no `JSON.stringify` puro.
+ * @param {object} rules Regras efetivas.
+ * @returns {string}
+ */
+const lockedRulesKey = (rules) => JSON.stringify(rules, (_key, value) => (typeof value === "number" ? `n:${String(value)}` : value));
+
+/** Campos numéricos de regra por tipo travado. */
+const PROPOSAL_NUMBER_FIELDS = Object.freeze(["createdAt", "closesAt", "minQuorum"]);
+const CONVOCACAO_NUMBER_FIELDS = Object.freeze(["eventAt", "assemblyClosesAt", "assemblyQuorumMin", "quorumMin"]);
+const DIGITS = /^\d{1,16}$/;
+
+/**
+ * Número de regra aceito na entrada: ausente, inteiro finito `>= 0` ou string só de dígitos (a apuração lê com
+ * `Number`). `NaN`, `Infinity`, negativo, fração, texto e lista são recusados.
+ * @param {unknown} value Valor do campo.
+ * @returns {boolean}
+ */
+function isRuleNumberOk(value) {
+  if (value === undefined || value === null || value === "") return true;
+  if (typeof value === "number") return Number.isSafeInteger(value) && value >= 0;
+  return typeof value === "string" && DIGITS.test(value);
+}
+
+/** Texto de regra (pauta, ritual) aceito na entrada: ausente ou string. */
+const isRuleTextOk = (value) => value === undefined || value === null || typeof value === "string";
+
+/**
+ * Proposta ou convocação com regra em formato que a apuração lê de jeito diferente da trava? Números de regra só
+ * inteiros finitos `>= 0` (ou dígitos); pauta e ritual só texto.
+ * @param {object} item Item que chega.
+ * @returns {boolean}
+ */
+export function hasMalformedLockedRules(item) {
+  if (!hasLockedRules(item)) return false;
+  const fields = item.type === "governance-proposal" ? PROPOSAL_NUMBER_FIELDS : CONVOCACAO_NUMBER_FIELDS;
+  if (!fields.every((key) => isRuleNumberOk(item[key]))) return true;
+  return !isRuleTextOk(item.assemblyAgenda) || !isRuleTextOk(item.ritualRule);
+}
+
+/**
  * Recusas que não dependem do que está guardado: id com a rota de outra pessoa, id de proposta ou convocação já
- * apagada e proposta ou convocação sem âncora de tempo. Mesma regra na malha, na edição e na memória central.
+ * apagada, proposta ou convocação sem âncora de tempo ou com regra em formato inválido. Mesma regra na malha, na edição e na memória central.
  * @param {object} item Item que chega.
  * @returns {boolean}
  */
 export function isRefusedOnArrival(item) {
-  return isIdBoundToOtherAuthor(item) || reusesDeletedLockedId(item) || lacksLockedAnchor(item);
+  return isIdBoundToOtherAuthor(item) || reusesDeletedLockedId(item) || lacksLockedAnchor(item) || hasMalformedLockedRules(item);
 }
 
 /**
@@ -211,7 +255,7 @@ export function republishesDeletedRules(tombstone, item) {
  */
 export function changesLockedRules(existing, incoming) {
   if (!hasLockedRules(existing)) return false;
-  return JSON.stringify(effectiveLockedRules(existing)) !== JSON.stringify(effectiveLockedRules(incoming));
+  return lockedRulesKey(effectiveLockedRules(existing)) !== lockedRulesKey(effectiveLockedRules(incoming));
 }
 
 /**
