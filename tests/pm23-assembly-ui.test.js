@@ -132,10 +132,10 @@ test("PM-23 UI: exportação de ata (JSON e Markdown) tem paridade exata com scr
     { type: "aviso-resposta", avisoId: "asm-2026-11", author: "pk_carla", authorDisplay: "Carla", choice: "nao-vou", ts: T0 + 2500, sig: "sig_att_carla" },
   ];
   const votes = [
-    { assemblyId: "asm-2026-11", agendaId: "pauta-1", voterPubkey: "pk_ana", choice: "yes", signedAt: T0 + 5000, sig: "sig_v_ana" },
-    { assemblyId: "asm-2026-11", agendaId: "pauta-1", voterPubkey: "pk_bruno", choice: "block", blockReason: "Falta orçamento acessível.", signedAt: T0 + 6000, sig: "sig_v_bruno" },
+    { assemblyId: "asm-2026-11", agendaId: "pauta-1", author: "pk_ana", voterPubkey: "pk_ana", choice: "yes", signedAt: T0 + 5000, sig: "sig_v_ana" },
+    { assemblyId: "asm-2026-11", agendaId: "pauta-1", author: "pk_bruno", voterPubkey: "pk_bruno", choice: "block", blockReason: "Falta orçamento acessível.", signedAt: T0 + 6000, sig: "sig_v_bruno" },
     // Voto block sem blockReason deve ser recusado na leitura
-    { assemblyId: "asm-2026-11", agendaId: "pauta-1", voterPubkey: "pk_invalido", choice: "block", blockReason: "  ", signedAt: T0 + 6500, sig: "sig_v_inv" },
+    { assemblyId: "asm-2026-11", agendaId: "pauta-1", author: "pk_invalido", voterPubkey: "pk_invalido", choice: "block", blockReason: "  ", signedAt: T0 + 6500, sig: "sig_v_inv" },
   ];
 
   const bundle = buildAssemblyBundleFromPosts({ convocacao, responses, votes });

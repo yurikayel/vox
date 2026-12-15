@@ -11,7 +11,7 @@ const DUAS_HORAS = 7_200_000;
 
 const convocacao = (extra = {}) => ({ id: "asm-1", communityId: "vila", title: "Assembleia", avisoKind: "convocacao", eventAt: T0, assemblyQuorumMin: 1, assemblyAgenda: "Quadra", ...extra });
 const presenca = (pk) => ({ type: "aviso-resposta", avisoId: "asm-1", author: pk, choice: "vou", ts: T0 + 1, sig: `att_${pk}` });
-const voto = (pk, choice, signedAt, sig = `v_${pk}_${signedAt}`) => ({ assemblyId: "asm-1", agendaId: "pauta-1", voterPubkey: pk, choice, signedAt, sig });
+const voto = (pk, choice, signedAt, sig = `v_${pk}_${signedAt}`) => ({ assemblyId: "asm-1", agendaId: "pauta-1", author: pk, voterPubkey: pk, choice, signedAt, sig });
 
 test("ata: voto depois do fechamento não conta; no instante exato do fechamento conta", async () => {
   const bundle = buildAssemblyBundleFromPosts({ convocacao: convocacao({ assemblyClosesAt: T0 + 1000 }), responses: [presenca("a")], votes: [] });

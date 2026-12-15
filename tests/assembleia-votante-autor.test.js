@@ -45,3 +45,10 @@ test("voto sem assemblyId não conta na assembleia", () => {
   const semAssembleia = { type: "vote", agendaId: "pauta-1", author: "vx_ana", choice: "yes", ts: T0 + 1, sig: "s" };
   assert.equal(filterAssemblyVotes([semAssembleia], CONV).length, 0);
 });
+
+test("voto sem author (como num arquivo antigo restaurado) não conta no painel nem na ata", async () => {
+  const semAutor = { type: "vote", assemblyId: "asm-1", agendaId: "pauta-1", voterPubkey: "vx_ana", choice: "no", ts: T0 + 300, sig: "s_x" };
+  assert.equal(filterAssemblyVotes([semAutor], CONV).length, 0);
+  const ata = await tallyAssemblyClient(buildAssemblyBundleFromPosts({ convocacao: CONV, votes: [semAutor] }));
+  assert.equal(ata.agenda[0].counts.no, 0);
+});
