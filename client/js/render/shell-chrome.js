@@ -130,14 +130,14 @@ function renderIdentityChip(identity, chipText) {
 function meshChipState(chipHtml) {
   if (chipHtml.includes("network-chip offline")) return { cls: "is-offline", label: "Offline" };
   if (chipHtml.includes("network-chip paused")) return { cls: "is-paused", label: "Só leitura" };
-  return { cls: "is-active", label: "Malha ativa" };
+  return { cls: "is-active", label: "Rede ligada" };
 }
 
 /**
- * Selo "Malha ativa / Offline / Só leitura" da tela de configurações da rede. Saiu da barra do topo
+ * Selo "Rede ligada / Offline / Só leitura" da tela de configurações da rede. Saiu da barra do topo
  * (pedido do mantenedor): o estado da malha é assunto de configuração, não de toda tela.
  * @param {string} chipHtml Saída de {@link renderNetworkChip}; o selo segue o mesmo estado.
- * @returns {string} HTML do link para `#/status` (Saúde do nó), com o detalhe (ex.: "2 aparelhos") no `title`.
+ * @returns {string} HTML do link para `#/status` (Saúde da rede), com o detalhe (ex.: "2 aparelhos") no `title`.
  */
 export function renderMeshStatusChip(chipHtml) {
   const mesh = meshChipState(chipHtml);
@@ -161,7 +161,7 @@ export function renderTopBar(identity, chipText) {
       </form>
       <div class="agora-topbar-tools">
         <a href="#/dm" class="agora-topbar-icon agora-topbar-icon--mobile" aria-label="Mensagens">${ICONS.dmTop}${DM_BADGE_HTML}</a>
-        <a href="#/status" class="agora-topbar-icon" aria-label="Saúde do nó">${ICONS.shield}</a>
+        <a href="#/status" class="agora-topbar-icon" aria-label="Saúde da rede">${ICONS.shield}</a>
         <a href="#/settings/network" class="agora-topbar-icon" aria-label="Configurações da rede">${ICONS.gear}</a>
       </div>
       ${renderIdentityChip(identity, chipText)}

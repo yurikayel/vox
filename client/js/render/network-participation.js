@@ -94,7 +94,7 @@ function renderPauseAndDiscoverableHtml(isEnabled, meshDiscoverable) {
     <div class="form-group" style="display:flex; align-items:flex-start; gap:0.6rem;">
       <input type="checkbox" id="net-mesh-discoverable" ${meshDiscoverable ? "checked" : ""} style="width:1.1rem; height:1.1rem; margin-top:0.2rem;" />
       <div>
-        <label for="net-mesh-discoverable" style="margin:0; font-weight:600;">Aparecer na busca da malha</label>
+        <label for="net-mesh-discoverable" style="margin:0; font-weight:600;">Aparecer na busca de outros aparelhos</label>
         <p class="desc" style="font-size:0.78rem; margin:0.25rem 0 0;">Cartão de perfil assinado (opt-in) propagado via gossip — ver COMPLIANCE-BR.md.</p>
       </div>
     </div>`;

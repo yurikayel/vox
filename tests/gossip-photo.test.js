@@ -112,5 +112,5 @@ test("PM-88: foto recebida pela sincronização ao conectar chega com o blob e a
   await peers.handleVoxMessage(msg, () => {}, "rtc");
   const shown = await cacheNode.getLocalPost("top_pm88_sync");
   assert.equal(shown.image, PNG);
-  assert.match(renderPostItem(shown), HERO_IMG, "quem sincronizou vê a foto, não o marcador Mídia P2P");
+  assert.match(renderPostItem(shown), HERO_IMG, "quem sincronizou vê a foto, não o marcador de mídia chegando");
 });

@@ -335,6 +335,10 @@ Para manter a clareza e acolhimento para o usuário leigo, jargões técnicos s�
 
 Regra de ouro: frases curtas (≤ ~8 palavras na interface principal), contraste WCAG testado e zero dependências externas de ícones ou frameworks.
 
+**Varredura das telas principais:** `tests/ui-jargao-telas.test.js` lê os módulos da Praça, Comunidades, Vote, DM e Mesa pela árvore sintática (`tests/helpers/texto-de-tela.js`) e reprova se o texto que a pessoa lê (texto entre tags, `title`, `aria-label`, `placeholder`, `alt`, avisos) trouxer peer, relay, sync, hash, snapshot, payload, P2P, WebRTC, nó, malha ou chave pública. Ids, classes, chaves de armazenamento, comentários e logs ficam de fora. Ao criar um módulo novo de uma dessas telas com outro prefixo de nome, inclua o prefixo na lista `TELAS` do teste. A lista cobre também o aviso de gravar para sempre (`permanence-notice.js`), o aviso de dado pessoal (`shared/local-advisory.js`), a moldura (`render/shell-*`, `render/compose-*`), a ata da assembleia (`app/assembly-*`) e a escolha de rede da Mesa (`dungeon/vtt-rede-escolha.js`).
+
+**Pendente (parte 3):** `render/voxpedia.js` (glossário técnico, que explica relay, WebRTC e P2P de propósito e pede regra própria), `render/network-steward.js` (guia de quem sobe um servidor da comunidade) e `dungeon/vtt-fairplay-driver.js` (aviso "não bate com o hash publicado", em arquivo travado para outra frente) ficam fora da varredura. A lista `PENDENTES` do teste guarda um teto de textos com jargão por arquivo; o teto só pode cair, e o arquivo sai da lista quando zerar e entrar em `TELAS`.
+
 ### 10.2 Tokens de Design & Estética Futurista (Glass / Deep Space)
 
 A interface utiliza uma estética translúcida (*glass / deep space*) com profundidade e acabamento refinado:
