@@ -127,8 +127,22 @@ function hydrateEphemeralReduction(state, reduced) {
   return reduced;
 }
 
+const HOST_AWAY_REFUSED_NOTICE = "O Mestre saiu da mesa ou não está respondendo: esta ação não foi enviada. Tente de novo quando ele voltar.";
+
+/**
+ * Jogador sem Mestre na sala (ele trocou de campanha, fechou a mesa ou não respondeu ao HELLO): a op não teria quem a
+ * gravasse e sumiria em silêncio, então é recusada e a tela mostra o erro.
+ * @throws {Error} `code: "mestre_ausente"`.
+ */
+function assertHostReachable(state) {
+  if (state.joinMode === "p2p_player" && state.syncStatus === "mestre_inacessivel") {
+    throw Object.assign(new Error(HOST_AWAY_REFUSED_NOTICE), { code: "mestre_ausente" });
+  }
+}
+
 /** Despacha pelo par; a resposta só volta para a tela se a sessão segue na mesma campanha e no mesmo par. */
 async function dispatchViaSyncPeer(state, type, payload) {
+  assertHostReachable(state);
   const { syncPeer: peer, campaignId } = state;
   const actor = state.vttKeypair?.routeId || state.localActor || "local";
   const res = await peer.dispatchOp({ type, payload, actor });
@@ -163,6 +177,7 @@ function refusedOpError() {
  * @returns {Promise<object>} Documento `CampaignDoc` atualizado ou operação enviada ao GM.
  * @throws {Error} `code: "op_recusada"` quando o documento salvo recusa a op; nada é gravado e a tela mostra o erro.
  * @throws {Error} `code: "sala_deixada"` quando `opts.store` é preso a uma sala que a sessão já deixou; nada é gravado.
+ * @throws {Error} `code: "mestre_ausente"` quando o jogador está sem Mestre na sala (`syncStatus: "mestre_inacessivel"`).
  */
 export async function dispatchCampaignOp(state, type, payload, opts = {}) {
   if (!ALWAYS_ALLOWED_OPS.has(type)) assertTableWrite(opts.ageGate);

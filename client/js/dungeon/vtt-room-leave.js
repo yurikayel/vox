@@ -38,6 +38,17 @@ function roomlessFields() {
 }
 
 /**
+ * Papel da tela fora da sala de convidado: o "player" forçado pelo convite não segue para a próxima campanha; volta o
+ * papel de antes do convite (Visão Mestre, ou a Prévia Jogador escolhida).
+ * @param {object} state Estado da sessão dungeon, ainda na sala.
+ * @returns {object} Campos de papel a aplicar (vazio fora de sala de convidado).
+ */
+function roleOutsideGuestRoom(state) {
+  if (state.joinMode !== "p2p_player") return {};
+  return { viewerRole: state._roleBeforeJoin || "gm", _roleBeforeJoin: undefined };
+}
+
+/**
  * Fecha a sala da campanha aberta (par, condutor Fairplay e trava de anfitrião) e limpa os campos dela na sessão.
  * A sessão gravada do anfitrião (chave e sala no aparelho) fica: reabrir a campanha retoma a mesma sala.
  * @param {object} state Estado da sessão dungeon.
@@ -49,7 +60,7 @@ export function leaveCampaignRoom(state) {
   try { state.syncPeer?.close?.(); } catch { /* conexão já caída */ }
   state._hostLockRelease?.(); // trava pega sem par ligado (sem transporte) não é solta pelo `close` do par
   Object.assign(state, { _hostLockRelease: null, _hostLockTable: "" });
-  return Object.assign(state, roomlessFields());
+  return Object.assign(state, roleOutsideGuestRoom(state), roomlessFields());
 }
 
 /**
@@ -73,13 +84,15 @@ export function stillInRoom(state, token) {
 }
 
 /**
- * Sai da sala aberta só quando a campanha pedida é outra: reabrir a mesma campanha não derruba a sala dela.
+ * Sai da sala aberta quando a campanha pedida é outra ou quando a sessão está nela como convidada: reabrir a mesma
+ * campanha não derruba a sala de anfitrião dela, mas o Mestre que abriu o próprio convite nesta aba e volta para a
+ * campanha pela lista (ou pela restauração) sai da sala de convidado, cujo store é em memória, e retoma a de anfitrião.
  * @param {object} state Estado da sessão dungeon.
  * @param {string} nextCampaignId Campanha que vai ser aberta.
  * @returns {object} O mesmo estado.
  */
 export function leaveRoomUnlessSame(state, nextCampaignId) {
-  return state.campaignId === nextCampaignId ? state : leaveCampaignRoom(state);
+  return state.campaignId === nextCampaignId && state.joinMode !== "p2p_player" ? state : leaveCampaignRoom(state);
 }
 
 const ROOM_LEFT_NOTICE = "A campanha mudou antes de a rolagem pela mesa terminar. Role de novo nesta campanha.";

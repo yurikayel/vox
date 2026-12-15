@@ -101,20 +101,27 @@ function hostSyncCallbacks(state, opts, room) {
   return Object.fromEntries(Object.entries(callbacks).map(([name, fn]) => [name, inRoom(fn)]));
 }
 
+/** Difunde um aviso do anfitrião na sala; transporte sem difusão segue sem aviso (o jogador cai no reenvio do HELLO). */
+function broadcastHostNotice(transport, kind, roomKey) {
+  try { transport.send("*", { kind, roomKey }); } catch { /* transporte sem difusão */ }
+}
+
 /**
- * Fechar o par solta a trava de anfitrião desta mesa (a que estava pega quando o par nasceu, não a de outra campanha
- * aberta depois); `HOST_BACK` chama de volta os jogadores que já estavam na mesa.
+ * Fechar o par avisa os jogadores (`HOST_AWAY`: o Mestre saiu da sala e as ações deles não têm quem grave) e solta a
+ * trava de anfitrião desta mesa (a que estava pega quando o par nasceu, não a de outra campanha aberta depois);
+ * `HOST_BACK` chama de volta os jogadores que já estavam na mesa.
  */
 function announceHost(state, transport, roomKey) {
   const peer = state.syncPeer;
   const close = peer.close;
   const release = state._hostLockRelease;
   peer.close = () => {
+    broadcastHostNotice(transport, "HOST_AWAY", roomKey); // antes do close: depois dele o transporte já não envia
     release?.();
     if (state._hostLockRelease === release) Object.assign(state, { _hostLockRelease: null, _hostLockTable: "" });
     close();
   };
-  try { transport.send("*", { kind: "HOST_BACK", roomKey }); } catch { /* transporte sem difusão: o jogador reenvia o HELLO sozinho */ }
+  broadcastHostNotice(transport, "HOST_BACK", roomKey);
 }
 
 /**

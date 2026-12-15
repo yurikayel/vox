@@ -38,6 +38,7 @@ export const TABLE_REFUSED_NOTICE = "O Mestre não liberou a sua entrada nesta m
 /** @param {object} state @param {object} invite @param {object} keypair */
 function stampPlayerJoinState(state, invite, keypair) {
   state.vttKeypair = keypair;
+  if (state.joinMode !== "p2p_player") state._roleBeforeJoin = state.viewerRole; // sair da sala de convidado devolve este papel
   state.viewerRole = "player";
   state.joinMode = "p2p_player";
   state.campaignId = invite.tableId;
@@ -88,6 +89,27 @@ function playerSyncCallbacks(state, opts) {
   };
 }
 
+/** Aviso ao jogador cujo Mestre saiu da sala (trocou de campanha ou fechou a mesa): as ações dele não têm quem grave. */
+export const HOST_AWAY_NOTICE = "O Mestre saiu da mesa. As suas ações ficam paradas até ele voltar.";
+
+/**
+ * Presença do Mestre na sala: `HOST_AWAY` (ele saiu) deixa o jogador em "mestre_inacessivel", com aviso na tela, e a
+ * ponte recusa as ações; `HOST_BACK` (ele voltou com a mesma chave) faz o jogador se reapresentar para voltar a receber.
+ */
+function hostPresenceListener(state, invite, opts) {
+  return (msg) => {
+    if (msg?.from !== invite.gmRouteId || msg.roomKey !== invite.roomKey) return;
+    if (msg.kind === "HOST_AWAY") {
+      Object.assign(state, { syncStatus: "mestre_inacessivel", campaignNotice: HOST_AWAY_NOTICE, noticeError: true });
+      notifyJoin(state, opts);
+    }
+    if (msg.kind === "HOST_BACK") {
+      state.syncStatus = "conectando";
+      state.syncPeer?.join();
+    }
+  };
+}
+
 /** @param {object} state @param {object} invite @param {object} opts */
 function wirePlayerSyncPeer(state, invite, opts, transport) {
   if (state.syncPeer?.close) state.syncPeer.close();
@@ -105,8 +127,7 @@ function wirePlayerSyncPeer(state, invite, opts, transport) {
     cancel: opts.cancel,
     ...playerSyncCallbacks(state, opts),
   });
-  // Mestre que recarregou a página volta com a mesma chave e avisa: o jogador se reapresenta para voltar a receber.
-  transport.onMessage((msg) => { if (msg?.kind === "HOST_BACK" && msg.from === invite.gmRouteId && msg.roomKey === invite.roomKey) { state.syncStatus = "conectando"; state.syncPeer?.join(); } });
+  transport.onMessage(hostPresenceListener(state, invite, opts));
   state.syncPeer.join();
   const onStatus = (status) => {
     state.fairplayAccess = status;
