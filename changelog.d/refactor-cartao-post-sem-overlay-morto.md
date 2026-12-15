@@ -1,0 +1,1 @@
+- Cartão de post: limpeza interna do estilo e do código do antigo menu de ações sobre a foto, que já não aparecia em nenhuma tela; nada muda no uso.
