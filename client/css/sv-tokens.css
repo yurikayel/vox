@@ -413,6 +413,13 @@
    por `tests/subversus-tema-escuro.test.js`. */
 [data-realm="subversus"] {
   color-scheme: dark;
+  --sv-mt-base: #121417;
+  --sv-mt-tx: #f1efe8;
+  --sv-mt-ap: #d3d1c7;
+  --sv-mt-br: #e7c26b;
+  --sv-mt-menta: #78d6cf;
+  --sv-mt-veu: rgb(18 20 23 / 50%);
+  --sv-mt-filtro: brightness(0.55);
   --brand-chrome: var(--sa-primary-container);
   --brand-chrome-hover: var(--sa-primary);
   --brand-navy: var(--sa-primary-container);

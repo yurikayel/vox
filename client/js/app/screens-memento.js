@@ -37,9 +37,9 @@ function anosDeVida(a) {
 /** Cabeçalho do perfil: retrato de fundo com véu, avatar, nome e anos de vida. */
 function cabecalho(a) {
   const foto = a.foto ? `images/autores/${a.foto}.webp` : "";
-  const fundo = foto ? `<img class="sv-mp-fundo" src="${foto}" alt="" decoding="async">` : "";
+  const fundo = foto ? `<img class="sv-mp-fundo" src="${escapeHtml(foto)}" alt="" decoding="async">` : "";
   const avatar = foto
-    ? `<img src="${foto}" alt="" width="72" height="72" decoding="async" data-fallback-next><span aria-hidden="true">${escapeHtml(monogramaDoAutor(a.autor))}</span>`
+    ? `<img src="${escapeHtml(foto)}" alt="" width="72" height="72" decoding="async" data-fallback-next><span aria-hidden="true">${escapeHtml(monogramaDoAutor(a.autor))}</span>`
     : `<span aria-hidden="true">${escapeHtml(monogramaDoAutor(a.autor))}</span>`;
   const anos = anosDeVida(a);
   return `<header class="sv-mp-cabeca">${fundo}<div class="sv-mp-veu"></div><span class="sv-mp-avatar">${avatar}</span>`
