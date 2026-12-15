@@ -371,3 +371,17 @@ test("com o Mestre ao vivo, o envio que falha tenta de novo sozinho com espera c
   assert.deepEqual(relogio.esperas(), [], "fechar a sala cancela a nova tentativa");
   fecha(mesa.gm, mesa.pl);
 });
+
+test("com o Mestre ao vivo, a rolagem cega (que não volta ao autor) não fica esperando: depois de uma pública, a contagem é 0", async () => {
+  const mesa = await mesaAoVivo();
+  const cega = (total) => dispatchCampaignOp(mesa.pl, "ROLL_RECORDED", { speaker: "Lia", rollResult: { formula: "1d20", total, visibility: "blind", rolls: [{ sides: 20, value: total, kept: true }] } });
+  await cega(7);
+  await cega(8);
+  assert.ok(await waitUntil(async () => (await discoDoMestre(mesa)).totais.length === 2, 8000), "as duas cegas chegaram ao Mestre");
+  await rola(mesa.pl, 9);
+  assert.ok(await waitUntil(async () => (await discoDoMestre(mesa)).totais.length === 3, 8000), "a pública chegou ao Mestre");
+  assert.ok(await waitUntil(() => mesa.pl.heldOpsCount === 0, 8000), `nada esperando o Mestre (${mesa.pl.heldOpsCount})`);
+  assert.doesNotMatch(renderPlayerConnection(mesa.pl), /esperando o Mestre/);
+  assert.deepEqual((await discoDoMestre(mesa)).totais, [7, 8, 9], "cada uma uma vez só, na ordem");
+  fecha(mesa.gm, mesa.pl);
+});

@@ -6,7 +6,8 @@
  * jogador fica em `mestre_ausente` e continua jogando. Cada ação dele (menos as do Fairplay, que têm trilha própria) entra
  * numa fila guardada na sessão da aba (`sessionStorage`, {@link HELD_OPS_KEY}) com um id que ordena como foi feita; a op
  * só sai da fila depois que o envio deu certo com o Mestre ao vivo, e volta para a fila se o Mestre sair no meio da
- * entrega. A op entregue segue guardada (e contada como esperando) até um estado do Mestre trazê-la no `appliedOpIds`;
+ * entrega. A op entregue segue guardada (e contada como esperando) até um estado do Mestre trazê-la no `appliedOpIds`
+ * (a rolagem cega, que nunca volta ao autor, vale como confirmada quando a entrega dá certo);
  * a entrega interrompida com o Mestre ao vivo tenta de novo com espera crescente. O Mestre ignora a op repetida pelo id,
  * então ela vale uma vez só.
  * @module dungeon/dungeon-vtt-join
@@ -373,6 +374,16 @@ async function drainHeldOps(state, hold) {
 }
 
 /**
+ * A op volta ao autor com o id dela (`COMMIT_OP` ou estado do Mestre)? A rolagem cega não volta a nenhum jogador, nem
+ * ao autor: entregue com o Mestre ao vivo, ela vale como confirmada, senão ficaria contada como esperando para sempre.
+ */
+function echoesBack(entry) {
+  const p = entry.payload;
+  const roll = entry.type === "ROLL_RECORDED" || entry.type === "CHRONICLE_APPEND";
+  return !(roll && (p.rollResult?.visibility || p.visibility) === "blind");
+}
+
+/**
  * Entrega a primeira op da fila. Ela só sai da fila se o envio deu certo e o Mestre não saiu no meio; senão fica, e a
  * entrega para. Reenviar uma op que já tinha chegado não pesa: o Mestre a ignora pelo id.
  * @returns {Promise<boolean>} `true` quando a entrega pode seguir para a próxima.
@@ -388,7 +399,7 @@ async function deliverFirst(state, hold) {
   if (!hold.ops.includes(entry)) return true; // o Mestre já confirmou enquanto ela saía
   if (hold.sendOk.get(entry.opId) !== true || hold.cut || !canDeliver(state, hold)) return false;
   hold.ops = hold.ops.filter((e) => e !== entry);
-  hold.sent = [...hold.sent, entry]; // sem teto: só um estado do Mestre com o id dela a tira daqui
+  if (echoesBack(entry)) hold.sent = [...hold.sent, entry]; // sem teto: só um estado do Mestre com o id dela a tira daqui
   hold.tries = 0;
   stopRetry(hold);
   saveHold(state, hold);
