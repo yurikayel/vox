@@ -40,28 +40,34 @@ export function generateRoomKey() {
   return bytesToBase64Url(crypto.getRandomValues(new Uint8Array(24)));
 }
 
+/** Marca do convite de mesa em rede, no fragmento depois da chave: não leva dado pessoal e não vai ao servidor. */
+const INVITE_REDE_MARK = "&r=1";
+
 /**
- * Monta o link de convite da mesa P2P mantendo a `roomKey` fora da query string (`#k=`).
- * @param {{ tableId: string, gmRouteId: string, roomKey: string }} opts Parâmetros da sala.
+ * Monta o link de convite da mesa P2P mantendo a `roomKey` fora da query string (`#k=`). Com `rede`, o fragmento
+ * ganha a marca `&r=1`: quem abre o link entra pela rede (jogadores em outros celulares), sem flag de laboratório.
+ * @param {{ tableId: string, gmRouteId: string, roomKey: string, rede?: boolean }} opts Parâmetros da sala.
  * @returns {string} Hash URL de convite.
+ * @example buildRoomInviteHref({ tableId: "m1", gmRouteId: "vx_a", roomKey: "k".repeat(16), rede: true }) // "#/dungeon/entrar/m1?gm=vx_a#k=kkkkkkkkkkkkkkkk&r=1"
  */
-export function buildRoomInviteHref({ tableId, gmRouteId, roomKey }) {
-  return `#/dungeon/entrar/${encodeURIComponent(tableId)}?gm=${encodeURIComponent(gmRouteId)}#k=${encodeURIComponent(roomKey)}`;
+export function buildRoomInviteHref({ tableId, gmRouteId, roomKey, rede = false }) {
+  return `#/dungeon/entrar/${encodeURIComponent(tableId)}?gm=${encodeURIComponent(gmRouteId)}#k=${encodeURIComponent(roomKey)}${rede ? INVITE_REDE_MARK : ""}`;
 }
 
 /**
- * Faz parsing estrito de um link de convite `#/dungeon/entrar/:tableId?gm=:gm#k=:roomKey`.
+ * Faz parsing estrito de um link de convite `#/dungeon/entrar/:tableId?gm=:gm#k=:roomKey`, com ou sem a marca de
+ * rede `&r=1` no fim (link antigo, sem a marca, continua valendo e entra pela mesma origem).
  * @param {string} href URL ou fragmento de convite.
- * @returns {{ tableId: string, gmRouteId: string, roomKey: string }|null} Dados válidos ou `null`.
+ * @returns {{ tableId: string, gmRouteId: string, roomKey: string, rede: boolean }|null} Dados válidos ou `null`.
  */
 export function parseRoomInviteHref(href) {
-  const m = String(href || "").match(/#\/dungeon\/entrar\/([^?#]+)\?gm=([^#&]+)#k=([A-Za-z0-9_-]{16,128})$/);
+  const m = String(href || "").match(/#\/dungeon\/entrar\/([^?#]+)\?gm=([^#&]+)#k=([A-Za-z0-9_-]{16,128})(&r=1)?$/);
   if (!m) return null;
   const tableId = decodeURIComponent(m[1]);
   const gmRouteId = decodeURIComponent(m[2]);
   const roomKey = decodeURIComponent(m[3]);
   if (!isValidVttId(tableId) || !gmRouteId.trim()) return null;
-  return { tableId, gmRouteId, roomKey };
+  return { tableId, gmRouteId, roomKey, rede: m[4] === INVITE_REDE_MARK };
 }
 
 /**
@@ -210,7 +216,7 @@ export async function tabPlayerKeypair({ tableId, account = "", storage = global
  */
 export function forgetTabPlayerKey({ storage = globalThis.sessionStorage, keyStore } = {}) {
   const tabId = readTabId(storage);
-  try { storage?.removeItem(PLAYER_TAB_KEY); } catch { /* armazenamento indisponível: não há id a tirar */ }
+  try { storage?.removeItem(PLAYER_TAB_KEY); storage?.removeItem("vox-vtt-fila"); } catch { /* armazenamento indisponível: não há id a tirar */ } // a fila do jogador (`HELD_OPS_KEY`) vai junto
   if (!tabId || !(keyStore || globalThis.indexedDB?.open)) return Promise.resolve();
   return (keyStore || idbPlayerKeyStore()).deleteWhere((r) => String(r.id).startsWith(`${tabId}|`)).catch(() => {});
 }

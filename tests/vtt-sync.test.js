@@ -28,7 +28,7 @@ function makeStore() {
 test("vtt-sync-codec: convites #k=, assinatura ECDSA P-256 anti-spoof e chunking SHA-256 de blobs", async () => {
   const key = generateRoomKey();
   const href = buildRoomInviteHref({ tableId: "mesa-cripta", gmRouteId: "vx_gm123", roomKey: key });
-  assert.deepEqual(parseRoomInviteHref(href), { tableId: "mesa-cripta", gmRouteId: "vx_gm123", roomKey: key });
+  assert.deepEqual(parseRoomInviteHref(href), { tableId: "mesa-cripta", gmRouteId: "vx_gm123", roomKey: key, rede: false });
   assert.equal(parseRoomInviteHref("#/dungeon/entrar/../bad?gm=x#k=123"), null);
 
   const kp = await generateVttKeypair();

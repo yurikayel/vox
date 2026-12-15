@@ -90,7 +90,9 @@ export function exportVoxchar(sheet) {
 }
 
 /**
- * Ficha nova vazia desta instalação: id novo, campanha e dono da sessão, tudo o mais nos padrões.
+ * Ficha nova vazia desta instalação: id novo, campanha da sessão e, como dono, quem a cria (rota do aparelho, ou o
+ * ator local sem rota). Nunca herda o dono da ficha aberta: o Mestre com a ficha de um jogador aberta faria um NPC
+ * "do jogador", e a projeção entregaria o NPC inteiro ao aparelho dele.
  * @param {object} state Estado da sessão.
  * @returns {object} Documento de ficha novo (`createCharacterSheetDoc`).
  */
@@ -98,12 +100,12 @@ export function freshSheet(state) {
   return createCharacterSheetDoc({
     character_id: `char_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`,
     campaign_id: state.campaignId || undefined,
-    owner_pubkey_p256: state.sheet?.owner_pubkey_p256,
+    owner_pubkey_p256: state.vttKeypair?.routeId || state.localActor,
   });
 }
 
 /**
- * Ficha nova a partir de um documento `.voxchar` já validado: id, campanha e dono vêm desta instalação; estado de jogo nos padrões.
+ * Ficha nova a partir de um documento `.voxchar` já validado: id, campanha e dono (quem importa) vêm desta instalação; estado de jogo nos padrões.
  * @param {object} state Estado da sessão.
  * @param {object} doc Documento validado por `checkVoxchar`.
  * @param {object} pack Pacote de sistema do documento.

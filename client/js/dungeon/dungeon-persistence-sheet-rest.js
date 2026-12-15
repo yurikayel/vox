@@ -1,7 +1,9 @@
 /**
- * @file Persistência de condições, Exaustão, Dados de Vida e descansos na ficha. Cada ação monta a ficha nova
- * (`system_choices` e, nos descansos, os deltas de PV e espaços de magia no `delta_ledger`) e a grava de uma vez
- * por `SHEET_UPSERT`, para o efeito ser atômico. A matemática está em `system-rest.js`.
+ * @file Persistência de condições, Exaustão, Dados de Vida e descansos na ficha. A condição vai por
+ * `SHEET_CONDITION_SET` (só a condição e o estado final, aplicados sobre a ficha atual, a mesma op que o Mestre usa pelo
+ * token). As demais ações montam a ficha nova (`system_choices` e, nos descansos, os deltas de PV e espaços de magia
+ * no `delta_ledger`) e a gravam de uma vez por `SHEET_UPSERT`, para o efeito ser atômico. A matemática está em
+ * `system-rest.js`.
  *
  * @module dungeon/dungeon-persistence-sheet-rest
  */
@@ -45,16 +47,19 @@ function withLedger(base, deltas, reason) {
 }
 
 /**
- * Liga ou desliga uma condição da ficha.
+ * Liga ou desliga uma condição da ficha por `SHEET_CONDITION_SET`, sem regravar a ficha inteira: um dano que o Mestre
+ * aplicou e ainda não chegou a esta tela continua valendo. No mapa, a condição aparece para toda a mesa.
  * @param {object} state Estado da sessão.
  * @param {string} conditionId Id da condição do pacote.
  * @param {{store?: object}} [opts] Opções.
- * @returns {Promise<object|undefined>} Campanha atualizada (nada sem ficha ou pacote).
+ * @returns {Promise<object|undefined>} Campanha atualizada (nada sem ficha, sem pacote ou com id fora da lista).
  */
 export async function toggleSheetCondition(state, conditionId, opts = {}) {
   const cur = currentSheet(state);
-  if (!cur) return undefined;
-  return commit(state, withChoices(cur.base, { conditions: toggleCondition(cur.pack, cur.base.system_choices, conditionId) }), opts);
+  if (!cur?.pack.conditions?.some((c) => c.id === conditionId)) return undefined;
+  const on = toggleCondition(cur.pack, cur.base.system_choices, conditionId).includes(conditionId);
+  const payload = { sheetId: cur.base.character_id, conditionId, on };
+  return dispatchCampaignOp(state, "SHEET_CONDITION_SET", payload, { store: opts.store || getDefaultVttStore() });
 }
 
 /**

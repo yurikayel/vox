@@ -86,12 +86,14 @@ O catálogo canônico inicial é dividido entre as três trilhas vitais:
 | ID | Nome | Trilha | Critério de Desbloqueio | Insígnia |
 | :--- | :--- | :--- | :--- | :--- |
 | `forja_farol_iniciante` | Farol de Entrada | Forja | 1º dia de nó dedicado ativo com status ok | 🕯️ |
-| `forja_guardiao_malha` | Guardião da Malha | Forja | Uptime cumulativo $\ge 168\text{h}$ (7 dias) em nó dedicado | 🛡️ |
-| `forja_semeador_permaweb`| Semeador Permaweb | Forja | $\ge 1\text{ GB}$ de cache público SHA-256 verificado servido | 🌐 |
+| `forja_guardiao_malha` | Guardião da Rede | Forja | Uptime cumulativo $\ge 168\text{h}$ (7 dias) em nó dedicado | 🛡️ |
+| `forja_semeador_permaweb`| Semeador de Conteúdo | Forja | $\ge 1\text{ GB}$ de cache público SHA-256 verificado servido | 🌐 |
 | `agora_escriba_sintese` | Escriba da Ágora | Ágora | Publicação de síntese estruturada em debate cívico | 📜 |
 | `agora_construtor_pontes`| Construtor de Pontes | Ágora | Resposta com alta concordância bilateral em pauta polarizada | 🌉 |
 | `cuidado_guia_boas_vindas`| Guia Cívico | Cuidado | Apoio comprovado ao onboarding e sincronização de novo membro | 🤝 |
 | `cuidado_acessibilidade` | Voz Acessível | Cuidado | Fornecimento de transcrição/audiodescrição para mídia pública | 👁️ |
+
+Os nomes e descrições de tela ficam em português simples, sem termo técnico (revisão de 2026-12-14; `tests/ui-jargao-restante.test.js`). Os ids não mudam, para não perder conquistas já desbloqueadas.
 
 ### 4.3. Passaporte Cívico Assinado (`voxel-passport-v1`)
 

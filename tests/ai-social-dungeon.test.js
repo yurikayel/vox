@@ -231,7 +231,8 @@ test("rpg-maritaca-router & lab: tier routing, XGrammar check and HTML lab rende
   assert.ok(!html.includes("data-dungeon=\"failover\""), "sem a flag de laboratório o teste de queda não aparece");
   globalThis.localStorage.setItem("vox.lab.mesa-rede", "1");
   try {
-    assert.ok(renderDungeonLab().includes("data-dungeon=\"failover\""), "com a flag de laboratório o botão aparece");
+    const aberta = { ...createDungeonSessionState(), campaignId: "mesa-1", campaigns: [{ id: "mesa-1", name: "Mesa Um" }] };
+    assert.ok(renderDungeonLab({ state: aberta }).includes("data-dungeon=\"failover\""), "com a flag de laboratório e campanha aberta o botão aparece");
   } finally {
     globalThis.localStorage.removeItem("vox.lab.mesa-rede");
   }
@@ -279,10 +280,10 @@ test("ui segregada: 4 telas offline renderizam no santuário sem CDN externa", (
     assert.ok(!html.includes("fonts.googleapis.com"));
     assert.ok(!html.includes("lh3.googleusercontent.com"));
   }
-  assert.ok(screens[0].includes("<details class=\"dungeon-audit\""));
+  assert.ok(!screens[0].includes("<details class=\"dungeon-audit\""), "os detalhes técnicos da demonstração saíram do Acampamento");
   assert.ok(screens[1].includes("Bandeja de Dados"));
-  assert.ok(screens[2].includes("Boato de Taverna"));
-  assert.ok(screens[3].includes("Cofres de Shamir"));
+  assert.ok(!screens[2].includes("Boato de Taverna"), "a crônica de boatos saiu da Ficha");
+  assert.ok(!screens[3].includes("Cofres de Shamir"), "o cofre de demonstração saiu do Escudo");
 });
 
 test("dungeon-state: interações de slider W-DRF, mesa, ficha CRDT e escudo do mestre", () => {
@@ -293,7 +294,7 @@ test("dungeon-state: interações de slider W-DRF, mesa, ficha CRDT e escudo do 
   simulatePillarFailover(state);
   assert.ok(state.failoverNotice.includes("Falha simulada absorvida"));
   submitTableAction(state, "Examinar o altar e beber poção");
-  assert.ok(state.chronicle.length >= 4);
+  assert.equal(state.chronicle.length, 3, "a frase entra sozinha: sem resposta de narrador pronto");
   state.lastRoll.value = 8;
   movePlayerOnGrid(state, 3, 1);
   assert.equal(state.vaultSecret.triggerMet, false);

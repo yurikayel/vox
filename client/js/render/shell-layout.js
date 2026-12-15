@@ -138,3 +138,49 @@ export function renderDemoBanner(main) {
 export function renderGatewayBanner(main, label) {
   updateTopBarSync(true, label ? "Sincronizando conteúdos…" : "Sincronizando…");
 }
+
+/** Conteúdo principal de cada área, na ordem de busca: a Praça (`#app-main`) e o subVersus (`#dungeon-main`). */
+const AREA_MAIN_IDS = ["app-main", "dungeon-main"];
+/** Documentos que já têm o clique do skip-link ligado. */
+const skipLinkWired = new WeakSet();
+
+/**
+ * Conteúdo principal da área montada agora (a Praça ou o subVersus).
+ * @param {Document} [doc=globalThis.document] Documento alvo.
+ * @returns {HTMLElement|null} O `<main>` da área, ou `null` sem área montada.
+ */
+export function areaMain(doc = globalThis.document) {
+  for (const id of AREA_MAIN_IDS) {
+    const el = doc?.getElementById?.(id);
+    if (el) return el;
+  }
+  return null;
+}
+
+/** Clique no skip-link: o foco vai ao conteúdo principal da área, sem trocar o hash (o roteador leria a âncora como rota). */
+function onSkipLinkClick(ev) {
+  const link = ev?.target?.closest?.(".skip-link");
+  const main = link ? areaMain(link.ownerDocument) : null;
+  if (!main) return;
+  ev.preventDefault();
+  if (!main.hasAttribute("tabindex")) main.setAttribute("tabindex", "-1");
+  main.focus();
+}
+
+/**
+ * Aponta o skip-link do `index.html` para o conteúdo principal da área montada e liga, uma vez por documento, o clique
+ * que leva o foco até ele. Chamar depois de montar a área (`renderShell` e a moldura do subVersus).
+ * @param {Document} [doc=globalThis.document] Documento alvo.
+ * @returns {boolean} `true` quando achou o skip-link e o conteúdo principal.
+ */
+export function pointSkipLink(doc = globalThis.document) {
+  const main = areaMain(doc);
+  const link = doc?.querySelector?.(".skip-link");
+  if (!main || !link) return false;
+  link.setAttribute("href", `#${main.id}`);
+  if (!skipLinkWired.has(doc)) {
+    skipLinkWired.add(doc);
+    doc.addEventListener("click", onSkipLinkClick);
+  }
+  return true;
+}

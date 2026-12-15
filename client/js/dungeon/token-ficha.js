@@ -1,9 +1,17 @@
 /**
- * @file Token ligado à ficha (puro): PV vindos da ficha, indicador "Sua vez" pela iniciativa e
+ * @file Token ligado à ficha (puro): PV e condições vindos da ficha, indicador "Sua vez" pela iniciativa e
  * alcance/caminho do deslocamento (`speed_ft`) na grade. Não lê nem altera `screen-sheet.js`.
+ *
+ * Condições: quando a ficha ligada tem a lista do sistema (hoje a 5e), a lista única é a da ficha
+ * (`system_choices.conditions`), a fonte única. O token guarda só as que o sistema não tem e as marcadas antes dessa
+ * regra; o nome não se repete. O resto da mesa, que não recebe a ficha inteira, vê as da ficha no token pela projeção
+ * (`vtt-sheet-projection.js`), como já vê os PV.
  * @module dungeon/token-ficha
  */
 import { projectCharacterPools } from "../rpg-sheet-and-lore.js";
+import { migrateLegacySheet } from "./system-migrate.js";
+import { getSystemPack } from "./system-pack.js";
+import { CONDITION_CATALOG, normalizeTokenConditions } from "./vtt-tactics-schema.js";
 
 const FEET_TO_METERS = 0.3048;
 
@@ -40,6 +48,93 @@ export function tokenHp(token, sheet) {
   if (!sheet?.pools_base) return { hpCurrent: token.hpCurrent, hpMax: token.hpMax };
   const pools = projectCharacterPools(sheet.pools_base, sheet.delta_ledger).pools;
   return { hpCurrent: Number(pools.hp_current) || 0, hpMax: Math.max(1, Number(sheet.pools_base.hp_max) || 1) };
+}
+
+/**
+ * Ficha ligada ao token: na campanha, a de `campaignDoc.sheetsById`; sem campanha salva, a ficha aberta se for a dele.
+ *
+ * @param {{campaignDoc?: {sheetsById?: object}, sheet?: object}|null|undefined} state Estado da sessão.
+ * @param {{sheetId?: string}|null|undefined} token Token da cena.
+ * @returns {object|null} Ficha ligada, ou `null`.
+ */
+export function linkedSheet(state, token) {
+  const id = token?.sheetId;
+  if (!id) return null;
+  if (state?.campaignDoc) return state.campaignDoc.sheetsById?.[id] || null;
+  return state?.sheet?.character_id === id ? state.sheet : null;
+}
+
+/**
+ * Fichas que o mapa usa para PV e condições: as da campanha ou, sem campanha salva, só a ficha aberta.
+ *
+ * @param {{campaignDoc?: {sheetsById?: object}, sheet?: object}|null|undefined} state Estado da sessão.
+ * @returns {Object<string, object>} Fichas por `character_id`.
+ */
+export function linkedSheetsById(state) {
+  if (state?.campaignDoc) return state.campaignDoc.sheetsById || {};
+  const id = state?.sheet?.character_id;
+  return id ? { [id]: state.sheet } : {};
+}
+
+/**
+ * Lista de condições do sistema da ficha, se houver: a ficha e o token passam a usar essa mesma lista.
+ *
+ * @param {object|null|undefined} sheet Ficha ligada.
+ * @returns {{pack: object, marked: string[]}|null} Pacote e ids marcados na ficha; `null` sem lista no sistema.
+ */
+export function sheetConditionState(sheet) {
+  if (!sheet || typeof sheet !== "object") return null;
+  const migrated = migrateLegacySheet(sheet);
+  const pack = getSystemPack(migrated.system?.id);
+  if (!pack?.conditions?.length) return null;
+  const known = new Set(pack.conditions.map((c) => c.id));
+  const raw = Array.isArray(migrated.system_choices?.conditions) ? migrated.system_choices.conditions : [];
+  return { pack, marked: [...new Set(raw.filter((id) => known.has(id)))] };
+}
+
+/** Ícone e cor do mapa pela condição de mesmo nome no catálogo do token (`•` quando não há). */
+function catalogLook(label) {
+  const meta = CONDITION_CATALOG.find((c) => c.label === label);
+  return { glyph: meta?.glyph || "•", color: meta?.color || "#e7c26b", catalogId: meta?.id || "" };
+}
+
+/**
+ * Condições que o mapa desenha no token: as da ficha ligada e as guardadas no próprio token, sem repetir o nome.
+ * As da ficha saem com o id do catálogo do token quando há equivalente, para manter ícone e cor no desenho.
+ *
+ * @param {{conditions?: Array<string|object>}} token Token da cena.
+ * @param {object|null|undefined} sheet Ficha ligada.
+ * @returns {Array<{id: string, label: string, glyph: string, color: string, durationRounds: number|null}>} Condições.
+ */
+export function tokenConditions(token, sheet) {
+  const own = normalizeTokenConditions(token?.conditions);
+  const linked = sheetConditionState(sheet);
+  if (!linked) return own;
+  const fromSheet = linked.pack.conditions.filter((c) => linked.marked.includes(c.id)).map((c) => {
+    const look = catalogLook(c.label);
+    return { id: look.catalogId || c.id, label: c.label, glyph: look.glyph, color: look.color, durationRounds: null };
+  });
+  const labels = new Set(fromSheet.map((c) => c.label));
+  return [...fromSheet, ...own.filter((c) => !labels.has(c.label))];
+}
+
+/**
+ * Botões de condição do painel do Mestre para o token: a lista do sistema da ficha ligada (ou as 8 primeiras do
+ * catálogo, sem ficha), mais as que o token guarda fora dessa lista, para poderem sair. Marcada vale ficha ou token.
+ *
+ * @param {{conditions?: Array<string|object>}} token Token da cena.
+ * @param {object|null|undefined} sheet Ficha ligada.
+ * @returns {Array<{id: string, label: string, glyph: string, active: boolean}>} Opções na ordem da tela.
+ */
+export function conditionChoices(token, sheet) {
+  const own = normalizeTokenConditions(token?.conditions);
+  const ownLabels = new Set(own.map((c) => c.label));
+  const linked = sheetConditionState(sheet);
+  const base = linked
+    ? linked.pack.conditions.map((c) => ({ id: c.id, label: c.label, glyph: catalogLook(c.label).glyph, active: linked.marked.includes(c.id) || ownLabels.has(c.label) }))
+    : CONDITION_CATALOG.slice(0, 8).map((c) => ({ id: c.id, label: c.label, glyph: c.glyph, active: ownLabels.has(c.label) }));
+  const listed = new Set(base.map((c) => c.label));
+  return [...base, ...own.filter((c) => !listed.has(c.label)).map((c) => ({ id: c.id, label: c.label, glyph: c.glyph, active: true }))];
 }
 
 /**

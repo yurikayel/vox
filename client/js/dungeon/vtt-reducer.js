@@ -21,10 +21,10 @@ import {
   TACTICS_OP_HANDLERS,
 } from "./vtt-tactics-reducer.js";
 import { CAMPAIGN_OP_HANDLERS, isPlayerAuthorizedForCampaignOp, isPlayerAuthorizedForNoteUpsert } from "./vtt-campaign-reducer.js";
-import { projectSheetsForPlayer, withForeignSheetHp } from "./vtt-sheet-projection.js";
+import { projectSheetsForPlayer, withForeignSheetOnToken } from "./vtt-sheet-projection.js";
 import { FAIRPLAY_OP_HANDLERS } from "./vtt-fairplay-log.js";
 import { SAFETY_OP_HANDLERS, safetyAllowsOp } from "./vtt-safety-reducer.js";
-import { activeSheetAfterUpsert, isPlayerAuthorizedForSheetOp, isSheetOp, ownerForUpsert } from "./vtt-sheet-auth.js";
+import { activeSheetAfterUpsert, isPlayerAuthorizedForSheetOp, isSheetOp, ownerForUpsert, sheetAfterUpsert } from "./vtt-sheet-auth.js";
 
 const GM_ONLY_OPS = new Set([
   "FAIRPLAY_ADMIT",
@@ -116,9 +116,12 @@ function formatRollSummary(roll) {
   return `${vis}${label}${roll.formula} → [${diceText}] = ${roll.total}${tag}`;
 }
 
+/** Só o Mestre pode gravar outro autor na entrada; de jogador, o autor é sempre quem enviou a op. */
 function applyChronicleAppend(state, op) {
   const id = op.payload?.id || `turn-${op.opId}`;
-  const entry = createChronicleEntry({ ...op.payload, fairplayRollId: "", fairplayValue: undefined, fairplayFaultRoll: op.payload?.fairplayFault === true && isGmActor(state, op.actor) ? op.payload.fairplayRollId : "", id, author: op.payload?.author || op.actor, ts: op.ts });
+  const isGm = isGmActor(state, op.actor);
+  const author = isGm ? op.payload?.author || op.actor : op.actor;
+  const entry = createChronicleEntry({ ...op.payload, fairplayRollId: "", fairplayValue: undefined, fairplayFaultRoll: op.payload?.fairplayFault === true && isGm ? op.payload.fairplayRollId : "", id, author, ts: op.ts });
   return { ...state, chronicle: [...state.chronicle, entry] };
 }
 
@@ -154,10 +157,12 @@ function applyRollRecorded(state, op) {
 }
 
 function applySheetUpsert(state, op) {
-  const incoming = ensureSheetMeta({ ...op.payload?.sheet, campaign_id: state.id });
-  incoming.owner_pubkey_p256 = ownerForUpsert(state, incoming.character_id, op.actor, isGmActor(state, op.actor), incoming.owner_pubkey_p256);
+  const isGm = isGmActor(state, op.actor);
+  const sent = ensureSheetMeta({ ...op.payload?.sheet, campaign_id: state.id });
+  const incoming = sheetAfterUpsert(state.sheetsById?.[sent.character_id], sent, { isGm });
+  incoming.owner_pubkey_p256 = ownerForUpsert(state, incoming.character_id, op.actor, isGm, incoming.owner_pubkey_p256);
   const sheetsById = { ...state.sheetsById, [incoming.character_id]: incoming };
-  const activeSheetId = activeSheetAfterUpsert(state, { isGm: isGmActor(state, op.actor), setActive: Boolean(op.payload?.setActive), sheetId: incoming.character_id });
+  const activeSheetId = activeSheetAfterUpsert(state, { isGm, setActive: Boolean(op.payload?.setActive), sheetId: incoming.character_id });
   return { ...state, sheetsById, activeSheetId };
 }
 
@@ -419,7 +424,7 @@ export function projectStateForPlayer(state, viewerRole = "player", viewerRouteI
   const { sheetsById, owned } = projectSheetsForPlayer(state, viewerRouteId);
   const notesById = projectNotesForPlayer(state.notesById, viewerRouteId);
   const scenesById = Object.fromEntries(
-    Object.entries(state.scenesById || {}).map(([id, sc]) => [id, projectSceneForPlayer(withForeignSheetHp(sc, state.sheetsById, owned), viewerRouteId)]),
+    Object.entries(state.scenesById || {}).map(([id, sc]) => [id, projectSceneForPlayer(withForeignSheetOnToken(sc, state.sheetsById, owned), viewerRouteId)]),
   );
   return {
     ...state,

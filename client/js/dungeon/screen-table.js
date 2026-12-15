@@ -7,7 +7,7 @@ import { projectCharacterPools } from "../rpg-sheet-and-lore.js";
 import { resolveSessionMode, SESSION_MODES } from "./dungeon-ui-contract.js";
 import { dungeonIcon, renderCavernArchSvg } from "./rpg-illustrations.js";
 import { renderMapHud } from "./screen-map-hud.js";
-import { renderZ3SessionBlock } from "./screen-table-layout.js";
+import { renderTableGaveta, renderZ3SessionBlock } from "./screen-table-layout.js";
 import { renderCheckRequestForm } from "./check-request-ui.js";
 import { renderAddDoorForm, renderCompactWorldClock, renderSelectedTokenEditor } from "./screen-table-panels.js";
 import { renderInitiativePanel, renderTacticalToolbar } from "./screen-table-tactics.js";
@@ -15,6 +15,7 @@ import { buildCoinsView, buildVitalsView } from "./sheet-view-model.js";
 import { createDefaultScene } from "./vtt-scene-schema.js";
 import { isDioramaFlagEnabled, renderDioramaModePill } from "./diorama-lens.js";
 import { renderAvatar } from "./sv-avatar.js";
+import { linkedSheet, tokenConditions } from "./token-ficha.js";
 import { renderTokenTray } from "./screen-token-tray.js";
 import { formatFairplayBadge } from "./vtt-fairplay-roll.js";
 import { projectInitiativeForPlayer } from "./vtt-tactics-reducer.js";
@@ -37,7 +38,7 @@ function renderUnlockedVaultBanner(vaultSecret) {
 
 function renderStatusChip(state, scene) {
   const tok = (scene?.tokens || []).find((t) => t.sheetId && t.sheetId === state.sheet?.character_id);
-  const firstCond = tok?.conditions?.[0];
+  const firstCond = tok ? tokenConditions(tok, state.sheet)[0] : null;
   if (firstCond?.label) return `<span class="dungeon-chip">${escapeHtml(firstCond.label)}</span>`;
   const lastRoll = state.campaignDoc?.rolls?.[state.campaignDoc.rolls.length - 1];
   const fairplay = formatFairplayBadge(lastRoll);
@@ -168,8 +169,9 @@ function renderInteractiveMapSection(state, scene) {
       <p id="sv-map-hint" class="sv-map-hint">Arraste tokens para mover · Ctrl+roda ou pinça para zoom</p>
       ${renderMapHud(state, scene)}
       ${notice}
+      ${renderTableGaveta(state)}
       <ul class="dungeon-clean-list dungeon-token-roster">${rosterHtml}</ul>
-      ${renderSelectedTokenEditor(scene, state.selectedTokenId, isGm)}
+      ${renderSelectedTokenEditor(scene, state.selectedTokenId, isGm, (t) => linkedSheet(state, t))}
       ${renderTokenTray(state, scene)}
       ${renderMapFormsRow(isGm, state)}
     </section>`;
@@ -229,6 +231,6 @@ export function renderTableScreen(state) {
     ${clockHtml}
     ${renderSafetyBar(state, { adolescente: viewerIsMinor() })}
     ${renderSafetyGmPanel(state)}
-    ${renderZ3SessionBlock(state, playerLayout)}
+    ${renderZ3SessionBlock(state, playerLayout, { diceNearMap: true })}
     ${renderDiceAuditBlock()}`
 }

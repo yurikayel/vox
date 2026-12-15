@@ -888,7 +888,7 @@ test("render - renderCommunity tab Governança e renderProposalItem", () => {
   assert.ok(html.includes("Deliberações Comunitárias"));
   assert.ok(html.includes("Ativar feira comunitária popular"));
   assert.ok(html.includes("Em votação"));
-  assert.ok(html.includes("Contém diff unificado"));
+  assert.ok(html.includes("Mostra o que muda no texto"));
   assert.ok(html.includes("Ver proposta & votos →"));
 });
 

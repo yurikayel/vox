@@ -58,7 +58,7 @@ function demoTexts(networked) {
 function renderSanctumFrame({ activeTab, mode, variantClass, onlineCount, desktopNav, mobileDock, bodyHtml, networked }) {
   const t = demoTexts(networked);
   return `
-    <div class="dungeon-sanctum${variantClass}" data-dungeon-screen="${escapeHtml(activeTab)}" data-dungeon-ui-mode="${escapeHtml(mode)}">
+    <div class="dungeon-sanctum${variantClass}" data-realm="subversus" data-dungeon-screen="${escapeHtml(activeTab)}" data-dungeon-ui-mode="${escapeHtml(mode)}">
       <div class="dungeon-segregation-strip" role="note">
         <a class="dungeon-exit-link" href="#/">${dungeonIcon("arrowLeft", 15)}<span>Sair do Subversus · Voltar à Vox</span></a>
         <span class="dungeon-fiction-badge">${t.badge}</span>

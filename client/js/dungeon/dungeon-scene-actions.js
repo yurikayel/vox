@@ -1,22 +1,21 @@
 /**
- * @file Operações da Entrega 2 (Mapa 2D, tokens, portas, Camada GM, blobs de mapa, convite P2P e montagem do `<canvas>`).
+ * @file Operações da Entrega 2 (Mapa 2D, tokens, portas, Camada GM, blobs de mapa, convite P2P, montagem do `<canvas>`
+ * e desmontagem da tela da Mesa ao trocar de rota ou sair do subVersus).
+ * Também a casa onde nasce um token novo (a casa livre do andar ativo mais perto do centro do mapa na tela), conta pura
+ * que só usa as funções públicas da geometria da Mesa (`vtt-geometry.js`), que não muda aqui.
  * @module dungeon/dungeon-scene-actions
  */
 import { attachCanvasInput } from "./canvas-input.js";
 import { renderSceneToCanvas } from "./canvas-renderer.js";
 import { hasStoredViewerRole, saveDungeonPrefs } from "./dungeon-persistence.js";
-import { loadTokenAvatars, sharedAvatarCache, tokenFichaRenderOpts } from "./canvas-token-layers.js";
-import { decodeBitmapCapped } from "./map-image-size.js";
-import {
-  buildCampaignFromSession,
-  dispatchCampaignOp,
-  hydrateStateFromCampaign,
-} from "./dungeon-sync-bridge.js";
-import { clampTokenToFloor, clampZoom, createCamera } from "./vtt-geometry.js";
+import { loadTokenAvatars, releaseSharedAvatars, sharedAvatarCache, tokenFichaRenderOpts } from "./canvas-token-layers.js";
+import { releaseMapBitmap, resolveMapBitmap } from "./map-image-size.js";
+import { dispatchCampaignOp, roomToken, stillInRoom } from "./dungeon-sync-bridge.js";
+import { cellToWorldCenter, clampTokenToFloor, clampZoom, createCamera, screenToWorld, snapWorldToCell } from "./vtt-geometry.js";
 import { createDefaultScene } from "./vtt-scene-schema.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { buildRoomInviteHref, generateRoomKey } from "./vtt-sync-codec.js";
-import { hostInviteNotice, hostKeypairFor, wireHostSyncPeer } from "./vtt-host-wire.js";
+import { hostInviteNotice, hostKeypairFor, persistCampaignForHost, wireHostSyncPeer } from "./vtt-host-wire.js";
 import { assertTableWrite } from "./table-age-gate.js";
 import { MEDIA_DENIED_MESSAGE, mediaAllowed } from "../age-gate.js";
 
@@ -66,16 +65,92 @@ export async function uploadSceneMapBlob(state, fileSpec, opts = {}) {
   return saved;
 }
 
+const DEFAULT_FLOOR_W = 768;
+const DEFAULT_FLOOR_H = 576;
+
+/** Colunas e linhas do andar: a última casa válida, presa ao andar pela própria geometria, mais um. */
+function floorCellCount(floor) {
+  const last = clampTokenToFloor(1e9, 1e9, 1, floor);
+  return { cols: last.x + 1, rows: last.y + 1 };
+}
+
+function occupiedCells(floor, tokens) {
+  const z = Number(floor?.z) || 0;
+  const taken = new Set();
+  for (const t of tokens || []) {
+    if ((Number(t?.floorZ) || 0) !== z) continue;
+    const size = Math.max(1, Math.trunc(Number(t.sizeCells) || 1));
+    for (let i = 0; i < size * size; i += 1) taken.add(`${t.x + (i % size)},${t.y + Math.floor(i / size)}`);
+  }
+  return taken;
+}
+
+/**
+ * Casa livre do andar mais perto de um ponto do mundo (distância de centro a centro, grade quadrada ou hex).
+ * Casas cobertas por tokens do mesmo andar, inclusive os grandes, contam como ocupadas. No empate vale a primeira na
+ * leitura (linha a linha, da esquerda para a direita). Sem nenhuma casa livre, a casa do ponto, presa ao andar.
+ * @param {{ z?: number, widthPx?: number, heightPx?: number, grid?: object }} floor Andar.
+ * @param {Array<{ x: number, y: number, sizeCells?: number, floorZ?: number }>} tokens Tokens da cena.
+ * @param {{ wx: number, wy: number }} point Ponto no mundo (pixels do mapa).
+ * @returns {{ x: number, y: number }} Coluna e linha da casa.
+ */
+export function nearestFreeCell(floor, tokens, point) {
+  const grid = floor?.grid || {};
+  const { cols, rows } = floorCellCount(floor);
+  const taken = occupiedCells(floor, tokens);
+  let best = null;
+  let bestDist = Infinity;
+  for (let i = 0; i < cols * rows; i += 1) {
+    const x = i % cols;
+    const y = Math.floor(i / cols);
+    const c = cellToWorldCenter(x, y, grid);
+    const dist = (c.wx - point.wx) ** 2 + (c.wy - point.wy) ** 2;
+    if (dist < bestDist && !taken.has(`${x},${y}`)) [best, bestDist] = [{ x, y }, dist];
+  }
+  if (best) return best;
+  const snap = snapWorldToCell(point.wx, point.wy, grid);
+  return clampTokenToFloor(snap.x, snap.y, 1, floor);
+}
+
+/**
+ * Ponto do mundo no centro do mapa que está na tela. Sem o tamanho da tela (mapa ainda não desenhado), o centro do andar.
+ * @param {{ widthPx?: number, heightPx?: number }} floor Andar.
+ * @param {{ panX: number, panY: number, zoom: number }|null|undefined} camera Câmera atual.
+ * @param {{ w: number, h: number }|null|undefined} viewport Tamanho do mapa na tela, em pixels CSS.
+ * @returns {{ wx: number, wy: number }} Ponto no mundo.
+ */
+export function viewCenterWorld(floor, camera, viewport) {
+  const w = Number(viewport?.w) || 0;
+  const h = Number(viewport?.h) || 0;
+  if (w > 0 && h > 0) return screenToWorld(w / 2, h / 2, createCamera(camera || {}));
+  return { wx: (Number(floor?.widthPx) || DEFAULT_FLOOR_W) / 2, wy: (Number(floor?.heightPx) || DEFAULT_FLOOR_H) / 2 };
+}
+
+/**
+ * Casa onde um token novo nasce: a posição pedida, se veio inteira; se não, a casa livre do andar ativo mais perto do
+ * centro do mapa que está na tela.
+ * @param {{ floors: object[], activeFloorZ?: number, tokens?: object[] }} scene Cena ativa.
+ * @param {{ x?: number, y?: number }|null|undefined} wanted Posição pedida (opcional).
+ * @param {{ panX: number, panY: number, zoom: number }|null|undefined} camera Câmera atual.
+ * @param {{ w: number, h: number }|null|undefined} viewport Tamanho do mapa na tela, em pixels CSS.
+ * @returns {{ x: number, y: number }} Coluna e linha.
+ */
+export function spawnCellNearView(scene, wanted, camera, viewport) {
+  if (Number.isFinite(wanted?.x) && Number.isFinite(wanted?.y)) return { x: wanted.x, y: wanted.y };
+  const floor = scene.floors.find((f) => f.z === scene.activeFloorZ) || scene.floors[0];
+  return nearestFreeCell(floor, scene.tokens, viewCenterWorld(floor, camera, viewport));
+}
+
 function resolveTokenOwner(state, layer) {
   if (layer === "gm") return state.vttKeypair?.routeId || "gm";
   return state.vttKeypair?.routeId || state.localActor || "local";
 }
 
 /**
- * Adiciona um token na cena ativa (na camada `player` ou `gm`).
+ * Adiciona um token na cena ativa (na camada `player` ou `gm`). Sem `x` e `y`, nasce na casa livre mais perto do centro do mapa na tela.
  * @param {object} state Estado da sessão.
  * @param {{ name: string, layer?: "player"|"gm", x?: number, y?: number, color?: string, hpMax?: number, sizeCells?: number }} rawToken Dados do token.
- * @param {object} [opts={}] Opções (`store`).
+ * @param {object} [opts={}] Opções (`store`, `viewport`: tamanho do mapa na tela `{ w, h }`).
  * @returns {Promise<object>} Cena atualizada.
  */
 export async function addTokenToScene(state, rawToken, opts = {}) {
@@ -90,8 +165,7 @@ export async function addTokenToScene(state, rawToken, opts = {}) {
     token: {
       name,
       layer,
-      x: rawToken.x ?? 1,
-      y: rawToken.y ?? 1,
+      ...spawnCellNearView(scene, rawToken, state.camera, opts.viewport),
       color: rawToken.color,
       sizeCells: rawToken.sizeCells ?? 1,
       hpMax,
@@ -238,43 +312,30 @@ export async function toggleSceneGridType(state, opts = {}) {
   return getActiveScene(state);
 }
 
-async function ensurePersistedCampaignForHost(state, pair, store) {
-  if (state.campaignId) {
-    const cur = await store.loadCampaign(state.campaignId);
-    if (cur) {
-      if (cur.gmRouteId !== pair.routeId) {
-        const updated = await store.saveCampaign({ ...cur, gmRouteId: pair.routeId });
-        hydrateStateFromCampaign(state, updated);
-      }
-      return state.campaignId;
-    }
-  }
-  const seeded = { ...buildCampaignFromSession(state), gmRouteId: pair.routeId };
-  const saved = await store.saveCampaign(seeded);
-  hydrateStateFromCampaign(state, saved);
-  return saved.id;
-}
-
 /**
  * Gera um convite P2P local (`#/dungeon/entrar/:id?gm=...#k=...`), garante campanha salva no `VttStore`
- * e ativa o par de sincronização GM com broadcast ao vivo via `BroadcastChannel`.
+ * e ativa o par de sincronização GM com broadcast ao vivo via `BroadcastChannel`, ou pela rede quando
+ * `state.mesaRede` ("Jogadores em outros celulares") está marcado: aí o link ganha a marca `&r=1`. Se a sessão trocar
+ * de campanha no meio de um `await`, o convite desiste e devolve `""`: a chave, a sala e o aviso não vão para a campanha aberta agora.
  * @param {object} state Estado da sessão.
  * @param {object} [opts={}] Opções (`store`, `onSyncUpdate`, `network` para ajustar o transporte em testes).
- * @returns {Promise<string>} Link de convite gerado.
+ * @returns {Promise<string>} Link de convite gerado; `""` quando a sessão trocou de campanha no meio.
  */
 export async function generateTableInvite(state, opts = {}) {
   assertTableWrite(opts.ageGate);
   const store = opts.store || getDefaultVttStore();
+  const room = roomToken(state);
   const pair = await hostKeypairFor(state, opts, store);
+  if (!stillInRoom(state, room)) return ""; // trocou de campanha no meio: a chave deste convite não vai para a outra
   state.vttKeypair = pair;
   const roomKey = state.roomKey || generateRoomKey();
   state.roomKey = roomKey;
-  const tableId = await ensurePersistedCampaignForHost(state, pair, store);
+  const tableId = await persistCampaignForHost(state, pair, store, room);
+  if (!tableId) return "";
   if (state.viewerRole === "gm" && !hasStoredViewerRole()) saveDungeonPrefs({ viewerRole: "gm" });
-  state.inviteHref = buildRoomInviteHref({ tableId, gmRouteId: pair.routeId, roomKey });
-  if (!state.syncPeer) {
-    await wireHostSyncPeer(state, opts, { pair, tableId, roomKey, store });
-  }
+  state.inviteHref = buildRoomInviteHref({ tableId, gmRouteId: pair.routeId, roomKey, rede: Boolean(state.mesaRede) });
+  if (!state.syncPeer) await wireHostSyncPeer(state, opts, { pair, tableId, roomKey, store });
+  if (!stillInRoom(state, { ...room, tableId })) return "";
   state.campaignNotice = hostInviteNotice(state);
   return state.inviteHref;
 }
@@ -296,22 +357,6 @@ export function computeFitCamera(canvas, floor) {
     panX: Math.round((cssW - fw * zoom) / 2),
     panY: Math.round((cssH - fh * zoom) / 2),
   };
-}
-
-/** Maior lado do bitmap do mapa: 4096 px = 64 MiB decodificados (um mapa 8192×8192 pesaria 256 MiB num celular de entrada). */
-const MAP_BITMAP_MAX_SIDE = 4096;
-/** O bitmap do mapa ativo, por hash: o contêiner é remontado a cada mudança de estado e decodificar o mapa de novo custa centenas de ms. */
-let mapBitmapCache = { hash: "", promise: null };
-
-async function resolveMapBitmap(scene, store) {
-  const floor = scene.floors.find((f) => f.z === scene.activeFloorZ) || scene.floors[0];
-  if (!floor?.mapBlobHash || typeof globalThis.createImageBitmap !== "function") return null;
-  const hash = floor.mapBlobHash;
-  if (mapBitmapCache.hash === hash && mapBitmapCache.promise) return mapBitmapCache.promise;
-  const promise = store.getBlob(hash).then((bytes) => (bytes ? decodeBitmapCapped(bytes, MAP_BITMAP_MAX_SIDE) : null));
-  mapBitmapCache = { hash, promise };
-  promise.then((bmp) => { if (!bmp && mapBitmapCache.promise === promise) mapBitmapCache = { hash: "", promise: null }; }, () => { if (mapBitmapCache.promise === promise) mapBitmapCache = { hash: "", promise: null }; });
-  return promise;
 }
 
 /**
@@ -396,7 +441,7 @@ function observeCanvasResize(canvas, onResize) {
  * @param {ParentNode} container Contêiner da tela da Mesa.
  * @param {object} state Estado da sessão.
  * @param {object} [opts={}] Opções (`store`, `onStateMutated`, callbacks táticos).
- * @returns {() => void} Função para desconectar listeners e observadores do canvas atual.
+ * @returns {() => void} Função para desconectar listeners e observadores do canvas atual e parar o carregamento dos retratos.
  */
 export function mountSceneCanvas(container, state, opts = {}) {
   const canvas = container?.querySelector?.("#dungeon-vtt-canvas");
@@ -421,12 +466,58 @@ export function mountSceneCanvas(container, state, opts = {}) {
   const frames = createFrameScheduler(draw);
   draw();
   resolveMapBitmap(scene, store).then((bmp) => { if (bmp) { ov.mapImage = bmp; frames.schedule(); } }).catch(() => {});
-  loadTokenAvatars(scene, store, ov.avatars).then((n) => { if (n) frames.schedule(); }).catch(() => {});
+  const stop = new AbortController();
+  loadTokenAvatars(scene, store, ov.avatars, stop.signal).then((n) => { if (n) frames.schedule(); }).catch(() => {});
   const detachInput = attachCanvasInput(canvas, buildCanvasCallbacks(container, state, ov, frames.schedule, opts));
   const detachResize = observeCanvasResize(canvas, frames.schedule);
   return () => {
+    stop.abort();
     frames.cancel();
     detachInput();
     detachResize();
   };
+}
+
+/** Desconector do canvas 2D por contêiner (toques, `ResizeObserver` e quadro pendente). */
+export const CANVAS_DETACHERS = new WeakMap();
+/** Lente 3D viva por contêiner (o `innerHTML` do redesenho apaga o DOM, não a lente). */
+export const DIORAMA_OVERLAYS = new WeakMap();
+/** Valor de `data-dungeon-wired` do contêiner que saiu da tela. */
+const UNMOUNTED = "off";
+
+/**
+ * Diz se o contêiner já saiu da tela: o redesenho de uma tarefa que assenta depois da saída não remonta nada.
+ * @param {{dataset?: object}} container Contêiner da Mesa.
+ * @returns {boolean}
+ */
+export function isDungeonUnmounted(container) {
+  return container?.dataset?.dungeonWired === UNMOUNTED;
+}
+
+/**
+ * Desmonta a tela da Mesa montada no contêiner: solta o canvas 2D (quadro pendente, toques, `ResizeObserver`), destrói
+ * a lente 3D (que devolve o contexto WebGL2) e desliga o redesenho pela sincronia, se ainda for o desta tela. A sessão
+ * (campanha, ficha e sincronia) continua viva para a próxima tela.
+ * @param {{dataset?: object}} container Contêiner da Mesa.
+ * @param {object} state Estado da sessão.
+ * @param {Function} onSync Redesenho pela sincronia que esta tela registrou em `state._onSyncUpdate`.
+ * @returns {void}
+ */
+export function unmountDungeonContainer(container, state, onSync) {
+  CANVAS_DETACHERS.get(container)?.();
+  CANVAS_DETACHERS.delete(container);
+  DIORAMA_OVERLAYS.get(container)?.destroy();
+  DIORAMA_OVERLAYS.delete(container);
+  if (state._onSyncUpdate === onSync) state._onSyncUpdate = null;
+  if (container.dataset) container.dataset.dungeonWired = UNMOUNTED;
+}
+
+/**
+ * Fecha o que só vale dentro do subVersus: os bitmaps decodificados do mapa e dos retratos. A volta decodifica de novo.
+ * A sincronia da mesa fica como está.
+ * @returns {void}
+ */
+export function leaveDungeonArea() {
+  releaseSharedAvatars();
+  releaseMapBitmap();
 }

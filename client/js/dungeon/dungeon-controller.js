@@ -25,15 +25,13 @@ import {
   hasStoredViewerRole,
   importCampaignFile,
   loadDungeonPrefs,
+  syncActionAuthor,
   openSavedCampaign,
 } from "./dungeon-persistence.js";
-import {
-  mountSceneCanvas,
-  uploadSceneMapBlob,
-} from "./dungeon-scene-actions.js";
+import { CANVAS_DETACHERS, DIORAMA_OVERLAYS, isDungeonUnmounted, mountSceneCanvas, unmountDungeonContainer, uploadSceneMapBlob } from "./dungeon-scene-actions.js";
 import { nudgeTokenAnnounced } from "./token-nudge-live.js";
 import { markPersistenceUnavailable, resetSessionForAccountChange, tableRouteStatus } from "./dungeon-restore.js";
-import { resumeHostAfter } from "./vtt-host-wire.js";
+import { leaveGuestSeatFor, resumeHostAfter } from "./vtt-host-wire.js";
 import { getDungeonSession, updateFavoriteSlider } from "./dungeon-state.js";
 import {
   commitAoeTemplate,
@@ -52,6 +50,7 @@ import { currentVttAccount, getDefaultVttStore } from "./vtt-store.js";
 import { announceNotice, closeNotice, rememberNoticeFocus } from "./notice-live.js";
 import { activeFloor, dioramaScene } from "./diorama-scene.js";
 import { clearActionFormIssue, revealActionFormIssue } from "./action-form-issue.js";
+import { captureNoteDraft } from "./screen-notes.js";
 
 const SCREEN_RENDERERS = {
   acampamento: renderCampScreen,
@@ -61,7 +60,6 @@ const SCREEN_RENDERERS = {
 };
 
 const DICE3D_PREFS = loadDungeonPrefs();
-const CANVAS_DETACHERS = new WeakMap();
 
 /**
  * Renderiza qualquer uma das 4 telas isoladas do AI Social Dungeon dentro da moldura `.dungeon-sanctum`.
@@ -104,9 +102,6 @@ function bindActiveCanvas(container, opts) {
   CANVAS_DETACHERS.set(container, detach);
 }
 
-/** Overlay Diorama vivo por container (o `innerHTML` do redesenho apaga o DOM, não o overlay). */
-const DIORAMA_OVERLAYS = new WeakMap();
-
 function rebindDioramaOverlay(container, state) {
   const canvas = container.querySelector("#dungeon-vtt-canvas");
   const floor = activeFloor(state);
@@ -128,6 +123,7 @@ function handleDioramaPick(container, viewOpts, hit) {
 }
 
 function redrawContainer(container, opts, focusOverride = "", preserveDraft = false) {
+  if (isDungeonUnmounted(container)) return; // tarefa que assentou depois da saída: não remonta canvas nem lente
   const snap = captureUiViewState(container);
   const state = opts.state || getDungeonSession();
   rememberNoticeFocus(container, state);
@@ -360,13 +356,14 @@ function hydrateViewPersistence(container, viewOpts) {
   const hasBackend = Boolean(viewOpts.store || typeof globalThis.indexedDB?.open === "function");
   if (!hasBackend) return markPersistenceUnavailable(state, () => redrawContainer(container, viewOpts, "", true));
   if (state.persistenceReady && (state.accountRouteId ?? "") !== currentVttAccount()) resetSessionForAccountChange(state);
-  const switchTable = viewOpts.tableId && viewOpts.tableId !== state.campaignId && state.campaigns?.some((c) => c.id === viewOpts.tableId);
+  // A aba anfitriã que abriu o próprio convite volta a ser Mestre pela rota da Mesa; aba de jogador não (ver leaveGuestSeatFor).
+  const switchTable = viewOpts.tableId && (viewOpts.tableId !== state.campaignId || leaveGuestSeatFor(state, viewOpts.tableId)) && state.campaigns?.some((c) => c.id === viewOpts.tableId);
   const work = !state.persistenceReady ? bootstrapDungeonPersistence(state, viewOpts.store, viewOpts.tableId) : switchTable ? openSavedCampaign(state, viewOpts.tableId, viewOpts.store) : null;
   settleAndRedraw(resumeHostAfter(work, state, viewOpts), container, viewOpts, { get focusSelector() { return tableRouteStatus(state, viewOpts.tableId) === "missing" ? "#dungeon-table-missing" : ""; } }); // dono retoma a chave e o par do Mestre
 }
 
 /**
- * Aplica à sessão as preferências salvas (dado 3D e papel de quem vê), uma vez só; a Mesa sem preferências começa como jogador.
+ * Aplica à sessão as preferências salvas (dado 3D, papel de quem vê e "Quem fala"), uma vez só; a Mesa sem preferências começa como jogador.
  * @param {object} sessionState Estado da sessão.
  * @param {{screen?: string}} viewOpts Opções da tela.
  * @returns {void}
@@ -374,7 +371,7 @@ function hydrateViewPersistence(container, viewOpts) {
 function applyDungeonWirePrefs(sessionState, viewOpts) {
   if (sessionState._dungeonPrefsApplied || sessionState.joinMode === "p2p_player") return;
   const prefs = loadDungeonPrefs();
-  Object.assign(sessionState, { dice3dEnabled: prefs.dice3d, dungeonPrefs: { firstTableDismissed: prefs.firstTableDismissed } });
+  Object.assign(sessionState, { dice3dEnabled: prefs.dice3d, dungeonPrefs: { firstTableDismissed: prefs.firstTableDismissed }, actionAuthor: prefs.actionAuthor, actionAuthorSheetId: prefs.actionAuthorSheetId });
   const screen = viewOpts.screen || "acampamento";
   const stored = hasStoredViewerRole();
   sessionState.viewerRole = !stored && screen === "mesa"
@@ -385,20 +382,33 @@ function applyDungeonWirePrefs(sessionState, viewOpts) {
   sessionState._dungeonPrefsApplied = true;
 }
 
+/** Digitação na Mesa: limpa o erro do campo editado, guarda o rascunho da nota do Mestre e move o controle deslizante das comunidades favoritas. */
+function handleDungeonInput(container, viewOpts, ev) {
+  const target = ev.target;
+  const state = viewOpts.state || getDungeonSession();
+  if (target?.name === "itemLabel") clearItemFormError(state, target);
+  if (target?.id?.startsWith("dungeon-action-")) clearActionFormIssue(state, target);
+  captureNoteDraft(state, target);
+  if (target?.dataset?.dungeon !== "slider-fav") return;
+  updateFavoriteSlider(state, target.value);
+  refreshFavoriteSlider(container, state);
+}
+
 /**
  * Conecta delegação de eventos interativos das 4 telas no contêiner montado, monta o canvas 2D e hidrata a persistência local.
  *
  * @param {HTMLElement} container Elemento raiz onde a UI do Dungeon está montada.
  * @param {object} [opts={}] Opções da sub-tela (`screen`, `tableId`, `charId`, `state`, `store`, `onDownload`).
- * @returns {void} Sem valor de retorno.
+ * @returns {(() => void)|undefined} Desmonta a tela (canvas, lente 3D, redesenhos pendentes); `undefined` se nada foi montado.
  */
 export function wireDungeonView(container, opts = {}) {
-  if (!container || container.dataset.dungeonWired === "1") return;
+  if (!container || container.dataset.dungeonWired === "1") return undefined;
   ensureDungeonLayoutStyles(container.ownerDocument ?? (typeof document !== "undefined" ? document : null));
   container.dataset.dungeonWired = "1";
   const viewOpts = { ...opts };
   const sessionState = viewOpts.state || getDungeonSession();
-  sessionState._onSyncUpdate = () => redrawContainer(container, viewOpts, "", true);
+  const onSync = () => redrawContainer(container, viewOpts, "", true);
+  sessionState._onSyncUpdate = onSync;
   sessionState.pendingRestore = null;
   applyDungeonWirePrefs(sessionState, viewOpts);
   bindInventoryDrag(container, viewOpts, (job, extra) => settleAndRedraw(job, container, viewOpts, extra));
@@ -407,18 +417,11 @@ export function wireDungeonView(container, opts = {}) {
     if (cls?.contains?.("dungeon-notice-float") && !cls.contains("dungeon-notice-erro")) return closeNotice(container, viewOpts.state || getDungeonSession(), () => redrawContainer(container, viewOpts));
     return handleDungeonClick(container, viewOpts, ev);
   });
-  container.addEventListener("input", (ev) => {
-    const target = ev.target;
-    const state = viewOpts.state || getDungeonSession();
-    if (target?.name === "itemLabel") clearItemFormError(state, target);
-    if (target?.id?.startsWith("dungeon-action-")) clearActionFormIssue(state, target);
-    if (target?.dataset?.dungeon !== "slider-fav") return;
-    updateFavoriteSlider(state, target.value);
-    refreshFavoriteSlider(container, state);
-  });
+  container.addEventListener("input", (ev) => handleDungeonInput(container, viewOpts, ev));
   container.addEventListener("submit", (ev) => handleDungeonSubmit(container, viewOpts, ev));
-  container.addEventListener("change", (ev) => syncCheckRequestForm(ev.target) || handleDungeonChange(container, viewOpts, ev));
+  container.addEventListener("change", (ev) => syncCheckRequestForm(ev.target) || syncActionAuthor(viewOpts.state || getDungeonSession(), ev.target) || handleDungeonChange(container, viewOpts, ev));
   container.addEventListener("keydown", (ev) => handleCanvasKeydown(container, viewOpts, ev));
   bindActiveCanvas(container, viewOpts);
   hydrateViewPersistence(container, viewOpts);
+  return () => unmountDungeonContainer(container, sessionState, onSync);
 }

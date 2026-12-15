@@ -8,6 +8,7 @@ import {
   advanceCampaignCalendar,
   claimLegacyCampaign,
   applySheetLevelUp,
+  chooseActionAuthor,
   createAndSelectCampaign,
   deleteSavedCampaign,
   exportCampaignBackup,
@@ -30,6 +31,7 @@ import { SHEET_ROLL_HANDLERS, clickOpts } from "./dungeon-sheet-rolls.js";
 import { handleTrayAdd, submitAddToken } from "./token-tray-actions.js";
 import { submitAddItem } from "./item-form-actions.js";
 import { valOf } from "./dungeon-form-values.js";
+import { NOTE_ACTION_HANDLERS, NOTE_FOCUS_AFTER_ACTION, NOTE_FORM_DISPATCHERS } from "./screen-notes.js";
 import { validateSheetEdit } from "./sheet-edit-validate.js";
 import { resolveSheetSystem } from "./screen-sheet-derived.js";
 import { markSheetDeathSave } from "./dungeon-persistence-sheet-system.js";
@@ -57,15 +59,13 @@ import {
 } from "./dungeon-state.js";
 import {
   addFloorToScene,
-  advanceInitiativeTurn,
   clearSceneAoes,
   clearSceneDrawings,
   moveTokenToFloor,
   resetFogInScene,
-  resetInitiativeTracker,
-  rollInitiativeForScene,
+  TACTICS_ACTION_HANDLERS,
+  TACTICS_FOCUS_AFTER_ACTION,
   selectSceneFloor,
-  toggleConditionOnToken,
   toggleFogEnabled,
 } from "./dungeon-tactics-actions.js";
 import { clampZoom } from "./vtt-geometry.js";
@@ -95,6 +95,7 @@ export const SUBMIT_FORMS = new Set([
   "check-reveal-form",
   "edit-sheet-form",
   "safety-lines-form",
+  "note-form",
 ]);
 
 function openVaultIfTriggered(state) {
@@ -198,10 +199,12 @@ export const FOCUS_AFTER_ACTION = {
   "wizard-cancel": "[data-wizard-focus]",
   "wizard-keep": "[data-wizard-focus]",
   "remove-action": "[data-actions-focus]",
+  ...TACTICS_FOCUS_AFTER_ACTION,
   "fairplay-approve": `#${FAIRPLAY_ACCESS_ID}`,
   "fairplay-refuse": `#${FAIRPLAY_ACCESS_ID}`,
   "fairplay-retry": `#${FAIRPLAY_ACCESS_ID}`,
   "dismiss-first-table": '[data-dungeon="toggle-viewer-role"]',
+  ...NOTE_FOCUS_AFTER_ACTION,
 };
 
 /** Mapa de handlers de clique `data-dungeon="..."`. */
@@ -210,7 +213,7 @@ export const ACTION_HANDLERS = gateTableHandlers({
   "fairplay-refuse": (state, el) => handleFairplayRequest(state, el),
   "fairplay-retry": (state) => handleFairplayRetry(state),
   failover: (state) => simulatePillarFailover(state),
-  "roll-d20": (state, _el, _c, opts) => rollD20AndPersist(state, opts),
+  "roll-d20": (state, el, _c, opts) => (state.rollSecret ? recordFormulaRoll(state, "1d20 # Rolar d20", clickOpts(el, opts)) : rollD20AndPersist(state, opts)),
   "grid-cell": (state, el) => openVaultIfTriggered(movePlayerOnGrid(state, el.dataset.x, el.dataset.y)),
   "hp-minus": (state, _el, _c, opts) => deltaAndPersist(state, "hp_current", -1, "Ajuste manual (-1 PV)", opts),
   "hp-plus": (state, _el, _c, opts) => deltaAndPersist(state, "hp_current", 1, "Ajuste manual (+1 PV)", opts),
@@ -263,10 +266,7 @@ export const ACTION_HANDLERS = gateTableHandlers({
   "add-floor": (state, _el, _c, opts) => addFloorToScene(state, "", { store: opts.store }),
   "select-floor": (state, el, _c, opts) => selectSceneFloor(state, el.dataset.floorZ, { store: opts.store }),
   "move-token-floor": (state, el, _c, opts) => moveTokenToFloor(state, el.dataset.tokenId, el.dataset.floorZ, { store: opts.store }),
-  "roll-initiative": (state, _el, _c, opts) => rollInitiativeForScene(state, { store: opts.store }),
-  "next-turn": (state, _el, _c, opts) => advanceInitiativeTurn(state, { store: opts.store }),
-  "reset-initiative": (state, _el, _c, opts) => resetInitiativeTracker(state, { store: opts.store }),
-  "toggle-condition": (state, el, _c, opts) => toggleConditionOnToken(state, el.dataset.tokenId, el.dataset.conditionId, { store: opts.store }),
+  ...TACTICS_ACTION_HANDLERS,
   "calendar-round": (state, _el, _c, opts) => advanceCampaignCalendar(state, "round", opts.store),
   "calendar-10m": (state, _el, _c, opts) => advanceCampaignCalendar(state, "minutes_10", opts.store),
   "calendar-short-rest": (state, _el, _c, opts) => advanceCampaignCalendar(state, "short_rest", opts.store),
@@ -285,19 +285,22 @@ export const ACTION_HANDLERS = gateTableHandlers({
   "level-up": (state, _el, _c, opts) => applySheetLevelUp(state, opts.store, state.levelUpPreset),
   "note-toggle-vis": (state, el, _c, opts) => updateNoteVisibility(state, el.dataset.noteId, el.dataset.nextVis || "shared", opts.store),
   "note-pin": (state, el, _c, opts) => pinNoteToScene(state, el.dataset.noteId, {}, opts.store),
+  ...NOTE_ACTION_HANDLERS,
   ...PREF_ACTION_HANDLERS,
 });
 
 function submitActionForm(state, form, ctx) {
   const cleanText = valOf(form, "#dungeon-action-input");
   if (!cleanText) return undefined;
+  const author = valOf(form, "[name=actionAuthor]"); // vazio na visão de jogador: não mexe na escolha guardada
+  if (author) chooseActionAuthor(state, author);
   if (SLASH_ROLL_RE.test(cleanText)) {
     const job = recordFormulaRoll(state, cleanText, { store: ctx.viewOpts.store });
     return ctx.settle(job, { focusSelector: "#dungeon-action-input", showDice3d: true });
   }
   const prevLen = state.chronicle.length;
   const prevLedger = state.sheet?.delta_ledger?.length || 0;
-  submitTableAction(state, cleanText);
+  submitTableAction(state, cleanText, { as: state.actionAuthor });
   ctx.redraw("#dungeon-action-input");
   if (!state.campaignId && !state.syncPeer) return undefined;
   const addedEntries = state.chronicle.slice(prevLen);
@@ -383,6 +386,7 @@ const FORM_DISPATCHERS = {
     damage: valOf(form, "#dungeon-action-damage"),
   }, { store: ctx.viewOpts.store })),
   "add-token-form": submitAddToken,
+  ...NOTE_FORM_DISPATCHERS,
   "create-campaign-form": (state, form, ctx) => {
     const name = valOf(form, "#dungeon-campaign-name");
     const system = valOf(form, "#dungeon-campaign-system", "d20_fantasy");

@@ -1,5 +1,5 @@
 /**
- * @file Sub-redutor E4: calendário, inventário, level-up e pin de notas.
+ * @file Sub-redutor E4: calendário, inventário, level-up, condições da ficha (`SHEET_CONDITION_SET`), alfinete, visibilidade e remoção de notas.
  * @module dungeon/vtt-campaign-reducer
  */
 import { createDefaultCalendar, advanceTime } from "./vtt-calendar.js";
@@ -8,6 +8,36 @@ import { applyLevelUp } from "./vtt-levelup.js";
 import { CHECK_OP_HANDLERS } from "./vtt-check-request.js";
 import { createNoteDoc } from "./vtt-schema.js";
 import { isSheetOwner } from "./vtt-sheet-auth.js";
+import { migrateLegacySheet } from "./system-migrate.js";
+import { sheetConditionState } from "./token-ficha.js";
+
+/** Lista de ids marcados depois da op, na ordem em que foram marcados. */
+function nextMarks(marked, conditionId, on) {
+  if (!on) return marked.filter((id) => id !== conditionId);
+  return marked.includes(conditionId) ? marked : [...marked, conditionId];
+}
+
+/**
+ * Aplica `SHEET_CONDITION_SET` na ficha alvo (`payload.sheetId` ou a ativa), sobre a ficha que o estado tem na hora:
+ * a op leva só `{sheetId, conditionId, on}`, nunca a ficha inteira, então não desfaz uma edição do dono (PV, inventário,
+ * testes contra a morte) que chegou antes dela. `on` diz o estado final, então repetir a op dá o mesmo resultado. Vale
+ * para o Mestre e para o dono da ficha. Ficha que não existe, sistema sem lista de condições ou id fora dessa lista
+ * deixam o estado como está.
+ * @param {object} state Estado da campanha.
+ * @param {{payload?: {sheetId?: string, conditionId?: string, on?: boolean}}} op Operação.
+ * @returns {object} Estado com a ficha atualizada, ou o mesmo estado.
+ */
+function applySheetConditionSet(state, op) {
+  const sheetId = String(op.payload?.sheetId || state.activeSheetId || "");
+  const current = state.sheetsById?.[sheetId];
+  const conditionId = String(op.payload?.conditionId || "");
+  const linked = sheetConditionState(current);
+  if (!linked?.pack.conditions.some((c) => c.id === conditionId)) return state;
+  const base = migrateLegacySheet(current);
+  const conditions = nextMarks(linked.marked, conditionId, op.payload?.on === true);
+  const sheet = { ...base, system_choices: { ...base.system_choices, conditions } };
+  return { ...state, sheetsById: { ...state.sheetsById, [sheetId]: sheet } };
+}
 
 function applyCalendarSet(state, op) {
   const calendar = createDefaultCalendar(op.payload?.calendar || {});
@@ -68,12 +98,7 @@ function applyLevelUpOp(state, op) {
   const sheetId = op.payload?.sheetId || state.activeSheetId;
   const current = state.sheetsById?.[sheetId];
   if (!current || !op.payload?.plan) return state;
-  const updated = applyLevelUp(current, op.payload.plan, {
-    op_id_hp: op.payload?.deltaOpId || op.opId,
-    lamport_clock: op.lamport,
-    actor_pubkey: op.actor,
-    ts: op.ts,
-  });
+  const updated = applyLevelUp(current, op.payload.plan, { ts: op.ts });
   return { ...state, sheetsById: { ...state.sheetsById, [sheetId]: updated } };
 }
 
@@ -100,6 +125,15 @@ function applyNoteVisibility(state, op) {
   return { ...state, notesById: { ...state.notesById, [next.id]: next } };
 }
 
+/** Apaga a nota (e o alfinete dela no mapa); nota que não existe deixa o estado como está. */
+function applyNoteRemove(state, op) {
+  const noteId = String(op.payload?.noteId || "");
+  if (!state.notesById?.[noteId]) return state;
+  const notesById = { ...state.notesById };
+  delete notesById[noteId];
+  return { ...state, notesById };
+}
+
 /** @type {Record<string, (state: object, op: object) => object>} */
 export const CAMPAIGN_OP_HANDLERS = {
   CALENDAR_SET: applyCalendarSet,
@@ -107,13 +141,18 @@ export const CAMPAIGN_OP_HANDLERS = {
   INVENTORY_MUTATE: applyInventoryOp,
   CURRENCY_DELTA: applyCurrencyOp,
   LEVEL_UP_APPLY: applyLevelUpOp,
+  SHEET_CONDITION_SET: applySheetConditionSet,
   NOTE_PIN: applyNotePin,
   NOTE_VISIBILITY: applyNoteVisibility,
+  NOTE_REMOVE: applyNoteRemove,
   ...CHECK_OP_HANDLERS,
 };
 
+/** Ops E4 de ficha que o jogador assina só na ficha de que é dono. */
+const SHEET_OWNER_OPS = new Set(["INVENTORY_MUTATE", "CURRENCY_DELTA", "LEVEL_UP_APPLY", "SHEET_CONDITION_SET"]);
+
 /**
- * Autorização de ops E4 para jogadores (calendário e pin só GM).
+ * Autorização de ops E4 para jogadores (calendário, alfinete, visibilidade e remoção de nota só GM; inventário, level-up e condição da ficha só o dono dela).
  * @param {object} state Estado.
  * @param {object} op Operação.
  * @param {boolean} isGm Se ator é GM.
@@ -121,9 +160,9 @@ export const CAMPAIGN_OP_HANDLERS = {
  */
 export function isPlayerAuthorizedForCampaignOp(state, op, isGm) {
   if (isGm) return true;
-  const gmOnly = new Set(["CALENDAR_SET", "CALENDAR_ADVANCE", "NOTE_PIN", "NOTE_VISIBILITY", "CHECK_REQUEST", "CHECK_REVEAL"]);
+  const gmOnly = new Set(["CALENDAR_SET", "CALENDAR_ADVANCE", "NOTE_PIN", "NOTE_VISIBILITY", "NOTE_REMOVE", "CHECK_REQUEST", "CHECK_REVEAL"]);
   if (gmOnly.has(op.type)) return false;
-  if (op.type === "INVENTORY_MUTATE" || op.type === "CURRENCY_DELTA" || op.type === "LEVEL_UP_APPLY") {
+  if (SHEET_OWNER_OPS.has(op.type)) {
     const sheetId = op.payload?.sheetId || state.activeSheetId;
     const sheet = state.sheetsById?.[sheetId];
     return Boolean(sheet && isSheetOwner(state, sheetId, op.actor));
