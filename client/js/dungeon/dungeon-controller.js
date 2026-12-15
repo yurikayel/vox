@@ -52,7 +52,7 @@ import { currentVttAccount, getDefaultVttStore } from "./vtt-store.js";
 import { announceNotice, closeNotice, rememberNoticeFocus } from "./notice-live.js";
 import { activeFloor, dioramaScene } from "./diorama-scene.js";
 import { clearActionFormIssue, revealActionFormIssue } from "./action-form-issue.js";
-import { captureNoteDraft } from "./note-form-actions.js";
+import { captureNoteDraft } from "./screen-notes.js";
 
 const SCREEN_RENDERERS = {
   acampamento: renderCampScreen,

@@ -30,7 +30,7 @@ import { SHEET_ROLL_HANDLERS, clickOpts } from "./dungeon-sheet-rolls.js";
 import { handleTrayAdd, submitAddToken } from "./token-tray-actions.js";
 import { submitAddItem } from "./item-form-actions.js";
 import { valOf } from "./dungeon-form-values.js";
-import { runNoteOp, submitNoteForm } from "./note-form-actions.js";
+import { runNoteOp, submitNoteForm } from "./screen-notes.js";
 import { validateSheetEdit } from "./sheet-edit-validate.js";
 import { resolveSheetSystem } from "./screen-sheet-derived.js";
 import { markSheetDeathSave } from "./dungeon-persistence-sheet-system.js";
@@ -150,8 +150,8 @@ const WIZARD_ACTION_NAMES = [
 ];
 
 /**
- * Ações do painel de notas do Mestre (D8), resolvidas em `note-form-actions.js`. O import é direto, não `import()`: assim o
- * módulo entra no precache da Mesa e salvar, editar, apagar e cancelar funcionam sem rede.
+ * Ações do painel de notas do Mestre (D8), resolvidas em `screen-notes.js`. O import é direto, não `import()`: o módulo já
+ * está no precache da Mesa, e salvar, editar, apagar e cancelar funcionam sem rede.
  */
 const NOTE_ACTION_NAMES = ["note-edit", "note-cancel", "note-arm-delete", "note-cancel-delete", "note-delete"];
 const noteAction = (name) => (state, el, _c, opts) => runNoteOp(name, state, el, opts);

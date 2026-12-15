@@ -1,0 +1,4 @@
+- Mesa: token novo que o Mestre põe na área escondida pela névoa não chega mais ao jogador antes de ser revelado.
+- Mesa: o jogador só aceita pedaço de imagem e recusa de jogada vindos do Mestre; outro jogador não planta imagem nem corta a entrada de ninguém.
+- Mesa: exportar a campanha sem segredos não leva mais segredo do Mestre (Camada do Mestre, nota só do Mestre, rolagem oculta, imagem que só ela usa e a ficha do personagem que só existe escondido, na Camada do Mestre ou na névoa) em nenhum arquivo do pacote.
+- Mesa: a Carta X chega aos outros jogadores sem dizer quem a acionou.

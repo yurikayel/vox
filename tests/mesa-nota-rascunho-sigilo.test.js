@@ -1,15 +1,16 @@
 /**
- * @file D8, segunda volta: o formulário de nota do Mestre funciona sem rede (o módulo das ações entra no precache da
- * Mesa), não perde o que o Mestre digitou quando a tela é redesenhada por uma jogada que chega (nome, texto e "Quem vê"
+ * @file D8, segunda volta: o formulário de nota do Mestre funciona sem rede (as ações moram em `screen-notes.js`, que já
+ * está no precache da Mesa, e a ponte do segredo `%%...%%` chega por `import()`, também do precache), não perde o que o Mestre digitou quando a tela é redesenhada por uma jogada que chega (nome, texto e "Quem vê"
  * ficam como estavam), avisa o aparelho do jogador quando uma nota da mesa toda passa a ser só do Mestre, e aparece no
  * Escudo do Mestre mesmo antes da primeira nota.
  */
 import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { requiredAssets } from "../scripts/shell-closure-lib.mjs";
+import { readSwList, requiredAssets } from "../scripts/shell-closure-lib.mjs";
 import { renderDungeonView, wireDungeonView } from "../client/js/dungeon/dungeon-controller.js";
 import { ACTION_HANDLERS, dispatchDungeonFormSubmit } from "../client/js/dungeon/dungeon-controller-actions.js";
 import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js";
@@ -62,9 +63,12 @@ function typeInto(listeners, name, form) {
   listeners.input({ target });
 }
 
-test("sem rede: o módulo das ações de nota está no precache da Mesa", () => {
+test("sem rede: as ações de nota moram num módulo do precache da Mesa, e a ponte do segredo também está no precache", () => {
   const { modules } = requiredAssets(clientRoot);
-  assert.ok(modules.includes("./js/dungeon/note-form-actions.js"), "salvar, editar, apagar e cancelar não podem depender da rede");
+  const shell = new Set(readSwList(fs.readFileSync(path.join(clientRoot, "sw.js"), "utf8"), "SHELL_ASSETS"));
+  assert.ok(modules.includes("./js/dungeon/screen-notes.js"), "o módulo das ações está no fechamento estático da Mesa");
+  assert.ok(shell.has("./js/dungeon/screen-notes.js"), "salvar, editar, apagar e cancelar não podem depender da rede");
+  assert.ok(shell.has("./js/dungeon/obsidian-bridge.js"), "o corte de %%...%% chega por import() e também está no precache");
 });
 
 test("nota nova: uma jogada que redesenha a tela no meio da escrita não apaga nome nem muda quem vê", async () => {

@@ -68,12 +68,7 @@ function applyLevelUpOp(state, op) {
   const sheetId = op.payload?.sheetId || state.activeSheetId;
   const current = state.sheetsById?.[sheetId];
   if (!current || !op.payload?.plan) return state;
-  const updated = applyLevelUp(current, op.payload.plan, {
-    op_id_hp: op.payload?.deltaOpId || op.opId,
-    lamport_clock: op.lamport,
-    actor_pubkey: op.actor,
-    ts: op.ts,
-  });
+  const updated = applyLevelUp(current, op.payload.plan, { ts: op.ts });
   return { ...state, sheetsById: { ...state.sheetsById, [sheetId]: updated } };
 }
 

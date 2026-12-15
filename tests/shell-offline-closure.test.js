@@ -5,6 +5,8 @@
  * Em PR comum o `client/sw.js` fica congelado (`scripts/check-sw-release.mjs`), então o fechamento só vira ERRO no corte
  * (branch `chore/release-*` / `release/*`), em PR para `main` ou com `VOX_STRICT_OFFLINE_CLOSURE=1`; nos demais casos o
  * teste confere o que já vale (tudo existe em disco, nada estático aponta para `UNPLUGGED_MODULES`) e imprime o que falta.
+ * Os módulos JS do fechamento (boot, telas por rota e Mesa) são a exceção: reprovam em qualquer branch, porque um import
+ * estático fora do precache derruba a rota inteira sem rede e o E2E de boot offline já reprova o mesmo caso.
  * A leitura do grafo tem testes próprios, numa árvore pequena criada no disco temporário.
  */
 import "./setup.js";
@@ -22,7 +24,7 @@ const clientRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..",
 const sw = fs.readFileSync(path.join(clientRoot, "sw.js"), "utf8");
 const shell = new Set(readSwList(sw, "SHELL_ASSETS"));
 const unplugged = new Set(readSwList(sw, "UNPLUGGED_MODULES"));
-const { required } = requiredAssets(clientRoot);
+const { required, modules } = requiredAssets(clientRoot);
 const missing = required.filter((asset) => !shell.has(asset));
 
 /** Branch do checkout, para o modo estrito local (em CI vêm `GITHUB_HEAD_REF` e afins). */
@@ -45,6 +47,15 @@ test("o fechamento estático do boot está todo no SHELL_ASSETS (erro no corte, 
   t.diagnostic(`fechamento: ${required.length} arquivos exigidos, ${missing.length} fora do SHELL_ASSETS (${bytes} bytes)`);
   if (!isStrictClosure({ branch: currentBranch() })) return;
   assert.deepEqual(missing, [], `o precache não fecha o boot offline: ${missing.length} arquivo(s) faltam (rode scripts/sync-shell-assets.mjs --write)`);
+});
+
+test("todo módulo JS do fechamento (boot, telas por rota e Mesa) está no SHELL_ASSETS, em qualquer branch", () => {
+  // Um import estático fora do precache derruba o módulo que o pede: sem servidor, `screens-labs.js` não carrega e a Mesa
+  // não abre. Como o `sw.js` só muda no corte, código novo no fechamento entra num módulo que já está no precache (ou por
+  // `import()` fora das raízes) até o corte; só folhas de estilo e ícones seguem informativos fora dele.
+  assert.ok(modules.includes("./js/app/screens-labs.js"), "o fechamento alcança a fachada da Mesa");
+  const fora = modules.filter((m) => !shell.has(m));
+  assert.deepEqual(fora, [], `módulo estático fora do SHELL_ASSETS, a rota que o importa não abre sem rede: ${fora.join(", ")}`);
 });
 
 test("isStrictClosure: branch de corte, PR para main e a variável de controle ligam o modo estrito; o resto não", () => {

@@ -11,7 +11,7 @@ import { ACTION_HANDLERS, dispatchDungeonFormSubmit } from "../client/js/dungeon
 import { createAndSelectCampaign, deleteSavedCampaign, openSavedCampaign } from "../client/js/dungeon/dungeon-persistence.js";
 import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js";
 import { hydrateStateFromCampaign } from "../client/js/dungeon/dungeon-sync-bridge.js";
-import { buildNoteFromFields, captureNoteDraft } from "../client/js/dungeon/note-form-actions.js";
+import { buildNoteFromFields, captureNoteDraft } from "../client/js/dungeon/screen-notes.js";
 import { renderNoteForm } from "../client/js/dungeon/screen-notes.js";
 import { createCampaign, createNoteDoc } from "../client/js/dungeon/vtt-schema.js";
 import { projectStateForPlayer, reduceCampaign } from "../client/js/dungeon/vtt-reducer.js";
@@ -138,14 +138,14 @@ test("nota da mesa toda com %%...%%: o trecho vira segredo do Mestre e não cheg
   assert.doesNotMatch(JSON.stringify(sent), /prefeito/, "fora da op filtrada");
 });
 
-test("editar com %%...%% junta o segredo novo ao que a nota já guardava, sem repetir", () => {
+test("editar com %%...%% junta o segredo novo ao que a nota já guardava, sem repetir", async () => {
   const existing = createNoteDoc({ id: "vila", title: "Vila", publicMarkdown: "Vila calma.", gmSecretMarkdown: "O padre sabe." });
-  const once = buildNoteFromFields({ title: "Vila", text: "Vila calma. %%O prefeito é o lobo.%%", visibility: "shared" }, existing);
+  const once = await buildNoteFromFields({ title: "Vila", text: "Vila calma. %%O prefeito é o lobo.%%", visibility: "shared" }, existing);
   assert.equal(once.publicMarkdown, "Vila calma.");
   assert.equal(once.gmSecretMarkdown, "O padre sabe.\n\nO prefeito é o lobo.");
-  const again = buildNoteFromFields({ title: "Vila", text: "Vila calma. %%O prefeito é o lobo.%%", visibility: "shared" }, once);
+  const again = await buildNoteFromFields({ title: "Vila", text: "Vila calma. %%O prefeito é o lobo.%%", visibility: "shared" }, once);
   assert.equal(again.gmSecretMarkdown, once.gmSecretMarkdown, "salvar de novo não duplica");
-  const plain = buildNoteFromFields({ title: "Vila", text: "Vila em festa.", visibility: "shared" }, once);
+  const plain = await buildNoteFromFields({ title: "Vila", text: "Vila em festa.", visibility: "shared" }, once);
   assert.equal(plain.gmSecretMarkdown, once.gmSecretMarkdown, "texto sem %% mantém o segredo guardado");
 });
 
