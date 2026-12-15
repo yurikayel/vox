@@ -38,11 +38,26 @@ def _generate_invite(page_gm, base_url, table_id):
     return invite if invite.startswith("http") else f"{base_url}{invite}"
 
 
+# Preenche e envia o formulário de token num passo só da página. Em passos separados do Playwright, uma jogada que chega
+# pela rede pode redesenhar a Mesa entre o preencher e o enviar, e o `requestSubmit` cai no formulário antigo, já fora da
+# página ("Form submission canceled because the form is not connected"): o token nunca é criado.
+_ADD_TOKEN_JS = """({ name, layer }) => {
+  const form = document.querySelector("form[data-dungeon='add-token-form']");
+  const input = form.querySelector('#dungeon-token-name');
+  const select = form.querySelector('#dungeon-token-layer');
+  input.value = name;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  select.value = layer;
+  if (select.value !== layer) throw new Error(`camada sem opção no formulário: ${layer}`);
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+  form.requestSubmit();
+}"""
+
+
 def _add_token(page_gm, name, layer):
     """Adiciona token pelo formulário do Mestre (camada `player` ou `gm`)."""
-    page_gm.locator("#dungeon-token-name").fill(name)
-    page_gm.locator("#dungeon-token-layer").select_option(layer)
-    page_gm.locator("form[data-dungeon='add-token-form']").evaluate("f => f.requestSubmit()")
+    page_gm.locator("form[data-dungeon='add-token-form'] #dungeon-token-name").wait_for(state="visible")
+    page_gm.evaluate(_ADD_TOKEN_JS, {"name": name, "layer": layer})
     expect(page_gm.locator(".dungeon-token-roster")).to_contain_text(name)
 
 

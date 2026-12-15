@@ -31,6 +31,7 @@ import { SHEET_ROLL_HANDLERS, clickOpts } from "./dungeon-sheet-rolls.js";
 import { handleTrayAdd, submitAddToken } from "./token-tray-actions.js";
 import { submitAddItem } from "./item-form-actions.js";
 import { valOf } from "./dungeon-form-values.js";
+import { NOTE_ACTION_HANDLERS, NOTE_FOCUS_AFTER_ACTION, NOTE_FORM_DISPATCHERS } from "./screen-notes.js";
 import { validateSheetEdit } from "./sheet-edit-validate.js";
 import { resolveSheetSystem } from "./screen-sheet-derived.js";
 import { markSheetDeathSave } from "./dungeon-persistence-sheet-system.js";
@@ -96,6 +97,7 @@ export const SUBMIT_FORMS = new Set([
   "check-reveal-form",
   "edit-sheet-form",
   "safety-lines-form",
+  "note-form",
 ]);
 
 function openVaultIfTriggered(state) {
@@ -203,6 +205,7 @@ export const FOCUS_AFTER_ACTION = {
   "fairplay-refuse": `#${FAIRPLAY_ACCESS_ID}`,
   "fairplay-retry": `#${FAIRPLAY_ACCESS_ID}`,
   "dismiss-first-table": '[data-dungeon="toggle-viewer-role"]',
+  ...NOTE_FOCUS_AFTER_ACTION,
 };
 
 /** Mapa de handlers de clique `data-dungeon="..."`. */
@@ -286,6 +289,7 @@ export const ACTION_HANDLERS = gateTableHandlers({
   "level-up": (state, _el, _c, opts) => applySheetLevelUp(state, opts.store, state.levelUpPreset),
   "note-toggle-vis": (state, el, _c, opts) => updateNoteVisibility(state, el.dataset.noteId, el.dataset.nextVis || "shared", opts.store),
   "note-pin": (state, el, _c, opts) => pinNoteToScene(state, el.dataset.noteId, {}, opts.store),
+  ...NOTE_ACTION_HANDLERS,
   ...PREF_ACTION_HANDLERS,
 });
 
@@ -386,6 +390,7 @@ const FORM_DISPATCHERS = {
     damage: valOf(form, "#dungeon-action-damage"),
   }, { store: ctx.viewOpts.store })),
   "add-token-form": submitAddToken,
+  ...NOTE_FORM_DISPATCHERS,
   "create-campaign-form": (state, form, ctx) => {
     const name = valOf(form, "#dungeon-campaign-name");
     const system = valOf(form, "#dungeon-campaign-system", "d20_fantasy");

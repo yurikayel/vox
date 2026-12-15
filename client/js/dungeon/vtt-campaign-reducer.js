@@ -1,5 +1,5 @@
 /**
- * @file Sub-redutor E4: calendário, inventário, level-up e pin de notas.
+ * @file Sub-redutor E4: calendário, inventário, level-up, alfinete, visibilidade e remoção de notas.
  * @module dungeon/vtt-campaign-reducer
  */
 import { createDefaultCalendar, advanceTime } from "./vtt-calendar.js";
@@ -95,6 +95,15 @@ function applyNoteVisibility(state, op) {
   return { ...state, notesById: { ...state.notesById, [next.id]: next } };
 }
 
+/** Apaga a nota (e o alfinete dela no mapa); nota que não existe deixa o estado como está. */
+function applyNoteRemove(state, op) {
+  const noteId = String(op.payload?.noteId || "");
+  if (!state.notesById?.[noteId]) return state;
+  const notesById = { ...state.notesById };
+  delete notesById[noteId];
+  return { ...state, notesById };
+}
+
 /** @type {Record<string, (state: object, op: object) => object>} */
 export const CAMPAIGN_OP_HANDLERS = {
   CALENDAR_SET: applyCalendarSet,
@@ -104,11 +113,12 @@ export const CAMPAIGN_OP_HANDLERS = {
   LEVEL_UP_APPLY: applyLevelUpOp,
   NOTE_PIN: applyNotePin,
   NOTE_VISIBILITY: applyNoteVisibility,
+  NOTE_REMOVE: applyNoteRemove,
   ...CHECK_OP_HANDLERS,
 };
 
 /**
- * Autorização de ops E4 para jogadores (calendário e pin só GM).
+ * Autorização de ops E4 para jogadores (calendário, alfinete, visibilidade e remoção de nota só GM).
  * @param {object} state Estado.
  * @param {object} op Operação.
  * @param {boolean} isGm Se ator é GM.
@@ -116,7 +126,7 @@ export const CAMPAIGN_OP_HANDLERS = {
  */
 export function isPlayerAuthorizedForCampaignOp(state, op, isGm) {
   if (isGm) return true;
-  const gmOnly = new Set(["CALENDAR_SET", "CALENDAR_ADVANCE", "NOTE_PIN", "NOTE_VISIBILITY", "CHECK_REQUEST", "CHECK_REVEAL"]);
+  const gmOnly = new Set(["CALENDAR_SET", "CALENDAR_ADVANCE", "NOTE_PIN", "NOTE_VISIBILITY", "NOTE_REMOVE", "CHECK_REQUEST", "CHECK_REVEAL"]);
   if (gmOnly.has(op.type)) return false;
   if (op.type === "INVENTORY_MUTATE" || op.type === "CURRENCY_DELTA" || op.type === "LEVEL_UP_APPLY") {
     const sheetId = op.payload?.sheetId || state.activeSheetId;

@@ -50,6 +50,7 @@ import { currentVttAccount, getDefaultVttStore } from "./vtt-store.js";
 import { announceNotice, closeNotice, rememberNoticeFocus } from "./notice-live.js";
 import { activeFloor, dioramaScene } from "./diorama-scene.js";
 import { clearActionFormIssue, revealActionFormIssue } from "./action-form-issue.js";
+import { captureNoteDraft } from "./screen-notes.js";
 
 const SCREEN_RENDERERS = {
   acampamento: renderCampScreen,
@@ -381,12 +382,13 @@ function applyDungeonWirePrefs(sessionState, viewOpts) {
   sessionState._dungeonPrefsApplied = true;
 }
 
-/** Digitação: limpa o erro do campo editado e move o controle deslizante das comunidades favoritas. */
+/** Digitação na Mesa: limpa o erro do campo editado, guarda o rascunho da nota do Mestre e move o controle deslizante das comunidades favoritas. */
 function handleDungeonInput(container, viewOpts, ev) {
   const target = ev.target;
   const state = viewOpts.state || getDungeonSession();
   if (target?.name === "itemLabel") clearItemFormError(state, target);
   if (target?.id?.startsWith("dungeon-action-")) clearActionFormIssue(state, target);
+  captureNoteDraft(state, target);
   if (target?.dataset?.dungeon !== "slider-fav") return;
   updateFavoriteSlider(state, target.value);
   refreshFavoriteSlider(container, state);
