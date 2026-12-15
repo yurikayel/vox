@@ -13,12 +13,12 @@ import { normalizeContextCard } from "../dm-messenger.js";
  * @returns {Promise<object>}
  */
 async function defaultSendDeps() {
-  const [gql, peers, cacheNode, localAccount, wire] = await Promise.all([
-    import("../graphql.js"), import("../peers.js"),
+  const [gql, cacheNode, localAccount, wire] = await Promise.all([
+    import("../graphql.js"),
     import("../cache-node.js"), import("../identity/index.js"), import("./dm-wire.js"),
   ]);
   return {
-    getDmPub: async (addr) => gql.getCachedUserDmPub(addr) || peers.getPeerDmPub(addr) || (await gql.fetchUserDmPub(addr)),
+    getDmPub: (addr) => gql.resolveDmPub(addr),
     sign: (body) => localAccount.signPayload(body),
     seal: async (pub, text, meta) => (await import("./dm-seal.js")).sealDm(pub, text, meta),
     dispatch: (addr, envelope) => wire.dispatchSealedEnvelope(addr, envelope),
