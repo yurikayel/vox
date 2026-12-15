@@ -3,3 +3,4 @@
 - Mesa: a condição que o Mestre marca no token de um personagem aparece no mapa de todos da mesa, não só do Mestre e do dono.
 - Mesa: o dano e a cura do Mestre deixam a ficha com os PV que o aviso mostra, mesmo depois de um Dado de Vida com a vida cheia ou de um -1 PV em 0.
 - Mesa: o dano, a cura e a condição que o Mestre grava na ficha não somem quando o celular do jogador grava a ficha a partir de uma cópia de antes (teste contra a morte, Dado de Vida, descanso, Exaustão, nome).
+- Mesa: mudar a cor de um token ligado a uma ficha, ou pôr no mapa o token de uma ficha que já tem condição, não apaga a condição nem volta os PV na tela dos outros jogadores.

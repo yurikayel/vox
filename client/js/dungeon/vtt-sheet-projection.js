@@ -62,19 +62,29 @@ function foreignSheetOnToken(token, sheet) {
 }
 
 /**
- * Grava no token o que a mesa vê da ficha alheia ligada a ele: o PV calculado (o modo `hpVisible` ainda decide o que o
+ * Um token como a mesa o vê pela ficha alheia ligada a ele: o PV calculado (o modo `hpVisible` ainda decide o que o
  * jogador vê) e as condições marcadas na ficha, que é a fonte única delas. Quem não é dono não recebe a ficha inteira,
- * então é o token que leva a condição ao mapa dele, marcada no token ou na ficha. O dono lê a própria ficha.
+ * então é o token que leva a condição ao mapa dele, marcada no token ou na ficha. O dono lê a própria ficha. Vale para o
+ * snapshot (`withForeignSheetOnToken`) e para o delta `TOKEN_UPSERT` (`vtt-sync-filter.js`), que dão a mesma visão.
+ * @param {object} token Token completo.
+ * @param {object} sheetsById Fichas completas.
+ * @param {Set<string>} owned Ids de ficha próprios.
+ * @returns {object} O mesmo token (sem ficha alheia ligada) ou uma cópia com PV e condições da ficha.
+ */
+export function foreignSheetTokenView(token, sheetsById, owned) {
+  if (!token?.sheetId || owned.has(token.sheetId) || !sheetsById?.[token.sheetId]) return token;
+  return foreignSheetOnToken(token, sheetsById[token.sheetId]);
+}
+
+/**
+ * Grava em cada token da cena o que a mesa vê da ficha alheia ligada a ele (`foreignSheetTokenView`).
  * @param {object} scene Cena completa.
  * @param {object} sheetsById Fichas completas.
  * @param {Set<string>} owned Ids de ficha próprios.
  * @returns {object} Cena com PV e condições de fichas alheias nos tokens.
  */
 export function withForeignSheetOnToken(scene, sheetsById, owned) {
-  const tokens = (scene.tokens || []).map((t) => {
-    if (!t.sheetId || owned.has(t.sheetId) || !sheetsById?.[t.sheetId]) return t;
-    return foreignSheetOnToken(t, sheetsById[t.sheetId]);
-  });
+  const tokens = (scene.tokens || []).map((t) => foreignSheetTokenView(t, sheetsById, owned));
   return { ...scene, tokens };
 }
 

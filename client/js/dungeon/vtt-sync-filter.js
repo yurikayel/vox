@@ -5,7 +5,7 @@
  */
 import { isDoorRevealedByFog, isPointRevealedByFog, isTokenRevealedByFog } from "./vtt-tactics-geometry.js";
 import { canPlayerSeeNote, projectTokenForPlayer } from "./vtt-reducer.js";
-import { ownedSheetIds } from "./vtt-sheet-projection.js";
+import { foreignSheetTokenView, ownedSheetIds } from "./vtt-sheet-projection.js";
 import { isExpelledIn } from "./vtt-sync-expel.js";
 import { isTableAdmittedIn } from "./vtt-safety-reducer.js";
 
@@ -46,14 +46,19 @@ function filterTokenChangeFloor(campaign, op) {
   return tok?.layer === "gm" ? null : { refreshSnapshot: true };
 }
 
-/** Token do jogador revelado segue com a mesma projeção do snapshot: PV numérico só para o dono (`hpVisible: "status"`). */
+/**
+ * Token do jogador revelado segue com a mesma projeção do snapshot: ligado a ficha alheia, leva o PV e as condições da
+ * ficha (o token cru do Mestre não guarda cópia delas); PV numérico só para o dono (`hpVisible: "status"`).
+ */
 function filterTokenUpsert(campaign, op, viewerRouteId) {
   const token = op.payload?.token;
   if (token?.layer === "gm") return null;
   const { tok, floor } = findSceneToken(campaign, op);
   if (tok && !isTokenRevealedByFog(tok, floor)) return { refreshSnapshot: true };
-  if (!token || token.hpVisible !== "status" || token.ownerRouteId === viewerRouteId) return op;
-  return { ...op, payload: { ...op.payload, token: projectTokenForPlayer(token, viewerRouteId) } };
+  if (!token) return op;
+  const seen = foreignSheetTokenView(token, campaign?.sheetsById, ownedSheetIds(campaign?.scenesById, viewerRouteId));
+  if (seen === token && (token.hpVisible !== "status" || token.ownerRouteId === viewerRouteId)) return op;
+  return { ...op, payload: { ...op.payload, token: projectTokenForPlayer(seen, viewerRouteId) } };
 }
 
 function filterDoorUpsert(campaign, op) {
