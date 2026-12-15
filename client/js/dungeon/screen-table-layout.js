@@ -83,9 +83,16 @@ function isGmSpeech(entry, state) {
 
 const LEGACY_DM_SPEAKERS = new Set(["Narrador da Mesa", "Guardião da Mesa"]);
 
-/** Entrada antiga do narrador pronto: nome exato e selo que não é de ação nem de fala do Mestre. Nome de ficha não basta. */
-function isLegacyDmEntry(entry) {
-  return entry.badge !== "Ação" && entry.badge !== GM_BADGE && LEGACY_DM_SPEAKERS.has(entry.speaker);
+/** Selos que só o narrador pronto e a cena inicial usavam. Rolagem, ação e qualquer outro selo ficam de fora. */
+const LEGACY_DM_BADGES = new Set(["Roteiro", "Cena Inicial"]);
+
+/**
+ * Entrada antiga do narrador pronto: nome e selo antigos exatos, gravada pelo Mestre. Campanha antiga levada à rede
+ * depois guarda essas entradas com autor "local"; o redutor nunca grava "local" para um jogador da rede.
+ */
+function isLegacyDmEntry(entry, state) {
+  if (!LEGACY_DM_SPEAKERS.has(entry.speaker) || !LEGACY_DM_BADGES.has(entry.badge)) return false;
+  return entry.author === "local" || isGmAuthored(entry, state);
 }
 
 /**
@@ -96,7 +103,7 @@ function isLegacyDmEntry(entry) {
  */
 export function renderChronicleEntry(entry, state) {
   const gmSpeech = isGmSpeech(entry, state);
-  const isDm = gmSpeech || isLegacyDmEntry(entry);
+  const isDm = gmSpeech || isLegacyDmEntry(entry, state);
   const badge = entry.badge === GM_BADGE && !gmSpeech ? "Ação" : entry.badge;
   const isSecret = entry.visibility === "gm" || entry.visibility === "blind";
   const secretCls = isSecret ? " is-secret-roll" : "";

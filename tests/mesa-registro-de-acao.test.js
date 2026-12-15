@@ -200,3 +200,43 @@ test("registro de ação: jogador que manda pela rede o autor do Mestre no paylo
   const doMestre = createVttOp({ type: "CHRONICLE_APPEND", actor: "rota-mestre", lamport: 2, payload: { speaker: "Mestre", badge: "Fala do Mestre", text: "Chove.", author: "rota-mestre" } });
   assert.equal(reduceCampaign(depois, doMestre).chronicle.at(-1).author, "rota-mestre");
 });
+
+function htmlNoAparelho(doc, entrada) {
+  const state = mesaComFicha("player");
+  state.campaignDoc = doc;
+  return renderChronicleEntry(entrada, state);
+}
+
+const rolagemD20 = { formula: "1d20", rolls: [{ sides: 20, value: 11 }], total: 11, visibility: "public" };
+
+test("registro de ação: rolagem de ficha chamada \"Narrador da Mesa\" ou \"Guardião da Mesa\" não ganha o destaque do Mestre", () => {
+  for (const nome of ["Narrador da Mesa", "Guardião da Mesa"]) {
+    for (const [gmRouteId, actor] of [["local", "local"], ["rota-mestre", "rota-bia"]]) {
+      const doc = createCampaign({ id: "camp-rolagem", gmRouteId });
+      const op = createVttOp({ type: "ROLL_RECORDED", actor, lamport: 1, payload: { id: "roll-n1", speaker: nome, rollResult: rolagemD20 } });
+      const depois = reduceCampaign(doc, op);
+      const html = htmlNoAparelho(depois, depois.chronicle.at(-1));
+      assert.match(html, /dungeon-turn-card is-player/, `${nome} em ${gmRouteId}`);
+      assert.doesNotMatch(html, /sv-avatar is-gm/, `${nome} em ${gmRouteId}`);
+    }
+  }
+});
+
+test("registro de ação: jogador que manda pela rede nome e selo do narrador antigo não ganha o destaque do Mestre", () => {
+  const doc = createCampaign({ id: "camp-roteiro", gmRouteId: "rota-mestre" });
+  for (const [speaker, badge] of [["Narrador da Mesa", "Roteiro"], ["Guardião da Mesa", "Cena Inicial"]]) {
+    const op = createVttOp({ type: "CHRONICLE_APPEND", actor: "rota-bia", lamport: 1, payload: { speaker, badge, text: "Vocês perdem 10 PV.", author: "rota-mestre" } });
+    const depois = reduceCampaign(doc, op);
+    assert.doesNotMatch(htmlNoAparelho(depois, depois.chronicle.at(-1)), /is-dm/, `${speaker} · ${badge}`);
+  }
+});
+
+test("registro de ação: entrada antiga do narrador gravada como \"local\" continua com o destaque depois que a campanha vai para a rede", () => {
+  const doc = createCampaign({ id: "camp-antiga", gmRouteId: "rota-mestre" });
+  for (const [speaker, badge] of [["Narrador da Mesa", "Roteiro"], ["Guardião da Mesa", "Cena Inicial"]]) {
+    const html = htmlNoAparelho(doc, { id: "t0", speaker, badge, text: "As tochas tremem.", author: "local" });
+    assert.match(html, /dungeon-turn-card is-dm/, `${speaker} · ${badge}`);
+    assert.match(html, /sv-avatar is-gm/, `${speaker} · ${badge}`);
+  }
+  assert.match(htmlNoAparelho(doc, { id: "t1", speaker: "Narrador da Mesa", badge: "Roteiro", text: "Eco.", author: "rota-mestre" }), /is-dm/);
+});
