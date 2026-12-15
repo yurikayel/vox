@@ -3,8 +3,11 @@
  * e o registro (`log`) deixa provar o que passou por canal de dados e o que passou pela sinalização.
  */
 
-/** Fábrica de canais de dados falsos: cada um entrega ao par por microtarefa e se registra em `log.channels`. */
-function channelFactory(log) {
+/**
+ * Fábrica de canais de dados falsos: cada um entrega ao par por microtarefa e se registra em `log.channels`. Com
+ * `fechaDepoisDoBuffer`, o fechamento chega ao outro lado só depois do que já estava a caminho, como no navegador.
+ */
+function channelFactory(log, { fechaDepoisDoBuffer = false } = {}) {
   return (label) => {
     const channel = {
       label,
@@ -15,7 +18,13 @@ function channelFactory(log) {
         queueMicrotask(() => this.peer?.onmessage?.({ data: text }));
       },
       open() { this.readyState = "open"; this.onopen?.(); },
-      close() { if (this.readyState === "closed") return; this.readyState = "closed"; this.onclose?.(); this.peer?.close(); },
+      close() {
+        if (this.readyState === "closed") return;
+        this.readyState = "closed";
+        this.onclose?.();
+        if (fechaDepoisDoBuffer) queueMicrotask(() => this.peer?.close());
+        else this.peer?.close();
+      },
     };
     log.channels.push(channel);
     return channel;
@@ -32,14 +41,15 @@ a=fingerprint:sha-256 ${hex.join(":")}
 
 /**
  * Cria uma "rede" de `RTCPeerConnection` falsas ligadas entre si pela oferta/resposta.
+ * @param {{fechaDepoisDoBuffer?: boolean}} [opcoes] `fechaDepoisDoBuffer`: o outro lado recebe o que já foi enviado antes de ver o canal fechar.
  * @returns {{ createPeerConnection: () => object, log: { labels: string[], sent: string[], channels: object[] }, last: () => object }} Fábrica e registro.
  */
-export function createFakeRtcNetwork() {
+export function createFakeRtcNetwork(opcoes = {}) {
   const pcs = new Map();
   const log = { labels: [], sent: [], channels: [] };
   let seq = 0;
   let lastPc = null;
-  const makeChannel = channelFactory(log);
+  const makeChannel = channelFactory(log, opcoes);
   const link = (offerer, answerer) => {
     for (const och of offerer.channels) {
       const ch = makeChannel(och.label);

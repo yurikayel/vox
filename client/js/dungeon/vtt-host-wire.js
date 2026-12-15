@@ -31,11 +31,15 @@ const HOST_UNSAVED_NOTICE = "Convite P2P ativo, mas este aparelho não conseguiu
 /** Espera pela trava: cobre a aba antiga ainda soltando a trava durante um recarregamento. */
 const HOST_LOCK_WAIT_MS = 1500;
 
-/** Escolhe o transporte do Mestre (rede com a flag, senão mesma origem) e devolve-o; `null` se nada serve ou o par já existe. */
-async function chooseHostTransport(state, opts, { pair, tableId }) {
+/**
+ * Escolhe o transporte do Mestre (rede com a flag, senão mesma origem) e devolve-o; `null` se nada serve ou o par já
+ * existe. `onLinkOpen(id)` é chamado a cada elo da rede que abre.
+ */
+async function chooseHostTransport(state, opts, { pair, tableId, onLinkOpen }) {
   const chosen = await chooseVttTransport({
     tableId, peerId: pair.routeId, keypair: pair, initiate: false, ...opts.network,
     onConnection: (conn) => { state.vttConnection = conn; (state._onSyncUpdate || opts.onSyncUpdate)?.(); },
+    onLink: (id, status) => { if (status === "open") onLinkOpen?.(id); },
   });
   if (chosen && state.syncPeer) chosen.transport.close?.();
   return chosen && !state.syncPeer ? chosen.transport : null;
@@ -101,17 +105,19 @@ function hostSyncCallbacks(state, opts, room) {
   return Object.fromEntries(Object.entries(callbacks).map(([name, fn]) => [name, inRoom(fn)]));
 }
 
-/** Difunde um aviso do anfitrião na sala; transporte sem difusão segue sem aviso (o jogador cai no reenvio do HELLO). */
-function broadcastHostNotice(transport, kind, roomKey) {
-  try { transport.send("*", { kind, roomKey }); } catch { /* transporte sem difusão */ }
+/** Manda um aviso do anfitrião a um par (ou `"*"`, a todos); transporte sem difusão segue sem aviso (o jogador cai no reenvio do HELLO). */
+function broadcastHostNotice(transport, kind, roomKey, to = "*") {
+  try { transport.send(to, { kind, roomKey }); } catch { /* transporte sem difusão */ }
 }
 
 /**
  * Fechar o par avisa os jogadores (`HOST_AWAY`: o Mestre saiu da sala e as ações deles não têm quem grave) e solta a
  * trava de anfitrião desta mesa (a que estava pega quando o par nasceu, não a de outra campanha aberta depois);
- * `HOST_BACK` chama de volta os jogadores que já estavam na mesa.
+ * `HOST_BACK` chama de volta os jogadores que já estavam na mesa. Pela rede, o transporte recém-nascido ainda não tem
+ * elos e a difusão não chega a ninguém: o `HOST_BACK` segue também por elo, quando cada um abre (`greet`).
  */
-function announceHost(state, transport, roomKey) {
+function announceHost(state, transport, roomKey, greet) {
+  greet.to = (id) => broadcastHostNotice(transport, "HOST_BACK", roomKey, id);
   const peer = state.syncPeer;
   const close = peer.close;
   const release = state._hostLockRelease;
@@ -144,12 +150,13 @@ async function openHostPeer(state, opts, { pair, tableId, roomKey, store }) {
   const stop = afterHostLock(state, room, await acquireHostLock(state, room, opts));
   if (stop) return stop;
   await closeDoorForMinorsBand(state, opts, { pair, store, room });
-  const transport = await chooseHostTransport(state, opts, { pair, tableId });
+  const greet = { to: null }; // HOST_BACK por elo, ligado quando o par nasce (ver announceHost)
+  const transport = await chooseHostTransport(state, opts, { pair, tableId, onLinkOpen: (id) => greet.to?.(id) });
   if (transport && !stillInRoom(state, room)) transport.close?.(); // a sessão saiu da sala enquanto o transporte nascia
   if (!transport || !stillInRoom(state, room)) return "none";
   state.syncPeer = createVttSyncPeer({ role: "gm", campaignId: tableId, keypair: pair, store, transport, roomKey, ...hostSyncCallbacks(state, opts, room) });
   wireFairplayDriver(state, { peer: state.syncPeer, peerId: pair.routeId, store, campaignId: tableId });
-  announceHost(state, transport, roomKey);
+  announceHost(state, transport, roomKey, greet);
   return "resumed";
 }
 

@@ -68,7 +68,7 @@ function playerSyncCallbacks(state, opts) {
     onUpdate: (camp) => {
       hydrateStateFromCampaign(state, camp);
       state.campaignNotice = "Conectado à Mesa (visão de jogador).";
-      Object.assign(state, { fairplayHelloGaveUp: false, syncStatus: "ao_vivo", tableAccess: "ok" });
+      Object.assign(state, { fairplayHelloGaveUp: false, syncStatus: "ao_vivo", tableAccess: "ok", noticeError: false }); // o aviso de Mestre ausente já não vale
       notifyJoin(state, opts, camp);
       state.fairplayDriver?.onUpdate(camp);
     },
@@ -103,11 +103,34 @@ function hostPresenceListener(state, invite, opts) {
       Object.assign(state, { syncStatus: "mestre_inacessivel", campaignNotice: HOST_AWAY_NOTICE, noticeError: true });
       notifyJoin(state, opts);
     }
-    if (msg.kind === "HOST_BACK") {
-      state.syncStatus = "conectando";
-      state.syncPeer?.join();
-    }
+    if (msg.kind === "HOST_BACK") rejoinHost(state);
   };
+}
+
+/** O jogador se reapresenta ao Mestre (HELLO de novo) para voltar a receber o estado da mesa. */
+function rejoinHost(state) {
+  state.syncStatus = "conectando";
+  state.syncPeer?.join();
+}
+
+/**
+ * Elo com o Mestre (re)aberto com o jogador ainda sem Mestre: ele se reapresenta. Pela rede, o `HOST_BACK` difundido
+ * quando o Mestre volta não chega a quem ainda não tem elo com o transporte novo dele, e o elo reabre logo depois.
+ * @param {object} state Estado da sessão.
+ * @param {object} conn Estado da conexão (`status`).
+ * @param {object|null} peer Par desta entrada; outro par na sessão (convite trocado) não é mexido.
+ */
+function rejoinWhenLinkOpens(state, conn, peer) {
+  if (conn?.status !== "open" || !peer || state.syncPeer !== peer) return;
+  if (state.syncStatus === "mestre_inacessivel") rejoinHost(state);
+}
+
+/** Já está nesta sala como jogador? Sem Mestre (`mestre_inacessivel`), reabrir o convite reapresenta o jogador. */
+function alreadyInRoom(state, invite) {
+  if (state.joinMode !== "p2p_player" || !state.syncPeer) return false;
+  if (state.campaignId !== invite.tableId || state.roomKey !== invite.roomKey) return false;
+  if (state.syncStatus === "mestre_inacessivel") rejoinHost(state);
+  return true;
 }
 
 /** @param {object} state @param {object} invite @param {object} opts */
@@ -149,17 +172,18 @@ export async function attachVttPlayerJoin(state, locationHash, opts = {}) {
   if (!gate.allowed) return { ok: false, error: `menor_${gate.reason}` };
   const invite = parseRoomInviteHref(locationHash || "");
   if (!invite) return { ok: false, error: "invalid_invite" };
-  if (state.joinMode === "p2p_player" && state.syncPeer && state.campaignId === invite.tableId && state.roomKey === invite.roomKey) {
-    return { ok: true };
-  }
+  if (alreadyInRoom(state, invite)) return { ok: true };
   // O par vive na aba (chave não extraível no IndexedDB): recarregar mantém o `routeId`; aba nova nasce com outro.
-  const keypair = state.vttKeypair || await tabPlayerKeypair({ tableId: invite.tableId, account: currentVttAccount(), ...opts.playerKey });
+  // O par do Mestre (a aba que abre o próprio convite) não serve de chave de jogador: só a de uma entrada anterior.
+  const keypair = (state.joinMode === "p2p_player" && state.vttKeypair) || await tabPlayerKeypair({ tableId: invite.tableId, account: currentVttAccount(), ...opts.playerKey });
+  const wired = { peer: null };
   const chosen = await chooseVttTransport({
     tableId: invite.tableId, peerId: keypair.routeId, keypair, initiate: true, ...opts.network,
-    onConnection: (conn) => { state.vttConnection = conn; notifyJoin(state, opts); },
+    onConnection: (conn) => { state.vttConnection = conn; rejoinWhenLinkOpens(state, conn, wired.peer); notifyJoin(state, opts); },
   });
   if (!chosen) return { ok: false, error: "broadcast_channel_unavailable" };
   stampPlayerJoinState(state, invite, keypair);
   wirePlayerSyncPeer(state, invite, opts, chosen.transport);
+  wired.peer = state.syncPeer;
   return { ok: true };
 }

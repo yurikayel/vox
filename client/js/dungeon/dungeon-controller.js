@@ -360,7 +360,10 @@ function hydrateViewPersistence(container, viewOpts) {
   const hasBackend = Boolean(viewOpts.store || typeof globalThis.indexedDB?.open === "function");
   if (!hasBackend) return markPersistenceUnavailable(state, () => redrawContainer(container, viewOpts, "", true));
   if (state.persistenceReady && (state.accountRouteId ?? "") !== currentVttAccount()) resetSessionForAccountChange(state);
-  const switchTable = viewOpts.tableId && viewOpts.tableId !== state.campaignId && state.campaigns?.some((c) => c.id === viewOpts.tableId);
+  // A rota da Mesa de uma campanha deste aparelho com a aba convidada (o Mestre abriu o próprio convite) também é troca:
+  // sai da sala de convidado e retoma a de anfitrião, em vez de rolar por um anfitrião que não existe.
+  const leavesTable = viewOpts.tableId !== state.campaignId || state.joinMode === "p2p_player";
+  const switchTable = viewOpts.tableId && leavesTable && state.campaigns?.some((c) => c.id === viewOpts.tableId);
   const work = !state.persistenceReady ? bootstrapDungeonPersistence(state, viewOpts.store, viewOpts.tableId) : switchTable ? openSavedCampaign(state, viewOpts.tableId, viewOpts.store) : null;
   settleAndRedraw(resumeHostAfter(work, state, viewOpts), container, viewOpts, { get focusSelector() { return tableRouteStatus(state, viewOpts.tableId) === "missing" ? "#dungeon-table-missing" : ""; } }); // dono retoma a chave e o par do Mestre
 }

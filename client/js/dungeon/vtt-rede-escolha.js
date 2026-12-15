@@ -161,7 +161,13 @@ async function buildNetwork(opts, url) {
   const parts = { signaling: "connecting", links: {}, initiate: Boolean(opts.initiate) };
   let live = true;
   const publish = () => { if (live) opts.onConnection?.({ transport: "rede", status: summarizeConnection(parts) }); };
-  const hooks = { rtc, sig, onSignaling: (s) => { parts.signaling = s; publish(); }, onLink: (id, s) => { parts.links[id] = s; if (s === "auth_failed") parts.authFailed = true; publish(); }, onAbort: () => { live = false; } };
+  const onLink = (id, s) => {
+    parts.links[id] = s;
+    if (s === "auth_failed") parts.authFailed = true;
+    publish();
+    if (live) opts.onLink?.(id, s);
+  };
+  const hooks = { rtc, sig, onSignaling: (s) => { parts.signaling = s; publish(); }, onLink, onAbort: () => { live = false; } };
   const net = openNetwork(opts, url, hooks);
   publish();
   const close = () => { live = false; net.transport.close(); net.signaling.close(); };
@@ -178,6 +184,7 @@ async function buildNetwork(opts, url) {
  * @param {{privateKey: CryptoKey, publicJwk: object, routeId: string}} [opts.keypair] Par de chaves da mesa: prova de posse no canal; sem ele a rede não abre e cai na mesma origem.
  * @param {Storage|null} [opts.storage] Onde ler a flag e o endereço (padrão `localStorage`).
  * @param {(conn: object) => void} [opts.onConnection] Ouvinte do estado de conexão.
+ * @param {(peerId: string, status: string) => void} [opts.onLink] Ouvinte de cada elo da rede (`open`, `closed`…); a mesma origem não tem elos.
  * @param {Function} [opts.loadRtc] Carregador do transporte de rede (testes).
  * @param {Function} [opts.loadSignaling] Carregador da sinalização (testes).
  * @param {typeof WebSocket} [opts.WebSocketImpl] WebSocket (testes).
