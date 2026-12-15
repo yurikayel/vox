@@ -58,6 +58,32 @@ _ACERVO = """async (encaixe) => {
 }"""
 
 
+# Aspa pendurada: o retângulo da aspa (o `::before` de `.sv-memento-texto`, medido pelo estilo calculado, que o
+# navegador resolve em px) tem de ficar inteiro dentro do miolo, que corta o que sai dele com o encaixe ligado.
+# Cada caso: a citação mais curta a 26 px e a mais longa a 15 px, com a marca `data-fit` e sem transbordar.
+_ASPA = """async (px) => {
+  const [{ FRASES }, { renderMementoPost }] = await Promise.all([
+    import('./js/data/frases-dominio-publico.js'), import('./js/render/frase-do-dia.js')]);
+  const porTamanho = [...FRASES].sort((a, b) => a.texto.length - b.texto.length);
+  const f = px >= 26 ? porTamanho[0] : porTamanho[porTamanho.length - 1];
+  const r = document.getElementById('r');
+  r.innerHTML = renderMementoPost(f);
+  await document.fonts.ready;
+  const card = r.querySelector('.sv-memento');
+  card.setAttribute('data-fit', '');
+  const texto = card.querySelector('.sv-memento-texto');
+  texto.style.fontSize = px + 'px';
+  const meio = card.querySelector('.sv-memento-meio').getBoundingClientRect();
+  const t = texto.getBoundingClientRect();
+  const cs = getComputedStyle(texto, '::before');
+  const aspa = {left: t.left + parseFloat(cs.left), top: t.top + parseFloat(cs.top),
+                width: parseFloat(cs.width), height: parseFloat(cs.height)};
+  const m = card.querySelector('.sv-memento-meio');
+  return {id: f.id, cabe: m.scrollHeight <= m.clientHeight, cor: cs.color, fonte: parseFloat(cs.fontSize),
+          aspa, meio: {left: meio.left, top: meio.top, right: meio.right, bottom: meio.bottom}};
+}"""
+
+
 class MementoE2ETests(PlaywrightE2EHarness):
     """Post memento: navegação, guardar, encaixe, hover e última linha."""
 
@@ -112,6 +138,35 @@ class MementoE2ETests(PlaywrightE2EHarness):
             self.assertEqual(page.locator("a[href='#/']").filter(has_text="Ir para a Praça").count(), 1)
         finally:
             _close_ctx(ctx)
+
+    def _pagina_isolada(self, largura, tema="dark", altura=800):
+        """Página com o CSS do app e um `#r` da largura da tela, sem o app em volta."""
+        ctx, page, _e, _ = _new_isolated_page(self.browser, self.base_url, viewport={"width": largura, "height": altura})
+        css = "".join(f'<link rel="stylesheet" href="css/{f}.css">' for f in ("style", "agora", "sv-tokens", "sv-agora"))
+        html = f'<!doctype html><html data-color-mode="{tema}"><head>{css}</head><body style="margin:0"><div id="r"></div></body></html>'
+        ctx.route(f"{self.base_url}/__isolada.html", lambda r: r.fulfill(status=200, content_type="text/html", body=html))
+        page.goto(f"{self.base_url}/__isolada.html", wait_until="load")
+        return ctx, page
+
+    def test_08_aspa_inteira_dentro_do_miolo(self):
+        bronzes = ("rgb(231, 194, 107)", "rgb(133, 79, 11)")
+        for largura in (280, 375, 1280):
+            ctx, page = self._pagina_isolada(largura)
+            try:
+                for px in (15, 26):
+                    m = page.evaluate(_ASPA, px)
+                    caso = f"{largura} px de tela, citação de {px} px: {m}"
+                    self.assertTrue(m["cabe"], f"pré-condição, a citação cabe: {caso}")
+                    a, meio = m["aspa"], m["meio"]
+                    self.assertGreater(a["width"], 0, caso)
+                    self.assertGreaterEqual(a["left"], meio["left"] - 0.5, f"aspa cortada à esquerda: {caso}")
+                    self.assertGreaterEqual(a["top"], meio["top"] - 0.5, f"aspa cortada em cima: {caso}")
+                    self.assertLessEqual(a["left"] + a["width"], meio["right"] + 0.5, caso)
+                    self.assertLessEqual(a["top"] + a["height"], meio["bottom"] + 0.5, f"aspa cortada embaixo: {caso}")
+                    self.assertGreaterEqual(m["fonte"], 40, f"aspa grande: {caso}")
+                    self.assertIn(m["cor"], bronzes, f"aspa em bronze: {caso}")
+            finally:
+                _close_ctx(ctx)
 
     def _acervo_em(self, largura, tema, encaixe=True):
         """Todas as citações numa página isolada com o CSS do app, em cartões de `largura` px, com o encaixe ligado."""
