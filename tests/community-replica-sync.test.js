@@ -13,7 +13,7 @@ const sign = (payload) => localAccount.signPayload(payload);
 /** Aparelho do fundador: comunidade e adesão são as mais antigas; depois vêm propostas e votos. */
 async function founderState(extra) {
   const community = await sign({ id: "c_circulo", type: "community", communityId: "circulo", title: "Círculo do Bairro", category: "Geral", description: "d", visibility: "open", createdAt: NOW - 3_600_000, ts: NOW - 3_600_000 });
-  const membership = await sign({ id: "mem_circulo_f", type: "membership", communityId: "circulo", joinedAt: NOW - 3_600_000, ts: NOW - 3_599_000 });
+  const membership = await sign({ id: `mem_circulo_${await localAccount.getRouteId()}`, type: "membership", communityId: "circulo", joinedAt: NOW - 3_600_000, ts: NOW - 3_599_000 });
   const later = [];
   for (let i = 0; i < extra; i++) later.push(await sign({ id: `prop_${i}`, type: "proposal", communityId: "circulo", title: `p${i}`, ts: NOW - 3_000_000 + i * 1000 }));
   return [community, membership, ...later];
@@ -45,7 +45,7 @@ test("A-04 - quem conecta depois recebe a comunidade e a adesão do fundador mes
   const communities = await cacheNode.getLocalCommunities();
   assert.deepEqual(communities.map((c) => c.id), ["circulo"], "a comunidade entra na lista de quem chegou depois");
   assert.equal(communities[0].title, "Círculo do Bairro");
-  assert.ok(await cacheNode.getLocalPost("mem_circulo_f"), "a adesão do fundador chega");
+  assert.ok(await cacheNode.getLocalPost(`mem_circulo_${await localAccount.getRouteId()}`), "a adesão do fundador chega");
 });
 
 test("A-04 - uma segunda conexão não duplica o que já foi replicado", async () => {

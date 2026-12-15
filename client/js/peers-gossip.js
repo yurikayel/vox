@@ -13,7 +13,7 @@ import * as profileCard from "./profile-card.js";
 import * as gossipProfile from "./peers-gossip-profile.js";
 import * as profileDirectory from "./profile-directory.js";
 import { isBeforeGenesisMs, isTestRouteId } from "./genesis.js";
-import { isSupersededLocally } from "./post-supersede.js";
+import { changesLockedRules, isIdBoundToOtherAuthor, isSupersededLocally, reclaimsSquattedId } from "./post-supersede.js";
 import { isTombstoneShaped, tombstoneAppliesTo } from "./cache-node-tombstones.js";
 import {
   MAX_GOSSIP_ITEM_BYTES,
@@ -150,16 +150,15 @@ export async function handleGossipMessage(item, source = "rtc", sentBlob = null)
  * @returns {Promise<boolean>} `true` se superada.
  */
 async function isGossipUpdateSuperseded(item) {
+  if (isIdBoundToOtherAuthor(item)) return true;
   const tombstone = await cacheNode.getTombstone(item.id, item.author);
   if (tombstone && tombstoneAppliesTo(tombstone, item) && (tombstone.editedAt || 0) >= item.editedAt) return true;
 
   const existing = await cacheNode.getLocalPost(item.id);
-  if (existing) {
-    if (existing.author && existing.author !== item.author) return true;
-    const existingTime = existing.editedAt || existing.ts || 0;
-    if (item.editedAt <= existingTime) return true;
-  }
-  return false;
+  if (!existing) return false;
+  if (existing.author && existing.author !== item.author) return !reclaimsSquattedId(existing, item);
+  const existingTime = existing.editedAt || existing.ts || 0;
+  return item.editedAt <= existingTime || changesLockedRules(existing, item);
 }
 
 /**

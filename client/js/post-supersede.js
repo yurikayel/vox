@@ -1,6 +1,11 @@
 /**
  * @file Um post que chega (pela malha ou de um arquivo) perde para o que o aparelho já tem: lápide igual
  * ou mais nova, versão igual ou mais nova, ou o mesmo id de outro autor. Mesma regra para os dois caminhos.
+ *
+ * Duas regras valem também para a edição (`GOSSIP_UPDATE`) e para a memória central:
+ * - id que carrega a rota de quem publica (adesão, saída, voto cívico, cartão de perfil) só vale com essa rota
+ *   igual ao `author` ({@link isIdBoundToOtherAuthor});
+ * - as regras de uma votação (prazo, quórum, abertura, pauta) não mudam depois de publicadas ({@link changesLockedRules}).
  */
 
 import * as cacheNode from "./cache-node.js";
@@ -17,6 +22,56 @@ function tombstoneWins(tombstone, item, incomingTime) {
   return Boolean(tombstone) && tombstoneAppliesTo(tombstone, item) && (tombstone.editedAt || tombstone.ts || 0) >= incomingTime;
 }
 
+/** Prefixos de id que terminam com a rota de quem publica: `<prefixo><contexto>_<rota>`. */
+const ROUTE_SUFFIX_PREFIXES = Object.freeze(["mem_leave_", "mem_", "civicvote_"]);
+/** Prefixo do cartão de perfil: o id é exatamente `pc_<rota>`. */
+const PROFILE_CARD_PREFIX = "pc_";
+
+/**
+ * O id do item diz que ele é de outra pessoa? Adesão (`mem_<comunidade>_<rota>`), saída
+ * (`mem_leave_<comunidade>_<rota>`), voto cívico (`civicvote_<post>_<rota>`) e cartão (`pc_<rota>`) levam a rota de
+ * quem publica; com outra rota, quem publicou primeiro ocuparia o id da pessoa.
+ * @param {{ id?: string, author?: string }} item Item recebido ou guardado.
+ * @returns {boolean} `true` quando o id aponta para outra rota que não o `author`.
+ */
+export function isIdBoundToOtherAuthor(item) {
+  const id = String(item?.id || "");
+  const author = String(item?.author || "");
+  if (id.startsWith(PROFILE_CARD_PREFIX)) return id !== `${PROFILE_CARD_PREFIX}${author}`;
+  if (!ROUTE_SUFFIX_PREFIXES.some((prefix) => id.startsWith(prefix))) return false;
+  return !author || !id.endsWith(`_${author}`);
+}
+
+/** Campos que fixam as regras de uma votação ou assembleia. */
+export const LOCKED_RULE_FIELDS = Object.freeze([
+  "type", "communityId", "createdAt", "closesAt", "minQuorum", "avisoKind", "eventAt", "assemblyClosesAt",
+  "assemblyQuorumMin", "assemblyAgenda",
+]);
+
+/**
+ * A versão nova muda as regras de uma votação já publicada? Proposta de governança e convocação de assembleia podem
+ * ter o texto editado, mas prazo, quórum, abertura e pauta ficam como foram publicados: mudá-los depois dos votos
+ * mudaria o resultado.
+ * @param {object|null} existing Versão guardada.
+ * @param {object} incoming Versão que chega.
+ * @returns {boolean} `true` quando alguma regra muda.
+ */
+export function changesLockedRules(existing, incoming) {
+  if (!existing || (existing.type !== "governance-proposal" && existing.avisoKind !== "convocacao")) return false;
+  return LOCKED_RULE_FIELDS.some((field) => JSON.stringify(existing[field]) !== JSON.stringify(incoming?.[field]));
+}
+
+/**
+ * O que está guardado perde o id para o item que chega de outro autor? Só quando o guardado ocupa o id de outra
+ * pessoa e o que chega é o dono certo do id.
+ * @param {object} existing Item guardado.
+ * @param {object} item Item que chega.
+ * @returns {boolean}
+ */
+export function reclaimsSquattedId(existing, item) {
+  return isIdBoundToOtherAuthor(existing) && !isIdBoundToOtherAuthor(item);
+}
+
 /**
  * O post que chega já foi superado pelo que está guardado?
  * @param {{ id: string, ts?: number, editedAt?: number, author?: string }} item
@@ -24,15 +79,14 @@ function tombstoneWins(tombstone, item, incomingTime) {
  * @returns {Promise<boolean>}
  */
 export async function isSupersededLocally(item, store = cacheNode) {
+  if (isIdBoundToOtherAuthor(item)) return true;
   const incomingTime = item.editedAt || item.ts || 0;
   const tombstone = await store.getTombstone(item.id, item.author);
   if (tombstoneWins(tombstone, item, incomingTime)) return true;
 
   const existing = await store.getLocalPost(item.id);
-  if (existing) {
-    const existingTime = existing.editedAt || existing.ts || 0;
-    if (existingTime >= incomingTime) return true;
-    if (existing.author && item.author && existing.author !== item.author) return true;
-  }
-  return false;
+  if (!existing) return false;
+  if (existing.author && item.author && existing.author !== item.author) return !reclaimsSquattedId(existing, item);
+  const existingTime = existing.editedAt || existing.ts || 0;
+  return existingTime >= incomingTime || changesLockedRules(existing, item);
 }
