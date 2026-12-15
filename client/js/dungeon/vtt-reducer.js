@@ -91,6 +91,25 @@ function canPlayerMoveToken(state, op) {
 }
 
 /**
+ * Maior salto de relógio lógico aceito numa op de jogador. O jogador numera a op com o relógio que conhece mais um;
+ * um salto enorme (ou número fora da faixa inteira segura) igualava os relógios das ops seguintes do Mestre por perda de
+ * precisão e embaralhava a ordem delas na reaplicação (névoa reaberta, token de volta da camada do Mestre).
+ */
+export const PLAYER_LAMPORT_MAX_JUMP = 1_000_000;
+
+/**
+ * Diz se o relógio lógico da op de jogador está dentro do salto aceito.
+ * @param {object} state Estado atual da campanha.
+ * @param {object} op Operação candidata.
+ * @returns {boolean} `true` sem relógio declarado ou com relógio inteiro até o salto máximo.
+ */
+function isPlayerLamportSane(state, op) {
+  if (op.lamport === undefined || op.lamport === null) return true;
+  const lamport = Number(op.lamport);
+  return Number.isSafeInteger(lamport) && lamport >= 0 && lamport <= (Number(state.lamport) || 0) + PLAYER_LAMPORT_MAX_JUMP;
+}
+
+/**
  * Verifica se o autor de uma operação `VttOp` tem permissão para aplicá-la no estado atual (INV-7).
  * @param {object} state Estado atual da campanha.
  * @param {object} op Operação `VttOp` candidata.
@@ -99,6 +118,7 @@ function canPlayerMoveToken(state, op) {
 export function isAuthorizedVttOp(state, op) {
   if (!state || !op?.type) return false;
   if (isGmActor(state, op.actor)) return true;
+  if (!isPlayerLamportSane(state, op)) return false;
   if (GM_ONLY_OPS.has(op.type) || !safetyAllowsOp(state, op)) return false;
   if (op.type in TACTICS_OP_HANDLERS) return isPlayerAuthorizedForTacticsOp(state, op);
   if (op.type in CAMPAIGN_OP_HANDLERS) return isPlayerAuthorizedForCampaignOp(state, op, false);
@@ -126,8 +146,18 @@ function applyChronicleAppend(state, op) {
 }
 
 /** Autor da rolagem: a prova de justiça e o vínculo com pedido de teste exigem quem enviou a op; senão vale o rótulo do payload. */
-function rollAuthor(op, result) {
-  return result?.fairplay?.rollId || result?.requestId ? op.actor : op.payload?.author || op.actor;
+/**
+ * Autor da rolagem na Crônica. Com prova de justiça ou pedido do Mestre, é quem enviou a op. O rótulo do payload só
+ * vale para o Mestre (rolar por um NPC): vindo de jogador, deixaria rolagem e texto livre passarem como do Mestre,
+ * inclusive pelo filtro de desconhecidos da faixa 13–17.
+ * @param {object} state Campanha
+ * @param {object} op Op de rolagem
+ * @param {object} result Resultado da rolagem
+ * @returns {string} Rota do autor.
+ */
+function rollAuthor(state, op, result) {
+  if (result?.fairplay?.rollId || result?.requestId || !isGmActor(state, op.actor)) return op.actor;
+  return op.payload?.author || op.actor;
 }
 
 function applyRollRecorded(state, op) {
@@ -135,7 +165,7 @@ function applyRollRecorded(state, op) {
   const fairplay = result?.fairplay || {};
   const created = createDiceRollEntry({
     id: op.payload?.id || `roll-${op.opId}`,
-    author: rollAuthor(op, result),
+    author: rollAuthor(state, op, result),
     speaker: op.payload?.speaker,
     rollResult: result,
     ts: op.ts,
@@ -411,6 +441,16 @@ function projectNotesForPlayer(notesById, viewerRouteId) {
 }
 
 /**
+ * Cena que o jogador vê: a ativa ou, sem ativa válida, a primeira (mesma regra do `createCampaign`).
+ * @param {object} state Campanha completa
+ * @returns {string} Id da cena, ou vazio.
+ */
+function playerVisibleSceneId(state) {
+  const scenes = state.scenesById || {};
+  return scenes[state.activeSceneId] ? state.activeSceneId : Object.keys(scenes)[0] || "";
+}
+
+/**
  * Projeta o estado da campanha de forma fail-closed: apenas `viewerRole === "gm"` recebe segredos;
  * qualquer outro papel recebe projeção sem camada GM, portas secretas, iniciativa oculta, segredos `%%...%%`, PV exato oculto e rolagens cegas.
  * @param {object} state Estado completo da campanha.
@@ -423,8 +463,12 @@ export function projectStateForPlayer(state, viewerRole = "player", viewerRouteI
   if (viewerRole === "gm") return structuredClone(state);
   const { sheetsById, owned } = projectSheetsForPlayer(state, viewerRouteId);
   const notesById = projectNotesForPlayer(state.notesById, viewerRouteId);
+  // Só a cena ativa vai ao jogador: as preparadas (mapa, tokens, PV, nome) são segredo do Mestre até ele abri-las.
+  const activeId = playerVisibleSceneId(state);
   const scenesById = Object.fromEntries(
-    Object.entries(state.scenesById || {}).map(([id, sc]) => [id, projectSceneForPlayer(withForeignSheetOnToken(sc, state.sheetsById, owned), viewerRouteId)]),
+    Object.entries(state.scenesById || {})
+      .filter(([id]) => id === activeId)
+      .map(([id, sc]) => [id, projectSceneForPlayer(withForeignSheetOnToken(sc, state.sheetsById, owned), viewerRouteId)]),
   );
   return {
     ...state,

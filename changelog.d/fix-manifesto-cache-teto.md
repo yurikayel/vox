@@ -1,0 +1,1 @@
+- Malha: manifesto de cache datado no futuro é recusado e o aparelho guarda manifestos de no máximo 24 comunidades, para que manifestos inventados não lotem o armazenamento onde fica a conta.
