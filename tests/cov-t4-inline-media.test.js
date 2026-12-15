@@ -54,7 +54,7 @@ test("inline-media — renderLofiPreview grava o resultado e o rótulo de peso q
   assert.equal(state.draft.media.dataUrl, state.draft.imageDataUrl);
   assert.equal(state.draft.media.type, "image");
   assert.equal(el["inline-topic-preview"].src, state.draft.imageDataUrl);
-  assert.equal(el["lofi-weight-badge"].textContent, "⚡ ~1 KB (95% qualidade · mídia leve para a malha)");
+  assert.equal(el["lofi-weight-badge"].textContent, "⚡ ~1 KB (95% qualidade · mídia leve para enviar)");
   cleanup();
 });
 
@@ -111,7 +111,7 @@ test("inline-media — áudio e vídeo válidos viram mídia com prévia, peso e
   await el["inline-topic-audio"].fire("change");
   assert.deepEqual(state.draft.media, { type: "audio", dataUrl: "data:audio/mp3;base64,AA", byteLength: 3072 });
   assert.equal(el["inline-topic-attach-meta"].textContent, "🎵 voz.mp3 · 3 KB");
-  assert.equal(el["lofi-weight-badge"].textContent, "⚡ ~3 KB (Áudio Lo-Fi 48k · malha)");
+  assert.equal(el["lofi-weight-badge"].textContent, "⚡ ~3 KB (áudio leve para enviar)");
   el["inline-topic-video"].files = [{ name: "clip.mp4", type: "video/mp4", size: 5120, __dataUrl: "data:video/mp4;base64,BB" }];
   await el["inline-topic-video"].fire("change");
   assert.equal(state.draft.media.type, "video");

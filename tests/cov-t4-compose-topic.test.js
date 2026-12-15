@@ -138,8 +138,9 @@ test("compose-topic — converter e selar acrescenta o selo do cartório com has
     el["topic-title"].value = "Ata da assembleia";
     await el["btn-convert-and-notarize"].fire("click");
     const body = el["topic-body"].value;
-    assert.match(body, /Cartório Cívico Arweave/);
-    assert.match(body, /Hash SHA-256: `[0-9a-f]{64}`/);
+    assert.match(body, /Cartório Cívico/);
+    assert.doesNotMatch(body, /Arweave|Hash|SHA-256/);
+    assert.match(body, /Código de conferência: `[0-9a-f]{64}`/);
     assert.ok(body.includes("Testemunhas registradas: Ana, Beto"));
     assert.equal(el["topic-title"].value, "Ata da assembleia", "título digitado não é trocado");
     assert.equal(ctx.toasts.list().at(-1).text, "Ata formatada e selada com Cartório Cívico!");
