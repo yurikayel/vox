@@ -113,3 +113,24 @@ test("a Praça desliga o observador do desenho anterior a cada renderFeed (sem a
     globalThis.ResizeObserver = original;
   }
 });
+
+test("ao trocar a Praça por outro feed, o observador do desenho anterior é desligado", async () => {
+  const { renderFeed } = await import("../client/js/render/feed-chrome.js");
+  const { waitUntil } = await import("./helpers/wait-until.js");
+  const original = globalThis.ResizeObserver;
+  const vivos = new Set();
+  globalThis.ResizeObserver = class {
+    constructor() { vivos.add(this); }
+    observe() {}
+    disconnect() { vivos.delete(this); }
+  };
+  try {
+    const main = { innerHTML: "", querySelectorAll: () => [] };
+    renderFeed(main, [], { activeFeed: "for-you" });
+    await waitUntil(() => vivos.size === 1);
+    renderFeed(main, [], { activeFeed: "civic" });
+    assert.equal(vivos.size, 0, "o feed Cívico não tem memento: nenhum observador vivo");
+  } finally {
+    globalThis.ResizeObserver = original;
+  }
+});

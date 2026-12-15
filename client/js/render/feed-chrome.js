@@ -218,13 +218,19 @@ function renderFeedEmptyState(activeFeed, failure = "", watching = false) {
 }
 
 let pararMementos = () => {};
+let desenho = 0;
 
-/** Post memento do dia (só no Social); o encaixe vem por `import()` e troca o observador do desenho anterior. */
+/**
+ * Post memento do dia (só no Social). Todo desenho desliga o observador do anterior, mesmo o de outro feed; o encaixe
+ * vem por `import()` e só observa se nenhum desenho veio depois.
+ */
 function mementoDaPraca(activeFeed, main) {
+  pararMementos();
+  pararMementos = () => {};
+  const este = ++desenho;
   if (activeFeed !== "for-you") return "";
   import("./memento-fit.js").then((m) => {
-    pararMementos();
-    pararMementos = m.observarMementos(main);
+    if (este === desenho) pararMementos = m.observarMementos(main);
   }).catch(() => {});
   return renderFraseDoDia(new Date(), isSaved);
 }
