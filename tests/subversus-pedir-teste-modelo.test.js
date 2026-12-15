@@ -222,12 +222,12 @@ test("fiação: a tela real passa o estado de sessão e o texto sai de `state.ca
   assert.match(htmlOf(campaign, session), /Percepção · CD 14: Lia ✓ 17/);
 });
 
-test("autoria: com fairplay.rollId o autor também é quem enviou a op; sem pedido nem prova vale o rótulo do payload", () => {
+test("autoria: com fairplay.rollId o autor também é quem enviou a op; o rótulo do payload só vale para o Mestre", () => {
   const withProof = op("ROLL_RECORDED", { author: "vx_b", speaker: "Lia", rollResult: { formula: "1d20", total: 12, visibility: "public", fairplay: { rollId: "fp-roll-1" } } }, "vx_a");
   const plain = op("ROLL_RECORDED", { author: "vx_b", speaker: "Lia", rollResult: { formula: "1d20", total: 9, visibility: "public" } }, "vx_a");
   const s = run([withProof, plain]);
   assert.equal(s.rolls[0].author, "vx_a", "com a prova de justiça o autor é quem enviou");
-  assert.equal(s.rolls[1].author, "vx_b", "sem pedido nem prova, vale o autor do payload (rótulo)");
+  assert.equal(s.rolls[1].author, "vx_a", "jogador não rotula a rolagem com outro autor");
 });
 
 test("normalização: alvo com mais de 80 caracteres não entra", () => {
