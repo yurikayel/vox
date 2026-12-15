@@ -1,7 +1,6 @@
 /**
- * @file Acervo do post memento: citações de domínio público, curadas à mão (autor morto há mais de 70 anos ou texto
- * oficial, texto em português, fonte verificável, sem apócrifas nem propaganda partidária). Os critérios completos estão
- * em `docs/legal/acervo-memento.md` e `tests/frase-do-dia.test.js` os confere. A ordem do array alterna os temas.
+ * @file Acervo do post memento: citações de domínio público curadas à mão. Critérios de entrada (Lei 9.610, fonte,
+ * apócrifas) em `docs/legal/acervo-memento.md`, conferidos por `tests/frase-do-dia.test.js`. A ordem alterna os temas.
  * @module data/frases-dominio-publico
  */
 

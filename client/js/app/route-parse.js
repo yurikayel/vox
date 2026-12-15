@@ -201,6 +201,7 @@ const STATIC_ROUTES = {
   vinculo: () => ({ name: "guardian-link" }),
   "ajuda-urgente": () => ({ name: "urgent-help" }),
   voxpedia: () => ({ name: "voxpedia" }),
+  memento: (parts, query) => ({ name: "memento", slug: decodeURIComponent(parts[1] || ""), c: query.get("c") || "" }),
   ficha: (parts) => (parts[1]?.startsWith("ver") ? { name: "ficha-ver", hash: location.hash } : null),
   sobre: () => ({ name: "about" }),
   download: () => ({ name: "download" }),
@@ -353,11 +354,11 @@ const ROUTE_TITLES = {
 /**
  * Título do documento para uma rota, no formato "Tela · Vox".
  *
- * @param {{name?: string}} route Descritor de {@link parseRoute}.
+ * @param {{name?: string, titulo?: string}} route Descritor de {@link parseRoute} (`titulo` vem da tela).
  * @returns {string} Título; rota desconhecida cai em "Ágora · Vox".
  */
 export function routeTitle(route) {
-  const screen = ROUTE_TITLES[route?.name] || ROUTE_TITLES.home;
+  const screen = route?.titulo || ROUTE_TITLES[route?.name] || ROUTE_TITLES.home;
   return `${screen} · ${TITLE_SUFFIX}`;
 }
 

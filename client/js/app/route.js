@@ -32,6 +32,7 @@ export { getRouteScope } from "./navigation.js";
 export const voxpediaView = lazyModule(() => import("./screens-voxpedia.js"));
 /** Ajuda e teste: igual à Voxpédia (`lazy-module.js`). */
 export const ajudaTesteView = lazyModule(() => import("./screens-ajuda-teste.js"));
+const mementoView = lazyModule(() => import("./screens-memento.js"));
 /** @type {Promise<typeof import("./screens-labs.js")>|null} */
 let labsRoute = null;
 
@@ -141,6 +142,7 @@ const ROUTE_DISPATCH_TABLE = {
   "dm-list": () => showDmList(),
   "dm-thread": (r) => showDmThread(r.address),
   voxpedia: () => voxpediaView.open((view) => view.showVoxpedia()),
+  memento: (r) => mementoView.open((view) => view.showMemento(null, r)),
   about: () => showAbout(),
   download: () => { window.location.href = "download.html"; },
   revolucao: () => { window.location.href = "revolucao.html"; },

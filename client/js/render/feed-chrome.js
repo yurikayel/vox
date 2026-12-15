@@ -217,7 +217,7 @@ function renderFeedEmptyState(activeFeed, failure = "", watching = false) {
   return renderStateCard({ kind: "empty", ...(EMPTY_STATES[key] || EMPTY_STATES.default) });
 }
 
-/** Post memento do dia (só no Social); o encaixe da citação chega por `import()` depois do desenho. */
+/** Post memento do dia (só no Social); o encaixe da citação vem por `import()`. */
 function mementoDaPraca(activeFeed, main) {
   if (activeFeed !== "for-you") return "";
   import("./memento-fit.js").then((m) => m.observarMementos(main)).catch(() => {});

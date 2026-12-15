@@ -346,8 +346,7 @@ summary {
   font-size: 0.8125rem;
 }
 
-/* Post memento: retrato de fundo com o tom do tema (`--sv-mt-filtro`, contraste no pior pixel conferido por
-   `tests/memento-post-css.test.js`) e véu de 50%. `data-fit` vem de `render/memento-fit.js`; sem ele, o cartão cresce. */
+/* Post memento (`tests/memento-post-css.test.js`). `data-fit` vem de `render/memento-fit.js`; sem ele, o cartão cresce. */
 .sv-memento {
   position: relative;
   display: flex;
