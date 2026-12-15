@@ -10,7 +10,6 @@
 
 import * as cacheNode from "./cache-node.js";
 import { tombstoneAppliesTo } from "./cache-node-tombstones.js";
-import { buildAssemblyBundleFromPosts, isAssemblyConvocacao } from "./assembly-minutes.js";
 
 /**
  * A lápide guardada vale para o item que chega e é igual ou mais nova que ele?
@@ -31,13 +30,8 @@ const ROUTE_TAIL = /_vx_[A-Za-z0-9_-]{20}$/;
 const PROFILE_CARD_PREFIX = "pc_";
 
 /**
- * O id do item diz que ele é de outra pessoa? Adesão (`mem_<comunidade>_<rota>`), saída
- * (`mem_leave_<comunidade>_<rota>`), voto cívico (`civicvote_<post>_<rota>`) e cartão (`pc_<rota>`) levam a rota de
- * quem publica; com outra rota, quem publicou primeiro ocuparia o id da pessoa.
- *
- * Formato antigo: adesão e saída gravadas com o endereço da carteira no fim (`mem_<comunidade>_<carteira>`) seguem
- * valendo, porque não levam rota `vx_` nenhuma. Esse formato não é protegido contra ocupação (risco aceito, só para
- * registros antigos); os ids novos levam a rota.
+ * O id (`mem_`, `mem_leave_`, `civicvote_` com a rota no fim; `pc_<rota>`) aponta para outra rota que não o `author`?
+ * Ids antigos com carteira no fim seguem valendo, sem proteção contra ocupação.
  * @param {{ id?: string, author?: string }} item Item recebido ou guardado.
  * @returns {boolean} `true` quando o id aponta para outra rota que não o `author`.
  */
@@ -54,10 +48,7 @@ export function isIdBoundToOtherAuthor(item) {
 const asRuleNumber = (value) => (typeof value === "number" && Number.isFinite(value) ? value : null);
 
 /**
- * As regras que a apuração usa de fato, já calculadas como ela calcula: proposta com abertura `createdAt || ts`
- * (`governance.js`); convocação com início, fim, quórum e pauta tirados de `buildAssemblyBundleFromPosts`, a mesma
- * função da ata. Numa assembleia sem pauta o título vira o item único, então ele entra na pauta travada. Campo
- * ausente e o padrão local (`0`, vazio) dão o mesmo valor, então a forma de fio e a forma guardada comparam iguais.
+ * Regras que a apuração usa, calculadas como ela (`computeTally`; `buildAssemblyBundleFromPosts` na convocação).
  * @param {object} item Proposta ou convocação.
  * @returns {object} Regras efetivas.
  */
@@ -67,63 +58,56 @@ export function effectiveLockedRules(item) {
   return { ...base, ...(it.type === "governance-proposal" ? proposalRules(it) : convocacaoRules(it)) };
 }
 
-/**
- * Regras efetivas de uma proposta de governança (as de `computeTally`).
- * @param {object} it Proposta.
- * @returns {{openedAt: number, closesAt: number, minQuorum: number}}
- */
+/** @param {object} it Proposta. @returns {object} Regras de `computeTally`. */
 function proposalRules(it) {
   return { openedAt: Number(it.createdAt || it.ts) || 0, closesAt: asRuleNumber(it.closesAt) || 0, minQuorum: Number(it.minQuorum) || 0 };
 }
 
-/**
- * Regras efetivas de uma convocação: os valores do bundle da ata. A pauta só conta numa assembleia; num aviso de
- * convocação comum o título segue editável.
- * @param {object} it Convocação.
- * @returns {object}
- */
+/** `DEFAULT_DURATION_MS` da ata. */
+const DEFAULT_ASSEMBLY_MS = 7_200_000;
+
+/** `cleanText` da ata. */
+const cleanRuleText = (value) => String(value ?? "").trim();
+
+/** @param {object} it Convocação. @returns {string[]|string} Títulos da pauta da ata (sem item: o título). */
+function agendaOf(it) {
+  if (!cleanRuleText(it.assemblyAgenda) && !cleanRuleText(it.ritualRule)) return [];
+  if (Array.isArray(it.assemblyAgenda)) return JSON.stringify(it.assemblyAgenda);
+  const titles = String(it.assemblyAgenda || "").split(/\r?\n/).map((line) => line.replace(/^\s*[-*\d.)]+\s*/, "").trim()).filter(Boolean);
+  return titles.length ? titles : [cleanRuleText(it.title) || "Pauta única"];
+}
+
+/** @param {object} it Convocação. @returns {object} Valores da ata, sem importar o módulo dela no boot. */
 function convocacaoRules(it) {
-  const bundle = buildAssemblyBundleFromPosts({ convocacao: it });
+  const eventAt = Number(it.eventAt || it.ts || 0);
   return {
-    eventAt: bundle.convenedAt,
-    closesAt: bundle.closedAt,
-    quorum: bundle.quorumMin,
-    agenda: isAssemblyConvocacao(it) ? bundle.agenda : [],
+    eventAt,
+    closesAt: Math.max(eventAt, Number(it.assemblyClosesAt || eventAt + DEFAULT_ASSEMBLY_MS)),
+    quorum: Number.isInteger(it.assemblyQuorumMin) ? it.assemblyQuorumMin : Number(it.quorumMin || 0),
+    agenda: agendaOf(it),
     ritualRule: String(it.ritualRule ?? ""),
   };
 }
 
-/**
- * Chave de comparação das regras: número vira `String(n)`, para `Infinity`, `-Infinity` e `NaN` não virarem todos
- * `null` como no `JSON.stringify` puro.
- * @param {object} rules Regras efetivas.
- * @returns {string}
- */
+/** @param {object} rules Regras. @returns {string} Chave com número por `String(n)` (Infinity e NaN não viram null). */
 const lockedRulesKey = (rules) => JSON.stringify(rules, (_key, value) => (typeof value === "number" ? `n:${String(value)}` : value));
 
-/** Campos numéricos de regra por tipo travado. */
 const PROPOSAL_NUMBER_FIELDS = Object.freeze(["createdAt", "closesAt", "minQuorum"]);
 const CONVOCACAO_NUMBER_FIELDS = Object.freeze(["eventAt", "assemblyClosesAt", "assemblyQuorumMin", "quorumMin"]);
 const DIGITS = /^\d{1,16}$/;
 
-/**
- * Número de regra aceito na entrada: ausente, inteiro finito `>= 0` ou string só de dígitos (a apuração lê com
- * `Number`). `NaN`, `Infinity`, negativo, fração, texto e lista são recusados.
- * @param {unknown} value Valor do campo.
- * @returns {boolean}
- */
+/** @param {unknown} value Campo. @returns {boolean} Ausente, inteiro finito `>= 0` ou dígitos? */
 function isRuleNumberOk(value) {
   if (value === undefined || value === null || value === "") return true;
   if (typeof value === "number") return Number.isSafeInteger(value) && value >= 0;
   return typeof value === "string" && DIGITS.test(value);
 }
 
-/** Texto de regra (pauta, ritual) aceito na entrada: ausente ou string. */
+/** Ausente ou texto. */
 const isRuleTextOk = (value) => value === undefined || value === null || typeof value === "string";
 
 /**
- * Proposta ou convocação com regra em formato que a apuração lê de jeito diferente da trava? Números de regra só
- * inteiros finitos `>= 0` (ou dígitos); pauta e ritual só texto.
+ * Proposta ou convocação com número de regra fora de inteiro `>= 0` (ou dígitos), ou pauta e ritual fora de texto?
  * @param {object} item Item que chega.
  * @returns {boolean}
  */
@@ -135,8 +119,7 @@ export function hasMalformedLockedRules(item) {
 }
 
 /**
- * Recusas que não dependem do que está guardado: id com a rota de outra pessoa, id de proposta ou convocação já
- * apagada, proposta ou convocação sem âncora de tempo ou com regra em formato inválido. Mesma regra na malha, na edição e na memória central.
+ * Recusas que não dependem do guardado (malha, edição e memória central).
  * @param {object} item Item que chega.
  * @returns {boolean}
  */
@@ -145,8 +128,7 @@ export function isRefusedOnArrival(item) {
 }
 
 /**
- * Proposta ou convocação sem a âncora de tempo própria? Sem `createdAt` (proposta) ou `eventAt` (convocação) a
- * apuração cairia no `ts`, que a edição muda; o app sempre grava os dois.
+ * Proposta sem `createdAt` ou convocação sem `eventAt` (a apuração cairia no `ts`, que a edição muda)?
  * @param {object} item Item que chega.
  * @returns {boolean}
  */
@@ -170,10 +152,7 @@ function readLockedDeleted() {
 }
 
 /**
- * Anota que o id de uma proposta ou convocação foi apagado. A lápide some quando o mesmo id é publicado de novo, então
- * a marca fica à parte: nenhuma conta publica de novo esse id, com ou sem regras. Acima do teto, só sai da lista um id
- * antigo cuja lápide já não está guardada; enquanto todas existirem, a lista cresce (inundar de apagamentos não empurra
- * para fora a marca de uma proposta com votos).
+ * Anota o id apagado de proposta ou convocação, que nenhuma conta republica. Acima do teto só sai um id sem lápide.
  * @param {object|null} deleted Item apagado ou recusado por lápide.
  * @param {{ getTombstone: Function }} [store] para testes
  * @returns {Promise<void>}
@@ -190,12 +169,7 @@ export async function noteDeletedLockedRules(deleted, store = cacheNode) {
   }
 }
 
-/**
- * Tira da lista o id mais antigo, entre os primeiros, que já não tem lápide guardada.
- * @param {string[]} list Lista em ordem de chegada (muda no lugar).
- * @param {{ getTombstone: Function }} store Armazém das lápides.
- * @returns {Promise<void>}
- */
+/** @param {string[]} list Ids (muda no lugar). @param {object} store Lápides. @returns {Promise<void>} Tira o mais antigo sem lápide. */
 async function dropOneWithoutTombstone(list, store) {
   for (let i = 0; i < Math.min(list.length - 1, 64); i += 1) {
     if (!(await store.getTombstone(list[i]))) {
@@ -215,8 +189,7 @@ export function reusesDeletedLockedId(item) {
 }
 
 /**
- * A versão nova faz o item virar, ou deixar de ser, proposta ou convocação? Nos dois sentidos as regras ficariam sem
- * versão travada para comparar (um aviso vira convocação já vencida, uma proposta vira post e volta com regras novas).
+ * A versão nova faz o item virar, ou deixar de ser, proposta ou convocação?
  * @param {object|null} existing Versão guardada.
  * @param {object} incoming Versão que chega.
  * @returns {boolean}
@@ -235,8 +208,7 @@ export function hasLockedRules(item) {
 }
 
 /**
- * A proposta ou convocação que chega reusa o id de uma que o mesmo autor já apagou? Apagar e publicar de novo com o
- * mesmo id trocaria as regras sem deixar versão guardada para comparar; os votos já dados seguem apontando para o id.
+ * A proposta ou convocação que chega reusa o id de uma que o mesmo autor já apagou?
  * @param {object|null} tombstone Lápide guardada para o id.
  * @param {object} item Item que chega.
  * @returns {boolean}
@@ -246,9 +218,7 @@ export function republishesDeletedRules(tombstone, item) {
 }
 
 /**
- * A versão nova muda as regras de uma votação já publicada? Proposta de governança e convocação de assembleia podem
- * ter o texto editado, mas prazo, quórum, abertura e pauta ficam como foram publicados: mudá-los depois dos votos
- * mudaria o resultado.
+ * A versão nova muda as regras efetivas (prazo, quórum, abertura, pauta) de uma votação publicada?
  * @param {object|null} existing Versão guardada.
  * @param {object} incoming Versão que chega.
  * @returns {boolean} `true` quando alguma regra muda.
@@ -259,8 +229,7 @@ export function changesLockedRules(existing, incoming) {
 }
 
 /**
- * O que está guardado perde o id para o item que chega de outro autor? Só quando o guardado ocupa o id de outra
- * pessoa e o que chega é o dono certo do id.
+ * O guardado ocupa o id de outra pessoa e o que chega é o dono certo?
  * @param {object} existing Item guardado.
  * @param {object} item Item que chega.
  * @returns {boolean}
@@ -289,8 +258,7 @@ export async function isSupersededLocally(item, store = cacheNode) {
 }
 
 /**
- * O item que chega perde para a versão guardada? Outro autor só ganha retomando um id ocupado; o mesmo autor precisa
- * de versão mais nova que não mexa nas regras travadas.
+ * O item que chega perde para a versão guardada?
  * @param {object|null} existing Versão guardada.
  * @param {object} item Item que chega.
  * @param {number} incomingTime Horário do item que chega.

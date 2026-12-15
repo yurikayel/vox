@@ -204,3 +204,23 @@ test("fluxo completo: proposta do app é apurada e editada; convocações do avi
   await hydratePosts([await a.sign(await editado(doAviso.id, { title: "Reunião do bairro 2" }))]);
   assert.equal((await cacheNode.getLocalPost(doAviso.id)).title, "Reunião do bairro 2");
 });
+
+test("a trava calcula início, fim, quórum e pauta da convocação como a ata", async () => {
+  const { effectiveLockedRules } = await import("../client/js/post-supersede.js");
+  const casos = [
+    convocacao("c-a"),
+    convocacao("c-b", { assemblyAgenda: "- Item 1\n2) Item 2\n\n", assemblyClosesAt: String(AGORA), quorumMin: "4" }),
+    { ...convocacao("c-c", { ritualRule: "monthly", title: "  Orçamento  " }), assemblyAgenda: undefined },
+    { ...convocacao("c-d", { ritualRule: "monthly", title: "" }), assemblyAgenda: "-" },
+    convocacao("c-e", { assemblyClosesAt: AGORA - 10 * HORA, assemblyQuorumMin: 0, quorumMin: 3 }),
+  ];
+  for (const c of casos) {
+    const ata = buildAssemblyBundleFromPosts({ convocacao: c });
+    const trava = effectiveLockedRules(c);
+    assert.deepEqual(
+      { eventAt: trava.eventAt, closesAt: trava.closesAt, quorum: trava.quorum, agenda: trava.agenda },
+      { eventAt: ata.convenedAt, closesAt: ata.closedAt, quorum: ata.quorumMin, agenda: ata.agenda.map((item) => item.title) },
+      c.id,
+    );
+  }
+});
