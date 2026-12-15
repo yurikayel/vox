@@ -237,8 +237,9 @@ export async function toggleSceneGridType(state, opts = {}) {
 
 /**
  * Gera um convite P2P local (`#/dungeon/entrar/:id?gm=...#k=...`), garante campanha salva no `VttStore`
- * e ativa o par de sincronização GM com broadcast ao vivo via `BroadcastChannel`. Se a sessão trocar de campanha no
- * meio de um `await`, o convite desiste e devolve `""`: a chave, a sala e o aviso não vão para a campanha aberta agora.
+ * e ativa o par de sincronização GM com broadcast ao vivo via `BroadcastChannel`, ou pela rede quando
+ * `state.mesaRede` ("Jogadores em outros celulares") está marcado: aí o link ganha a marca `&r=1`. Se a sessão trocar
+ * de campanha no meio de um `await`, o convite desiste e devolve `""`: a chave, a sala e o aviso não vão para a campanha aberta agora.
  * @param {object} state Estado da sessão.
  * @param {object} [opts={}] Opções (`store`, `onSyncUpdate`, `network` para ajustar o transporte em testes).
  * @returns {Promise<string>} Link de convite gerado; `""` quando a sessão trocou de campanha no meio.
@@ -255,7 +256,7 @@ export async function generateTableInvite(state, opts = {}) {
   const tableId = await persistCampaignForHost(state, pair, store, room);
   if (!tableId) return "";
   if (state.viewerRole === "gm" && !hasStoredViewerRole()) saveDungeonPrefs({ viewerRole: "gm" });
-  state.inviteHref = buildRoomInviteHref({ tableId, gmRouteId: pair.routeId, roomKey });
+  state.inviteHref = buildRoomInviteHref({ tableId, gmRouteId: pair.routeId, roomKey, rede: Boolean(state.mesaRede) });
   if (!state.syncPeer) await wireHostSyncPeer(state, opts, { pair, tableId, roomKey, store });
   if (!stillInRoom(state, { ...room, tableId })) return "";
   state.campaignNotice = hostInviteNotice(state);
