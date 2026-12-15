@@ -149,15 +149,19 @@ function pruneConflictingIdentityCards(cards, id, nextCard) {
 /** Define ProfileCard.
  * @param {*} [routeId] Parâmetro `routeId`.
  * @param {*} [partial] Parâmetro `partial`.
+ * @param {object} [options={}] Opções.
+ * @param {boolean} [options.fromNetwork=false] Cartão vindo de outro aparelho: não apaga cartões de outras rotas.
+ *   A poda por foto igual só junta identidades deste aparelho; vinda da malha, ela deixaria quem copia a foto de
+ *   alguém apagar o cartão dessa pessoa.
  */
-export function setProfileCard(routeId, partial) {
+export function setProfileCard(routeId, partial, { fromNetwork = false } = {}) {
   const id = String(routeId || "").trim();
   if (!isSafeCardKey(id) || isTestRouteId(id)) return;
   const cards = loadCardsMap();
   const prev = cards.get(id) || {};
   const nextCard = { ...prev, ...partial, routeId: id, updatedAt: Date.now() };
 
-  pruneConflictingIdentityCards(cards, id, nextCard);
+  if (!fromNetwork) pruneConflictingIdentityCards(cards, id, nextCard);
 
   cards.set(id, nextCard);
   saveCardsMap(cards);

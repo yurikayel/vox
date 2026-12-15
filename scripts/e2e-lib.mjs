@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import net from "node:net";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { guardExternalWebSockets } from "./e2e-ws-guard.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CLIENT_DIR = path.join(ROOT, "client");
@@ -249,16 +250,19 @@ function attachPageListeners(page, errors, debug) {
  * @param {object} [options.signalingConfig] Configuração para /config/signaling.json.
  * @param {boolean} [options.installProbe] Se deve injetar probe WebRTC.
  * @param {string|null} [options.initialHash] Hash inicial para navegação.
+ * @param {Record<string, string>} [options.wsBridges] WebSockets externos que viram ponte para servidor local;
+ *   os demais WebSockets externos são recusados (ver `scripts/e2e-ws-guard.mjs`).
  * @returns {Promise<{ context: any, page: any, errors: string[], debug: string[], externalHits: string[] }>}
  */
 export async function createIsolatedPage(browser, baseUrl, options = {}) {
-  const { signalingConfig = DEFAULT_SIGNALING_CONFIG, installProbe = true, initialHash = "/#/" } = options;
+  const { signalingConfig = DEFAULT_SIGNALING_CONFIG, installProbe = true, initialHash = "/#/", wsBridges = {} } = options;
   const context = await browser.newContext({ serviceWorkers: "block" });
   const errors = [];
   const debug = [];
   const externalHits = [];
   const externalResponses = [];
   await setupRouteHandler(context, baseUrl, signalingConfig, debug, externalHits);
+  await guardExternalWebSockets(context, { bridges: wsBridges, debug, externalHits });
   const page = await context.newPage();
   page.on("response", (res) => {
     if (classifyRequestUrl(res.url(), baseUrl) === "external") externalResponses.push(res.url());

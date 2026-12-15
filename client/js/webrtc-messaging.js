@@ -3,7 +3,7 @@
  * @module webrtc-messaging
  */
 import { sendSignaling } from "./webrtc-signaling-send.js";
-import { acceptDmPubAnnouncement } from "./dm-pub-proof.js";
+import { acceptDmPubAnnouncement, rememberProvenDmPub } from "./dm-pub-proof.js";
 import {
   addressToPeer,
   dmPubByAddress,
@@ -119,6 +119,7 @@ export async function registerAddressMapping(address, peerId, dmPub = null) {
     return;
   }
   if (!(await acceptDmPubAnnouncement(address, peerId, dmPub))) return;
+  rememberProvenDmPub(address, dmPub);
   if (identityHandler) identityHandler(address, dmPub);
   addressToPeer.set(address, peerId);
   dmPubByAddress.set(address, dmPub);

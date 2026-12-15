@@ -7,6 +7,13 @@ import {
 } from "./cache-manifest.js";
 
 const STORAGE_KEY = "vox-cache-manifest-by-comm";
+/** Quanto um manifesto pode vir adiantado em relação ao relógio deste aparelho (mesma folga do manifesto de comunidade). */
+export const MANIFEST_FUTURE_SKEW_MS = 10 * 60 * 1000;
+/**
+ * Teto de comunidades com manifesto guardado. Cada manifesto tem até 512 pins e todos dividem uma chave do
+ * `localStorage`; sem teto, manifestos de comunidades inventadas lotavam a cota e travavam a gravação da conta.
+ */
+export const MAX_STORED_MANIFESTS = 24;
 
 /**
  * Lê do `localStorage` os manifestos de cache guardados.
@@ -118,6 +125,19 @@ function isOutdatedManifest(prev, item, manifest) {
 }
 
 /**
+ * Diz se o manifesto vem datado além da folga aceita. Um `issuedAt` muito adiantado deixaria todo manifesto
+ * legítimo seguinte como "mais antigo" para sempre.
+ * @param {object} item Item recebido
+ * @param {object} manifest Corpo do manifesto recebido
+ * @param {number} [now=Date.now()] Relógio deste aparelho
+ * @returns {boolean} `true` se a data passa da folga.
+ */
+function isFromTheFuture(item, manifest, now = Date.now()) {
+  const at = Number(manifest.issuedAt || item.ts || 0);
+  return !Number.isFinite(at) || at > now + MANIFEST_FUTURE_SKEW_MS;
+}
+
+/**
  * Valida, verifica assinatura e armazena um manifesto de cache recebido via gossip.
  * @param {object} item Item gossip recebido.
  * @param {(item: object) => Promise<boolean>} verifyFn Verificador de assinatura do item.
@@ -134,11 +154,13 @@ export async function ingestSignedCacheManifestItem(item, verifyFn) {
   const manifestCheck = validateManifestPayload(item);
   if (!manifestCheck.ok) return manifestCheck;
 
+  if (isFromTheFuture(item, manifestCheck.manifest)) return { ok: false, reason: "issuedAt" };
   const store = readStore();
   const prev = store[item.communityId];
   if (isOutdatedManifest(prev, item, manifestCheck.manifest)) {
     return { ok: true, skipped: true };
   }
+  if (!prev && Object.keys(store).length >= MAX_STORED_MANIFESTS) return { ok: false, reason: "cheio" };
 
   store[item.communityId] = {
     ...item,

@@ -69,7 +69,8 @@ Cada linha diz o que você encontra hoje ao abrir o app. A legenda é curta:
 | Kit de segurança: carta X, linhas e véus, pausar, silenciar, expulsar e denunciar | ✅ funciona | A denúncia feita na mesa fica só no aparelho. |
 | Admissão manual pelo Mestre | ✅ funciona | Depois da primeira expulsão, quem chega espera na porta até o Mestre deixar entrar. O link de convite não muda quando alguém é expulso. |
 | Mesa sem internet | ✅ funciona | Reabre depois de recarregar a página. A visão 2.5D, o assistente de ficha e a importação de `.voxchar` pedem rede na primeira vez. |
-| Mesa entre aparelhos diferentes | 🧪 laboratório | Atrás de `vox.lab.mesa-rede`. |
+| Entrada do subVersus na Vox | ✅ funciona | "subVersus: jogar RPG" fica na barra de baixo do celular e no menu lateral do computador, sem chave nenhuma. A idade segue a regra da conta. |
+| Mesa entre aparelhos diferentes | 🟡 parcial | O Mestre marca "Jogadores em outros celulares" no convite, sem chave nenhuma. Funciona melhor no mesmo Wi-Fi: sem servidor de retransmissão, certas redes móveis podem não ligar. A chave `vox.lab.mesa-rede` fica só para teste. |
 | Rolagem verificável e visão 2.5D | 🧪 laboratório | Atrás de `vox.lab.fairplay` e `vox.lab.diorama`. |
 
 ### Rede e instalação
@@ -159,7 +160,7 @@ Achou uma falha de segurança? Não abra issue pública: siga o [SECURITY](./SEC
 - **[Produto](./docs/produto/README.md):** o que é a Vox, para quem serve, e um retrato franco do que está pronto e do que falta.
 - **[Uso](./docs/uso/README.md):** criar a conta, guardar a saída (senha, frase de recuperação, arquivo `.voxid`) e conversar na Praça.
 - **[Segurança e legal](./docs/seguranca/README.md):** como a conta e as conversas são protegidas e o que a lei brasileira (Marco Civil e LGPD) exige.
-- **[O subVersus](./docs/subversus/README.md):** Escudo do Mestre, primeira mesa e combate, fichas de Tormenta20, GURPS e 5e, e a mesa pela rede, ainda experimental.
+- **[O subVersus](./docs/subversus/README.md):** Escudo do Mestre, primeira mesa e combate, fichas de Tormenta20, GURPS e 5e, e a mesa entre celulares, que funciona melhor no mesmo Wi-Fi.
 - **[Arquitetura](./docs/arquitetura/README.md):** o cliente no aparelho, as camadas do código e as peças opcionais de rede.
 - **[Contribuição](./docs/contribuicao/README.md):** rodar, testar e validar, o que cada auditoria confere, o fluxo de PR, a governança e os releases.
 

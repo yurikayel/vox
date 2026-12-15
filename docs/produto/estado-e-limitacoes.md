@@ -1,6 +1,6 @@
 # Estado e limitações (dez/2026, MVP/Alpha)
 
-> **Status:** canônico · **Owner:** mantenedor · **Revisado:** 2026-12-14
+> **Status:** canônico · **Owner:** mantenedor · **Revisado:** 2026-12-15
 
 [← Raiz](../../README.md) · [← Produto](./README.md)
 
@@ -9,7 +9,7 @@
 ## Estado honesto
 
 - **Laboratório:** a rede pública da Vox ainda não está aberta; o piloto humano não começou e faltam parecer jurídico, resposta a conteúdo grave e *bus factor* ≥ 2.
-- **Validação presencial sobre o subVersus:** a mesa roda sem servidor, em um aparelho compartilhado ou em duas abas do mesmo navegador. Mesa entre aparelhos (`vox.lab.mesa-rede`), rolagem verificável (`vox.lab.fairplay`) e visão 2.5D (`vox.lab.diorama`) são experimentais e vêm desligados.
+- **Validação presencial sobre o subVersus:** a Mesa tem entrada própria na navegação da Vox ("subVersus: jogar RPG", na barra de baixo do celular e no menu lateral do computador) e não mostra mais faixa de laboratório. Ela roda sem servidor, em um aparelho compartilhado ou em duas abas do mesmo navegador. Para jogadores em outros celulares, o Mestre marca a opção no convite, sem chave nenhuma; funciona melhor no mesmo Wi-Fi. A chave `vox.lab.mesa-rede` continua valendo só para teste. Rolagem verificável (`vox.lab.fairplay`) e visão 2.5D (`vox.lab.diorama`) são experimentais e vêm desligados.
 - **Faixa de idade:** hoje o app aceita só 18+. O acesso 13+ com conta 18+ de responsável vinculada ainda não está pronto: a constante de build `MINORS_ENABLED` (em `client/js/age-gate.js`) está `false`. Política: [politica-13-parental.md](../product/politica-13-parental.md).
 - **O release MVP/Alpha não habilita o piloto 13+.** O código da faixa 13-17 vai junto, mas desligado. Ligar a faixa exige outro build, com `MINORS_ENABLED` em `true` e novo corte do Service Worker; só com ela ligada vale o isolamento completo entre contas do mesmo aparelho.
 
