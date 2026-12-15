@@ -29,13 +29,17 @@ async function saveCamp(store, id, notes = []) {
   return store.saveCampaign({ ...camp, notesById: Object.fromEntries(notes.map((n) => [n.id, n])) });
 }
 
-/** Mestre com duas campanhas salvas, A aberta; as duas têm uma nota de id `taverna`. */
+/**
+ * Mestre com duas campanhas salvas, A aberta; as duas têm uma nota de id `taverna`. A chave da sala (`vttKeypair`) não
+ * segue para outra campanha; o Mestre continua sendo ele em B pela identidade local do aparelho (`localActor`).
+ */
 async function twoCampaigns() {
   const backend = createMemoryVttBackend();
   const store = createVttStore(backend);
   const a = await saveCamp(store, "camp-a", [taverna("Taverna de A.")]);
   const b = await saveCamp(store, "camp-b", [taverna("Taverna de B.")]);
   const state = createDungeonSessionState({ viewerRole: "gm", campaignId: a.id, syncPeer: null });
+  state.localActor = GM;
   state.vttKeypair = { routeId: GM };
   hydrateStateFromCampaign(state, a);
   return { state, store, backend, a, b };

@@ -31,7 +31,7 @@ import { SHEET_ROLL_HANDLERS, clickOpts } from "./dungeon-sheet-rolls.js";
 import { handleTrayAdd, submitAddToken } from "./token-tray-actions.js";
 import { submitAddItem } from "./item-form-actions.js";
 import { valOf } from "./dungeon-form-values.js";
-import { runNoteOp, submitNoteForm } from "./screen-notes.js";
+import { NOTE_ACTION_HANDLERS, NOTE_FOCUS_AFTER_ACTION, NOTE_FORM_DISPATCHERS } from "./screen-notes.js";
 import { validateSheetEdit } from "./sheet-edit-validate.js";
 import { resolveSheetSystem } from "./screen-sheet-derived.js";
 import { markSheetDeathSave } from "./dungeon-persistence-sheet-system.js";
@@ -150,13 +150,6 @@ const WIZARD_ACTION_NAMES = [
   "wizard-remove-item", "wizard-cancel", "wizard-keep", "wizard-discard",
 ];
 
-/**
- * Ações do painel de notas do Mestre (D8), resolvidas em `screen-notes.js`. O import é direto, não `import()`: o módulo já
- * está no precache da Mesa, e salvar, editar, apagar e cancelar funcionam sem rede.
- */
-const NOTE_ACTION_NAMES = ["note-edit", "note-cancel", "note-arm-delete", "note-cancel-delete", "note-delete"];
-const noteAction = (name) => (state, el, _c, opts) => runNoteOp(name, state, el, opts);
-
 const wizardAction = (name) => (state, el, c, opts) => {
   const values = snapshotWizardForm(c);
   return import("./sheet-wizard-actions.js").then((m) => m.runWizardOp(name, state, el, values, opts));
@@ -212,8 +205,7 @@ export const FOCUS_AFTER_ACTION = {
   "fairplay-refuse": `#${FAIRPLAY_ACCESS_ID}`,
   "fairplay-retry": `#${FAIRPLAY_ACCESS_ID}`,
   "dismiss-first-table": '[data-dungeon="toggle-viewer-role"]',
-  "note-edit": "#dungeon-note-title",
-  "note-arm-delete": "[data-note-delete-focus]",
+  ...NOTE_FOCUS_AFTER_ACTION,
 };
 
 /** Mapa de handlers de clique `data-dungeon="..."`. */
@@ -297,7 +289,7 @@ export const ACTION_HANDLERS = gateTableHandlers({
   "level-up": (state, _el, _c, opts) => applySheetLevelUp(state, opts.store, state.levelUpPreset),
   "note-toggle-vis": (state, el, _c, opts) => updateNoteVisibility(state, el.dataset.noteId, el.dataset.nextVis || "shared", opts.store),
   "note-pin": (state, el, _c, opts) => pinNoteToScene(state, el.dataset.noteId, {}, opts.store),
-  ...Object.fromEntries(NOTE_ACTION_NAMES.map((name) => [name, noteAction(name)])),
+  ...NOTE_ACTION_HANDLERS,
   ...PREF_ACTION_HANDLERS,
 });
 
@@ -398,7 +390,7 @@ const FORM_DISPATCHERS = {
     damage: valOf(form, "#dungeon-action-damage"),
   }, { store: ctx.viewOpts.store })),
   "add-token-form": submitAddToken,
-  "note-form": (state, form, ctx) => ctx.settle(submitNoteForm(state, form, ctx.viewOpts.store), { focusSelector: "#dungeon-note-title" }),
+  ...NOTE_FORM_DISPATCHERS,
   "create-campaign-form": (state, form, ctx) => {
     const name = valOf(form, "#dungeon-campaign-name");
     const system = valOf(form, "#dungeon-campaign-system", "d20_fantasy");

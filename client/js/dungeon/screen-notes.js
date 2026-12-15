@@ -310,3 +310,24 @@ const NOTE_OPS = {
 export function runNoteOp(name, state, el, opts = {}) {
   return NOTE_OPS[name]?.(state, el, opts);
 }
+
+/**
+ * Ações de clique do painel de notas (`data-dungeon="note-*"`), ligadas ao controlador em `dungeon-controller-actions.js`.
+ * O controlador importa este módulo direto, não por `import()`: ele está no precache da Mesa, e salvar, editar, apagar e
+ * cancelar funcionam sem rede.
+ * @type {Record<string, (state: object, el: HTMLElement, container: unknown, opts?: { store?: object }) => Promise<void>|void>}
+ */
+export const NOTE_ACTION_HANDLERS = Object.fromEntries(
+  Object.keys(NOTE_OPS).map((name) => [name, (state, el, _c, opts) => runNoteOp(name, state, el, opts)]),
+);
+
+/** Seletor que recebe o foco depois de redesenhar, por ação do painel de notas. */
+export const NOTE_FOCUS_AFTER_ACTION = { "note-edit": "#dungeon-note-title", "note-arm-delete": "[data-note-delete-focus]" };
+
+/**
+ * Envio do formulário de nota (`data-dungeon="note-form"`); depois de gravar, o foco volta ao nome da nota.
+ * @type {Record<string, (state: object, form: HTMLFormElement, ctx: { viewOpts: { store?: object }, settle: (p: Promise<void>, o?: object) => unknown }) => unknown>}
+ */
+export const NOTE_FORM_DISPATCHERS = {
+  "note-form": (state, form, ctx) => ctx.settle(submitNoteForm(state, form, ctx.viewOpts.store), { focusSelector: "#dungeon-note-title" }),
+};
