@@ -68,11 +68,11 @@ function updateCase(caseId, side, patch, storage) {
  * @returns {Promise<object>}
  */
 async function dmDeps() {
-  const [gql, peers, cacheNode, wire] = await Promise.all([
-    import("../graphql.js"), import("../peers.js"), import("../cache-node.js"), import("./dm-wire.js"),
+  const [gql, cacheNode, wire] = await Promise.all([
+    import("../graphql.js"), import("../cache-node.js"), import("./dm-wire.js"),
   ]);
   return {
-    getDmPub: async (addr) => gql.getCachedUserDmPub(addr) || peers.getPeerDmPub(addr) || (await gql.fetchUserDmPub(addr)),
+    getDmPub: (addr) => gql.resolveDmPub(addr),
     seal: async (pub, text, meta) => (await import("./dm-seal.js")).sealDm(pub, text, meta),
     dispatch: (addr, envelope) => wire.dispatchSealedEnvelope(addr, envelope),
     saveDm: (msg) => cacheNode.saveDmMessage(msg),

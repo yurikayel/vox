@@ -342,7 +342,7 @@ function bindVoteChoiceButtons(main, items, user, rerender) {
  */
 export async function showVote({ filter = "all" } = {}) {
   const user = await getActiveUser();
-  const main = render.renderShell(makeShellProps(user, "vote", "Democracia Direta"));
+  const main = render.renderShell(makeShellProps(user, "vote", "Vote"));
   render.renderLoading(main);
   const items = await loadVoteItems(user);
   let activeFilter = filter;

@@ -7,6 +7,10 @@ import * as localAccount from "./identity/index.js";
 import * as mediaBlob from "./media-blob.js";
 import * as moderation from "./moderation.js";
 import { MEDIA_FIELD, WIRE_MARK } from "./post-wire.js";
+import {
+  changesLockedRules, flipsLockedRules, isRefusedOnArrival, noteDeletedLockedRules, reclaimsSquattedId,
+  republishesDeletedRules,
+} from "./post-supersede.js";
 import { isSigVersionAllowed } from "./sig-format.js";
 
 /**
@@ -55,7 +59,7 @@ async function hydrateSingleTombstone(tomb) {
   if (!(await isTrustedItem(tomb)) || (await cacheNode.getTombstone(tomb.id, tomb.author))) return false;
   const post = await cacheNode.getLocalPost(tomb.id);
   if (post?.author && post.author !== tomb.author) return false;
-  await cacheNode.saveTombstone(tomb);
+  if (await cacheNode.saveTombstone(tomb)) await noteDeletedLockedRules(post);
   return true;
 }
 
@@ -79,11 +83,16 @@ export async function hydrateTombstones(tombstones) {
  * @returns {Promise<boolean>} `true` se aceitável.
  */
 async function isAcceptablePost(post) {
-  if (!(await isTrustedItem(post))) return false;
+  if (!(await isTrustedItem(post)) || (await isRefusedOnArrival(post))) return false;
+  if (republishesDeletedRules(await cacheNode.getTombstone(post.id, post.author), post)) {
+    await noteDeletedLockedRules(post);
+    return false;
+  }
   if (post.type === "community_update" && !(await cacheNode.isCommunityUpdateAcceptable(post))) return false;
   const current = await cacheNode.getLocalPost(post.id);
   if (!current) return true;
-  return current.author === post.author && itemTimestamp(current) < itemTimestamp(post);
+  if (current.author !== post.author) return reclaimsSquattedId(current, post);
+  return itemTimestamp(current) < itemTimestamp(post) && !flipsLockedRules(current, post) && !(await changesLockedRules(current, post));
 }
 
 /**

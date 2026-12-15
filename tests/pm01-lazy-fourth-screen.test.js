@@ -9,6 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeEl, installDom, settle, waitFor, unrefLongTimers } from "./helpers/cov-t5-dom.mjs";
 import { OFFLINE_CLOSURE } from "./helpers/offline-closure.mjs";
+import { person } from "./signer.js";
 
 unrefLongTimers();
 
@@ -50,6 +51,22 @@ function setupGuardiansDom(extraIds = {}) {
   const all = {};
   const doc = installDom({ ids, all });
   return { doc, ids, all, form, error };
+}
+
+/**
+ * Guarda, para cada pessoa, uma chave de conversa provada por ela (guardiões só recebem pedaço com chave provada).
+ * @param {Array<{routeId: string, sign: Function}>} people Pessoas com chave de assinatura.
+ * @returns {Promise<void>}
+ */
+async function seedProvenDmPubs(people) {
+  const proofs = await import("../client/js/dm-pub-proof.js");
+  const cryptoDm = await import("../client/js/crypto-dm.js");
+  const { publicJwk } = await cryptoDm.generateDmKeypair();
+  const key = { kty: publicJwk.kty, crv: publicJwk.crv, x: publicJwk.x, y: publicJwk.y };
+  for (const p of people) {
+    const proof = await proofs.buildDmPubProof(p.sign, key, proofs.MANUAL_PEER_ID);
+    proofs.rememberProvenDmPub(p.routeId, { ...key, proof });
+  }
 }
 
 async function seedMutualGuardians(idsList, withDmPub = false) {
@@ -97,8 +114,10 @@ test("PM-01 passo 5: fachada carrega tela sob demanda, envia pedaços e remove g
   globalThis.confirm = () => true;
   const identity = await import("../client/js/identity/index.js");
   await identity.ensureLocalAccount();
-  const chosen = ["vx_guard_a", "vx_guard_b", "vx_guard_c"];
-  await seedMutualGuardians(chosen, true);
+  const people = await Promise.all([person(), person(), person()]);
+  const chosen = people.map((p) => p.routeId);
+  await seedMutualGuardians(chosen);
+  await seedProvenDmPubs(people);
   const facade = await import("../client/js/app/screens-guardians.js");
   const { doc, ids, all, form, error } = setupGuardiansDom();
   all['#form-guardians input[name="guardian"]:checked'] = chosen.map((value) => makeEl({ value }));

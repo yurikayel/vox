@@ -2543,9 +2543,9 @@ body,
   .agora-ui .tab-item.active .tab-icon { filter: none; }
 
   .agora-ui .tab-item .tab-label {
-    font-size: 0.5625rem !important;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-size: clamp(0.625rem, 2.9vw, 0.6875rem) !important;
+    letter-spacing: 0;
+    text-transform: none;
   }
 
   .agora-ui .sidebar-compose-slot {

@@ -325,7 +325,7 @@ const ROUTE_TITLES = {
   "labs-mofn": "Laboratório",
   "labs-dungeon": "Laboratório",
   "ficha-ver": "Ficha",
-  dungeon: "Dungeon",
+  dungeon: "subVersus",
   community: "Comunidade",
   "community-avisos": "Avisos",
   "compose-aviso": "Novo aviso",

@@ -1,0 +1,3 @@
+- Navegação: o subVersus ganhou entrada própria na Vox. "subVersus: jogar RPG" aparece na barra de baixo do celular (Ágora, Vote, Postar, Comunidades, subVersus, Perfil) e no menu lateral do computador, e leva à Mesa. No celular os rótulos da barra deixaram a caixa alta para caber numa linha só em 360 px.
+- Mesa: saiu a faixa de laboratório. No lugar fica o aviso do que a Mesa faz hoje: roteiro fixo, tudo só nesta aba ou, com jogadores em outros celulares, funciona melhor no mesmo Wi-Fi.
+- Testes: o teste de ponta a ponta da Mesa abre uma campanha antes de procurar o botão do teste de queda, rola o dado já no altar e espera o aviso de "Mesa não encontrada" para uma mesa que não está neste aparelho.

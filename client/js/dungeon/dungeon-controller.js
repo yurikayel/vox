@@ -47,6 +47,7 @@ import { renderSheetScreen } from "./screen-sheet.js";
 import { renderTableScreen } from "./screen-table.js";
 import { refreshFairplaySeals } from "./vtt-fairplay-selo.js";
 import { currentVttAccount, getDefaultVttStore } from "./vtt-store.js";
+import { guestInviteFor } from "./vtt-sync-codec.js";
 import { announceNotice, closeNotice, rememberNoticeFocus } from "./notice-live.js";
 import { activeFloor, dioramaScene } from "./diorama-scene.js";
 import { clearActionFormIssue, revealActionFormIssue } from "./action-form-issue.js";
@@ -334,10 +335,11 @@ export function handleCanvasKeydown(container, viewOpts, ev, settle = settleAndR
   return settle(job, container, viewOpts, { focusSelector: "#dungeon-vtt-canvas" });
 }
 
+/** Entrada pelo convite (`#/dungeon/entrar/...`) ou, recarregada numa tela interna, pelo convite guardado na aba. */
 function hydrateP2pJoin(container, viewOpts) {
-  if (!viewOpts.joinP2p) return false;
   const state = viewOpts.state || getDungeonSession();
-  const hash = typeof location !== "undefined" ? location.hash : "";
+  const hash = viewOpts.joinP2p ? (typeof location !== "undefined" ? location.hash : "") : guestInviteFor(viewOpts);
+  if (!hash && !viewOpts.joinP2p) return false;
   const job = attachVttPlayerJoin(state, hash, {
     store: viewOpts.store,
     displayName: viewOpts.displayName,
