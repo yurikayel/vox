@@ -5,8 +5,7 @@
  * @module dungeon/token-tray-actions
  */
 import { dispatchCampaignOp } from "./dungeon-sync-bridge.js";
-import { addTokenToScene, getActiveScene } from "./dungeon-scene-actions.js";
-import { spawnCellNearView } from "./token-spawn.js";
+import { addTokenToScene, getActiveScene, spawnCellNearView } from "./dungeon-scene-actions.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 
 const DEFAULT_HP = 20;

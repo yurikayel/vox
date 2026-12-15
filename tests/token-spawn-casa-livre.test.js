@@ -1,6 +1,7 @@
 /**
- * @file Casa livre onde nasce um token novo (`nearestFreeCell` em `token-spawn.js`): andar cheio, outro andar e grade hex.
- * A conta mora fora da geometria protegida da Mesa (`vtt-geometry.js`), que só é lida. Os casos pela tela (formulário e
+ * @file Casa livre onde nasce um token novo (`nearestFreeCell` em `dungeon-scene-actions.js`): andar cheio, outro andar e
+ * grade hex. A conta mora fora da geometria protegida da Mesa (`vtt-geometry.js`), que só é lida, e num módulo que já
+ * está no precache, para a Mesa abrir sem rede. Os casos pela tela (formulário e
  * bandeja) estão em `mesa-token-casa-livre-iniciativa-ficha.test.js`.
  */
 import "./setup.js";
@@ -8,7 +9,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as geometry from "../client/js/dungeon/vtt-geometry.js";
 
-const spawn = await import("../client/js/dungeon/token-spawn.js").catch(() => ({}));
+const spawn = await import("../client/js/dungeon/dungeon-scene-actions.js").catch(() => ({}));
 const { cellToWorldCenter } = geometry;
 const { nearestFreeCell, spawnCellNearView, viewCenterWorld } = spawn;
 
@@ -32,9 +33,9 @@ test("geometria: andar sem tamanho usa 12 x 9 casas e a grade sem cellPx usa 64 
   assert.deepEqual(spawnCellNearView(cena, { x: 2, y: 7 }, null, null), { x: 2, y: 7 });
 });
 
-test("geometria protegida: a casa livre mora em token-spawn.js, e vtt-geometry.js não ganha essas funções", () => {
+test("geometria protegida: a casa livre mora em dungeon-scene-actions.js, e vtt-geometry.js não ganha essas funções", () => {
   for (const nome of ["nearestFreeCell", "viewCenterWorld", "spawnCellNearView"]) {
-    assert.equal(typeof spawn[nome], "function", `${nome} exportada por token-spawn.js`);
+    assert.equal(typeof spawn[nome], "function", `${nome} exportada por dungeon-scene-actions.js`);
     assert.equal(nome in geometry, false, `${nome} fora de vtt-geometry.js`);
   }
 });
