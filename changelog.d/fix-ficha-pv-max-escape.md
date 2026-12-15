@@ -1,0 +1,1 @@
+- Mesa: o PV máximo de uma ficha recebida de outro aparelho aparece sempre como número; texto com marcação não entra na tela da ficha.

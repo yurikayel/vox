@@ -164,7 +164,8 @@ export function renderAbilitiesPanel(state) {
 
 function renderResourceMeters(sheet, projected) {
   const pools = projected.pools;
-  const hpMax = sheet.pools_base?.hp_max || 24;
+  const hpMaxRaw = Number(sheet.pools_base?.hp_max);
+  const hpMax = Number.isFinite(hpMaxRaw) && hpMaxRaw > 0 ? hpMaxRaw : 24;
   const slotMax = Number(sheet.pools_base?.spell_slots_max?.l1) || 3;
   const conflictHtml = projected.overdraftConflicts.length
     ? `<p class="dungeon-alert-warn" role="status"><strong>Proteção contra gasto além do saldo:</strong> ${projected.overdraftConflicts.length} tentativa(s) de gastar mais do que havia foram travadas em 0.</p>`
@@ -183,7 +184,7 @@ function renderResourceMeters(sheet, projected) {
         </div>
       </div>
       <div class="dungeon-meters-grid">
-        <div class="dungeon-meter-card"><span>Vida Total</span><strong>${pools.hp_current ?? hpMax} / ${hpMax} PV</strong></div>
+        <div class="dungeon-meter-card"><span>Vida Total</span><strong>${escapeHtml(String(pools.hp_current ?? hpMax))} / ${hpMax} PV</strong></div>
         <div class="dungeon-meter-card"><span>Moedas de Ouro</span><strong>${pools.currency_gp ?? 0}</strong></div>
         <div class="dungeon-meter-card"><span>Espaços de Magia (1º)</span><strong>${pools.spell_slot_l1 ?? slotMax} / ${slotMax}</strong></div>
       </div>
