@@ -6,20 +6,17 @@ import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createCampaign, createVttOp } from "../client/js/dungeon/vtt-schema.js";
-import { reduceCampaign } from "../client/js/dungeon/vtt-reducer.js";
+import { createCampaign } from "../client/js/dungeon/vtt-schema.js";
 import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
-import { createFairplaySessionKey, fairplayShareHash, sealFairplayShare } from "../client/js/dungeon/vtt-fairplay-cipher.js";
-import { createFairplayRollOffer } from "../client/js/dungeon/vtt-fairplay-roll.js";
-import { fairplayQuorum, verifyFairplayRecord } from "../client/js/dungeon/vtt-fairplay-log.js";
+import { verifyFairplayRecord } from "../client/js/dungeon/vtt-fairplay-log.js";
 import { rollDiceFormula, singleDieSides } from "../client/js/dungeon/dice-engine.js";
 import { recordFormulaRoll } from "../client/js/dungeon/dungeon-persistence.js";
 import { tryStartFairplayRoll } from "../client/js/dungeon/vtt-fairplay-roll-flow.js";
 import { FAIRPLAY_LAB_KEY, renderFairplaySeal, renderFairplayStatus } from "../client/js/dungeon/vtt-fairplay-selo.js";
+import { fairplayDoc } from "./helpers/fairplay-mesa.js";
 
 const ROLL = "roll-a";
 const ID = "mesa-rolagem";
-const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 const flag = (value) => ({ getItem: (k) => (k === FAIRPLAY_LAB_KEY ? value : null) });
 
 function makeStore() {
@@ -31,42 +28,7 @@ function makeStore() {
 }
 
 /** Mesa com 3 pares; `stage` decide até onde a rolagem anda: "done", "aborted" ou "keys" (sem rolagem). */
-async function buildDoc(stage, peers = ["ana", "bia", "gm"]) {
-  let lamport = 0;
-  let doc = createCampaign({ id: ID, name: "Mesa", gmRouteId: "gm" });
-  const push = (type, actor, payload, ts = 0) => {
-    lamport += 1;
-    doc = reduceCampaign(doc, createVttOp({ type, actor, payload, lamport, ts }));
-  };
-  const keys = {};
-  for (const p of peers) {
-    keys[p] = await createFairplaySessionKey();
-    push("FAIRPLAY_ADMIT", "gm", { actor: p });
-    push("FAIRPLAY_KEY", p, { publicKeyJwk: keys[p].publicKeyJwk });
-  }
-  if (stage === "keys") return doc;
-  const q = fairplayQuorum(peers.length);
-  const offers = {};
-  for (const p of peers) offers[p] = await createFairplayRollOffer({ peerId: p, rollId: ROLL, ...q });
-  push("FAIRPLAY_OPEN", peers[0], { rollId: ROLL, sides: 20, formula: "1d20" }, 1000);
-  if (stage === "aborted") {
-    push("FAIRPLAY_COMMIT", "ana", { rollId: ROLL, commit: offers.ana.commit });
-    push("FAIRPLAY_CLOSE", "ana", { rollId: ROLL, phase: "commit" }, 60_000);
-    return doc;
-  }
-  for (const p of peers) push("FAIRPLAY_COMMIT", p, { rollId: ROLL, commit: offers[p].commit });
-  for (const p of peers) {
-    const others = peers.filter((o) => o !== p);
-    const shares = [];
-    for (const [i, share] of offers[p].shares.entries()) {
-      const to = others[i % others.length];
-      shares.push({ to, share: await sealFairplayShare({ share, rollId: ROLL, fromPeer: p, toPeer: to, privateKey: keys[p].privateKey, recipientJwk: keys[to].publicKeyJwk }), shareHash: await fairplayShareHash(share) });
-    }
-    push("FAIRPLAY_SHARES", p, { rollId: ROLL, shares });
-  }
-  for (const p of peers) push("FAIRPLAY_REVEAL", p, { rollId: ROLL, seedHex: hex(offers[p].secret.seedBytes) });
-  return doc;
-}
+const buildDoc = (stage, peers) => fairplayDoc(stage, { id: ID, rollId: ROLL, peers });
 
 async function tableState(stage) {
   const store = makeStore();
