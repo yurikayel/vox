@@ -52,3 +52,62 @@ export function getRouteScope() {
 export function routeLeft(scope) {
   return Boolean(scope?.signal?.aborted);
 }
+
+/**
+ * Áreas de tela montadas: várias rotas que dividem um recurso caro (uma conexão, um contexto gráfico) formam uma área,
+ * e o que ela abriu só fecha quando a pessoa vai para uma rota de fora. Nome da área → funções de desmontagem.
+ * @type {Map<string, Set<() => void>>}
+ */
+const _areas = new Map();
+/** Áreas reivindicadas pela rota em curso (o conjunto devolvido por {@link beginAreaMount}). */
+let _claimed = null;
+
+/**
+ * Registra o que fechar quando a pessoa sair da área e reivindica a área para a rota em curso: trocar entre rotas da
+ * mesma área não desmonta nada. Registrar a mesma função de novo não a duplica.
+ *
+ * @param {string} area Nome da área (ex.: `"subversus"`).
+ * @param {() => void} unmount Fecha o que a área abriu.
+ * @returns {void}
+ */
+export function onAreaUnmount(area, unmount) {
+  if (!_areas.has(area)) _areas.set(area, new Set());
+  _areas.get(area).add(unmount);
+  _claimed?.add(area);
+}
+
+/**
+ * Começa a montagem de uma rota (chamada por `routeImpl` antes da tela): nenhuma área reivindicada ainda.
+ *
+ * @returns {Set<string>} Reivindicações desta rota; passe a {@link settleAreaMount} no fim.
+ */
+export function beginAreaMount() {
+  _claimed = new Set();
+  return _claimed;
+}
+
+/** Roda cada desmontagem da área; uma que falha não impede as outras. */
+function runUnmounts(fns) {
+  for (const fn of fns) {
+    try { fn(); } catch { /* recurso já fechado */ }
+  }
+}
+
+/**
+ * Termina a montagem da rota: desmonta as áreas que ela não reivindicou. Rota que já foi substituída por outra mais
+ * nova não desmonta nada (quem decide é a mais nova).
+ *
+ * @param {Set<string>} claim Reivindicações devolvidas por {@link beginAreaMount}.
+ * @returns {string[]} Nomes das áreas desmontadas.
+ */
+export function settleAreaMount(claim) {
+  if (!claim || claim !== _claimed) return [];
+  _claimed = null;
+  const left = [..._areas.keys()].filter((area) => !claim.has(area));
+  for (const area of left) {
+    const fns = _areas.get(area);
+    _areas.delete(area);
+    runUnmounts(fns);
+  }
+  return left;
+}
