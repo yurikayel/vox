@@ -134,10 +134,10 @@ async function submitBackupWizard() {
     const pass = document.getElementById("bk-pass")?.value || "";
     const res = await savePassphraseVault(pass, readBackupVaultOptions());
     reportVaultResult(out, res, pass);
-    const toast = !res.ok ? "Falha no backup." : res.remote > 0 ? "Backup da identidade concluído." : "Cofre só neste navegador: baixe o arquivo cifrado.";
+    const toast = !res.ok ? "Não deu para salvar a cópia." : res.remote > 0 ? "Cópia de segurança salva." : "A cópia ficou só neste navegador: baixe o arquivo protegido.";
     share.showToast(toast, res.ok ? "info" : "error");
   } catch (err) {
-    share.showToast(`Erro no backup: ${err?.message || err}`, "error");
+    share.showToast(`Não deu para salvar a cópia: ${err?.message || err}`, "error");
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -150,7 +150,7 @@ async function submitBackupWizard() {
  */
 export async function showBackupWizard() {
   const user = await getActiveUser();
-  const main = render.renderShell(makeShellProps(user, "profile", "Backup da identidade"));
+  const main = render.renderShell(makeShellProps(user, "profile", "Cópia de segurança"));
   renderBackupWizard(main);
   bindPassphraseMatch();
   const form = document.getElementById("form-backup-wizard");
