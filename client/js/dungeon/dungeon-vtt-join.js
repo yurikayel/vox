@@ -10,14 +10,18 @@
  * (a rolagem cega, que nunca volta ao autor, vale como confirmada quando a entrega dá certo);
  * a entrega interrompida com o Mestre ao vivo tenta de novo com espera crescente. O Mestre ignora a op repetida pelo id,
  * então ela vale uma vez só.
+ *
+ * Cair e voltar: a entrada guarda o convite na sessão da aba (recarregar numa tela interna volta à mesma mesa, ver
+ * `guestInviteFor`), a mesa do convite que cai depois de ligada refaz a entrada sozinha (`redeReturnFor`) sem limpar a
+ * cena, e a queda da própria conexão não é anunciada como saída do Mestre ({@link LINK_LOST_NOTICE}).
  * @module dungeon/dungeon-vtt-join
  */
 import { hydrateStateFromCampaign } from "./dungeon-persistence.js";
 import { roomToken, stillInRoom } from "./dungeon-sync-bridge.js";
 import { createMemoryVttBackend, createVttStore, currentVttAccount } from "./vtt-store.js";
 import { createVttSyncPeer } from "./vtt-sync.js";
-import { chooseVttTransport, connectionNeedsRetry, loadRtcVttTransport, loadVttSignalingClient, renderVttConnection } from "./vtt-rede-escolha.js";
-import { parseRoomInviteHref, tabPlayerKeypair } from "./vtt-sync-codec.js";
+import { chooseVttTransport, connectionNeedsRetry, loadRtcVttTransport, loadVttSignalingClient, redeReturnFor, renderVttConnection } from "./vtt-rede-escolha.js";
+import { parseRoomInviteHref, rememberGuestView, tabPlayerKeypair } from "./vtt-sync-codec.js";
 import { wireFairplayDriver } from "./vtt-fairplay-wire.js";
 import { tableWriteBlock } from "./table-age-gate.js";
 import { minorTableGate } from "./mesa-e1-menor.js";
@@ -47,6 +51,8 @@ export const TABLE_WAITING_NOTICE = "Pedido enviado. Aguardando o Mestre deixar 
 export const TABLE_REFUSED_NOTICE = "O Mestre não liberou a sua entrada nesta mesa.";
 /** Aviso ao jogador quando o Mestre sai da mesa (foi à Praça, fechou a aba, caiu a conexão). */
 export const HOST_AWAY_NOTICE = "O Mestre saiu da mesa. Suas ações ficam guardadas e chegam quando ele voltar.";
+/** Aviso ao jogador quando a conexão dele com a mesa cai (troca de Wi-Fi para 4G, sinal fraco): a mesa tenta voltar sozinha. */
+export const LINK_LOST_NOTICE = "A sua conexão com a mesa caiu. Suas ações ficam guardadas e chegam quando ela voltar.";
 /**
  * Chave do `sessionStorage` (a sessão da aba, a mesma do id de jogador em `vtt-sync-codec.js`) com as ações guardadas por
  * mesa: `{ [tableId]: { routeId, ops } }`. Cada op guarda só id, tipo e carga: a assinatura é refeita a cada envio.
@@ -60,6 +66,7 @@ const RETRY_MAX_MS = 30000;
 
 /** @param {object} state @param {object} invite @param {object} keypair */
 function stampPlayerJoinState(state, invite, keypair) {
+  const rejoin = state.joinMode === "p2p_player" && state.campaignId === invite.tableId && state.campaignDoc?.id === invite.tableId;
   state.vttKeypair = keypair;
   state.viewerRole = "player";
   state.joinMode = "p2p_player";
@@ -70,6 +77,7 @@ function stampPlayerJoinState(state, invite, keypair) {
   state.persistenceReady = true;
   state.accountRouteId = currentVttAccount(); // sem isto, a próxima rota da mesa lê "conta trocou" e derruba o jogador
   state.campaignNotice = invite.rede ? "Conectando à mesa do Mestre pela internet…" : "Sincronizando com a Mesa do Mestre (aba paralela na mesma origem)…";
+  if (rejoin) return void Object.assign(state, { syncStatus: "conectando", _helloGaveUpPending: false }); // a mesma mesa segue na tela até o estado do Mestre chegar
   // Até o primeiro estado do Mestre o jogador não vê a cena, a crônica nem a iniciativa de demonstração: nada disso é desta mesa.
   const blank = createDefaultScene(keypair.routeId);
   Object.assign(state, { syncStatus: "conectando", _helloGaveUpPending: false, scene: { ...blank, name: "", tokens: [], floors: blank.floors.map((f) => ({ ...f, doors: [] })) }, chronicle: [], initiative: createInitiativeState() });
@@ -131,7 +139,7 @@ function playerConnectionListener(state, opts) {
     state.vttConnection = conn;
     const up = conviteRede(conn) && LINK_UP.has(conn.status);
     if (up && !wasUp) rejoinOnOpen(state);
-    if (wasUp && !up && state.syncStatus === "ao_vivo") markHostAway(state); // o elo com o Mestre caiu: o que vier fica guardado
+    if (wasUp && !up && state.syncStatus === "ao_vivo") markHostAway(state, conn.reconnecting ? LINK_LOST_NOTICE : HOST_AWAY_NOTICE); // o elo caiu: o que vier fica guardado
     wasUp = up;
     if (state._helloGaveUpPending && !up && !networkPending(state)) markHelloGaveUp(state, opts);
     else notifyJoin(state, opts);
@@ -145,13 +153,14 @@ function markLive(state) {
 }
 
 /**
- * O Mestre saiu da mesa (`HOST_AWAY` ou o elo com ele caiu): o jogador segue jogando e o que fizer fica guardado. As ops
+ * O Mestre saiu da mesa (`HOST_AWAY` ou o elo com ele caiu; `notice` diz qual, quando a queda é da própria conexão):
+ * o jogador segue jogando e o que fizer fica guardado. As ops
  * entregues e ainda sem confirmação voltam para a frente da fila: se o Mestre saiu antes de gravá-las, chegam na volta.
  * Quem espera na porta ou foi recusado não muda de estado.
  */
-function markHostAway(state) {
+function markHostAway(state, notice = HOST_AWAY_NOTICE) {
   if (state.syncStatus === "recusado" || state.syncStatus === "na_porta") return;
-  Object.assign(state, { syncStatus: "mestre_ausente", campaignNotice: HOST_AWAY_NOTICE });
+  Object.assign(state, { syncStatus: "mestre_ausente", campaignNotice: notice });
   const hold = state._heldOps;
   if (!hold) return;
   hold.cut = true;
@@ -444,7 +453,7 @@ export function renderPlayerConnection(state) {
   const base = renderVttConnection(state);
   if (state?.joinMode !== "p2p_player") return base;
   const n = Number(state.heldOpsCount) || 0;
-  const away = state.syncStatus === "mestre_ausente" ? HOST_AWAY_NOTICE : "";
+  const away = state.syncStatus === "mestre_ausente" && !state.vttConnection?.reconnecting ? HOST_AWAY_NOTICE : ""; // a queda da própria conexão já tem o texto dela
   const waiting = n ? `${n} ${n === 1 ? "ação esperando" : "ações esperando"} o Mestre.` : "";
   const text = [away, waiting].filter(Boolean).join(" ");
   return text ? `${base}<p class="dungeon-vtt-connection is-mestre-ausente" data-held-ops="${n}">${text}</p>` : base;
@@ -489,11 +498,12 @@ export async function attachVttPlayerJoin(state, locationHash, opts = {}) {
   const { keypair, hostSeat } = await playerKeyFor(state, invite, opts);
   const chosen = await chooseVttTransport({
     tableId: invite.tableId, peerId: keypair.routeId, keypair, initiate: true, rede: invite.rede, ...opts.network,
-    onConnection: playerConnectionListener(state, opts),
+    onConnection: playerConnectionListener(state, opts), reconnect: redeReturnFor(state, invite.tableId, { ...opts, run: () => retryPlayerJoin(state, locationHash, opts) }),
   });
   if (!chosen) return { ok: false, error: "broadcast_channel_unavailable" };
   stampPlayerJoinState(state, invite, keypair);
   Object.assign(state, { _hostSeat: hostSeat || state._hostSeat || "", _redeRetry: () => retryPlayerJoin(state, locationHash, opts) });
+  if (!hostSeat) rememberGuestView(state, locationHash, heldStorage(opts)); // a aba anfitriã que abriu o próprio convite volta como Mestre
   wirePlayerSyncPeer(state, invite, opts, chosen.transport);
   return { ok: true };
 }

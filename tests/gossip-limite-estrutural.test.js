@@ -24,7 +24,8 @@ async function deliver(count, type, prefix, extra = {}) {
 // O limitador é do módulo e dura 10 min: a ordem dos testes abaixo é parte do cenário (mesmo autor, mesma janela).
 test("votos, propostas e adesões legítimos acima de 20 chegam inteiros", async () => {
   assert.equal(await deliver(1, "membership", "mem", { joinedAt: NOW }), 1);
-  assert.equal(await deliver(30, "governance-proposal", "prop", { title: "p" }), 30, "30 propostas assinadas");
+  // A proposta leva `createdAt`, como a do app: sem ele a abertura cairia no `ts` e a proposta é recusada.
+  assert.equal(await deliver(30, "governance-proposal", "prop", { title: "p", createdAt: NOW - 60_000 }), 30, "30 propostas assinadas");
   assert.equal(await deliver(40, "governance-vote", "vote", { proposalId: "prop_0", choice: "yes" }), 40, "40 votos assinados");
 });
 
