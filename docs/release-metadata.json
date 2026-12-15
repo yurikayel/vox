@@ -1,9 +1,9 @@
 {
-  "git_sha": "b306d40b",
-  "branch": "chore/release-v7.178-mvp-alpha",
+  "git_sha": "57c41147",
+  "branch": "release/corte-v7.179",
   "test_js": 6516,
   "test_python": 439,
   "test_total": 6955,
-  "cache_name": "vox-pwa-v7.178-mvp-alpha",
-  "generated_at": "2026-12-14T19:49:49Z"
+  "cache_name": "vox-pwa-v7.179-mvp-alpha",
+  "generated_at": "2026-12-15T09:39:13Z"
 }
