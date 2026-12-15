@@ -49,8 +49,10 @@ function pickRecord(map, preferredId) {
   return map[preferredId] || Object.values(map)[0] || null;
 }
 
+/** O d20 à vista na bandeja segue a última rolagem pública; a "Só para o Mestre" (`gm`, `blind`) não aparece ali. */
 function syncLastD20(state) {
   const lastRoll = state.rolls[state.rolls.length - 1];
+  if (lastRoll?.visibility === "gm" || lastRoll?.visibility === "blind") return;
   const keptD20 = lastRoll?.rolls?.find((d) => d.kept && d.sides === 20);
   if (keptD20 && Number.isFinite(Number(keptD20.value))) state.lastRoll = { dieSides: 20, value: Number(keptD20.value), committed: false };
 }

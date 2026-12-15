@@ -1,0 +1,1 @@
+- interface: textos de tela sem jargão técnico no selo de origem do post e da comunidade ("Entre aparelhos"), na tela de status, no aviso para o chat do grupo em Configurações de rede e na proposta, nas conquistas, na cópia da comunidade e no selo de proposta que muda o texto.

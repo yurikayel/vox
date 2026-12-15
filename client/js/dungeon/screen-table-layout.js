@@ -12,6 +12,7 @@ import { renderEntrySeal, renderFairplayStatus, isFairplayLabEnabled } from "./v
 import { renderFairplayAccess, renderFairplayPlayerAccess } from "./vtt-fairplay-acesso.js";
 import { renderVttConnection } from "./vtt-rede-escolha.js";
 import { visibleChatForViewer } from "./mesa-e1-menor.js";
+import { GM_SPEAKER, GM_BADGE } from "./dungeon-state.js";
 
 /** Atalhos de ação sugeridos na crônica da Mesa. */
 export const QUICK_CHIPS = [
@@ -65,17 +66,47 @@ export function canViewChronicleEntry(entry, state) {
 }
 
 /**
+ * Entrada gravada pela rede só conta como do Mestre se o autor for o Mestre da mesa (mesma regra do redutor: sem
+ * Mestre definido ou mesa só neste aparelho, vale). Entrada sem autor nunca passou pela rede: o selo veio do envio.
+ * Autor "local" é o Mestre antes do convite: o convite troca a rota do Mestre, mas o que ele gravou antes fica com
+ * "local", e o redutor nunca grava "local" para um jogador da rede (o autor dele é a rota que assinou a op).
+ */
+function isGmAuthored(entry, state) {
+  const author = String(entry.author || "");
+  if (!author || author === "local") return true;
+  const gmId = String(state.campaignDoc?.gmRouteId || state.gmRouteId || "");
+  return !gmId || gmId === "local" || author === gmId;
+}
+
+/** Fala do Mestre: nome e selo do Mestre, vindos do Mestre. Nome de ficha igual a "Mestre" não basta. */
+function isGmSpeech(entry, state) {
+  return entry.speaker === GM_SPEAKER && entry.badge === GM_BADGE && isGmAuthored(entry, state);
+}
+
+const LEGACY_DM_SPEAKERS = new Set(["Narrador da Mesa", "Guardião da Mesa"]);
+
+/** Selos que só o narrador pronto e a cena inicial usavam. Rolagem, ação e qualquer outro selo ficam de fora. */
+const LEGACY_DM_BADGES = new Set(["Roteiro", "Cena Inicial"]);
+
+/** Entrada antiga do narrador pronto: nome e selo antigos exatos, gravada pelo Mestre (inclusive como "local"). */
+function isLegacyDmEntry(entry, state) {
+  return LEGACY_DM_SPEAKERS.has(entry.speaker) && LEGACY_DM_BADGES.has(entry.badge) && isGmAuthored(entry, state);
+}
+
+/**
  * Cartão de uma entrada da crônica.
  * @param {object} entry Entrada da crônica.
  * @param {object} state Estado da sessão.
  * @returns {string} HTML.
  */
 export function renderChronicleEntry(entry, state) {
-  const isDm = entry.speaker.includes("Narrador") || entry.speaker.includes("Guardião");
+  const gmSpeech = isGmSpeech(entry, state);
+  const isDm = gmSpeech || isLegacyDmEntry(entry, state);
+  const badge = entry.badge === GM_BADGE && !gmSpeech ? "Ação" : entry.badge;
   const isSecret = entry.visibility === "gm" || entry.visibility === "blind";
   const secretCls = isSecret ? " is-secret-roll" : "";
   const secretIcon = isSecret ? `${dungeonIcon("lock", 13)} ` : "";
-  const metaText = entry.rollNote ? `${entry.badge} · ${entry.rollNote}` : entry.badge;
+  const metaText = entry.rollNote ? `${badge} · ${entry.rollNote}` : badge;
   return `
     <article class="dungeon-turn-card${isDm ? " is-dm" : " is-player"}${secretCls}">
       <header class="dungeon-turn-head">
@@ -128,9 +159,73 @@ function renderFormulaTray(state) {
     ${renderLastFormulaSummary(state)}`;
 }
 
+/** Rotas que respondem pela ficha: o dono declarado e os donos dos tokens ligados a ela. */
+function sheetOwnerRoutes(doc, sheetId) {
+  const tokens = Object.values(doc.scenesById || {}).flatMap((scene) => scene?.tokens || []);
+  const tokenOwners = tokens.filter((t) => t?.sheetId === sheetId).map((t) => t.ownerRouteId);
+  return [doc.sheetsById?.[sheetId]?.owner_pubkey_p256, ...tokenOwners];
+}
+
+/**
+ * Diz se a ficha ativa é de outra pessoa da mesa: tem dono (declarado ou por token) que não é o Mestre. Ficha sem
+ * dono, ou gravada como "local" antes do convite, é do Mestre que a criou.
+ * @param {object} state Estado da sessão.
+ * @returns {boolean} `true` quando a ficha ativa é de um jogador.
+ */
+export function isOtherPersonSheet(state) {
+  const doc = state.campaignDoc;
+  const sheetId = state.sheet?.character_id;
+  if (!doc || !sheetId) return false;
+  const gmId = String(doc.gmRouteId || state.gmRouteId || "");
+  return sheetOwnerRoutes(doc, sheetId).some((id) => id && id !== "local" && id !== gmId);
+}
+
+/**
+ * Quem o seletor "Quem fala" mostra escolhido (e o envio usa): a escolha guardada ou, sem escolha, a ficha. Com a ficha de um jogador
+ * ativa, o padrão é o Mestre; a ficha só vale se o Mestre a escolheu com essa mesma ficha ativa, para ele não falar
+ * pelo personagem de outra pessoa sem perceber.
+ * @param {object} state Estado da sessão (`actionAuthor`, `actionAuthorSheetId`).
+ * @returns {"gm"|"sheet"} Quem assina.
+ */
+export function chosenActionAuthor(state) {
+  if (state.actionAuthor === "gm") return "gm";
+  if (!isOtherPersonSheet(state)) return "sheet";
+  const chosenHere = state.actionAuthor === "sheet" && state.actionAuthorSheetId === state.sheet?.character_id;
+  return chosenHere ? "sheet" : "gm";
+}
+
+/**
+ * Na visão de Mestre com ficha ativa, escolhe quem assina a frase: a ficha ou o Mestre (padrão em `chosenActionAuthor`);
+ * a escolha fica até o Mestre trocar. Ficha de jogador aparece marcada, para o Mestre ver que assina pelo personagem dele.
+ */
+function renderActionAuthorPicker(state) {
+  const sheetName = String(state.sheet?.name || "").trim();
+  if (state.viewerRole !== "gm" || state.joinMode === "p2p_player" || !sheetName) return "";
+  const asGm = chosenActionAuthor(state) === "gm";
+  const sheetLabel = isOtherPersonSheet(state) ? `${sheetName} (ficha de jogador)` : sheetName;
+  return `
+        <div class="dungeon-input-row">
+          <label for="dungeon-action-author">Quem fala</label>
+          <select id="dungeon-action-author" class="dungeon-input" name="actionAuthor">
+            <option value="sheet"${asGm ? "" : " selected"}>${escapeHtml(sheetLabel)}</option>
+            <option value="gm"${asGm ? " selected" : ""}>${GM_SPEAKER}</option>
+          </select>
+        </div>`;
+}
+
 /** E1: a faixa 13–17 não vê a fala de desconhecido (adulto vê tudo). */
 function visibleForMinor(state, entries) {
   return visibleChatForViewer(entries, { gmRouteId: state.campaignDoc?.gmRouteId || state.gmRouteId, selfRouteId: state.vttKeypair?.routeId || state.localActor });
+}
+
+/**
+ * Entradas da crônica que quem olha pode ver: o segredo do Mestre fica fora para o jogador, e a faixa 13–17 não vê a
+ * fala de desconhecido. Mesmo filtro para a crônica longa e para a gaveta perto do mapa.
+ * @param {object} state Estado da sessão.
+ * @returns {object[]} Entradas visíveis, na ordem da crônica.
+ */
+export function visibleChronicle(state) {
+  return visibleForMinor(state, (state.chronicle || []).filter((e) => canViewChronicleEntry(e, state)));
 }
 
 /**
@@ -140,8 +235,7 @@ function visibleForMinor(state, entries) {
  * @returns {string} HTML interno.
  */
 export function renderChronicleColumn(state) {
-  const visibleTurns = visibleForMinor(state, (state.chronicle || []).filter((e) => canViewChronicleEntry(e, state)));
-  const turnsHtml = visibleTurns.map((e) => renderChronicleEntry(e, state)).join("");
+  const turnsHtml = visibleChronicle(state).map((e) => renderChronicleEntry(e, state)).join("");
   const fairplayOn = state.fairplayLabEnabled || isFairplayLabEnabled();
   const unclosedHtml = `${renderVttConnection(state)}${fairplayOn ? `${renderFairplayAccess(state)}${renderFairplayStatus(state)}` : renderFairplayPlayerAccess(state)}`;
   const chipsHtml = QUICK_CHIPS.map((txt) => `<button type="button" class="dungeon-chip-btn" data-dungeon="chip" data-text="${escapeHtml(txt)}">${escapeHtml(txt)}</button>`).join("");
@@ -152,6 +246,7 @@ export function renderChronicleColumn(state) {
       <div class="dungeon-chronicle-list">${turnsHtml}</div>
       <form class="dungeon-action-form" data-dungeon="action-form">
         <div class="dungeon-chips-row">${chipsHtml}</div>
+        ${renderActionAuthorPicker(state)}
         <label class="sr-only" for="dungeon-action-input">O que você faz neste turno?</label>
         <div class="dungeon-input-row">
           <input id="dungeon-action-input" class="dungeon-input" type="text" name="actionText" placeholder="Descreva o que ${escapeHtml(actorFirst)} faz agora (ou /roll 1d20)..." autocomplete="off" />
@@ -161,25 +256,22 @@ export function renderChronicleColumn(state) {
     </section>`;
 }
 
+/** Botão "Só para o Mestre" da Mesa: a próxima rolagem (d20, fórmula, atalho ou teste pedido) sai só para o Mestre. */
+function renderSecretToggle(state) {
+  const on = Boolean(state.rollSecret);
+  const hint = on ? "A próxima rolagem sai só para o Mestre." : "Vale para a próxima rolagem, uma por vez.";
+  return `<button type="button" class="dungeon-chip-btn${on ? " is-selected" : ""}" data-dungeon="roll-secret" aria-pressed="${on}" aria-describedby="sv-mesa-secret-hint">Só para o Mestre</button><span id="sv-mesa-secret-hint" class="dungeon-muted sv-secret-hint">${hint}</span>`;
+}
+
 /**
- * Aside com bandeja de dados e mini-grade 5×5 (recolhida por padrão para não competir com o Mapa 2D).
- *
+ * Bandeja de dados da Mesa: dado deste aparelho, "Rolar d20", "Só para o Mestre", modo de rolagem, fórmula e atalhos.
  * @param {object} state Estado da sessão dungeon.
- * @param {{ hideTacticalDemo?: boolean }} [opts] Opções de renderização.
- * @returns {string} HTML interno.
+ * @param {string} [between=""] HTML posto logo abaixo dos botões de rolar (a gaveta põe ali as últimas linhas da
+ *   crônica, para que o resultado fique à vista de quem acabou de rolar).
+ * @returns {string} HTML da bandeja (uma por tela: os ids do formulário são únicos).
  */
-export function renderDiceAside(state, opts = {}) {
-  const hideTactical = Boolean(opts.hideTacticalDemo);
-  const gridCells = renderTacticalGridCells(state.playerPos);
-  const tactical = hideTactical
-    ? ""
-    : `<details class="dungeon-panel dungeon-tactical-box" data-dungeon-details="legacy-grid">
-        <summary>Mini-grade da Cripta (5×5 · compatibilidade do Cofre)</summary>
-        <div class="dungeon-tactical-grid">${gridCells}</div>
-        <p class="dungeon-muted"><code>LY</code> Você · <code>AL</code> Altar [3,1] · <code>SA</code> Saída [0,4]</p>
-      </details>`;
+export function renderDiceTray(state, between = "") {
   return `
-    <aside class="dungeon-dice-col">
       <div class="dungeon-panel dungeon-dice-tray sv-dice">
         <div class="sv-dice-head">
           <div class="dungeon-d20-stage">${renderD20DieSvg(state.lastRoll.value, state.lastRoll.committed)}</div>
@@ -189,13 +281,72 @@ export function renderDiceAside(state, opts = {}) {
             <p class="dungeon-muted">Resultado atual: <strong>d20 = ${escapeHtml(String(state.lastRoll.value))}</strong> · sorteado neste aparelho, sem viés.</p>
           </div>
         </div>
-        <div class="dungeon-card-actions">
+        <div class="dungeon-card-actions sv-dice-actions">
           <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="roll-d20">${dungeonIcon("casino", 16)}<span>Rolar d20</span></button>
+          ${renderSecretToggle(state)}
         </div>
+        ${between}
         ${renderFormulaTray(state)}
-      </div>
+      </div>`;
+}
+
+/**
+ * Aside com bandeja de dados e mini-grade 5×5 (recolhida por padrão para não competir com o Mapa 2D).
+ *
+ * @param {object} state Estado da sessão dungeon.
+ * @param {{ hideTacticalDemo?: boolean, withoutTray?: boolean }} [opts] Opções: `withoutTray` deixa a bandeja de fora
+ *   (na tela da Mesa ela mora na gaveta perto do mapa).
+ * @returns {string} HTML interno.
+ */
+export function renderDiceAside(state, opts = {}) {
+  const gridCells = renderTacticalGridCells(state.playerPos);
+  const tactical = opts.hideTacticalDemo
+    ? ""
+    : `<details class="dungeon-panel dungeon-tactical-box" data-dungeon-details="legacy-grid">
+        <summary>Mini-grade da Cripta (5×5 · compatibilidade do Cofre)</summary>
+        <div class="dungeon-tactical-grid">${gridCells}</div>
+        <p class="dungeon-muted"><code>LY</code> Você · <code>AL</code> Altar [3,1] · <code>SA</code> Saída [0,4]</p>
+      </details>`;
+  return `
+    <aside class="dungeon-dice-col">
+      ${opts.withoutTray ? "" : renderDiceTray(state)}
       ${tactical}
     </aside>`;
+}
+
+/** Quantas linhas recentes da crônica a gaveta perto do mapa mostra. */
+export const GAVETA_LINES = 3;
+
+function renderGavetaLine(entry, state) {
+  const secret = entry.visibility === "gm" || entry.visibility === "blind";
+  const lock = secret ? `${dungeonIcon("lock", 13)}<span class="sr-only">Só para o Mestre:</span> ` : "";
+  return `<li${secret ? ' class="is-secret-roll"' : ""}>${lock}<strong>${escapeHtml(entry.speaker)}</strong> ${escapeHtml(checkEntryText(entry, state.campaignDoc || state))}</li>`;
+}
+
+/**
+ * Gaveta "Dados e crônica" logo abaixo do mapa e dos atalhos dele (o HUD segue colado ao mapa): a bandeja de dados com as últimas linhas visíveis da crônica logo abaixo
+ * dos botões de rolar, ao alcance no celular sem rolar para longe do mapa. Recolhível; o aberto ou fechado sobrevive ao redesenho (`data-dungeon-details`).
+ * @param {object} state Estado da sessão dungeon.
+ * @returns {string} HTML da gaveta.
+ */
+export function renderTableGaveta(state) {
+  const lines = visibleChronicle(state).slice(-GAVETA_LINES);
+  const log = lines.length
+    ? `<ol class="sv-gaveta-linhas" aria-label="Últimas linhas da crônica">${lines.map((e) => renderGavetaLine(e, state)).join("")}</ol>`
+    : `<p class="dungeon-muted sv-gaveta-vazia">A crônica ainda está vazia.</p>`;
+  return `
+    <details class="sv-mesa-gaveta" data-dungeon-details="mesa-gaveta" data-dungeon-zone="mesaGaveta" open>
+      <summary>Dados e crônica</summary>
+      ${renderDiceTray(state, log)}
+    </details>`;
+}
+
+function renderDiceSegment(dice) {
+  return `
+      <details class="dungeon-drawer-segment" data-dungeon-details="z3-dice" open>
+        <summary>Bandeja de dados</summary>
+        ${dice}
+      </details>`;
 }
 
 /**
@@ -203,11 +354,12 @@ export function renderDiceAside(state, opts = {}) {
  *
  * @param {object} state Estado da sessão.
  * @param {boolean} [playerSession=false] Se true, usa layout drawer; se false, grade 2 colunas.
+ * @param {{ diceNearMap?: boolean }} [opts] `diceNearMap`: a bandeja já está na gaveta perto do mapa e sai daqui.
  * @returns {string} HTML do bloco Z3.
  */
-export function renderZ3SessionBlock(state, playerSession = false) {
+export function renderZ3SessionBlock(state, playerSession = false, opts = {}) {
   const chronicle = renderChronicleColumn(state);
-  const dice = renderDiceAside(state, { hideTacticalDemo: playerSession });
+  const dice = renderDiceAside(state, { hideTacticalDemo: playerSession, withoutTray: opts.diceNearMap });
   const handouts = renderHandoutViewer(state);
   const hasShared = (state.notes || []).some((n) => n.visibility === "shared" || n.visibility === "public");
   if (!playerSession) {
@@ -222,10 +374,7 @@ export function renderZ3SessionBlock(state, playerSession = false) {
         <summary>Crônica da mesa</summary>
         ${chronicle}
       </details>
-      <details class="dungeon-drawer-segment" data-dungeon-details="z3-dice" open>
-        <summary>Bandeja de dados</summary>
-        ${dice}
-      </details>
+      ${opts.diceNearMap ? "" : renderDiceSegment(dice)}
       <details class="dungeon-drawer-segment dungeon-drawer-handouts" data-dungeon-details="z3-handouts"${hasShared ? " open" : ""}>
         <summary>Handouts</summary>
         ${handouts}

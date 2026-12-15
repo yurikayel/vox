@@ -295,7 +295,8 @@ export async function claimLegacyCampaign(state, campaignId, store = getDefaultV
 }
 
 /**
- * Persiste turnos narrativos recém-adicionados em `submitTableAction` e respectivos deltas CRDT quando há campanha ativa.
+ * Persiste as entradas de crônica recém-adicionadas (a frase da Mesa, em `submitTableAction`) e os deltas de ficha
+ * dados, quando há campanha ativa.
  * @param {object} state Estado da sessão.
  * @param {Array<object>} newEntries Entradas de crônica geradas no turno.
  * @param {Array<object>} newDeltas Operações de `delta_ledger` geradas no turno.
@@ -399,18 +400,15 @@ export async function importCampaignFile(state, fileSpec, opts = {}) {
 }
 
 /**
- * Lê preferências locais da Mesa (dados 3D, papel visual e roteiro da primeira mesa dispensado) do `localStorage`.
- * @returns {{ dice3d: boolean, viewerRole: "gm"|"player", firstTableDismissed: boolean }}
+ * Lê preferências locais da Mesa (dados 3D, papel visual, roteiro da primeira mesa dispensado e "Quem fala") do
+ * `localStorage`. `actionAuthor` vazio quer dizer que o Mestre ainda não escolheu.
+ * @returns {{ dice3d: boolean, viewerRole: "gm"|"player", firstTableDismissed: boolean, actionAuthor: ""|"gm"|"sheet", actionAuthorSheetId: string }}
  */
 export function loadDungeonPrefs() {
-  try {
-    const raw = globalThis.localStorage?.getItem(DUNGEON_PREFS_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    const role = parsed.viewerRole === "player" ? "player" : "gm";
-    return { dice3d: parsed.dice3d !== false, viewerRole: role, firstTableDismissed: parsed.firstTableDismissed === true };
-  } catch {
-    return { dice3d: true, viewerRole: "gm", firstTableDismissed: false };
-  }
+  const parsed = readStoredDungeonPrefs();
+  const author = ["gm", "sheet"].includes(parsed.actionAuthor) ? parsed.actionAuthor : "";
+  const role = parsed.viewerRole === "player" ? "player" : "gm";
+  return { dice3d: parsed.dice3d !== false, viewerRole: role, firstTableDismissed: parsed.firstTableDismissed === true, actionAuthor: author, actionAuthorSheetId: String(parsed.actionAuthorSheetId || "") };
 }
 
 /**
@@ -438,6 +436,31 @@ export function toggleDice3dPref(state) {
 export function dismissFirstTablePref(state) {
   state.dungeonPrefs = { ...state.dungeonPrefs, firstTableDismissed: true };
   saveDungeonPrefs({ firstTableDismissed: true });
+}
+
+/**
+ * Guarda a escolha de "Quem fala" na sessão e nas prefs da Mesa, com a ficha ativa no momento da escolha, para o
+ * seletor não voltar sozinho para a ficha quando a tela redesenha nem depois do F5.
+ * @param {object} state Estado da sessão.
+ * @param {string} value `"gm"` para o Mestre; qualquer outro valor é a ficha.
+ * @returns {void}
+ */
+export function chooseActionAuthor(state, value) {
+  state.actionAuthor = value === "gm" ? "gm" : "sheet";
+  state.actionAuthorSheetId = String(state.sheet?.character_id || "");
+  saveDungeonPrefs({ actionAuthor: state.actionAuthor, actionAuthorSheetId: state.actionAuthorSheetId });
+}
+
+/**
+ * Troca do seletor "Quem fala" na Mesa: guarda a escolha (ver `chooseActionAuthor`).
+ * @param {object} state Estado da sessão.
+ * @param {EventTarget|null} target Campo alterado.
+ * @returns {boolean} `true` quando o campo era o seletor "Quem fala" (o evento já foi tratado).
+ */
+export function syncActionAuthor(state, target) {
+  if (target?.name !== "actionAuthor") return false;
+  chooseActionAuthor(state, target.value);
+  return true;
 }
 
 /** Ações de clique (`data-dungeon`) que só mexem nas preferências do aparelho. */

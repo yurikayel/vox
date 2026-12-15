@@ -101,7 +101,7 @@ export function renderCommunityGovernanceTab(communityId, commTitle, meta, propo
  * @returns {string}
  */
 function renderProposalMetaFooter(item, commId, timeLabel) {
-  const diffBadge = item.diffText ? '<span class="pill">📄 Contém diff unificado</span>' : "";
+  const diffBadge = item.diffText ? '<span class="pill">📄 Mostra o que muda no texto</span>' : "";
   return `
     <div class="proposal-meta-row" style="margin-top: 0.75rem;">
       ${diffBadge}
