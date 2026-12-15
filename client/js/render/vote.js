@@ -1,5 +1,5 @@
 /**
- * @fileoverview Vote — Democracia Direta (layout do guia de design, ADR-016).
+ * @fileoverview Vote (layout do guia de design, ADR-016).
  *
  * Mostra as pautas reais de governança (`governance-proposal`) das comunidades conhecidas por este
  * aparelho, com a apuração de `governance.computeTally` (1 membro = 1 voto, último voto vale,
@@ -8,7 +8,7 @@
 import { escapeHtml, shortId, formatTimeAgo } from "./util.js";
 import { renderPageHead } from "./shell.js";
 
-/** Filtros da tela Democracia Direta. @type {ReadonlyArray<{key: string, label: string}>} */
+/** Filtros da tela Vote. @type {ReadonlyArray<{key: string, label: string}>} */
 export const VOTE_FILTERS = Object.freeze([
   { key: "all", label: "Todas" },
   { key: "open", label: "Em votação" },
@@ -123,7 +123,7 @@ function renderFilterBar(items, activeFilter) {
 function renderHero(items, activeFilter) {
   const stats = computeVoteStats(items);
   const head = renderPageHead({
-    title: "Democracia Direta",
+    title: "Vote",
     subtitle:
       "Enquetes do seu círculo, nas comunidades que este aparelho conhece. As contas não são verificadas, então o resultado depois do prazo é provisório e um voto que chega tarde continua visível. A abstenção conta para o quórum e fica fora da maioria.",
     actionsHtml: `<a class="agora-btn agora-btn--primary" href="#/compose/proposal?c=vox">+ Propor votação</a>`,
@@ -285,7 +285,7 @@ function renderEmpty(activeFilter, hasAny) {
 }
 
 /**
- * Página completa Democracia Direta com hero, filtros e lista.
+ * Página completa do Vote com hero, filtros e lista.
  * @param {Array<object>} items Pautas normalizadas.
  * @param {object} [opts={}]
  * @param {string} [opts.filter="all"]
