@@ -28,6 +28,21 @@ const config = async () => ({ loadSignalingConfig: async () => ({ signalingUrls:
 /** Relógio que nunca dispara: o reenvio do HELLO e os prazos da sinalização não correm sozinhos no teste. */
 const parado = { schedule: () => ({}), cancel: () => {} };
 
+/**
+ * Relógio falso: guarda cada espera agendada (`schedule`/`cancel`, o mesmo contrato de `setTimeout`) e só dispara quando
+ * o teste manda (`avanca`). `esperas()` lista o prazo de cada espera pendente.
+ */
+function relogioFalso() {
+  const jobs = new Map();
+  let n = 0;
+  return {
+    schedule: (fn, ms) => { n += 1; jobs.set(n, { fn, ms }); return n; },
+    cancel: (id) => { jobs.delete(id); },
+    esperas: () => [...jobs.values()].map((j) => j.ms),
+    avanca: () => { const due = [...jobs.values()]; jobs.clear(); due.forEach((j) => j.fn()); },
+  };
+}
+
 /** Opções de rede de um aparelho no nó falso, com `signaling.json` injetado e o relógio parado. */
 const deviceNet = (node, rtc) => ({ storage: EMPTY, loadSignalingConfig: config, WebSocketImpl: node.WebSocket, fetchImpl: async () => ({}), ...parado, createPeerConnection: rtc.createPeerConnection });
 
@@ -38,16 +53,16 @@ function abaDoJogador() {
   return { storage: new globalThis.localStorage.constructor(), keyStore };
 }
 
-/** Jogador que abre o convite na aba dada (sessão nova, como depois de um F5). */
-async function abreConvite(mesa, aba) {
+/** Jogador que abre o convite na aba dada (sessão nova, como depois de um F5), com o relógio dado (parado por padrão). */
+async function abreConvite(mesa, aba, relogio = parado) {
   const pl = createDungeonSessionState({ campaignId: "", syncPeer: null });
-  const res = await attachVttPlayerJoin(pl, mesa.gm.inviteHref, { network: deviceNet(mesa.node, mesa.rtc), playerKey: aba, ...parado });
+  const res = await attachVttPlayerJoin(pl, mesa.gm.inviteHref, { network: deviceNet(mesa.node, mesa.rtc), playerKey: aba, schedule: relogio.schedule, cancel: relogio.cancel });
   assert.equal(res.ok, true);
   return pl;
 }
 
 /** Mesa pela rede com o jogador ao vivo e um token dele na cena. `gm` é a sessão do Mestre (a global, se pedida). */
-async function mesaAoVivo(gm = createDungeonSessionState({ campaignId: "", syncPeer: null })) {
+async function mesaAoVivo(gm = createDungeonSessionState({ campaignId: "", syncPeer: null }), relogio = parado) {
   const node = createFakeSignalingNode();
   const rtc = createFakeRtcNetwork();
   const store = createVttStore(createMemoryVttBackend(), { hostKeyVaultFn: () => cofreEmMemoria() });
@@ -55,7 +70,7 @@ async function mesaAoVivo(gm = createDungeonSessionState({ campaignId: "", syncP
   const opts = { store, network: deviceNet(node, rtc) };
   await generateTableInvite(gm, opts);
   const mesa = { node, rtc, store, gm, opts, aba: abaDoJogador() };
-  mesa.pl = await abreConvite(mesa, mesa.aba);
+  mesa.pl = await abreConvite(mesa, mesa.aba, relogio);
   assert.ok(await waitUntil(() => mesa.pl.syncStatus === "ao_vivo", 8000), `o jogador entrou ao vivo (${mesa.pl.syncStatus})`);
   mesa.sceneId = (await store.loadCampaign(gm.campaignId)).activeSceneId;
   const token = { tokenId: "tok-lia", ownerRouteId: mesa.pl.vttKeypair.routeId, layer: "player", x: 1, y: 1 };
@@ -146,18 +161,27 @@ function interceptaEnvio(pl, antes) {
   return hold;
 }
 
-test("o envio do movimento falha no meio da entrega: ele fica na fila e chega depois, uma vez só", async () => {
-  const mesa = await mesaAoVivo();
+test("o envio do movimento falha no meio da entrega: ele fica na fila e a nova tentativa do relógio o entrega, uma vez só", async () => {
+  const relogio = relogioFalso();
+  const mesa = await mesaAoVivo(undefined, relogio);
   await rola(mesa.pl, 11);
   assert.ok(await waitUntil(async () => (await discoDoMestre(mesa)).totais.length === 1, 8000));
   await mestreSai(mesa);
   await rola(mesa.pl, 12);
   await move(mesa, mesa.pl, 3, 2);
+  let liberado = false;
   let falhas = 0;
-  interceptaEnvio(mesa.pl, (entry) => { if (entry.type === "TOKEN_MOVE" && falhas === 0) { falhas += 1; throw new Error("o canal caiu"); } });
-  await mestreVolta(mesa);
-  assert.equal(falhas, 1, "o envio do movimento falhou uma vez");
+  interceptaEnvio(mesa.pl, (entry) => { if (entry.type === "TOKEN_MOVE" && !liberado) { falhas += 1; throw new Error("o canal caiu"); } });
+  await resumeHostAfter(null, mesa.gm, mesa.opts);
+  const preso = async () => mesa.pl.syncStatus === "ao_vivo" && falhas >= 1 && relogio.esperas().length === 1 && (await discoDoMestre(mesa)).totais.length === 2;
+  assert.ok(await waitUntil(preso, 8000), `o 12 chegou e o movimento espera a nova tentativa (${mesa.pl.syncStatus}, ${falhas})`);
+  await mesa.gm.syncPeer.flush();
+  assert.deepEqual((await discoDoMestre(mesa)).pos, [1, 1], "os estados da volta do Mestre não entregaram o movimento: só o relógio entrega");
+  assert.equal(mesa.pl.heldOpsCount, 1, "o movimento segue esperando, e a tela conta");
+  liberado = true;
+  relogio.avanca();
   await mestreRecebeuNaOrdem(mesa);
+  assert.ok(await waitUntil(() => mesa.pl.heldOpsCount === 0 && relogio.esperas().length === 0, 8000), "entregue, nada mais agendado");
   fecha(mesa.gm, mesa.pl);
 });
 
@@ -231,7 +255,7 @@ test("na mesma origem, o HOST_AWAY chega ao jogador e o HOST_BACK o traz de volt
  * Mesa na mesma origem com o Mestre na primeira ligação do hub. `mesa.mudo = true` simula a aba do Mestre que morreu sem
  * `pagehide`: nada sai dela nem chega a ela, e nenhum `HOST_AWAY` avisa o jogador.
  */
-async function mesaMesmaOrigem() {
+async function mesaMesmaOrigem(relogio = parado) {
   const hub = createInMemorySyncHub();
   const mesa = { mudo: false, gmId: null, store: createVttStore(createMemoryVttBackend()), aba: abaDoJogador() };
   const calado = (isGm) => isGm && mesa.mudo;
@@ -244,7 +268,7 @@ async function mesaMesmaOrigem() {
   mesa.gm = createDungeonSessionState({ viewerRole: "gm", campaignId: "", syncPeer: null });
   await generateTableInvite(mesa.gm, mesa.opts);
   mesa.pl = createDungeonSessionState({ campaignId: "", syncPeer: null });
-  assert.equal((await attachVttPlayerJoin(mesa.pl, mesa.gm.inviteHref, { network, playerKey: mesa.aba, ...parado })).ok, true);
+  assert.equal((await attachVttPlayerJoin(mesa.pl, mesa.gm.inviteHref, { network, playerKey: mesa.aba, schedule: relogio.schedule, cancel: relogio.cancel })).ok, true);
   assert.ok(await waitUntil(() => mesa.pl.syncStatus === "ao_vivo"), `ao vivo (${mesa.pl.syncStatus})`);
   return mesa;
 }
@@ -295,4 +319,55 @@ test("a aba do Mestre vai ao cache de voltar e volta: o HOST_BACK do pageshow tr
     assert.deepEqual(await totaisNoDisco(mesa), [9]);
     fecha(mesa.gm, mesa.pl);
   });
+});
+
+test("a aba do Mestre morre calada e o jogador rola 60 vezes: nenhuma se perde, a tela conta as 60 e todas chegam na volta", async () => {
+  const mesa = await mesaMesmaOrigem();
+  mesa.mudo = true;
+  pauseHostSync(mesa.gm);
+  const totais = Array.from({ length: 60 }, (_, i) => i + 1);
+  for (const t of totais) await rola(mesa.pl, t);
+  assert.equal(mesa.pl.syncStatus, "ao_vivo", "sem HOST_AWAY o jogador não sabe que o Mestre saiu");
+  assert.equal(mesa.pl.heldOpsCount, 60, "as 60 entregues sem confirmação contam como esperando");
+  assert.equal(JSON.parse(mesa.aba.storage.getItem(HELD_OPS_KEY))[mesa.gm.campaignId].ops.length, 60, "as 60 estão na sessão da aba");
+  assert.match(renderPlayerConnection(mesa.pl), /60 ações esperando o Mestre\./);
+  mesa.mudo = false;
+  await resumeHostAfter(null, mesa.gm, mesa.opts);
+  assert.ok(await waitUntil(async () => (await totaisNoDisco(mesa)).length === 60, 8000), "as 60 chegaram na volta");
+  assert.deepEqual(await totaisNoDisco(mesa), totais, "na ordem e uma vez só, de 1 a 60");
+  assert.ok(await waitUntil(() => mesa.pl.heldOpsCount === 0 && !mesa.aba.storage.getItem(HELD_OPS_KEY)), "a fila esvaziou");
+  fecha(mesa.gm, mesa.pl);
+});
+
+test("com o Mestre ao vivo, o envio que falha tenta de novo sozinho com espera crescente; a saída do Mestre e da sala cancelam", async () => {
+  const relogio = relogioFalso();
+  const mesa = await mesaMesmaOrigem(relogio);
+  assert.deepEqual(relogio.esperas(), [], "ao vivo, nada agendado");
+  let falhas = 2;
+  interceptaEnvio(mesa.pl, () => { if (falhas > 0) { falhas -= 1; throw new Error("envio recusado"); } });
+  await rola(mesa.pl, 4);
+  assert.equal(mesa.pl.syncStatus, "ao_vivo");
+  assert.equal(mesa.pl.heldOpsCount, 1, "a op ficou na fila");
+  assert.deepEqual(relogio.esperas(), [500], "primeira nova tentativa agendada");
+  relogio.avanca();
+  assert.ok(await waitUntil(() => relogio.esperas().length === 1), "a segunda falha agenda outra");
+  assert.deepEqual(relogio.esperas(), [1000], "a espera dobra");
+  assert.deepEqual(await totaisNoDisco(mesa), []);
+  relogio.avanca();
+  assert.ok(await waitUntil(async () => mesa.pl.heldOpsCount === 0 && (await totaisNoDisco(mesa)).length === 1), "a terceira tentativa entrega");
+  assert.deepEqual(relogio.esperas(), []);
+  falhas = 1;
+  await rola(mesa.pl, 5);
+  assert.deepEqual(relogio.esperas(), [500], "a espera volta ao começo depois de uma entrega");
+  pauseHostSync(mesa.gm);
+  assert.equal(mesa.pl.syncStatus, "mestre_ausente");
+  assert.deepEqual(relogio.esperas(), [], "o Mestre saiu: a nova tentativa é cancelada");
+  await resumeHostAfter(null, mesa.gm, mesa.opts);
+  assert.ok(await waitUntil(async () => mesa.pl.heldOpsCount === 0 && (await totaisNoDisco(mesa)).length === 2), "a volta entrega o 5");
+  falhas = 1;
+  await rola(mesa.pl, 6);
+  assert.deepEqual(relogio.esperas(), [500]);
+  leaveCampaignRoom(mesa.pl);
+  assert.deepEqual(relogio.esperas(), [], "fechar a sala cancela a nova tentativa");
+  fecha(mesa.gm, mesa.pl);
 });

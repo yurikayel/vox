@@ -6,7 +6,9 @@
  * jogador fica em `mestre_ausente` e continua jogando. Cada ação dele (menos as do Fairplay, que têm trilha própria) entra
  * numa fila guardada na sessão da aba (`sessionStorage`, {@link HELD_OPS_KEY}) com um id que ordena como foi feita; a op
  * só sai da fila depois que o envio deu certo com o Mestre ao vivo, e volta para a fila se o Mestre sair no meio da
- * entrega. O Mestre ignora a op repetida pelo id, então ela vale uma vez só.
+ * entrega. A op entregue segue guardada (e contada como esperando) até um estado do Mestre trazê-la no `appliedOpIds`;
+ * a entrega interrompida com o Mestre ao vivo tenta de novo com espera crescente. O Mestre ignora a op repetida pelo id,
+ * então ela vale uma vez só.
  * @module dungeon/dungeon-vtt-join
  */
 import { hydrateStateFromCampaign } from "./dungeon-persistence.js";
@@ -50,8 +52,10 @@ export const HOST_AWAY_NOTICE = "O Mestre saiu da mesa. Suas ações ficam guard
  * O "Sair rápido" apaga a chave junto com o id da aba (`forgetTabPlayerKey`).
  */
 export const HELD_OPS_KEY = "vox-vtt-fila";
-/** Ops já entregues e ainda sem confirmação guardadas para reenvio, se o Mestre sair antes de gravá-las (as mais novas). */
-const SENT_KEEP = 50;
+/** Primeira espera (ms) da nova tentativa de entrega interrompida com o Mestre ao vivo; dobra a cada falha seguida. */
+const RETRY_BASE_MS = 500;
+/** Teto (ms) da espera entre tentativas de entrega. */
+const RETRY_MAX_MS = 30000;
 
 /** @param {object} state @param {object} invite @param {object} keypair */
 function stampPlayerJoinState(state, invite, keypair) {
@@ -150,6 +154,7 @@ function markHostAway(state) {
   const hold = state._heldOps;
   if (!hold) return;
   hold.cut = true;
+  hold.stopRetry(); // a volta do Mestre recomeça a entrega
   requeueSent(hold);
   saveHold(state, hold);
 }
@@ -268,6 +273,9 @@ function readHeldOps(storage, meta) {
   return saved?.routeId === meta.routeId && Array.isArray(saved.ops) ? saved.ops.filter(isHeldEntry) : [];
 }
 
+/** Ações que esperam o Mestre: as da fila e as entregues que ele ainda não confirmou (podem ter se perdido com a aba dele). */
+const heldCount = (hold) => hold.sent.length + hold.ops.length;
+
 /** Grava a fila (entregues sem confirmação primeiro, na ordem) e atualiza a contagem da tela. */
 function saveHold(state, hold) {
   const map = readHeldMap(hold.storage);
@@ -278,17 +286,44 @@ function saveHold(state, hold) {
     if (Object.keys(map).length) hold.storage?.setItem(HELD_OPS_KEY, JSON.stringify(map));
     else hold.storage?.removeItem(HELD_OPS_KEY);
   } catch { /* sessão cheia ou bloqueada: a fila segue na memória da aba */ }
-  if (state._heldOps === hold) state.heldOpsCount = hold.ops.length;
+  if (state._heldOps === hold) state.heldOpsCount = heldCount(hold);
 }
 
-/** Fila do jogador nesta entrada: a da entrada anterior na mesma mesa (Tentar de novo) ou a gravada na sessão (F5). */
+/**
+ * Fila do jogador nesta entrada: a da entrada anterior na mesma mesa (Tentar de novo) ou a gravada na sessão (F5). O
+ * relógio da nova tentativa é o de `opts.schedule`/`opts.cancel` (testes) ou o do navegador.
+ */
 function createHold(state, invite, opts) {
   const meta = { tableId: invite.tableId, routeId: state.vttKeypair.routeId };
   const prev = state._heldOps;
+  prev?.stopRetry();
   const same = prev?.meta.tableId === meta.tableId && prev.meta.routeId === meta.routeId;
   const storage = heldStorage(opts);
   const ops = same ? [...prev.sent, ...prev.ops] : readHeldOps(storage, meta);
-  return { storage, meta, ops, sent: [], sendOk: new Map(), cut: false, chain: Promise.resolve(), room: roomToken(state), notify: () => notifyJoin(state, opts), send: null };
+  const clock = { schedule: opts.schedule || ((fn, ms) => setTimeout(fn, ms)), cancel: opts.cancel || ((t) => clearTimeout(t)) };
+  const hold = { storage, meta, ops, sent: [], sendOk: new Map(), cut: false, chain: Promise.resolve(), room: roomToken(state), notify: () => notifyJoin(state, opts), send: null };
+  return Object.assign(hold, { clock, retry: null, tries: 0, stopRetry: () => stopRetry(hold) });
+}
+
+/** Cancela a nova tentativa agendada (o Mestre saiu, a sala fechou ou a entrada foi refeita). */
+function stopRetry(hold) {
+  if (hold.retry !== null) hold.clock.cancel(hold.retry);
+  hold.retry = null;
+}
+
+/**
+ * Entrega interrompida com o Mestre ao vivo (envio que lançou ou que o canal não levou): agenda outra, com espera que
+ * dobra a cada falha seguida até {@link RETRY_MAX_MS}. Sem isso a op ficaria parada até a próxima ação ou estado.
+ */
+function retryLater(state, hold) {
+  if (hold.cut || !canDeliver(state, hold) || !hold.ops.length) return; // o Mestre saiu: a volta dele recomeça a entrega
+  stopRetry(hold);
+  const ms = Math.min(RETRY_BASE_MS * 2 ** hold.tries, RETRY_MAX_MS);
+  hold.tries += 1;
+  hold.retry = hold.clock.schedule(() => {
+    hold.retry = null;
+    flushHeldOps(state, hold);
+  }, ms);
 }
 
 /** Transporte que anota se cada `ACTION_OP` saiu (o RTC devolve `false` quando não entrega); o resto passa como está. */
@@ -308,7 +343,7 @@ function holdPlayerOps(state, hold) {
   const send = peer.dispatchOp;
   hold.send = (entry) => send({ type: entry.type, payload: entry.payload, opId: entry.opId });
   peer.dispatchOp = (rawOp) => (String(rawOp?.type).startsWith("FAIRPLAY_") ? send(rawOp) : holdOp(state, hold, rawOp));
-  Object.assign(state, { _heldOps: hold, heldOpsCount: hold.ops.length });
+  Object.assign(state, { _heldOps: hold, heldOpsCount: heldCount(hold) });
 }
 
 /** Guarda a op na fila (gravada antes de qualquer envio) e tenta entregar; resolve com a op guardada. */
@@ -332,8 +367,9 @@ const canDeliver = (state, hold) => state._heldOps === hold && state.syncStatus 
 async function drainHeldOps(state, hold) {
   hold.cut = false;
   while (hold.ops.length && canDeliver(state, hold)) {
-    if (!(await deliverFirst(state, hold))) return;
+    if (!(await deliverFirst(state, hold))) return retryLater(state, hold);
   }
+  return undefined;
 }
 
 /**
@@ -352,7 +388,9 @@ async function deliverFirst(state, hold) {
   if (!hold.ops.includes(entry)) return true; // o Mestre já confirmou enquanto ela saía
   if (hold.sendOk.get(entry.opId) !== true || hold.cut || !canDeliver(state, hold)) return false;
   hold.ops = hold.ops.filter((e) => e !== entry);
-  hold.sent = [...hold.sent, entry].slice(-SENT_KEEP);
+  hold.sent = [...hold.sent, entry]; // sem teto: só um estado do Mestre com o id dela a tira daqui
+  hold.tries = 0;
+  stopRetry(hold);
   saveHold(state, hold);
   hold.notify();
   return true;
