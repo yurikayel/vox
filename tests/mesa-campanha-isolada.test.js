@@ -1,6 +1,8 @@
 /**
  * @file Cada campanha fica isolada na sua sala: trocar, criar ou excluir campanha fecha o par de sincronização e solta a
  * trava de anfitrião da sala anterior antes de abrir a nova, e o que se faz na nova não vai parar no disco da anterior.
+ * Fixa também a limitação conhecida: com o Mestre em outra campanha, a rolagem do jogador na sala deixada não é gravada
+ * (ainda sem aviso de Mestre ausente) e volta a ser quando o Mestre retoma a sala.
  */
 import "./setup.js";
 import test from "node:test";
@@ -153,4 +155,23 @@ test("trava pega sem transporte (sem par ligado) é solta ao trocar de campanha"
   assert.equal(await travaLivre(mesa.opts.locks, a), false, "A segura a trava de anfitrião");
   await openSavedCampaign(state, b, store);
   assert.ok(await travaLivre(mesa.opts.locks, a), "a trava de A foi solta na troca");
+});
+
+test("rolagem do jogador com o Mestre em outra campanha não é gravada; a volta do Mestre para A retoma a gravação", async () => {
+  const mesa = await duasCampanhasComAHospedada();
+  const { state, store, a, b } = mesa;
+  const jogador = await jogadorNaSalaDeA(mesa, { routeId: state.vttKeypair.routeId, roomKey: state.roomKey });
+  await jogador.rolar(state.syncPeer);
+  await openSavedCampaign(state, b, store);
+  await jogador.rolar();
+  // limitação conhecida: sem o aviso de Mestre ausente, esta rolagem se perde sem aviso (nem A nem B a gravam)
+  assert.equal((await store.loadCampaign(a)).rolls.length, 1, "com o Mestre em B, a rolagem do jogador não chega a A");
+  assert.equal((await store.loadCampaign(b)).rolls.length, 0, "nem cai em B");
+  await openSavedCampaign(state, a, store);
+  assert.equal(await resumeHostSession(state, mesa.opts), "resumed");
+  await jogador.rolar(state.syncPeer);
+  assert.equal((await store.loadCampaign(a)).rolls.length, 2, "com o Mestre de volta em A, o jogador volta a gravar em A");
+  assert.equal((await store.loadCampaign(b)).rolls.length, 0, "B segue sem a rolagem do jogador");
+  jogador.peer.close();
+  state.syncPeer.close();
 });
