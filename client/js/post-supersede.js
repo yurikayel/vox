@@ -31,6 +31,10 @@ const PROFILE_CARD_PREFIX = "pc_";
  * O id do item diz que ele é de outra pessoa? Adesão (`mem_<comunidade>_<rota>`), saída
  * (`mem_leave_<comunidade>_<rota>`), voto cívico (`civicvote_<post>_<rota>`) e cartão (`pc_<rota>`) levam a rota de
  * quem publica; com outra rota, quem publicou primeiro ocuparia o id da pessoa.
+ *
+ * Formato antigo: adesão e saída gravadas com o endereço da carteira no fim (`mem_<comunidade>_<carteira>`) seguem
+ * valendo, porque não levam rota `vx_` nenhuma. Esse formato não é protegido contra ocupação (risco aceito, só para
+ * registros antigos); os ids novos levam a rota.
  * @param {{ id?: string, author?: string }} item Item recebido ou guardado.
  * @returns {boolean} `true` quando o id aponta para outra rota que não o `author`.
  */
@@ -39,7 +43,8 @@ export function isIdBoundToOtherAuthor(item) {
   const author = String(item?.author || "");
   if (id.startsWith(PROFILE_CARD_PREFIX)) return id !== `${PROFILE_CARD_PREFIX}${author}`;
   if (!ROUTE_SUFFIX_PREFIXES.some((prefix) => id.startsWith(prefix))) return false;
-  return !author || !id.endsWith(`_${author}`);
+  if (author && id.endsWith(`_${author}`)) return false;
+  return !author || id.includes("_vx_");
 }
 
 /** Campos que fixam as regras de uma votação ou assembleia. */
@@ -47,6 +52,26 @@ export const LOCKED_RULE_FIELDS = Object.freeze([
   "type", "communityId", "createdAt", "closesAt", "minQuorum", "avisoKind", "eventAt", "assemblyClosesAt",
   "assemblyQuorumMin", "assemblyAgenda",
 ]);
+
+/**
+ * O item é proposta de governança ou convocação de assembleia (tem regras que não mudam)?
+ * @param {object|null} item Item.
+ * @returns {boolean}
+ */
+export function hasLockedRules(item) {
+  return Boolean(item) && (item.type === "governance-proposal" || item.avisoKind === "convocacao");
+}
+
+/**
+ * A proposta ou convocação que chega reusa o id de uma que o mesmo autor já apagou? Apagar e publicar de novo com o
+ * mesmo id trocaria as regras sem deixar versão guardada para comparar; os votos já dados seguem apontando para o id.
+ * @param {object|null} tombstone Lápide guardada para o id.
+ * @param {object} item Item que chega.
+ * @returns {boolean}
+ */
+export function republishesDeletedRules(tombstone, item) {
+  return Boolean(tombstone) && tombstoneAppliesTo(tombstone, item) && hasLockedRules(item);
+}
 
 /**
  * A versão nova muda as regras de uma votação já publicada? Proposta de governança e convocação de assembleia podem
@@ -57,7 +82,7 @@ export const LOCKED_RULE_FIELDS = Object.freeze([
  * @returns {boolean} `true` quando alguma regra muda.
  */
 export function changesLockedRules(existing, incoming) {
-  if (!existing || (existing.type !== "governance-proposal" && existing.avisoKind !== "convocacao")) return false;
+  if (!hasLockedRules(existing)) return false;
   return LOCKED_RULE_FIELDS.some((field) => JSON.stringify(existing[field]) !== JSON.stringify(incoming?.[field]));
 }
 
@@ -82,7 +107,7 @@ export async function isSupersededLocally(item, store = cacheNode) {
   if (isIdBoundToOtherAuthor(item)) return true;
   const incomingTime = item.editedAt || item.ts || 0;
   const tombstone = await store.getTombstone(item.id, item.author);
-  if (tombstoneWins(tombstone, item, incomingTime)) return true;
+  if (tombstoneWins(tombstone, item, incomingTime) || republishesDeletedRules(tombstone, item)) return true;
 
   const existing = await store.getLocalPost(item.id);
   if (!existing) return false;

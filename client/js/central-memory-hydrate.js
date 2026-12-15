@@ -7,7 +7,7 @@ import * as localAccount from "./identity/index.js";
 import * as mediaBlob from "./media-blob.js";
 import * as moderation from "./moderation.js";
 import { MEDIA_FIELD, WIRE_MARK } from "./post-wire.js";
-import { changesLockedRules, isIdBoundToOtherAuthor, reclaimsSquattedId } from "./post-supersede.js";
+import { changesLockedRules, isIdBoundToOtherAuthor, reclaimsSquattedId, republishesDeletedRules } from "./post-supersede.js";
 import { isSigVersionAllowed } from "./sig-format.js";
 
 /**
@@ -81,6 +81,7 @@ export async function hydrateTombstones(tombstones) {
  */
 async function isAcceptablePost(post) {
   if (!(await isTrustedItem(post)) || isIdBoundToOtherAuthor(post)) return false;
+  if (republishesDeletedRules(await cacheNode.getTombstone(post.id, post.author), post)) return false;
   if (post.type === "community_update" && !(await cacheNode.isCommunityUpdateAcceptable(post))) return false;
   const current = await cacheNode.getLocalPost(post.id);
   if (!current) return true;

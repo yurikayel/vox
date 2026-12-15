@@ -108,3 +108,26 @@ test("post com id do cartão de outra pessoa não impede o cartão dela", async 
   await entrega({ type: "GOSSIP", item: cartao });
   assert.equal(profileDirectory.getProfileCard(ana.routeId)?.name, "Ana Silva");
 });
+
+test("proposta apagada não volta com o mesmo id e regras novas", async () => {
+  ligaMalha();
+  const autora = await person();
+  const id = `prop_${AGORA}_apagada`;
+  const proposta = await autora.sign({ id, type: "governance-proposal", communityId: "c1", title: "t", body: "b", createdAt: AGORA - 60_000, closesAt: AGORA + 86_400_000, minQuorum: 5, ts: AGORA - 60_000 });
+  await entrega({ type: "GOSSIP", item: proposta });
+  await entrega({ type: "GOSSIP_DELETE", tombstone: await autora.sign({ id, type: "tombstone", ts: AGORA - 30_000, editedAt: AGORA - 30_000 }) });
+  const deNovo = await autora.sign({ ...corpo(proposta), closesAt: AGORA - 1000, minQuorum: 1, ts: AGORA, editedAt: AGORA });
+  await entrega({ type: "GOSSIP", item: deNovo });
+  await entrega({ type: "GOSSIP_UPDATE", item: deNovo });
+  assert.equal((await cacheNode.getLocalPost(id))?.minQuorum ?? null, null);
+});
+
+test("adesão e saída no formato antigo, com o endereço da carteira no id, continuam valendo", async () => {
+  ligaMalha();
+  const ana = await person();
+  const carteira = "Wa11etEnderecoArweaveDeTeste000000000000000";
+  await entrega({ type: "GOSSIP", item: await ana.sign({ id: `mem_c1_${carteira}`, type: "membership", communityId: "c1", joinedAt: AGORA, ts: AGORA }) });
+  await entrega({ type: "GOSSIP", item: await ana.sign({ id: `mem_leave_c1_${carteira}`, type: "membership_leave", communityId: "c1", leftAt: AGORA + 1, ts: AGORA + 1 }) });
+  assert.equal((await cacheNode.getLocalPost(`mem_c1_${carteira}`))?.author, ana.routeId);
+  assert.equal((await cacheNode.getLocalPost(`mem_leave_c1_${carteira}`))?.author, ana.routeId);
+});

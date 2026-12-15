@@ -13,7 +13,9 @@ import * as profileCard from "./profile-card.js";
 import * as gossipProfile from "./peers-gossip-profile.js";
 import * as profileDirectory from "./profile-directory.js";
 import { isBeforeGenesisMs, isTestRouteId } from "./genesis.js";
-import { changesLockedRules, isIdBoundToOtherAuthor, isSupersededLocally, reclaimsSquattedId } from "./post-supersede.js";
+import {
+  changesLockedRules, isIdBoundToOtherAuthor, isSupersededLocally, reclaimsSquattedId, republishesDeletedRules,
+} from "./post-supersede.js";
 import { isTombstoneShaped, tombstoneAppliesTo } from "./cache-node-tombstones.js";
 import {
   MAX_GOSSIP_ITEM_BYTES,
@@ -153,6 +155,7 @@ async function isGossipUpdateSuperseded(item) {
   if (isIdBoundToOtherAuthor(item)) return true;
   const tombstone = await cacheNode.getTombstone(item.id, item.author);
   if (tombstone && tombstoneAppliesTo(tombstone, item) && (tombstone.editedAt || 0) >= item.editedAt) return true;
+  if (republishesDeletedRules(tombstone, item)) return true;
 
   const existing = await cacheNode.getLocalPost(item.id);
   if (!existing) return false;

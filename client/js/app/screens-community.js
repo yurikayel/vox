@@ -87,8 +87,10 @@ async function submitCommunityJoin(communityId, user, btn) {
   btn.disabled = true;
   btn.textContent = "Gravando…";
   try {
+    // O id leva a rota que assina (não o endereço da carteira): os outros aparelhos só aceitam o id com a rota do autor.
+    const routeId = (await localAccount.getRouteId()) || user;
     const termoFields = await import("./community-termo-flow.js").then((m) => m.joinTermoFields(communityId)).catch(() => ({}));
-    const signed = await localAccount.signPayload({ id: `mem_${communityId}_${user}`, type: "membership", communityId, joinedAt: Date.now(), ...termoFields });
+    const signed = await localAccount.signPayload({ id: `mem_${communityId}_${routeId}`, type: "membership", communityId, joinedAt: Date.now(), ...termoFields });
     await cacheNode.saveLocalPost(signed);
     peers.broadcastGossip(signed);
     if (featureFlags.isFeatureEnabled("arweaveUpload") && wallet.hasWallet()) {
@@ -112,7 +114,7 @@ async function submitCommunityJoin(communityId, user, btn) {
  */
 async function submitCommunityLeave(communityId, user, btn) {
   await runButtonAction(btn, async () => {
-    const signed = await localAccount.signPayload({ id: `mem_leave_${communityId}_${user}`, type: "membership_leave", communityId, leftAt: Date.now() });
+    const signed = await localAccount.signPayload({ id: `mem_leave_${communityId}_${(await localAccount.getRouteId()) || user}`, type: "membership_leave", communityId, leftAt: Date.now() });
     await cacheNode.saveLocalPost(signed);
     peers.broadcastGossip(signed);
     if (featureFlags.isFeatureEnabled("arweaveUpload") && wallet.hasWallet()) {
