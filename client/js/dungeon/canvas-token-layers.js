@@ -124,6 +124,17 @@ export function sharedAvatarCache() {
 }
 
 /**
+ * Fecha os retratos decodificados e esvazia o mapa compartilhado. Só quando a Mesa saiu da tela: aí nenhum desenho os usa.
+ * @returns {number} Quantos bitmaps foram fechados.
+ */
+export function releaseSharedAvatars() {
+  const count = SHARED_AVATARS.size;
+  for (const bmp of SHARED_AVATARS.values()) bmp?.close?.();
+  SHARED_AVATARS.clear();
+  return count;
+}
+
+/**
  * Carrega no mapa `avatars` os bitmaps dos retratos dos tokens da cena (por `avatarBlobHash`).
  * @param {object} scene Cena ativa.
  * @param {{getBlob: function(string): Promise<Uint8Array|null>}} store Armazém de blobs.
