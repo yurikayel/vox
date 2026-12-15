@@ -19,6 +19,7 @@ import {
 } from "./graphql-gateway.js";
 import { tagValue, mapCommunity, mapTopic, mapReply, mapProfileCard } from "./graphql-mappers.js";
 import { isSafeKey, withEntry } from "./shared/safe-key.js";
+import { getProvenDmPub, rememberProvenDmPub, verifyDmPubProof } from "./dm-pub-proof.js";
 
 export {
   loadConfig,
@@ -201,8 +202,29 @@ export function getCachedUserDmPub(address) {
   }
 }
 
+const B64URL_COORD = /^[A-Za-z0-9_-]{43}$/;
+
 /**
- * Busca chave pública DM nos gateways configurados.
+ * Lê uma chave pública de conversa (ECDH P-256) e devolve só os campos públicos; o resto é recusado.
+ * @param {object|string} value Chave como objeto JWK ou texto JSON.
+ * @returns {{kty: string, crv: string, x: string, y: string}|null} Chave pública, ou `null` se não for uma.
+ */
+export function asPublicDmJwk(value) {
+  let jwk = value;
+  try {
+    if (typeof jwk === "string") jwk = JSON.parse(jwk);
+  } catch {
+    return null;
+  }
+  if (!jwk || typeof jwk !== "object" || jwk.kty !== "EC" || jwk.crv !== "P-256" || "d" in jwk) return null;
+  if (!B64URL_COORD.test(String(jwk.x)) || !B64URL_COORD.test(String(jwk.y))) return null;
+  return { kty: "EC", crv: "P-256", x: jwk.x, y: jwk.y };
+}
+
+/**
+ * Busca chave pública DM nos gateways configurados. Conta `vx_` não publica chave de conversa no Arweave: a dela só
+ * vale com a prova assinada que chega pela malha (`dm-pub-proof.js`), então o gateway não é consultado para ela.
+ * Resposta de gateway que não é uma chave pública P-256 é ignorada.
  * @param {string} address
  * @returns {*} Resultado da operação.
  */
@@ -210,15 +232,15 @@ export async function fetchUserDmPub(address) {
   if (!address) return null;
   const cached = getCachedUserDmPub(address);
   if (cached) return cached;
+  if (String(address).startsWith("vx_")) return null;
   try {
     const { data } = await withGateways((url) =>
       queryOne(url, QUERIES.profileKeys, { address })
     );
     const edges = data.transactions?.edges || [];
     for (const e of edges) {
-      const dmPubRaw = tagValue(e.node?.tags || [], "Dm-Pub");
-      if (dmPubRaw) {
-        const parsed = JSON.parse(dmPubRaw);
+      const parsed = asPublicDmJwk(tagValue(e.node?.tags || [], "Dm-Pub"));
+      if (parsed) {
         cacheUserDmPub(address, parsed);
         return parsed;
       }
@@ -227,6 +249,49 @@ export async function fetchUserDmPub(address) {
     /* gateways */
   }
   return null;
+}
+
+/**
+ * Chave de conversa para cifrar a uma pessoa, da mais confiável para a menos: a anunciada agora pela malha com prova,
+ * a provada guardada (prova conferida de novo), e só então a guardada sem prova ou a do gateway. Com `requireProof`,
+ * conta `vx_` só recebe chave provada: pedaço de guardião e cópia do cofre não vão para chave sem prova.
+ * @param {string} address Rota ou endereço.
+ * @param {{requireProof?: boolean}} [options] Opções.
+ * @returns {Promise<object|null>} Chave pública, ou `null`.
+ */
+export async function resolveDmPub(address, { requireProof = false } = {}) {
+  if (!address) return null;
+  const live = peers.getPeerDmPub(address);
+  if (live) return live;
+  const proven = await getProvenDmPub(address);
+  if (proven) return proven;
+  if (requireProof && String(address).startsWith("vx_")) return null;
+  return getCachedUserDmPub(address) || (await fetchUserDmPub(address));
+}
+
+/**
+ * Guarda o código da conversa colado à mão. Para conta `vx_` o código precisa trazer a prova assinada pela própria
+ * conta (o app copia o código com ela); sem prova, ou com prova de outra rota ou de outra chave, nada é guardado.
+ * Para endereço de carteira vale a chave pública P-256 sozinha.
+ * @param {string} address Rota ou endereço da pessoa da conversa.
+ * @param {string} text Código colado.
+ * @returns {Promise<boolean>} `true` quando guardou.
+ */
+export async function acceptPastedDmPub(address, text) {
+  let value = null;
+  try {
+    value = JSON.parse(String(text || "").trim());
+  } catch {
+    return false;
+  }
+  if (String(address).startsWith("vx_")) {
+    if (!asPublicDmJwk(value) || !(await verifyDmPubProof(address, value))) return false;
+    rememberProvenDmPub(address, value);
+    return true;
+  }
+  const jwk = asPublicDmJwk(value);
+  if (jwk) cacheUserDmPub(address, jwk);
+  return Boolean(jwk);
 }
 
 /**

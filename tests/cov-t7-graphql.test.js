@@ -230,9 +230,10 @@ test("fetchUserDmPub - cache, gateway com Dm-Pub e falhas", async () => {
   assert.equal(await gql.fetchUserDmPub(""), null);
   gql.cacheUserDmPub("a1", { kty: "EC" });
   assert.deepEqual(await gql.fetchUserDmPub("a1"), { kty: "EC" });
-  useFetch({ graphql: { [A]: ok([edge("p0", {}), edge("p1", { "Dm-Pub": JSON.stringify({ kty: "RSA" }) })]) } });
-  assert.deepEqual(await gql.fetchUserDmPub("a9"), { kty: "RSA" });
-  assert.deepEqual(gql.getCachedUserDmPub("a9"), { kty: "RSA" });
+  const ec = { kty: "EC", crv: "P-256", x: "X".repeat(43), y: "Y".repeat(43) };
+  useFetch({ graphql: { [A]: ok([edge("p0", {}), edge("p1", { "Dm-Pub": JSON.stringify({ kty: "RSA" }) }), edge("p2", { "Dm-Pub": JSON.stringify(ec) })]) } });
+  assert.deepEqual(await gql.fetchUserDmPub("a9"), ec, "a chave que não é P-256 pública é pulada");
+  assert.deepEqual(gql.getCachedUserDmPub("a9"), ec);
   useFetch({ graphql: { [A]: ok([edge("p0", {})]) } });
   assert.equal(await gql.fetchUserDmPub("a10"), null);
 });
