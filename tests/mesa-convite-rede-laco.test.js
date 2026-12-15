@@ -21,11 +21,12 @@ import * as signalingClient from "../client/js/dungeon/vtt-signaling-client.js";
 import { createFakeRtcNetwork } from "./helpers/fake-rtc.js";
 import { createFakeSignalingNode } from "./helpers/fake-signaling-node.js";
 import { cofreEmMemoria } from "./helpers/host-key-vault.js";
-import { waitUntil } from "./helpers/wait-until.js";
+import { drainMicrotasks, waitUntil } from "./helpers/wait-until.js";
 
 const EMPTY = { getItem: () => null };
 const RETRY_OP = 'data-hud-op="mesa-rede-retry"';
-const flush = async (n = 6) => { for (let i = 0; i < n; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
+/** Barreira sem relógio: nó, WebSocket e RTC falsos entregam por microtarefa. */
+const flush = () => drainMicrotasks(200);
 const config = async () => ({ loadSignalingConfig: async () => ({ signalingUrls: ["wss://no.exemplo"] }), getSignalingCandidates: (c) => c.signalingUrls });
 /** Prazos novos lidos por namespace: na base, sem as constantes, os testes reprovam por asserção, não por import. */
 const WAITING_PEER_MS = 90_000;
