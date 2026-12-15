@@ -229,7 +229,21 @@ function presencesToAttendance(presences, assemblyId) {
 }
 
 /**
- * Confere se um voto pertence à assembleia e respeita o prazo (`closesAt`) quando informados.
+ * Quem votou. No voto assinado é o `author`, que a assinatura prende à chave; um `voterPubkey` diferente dele é
+ * recusado, porque só o autor fala por si. O voto já normalizado da ata (sem `author`) traz o votante em `voterPubkey`.
+ * @param {object} vote Voto bruto ou normalizado.
+ * @returns {string} Rota de quem votou, ou vazio quando o voto não vale.
+ */
+export function assemblyVoterOf(vote) {
+  const author = cleanText(vote?.author);
+  const declared = cleanText(vote?.voterPubkey);
+  if (!author) return declared;
+  return declared && declared !== author ? "" : author;
+}
+
+/**
+ * Confere se um voto pertence à assembleia e respeita o prazo (`closesAt`) quando informados. Com a assembleia
+ * informada, o voto precisa dizer que é dela: voto sem `assemblyId` não vale em toda assembleia da comunidade.
  * @param {object} vote Voto bruto.
  * @param {{assemblyId?: string, closesAt?: number}} scope Escopo da assembleia.
  * @param {number} signedAt Timestamp do voto em ms.
@@ -237,7 +251,7 @@ function presencesToAttendance(presences, assemblyId) {
  */
 function isVoteInScope(vote, scope, signedAt) {
   const voteAsmId = cleanText(vote.assemblyId);
-  if (scope.assemblyId && voteAsmId && voteAsmId !== scope.assemblyId) return false;
+  if (scope.assemblyId && voteAsmId !== scope.assemblyId) return false;
   return !(scope.closesAt > 0 && signedAt > scope.closesAt);
 }
 
@@ -253,7 +267,7 @@ function normalizeSingleVote(vote, agendaIds, scope = {}) {
   const signedAt = Number(vote.signedAt || vote.ts || 0);
   if (!isVoteInScope(vote, scope, signedAt)) return null;
   const agendaId = cleanText(vote.agendaId);
-  const voterPubkey = cleanText(vote.voterPubkey || vote.author || vote.owner);
+  const voterPubkey = assemblyVoterOf(vote);
   const choice = cleanText(vote.choice);
   const sig = cleanText(vote.sig);
   if (!agendaIds.has(agendaId) || !voterPubkey || !VALID_VOTE_CHOICES.has(choice) || !sig) return null;
