@@ -3,6 +3,8 @@
  * Praça pelo roteador real (`routeImpl`) tem de cancelar os quadros pendentes, devolver o contexto WebGL2 e fechar os
  * bitmaps decodificados. Trocar de tela dentro do subVersus desmonta a tela e guarda os bitmaps; voltar redesenha a
  * mesa. A sincronia da mesa não muda: o par segue aberto na Praça, e o redesenho pela sincronia não toca a tela que saiu.
+ * Sair no meio do carregamento dos retratos para o laço: nada volta ao cache compartilhado e o bitmap que terminava de
+ * decodificar é fechado.
  */
 import "./setup.js";
 import test from "node:test";
@@ -63,7 +65,8 @@ const mounts = installDocument();
 const { CANTINA_STORAGE_KEY } = await import("../client/js/app/cantina-gate.js");
 const { routeImpl } = await import("../client/js/app/route.js");
 const { getDungeonSession, createDungeonSessionState } = await import("../client/js/dungeon/dungeon-state.js");
-const { sharedAvatarCache } = await import("../client/js/dungeon/canvas-token-layers.js");
+const { loadTokenAvatars, sharedAvatarCache } = await import("../client/js/dungeon/canvas-token-layers.js");
+const { leaveDungeonArea, mountSceneCanvas } = await import("../client/js/dungeon/dungeon-scene-actions.js");
 const { createCampaign } = await import("../client/js/dungeon/vtt-schema.js");
 const { createDefaultScene } = await import("../client/js/dungeon/vtt-scene-schema.js");
 const { wireDungeonView } = await import("../client/js/dungeon/dungeon-controller.js");
@@ -223,4 +226,88 @@ test("ir à mesa e à Praça antes de a mesa carregar não monta a Mesa por cima
   await Promise.all([mesa, praca]);
   const wired = mounts.slice(before).filter((m) => m.container.dataset.dungeonWired);
   assert.deepEqual(wired, [], "a rota deixada não monta a Mesa");
+});
+
+/** Store lento: cada `getBlob` fica pendente até o teste soltar aquele hash com `release`; `drain` solta tudo, inclusive o que vier. */
+function slowAvatarStore() {
+  const reads = [];
+  const gates = new Map();
+  let open = false;
+  const bytes = () => new Uint8Array([1, 2, 3]);
+  const getBlob = (hash) => { reads.push(hash); return open ? Promise.resolve(bytes()) : new Promise((resolve) => gates.set(hash, resolve)); };
+  const release = (hash) => gates.get(hash)(bytes());
+  const drain = () => { open = true; for (const resolve of gates.values()) resolve(bytes()); };
+  return { reads, store: { getBlob }, release, drain };
+}
+
+/** Cena com três tokens de retratos distintos. */
+function sceneWithAvatars() {
+  const scene = createDefaultScene("local");
+  scene.tokens = ["r1", "r2", "r3"].map((h, i) => ({ tokenId: `t${i}`, floorZ: scene.activeFloorZ, x: i, y: 0, avatarBlobHash: h }));
+  return scene;
+}
+
+/** Troca `createImageBitmap` por um espião; devolve os bitmaps decodificados e quem desfaz a troca. */
+function spyBitmaps() {
+  const prev = globalThis.createImageBitmap;
+  const made = [];
+  globalThis.createImageBitmap = async () => { const bmp = { closed: 0, close() { bmp.closed += 1; } }; made.push(bmp); return bmp; };
+  return { made, restore: () => { globalThis.createImageBitmap = prev; } };
+}
+
+test("sair do subVersus no meio do carregamento dos retratos para o laço e não deixa bitmap aberto no cache", async () => {
+  leaveDungeonArea();
+  const { reads, store, release, drain } = slowAvatarStore();
+  const bitmaps = spyBitmaps();
+  try {
+    const stop = new AbortController();
+    const job = loadTokenAvatars(sceneWithAvatars(), store, sharedAvatarCache(), stop.signal);
+    release("r1");
+    assert.ok(await waitUntil(() => reads.length === 2), "o 1º retrato carregou e o 2º está sendo lido");
+    stop.abort();
+    leaveDungeonArea();
+    drain();
+    assert.equal(await job, 1, "só o retrato de antes da saída conta");
+    assert.deepEqual(reads, ["r1", "r2"], "nada mais é lido depois da saída");
+    assert.equal(sharedAvatarCache().size, 0, "o cache compartilhado fica vazio na Praça");
+    assert.deepEqual(bitmaps.made.map((b) => b.closed), [1], "todo bitmap decodificado foi fechado");
+  } finally { bitmaps.restore(); }
+});
+
+test("o retrato que termina de decodificar depois da saída é fechado, não guardado", async () => {
+  leaveDungeonArea();
+  const store = { getBlob: async () => new Uint8Array([1]) };
+  const stop = new AbortController();
+  const prev = globalThis.createImageBitmap;
+  const late = { closed: 0, close() { late.closed += 1; } };
+  globalThis.createImageBitmap = async () => { stop.abort(); return late; }; // a saída chega durante a decodificação
+  try {
+    assert.equal(await loadTokenAvatars(sceneWithAvatars(), store, sharedAvatarCache(), stop.signal), 0);
+  } finally { globalThis.createImageBitmap = prev; }
+  assert.equal(late.closed, 1, "o bitmap recém-decodificado é fechado");
+  assert.equal(sharedAvatarCache().size, 0, "nada entra no cache");
+});
+
+test("desmontar o canvas da Mesa para o carregamento dos retratos em curso", async () => {
+  leaveDungeonArea();
+  const { container } = fakeDungeonHost(fakeGl().gl);
+  const { reads, store, drain } = slowAvatarStore();
+  const bitmaps = spyBitmaps();
+  const Real = globalThis.AbortController;
+  const ctrls = [];
+  globalThis.AbortController = class extends Real { constructor() { super(); ctrls.push(this); } };
+  try {
+    const state = createDungeonSessionState();
+    state.scene = sceneWithAvatars();
+    const detach = mountSceneCanvas(container, state, { store });
+    assert.ok(await waitUntil(() => reads.length === 1), "o carregamento começou");
+    detach();
+    leaveDungeonArea();
+    assert.equal(ctrls.length, 1, "a montagem criou um sinal de parada");
+    assert.equal(ctrls[0].signal.aborted, true, "a desmontagem aborta o carregamento");
+  } finally {
+    drain();
+    globalThis.AbortController = Real;
+    bitmaps.restore();
+  }
 });

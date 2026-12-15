@@ -381,7 +381,7 @@ function observeCanvasResize(canvas, onResize) {
  * @param {ParentNode} container Contêiner da tela da Mesa.
  * @param {object} state Estado da sessão.
  * @param {object} [opts={}] Opções (`store`, `onStateMutated`, callbacks táticos).
- * @returns {() => void} Função para desconectar listeners e observadores do canvas atual.
+ * @returns {() => void} Função para desconectar listeners e observadores do canvas atual e parar o carregamento dos retratos.
  */
 export function mountSceneCanvas(container, state, opts = {}) {
   const canvas = container?.querySelector?.("#dungeon-vtt-canvas");
@@ -406,10 +406,12 @@ export function mountSceneCanvas(container, state, opts = {}) {
   const frames = createFrameScheduler(draw);
   draw();
   resolveMapBitmap(scene, store).then((bmp) => { if (bmp) { ov.mapImage = bmp; frames.schedule(); } }).catch(() => {});
-  loadTokenAvatars(scene, store, ov.avatars).then((n) => { if (n) frames.schedule(); }).catch(() => {});
+  const stop = new AbortController();
+  loadTokenAvatars(scene, store, ov.avatars, stop.signal).then((n) => { if (n) frames.schedule(); }).catch(() => {});
   const detachInput = attachCanvasInput(canvas, buildCanvasCallbacks(container, state, ov, frames.schedule, opts));
   const detachResize = observeCanvasResize(canvas, frames.schedule);
   return () => {
+    stop.abort();
     frames.cancel();
     detachInput();
     detachResize();
