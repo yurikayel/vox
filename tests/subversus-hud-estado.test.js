@@ -113,7 +113,7 @@ test("HUD estado: sem atalhos o bloco de estado continua no HUD", () => {
   const state = { sheet: ownSheet() };
   const out = renderMapHud(state, { tokens: [tok("t1", "ana")] });
   assert.match(out, /mapHudStatus/);
-  const only = renderMapHud({ campaign: { sheetsById: { ana: ownSheet() } }, localActor: "me" }, { tokens: [tok("t1", "ana", { ownerRouteId: "me" })] });
+  const only = renderMapHud({ campaignDoc: { sheetsById: { ana: ownSheet() } }, localActor: "me" }, { tokens: [tok("t1", "ana", { ownerRouteId: "me" })] });
   assert.match(only, /mapHudStatus/);
   assert.ok(!only.includes('data-dungeon-zone="mapHud"'));
 });
@@ -140,7 +140,7 @@ test("HUD estado: o bloco próprio usa a ficha do token do espectador, não a fi
   const state = {
     localActor: "vx_ana",
     sheet: ownSheet({ character_id: "bia", name: "Bia", pools_base: { hp_max: 9 } }),
-    campaign: { sheetsById: { ana: ownSheet(), bia: ownSheet({ character_id: "bia", name: "Bia" }) } },
+    campaignDoc: { sheetsById: { ana: ownSheet(), bia: ownSheet({ character_id: "bia", name: "Bia" }) } },
   };
   const scene = { tokens: [tok("t1", "ana", { ownerRouteId: "vx_ana" }), tok("t2", "bia", { ownerRouteId: "vx_bia" })] };
   const m = buildHudStatus(state, scene);
@@ -161,7 +161,7 @@ test("HUD estado: contraste das iniciais ≥ 4,5:1 em cores médias e pontos do 
 });
 
 test("HUD estado: espectador com identidade e sem token não vê ficha de outra pessoa", () => {
-  const state = { localActor: "vx_ana", sheet: ownSheet({ character_id: "bia", name: "Bia" }), campaign: { sheetsById: { bia: ownSheet({ character_id: "bia" }) } } };
+  const state = { localActor: "vx_ana", sheet: ownSheet({ character_id: "bia", name: "Bia" }), campaignDoc: { sheetsById: { bia: ownSheet({ character_id: "bia" }) } } };
   const scene = { tokens: [tok("t2", "bia", { ownerRouteId: "vx_bia" })] };
   assert.equal(buildHudStatus(state, scene), null);
   assert.equal(renderHudStatus(state, scene), "");
@@ -171,7 +171,7 @@ test("HUD estado: espectador com identidade e sem token não vê ficha de outra 
 test("HUD estado: dois tokens com fichas diferentes, o primeiro de outra pessoa; identidade só pelo keypair", () => {
   const state = {
     vttKeypair: { routeId: "vx_ana" },
-    campaign: { sheetsById: { ana: ownSheet(), bia: ownSheet({ character_id: "bia", name: "Bia" }) } },
+    campaignDoc: { sheetsById: { ana: ownSheet(), bia: ownSheet({ character_id: "bia", name: "Bia" }) } },
   };
   const scene = { tokens: [tok("t2", "bia", { ownerRouteId: "vx_bia" }), tok("t1", "ana", { ownerRouteId: "vx_ana" })] };
   const m = buildHudStatus(state, scene);
@@ -186,7 +186,7 @@ test("HUD estado: ficha do token cai em state.sheet quando a campanha não a tem
 });
 
 test("HUD estado: com a ficha na campanha e na sessão, vale a da campanha", () => {
-  const state = { localActor: "vx_ana", sheet: ownSheet({ name: "Velha" }), campaign: { sheetsById: { ana: ownSheet({ name: "Nova" }) } } };
+  const state = { localActor: "vx_ana", sheet: ownSheet({ name: "Velha" }), campaignDoc: { sheetsById: { ana: ownSheet({ name: "Nova" }) } } };
   const scene = { tokens: [tok("t1", "ana", { ownerRouteId: "vx_ana" })] };
   assert.equal(buildHudStatus(state, scene).own.name, "Nova");
 });

@@ -1,6 +1,6 @@
 # Nota de lançamento: subVersus, mesa presencial (MVP)
 
-> **Status:** canônico (nota de lançamento do MVP presencial) · **Owner:** mantenedor · **Revisado:** 2026-12-02
+> **Status:** canônico (nota de lançamento do MVP presencial) · **Owner:** mantenedor · **Revisado:** 2026-12-14
 
 Escopo: mesa presencial local-first, em um aparelho compartilhado ou em duas abas do mesmo navegador. Não exige servidor nem gera custo recorrente. O número do corte e a lista de mudanças ficam em [CHANGELOG.md](../../CHANGELOG.md) e em [release-metadata.json](../release-metadata.json).
 
@@ -19,8 +19,8 @@ Escopo: mesa presencial local-first, em um aparelho compartilhado ou em duas aba
 
 ## Limites conhecidos
 
-1. **Campanhas sem filtro por dono (D3).** A listagem de campanhas lê tudo o que está salvo no navegador, sem separar por conta. Quem usa outra conta no mesmo navegador vê as mesmas campanhas.
-2. **Recarga totalmente offline (D5).** Os módulos de `dungeon/` não estão no cache do Service Worker (`client/sw.js`, `SHELL_ASSETS`). Se a página for recarregada sem internet, a mesa pode não abrir. Mantenha a aba aberta durante a sessão.
+1. **Campanhas separadas por conta, no mesmo armazenamento (D3).** Cada conta do navegador vê só as próprias campanhas; campanha gravada antes da separação fica sem dono até uma conta assumi-la. A separação é da tela, não protege de quem controla o aparelho. Detalhes em [Estado e limitações](../produto/estado-e-limitacoes.md).
+2. **Offline com exceções (D5).** Depois de uma visita com internet, a mesa abre e recarrega sem internet (módulos de `dungeon/` em `SHELL_ASSETS`, no `client/sw.js`). O assistente de criação de ficha, a ficha portátil (`.voxchar`) e a ligação entre aparelhos ficam fora do cache: crie as fichas com a internet ligada.
 
 ## Recursos experimentais (desligados por padrão)
 

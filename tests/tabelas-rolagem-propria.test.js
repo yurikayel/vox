@@ -19,7 +19,7 @@ const WRAP = /<div class="sv-table-scroll" role="region" tabindex="0" aria-label
 function savesHtml() {
   const state = createDungeonSessionState({});
   const sheet = { character_id: "ana", name: "Ana", attributes_lww: { level: 1, abilities: { str: 8, dex: 14, con: 10, int: 12, wis: 9, cha: 18 } }, pools_base: {}, delta_ledger: [] };
-  state.campaign = { sheetsById: { ana: sheet } };
+  state.campaignDoc = { sheetsById: { ana: sheet } };
   return renderSavesPanel(state);
 }
 
