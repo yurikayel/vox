@@ -83,7 +83,7 @@ export async function hydrateTombstones(tombstones) {
  * @returns {Promise<boolean>} `true` se aceitável.
  */
 async function isAcceptablePost(post) {
-  if (!(await isTrustedItem(post)) || isRefusedOnArrival(post)) return false;
+  if (!(await isTrustedItem(post)) || (await isRefusedOnArrival(post))) return false;
   if (republishesDeletedRules(await cacheNode.getTombstone(post.id, post.author), post)) {
     await noteDeletedLockedRules(post);
     return false;
@@ -92,7 +92,7 @@ async function isAcceptablePost(post) {
   const current = await cacheNode.getLocalPost(post.id);
   if (!current) return true;
   if (current.author !== post.author) return reclaimsSquattedId(current, post);
-  return itemTimestamp(current) < itemTimestamp(post) && !changesLockedRules(current, post) && !flipsLockedRules(current, post);
+  return itemTimestamp(current) < itemTimestamp(post) && !flipsLockedRules(current, post) && !(await changesLockedRules(current, post));
 }
 
 /**

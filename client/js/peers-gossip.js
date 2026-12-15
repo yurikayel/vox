@@ -153,7 +153,7 @@ export async function handleGossipMessage(item, source = "rtc", sentBlob = null)
  * @returns {Promise<boolean>} `true` se superada.
  */
 async function isGossipUpdateSuperseded(item) {
-  if (isRefusedOnArrival(item)) return true;
+  if (await isRefusedOnArrival(item)) return true;
   const tombstone = await cacheNode.getTombstone(item.id, item.author);
   if (tombstone && tombstoneAppliesTo(tombstone, item) && (tombstone.editedAt || 0) >= item.editedAt) return true;
   if (republishesDeletedRules(tombstone, item)) {
@@ -165,7 +165,7 @@ async function isGossipUpdateSuperseded(item) {
   if (!existing) return false;
   if (existing.author && existing.author !== item.author) return !reclaimsSquattedId(existing, item);
   const existingTime = existing.editedAt || existing.ts || 0;
-  return item.editedAt <= existingTime || changesLockedRules(existing, item) || flipsLockedRules(existing, item);
+  return item.editedAt <= existingTime || flipsLockedRules(existing, item) || (await changesLockedRules(existing, item));
 }
 
 /**

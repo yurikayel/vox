@@ -158,6 +158,8 @@ test("A1–A3: número de regra negativo, fracionário, texto ou lista não entr
     assert.equal(await entra(a, proposta(uid("prop"), { closesAt: valor })), false, `prazo ${nome} entrou`);
   }
   assert.equal(await entra(a, proposta(uid("prop"), { createdAt: Infinity })), false, "abertura Infinity entrou");
+  assert.equal(await entra(a, proposta(uid("prop"), { closesAt: String(AGORA + 86_400_000) })), false, "prazo da proposta em texto entrou");
+  assert.equal(await entra(a, convocacao(uid("asm"), { assemblyClosesAt: "1".repeat(16) })), false, "16 dígitos entraram");
   assert.equal(await entra(a, convocacao(uid("asm"), { ritualRule: ["monthly"] })), false, "ritual em lista entrou");
 });
 
@@ -206,7 +208,7 @@ test("fluxo completo: proposta do app é apurada e editada; convocações do avi
 });
 
 test("a trava calcula início, fim, quórum e pauta da convocação como a ata", async () => {
-  const { effectiveLockedRules } = await import("../client/js/post-supersede.js");
+  const { effectiveLockedRules } = await import("../client/js/vote-locked-rules.js");
   const casos = [
     convocacao("c-a"),
     convocacao("c-b", { assemblyAgenda: "- Item 1\n2) Item 2\n\n", assemblyClosesAt: String(AGORA), quorumMin: "4" }),
