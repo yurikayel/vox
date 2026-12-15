@@ -88,7 +88,7 @@ test("votar na proposta: cancelar na confirmação não grava; confirmar assina 
   await until(() => /Seu voto atual:\s*Não/.test(main()?.textContent || ""), "tela recarregada");
 });
 
-test("botões da proposta: copiar resumo para o Discord e disparar webhook", async () => {
+test("botões da proposta: copiar resumo e avisar o chat do grupo", async () => {
   const copied = [];
   Object.defineProperty(globalThis.navigator, "clipboard", { configurable: true, value: { writeText: async (t) => { copied.push(t); } } });
   const discord = doc.getElementById("btn-proposal-copy-discord");
@@ -97,18 +97,18 @@ test("botões da proposta: copiar resumo para o Discord e disparar webhook", asy
     click(discord);
     await waitUntil(() => copied.length);
     assert.match(copied[0], /Reformar a praça/);
-    assert.equal(lastToast(), "Resumo da proposta copiado para Discord / Slack!");
+    assert.equal(lastToast(), "Resumo da proposta copiado. Cole no chat do grupo.");
   }
   const hook = doc.getElementById("btn-proposal-webhook-echo");
   {
     click(hook);
-    await waitUntil(() => /Configure/.test(lastToast() || ""));
-    assert.match(lastToast(), /Configure webhooks/);
+    await waitUntil(() => /Cadastre/.test(lastToast() || ""));
+    assert.match(lastToast(), /Cadastre o endereço do chat do grupo/);
     posse.savePosseWebhooks(["https://hooks.example.org/x"]);
     globalThis.fetch = async () => ({ ok: true });
     click(hook);
-    await waitUntil(() => lastToast() === "Proposta enviada para 1 webhook(s)!");
-    assert.equal(lastToast(), "Proposta enviada para 1 webhook(s)!");
+    await waitUntil(() => lastToast() === "Aviso enviado para 1 chat!");
+    assert.equal(lastToast(), "Aviso enviado para 1 chat!");
   }
 });
 

@@ -37,7 +37,7 @@ test("DOC-04 - home comunidade: origem malha vs gateway (não Permaweb)", () => 
     { id: "b", title: "Espelho", description: "y", isLocalP2p: false, memberCount: 1 },
   ];
   render.renderHome(main, communities);
-  assert.match(main.innerHTML, /Na malha/);
+  assert.match(main.innerHTML, /Entre aparelhos/);
   assert.match(main.innerHTML, /Via gateway/);
   assert.ok(!main.innerHTML.includes("Permaweb"));
 });

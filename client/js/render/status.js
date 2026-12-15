@@ -91,7 +91,7 @@ function renderStatusTilesHtml(state, relayStatus, rtcStatus) {
       </div>
       <div class="agora-tile agora-tile--bronze">
         <span class="agora-tile-label">Assinatura da conta</span>
-        <span class="agora-tile-value">P-256 (ECDSA)</span>
+        <span class="agora-tile-value">Ativa</span>
         <span class="agora-tile-hint">Cada ação é assinada neste aparelho</span>
       </div>
     </div>`;
@@ -183,7 +183,7 @@ function renderMeshTabletHtml({ state, relayStatus, relayLabel, relayHost, mirro
   return `
       <section class="agora-tablet card">
         <div class="agora-tablet-head">
-          <h2 class="agora-section-title">Malha — rede entre aparelhos (aqui)</h2>
+          <h2 class="agora-section-title">Rede entre aparelhos (aqui)</h2>
         </div>
         ${renderLeituraReservaNoteHtml(state)}
         <dl class="agora-kv">
