@@ -91,7 +91,7 @@ const ORNAMENTO = '<svg class="sv-memento-orn" viewBox="0 0 120 12" aria-hidden=
 /**
  * HTML do post memento (texto escapado; sem datas de vida nem nota de tradução).
  *
- * @param {import("../data/frases-dominio-publico.js").FraseDominioPublico} f Item do acervo.
+ * @param {object} f Item do acervo (`FraseDominioPublico`).
  * @param {object} [options={}] Estado.
  * @param {boolean} [options.saved] Já está guardado (`aria-pressed` do botão).
  * @returns {string} HTML do `article.sv-memento`.

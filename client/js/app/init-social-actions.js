@@ -259,13 +259,26 @@ function dispatchSocialFeedbackClicks(e) {
 }
 
 /**
+ * Botões do post memento: o tratamento chega por `import()` (`app/memento-actions.js`).
+ *
+ * @param {Event} e Clique delegado.
+ * @returns {boolean}
+ */
+export function dispatchMementoClick(e) {
+  if (!e.target.closest?.("[data-memento-share], [data-memento-save]")) return false;
+  e.preventDefault();
+  import("./memento-actions.js").then((m) => m.handleMementoClick(e), () => share.showToast("Sem conexão.", "error"));
+  return true;
+}
+
+/**
  * Liga cliques sociais globais (curtir, compartilhar, comentários inline, etc.).
  *
  * @returns {void}
  */
 export function initSocialInteractions() {
   document.addEventListener("click", (e) => {
-    if (dispatchPostActionClicks(e)) return;
+    if (dispatchMementoClick(e) || dispatchPostActionClicks(e)) return;
     dispatchSocialFeedbackClicks(e);
   });
 
