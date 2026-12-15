@@ -20,11 +20,11 @@ test("UX-06: o campo de peso do item pede quilos, a mesma unidade do cabeçalho 
   assert.ok(Math.abs(0.5 / KG_PER_LB - 1.1023) < 0.001, "conversão usada ao guardar (o inventário segue em libras)");
 });
 
-test("UX-04: com a Mesa pela rede os textos não dizem 'sem rede' nem 'nada sai desta aba'", () => {
+test("UX-04: com a Mesa pela rede os textos não dizem 'sem rede' nem 'só nesta aba'", () => {
   const local = renderDungeonChrome({ activeTab: "mesa", bodyHtml: "" });
   const rede = renderDungeonChrome({ activeTab: "mesa", networked: true, bodyHtml: "" });
-  assert.match(local, /nada sai desta aba/);
-  assert.doesNotMatch(rede, /nada sai desta aba|SEM REDE|sem rede/);
+  assert.match(local, /só nesta aba/);
+  assert.doesNotMatch(rede, /só nesta aba|nada sai desta aba|SEM REDE|sem rede/);
   assert.match(rede, /aparelhos conectados/);
   assert.match(local, /class="dungeon-demo-detail"/);
 });
