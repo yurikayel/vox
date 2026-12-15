@@ -1,7 +1,9 @@
 /**
  * @file Tela 4 do AI Social Dungeon: Escudo do Mestre Sovereign (#/dungeon/mestre/:id). Os painéis de demonstração
  * (narrador de roteiro fixo, sugestões do co-mestre, cofre de partes e inspetor de papéis) saíram da tela de jogo.
+ * Com "Jogadores em outros celulares" marcado, o convite mostra também o QR do link (gerado no aparelho, só em memória).
  */
+import { encodeVoxUrl, modulesToSvg } from "../qr-url.js";
 import { escapeHtml } from "../shared/html.js";
 import { buildFullInviteUrl } from "./dungeon-dom-focus.js";
 import { renderDmRollPanel } from "./dm-roll-panel.js";
@@ -11,11 +13,45 @@ import { renderDmNotesPanel } from "./screen-notes.js";
 import { renderSavesPanel } from "./screen-party-panels.js";
 import { renderCompactWorldClock } from "./screen-table-panels.js";
 
-function renderInviteBox(fullUrl) {
+/** Instrução abaixo do QR do convite em rede. */
+export const MESA_CONVITE_QR_DICA = "Todos no mesmo Wi-Fi funciona melhor. Na primeira vez do dia pode levar até 1 minuto.";
+
+/** Último QR desenhado, só na memória desta aba: o link leva a chave da sala e não vai para nenhum armazenamento. */
+let lastQr = { url: "", svg: "" };
+
+/**
+ * SVG do QR do link de convite, gerado no aparelho (sem serviço externo). Link que não cabe no QR devolve `""`.
+ * @param {string} url Link completo do convite.
+ * @returns {string} SVG do QR, ou `""`.
+ */
+function inviteQrSvg(url) {
+  if (lastQr.url === url) return lastQr.svg;
+  let svg = "";
+  try {
+    svg = modulesToSvg(encodeVoxUrl(url).modules);
+  } catch {
+    svg = ""; // link longo demais para o QR: fica o "Copiar link"
+  }
+  lastQr = { url, svg };
+  return svg;
+}
+
+/** QR do convite para o jogador apontar a câmera, com a instrução logo abaixo. */
+function renderInviteQr(fullUrl) {
+  const svg = inviteQrSvg(fullUrl);
+  if (!svg) return "";
+  return `<figure class="sv-mesa-convite-qr">
+    <div class="sv-mesa-convite-qr-img" role="img" aria-label="QR do convite. O jogador aponta a câmera do celular aqui.">${svg}</div>
+    <figcaption>Aponte a câmera do celular do jogador para este QR.</figcaption>
+    <p class="dungeon-muted">${MESA_CONVITE_QR_DICA}</p>
+  </figure>`;
+}
+
+function renderInviteBox(fullUrl, rede) {
   if (!fullUrl) {
     return `<p class="dungeon-muted">Gere um link de convite para sincronizar a sala com outros aparelhos, sem servidor guardando a partida. O link já leva a chave da sala; mande só para quem vai jogar.</p>`;
   }
-  return `<div class="dungeon-invite-row">
+  return `${rede ? renderInviteQr(fullUrl) : ""}<div class="dungeon-invite-row">
     <pre class="dungeon-prompt-preview">${escapeHtml(fullUrl)}</pre>
     <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="copy-invite">Copiar link</button>
   </div>`;
@@ -51,7 +87,7 @@ function renderP2pInvitePanel(state) {
       </div>
       ${renderMesaRedeOption(state)}
       ${notice}
-      ${renderInviteBox(buildFullInviteUrl(state.inviteHref))}
+      ${renderInviteBox(buildFullInviteUrl(state.inviteHref), Boolean(state.mesaRede))}
     </section>`;
 }
 
