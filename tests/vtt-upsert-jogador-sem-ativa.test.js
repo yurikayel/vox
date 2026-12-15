@@ -53,6 +53,7 @@ test("jogador p2p sem ficha própria cai na ativa, já projetada (sem notas do M
   const base = sheet("ficha_gm", GM);
   const gmSheet = { ...base, secret_field: "campo-secreto", sheet_meta: { ...base.sheet_meta, notes_gm: "segredo" } };
   const camp = createCampaign({ id: "m3", name: "M", gmRouteId: GM, activeSheetId: "ficha_gm", sheetsById: { ficha_antes: sheet("ficha_antes", GM), ficha_gm: gmSheet } });
+  camp.scenesById[camp.activeSceneId].tokens.push({ tokenId: "t-gm", sheetId: "ficha_gm", ownerRouteId: GM, layer: "player", floorZ: 0 });
   const guest = createDungeonSessionState();
   guest.joinMode = "p2p_player";
   guest.vttKeypair = { routeId: ANA };

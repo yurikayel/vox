@@ -112,7 +112,7 @@ test("campos extras, __proto__ e constructor são descartados sem efeito", async
   const out = await importVoxchar(state, { bytes: enc(hostile) });
   assert.equal(out.ok, true);
   assert.equal({}.polluted, undefined);
-  assert.equal(state.sheet.owner_pubkey_p256, "");
+  assert.equal(state.sheet.owner_pubkey_p256, state.localActor, "dono é quem importa, nunca o do arquivo");
   assert.equal(state.sheet.attributes_lww.constructor, Object.prototype.constructor);
   assert.notEqual(state.sheet.system_choices.deathSaves?.failures, 2, "estado de jogo do arquivo é ignorado");
   assert.equal(Object.hasOwn(state.sheet.system_choices, "conditions"), false);
