@@ -2,6 +2,7 @@
  * @file Cliente de sinalização WebSocket só da Mesa entre aparelhos (SUB-08, fatia 2): registra o `routeId` no nó de
  * sinalização atual (D5) e entrega ao transporte (`createRtcVttTransport`) apenas oferta, resposta e ICE. Não usa o
  * estado global da malha (`webrtc-peer-state`) e não carrega nada da mesa: o conteúdo viaja só no canal de dados.
+ * Na mesa do convite (`wake`), acorda o nó, tenta de novo dentro do prazo e mantém o socket vivo com `ping`.
  * Carregado sob demanda (`import()`), fora de `SHELL_ASSETS`.
  * @module dungeon/vtt-signaling-client
  */
@@ -33,6 +34,13 @@ export const VTT_WAKE_RETRY_MS = 3_000;
  * @type {number}
  */
 export const VTT_IN_USE_RETRY_MS = 10_000;
+/**
+ * Com `wake`, intervalo do `{type: "ping"}` depois do `registered`. O relay fecha o socket depois de 600 s sem nenhum
+ * quadro do cliente (`relay/signaling.py`, `DEFAULT_IDLE_TIMEOUT`), e depois do encontro o jogo passa só pelo canal de
+ * dados: sem o ping, a sinalização morria uns 10 min depois da última entrada, com a mesa em jogo. 4 min dão folga.
+ * @type {number}
+ */
+export const VTT_PING_INTERVAL_MS = 240_000;
 const MAX_PEER_ID = 256;
 /** Teto de pares lembrados como presentes; acompanha o `DEFAULT_MAX_CONNECTIONS` (64) do relay, que é configurável por `VOX_SIGNAL_MAX_CONNECTIONS`. */
 const MAX_ONLINE = 64;
@@ -76,12 +84,33 @@ function trackPresence(ctx, data) {
   }
 }
 
-/** O nó confirmou o registro: o enlace abre e a fila sai. */
+/**
+ * Agenda o próximo `ping` (só com `wake`): sai direto no socket, fora da lista fechada de {@link sendSignal}, e se
+ * reagenda enquanto o enlace estiver aberto. O `pong` do nó só informa. Fora de `open`, `setState` cancela o agendado.
+ */
+function schedulePing(ctx) {
+  if (!ctx.opts.wake) return;
+  ctx.pingTimer = ctx.schedule(() => {
+    if (ctx.state !== "open") return;
+    try { ctx.ws?.send(JSON.stringify({ type: "ping" })); } catch { /* socket caindo: o onclose decide */ }
+    schedulePing(ctx);
+  }, VTT_PING_INTERVAL_MS);
+  ctx.pingTimer?.unref?.();
+}
+
+/** Cancela o `ping` agendado, se houver (sem `wake` nunca há, e o prazo do registro segue sendo o único cancelado). */
+function stopPing(ctx) {
+  if (ctx.pingTimer) ctx.cancel(ctx.pingTimer);
+  ctx.pingTimer = null;
+}
+
+/** O nó confirmou o registro: o enlace abre, a fila sai e o ping começa (com `wake`). */
 function confirmRegistration(ctx, data) {
   if (data.type !== "registered" || data.peerId !== ctx.opts.peerId || ctx.state !== "connecting") return;
   ctx.cancel(ctx.timer);
   ctx.setState("open");
   ctx.pending.splice(0).forEach(ctx.transmit);
+  schedulePing(ctx);
 }
 
 /**
@@ -160,7 +189,7 @@ function newContext(opts, ws) {
     if (ctx.state === next || ctx.state === "closed") return;
     ctx.state = next;
     if (ctx.retryTimer) ctx.cancel(ctx.retryTimer);
-    if (next !== "open") { ctx.cancel(ctx.timer); ctx.pending.length = 0; }
+    if (next !== "open") { ctx.cancel(ctx.timer); stopPing(ctx); ctx.pending.length = 0; }
     opts.onStatus?.(next);
   };
   ctx.schedule = opts.schedule || ((fn, ms) => setTimeout(fn, ms));
@@ -211,7 +240,8 @@ function openAfterWake(ctx, open) {
  * @param {number} [opts.registerTimeoutMs] Espera máxima pelo `registered` (padrão `VTT_REGISTER_TIMEOUT_MS`, ou
  *   `VTT_WAKE_TIMEOUT_MS` com `wake`); estourou, estado `error`.
  * @param {boolean} [opts.wake] Acorda o nó (`GET /health`) antes de abrir o socket; o prazo conta desde a criação, e um
- *   socket que cai antes do `registered` é aberto de novo a cada {@link VTT_WAKE_RETRY_MS} até o prazo vencer.
+ *   socket que cai antes do `registered` é aberto de novo a cada {@link VTT_WAKE_RETRY_MS} até o prazo vencer. Depois do
+ *   `registered`, manda `ping` a cada {@link VTT_PING_INTERVAL_MS}, para o nó não fechar o socket por silêncio.
  * @param {typeof fetch} [opts.fetchImpl] `fetch` usado para acordar o nó (testes); padrão: o global.
  * @param {(fn: Function, ms: number) => unknown} [opts.schedule] Agendador do prazo (testes); padrão `setTimeout`.
  * @param {(handle: unknown) => void} [opts.cancel] Cancela o prazo (testes); padrão `clearTimeout`.

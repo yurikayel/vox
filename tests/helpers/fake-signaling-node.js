@@ -1,6 +1,6 @@
 /**
  * @file Nó de sinalização falso, em memória, que fala o protocolo do relay (`register`, `registered`, `peer-joined`,
- * `peer-left`, `offer`, `answer`, `ice` e o erro `peer_id_in_use`) por um `WebSocket` falso. Serve para testar o
+ * `peer-left`, `offer`, `answer`, `ice`, `ping`/`pong` e o erro `peer_id_in_use`) por um `WebSocket` falso. Serve para testar o
  * cliente de sinalização e o transporte reais da Mesa sem rede: tudo é entregue por microtarefa, sem timers.
  */
 
@@ -36,6 +36,7 @@ function leave(node, socket) {
 function route(node, socket, msg) {
   node.log.push({ ...msg, from: socket.peerId });
   if (msg.type === "register") return register(node, socket, msg.peerId);
+  if (msg.type === "ping") return push(socket, { type: "pong" });
   const target = node.peers.get(msg.to);
   if (target && ["offer", "answer", "ice"].includes(msg.type)) push(target, { ...msg, from: socket.peerId });
   return undefined;
