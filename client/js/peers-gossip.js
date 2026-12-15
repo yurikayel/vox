@@ -14,7 +14,8 @@ import * as gossipProfile from "./peers-gossip-profile.js";
 import * as profileDirectory from "./profile-directory.js";
 import { isBeforeGenesisMs, isTestRouteId } from "./genesis.js";
 import {
-  changesLockedRules, isIdBoundToOtherAuthor, isSupersededLocally, reclaimsSquattedId, republishesDeletedRules,
+  changesLockedRules, flipsLockedRules, isIdBoundToOtherAuthor, isSupersededLocally, noteDeletedLockedRules,
+  reclaimsSquattedId, republishesDeletedRules, reusesDeletedLockedId,
 } from "./post-supersede.js";
 import { isTombstoneShaped, tombstoneAppliesTo } from "./cache-node-tombstones.js";
 import {
@@ -152,7 +153,7 @@ export async function handleGossipMessage(item, source = "rtc", sentBlob = null)
  * @returns {Promise<boolean>} `true` se superada.
  */
 async function isGossipUpdateSuperseded(item) {
-  if (isIdBoundToOtherAuthor(item)) return true;
+  if (isIdBoundToOtherAuthor(item) || reusesDeletedLockedId(item)) return true;
   const tombstone = await cacheNode.getTombstone(item.id, item.author);
   if (tombstone && tombstoneAppliesTo(tombstone, item) && (tombstone.editedAt || 0) >= item.editedAt) return true;
   if (republishesDeletedRules(tombstone, item)) return true;
@@ -161,7 +162,7 @@ async function isGossipUpdateSuperseded(item) {
   if (!existing) return false;
   if (existing.author && existing.author !== item.author) return !reclaimsSquattedId(existing, item);
   const existingTime = existing.editedAt || existing.ts || 0;
-  return item.editedAt <= existingTime || changesLockedRules(existing, item);
+  return item.editedAt <= existingTime || changesLockedRules(existing, item) || flipsLockedRules(existing, item);
 }
 
 /**
@@ -252,7 +253,8 @@ export async function handleGossipDeleteMessage(tombstone, source = "rtc") {
     return;
   }
 
-  await cacheNode.saveTombstone(tombstone);
+  const deleted = await cacheNode.getLocalPost(tombstone.id);
+  if (await cacheNode.saveTombstone(tombstone)) noteDeletedLockedRules(deleted);
   dispatchGossipTombstone(tombstone, source);
   relayToMesh({ type: "GOSSIP_DELETE", item: tombstone, tombstone, fromPeer: myPeerId }, source);
 }

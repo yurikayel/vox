@@ -24,6 +24,8 @@ function tombstoneWins(tombstone, item, incomingTime) {
 
 /** Prefixos de id que terminam com a rota de quem publica: `<prefixo><contexto>_<rota>`. */
 const ROUTE_SUFFIX_PREFIXES = Object.freeze(["mem_leave_", "mem_", "civicvote_"]);
+/** Fim de id que é uma rota: `_vx_` e os 20 caracteres da rota (`computeRouteId`). Só o fim conta, não o meio. */
+const ROUTE_TAIL = /_vx_[A-Za-z0-9_-]{20}$/;
 /** Prefixo do cartão de perfil: o id é exatamente `pc_<rota>`. */
 const PROFILE_CARD_PREFIX = "pc_";
 
@@ -44,7 +46,7 @@ export function isIdBoundToOtherAuthor(item) {
   if (id.startsWith(PROFILE_CARD_PREFIX)) return id !== `${PROFILE_CARD_PREFIX}${author}`;
   if (!ROUTE_SUFFIX_PREFIXES.some((prefix) => id.startsWith(prefix))) return false;
   if (author && id.endsWith(`_${author}`)) return false;
-  return !author || id.includes("_vx_");
+  return !author || ROUTE_TAIL.test(id);
 }
 
 /** Campos que fixam as regras de uma votação ou assembleia. */
@@ -52,6 +54,56 @@ export const LOCKED_RULE_FIELDS = Object.freeze([
   "type", "communityId", "createdAt", "closesAt", "minQuorum", "avisoKind", "eventAt", "assemblyClosesAt",
   "assemblyQuorumMin", "assemblyAgenda",
 ]);
+
+const LOCKED_DELETED_KEY = "vox-locked-deleted-ids";
+const LOCKED_DELETED_MAX = 5000;
+
+/** @returns {string[]} ids apagados que tinham regras travadas. */
+function readLockedDeleted() {
+  try {
+    const list = JSON.parse(localStorage.getItem(LOCKED_DELETED_KEY) || "[]");
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Anota que o id de uma proposta ou convocação foi apagado. A lápide some quando o mesmo id é publicado de novo, então
+ * a marca fica à parte: nenhuma conta publica de novo esse id, com ou sem regras.
+ * @param {object|null} deleted Item guardado que a lápide apaga.
+ * @returns {void}
+ */
+export function noteDeletedLockedRules(deleted) {
+  if (!hasLockedRules(deleted) || !deleted.id) return;
+  const list = readLockedDeleted().filter((id) => id !== deleted.id);
+  list.push(String(deleted.id));
+  try {
+    localStorage.setItem(LOCKED_DELETED_KEY, JSON.stringify(list.slice(-LOCKED_DELETED_MAX)));
+  } catch {
+    /* armazenamento cheio: segue valendo a lápide enquanto ela existir */
+  }
+}
+
+/**
+ * O item que chega reusa o id de uma proposta ou convocação já apagada (por qualquer autor)?
+ * @param {{ id?: string }} item Item que chega.
+ * @returns {boolean}
+ */
+export function reusesDeletedLockedId(item) {
+  return Boolean(item?.id) && readLockedDeleted().includes(String(item.id));
+}
+
+/**
+ * A versão nova faz o item virar, ou deixar de ser, proposta ou convocação? Nos dois sentidos as regras ficariam sem
+ * versão travada para comparar (um aviso vira convocação já vencida, uma proposta vira post e volta com regras novas).
+ * @param {object|null} existing Versão guardada.
+ * @param {object} incoming Versão que chega.
+ * @returns {boolean}
+ */
+export function flipsLockedRules(existing, incoming) {
+  return Boolean(existing) && hasLockedRules(existing) !== hasLockedRules(incoming);
+}
 
 /**
  * O item é proposta de governança ou convocação de assembleia (tem regras que não mudam)?
@@ -104,14 +156,25 @@ export function reclaimsSquattedId(existing, item) {
  * @returns {Promise<boolean>}
  */
 export async function isSupersededLocally(item, store = cacheNode) {
-  if (isIdBoundToOtherAuthor(item)) return true;
+  if (isIdBoundToOtherAuthor(item) || reusesDeletedLockedId(item)) return true;
   const incomingTime = item.editedAt || item.ts || 0;
   const tombstone = await store.getTombstone(item.id, item.author);
   if (tombstoneWins(tombstone, item, incomingTime) || republishesDeletedRules(tombstone, item)) return true;
 
-  const existing = await store.getLocalPost(item.id);
+  return losesToStored(await store.getLocalPost(item.id), item, incomingTime);
+}
+
+/**
+ * O item que chega perde para a versão guardada? Outro autor só ganha retomando um id ocupado; o mesmo autor precisa
+ * de versão mais nova que não mexa nas regras travadas.
+ * @param {object|null} existing Versão guardada.
+ * @param {object} item Item que chega.
+ * @param {number} incomingTime Horário do item que chega.
+ * @returns {boolean}
+ */
+function losesToStored(existing, item, incomingTime) {
   if (!existing) return false;
   if (existing.author && item.author && existing.author !== item.author) return !reclaimsSquattedId(existing, item);
   const existingTime = existing.editedAt || existing.ts || 0;
-  return existingTime >= incomingTime || changesLockedRules(existing, item);
+  return existingTime >= incomingTime || changesLockedRules(existing, item) || flipsLockedRules(existing, item);
 }

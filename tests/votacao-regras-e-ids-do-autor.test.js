@@ -13,6 +13,7 @@ import * as peers from "../client/js/peers.js";
 import * as cacheNode from "../client/js/cache-node.js";
 import * as profileDirectory from "../client/js/profile-directory.js";
 import { person } from "./signer.js";
+import { hydratePosts, hydrateTombstones } from "../client/js/central-memory-hydrate.js";
 
 const AGORA = Date.now();
 
@@ -130,4 +131,83 @@ test("adesão e saída no formato antigo, com o endereço da carteira no id, con
   await entrega({ type: "GOSSIP", item: await ana.sign({ id: `mem_leave_c1_${carteira}`, type: "membership_leave", communityId: "c1", leftAt: AGORA + 1, ts: AGORA + 1 }) });
   assert.equal((await cacheNode.getLocalPost(`mem_c1_${carteira}`))?.author, ana.routeId);
   assert.equal((await cacheNode.getLocalPost(`mem_leave_c1_${carteira}`))?.author, ana.routeId);
+});
+
+/**
+ * Publica uma proposta e a apaga pela malha, como faria a autora.
+ * @param {object} autora quem publica e apaga.
+ * @param {string} id id da proposta.
+ * @returns {Promise<object>} a proposta publicada.
+ */
+async function propostaApagada(autora, id) {
+  const proposta = await autora.sign({ id, type: "governance-proposal", communityId: "c1", title: "t", body: "b", createdAt: AGORA - 60_000, closesAt: AGORA + 86_400_000, minQuorum: 5, ts: AGORA - 60_000 });
+  await entrega({ type: "GOSSIP", item: proposta });
+  await entrega({ type: "GOSSIP_DELETE", tombstone: await autora.sign({ id, type: "tombstone", ts: AGORA - 30_000, editedAt: AGORA - 30_000 }) });
+  return proposta;
+}
+
+test("proposta apagada não volta como post e depois como proposta com regras novas", async () => {
+  ligaMalha();
+  const autora = await person();
+  const id = `prop_${AGORA}_vira_post`;
+  const proposta = await propostaApagada(autora, id);
+  const comoPost = await autora.sign({ id, type: "post", communityId: "c1", body: "x", ts: AGORA - 10_000 });
+  await entrega({ type: "GOSSIP", item: comoPost });
+  const deVolta = await autora.sign({ ...corpo(proposta), closesAt: AGORA - 1000, minQuorum: 1, ts: AGORA - 10_000, editedAt: AGORA });
+  await entrega({ type: "GOSSIP_UPDATE", item: deVolta });
+  assert.notEqual((await cacheNode.getLocalPost(id))?.type, "governance-proposal");
+});
+
+test("convocação apagada não volta como aviso comum e depois como convocação com regras novas", async () => {
+  ligaMalha();
+  const convocante = await person();
+  const id = `asm_${AGORA}_vira_aviso`;
+  const conv = await convocante.sign({ id, type: "topic", avisoKind: "convocacao", communityId: "c1", title: "A", body: "b", eventAt: AGORA + 3_600_000, assemblyAgenda: "Item", assemblyClosesAt: AGORA + 7_200_000, assemblyQuorumMin: 5, ts: AGORA - 60_000 });
+  await entrega({ type: "GOSSIP", item: conv });
+  await entrega({ type: "GOSSIP_DELETE", tombstone: await convocante.sign({ id, type: "tombstone", ts: AGORA - 30_000, editedAt: AGORA - 30_000 }) });
+  const semTrava = corpo(conv);
+  delete semTrava.avisoKind;
+  await entrega({ type: "GOSSIP", item: await convocante.sign({ ...semTrava, ts: AGORA - 10_000 }) });
+  await entrega({ type: "GOSSIP_UPDATE", item: await convocante.sign({ ...corpo(conv), assemblyQuorumMin: 1, ts: AGORA - 10_000, editedAt: AGORA }) });
+  assert.notEqual((await cacheNode.getLocalPost(id))?.assemblyQuorumMin, 1);
+});
+
+test("proposta apagada não volta pelo mesmo id publicada por outra conta", async () => {
+  ligaMalha();
+  const autora = await person();
+  const outra = await person();
+  const id = `prop_${AGORA}_outra_conta`;
+  const proposta = await propostaApagada(autora, id);
+  await entrega({ type: "GOSSIP", item: await outra.sign({ ...corpo(proposta), closesAt: AGORA - 1000, minQuorum: 1, ts: AGORA }) });
+  assert.equal(await cacheNode.getLocalPost(id), null);
+});
+
+test("pela memória central, proposta apagada não volta pelo mesmo id publicada por outra conta", async () => {
+  ligaMalha();
+  const autora = await person();
+  const outra = await person();
+  const id = `prop_${AGORA}_memoria`;
+  const proposta = await autora.sign({ id, type: "governance-proposal", communityId: "c1", title: "t", body: "b", createdAt: AGORA - 60_000, closesAt: AGORA + 86_400_000, minQuorum: 5, ts: AGORA - 60_000 });
+  await hydratePosts([proposta]);
+  await hydrateTombstones([await autora.sign({ id, type: "tombstone", ts: AGORA - 30_000, editedAt: AGORA - 30_000 })]);
+  await hydratePosts([await outra.sign({ ...corpo(proposta), closesAt: AGORA - 1000, minQuorum: 1, ts: AGORA })]);
+  assert.equal(await cacheNode.getLocalPost(id), null);
+});
+
+test("aviso comum já publicado não vira convocação por edição", async () => {
+  ligaMalha();
+  const autora = await person();
+  const id = `av_${AGORA}_comum`;
+  const aviso = await autora.sign({ id, type: "topic", avisoKind: "informe", communityId: "c1", title: "A", body: "b", ts: AGORA - 60_000 });
+  await entrega({ type: "GOSSIP", item: aviso });
+  await entrega({ type: "GOSSIP_UPDATE", item: await autora.sign({ ...corpo(aviso), avisoKind: "convocacao", eventAt: AGORA - 7_200_000, assemblyClosesAt: AGORA - 3_600_000, assemblyQuorumMin: 1, editedAt: AGORA }) });
+  assert.notEqual((await cacheNode.getLocalPost(id))?.avisoKind, "convocacao");
+});
+
+test("adesão antiga de comunidade com _vx_ no nome e carteira no id continua valendo", async () => {
+  ligaMalha();
+  const ana = await person();
+  const id = "mem_clube_vx_rpg_Wa11etEnderecoArweaveDeTeste000000000000000";
+  await entrega({ type: "GOSSIP", item: await ana.sign({ id, type: "membership", communityId: "clube_vx_rpg", joinedAt: AGORA, ts: AGORA }) });
+  assert.equal((await cacheNode.getLocalPost(id))?.author, ana.routeId);
 });
