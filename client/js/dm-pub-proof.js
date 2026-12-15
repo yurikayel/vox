@@ -114,9 +114,9 @@ function readProven() {
 export function rememberProvenDmPub(address, dmPub) {
   if (!ROUTE_ID_RE.test(String(address || "")) || !dmPub?.proof) return;
   try {
-    const map = Object.assign(Object.create(null), readProven());
-    map[address] = { kty: dmPub.kty, crv: dmPub.crv, x: dmPub.x, y: dmPub.y, proof: dmPub.proof };
-    localStorage.setItem(PROVEN_KEY, JSON.stringify(map));
+    const map = new Map(Object.entries(readProven()));
+    map.set(address, { kty: dmPub.kty, crv: dmPub.crv, x: dmPub.x, y: dmPub.y, proof: dmPub.proof });
+    localStorage.setItem(PROVEN_KEY, JSON.stringify(Object.fromEntries(map)));
   } catch {
     /* armazenamento cheio ou bloqueado: a chave segue valendo enquanto o par estiver na malha */
   }
