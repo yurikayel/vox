@@ -28,6 +28,7 @@ const token = (tokenId, sheetId, ownerRouteId, hpVisible) => ({
 
 function campaign(hpVisible = "exact") {
   return {
+    activeSceneId: "s1",
     sheetsById: { ana: sheet("ana", 30), bia: sheet("bia", 7822) },
     scenesById: {
       s1: {

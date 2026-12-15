@@ -78,3 +78,43 @@ test("ficha recém-criada pelo jogador, ainda sem token, continua chegando a ele
   assert.ok(projectStateForPlayer(camp, "player", "vx_bia").sheetsById.nova);
   assert.equal(projectStateForPlayer(camp, "player", "vx_ana").sheetsById.nova, undefined);
 });
+
+/** Mesa com névoa ligada: só a faixa de cima (linhas 0 a 2) está revelada; a casa (9,7) segue sob a névoa. */
+function foggedCampaign() {
+  const camp = gmCampaign();
+  camp.sheetsById.emboscador = sheet("emboscador", "Emboscador Secreto");
+  const scene = camp.scenesById.s1;
+  scene.floors = [{ z: 0, grid: { cellPx: 64 }, fog: { enabled: true, revealedRects: [{ x: 0, y: 0, w: 640, h: 192 }] } }];
+  scene.tokens.push({ ...token("t-emb", "emboscador", "vx_gm", "player"), x: 9, y: 7 });
+  return camp;
+}
+
+test("token da camada do jogador sob a névoa não traz a ficha dele ao jogador", () => {
+  const view = projectStateForPlayer(foggedCampaign(), "player", "vx_ana");
+  assert.equal(view.sheetsById.emboscador, undefined);
+  assert.equal(JSON.stringify(view).includes("Emboscador Secreto"), false);
+  assert.ok(view.sheetsById.ana);
+});
+
+test("Grupo do Acampamento no jogador não lista a ficha do token sob a névoa", () => {
+  const state = createDungeonSessionState({});
+  state.viewerRole = "player";
+  hydrateStateFromCampaign(state, projectStateForPlayer(foggedCampaign(), "player", "vx_ana"));
+  assert.equal(renderCampScreen(state, { lab: false }).includes("Emboscador Secreto"), false);
+});
+
+test("o token sai da névoa e a ficha volta a chegar, reduzida", () => {
+  const camp = foggedCampaign();
+  camp.scenesById.s1.tokens.at(-1).y = 1;
+  const emb = projectStateForPlayer(camp, "player", "vx_ana").sheetsById.emboscador;
+  assert.deepEqual(emb.attributes_lww, { name: "Emboscador Secreto", armor_class: 15 });
+});
+
+test("token da camada do jogador numa cena que não está ativa não traz a ficha", () => {
+  const camp = gmCampaign();
+  camp.sheetsById.reserva = sheet("reserva", "Vilão Da Outra Cena");
+  camp.scenesById.s2 = { sceneId: "s2", floors: [{ z: 0 }], tokens: [token("t-res", "reserva", "vx_gm", "player")] };
+  const view = projectStateForPlayer(camp, "player", "vx_ana");
+  assert.equal(view.sheetsById.reserva, undefined);
+  assert.equal(JSON.stringify(view.sheetsById).includes("Vilão Da Outra Cena"), false);
+});

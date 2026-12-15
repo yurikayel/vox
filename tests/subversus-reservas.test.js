@@ -105,7 +105,7 @@ test("projeção ao jogador: ficha alheia não vaza reservas nem ledger", () => 
   const mine = { ...sheet("t20", { mp_max: 8 }), character_id: "mine" };
   const other = { ...sheet("t20", { mp_max: 9 }), character_id: "other", delta_ledger: [{ target_pool: "mp_current", delta: -1 }] };
   const otherToken = { tokenId: "t-other", sheetId: "other", ownerRouteId: "outro", layer: "player" };
-  const state = { sheetsById: { mine, other }, scenesById: { s1: { tokens: [otherToken] } } };
+  const state = { sheetsById: { mine, other }, activeSceneId: "s1", scenesById: { s1: { tokens: [otherToken] } } };
   const out = projectSheetsForPlayer(state, "viewer");
   const text = JSON.stringify(out.sheetsById.other);
   assert.equal(text.includes("mp_max"), false);

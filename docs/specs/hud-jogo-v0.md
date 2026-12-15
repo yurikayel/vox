@@ -38,12 +38,12 @@ Não há hoje conceito de favoritos nem de cinto no modelo: ambos são campos no
 
 ## 4. O que o jogador vê dos outros
 
-Critério de dono: uma ficha é **própria** quando um token ligado a ela (`token.sheetId`) tem `ownerRouteId` igual à identidade de quem lê. O resto é **alheia**.
+Critério de dono: uma ficha é **própria** quando um token ligado a ela (`token.sheetId`) tem `ownerRouteId` igual à identidade de quem lê, ou quando o dono declarado nela (`owner_pubkey_p256`) é essa identidade, mesmo sem token. É a mesma regra que autoriza a gravação da ficha (`isSheetOwner`), e vale igual no snapshot e no delta (`filterOpForPlayer`). O resto é **alheia**.
 
 - **Mestre:** vê tudo.
-- **Ficha própria:** completa, exceto as notas do Mestre.
+- **Ficha própria:** completa, exceto as notas do Mestre, com o dono declarado. É por ele que o aparelho do jogador abre a ficha dele, e não outra que sobrou no snapshot. Teste: `tests/vtt-ficha-propria-dono-declarado.test.js`.
 - **Ficha alheia (lista de permissão):** o jogador recebe só nome, CA e retrato (iniciais e cor), mais PV atual e máximo gravados no **token projetado**, e apenas quando o modo `hpVisible` permitir; com `status`, só o rótulo (`Ileso`, `Ferido`, `Crítico`, `Caído`). Todo o resto sai da projeção: inventário, favoritos e demais metadados, escolhas do sistema, recursos e histórico de recursos, atributos.
-- **Ficha alheia sem token na camada do jogador:** não chega ao aparelho do jogador (fail-closed). Isso inclui a ficha que só tem token na Camada do Mestre e a ficha sem token. A ficha que o jogador declara como sua (`owner_pubkey_p256`) chega mesmo sem token. Quando o Mestre passa o token para a camada do jogador, o novo snapshot traz a ficha reduzida à lista de permissão. Código: `projectSheetsForPlayer` em `vtt-sheet-projection.js`; teste: `tests/vtt-projecao-ficha-camada-mestre.test.js`.
+- **Ficha alheia sem token à vista:** não chega ao aparelho do jogador (fail-closed). Só sai a ficha alheia ligada a um token que o jogador vê no mapa: camada do jogador, cena ativa e fora da névoa do piso do token (a mesma regra do token no snapshot). Fica de fora a ficha que só tem token na Camada do Mestre, sob a névoa ou em outra cena, e a ficha sem token. Quando o token fica à vista (passa para a camada do jogador, sai da névoa ou a cena dele vira a ativa), o novo snapshot traz a ficha reduzida à lista de permissão. Código: `projectSheetsForPlayer` em `vtt-sheet-projection.js`; teste: `tests/vtt-projecao-ficha-camada-mestre.test.js`.
 - **Grupo:** retratos só de tokens visíveis na cena; condições de outros são só as do token. O painel "Grupo" do Acampamento não mostra o nome de ficha que o jogador não vê no mapa.
 - **Cinto, favoritos e magia:** só da ficha própria.
 - **Achado medido:** a projeção ainda entrega a jogadores dados de fichas alheias além do necessário; a D4 passa a filtrar por lista de permissão.
