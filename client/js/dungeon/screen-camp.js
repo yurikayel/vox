@@ -1,5 +1,7 @@
 /**
- * @file Tela 1 do AI Social Dungeon: Acampamento — Campanhas Locais no topo, Notas/Backup e bloco demo W-DRF abaixo.
+ * @file Tela 1 do AI Social Dungeon: Acampamento — Campanhas Locais no topo, Notas/Backup e a chamada para a Mesa abaixo.
+ * Os blocos de demonstração (mesas de exemplo, postos da fogueira, divisão entre comunidades) saíram da tela de jogo.
+ * A chamada "Entrar na Mesa" só aparece com campanha aberta e leva à mesa dela; sem campanha, o botão principal é criar uma.
  */
 import { escapeHtml } from "../shared/html.js";
 import { renderStateCard } from "../shared/state-card.js";
@@ -8,14 +10,6 @@ import { renderNotesPanel } from "./screen-notes.js";
 import { renderLootPanel, renderPartyPanel } from "./screen-party-panels.js";
 import { isMesaRedeLabEnabled } from "./vtt-rede-escolha.js";
 
-const ROLE_LABELS_PTBR = {
-  STAGE1_JUDGE_RULES: { title: "Juiz de Regras", duty: "Valida acertos e danos", icon: "shield" },
-  STAGE1_LORE_RAG: { title: "Guardião das Crônicas", duty: "Lembra fatos e boatos", icon: "scroll" },
-  STAGE1_NPC_ACTOR: { title: "Voz dos Personagens", duty: "Interpreta reações e diálogos", icon: "beer" },
-  STAGE1_ACT_DIRECTOR: { title: "Diretor de Cena", duty: "Mantém o ritmo da aventura", icon: "bolt" },
-  STAGE2_LEAD_NARRATOR: { title: "Narrador da Mesa", duty: "Tece a prosa em português", icon: "flame" },
-};
-
 const SYSTEM_PRESETS = [
   { id: "d20_fantasy", label: "d20 Fantasia" },
   { id: "tormenta20", label: "Tormenta20" },
@@ -23,29 +17,14 @@ const SYSTEM_PRESETS = [
   { id: "investigacao", label: "Investigação" },
 ];
 
-function renderGuardianCard(lease, peerAliases) {
-  const meta = ROLE_LABELS_PTBR[lease.role] || { title: lease.role, duty: "Apoio à mesa", icon: "cpu" };
-  const alias = peerAliases?.[lease.peerId] || lease.peerId;
-  return `
-    <article class="dungeon-pillar-card">
-      <div class="dungeon-pillar-top">
-        <span class="dungeon-pillar-icon">${dungeonIcon(meta.icon, 18)}</span>
-        <span class="dungeon-status-pill">Exemplo</span>
-      </div>
-      <h3>${escapeHtml(meta.title)}</h3>
-      <p class="dungeon-pillar-duty">${escapeHtml(meta.duty)}</p>
-      <p class="dungeon-pillar-node">${escapeHtml(alias)}</p>
-    </article>`;
-}
-
 function nextTurnName(state) {
   const [first, second] = state.favorites;
   return state.drf?.nextCommunityId === second.id ? second.name : first.name;
 }
 
 /**
- * Rótulos do slider de comunidades (nome, % e MB de cada uma). Usado no desenho da tela e, durante o arrasto,
- * para atualizar só esses rótulos sem trocar o `<input type="range">` que a pessoa está segurando.
+ * Rótulos do slider de comunidades (nome, % e MB de cada uma). O bloco do slider saiu da tela de jogo; a função fica
+ * para quem ainda atualiza os rótulos no lugar (`refreshFavoriteSlider`), que sem o bloco na tela não acha nada e não faz nada.
  *
  * @param {object} state Estado da sessão (`favorites`, `allocations`).
  * @returns {string} HTML interno de `.dungeon-slider-labels`.
@@ -73,55 +52,6 @@ export function refreshFavoriteSlider(root, state) {
   if (chip) chip.textContent = `Próximo turno: ${nextTurnName(state)}`;
 }
 
-function renderFavoriteSliderSection(state) {
-  const [first, second] = state.favorites;
-  const nextName = nextTurnName(state);
-  return `
-    <section class="dungeon-panel dungeon-solidarity">
-      <div class="dungeon-section-head">
-        <div>
-          <span class="dungeon-eyebrow">Solidariedade Automática</span>
-          <h2>Apoiar Comunidades Enquanto Descansa</h2>
-        </div>
-        <span class="dungeon-chip" data-dungeon-next-turn>Próximo turno: ${escapeHtml(nextName)}</span>
-      </div>
-      <p class="dungeon-muted">Simule como dividiria energia ociosa e cache entre suas <strong>2 comunidades favoritas</strong>. Nesta demonstração nada é dividido de verdade.</p>
-      <div class="dungeon-slider-card">
-        <div class="dungeon-slider-labels">${renderFavoriteSliderLabels(state)}
-        </div>
-        <label class="sr-only" for="dungeon-fav-slider">Divisão de energia entre 2 comunidades favoritas</label>
-        <input id="dungeon-fav-slider" class="dungeon-range" type="range" min="0" max="100" step="5" value="${first.sliderWeight}" data-dungeon="slider-fav" />
-        <div class="dungeon-slider-scale"><span>100% ${escapeHtml(second.name)}</span><span>50% / 50%</span><span>100% ${escapeHtml(first.name)}</span></div>
-      </div>
-    </section>`;
-}
-
-function renderTablesSection(state) {
-  const safeTable = encodeURIComponent(state.tableId || "vila-nova");
-  const sheetHref = `#/dungeon/ficha/${encodeURIComponent(state.sheet.char_id)}`;
-  return `
-    <section class="dungeon-panel">
-      <div class="dungeon-section-head"><div><span class="dungeon-eyebrow">Mesas de Exemplo</span><h2>Escolha sua Aventura</h2></div></div>
-      <div class="dungeon-tables-grid">
-        <article class="dungeon-table-card is-featured">
-          <div class="dungeon-table-meta"><span class="dungeon-badge-ok">Exemplo</span><span class="dungeon-code-tag">Vila Teste</span></div>
-          <h3>${escapeHtml(state.tableName)}</h3>
-          <p class="dungeon-muted">Investigação e cripta inundada, narrada por roteiro fixo. Sua ficha não sai do seu aparelho.</p>
-          <div class="dungeon-card-actions">
-            <a class="dungeon-btn dungeon-btn-secondary" href="#/dungeon/mesa/${safeTable}">Entrar na Mesa →</a>
-            <a class="dungeon-btn dungeon-btn-ghost" href="${sheetHref}">Abrir Grimório</a>
-          </div>
-        </article>
-        <article class="dungeon-table-card">
-          <div class="dungeon-table-meta"><span class="dungeon-badge-warn">Recrutando</span><span class="dungeon-code-tag">Bela Vista</span></div>
-          <h3>Assembleia na Floresta de Vidro</h3>
-          <p class="dungeon-muted">Crônica diplomática e exploração de ruínas antigas entre vizinhos.</p>
-          <div class="dungeon-card-actions"><a class="dungeon-btn dungeon-btn-secondary" href="#/dungeon/mesa/floresta-de-vidro">Observar Cena</a></div>
-        </article>
-      </div>
-    </section>`;
-}
-
 /** Botão e aviso do teste de queda de nó: só aparecem com a flag de laboratório da Mesa em rede. */
 function renderFailoverLab() {
   return `
@@ -133,37 +63,26 @@ function renderFailoverNotice(state) {
         <p class="dungeon-inline-status" role="status">${escapeHtml(state.failoverNotice)}</p>`;
 }
 
+/** Nome da campanha aberta: o da lista de campanhas; se ela ainda não carregou, o nome da mesa no estado. */
+function activeCampaignName(state) {
+  const camp = Array.isArray(state.campaigns) ? state.campaigns.find((c) => c.id === state.campaignId) : null;
+  return camp?.name || state.tableName || "";
+}
+
+/** Chamada para a mesa da campanha aberta. Sem campanha aberta não há mesa para entrar: o herói não aparece. */
 function renderCampHero(state, lab) {
+  if (!state.campaignId) return "";
   return `
     <section class="dungeon-hero-camp">
       <div class="dungeon-hero-art">${renderCampfireSceneSvg()}</div>
       <div class="dungeon-hero-copy">
-        <span class="dungeon-eyebrow">Santuário da Guilda (exemplo)</span>
-        <h2>${escapeHtml(state.tableName)}</h2>
+        <span class="dungeon-eyebrow">Sua mesa</span>
+        <h2>${escapeHtml(activeCampaignName(state))}</h2>
         <p class="dungeon-lead">A mesa roda no seu aparelho, sem servidor guardando a partida e sem mensalidade.</p>
         <div class="dungeon-hero-actions">
-          <a class="dungeon-btn dungeon-btn-primary" href="#/dungeon/mesa/${encodeURIComponent(state.tableId)}">${dungeonIcon("sword", 16)}<span>Entrar na Mesa →</span></a>
+          <a class="dungeon-btn dungeon-btn-primary" href="#/dungeon/mesa/${encodeURIComponent(state.campaignId)}">${dungeonIcon("sword", 16)}<span>Entrar na Mesa →</span></a>
 ${lab ? renderFailoverLab() : ""}
         </div>${lab ? renderFailoverNotice(state) : ""}
-      </div>
-    </section>`;
-}
-
-function renderGuardiansPanel(state) {
-  const cardsHtml = state.leases.map((l) => renderGuardianCard(l, state.peerAliases)).join("");
-  return `
-    <section class="dungeon-panel">
-      <div class="dungeon-section-head">
-        <div><span class="dungeon-eyebrow">Como a mesa dividiria o trabalho</span><h2>Os 5 Postos da Fogueira (exemplo)</h2></div>
-        <span class="dungeon-code-tag">${state.leases.length} / 5 postos ocupados</span>
-      </div>
-      <div class="dungeon-pillars-grid">${cardsHtml}</div>
-      <div class="dungeon-receipt-banner">
-        <span class="dungeon-receipt-icon">${dungeonIcon("receipt", 22)}</span>
-        <div class="dungeon-receipt-copy">
-          <strong>Recibo de exemplo · ${Number(state.receipt?.supportPoints || 30)} pontos de apoio</strong>
-          <p>${escapeHtml(state.receipt?.summaryPtBr || "Você aqueceu a fogueira comunitária hoje.")}</p>
-        </div>
       </div>
     </section>`;
 }
@@ -311,7 +230,7 @@ function renderCampaignsSection(state) {
           <input id="dungeon-campaign-name" class="dungeon-input" type="text" name="campaignName" maxlength="80" placeholder="Nome da campanha (ex.: Crônicas de Vila Nova)" autocomplete="off" />
           <label class="sr-only" for="dungeon-campaign-system">Sistema / preset da campanha</label>
           <select id="dungeon-campaign-system" class="dungeon-input dungeon-select-preset">${presetOpts}</select>
-          <button type="submit" class="dungeon-btn dungeon-btn-secondary">Criar Campanha</button>
+          <button type="submit" class="dungeon-btn ${state.campaignId ? "dungeon-btn-secondary" : "dungeon-btn-primary"}">Criar Campanha</button>
         </div>
       </form>
       ${noticeHtml}
@@ -323,7 +242,7 @@ function renderCampaignsSection(state) {
 }
 
 /**
- * Renderiza a Tela 1 (Acampamento): campanhas locais + notas no topo e blocos de demonstração W-DRF abaixo.
+ * Renderiza a Tela 1 (Acampamento): campanhas locais, notas, grupo e, com campanha aberta, a chamada para entrar na Mesa dela.
  *
  * @param {object} state Estado atual da sessão AI Social Dungeon.
  * @param {{lab?: boolean}} [opts] `lab`: força o teste de queda de nó ligado ou desligado (padrão: a flag `vox.lab.mesa-rede`).
@@ -331,20 +250,9 @@ function renderCampaignsSection(state) {
  */
 export function renderCampScreen(state, opts = {}) {
   const lab = opts.lab ?? isMesaRedeLabEnabled();
-  const utilPct = Math.round((state.stability?.utilization || 0.4) * 100);
   return `
     ${renderCampaignsSection(state)}
     ${state.campaignId ? renderNotesPanel(state) : ""}
     ${state.campaignId ? renderPartyPanel(state) + renderLootPanel(state) : ""}
-    ${renderCampHero(state, lab)}
-    ${renderTablesSection(state)}
-    ${renderGuardiansPanel(state)}
-    ${renderFavoriteSliderSection(state)}
-    <details class="dungeon-audit" data-dungeon-details="camp-audit">
-      <summary>Detalhes Técnicos (W-DRF, Quotas e Estabilidade MoA)</summary>
-      <div class="dungeon-audit-body">
-        <p><strong>Escalonamento W-DRF:</strong> Utilização da fila em <code>${utilPct}%</code> (estável = <code>${String(state.stability?.stable)}</code> · taxa segura max <code>${state.stability?.maxSafeLambda ?? 0.6}</code>).</p>
-        <p><strong>Alocação Local:</strong> orçamento de exemplo de 1024 MB dividido entre as 2 comunidades escolhidas. Nesta demonstração nada é reservado nem emprestado de verdade.</p>
-      </div>
-    </details>`;
+    ${renderCampHero(state, lab)}`;
 }

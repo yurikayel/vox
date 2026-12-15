@@ -7,7 +7,7 @@ Escopo: mesa presencial local-first, em um aparelho compartilhado ou em duas aba
 ## O que já está pronto
 
 - **Primeira mesa:** fluxo guiado com checklist, campanhas salvas no navegador (IndexedDB) e confirmação em duas etapas ("Confirmar exclusão") antes de apagar uma campanha.
-- **Fichas multi-sistema:** Tormenta20, 5e e GURPS, com assistente de criação (Rápido, Guiado em 7 passos e Importar de arquivo `.voxchar`).
+- **Fichas multi-sistema:** Tormenta20, 5e e GURPS, com assistente de criação (Rápido, Guiado passo a passo e Importar de arquivo `.voxchar`). O assistente pergunta o sistema e cria fichas de 5e e de Tormenta20; GURPS não é oferecido para ficha nova até a ficha rolar 3d6, e as fichas GURPS que já existem continuam abrindo.
 - **Mochila e progressão:** inventário com carga, equipamentos e subida de nível.
 - **Escudo do Mestre:** botão **Papel atual** alterna entre **Mestre (vê Camada GM)** e **Prévia Jogador (Zero-Spoiler)**. NPCs ocultos ficam na camada do Mestre, e o PV de um token configurado como "status" sai do que o jogador recebe.
 - **Notas:** notas `gm_only` ficam só com o Mestre. Notas `player_private` só podem ser criadas e editadas pelo próprio dono, e a projeção para os demais jogadores as omite (correção do [#902](https://github.com/yurikayel/vox/pull/902)).

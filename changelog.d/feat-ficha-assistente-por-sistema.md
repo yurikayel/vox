@@ -1,0 +1,3 @@
+- subVersus: o assistente de nova ficha pergunta o sistema e cria fichas de 5e e de Tormenta20, cada uma com os seus campos (Raça, Defesa, PV e PM no Tormenta20). GURPS não é oferecido para ficha nova até a ficha rolar 3d6; fichas GURPS que já existem continuam abrindo.
+- subVersus: o Guiado do assistente de ficha volta a criar a ficha; os atributos digitados eram recusados no resumo.
+- subVersus: no Tormenta20, o assistente de ficha pede o atributo como está no livro (Força 2, com 0 como média) e não cria mais, sem aviso, um personagem com Força -8.

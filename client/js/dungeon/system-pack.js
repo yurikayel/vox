@@ -108,6 +108,21 @@ export function listSystemPackIds() {
   return [...REGISTRY.keys()];
 }
 
+/**
+ * Tipos de teste que a ficha rola de verdade hoje: só o d20 (`dungeon-sheet-rolls.js`). O `3d6_sob_nh` entra aqui
+ * quando a ficha rolar 3d6; até lá, pacote com esse teste continua abrindo, mas não é oferecido para ficha nova.
+ * @type {readonly string[]}
+ */
+export const ROLLABLE_TEST_KINDS = Object.freeze(["d20_vs_cd"]);
+
+/**
+ * Lista os pacotes oferecidos para ficha nova ou troca de sistema: os registrados cujo teste a ficha rola de verdade.
+ * @returns {string[]} Ids em ordem de registro (hoje `5e` e `t20`).
+ */
+export function listPlayableSystemIds() {
+  return listSystemPackIds().filter((id) => ROLLABLE_TEST_KINDS.includes(REGISTRY.get(id).testKind));
+}
+
 registerSystemPack(PACK_5E);
 registerSystemPack(T20_PACK);
 registerSystemPack(GURPS4E_PACK);

@@ -231,10 +231,9 @@ class MesaTTRPGPlaywrightE2ETests(PlaywrightE2EHarness):
             )
             self.assertIn("Lyra", page.locator(".dungeon-sheet-hero h1").inner_text())
             page.locator("button[data-dungeon='spend-10']").click()
-            # A Crônica @tag mora na aba "Sobre"; as abas são rádios estilizados.
+            # A crônica de boatos era demonstração e saiu da aba "Sobre"; as abas são rádios estilizados.
             page.locator("label[for='sheet-tab-about']").click()
-            page.locator("button[data-dungeon='confirm-lore']").first.click()
-            self.assertIn("Fato Confirmado", page.locator(".dungeon-lore-grid").inner_text())
+            self.assertEqual(page.locator("button[data-dungeon='confirm-lore']").count(), 0)
             level_btn = page.locator("button[data-dungeon='level-up-open']")
             level_btn.wait_for(state="visible", timeout=5000)
             level_btn.click()

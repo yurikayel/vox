@@ -74,13 +74,13 @@ test("TOKEN_CHANGE_FLOOR: token do Mestre não segue; os demais (e o desconhecid
   assert.deepEqual(filter(op("nao-existe")), REFRESH);
 });
 
-test("TOKEN_UPSERT: camada do Mestre não segue; novo ou à vista segue; na névoa pede snapshot", () => {
+test("TOKEN_UPSERT: camada do Mestre não segue; à vista segue com o token do estado; fora do estado ou na névoa pede snapshot", () => {
   const up = (token, sceneId = "s1") => ({ type: "TOKEN_UPSERT", payload: { sceneId, token } });
   assert.equal(filter(up({ tokenId: "novo", layer: "gm" })), null);
-  const novo = up({ tokenId: "novo", layer: "player", x: 20, y: 20 });
-  assert.equal(filter(novo), novo, "token novo (ainda sem estado) segue");
+  assert.deepEqual(filter(up({ tokenId: "novo", layer: "player", x: 20, y: 20 })), REFRESH, "token que o estado não acha não vai cru");
   const visto = up({ tokenId: "jogador", layer: "player" });
-  assert.equal(filter(visto), visto, "existente e à vista");
+  assert.deepEqual(filter(visto).payload.token, { tokenId: "jogador", layer: "player", floorZ: 0, x: 1, y: 1 }, "existente e à vista");
+  assert.equal(filter(up({ tokenId: "mestre", layer: "player" })), null, "no estado, o token é da Camada GM");
   assert.deepEqual(filter(up({ tokenId: "no-andar-1-oculto", layer: "player" })), REFRESH, "existente e na névoa");
   assert.deepEqual(filter(up({ tokenId: "outra-cena", layer: "player" }, "s2")), REFRESH);
 });

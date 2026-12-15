@@ -18,11 +18,11 @@ Ferramentas de segurança dentro da mesa, no estilo de mesas de RPG presenciais,
 | `SAFETY_ADMIT` | Mestre | põe um `routeId` em `safety.admitted` (e o tira de `safety.refused`). Expulso não é readmitido. |
 | `SAFETY_REFUSE` | Mestre | grava um `routeId` em `safety.refused` (teto de 64; cheia, sai a recusa mais antiga). |
 
-As oito entram em `PLAYER_PASS_OPS` (`vtt-sync-filter.js`): o payload não leva segredo do Mestre. Op `SAFETY_*` desconhecida continua caindo em `refreshSnapshot`.
+Sete entram em `PLAYER_PASS_OPS` (`vtt-sync-filter.js`): o payload não leva segredo do Mestre. A `SAFETY_XCARD` tem filtro próprio (seção 2). Op `SAFETY_*` desconhecida continua caindo em `refreshSnapshot`.
 
-## 2. A carta X não é anônima na rede
+## 2. A carta X é anônima para os outros jogadores, não para o Mestre
 
-A tela mostra só "Alguém pediu uma pausa", sem número e sem pedir que o grupo converse, e o estado salvo não guarda o autor. Mas o transporte da mesa assina cada op e leva `op.actor`, então o Mestre e os pares **recebem** quem enviou. Anonimato real exigiria uma op sem assinatura aceita pelo Mestre, o que deixaria qualquer um com a chave da sala (inclusive expulso ou silenciado) acionar a carta X e furar a validação; por isso não foi feito. Não prometer anonimato na interface nem em texto.
+A tela mostra só "Alguém pediu uma pausa", sem número e sem pedir que o grupo converse, e o estado salvo não guarda o autor. O jogador assina a op e o Mestre confere a assinatura, então o **Mestre sabe** quem acionou: é isso que impede quem foi expulso ou silenciado de acionar a carta X com a chave da sala. Os outros jogadores recebem uma cópia anônima (`filterXCard` em `vtt-sync-filter.js`): sem a rota, a chave pública, a assinatura e o payload de quem acionou, com o Mestre como autor (é ele quem repassa), para o redutor do jogador aceitar a op. Na interface, prometer só isto: os outros jogadores não sabem quem foi.
 
 ## 3. E1 (`client/js/dungeon/mesa-e1-menor.js`)
 
