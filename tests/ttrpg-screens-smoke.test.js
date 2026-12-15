@@ -64,11 +64,10 @@ test("screen-camp: marcos do acampamento e escapeHtml em tableName", () => {
     notes: [{ id: "n1", title: "Ald", folder: "Notas", publicMarkdown: "ok", visibility: "public" }],
   });
   const html = renderCampScreen(state);
-  assert.ok(html.includes("Solidariedade Automática"));
-  assert.ok(html.includes("Apoiar Comunidades Enquanto Descansa"));
+  assert.ok(!html.includes("Solidariedade Automática"), "o bloco de demonstração saiu do Acampamento");
   assert.ok(html.includes('aria-label="Notas por pasta"') && html.includes("Ald"));
   assert.ok(html.includes("&lt;b evil") && !html.includes('evil="1">Mesa'));
-  assert.ok(html.includes("Detalhes Técnicos"));
+  assert.ok(!html.includes("Detalhes Técnicos"));
 });
 
 test("screen-sheet: atalho Subir de Nível, Assistente guiado e escapeHtml no nome", () => {

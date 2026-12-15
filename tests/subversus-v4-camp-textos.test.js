@@ -18,9 +18,11 @@ const JARGAO = /guardiões virtuais|Senha Soberana|\bk-1\b|\bGPU\b/i;
 
 const textoLido = (html) => html.replace(/<[^>]+>/g, " ") + (html.match(/(?:aria-label|title|placeholder|alt)="[^"]*"/g) || []).join(" ");
 const camp = (opts) => renderCampScreen(createDungeonSessionState({}), opts);
+// O herói (texto e teste de queda de nó) só aparece com campanha aberta.
+const campAberta = (opts) => renderCampScreen({ ...createDungeonSessionState({}), campaignId: "mesa-1", campaigns: [{ id: "mesa-1", name: "Mesa Um" }] }, opts);
 
 test("o texto do herói descreve a função, sem 'guardiões virtuais'", () => {
-  const html = camp({ lab: false });
+  const html = campAberta({ lab: false });
   assert.match(html, /<p class="dungeon-lead">A mesa roda no seu aparelho, sem servidor guardando a partida e sem mensalidade\.<\/p>/);
   assert.doesNotMatch(textoLido(html), /guardiões virtuais/i);
   // O nó de sinalização da mesa em rede é um servidor: "sem servidor central" não tem prova, e "nos aparelhos" (plural)
@@ -55,27 +57,30 @@ test("o campo de senha do backup diz 'Senha do backup' (rótulo e placeholder), 
 
 test("sem a flag de laboratório o Acampamento não tem o botão de queda de nó nem o aviso dele", () => {
   assert.equal(globalThis.localStorage.getItem(FLAG), null, "flag desligada por padrão");
+  for (const html of [camp(), campAberta()]) {
+    assert.doesNotMatch(html, /data-dungeon="failover"/);
+    assert.doesNotMatch(textoLido(html), JARGAO);
+  }
+  const hero = campAberta().match(/<section class="dungeon-hero-camp">[\s\S]*?<\/section>/)[0];
+  assert.doesNotMatch(hero, /dungeon-inline-status/, "o aviso do teste de queda também some");
   const html = camp();
-  assert.doesNotMatch(html, /data-dungeon="failover"/);
-  assert.doesNotMatch(textoLido(html), JARGAO);
-  assert.doesNotMatch(html, /dungeon-inline-status/, "o aviso do teste de queda também some");
   assert.doesNotMatch(html, /Todos os 5 guardiões/);
 });
 
 test("com a flag de laboratório (opts.lab ou vox.lab.mesa-rede) o botão e o aviso aparecem", () => {
-  for (const html of [camp({ lab: true })]) {
+  for (const html of [campAberta({ lab: true })]) {
     assert.match(html, /data-dungeon="failover"/);
     assert.match(html, /Testar Queda de GPU \(k-1\)/);
     assert.match(html, /<p class="dungeon-inline-status" role="status">/);
   }
   globalThis.localStorage.setItem(FLAG, "1");
   try {
-    assert.match(camp(), /data-dungeon="failover"/, "a flag no armazenamento liga o teste");
-    assert.doesNotMatch(camp({ lab: false }), /data-dungeon="failover"/, "opts.lab=false vence a flag");
+    assert.match(campAberta(), /data-dungeon="failover"/, "a flag no armazenamento liga o teste");
+    assert.doesNotMatch(campAberta({ lab: false }), /data-dungeon="failover"/, "opts.lab=false vence a flag");
   } finally {
     globalThis.localStorage.removeItem(FLAG);
   }
-  assert.doesNotMatch(camp(), /data-dungeon="failover"/, "voltou ao padrão desligado");
+  assert.doesNotMatch(campAberta(), /data-dungeon="failover"/, "voltou ao padrão desligado");
 });
 
 test("a senha curta do backup recusa com 'senha do backup', sem 'Senha Soberana'", async () => {
