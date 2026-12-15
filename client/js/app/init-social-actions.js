@@ -15,6 +15,7 @@ import { handleRepostClick } from "./repost-ui.js";
 import { runButtonAction } from "./action-runner.js";
 import { openPostEditModal, handleDeletePost } from "./init-post-mutation.js";
 import { handleFrameActionClick } from "./init-frame-actions.js";
+import { mementoSaveId } from "../render/frase-do-dia.js";
 
 /**
  * Há modal aberto (o do Pix não move o foco: ele continua no menu atrás do overlay). Os diálogos fixos do shell (a
@@ -258,16 +259,28 @@ function dispatchSocialFeedbackClicks(e) {
   return false;
 }
 
+/** Guardar do memento: lista local, funciona sem rede. */
+function guardarMemento(btn) {
+  const id = btn.closest(".sv-memento")?.dataset.mementoId;
+  if (!id) return;
+  const saved = social.toggleSave(mementoSaveId(id));
+  btn.setAttribute("aria-pressed", String(saved));
+  btn.querySelector("svg")?.setAttribute("fill", saved ? "currentColor" : "none");
+  share.showToast(saved ? "Citação guardada." : "Citação tirada dos guardados.");
+}
+
 /**
- * Botões do post memento: o tratamento chega por `import()` (`app/memento-actions.js`).
+ * Botões do post memento: guardar na hora; compartilhar por `import()` (`app/memento-actions.js`).
  *
  * @param {Event} e Clique delegado.
  * @returns {boolean}
  */
 export function dispatchMementoClick(e) {
-  if (!e.target.closest?.("[data-memento-share], [data-memento-save]")) return false;
+  const btn = e.target.closest?.("[data-memento-share], [data-memento-save]");
+  if (!btn) return false;
   e.preventDefault();
-  import("./memento-actions.js").then((m) => m.handleMementoClick(e), () => share.showToast("Sem conexão.", "error"));
+  if (btn.hasAttribute("data-memento-save")) guardarMemento(btn);
+  else import("./memento-actions.js").then((m) => m.handleMementoClick(e), () => share.showToast("Sem conexão.", "error"));
   return true;
 }
 

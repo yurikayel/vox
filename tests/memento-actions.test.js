@@ -1,6 +1,7 @@
 /**
  * @file Ações do post memento: compartilhar leva o link do perfil memento com a citação marcada e o texto com o autor;
- * guardar alterna o id `memento:<id>` na lista de guardados e o `aria-pressed`; nenhum dos dois navega.
+ * guardar alterna o id `memento:<id>` na lista de guardados e o `aria-pressed` no próprio boot, sem rede; nenhum dos dois
+ * navega.
  */
 import "./setup.js";
 import test from "node:test";
@@ -51,29 +52,26 @@ test("compartilhar manda o link absoluto do perfil com a citação e o texto seg
   }
 });
 
-test("guardar alterna o id memento: e o aria-pressed, sem navegar", () => {
-  const toasts = [];
-  const restaurar = __setShareForTests({ showToast: (m) => toasts.push(m) });
+test("guardar funciona sem rede: o delegador do boot alterna o id memento: e o aria-pressed na hora, sem import()", async () => {
+  const { dispatchMementoClick } = await import("../client/js/app/init-social-actions.js");
   const id = mementoSaveId(frase.id);
   if (social.isSaved(id)) social.toggleSave(id);
-  try {
-    const { btn, icone } = botao("data-memento-save");
-    assert.equal(handleMementoClick(clique(btn)), true);
-    assert.equal(social.isSaved(id), true);
-    assert.equal(btn.attrs["aria-pressed"], "true");
-    assert.equal(icone.attrs.fill, "currentColor");
-    handleMementoClick(clique(btn));
-    assert.equal(social.isSaved(id), false);
-    assert.equal(btn.attrs["aria-pressed"], "false");
-    assert.equal(toasts.length, 2);
-  } finally {
-    restaurar();
-  }
+  const { btn, icone } = botao("data-memento-save");
+  const ev = clique(btn);
+  assert.equal(dispatchMementoClick(ev), true);
+  assert.ok(ev.prevented, "não navega");
+  assert.equal(social.isSaved(id), true, "guardado no mesmo clique, sem esperar módulo");
+  assert.equal(btn.attrs["aria-pressed"], "true");
+  assert.equal(icone.attrs.fill, "currentColor");
+  dispatchMementoClick(clique(btn));
+  assert.equal(social.isSaved(id), false);
+  assert.equal(btn.attrs["aria-pressed"], "false");
+  assert.equal(icone.attrs.fill, "none");
 });
 
 test("clique fora dos botões do memento, ou num cartão desconhecido, não é tratado", () => {
   assert.equal(handleMementoClick(clique({ closest: () => null })), false);
-  const { btn } = botao("data-memento-save");
+  const { btn } = botao("data-memento-share");
   btn.closest = (sel) => (sel === ".sv-memento" ? { dataset: { mementoId: "nao-existe" } } : btn);
   const ev = clique(btn);
   assert.equal(handleMementoClick(ev), false);
@@ -85,7 +83,7 @@ test("o delegador de cliques trata os botões do memento antes do resto e deixa 
   const fora = clique({ closest: () => null });
   assert.equal(dispatchMementoClick(fora), false);
   assert.equal(fora.prevented, false);
-  const dentro = clique(botao("data-memento-save").btn);
+  const dentro = clique(botao("data-memento-share").btn);
   assert.equal(dispatchMementoClick(dentro), true);
   assert.ok(dentro.prevented, "o clique no botão não segue para o link do cartão");
 });

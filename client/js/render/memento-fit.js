@@ -4,8 +4,9 @@
  * maior tamanho inteiro que cabe, refeita quando o cartão muda de largura (`ResizeObserver`).
  *
  * Carrega por `import()` depois do primeiro desenho da Praça e do perfil memento, para não pesar no boot a frio. Sem
- * este módulo (offline antes de entrar no precache), o cartão fica sem a marca `data-fit`: a citação usa o tamanho do
- * CSS e o cartão cresce em vez de cortar.
+ * este módulo (offline antes de entrar no precache, ou no 3G até o `import()` chegar), o cartão fica sem a marca
+ * `data-fit`: a citação usa o tamanho do CSS e o cartão cresce em vez de cortar (`overflow: clip` em `.sv-memento`
+ * não faz dele um contêiner de rolagem, então o `aspect-ratio` vira só a altura mínima).
  * @module render/memento-fit
  */
 
@@ -14,8 +15,8 @@ const ALTURA_DA_LINHA = 1.4;
 
 /**
  * Aplica à citação o maior tamanho de letra, entre `min` e `max`, em que o miolo do cartão não transborda. Marca o
- * cartão com `data-fit`, que liga o corte do miolo no CSS. Se nada cabe, fica no piso (o cartão não corta o texto: a
- * citação que não cabe com 15 px não entra no acervo, ver `tests/memento-fit.test.js`).
+ * cartão com `data-fit`, que deixa o cartão quadrado. Se nada cabe, fica no piso e tira a marca: o cartão cresce em
+ * vez de cortar a citação (a que não cabe com 15 px no menor cartão não entra no acervo, ver `tests/memento-fit.test.js`).
  *
  * @param {HTMLElement} el O `.sv-memento-texto`.
  * @param {object} [options={}] Limites.
@@ -26,7 +27,8 @@ const ALTURA_DA_LINHA = 1.4;
 export function encaixarCitacao(el, { max = 26, min = 15 } = {}) {
   const meio = el.closest(".sv-memento-meio");
   if (!meio) return 0;
-  meio.closest(".sv-memento")?.setAttribute("data-fit", "");
+  const card = meio.closest(".sv-memento");
+  card?.setAttribute("data-fit", "");
   let [lo, hi, melhor] = [min, max, min];
   while (lo <= hi) {
     const px = Math.floor((lo + hi) / 2);
@@ -35,6 +37,7 @@ export function encaixarCitacao(el, { max = 26, min = 15 } = {}) {
     else hi = px - 1;
   }
   el.style.fontSize = `${melhor}px`;
+  if (meio.scrollHeight > meio.clientHeight) card?.removeAttribute("data-fit");
   return melhor;
 }
 

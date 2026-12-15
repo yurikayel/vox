@@ -354,7 +354,7 @@ summary {
   aspect-ratio: 1;
   margin: 0 0 1rem;
   padding: 24px 20px 12px;
-  overflow: hidden;
+  overflow: clip;
   border: 0.5px solid var(--sv-mt-borda);
   border-radius: 12px;
   background: var(--sv-mt-base);

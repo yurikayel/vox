@@ -54,7 +54,7 @@ export const SemFoto = {
 export const FotoNaoCarregou = { render: () => cartao("machado-marcela", "MA", "foto-falhou") };
 
 /** Citação longa: o cartão cresce em altura, a foto não muda de tamanho. */
-export const CitacaoLonga = { render: () => cartao("rui-triunfar-nulidades", "RB") };
+export const CitacaoLonga = { render: () => cartao("mill-silenciar-uma-voz", "JM") };
 
 /** Viewport 375×667. */
 export const Mobile375 = { render: () => cartao("pasteur-espirito-preparado", "LP"), globals: { viewport: { value: "mobile375" } } };

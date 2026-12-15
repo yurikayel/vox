@@ -1,7 +1,7 @@
 /**
  * @file Encaixe da citação do post memento: busca binária do maior tamanho (26 a 15 px) que cabe sem corte, o
- * observador que refaz o encaixe quando o cartão muda de largura, e a guarda do acervo: toda citação cabe num cartão
- * de 320 px com 15 px.
+ * observador que refaz o encaixe quando o cartão muda de largura, e a guarda do acervo: toda citação cabe no menor
+ * cartão real (280 px, com folga sobre os 288 px do perfil a 320 px de tela) com 15 px.
  */
 import "./setup.js";
 import test from "node:test";
@@ -12,7 +12,7 @@ import { cabeEm, encaixarCitacao, observarMementos } from "../client/js/render/m
 
 /** Cartão falso: a altura do conteúdo cresce com a letra; só cabe a partir de `cabeAte` px. */
 function cartaoFalso(cabeAte) {
-  const card = { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
+  const card = { attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } };
   const meio = { clientHeight: 100, get scrollHeight() { return parseFloat(texto.style.fontSize) <= cabeAte ? 100 : 101; }, closest: () => card };
   const texto = { style: { fontSize: "" }, closest: (sel) => (sel === ".sv-memento-meio" ? meio : card) };
   return { card, meio, texto };
@@ -24,9 +24,10 @@ test("encaixarCitacao acha o maior tamanho que cabe e marca o cartão", () => {
   assert.equal(texto.style.fontSize, "19px");
   assert.ok("data-fit" in card.attrs);
   assert.equal(encaixarCitacao(cartaoFalso(40).texto), 26, "teto de 26 px");
-  const nada = cartaoFalso(0).texto;
-  assert.equal(encaixarCitacao(nada), 15, "nada cabe: fica no piso, sem cortar");
-  assert.equal(nada.style.fontSize, "15px");
+  const nada = cartaoFalso(0);
+  assert.equal(encaixarCitacao(nada.texto), 15, "nada cabe: fica no piso");
+  assert.equal(nada.texto.style.fontSize, "15px");
+  assert.ok(!("data-fit" in nada.card.attrs), "nada cabe: tira a marca e o cartão cresce em vez de cortar");
   assert.equal(encaixarCitacao({ style: {}, closest: () => null }), 0, "fora de um cartão não mexe");
 });
 
@@ -73,15 +74,41 @@ test("cabeEm: quebra por palavra, as três últimas presas contam como uma", () 
   assert.equal(cabeEm("ab cd ef", 30, medir, 42), false, "solto, quebra em 3 linhas");
 });
 
-// Guarda do acervo (spec do post memento, "Regras de texto"): cartão de 320 px com o CSS de `sv-agora.css`.
-// Largura útil: 320 − 40 (padding lateral de 20 px) − 22 (margem da aspa pendurada) = 258 px.
-// Altura útil: 320 − 24 (padding de cima) − 12 (de baixo) − 18 (fonte, 13/18 px) − 32 (ornamento, 12 px e margens de
-// 10 px) − 44 (rodapé) = 190 px. Largura média de caractere da serifa: 0,52 em (estimativa conservadora).
-const LARGURA_UTIL = 320 - 40 - 22;
-const ALTURA_UTIL = 320 - 24 - 12 - 18 - 32 - 44;
-const medidor = (px) => px * 0.52;
+// Guarda do acervo (spec do post memento, "Regras de texto"): o menor cartão real é o do perfil a 320 px de tela
+// (288 px, com o padding da página); a guarda usa 280 px para sobrar folga às serifas de cada aparelho. CSS de `sv-agora.css`:
+// largura útil = 280 − 40 (padding lateral de 20 px) − 22 (margem da aspa pendurada) = 218 px; altura útil = 280 − 24
+// (padding de cima) − 12 (de baixo) − 18 (fonte, 13/18 px) − 32 (ornamento, 12 px e margens de 10 px) − 44 (rodapé) = 150 px.
+// Largura média de caractere: 0,5 em, calibrada no Chromium com o CSS real (`e2e/test_memento_e2e.py`, teste 04): com ela,
+// esta guarda reprova as mesmas citações que o navegador corta.
+const MENOR_CARTAO = 280;
+const LARGURA_UTIL = MENOR_CARTAO - 40 - 22;
+const ALTURA_UTIL = MENOR_CARTAO - 24 - 12 - 18 - 32 - 44;
+const medidor = (px) => px * 0.5;
 
-test("toda citação do acervo cabe no cartão de 320 px com a letra de 15 px, sem corte", () => {
+test("toda citação do acervo cabe no menor cartão (280 px) com a letra de 15 px, sem corte", () => {
   const fora = FRASES.filter((f) => !cabeEm(prenderUltimas(f.texto), LARGURA_UTIL, medidor, ALTURA_UTIL)).map((f) => f.id);
   assert.deepEqual(fora, [], `não cabem: ${fora.join(", ")}`);
+});
+
+test("a Praça desliga o observador do desenho anterior a cada renderFeed (sem acumular ResizeObserver)", async () => {
+  const { renderFeed } = await import("../client/js/render/feed-chrome.js");
+  const { waitUntil } = await import("./helpers/wait-until.js");
+  const original = globalThis.ResizeObserver;
+  const vivos = new Set();
+  let criados = 0;
+  globalThis.ResizeObserver = class {
+    constructor() { criados += 1; vivos.add(this); }
+    observe() {}
+    disconnect() { vivos.delete(this); }
+  };
+  try {
+    const main = { innerHTML: "", querySelectorAll: () => [] };
+    for (let i = 1; i <= 3; i += 1) {
+      renderFeed(main, [], { activeFeed: "for-you" });
+      await waitUntil(() => criados === i);
+    }
+    assert.equal(vivos.size, 1, `observadores vivos depois de 3 desenhos: ${vivos.size}`);
+  } finally {
+    globalThis.ResizeObserver = original;
+  }
 });

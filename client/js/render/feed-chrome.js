@@ -217,10 +217,15 @@ function renderFeedEmptyState(activeFeed, failure = "", watching = false) {
   return renderStateCard({ kind: "empty", ...(EMPTY_STATES[key] || EMPTY_STATES.default) });
 }
 
-/** Post memento do dia (só no Social); o encaixe da citação vem por `import()`. */
+let pararMementos = () => {};
+
+/** Post memento do dia (só no Social); o encaixe vem por `import()` e troca o observador do desenho anterior. */
 function mementoDaPraca(activeFeed, main) {
   if (activeFeed !== "for-you") return "";
-  import("./memento-fit.js").then((m) => m.observarMementos(main)).catch(() => {});
+  import("./memento-fit.js").then((m) => {
+    pararMementos();
+    pararMementos = m.observarMementos(main);
+  }).catch(() => {});
   return renderFraseDoDia(new Date(), isSaved);
 }
 

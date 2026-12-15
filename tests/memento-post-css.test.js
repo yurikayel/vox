@@ -58,16 +58,15 @@ test("a paleta é a da spec nos dois temas, com o véu de 50%", () => {
   for (const nome of ["tx", "ap", "br", "menta", "veu", "filtro", "base"]) assert.equal(token(media, nome), token(blocoClaro, nome), `preferência do sistema e escolha manual iguais: ${nome}`);
 });
 
-test("texto principal e de apoio têm 4,5:1 sobre o véu no pior pixel do retrato; a menta do hover, 3:1", () => {
+// No hover e no foco o nome (16 px), a fonte (13 px) e a citação (15 a 26 px) ficam menta: texto normal, então 4,5:1 também.
+test("texto principal, de apoio e a menta do hover e do foco têm 4,5:1 sobre o véu no pior pixel do retrato", () => {
   for (const [tema, bloco] of [["escuro", blocoRaiz], ["claro", blocoClaro]]) {
     for (const pixel of [0, 1]) {
       const fundo = fundoComposto(bloco, pixel);
-      for (const nome of ["tx", "ap"]) {
+      for (const nome of ["tx", "ap", "menta"]) {
         const c = contraste(rgb(token(bloco, nome)), fundo);
         assert.ok(c >= 4.5, `${tema}, pixel ${pixel}: --sv-mt-${nome} ${c.toFixed(2)}:1`);
       }
-      const menta = contraste(rgb(token(bloco, "menta")), fundo);
-      assert.ok(menta >= 3, `${tema}, pixel ${pixel}: menta ${menta.toFixed(2)}:1`);
     }
     const semFoto = token(bloco, "base");
     for (const nome of ["tx", "ap", "menta"]) assert.ok(contraste(rgb(token(bloco, nome)), rgb(semFoto)) >= 4.5, `${tema} sem foto: ${nome}`);
@@ -78,6 +77,14 @@ test("o retrato é preto e branco com desfoque leve; o véu não passa de 50%", 
   const c = css();
   assert.match(c, /\.sv-memento-fundo \{[^}]*object-fit: cover;[^}]*filter: grayscale\(1\) blur\(2px\) var\(--sv-mt-filtro\);/);
   assert.match(c, /\.sv-memento \{[^}]*aspect-ratio: 1;[^}]*border: 0\.5px solid[^}]*border-radius: 12px;/);
+});
+
+test("sem o encaixe, o cartão cresce em vez de cortar: `overflow: clip`, nunca um contêiner de rolagem", () => {
+  const c = css();
+  const card = c.match(/\.sv-memento \{([^}]*)\}/)[1];
+  assert.match(card, /overflow: clip;/, "clip arredonda o retrato sem tirar a altura mínima automática do aspect-ratio");
+  assert.doesNotMatch(card, /overflow: (hidden|auto|scroll);/);
+  assert.match(c, /\.sv-memento\[data-fit\] \.sv-memento-meio \{[^}]*overflow: hidden;/, "só o encaixe segura o cartão quadrado");
 });
 
 test("menta em hover e foco em todo texto e elemento, borda Pátina, sem !important", () => {

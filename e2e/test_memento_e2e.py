@@ -2,7 +2,9 @@
 
 Em 375x812 e 1280x800: tocar no cartão abre o perfil do autor; tocar em Guardar não navega e liga o `aria-pressed`;
 a citação encaixa sem corte (o miolo não transborda e a letra fica em 15 px ou mais); o hover pinta o nome de menta; a
-última linha da citação tem pelo menos 3 palavras. Execução: `python -m unittest e2e.test_memento_e2e`.
+última linha da citação tem pelo menos 3 palavras. Todo o acervo cabe num cartão de 280 px, nos dois temas, e o perfil
+não corta nenhum cartão a 320 px de tela. Sem o encaixe (offline) o cartão cresce em vez de cortar, e abaixo do menor
+cartão o encaixe tira a marca em vez de cortar. Execução: `python -m unittest e2e.test_memento_e2e`.
 """
 
 import pathlib
@@ -36,6 +38,23 @@ _MEDIR = """() => {
           px: parseFloat(getComputedStyle(card.querySelector('.sv-memento-texto')).fontSize),
           palavrasNaUltima: tops.filter((t) => t === ultima).length, linhas: new Set(tops).size,
           quadrado: Math.abs(card.offsetWidth - card.offsetHeight) <= 1};
+}"""
+
+# Cartão cortado: com o encaixe, o miolo transborda; sem ele, o rodapé sai do cartão. Devolve os ids.
+_CORTES = """((cards) => [...cards].filter((c) => {
+  const meio = c.querySelector('.sv-memento-meio');
+  const fundo = c.getBoundingClientRect().bottom;
+  return meio.scrollHeight > meio.clientHeight || c.querySelector('.sv-memento-rodape').getBoundingClientRect().bottom > fundo + 0.5;
+}).map((c) => c.dataset.mementoId))"""
+
+_ACERVO = """async (encaixe) => {
+  const [{ FRASES }, { renderMementoPost }, { observarMementos }] = await Promise.all([
+    import('./js/data/frases-dominio-publico.js'), import('./js/render/frase-do-dia.js'), import('./js/render/memento-fit.js')]);
+  const r = document.getElementById('r');
+  r.innerHTML = FRASES.map((f) => renderMementoPost(f)).join('');
+  await document.fonts.ready;
+  if (encaixe) observarMementos(r);
+  return """ + _CORTES + """(r.querySelectorAll('.sv-memento'));
 }"""
 
 
@@ -91,5 +110,49 @@ class MementoE2ETests(PlaywrightE2EHarness):
             page.evaluate("() => { location.hash = '#/memento/xyz'; }")
             page.get_by_role("heading", name="Perfil não encontrado").wait_for(state="visible", timeout=15000)
             self.assertEqual(page.locator("a[href='#/']").filter(has_text="Ir para a Praça").count(), 1)
+        finally:
+            _close_ctx(ctx)
+
+    def _acervo_em(self, largura, tema, encaixe=True):
+        """Todas as citações numa página isolada com o CSS do app, em cartões de `largura` px, com o encaixe ligado."""
+        ctx, page, _e, _ = _new_isolated_page(self.browser, self.base_url)
+        css = "".join(f'<link rel="stylesheet" href="css/{f}.css">' for f in ("style", "agora", "sv-tokens", "sv-agora"))
+        html = f'<!doctype html><html data-color-mode="{tema}"><head>{css}</head><body><div id="r" style="width:{largura}px"></div></body></html>'
+        ctx.route(f"{self.base_url}/__acervo.html", lambda r: r.fulfill(status=200, content_type="text/html", body=html))
+        try:
+            page.goto(f"{self.base_url}/__acervo.html", wait_until="load")
+            return page.evaluate(_ACERVO, encaixe), ctx
+        except Exception:
+            _close_ctx(ctx)
+            raise
+
+    def test_04_acervo_cabe_no_menor_cartao(self):
+        # O menor cartão real: 288 px no perfil a 320 px de tela; 280 px dá folga para a serifa de cada aparelho.
+        for tema in ("dark", "light"):
+            falhas, ctx = self._acervo_em(280, tema)
+            _close_ctx(ctx)
+            self.assertEqual(falhas, [], f"{tema}: citações que não cabem em 280 px")
+
+    def test_06_sem_encaixe_o_cartao_cresce(self):
+        # Offline sem `memento-fit.js` (ou no 3G até o import chegar): nenhum rodapé sai do cartão, mesmo em 240 px.
+        for largura in (320, 280, 240):
+            falhas, ctx = self._acervo_em(largura, "dark", encaixe=False)
+            _close_ctx(ctx)
+            self.assertEqual(falhas, [], f"{largura} px sem encaixe: rodapé fora do cartão")
+
+    def test_07_encaixe_nunca_corta(self):
+        # Abaixo do menor cartão, o que não cabe com 15 px perde a marca do encaixe e o cartão cresce.
+        falhas, ctx = self._acervo_em(200, "dark")
+        _close_ctx(ctx)
+        self.assertEqual(falhas, [], "200 px com encaixe: citação cortada")
+
+    def test_05_perfil_a_320(self):
+        ctx, page = self._praca(320, 740)
+        try:
+            page.evaluate("() => { location.hash = '#/memento/texto-oficial'; }")
+            page.locator(".sv-mp-cabeca h1").wait_for(state="visible", timeout=15000)
+            page.wait_for_function("() => [...document.querySelectorAll('.sv-mp-lista .sv-memento')].every((c) => c.hasAttribute('data-fit'))", timeout=15000)
+            falhas = page.evaluate(_CORTES + "(document.querySelectorAll('.sv-mp-lista .sv-memento'))")
+            self.assertEqual(falhas, [], "cartões do perfil cortados a 320 px")
         finally:
             _close_ctx(ctx)

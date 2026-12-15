@@ -50,7 +50,7 @@
     --sv-mt-br: #854f0b;
     --sv-mt-menta: #006a65;
     --sv-mt-veu: rgb(250 247 240 / 50%);
-    --sv-mt-filtro: contrast(0.4) brightness(1.5);
+    --sv-mt-filtro: contrast(0.12) brightness(1.75);
   }
 }
 
@@ -63,7 +63,7 @@
   --sv-mt-br: #854f0b;
   --sv-mt-menta: #006a65;
   --sv-mt-veu: rgb(250 247 240 / 50%);
-  --sv-mt-filtro: contrast(0.4) brightness(1.5);
+  --sv-mt-filtro: contrast(0.12) brightness(1.75);
 }
 
 /* Fundo `--sa-primary`: botão primário da mesa, célula do jogador e chip selecionado (agora.css fixa #00201e; no tema
