@@ -25,7 +25,6 @@ import { getRouteScope, routeLeft } from "./navigation.js";
 
 export { attachBskyManagerHandlers };
 
-let postOverlayMenuHandlersBound = false;
 let quoteExternalBound = false;
 
 /**
@@ -72,22 +71,6 @@ export function attachQuoteExternalHandlers() {
         window.location.hash = "#/compose/topic";
       } catch {}
     }
-  });
-}
-
-/**
- * Liga menu de ações no overlay do post.
- *
- * @returns {void}
- */
-export function attachPostOverlayActionMenuHandlers() {
-  if (postOverlayMenuHandlersBound) return;
-  postOverlayMenuHandlersBound = true;
-  document.addEventListener("click", (e) => {
-    if (e.target.closest(".post-actions-overlay .post-overlay-actions-more")) return;
-    document.querySelectorAll(".post-actions-overlay .post-overlay-actions-more[open]").forEach((el) => {
-      el.removeAttribute("open");
-    });
   });
 }
 
@@ -252,7 +235,6 @@ function wireHomeInteractiveHandlers(activeFeed) {
   attachFeedStateActions(() => showHome(activeFeed));
   attachPostShareHandlers();
   attachPostMoreMenuHandlers();
-  attachPostOverlayActionMenuHandlers();
   attachInlineComposerHandlers(() => showHome(activeFeed));
   attachWelcomeTopicDismissHandlers(() => showHome(activeFeed));
   attachBskyManagerHandlers(() => showHome(activeFeed));
