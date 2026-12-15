@@ -28,6 +28,7 @@ export const ICONS = {
   compose: `<svg class="tab-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>`,
   dm: `<svg class="tab-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
   profile: `<svg class="tab-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
+  dice: svg(`<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.2"/><circle cx="16" cy="8" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="8" cy="16" r="1.2"/><circle cx="16" cy="16" r="1.2"/>`),
   voxpedia: `<svg class="tab-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="8" y1="7" x2="16" y2="7"/><line x1="8" y1="11" x2="14" y2="11"/></svg>`,
 };
 
@@ -81,15 +82,17 @@ export function renderFeedNavSlot(showFeedNav, activeFeed) {
 }
 
 /**
- * Itens de navegação primária (guia de design / ADR-016): Ágora, Vote, Comunidades, Mensagens, Perfil.
- * Pessoas e Voxpedia são secundários — ficam no menu lateral do desktop e na gaveta de identidade
- * no celular (a barra inferior mostra só os cinco primários).
+ * Itens de navegação primária (guia de design / ADR-016): Ágora, Vote, Comunidades, Mensagens, Perfil e o subVersus
+ * (a Mesa de RPG, `#/dungeon`, com a dica "jogar RPG"). Pessoas e Voxpedia são secundários — ficam no menu lateral do
+ * desktop e na gaveta de identidade no celular. A rota da Mesa não pede condição própria (o portão de idade vale ao
+ * criar a conta, como em toda a Vox), então a entrada aparece nas mesmas condições das outras telas.
  */
 const NAV_ITEMS = [
   { tab: "home", href: "#/", label: "Ágora", icon: () => ICONS.agora },
   { tab: "vote", href: "#/vote", label: "Vote", icon: () => ICONS.vote },
   { tab: "communities", href: "#/communities", label: "Comunidades", icon: () => ICONS.communities },
   { tab: "dm", href: "#/dm", label: "Mensagens", icon: () => ICONS.lock },
+  { tab: "subversus", href: "#/dungeon", label: "subVersus", hint: "jogar RPG", icon: () => ICONS.dice },
   { tab: "profile", href: "#/perfil", label: "Perfil", icon: () => ICONS.badge, alias: ["wallet"] },
   { tab: "people", href: "#/people", label: "Pessoas", icon: () => ICONS.people, secondary: true },
   { tab: "voxpedia", href: "#/voxpedia", label: "Voxpedia", icon: () => ICONS.voxpedia, secondary: true },
@@ -129,8 +132,10 @@ export function renderSidebarNav(activeTab) {
   return NAV_ITEMS.map((item) => {
     const isActive = activeTab === item.tab || (item.alias || []).includes(activeTab);
     const cls = ["tab-item", isActive ? "active" : "", item.secondary ? "tab-item--secondary" : ""].filter(Boolean).join(" ");
-    return `<a href="${item.href}" class="${cls}" data-tab="${item.tab}"${isActive ? ' aria-current="page"' : ""} aria-label="${item.label}">
-      <span class="tab-icon">${item.icon()}</span><span class="tab-label">${item.label}</span>${item.tab === "dm" ? DM_BADGE_HTML : ""}
+    const aria = item.hint ? `${item.label}: ${item.hint}` : item.label;
+    const hint = item.hint ? `<span class="tab-hint" aria-hidden="true">${item.hint}</span>` : "";
+    return `<a href="${item.href}" class="${cls}" data-tab="${item.tab}"${isActive ? ' aria-current="page"' : ""} aria-label="${aria}">
+      <span class="tab-icon">${item.icon()}</span><span class="tab-label">${item.label}</span>${hint}${item.tab === "dm" ? DM_BADGE_HTML : ""}
     </a>`;
   }).join("\n    ");
 }

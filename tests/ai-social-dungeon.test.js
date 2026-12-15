@@ -227,7 +227,7 @@ test("rpg-maritaca-router & lab: tier routing, XGrammar check and HTML lab rende
   });
   assert.equal(valid.valid, true);
   const html = renderDungeonLab();
-  assert.ok(html.includes("Lab AI Social Dungeon"));
+  assert.ok(html.includes("subVersus: mesa de RPG"));
   assert.ok(!html.includes("data-dungeon=\"failover\""), "sem a flag de laboratório o teste de queda não aparece");
   globalThis.localStorage.setItem("vox.lab.mesa-rede", "1");
   try {
@@ -270,8 +270,8 @@ test("ui segregada: 4 telas offline renderizam no santuário sem CDN externa", (
   ];
   for (const html of screens) {
     assert.ok(html.includes("dungeon-sanctum"));
-    assert.ok(html.includes("Laboratório · roteiro fixo, sem IA, sem rede"));
-    assert.ok(html.includes("Esta mesa é um laboratório"));
+    assert.ok(html.includes("Roteiro fixo, sem IA"));
+    assert.ok(!/laborat/i.test(html), "sem faixa de laboratório");
     for (const claim of ["IA Local", "Sabiá", "Maritaca Sabiá-3", "Guardiões Online", "Ω_o", "ZERO VAZAMENTO", "0 servidores centrais", "Zaps de Apoio", "navigator.storage.persist", "data-dungeon=\"brain-maritaca\""]) {
       assert.ok(!html.includes(claim), `tela não pode prometer: ${claim}`);
     }

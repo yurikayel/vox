@@ -249,11 +249,12 @@ class VoxPlaywrightE2ETests(PlaywrightE2EHarness):
     def _run_dungeon_camp_and_table(self, page):
         page.locator("#voxpedia-tecnico summary", has_text="Testes e release").click()
         page.locator("#voxpedia-tecnico summary", has_text="Docs no repositório").click()
-        page.locator("a[href='#/dungeon']").click()
+        page.locator("#voxpedia-tecnico a[href='#/dungeon']").click()
         page.locator(".dungeon-sanctum").wait_for(state="visible", timeout=10000)
         self.assertEqual(page.locator("#app-sidebar").count(), 0)
-        self.assertIn("DEMONSTRAÇÃO", page.locator(".dungeon-fiction-badge").inner_text())
-        self.assertIn("esta mesa é uma demonstração", page.locator(".dungeon-demo-note").inner_text())
+        self.assertIn("roteiro fixo", page.locator(".dungeon-fiction-badge").inner_text().lower())
+        self.assertIn("como a mesa funciona hoje", page.locator(".dungeon-demo-note").inner_text().lower())
+        self.assertNotIn("laboratório", page.locator(".dungeon-sanctum").inner_text().lower())
         # O teste de queda de nó é de laboratório: sem a flag o botão não existe; com ela (e recarregando, como no fluxo real) aparece.
         self.assertEqual(page.locator("button[data-dungeon='failover']").count(), 0)
         page.evaluate("localStorage.setItem('vox.lab.mesa-rede', '1')")

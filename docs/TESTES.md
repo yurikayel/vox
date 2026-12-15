@@ -136,6 +136,7 @@ Hoje `scripts/mesh-e2e.mjs` roda em todo PR e, dos E2E Python, só `test_fairpla
 | `e2e/test_perfil_abas_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_rede_alvos_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_sinais_helper.py` | nightly (nightly-audit.yml) |
+| `e2e/test_subversus_entrada_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_titulos_h1_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_topico_reflow_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_touch_targets_helper.py` | nightly (nightly-audit.yml) |
@@ -189,6 +190,7 @@ Medido em 28/11/2026, na máquina do mantenedor (Windows, Python 3.12.10 com Pla
 | `e2e/test_perfil_abas_e2e.py` | as 5 abas do Perfil cabem em 320 px com a fonte padrão em 20 px e em 16 px, sem a página rolar de lado (2 testes) | 3,8 s (`python -m unittest e2e.test_perfil_abas_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_rede_alvos_e2e.py` | os links de participação e o rótulo do checkbox da Rede têm 24 px de lado clicável a 320, 390 e 1280 px, o rótulo mantém o alinhamento e a margem do desenho e o clique nele liga e desliga o campo (3 testes) | 13,5 s (`python -m unittest e2e.test_rede_alvos_e2e -v`) | instável (10 de 12 verdes; as 2 falhas foram erros únicos sob carga concorrente, sem causa reproduzida) |
 | `e2e/test_sinais_helper.py` | o helper de sinais de estado mede o botão só depois da animação de entrada (a leitura imediata dá menos de 43,5 px), espera transição, não trava em animação infinita e aguarda a gravação atrasada no `localStorage` e o texto na tela, numa página estática (3 testes) | 4,6 s (`python -m unittest e2e.test_sinais_helper -v`; uma medição em 06/12) | estável na medição de 06/12, sem histórico longo |
+| `e2e/test_subversus_entrada_e2e.py` | entrada do subVersus na navegação: em 375 px a barra de baixo mostra "subVersus", todos os itens têm alvo de 44 px e rótulo numa linha só, e o toque leva a `#/dungeon` sem faixa de laboratório; em 1280 px o menu lateral mostra a dica "jogar RPG" (2 testes) | 5,9 s (`python -m unittest e2e.test_subversus_entrada_e2e -v`; uma medição em 15/12) | sem histórico longo |
 | `e2e/test_titulos_h1_e2e.py` | Ágora e guia de backup: um h1 por tela e o foco vai para ele ao trocar de rota (2 testes) | 6,2 s (`python -m unittest e2e.test_titulos_h1_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_topico_reflow_e2e.py` | Tópico a 320 px sem rolagem lateral e com as 6 ações da barra visíveis; a 390 px a barra segue em uma linha (2 testes) | 5,7 s (`python -m unittest e2e.test_topico_reflow_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_touch_targets_helper.py` | o helper de alvos de toque aponta só o botão de 30 px (não o de 48 px), mede largura e altura, ignora oculto, desabilitado, `hidden`, canvas, `sr-only` e atalho fora da tela, vê texto de 10 px e não deixa marca na página, numa página estática (6 testes) | 1,2 s (`python -m unittest e2e.test_touch_targets_helper -v`; 1,1 a 1,3 s) | estável (3 de 3 verdes, 6 testes OK); também roda no `npm test` por `tests/e2e-touch-targets-helper.test.js` |

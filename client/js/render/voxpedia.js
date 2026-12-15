@@ -377,7 +377,7 @@ function layerTestesRelease() {
     `<p>Na raiz do repo: <code>npm test</code> (testes unitários e de integração). Após merge em <code>main</code>, deploy estático; novo <code>CACHE_NAME</code> atualiza o Service Worker.</p>
     ${layer("Docs no repositório", `<ul class="voxpedia-steps">
         <li><a href="${VOX_GITHUB_DOCS.devGuide}" target="_blank" rel="noopener noreferrer">client/DEV.md</a> — guia de desenvolvimento e fluxos</li>
-        <li><a href="#/labs/frames">Open Frames (lab)</a> · <a href="#/dungeon">Mesa TTRPG (lab)</a> · <a href="#/status">Status da malha</a></li>
+        <li><a href="#/labs/frames">Open Frames (lab)</a> · <a href="#/dungeon">subVersus: jogar RPG</a> · <a href="#/status">Status da malha</a></li>
         <li><a href="${VOX_GITHUB_DOCS.docsReadme}" target="_blank" rel="noopener noreferrer">docs/README.md</a> — índice das trilhas de arquitetura</li>
         <li><a href="${VOX_GITHUB_DOCS.repo}" target="_blank" rel="noopener noreferrer">Repositório yurikayel/vox</a></li>
       </ul>
