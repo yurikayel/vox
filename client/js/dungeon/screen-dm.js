@@ -73,17 +73,17 @@ function renderP2pInvitePanel(state) {
   const peers = Number(state.connectedPeersCount) || 0;
   const notice = state.campaignNotice ? `<p class="dungeon-inline-status">${escapeHtml(state.campaignNotice)}</p>` : "";
   return `
-    <section class="dungeon-panel" aria-label="Camada do Mestre e convite P2P">
+    <section class="dungeon-panel" aria-label="Camada do Mestre e convite da mesa">
       <div class="dungeon-section-head">
         <div>
           <span class="dungeon-eyebrow">Mesa Soberana E2 · Zero-Spoiler</span>
-          <h2>Camada do Mestre &amp; Convite P2P</h2>
+          <h2>Camada do Mestre &amp; Convite</h2>
         </div>
         <span class="dungeon-code-tag">${gmCount} oculto(s) GM · ${playerCount} visível(is) · ${peers} conectado(s)</span>
       </div>
       <div class="dungeon-card-actions">
         <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="toggle-viewer-role" aria-label="Papel atual: ${escapeHtml(roleLabel)}. Ative para trocar de papel">Papel atual: ${escapeHtml(roleLabel)}</button>
-        <button type="button" class="dungeon-btn dungeon-btn-primary" data-dungeon="generate-invite">Gerar Convite da Mesa (P2P)</button>
+        <button type="button" class="dungeon-btn dungeon-btn-primary" data-dungeon="generate-invite">Gerar Convite da Mesa</button>
       </div>
       ${renderMesaRedeOption(state)}
       ${notice}

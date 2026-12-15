@@ -8,18 +8,18 @@
 export const PERMANENCE_CHOICE_KEY = "vox-permanence-choice-v1";
 /** Valor da escolha permanente. @type {string} */
 export const CHOICE_PERMANENT = "permanent";
-/** Valor da escolha só na malha. @type {string} */
+/** Valor da escolha só entre aparelhos (sem gravar para sempre). @type {string} */
 export const CHOICE_MESH = "mesh";
 
 /** Textos do modal de permanência em português. @type {Readonly<object>} */
 export const PERMANENCE_NOTICE_PT = Object.freeze({
   title: "Gravar para sempre?",
   body:
-    "Além da malha P2P, este post pode ser gravado no Arweave. Lá ele fica público e permanente: " +
+    "Além de ir para os aparelhos, este post pode ser gravado no Arweave. Lá ele fica público e permanente: " +
     "qualquer pessoa pode ler, copiar e guardar, e nem você nem a Vox conseguem apagar depois. " +
     "Não publique dados pessoais seus ou de outras pessoas (CPF, endereço, telefone, saúde).",
   permanent: "Gravar no Arweave (permanente)",
-  mesh: "Só na malha desta vez",
+  mesh: "Só entre aparelhos desta vez",
   remember: "Lembrar minha escolha",
 });
 

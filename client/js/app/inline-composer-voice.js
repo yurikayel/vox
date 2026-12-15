@@ -75,7 +75,7 @@ function handleVoiceAudioReady(dataUrl, byteSize, state) {
   const tagBar = document.getElementById("composer-tag-bar");
   if (tagBar) tagBar.style.display = "none";
   const badge = document.getElementById("lofi-weight-badge");
-  if (badge) badge.textContent = `⚡ ~${kb} KB (Voz Gravada Lo-Fi 48k · malha)`;
+  if (badge) badge.textContent = `⚡ ~${kb} KB (voz leve para enviar)`;
   setPreviewVisible(previewWrap, true);
   state.cleanupRecordingState();
   syncInlineComposerUi(state.draft);

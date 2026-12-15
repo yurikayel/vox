@@ -130,7 +130,7 @@ export function buildCommunityMembersSummary(meta, communityId, recentPeople = [
   const isDemo = communityId.startsWith("demo-");
   const onlineHint = isDemo
     ? (online.length ? `${online.length}${onlineExtra ? `+${onlineExtra}` : ""} agora (demo)` : "Demo offline")
-    : (online.length ? `${online.length} pessoas na malha recente` : "Sem atividade recente");
+    : (online.length ? `${online.length} pessoas ativas há pouco` : "Sem atividade recente");
   return { memberCount, online, onlineHint, modCount, isMember };
 }
 

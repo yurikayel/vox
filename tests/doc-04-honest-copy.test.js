@@ -50,10 +50,10 @@ test("DOC-04 - tópico: badge de origem honesta", () => {
   assert.ok(!main.innerHTML.includes(">Guardado<"));
 });
 
-test("DOC-04 - demo: mock tour e banner citam malha sem permaweb automático", () => {
+test("DOC-04 - demo: mock tour e banner dizem que nada é gravado para sempre sozinho", () => {
   assert.match(MOCK_DEMO_COMMUNITY.welcomeRecado, /fictícios/);
   assert.match(MOCK_DEMO_COMMUNITY.description, /sem Arweave/);
-  assert.match(renderDemoModeBanner(), /sem gravação Arweave/);
+  assert.match(renderDemoModeBanner(), /nada é gravado para sempre por padrão/);
 });
 
 test("DOC-04 - compositor e feed: badges Lo-Fi sem '100% Grátis' ou 'Permaweb Arweave'", () => {
@@ -62,8 +62,8 @@ test("DOC-04 - compositor e feed: badges Lo-Fi sem '100% Grátis' ou 'Permaweb A
   assert.doesNotMatch(feedSrc, /100% Grátis/i);
   assert.doesNotMatch(composerSrc, /100% Grátis/i);
   assert.doesNotMatch(composerSrc, /Permaweb Arweave/i);
-  assert.match(feedSrc, /mídia leve para a malha/);
-  assert.match(composerSrc, /mídia leve para a malha/);
+  assert.match(feedSrc, /mídia leve para enviar/);
+  assert.match(readClientJs("app/inline-composer-state.js"), /mídia leve para enviar/);
 });
 
 test("DOC-04 - termos proibidos ausentes na UI renderizada, i18n, mock e inline-composer", () => {

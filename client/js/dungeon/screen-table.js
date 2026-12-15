@@ -43,7 +43,7 @@ function renderStatusChip(state, scene) {
   const lastRoll = state.campaignDoc?.rolls?.[state.campaignDoc.rolls.length - 1];
   const fairplay = formatFairplayBadge(lastRoll);
   if (fairplay.label) return `<span class="dungeon-chip" title="${escapeHtml(fairplay.title)}">${escapeHtml(fairplay.label)}</span>`;
-  return state.joinMode === "p2p_player" ? `<span class="dungeon-chip">Conectado P2P</span>` : `<span class="dungeon-chip">Pronto</span>`;
+  return state.joinMode === "p2p_player" ? `<span class="dungeon-chip">Conectado à mesa</span>` : `<span class="dungeon-chip">Pronto</span>`;
 }
 
 function renderPlayerStatusStrip(state, pools, scene) {
@@ -85,7 +85,7 @@ function renderTokenRosterRow(tok, isGm, selectedId) {
 
 function renderRoleToggleOrBadge(state, isGm) {
   if (state.joinMode === "p2p_player") {
-    return `<span class="dungeon-code-tag">Visão: Jogador (P2P)</span>`;
+    return `<span class="dungeon-code-tag">Visão: Jogador (convidado)</span>`;
   }
   const roleLabel = isGm ? "Visão: Mestre" : "Visão: Jogador";
   return `<button type="button" class="dungeon-chip-btn${isGm ? " is-selected" : ""}" data-dungeon="toggle-viewer-role" aria-label="${roleLabel}. Ative para trocar para ${isGm ? "Jogador" : "Mestre"}">${roleLabel}</button>`;
