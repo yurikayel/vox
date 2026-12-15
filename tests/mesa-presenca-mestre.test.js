@@ -226,3 +226,73 @@ test("na mesma origem, o HOST_AWAY chega ao jogador e o HOST_BACK o traz de volt
   assert.equal(aba.storage.getItem(HELD_OPS_KEY), null, "o Sair rápido leva a fila junto com o id da aba");
   fecha(gm, pl);
 });
+
+/**
+ * Mesa na mesma origem com o Mestre na primeira ligação do hub. `mesa.mudo = true` simula a aba do Mestre que morreu sem
+ * `pagehide`: nada sai dela nem chega a ela, e nenhum `HOST_AWAY` avisa o jogador.
+ */
+async function mesaMesmaOrigem() {
+  const hub = createInMemorySyncHub();
+  const mesa = { mudo: false, gmId: null, store: createVttStore(createMemoryVttBackend()), aba: abaDoJogador() };
+  const calado = (isGm) => isGm && mesa.mudo;
+  const network = { createBroadcast: (_room, peerId) => {
+    const t = hub.connect(peerId);
+    const isGm = (mesa.gmId ??= peerId) === peerId;
+    return { ...t, send: (to, msg) => (calado(isGm) ? undefined : t.send(to, msg)), onMessage: (fn) => t.onMessage((m) => { if (!calado(isGm)) fn(m); }) };
+  } };
+  mesa.opts = { store: mesa.store, network };
+  mesa.gm = createDungeonSessionState({ viewerRole: "gm", campaignId: "", syncPeer: null });
+  await generateTableInvite(mesa.gm, mesa.opts);
+  mesa.pl = createDungeonSessionState({ campaignId: "", syncPeer: null });
+  assert.equal((await attachVttPlayerJoin(mesa.pl, mesa.gm.inviteHref, { network, playerKey: mesa.aba, ...parado })).ok, true);
+  assert.ok(await waitUntil(() => mesa.pl.syncStatus === "ao_vivo"), `ao vivo (${mesa.pl.syncStatus})`);
+  return mesa;
+}
+
+const totaisNoDisco = async (mesa) => (await mesa.store.loadCampaign(mesa.gm.campaignId)).rolls.map((r) => r.rollResult?.total ?? r.total);
+
+test("a aba do Mestre morre sem avisar a saída: o 12 que o jogador \"entregou\" volta à fila e chega quando o Mestre volta", async () => {
+  const mesa = await mesaMesmaOrigem();
+  await rola(mesa.pl, 11);
+  assert.ok(await waitUntil(async () => (await totaisNoDisco(mesa)).length === 1));
+  mesa.mudo = true;
+  pauseHostSync(mesa.gm);
+  await rola(mesa.pl, 12);
+  assert.equal(mesa.pl.syncStatus, "ao_vivo", "sem HOST_AWAY o jogador não sabe que o Mestre saiu");
+  mesa.mudo = false;
+  await resumeHostAfter(null, mesa.gm, mesa.opts);
+  assert.ok(await waitUntil(async () => (await totaisNoDisco(mesa)).length === 2), "o 12 chegou na volta");
+  assert.deepEqual(await totaisNoDisco(mesa), [11, 12], "na ordem e uma vez só");
+  assert.ok(await waitUntil(() => mesa.pl.syncStatus === "ao_vivo" && mesa.pl.heldOpsCount === 0 && !mesa.aba.storage.getItem(HELD_OPS_KEY)), "a fila esvaziou");
+  fecha(mesa.gm, mesa.pl);
+});
+
+/** Liga `addEventListener` ao `globalThis` (a janela no navegador) enquanto `fn` roda; devolve o alvo dos eventos. */
+async function comJanela(fn) {
+  const alvo = new EventTarget();
+  const antes = { add: globalThis.addEventListener, remove: globalThis.removeEventListener };
+  Object.assign(globalThis, { addEventListener: alvo.addEventListener.bind(alvo), removeEventListener: alvo.removeEventListener.bind(alvo) });
+  try {
+    await fn(alvo);
+  } finally {
+    Object.assign(globalThis, { addEventListener: antes.add, removeEventListener: antes.remove });
+  }
+}
+
+const evento = (tipo, persisted) => Object.assign(new Event(tipo), { persisted });
+
+test("a aba do Mestre vai ao cache de voltar e volta: o HOST_BACK do pageshow traz o jogador ao vivo com a fila entregue", async () => {
+  await comJanela(async (janela) => {
+    const mesa = await mesaMesmaOrigem();
+    janela.dispatchEvent(evento("pagehide", true));
+    assert.equal(mesa.pl.syncStatus, "mestre_ausente", "o jogador lê a saída");
+    await rola(mesa.pl, 9);
+    assert.equal(mesa.pl.heldOpsCount, 1);
+    janela.dispatchEvent(evento("pageshow", false));
+    assert.equal(mesa.pl.syncStatus, "mestre_ausente", "pageshow comum não é volta do cache");
+    janela.dispatchEvent(evento("pageshow", true));
+    assert.ok(await waitUntil(async () => mesa.pl.syncStatus === "ao_vivo" && mesa.pl.heldOpsCount === 0 && (await totaisNoDisco(mesa)).length === 1), `de volta ao vivo (${mesa.pl.syncStatus})`);
+    assert.deepEqual(await totaisNoDisco(mesa), [9]);
+    fecha(mesa.gm, mesa.pl);
+  });
+});

@@ -1,3 +1,4 @@
 - Mesa: quando o Mestre sai da mesa (vai à Praça, fecha a aba ou cai a conexão), o jogador vê "O Mestre saiu da mesa. Suas ações ficam guardadas e chegam quando ele voltar." e continua rolando, movendo o próprio token e escrevendo na crônica; a tela mostra quantas ações esperam.
 - Mesa: as ações feitas sem o Mestre ficam guardadas na aba do jogador, sobrevivem ao recarregar a página e chegam ao Mestre na ordem e uma vez só quando ele volta, mesmo se o envio falhar ou o Mestre sair de novo no meio da entrega.
 - Mesa: o Mestre que sai do subVersus fecha a sincronia avisando os jogadores e a religa ao voltar; a aba de jogador no mesmo aparelho não é tirada da sala pela rota da Mesa.
+- Mesa: a ação que o jogador fez enquanto a aba do Mestre morria sem avisar chega quando o Mestre volta, na ordem; e o Mestre que volta pelo botão Voltar do navegador avisa os jogadores, que saem de "O Mestre saiu da mesa".

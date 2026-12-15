@@ -111,17 +111,26 @@ function broadcastHostNotice(transport, kind, roomKey) {
   try { transport.send("*", { kind, roomKey }); } catch { /* transporte sem difusão */ }
 }
 
-/** Liga `fn` ao `pagehide` da aba (fechar a aba ou sair do app) e devolve quem o desliga; fora do navegador, nada. */
-function onPageHide(fn) {
+/**
+ * Liga `hide` ao `pagehide` da aba (fechar a aba, sair do app ou ir para o cache de voltar) e `back` ao `pageshow` da
+ * página que volta desse cache (`persisted`): o par seguiu aberto, mas os jogadores já leram a saída. Devolve quem
+ * desliga os dois; fora do navegador, nada.
+ */
+function onPageLifecycle(hide, back) {
   const target = globalThis;
   if (typeof target.addEventListener !== "function") return () => {};
-  target.addEventListener("pagehide", fn);
-  return () => target.removeEventListener?.("pagehide", fn);
+  const show = (event) => { if (event?.persisted) back(); };
+  target.addEventListener("pagehide", hide);
+  target.addEventListener("pageshow", show);
+  return () => {
+    target.removeEventListener?.("pagehide", hide);
+    target.removeEventListener?.("pageshow", show);
+  };
 }
 
 /**
  * Fechar o par avisa os jogadores (`HOST_AWAY`: o Mestre saiu da mesa e o que eles fizerem fica guardado até ele
- * voltar), também quando a aba fecha, e solta a trava de anfitrião desta mesa (a que estava pega quando o par nasceu,
+ * voltar), também quando a aba fecha (e `HOST_BACK` quando ela volta do cache de voltar), e solta a trava de anfitrião desta mesa (a que estava pega quando o par nasceu,
  * não a de outra campanha aberta depois); `HOST_BACK` chama de volta os jogadores que já estavam na mesa.
  */
 function announceHost(state, transport, roomKey) {
@@ -129,7 +138,7 @@ function announceHost(state, transport, roomKey) {
   const close = peer.close;
   const release = state._hostLockRelease;
   const away = () => broadcastHostNotice(transport, "HOST_AWAY", roomKey);
-  const offPageHide = onPageHide(away);
+  const offPageHide = onPageLifecycle(away, () => broadcastHostNotice(transport, "HOST_BACK", roomKey));
   peer.close = () => {
     offPageHide();
     away();

@@ -149,8 +149,14 @@ function markHostAway(state) {
   Object.assign(state, { syncStatus: "mestre_ausente", campaignNotice: HOST_AWAY_NOTICE });
   const hold = state._heldOps;
   if (!hold) return;
-  Object.assign(hold, { cut: true, ops: [...hold.sent, ...hold.ops], sent: [] });
+  hold.cut = true;
+  requeueSent(hold);
   saveHold(state, hold);
+}
+
+/** As ops entregues e ainda sem confirmação voltam para a frente da fila, na ordem: o Mestre ignora a repetida pelo id. */
+function requeueSent(hold) {
+  Object.assign(hold, { ops: [...hold.sent, ...hold.ops], sent: [] });
 }
 
 /** Callbacks do par jogador: estado da mesa, recusa de ops e aviso de que o Mestre não respondeu. */
@@ -158,8 +164,9 @@ function playerSyncCallbacks(state, opts) {
   return {
     onUpdate: (camp) => {
       hydrateStateFromCampaign(state, camp);
+      const back = state.syncStatus !== "ao_vivo" && state.syncStatus !== "mestre_ausente"; // o Mestre confirmou que voltou
       if (state.syncStatus !== "mestre_ausente") markLive(state); // op que chegou depois do aviso de saída não traz o Mestre de volta
-      settleHeldOps(state, camp);
+      settleHeldOps(state, camp, back);
       notifyJoin(state, opts, camp);
       state.fairplayDriver?.onUpdate(camp);
     },
@@ -351,14 +358,20 @@ async function deliverFirst(state, hold) {
   return true;
 }
 
-/** Estado do Mestre chegou: tira da fila o que ele já gravou (pelo id) e entrega o resto, se estiver ao vivo. */
-function settleHeldOps(state, camp) {
+/**
+ * Estado do Mestre chegou: tira da fila o que ele já gravou (pelo id) e entrega o resto, se estiver ao vivo. Na volta do
+ * Mestre (`back`: o primeiro estado depois de "conectando"), o que foi entregue e ele não gravou volta para a frente da
+ * fila: a aba dele pode ter morrido sem avisar a saída, e o envio que "deu certo" se perdeu com ela.
+ */
+function settleHeldOps(state, camp, back = false) {
   const hold = state._heldOps;
   if (!hold) return;
   const applied = new Set(camp?.appliedOpIds || []);
   const keep = (e) => !applied.has(e.opId);
-  if (!hold.ops.every(keep) || !hold.sent.every(keep)) {
+  const requeue = back && hold.sent.some(keep);
+  if (requeue || !hold.ops.every(keep) || !hold.sent.every(keep)) {
     Object.assign(hold, { ops: hold.ops.filter(keep), sent: hold.sent.filter(keep) });
+    if (requeue) requeueSent(hold);
     saveHold(state, hold);
   }
   if (hold.ops.length) flushHeldOps(state, hold);
