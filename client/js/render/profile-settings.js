@@ -125,7 +125,7 @@ function renderProfileMeshDiscoverableCard(meshDiscoverable) {
       <div class="form-group" style="display:flex; align-items:flex-start; gap:0.6rem; margin-top:0.5rem;">
         <input type="checkbox" id="profile-mesh-discoverable" ${meshDiscoverable ? "checked" : ""} style="width:1.1rem; height:1.1rem; margin-top:0.2rem;" />
         <div>
-          <label for="profile-mesh-discoverable" style="margin:0; font-weight:600;">Aparecer na busca da malha</label>
+          <label for="profile-mesh-discoverable" style="margin:0; font-weight:600;">Aparecer na busca de outros aparelhos</label>
           <p class="desc" style="font-size:0.82rem; margin:0.25rem 0 0;">Cartão assinado opt-in para pares conectados; sem ranking nem servidor central.</p>
         </div>
       </div>

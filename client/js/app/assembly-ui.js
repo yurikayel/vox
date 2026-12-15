@@ -346,13 +346,13 @@ async function runExportAction(action, item, ctx) {
       votes: ctx.votes,
       format,
     });
-    share.showToast(`Ata exportada (${format.toUpperCase()}) · hash ${tally.minutesHash.slice(0, 10)}…`);
+    share.showToast(`Ata exportada (${format.toUpperCase()}) · código de conferência ${tally.minutesHash.slice(0, 10)}…`);
     return;
   }
   if (action === "export-presence-md" || action === "export-presence-json") {
     const format = action === "export-presence-json" ? "json" : "md";
     const { data } = await exportAssemblyPresence({ convocacao: item.convocacao, presences: ctx.presences, format });
-    share.showToast(`Presença exportada (${format.toUpperCase()}) · hash ${data.presenceHash.slice(0, 10)}…`);
+    share.showToast(`Presença exportada (${format.toUpperCase()}) · código de conferência ${data.presenceHash.slice(0, 10)}…`);
   }
 }
 

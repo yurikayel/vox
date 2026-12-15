@@ -145,7 +145,7 @@ export function snapshotWizardForm(container) {
 /** Nomes das ações do assistente de criar ficha; cada uma é resolvida no módulo do assistente, carregado só no uso. */
 const WIZARD_ACTION_NAMES = [
   "wizard-open", "wizard-mode", "wizard-step", "wizard-add-item",
-  "wizard-remove-item", "wizard-cancel", "wizard-keep", "wizard-discard",
+  "wizard-remove-item", "wizard-cancel", "wizard-keep", "wizard-discard", "wizard-device-pick",
 ];
 
 const wizardAction = (name) => (state, el, c, opts) => {
@@ -190,14 +190,12 @@ function toggleViewerRoleSafe(state) {
   saveDungeonPrefs({ viewerRole: state.viewerRole });
 }
 
+/** Ações do assistente que, depois de redesenhar, levam o foco ao alvo marcado (`data-wizard-focus`). */
+const WIZARD_FOCUS_NAMES = ["wizard-open", "wizard-mode", "wizard-step", "wizard-add-item", "wizard-cancel", "wizard-keep", "wizard-device-pick"];
+
 /** Ações que levam o foco a um seletor depois de redesenhar (foco previsível). */
 export const FOCUS_AFTER_ACTION = {
-  "wizard-open": "[data-wizard-focus]",
-  "wizard-mode": "[data-wizard-focus]",
-  "wizard-step": "[data-wizard-focus]",
-  "wizard-add-item": "[data-wizard-focus]",
-  "wizard-cancel": "[data-wizard-focus]",
-  "wizard-keep": "[data-wizard-focus]",
+  ...Object.fromEntries(WIZARD_FOCUS_NAMES.map((name) => [name, "[data-wizard-focus]"])),
   "remove-action": "[data-actions-focus]",
   ...TACTICS_FOCUS_AFTER_ACTION,
   "fairplay-approve": `#${FAIRPLAY_ACCESS_ID}`,

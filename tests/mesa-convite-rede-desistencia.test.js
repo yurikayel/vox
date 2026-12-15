@@ -148,7 +148,7 @@ test("sem internet e sem signaling.json: a tela diz que precisa de internet, nun
   const html = renderVttConnection({ vttConnection: seen[0] });
   assert.doesNotMatch(html, /outra aba|nó de sinalização/);
   assert.ok(html.includes(RETRY_OP));
-  assert.match(connectionText({ transport: "rede", status: "error" }), /Sem conexão com o nó/, "a flag de laboratório segue com o texto de antes");
+  assert.match(connectionText({ transport: "rede", status: "error" }), /Sem conexão com o servidor de encontro/, "a flag de laboratório segue com o texto genérico de erro");
 });
 
 /** WebSocket falso que guarda as instâncias. */

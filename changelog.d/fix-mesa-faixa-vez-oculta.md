@@ -1,0 +1,1 @@
+- Mesa: na vez de um combatente oculto do Mestre, a faixa mostra "Vez do Mestre" e o rastreador não marca ninguém, em vez de dar a vez ao primeiro combatente visível; em rede, o "Sua vez!" só aparece quando o token da vez é de quem olha, mesmo para quem ainda não tem ficha própria.
