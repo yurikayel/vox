@@ -1,0 +1,1 @@
+- interface: botões, selos, filtros, contadores e rótulos de seção deixam a caixa alta e passam a usar a caixa do texto. O rótulo da barra inferior do celular sobe de 9 px para 11 px (10 px em telas de 320 px).
