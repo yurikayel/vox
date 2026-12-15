@@ -1,6 +1,6 @@
 /**
  * @file Tela do assistente de criar ficha (docs/specs/assistente-ficha-v0.md §6): escolha do sistema (5e ou Tormenta20),
- * três entradas, os passos do Guiado de cada sistema, avisos em `role="alert"` com o foco no primeiro campo com erro e
+ * quatro entradas (Rápido, Guiado, Importar e Do aparelho), os passos do Guiado de cada sistema, avisos em `role="alert"` com o foco no primeiro campo com erro e
  * confirmação de descarte. Todo texto é escapado.
  * Carregado sob demanda (`import()`), fora do precache.
  *
@@ -173,6 +173,20 @@ function importHtml(wz) {
     ${btn("wizard-cancel", "Cancelar")}`;
 }
 
+/** Uma ficha guardada no aparelho, com a campanha onde está, e o botão de trazer a cópia. */
+function deviceItem(item, index) {
+  const where = item.campaignName ? ` <span class="dungeon-muted">(${esc(item.campaignName)})</span>` : "";
+  return `<li>${esc(item.name)}${where} ${btn("wizard-device-pick", `Trazer ${esc(item.name)}`, ` data-index="${index}"`)}</li>`;
+}
+
+function deviceHtml(wz) {
+  const list = wz.deviceSheets || [];
+  const body = list.length
+    ? `<p class="dungeon-muted">Vem uma cópia: a ficha original fica onde está.</p><ul class="dungeon-clean-list">${list.map(deviceItem).join("")}</ul>`
+    : `<p class="dungeon-muted">Nenhuma ficha guardada neste aparelho. Crie uma nova em Rápido ou Guiado.</p>`;
+  return `<h3 tabindex="-1"${wz.issues.length ? "" : " data-wizard-focus"}>Trazer ficha deste aparelho</h3>${alertHtml(wz.issues)}${body}${btn("wizard-cancel", "Cancelar")}`;
+}
+
 /** Seletor do sistema da ficha nova: só os oferecidos (5e e Tormenta20), com os avisos de não afiliação dos pacotes. */
 function systemSelect(wz) {
   const ids = wizardSystemIds();
@@ -185,7 +199,7 @@ function systemSelect(wz) {
 function modesHtml(wz) {
   const card = (mode, title, text) => `<button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="wizard-mode" data-mode="${mode}"><strong>${title}</strong><br />${text}</button>`;
   return `<h3 tabindex="-1" data-wizard-focus>Nova ficha</h3>${alertHtml(wz.issues)}${systemSelect(wz)}<div class="dungeon-input-row">
-    ${card("quick", "Rápido", "só o nome; o resto vem dos padrões")}${card("guided", "Guiado", "passo a passo")}${card("import", "Importar", "de um arquivo .voxchar")}</div>${btn("wizard-cancel", "Cancelar")}`;
+    ${card("quick", "Rápido", "só o nome; o resto vem dos padrões")}${card("guided", "Guiado", "passo a passo")}${card("import", "Importar", "de um arquivo .voxchar")}${card("device", "Do aparelho", "uma ficha que você já tem aqui")}</div>${btn("wizard-cancel", "Cancelar")}`;
 }
 
 function discardHtml() {
@@ -200,6 +214,6 @@ function discardHtml() {
  */
 export function renderWizard(wz) {
   if (!wz) return "";
-  const body = wz.confirmCancel ? discardHtml() : { quick: quickHtml, guided: guidedHtml, import: importHtml }[wz.mode]?.(wz) ?? modesHtml(wz);
+  const body = wz.confirmCancel ? discardHtml() : { quick: quickHtml, guided: guidedHtml, import: importHtml, device: deviceHtml }[wz.mode]?.(wz) ?? modesHtml(wz);
   return `<section class="dungeon-panel" data-dungeon-wizard aria-label="Assistente de criar ficha">${body}</section>`;
 }

@@ -321,6 +321,31 @@ summary {
   text-shadow: none;
 }
 
+/* Tipografia sem caixa alta (referência das telas de design: a ordem e os componentes vêm de lá, a pele é a da Vox).
+ * Caixa alta por CSS cansa a leitura em tela pequena. Botões, selos, filtros, contadores e rótulos de seção usam a caixa
+ * do texto, sem espaçamento largo. O rótulo da barra inferior está em agora.css (regra com !important). Teste:
+ * tests/tipografia-sem-caixa-alta.test.js. */
+.agora-btn,
+.agora-label,
+.agora-stat-label,
+.agora-filter-btn,
+.agora-ui .agora-pill,
+.agora-stamp,
+.agora-ui .feed-tab-chip,
+.agora-ui .post-pinned-ribbon,
+.agora-ui .profile-grid-stat-label,
+.profile-grid-tab,
+.compose-step-count,
+.dm-context-kicker,
+.genesis-brand-name {
+  text-transform: none;
+  letter-spacing: 0.01em;
+}
+
+.agora-btn {
+  font-size: 0.8125rem;
+}
+
 /* Frase do dia (Praça), cartão-homenagem: o retrato do autor e a citação, sem rótulo (o nome da região é o `h2.sr-only`).
    A paleta é própria e fixa nos dois temas (tokens `--sv-frase-*` em `sv-tokens.css`): o texto fica sobre fundo escuro sólido, nunca sobre a foto, então o contraste
    (claro sobre escuro, acima de 10:1) não depende da imagem. A foto já vem em preto e branco e o filtro a tinge de sépia suave (nunca colorida: `grayscale(1)` vem primeiro).
