@@ -625,3 +625,59 @@ summary {
     align-items: center;
   }
 }
+
+/* Entrada do subVersus na navegação principal. No menu lateral a dica "jogar RPG" fica ao lado do nome (some quando o
+ * menu está recolhido). No celular a barra de baixo ganha uma sexta coluna: Ágora · Vote · [Postar] · Comunidades ·
+ * subVersus · Perfil; o Postar acompanha o centro da terceira coluna e os rótulos, sem caixa alta, cabem numa linha só até 360 px. */
+.agora-ui .tab-item .tab-hint {
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.agora-ui.sidebar-collapsed .tab-item .tab-hint {
+  display: none;
+}
+
+/* Com o subVersus na sexta posição, o fio que separa os secundários (Pessoas, Voxpedia) passa para a sétima. */
+@media (min-width: 48em) {
+  .agora-ui .tab-nav > .tab-item--secondary:nth-child(7) {
+    margin-top: 0.5rem;
+    position: relative;
+  }
+
+  .agora-ui .tab-nav > .tab-item--secondary:nth-child(7)::before {
+    content: "";
+    position: absolute;
+    top: -0.3rem;
+    left: 0.9rem;
+    right: 0.9rem;
+    height: 1px;
+    background: var(--entablature-hairline);
+  }
+}
+
+@media (max-width: 47.99em) {
+  .agora-ui .tab-item .tab-hint {
+    display: none;
+  }
+
+  .agora-ui .tab-nav {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .agora-ui .tab-nav > .tab-item { padding-inline: 0; }
+  .agora-ui .tab-nav > .tab-item[data-tab="communities"] { grid-column: 4; }
+  .agora-ui .tab-nav > .tab-item[data-tab="subversus"] { grid-column: 5; grid-row: 1; }
+  .agora-ui .tab-nav > .tab-item[data-tab="profile"] { grid-column: 6; }
+
+  .agora-ui .sidebar-compose-slot {
+    left: calc(100% * 5 / 12);
+  }
+
+  .agora-ui .tab-item .tab-label {
+    letter-spacing: 0;
+    text-transform: none;
+  }
+}
