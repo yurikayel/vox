@@ -172,7 +172,7 @@ test("dm extras — sem chave de DM conhecida o envio não é ligado e a chave m
   assert.equal(gql.getCachedUserDmPub(peer), null);
   field.value = JSON.stringify(myPub);
   save.fire("click");
-  assert.deepEqual(gql.getCachedUserDmPub(peer), myPub);
+  assert.deepEqual(gql.getCachedUserDmPub(peer), { kty: "EC", crv: "P-256", x: myPub.x, y: myPub.y }, "só os campos públicos");
   await settle(80);
 });
 

@@ -24,7 +24,7 @@ async function defaultDeps() {
   return {
     getMe: () => localAccount.getRouteId(),
     getOwnerName: () => localAccount.getDisplayName() || localAccount.getProfileEnrichment()?.displayName || "",
-    getDmPub: async (addr) => gql.getCachedUserDmPub(addr) || peers.getPeerDmPub(addr) || (await gql.fetchUserDmPub(addr)),
+    getDmPub: async (addr) => peers.getPeerDmPub(addr) || gql.getCachedUserDmPub(addr) || (await gql.fetchUserDmPub(addr)),
     sign: (body) => localAccount.signPayload(body),
     verify: (signed) => localAccount.verifyPayload(signed),
     seal: async (pub, text, meta) => (await import("./dm-seal.js")).sealDm(pub, text, meta),

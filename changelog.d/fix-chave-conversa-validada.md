@@ -1,0 +1,1 @@
+- Conversas: o aparelho só guarda chave de conversa pública P-256 válida; a chave de uma conta da Vox vem só da rede com a prova assinada dela, que passa na frente da chave guardada.

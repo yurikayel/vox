@@ -183,7 +183,8 @@ function bindDmThreadBubbleActions(main, user, peerAddress, peerDmPub) {
 function bindDmThreadFormEvents(main, user, peerAddress, peerDmPub) {
   document.getElementById("btn-save-manual-dmpub")?.addEventListener("click", () => {
     try {
-      const parsed = JSON.parse(document.getElementById("input-manual-dmpub")?.value.trim());
+      const parsed = gql.asPublicDmJwk(document.getElementById("input-manual-dmpub")?.value.trim());
+      if (!parsed) throw new TypeError("código da conversa inválido");
       gql.cacheUserDmPub(peerAddress, parsed);
       share.showToast("Código da conversa salvo neste aparelho!");
       showDmThread(peerAddress);
@@ -316,8 +317,8 @@ async function loadThreadData(peerAddress) {
   const messages = await cacheNode.getDmMessages(peerAddress);
   const isRtcOnline = peers.isAddressConnectedRtc(peerAddress);
   const peerDmPub =
-    gql.getCachedUserDmPub(peerAddress) ||
     peers.getPeerDmPub(peerAddress) ||
+    gql.getCachedUserDmPub(peerAddress) ||
     (await gql.fetchUserDmPub(peerAddress));
   return { messages, isRtcOnline, peerDmPub };
 }

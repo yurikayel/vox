@@ -201,8 +201,29 @@ export function getCachedUserDmPub(address) {
   }
 }
 
+const B64URL_COORD = /^[A-Za-z0-9_-]{43}$/;
+
 /**
- * Busca chave pública DM nos gateways configurados.
+ * Lê uma chave pública de conversa (ECDH P-256) e devolve só os campos públicos; o resto é recusado.
+ * @param {object|string} value Chave como objeto JWK ou texto JSON.
+ * @returns {{kty: string, crv: string, x: string, y: string}|null} Chave pública, ou `null` se não for uma.
+ */
+export function asPublicDmJwk(value) {
+  let jwk = value;
+  try {
+    if (typeof jwk === "string") jwk = JSON.parse(jwk);
+  } catch {
+    return null;
+  }
+  if (!jwk || typeof jwk !== "object" || jwk.kty !== "EC" || jwk.crv !== "P-256" || "d" in jwk) return null;
+  if (!B64URL_COORD.test(String(jwk.x)) || !B64URL_COORD.test(String(jwk.y))) return null;
+  return { kty: "EC", crv: "P-256", x: jwk.x, y: jwk.y };
+}
+
+/**
+ * Busca chave pública DM nos gateways configurados. Conta `vx_` não publica chave de conversa no Arweave: a dela só
+ * vale com a prova assinada que chega pela malha (`dm-pub-proof.js`), então o gateway não é consultado para ela.
+ * Resposta de gateway que não é uma chave pública P-256 é ignorada.
  * @param {string} address
  * @returns {*} Resultado da operação.
  */
@@ -210,15 +231,15 @@ export async function fetchUserDmPub(address) {
   if (!address) return null;
   const cached = getCachedUserDmPub(address);
   if (cached) return cached;
+  if (String(address).startsWith("vx_")) return null;
   try {
     const { data } = await withGateways((url) =>
       queryOne(url, QUERIES.profileKeys, { address })
     );
     const edges = data.transactions?.edges || [];
     for (const e of edges) {
-      const dmPubRaw = tagValue(e.node?.tags || [], "Dm-Pub");
-      if (dmPubRaw) {
-        const parsed = JSON.parse(dmPubRaw);
+      const parsed = asPublicDmJwk(tagValue(e.node?.tags || [], "Dm-Pub"));
+      if (parsed) {
         cacheUserDmPub(address, parsed);
         return parsed;
       }
