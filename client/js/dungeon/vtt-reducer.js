@@ -91,6 +91,25 @@ function canPlayerMoveToken(state, op) {
 }
 
 /**
+ * Maior salto de relógio lógico aceito numa op de jogador. O jogador numera a op com o relógio que conhece mais um;
+ * um salto enorme (ou número fora da faixa inteira segura) igualava os relógios das ops seguintes do Mestre por perda de
+ * precisão e embaralhava a ordem delas na reaplicação (névoa reaberta, token de volta da camada do Mestre).
+ */
+export const PLAYER_LAMPORT_MAX_JUMP = 1_000_000;
+
+/**
+ * Diz se o relógio lógico da op de jogador está dentro do salto aceito.
+ * @param {object} state Estado atual da campanha.
+ * @param {object} op Operação candidata.
+ * @returns {boolean} `true` sem relógio declarado ou com relógio inteiro até o salto máximo.
+ */
+function isPlayerLamportSane(state, op) {
+  if (op.lamport === undefined || op.lamport === null) return true;
+  const lamport = Number(op.lamport);
+  return Number.isSafeInteger(lamport) && lamport >= 0 && lamport <= (Number(state.lamport) || 0) + PLAYER_LAMPORT_MAX_JUMP;
+}
+
+/**
  * Verifica se o autor de uma operação `VttOp` tem permissão para aplicá-la no estado atual (INV-7).
  * @param {object} state Estado atual da campanha.
  * @param {object} op Operação `VttOp` candidata.
@@ -99,6 +118,7 @@ function canPlayerMoveToken(state, op) {
 export function isAuthorizedVttOp(state, op) {
   if (!state || !op?.type) return false;
   if (isGmActor(state, op.actor)) return true;
+  if (!isPlayerLamportSane(state, op)) return false;
   if (GM_ONLY_OPS.has(op.type) || !safetyAllowsOp(state, op)) return false;
   if (op.type in TACTICS_OP_HANDLERS) return isPlayerAuthorizedForTacticsOp(state, op);
   if (op.type in CAMPAIGN_OP_HANDLERS) return isPlayerAuthorizedForCampaignOp(state, op, false);
