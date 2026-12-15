@@ -110,7 +110,7 @@ function applyProfileCard(item) {
     orientation: item.orientation || "",
     discoverable: true,
     ...seenStamp(item),
-  });
+  }, { fromNetwork: true });
   if (item.note) profileNote.ingestRemoteNote(item.routeId, item.note, item.noteAt || item.editedAt);
   return true;
 }
