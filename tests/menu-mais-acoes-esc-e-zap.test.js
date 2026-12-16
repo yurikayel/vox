@@ -1,12 +1,11 @@
 /**
- * @file Menu ⋯ da barra do post (feed e post aberto): Esc fecha e devolve o foco ao summary (menos com modal aberto ou
+ * @file Menu ⋯ do post aberto (`<details>` do tópico; o feed usa a folha única, ver `menu-unico-do-post.test.js`): Esc fecha e devolve o foco ao summary (menos com modal aberto ou
  * Esc já tratado), e todo item dentro do `role="menu"`, o zap (Pix) e a moderação inclusive, tem papel de item de menu.
  */
 import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { makeEl, installDom } from "./helpers/cov-t5-dom.mjs";
-import * as feedToolbar from "../client/js/render/feed-post-toolbar.js";
 import * as topic from "../client/js/render/topic.js";
 
 const { initSocialInteractions } = await import("../client/js/app/init-social-actions.js");
@@ -15,7 +14,6 @@ const post = { id: "p_f38", title: "Post", author: "vx_a", ts: 1, contactPix: "p
 const semPix = { ...post, contactPix: "" };
 
 const RENDERS = {
-  feed: (p) => feedToolbar.renderPostToolbar(p, "vx_a", "Autor", "@autor"),
   "post aberto": (p) => {
     const main = { innerHTML: "" };
     topic.renderTopic(main, p.id, p, []);

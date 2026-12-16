@@ -124,6 +124,23 @@ function syncQuarantineButton(btn, on) {
 }
 
 /**
+ * Alterna a quarentena local de um post: avisa, desabilita o Enviar do post e, ao pôr em quarentena, tira o cartão da tela.
+ *
+ * @param {string} id Id do post.
+ * @param {Element|null} [card] Cartão do post a remover ao pôr em quarentena.
+ * @returns {boolean} `true` se o post entrou em quarentena; `false` se saiu.
+ */
+export function toggleQuarantineById(id, card = null) {
+  const hiding = !mod.isPostQuarantined(id);
+  if (hiding) mod.quarantinePost(id);
+  else mod.unquarantinePost(id);
+  share.showToast(hiding ? mod.QUARANTINE_HINT : "Post visível de novo neste aparelho.");
+  if (hiding) card?.remove();
+  setShareDisabled(id, hiding);
+  return hiding;
+}
+
+/**
  * Alterna quarentena local do post ao clicar no botão da barra de ferramentas.
  *
  * @param {HTMLElement} btn Botão `.btn-quarantine-post` com `data-id`.
@@ -132,12 +149,7 @@ function syncQuarantineButton(btn, on) {
 export function onQuarantinePostClick(btn) {
   const id = btn?.dataset?.id;
   if (!id) return;
-  const hiding = !mod.isPostQuarantined(id);
-  if (hiding) mod.quarantinePost(id);
-  else mod.unquarantinePost(id);
-  share.showToast(hiding ? mod.QUARANTINE_HINT : "Post visível de novo neste aparelho.");
-  if (hiding) btn.closest("article.post")?.remove();
-  setShareDisabled(id, hiding);
+  const hiding = toggleQuarantineById(id, btn.closest("article.post"));
   syncQuarantineButton(btn, hiding);
 }
 
