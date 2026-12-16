@@ -8416,13 +8416,6 @@ blockquote.repost-cite {
   text-transform: uppercase;
 }
 
-.post.post-pinned-highlight {
-  border: none !important;
-  border-bottom: 1px solid var(--border-subtle) !important;
-  box-shadow: none !important;
-  background: var(--bg) !important;
-}
-
 /* Lo-Fi Cívico e Estética Retrô */
 .lofi-filter-bar {
   display: flex;
