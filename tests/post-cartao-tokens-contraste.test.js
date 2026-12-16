@@ -106,7 +106,26 @@ describe("bloco CSS do cartão de post", () => {
   it("o contorno de foco existe só em :focus-visible, com 2 px e afastamento de 3 px", () => {
     assert.match(value(BAR, ["outline"], ["focus-visible"]), /^2px solid var\(--post-hover\)$/);
     assert.equal(value(BAR, ["outline-offset"], ["focus-visible"]), "3px");
-    assert.notEqual(value(BAR, ["outline"], ["hover"]), "2px solid var(--post-hover)");
+    for (const state of ["hover", "focus"]) {
+      assert.notEqual(value(BAR, ["outline"], [state]), "2px solid var(--post-hover)", `sem contorno em :${state}`);
+    }
+  });
+
+  it("a barra do post com foto (post-ig-toolbar) segue as mesmas regras", () => {
+    const photo = "html > body > div.app-layout.agora-ui > article.post.post-layout-photo > div.post-ig-toolbar > div.post-ig-toolbar-left > button.action-btn.btn-like.active";
+    for (const state of ["hover", "focus-visible"]) assert.equal(value(photo, ["color"], [state]), "var(--post-hover)", state);
+    assert.equal(value(photo, ["color"]), "var(--text)");
+    assert.equal(value(`${photo} > svg.action-icon`, ["fill"]), "var(--post-like)");
+    assert.equal(value(photo, ["outline-offset"], ["focus-visible"]), "3px");
+    assert.notEqual(value(photo, ["outline"], ["focus"]), "2px solid var(--post-hover)");
+  });
+
+  it("o reino subVersus (sempre escuro) refaz os tokens escuros mesmo com a raiz no claro", () => {
+    for (const mode of ["light", "dark"]) {
+      const sala = buildChain(`html[data-color-mode="${mode}"] > div.dungeon-sanctum[data-realm="subversus"]`);
+      const got = ["--post-hover", "--post-muted", "--post-like"].map((n) => cascade(sala, [n], undefined, { scheme: "light" })?.value);
+      assert.deepEqual(got, ["#78d6cf", "#a8a8a8", "#ff3040"], mode);
+    }
   });
 
   it("o cinza de apoio do tempo e do separador vem do token", () => {
