@@ -990,6 +990,16 @@ Três direções consideradas (Google Fonts, PT-BR em 14–16px na sidebar):
 
 Layout: `.toolbar-primary` (engajamento + Pix) · `.toolbar-secondary` (⋯ toolbar + bookmark). Tema celeste nos hovers (`var(--accent-soft)`). Comentários nunca usam `.post-overlay` / scrim — só o card foto tem overlay de legenda.
 
+### 31.0 Barra única do cartão (atualização de 16/12/2026)
+
+`renderPostToolbar` (`render/feed-post-toolbar.js`) é a única barra do cartão de texto e de foto (`render/ig-toolbar.js` virou um atalho que a chama, com `{ withMore: false, photo: true }`, e sai com o esqueleto único do cartão). Markup: `div.post-actions.post-bar[role="toolbar"]` com os botões `.action-btn` na ordem Curtir, Comentar, Republicar, Enviar e, em `.post-bar-end`, o ⋯ (só no cartão de texto; a foto tem o seu no cabeçalho) e Salvar. O texto usa `.post-toolbar` (gancho de `sv-agora.css` e do tópico); a foto usa `.post-ig-toolbar`.
+
+- **Nome acessível** pelo conteúdo: `<span class="sr-only">Curtir</span>` mais o contador `.action-count` (o JS só troca o texto do contador). Ícones com `aria-hidden`. O Comentar ganha `aria-label` com o total quando uma resposta nova chega (`bumpReplyCount`).
+- **Estado ligado**: `aria-pressed` (Curtir, Salvar, Republicar), `aria-expanded` e `aria-controls` (Comentar). O CSS lê `aria-pressed="true"` para encher o desenho e traçar o filete de 2 px; Curtir ligado pinta só o ícone de `--post-like`.
+- **Medidas** (bloco "Barra de ações única" de `sv-agora.css`): ícone de 13 px, número de 12 px em negrito com algarismos tabulares, colunas de 72 px que encolhem até 44, alvo de 44 px por botão. Desativado usa `--post-muted`, sem `opacity` (regra do repositório).
+- **Quarentena local**: Enviar e Republicar saem com `disabled` e o aviso `p.post-bar-note` aparece sob a barra.
+- **Folha ⋯**: Enviar e Salvar não são itens (`post-more-actions.js`); Citar e debater continua nela, só em post vindo de outra rede.
+
 ### 31.1 Header sobre mídia (foto)
 
 **Addendum 2026-10-25:** posts `layout=photo` usam `.post-media-header` **dentro** de `.post-media-hero` (z-index 3), faixa compacta sobre a imagem:
