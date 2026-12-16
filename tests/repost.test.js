@@ -127,5 +127,6 @@ test("repost - toolbar foto e texto com ciclo, sem zap/avião no botão", () => 
   assert.ok(prim.includes("btn-repost"));
   assert.ok(prim.includes("icon-repost"));
   assert.ok(!prim.includes("btn-zap-post"));
-  assert.ok(text.includes("btn-zap-post"));
+  assert.ok(!text.includes("btn-zap-post"), "Apoiar com Pix mora na folha ⋯");
+  assert.ok(text.includes("btn-post-more-menu"));
 });

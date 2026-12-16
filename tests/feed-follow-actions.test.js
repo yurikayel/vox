@@ -31,7 +31,7 @@ test("feed follow - comentários decoupled do overlay", () => {
   assert.ok(!html.includes("post-toolbar"));
 });
 
-test("feed toolbar - overflow esconde estrela e copy-md da barra principal", () => {
+test("feed toolbar - o ⋯ abre a folha única e estrela e copy-md saem da barra", () => {
   const html = render.renderPostItem({
     id: "t1",
     title: "Post",
@@ -39,6 +39,8 @@ test("feed toolbar - overflow esconde estrela e copy-md da barra principal", () 
     ts: Date.now(),
   });
   assert.ok(html.includes("toolbar-primary"));
-  assert.ok(html.includes("toolbar-overflow"));
+  assert.ok(html.includes("btn-post-more-menu"), "o ⋯ da barra abre a folha única");
+  assert.ok(!html.includes("toolbar-overflow"), "sem o menu <details> antigo");
+  assert.ok(!html.includes("btn-star") && !html.includes("btn-copy-md"), "estrela e copiar .md moram na folha");
   assert.ok(html.includes("btn-save"));
 });

@@ -2254,41 +2254,121 @@ body.post-more-sheet-open {
   }
 }
 
-.post-more-sheet-item {
-  display: block;
-  width: 100%;
-  border: none;
-  background: transparent;
-  color: #fff;
-  text-align: center;
-  font-size: 0.95rem;
-  font-weight: 600;
-  padding: 0.85rem 1rem;
-  cursor: pointer;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+/* Folha ⋯ do post (componente 11): folha de baixo, cantos retos, filete em cima; no computador vira caixa central. */
+#post-more-sheet {
+  background: rgba(0, 0, 0, 0.72);
 }
 
-.post-more-sheet-item:first-of-type {
-  border-top: none;
+:root[data-color-mode="light"] #post-more-sheet {
+  background: rgba(12, 16, 20, 0.45);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-color-mode="dark"]) #post-more-sheet {
+    background: rgba(12, 16, 20, 0.45);
+  }
+}
+
+#post-more-sheet .post-more-sheet-panel {
+  max-width: 480px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 0 0 calc(8px + env(safe-area-inset-bottom, 0px));
+  border-radius: 0;
+  border-top: 1px solid var(--outline, rgba(255, 255, 255, 0.16));
+  background: var(--surface-1, #1c1c1e);
+  color: var(--text, #fff);
+  box-shadow: none;
+}
+
+.post-more-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 0 18px;
+}
+
+.post-more-sheet-title {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.post-more-sheet-close,
+.post-more-sheet-item {
+  display: flex;
+  align-items: center;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.post-more-sheet-close {
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+.post-more-sheet-item {
+  gap: 14px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 18px;
+  text-align: left;
+  font-size: 0.97rem;
+  line-height: 1.4;
+}
+
+.post-more-sheet-group[hidden] {
+  display: none;
+}
+
+.post-more-sheet-icon {
+  flex: none;
 }
 
 .post-more-sheet-item--destructive {
   color: #ff453a;
 }
 
-.post-more-sheet-item:hover {
-  background: rgba(255, 255, 255, 0.06);
+:root[data-color-mode="light"] .post-more-sheet-item--destructive {
+  color: #b3261e;
 }
 
+.post-more-sheet-item:hover {
+  background: rgba(127, 127, 127, 0.14);
+}
+
+.post-more-sheet-close:focus-visible,
 .post-more-sheet-item:focus-visible {
-  background: rgba(255, 255, 255, 0.12);
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--post-hover, var(--accent));
   outline-offset: -2px;
 }
 
-.post-more-sheet-cancel {
-  margin-top: 0.35rem;
-  font-weight: 700;
+@media (min-width: 48em) {
+  #post-more-sheet {
+    align-items: center;
+  }
+
+  #post-more-sheet .post-more-sheet-panel {
+    border: 1px solid var(--outline, rgba(255, 255, 255, 0.16));
+    border-radius: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #post-more-sheet .post-more-sheet-panel {
+    animation: none;
+  }
+}
+
+/* O ⋯ dentro da barra de ações segue a cor do texto (fora da foto, não é branco) e tem alvo de 44 px. */
+.post-toolbar .btn-post-more-menu {
+  min-width: 44px;
+  min-height: 44px;
+  color: inherit;
+  text-shadow: none;
 }
 
 .post-md-code {

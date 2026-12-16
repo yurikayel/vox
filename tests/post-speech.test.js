@@ -11,11 +11,7 @@ import {
   stopPostSpeech,
   togglePostSpeech,
 } from "../client/js/shared/post-speech.js";
-import {
-  refreshListenLabel,
-  refreshSheetExtras,
-  ouvirFromMenu,
-} from "../client/js/app/post-more-actions.js";
+import { postMenuItems, ouvirFromMenu } from "../client/js/app/post-more-actions.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "client");
 
@@ -157,24 +153,22 @@ test("togglePostSpeech retorna erro se não suportado ou vazio", () => {
   assert.deepEqual(emptyRes, { ok: false, speaking: false, reason: "empty" });
 });
 
-test("refreshListenLabel e refreshSheetExtras atualizam rótulo", () => {
+test("o item Ouvir do menu ⋯ segue o estado da leitura (Ouvir post / Parar leitura)", () => {
   const win = createSpeechMockWindow();
   stopPostSpeech(win);
-  const btn = { textContent: "" };
-  const sheet = { querySelector: (sel) => (sel === '[data-action="listen"]' ? btn : null) };
-  refreshListenLabel(sheet, "post-x");
-  assert.equal(btn.textContent, "Ouvir post");
+  const label = () => postMenuItems({ postId: "post-x" }).find((i) => i.action === "listen").label;
+  assert.equal(label(), "Ouvir post");
   togglePostSpeech({ postId: "post-x", title: "T", body: "B", win });
-  refreshSheetExtras(sheet, { postId: "post-x", isOwn: false, hasImage: false, pix: "" });
-  assert.equal(btn.textContent, "Parar leitura");
+  assert.equal(label(), "Parar leitura");
   stopPostSpeech(win);
 });
 
 test("post-more-menu HTML contém botão data-action listen", () => {
-  const src = fs.readFileSync(path.join(root, "js/app/post-more-menu.js"), "utf8");
-  assert.ok(src.includes('data-action="listen"'));
+  const src = fs.readFileSync(path.join(root, "js/app/post-more-actions.js"), "utf8");
+  assert.ok(src.includes('action: "listen"'));
   assert.ok(src.includes("Ouvir post"));
-  assert.ok(src.includes("ouvirFromMenu"));
+  const menuSrc = fs.readFileSync(path.join(root, "js/app/post-more-menu.js"), "utf8");
+  assert.ok(menuSrc.includes("ouvirFromMenu"));
 });
 
 test("ouvirFromMenu alterna reprodução de voz e valida texto", () => {

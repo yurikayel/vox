@@ -8,7 +8,7 @@ import * as social from "../social.js";
 import { isAllowed } from "../age-gate.js";
 import * as mod from "../moderation.js";
 import * as i18n from "../i18n-pt-br.js";
-import { escapeHtml, renderReportMenuItem } from "./util.js";
+import { escapeHtml } from "./util.js";
 import { renderRepostBtn } from "./repost-btn.js";
 import { commentsPanelId } from "./feed-comments.js";
 
@@ -70,16 +70,13 @@ export function renderPostToolbar(t, author, authorDisplay, authorHandle) {
   const baseLikes = Number(t.likesCount) || 0;
   const liked = social.isLiked(t.id);
   const likes = isAllowed("likeCounts") ? social.getLikesCount(t.id, baseLikes) : 0;
-  const baseStars = Number(t.starsCount) || 0;
-  const starred = social.isStarred(t.id);
-  const stars = social.getStarsCount(t.id, baseStars);
   const saved = social.isSaved(t.id);
 
   return `
     <div class="post-actions insta-actions post-toolbar">
       ${renderToolbarPrimary(t, liked, baseLikes, likes, authorDisplay)}
       <div class="toolbar-secondary">
-        ${renderToolbarOverflow({ t, author, authorDisplay, authorHandle, baseStars, starred, stars })}
+        ${renderPostMoreMenuTrigger(t, author, authorDisplay, authorHandle)}
         <button class="action-btn btn-save ${saved ? "active" : ""}" data-id="${escapeHtml(t.id)}" aria-label="Salvar post" aria-pressed="${saved}">
           <svg class="action-icon icon-bookmark" width="16" height="16" viewBox="0 0 24 24" fill="${saved ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>
         </button>
@@ -108,46 +105,58 @@ function renderCommentButton(t, { overlay = false } = {}) {
 }
 
 /**
- * Botão de Pix (zap) quando o autor tem chave.
+ * Dados de texto e de autoria que a folha ⋯ lê do gatilho.
  *
- * @param {object} t
- * @param {string} author
- * @param {string} authorDisplay
- * @returns {string}
+ * @param {object} t Post.
+ * @param {string} author Rota do autor.
+ * @param {string} authorDisplay Nome exibido.
+ * @param {string} authorHandle Handle secundário.
+ * @returns {Object<string, string>} Atributos `data-*` (sem o prefixo).
  */
-function renderZapToolbarBtn(t, author, authorDisplay) {
-  const pix = t.contactPix || (author ? mock.getAuthorPixKey(author) : "") || "";
-  const icon = `<svg class="action-icon icon-zap" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
-  if (!pix) {
-    return `<button class="action-btn btn-zap-post disabled" disabled role="menuitem" aria-label="Autor sem Pix informado" title="Autor sem chave Pix informada" style="opacity:0.35; cursor:not-allowed;">${icon}</button>`;
-  }
-  return `<button class="action-btn btn-zap-post" data-id="${escapeHtml(t.id)}" data-author="${escapeHtml(author)}" data-author-name="${escapeHtml(authorDisplay)}" data-pix="${escapeHtml(pix)}" data-title="${escapeHtml(t.title)}" role="menuitem" aria-label="Apoiar com Pix" title="Apoiar com Pix">${icon}</button>`;
+function moreMenuTextData(t, author, authorDisplay, authorHandle) {
+  return {
+    "post-id": t.id,
+    "community-id": t.communityId || "",
+    "author-route": author,
+    "author-name": authorDisplay || "",
+    "author-handle": authorHandle || "",
+    title: t.title || authorDisplay || "",
+    body: t.body || "",
+    "external-url": t.externalUrl || "",
+    pix: t.contactPix || (author ? mock.getAuthorPixKey(author) : "") || "",
+  };
 }
 
 /**
- * Menu de ações extras da barra do post.
+ * Marcas de tipo do post que a folha ⋯ lê do gatilho (`"1"` ligado, vazio desligado).
  *
- * @param {object} options
- * @returns {string}
+ * @param {object} t Post.
+ * @returns {Object<string, string>} Atributos `data-*` (sem o prefixo).
  */
-function renderToolbarOverflow({ t, author, authorDisplay, authorHandle, baseStars, starred, stars }) {
-  return `<details class="toolbar-overflow">
-    <summary class="action-btn btn-toolbar-more" aria-label="Mais ações do post"><span aria-hidden="true">⋯</span></summary>
-    <div class="toolbar-overflow-menu" role="menu">
-      ${renderZapToolbarBtn(t, author, authorDisplay)}
-      <button type="button" class="action-btn btn-star ${starred ? " active" : ""}" data-id="${escapeHtml(t.id)}" data-count="${baseStars}" role="menuitemcheckbox" aria-checked="${starred}" aria-label="Dar estrela ao post">
-        <svg class="action-icon icon-star" width="18" height="18" viewBox="0 0 24 24" fill="${starred ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-        <span class="action-count count-stars">${stars > 0 ? stars : ""}</span>
-        <span class="toolbar-overflow-label">Estrela</span>
-      </button>
-      <button type="button" class="action-btn btn-copy-md" data-id="${escapeHtml(t.id)}" data-title="${escapeHtml(t.title)}" data-body="${escapeHtml(t.body || "")}" data-author="${escapeHtml(authorDisplay)}" data-handle="${escapeHtml(authorHandle)}" role="menuitem" aria-label="Copiar post como Markdown">
-        <svg class="action-icon icon-copy" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
-        <span class="toolbar-overflow-label">Copiar .md</span>
-      </button>
-      ${renderQuarantineAction(t.id)}
-      ${renderReportMenuItem(t.id, author, t.communityId || "")}
-    </div>
-  </details>`;
+function moreMenuFlagData(t) {
+  const flag = (v) => (v ? "1" : "");
+  return {
+    "has-image": flag(t.image || t.mediaRef?.hash),
+    "is-own": flag(t.isOwnLocalPost),
+    "can-edit": flag(t.isOwnLocalPost && t.type !== "reply"),
+    "is-external": flag(t.isExternal),
+  };
+}
+
+/**
+ * Gatilho do menu ⋯ único do post (abre `#post-more-sheet`). Leva os dados que a folha precisa para montar as ações.
+ *
+ * @param {object} t Post.
+ * @param {string} author Rota do autor.
+ * @param {string} authorDisplay Nome exibido.
+ * @param {string} [authorHandle=""] Handle secundário.
+ * @returns {string} HTML do botão.
+ */
+export function renderPostMoreMenuTrigger(t, author, authorDisplay, authorHandle = "") {
+  const attrs = { ...moreMenuTextData(t, author, authorDisplay, authorHandle), ...moreMenuFlagData(t) };
+  const data = Object.entries(attrs).map(([k, v]) => ` data-${k}="${escapeHtml(String(v))}"`).join("");
+  const label = escapeHtml(`Mais opções do post${authorDisplay ? ` de ${authorDisplay}` : ""}`);
+  return `<button type="button" class="btn-post-more-menu" aria-label="${label}" aria-haspopup="dialog"${data}><span aria-hidden="true">⋯</span></button>`;
 }
 
 /**

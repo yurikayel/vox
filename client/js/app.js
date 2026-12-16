@@ -53,7 +53,7 @@ watchFrameCards(document);
 void startVaultMigration().catch(() => {});
 initSocialInteractions();
 initPostMediaLightbox();
-attachPostMoreMenuHandlers();
+attachPostMoreMenuHandlers({ hasEntered: hasFullEntry });
 attachProfileNoteHandlers();
 attachPhotoTagUi();
 attachExplodeLazyTrigger(document, (texto) => showToast(texto, "error"));
