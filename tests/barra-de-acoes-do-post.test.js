@@ -10,6 +10,7 @@ import * as render from "../client/js/render.js";
 import * as social from "../client/js/social.js";
 import * as mod from "../client/js/moderation.js";
 import * as css from "./helpers/css-contrato.js";
+import { buildChain, cascade } from "./helpers/css-cascata.js";
 import { postMenuItems, renderPostMenuHtml } from "../client/js/app/post-more-actions.js";
 
 const agora = css.readCss("sv-agora.css");
@@ -132,18 +133,38 @@ test("CSS (sv-agora): colunas fixas, alvo de 44 px, 13 px de ícone e 12 px em n
   assert.match(css.ruleBody(agora, ".agora-ui .post .post-bar-end"), /margin-left:\s*auto/, "Salvar encostado à direita");
 });
 
-test("CSS (sv-agora): estado ligado por forma (ícone cheio e filete de 2 px) e Curtir ativo vermelho só no desenho", () => {
-  assert.match(css.ruleBody(agora, '.agora-ui .post .post-bar .action-btn[aria-pressed="true"] .action-icon'), /fill:\s*currentColor/);
+test("CSS (sv-agora): estado ligado por forma (Salvar cheio, Republicar aberto e filete de 2 px) e Curtir vermelho", () => {
+  assert.match(css.ruleBody(agora, '.agora-ui .post .post-bar .btn-save[aria-pressed="true"] .action-icon'), /fill:\s*currentColor/);
+  assert.match(css.ruleBody(agora, '.agora-ui .post .post-bar .btn-repost[aria-pressed="true"] .action-icon'), /fill:\s*none/);
   const filete = css.ruleBody(agora, '.agora-ui .post .post-bar .action-btn[aria-pressed="true"]::after');
   assert.match(filete, /height:\s*2px/);
+  assert.match(css.ruleBody(agora, '.agora-ui .post .post-bar-end > .action-btn[aria-pressed="true"]::after'), /left:\s*50%/);
   assert.match(css.ruleBody(agora, ".agora-ui .post .post-bar .btn-like.active .action-icon"), /var\(--post-like\)/);
 });
 
-test("CSS (sv-agora): hover e foco menta, anel de foco de 2 px e desativado sem hover nem opacity", () => {
+test("CSS (sv-agora): hover e foco menta (inclui ⋯), anel de foco de 2 px e desativado sem opacity", () => {
   const hover = css.ruleBody(agora, ".agora-ui .post .post-bar .action-btn:not(:disabled):hover");
   assert.match(hover, /var\(--post-hover\)/);
+  assert.match(css.ruleBody(agora, ".agora-ui .post .post-bar .btn-post-more-menu:not(:disabled):hover"), /var\(--post-hover\)/);
   assert.match(css.ruleBody(agora, ".agora-ui .post .post-bar .action-btn:focus-visible"), /outline:\s*2px solid var\(--post-hover\)/);
+  assert.match(css.ruleBody(agora, ".agora-ui .post .post-bar .btn-post-more-menu:focus-visible"), /outline:\s*2px solid var\(--post-hover\)/);
   const off = css.ruleBody(agora, ".agora-ui .post .post-bar .action-btn:disabled");
   assert.match(off, /color:\s*var\(--post-muted\)/, "desativado pela cor do apagado, sem opacity (regra do repo)");
   assert.doesNotMatch(off, /opacity/);
+});
+
+test("cascata real: Republicar ativo segue fill=none, Salvar/Comentar ativos usam currentColor e ⋯ usa --post-hover", () => {
+  const win = (path, states, prop) => cascade(buildChain(path, states), [prop])?.value;
+  for (const bar of ["div.post > div.post-actions.post-bar", "div.post.post-layout-photo > div.post-ig-toolbar.post-actions.post-bar"]) {
+    const base = `html > body > div.app-layout.agora-ui > ${bar}`;
+    assert.equal(win(`${base} > button.action-btn.btn-repost.active[aria-pressed="true"] > svg.action-icon`, [], "fill"), "none");
+    assert.equal(win(`${base} > div.post-bar-end > button.action-btn.btn-save.active[aria-pressed="true"] > svg.action-icon`, [], "fill"), "currentColor");
+    assert.equal(win(`${base} > div.post-bar-end > button.action-btn.btn-save.active[aria-pressed="true"] > svg.action-icon`, [], "stroke"), "currentColor");
+    assert.equal(win(`${base} > button.action-btn.btn-like.active[aria-pressed="true"] > svg.action-icon`, [], "fill"), "var(--post-like)");
+    assert.equal(win(`${base} > button.action-btn.btn-comment.active > svg.action-icon`, [], "stroke"), "currentColor");
+  }
+  const more = "html > body > div.app-layout.agora-ui > div.post > div.post-actions.post-bar > div.post-bar-end > button.btn-post-more-menu";
+  assert.equal(win(more, [], "color"), "var(--text)");
+  assert.equal(win(more, ["focus-visible"], "outline"), "2px solid var(--post-hover)");
+  assert.equal(win(more, ["focus-visible"], "opacity"), "1");
 });

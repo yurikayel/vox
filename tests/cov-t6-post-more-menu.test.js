@@ -17,7 +17,6 @@ const copied = [];
 Object.defineProperty(globalThis.navigator, "clipboard", { configurable: true, value: { writeText: async (t) => { copied.push(t); } } });
 
 const menu = await import("../client/js/app/post-more-menu.js");
-const social = await import("../client/js/social.js");
 const moderation = await import("../client/js/moderation.js");
 
 let entered = true;

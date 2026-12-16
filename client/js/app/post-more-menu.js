@@ -145,7 +145,7 @@ export function openPostMoreMenu(ctx, openerEl) {
 }
 
 /**
- * Trata as ações locais da folha (ouvir, salvar, borrar, apoiar, marcar, quarentena); devolve se tratou.
+ * Trata as ações locais da folha (ouvir, borrar, apoiar, marcar, quarentena); devolve se tratou.
  *
  * @param {string} action Ação escolhida.
  * @param {object} ctx Contexto do post aberto.

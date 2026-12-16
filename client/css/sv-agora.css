@@ -371,13 +371,15 @@ summary {
   margin-left: auto;
 }
 
-.agora-ui .post .post-bar-end > :is(.action-btn, .btn-post-more-menu) {
+.agora-ui .post .post-bar-end > .action-btn,
+.agora-ui .post .post-bar-end > .btn-post-more-menu {
   min-width: 44px;
   min-height: 44px;
   justify-content: center;
 }
 
-.agora-ui .post .post-bar .action-btn {
+.agora-ui .post .post-bar .action-btn,
+.agora-ui .post .post-bar .btn-post-more-menu {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -387,6 +389,8 @@ summary {
   background: transparent;
   border: 0;
   color: var(--text);
+  text-shadow: none;
+  opacity: 1;
   font-size: 12px;
   line-height: 1;
 }
@@ -395,6 +399,7 @@ summary {
   width: 13px;
   height: 13px;
   flex: none;
+  stroke: currentColor;
 }
 
 .agora-ui .post .post-bar .action-count {
@@ -405,9 +410,15 @@ summary {
   color: inherit;
 }
 
-/* Ligado por forma: desenho cheio mais um filete de 2 px logo abaixo do ícone. */
-.agora-ui .post .post-bar .action-btn[aria-pressed="true"] .action-icon {
+/* Ligado por forma: desenho cheio em Salvar e Curtir, caminho aberto em Republicar, e filete de 2 px. */
+.agora-ui .post .post-bar .btn-save[aria-pressed="true"] .action-icon {
   fill: currentColor;
+  stroke: currentColor;
+}
+
+.agora-ui .post .post-bar .btn-repost[aria-pressed="true"] .action-icon {
+  fill: none;
+  stroke: currentColor;
 }
 
 .agora-ui .post .post-bar .action-btn[aria-pressed="true"]::after {
@@ -421,17 +432,27 @@ summary {
   background: currentColor;
 }
 
-.agora-ui .post .post-bar .btn-like.active .action-icon {
+.agora-ui .post .post-bar-end > .action-btn[aria-pressed="true"]::after {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.agora-ui .post .post-bar .btn-like.active .action-icon,
+.agora-ui .post .post-bar .btn-like[aria-pressed="true"] .action-icon {
   fill: var(--post-like);
   stroke: var(--post-like);
 }
 
-.agora-ui .post .post-bar .action-btn:not(:disabled):hover {
+.agora-ui .post .post-bar .action-btn:not(:disabled):hover,
+.agora-ui .post .post-bar .btn-post-more-menu:not(:disabled):hover {
   color: var(--post-hover);
+  opacity: 1;
 }
 
-.agora-ui .post .post-bar .action-btn:focus-visible {
+.agora-ui .post .post-bar .action-btn:focus-visible,
+.agora-ui .post .post-bar .btn-post-more-menu:focus-visible {
   color: var(--post-hover);
+  opacity: 1;
   outline: 2px solid var(--post-hover);
   outline-offset: 3px;
   border-radius: 6px;
