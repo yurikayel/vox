@@ -54,9 +54,9 @@ test("a barra de ações do post esconde a contagem de curtidas para menor", () 
   globalThis.localStorage = store;
   try {
     const post = { id: "p1", communityId: "c", title: "t", body: "b", likesCount: 7 };
-    assert.ok(!renderIgToolbar(post, "x").includes("count-likes"));
+    assert.match(renderIgToolbar(post, "x"), /count-likes"><\/span>/, "menor: o número some e o ícone fica");
     store.setItem(age.TIER_STORAGE_KEY, JSON.stringify({ v: 2, tier: "18+" }));
-    assert.ok(renderIgToolbar(post, "x").includes("count-likes"));
+    assert.match(renderIgToolbar(post, "x"), /count-likes">7<\/span>/);
   } finally {
     globalThis.localStorage = prev;
   }

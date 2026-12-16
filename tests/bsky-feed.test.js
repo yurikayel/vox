@@ -169,7 +169,7 @@ test("feed - renderExternalFeedManagerHtml renders citizen shield, input, import
   assert.ok(html.includes("Sugestões cívicas:"));
 });
 
-test("feed - renderPostItem renders external badge and quote button for bluesky posts", () => {
+test("feed - renderPostItem renders external badge for bluesky posts (Citar fica na folha ⋯)", () => {
   const p = {
     id: "bsky_post_sample",
     type: "topic",
@@ -187,8 +187,7 @@ test("feed - renderPostItem renders external badge and quote button for bluesky 
   assert.ok(html.includes("badge-post-external bsky"));
   assert.ok(html.includes("Bluesky"));
   assert.ok(html.includes("https://bsky.app/sample"));
-  assert.ok(html.includes("btn-quote-external"));
-  assert.ok(html.includes("Citar"));
+  assert.ok(!html.includes("btn-quote-external"), "Citar e debater mora na folha ⋯, não na barra");
 });
 
 test("sw.js caches bsky-feed.js", () => {

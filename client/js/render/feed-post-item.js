@@ -16,6 +16,7 @@ import { renderPhotoHiddenMessageHtml } from "./photo-chrome.js";
 import { renderCivicBlock, renderCivicPendingNote } from "./civic-block.js";
 import { renderPostComments } from "./feed-comments.js";
 import { renderPostToolbar } from "./feed-post-toolbar.js";
+import { renderIgToolbar } from "./ig-toolbar.js";
 import {
   getPostFeedLayout,
   renderPostMediaHeader,
@@ -276,7 +277,7 @@ function getCorMarkup(t, opts) {
  */
 function renderPhotoPostItem(t, author, labels, opts) {
   const igHead = renderPostMediaHeader(t, author, labels);
-  const igBar = renderPostToolbar(t, author, labels.authorDisplay, labels.authorHandle, { withMore: false, photo: true });
+  const igBar = renderIgToolbar(t, labels.authorDisplay);
   const media = renderPostMediaHero(t, "", "");
   const preface = renderPhotoHiddenMessageHtml(t);
   const textHtml = renderPostText(t);

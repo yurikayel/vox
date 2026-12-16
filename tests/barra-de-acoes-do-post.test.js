@@ -12,7 +12,7 @@ import * as mod from "../client/js/moderation.js";
 import * as css from "./helpers/css-contrato.js";
 import { postMenuItems, renderPostMenuHtml } from "../client/js/app/post-more-actions.js";
 
-const agora = css.readCss("agora.css");
+const agora = css.readCss("sv-agora.css");
 const TEXT = { id: "bar_t1", title: "Texto", body: "Corpo do post", author: "vx_demo_sp", ts: Date.now(), repliesCount: 3, likesCount: 188 };
 const PHOTO = { id: "bar_p1", title: "Foto", image: "https://example.com/p.jpg", author: "vx_demo_ac", ts: Date.now() };
 const EXTERNAL = { ...TEXT, id: "bar_x1", isExternal: true, externalUrl: "https://example.com/x", authorHandle: "ana.bsky.social" };
@@ -118,7 +118,7 @@ test("Enviar e Salvar não entram na folha ⋯ em nenhum tipo de leitor ou de po
   assert.ok(postMenuItems({ ...base, isExternal: true }).some((i) => i.action === "quote"), "Citar fica na folha");
 });
 
-test("CSS: colunas fixas, alvo de 44 px, 13 px de ícone e 12 px em negrito no número", () => {
+test("CSS (sv-agora): colunas fixas, alvo de 44 px, 13 px de ícone e 12 px em negrito no número", () => {
   const btn = css.ruleBody(agora, ".agora-ui .post .post-bar > .action-btn");
   assert.match(btn, /min-height:\s*44px/);
   assert.match(btn, /min-width:\s*44px/);
@@ -132,16 +132,18 @@ test("CSS: colunas fixas, alvo de 44 px, 13 px de ícone e 12 px em negrito no n
   assert.match(css.ruleBody(agora, ".agora-ui .post .post-bar-end"), /margin-left:\s*auto/, "Salvar encostado à direita");
 });
 
-test("CSS: estado ligado por forma (ícone cheio e filete de 2 px) e Curtir ativo vermelho só no desenho", () => {
+test("CSS (sv-agora): estado ligado por forma (ícone cheio e filete de 2 px) e Curtir ativo vermelho só no desenho", () => {
   assert.match(css.ruleBody(agora, '.agora-ui .post .post-bar .action-btn[aria-pressed="true"] .action-icon'), /fill:\s*currentColor/);
   const filete = css.ruleBody(agora, '.agora-ui .post .post-bar .action-btn[aria-pressed="true"]::after');
   assert.match(filete, /height:\s*2px/);
   assert.match(css.ruleBody(agora, ".agora-ui .post .post-bar .btn-like.active .action-icon"), /var\(--post-like\)/);
 });
 
-test("CSS: hover e foco menta, anel de foco de 2 px e desativado sem hover", () => {
+test("CSS (sv-agora): hover e foco menta, anel de foco de 2 px e desativado sem hover nem opacity", () => {
   const hover = css.ruleBody(agora, ".agora-ui .post .post-bar .action-btn:not(:disabled):hover");
   assert.match(hover, /var\(--post-hover\)/);
   assert.match(css.ruleBody(agora, ".agora-ui .post .post-bar .action-btn:focus-visible"), /outline:\s*2px solid var\(--post-hover\)/);
-  assert.match(css.ruleBody(agora, ".agora-ui .post .post-bar .action-btn:disabled"), /opacity:\s*0?\.45/);
+  const off = css.ruleBody(agora, ".agora-ui .post .post-bar .action-btn:disabled");
+  assert.match(off, /color:\s*var\(--post-muted\)/, "desativado pela cor do apagado, sem opacity (regra do repo)");
+  assert.doesNotMatch(off, /opacity/);
 });

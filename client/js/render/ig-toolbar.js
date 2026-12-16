@@ -1,6 +1,6 @@
 /**
  * @file Atalho legado da barra do cartão de imagem: a barra é uma só (`renderPostToolbar`, em `feed-post-toolbar.js`).
- * O arquivo sai junto com a lista de pré-cache no próximo corte de release.
+ * O cartão de imagem ainda o chama; sai com o esqueleto único do cartão e com a lista de pré-cache no corte de release.
  *
  * @module render/ig-toolbar
  */

@@ -123,7 +123,7 @@ export function renderPostToolbar(t, author, authorDisplay, authorHandle, { with
   const more = withMore ? renderPostMoreMenuTrigger(t, author, authorDisplay, authorHandle) : "";
 
   return `
-    <div class="post-actions post-toolbar post-bar${photo ? " post-ig-toolbar" : ""}" role="toolbar" aria-label="Ações da publicação">
+    <div class="post-actions post-bar ${photo ? "post-ig-toolbar" : "post-toolbar"}" role="toolbar" aria-label="Ações da publicação">
       <button type="button" class="action-btn btn-like${liked ? " active" : ""}" data-id="${id}" data-count="${baseLikes}" aria-pressed="${liked}">${barInner(barIcon("heart", "icon-heart", liked), "Curtir", "count-likes", likes)}</button>
       ${renderCommentButton(t)}
       ${renderRepostBtn(t, { size: 13 })}
