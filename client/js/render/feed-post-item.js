@@ -11,7 +11,6 @@ import * as moderation from "../moderation.js";
 import { escapeHtml, renderPostCorHtml, resolvePostAuthorLabels } from "./util.js";
 import { readPostsColoridos } from "../color-mode.js";
 import { renderPostBodyMarkdown } from "./markdown-body.js";
-import { renderIgToolbar } from "./ig-toolbar.js";
 import { renderRepostCiteHtml } from "./repost-cite.js";
 import { renderPhotoHiddenMessageHtml } from "./photo-chrome.js";
 import { renderCivicBlock, renderCivicPendingNote } from "./civic-block.js";
@@ -277,7 +276,7 @@ function getCorMarkup(t, opts) {
  */
 function renderPhotoPostItem(t, author, labels, opts) {
   const igHead = renderPostMediaHeader(t, author, labels);
-  const igBar = renderIgToolbar(t, labels.authorDisplay);
+  const igBar = renderPostToolbar(t, author, labels.authorDisplay, labels.authorHandle, { withMore: false, photo: true });
   const media = renderPostMediaHero(t, "", "");
   const preface = renderPhotoHiddenMessageHtml(t);
   const textHtml = renderPostText(t);

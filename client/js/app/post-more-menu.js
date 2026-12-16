@@ -1,5 +1,5 @@
 /**
- * @file Menu ⋯ único das publicações (`#post-more-sheet`): folha de baixo com as ações do post (Enviar, Salvar, Estrela,
+ * @file Menu ⋯ único das publicações (`#post-more-sheet`): folha de baixo com as ações do post (Estrela,
  * Copiar link, Borrar, Quarentena, Denunciar, e as de autoria no post próprio), a ordem e o que aparece variando por
  * tipo de post e por quem lê (visitante sem conta só vê o que um visitante pode).
  *
@@ -15,13 +15,12 @@ import { openQrUrlSheet } from "../qr-url.js";
 import * as mod from "../moderation.js";
 import {
   renderPostMenuHtml,
-  toggleSaveFromMenu,
   toggleBlurPostFromMenu,
   apoiarFromMenu,
   marcarFromMenu,
   ouvirFromMenu,
 } from "./post-more-actions.js";
-import { getActiveUser, shareTopicUnlessQuarantined, toggleQuarantineById } from "./context.js";
+import { getActiveUser, toggleQuarantineById } from "./context.js";
 import { createFocusTrap } from "../render/focus-trap.js";
 
 const SHEET_ID = "post-more-sheet";
@@ -156,7 +155,6 @@ function onLocalSheetAction(action, ctx) {
   const run = {
     "blur-post": () => toggleBlurPostFromMenu(ctx.postId),
     listen: () => ouvirFromMenu(ctx),
-    save: () => toggleSaveFromMenu(ctx.postId),
     zap: () => apoiarFromMenu(ctx),
     tag: () => marcarFromMenu(ctx),
     quarantine: () => toggleQuarantineById(ctx.postId, ctx.card),
@@ -194,7 +192,7 @@ function handleQrAction(ctx) {
 }
 
 /**
- * Trata as ações de navegação, envio e cópia de link da folha; devolve se tratou.
+ * Trata as ações de navegação e de cópia de link da folha; devolve se tratou.
  *
  * @param {string} action Ação escolhida.
  * @param {object} ctx Contexto do post aberto.
@@ -207,10 +205,6 @@ async function onNavigationOrShareAction(action, ctx) {
   }
   if (action === "goto") {
     window.location.hash = `#/t/${encodeURIComponent(ctx.postId)}`;
-    return true;
-  }
-  if (action === "share") {
-    shareTopicUnlessQuarantined({ title: ctx.title || "Post na Vox", topicId: ctx.postId, author: ctx.authorName || "", body: (ctx.body || "").slice(0, 200), communityId: ctx.communityId || "" });
     return true;
   }
   if (action === "copy-link") {
