@@ -9703,3 +9703,16 @@ body {
 
 /* Proposta: campos de prazo e quórum (toque de 44 px, texto de 16 px). */
 .prop-rule-field { min-height: 44px; font-size: 16px; }
+
+/* Posts coloridos (ajuste da pessoa, desligado por padrão): a camada só existe no HTML com o ajuste ligado.
+   Opacidade travada em 20% (decisão do mantenedor, sem controle de intensidade). No tema claro a camada
+   multiplica sobre o fundo; no escuro, fica por cima. `isolation` mantém o z-index negativo dentro do cartão. */
+.post.post-colorido { isolation: isolate; }
+.post-cor { position: absolute; inset: 0; z-index: -1; opacity: 0.2; pointer-events: none; transition: opacity 0.3s; }
+:root[data-color-mode="light"] .post-cor { mix-blend-mode: multiply; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-color-mode="dark"]) .post-cor { mix-blend-mode: multiply; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .post-cor { transition: none; }
+}

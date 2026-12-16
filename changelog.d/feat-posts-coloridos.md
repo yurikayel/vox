@@ -1,0 +1,1 @@
+- Feed: ajuste "Posts coloridos" (desligado por padrão), ao lado do botão de tema na barra lateral. Ligado, cada cartão ganha uma mancha de cor suave (20%) gerada pela identidade do autor: a mesma pessoa tem sempre a mesma cor e renomear a conta não a muda. A escolha fica só neste aparelho.

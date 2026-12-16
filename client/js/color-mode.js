@@ -3,6 +3,9 @@
 /** Chave de `localStorage` para preferência de tema (`light`, `dark` ou ausente = `auto`). */
 export const VOX_COLOR_MODE_KEY = "vox-color-mode";
 
+/** Chave de `localStorage` do ajuste "Posts coloridos": `"1"` liga; ausente = desligado. Fica só no aparelho. @type {string} */
+export const VOX_POSTS_COLORIDOS_KEY = "vox-posts-coloridos";
+
 const MODES = Object.freeze(["auto", "light", "dark"]);
 
 /**
@@ -53,6 +56,43 @@ export function applyColorModeToRoot(root, mode) {
   }
   root.setAttribute("data-color-mode", m);
   root.style.colorScheme = m;
+}
+
+/**
+ * Lê o ajuste "Posts coloridos" (desligado por padrão).
+ * @param {Storage|null|undefined} storage Área de armazenamento.
+ * @returns {boolean} `true` se a pessoa ligou o ajuste.
+ */
+export function readPostsColoridos(storage) {
+  if (!storage) return false;
+  try {
+    return storage.getItem(VOX_POSTS_COLORIDOS_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Grava o ajuste "Posts coloridos"; desligar apaga a chave.
+ * @param {Storage|null|undefined} storage Área de armazenamento.
+ * @param {boolean} on Novo estado.
+ * @returns {void}
+ */
+export function writePostsColoridos(storage, on) {
+  if (!storage) return;
+  if (on) storage.setItem(VOX_POSTS_COLORIDOS_KEY, "1");
+  else storage.removeItem(VOX_POSTS_COLORIDOS_KEY);
+}
+
+/**
+ * Aplica `data-posts-coloridos` no elemento raiz (atributo ausente = desligado).
+ * @param {HTMLElement} root Elemento raiz (`document.documentElement`).
+ * @param {boolean} on Estado do ajuste.
+ * @returns {void}
+ */
+export function applyPostsColoridosToRoot(root, on) {
+  if (on) root.setAttribute("data-posts-coloridos", "1");
+  else root.removeAttribute("data-posts-coloridos");
 }
 
 /**
@@ -114,6 +154,7 @@ export function initColorMode(doc = document, hooks = {}) {
    */
   const apply = () => {
     applyColorModeToRoot(doc.documentElement, readColorMode(storage));
+    applyPostsColoridosToRoot(doc.documentElement, readPostsColoridos(storage));
     hooks.onApply?.();
   };
 
