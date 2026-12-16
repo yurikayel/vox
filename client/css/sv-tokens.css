@@ -401,6 +401,9 @@
    por `tests/subversus-tema-escuro.test.js`. */
 [data-realm="subversus"] {
   color-scheme: dark;
+  --post-hover: #78d6cf;
+  --post-muted: #a8a8a8;
+  --post-like: #ff3040;
   --brand-chrome: var(--sa-primary-container);
   --brand-chrome-hover: var(--sa-primary);
   --brand-navy: var(--sa-primary-container);

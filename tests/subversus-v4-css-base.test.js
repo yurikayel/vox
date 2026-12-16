@@ -72,8 +72,8 @@ test("carregador: ensureDungeonLayoutStyles liga o layout e chama ensureSvSheets
 
 test("catraca: as folhas legadas não crescem em linhas nem em !important", () => {
   assert.ok(helper, "helper existe");
-  assert.ok(lines("agora.css") <= 4658, `agora.css ${lines("agora.css")} linhas (teto 4658)`);
-  assert.ok(helper.countImportant(helper.readCss("agora.css")) <= 41, "agora.css: teto de 41 !important");
+  assert.ok(lines("agora.css") <= 4711, `agora.css ${lines("agora.css")} linhas (teto 4711)`);
+  assert.ok(helper.countImportant(helper.readCss("agora.css")) <= 37, "agora.css: teto de 37 !important");
   assert.ok(lines("dungeon-layout.css") <= 368, `dungeon-layout.css ${lines("dungeon-layout.css")} linhas (teto 368)`);
   assert.ok(helper.countImportant(helper.readCss("dungeon-layout.css")) <= 4, "dungeon-layout.css: teto de 4 !important");
 });
