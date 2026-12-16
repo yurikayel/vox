@@ -11,6 +11,7 @@ import {
   readPostsColoridos,
   writePostsColoridos,
   applyPostsColoridosToRoot,
+  initColorMode,
 } from "../client/js/color-mode.js";
 
 /** Storage mínimo em memória. */
@@ -117,4 +118,69 @@ test("orçamento do shell: o ajuste não põe módulo novo no grafo estático do
   const r = analyzeShellBudget();
   assert.ok(r.staticGraph.moduleCount <= DEFAULT_BUDGETS.maxGraphModules);
   assert.deepEqual(r.breaches, []);
+});
+
+test("a paleta bate com o protótipo aprovado (xorshift com deslocamento com sinal)", () => {
+  const matizes = [...corDoNome("addr_ana_01").matchAll(/hsl\((\d+) /g)].map((m) => Number(m[1]));
+  assert.deepEqual(matizes, [206, 278, 84]);
+});
+
+test("o CSS trava a opacidade da camada em 20%", async () => {
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(new URL("../client/css/style.css", import.meta.url), "utf8");
+  const regra = css.match(/\.post-cor \{([^}]*)\}/)?.[1] ?? "";
+  assert.match(regra, /opacity:\s*0\.2\s*;/);
+});
+
+test("initColorMode aplica data-posts-coloridos na raiz conforme a preferência guardada", () => {
+  const attrs = new Map();
+  const storage = mockStorage();
+  const doc = {
+    defaultView: { localStorage: storage },
+    documentElement: { setAttribute: (k, v) => attrs.set(k, v), removeAttribute: (k) => attrs.delete(k), style: { removeProperty() {} } },
+  };
+  initColorMode(doc);
+  assert.equal(attrs.has("data-posts-coloridos"), false);
+  writePostsColoridos(storage, true);
+  initColorMode(doc);
+  assert.equal(attrs.get("data-posts-coloridos"), "1");
+});
+
+test("a gaveta traz o alternador e o shell o liga; o clique guarda, marca a raiz e redesenha a rota", async () => {
+  const { renderSidebar } = await import("../client/js/render/shell-drawer.js");
+  const { attachPostsColoridosToggle, renderPostsColoridosToggle } = await import("../client/js/render/shell-chrome.js");
+  const { readFileSync } = await import("node:fs");
+  assert.ok(renderSidebar("feed", { showFeedNav: false, activeFeed: "all", chipHtml: "", walletBadge: "" }).includes('id="posts-coloridos-toggle"'));
+  assert.match(renderPostsColoridosToggle(true), /aria-pressed="true"/);
+  assert.match(renderPostsColoridosToggle(false), /aria-pressed="false"/);
+  assert.match(readFileSync(new URL("../client/js/render/shell.js", import.meta.url), "utf8"), /attachPostsColoridosToggle\(\);/);
+
+  const storage = mockStorage();
+  const attrs = new Map();
+  const btnAttrs = {};
+  let clique;
+  let eventos = 0;
+  const btn = { dataset: {}, addEventListener: (_t, fn) => (clique = fn), setAttribute: (k, v) => (btnAttrs[k] = v) };
+  const velho = { document: globalThis.document, window: globalThis.window, Hash: globalThis.HashChangeEvent };
+  globalThis.document = {
+    getElementById: () => btn,
+    documentElement: { setAttribute: (k, v) => attrs.set(k, v), removeAttribute: (k) => attrs.delete(k) },
+  };
+  globalThis.window = { localStorage: storage, dispatchEvent: () => (eventos += 1) };
+  globalThis.HashChangeEvent = class {};
+  try {
+    attachPostsColoridosToggle();
+    clique();
+    assert.equal(storage.getItem(VOX_POSTS_COLORIDOS_KEY), "1");
+    assert.equal(attrs.get("data-posts-coloridos"), "1");
+    assert.equal(btnAttrs["aria-pressed"], "true");
+    assert.equal(eventos, 1);
+    clique();
+    assert.equal(storage.getItem(VOX_POSTS_COLORIDOS_KEY), null);
+    assert.equal(attrs.has("data-posts-coloridos"), false);
+  } finally {
+    globalThis.document = velho.document;
+    globalThis.window = velho.window;
+    globalThis.HashChangeEvent = velho.Hash;
+  }
 });
