@@ -5,10 +5,10 @@
  * @module render/shell-drawer
  */
 import { SHELL_DESKTOP_QUERY } from "../breakpoints.js";
-import { readColorMode } from "../color-mode.js";
+import { readColorMode, readPostsColoridos } from "../color-mode.js";
 import { escapeHtml } from "./util.js";
 import { ICONS, renderFeedNavSlot, renderSidebarNav } from "./shell-nav.js";
-import { renderAgoraWordmark, renderThemeModeToggle } from "./shell-chrome.js";
+import { renderAgoraWordmark, renderPostsColoridosToggle, renderThemeModeToggle } from "./shell-chrome.js";
 import { createFocusTrap } from "./focus-trap.js";
 
 const SIDEBAR_SYNC_PLACEHOLDER = "\u00a0";
@@ -21,7 +21,8 @@ const SIDEBAR_SYNC_PLACEHOLDER = "\u00a0";
  * @returns {string}
  */
 function renderSidebarFooter(chipHtml, walletBadge) {
-  const themeToggle = renderThemeModeToggle(readColorMode(typeof localStorage !== "undefined" ? localStorage : null));
+  const storage = typeof localStorage !== "undefined" ? localStorage : null;
+  const themeToggle = renderThemeModeToggle(readColorMode(storage)) + renderPostsColoridosToggle(readPostsColoridos(storage));
   return `
         <div class="sidebar-footer">
           <div class="sidebar-theme-slot">${themeToggle}</div>

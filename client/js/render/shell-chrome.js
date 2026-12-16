@@ -13,6 +13,9 @@ import {
   readColorMode,
   writeColorMode,
   applyColorModeToRoot,
+  readPostsColoridos,
+  writePostsColoridos,
+  applyPostsColoridosToRoot,
 } from "../color-mode.js";
 import { applySkyTheme } from "../sky-theme.js";
 import { escapeHtml, renderAvatarHtml } from "./util.js";
@@ -243,5 +246,34 @@ export function attachThemeModeToggle() {
     applyColorModeToRoot(document.documentElement, next);
     applySkyTheme(document);
     syncThemeModeToggleUi(btn, next);
+  });
+}
+
+/**
+ * Alternador "Posts coloridos" (desligado por padrão), ao lado do botão de tema.
+ *
+ * @param {boolean} on Estado atual do ajuste.
+ * @returns {string} HTML do botão com `aria-pressed`.
+ */
+export function renderPostsColoridosToggle(on) {
+  return `<button type="button" class="theme-mode-toggle posts-coloridos-toggle" id="posts-coloridos-toggle" aria-pressed="${on ? "true" : "false"}">
+          <span class="theme-mode-label">Posts coloridos</span>
+        </button>`;
+}
+
+/**
+ * Liga o alternador de posts coloridos: guarda a escolha, marca a raiz e redesenha a rota atual, porque a
+ * camada de cor só é emitida com o ajuste ligado.
+ */
+export function attachPostsColoridosToggle() {
+  const btn = document.getElementById("posts-coloridos-toggle");
+  if (!btn || btn.dataset.bound === "1") return;
+  btn.dataset.bound = "1";
+  btn.addEventListener("click", () => {
+    const next = !readPostsColoridos(window.localStorage);
+    writePostsColoridos(window.localStorage, next);
+    applyPostsColoridosToRoot(document.documentElement, next);
+    btn.setAttribute("aria-pressed", next ? "true" : "false");
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
   });
 }
