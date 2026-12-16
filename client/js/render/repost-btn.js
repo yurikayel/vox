@@ -6,6 +6,7 @@
 
 import { escapeHtml } from "./util.js";
 import { REPOST_LABEL } from "../repost-draft.js";
+import { isPostQuarantined, QUARANTINE_HINT } from "../moderation.js";
 import { hasOwnRepost, getVisibleCount } from "../repost-index.js";
 
 const ARROWS =
@@ -20,7 +21,7 @@ const CHECK = '<path class="icon-repost-check" d="M8 12.2 10.4 14.6 16 9"/>';
  */
 export function iconCycle(checked, size = 18) {
   const mark = checked ? CHECK : "";
-  return `<svg class="action-icon icon-repost" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ARROWS}${mark}</svg>`;
+  return `<svg class="action-icon icon-repost" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ARROWS}${mark}</svg>`;
 }
 
 /**
@@ -30,8 +31,7 @@ export function iconCycle(checked, size = 18) {
  * @returns {string}
  */
 function countSpan(n) {
-  if (n <= 0) return `<span class="action-count count-reposts"></span>`;
-  return `<span class="overlay-action-count action-count count-reposts">${n}</span>`;
+  return `<span class="action-count count-reposts">${n > 0 ? n : ""}</span>`;
 }
 
 /**
@@ -46,7 +46,7 @@ export function renderRepostBtn(t, { size = 18 } = {}) {
   const on = hasOwnRepost(id);
   const n = getVisibleCount(id);
   const label = on ? "Desfazer republicação" : REPOST_LABEL;
-  const aria = n > 0 ? `${label}, ${n}` : label;
   const who = t?.author || t?.owner || "";
-  return `<button type="button" class="action-btn btn-repost${on ? " active" : ""}" data-id="${escapeHtml(id)}" data-title="${escapeHtml(t?.title || "")}" data-author="${escapeHtml(who)}" aria-pressed="${on ? "true" : "false"}" aria-label="${escapeHtml(aria)}" title="${escapeHtml(REPOST_LABEL)}">${iconCycle(on, size)}${countSpan(n)}</button>`;
+  const blocked = isPostQuarantined(id) ? ` disabled aria-disabled="true" title="${escapeHtml(QUARANTINE_HINT)}"` : ` title="${escapeHtml(REPOST_LABEL)}"`;
+  return `<button type="button" class="action-btn btn-repost${on ? " active" : ""}" data-id="${escapeHtml(id)}" data-title="${escapeHtml(t?.title || "")}" data-author="${escapeHtml(who)}" aria-pressed="${on ? "true" : "false"}"${blocked}>${iconCycle(on, size)}<span class="sr-only">${escapeHtml(label)}</span> ${countSpan(n)}</button>`;
 }

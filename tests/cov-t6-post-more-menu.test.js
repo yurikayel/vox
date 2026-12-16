@@ -14,13 +14,9 @@ globalThis.location.origin = "https://vox.example";
 globalThis.location.pathname = "/app/";
 globalThis.location.href = "https://vox.example/app/";
 const copied = [];
-const shared = [];
 Object.defineProperty(globalThis.navigator, "clipboard", { configurable: true, value: { writeText: async (t) => { copied.push(t); } } });
-Object.defineProperty(globalThis.navigator, "share", { configurable: true, value: async (d) => { shared.push(d); } });
 
 const menu = await import("../client/js/app/post-more-menu.js");
-const { explodeDispatch } = await import("../client/js/app/lazy-module.js");
-const social = await import("../client/js/social.js");
 const moderation = await import("../client/js/moderation.js");
 
 let entered = true;
@@ -52,17 +48,17 @@ test("abrir sem postId não cria a folha; com postId cria fechada por padrão e 
   assert.equal(el.hidden, false);
   assert.equal(el.getAttribute("aria-hidden"), "false");
   assert.ok(doc.body.classList.contains("post-more-sheet-open"));
-  assert.equal(doc.activeElement.dataset.action, "share", "foco no primeiro item (Enviar abre a lista)");
+  assert.equal(doc.activeElement.dataset.action, "star", "foco no primeiro item");
   assert.equal(el.getAttribute("role"), "dialog");
   assert.notEqual(btn, null);
 });
 
-test("itens extras: Apoiar só com Pix, Marcar só em post próprio com imagem, rótulo de salvar", () => {
+test("itens extras: Apoiar só com Pix, Marcar só em post próprio com imagem, Salvar e Enviar não entram", () => {
   click(sheet().querySelector('[data-action="cancel"]'));
   openFrom("m2");
   assert.equal(sheet().querySelector('[data-action="zap"]'), null, "sem Pix não há Apoiar");
   assert.equal(sheet().querySelector('[data-action="tag"]'), null, "post alheio não marca");
-  assert.equal(sheet().querySelector('[data-action="save"]').textContent, "Salvar");
+  for (const gone of ["save", "share"]) assert.equal(sheet().querySelector(`[data-action="${gone}"]`), null, `${gone} mora na barra do post`);
   click(sheet().querySelector('[data-action="cancel"]'));
   openFrom("m2b", 'data-pix="chave@pix" data-is-own="1" data-has-image="1"');
   assert.equal(sheet().querySelector('[data-action="zap"]'), null, "o autor não apoia a si mesmo");
@@ -124,19 +120,6 @@ test("ouvir: o texto lido sai do botão ou do corpo do cartão", async () => {
   assert.equal(lastToast(), "Leitura em voz alta não suportada neste aparelho.");
 });
 
-test("Salvar alterna o post nos salvos e avisa; o rótulo seguinte vira Remover", async () => {
-  openFrom("m6");
-  await pick("save");
-  assert.equal(social.isSaved("m6"), true);
-  assert.equal(lastToast(), "Post salvo neste aparelho.");
-  assert.equal(sheet().hidden, true, "escolher uma ação fecha a folha");
-  openFrom("m6");
-  assert.equal(sheet().querySelector('[data-action="save"]').textContent, "Remover dos salvos");
-  await pick("save");
-  assert.equal(social.isSaved("m6"), false);
-  assert.equal(lastToast(), "Post removido dos salvos.");
-});
-
 test("navegação: Ir para a publicação e Sobre esta conta mudam o hash, com escape", async () => {
   openFrom("m/7");
   await pick("goto");
@@ -160,20 +143,7 @@ test("copiar link usa o endereço da página; falha da área de transferência a
   assert.deepEqual([lastToast(), toasts.at(-1).type], ["Não foi possível copiar o link.", "error"]);
 });
 
-test("Enviar entrega o post ao caminho único de compartilhar; QR abre a folha com o endereço", async () => {
-  const opened = [];
-  const restore = explodeDispatch.useLoaderForTests(async () => ({ openExplodeSheet: (p) => opened.push(p) }));
-  try {
-    openFrom("m9", 'data-community-id="c9" data-author-name="Ana"');
-    await pick("share");
-    await waitUntil(() => opened.length === 1);
-  } finally {
-    restore();
-  }
-  assert.equal(opened[0].id, "m9");
-  assert.equal(opened[0].communityId, "c9");
-  assert.equal(opened[0].author, "Ana");
-  assert.equal(shared.length, 0, "o Web Share direto saiu do menu: Enviar é o único compartilhar");
+test("QR abre a folha com o endereço do post", async () => {
   openFrom("m9b");
   await pick("qr");
   const qr = doc.getElementById("qr-url-sheet");
@@ -181,22 +151,12 @@ test("Enviar entrega o post ao caminho único de compartilhar; QR abre a folha c
   assert.match(qr.querySelector(".qr-url-href").textContent, /#\/t\/m9b$/);
 });
 
-test("post em quarentena: Enviar e QR avisam em vez de espalhar", async () => {
+test("post em quarentena: QR avisa em vez de espalhar", async () => {
   moderation.quarantinePost("m10");
-  const opened = [];
-  const restore = explodeDispatch.useLoaderForTests(async () => ({ openExplodeSheet: (p) => opened.push(p) }));
-  try {
-    openFrom("m10");
-    await pick("share");
-    assert.equal(lastToast(), moderation.QUARANTINE_HINT);
-    openFrom("m10");
-    await pick("qr");
-    assert.equal(lastToast(), moderation.QUARANTINE_HINT);
-    await settle();
-  } finally {
-    restore();
-  }
-  assert.equal(opened.length, 0, "nada foi enviado");
+  openFrom("m10");
+  await pick("qr");
+  assert.equal(lastToast(), moderation.QUARANTINE_HINT);
+  await settle();
 });
 
 test("Marcar pessoas entra no modo de marcar; Apoiar abre o modal Pix; sem ações de enfeite", async () => {
@@ -220,7 +180,7 @@ test("Denunciar abre o formulário de denúncia do post", async () => {
   assert.match(doc.getElementById("report-title").textContent, /Denunciar publicação/);
 });
 
-test("Republicar e Salvar duplicado saem da folha: Republicar já está na barra", () => {
+test("Republicar sai da folha: já está na barra", () => {
   openFrom("m13");
   assert.equal(sheet().querySelector('[data-action="repost"]'), null);
   menu.closePostMoreMenu();

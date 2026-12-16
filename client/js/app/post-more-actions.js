@@ -1,6 +1,6 @@
 /**
  * @file Menu ⋯ da publicação: o catálogo único de ações (ordem e visibilidade por tipo de post e por quem lê) e as
- * ações locais da folha (salvar, borrar, apoiar com Pix, marcar em foto e ouvir).
+ * ações locais da folha (borrar, apoiar com Pix, marcar em foto e ouvir).
  *
  * @module app/post-more-actions
  */
@@ -17,8 +17,6 @@ import { escapeHtml } from "../shared/html.js";
 const ICON_PATHS = {
   edit: "M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z",
   quote: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
-  share: "M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13",
-  save: "m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z",
   star: "M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z",
   zap: "M13 2L3 14h9l-1 8 10-12h-9z",
   link: "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71",
@@ -68,8 +66,6 @@ const idData = (c) => ({ id: c.postId });
 const CATALOG = [
   { action: "edit", group: "main", label: () => "Editar", when: (c) => c.canEdit && c.entered, cls: "btn-post-edit", data: idData },
   { action: "quote", group: "main", label: () => "Citar e debater na Vox", when: (c) => c.isExternal && c.entered && !c.isOwn, cls: "btn-quote-external", data: quoteData },
-  { action: "share", group: "main", label: () => "Enviar" },
-  { action: "save", group: "main", label: (c) => (social.isSaved(c.postId) ? "Remover dos salvos" : "Salvar") },
   { action: "star", group: "main", label: (c) => (social.isStarred(c.postId) ? "Tirar a estrela" : "Dar estrela"), when: (c) => c.entered, cls: "btn-star", data: (c) => ({ id: c.postId, count: "0" }) },
   { action: "zap", group: "main", label: () => "Apoiar com Pix", when: (c) => Boolean(c.pix) && !c.isOwn && !c.isExternal },
   { action: "copy-link", icon: "link", group: "main", label: () => "Copiar link" },
@@ -194,17 +190,6 @@ export function toggleBlurPostFromMenu(postId, action = "") {
       : "Borrão local removido deste aparelho."
   );
   return { ok, blurred, localOnly: true };
-}
-
-/**
- * Alterna salvar local e mostra toast.
- *
- * @param {string} postId Id do post.
- * @returns {void}
- */
-export function toggleSaveFromMenu(postId) {
-  const saved = social.toggleSave(postId);
-  share.showToast(saved ? "Post salvo neste aparelho." : "Post removido dos salvos.");
 }
 
 /**

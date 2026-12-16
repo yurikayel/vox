@@ -8,15 +8,6 @@ import assert from "node:assert/strict";
 
 const actions = await import("../client/js/app/post-more-actions.js");
 const nav = await import("../client/js/app/navigation.js");
-const social = await import("../client/js/social.js");
-
-test("toggleSaveFromMenu: alterna o estado salvo local", () => {
-  assert.equal(social.isSaved("p_tog"), false);
-  actions.toggleSaveFromMenu("p_tog");
-  assert.equal(social.isSaved("p_tog"), true);
-  actions.toggleSaveFromMenu("p_tog");
-  assert.equal(social.isSaved("p_tog"), false);
-});
 
 test("apoiarFromMenu: sem chave Pix não abre modal (nem toca no DOM)", () => {
   delete globalThis.document;

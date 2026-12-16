@@ -11,12 +11,12 @@ import * as moderation from "../moderation.js";
 import { escapeHtml, renderPostCorHtml, resolvePostAuthorLabels } from "./util.js";
 import { readPostsColoridos } from "../color-mode.js";
 import { renderPostBodyMarkdown } from "./markdown-body.js";
-import { renderIgToolbar } from "./ig-toolbar.js";
 import { renderRepostCiteHtml } from "./repost-cite.js";
 import { renderPhotoHiddenMessageHtml } from "./photo-chrome.js";
 import { renderCivicBlock, renderCivicPendingNote } from "./civic-block.js";
 import { renderPostComments } from "./feed-comments.js";
 import { renderPostToolbar } from "./feed-post-toolbar.js";
+import { renderIgToolbar } from "./ig-toolbar.js";
 import {
   getPostFeedLayout,
   renderPostMediaHeader,

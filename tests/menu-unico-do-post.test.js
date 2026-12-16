@@ -1,6 +1,6 @@
 /**
  * @file Menu ⋯ único do cartão de post (folha de baixo): ordem e visibilidade das ações por tipo de post e por quem lê,
- * abrir/fechar, foco preso e devolvido ao ⋯, Esc, véu, fundo `inert`, Enviar pelo caminho único e o portão de quem não
+ * abrir/fechar, foco preso e devolvido ao ⋯, Esc, véu, fundo `inert` e o portão de quem não
  * entrou. Usa o DOM de mentira de `helpers/cov-t6-dom.mjs`.
  */
 import "./setup.js";
@@ -20,7 +20,6 @@ const menu = await import("../client/js/app/post-more-menu.js");
 const actions = await import("../client/js/app/post-more-actions.js");
 const moderation = await import("../client/js/moderation.js");
 const readFirst = await import("../client/js/app/read-first.js");
-const { explodeDispatch } = await import("../client/js/app/lazy-module.js");
 const render = await import("../client/js/render.js");
 
 let entered = true;
@@ -41,8 +40,8 @@ function card(id, attrs = "") {
 const key = (k, extra = {}) => doc.dispatchEvent({ type: "keydown", key: k, ...extra });
 
 test("ordem das ações: post de outra pessoa (Denunciar por último, em vermelho)", () => {
-  assert.deepEqual(main({}), ["share", "save", "star", "copy-link", "blur-post", "quarantine", "report"]);
-  assert.deepEqual(main({ pix: "chave" }), ["share", "save", "star", "zap", "copy-link", "blur-post", "quarantine", "report"]);
+  assert.deepEqual(main({}), ["star", "copy-link", "blur-post", "quarantine", "report"]);
+  assert.deepEqual(main({ pix: "chave" }), ["star", "zap", "copy-link", "blur-post", "quarantine", "report"]);
   const items = actions.postMenuItems({ ...BASE });
   assert.equal(items.filter((i) => i.danger).map((i) => i.action).join(), "report");
   assert.equal(items.find((i) => i.group === "main" && i.danger), items.filter((i) => i.group === "main").at(-1));
@@ -50,19 +49,19 @@ test("ordem das ações: post de outra pessoa (Denunciar por último, em vermelh
 
 test("ordem das ações: post próprio (Editar primeiro, Apagar por último, sem Denunciar nem Apoiar)", () => {
   const own = { isOwn: true, canEdit: true, pix: "chave" };
-  assert.deepEqual(main(own), ["edit", "share", "save", "star", "copy-link", "blur-post", "quarantine", "delete"]);
+  assert.deepEqual(main(own), ["edit", "star", "copy-link", "blur-post", "quarantine", "delete"]);
   assert.deepEqual(more({ ...own, hasImage: true }), ["copy-md", "listen", "qr", "about", "goto", "tag"]);
   assert.equal(actions.postMenuItems({ ...BASE, ...own }).find((i) => i.action === "delete").danger, true);
 });
 
 test("ordem das ações: post externo ganha Citar e debater em primeiro", () => {
-  assert.deepEqual(main({ isExternal: true }), ["quote", "share", "save", "star", "copy-link", "blur-post", "quarantine", "report"]);
+  assert.deepEqual(main({ isExternal: true }), ["quote", "star", "copy-link", "blur-post", "quarantine", "report"]);
 });
 
 test("visitante sem conta: só o que um visitante pode (sem estrela, citar, editar, apagar nem mediação)", () => {
   const v = { entered: false };
-  assert.deepEqual(main(v), ["share", "save", "copy-link", "blur-post", "quarantine", "report"]);
-  assert.deepEqual(main({ ...v, isExternal: true, canEdit: true, isOwn: true }), ["share", "save", "copy-link", "blur-post", "quarantine"]);
+  assert.deepEqual(main(v), ["copy-link", "blur-post", "quarantine", "report"]);
+  assert.deepEqual(main({ ...v, isExternal: true, canEdit: true, isOwn: true }), ["copy-link", "blur-post", "quarantine"]);
   assert.deepEqual(more(v), ["copy-md", "listen", "qr", "about", "goto"]);
   assert.deepEqual(more({ entered: true }), ["copy-md", "listen", "qr", "about", "goto", "mediation"]);
 });
@@ -74,9 +73,8 @@ test("no máximo 8 itens no grupo principal em qualquer combinação de post e l
   }
 });
 
-test("rótulos seguem o estado local (Salvar, Estrela, Borrar, Quarentena)", () => {
+test("rótulos seguem o estado local (Estrela, Borrar, Quarentena)", () => {
   const label = (a, id) => actions.postMenuItems({ ...BASE, postId: id }).find((i) => i.action === a).label;
-  assert.equal(label("save", "u_lab"), "Salvar");
   assert.equal(label("star", "u_lab"), "Dar estrela");
   assert.equal(label("blur-post", "u_lab"), "Borrar só aqui");
   assert.equal(label("quarantine", "u_lab"), moderation.QUARANTINE_ACTION_LABEL);
@@ -96,7 +94,7 @@ test("abrir: role=dialog com rótulo, aria-modal, foco no primeiro item e ícone
   assert.equal(el.getAttribute("role"), "dialog");
   assert.equal(el.getAttribute("aria-modal"), "true");
   assert.equal(el.getAttribute("aria-label"), "Mais opções da publicação");
-  assert.equal(doc.activeElement.dataset.action, "share");
+  assert.equal(doc.activeElement.dataset.action, "star");
   const svgs = el.querySelectorAll("svg");
   assert.ok(svgs.length >= 8);
   for (const svg of svgs) {
@@ -199,21 +197,6 @@ test("o menu aberto no post de uma pessoa não vaza para o próximo: itens refei
   menu.closePostMoreMenu();
 });
 
-test("Enviar chama o caminho único de compartilhar e fecha a folha", async () => {
-  const opened = [];
-  const restore = explodeDispatch.useLoaderForTests(async () => ({ openExplodeSheet: (p) => opened.push(p) }));
-  try {
-    click(card("a8", 'data-community-id="c8" data-author-name="Ana"').btn);
-    click(sheet().querySelector('[data-action="share"]'));
-    assert.equal(isOpen(), false);
-    await waitUntil(() => opened.length === 1);
-  } finally {
-    restore();
-  }
-  assert.deepEqual([opened[0].id, opened[0].communityId, opened[0].author], ["a8", "c8", "Ana"]);
-  assert.equal(sheet().querySelector('[data-action="repost"]'), null);
-});
-
 test("Quarentena: tira o cartão da tela e avisa; sem aviso de Incorporar nem 'Não tenho interesse'", async () => {
   const { el, btn } = card("a9");
   click(btn);
@@ -261,7 +244,7 @@ test("visitante: a folha montada pelo gatilho não traz Estrela, Citar, Editar, 
   try {
     click(card("a11", 'data-is-own="1" data-can-edit="1" data-is-external="1"').btn);
     for (const gone of ["star", "quote", "edit", "delete", "mediation"]) assert.equal(sheet().querySelector(`[data-action="${gone}"]`), null, gone);
-    for (const kept of ["share", "save", "copy-link", "report", "quarantine"]) {
+    for (const kept of ["copy-link", "report", "quarantine"]) {
       if (kept !== "report") assert.ok(sheet().querySelector(`[data-action="${kept}"]`), kept);
     }
   } finally {

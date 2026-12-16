@@ -55,7 +55,7 @@ test("post more menu - Apoiar mora na folha, nenhuma barra tem zap solto", () =>
   const src = fs.readFileSync(path.join(root, "js/app/post-more-actions.js"), "utf8");
   assert.ok(src.includes('action: "zap"'));
   assert.ok(src.includes("Apoiar com Pix"));
-  assert.ok(src.includes('action: "save"'));
+  assert.ok(!src.includes('action: "save"') && !src.includes('action: "share"'), "Salvar e Enviar moram na barra");
   assert.ok(!src.includes('action: "repost"'), "Republicar já está na barra");
 });
 
