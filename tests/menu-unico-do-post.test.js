@@ -282,3 +282,28 @@ test("o código do menu antigo da barra saiu do feed", () => {
   const src = fs.readFileSync(path.join(root, "js/render/feed-post-toolbar.js"), "utf8");
   for (const velho of ["renderToolbarOverflow", "renderZapToolbarBtn", "toolbar-overflow-menu", "btn-toolbar-more"]) assert.ok(!src.includes(velho), velho);
 });
+
+/** Valor de `data-<nome>` do gatilho ⋯ no HTML do cartão (vazio se ausente). */
+const triggerData = (html, nome) => new RegExp(`class="btn-post-more-menu"[^>]* data-${nome}="([^"]*)"`).exec(html)?.[1] ?? "";
+const POST = { id: "fl1", title: "Post", author: "vx_demo_sp", ts: Date.now(), body: "corpo do post" };
+
+test("gatilho: Editar e Apagar só no post próprio, e não em resposta", () => {
+  assert.equal(triggerData(render.renderPostItem({ ...POST }), "can-edit"), "");
+  assert.equal(triggerData(render.renderPostItem({ ...POST }), "is-own"), "");
+  const own = render.renderPostItem({ ...POST, isOwnLocalPost: true });
+  assert.equal(triggerData(own, "can-edit"), "1");
+  assert.equal(triggerData(own, "is-own"), "1");
+  assert.equal(triggerData(render.renderPostItem({ ...POST, isOwnLocalPost: true, type: "reply" }), "can-edit"), "");
+});
+
+test("gatilho: externo, imagem e corpo seguem o post (Citar, Marcar pessoas e Copiar .md dependem deles)", () => {
+  assert.equal(triggerData(render.renderPostItem({ ...POST }), "is-external"), "");
+  assert.equal(triggerData(render.renderPostItem({ ...POST, isExternal: true }), "is-external"), "1");
+  assert.equal(triggerData(render.renderPostItem({ ...POST }), "has-image"), "");
+  assert.equal(triggerData(render.renderPostItem({ ...POST, mediaRef: { hash: "abc" } }), "has-image"), "1");
+  assert.equal(triggerData(render.renderPostItem({ ...POST }), "body"), "corpo do post");
+});
+
+test("o boot liga o menu ⋯ ao portão de entrada (sem isso todo leitor valeria visitante ou conta)", () => {
+  assert.match(fs.readFileSync(path.join(root, "js/app.js"), "utf8"), /attachPostMoreMenuHandlers\(\{ hasEntered: hasFullEntry \}\)/);
+});
