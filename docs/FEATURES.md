@@ -94,7 +94,7 @@
 | Compartilhar / intents (X, Bluesky, WhatsApp, Telegram) | post | `share.js`, `posse-dispatch.js` | no ar (envio final sempre pela pessoa) | `share`, `posse-dispatch` |
 | Caminho de volta POSSE read-first (PM-105) | `#/posse/:id`, `#/c/:id/t/:id` | `app/screens-posse-return.js`, `render/posse-return.js` | no ar (`main` `#480`, via `#467`): abre o original sem conta e confere a assinatura offline ([spec](./specs/caminho-volta-posse-pm105.md)) | `pm105-posse-ui` |
 | EXPLODE! (disparo multi-rede assistido) | post | `explode-dispatch.js`, `tools/auto-explode/` | no ar | `explode` |
-| Story card 9:16 | post | `story-card.js` | no ar | `story-card` |
+| Imagem 9:16 para Stories (só as palavras da pessoa, o endereço e a marca) | post | `story-card.js` | no ar | `story-card` |
 | Webhooks Discord/Slack | contas vinculadas | `chat-bridge.js` | no ar | `chat-bridge` |
 | Widget embed | — | `client/embed/vox-embed.js` | demo (`embed/demo.html`) | `embed-vox` |
 | Extensão Vox Bridge (MV3) | — | `vox-bridge/` | stub | `vox-bridge-schema` |

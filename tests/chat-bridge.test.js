@@ -130,3 +130,42 @@ test("chat-bridge: UI renders Slack/Discord import in compose topic and bridge b
   assert.ok(main.innerHTML.includes('id="btn-proposal-copy-discord"'));
   assert.ok(main.innerHTML.includes('id="btn-proposal-webhook-echo"'));
 });
+
+test("chat-bridge: o post vai ao chat do grupo só com as palavras da pessoa, a comunidade e o endereço", () => {
+  const post = { title: "Horta do bairro", body: "Reunião às 10h.", communityId: "horta", canonicalUrl: "https://vox.test/#/t/1" };
+  const appWords = /soberan|auditável|0% taxa|anti-brigading|Publicação na Vox|📣/i;
+  for (const kind of ["topic", "governance-proposal", "listing"]) {
+    for (const payload of [{ ...post, kind }, { ...post, kind, title: "" }]) {
+      assert.doesNotMatch(JSON.stringify(chatBridge.formatDiscordWebhookPayload(payload)), appWords, kind);
+      assert.doesNotMatch(JSON.stringify(chatBridge.formatSlackWebhookPayload(payload)), appWords, kind);
+      assert.doesNotMatch(chatBridge.buildChatSummaryCopy(payload), appWords, kind);
+    }
+  }
+  assert.equal(chatBridge.formatSlackWebhookPayload(post).text, "Horta do bairro — https://vox.test/#/t/1");
+  const untitled = chatBridge.formatSlackWebhookPayload({ ...post, title: "" });
+  assert.equal(untitled.text, "Reunião às 10h. — https://vox.test/#/t/1");
+  assert.ok(!untitled.blocks.some((b) => b.type === "header"), "sem título, sem cabeçalho vazio");
+});
+
+test("render: citação em Markdown leva o título só quando a pessoa deu um, sem emoji do app", () => {
+  const post = { id: "p1", title: "Horta", body: "Reunião às 10h.", author: "vx_1", authorDisplay: "Maria", authorHandle: "maria" };
+  assert.match(render.formatPostMarkdown(post), /\*\*Horta\*\*[^]*Reunião às 10h\.[^]*#\/t\/p1$/);
+  assert.doesNotMatch(render.formatPostMarkdown(post), /🔗/);
+  assert.doesNotMatch(render.formatPostMarkdown({ ...post, title: "" }), /Publicação|\*\*\*\*/);
+});
+
+test("chat-bridge: título curto que é só o começo de outra palavra continua no post", () => {
+  assert.deepEqual(chatBridge.withoutRepeatedTitle({ title: "Oi", body: "Oitavo dia de mutirão" }), { title: "Oi", body: "Oitavo dia de mutirão" });
+});
+
+test("chat-bridge: corpo que começa pelo título não se repete no chat do grupo", () => {
+  const post = { title: "Mutirão no sábado", body: "Mutirão no sábado\nTragam luvas.", canonicalUrl: "https://vox.test/#/t/1" };
+  const line = "Hoje a associação de moradores se reuniu na quadra e decidiu cuidar da horta";
+  for (const format of [chatBridge.formatDiscordWebhookPayload, chatBridge.formatSlackWebhookPayload]) {
+    const { text: _fallback, ...message } = format(post);
+    assert.equal(JSON.stringify(message).match(/Mutirão/g).length, 1);
+    const { text: _cut, ...single } = format({ title: line.slice(0, 40), body: line });
+    assert.equal(JSON.stringify(single).match(/Hoje a/g).length, 1);
+    assert.ok(JSON.stringify(single).includes(line));
+  }
+});

@@ -4,6 +4,7 @@
 import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { waitUntil } from "./helpers/wait-until.js";
 import { installFakeDom, makeEl } from "./helpers/cov-t1-dom.mjs";
 import * as mod from "../client/js/moderation.js";
 import * as localAccount from "../client/js/identity/index.js";
@@ -122,4 +123,11 @@ test("context — attachPostShareHandlers liga cada botão ao compartilhar respe
   } finally {
     mod.unquarantinePost(id);
   }
+});
+
+test("context — post sem título abre a folha sem título inventado pelo app", async () => {
+  const { getActiveExplodePost } = await import("../client/js/explode-ui.js");
+  ctx.shareTopicUnlessQuarantined({ topicId: "sem-titulo", body: "Só o texto", author: "Maria" });
+  await waitUntil(() => getActiveExplodePost()?.id === "sem-titulo");
+  assert.deepEqual(getActiveExplodePost(), { id: "sem-titulo", title: "", author: "Maria", body: "Só o texto", communityId: "" });
 });
