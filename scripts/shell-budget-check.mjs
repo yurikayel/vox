@@ -46,7 +46,9 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // de deliberação e não tem alternativa por `import()`: o painel de votação precisa contar já no primeiro desenho.
   // 371 → 369: a convocação da assembleia (`assembly-convocacao.js`) saiu de `assembly-minutes.js`; o painel da aba Governança deixou de
   // puxar `aviso.js` e `aviso/aviso-link.js`, que só o `app/assembly-ui.js` (por `import()`) usa ao publicar.
-  maxGraphModules: 369,
+  // 369 → 366: as telas de compor (`app/screens-compose.js` e o que só ela puxa, 7 módulos) saíram do boot; o medido é 362. Os 4 de folga
+  // são o máximo que `tests/explode-sob-demanda.test.js` aceita e ficam para as peças da interface nova.
+  maxGraphModules: 366,
   // Cascata do grafo estático (PM-01): profundidade máxima de `import` a partir de `js/app.js` (a entrada é 0). Cada nível é uma ida e
   // volta a mais em Slow 3G, porque o navegador só descobre o módulo filho depois de baixar e ler o pai. Catraca "não piora", calibrada
   // no valor medido (6, nas pontas `assembly-minutes.js`, `assembly-presence.js`, `bsky-oauth.js`, `linked-accounts-secrets.js`,

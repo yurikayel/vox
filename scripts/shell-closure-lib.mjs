@@ -27,6 +27,7 @@ export const OFFLINE_LAZY_ROOTS = Object.freeze([
   "./js/app/screens-guardian-link.js",
   "./js/app/home-vitrine.js", // a vitrine de entrada da Praça abre sem rede (cartão de boas-vindas)
   "./js/app/deliberation-export.js", // exportar a deliberação (botão da Votação) abre sem rede
+  "./js/app/screens-compose.js", // publicar, criar comunidade, proposta e oferta abrem sem rede (saíram do boot)
   "./js/app/home-agora.js", // o painel "Agora" da primeira tela da Praça abre sem rede
 ]);
 
