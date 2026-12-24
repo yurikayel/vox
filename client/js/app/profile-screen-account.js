@@ -8,13 +8,13 @@ import * as localAccount from "../identity/index.js";
 import { KIND_WRAPPED, exportAccountBundle, importAccountBundle, peekBackupKind } from "../identity/index.js";
 import { isInboxBackupText, restoreInboxBackup } from "../identity/index.js";
 import * as profileDirectory from "../profile-directory.js";
-import { holdRestoredCard } from "../peers-gossip-profile.js";
 import { clearWalletOwner, registeredWalletOwnerRoute } from "../dm-owner.js";
 import { releaseWalletDms } from "../cache-node.js";
 import { describeWipeOutcome, wipeLocalDevice } from "./onboarding.js";
 import { bindProfileVaultSync } from "./profile-vault-sync.js";
 import { invalidateProfileCache } from "./profile-screen-data.js";
 import { broadcastActiveIdentityChanges } from "./profile-screen-settings.js";
+import { holdRestoredCard } from "../peers-gossip-profile.js";
 
 /**
  * Liga o formulário de criar nova conta no cofre.
@@ -217,8 +217,8 @@ async function restoreBackupFiles(files, activeTab, onReload) {
   const secret = readSovereigntyPassphrase() || window.prompt("Senha Soberana dos backups:") || "";
   const ordered = texts.sort((a, b) => JSON.parse(a).to - JSON.parse(b).to);
   for (const text of ordered) await restoreInboxBackup(text, secret);
-  await holdRestoredCard(localAccount.getCachedRouteIdSync());
   share.showToast(`Conta restaurada de ${ordered.length} backup(s) do e-mail.`);
+  await holdRestoredCard(localAccount.getCachedRouteIdSync());
   if (onReload) onReload(null, activeTab);
 }
 
