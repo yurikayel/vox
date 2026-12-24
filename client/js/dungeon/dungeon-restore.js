@@ -7,7 +7,39 @@ import { clearNoticeLive } from "./notice-live.js";
 import { createDungeonSessionState } from "./dungeon-state.js";
 import { hydrateStateFromCampaign, leaveRoomUnlessSame } from "./dungeon-sync-bridge.js";
 import { currentVttAccount, getDefaultVttStore } from "./vtt-store.js";
-import { forgetTabPlayerKey } from "./vtt-sync-codec.js";
+import { forgetTabPlayerKey, guestInviteFor } from "./vtt-sync-codec.js";
+
+/**
+ * Há onde ler campanhas: store injetado ou IndexedDB no navegador.
+ * @param {object} [store] `VttStore` injetado.
+ * @returns {boolean} `true` quando dá para ler o disco.
+ */
+export function canReadCampaigns(store) {
+  return Boolean(store || typeof globalThis.indexedDB?.open === "function");
+}
+
+async function readStoreSummary(state, store) {
+  state.campaigns = await store.listCampaigns();
+  state.unclaimedCampaigns = (await store.listUnclaimedCampaigns?.()) || [];
+  state.storageUsage = await store.estimateUsage();
+}
+
+/**
+ * Lista as campanhas do aparelho para quem está numa mesa por convite, sem abrir nenhuma: o Acampamento dele mostra o
+ * que o disco tem. Falha de leitura vira aviso e não impede a entrada na mesa.
+ * @param {object} state Estado da sessão.
+ * @param {object} [store] `VttStore` (o padrão do aparelho se omitido).
+ * @returns {Promise<void>} Conclui com a lista no estado (nada muda sem onde ler campanhas).
+ */
+export async function listCampaignsForGuest(state, store) {
+  if (!canReadCampaigns(store)) return;
+  try {
+    await readStoreSummary(state, store || getDefaultVttStore());
+  } catch {
+    Object.assign(state, { campaignNotice: "Não foi possível ler as campanhas deste aparelho." });
+    state.noticeError = true;
+  }
+}
 
 /**
  * Atualiza a lista de campanhas, a de campanhas antigas sem conta (só leitura: listar não reivindica), o medidor de
@@ -19,11 +51,38 @@ import { forgetTabPlayerKey } from "./vtt-sync-codec.js";
  */
 export async function refreshStoreSummary(state, store) {
   state.pendingRestore = null;
-  state.campaigns = await store.listCampaigns();
-  state.unclaimedCampaigns = (await store.listUnclaimedCampaigns?.()) || [];
-  state.storageUsage = await store.estimateUsage();
+  await readStoreSummary(state, store);
   state.persistenceReady = true;
   state.accountRouteId = currentVttAccount();
+}
+
+/**
+ * Convite guardado na aba que a rota aberta refaz: só o da conta ativa, e nunca por cima de uma campanha própria aberta.
+ * @param {object} state Estado da sessão.
+ * @param {{tableId?: string}} route Rota aberta.
+ * @returns {string} Convite (`#/dungeon/entrar/...`) ou texto vazio.
+ */
+export function storedInviteFor(state, route) {
+  if (state.campaignId && state.joinMode !== "p2p_player") return "";
+  return guestInviteFor(route, currentVttAccount());
+}
+
+/**
+ * Fecha a tentativa de entrada: espera a lista de campanhas do aparelho e, na falha, guarda o motivo. No convite guardado
+ * que falhou, marca o aparelho como lido, para a tela não ficar em "Carregando…"; quem criou ou abriu uma campanha no
+ * meio da entrada fica nela, sem erro.
+ * @param {object} state Estado da sessão.
+ * @param {{ok: boolean, error?: string}} res Resultado de `attachVttPlayerJoin`.
+ * @param {{joinP2p?: boolean, store?: object}} route Opções da tela.
+ * @param {{listed: Promise<void>, failureText: (code: string) => string}} ctx Leitura das campanhas em andamento e o texto de cada falha.
+ * @returns {Promise<{ok: boolean, error?: string}>} O mesmo resultado.
+ */
+export async function settleGuestJoin(state, res, route, { listed, failureText }) {
+  await listed;
+  if (res.ok || res.error === "sala_deixada") return res;
+  state.rollError = failureText(res.error);
+  if (!route.joinP2p && !state.persistenceReady && canReadCampaigns(route.store)) await refreshStoreSummary(state, route.store || getDefaultVttStore());
+  return res;
 }
 
 /**

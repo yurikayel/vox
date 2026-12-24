@@ -113,7 +113,7 @@ test("a chave privada do jogador fica não extraível no armazém e o sessionSto
   await assert.rejects(crypto.subtle.exportKey("jwk", guardado.privateKey));
   const chaves = [...aba.store.keys()].sort();
   assert.deepEqual(chaves, [codec.PLAYER_TAB_KEY, codec.GUEST_INVITE_KEY].sort(), "no sessionStorage, só o id da aba e o convite pelo qual ela entrou");
-  assert.deepEqual(JSON.parse(aba.getItem(codec.GUEST_INVITE_KEY)), { href: mesa.href, panel: "" }, "o convite guardado é o próprio link, sem chave privada");
+  assert.deepEqual(JSON.parse(aba.getItem(codec.GUEST_INVITE_KEY)), { href: mesa.href, panel: "", account: "" }, "o convite guardado é o próprio link e a conta que entrou, sem chave privada");
   assert.equal(guardado.id, `${aba.getItem(TAB_KEY)}|${mesa.id}`, "o id da aba aponta para o par");
   assert.match(aba.getItem(TAB_KEY), /^[A-Za-z0-9_-]{22}$/, "o valor é só um identificador aleatório");
 });
