@@ -17,7 +17,7 @@ const isPlain = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
  */
 export function poolKeys(pack) {
   const resources = pack?.resources || [];
-  const hp = resources.some((r) => r.id === "hp") ? [{ key: "hp_max", label: "PV máximo" }] : [];
+  const hp = resources.some((r) => r.id === "hp") ? [{ key: "hp_max", label: "Vida máxima" }] : [];
   const reserves = reserveIds(pack).map((id) => ({ key: `${id}_max`, label: `${resources.find((r) => r.id === id)?.label || id} máximo` }));
   return [...hp, ...reserves];
 }
@@ -31,7 +31,7 @@ export function poolKeys(pack) {
  */
 export function poolsIssues(pools, pack) {
   if (pools === undefined) return [];
-  if (!isPlain(pools)) return ["Máximos de PV e reservas: formato inválido (esperado um objeto)."];
+  if (!isPlain(pools)) return ["Máximos de Vida e reservas: formato inválido (esperado um objeto)."];
   return poolKeys(pack).flatMap(({ key, label }) => {
     const value = Object.hasOwn(pools, key) ? pools[key] : undefined;
     if (value === undefined) return [];
@@ -65,5 +65,5 @@ export function missingPoolsNotice(doc, pack) {
   const reserves = reserveIds(pack);
   if (reserves.length === 0) return "";
   if (reserves.some((id) => portablePools(doc?.sheet?.pools_base, pack)[`${id}_max`])) return "";
-  return "O arquivo não traz os máximos de PV e reservas deste sistema; defina-os na ficha.";
+  return "O arquivo não traz os máximos de Vida e reservas deste sistema; defina-os na ficha.";
 }

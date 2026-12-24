@@ -8697,7 +8697,8 @@ body {
 }
 
 /* Feed (lote 3 da UI geral): a falha da carga vira um aviso em linha (ícone, frase, "Tentar de novo"), em vez de um cartão alto
-   que empurra o conteúdo; a lista que já está no aparelho continua à vista. O Filtro vai para o fim da linha das abas. */
+   que empurra o conteúdo; a lista que já está no aparelho continua à vista. A frase parte de 8rem para o botão
+   caber ao lado dela já a 360 px. O Filtro vai para o fim da linha das abas. */
 .feed-chrome ~ .sv-state--error,
 .feed-chrome ~ .sv-state--offline {
   flex-direction: row;
@@ -8710,7 +8711,7 @@ body {
 }
 .feed-chrome ~ .sv-state--error .sv-state-text,
 .feed-chrome ~ .sv-state--offline .sv-state-text {
-  flex: 1 1 12rem;
+  flex: 1 1 8rem;
   font-size: var(--ui-text-sm);
 }
 .feed-chrome ~ .sv-state--error .sv-state-action,
