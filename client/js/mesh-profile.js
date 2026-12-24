@@ -6,6 +6,7 @@ import * as profileDirectory from "./profile-directory.js";
 import { markProfileCardSeen, seenStamp } from "./peers-gossip-profile.js";
 import * as profileNote from "./profile-note.js";
 import * as peers from "./peers.js";
+import * as centralMemory from "./central-memory.js";
 import * as featureFlags from "./feature-flags.js";
 import { isAllowed } from "./age-gate.js";
 
@@ -35,14 +36,31 @@ function applyLocalCardFromSigned(signed) {
   }
 }
 
+/** Publicação disparada quando o cartão segurado foi solto. @type {Promise<object|null>} */
+let releasedPublish = Promise.resolve(null);
+profileDirectory.registerOwnCardReleasedSink(() => {
+  releasedPublish = syncMeshProfileCard().catch(() => null);
+});
+
+/**
+ * Cartão segurado: pergunta ao servidor de memória pelo cartão público da conta. A resposta solta e publica.
+ * @returns {Promise<object|null>} Cartão publicado, ou `null` se ninguém respondeu e ele segue segurado.
+ */
+async function publishHeldCard() {
+  const res = await centralMemory.joinOrStartSync().catch(() => null);
+  // A sincronização em curso pode ter saído antes de a conta voltar, sem pedir tudo: pergunta mais uma vez.
+  if (res?.ok && profileDirectory.isOwnCardHeld()) await centralMemory.joinOrStartSync().catch(() => null);
+  return profileDirectory.isOwnCardHeld() ? null : releasedPublish;
+}
+
 /**
  * Sincroniza ou revoga o cartão de perfil local e propaga a atualização pela malha. Cartão segurado (conta que voltou
- * e ainda não achou o seu) não sai nem é gravado por cima do diretório; a revogação sempre sai.
+ * e ainda não achou o seu) só sai depois que um servidor responde; a revogação sempre sai.
  * @returns {Promise<object|null>} Cartão assinado, registro de revogação emitido ou `null` se está segurado.
  */
 export async function syncMeshProfileCard() {
   if ((localAccount.getMeshDiscoverable() && isAllowed("discoverable"))) {
-    if (profileDirectory.isOwnCardHeld()) return null;
+    if (profileDirectory.isOwnCardHeld()) return publishHeldCard();
     const signed = await profileCard.buildSignedProfileCard();
     applyLocalCardFromSigned(signed);
     // Sem nome escolhido o cartão fica só aqui: não vai para a malha nem para o Arweave.

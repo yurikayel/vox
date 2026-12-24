@@ -33,6 +33,7 @@ import { showConnect } from "./screens-people.js";
 import { forgetAllMesh } from "../vault/index.js";
 import {
   adoptOwnCardName,
+  withName,
   setOAuthEnrichError,
   warnIfAccountNotPersisted,
   setOAuthButtonBusy,
@@ -300,7 +301,7 @@ export function openOAuthEnrichModal({ onComplete, withPact = false, mode = "ent
 
   resumeGenesisAfterRender(modalContainer, {
     onEmailKitFinish: (result, toastMsg) => completeEntryOnboarding(modalContainer, onComplete, result, toastMsg),
-    onMeshRestored: (ok) => completeRestoredOnboarding(modalContainer, onComplete, ok),
+    onMeshRestored: async (ok) => completeRestoredOnboarding(modalContainer, onComplete, await withName(ok, "")),
   });
 }
 

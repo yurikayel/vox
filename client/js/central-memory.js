@@ -16,6 +16,7 @@ import * as profileDirectory from "./profile-directory.js";
 import { captureMemoryUrlFromLocation, postToFirstAvailable, registerDiscoveredMemoryUrl } from "./central-memory-urls.js";
 import { buildLocalSyncBundle, syncCursor } from "./central-memory-bundle.js";
 import { applyRemoteBundle, isHydratingFromCentralMemory } from "./central-memory-apply.js";
+import { settleOwnCard } from "./peers-gossip-profile.js";
 import { isRehearsalMode, isRehearsalPayload } from "./rehearsal-mode.js";
 
 export {
@@ -101,6 +102,8 @@ async function runSync(onHydrated) {
   }
   recordRemoteSyncWatermark(remote, syncStartedMs);
   const hydratedCount = remote.upToDate ? 0 : await applyRemoteBundle(remote);
+  const answeredAll = !bundle.clientRevision && !bundle.since && !remote.upToDate && Array.isArray(remote.profiles);
+  if (answeredAll) await settleOwnCard();
   const cb = typeof onHydrated === "function" ? onHydrated : lastHydratedCallback;
   if (hydratedCount > 0 && typeof cb === "function") {
     cb({ hydratedCount, revision: remote.revision });

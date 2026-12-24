@@ -105,6 +105,27 @@ export async function adoptOwnSignedCard() {
 }
 
 /**
+ * Conta que acabou de voltar: segura o cartão novo e adota o público, se este aparelho já o tem.
+ * @param {string} routeId Conta restaurada, já ativa.
+ * @returns {Promise<boolean>} `true` se o cartão público foi adotado.
+ */
+export function holdRestoredCard(routeId) {
+  profileDirectory.setOwnCardHeld(routeId, true);
+  return adoptOwnSignedCard();
+}
+
+/**
+ * Um servidor respondeu com tudo o que tem: adota o cartão público da conta ativa ou, se não há nenhum válido, solta a
+ * publicação, porque não existe nada a apagar.
+ * @returns {Promise<void>}
+ */
+export async function settleOwnCard() {
+  const me = localAccount.getCachedRouteIdSync();
+  if (!profileDirectory.isOwnCardHeld(me) || (await adoptOwnSignedCard())) return;
+  if (localAccount.getCachedRouteIdSync() === me) profileDirectory.setOwnCardHeld(me, false);
+}
+
+/**
  * Aplica um cartão de perfil recebido por fofoca, se for válido e novo.
  * @param {object} item Cartão recebido
  * @returns {boolean|object} Resultado da aplicação.

@@ -238,24 +238,134 @@ test("volta com cartão público: traz bio, foto e pronomes junto do nome, e nun
   assert.deepEqual([published.bio, published.avatarUrl, published.pronouns], ["Mestra de mesa", FOTO, "ela/dela"]);
 });
 
-test("volta sem cartão achado: nada é publicado por cima; o cartão que chega depois completa o perfil e libera", async () => {
-  const { words, routeId, card } = await wipedDevice();
-  const server = memoryServer(routeId);
-  const dom = openHave({ "oauth-restore-phrase": words });
-  await submit(dom);
-  await waitFor(() => /Ainda não achamos|Esta conta/.test(text(dom)) || dom.shown() === "pact");
-  dom.ids["genesis-confirm-name"].value = "Ana Digitada";
-  dom.ids["btn-genesis-confirm-yes"].onclick?.();
-  await waitFor(() => dom.shown() === "pact");
-  await settle();
-  await centralMemory.joinOrStartSync();
+/** Conta que voltou sem rede e com o nome digitado: o cartão dela fica segurado. */
+async function heldAccount() {
+  const device = await wipedDevice();
+  await localAccount.restoreFromPhrase(device.words);
+  const { withName } = await import("../client/js/app/onboarding-oauth-ui.js");
+  await withName({ ok: true, routeId: device.routeId, displayName: "" }, "Ana Digitada");
+  assert.equal(profileDirectory.isOwnCardHeld(device.routeId), true);
+  return device;
+}
+
+/** Último cartão assinado desta conta que o servidor recebeu. */
+const lastSigned = (server) => server.sent.map((c) => c.signedCard).filter(Boolean).at(-1);
+
+test("volta sem rede: nada é publicado por cima; o cartão que chega depois completa o perfil e libera", async () => {
+  const { routeId, card } = await heldAccount();
+  assert.equal(await meshProfile.syncMeshProfileCard(), null, "a malha espera");
+  const server = memoryServer(routeId, [card]);
   await centralMemory.syncWithCentralMemory();
-  assert.deepEqual(server.sent, [], "nenhum cartão desta conta saiu");
-  assert.equal(await meshProfile.syncMeshProfileCard(), null, "a malha também espera");
-  server.cards = [card];
-  await centralMemory.syncWithCentralMemory();
+  assert.deepEqual(server.sent, [], "nenhum cartão desta conta saiu antes da resposta");
   assert.deepEqual(localProfile(), { name: "Ana Digitada", bio: "Mestra de mesa", avatarUrl: FOTO, pronouns: "ela/dela" }, "o nome digitado fica");
   assert.equal((await meshProfile.syncMeshProfileCard()).bio, "Mestra de mesa", "publica de novo, completo");
+});
+
+test("quem nunca teve cartão: o servidor respondeu que não há nada, e o cartão novo sai sozinho", async () => {
+  const { routeId } = await heldAccount();
+  const server = memoryServer(routeId);
+  await centralMemory.syncWithCentralMemory();
+  assert.equal(profileDirectory.isOwnCardHeld(routeId), false, "não fica segurado sem prazo");
+  assert.ok(await waitFor(() => profileDirectory.getProfileCard(routeId)?.signedCard));
+  await centralMemory.syncWithCentralMemory();
+  assert.equal(lastSigned(server)?.displayName, "Ana Digitada");
+});
+
+test("resposta que não conferiu a conta (só 'nada mudou') não solta o cartão", async () => {
+  const { routeId } = await heldAccount();
+  globalThis.fetch = EMPTY_SERVER;
+  await centralMemory.syncWithCentralMemory();
+  assert.equal(profileDirectory.isOwnCardHeld(routeId), true);
+});
+
+test("segurado, o pedido ao servidor é completo: não repete a revisão já vista", async () => {
+  const { routeId } = await wipedDevice();
+  memoryServer(routeId);
+  await centralMemory.syncWithCentralMemory();
+  await localAccount.ensureLocalAccount();
+  profileDirectory.setOwnCardHeld(localAccount.getCachedRouteIdSync(), true);
+  let asked = null;
+  globalThis.fetch = async (_url, opts) => { asked = JSON.parse(opts.body); throw new TypeError("sem rede no teste"); };
+  await centralMemory.syncWithCentralMemory();
+  assert.deepEqual([asked.clientRevision, asked.since], [0, 0]);
+});
+
+test("salvar pronomes ou nota com servidor respondendo solta o cartão", async () => {
+  const { broadcastActiveIdentityChanges } = await import("../client/js/app/profile-screen-settings.js");
+  const pronouns = await heldAccount();
+  memoryServer(pronouns.routeId);
+  identityMeta.setLocalIdentityMeta(pronouns.routeId, { pronouns: "elu/delu" });
+  broadcastActiveIdentityChanges();
+  assert.ok(await waitFor(() => profileDirectory.getProfileCard(pronouns.routeId)?.signedCard?.pronouns === "elu/delu"));
+  const note = await heldAccount();
+  memoryServer(note.routeId);
+  (await import("../client/js/profile-note.js")).setNote(note.routeId, "volto já");
+  assert.equal((await meshProfile.syncMeshProfileCard())?.note, "volto já", "a nota chama só a publicação do cartão");
+});
+
+/** Salva o nome pelo formulário do Perfil. */
+async function saveName(routeId, value) {
+  const form = makeEl();
+  installDom({ ids: { "form-display-name": form, "input-display-name": makeEl({ value }) } });
+  (await import("../client/js/app/profile-screen-settings.js")).bindDisplayNameAndOAuthButtons(routeId, "about");
+  await form.fire("submit");
+  await settle();
+  await centralMemory.joinOrStartSync();
+}
+
+test("editar o nome sem internet mantém o cartão segurado; na volta da rede sai o nome novo com a bio e a foto antigas", async () => {
+  const { routeId, card } = await heldAccount();
+  await saveName(routeId, "Ana Nova");
+  assert.equal(profileDirectory.isOwnCardHeld(routeId), true, "a busca falhou: nada de soltar");
+  const server = memoryServer(routeId, [card]);
+  await centralMemory.syncWithCentralMemory();
+  assert.ok(await waitFor(() => profileDirectory.getProfileCard(routeId)?.signedCard?.displayName === "Ana Nova"));
+  await centralMemory.syncWithCentralMemory();
+  const sent = lastSigned(server);
+  assert.deepEqual([sent.displayName, sent.bio, sent.avatarUrl], ["Ana Nova", "Mestra de mesa", FOTO]);
+  assert.deepEqual(server.sent.filter((c) => !c.bio || !c.avatarUrl), []);
+});
+
+test("volta pelo arquivo, que só traz o nome: bio e foto vêm do cartão público, na entrada e no Perfil", async () => {
+  const { finishWithName } = await import("../client/js/app/onboarding-oauth-ui.js");
+  /** Importa o arquivo da conta num aparelho limpo pelo caminho dado e devolve o servidor. */
+  const comeBack = async (enter) => {
+    const { words, routeId, card } = await wipedDevice();
+    await localAccount.restoreFromPhrase(words);
+    localAccount.setDisplayName("Ana Teste");
+    const file = await localAccount.exportAccountBundle("senha de teste bem longa");
+    await localAccount.wipeLocalAccount();
+    localStorage.clear();
+    localStorage.setItem("vox-central-memory-chosen-v2", "http://memoria.teste");
+    const server = memoryServer(routeId, [card]);
+    await enter(typeof file === "string" ? file : JSON.stringify(file));
+    await centralMemory.syncWithCentralMemory();
+    await centralMemory.syncWithCentralMemory();
+    assert.equal(localAccount.getCachedRouteIdSync(), routeId);
+    assert.deepEqual([localProfile().bio, localProfile().avatarUrl], ["Mestra de mesa", FOTO]);
+    assert.deepEqual(server.sent.filter((c) => !c.bio || !c.avatarUrl), [], "nenhum cartão vazio saiu");
+  };
+  await comeBack(async (file) => {
+    const acc = await localAccount.importAccountBundle(file, "senha de teste bem longa", { asFile: true });
+    installDom({ ids: { "genesis-confirm-text": makeEl() } });
+    await finishWithName(makeEl(), { ok: true, routeId: acc.routeId, displayName: "Ana Teste" }, () => {});
+  });
+  await comeBack(async (file) => {
+    const input = makeEl({ files: [{ text: async () => file }] });
+    installDom({ ids: { "file-import-account": input, "input-sovereignty-passphrase": makeEl({ value: "senha de teste bem longa" }) } });
+    accountScreen.bindSovereigntyBackup(true, "about", undefined);
+    await input.fire("change");
+    assert.ok(await waitFor(() => localAccount.getCachedRouteIdSync()));
+    await settle();
+  });
+});
+
+test("Perfil diz quando o cartão público ainda não foi publicado", async () => {
+  const { renderProfileActions } = await import("../client/js/render/profile-settings.js");
+  const base = { address: "vx_teste", isCurrentWallet: true, meshDiscoverable: true };
+  assert.match(renderProfileActions({ ...base, cardHeld: true }), /ainda não foi publicado/);
+  assert.doesNotMatch(renderProfileActions(base), /ainda não foi publicado/);
+  assert.doesNotMatch(renderProfileActions({ ...base, meshDiscoverable: false, cardHeld: true }), /ainda não foi publicado/, "quem desligou a busca não espera nada");
 });
 
 test("cartão guardado com a assinatura quebrada não é adotado e a publicação segue segurada", async () => {
@@ -284,16 +394,4 @@ test("confirmação pelo teclado: o foco vai ao título e Enter no nome confirma
   assert.equal(dom.ids["btn-genesis-confirm-yes"].clicks, 0);
   field.onkeydown?.(key());
   assert.equal(dom.ids["btn-genesis-confirm-yes"].clicks, 1);
-});
-
-test("editar o próprio perfil libera o cartão segurado", async () => {
-  const { words, routeId } = await wipedDevice();
-  await localAccount.restoreFromPhrase(words);
-  profileDirectory.setOwnCardHeld(routeId, true);
-  const form = makeEl();
-  installDom({ ids: { "form-display-name": form, "input-display-name": makeEl({ value: "Ana Editada" }) } });
-  (await import("../client/js/app/profile-screen-settings.js")).bindDisplayNameAndOAuthButtons(routeId, "about");
-  await form.fire("submit");
-  assert.ok(await waitFor(() => !profileDirectory.isOwnCardHeld(routeId)));
-  assert.equal((await meshProfile.syncMeshProfileCard()).displayName, "Ana Editada");
 });

@@ -240,6 +240,18 @@ function readHeld() {
   }
 }
 
+/** Quem publica o cartão quando ele é solto, ou `null`. @type {(() => void)|null} */
+let releasedSink = null;
+
+/**
+ * Registra quem publica o cartão assim que ele deixa de estar segurado.
+ * @param {(() => void)|null} fn Chamado sem argumentos.
+ * @returns {void}
+ */
+export function registerOwnCardReleasedSink(fn) {
+  releasedSink = fn;
+}
+
 /**
  * Segura ou solta o cartão de uma conta que voltou: enquanto o cartão público dela não chega, publicar um novo
  * apagaria a bio, a foto e os outros campos que este aparelho não conhece.
@@ -248,12 +260,14 @@ function readHeld() {
  * @returns {void}
  */
 export function setOwnCardHeld(routeId, held) {
-  const rest = readHeld().filter((id) => id !== routeId);
+  const before = readHeld();
+  const rest = before.filter((id) => id !== routeId);
   try {
     localStorage.setItem(HELD_KEY, JSON.stringify(held ? [...rest, routeId] : rest));
   } catch {
     /* armazenamento indisponível */
   }
+  if (!held && before.includes(routeId)) releasedSink?.();
 }
 
 /**

@@ -8,8 +8,8 @@ import * as render from "../render.js";
 import * as share from "../share.js";
 import * as localAccount from "../identity/index.js";
 import { findAccountTraces } from "../central-memory.js";
-import { adoptOwnSignedCard } from "../peers-gossip-profile.js";
-import { getChosenCardName, setOwnCardHeld } from "../profile-directory.js";
+import { holdRestoredCard } from "../peers-gossip-profile.js";
+import { getChosenCardName } from "../profile-directory.js";
 
 /** Campo hoje marcado como inválido pelo erro da etapa (no máximo um por vez). */
 let markedField = null;
@@ -228,18 +228,16 @@ export async function confirmPhraseAccount(container, phraseText, proceed) {
 }
 
 /**
- * Conta que voltou sem nome: grava o nome e adota o resto do cartão público assinado por ela. Sem esse cartão, nada é
- * publicado por cima dele até ele chegar ou a pessoa editar o perfil.
+ * Conta que voltou: grava o nome, se ela veio sem, e adota o resto do cartão público assinado por ela (o arquivo da
+ * conta só traz o nome). Sem esse cartão, nada é publicado até um servidor responder se ele existe.
  * @param {{ routeId: string, displayName?: string }} ok Conta restaurada, já ativa.
  * @param {string} name Nome conhecido ou digitado (ou "").
  * @returns {Promise<{ routeId: string, displayName?: string }>}
  */
 export async function withName(ok, name) {
-  if (ok.displayName) return ok;
-  setOwnCardHeld(ok.routeId, true);
-  if (name) localAccount.setDisplayName(name);
-  await adoptOwnSignedCard();
-  return { ...ok, displayName: localAccount.getDisplayName() };
+  if (!ok.displayName && name) localAccount.setDisplayName(name);
+  await holdRestoredCard(ok.routeId);
+  return { ...ok, displayName: localAccount.getDisplayName() || ok.displayName };
 }
 
 /**
@@ -250,7 +248,7 @@ export async function withName(ok, name) {
  * @returns {Promise<void>}
  */
 export async function finishWithName(container, ok, onRestored) {
-  if (ok.displayName || !document.getElementById("genesis-confirm-text")) return onRestored(ok);
+  if (ok.displayName || !document.getElementById("genesis-confirm-text")) return onRestored(await withName(ok, ""));
   const view = { title: "Sua conta voltou", text: "Procurando seu nome…", yes: "Continuar", canGoBack: false };
   const isOpen = openConfirmStep(container, view, async (typed) => onRestored(await withName(ok, typed)));
   const { name } = await identifyAccount(ok.routeId);

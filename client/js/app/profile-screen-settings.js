@@ -12,23 +12,10 @@ import * as pixKeyHelper from "../pix-key.js";
 import { escapeHtml } from "../shared/html.js";
 import * as meshProfile from "../mesh-profile.js";
 import * as centralMemory from "../central-memory.js";
-import { isOwnCardHeld, setOwnCardHeld } from "../profile-directory.js";
 import { openOAuthEnrichModal } from "./onboarding.js";
 import { syncIdentity } from "./screens-network.js";
 import * as voxels from "../voxels.js";
 import { invalidateProfileCache } from "./profile-screen-data.js";
-
-/**
- * A pessoa mudou o próprio perfil: se o cartão estava segurado (conta que voltou), procura o cartão público mais uma
- * vez, para juntar os campos dele, e solta a publicação.
- *
- * @returns {Promise<void>}
- */
-async function releaseHeldCard() {
-  if (!isOwnCardHeld()) return;
-  await centralMemory.joinOrStartSync().catch(() => {});
-  setOwnCardHeld(localAccount.getCachedRouteIdSync(), false);
-}
 
 /**
  * Propaga alterações da identidade ativa na rede e malha local.
@@ -248,7 +235,7 @@ function bindDisplayNameForm(address, onReload) {
     invalidateProfileCache();
     localAccount.setDisplayName(name);
     share.showToast("Nome local atualizado!");
-    void releaseHeldCard().then(broadcastActiveIdentityChanges);
+    broadcastActiveIdentityChanges();
     if (onReload) onReload(address);
   });
 }
@@ -263,11 +250,14 @@ function bindDisplayNameForm(address, onReload) {
  */
 export function bindDisplayNameAndOAuthButtons(address, activeTab, onReload) {
   bindDisplayNameForm(address, onReload);
+  const heldNote = document.getElementById("profile-card-held");
+  if (heldNote) void meshProfile.syncMeshProfileCard().then((card) => card && heldNote.remove(), () => {});
   document.getElementById("profile-mesh-discoverable")?.addEventListener("change", (e) => {
     localAccount.setMeshDiscoverable(Boolean(e.target.checked));
-    void releaseHeldCard().then(meshProfile.syncMeshProfileCard).then(() => {
+    void meshProfile.syncMeshProfileCard().then((card) => {
       void centralMemory.syncWithCentralMemory();
-      share.showToast(e.target.checked ? "Cartão publicado na malha." : "Cartão revogado na malha.");
+      const shown = card ? "Cartão publicado na malha." : "Seu cartão sai quando um servidor responder.";
+      share.showToast(e.target.checked ? shown : "Cartão revogado na malha.");
       if (onReload) onReload(address, activeTab);
     });
   });
@@ -275,7 +265,7 @@ export function bindDisplayNameAndOAuthButtons(address, activeTab, onReload) {
     openOAuthEnrichModal({
       mode: "import",
       onComplete: () => {
-        void releaseHeldCard().then(broadcastActiveIdentityChanges);
+        broadcastActiveIdentityChanges();
         if (onReload) onReload(address, activeTab);
       },
     });
