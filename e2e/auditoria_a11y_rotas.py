@@ -20,6 +20,7 @@ import sys
 import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from navegador import abrir_navegador  # noqa: E402
 from test_vox_e2e import (  # noqa: E402
     _close_ctx,
     _complete_onboarding,
@@ -257,7 +258,7 @@ def main():
     httpd, base = _start_static_server()
     resultado = {"quando": time.strftime("%Y-%m-%d"), "rotas": {}}
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=True, args=["--no-sandbox"])
+        browser = abrir_navegador(pw)
         ctx, page, erros, _ = _new_isolated_page(browser, base, viewport={"width": 1280, "height": 840})
         try:
             _goto_ready(page, f"{base}/#/")

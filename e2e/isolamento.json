@@ -1,0 +1,12 @@
+{
+  "regrasDeNome": "MAP 127.0.0.1:3920 ~NOTFOUND, MAP 127.0.0.1:3921 ~NOTFOUND, MAP 127.0.0.1 127.0.0.1, MAP * ~NOTFOUND",
+  "sinalizacao": {
+    "signalingUrls": [],
+    "nostrRelays": [],
+    "nostrSignaling": { "enabled": false },
+    "webtorrentTrackers": [],
+    "stun": [],
+    "turn": [],
+    "turnCredentialsUrl": ""
+  }
+}

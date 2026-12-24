@@ -25,6 +25,7 @@ if str(_E2E_DIR) not in sys.path:
 from playwright.sync_api import sync_playwright
 
 import test_vox_e2e as base
+from navegador import abrir_navegador
 
 # Telas que abrem sem rede (`OFFLINE_LAZY_ROOTS`) e telas que ficam sob demanda (precisam de rede na 1ª vez).
 _TELAS_OFFLINE = ["#/backup", "#/guardioes", "#/voltar", "#/frase", "#/status", "#/perfil", "#/wallet", "#/vote"]
@@ -77,7 +78,7 @@ class BootOfflineE2ETests(unittest.TestCase):
     def setUp(self):
         self.httpd, self.url = _sobe_servidor()
         self.pw = sync_playwright().start()
-        self.browser = self.pw.chromium.launch(headless=True, args=["--no-sandbox"])
+        self.browser = abrir_navegador(self.pw)
         self.ctx = self.browser.new_context(viewport={"width": 1280, "height": 840})
         self.page = self.ctx.new_page()
         self.erros, self.falhas = [], []
