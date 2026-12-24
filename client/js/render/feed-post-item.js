@@ -208,7 +208,7 @@ export function renderPostFrame(t) {
  * @param {string} postId Id da publicação.
  * @returns {string} HTML do banner de borrão local.
  */
-function renderLocalBlurBanner(postId) {
+export function renderLocalBlurBanner(postId) {
   const safeId = escapeHtml(postId || "");
   return `<div class="post-local-blur-banner" data-local-blur-banner role="note" aria-label="Conteúdo borrado localmente">
     <span class="post-local-blur-text">Conteúdo ocultado só neste aparelho.</span>

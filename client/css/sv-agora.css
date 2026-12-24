@@ -502,10 +502,17 @@ summary {
   height: 28px;
 }
 
-/* Aro de post das últimas 24 h: bronze a pátina, 1,5 px, com 2 px de respiro; a margem negativa mantém os 36 px na linha. */
+/* Aro de post das últimas 24 h: bronze a pátina, 1,5 px, com 2 px de respiro. Fica fora do fluxo, atrás do avatar, para o
+   nome começar no mesmo ponto com e sem ele. */
 .agora-ui .post-head-avatar.has-recent {
-  margin: -3.5px;
-  padding: 2px;
+  isolation: isolate;
+}
+
+.agora-ui .post-head-avatar.has-recent::before {
+  content: "";
+  position: absolute;
+  inset: -3.5px;
+  z-index: -1;
   border: 1.5px solid transparent;
   border-radius: 12px;
   background: linear-gradient(var(--bg), var(--bg)) padding-box, var(--post-ring) border-box;
@@ -611,7 +618,10 @@ summary {
   text-underline-offset: 3px;
 }
 
+/* Acima do alvo de 44 px do tempo, que com nome longo chega até aqui. */
 .agora-ui .post-head-end {
+  position: relative;
+  z-index: 2;
   flex: none;
   display: flex;
   align-items: center;
@@ -636,7 +646,7 @@ summary {
   color: var(--post-hover);
 }
 
-.agora-ui .post-head-avatar.has-recent:hover {
+.agora-ui .post-head-avatar.has-recent:hover::before {
   background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(var(--post-hover), var(--post-hover)) border-box;
 }
 
@@ -741,6 +751,22 @@ summary {
   overflow: hidden;
 }
 
+/* No computador a coluna é larga: a mídia continua em 4:5, mas a altura cabe na tela com o cabeçalho, as ações e a faixa de
+   visitante, e fica no centro da coluna. */
+@media (min-width: 48em) {
+  .agora-ui .post-card .post-media-container {
+    width: min(100%, max(320px, calc((100dvh - 270px) * 0.8)));
+    margin-inline: auto;
+  }
+}
+
+/* Foto que não carregou: uma faixa com o aviso, sem o quadro 4:5 vazio. */
+.agora-ui .post-card .post-media-container.is-broken {
+  width: 100%;
+  height: 96px;
+  aspect-ratio: auto;
+}
+
 .agora-ui .post-card .post-media-container .post-media-lightbox-trigger {
   height: 100%;
 }
@@ -779,6 +805,9 @@ summary {
   display: grid;
   place-items: center;
   height: 100%;
+  padding: 8px 18px;
+  overflow: hidden;
+  text-align: center;
   background: var(--surface-soft);
   color: var(--post-muted);
   font-size: 0.85rem;

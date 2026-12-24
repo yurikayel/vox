@@ -172,11 +172,10 @@ export function attachQuarantineHandlers() {
 }
 
 /**
- * Tira o corte e o "mais" dos textos que couberam em cinco linhas nesta largura de tela.
- *
+ * Tira o corte e o "mais" dos textos que couberam em cinco linhas nesta largura de tela. Chamar depois de desenhar cartões.
  * @returns {void}
  */
-function dropUnusedTextClamps() {
+export function dropUnusedTextClamps() {
   const fits = [...document.querySelectorAll(".post-text.is-clamped")].filter((el) => el.clientHeight > 0 && el.scrollHeight <= el.clientHeight + 1);
   for (const el of fits) {
     el.classList.remove("is-clamped");

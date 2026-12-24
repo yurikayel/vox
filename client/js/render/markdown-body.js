@@ -28,7 +28,8 @@ export function splitMarkdownFences(text) {
   return parts;
 }
 
-const URL_RE = /https?:\/\/[^\s<>"'`]+/gi;
+/** Pontuação de fora do ASCII (aspas curvas, vírgula larga, travessão) encerra o endereço: colada ao site, ela o trocaria por outro. */
+const URL_RE = /https?:\/\/(?:[^\s<>"'`\p{P}\p{S}]|[!#$%&()*+,\-.\/:;=?@[\\\]^_{|}~])+/giu;
 /** Quanto do caminho aparece depois do nome do site. */
 const URL_PATH_MAX = 24;
 
@@ -46,7 +47,7 @@ function trimUrlTail(raw) {
 
 /**
  * Link de um endereço http(s): mostra o nome do site inteiro (sem usuário embutido, com letras parecidas em punycode) e o
- * começo do caminho; o endereço completo fica no link.
+ * começo do caminho; o endereço completo fica no link. Sem proteção (`http`), o começo `http://` também aparece.
  *
  * @param {string} url Endereço como a pessoa escreveu.
  * @returns {string} HTML do link, ou o texto escapado se não for um endereço válido.
@@ -61,7 +62,8 @@ function renderUrlLink(url) {
   const path = `${u.pathname}${u.search}${u.hash}`.replace(/^\/$/, "");
   const short = path.length > URL_PATH_MAX ? `${path.slice(0, URL_PATH_MAX)}…` : path;
   const href = escapeHtml(u.href);
-  return `<a class="post-link" href="${href}" title="${href}" target="_blank" rel="noopener noreferrer nofollow">${escapeHtml(u.host + short)}</a>`;
+  const shown = `${u.protocol === "http:" ? "http://" : ""}${u.host}${short}`;
+  return `<a class="post-link" href="${href}" title="${href}" target="_blank" rel="noopener noreferrer nofollow">${escapeHtml(shown)}</a>`;
 }
 
 /**

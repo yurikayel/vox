@@ -25,6 +25,8 @@ export async function persistPhotoTags(postId, tags) {
     ...rest,
     photoTags: clean,
     editedAt: Date.now(),
+    // Marcar pessoa cria versão nova, mas não é edição do texto: o cabeçalho lê esta data.
+    textEditedAt: rec.textEditedAt ?? rec.editedAt ?? 0,
   });
   await cacheNode.saveLocalPost(signed);
   return clean;

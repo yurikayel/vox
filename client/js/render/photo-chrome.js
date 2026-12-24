@@ -4,7 +4,8 @@
 
 import { escapeHtml } from "../shared/html.js";
 
-const IMAGE_ONLY_ALT = "Foto da publicação";
+/** Rótulo de foto publicada sem texto nem descrição. */
+export const IMAGE_ONLY_ALT = "Foto da publicação";
 
 /**
  * Diz se o post define `imageAlt` (mesmo vazio).

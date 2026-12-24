@@ -90,7 +90,7 @@ function renderHeadTime(t) {
 }
 
 /**
- * Segunda linha do cabeçalho: fixado, comunidade e editado, só o que existir.
+ * Segunda linha do cabeçalho: fixado, comunidade e editado, só o que existir. Marcar pessoa na foto não conta como edição.
  *
  * @param {object} t Post.
  * @param {boolean} isPinned Fixado nesta lista.
@@ -100,7 +100,7 @@ function renderHeadContext(t, isPinned) {
   const parts = [
     isPinned && `${PIN_ICON}fixado`,
     t.communityId && t.communityTitle && `em <a href="#/c/${encodeURIComponent(t.communityId)}">${escapeHtml(t.communityTitle)}</a>`,
-    t.editedAt && "editado",
+    (t.textEditedAt ?? t.editedAt) && "editado",
   ].filter(Boolean);
   return parts.length ? `<div class="post-head-ctx">${parts.join(" · ")}</div>` : "";
 }

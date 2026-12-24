@@ -9,6 +9,7 @@ import * as social from "../social.js";
 import * as share from "../share.js";
 import * as moderation from "../moderation.js";
 import { isSpeakingPost, togglePostSpeech } from "../shared/post-speech.js";
+import { renderLocalBlurBanner } from "../render/feed-post-item.js";
 import { beginTagMode } from "./photo-tag-ui.js";
 import { openZapModal } from "./zap-modal.js";
 import { escapeHtml } from "../shared/html.js";
@@ -155,7 +156,7 @@ function findPostCard(postId) {
 }
 
 /**
- * Aplica ou remove a classe e o atributo de borrão local diretamente no cartão do post.
+ * Aplica ou remove o borrão local no cartão já na tela: classe, atributo, `inert` do corpo e a faixa com o botão de mostrar.
  *
  * @param {string} postId Id do post.
  * @param {boolean} blurred Se o borrão local deve ficar ativo.
@@ -171,7 +172,11 @@ export function applyLocalBlurStateToCard(postId, blurred) {
     card.removeAttribute?.("data-locally-blurred");
   }
   const body = card.querySelector?.(".post-content-body");
-  if (body) body.inert = Boolean(blurred);
+  card.querySelector?.("[data-local-blur-banner]")?.remove();
+  if (body) {
+    body.inert = Boolean(blurred);
+    if (blurred) body.parentNode.insertAdjacentHTML("afterbegin", renderLocalBlurBanner(postId));
+  }
   return true;
 }
 

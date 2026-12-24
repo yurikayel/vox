@@ -27,6 +27,7 @@ function closePostEditModalUi() {
  */
 function createEditedPayload(existing, title, body, removeImage) {
   const { sig: _s, pubKey: _p, ...rest } = existing;
+  const now = Date.now();
   return {
     ...rest,
     title,
@@ -34,7 +35,8 @@ function createEditedPayload(existing, title, body, removeImage) {
     image: removeImage ? "" : rest.image || "",
     imageAlt: removeImage ? "" : rest.imageAlt || "",
     ts: rest.ts,
-    editedAt: Date.now(),
+    editedAt: now,
+    textEditedAt: now,
   };
 }
 
