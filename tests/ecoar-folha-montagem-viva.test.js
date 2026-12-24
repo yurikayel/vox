@@ -1,5 +1,5 @@
 /**
- * @file "Postar & Ecoar": a folha de ecoar (explode-dispatch-sheet, com o foco preso) abre por cima da tela em que a pessoa
+ * @file "Publicar & Ecoar": a folha de ecoar (explode-dispatch-sheet, com o foco preso) abre por cima da tela em que a pessoa
  * está. Se a publicação demorou e ela saiu da tela do compositor (por exemplo, foi para `#/vote`), a folha não abre ali: o
  * post já saiu, o toast avisa e diz como ecoar depois (o botão Compartilhar do post), e o Desfazer continua no toast. Com a
  * pessoa ainda na tela, a folha abre como sempre, MESMO que o `onPublished` redesenhe a própria tela e troque a raiz do

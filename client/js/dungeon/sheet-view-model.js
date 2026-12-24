@@ -35,7 +35,7 @@ export function formatKg(kg) {
  * PV atual e máximo da ficha, com a barra em porcentagem.
  * @param {{pools_base?: {hp_max?: number}}|null|undefined} sheet Ficha ativa.
  * @param {{hp_current?: number}|null|undefined} pools Recursos já projetados do `delta_ledger`.
- * @returns {{hp: number|null, hpMax: number|null, text: string, pct: number}} `text` é "— / — PV" sem dado; `pct` é 0 sem dado.
+ * @returns {{hp: number|null, hpMax: number|null, text: string, pct: number}} `text` é "— / —" sem dado (o rótulo "Vida" é da tela); `pct` é 0 sem dado.
  */
 export function buildVitalsView(sheet, pools) {
   const hp = finiteOrNull(pools?.hp_current);
@@ -44,7 +44,7 @@ export function buildVitalsView(sheet, pools) {
   const shownHp = hp === null ? MISSING_VALUE : String(hp);
   const shownMax = hpMax === null ? MISSING_VALUE : String(hpMax);
   const pct = hp === null || hpMax === null ? 0 : Math.max(0, Math.min(100, Math.round((hp / hpMax) * 100)));
-  return { hp, hpMax, text: `${shownHp} / ${shownMax} PV`, pct };
+  return { hp, hpMax, text: `${shownHp} / ${shownMax}`, pct };
 }
 
 /**

@@ -172,11 +172,24 @@ export function attachQuarantineHandlers() {
 }
 
 /**
- * Liga botões `.btn-share-post` já presentes no DOM ao fluxo de compartilhar externo.
+ * Tira o corte e o "mais" dos textos que couberam em cinco linhas nesta largura de tela. Chamar depois de desenhar cartões.
+ * @returns {void}
+ */
+export function dropUnusedTextClamps() {
+  const fits = [...document.querySelectorAll(".post-text.is-clamped")].filter((el) => el.clientHeight > 0 && el.scrollHeight <= el.clientHeight + 1);
+  for (const el of fits) {
+    el.classList.remove("is-clamped");
+    el.parentNode.querySelector(".post-text-more")?.remove();
+  }
+}
+
+/**
+ * Prepara os cartões de post já presentes no DOM: liga `.btn-share-post` ao fluxo de compartilhar e acerta o corte do texto.
  *
  * @returns {void}
  */
 export function attachPostShareHandlers() {
+  dropUnusedTextClamps();
   document.querySelectorAll(".btn-share-post").forEach((btn) => {
     btn.addEventListener("click", () => {
       shareTopicUnlessQuarantined({

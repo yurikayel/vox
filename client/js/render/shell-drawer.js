@@ -199,7 +199,7 @@ export function renderSidebar(activeTab, { showFeedNav, activeFeed, chipHtml, wa
         <div class="sidebar-compose-slot">
           <a href="#/compose/topic" class="tab-item compose-tab ${isCompose ? "active" : ""}"${isCompose ? ' aria-current="page"' : ""}>
             <span class="tab-icon">${ICONS.compose}</span>
-            <span class="tab-label">Postar</span>
+            <span class="tab-label">Publicar</span>
           </a>
         </div>
         ${feedSlot}

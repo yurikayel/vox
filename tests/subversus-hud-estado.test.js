@@ -22,7 +22,7 @@ test("HUD estado: retrato com iniciais maiúsculas e cor do token; nome, PV e CA
   assert.equal(m.own.color, "#78d6cf");
   assert.equal(m.own.hp, "24/24");
   assert.equal(m.own.ac, 16);
-  assert.equal(m.own.mobileLine, "Lyra · PV 24/24 · CA 16");
+  assert.equal(m.own.mobileLine, "Lyra · Vida 24/24 · CA 16");
 });
 
 test("HUD estado: sem ficha não há modelo nem HTML", () => {
@@ -32,7 +32,7 @@ test("HUD estado: sem ficha não há modelo nem HTML", () => {
 
 test("HUD estado: linha móvel omite o que não tem dado", () => {
   assert.equal(buildMobileLine({ name: "Lyra", hp: null, ac: null }), "Lyra");
-  assert.equal(buildMobileLine({ name: "Lyra", hp: "3/9", ac: null }), "Lyra · PV 3/9");
+  assert.equal(buildMobileLine({ name: "Lyra", hp: "3/9", ac: null }), "Lyra · Vida 3/9");
   assert.equal(buildMobileLine({ name: "Lyra", hp: null, ac: 0 }), "Lyra · CA 0");
 });
 

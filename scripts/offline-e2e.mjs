@@ -11,55 +11,7 @@
  *
  * Uso: `npm install --no-save playwright-core` e depois `node scripts/offline-e2e.mjs`
  */
-import http from "node:http";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-
-const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const CLIENT_DIR = path.join(ROOT, "client");
-const MIME = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "application/javascript; charset=utf-8",
-  ".mjs": "application/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".webp": "image/webp",
-  ".woff2": "font/woff2",
-};
-
-/**
- * Carrega o Playwright (por `PLAYWRIGHT_CORE_PATH` ou pelos pacotes instalados).
- * @returns {Promise<object>}
- */
-async function loadPlaywright() {
-  const explicit = process.env.PLAYWRIGHT_CORE_PATH;
-  if (explicit) return import(pathToFileURL(explicit).href);
-  try { return await import("playwright-core"); } catch { return import("playwright"); }
-}
-
-/**
- * Sobe um servidor estático local que serve `client/`.
- * @returns {Promise<{server: object, baseUrl: string}>}
- */
-function startStaticServer() {
-  const server = http.createServer((req, res) => {
-    const rel = decodeURIComponent(String(req.url || "/").split("?")[0]).replace(/^\/+/, "") || "index.html";
-    const file = path.resolve(CLIENT_DIR, rel);
-    const ok = file.startsWith(CLIENT_DIR) && fs.existsSync(file) && fs.statSync(file).isFile();
-    if (!ok) return void res.writeHead(404).end("not found");
-    res.writeHead(200, { "content-type": MIME[path.extname(file).toLowerCase()] || "application/octet-stream" });
-    fs.createReadStream(file).pipe(res);
-  });
-  return new Promise((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      resolve({ baseUrl: `http://127.0.0.1:${server.address().port}`, close: () => new Promise((d) => server.close(d)) });
-    });
-  });
-}
+import { DEFAULT_SIGNALING_CONFIG, launchIsolatedBrowser, startStaticClientServer } from "./e2e-lib.mjs";
 
 /**
  * Falha o cenário com `FALHOU: msg` se a condição for falsa.
@@ -80,7 +32,7 @@ async function newSession(browser, baseUrl) {
     const allowed = url.startsWith(baseUrl);
     seen.push({ url, allowed, aborted: !allowed });
     if (url.endsWith("/config/signaling.json")) {
-      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ signalingUrls: [], nostrRelays: [], nostrSignaling: { enabled: false }, stun: [], turn: [] }) });
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(DEFAULT_SIGNALING_CONFIG) });
     }
     if (url.endsWith("/config/oauth.json")) return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
     return allowed ? route.continue() : route.abort();
@@ -189,11 +141,8 @@ async function scenarioOfflineOnboarding(session) {
  * @returns {Promise<void>}
  */
 async function main() {
-  const { chromium } = await loadPlaywright();
-  const srv = await startStaticServer();
-  const launch = { headless: true, args: ["--no-sandbox"] };
-  if (process.env.CHROMIUM_EXECUTABLE_PATH) launch.executablePath = process.env.CHROMIUM_EXECUTABLE_PATH;
-  const browser = await chromium.launch(launch);
+  const srv = await startStaticClientServer();
+  const browser = await launchIsolatedBrowser();
   const session = await newSession(browser, srv.baseUrl);
   try {
     await scenarioOfflineReload(session);

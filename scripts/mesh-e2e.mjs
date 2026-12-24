@@ -17,7 +17,7 @@ import { startEphemeralNostrRelay } from "./nostr-ephemeral-relay.mjs";
 import {
   getFreePort,
   waitHealth,
-  loadPlaywright,
+  launchIsolatedBrowser,
   startStaticClientServer,
   createIsolatedPage,
   completeOnboarding,
@@ -89,21 +89,6 @@ async function runSignalingRound(browser, baseUrl, { label, expectedPath, signal
     await peerA.context.close();
     await peerB.context.close();
   }
-}
-
-/**
- * Constrói opções de inicialização do navegador headless.
- * @returns {object}
- */
-function buildLaunchOptions() {
-  const opts = {
-    headless: true,
-    args: ["--disable-features=WebRtcHideLocalIpsWithMdns", "--no-sandbox"],
-  };
-  if (process.env.CHROMIUM_EXECUTABLE_PATH) {
-    opts.executablePath = process.env.CHROMIUM_EXECUTABLE_PATH;
-  }
-  return opts;
 }
 
 /**
@@ -180,11 +165,10 @@ async function runNostrRound(browser, baseUrl, nostrSrv) {
  * @returns {Promise<void>}
  */
 async function main() {
-  const { chromium } = await loadPlaywright();
   const staticSrv = await startStaticClientServer();
   const wsSrv = await startWsSignalingServer();
   const nostrSrv = await startEphemeralNostrRelay();
-  const browser = await chromium.launch(buildLaunchOptions());
+  const browser = await launchIsolatedBrowser(["--disable-features=WebRtcHideLocalIpsWithMdns"]);
   try {
     await runPm113Smokes(browser, staticSrv.baseUrl);
     await runMeshRounds(browser, staticSrv.baseUrl, wsSrv, nostrSrv);
