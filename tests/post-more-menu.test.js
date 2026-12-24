@@ -18,7 +18,7 @@ test("post more menu - hero exposes trigger with post id", () => {
   assert.ok(html.includes("btn-post-more-menu"));
   assert.ok(html.includes('data-post-id="pm-1"'));
   assert.ok(!html.includes("Demo · AC"));
-  assert.ok(html.includes("post-ig-header"));
+  assert.ok(html.includes("post-head"));
 });
 
 test("post more menu - module defines sheet id and closed-by-default", () => {
@@ -50,7 +50,7 @@ test("post more menu - Apoiar mora na folha, nenhuma barra tem zap solto", () =>
     author: "vx_demo_ac",
     ts: Date.now(),
   });
-  assert.ok(html.includes("post-ig-toolbar"));
+  assert.ok(html.includes("post-toolbar"));
   assert.ok(!html.includes("btn-zap-post"));
   const src = fs.readFileSync(path.join(root, "js/app/post-more-actions.js"), "utf8");
   assert.ok(src.includes('action: "zap"'));

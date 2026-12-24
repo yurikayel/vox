@@ -13,6 +13,7 @@ import { rememberVisible } from "../repost-index.js";
 import { renderCivicFeedIntro } from "./civic-block.js";
 import { renderInlineComposer } from "./feed-composer.js";
 import { renderPostItem } from "./feed-post-item.js";
+import { isRecentPost } from "./feed-post-media.js";
 import { renderStateCard } from "../shared/state-card.js";
 import { renderFraseDoDia } from "./frase-do-dia.js";
 
@@ -214,6 +215,17 @@ function renderFeedEmptyState(activeFeed, { failure = "", watching = false, exte
 }
 
 /**
+ * Cartões da lista, com a posição de cada um e o aro de quem tem post das últimas 24 h entre os visíveis.
+ * @param {object[]} visible Posts já filtrados.
+ * @returns {string} HTML dos cartões.
+ */
+function renderFeedItems(visible) {
+  const author = (t) => t.author || t.owner;
+  const recent = new Set(visible.filter((t) => isRecentPost(t)).map(author));
+  return visible.map((t, i) => renderPostItem(t, { recent: recent.has(author(t)), pos: i + 1, size: visible.length })).join("");
+}
+
+/**
  * Página do feed principal: stories, abas, composer e lista de posts.
  * @param {HTMLElement} main Container da Ágora.
  * @param {object[]} [topics=[]] Posts a renderizar.
@@ -257,7 +269,6 @@ export function renderFeed(main, topics = [], opts = {}) {
 
   const visible = gossipRetract.filterFeedTopicsForGossipRetract(topics);
   rememberVisible(visible, userRouteId);
-  const items = visible.map((t) => renderPostItem(t)).join("");
   const notice = FAILURE_STATES[opts.failure] ? renderFeedEmptyState(activeFeed, opts) : "";
-  main.innerHTML += `${html}${notice}<div class="feed-container">${items}</div>`;
+  main.innerHTML += `${html}${notice}<div class="feed-container" role="feed" aria-label="Publicações">${renderFeedItems(visible)}</div>`;
 }
