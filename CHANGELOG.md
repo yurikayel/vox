@@ -6,6 +6,48 @@ Como manter: cada PR com mudança visível cria `changelog.d/<slug>.md` (ver `ch
 
 ## [Não lançado]
 
+## [2026-12-24] — SW `v7.180-mvp-alpha` (corte `develop → main`)
+
+*A mesa do subVersus aguenta queda de rede e recarga, o jogador tem a própria ficha, a apuração conta só quem participa e o app abre com menos arquivos.*
+
+- Abertura do app: as telas de publicar, criar comunidade, oferta e proposta deixaram de ser carregadas junto com a primeira tela (7 arquivos a menos na abertura). Elas continuam guardadas no aparelho para abrir sem internet; se faltar conexão antes disso, a tela avisa e oferece "Tentar de novo".
+- Assembleia: só conta voto, bloqueio e presença de quem participa da comunidade, no painel e na ata; quem troca "vou" por "não vou" sai do mínimo de presença. Na comunidade oficial, participa toda conta que não saiu.
+- Assembleia: a cédula não vem mais com "Sim" marcado, e a convocação recusa mínimo 0 e data que já passou.
+- Comunidade: assinar o termo atualizado não muda mais a data de entrada, que decide quem vota nas propostas abertas.
+- Avisos: a contagem das respostas coladas entende "vou não" como "não vou" e ignora a mensagem do próprio aviso.
+- Compartilhar: a mensagem para outras redes leva só o que a pessoa escreveu: título, trecho do texto, as hashtags dela e o link. Saem o chamado pronto, os emojis e as hashtags que o app acrescentava, e a folha "Espalhe esta pauta" diz o que vai na mensagem.
+- Redes externas: a lista de perfis começa vazia e a linha de sugestões saiu. Sem nenhum perfil, a tela explica como adicionar o primeiro, com ou sem internet. Quem já tem lista salva continua com ela.
+- Feed: a barra de ações do post é uma só, abaixo do texto, com Curtir, Comentar, Republicar e Enviar em colunas fixas e Salvar no fim. Os botões têm nome para leitor de tela, área de toque de 44 px e mostram o estado ligado pelo desenho cheio; Curtir ligado fica vermelho. Enviar e Salvar saem do menu ⋯, e Citar e debater fica só nele. Em post em quarentena, Enviar e Republicar ficam desativados, com um aviso sob a barra.
+- Feed: ajuste "Posts coloridos" (desligado por padrão), ao lado do botão de tema na barra lateral. Ligado, cada cartão ganha uma mancha de cor suave (20%) gerada pela identidade do autor: a mesma pessoa tem sempre a mesma cor e renomear a conta não a muda. A escolha fica só neste aparelho.
+- Cartão de post: limpeza interna do estilo e do código do antigo menu de ações sobre a foto, que já não aparecia em nenhuma tela; nada muda no uso.
+- Votação: prazo, quórum, abertura e pauta de propostas e assembleias ficam como foram publicados, e só entram como número inteiro (ou dígitos) e pauta em texto; adesão, saída, voto cívico e cartão de perfil só valem com a rota de quem publica.
+- Conversas: o aparelho só guarda chave de conversa pública P-256 válida; a chave de uma conta da Vox vem só da rede com a prova assinada dela, que passa na frente da chave guardada.
+- Conversas: a chave de conversa assinada pela própria pessoa fica guardada e vale mesmo com ela fora da rede; o código da conversa copiado vai assinado e só é aceito com a assinatura da pessoa; pedaço de guardião e cópia do cofre só vão para chave assinada.
+- Assembleia: o voto conta para quem o assinou e só na assembleia que ele nomeia, no painel e na ata.
+- Mesa: ação de jogador com numeração fora do normal é recusada e não embaralha mais a ordem das ações do Mestre (névoa e camada do Mestre).
+- Testes: a rodada Nostr da malha de dois navegadores do CI fica estável. O cliente só aceita relay `wss://`, então o relay local `ws://` do teste era descartado e as páginas usavam os relays públicos, numa sala fixa que os CIs rodando ao mesmo tempo dividiam. Agora todo WebSocket externo do teste passa por uma guarda: o relay `wss://` do teste vira ponte para o relay local, os públicos são recusados, a sala é única por rodada e a rodada só passa se o relay local repassou os eventos.
+- Mesa: o jogador recebe só a cena aberta pelo Mestre; as cenas preparadas (mapa, nome, tokens e PV) só chegam quando o Mestre as abre.
+- Mesa: rolagem de jogador aparece sempre com o próprio jogador como autor; só o Mestre rola com o nome de um personagem dele.
+- Malha: manifesto de cache datado no futuro é recusado e o aparelho guarda manifestos de no máximo 24 comunidades, para que manifestos inventados não lotem o armazenamento onde fica a conta.
+- Perfis: um post ou cartão de outra pessoa com a mesma foto não apaga mais o cartão de quem já estava no diretório.
+- Mesa: o PV máximo de uma ficha recebida de outro aparelho aparece sempre como número; texto com marcação não entra na tela da ficha.
+- Navegação: o subVersus ganhou entrada própria na Vox. "subVersus: jogar RPG" aparece na barra de baixo do celular (Ágora, Vote, Postar, Comunidades, subVersus, Perfil) e no menu lateral do computador, e leva à Mesa. No celular os rótulos da barra deixaram a caixa alta para caber numa linha só em 360 px.
+- Mesa: saiu a faixa de laboratório. No lugar fica o aviso do que a Mesa faz hoje: roteiro fixo, tudo só nesta aba ou, com jogadores em outros celulares, funciona melhor no mesmo Wi-Fi.
+- Testes: o teste de ponta a ponta da Mesa abre uma campanha antes de procurar o botão do teste de queda, rola o dado já no altar e espera o aviso de "Mesa não encontrada" para uma mesa que não está neste aparelho.
+- interface: botões, selos, filtros, contadores e rótulos de seção deixam a caixa alta e passam a usar a caixa do texto. O rótulo da barra inferior do celular sobe de 9 px para 11 px (10 px em telas de 320 px).
+- interface: títulos em texto simples. A entrada mostra só "Vox", sem o slogan; a tela de votações se chama "Vote", como a aba; o guia de backup vira "Cópia de segurança", e os avisos de salvar dizem o que aconteceu sem falar em cofre ou cifra.
+- Mesa: o jogador que fecha a aba e abre o link do convite de novo volta à mesma mesa como o mesmo jogador: não pede para entrar outra vez e continua dono do próprio token. Duas abas abertas ao mesmo tempo seguem sendo dois jogadores, também quando uma delas foi recarregada fora da Mesa (na Praça ou no feed), e "Sair rápido" ou outra conta não herdam o lugar.
+- Mesa: recarregar a página no Grimório, no Mapa ou no Acampamento devolve o jogador à mesa do convite, na mesma tela e com o mesmo painel aberto (Crônica, Ficha), sem abrir o link de novo.
+- Mesa: quando o celular troca de Wi-Fi para 4G e a mesa cai, ela tenta voltar sozinha, com espera que cresce a cada tentativa, e diz isso na tela; a mesa continua visível enquanto volta e o aviso não diz mais que o Mestre saiu.
+- Mesa: com o Mestre fora da mesa, o aviso agora diz que o jogador entra sozinho assim que ele abrir; não precisa tocar em nada.
+- Mesa: quem entra pelo convite cria a própria ficha no celular, ou traz uma cópia de uma ficha que já tem no aparelho pela nova entrada "Do aparelho" do assistente. A ficha chega ao Mestre com o jogador como dono; só o dono e o Mestre podem mudá-la.
+- Mesa: na vez de um combatente oculto do Mestre, a faixa mostra "Vez do Mestre" e o rastreador não marca ninguém, em vez de dar a vez ao primeiro combatente visível; em rede, o "Sua vez!" só aparece quando o token da vez é de quem olha, mesmo para quem ainda não tem ficha própria.
+- Testes: o teste de ponta a ponta da Mesa que confere que o jogador não move o token do Mestre volta a passar. Ele lê a casa onde o token nasce pela regra nova, a casa livre mais perto do centro do mapa na tela, em vez de esperar o canto do mapa.
+- interface: Praça, Comunidades, Vote, DM e Mesa sem jargão de rede nos textos de tela. Avisos de publicação, aviso de gravar para sempre, selo de mídia leve, dica de editar e apagar, painel de vizinhos da comunidade, campo do código da conversa, selo "Rede ligada", tela "Saúde da rede", aviso de dado pessoal, exportação da ata e convite da Mesa agora falam em aparelhos, rede e mesa, sem "P2P", "malha", "nó", "hash", "relay" nem "chave pública".
+- interface: ficam para uma parte 3 a Voxpedia (glossário técnico, que explica esses termos de propósito), o guia de quem sobe um servidor da comunidade e um aviso do sorteio justo da Mesa; a varredura de jargão guarda um teto para cada um, que só pode cair.
+- Mesa: no celular, quem entra pelo convite vê fora do mapa uma faixa com de quem é a vez, com destaque "Sua vez!" quando é a vez dele, e a vez muda quando o Mestre passa o turno. A linha da ficha no celular mostra nome, PV, CA e condições, e o mapa fica mais baixo na visão de jogador para os dados e a crônica aparecerem logo abaixo.
+- subVersus: no convite do Mestre, com "Jogadores em outros celulares" marcado, aparece um QR do link para o jogador apontar a câmera, com a dica "Todos no mesmo Wi-Fi funciona melhor. Na primeira vez do dia pode levar até 1 minuto.". O QR é feito no próprio celular, só aparece para o Mestre e não fica gravado. O "Copiar link" continua.
+
 ## [2026-12-15] — SW `v7.179-mvp-alpha` (corte `develop → main`)
 
 *Corte da develop para a main: mesa do subVersus jogável de ponta a ponta, com convite que liga celulares pela internet, aviso de Mestre ausente com as ações guardadas até ele voltar, campanhas separadas, dano, cura e condições no token, notas do Mestre na tela, registro de ação sem narração pronta, iniciativa com o bônus de cada ficha, assistente de ficha 5e e Tormenta20, privacidade do Mestre, mesa offline de volta e sem blocos de demonstração.*

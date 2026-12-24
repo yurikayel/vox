@@ -13,7 +13,7 @@ O aparelho decide se refaz o precache pelo `CACHE_NAME`. Se a lista `SHELL_ASSET
 A branch precisa se chamar `release/*` ou `chore/release-*`; com outro nome o job `sw-release` (`scripts/check-sw-release.mjs`) reprova a mudança em `client/sw.js`.
 
 1. Parta do `develop` atualizado: `git switch -c chore/release-<versão>-<slug> origin/develop`.
-2. Antes de fechar o precache, ponha em `OFFLINE_LAZY_ROOTS` (`scripts/shell-closure-lib.mjs`) os módulos carregados por `import()` que precisam abrir sem rede e ainda não estão lá. O script do passo seguinte só segue imports estáticos, então esses ficariam de fora. Pendente hoje: `./js/vote-locked-rules.js`, a checagem de proposta e convocação que `post-supersede.js` carrega sob demanda. Sem ele, um aparelho sem rede recusa toda proposta e convocação que chega.
+2. Antes de fechar o precache, ponha em `OFFLINE_LAZY_ROOTS` (`scripts/shell-closure-lib.mjs`) os módulos carregados por `import()` que precisam abrir sem rede e ainda não estão lá. O script do passo seguinte só segue imports estáticos, então esses ficariam de fora.
 3. Feche o precache: `node scripts/sync-shell-assets.mjs --write`. O script só acrescenta o que o boot offline exige e ainda não está no `SHELL_ASSETS`. Confira com `node scripts/sync-shell-assets.mjs --check` (sai com 0).
 4. Suba o `CACHE_NAME` em `client/sw.js` (`vox-pwa-v<versão>-<slug>`). Faça isso em todo corte que leve mudança de `client/`, mesmo com a lista igual: arquivo de mesmo caminho e conteúdo novo também só chega ao aparelho com nome novo.
 5. Compile o changelog: `python scripts/release_line.py --changelog --summary "<uma linha>"` (junta `changelog.d/*.md` numa entrada datada e apaga os fragmentos; `--dry-run` mostra sem gravar).
