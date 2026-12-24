@@ -31,6 +31,9 @@ beforeEach(() => {
 });
 afterEach(() => env.restore());
 
+/** Espera a promessa só um ciclo: na base (sem o preso) o Esc não resolve e o teste falha por asserção, em vez de pendurar. @param {Promise<*>} p Promessa. @returns {Promise<*>} */
+const settle = (p) => Promise.race([p, new Promise((r) => setImmediate(() => r("aberto")))]);
+
 /** @param {string} sel Seletor dentro do documento. @returns {object} Nó. */
 const $ = (sel) => doc.body.querySelector(sel);
 
@@ -42,10 +45,10 @@ describe("denúncia da mesa", () => {
     cancel.focus();
     const e = doc.press("Tab");
     assert.equal(e.defaultPrevented, true);
-    assert.equal(doc.activeElement, first);
+    assert.ok(doc.activeElement === first);
     const back = doc.press("Tab", { shiftKey: true });
     assert.equal(back.defaultPrevented, true);
-    assert.equal(doc.activeElement, cancel);
+    assert.ok(doc.activeElement === cancel);
   });
 
   it("Tab com o foco fora do diálogo puxa o foco para dentro", () => {
@@ -59,7 +62,7 @@ describe("denúncia da mesa", () => {
     mesa.openMesaReport({ tableId: "t1" }, { doc, returnFocus: opener });
     doc.press("Escape");
     assert.equal($("#mesa-report-container").innerHTML, "");
-    assert.equal(doc.activeElement, opener);
+    assert.ok(doc.activeElement === opener);
   });
 });
 
@@ -70,30 +73,30 @@ describe("confirmação de voto", () => {
     const pending = confirmGovernanceVote(proposal, "yes");
     const next = $("[data-vote-next]");
     const cancel = $("[data-vote-cancel]");
-    assert.equal(doc.activeElement, next);
+    assert.ok(doc.activeElement === next);
     doc.press("Tab");
-    assert.equal(doc.activeElement, cancel);
+    assert.ok(doc.activeElement === cancel);
     doc.press("Tab", { shiftKey: true });
-    assert.equal(doc.activeElement, next, "Shift+Tab no primeiro vai ao último da etapa visível");
+    assert.ok(doc.activeElement === next, "Shift+Tab no primeiro vai ao último da etapa visível");
     cancel.focus();
     doc.press("Escape");
-    assert.equal(await pending, false);
+    assert.equal(await settle(pending), false);
   });
 
   it("ao fechar devolve o foco ao gatilho", async () => {
     const pending = confirmGovernanceVote(proposal, "yes");
     doc.press("Escape");
-    assert.equal(await pending, false);
-    assert.equal(doc.activeElement, opener);
+    assert.equal(await settle(pending), false);
+    assert.ok(doc.activeElement === opener);
   });
 });
 
 describe("aviso de permanência", () => {
   it("o foco entra no diálogo, na saída segura (só malha)", async () => {
     const pending = permanence.askPermanenceChoice(doc);
-    assert.equal(doc.activeElement, $("#btn-permanence-mesh"));
+    assert.ok(doc.activeElement === $("#btn-permanence-mesh"));
     doc.press("Escape");
-    assert.equal((await pending).choice, "mesh");
+    assert.equal((await settle(pending)).choice, "mesh");
   });
 
   it("Tab não escapa do diálogo e o foco volta ao gatilho ao fechar", async () => {
@@ -101,10 +104,10 @@ describe("aviso de permanência", () => {
     const remember = $("#permanence-remember");
     $("#btn-permanence-mesh").focus();
     assert.equal(doc.press("Tab").defaultPrevented, true);
-    assert.equal(doc.activeElement, remember);
+    assert.ok(doc.activeElement === remember);
     doc.press("Escape");
-    await pending;
-    assert.equal(doc.activeElement, opener);
+    await settle(pending);
+    assert.ok(doc.activeElement === opener);
   });
 });
 
@@ -112,18 +115,18 @@ describe("folha do QR", () => {
   it("abre com o foco no botão Fechar, prende o Tab e devolve o foco ao fechar", () => {
     qr.openQrUrlSheet("https://vox.test/#/t/abc123");
     const close = $("[data-qr-url-close]");
-    assert.equal(doc.activeElement, close);
+    assert.ok(doc.activeElement === close);
     assert.equal(doc.press("Tab").defaultPrevented, true);
-    assert.equal(doc.activeElement, close);
+    assert.ok(doc.activeElement === close);
     qr.closeQrUrlSheet();
-    assert.equal(doc.activeElement, opener);
+    assert.ok(doc.activeElement === opener);
   });
 
   it("Esc fecha e devolve o foco ao gatilho", () => {
     qr.attachQrUrlHandlers();
     qr.openQrUrlSheet("https://vox.test/#/t/abc123");
     doc.press("Escape");
-    assert.equal(doc.activeElement, opener);
+    assert.ok(doc.activeElement === opener);
   });
 });
 
@@ -134,7 +137,7 @@ describe("sem a fábrica do preso de foco injetada", () => {
     assert.notEqual($("#mesa-report-container").innerHTML, "");
     doc.press("Escape");
     assert.equal($("#mesa-report-container").innerHTML, "");
-    assert.equal(doc.activeElement, opener);
+    assert.ok(doc.activeElement === opener);
   });
 
   it("denúncia da mesa: o botão Cancelar fecha e devolve o foco, e o Esc depois não age", () => {
@@ -142,7 +145,7 @@ describe("sem a fábrica do preso de foco injetada", () => {
     mesa.openMesaReport({ tableId: "t1" }, { doc, returnFocus: opener });
     $('[data-dungeon="safety-report-close"]').emit("click", {});
     assert.equal($("#mesa-report-container").innerHTML, "");
-    assert.equal(doc.activeElement, opener);
+    assert.ok(doc.activeElement === opener);
     doc.press("Escape");
     assert.equal($("#mesa-report-container").innerHTML, "");
   });
@@ -154,11 +157,10 @@ describe("confirmação de voto: fechar duas vezes", () => {
     const overlay = $(".vote-confirm-overlay");
     const cancel = $("[data-vote-cancel]");
     doc.press("Escape");
-    // Um ciclo basta: na base (sem o preso) o Esc não resolve e o teste falha por asserção, em vez de pendurar.
-    const settled = await Promise.race([pending, new Promise((r) => setImmediate(() => r("aberto")))]);
+    const settled = await settle(pending);
     assert.equal(settled, false);
     opener.focus();
     overlay.emit("click", { target: cancel });
-    assert.equal(doc.activeElement, opener);
+    assert.ok(doc.activeElement === opener);
   });
 });
