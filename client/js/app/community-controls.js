@@ -5,7 +5,7 @@
 import { escapeHtml } from "../shared/html.js";
 import { renderStateCard } from "../shared/state-card.js";
 import { compressCommunityAvatarFile, validateCommunityAvatarFile, acceptCommunityAvatarDataUrl } from "../shared/community-avatar-image.js";
-import { addContactAndNotify } from "./contact-notify-flow.js";
+import { CONTACT_NOT_SAVED, addContactAndNotify } from "./contact-notify-flow.js";
 import * as render from "../render.js";
 import * as share from "../share.js";
 import * as cacheNode from "../cache-node.js";
@@ -417,7 +417,10 @@ export function bindCommunityHeaderEvents({ main, communityId, meta, user, peerS
     btn.addEventListener("click", () => {
       const id = btn.dataset.route;
       if (!id) return;
-      addContactAndNotify(id, btn.dataset.label || "");
+      if (!addContactAndNotify(id, btn.dataset.label || "")) {
+        share.showToast(CONTACT_NOT_SAVED, "error");
+        return;
+      }
       share.showToast("Contato adicionado.");
       btn.disabled = true;
       btn.textContent = "✓";
