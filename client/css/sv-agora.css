@@ -1084,8 +1084,8 @@ summary {
 }
 
 /* Entrada do subVersus na navegação principal. No menu lateral a dica "jogar RPG" fica ao lado do nome (some quando o
- * menu está recolhido). No celular a barra de baixo ganha uma sexta coluna: Ágora · Vote · [Postar] · Comunidades ·
- * subVersus · Perfil; o Postar acompanha o centro da terceira coluna e os rótulos, sem caixa alta, cabem numa linha só até 360 px. */
+ * menu está recolhido). No celular a barra de baixo tem cinco colunas: Ágora · Vote · subVersus · Comunidades ·
+ * Perfil; os rótulos, sem caixa alta, cabem numa linha só. */
 .agora-ui .tab-item .tab-hint {
   margin-left: auto;
   font-size: 0.75rem;
@@ -1120,18 +1120,14 @@ summary {
     display: none;
   }
 
+  /* Pessoas e Voxpedia, quando abertas, viram a sexta coluna da mesma linha. */
   .agora-ui .tab-nav {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
   }
 
   .agora-ui .tab-nav > .tab-item { padding-inline: 0; }
-  .agora-ui .tab-nav > .tab-item[data-tab="communities"] { grid-column: 4; }
-  .agora-ui .tab-nav > .tab-item[data-tab="subversus"] { grid-column: 5; grid-row: 1; }
-  .agora-ui .tab-nav > .tab-item[data-tab="profile"] { grid-column: 6; }
-
-  .agora-ui .sidebar-compose-slot {
-    left: calc(100% * 5 / 12);
-  }
+  .agora-ui .tab-nav > .tab-item[data-tab="subversus"] { grid-column: 3; grid-row: 1; }
 
   .agora-ui .tab-item .tab-label {
     letter-spacing: 0;

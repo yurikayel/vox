@@ -471,16 +471,17 @@ async function runVoteSubmit(form, slot, { communityId, meta }) {
 }
 
 /**
- * Liga eventos delegados do Modo Assembleia em `main` e monta o painel se o slot já existir.
+ * Liga eventos delegados do Modo Assembleia em `main` (uma vez por comunidade) e monta o painel se o slot existir. A
+ * troca de aba chama de novo, porque o slot nasce junto com o painel Governança.
  * @param {HTMLElement} main Container da página da comunidade.
  * @param {{communityId: string, meta?: object}} options Contexto da comunidade.
  * @returns {void}
  */
 export function bindAssemblyPanelHost(main, { communityId, meta = {} }) {
+  const initialSlot = main?.querySelector("[data-assembly-slot]");
+  if (initialSlot) void mountAssemblyPanel(initialSlot, { communityId, meta }).catch(() => {});
   if (!main || main.dataset.assemblyBound === communityId) return;
   main.dataset.assemblyBound = communityId;
-  const initialSlot = main.querySelector("[data-assembly-slot]");
-  if (initialSlot) void mountAssemblyPanel(initialSlot, { communityId, meta }).catch(() => {});
   main.addEventListener("click", (e) => {
     const button = e.target?.closest?.("[data-assembly-action]");
     const slot = button?.closest?.("[data-assembly-slot]");
