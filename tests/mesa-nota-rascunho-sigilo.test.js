@@ -1,6 +1,6 @@
 /**
  * @file D8, segunda volta: o formulário de nota do Mestre funciona sem rede (as ações moram em `screen-notes.js`, que já
- * está no precache da Mesa, e a ponte do segredo `%%...%%` chega por `import()`, também do precache), não perde o que o Mestre digitou quando a tela é redesenhada por uma jogada que chega (nome, texto e "Quem vê"
+ * está no precache da Mesa, e a ponte do segredo `%%...%%` chega por `import()`, também do precache), não perde o que o Mestre digitou quando a tela é redesenhada por uma jogada que chega (nome, texto e a chave "Mostrar para a mesa"
  * ficam como estavam), avisa o aparelho do jogador quando uma nota da mesa toda passa a ser só do Mestre, e aparece no
  * Escudo do Mestre mesmo antes da primeira nota.
  */
@@ -36,7 +36,7 @@ async function gmSession(notes = []) {
   return { state, store, backend, saved };
 }
 
-/** Formulário de mentira: `[name=x]` devolve o campo; a escolha de quem vê é o rádio marcado. */
+/** Formulário de mentira: `[name=x]` devolve o campo; a chave ligada vale "shared". */
 const noteForm = ({ title = "", text = "", who = "gm_only" } = {}, dataset = {}) => ({
   dataset,
   querySelector: (sel) => ({
@@ -82,7 +82,7 @@ test("nota nova: uma jogada que redesenha a tela no meio da escrita não apaga n
   assert.match(form, /value="shared" checked/, "quem vê continua como o Mestre marcou");
 });
 
-test("editar: o redesenho mantém o texto novo e o \"Só o Mestre\" marcado; cancelar descarta o rascunho", async () => {
+test("editar: o redesenho mantém o texto novo e a chave desligada; cancelar descarta o rascunho", async () => {
   const cartaz = createNoteDoc({ id: "cartaz", title: "Cartaz", publicMarkdown: "Procura-se o lobo.", visibility: "shared" });
   const { state, store } = await gmSession([cartaz]);
   const { listeners, container } = await wiredDm(state, store);
@@ -92,13 +92,13 @@ test("editar: o redesenho mantém o texto novo e o \"Só o Mestre\" marcado; can
   const form = formHtml(container.innerHTML);
   assert.match(form, /data-note-id="cartaz"/, "segue em edição");
   assert.match(form, />O lobo é o prefeito\.<\/textarea>/, "o texto em edição não volta ao guardado");
-  assert.match(form, /value="gm_only" checked/, "o rádio não volta para \"A mesa toda\"");
+  assert.match(form, /name="noteVisibility" value="shared" \/>/, "a chave não volta a ligar sozinha");
   assert.doesNotMatch(form, /value="shared" checked/);
   await ACTION_HANDLERS["note-cancel"]?.(state, { dataset: {} }, null, { store });
   assert.equal(state.noteDraft, null, "cancelar descarta o rascunho");
   const fresh = formHtml(renderDungeonView({ screen: "mestre", state }));
   assert.doesNotMatch(fresh, /data-note-id=|prefeito/, "volta o formulário de nota nova, vazio");
-  assert.match(fresh, /value="gm_only" checked/);
+  assert.match(fresh, /name="noteVisibility" value="shared" \/>/);
 });
 
 test("digitar fora do formulário de nota não cria rascunho de nota", async () => {
