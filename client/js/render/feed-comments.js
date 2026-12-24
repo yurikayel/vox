@@ -21,11 +21,11 @@ export function formatPostMarkdown(post) {
     authorHandle: post.authorHandle,
     isOwnLocalPost: post.isOwnLocalPost,
   });
-  const title = post.title || "Publicação";
+  const title = post.title ? `> **${post.title}**\n>\n` : "";
   const body = post.body || "";
   const host = typeof window !== "undefined" && window.location?.origin ? window.location.origin : "https://yurikayel.github.io/vox";
   const url = `${host}/#/t/${encodeURIComponent(post.id)}`;
-  return `> **${authorDisplay}** (@${authorHandle}) · *Vox*\n>\n> **${title}**\n>\n> ${body}\n>\n> 🔗 Ver na Vox: ${url}`;
+  return `> **${authorDisplay}** (@${authorHandle}) · *Vox*\n>\n${title}> ${body}\n>\n> Ver na Vox: ${url}`;
 }
 
 /**

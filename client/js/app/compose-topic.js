@@ -243,7 +243,7 @@ async function handleComposeTopicSubmit(e, communityId) {
     showTopicPublishToast(permaResult);
     focusComposeAfterSteppedPublish("Post publicado.");
 
-    await triggerTopicReplicationAndPosse({ id: topicId, communityId: finalComm, title: inputs.title, civicTag: inputs.civicTag, body: inputs.body });
+    await triggerTopicReplicationAndPosse({ id: topicId, authorDisplay: localAccount.getDisplayName(), communityId: finalComm, title: inputs.title, civicTag: inputs.civicTag, body: inputs.body });
     location.hash = `#/t/${encodeURIComponent(topicId)}?c=${encodeURIComponent(finalComm)}`;
   } catch (err) {
     share.showToast(`Erro: ${err.message}`, "error");
