@@ -16,7 +16,6 @@ import * as newKeyGuard from "../new-key-guard.js";
 import * as peopleIndex from "../people-index.js";
 import * as profileDirectory from "../profile-directory.js";
 import { resolveCommunityMetadata } from "./community-metadata.js";
-import { fetchProposalData } from "./screens-vote.js";
 
 /**
  * Busca os tópicos da comunidade nos gateways; sem rede, usa os de demonstração.
@@ -203,6 +202,7 @@ export function resolveCommunitySeedChecklist(communityId, user, meta, topicCoun
  */
 export async function findPendingVote(communityId, proposals, user, isMember, meta = null) {
   if (!user || !isMember) return null;
+  const { fetchProposalData } = await import("./screens-vote.js"); // sob demanda: a votação fica fora da abertura
   const open = proposals.filter((p) => (p.state || "open") === "open" && Number(p.closesAt) > Date.now());
   for (const p of open.sort((a, b) => a.closesAt - b.closesAt)) {
     const found = await fetchProposalData(communityId, p.id, user, meta).catch(() => null);
