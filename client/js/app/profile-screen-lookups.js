@@ -5,6 +5,7 @@
 
 import * as gql from "../graphql.js";
 import * as render from "../render.js";
+import { renderHandleConflict, renderPixLookup, renderProfileGridNotFound } from "../render/profile.js";
 import * as mock from "../mock.js";
 import * as handles from "../handles.js";
 import * as localAccount from "../identity/index.js";
@@ -26,7 +27,7 @@ function renderHandleLookupResult(main, slug, result) {
       return;
     }
     main.innerHTML = "";
-    render.renderProfileGridNotFound(main, {
+    renderProfileGridNotFound(main, {
       handle: slug,
       bodyHtml: `<div class="empty"><p>Nenhum endereço encontrado para o perfil <code>@${render.escapeHtml(slug)}</code>.</p></div>`,
       actionsHtml: `<a class="btn btn-outline" href="#/">Voltar ao início</a>`,
@@ -35,7 +36,7 @@ function renderHandleLookupResult(main, slug, result) {
   }
   if (result.isConflict) {
     main.innerHTML = "";
-    render.renderHandleConflict(main, slug, result.claimants);
+    renderHandleConflict(main, slug, result.claimants);
     return;
   }
   location.hash = `#/u/${encodeURIComponent(result.primaryOwner)}`;
@@ -121,5 +122,5 @@ export async function showPixLookup(query) {
   const foundProfile = resolveProfileByPixKey(cleanQuery, myPix, myRouteId);
 
   main.innerHTML = "";
-  render.renderPixLookup(main, query, foundProfile);
+  renderPixLookup(main, query, foundProfile);
 }

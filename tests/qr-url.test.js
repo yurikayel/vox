@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as qr from "../client/js/qr-url.js";
 import * as share from "../client/js/share.js";
-import * as render from "../client/js/render.js";
+import * as desenhoPerfil from "../client/js/render/profile.js";
 import { versionBits } from "../client/js/qr-url-layout.js";
 import { QR_MAX_BYTES, countBits } from "../client/js/qr-url-codec.js";
 import * as guardianReturn from "../client/js/identity/guardian-return.js";
@@ -130,7 +130,7 @@ test("qr-url - guardian request link (#/guardiao) fits and round-trips", async (
 
 test("qr-url - own profile and share sheets expose QR deste link", () => {
   const main = { innerHTML: "" };
-  render.renderProfile(main, "vx_me", [], true, { displayName: "Eu", activeTab: "posts" });
+  desenhoPerfil.renderProfile(main, "vx_me", [], true, { displayName: "Eu", activeTab: "posts" });
   assert.ok(main.innerHTML.includes("QR deste link"));
   assert.ok(main.innerHTML.includes('id="btn-qr-connect-link"'));
   assert.ok(main.innerHTML.includes('data-qr-share="connect"'));

@@ -4,7 +4,7 @@
  */
 
 import * as render from "../render.js";
-import { normalizeProfileTab } from "../render/profile-tabs.js";
+import { normalizeProfileTab, renderProfile, renderProfileTabContent } from "../render/profile.js";
 import * as localAccount from "../identity/index.js";
 import { createViewEpoch } from "../shared/view-epoch.js";
 import { dropUnusedTextClamps, getActiveUser, makeShellProps } from "./context.js";
@@ -90,7 +90,7 @@ async function refreshProfileTab({ existingLayout, slot, targetAddress, isSelf, 
   const tab = updateProfileTabIndicator(existingLayout, activeTab, isSelf);
   const pData = await loadProfileData(targetAddress, isSelf, user, activeTab);
   if (stale()) return;
-  slot.innerHTML = render.renderProfileTabContent(tab, pData);
+  slot.innerHTML = renderProfileTabContent(tab, pData);
   bindProfileButtons(user, targetAddress, isSelf, pData.dmPub, tab);
 }
 
@@ -107,7 +107,7 @@ async function drawProfileScreen({ targetAddress, isSelf, user, activeTab, stale
   const pData = await loadProfileData(targetAddress, isSelf, user, activeTab);
   if (stale()) return;
   main.innerHTML = "";
-  render.renderProfile(main, targetAddress, pData.memberships, isSelf, pData);
+  renderProfile(main, targetAddress, pData.memberships, isSelf, pData);
   bindProfileButtons(user, targetAddress, isSelf, pData.dmPub, activeTab);
 }
 
