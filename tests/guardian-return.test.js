@@ -139,11 +139,13 @@ test("volta - 2 de 3: uma resposta não basta; duas devolvem a mesma conta, a me
 /** Volta completa pela tela: junta 2 respostas e toca em "Entrar na minha conta". */
 async function recoverOnScreen(cardName) {
   const { owner, ids } = await ownerWithGuardians();
+  const profileCard = await import("../client/js/profile-card.js");
+  const signedCard = await localAccount.switchActiveAccount(owner) && await profileCard.buildSignedProfileCard({ displayName: cardName, bio: "Bio pública" });
   const req = await newDevice(owner);
   const replies = [await giveBack(ids[0], req.link, []), await giveBack(ids[1], req.link, [])];
   await localAccount.switchActiveAccount(req.device);
   for (const r of replies) await flow.addPastedReply(r.pasteText);
-  if (cardName) (await import("../client/js/profile-directory.js")).setProfileCard(owner, { name: cardName }, { fromNetwork: true });
+  if (cardName) (await import("../client/js/profile-directory.js")).setProfileCard(owner, { name: cardName, signedCard }, { fromNetwork: true });
   const { makeEl, installDom, waitFor } = await import("./helpers/cov-t5-dom.mjs");
   const dom = {};
   for (const id of ["guardian-recover", "btn-guardian-recover-finish", "form-guardian-recover-name", "guardian-recover-name"]) dom[id] = makeEl();
@@ -159,7 +161,7 @@ async function recoverOnScreen(cardName) {
     const asked = reloads === 0;
     dom["guardian-recover-name"].value = "Ana Digitada";
     if (asked) await dom["form-guardian-recover-name"].fire("submit");
-    return { asked, reloads, active: await localAccount.getRouteId(), owner, name: localAccount.getDisplayName() };
+    return { asked, reloads, active: await localAccount.getRouteId(), owner, name: localAccount.getDisplayName(), bio: localAccount.getProfileEnrichment()?.bio };
   } finally {
     Object.assign(globalThis, saved);
   }
@@ -169,6 +171,7 @@ test("volta pela tela - conta sem nome recebe o do cartão público dela, sem pe
   const got = await recoverOnScreen("Ana Teste");
   assert.equal(got.active, got.owner);
   assert.equal(got.name, "Ana Teste");
+  assert.equal(got.bio, "Bio pública", "o resto do cartão vem junto");
   assert.deepEqual([got.asked, got.reloads], [false, 1]);
 });
 

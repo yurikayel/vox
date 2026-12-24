@@ -85,7 +85,7 @@ function applyOAuthProviderAvailability() {
 function syncIdentityAndDirectoryAfterOnboarding(restored = false) {
   void syncIdentity();
   void meshProfile.syncMeshProfileCard();
-  // Conta recuperada: o nome pode chegar pela rede depois da entrada; redesenha a casca quando chegar.
+  // Conta recuperada: o nome e o cartão podem chegar pela rede depois da entrada; redesenha a casca quando chegarem.
   if (restored) void centralMemory.joinOrStartSync().then((r) => (adoptOwnCardName() || r?.hydratedCount > 0 ? redrawWhenEntryDone() : undefined), () => {});
   else void centralMemory.syncWithCentralMemory();
 }

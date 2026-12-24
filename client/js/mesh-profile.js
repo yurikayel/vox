@@ -36,11 +36,13 @@ function applyLocalCardFromSigned(signed) {
 }
 
 /**
- * Sincroniza ou revoga o cartão de perfil local e propaga a atualização pela malha.
- * @returns {Promise<object>} Cartão assinado ou registro de revogação emitido.
+ * Sincroniza ou revoga o cartão de perfil local e propaga a atualização pela malha. Cartão segurado (conta que voltou
+ * e ainda não achou o seu) não sai nem é gravado por cima do diretório; a revogação sempre sai.
+ * @returns {Promise<object|null>} Cartão assinado, registro de revogação emitido ou `null` se está segurado.
  */
 export async function syncMeshProfileCard() {
   if ((localAccount.getMeshDiscoverable() && isAllowed("discoverable"))) {
+    if (profileDirectory.isOwnCardHeld()) return null;
     const signed = await profileCard.buildSignedProfileCard();
     applyLocalCardFromSigned(signed);
     // Sem nome escolhido o cartão fica só aqui: não vai para a malha nem para o Arweave.

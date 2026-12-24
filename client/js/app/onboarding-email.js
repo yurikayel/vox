@@ -581,13 +581,13 @@ export async function restoreFromForm(container, onRestored) {
    */
   const restore = async (done) => {
     const res = await emailKit.restoreAccountFromInputs(inputs);
-    if (res.ok) done(res);
+    if (res.ok) await done(res);
     else handleRestoreFailure(res, inputs, done);
   };
   const byPhrase = inputs.phraseText && !inputs.kitText && !emailKit.extractVaultRecordFromEmailKit(inputs.phraseText);
   if (!byPhrase) return restore((ok) => void finishWithName(container, ok, onRestored));
   await confirmPhraseAccount(container, inputs.phraseText, (name) => {
-    restore((ok) => onRestored(withName(ok, name))).catch((err) => {
+    restore(async (ok) => onRestored(await withName(ok, name))).catch((err) => {
       render.showGenesisStep(container, "have");
       setOAuthEnrichError(err?.message || "Não deu para entrar com estas palavras.");
     });

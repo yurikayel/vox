@@ -190,7 +190,7 @@ function renderGenesisHaveHtml() {
  */
 function renderGenesisConfirmHtml() {
   return `
-          <h2 id="genesis-confirm-title" class="genesis-panel-title">Esta é a sua conta?</h2>
+          <h2 id="genesis-confirm-title" class="genesis-panel-title" tabindex="-1">Esta é a sua conta?</h2>
           <p id="genesis-confirm-text" class="genesis-lead" role="status" aria-live="polite"></p>
           <div class="genesis-inline-form genesis-inline-form--stack">
             <input type="text" id="genesis-confirm-name" class="agora-inscription genesis-input" maxlength="30" autocomplete="nickname" placeholder="Seu nome ou apelido (opcional)" aria-label="Seu nome ou apelido (opcional)" hidden />

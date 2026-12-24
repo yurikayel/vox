@@ -8,6 +8,7 @@ import * as moderation from "./moderation.js";
 import * as profileCard from "./profile-card.js";
 import * as profileDirectory from "./profile-directory.js";
 import * as profileNote from "./profile-note.js";
+import { getLocalIdentityMeta, pickIdentityMeta, setLocalIdentityMeta } from "./profile-identity-meta.js";
 import { isNewerLww } from "./shared/reduce-lww.js";
 
 /**
@@ -79,7 +80,28 @@ export async function applyVerifiedProfileCardItem(item) {
   if (isProfileCardSeen(item)) return false;
   const applied = applyProfileCard(item);
   if (applied) markProfileCardSeen(item);
+  if (applied && item.routeId === localAccount.getCachedRouteIdSync()) await adoptOwnSignedCard();
   return applied;
+}
+
+/**
+ * Conta que voltou sem perfil: preenche nome, bio, foto, pronomes, gênero e orientação com o cartão público assinado
+ * por ela mesma, sem trocar o que a pessoa já escreveu aqui, e solta a publicação do cartão. A nota entra quando o
+ * cartão chega (`ingestRemoteNote`).
+ * @returns {Promise<boolean>} `true` se o cartão valia e foi adotado; sem ele o cartão segue segurado.
+ */
+export async function adoptOwnSignedCard() {
+  const me = localAccount.getCachedRouteIdSync();
+  if (!profileDirectory.isOwnCardHeld(me)) return false;
+  const card = profileDirectory.getProfileCard(me)?.signedCard;
+  if (card?.routeId !== me || !card.discoverable || !profileCard.validateProfileCardItem(card).ok) return false;
+  if (!(await localAccount.verifyPayload(card)) || localAccount.getCachedRouteIdSync() !== me) return false;
+  const mine = localAccount.getProfileEnrichment() || {};
+  localAccount.setProfileEnrichment({ bio: mine.bio || card.bio, avatarUrl: mine.avatarUrl || card.avatarUrl });
+  if (!localAccount.getDisplayName()) localAccount.setDisplayName(card.displayName);
+  setLocalIdentityMeta(me, pickIdentityMeta(getLocalIdentityMeta(me), card));
+  profileDirectory.setOwnCardHeld(me, false);
+  return true;
 }
 
 /**

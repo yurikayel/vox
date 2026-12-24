@@ -8,7 +8,8 @@ import * as render from "../render.js";
 import * as share from "../share.js";
 import * as localAccount from "../identity/index.js";
 import { findAccountTraces } from "../central-memory.js";
-import { getChosenCardName } from "../profile-directory.js";
+import { adoptOwnSignedCard } from "../peers-gossip-profile.js";
+import { getChosenCardName, setOwnCardHeld } from "../profile-directory.js";
 
 /** Campo hoje marcado como inválido pelo erro da etapa (no máximo um por vez). */
 let markedField = null;
@@ -171,7 +172,13 @@ function openConfirmStep(container, view, onYes) {
     render.showGenesisStep(container, "have");
     document.getElementById("oauth-restore-phrase")?.focus();
   };
+  field.onkeydown = (e) => {
+    if (e.key !== "Enter" || e.isComposing) return;
+    e.preventDefault();
+    document.getElementById("btn-genesis-confirm-yes").click();
+  };
   render.showGenesisStep(container, "confirm");
+  document.getElementById("genesis-confirm-title").focus(); // no título, não no botão: o Enter que abriu a tela não a confirma
   return () => turn === confirmTurn;
 }
 
@@ -221,13 +228,18 @@ export async function confirmPhraseAccount(container, phraseText, proceed) {
 }
 
 /**
- * Grava o nome da conta que voltou sem nome.
- * @param {{ routeId: string, displayName?: string }} ok Conta restaurada.
- * @param {string} name Nome conhecido ou digitado.
- * @returns {{ routeId: string, displayName?: string }}
+ * Conta que voltou sem nome: grava o nome e adota o resto do cartão público assinado por ela. Sem esse cartão, nada é
+ * publicado por cima dele até ele chegar ou a pessoa editar o perfil.
+ * @param {{ routeId: string, displayName?: string }} ok Conta restaurada, já ativa.
+ * @param {string} name Nome conhecido ou digitado (ou "").
+ * @returns {Promise<{ routeId: string, displayName?: string }>}
  */
-export function withName(ok, name) {
-  return ok.displayName || !name ? ok : { ...ok, displayName: localAccount.setDisplayName(name) };
+export async function withName(ok, name) {
+  if (ok.displayName) return ok;
+  setOwnCardHeld(ok.routeId, true);
+  if (name) localAccount.setDisplayName(name);
+  await adoptOwnSignedCard();
+  return { ...ok, displayName: localAccount.getDisplayName() };
 }
 
 /**
@@ -240,12 +252,12 @@ export function withName(ok, name) {
 export async function finishWithName(container, ok, onRestored) {
   if (ok.displayName || !document.getElementById("genesis-confirm-text")) return onRestored(ok);
   const view = { title: "Sua conta voltou", text: "Procurando seu nome…", yes: "Continuar", canGoBack: false };
-  const isOpen = openConfirmStep(container, view, (typed) => onRestored(withName(ok, typed)));
+  const isOpen = openConfirmStep(container, view, async (typed) => onRestored(await withName(ok, typed)));
   const { name } = await identifyAccount(ok.routeId);
   if (!isOpen()) return;
   if (!name) return paintConfirm({ ...view, text: "Não achamos seu nome. Como você quer aparecer?", askName: true });
   confirmTurn += 1;
-  onRestored(withName(ok, name));
+  onRestored(await withName(ok, name));
 }
 
 /**

@@ -12,10 +12,23 @@ import * as pixKeyHelper from "../pix-key.js";
 import { escapeHtml } from "../shared/html.js";
 import * as meshProfile from "../mesh-profile.js";
 import * as centralMemory from "../central-memory.js";
+import { isOwnCardHeld, setOwnCardHeld } from "../profile-directory.js";
 import { openOAuthEnrichModal } from "./onboarding.js";
 import { syncIdentity } from "./screens-network.js";
 import * as voxels from "../voxels.js";
 import { invalidateProfileCache } from "./profile-screen-data.js";
+
+/**
+ * A pessoa mudou o próprio perfil: se o cartão estava segurado (conta que voltou), procura o cartão público mais uma
+ * vez, para juntar os campos dele, e solta a publicação.
+ *
+ * @returns {Promise<void>}
+ */
+async function releaseHeldCard() {
+  if (!isOwnCardHeld()) return;
+  await centralMemory.joinOrStartSync().catch(() => {});
+  setOwnCardHeld(localAccount.getCachedRouteIdSync(), false);
+}
 
 /**
  * Propaga alterações da identidade ativa na rede e malha local.
@@ -235,7 +248,7 @@ function bindDisplayNameForm(address, onReload) {
     invalidateProfileCache();
     localAccount.setDisplayName(name);
     share.showToast("Nome local atualizado!");
-    broadcastActiveIdentityChanges();
+    void releaseHeldCard().then(broadcastActiveIdentityChanges);
     if (onReload) onReload(address);
   });
 }
@@ -252,7 +265,7 @@ export function bindDisplayNameAndOAuthButtons(address, activeTab, onReload) {
   bindDisplayNameForm(address, onReload);
   document.getElementById("profile-mesh-discoverable")?.addEventListener("change", (e) => {
     localAccount.setMeshDiscoverable(Boolean(e.target.checked));
-    void meshProfile.syncMeshProfileCard().then(() => {
+    void releaseHeldCard().then(meshProfile.syncMeshProfileCard).then(() => {
       void centralMemory.syncWithCentralMemory();
       share.showToast(e.target.checked ? "Cartão publicado na malha." : "Cartão revogado na malha.");
       if (onReload) onReload(address, activeTab);
@@ -262,7 +275,7 @@ export function bindDisplayNameAndOAuthButtons(address, activeTab, onReload) {
     openOAuthEnrichModal({
       mode: "import",
       onComplete: () => {
-        broadcastActiveIdentityChanges();
+        void releaseHeldCard().then(broadcastActiveIdentityChanges);
         if (onReload) onReload(address, activeTab);
       },
     });

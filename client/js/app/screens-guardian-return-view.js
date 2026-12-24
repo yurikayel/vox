@@ -20,6 +20,7 @@ import {
   renderReturnSentHtml,
 } from "../render/guardian-return.js";
 import * as flow from "./guardian-return-flow.js";
+import { withName } from "./onboarding-oauth-ui.js";
 import { getActiveUser, makeShellProps } from "./context.js";
 
 const RECOVER_FAILURES = {
@@ -119,18 +120,20 @@ function enterRecovered(name) {
 
 /**
  * Pergunta o nome da conta que voltou sem nome conhecido.
+ *
+ * @param {{routeId: string}} res Conta que voltou.
  */
-function askRecoveredName() {
+function askRecoveredName(res) {
   document.getElementById("guardian-recover").innerHTML = renderRecoverNameHtml();
-  document.getElementById("form-guardian-recover-name")?.addEventListener("submit", (e) => {
+  document.getElementById("form-guardian-recover-name")?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    enterRecovered(guardians.setDisplayName(document.getElementById("guardian-recover-name")?.value || ""));
+    enterRecovered((await withName(res, document.getElementById("guardian-recover-name")?.value || "")).displayName);
   });
 }
 
 /**
- * Conclui a recuperação da conta e leva ao perfil, ou mostra o motivo da falha. Os pedaços não trazem o nome: usa o
- * do cartão público da conta ou pergunta.
+ * Conclui a recuperação da conta e leva ao perfil, ou mostra o motivo da falha. Os pedaços não trazem o perfil:
+ * usa o cartão público da conta ou pergunta o nome.
  */
 async function onFinish() {
   const btn = document.getElementById("btn-guardian-recover-finish");
@@ -143,8 +146,9 @@ async function onFinish() {
   skipOAuthEnrichment();
   if (res.displayName) return enterRecovered(res.displayName);
   const { name } = await findAccountTraces(res.routeId).catch(() => ({ name: "" }));
-  if (name) enterRecovered(guardians.setDisplayName(name));
-  else askRecoveredName();
+  const back = await withName(res, name);
+  if (back.displayName) enterRecovered(back.displayName);
+  else askRecoveredName(res);
 }
 
 /**
