@@ -64,7 +64,7 @@ test("ficha antiga sem reservas é válida: sem máximo a reserva não existe e 
   assert.deepEqual(Object.keys(projectReserves(old, t20())), ["hp"]);
   const html = renderDerivedStrip(old);
   assert.equal(stat(html, "PM"), undefined);
-  assert.equal(stat(html, "PV"), "24/24");
+  assert.equal(stat(html, "Vida"), "24/24");
 });
 
 test("faixa: T20 mostra PM atual/máximo e GURPS mostra PV e PF atuais", () => {
@@ -74,7 +74,7 @@ test("faixa: T20 mostra PM atual/máximo e GURPS mostra PV e PF atuais", () => {
   g.attributes_lww.abilities = { st: 12, dx: 11, iq: 10, ht: 12 };
   const html = renderDerivedStrip(g);
   assert.equal(stat(html, "PF"), "10/12");
-  assert.equal(stat(html, "PV"), "24/24");
+  assert.equal(stat(html, "Vida"), "24/24");
   assert.equal(stat(html, "PF (HT)"), "12");
 });
 

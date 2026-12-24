@@ -22,9 +22,13 @@ function walk(node, visit, parent = null) {
   }
 }
 
-/** `console.x(...)`, `logger.x(...)` ou `new Error(...)`/`new TypeError(...)`: texto que não vai para a tela. */
-function isLogOrError(node) {
-  if (node.type === "NewExpression") return node.callee.type === "Identifier" && /Error$/.test(node.callee.name);
+/** `new Error(...)`/`new TypeError(...)`: quase sempre interno, mas alguns avisos mostram o `err.message`. */
+function isError(node) {
+  return node.type === "NewExpression" && node.callee.type === "Identifier" && /Error$/.test(node.callee.name);
+}
+
+/** `console.x(...)` ou `logger.x(...)`: texto que não vai para a tela. */
+function isLog(node) {
   if (node.type !== "CallExpression" || node.callee.type !== "MemberExpression") return false;
   return node.callee.object.type === "Identifier" && LOG_OBJECTS.has(node.callee.object.name);
 }
@@ -59,13 +63,14 @@ export function visibleFromHtml(html) {
 /**
  * Textos de tela de um arquivo JS do cliente, um por string ou template literal.
  * @param {string} file Caminho do arquivo.
+ * @param {{errors?: boolean}} [options={}] `errors: true` inclui as mensagens de `new Error`, que os avisos podem repetir.
  * @returns {string[]}
  */
-export function screenTexts(file) {
+export function screenTexts(file, { errors = false } = {}) {
   const ast = espree.parse(readFileSync(file, "utf8"), { ecmaVersion: "latest", sourceType: "module" });
   const out = [];
   walk(ast, (node, parent) => {
-    if (isLogOrError(node)) return false;
+    if (isLog(node) || (!errors && isError(node))) return false;
     if (node.type !== "Literal" && node.type !== "TemplateLiteral") return undefined;
     if (!isCodeOnly(node, parent)) out.push(visibleFromHtml(rawText(node)));
     return undefined;

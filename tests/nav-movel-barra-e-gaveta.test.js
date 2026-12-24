@@ -1,5 +1,5 @@
 /**
- * @file Navegação móvel (QA-NAV-01): o botão Postar cabe dentro da barra de baixo e a gaveta leva a Mensagens, Pessoas e
+ * @file Navegação móvel (QA-NAV-01): o botão Publicar cabe dentro da barra de baixo e a gaveta leva a Mensagens, Pessoas e
  * Voxpedia por toque. A medição no navegador (360x640 e 375x812) fica no roteiro de QA ao vivo; aqui trava-se o contrato do CSS e do HTML.
  */
 import "./setup.js";
@@ -26,7 +26,7 @@ function px(texto) {
   return Number(m[1]);
 }
 
-test("Postar: base, altura e anel cabem dentro da altura da barra (--nav-bottom-h)", () => {
+test("Publicar: base, altura e anel cabem dentro da altura da barra (--nav-bottom-h)", () => {
   const bloco = blocoFinal();
   const barra = px(/--nav-bottom-h:\s*([^;]+);/.exec(style)[1]);
   const base = px(/\.agora-ui \.sidebar-compose-slot\s*\{[^}]*bottom:\s*([^;]+);/.exec(bloco)[1]);

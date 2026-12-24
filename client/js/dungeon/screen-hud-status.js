@@ -32,7 +32,7 @@ function renderBelt(belt) {
 }
 
 function renderOwn(own) {
-  const hp = own.hp ? `<span class="dungeon-hud-hp">PV ${escapeHtml(own.hp)}</span>` : "";
+  const hp = own.hp ? `<span class="dungeon-hud-hp">Vida ${escapeHtml(own.hp)}</span>` : "";
   const ac = own.ac === null ? "" : `<span class="dungeon-hud-ac">${escapeHtml(own.acLabel || "CA")} ${own.ac}</span>`;
   return `<div class="dungeon-hud-own" data-hud-own>${renderPortrait(own, own.name)}<strong class="dungeon-hud-name">${escapeHtml(own.name)}</strong>${hp}${ac}${renderMagic(own.magic)}${renderConditions(own.conditions)}${renderBelt(own.belt)}</div>`;
 }
@@ -51,7 +51,7 @@ function renderParty(party) {
  */
 export function renderHudStatus(state, scene) {
   const model = buildHudStatus(state, scene);
-  syncHudLive(model?.own.hp ? `PV ${model.own.hp}` : "");
+  syncHudLive(model?.own.hp ? `Vida ${model.own.hp}` : "");
   if (!model) return "";
   const line = `<p class="dungeon-hud-mobile-line" data-hud-mobile-line>${escapeHtml(model.own.mobileLine)}</p>`;
   return `<section class="dungeon-hud-status" aria-label="Estado do personagem" data-dungeon-zone="mapHudStatus">${line}${renderOwn(model.own)}${renderParty(model.party)}</section>`;

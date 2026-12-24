@@ -44,7 +44,7 @@ test("dano do Mestre não some quando o dono gasta o Dado de Vida com a ficha de
   const stale = staleCopy(m);
   await gmDelta(m, -6);
   await fromStale(m, stale, () => spendSheetHitDie(m.state, { roll: 3, store: m.store }));
-  const heal = Number(/\+(\d+) PV/.exec(m.state.campaignNotice)?.[1]);
+  const heal = Number(/\+(\d+) de Vida/.exec(m.state.campaignNotice)?.[1]);
   assert.ok(heal >= 1, "o Dado de Vida curou");
   assert.equal(hpOf(m), max - 16 + heal, "o dano de 6 do Mestre e a cura do dono valem os dois");
 });

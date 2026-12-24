@@ -48,7 +48,7 @@ test("375 px, visão de jogador: ficha, dados, crônica e vez fora do mapa; nada
   const html = renderTableScreen(playerState(1));
   const stageEnd = html.indexOf('id="sv-map-hint"');
   const status = html.slice(html.indexOf('data-dungeon-zone="mapHudStatus"'));
-  assert.match(status, /data-hud-mobile-line>Lyra, A Espada da Vila · PV \d+\/\d+ · CA \d+ · caído</i, "ficha na linha do celular: nome, PV, CA e condição");
+  assert.match(status, /data-hud-mobile-line>Lyra, A Espada da Vila · Vida \d+\/\d+ · CA \d+ · caído</i, "ficha na linha do celular: nome, PV, CA e condição");
   const g = html.slice(html.indexOf('data-dungeon-details="mesa-gaveta"'));
   assert.match(g, /data-dungeon="roll-d20"/, "dados");
   assert.match(g, /aria-label="Últimas linhas da crônica"[\s\S]*abriu a porta/, "crônica");
@@ -83,7 +83,7 @@ test("sem combate não há faixa de vez", () => {
 });
 
 test("linha do celular leva as condições, com +N quando passam do limite", () => {
-  assert.equal(buildMobileLine({ name: "A", hp: "1/2", ac: 12, conditions: { shown: [{ label: "Caído" }, { label: "Cego" }], more: 1 } }), "A · PV 1/2 · CA 12 · Caído · Cego · +1");
+  assert.equal(buildMobileLine({ name: "A", hp: "1/2", ac: 12, conditions: { shown: [{ label: "Caído" }, { label: "Cego" }], more: 1 } }), "A · Vida 1/2 · CA 12 · Caído · Cego · +1");
 });
 
 test("#955 na tela: o jogador vê a vez mudar quando o Mestre passa o turno pela rede", async () => {
