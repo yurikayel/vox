@@ -9,6 +9,8 @@
 import * as share from "../share.js";
 import * as peers from "../peers.js";
 import * as cryptoDm from "../crypto-dm.js";
+import { listContacts } from "../contacts.js";
+import { getAuthorDisplaySync } from "../profile-directory.js";
 import { parseRoute } from "./route-parse.js";
 import { getActiveUser } from "./context.js";
 import { ingestDecryptedEnvelope } from "./dm-wire.js";
@@ -18,6 +20,17 @@ import { shouldAnnounceIncoming } from "../dm-envelope-ledger.js";
 export { pollInboxMessages } from "./screens-dm-inbox.js";
 export { showDmList } from "./screens-dm-list.js";
 export { handleSendDmSubmit, showDmThread } from "./screens-dm-thread.js";
+
+/**
+ * Nome para o aviso de mensagem nova: apelido do contato salvo, nome do perfil e, só sem nenhum, o código curto.
+ *
+ * @param {string} from Rota de quem escreveu.
+ * @returns {string} Texto que identifica a pessoa.
+ */
+function incomingSenderLabel(from) {
+  const saved = listContacts().find((c) => c.routeId === from)?.label;
+  return saved || getAuthorDisplaySync(from) || `${from.slice(0, 8)}…`;
+}
 
 /**
  * Liga listeners globais de DM.
@@ -36,7 +49,7 @@ export function initDmListeners() {
       if (cur.name === "dm-thread" && cur.address === opened.from) {
         showDmThread(opened.from);
       } else {
-        share.showToast(`Nova mensagem de ${opened.from.slice(0, 8)}…`);
+        share.showToast(`Nova mensagem de ${incomingSenderLabel(opened.from)}`);
       }
     } catch {
       // Chegou direto (sem cópia no relay): se não abrir, não conferir ou não gravar, ninguém mais tem esta mensagem.
