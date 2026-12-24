@@ -6,6 +6,7 @@
 
 import * as gql from "../graphql.js";
 import * as render from "../render.js";
+import { renderComposeListing } from "../render/profile-compose-wizards.js";
 import * as mock from "../mock.js";
 import * as share from "../share.js";
 import * as cacheNode from "../cache-node.js";
@@ -109,7 +110,7 @@ export async function showComposeListing(communityId) {
   }
 
   const defaultPix = pixKeyHelper.storedPixValue(localAccount.getPixKey());
-  render.renderComposeListing(main, targetComm, meta.title, { defaultPix });
+  renderComposeListing(main, targetComm, meta.title, { defaultPix });
 
   bindComposeStepper(document.getElementById("form-compose-listing"));
   document.getElementById("form-compose-listing")?.addEventListener("submit", (e) => {

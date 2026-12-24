@@ -1,5 +1,6 @@
 /**
- * @file Utilitários compartilhados entre fluxos de composição (kill-switch, leitura de input e saída pós-publicação).
+ * @file Utilitários compartilhados entre fluxos de composição (kill-switch, leitura de input, saída pós-publicação) e o envio
+ * assinado de resposta, que o comentário da Praça usa sem carregar a tela de responder.
  *
  * @module app/compose-shared
  */
@@ -7,6 +8,16 @@
 import * as featureFlags from "../feature-flags.js";
 import * as render from "../render.js";
 import * as share from "../share.js";
+import * as cacheNode from "../cache-node.js";
+import * as localAccount from "../identity/index.js";
+import * as mod from "../moderation.js";
+import * as peers from "../peers.js";
+import * as permanence from "../permanence-notice.js";
+import * as upload from "../upload.js";
+import * as wallet from "../wallet.js";
+import { randomBase36 } from "../shared/html.js";
+import { resolveCommunityMetadata } from "./community-metadata.js";
+import { resolveTopicContent } from "./community-topic-screen.js";
 import { focusComposeAfterSteppedPublish } from "./compose-stepper.js";
 
 /**
@@ -44,4 +55,82 @@ export function leaveComposeAfterPublish(message, hash) {
   share.showToast(message);
   focusComposeAfterSteppedPublish(message);
   location.hash = hash;
+}
+
+/**
+ * Diz se o tópico está trancado pela moderação.
+ *
+ * @param {string} topicId Tópico.
+ * @param {string} communityId Comunidade.
+ * @param {string} user Rota de quem vê.
+ * @returns {Promise<boolean>}
+ */
+export async function resolveTopicLockState(topicId, communityId, user) {
+  if (!topicId) return false;
+  try {
+    const { topic } = await resolveTopicContent(topicId, communityId, user);
+    if (!topic) return false;
+    const meta = await resolveCommunityMetadata(communityId).catch(() => null);
+    const modActions = await mod.fetchModActions(communityId).catch(() => []);
+    const filtered = mod.applyFilters([topic], modActions, meta?.owner, meta?.moderators);
+    return Boolean(filtered[0]?.isLocked);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Envia a resposta para a Permaweb se houver carteira e a pessoa confirmar.
+ *
+ * @param {string} topicId Tópico.
+ * @param {string} communityId Comunidade.
+ * @param {string} body Texto da resposta.
+ * @param {string} replyId Identificador da resposta.
+ * @param {string} authorDisplay Nome exibido do autor.
+ */
+async function tryUploadReplyToPermaweb(topicId, communityId, body, replyId, authorDisplay) {
+  if (!featureFlags.isFeatureEnabled("arweaveUpload") || !wallet.hasWallet()) return;
+  if (!(await permanence.confirmPermanentPublish())) return;
+  try {
+    const tags = upload.buildTags("reply", {
+      "Reply-To": topicId,
+      "Community-Id": communityId,
+      "Local-Origin-Id": replyId,
+    });
+    await upload.postData({ replyTo: topicId, body, communityId, authorDisplay }, tags);
+  } catch {}
+}
+
+/**
+ * Salva resposta local assinada, propaga no gossip P2P e envia à Permaweb se habilitado.
+ *
+ * @param {string} topicId ID do tópico respondido.
+ * @param {string} communityId ID da comunidade.
+ * @param {string} body Corpo textual da resposta.
+ * @param {object} [arg3] Opções adicionais (`parentId`).
+ * @returns {Promise<object>} Resposta assinada persistida.
+ */
+export async function persistLocalReply(topicId, communityId, body, { parentId = "" } = {}) {
+  const isLocked = await resolveTopicLockState(topicId, communityId, null);
+  if (isLocked) {
+    throw new Error("Este debate foi encerrado pela moderação e não aceita novas respostas.");
+  }
+
+  const replyId = "rep_" + randomBase36(8);
+  const myDisplayName = localAccount.getDisplayName() || localAccount.getProfileEnrichment()?.displayName || "";
+  const myAvatar = localAccount.getProfileEnrichment()?.avatarUrl || "";
+  const signed = await localAccount.signPayload({
+    id: replyId,
+    type: "reply",
+    replyTo: topicId,
+    communityId,
+    body,
+    parentId: parentId || "",
+    authorDisplay: myDisplayName,
+    authorAvatar: myAvatar,
+  });
+  await cacheNode.saveLocalPost(signed);
+  peers.broadcastGossip(signed);
+  await tryUploadReplyToPermaweb(topicId, communityId, body, replyId, myDisplayName);
+  return signed;
 }

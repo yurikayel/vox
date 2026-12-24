@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as render from "../client/js/render.js";
+import * as desenhoEtapas from "../client/js/render/profile-compose-wizards.js";
 
 function createContainer() {
   return {
@@ -147,7 +148,7 @@ test("community-orkut - renderHome displays community photo thumbnail in card li
 
 test("community-orkut - renderComposeCommunity includes photo upload field and live preview", () => {
   const main = createContainer();
-  render.renderComposeCommunity(main);
+  desenhoEtapas.renderComposeCommunity(main);
   const html = main.innerHTML;
 
   assert.ok(html.includes("comm-photo-file"));
