@@ -40,12 +40,12 @@ function leftSinceNow() {
 }
 
 /**
- * Troca o miolo da tela pelo aviso de versão nova com "Atualizar"; sem miolo (saindo da Mesa), usa o aviso da página.
+ * Troca o miolo da tela pelo aviso de versão nova com "Atualizar"; sem miolo nem casca, usa o aviso da página.
  * @param {{request: () => void, showBlocked: () => void}} update O `globalThis.voxUpdate` de `boot-sw.js`.
+ * @param {HTMLElement|null} main Miolo da tela.
  * @returns {void}
  */
-function showNewVersion(update) {
-  const main = document.getElementById("app-main");
+function showNewVersion(update, main) {
   if (!main) return update.showBlocked();
   main.innerHTML = renderStateCard({ kind: "error", text: NEW_VERSION_TEXT, action: { label: "Atualizar", data: { "lazy-update": "1" } } });
   main.querySelector("[data-lazy-update]")?.addEventListener("click", () => update.request());
@@ -65,9 +65,9 @@ function showNewVersion(update) {
  */
 async function showLoadFailure(retry, failures, left) {
   if (left()) return;
-  if (globalThis.voxUpdate?.ready) return showNewVersion(globalThis.voxUpdate);
   const main = document.getElementById("app-main") ?? (await mountFailureShell(left));
   if (left()) return;
+  if (globalThis.voxUpdate?.ready) return showNewVersion(globalThis.voxUpdate, main);
   if (!main) throw new Error("Tela rara sem conexão e sem lugar para mostrar o aviso.");
   const offerReload = failures >= RELOAD_AFTER_FAILURES;
   main.innerHTML = renderStateCard({

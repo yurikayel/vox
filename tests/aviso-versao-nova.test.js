@@ -8,8 +8,9 @@ import test, { afterEach } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
+import { readCss } from "./helpers/css-contrato.js";
 import { makeEl, installDom, settle, unrefLongTimers } from "./helpers/cov-t5-dom.mjs";
-import { lazyModule, explodeDispatch, attachExplodeLazyTrigger } from "../client/js/app/lazy-module.js";
+import { lazyModule, setFailureShell, explodeDispatch, attachExplodeLazyTrigger } from "../client/js/app/lazy-module.js";
 import { getDmDraft, setDmDraft } from "../client/js/app/screens-dm-draft.js";
 import { runWizardOp } from "../client/js/dungeon/sheet-wizard-actions.js";
 import { chooseVttTransport, renderVttConnection } from "../client/js/dungeon/vtt-rede-escolha.js";
@@ -306,6 +307,32 @@ test("tela sob demanda que falha depois da troca oferece 'Atualizar' e não fala
   assert.doesNotMatch(main.innerHTML, /internet|conexão/i);
   await atualizar.fire("click");
   assert.deepEqual(chamadas, ["request"]);
+});
+
+test("saindo da Mesa depois da troca, a tela que falha desenha a casca e põe nela o cartão de versão nova", async () => {
+  const dom = installDom();
+  dom.getElementById = () => null;
+  const main = makeEl({ tagName: "MAIN", id: "app-main" });
+  const chamadas = versaoNova();
+  let saiu = false;
+  try {
+    setFailureShell(async () => main);
+    await lazyModule(async () => { throw FALHA_DE_CARGA; }).open(() => {});
+    assert.match(main.innerHTML, /Há uma versão nova da Vox\. Atualize para abrir esta tela/);
+    assert.deepEqual(chamadas, [], "com miolo, o aviso da página não precisa entrar");
+    main.innerHTML = "tela nova";
+    setFailureShell(async () => { saiu = true; return main; });
+    await lazyModule(async () => { throw FALHA_DE_CARGA; }).open(() => {}, () => saiu);
+    assert.equal(main.innerHTML, "tela nova", "quem saiu enquanto a casca era desenhada não vê o cartão");
+  } finally {
+    setFailureShell(async () => null);
+  }
+});
+
+test("na Mesa em tela larga, com o aviso de versão aberto, o toast desce para baixo dele sem esticar até a base", () => {
+  const regra = readCss("style.css").match(/@media \(min-width: 48em\) \{[^@]*body:has\(\.update-notice\):has\(\.dungeon-sanctum\) \.vox-toast \{([^}]*)\}/)?.[1] ?? "";
+  assert.match(regra, /top: calc\(7\.75rem \+ var\(--update-notice-h, 62px\) \+ 0\.5rem\);/);
+  assert.match(regra, /bottom: auto;/);
 });
 
 test("sem o miolo da tela (saindo da Mesa), a falha depois da troca mostra o aviso em vez de estourar", async () => {
