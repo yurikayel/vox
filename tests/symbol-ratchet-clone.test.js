@@ -1,6 +1,7 @@
 /**
  * @file PM-116: a catraca por símbolo acha a base (`origin/develop`) também em clone de um ramo só e em clone raso, como
- * o checkout do nightly, e sai com 2 (nunca com falso verde) quando a base não pode ser obtida.
+ * o checkout do nightly, e sai com 2 (nunca com falso verde) quando a base não pode ser obtida. Cobre também o checkout de
+ * PR cujo commit de merge já não está em nenhuma ref do servidor, e o clone raso fundo, que a busca não pode encurtar.
  */
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -79,6 +80,63 @@ test("c) sem rede (a origem some) e sem a base no clone: sai com 2 e diz que a b
     assert.equal(r.status, 2);
     assert.match(r.stderr, /a base origin\/base não está no clone e não foi possível buscá-la/);
     assert.match(r.stderr, /git fetch .*origin .*→ .*(nao-existe|does not appear to be a git repository|Could not read)/i, "o stderr do git entra na mensagem");
+  } finally {
+    cleanup(src, dst);
+  }
+});
+
+/** Clone raso (depth 1) parado num commit pelo SHA, sem ramo, como o checkout de `refs/pull/N/merge` no CI. */
+function checkoutBySha(src, sha) {
+  const dst = fs.mkdtempSync(path.join(os.tmpdir(), "ratchet-sha-"));
+  git(dst, "init", "-q");
+  git(dst, "remote", "add", "origin", pathToFileURL(src).href);
+  git(dst, "fetch", "-q", "--no-tags", "--depth=1", "origin", sha);
+  git(dst, "checkout", "-q", "--detach", sha);
+  return dst;
+}
+
+const read = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+
+test("d) o commit do checkout saiu das refs (a base andou e o merge do PR foi refeito): acha o ponto de partida e mede", () => {
+  const src = origin();
+  let dst = "";
+  try {
+    git(src, "config", "uploadpack.allowAnySHA1InWant", "true"); // como o GitHub: entrega o SHA pedido mesmo fora das refs
+    git(src, "checkout", "-q", "--detach", "base");
+    git(src, "commit", "-q", "--allow-empty", "-m", "base de quando o CI começou");
+    const partida = read(src, "rev-parse", "HEAD");
+    git(src, "branch", "-f", "base");
+    git(src, "merge", "-q", "--no-ff", "-m", "merge antigo do PR", "work");
+    const mergeAntigo = read(src, "rev-parse", "HEAD");
+    git(src, "checkout", "-q", "base");
+    git(src, "commit", "-q", "--allow-empty", "-m", "a base andou");
+    assert.equal(read(src, "for-each-ref", "--contains", mergeAntigo), "", "o merge antigo está fora das refs");
+    dst = checkoutBySha(src, mergeAntigo);
+    const r = run(dst);
+    assert.equal(r.status, 1, r.stderr);
+    assert.match(r.stdout, /grande: lloc 33 > 30/);
+    assert.match(r.stdout, /3 arquivo\(s\) medido\(s\) contra origin\/base/);
+    assert.equal(read(dst, "merge-base", "origin/base", "HEAD"), partida);
+  } finally {
+    cleanup(src, ...(dst ? [dst] : []));
+  }
+});
+
+test("e) clone raso já fundo e base sem ancestral comum: sai com 2 e não encurta o histórico que havia", () => {
+  const src = origin();
+  const commit = (i) => `commit refs/heads/work\ncommitter t <t@t> ${1_700_000_000 + i} +0000\ndata 1\nx\n`;
+  git(src, "checkout", "-q", "base");
+  git(src, "branch", "-D", "work");
+  execFileSync("git", ["fast-import", "--quiet"], { cwd: src, input: Array.from({ length: 1300 }, (_, i) => commit(i)).join("\n") });
+  const dst = clone(src, "--depth=1200");
+  try {
+    const antes = Number(read(dst, "rev-list", "--count", "HEAD"));
+    assert.equal(antes, 1200);
+    const r = run(dst);
+    assert.equal(r.status, 2, r.stdout);
+    assert.match(r.stderr, /não está no clone e não foi possível buscá-la/);
+    const depois = Number(read(dst, "rev-list", "--count", "HEAD"));
+    assert.ok(depois >= antes, `o histórico encolheu de ${antes} para ${depois}`);
   } finally {
     cleanup(src, dst);
   }

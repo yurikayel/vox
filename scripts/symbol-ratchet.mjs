@@ -36,8 +36,8 @@ function parseArgs(argv) {
   return { base, json: argv.includes("--json") };
 }
 
-/** Passos de aprofundamento (em commits) tentados num clone raso até aparecer o ponto de partida da base. */
-const DEEPEN_STEPS = [50, 200, 750];
+/** Commits pedidos além dos que o clone raso já tem, em tentativas crescentes, até aparecer o ponto de partida da base. */
+const EXTRA_DEPTHS = [50, 250, 1000];
 
 /** Comandos do Git que falharam ao achar a base, com o stderr de cada um: vão para a mensagem de erro (o log do CI mostra a causa). */
 const gitFailures = [];
@@ -64,16 +64,17 @@ function resolveMergeBase(base) {
   if (!remote) return null;
   const [, name, branch] = remote;
   const shallow = tryGit("rev-parse", "--is-shallow-repository")?.trim() === "true";
-  const refspec = `+refs/heads/${branch}:refs/remotes/${name}/${branch}`;
-  if (tryGit("fetch", "--no-tags", ...(shallow ? ["--depth=1"] : []), name, refspec) === null) return null;
-  // Aprofundar só a base não basta (o git 2.56 só aprofunda o que o `fetch` pede): o HEAD entra como segundo alvo, pelo SHA.
-  const wants = [refspec, tryGit("rev-parse", "HEAD")?.trim()].filter(Boolean);
-  for (const step of [0, ...(shallow ? DEEPEN_STEPS : [])]) {
-    if (step && tryGit("fetch", "--no-tags", `--deepen=${step}`, name, ...wants) === null) return null;
+  const head = tryGit("rev-parse", "HEAD")?.trim();
+  const wants = [`+refs/heads/${branch}:refs/remotes/${name}/${branch}`, ...(shallow && head ? [head] : [])];
+  // `--depth` conta a partir dos alvos pedidos; `--deepen` conta a partir das refs do servidor e deixa raso o HEAD que já
+  // saiu delas (o merge de um PR, refeito quando a base anda). A soma com o que já existe não encurta o histórico do HEAD.
+  const have = shallow ? Number(tryGit("rev-list", "--count", "--all")) : 0;
+  for (const limit of shallow ? EXTRA_DEPTHS.map((extra) => [`--depth=${have + extra}`]) : [[]]) {
+    if (tryGit("fetch", "--no-tags", ...limit, name, ...wants) === null) return null;
     const found = tryGit("merge-base", base, "HEAD");
     if (found) return found.trim();
   }
-  gitFailures.push(`estado final: HEAD=${wants[1]} raso=${shallow} commits=${tryGit("rev-list", "--count", "--all")?.trim()}`);
+  gitFailures.push(`estado final: HEAD=${head} raso=${shallow} commits=${tryGit("rev-list", "--count", "--all")?.trim()}`);
   return null;
 }
 
