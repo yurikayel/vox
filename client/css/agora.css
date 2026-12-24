@@ -463,9 +463,7 @@ body,
     display: block;
     font-size: 0.6875rem;
     font-weight: 600;
-    letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: var(--muted);
     padding: 0 0.9rem 0.4rem;
   }
 
@@ -474,17 +472,6 @@ body,
     color: var(--travertine-muted);
     font-size: 0.875rem;
     box-shadow: none;
-  }
-
-  .agora-ui .sidebar-feed-tab.active {
-    background: var(--accent-soft);
-    color: var(--emerald-bright);
-    box-shadow: inset 2px 0 0 var(--emerald-consensus);
-  }
-
-  .agora-ui .sidebar-footer {
-    border-top: 1px solid var(--entablature-hairline);
-    padding-top: 0.75rem;
   }
 
   .agora-ui .sidebar-footer .theme-mode-toggle,
@@ -586,9 +573,7 @@ body,
   width: 100%;
   height: 40px;
   padding: 0 0.85rem 0 2.4rem;
-  background: var(--slate-deep);
   border: 1px solid var(--entablature-hairline);
-  border-radius: var(--radius);
   color: var(--text);
   font: inherit;
   font-size: 0.875rem;
@@ -597,7 +582,6 @@ body,
 
 .agora-search input:focus {
   border-color: var(--entablature-active);
-  box-shadow: inset 0 -2px 0 var(--emerald-consensus);
 }
 
 .agora-btn {
@@ -607,11 +591,8 @@ body,
   gap: 0.5rem;
   min-height: 40px;
   padding: 0 1rem;
-  border-radius: var(--radius);
   font: inherit;
-  font-size: 0.8125rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
   text-decoration: none;
   cursor: pointer;
   border: 1px solid transparent;
@@ -634,39 +615,17 @@ body,
 
   .agora-icon-btn,
   .agora-topbar-icon {
-    width: 44px;
-    height: 44px;
     min-width: 44px;
     min-height: 44px;
   }
 }
 
-.agora-btn--primary {
-  background: var(--aurora-gradient);
-  color: var(--on-gradient);
-}
-
 .agora-btn--primary:hover {
-  box-shadow: 0 0 20px rgba(120, 214, 207, 0.35), 0 0 20px rgba(231, 194, 107, 0.35);
-  transform: translateY(1px);
   color: var(--on-gradient);
-}
-
-.agora-btn--secondary {
-  background: var(--slate-deep);
-  border-color: rgba(226, 226, 230, 0.2);
-  color: var(--travertine-linen);
 }
 
 .agora-btn--secondary:hover {
-  border-color: var(--travertine-linen);
   color: var(--travertine-linen);
-}
-
-.agora-btn--ghost {
-  background: var(--accent-soft);
-  border-color: rgba(120, 214, 207, 0.3);
-  color: var(--emerald-bright);
 }
 
 .agora-btn--ghost:hover {
@@ -880,12 +839,6 @@ body,
   padding-left: 0.6rem;
 }
 
-@media (min-width: 48em) {
-  .agora-drawer-link--mobile {
-    display: none;
-  }
-}
-
 /* ── 6. Conteúdo principal ── */
 @media (min-width: 48em) {
   .agora-ui main#app-main {
@@ -910,8 +863,6 @@ body,
 .agora-page-head {
   max-width: var(--feed-max);
   margin: 0 auto 1.5rem;
-  padding-bottom: 1.5rem;
-  border-bottom: 1px solid var(--entablature-hairline);
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -950,51 +901,6 @@ body,
   display: flex;
   gap: 0.5rem;
   flex-wrap: wrap;
-}
-
-/* Abas segmentadas (feed e filtros) */
-.agora-ui .feed-tabs-bar {
-  display: flex;
-  justify-content: flex-start;
-  gap: 0.5rem;
-  border: none;
-  background: transparent;
-  padding: 0 0 1rem;
-  margin: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.agora-ui .feed-tab-chip {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  padding: 0.55rem 0.9rem;
-  border: 1px solid var(--entablature-hairline);
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--travertine-muted);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  text-decoration: none;
-  box-shadow: none;
-}
-
-.agora-ui .feed-tab-chip::after {
-  display: none;
-}
-
-.agora-ui .feed-tab-chip:hover {
-  border-color: var(--entablature-active);
-  color: var(--travertine-linen);
-  text-decoration: none;
-}
-
-.agora-ui .feed-tab-chip.active {
-  border-color: rgba(120, 214, 207, 0.45);
-  background: linear-gradient(135deg, rgba(120, 214, 207, 0.18), rgba(105, 219, 169, 0.06));
-  color: var(--emerald-bright);
 }
 
 /* Tábuas líticas: cada publicação é um bloco assentado na grade, com hover em bronze */
@@ -1038,29 +944,15 @@ body,
 /* Nome de usuário (post, resposta, foto, perfil, comunidade) no amarelo da Ágora Soberana. */
 .agora-ui .post-author,
 .agora-ui .post-header-user strong,
-.agora-ui .post-author-name,
-.agora-ui .post-photo-caption-author,
 .agora-ui .profile-grid-name,
 .agora-ui .community-orkut-owner-name,
 .agora-ui .community-orkut-member-name {
   color: var(--sa-secondary);
 }
 
-/* Sobre a foto o fundo é a imagem, não o tema: o amarelo claro vale nos dois modos. */
-.agora-ui .post-media-header-username {
-  color: var(--sa-secondary-fixed-dim);
-}
-
 .agora-ui .post-handle,
 .agora-ui .post-time {
   color: var(--muted);
-}
-
-.agora-ui .post-pinned-ribbon {
-  color: var(--sa-secondary);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  font-weight: 700;
 }
 
 .agora-ui .avatar,
@@ -1095,8 +987,6 @@ body,
 
 .agora-ui .btn-primary,
 .agora-ui .btn.btn-primary {
-  background: var(--aurora-gradient);
-  color: var(--on-gradient);
   border: none;
   font-weight: 700;
 }
@@ -1168,10 +1058,8 @@ body,
 .agora-community-avatar {
   width: 64px;
   height: 64px;
-  border-radius: var(--radius);
   object-fit: cover;
   background: var(--surface-column);
-  border: 1px solid var(--entablature-hairline);
 }
 
 .agora-community-title {
@@ -1363,26 +1251,16 @@ body,
 .agora-filter-btn {
   padding: 0.55rem 0.9rem;
   border: 1px solid var(--entablature-hairline);
-  border-radius: var(--radius);
   background: var(--obsidian-oled);
   color: var(--travertine-muted);
   font: inherit;
-  font-size: 0.75rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   cursor: pointer;
 }
 
 .agora-filter-btn:hover {
   border-color: var(--entablature-active);
   color: var(--travertine-linen);
-}
-
-.agora-filter-btn[aria-pressed="true"] {
-  background: var(--emerald-primary);
-  border-color: var(--emerald-primary);
-  color: var(--on-gradient);
 }
 
 .agora-deliberation {
@@ -1859,19 +1737,11 @@ body,
     clip: auto !important;
     overflow: visible !important;
     white-space: nowrap;
-    font-size: 0.625rem;
     font-weight: 600;
-    letter-spacing: 0.01em;
   }
 
   .agora-ui .tab-item.active {
-    color: var(--emerald-bright);
     background: transparent;
-    box-shadow: none;
-  }
-
-  .agora-ui .tab-item.active .tab-icon {
-    filter: drop-shadow(0 0 6px rgba(120, 214, 207, 0.5));
   }
 
   .agora-ui main#app-main {
@@ -1893,10 +1763,6 @@ body,
 
   .agora-page-sub {
     font-size: 0.875rem;
-  }
-
-  .agora-ui .feed-tabs-bar {
-    padding: 0 16px 0.75rem;
   }
 
   .agora-community {
@@ -2420,18 +2286,11 @@ body,
 .agora-search input:focus { box-shadow: inset 0 -2px 0 var(--sa-primary); }
 
 /* Abas e filtros como selos */
-.agora-ui .feed-tab-chip,
 .agora-filter-btn {
   border-radius: var(--radius-sm);
   font-size: 0.75rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-}
-
-.agora-ui .feed-tab-chip.active {
-  border-color: transparent;
-  background: rgba(120, 214, 207, 0.14);
-  color: var(--sa-primary);
 }
 
 .agora-filter-btn[aria-pressed="true"] {
@@ -3676,8 +3535,6 @@ body,
 
 /* Feed seamless: mídia dos posts sem faixa preta — a imagem assenta direto no fundo da página. */
 .agora-ui .feed-container .post-media-container,
-.agora-ui .feed-container .post-layout-photo.post-photo-bleed .post-media-container,
-.agora-ui .feed-container .post-layout-photo.post-photo-bleed .post-media-lightbox-trigger,
 .agora-ui .feed-container .vox-frame-media {
   background: transparent;
 }
@@ -3992,7 +3849,6 @@ body,
 .genesis-overlay .genesis-note-left { text-align: left; margin: 0; }
 .genesis-overlay .genesis-pass-row { display: flex; gap: 0.5rem; align-items: stretch; }
 .genesis-overlay .genesis-pass-row .genesis-input { flex: 1 1 auto; }
-.genesis-overlay .genesis-phrase-check { display: flex; align-items: flex-start; gap: 0.5rem; font-size: 0.875rem; cursor: pointer; }
 .genesis-overlay .oauth-email-kit-slot { margin-top: 1rem; }
 .genesis-overlay .oauth-email-kit-card { padding: 1rem; }
 .genesis-overlay .oauth-email-kit-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
@@ -4161,38 +4017,22 @@ body,
   border: 1px solid rgba(133, 148, 146, 0.14);
 }
 .dungeon-section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 0.75rem; margin-bottom: 0.85rem; }
-.dungeon-pillars-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 0.75rem; }
-.dungeon-pillar-card, .dungeon-table-card, .dungeon-lore-card, .dungeon-meter-card {
+.dungeon-table-card, .dungeon-lore-card, .dungeon-meter-card {
   background: var(--sa-surface-high, #282a2d);
   padding: 0.95rem;
   border-radius: var(--radius-sm, 0.25rem);
 }
-.dungeon-pillar-top, .dungeon-table-meta, .dungeon-lore-top, .dungeon-hp-label {
+.dungeon-table-meta, .dungeon-lore-top, .dungeon-hp-label {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 0.5rem;
 }
-.dungeon-pillar-card h3, .dungeon-table-card h3, .dungeon-lore-card h3 { margin: 0.5rem 0 0.25rem; font-size: 0.98rem; color: var(--sa-on-surface, #e2e2e6); }
-.dungeon-pillar-duty { margin: 0; font-size: 0.84rem; color: var(--sa-on-surface-variant, #bbc9c7); }
-.dungeon-pillar-node { margin: 0.5rem 0 0; font-family: var(--font-hash, monospace); font-size: 0.76rem; color: var(--sa-primary, #78d6cf); }
-.dungeon-status-pill.is-online, .dungeon-badge-ok { color: var(--sa-tertiary, #69dba9); font-size: 0.74rem; font-weight: 700; }
-.dungeon-badge-warn { color: var(--sa-secondary, #e7c26b); font-size: 0.74rem; font-weight: 700; }
+.dungeon-table-card h3, .dungeon-lore-card h3 { margin: 0.5rem 0 0.25rem; font-size: 0.98rem; color: var(--sa-on-surface, #e2e2e6); }
+.dungeon-badge-ok { color: var(--sa-tertiary, #69dba9); font-size: 0.74rem; font-weight: 700; }
 .dungeon-code-tag { font-family: var(--font-hash, monospace); font-size: 0.75rem; color: var(--sa-on-surface-variant, #bbc9c7); }
-.dungeon-receipt-banner {
-  margin-top: 1rem;
-  padding: 0.9rem 1rem;
-  background: var(--sa-surface-low, #1a1c1f);
-  border-left: 3px solid var(--sa-secondary, #e7c26b);
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-}
-.dungeon-receipt-icon { color: var(--sa-secondary, #e7c26b); flex-shrink: 0; }
-.dungeon-receipt-copy p { margin: 0.2rem 0 0; font-size: 0.86rem; color: var(--sa-on-surface-variant, #bbc9c7); }
 .dungeon-slider-card { background: var(--sa-surface-low, #1a1c1f); padding: 1rem; border-radius: var(--radius-sm, 0.25rem); margin-top: 0.75rem; }
-.dungeon-slider-labels, .dungeon-slider-scale { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.84rem; }
-.dungeon-slider-scale { font-size: 0.75rem; color: var(--sa-on-surface-variant, #bbc9c7); }
+.dungeon-slider-labels { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.84rem; }
 .dungeon-range { width: 100%; margin: 0.7rem 0; accent-color: var(--sa-primary, #78d6cf); cursor: pointer; }
 .dungeon-tables-grid, .dungeon-two-col, .dungeon-lore-grid, .dungeon-brain-grid {
   display: grid;
@@ -4278,11 +4118,7 @@ body,
 .dungeon-attr-box strong, .dungeon-meter-card strong { display: block; font-size: 1.25rem; color: var(--sa-secondary, #e7c26b); }
 .dungeon-clean-list { list-style: none; padding: 0; margin: 0.75rem 0 0; display: flex; flex-direction: column; gap: 0.5rem; }
 .dungeon-clean-list li { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; }
-.dungeon-lore-badge { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.75rem; font-weight: 700; }
-.dungeon-lore-badge.is-verified { color: var(--sa-secondary, #e7c26b); }
-.dungeon-lore-badge.is-rumor { color: var(--sa-primary, #78d6cf); }
-.dungeon-lore-badge.is-disputed, .dungeon-alert-warn { color: var(--sa-error, #ffb4ab); }
-.dungeon-lore-foot { margin-top: 0.85rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.dungeon-alert-warn { color: var(--sa-error, #ffb4ab); }
 .dungeon-zero-spoiler-bar {
   display: flex;
   align-items: center;
@@ -4304,8 +4140,6 @@ body,
 .dungeon-choice-card strong, .dungeon-choice-card span { display: block; }
 .dungeon-choice-card span { font-size: 0.8rem; color: var(--sa-on-surface-variant, #bbc9c7); margin-top: 0.25rem; }
 .dungeon-choice-card.is-selected { border-color: var(--sa-primary, #78d6cf); background: rgba(120, 214, 207, 0.1); }
-.dungeon-vault-head { display: flex; align-items: center; gap: 0.9rem; margin-bottom: 0.75rem; }
-.dungeon-vault-revealed { color: var(--sa-tertiary, #69dba9); font-family: var(--font-epigraphic, Georgia, serif); margin: 0.4rem 0 0; }
 .dungeon-prompt-preview {
   margin: 0.75rem 0 0;
   padding: 0.85rem;
@@ -4363,12 +4197,6 @@ body,
   outline-offset: 2px;
 }
 .dungeon-btn[disabled] { opacity: 0.55; cursor: not-allowed; }
-.dungeon-vault-card.is-unlocked {
-  padding: 0.85rem;
-  border-radius: var(--radius-sm, 0.25rem);
-  border: 1px solid rgba(105, 219, 169, 0.45);
-  background: rgba(105, 219, 169, 0.08);
-}
 .dungeon-unlocked-banner {
   padding: 0.9rem 1.15rem;
   border-radius: var(--radius-sm, 0.25rem);
@@ -4390,8 +4218,8 @@ body,
   position: relative;
 }
 
-.post.is-locally-blurred > :not([data-local-blur-banner]),
-.post[data-locally-blurred="1"] > :not([data-local-blur-banner]) {
+/* Só o corpo borra: cabeçalho, ⋯ e ações continuam nítidos e utilizáveis. */
+.post.is-locally-blurred .post-content-body {
   filter: blur(8px);
   user-select: none;
   pointer-events: none;
@@ -4539,8 +4367,7 @@ body,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .post.is-locally-blurred > :not([data-local-blur-banner]),
-  .post[data-locally-blurred="1"] > :not([data-local-blur-banner]),
+  .post.is-locally-blurred .post-content-body,
   .post-local-blur-reveal,
   .vox-advisory-review,
   .vox-advisory-ignore {
@@ -4609,32 +4436,32 @@ body,
 }
 
 /* Curtido: o número segue na cor do texto; só o ícone fica vermelho. */
-.agora-ui .post :is(.post-toolbar, .post-ig-toolbar) .action-btn:where(.btn-like.active) {
+.agora-ui .post .post-toolbar .action-btn:where(.btn-like.active) {
   color: var(--text);
 }
 
-.agora-ui .post :is(.post-toolbar, .post-ig-toolbar) .action-btn:where(.btn-like.active) .action-icon {
+.agora-ui .post .post-toolbar .action-btn:where(.btn-like.active) .action-icon {
   fill: var(--post-like);
   stroke: var(--post-like);
 }
 
 /* Hover e foco: menta (depois da regra do curtido, para o número também acompanhar). */
-.agora-ui .post :is(.post-toolbar, .post-ig-toolbar) .action-btn:hover,
-.agora-ui .post :is(.post-toolbar, .post-ig-toolbar) .action-btn:focus-visible {
+.agora-ui .post .post-toolbar .action-btn:hover,
+.agora-ui .post .post-toolbar .action-btn:focus-visible {
   color: var(--post-hover);
   background: transparent;
 }
 
 /* Foco visível por contorno, não só por cor (2.4.7); em forced-colors o navegador troca para Highlight. */
-.agora-ui .post :is(.post-toolbar, .post-ig-toolbar) .action-btn:focus-visible {
+.agora-ui .post .post-toolbar .action-btn:focus-visible {
   outline: 2px solid var(--post-hover);
   outline-offset: 3px;
   border-radius: 6px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .agora-ui .post :is(.post-toolbar, .post-ig-toolbar) .action-btn,
-  .agora-ui .post :is(.post-toolbar, .post-ig-toolbar) .action-btn .action-icon {
+  .agora-ui .post .post-toolbar .action-btn,
+  .agora-ui .post .post-toolbar .action-btn .action-icon {
     transition: none;
     animation: none;
   }

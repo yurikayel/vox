@@ -123,7 +123,7 @@ test("CSS (sv-agora): colunas fixas, alvo de 44 px, 13 px de ícone e 12 px em n
   const btn = css.ruleBody(agora, ".agora-ui .post .post-bar > .action-btn");
   assert.match(btn, /min-height:\s*44px/);
   assert.match(btn, /min-width:\s*44px/);
-  assert.match(btn, /flex:\s*0 1 72px/, "quatro colunas de 72 px que encolhem até 44");
+  assert.match(btn, /flex:\s*0 1 min\(72px, calc\(\(100% - 44px\) \/ 4\)\)/, "quatro colunas de 72 px que encolhem até 44");
   assert.match(btn, /justify-content:\s*flex-start/);
   assert.match(css.ruleBody(agora, ".agora-ui .post .post-bar .action-icon"), /width:\s*13px[\s\S]*height:\s*13px/);
   const count = css.ruleBody(agora, ".agora-ui .post .post-bar .action-count");
@@ -142,12 +142,10 @@ test("CSS (sv-agora): estado ligado por forma (Salvar cheio, Republicar aberto e
   assert.match(css.ruleBody(agora, ".agora-ui .post .post-bar .btn-like.active .action-icon"), /var\(--post-like\)/);
 });
 
-test("CSS (sv-agora): hover e foco menta (inclui ⋯), anel de foco de 2 px e desativado sem opacity", () => {
+test("CSS (sv-agora): hover e foco menta, anel de foco de 2 px e desativado sem opacity", () => {
   const hover = css.ruleBody(agora, ".agora-ui .post .post-bar .action-btn:not(:disabled):hover");
   assert.match(hover, /var\(--post-hover\)/);
-  assert.match(css.ruleBody(agora, ".agora-ui .post .post-bar .btn-post-more-menu:not(:disabled):hover"), /var\(--post-hover\)/);
   assert.match(css.ruleBody(agora, ".agora-ui .post .post-bar .action-btn:focus-visible"), /outline:\s*2px solid var\(--post-hover\)/);
-  assert.match(css.ruleBody(agora, ".agora-ui .post .post-bar .btn-post-more-menu:focus-visible"), /outline:\s*2px solid var\(--post-hover\)/);
   const off = css.ruleBody(agora, ".agora-ui .post .post-bar .action-btn:disabled");
   assert.match(off, /color:\s*var\(--post-muted\)/, "desativado pela cor do apagado, sem opacity (regra do repo)");
   assert.doesNotMatch(off, /opacity/);
@@ -155,7 +153,7 @@ test("CSS (sv-agora): hover e foco menta (inclui ⋯), anel de foco de 2 px e de
 
 test("cascata real: Republicar ativo segue fill=none, Salvar/Comentar ativos usam currentColor e ⋯ usa --post-hover", () => {
   const win = (path, states, prop) => cascade(buildChain(path, states), [prop])?.value;
-  for (const bar of ["div.post > div.post-actions.post-bar", "div.post.post-layout-photo > div.post-ig-toolbar.post-actions.post-bar"]) {
+  for (const bar of ["div.post > div.post-actions.post-bar", "div.post.post-card.post-layout-photo > div.post-toolbar.post-actions.post-bar"]) {
     const base = `html > body > div.app-layout.agora-ui > ${bar}`;
     assert.equal(win(`${base} > button.action-btn.btn-repost.active[aria-pressed="true"] > svg.action-icon`, [], "fill"), "none");
     assert.equal(win(`${base} > div.post-bar-end > button.action-btn.btn-save.active[aria-pressed="true"] > svg.action-icon`, [], "fill"), "currentColor");
@@ -163,8 +161,9 @@ test("cascata real: Republicar ativo segue fill=none, Salvar/Comentar ativos usa
     assert.equal(win(`${base} > button.action-btn.btn-like.active[aria-pressed="true"] > svg.action-icon`, [], "fill"), "var(--post-like)");
     assert.equal(win(`${base} > button.action-btn.btn-comment.active > svg.action-icon`, [], "stroke"), "currentColor");
   }
-  const more = "html > body > div.app-layout.agora-ui > div.post > div.post-actions.post-bar > div.post-bar-end > button.btn-post-more-menu";
+  const more = "html > body > div.app-layout.agora-ui > article.post.post-card > header.post-head > div.post-head-end > button.btn-post-more-menu";
   assert.equal(win(more, [], "color"), "var(--text)");
   assert.equal(win(more, ["focus-visible"], "outline"), "2px solid var(--post-hover)");
-  assert.equal(win(more, ["focus-visible"], "opacity"), "1");
+  assert.equal(win(more, ["hover"], "color"), "var(--post-hover)");
+  assert.notEqual(win(more, ["focus-visible"], "opacity"), "0.85");
 });

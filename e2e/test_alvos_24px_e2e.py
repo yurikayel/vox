@@ -15,7 +15,7 @@ if str(_E2E_DIR) not in sys.path:
 
 from test_vox_e2e import PlaywrightE2EHarness, _close_ctx, _complete_onboarding, _goto_ready, _new_isolated_page
 
-_ALVOS = [".btn-post-edit", ".btn-post-delete", ".app-footer-feedback", ".vox-toast-undo"]
+_ALVOS = [".post-head .btn-post-more-menu", ".post-toolbar .btn-like", ".app-footer-feedback", ".vox-toast-undo"]
 _MEDE = """(seletores) => Object.fromEntries(seletores.map((s) => {
   const e = document.querySelector(s);
   if (!e || !e.checkVisibility()) return [s, null];
