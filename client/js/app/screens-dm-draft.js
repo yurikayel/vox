@@ -32,6 +32,18 @@ export function getDmDraft(peerAddress) {
 }
 
 /**
+ * Fotos anexadas que se perdem se o app recarregar, para o aviso de versão nova (`boot-sw.js`).
+ *
+ * @param {string} here Hash da conversa já contada na pergunta (vazio se nenhuma).
+ * @returns {{what: string, href: string}|null} O que se perde e a conversa a que voltar, ou `null`.
+ */
+function findUnsentPhotos(here) {
+  const hrefs = [...drafts].filter(([, d]) => d.mediaDataUrl).map(([peer]) => `#/dm/${encodeURIComponent(peer)}`).filter((href) => href !== here);
+  if (!hrefs.length) return null;
+  return { what: hrefs.length > 1 ? `as fotos que anexou em ${hrefs.length} conversas` : "a foto que anexou numa conversa", href: hrefs[0] };
+}
+
+/**
  * Muda partes do rascunho da conversa com esse par, sem tocar no das outras; um rascunho que ficou vazio sai do mapa.
  *
  * @param {string} peerAddress Par da conversa.
@@ -42,6 +54,7 @@ export function setDmDraft(peerAddress, patch) {
   const next = { ...getDmDraft(peerAddress), ...patch };
   if (!next.replyTo && !next.contextCard && !next.mediaDataUrl) drafts.delete(peerAddress);
   else drafts.set(peerAddress, next);
+  globalThis.voxUpdate?.keepsDraft?.("dm", findUnsentPhotos);
 }
 
 /**

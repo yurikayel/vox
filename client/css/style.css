@@ -5387,11 +5387,11 @@ p.profile-grid-handle {
 }
 .update-notice-plain { text-decoration: underline; }
 .update-notice-close::before { content: "\00d7"; font-size: 1.1rem; }
-/* Celular: no fluxo, logo abaixo da barra do topo (56px), empurrando o conteúdo; ao rolar, fica preso junto dela. */
+/* Celular: no fluxo, logo abaixo da barra do topo, empurrando o conteúdo; ao rolar, fica preso junto dela. */
 @media (max-width: 47.99em) {
   .update-notice {
     position: sticky;
-    top: 56px;
+    top: var(--agora-topbar-h, 56px);
     right: auto;
     z-index: 79;
     flex: none;

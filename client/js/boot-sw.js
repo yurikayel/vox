@@ -9,6 +9,8 @@
  * Os módulos do app consultam `globalThis.voxUpdate`:
  * - `ready`: já houve troca de versão nesta aba; `blocked`: alguma parte do app já falhou ao carregar depois dela;
  * - `request()`: pede para recarregar (avisa antes se há texto em edição);
+ * - `keepsDraft(chave, fn)`: quem guarda rascunho na memória ao trocar de página registra `fn(aqui)`, chamada na hora de
+ *   atualizar; devolve `{ what, href }` (o que se perde e a página dele) ou `null`. `aqui` é a página já contada na pergunta;
  * - `showBlocked()`: mostra o aviso dizendo que a parte pedida só abre depois de atualizar;
  * - `explain(erro)`: se o erro é de carga de módulo depois da troca, mostra o aviso e devolve o texto; senão, texto vazio.
  */
@@ -17,7 +19,7 @@
 if ("serviceWorker" in navigator) {
   const TEXT_READY = "Há uma versão nova da Vox.";
   const TEXT_BLOCKED = "Há uma versão nova da Vox. Atualize para abrir esta parte.";
-  const TEXT_UNSENT = "O que você escreveu ou anexou aqui e ainda não enviou ou salvou se perde ao atualizar.";
+  const TEXT_ON_SCREEN = "o que escreveu ou anexou nesta tela";
   /** Falha de `import()` nos navegadores: arquivo que não veio, ou módulo novo que não casa com o velho. */
   const LOAD_FAILURE = /dynamically imported module|importing a module script|requested module|importing binding name|import not found/i;
   const NOT_TEXT = new Set(["hidden", "search", "checkbox", "radio", "range", "color", "file", "button", "submit", "reset", "image"]);
@@ -28,6 +30,8 @@ if ("serviceWorker" in navigator) {
   const OPEN_WORK = "[data-dungeon-wizard], #inline-topic-preview-wrap:not([hidden]), #dm-media-draft-bar:not([hidden]), #comm-photo-preview img";
   /** O que foi digitado nesta tela, por campo: uma tela que se redesenha repõe o texto como valor inicial do campo novo. */
   const typed = new Map();
+  /** Rascunhos guardados na memória por outras partes do app, que sobrevivem à troca de página mas não à recarga. */
+  const keepers = new Map();
   /** O aviso na tela, se houver, e se ele está na pergunta sobre o que se perde. */
   let notice = null;
   let asking = false;
@@ -47,6 +51,25 @@ if ("serviceWorker" in navigator) {
   /** O campo em edição, o assistente aberto ou a mídia anexada, se houver. */
   function findUnsent() {
     return [...document.querySelectorAll("textarea, input")].find(hasUnsentText) || document.querySelector(OPEN_WORK);
+  }
+
+  /** Rascunhos guardados na memória, fora o da página de agora quando ele já está à mostra. */
+  function findKept(unsent) {
+    const here = unsent ? window.location.hash : "";
+    return [...keepers.values()].map((find) => find(here)).filter(Boolean);
+  }
+
+  function lossText(items) {
+    const list = items.length > 1 ? `${items.slice(0, -1).join(", ")} e ${items.at(-1)}` : items[0];
+    return `Ao atualizar, você perde ${list}. Isso ainda não foi enviado nem salvo.`;
+  }
+
+  /** Volta à página do rascunho e, quando ela termina de desenhar, põe o foco nele; desiste se a pessoa for para outra. */
+  function returnTo(href, tries = 30) {
+    if (tries === 30) window.location.hash = href;
+    if (window.location.hash !== href || tries === 0) return;
+    if (document.querySelector(OPEN_WORK)) focusUnsent();
+    else setTimeout(() => returnTo(href, tries - 1), 100);
   }
 
   /** Volta ao que estava em edição, se ainda está na tela. No assistente e na mídia o foco nunca vai a um botão que descarta. */
@@ -118,22 +141,25 @@ if ("serviceWorker" in navigator) {
   }
 
   /** Há algo a perder: recarregar pede uma confirmação; o foco vai para a saída que não perde nada. */
-  function confirmReload() {
+  function confirmReload(unsent, kept) {
     asking = true;
     const keep = button("Continuar escrevendo", "agora-btn agora-btn--primary", () => {
       showNotice(TEXT_READY);
-      focusUnsent();
+      if (unsent || !kept.length) focusUnsent();
+      else returnTo(kept[0].href);
     });
-    drawNotice(TEXT_UNSENT, [keep, button("Atualizar mesmo assim", "update-notice-plain", () => window.location.reload())]);
+    drawNotice(lossText([...(unsent ? [TEXT_ON_SCREEN] : []), ...kept.map((k) => k.what)]), [keep, button("Atualizar mesmo assim", "update-notice-plain", () => window.location.reload())]);
     keep.focus();
   }
 
   function request() {
-    if (findUnsent()) confirmReload();
+    const unsent = findUnsent();
+    const kept = findKept(unsent);
+    if (unsent || kept.length) confirmReload(unsent, kept);
     else window.location.reload();
   }
 
-  const update = { ready: false, blocked: false, request, showBlocked, explain };
+  const update = { ready: false, blocked: false, request, showBlocked, explain, keepsDraft: (key, find) => keepers.set(key, find) };
 
   function showBlocked() {
     update.blocked = true;

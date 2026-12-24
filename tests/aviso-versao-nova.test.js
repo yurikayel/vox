@@ -10,6 +10,8 @@ import fs from "node:fs";
 import vm from "node:vm";
 import { makeEl, installDom, settle, unrefLongTimers } from "./helpers/cov-t5-dom.mjs";
 import { lazyModule, explodeDispatch, attachExplodeLazyTrigger } from "../client/js/app/lazy-module.js";
+import { getDmDraft, setDmDraft } from "../client/js/app/screens-dm-draft.js";
+import { runWizardOp } from "../client/js/dungeon/sheet-wizard-actions.js";
 import { chooseVttTransport, renderVttConnection } from "../client/js/dungeon/vtt-rede-escolha.js";
 
 unrefLongTimers();
@@ -71,7 +73,7 @@ function pagina({ controlada = true, campos = [], aPerder = null, sinal = "", ba
     observe() {}
     disconnect() { estado.redesenha = () => {}; }
   }
-  const janela = alvo({ location: { reload: () => { estado.recargas += 1; } } });
+  const janela = alvo({ location: { hash: "#/", reload: () => { estado.recargas += 1; } } });
   vm.runInNewContext(fonte, { console, navigator: { serviceWorker: sw }, window: janela, document: documento, MutationObserver, setTimeout: (fn) => fn() });
   const aviso = () => corpo.filhos[0];
   const texto = () => aviso()?.filhos.find((f) => f.tag === "p").textContent;
@@ -116,7 +118,7 @@ test("com texto em edição, 'Atualizar' avisa antes e só recarrega na confirma
   p.troca();
   p.toca("Atualizar");
   assert.equal(p.estado.recargas, 0);
-  assert.match(p.texto(), /ainda não enviou.*se perde/);
+  assert.match(p.texto(), /você perde o que escreveu ou anexou nesta tela\. Isso ainda não foi enviado nem salvo/);
   p.toca("Atualizar mesmo assim");
   assert.equal(p.estado.recargas, 1);
 });
@@ -184,6 +186,76 @@ test("trocar de página desfaz a pergunta, e 'Continuar escrevendo' não foca um
   campos.length = 0;
   p.toca("Continuar escrevendo");
   assert.equal(antigo.focos, 0);
+});
+
+/** Liga os módulos do app ao `voxUpdate` de verdade da página de teste, com a rota dada. */
+function ligaApp(p, hash) {
+  globalThis.voxUpdate = p.janela.voxUpdate;
+  installDom();
+  globalThis.location.hash = hash;
+}
+
+test("ficha em criação que ficou na outra página: 'Atualizar' diz o que se perde e 'Continuar escrevendo' volta a ela", async () => {
+  const p = pagina();
+  ligaApp(p, "#/dungeon/ficha");
+  const state = {};
+  await runWizardOp("wizard-open", state, null, {});
+  p.troca();
+  await runWizardOp("wizard-mode", state, { dataset: { mode: "guided" } }, {});
+  await runWizardOp("wizard-step", state, { dataset: { dir: "next" } }, { sheetName: "Lia", className: "", ancestry: "" });
+  p.toca("Atualizar");
+  assert.equal(p.estado.recargas, 0, "não recarrega sem perguntar");
+  assert.equal(p.texto(), "Ao atualizar, você perde a ficha que estava criando. Isso ainda não foi enviado nem salvo.");
+  p.toca("Continuar escrevendo");
+  assert.equal(p.janela.location.hash, "#/dungeon/ficha");
+  await runWizardOp("wizard-discard", state, null, {});
+  p.toca("Atualizar");
+  assert.equal(p.estado.recargas, 1, "descartada a ficha, não há o que perguntar");
+});
+
+test("assistente de ficha aberto e intocado, já em outra página, não pede confirmação", async () => {
+  const p = pagina();
+  ligaApp(p, "#/dungeon/ficha");
+  await runWizardOp("wizard-open", {}, null, {});
+  p.troca();
+  p.toca("Atualizar");
+  assert.equal(p.estado.recargas, 1);
+});
+
+test("foto anexada em outra conversa: a pergunta a nomeia, volta à conversa e some quando a foto é enviada ou tirada", () => {
+  const p = pagina();
+  ligaApp(p, "#/");
+  setDmDraft("par a", { mediaDataUrl: "data:image/png;base64,QUE=" });
+  p.troca();
+  p.toca("Atualizar");
+  assert.equal(p.estado.recargas, 0);
+  assert.match(p.texto(), /você perde a foto que anexou numa conversa\./);
+  p.toca("Continuar escrevendo");
+  assert.equal(p.janela.location.hash, "#/dm/par%20a");
+  setDmDraft("par b", { mediaDataUrl: "data:image/png;base64,QkI=" });
+  p.toca("Atualizar");
+  assert.match(p.texto(), /as fotos que anexou em 2 conversas/);
+  p.toca("Continuar escrevendo");
+  for (const par of ["par a", "par b"]) setDmDraft(par, { mediaDataUrl: "" });
+  assert.equal(getDmDraft("par a").mediaDataUrl, "");
+  p.toca("Atualizar");
+  assert.equal(p.estado.recargas, 1);
+});
+
+test("a pergunta soma o que está na tela e o que ficou na outra página, sem contar duas vezes a conversa aberta", () => {
+  const texto = campo({ value: "oi" });
+  const p = pagina({ campos: [texto] });
+  ligaApp(p, "#/");
+  setDmDraft("a", { mediaDataUrl: "data:image/png;base64,QUE=" });
+  p.troca();
+  p.toca("Atualizar");
+  assert.match(p.texto(), /perde o que escreveu ou anexou nesta tela e a foto que anexou numa conversa\./);
+  p.toca("Continuar escrevendo");
+  assert.deepEqual([texto.focos, p.janela.location.hash], [1, "#/"], "com algo na tela, fica nela");
+  p.janela.location.hash = "#/dm/a";
+  p.toca("Atualizar");
+  assert.match(p.texto(), /perde o que escreveu ou anexou nesta tela\./);
+  setDmDraft("a", { mediaDataUrl: "" });
 });
 
 test("o aviso mora logo abaixo da barra do topo e volta para lá quando a tela é redesenhada", () => {

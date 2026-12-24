@@ -1812,8 +1812,8 @@ body,
 
 /* ── 11. Mobile (< 768px): topbar compacta + barra inferior com 5 primários + FAB Postar ── */
 @media (max-width: 47.99em) {
+  :root { --agora-topbar-h: 56px; }
   .agora-topbar {
-    height: 56px;
     padding: 0 max(12px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
     gap: 0.5rem;
   }
