@@ -60,6 +60,9 @@ async function releaseWalletOwnerOf(routeId) {
   return true;
 }
 
+const REMOVE_ACCOUNT_QUESTION =
+  "Remover esta conta deste aparelho? Os contatos, os posts salvos, as curtidas e a apresentação que ela guardou aqui saem junto.";
+
 /**
  * Liga os botões de remover conta do cofre.
  *
@@ -72,7 +75,7 @@ function bindRemoveVaultAccount(address, onReload) {
       e.preventDefault();
       const targetRoute = btn.dataset.route;
       if (!targetRoute) return;
-      if (confirm("Remover esta conta do cofre local deste aparelho?")) {
+      if (confirm(REMOVE_ACCOUNT_QUESTION)) {
         if (!(await releaseWalletOwnerOf(targetRoute))) return;
         if (localAccount.removeVaultAccount(targetRoute)) dropAccountData(targetRoute);
         share.showToast("Conta removida do cofre.");

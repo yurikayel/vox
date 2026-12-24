@@ -1,2 +1,4 @@
-- Contas no mesmo aparelho: contatos, curtidas, posts salvos, estrelas, quem você acompanha, posts fixados, apresentação, GitHub e contagem de compartilhamentos agora são de cada conta. Uma conta nova começa vazia e, ao voltar para a sua, está tudo lá.
-- Contas no mesmo aparelho: o que já estava guardado fica com a conta aberta na primeira vez que você entrar nesta versão, e nada é apagado. Remover uma conta apaga esses dados dela, e só os dela.
+- Contas no mesmo aparelho: contatos, avisos de quem adicionou você, curtidas, posts salvos, estrelas, quem você acompanha, posts fixados, apresentação, GitHub e contagem de compartilhamentos agora são de cada conta. Uma conta nova começa vazia e, ao voltar para a sua, está tudo lá.
+- Contas no mesmo aparelho: o que já estava guardado fica com a conta aberta na primeira vez que você entrar nesta versão, e nada é apagado. Remover uma conta avisa o que sai junto e apaga só os dados dela.
+- Entrada: quem lia sem ter entrado leva os contatos, os salvos e as curtidas ao entrar na sua conta com a Senha Soberana.
+- Contatos: sem espaço no navegador, a Vox diz que o contato não foi salvo, em vez de confirmar.

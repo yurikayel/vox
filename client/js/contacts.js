@@ -21,11 +21,12 @@ function loadRaw() {
 }
 
 /**
- * Grava a lista de registros da conta ativa; se falhar, segue sem gravar.
+ * Grava a lista de registros da conta ativa.
  * @param {object[]} list Registros de contatos.
+ * @returns {boolean} `true` se gravou; `false` com o armazenamento cheio ou bloqueado.
  */
 function saveRaw(list) {
-  writeAccountData(CONTACTS_KEY, JSON.stringify(list));
+  return writeAccountData(CONTACTS_KEY, JSON.stringify(list));
 }
 
 /**
@@ -75,37 +76,33 @@ export function addContact(routeId, label = "", now = Date.now()) {
   const raw = loadRaw();
   const ts = nextLocalTs(raw, now);
   const incoming = { routeId: id, label: String(label || "").trim(), addedAt: ts, editedAt: ts, deleted: false };
-  saveRaw(mergeContactLists(raw, [incoming]));
-  return true;
+  return saveRaw(mergeContactLists(raw, [incoming]));
 }
 
 /**
  * Purga um contato da agenda local sem gravar tombstone (uso em limpeza de contas de teste).
  * @param {string} routeId Identificador de rota a purgar.
- * @returns {void}
+ * @returns {boolean} `true` se gravou a agenda sem o contato.
  */
 export function purgeContact(routeId) {
   const id = String(routeId || "").trim();
-  if (!id) return;
-  saveRaw(loadRaw().filter((c) => c?.routeId !== id));
+  if (!id) return false;
+  return saveRaw(loadRaw().filter((c) => c?.routeId !== id));
 }
 
 /**
  * Remove um contato da agenda local gravando tombstone datado para convergência multi-aparelho.
  * @param {string} routeId Identificador de rota a remover.
  * @param {number} [now=Date.now()] Timestamp opcional em ms.
- * @returns {void}
+ * @returns {boolean} `true` se a remoção foi gravada.
  */
 export function removeContact(routeId, now = Date.now()) {
   const id = String(routeId || "").trim();
-  if (!id) return;
-  if (isTestRouteId(id)) {
-    purgeContact(id);
-    return;
-  }
+  if (!id) return false;
+  if (isTestRouteId(id)) return purgeContact(id);
   const raw = loadRaw();
   const ts = nextLocalTs(raw, now);
-  saveRaw(mergeContactLists(raw, [{ routeId: id, deleted: true, deletedAt: ts, editedAt: ts }]));
+  return saveRaw(mergeContactLists(raw, [{ routeId: id, deleted: true, deletedAt: ts, editedAt: ts }]));
 }
 
 /**
