@@ -6,17 +6,21 @@
  */
 import { asGmRoll, parseDiceCommand, rollDiceFormula } from "./dice-engine.js";
 import {
+  DUNGEON_PREFS_KEY,
   buildCampaignFromSession,
   dispatchCampaignOp,
   hydrateStateFromCampaign,
   leaveCampaignRoom,
   leaveRoomUnlessSame,
+  newCampaignId,
+  ownViewerRole,
+  readStoredDungeonPrefs,
   roomBoundStore,
   roomLeftAsResult,
 } from "./dungeon-sync-bridge.js";
 import { formatInWorldDate } from "./vtt-calendar.js";
 import { buildLevelUpPlan } from "./vtt-levelup.js";
-import { createCampaign, createNoteDoc, ensureSheetMeta, sanitizeVttId } from "./vtt-schema.js";
+import { createCampaign, createNoteDoc, ensureSheetMeta } from "./vtt-schema.js";
 import { dropPendingRestore, isExplicitTable, refreshStoreSummary, saveRestoredPackage } from "./dungeon-restore.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { forgetGuestInvite } from "./vtt-sync-codec.js";
@@ -26,7 +30,6 @@ import { mergePatchedAbilities, systemFieldsForSave, withSpeed } from "./dungeon
 
 export { buildCampaignFromSession, hydrateStateFromCampaign };
 
-const DUNGEON_PREFS_KEY = "vox-dungeon-prefs-v1";
 /** Ponte Markdown/Canvas, sob demanda: só exportar a crônica e importar `.md`/`.canvas` a usam (abrir a mesa não a baixa). */
 const loadBridge = () => import("./obsidian-bridge.js");
 /** Pacote portátil `.voxrpg`, sob demanda: só o backup e a restauração o usam. */
@@ -49,7 +52,7 @@ export async function bootstrapDungeonPersistence(state, store = getDefaultVttSt
   if (targetId) {
     const loaded = await store.loadCampaign(targetId);
     if (loaded && state.joinMode !== "p2p_player") { // quem entrou por convite durante a leitura segue na mesa do convite
-      hydrateStateFromCampaign(state, loaded);
+      Object.assign(hydrateStateFromCampaign(state, loaded), { viewerRole: ownViewerRole() });
       forgetGuestInvite(); // a campanha própria está aberta: a aba não volta mais à mesa alheia
     }
   }
@@ -68,7 +71,7 @@ export async function createAndSelectCampaign(state, name, opts = {}) {
   const cleanName = String(name || "").trim() || "Nova Campanha";
   const system = String(opts.system || "d20_fantasy").trim() || "d20_fantasy";
   const doc = createCampaign({
-    id: `${sanitizeVttId(cleanName, "camp").slice(0, 39)}-${crypto.randomUUID().slice(0, 8)}`,
+    id: newCampaignId(cleanName),
     name: cleanName,
     system,
     dungeonPrefs: { preset: system },
@@ -472,19 +475,6 @@ export const PREF_ACTION_HANDLERS = Object.freeze({
   "toggle-dice3d": toggleDice3dPref,
   "dismiss-first-table": dismissFirstTablePref,
 });
-
-/**
- * Lê só o que já está gravado no aparelho, sem completar com padrões (gravar um campo não grava os outros).
- * @returns {object} Objeto gravado; vazio se não há nada ou se o JSON está corrompido.
- */
-function readStoredDungeonPrefs() {
-  try {
-    const parsed = JSON.parse(globalThis.localStorage?.getItem(DUNGEON_PREFS_KEY) || "{}");
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
-  } catch {
-    return {};
-  }
-}
 
 /**
  * Indica se o papel visual (mestre ou jogador) já foi gravado no aparelho.
