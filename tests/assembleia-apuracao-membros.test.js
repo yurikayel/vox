@@ -12,6 +12,7 @@ import { buildAssemblyBundleFromPosts, tallyAssemblyClient } from "../client/js/
 import { buildAssemblyConvocacao } from "../client/js/assembly-convocacao.js";
 import { renderAssemblyPanel } from "../client/js/render/assembly-panel.js";
 import { bindAssemblyPanelHost, exportAssemblyMinutes, exportAssemblyPresence, loadAssemblyContext } from "../client/js/app/assembly-ui.js";
+import { OFFICIAL_COMMUNITY_ID } from "../client/js/vox-welcome-profile.js";
 import { waitUntil } from "./helpers/wait-until.js";
 
 const MIN = 60_000;
@@ -35,10 +36,10 @@ const entrada = (author, joinedAt = T0 - 48 * HORA) => ({ id: `mem_${COMM}_${aut
 const saida = (author, leftAt) => ({ id: `mem_leave_${COMM}_${author}`, type: "membership_leave", communityId: COMM, author, leftAt, ts: leftAt, sig: "s" });
 
 /** Guarda os posts e apura os dois lados: o painel e a ata exportada a partir do mesmo contexto. */
-async function apurar(posts) {
+async function apurar(posts, communityId = COMM) {
   await cacheNode.clearLocalPosts();
-  for (const post of posts) await cacheNode.saveLocalPost(post);
-  const ctx = await loadAssemblyContext(COMM, META, T0 + HORA);
+  for (const post of posts) await cacheNode.saveLocalPost({ ...post, communityId });
+  const ctx = await loadAssemblyContext(communityId, META, T0 + HORA);
   const [item] = ctx.items;
   const { responses, presences, votes } = ctx;
   const { tally: ata } = await exportAssemblyMinutes({ convocacao: item.convocacao, responses, presences, votes, format: "json", download: false });
@@ -78,6 +79,42 @@ test("assembleia: quem votou como membro e saiu depois continua contando; quem j
   ]);
   assert.deepEqual([painel.items[0].counts.yes, painel.items[0].counts.no], [1, 0]);
   assert.deepEqual([ata.agenda[0].counts.yes, ata.agenda[0].counts.no], [1, 0]);
+});
+
+const contagem = ({ painel, ata }) => [painel, { items: ata.agenda }].map(({ items: [i] }) => `sim ${i.counts.yes} não ${i.counts.no}`);
+
+test("assembleia: quem entrou, votou, saiu, voltou e saiu de novo não perde o voto dado antes", async () => {
+  const r = await apurar([
+    convocacao(), presenca(DONA), entrada("vx_ana", T0 - 48 * HORA), voto("vx_ana", "yes", T0 + MIN), saida("vx_ana", T0 + 10 * MIN),
+    entrada("vx_ana", T0 + 20 * MIN), saida("vx_ana", T0 + 30 * MIN), voto("vx_ana", "no", T0 + 40 * MIN),
+  ]);
+  assert.equal((await cacheNode.getLocalPosts({ type: "membership" })).length, 1, "o aparelho guarda só a última entrada");
+  assert.deepEqual(contagem(r), ["sim 1 não 0", "sim 1 não 0"], "o voto assinado depois da última saída não conta nem troca o anterior");
+});
+
+test("assembleia: membro atual com entrada regravada depois do voto continua contando (a data não prova que era de fora)", async () => {
+  const voltou = [entrada("vx_ana"), voto("vx_ana", "yes"), saida("vx_ana", T0 + 10 * MIN), entrada("vx_ana", T0 + 20 * MIN)];
+  const termoAntigo = [entrada("vx_ana"), voto("vx_ana", "yes"), { ...entrada("vx_ana", T0 + 20 * MIN), termoHash: "ab" }];
+  for (const posts of [voltou, termoAntigo]) {
+    assert.deepEqual(contagem(await apurar([convocacao(), presenca(DONA), ...posts])), ["sim 1 não 0", "sim 1 não 0"]);
+  }
+});
+
+test("comunidade oficial: todos participam sem entrada publicada, e a apuração é igual em qualquer aparelho", async () => {
+  const automatica = (author) => ({ ...entrada(author, T0 + 50 * MIN), sig: undefined, isDefaultAutoJoin: true });
+  const posts = [
+    convocacao({ assemblyQuorumMin: 2 }), presenca("vx_ana"), resposta("vx_beto", "vou", T0), voto("vx_ana", "yes"), voto("vx_beto", "yes"),
+    saida("vx_caio", T0 - HORA), voto("vx_caio", "no"), voto("vx_duda", "yes"), saida("vx_duda", T0 + 30 * MIN),
+  ];
+  // Cada aparelho só tem a entrada automática da própria pessoa; a de quem saiu não anula a saída.
+  for (const dono of ["vx_ana", "vx_beto", "vx_caio"]) {
+    const r = await apurar([...posts, automatica(dono)], OFFICIAL_COMMUNITY_ID);
+    assert.deepEqual(contagem(r), ["sim 3 não 0", "sim 3 não 0"], dono);
+    assert.equal(r.painel.overallDecisionStatus, "approved", dono);
+    assert.equal(r.ata.attendanceCount, 2, dono);
+    assert.equal(r.item.tally.members.vou, 1, dono);
+    assert.equal(r.ctx.canRespond, true, dono);
+  }
 });
 
 test("mínimo de presença: quem disse 'vou' e depois 'não vou' ou 'talvez' deixa de contar, no painel e na ata", async () => {
@@ -168,6 +205,33 @@ test("cédula: enviar sem escolher, ou sem participar, mostra o erro e não grav
   await cacheNode.saveLocalPost(entrada(eu));
   assert.equal(await enviarCedula({ choice: "" }), "Escolha uma opção antes de assinar o voto.");
   assert.deepEqual(await cacheNode.getLocalPosts({ type: "vote", communityId: COMM }), []);
+});
+
+/** Clica num botão do painel pelo host real, como um botão que ficou na tela, e espera a ação terminar. */
+async function clicar(dataset) {
+  let click = null;
+  const slot = { dataset: {}, innerHTML: "" };
+  const main = { dataset: {}, querySelector: () => null, addEventListener: (ev, fn) => { if (ev === "click") click = fn; } };
+  const button = { dataset: { assemblyId: "asm1", ...dataset }, disabled: false };
+  button.closest = (sel) => ({ "[data-assembly-action]": button, "[data-assembly-slot]": slot })[sel] ?? null;
+  bindAssemblyPanelHost(main, { communityId: COMM, meta: META });
+  click({ target: button });
+  assert.ok(await waitUntil(() => !button.disabled));
+}
+
+test("presença: botão desatualizado de quem não participa não assina resposta nem check-in", async () => {
+  await localAccount.ensureLocalAccount();
+  const eu = await localAccount.getRouteId();
+  await cacheNode.clearLocalPosts();
+  await cacheNode.saveLocalPost(convocacao({ eventAt: Date.now(), assemblyClosesAt: Date.now() + HORA }));
+  const gravados = async () => (await cacheNode.getAllLocalPosts()).filter((p) => p.author === eu).map((p) => p.type).sort();
+  await clicar({ assemblyAction: "rsvp", choice: "vou" });
+  await clicar({ assemblyAction: "checkin" });
+  assert.deepEqual(await gravados(), []);
+  await cacheNode.saveLocalPost(entrada(eu));
+  await clicar({ assemblyAction: "rsvp", choice: "vou" });
+  await clicar({ assemblyAction: "checkin" });
+  assert.deepEqual(await gravados(), ["assembly-presence", "aviso-resposta", "membership"]);
 });
 
 const rascunho = (o = {}) => ({ communityId: COMM, title: "Assembleia da vila", assemblyAgenda: "Reforma", eventAt: T0 + HORA, quorumMin: 2, ...o });

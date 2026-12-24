@@ -16,6 +16,7 @@ import * as localAccount from "../identity/index.js";
 import * as share from "../share.js";
 import { isModerator } from "../moderation.js";
 import { randomBase36 } from "../shared/html.js";
+import { OFFICIAL_COMMUNITY_ID } from "../vox-welcome-profile.js";
 import {
   buildAssemblyBundleFromPosts,
   buildDecisionStatusUpdate,
@@ -65,40 +66,45 @@ async function signAndBroadcast(payload) {
   return signed;
 }
 
+/** Recusa de quem não participa: vale para voto, resposta e check-in, inclusive por botão que ficou na tela. */
+const NOT_MEMBER = "Só quem participa da comunidade vota e confirma presença.";
+
 const authorOf = (post) => post.author || post.owner || "";
-const lastTs = (items, author, field) => Math.max(0, ...items.filter((m) => authorOf(m) === author).map((m) => Number(m[field] || m.ts || 0)));
 
 /**
- * Calcula conjunto de membros ativos da comunidade a partir de entradas e saídas.
- * @param {object[]} joins Entradas `membership`.
- * @param {object[]} leaves Saídas `membership_leave`.
- * @param {string} [owner=""] Dono da comunidade.
- * @returns {Set<string>}
+ * Instante mais recente de um campo, por autor.
+ * @param {object[]} items Entradas ou saídas.
+ * @param {string} field Campo do instante (`joinedAt` ou `leftAt`; sem ele vale o `ts`).
+ * @returns {Map<string, number>}
  */
-function resolveMemberSet(joins = [], leaves = [], owner = "") {
-  const members = new Set(owner ? [owner] : []);
-  for (const author of new Set(joins.map(authorOf).filter(Boolean))) {
-    if (lastTs(joins, author, "joinedAt") > lastTs(leaves, author, "leftAt")) members.add(author);
-  }
-  return members;
+function lastByAuthor(items, field) {
+  const last = new Map();
+  for (const m of items) last.set(authorOf(m), Math.max(last.get(authorOf(m)) || 0, Number(m[field] || m.ts || 0)));
+  return last;
 }
 
 /**
- * Regra de quem conta na assembleia: quem participa hoje e quem participava ao assinar e saiu depois (sair não apaga o
- * voto já dado, senão o resultado de uma assembleia encerrada mudaria).
- * @param {Set<string>} members Membros ativos.
- * @param {object[]} joins Entradas `membership`.
- * @param {object[]} leaves Saídas `membership_leave`.
- * @returns {(post: object) => boolean} Diz se o voto, a presença ou a resposta conta.
+ * Regra de quem participa e de quais registros contam. O aparelho guarda só a última entrada e a última saída de cada
+ * pessoa (o id é fixo), então `joinedAt` depois do voto não prova que ela era de fora: pode ter saído e voltado, ou
+ * reassinado o termo antigo. Só fica de fora o que se prova: quem nunca entrou, e o que foi assinado depois da última
+ * saída por quem não voltou.
+ *
+ * Na comunidade oficial toda conta entra sozinha e essa entrada não sai do aparelho: participa quem não publicou saída,
+ * e a entrada automática é ignorada, para todo aparelho chegar ao mesmo resultado.
+ * @param {{communityId: string, joins: object[], leaves: object[], owner?: string}} input Comunidade, entradas e saídas.
+ * @returns {{isMember: (who: string) => boolean, counts: (post: object) => boolean}}
  */
-function memberPostFilter(members, joins, leaves) {
-  return (post) => {
+function membershipRule({ communityId, joins, leaves, owner = "" }) {
+  const official = communityId === OFFICIAL_COMMUNITY_ID;
+  const joined = lastByAuthor(official ? joins.filter((m) => !m.isDefaultAutoJoin) : joins, "joinedAt");
+  const left = lastByAuthor(leaves, "leftAt");
+  const hasJoined = (who) => official || joined.has(who);
+  const isMember = (who) => Boolean(who) && (who === owner || (hasJoined(who) && (!left.has(who) || (joined.get(who) || 0) > left.get(who))));
+  const counts = (post) => {
     const who = authorOf(post);
-    if (members.has(who)) return true;
-    const signedAt = Number(post.signedAt || post.ts || 0);
-    const joinedAt = lastTs(joins, who, "joinedAt");
-    return joinedAt > 0 && joinedAt <= signedAt && signedAt < lastTs(leaves, who, "leftAt");
+    return isMember(who) || (Boolean(who) && hasJoined(who) && Number(post.signedAt || post.ts || 0) < left.get(who));
   };
+  return { isMember, counts };
 }
 
 /**
@@ -176,13 +182,14 @@ export async function loadAssemblyContext(communityId, meta = {}, now = Date.now
   const types = ["topic", "aviso-resposta", "assembly-presence", "vote", "assembly-status", "membership", "membership_leave"];
   const [topics, allResponses, allPresences, allVotes, statuses, joins, leaves] = await Promise.all(types.map((t) => localOf(t, communityId)));
   const routeId = await localAccount.getRouteId();
-  const members = resolveMemberSet(joins, leaves, meta?.owner);
-  const [responses, presences, votes] = [allResponses, allPresences, allVotes].map((posts) => posts.filter(memberPostFilter(members, joins, leaves)));
+  const { isMember, counts } = membershipRule({ communityId, joins, leaves, owner: meta?.owner });
+  const [responses, presences, votes] = [allResponses, allPresences, allVotes].map((posts) => posts.filter(counts));
+  const members = new Set(responses.map(authorOf).filter(isMember));
   const isMod = isModerator(routeId, meta?.owner, meta?.moderators);
   const convocacoes = aviso.classifyAvisos(topics, meta).filter(isAssemblyConvocacao);
   const state = { responses, presences, votes, statuses, members, routeId, meta, now };
   const items = convocacoes.map((convocacao) => buildAssemblyViewItem(convocacao, state));
-  return { communityId, meta, routeId, isMod, canRespond: members.has(routeId), responses, presences, votes, items };
+  return { communityId, meta, routeId, isMod, canRespond: isMember(routeId), responses, presences, votes, items };
 }
 
 /**
@@ -386,6 +393,7 @@ async function runAssemblyAction(button, slot, { communityId, meta }) {
   const ctx = await loadAssemblyContext(communityId, meta);
   const item = ctx.items.find((i) => i.convocacao.id === button.dataset.assemblyId);
   if (!item) return;
+  if (!ctx.canRespond && (action === "rsvp" || action === "checkin")) throw new Error(NOT_MEMBER);
   if (action === "rsvp") {
     await submitAssemblyRsvp(item.convocacao, button.dataset.choice);
     share.showToast("Presença (RSVP) assinada.");
@@ -442,7 +450,7 @@ async function runVoteSubmit(form, slot, { communityId, meta }) {
     const ctx = await loadAssemblyContext(communityId, meta);
     const item = ctx.items.find((i) => i.convocacao.id === form.dataset.assemblyId);
     if (!item) throw new Error("Assembleia não encontrada.");
-    if (!ctx.canRespond) throw new Error("Só quem participa da comunidade vota.");
+    if (!ctx.canRespond) throw new Error(NOT_MEMBER);
     const data = new FormData(form);
     if (!data.get("choice")) throw new Error("Escolha uma opção antes de assinar o voto.");
     await submitAssemblyVote({
