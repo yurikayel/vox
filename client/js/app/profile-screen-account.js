@@ -8,6 +8,7 @@ import * as localAccount from "../identity/index.js";
 import { KIND_WRAPPED, exportAccountBundle, importAccountBundle, peekBackupKind } from "../identity/index.js";
 import { isInboxBackupText, restoreInboxBackup } from "../identity/index.js";
 import * as profileDirectory from "../profile-directory.js";
+import { dropAccountData } from "../social.js";
 import { clearWalletOwner, registeredWalletOwnerRoute } from "../dm-owner.js";
 import { releaseWalletDms } from "../cache-node.js";
 import { describeWipeOutcome, wipeLocalDevice } from "./onboarding.js";
@@ -73,7 +74,7 @@ function bindRemoveVaultAccount(address, onReload) {
       if (!targetRoute) return;
       if (confirm("Remover esta conta do cofre local deste aparelho?")) {
         if (!(await releaseWalletOwnerOf(targetRoute))) return;
-        localAccount.removeVaultAccount(targetRoute);
+        if (localAccount.removeVaultAccount(targetRoute)) dropAccountData(targetRoute);
         share.showToast("Conta removida do cofre.");
         if (onReload) onReload(address, "about");
       }

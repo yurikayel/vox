@@ -2,6 +2,11 @@
  * @file Preferências sociais locais (curtidas, estrelas, salvos, acompanhar) em `localStorage`.
  *
  * Métricas locais são privadas deste aparelho e não substituem contadores de rede.
+ *
+ * Cada conta do aparelho tem os seus dados, na chave `<base>:<routeId>`; a agenda (`contacts.js`) usa as mesmas funções.
+ * O que versões antigas (ou quem só lia, sem conta) deixaram na chave sem conta é da primeira conta ativa: em vez de
+ * copiar, grava-se uma vez quem é a dona, e só ela lê a chave antiga, até a primeira gravação criar a chave dela. A
+ * chave antiga nunca é alterada depois disso, então repetir a abertura, abrir duas abas ou ficar sem espaço não perde nada.
  */
 
 const LIKES_KEY = "vox-liked-posts";
@@ -14,58 +19,161 @@ const GITHUB_KEY = "vox-profile-github";
 const COMMENT_REACT_KEY = "vox-liked-comments";
 const EXPLODE_COUNTS_KEY = "vox-explode-counts";
 
+/** Agenda de contatos (`contacts.js`). */
+export const CONTACTS_KEY = "vox-contacts-v1";
+/** Dona dos dados guardados sem conta: um `routeId`, ou `NO_OWNER` se a dona saiu deste aparelho. */
+const UNOWNED_OWNER_KEY = "vox-unowned-data-owner-v1";
+const NO_OWNER = "-";
+const ACCOUNT_DATA_KEYS = [
+  CONTACTS_KEY, LIKES_KEY, SAVED_KEY, STARS_KEY, WATCHED_KEY, PINNED_KEY, README_KEY, GITHUB_KEY, COMMENT_REACT_KEY,
+  EXPLODE_COUNTS_KEY,
+];
+
+/** Dona que ainda não coube no armazenamento cheio; vale nesta aba até gravar. */
+let ownerNotSaved = "";
+
 /**
- * Lê do `localStorage` um conjunto de textos.
+ * Conta ativa gravada no aparelho. Lida direto do armazenamento: `identity/` importa a agenda, e importá-lo aqui fecharia um ciclo.
+ * @returns {string} `routeId`, ou "" sem conta.
+ */
+function activeRouteId() {
+  try {
+    const id = JSON.parse(localStorage.getItem("vox-local-account-v1"))?.routeId;
+    return typeof id === "string" ? id : "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Dona registrada dos dados sem conta.
+ * @returns {string} `routeId`, `NO_OWNER`, ou "" se ainda não há.
+ */
+function unownedDataOwner() {
+  return localStorage.getItem(UNOWNED_OWNER_KEY) || ownerNotSaved;
+}
+
+/**
+ * Entrega à conta ativa os dados guardados sem conta, se ainda não têm dona. Só a primeira vez vale. Roda ao abrir o app
+ * e a cada troca de conta, antes de uma segunda conta poder ler qualquer coisa.
+ * @returns {string} A dona, ou "" se ainda não há conta.
+ */
+export function claimUnownedData() {
+  try {
+    const saved = localStorage.getItem(UNOWNED_OWNER_KEY);
+    if (saved) return saved;
+    ownerNotSaved = ownerNotSaved || activeRouteId();
+    if (!ownerNotSaved) return "";
+    localStorage.setItem(UNOWNED_OWNER_KEY, ownerNotSaved);
+    const owner = ownerNotSaved;
+    ownerNotSaved = "";
+    return owner;
+  } catch {
+    return ownerNotSaved;
+  }
+}
+
+/**
+ * Chave dos dados da conta ativa. Sem conta é a chave antiga; se ela já tem dona, é uma à parte, para não mostrar nem
+ * alterar os dados de ninguém.
+ * @param {string} base Chave sem conta.
+ * @param {string} routeId Conta ativa, ou "".
+ * @returns {string}
+ */
+function accountKey(base, routeId) {
+  if (routeId) return `${base}:${routeId}`;
+  return unownedDataOwner() ? `${base}:sem-conta` : base;
+}
+
+/**
+ * Lê um dado da conta ativa.
+ * @param {string} base Chave sem conta.
+ * @returns {string|null} Texto guardado, ou `null`.
+ */
+export function readAccountData(base) {
+  try {
+    const routeId = activeRouteId();
+    const own = localStorage.getItem(accountKey(base, routeId));
+    if (own !== null || !routeId) return own;
+    return claimUnownedData() === routeId ? localStorage.getItem(base) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Grava um dado da conta ativa. Para apagar, grave vazio: sem a chave da conta, a dona voltaria a ler a antiga.
+ * @param {string} base Chave sem conta.
+ * @param {string} value Texto a guardar.
+ * @returns {boolean} `true` se gravou.
+ */
+export function writeAccountData(base, value) {
+  try {
+    localStorage.setItem(accountKey(base, activeRouteId()), value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Apaga os dados de uma conta removida do aparelho. A chave antiga fica (pode ter dados de mais de uma conta, de antes
+ * da separação), mas deixa de aparecer para qualquer conta; só "apagar tudo do aparelho" a apaga.
+ * @param {string} routeId Conta removida.
+ * @returns {void}
+ */
+export function dropAccountData(routeId) {
+  if (!routeId) return;
+  try {
+    for (const base of ACCOUNT_DATA_KEYS) localStorage.removeItem(`${base}:${routeId}`);
+    if (unownedDataOwner() === routeId) localStorage.setItem(UNOWNED_OWNER_KEY, NO_OWNER);
+  } catch {
+    /* armazenamento indisponível: nada a apagar */
+  }
+}
+
+/**
+ * Lê um conjunto de textos da conta ativa.
  * @param {string} key Chave
  * @returns {Set<string>} Conjunto lido, ou vazio.
  */
 function loadSet(key) {
-  if (typeof window === "undefined" || !window.localStorage) return new Set();
   try {
-    const raw = window.localStorage.getItem(key);
-    return raw ? new Set(JSON.parse(raw)) : new Set();
+    return new Set(JSON.parse(readAccountData(key) || "[]"));
   } catch {
     return new Set();
   }
 }
 
 /**
- * Grava no `localStorage` um conjunto de textos.
+ * Grava um conjunto de textos da conta ativa.
  * @param {string} key Chave
  * @param {Set<string>} set Conjunto
  */
 function saveSet(key, set) {
-  if (typeof window === "undefined" || !window.localStorage) return;
-  try {
-    window.localStorage.setItem(key, JSON.stringify(Array.from(set)));
-  } catch {}
+  writeAccountData(key, JSON.stringify(Array.from(set)));
 }
 
 /**
- * Lê do `localStorage` um mapa.
+ * Lê um mapa da conta ativa.
  * @param {string} key Chave
  * @returns {object} Mapa lido, ou vazio.
  */
 function loadMap(key) {
-  if (typeof window === "undefined" || !window.localStorage) return {};
   try {
-    const raw = window.localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : {};
+    return JSON.parse(readAccountData(key) || "{}");
   } catch {
     return {};
   }
 }
 
 /**
- * Grava no `localStorage` um mapa.
+ * Grava um mapa da conta ativa.
  * @param {string} key Chave
  * @param {object} map Mapa
  */
 function saveMap(key, map) {
-  if (typeof window === "undefined" || !window.localStorage) return;
-  try {
-    window.localStorage.setItem(key, JSON.stringify(map));
-  } catch {}
+  writeAccountData(key, JSON.stringify(map));
 }
 
 /* --- Curtidas (Likes ❤️) --- */
@@ -347,16 +455,11 @@ export function isPostPinned(routeId, postId) {
 /* --- Perfil README & GitHub Link --- */
 
 /**
- * Texto README do perfil guardado neste aparelho.
+ * Texto README do perfil da conta ativa, guardado neste aparelho.
  * @returns {string}
  */
 export function getLocalReadme() {
-  if (typeof window === "undefined" || !window.localStorage) return "";
-  try {
-    return window.localStorage.getItem(README_KEY) || "";
-  } catch {
-    return "";
-  }
+  return readAccountData(README_KEY) || "";
 }
 
 /**
@@ -365,46 +468,24 @@ export function getLocalReadme() {
  * @returns {boolean}
  */
 export function setLocalReadme(text) {
-  if (typeof window === "undefined" || !window.localStorage) return false;
-  try {
-    window.localStorage.setItem(README_KEY, String(text || ""));
-    return true;
-  } catch {
-    return false;
-  }
+  return writeAccountData(README_KEY, String(text || ""));
 }
 
 /**
- * Usuário GitHub associado ao perfil neste aparelho.
+ * Usuário GitHub associado ao perfil da conta ativa neste aparelho.
  * @returns {string}
  */
 export function getLocalGithubHandle() {
-  if (typeof window === "undefined" || !window.localStorage) return "";
-  try {
-    return window.localStorage.getItem(GITHUB_KEY) || "";
-  } catch {
-    return "";
-  }
+  return readAccountData(GITHUB_KEY) || "";
 }
 
 /**
  * Define ou remove handle GitHub local (sem `@` inicial).
- * @param {string} handle Nome de usuário.
+ * @param {string} handle Nome de usuário; vazio remove.
  * @returns {boolean}
  */
 export function setLocalGithubHandle(handle) {
-  if (typeof window === "undefined" || !window.localStorage) return false;
-  try {
-    const clean = String(handle || "").replace(/^@+/, "").trim();
-    if (!clean) {
-      window.localStorage.removeItem(GITHUB_KEY);
-    } else {
-      window.localStorage.setItem(GITHUB_KEY, clean);
-    }
-    return true;
-  } catch {
-    return false;
-  }
+  return writeAccountData(GITHUB_KEY, String(handle || "").replace(/^@+/, "").trim());
 }
 
 /* --- Disparos EXPLODE! (📢 Métrica Cívica de Alcance) --- */

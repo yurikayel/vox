@@ -1,20 +1,19 @@
 /**
- * @file Agenda local de contatos (V-DIS-12) com convergência multi-aparelho (PM-13).
+ * @file Agenda local de contatos (V-DIS-12) com convergência multi-aparelho (PM-13). Uma agenda por conta do aparelho
+ * (regra em `social.js`).
  */
 
 import { isTestRouteId } from "./genesis.js";
 import { isDeviceTombstone, mergeContactLists } from "./shared/device-merge.js";
-
-const STORAGE_KEY = "vox-contacts-v1";
+import { CONTACTS_KEY, readAccountData, writeAccountData } from "./social.js";
 
 /**
- * Lê a lista bruta de registros (ativos e tombstones) do `localStorage`; se falhar, devolve lista vazia.
+ * Lê a lista bruta de registros (ativos e tombstones) da conta ativa; se falhar, devolve lista vazia.
  * @returns {object[]} Registros armazenados.
  */
 function loadRaw() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
+    const parsed = JSON.parse(readAccountData(CONTACTS_KEY) || "[]");
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
@@ -22,15 +21,11 @@ function loadRaw() {
 }
 
 /**
- * Grava a lista de registros no `localStorage`; se falhar, segue sem gravar.
+ * Grava a lista de registros da conta ativa; se falhar, segue sem gravar.
  * @param {object[]} list Registros de contatos.
  */
 function saveRaw(list) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-  } catch {
-    /* ignore */
-  }
+  writeAccountData(CONTACTS_KEY, JSON.stringify(list));
 }
 
 /**
@@ -133,9 +128,9 @@ export function hasContact(routeId) {
 }
 
 /**
- * Limpa a agenda de contatos no `localStorage` (uso exclusivo em testes).
+ * Esvazia a agenda da conta ativa (uso exclusivo em testes).
  * @returns {void}
  */
 export function __resetContactsForTests() {
-  localStorage.removeItem(STORAGE_KEY);
+  saveRaw([]);
 }

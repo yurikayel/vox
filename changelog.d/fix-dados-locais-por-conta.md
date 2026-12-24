@@ -1,0 +1,2 @@
+- Contas no mesmo aparelho: contatos, curtidas, posts salvos, estrelas, quem você acompanha, posts fixados, apresentação, GitHub e contagem de compartilhamentos agora são de cada conta. Uma conta nova começa vazia e, ao voltar para a sua, está tudo lá.
+- Contas no mesmo aparelho: o que já estava guardado fica com a conta aberta na primeira vez que você entrar nesta versão, e nada é apagado. Remover uma conta apaga esses dados dela, e só os dela.
