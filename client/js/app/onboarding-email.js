@@ -323,7 +323,7 @@ export async function tryMeshRestoreOnce({ email, pass }, { collect, restore, ca
   const got = await collect();
   if (!got.ok) return got;
   if (!pass?.trim()) return { ok: false, reason: "waiting" };
-  const res = await restore(pass, { email, directRecord: got.record });
+  const res = await emailKit.restoreKeepingData(() => restore(pass, { email, directRecord: got.record }));
   if (res.ok) cancel();
   return res.ok ? res : { ok: false, reason: res.reason || "O cofre chegou, mas a senha não abriu." };
 }

@@ -72,13 +72,7 @@ export {
   extractTopicCivicTag,
   renderNewKeyHeldNoticeHtml,
 } from "./render/community.js";
-export {
-  renderProposalDetail,
-  renderProposalDiff,
-  renderProposalTally,
-  renderProposalVotingBox,
-  renderProposalVotesList,
-} from "./render/proposal.js";
+// O desenho da proposta (`render/proposal.js`) não passa por aqui: este agregador está no boot e a votação, não (PM-01).
 
 export {
   renderProfile,

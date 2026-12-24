@@ -40,7 +40,7 @@ test("campanha com 3 fichas: o painel do grupo e as salvaguardas mostram as 3", 
   assert.deepEqual(buildPartyView(state).map((m) => m.name), ["Ana", "Bia", "Caio"]);
   assert.deepEqual(buildSavesView(state).rows.map((r) => r.name), ["Ana", "Bia", "Caio"]);
   assert.equal((renderPartyPanel(state).match(/<li class="sv-party-row">/g) || []).length, 3);
-  assert.match(renderPartyPanel(state), /22 \/ 22 PV/);
+  assert.match(renderPartyPanel(state), /Vida 22 \/ 22</);
 });
 
 test("a bandeja do Mestre lista as 3 fichas com 'Adicionar ao mapa'", async () => {

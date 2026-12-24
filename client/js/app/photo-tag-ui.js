@@ -4,6 +4,7 @@
 
 import * as share from "../share.js";
 import * as photoTags from "../photo-tags.js";
+import { photoTagRectOf } from "../render/photo-tag-pins.js";
 import { persistPhotoTags } from "./photo-tag-persist.js";
 import { attachPhotoTagPicker, openPhotoTagPicker } from "./photo-tag-picker.js";
 
@@ -41,7 +42,7 @@ export function beginTagMode(postId) {
 }
 
 /**
- * Converte um clique em porcentagem da imagem.
+ * Converte um clique em porcentagem da imagem inteira (no cartão ela aparece cortada em 4:5).
  *
  * @param {MouseEvent} e Clique.
  * @param {HTMLElement} frame Moldura da foto.
@@ -51,9 +52,10 @@ function pctFromClick(e, frame) {
   const img = frame.querySelector("img") || frame;
   const r = img.getBoundingClientRect();
   if (!r.width || !r.height) return { x: 50, y: 50 };
+  const area = photoTagRectOf(frame, img);
   return {
-    x: ((e.clientX - r.left) / r.width) * 100,
-    y: ((e.clientY - r.top) / r.height) * 100,
+    x: ((((e.clientX - r.left) / r.width) * 100 - area.left) / area.width) * 100,
+    y: ((((e.clientY - r.top) / r.height) * 100 - area.top) / area.height) * 100,
   };
 }
 
@@ -121,7 +123,7 @@ function onPointerDown(e) {
   if (e.button && e.button !== 0) return;
   const hero = e.target.closest(".post-media-hero");
   if (!hero) return;
-  if (e.target.closest(".btn-photo-tag-vis, .post-ig-header, .post-ig-toolbar, .btn-post-more-menu")) return;
+  if (e.target.closest(".btn-photo-tag-vis, .btn-post-more-menu")) return;
   const post = hero.closest(".post");
   const postId = post?.dataset.id || "";
   if (!postId) return;
@@ -162,7 +164,7 @@ function onHeroClick(e) {
   const post = e.target.closest(".post");
   const postId = post?.dataset.id || "";
   if (!frame || !postId) return false;
-  if (e.target.closest(".btn-photo-tag, .btn-photo-tag-vis, .photo-tag-bar, .post-ig-header, .post-ig-toolbar, .btn-post-more-menu")) {
+  if (e.target.closest(".btn-photo-tag, .btn-photo-tag-vis, .photo-tag-bar, .btn-post-more-menu")) {
     return false;
   }
   if (taggingId === postId) {

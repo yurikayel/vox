@@ -55,7 +55,7 @@ class SubversusEntradaE2ETests(PlaywrightE2EHarness):
             self.assertEqual(item.get_attribute("aria-label"), "subVersus: jogar RPG")
             self.assertEqual(item.locator(".tab-label").inner_text().strip(), "subVersus")
             itens = page.evaluate(_BARRA)
-            self.assertEqual([i["tab"] for i in itens], ["home", "vote", "communities", "subversus", "profile", "postar"])
+            self.assertEqual([i["tab"] for i in itens], ["home", "vote", "subversus", "communities", "profile"])
             for i in itens:
                 self.assertGreaterEqual(min(i["w"], i["h"]), 44, f"alvo de 44 px: {i}")
                 self.assertTrue(i["cabe"], f"rótulo passa da coluna: {i}")

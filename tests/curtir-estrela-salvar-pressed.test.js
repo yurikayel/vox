@@ -7,7 +7,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { makeEl, installDom } from "./helpers/cov-t5-dom.mjs";
 import * as social from "../client/js/social.js";
-import * as igToolbar from "../client/js/render/ig-toolbar.js";
+import { renderPostItem } from "../client/js/render/feed-post-item.js";
 import * as feedToolbar from "../client/js/render/feed-post-toolbar.js";
 import * as topic from "../client/js/render/topic.js";
 
@@ -29,7 +29,7 @@ function setState({ liked, starred, saved }) {
 }
 
 const RENDERS = {
-  "cartão de imagem": () => igToolbar.renderIgToolbar(post, "Autor"),
+  "cartão de imagem": () => renderPostItem({ ...post, image: "data:image/png;base64,AA==" }),
   feed: () => feedToolbar.renderPostToolbar(post, "vx_a", "Autor", "@autor"),
   "post aberto": () => {
     const main = { innerHTML: "" };

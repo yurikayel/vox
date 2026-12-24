@@ -4,6 +4,7 @@
  */
 import { confirmGovernanceVote } from "./vote-confirm.js";
 import * as render from "../render.js";
+import { renderProposalDetail } from "../render/proposal.js";
 import * as mock from "../mock.js";
 import * as cacheNode from "../cache-node.js";
 import * as localAccount from "../identity/index.js";
@@ -36,7 +37,7 @@ export async function showProposal(communityId, proposalId) {
   const { proposal, votes, tally, userVote, isEligible, isMember } = data;
   const meta = await resolveCommunityMetadata(communityId).catch(() => ({}));
   main.innerHTML = "";
-  render.renderProposalDetail(main, proposal, tally, {
+  renderProposalDetail(main, proposal, tally, {
     userVote,
     isEligible,
     community: { id: communityId, title: meta.title || communityId },

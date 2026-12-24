@@ -97,8 +97,8 @@ export function renderInitiativeHp(tok, isGm) {
   if (!tok || tok.hpCurrent === null || tok.hpCurrent === undefined) return "";
   const cur = Number(tok.hpCurrent);
   const max = Math.max(1, Number(tok.hpMax) || cur || 1);
-  if (isGm || tok.hpVisible === "exact") return `<span class="sv-init-hp" aria-label="PV ${cur} de ${max}">${cur}/${max}</span>`;
-  if (tok.hpVisible === "bar") return `<progress class="sv-init-hp-bar" value="${Math.min(cur, max)}" max="${max}" aria-label="Vitalidade"></progress>`;
+  if (isGm || tok.hpVisible === "exact") return `<span class="sv-init-hp" aria-label="Vida ${cur} de ${max}">${cur}/${max}</span>`;
+  if (tok.hpVisible === "bar") return `<progress class="sv-init-hp-bar" value="${Math.min(cur, max)}" max="${max}" aria-label="Vida"></progress>`;
   return "";
 }
 

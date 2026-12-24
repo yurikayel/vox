@@ -1,0 +1,1 @@
+- Abertura do app: a tela Vote e a página da proposta deixaram de ser carregadas junto com a primeira tela (5 arquivos a menos na abertura). Continuam guardadas no aparelho, então ver a pauta e votar sem internet segue funcionando; se faltar conexão antes disso, a tela avisa e oferece "Tentar de novo".

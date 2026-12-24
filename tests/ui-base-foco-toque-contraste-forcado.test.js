@@ -87,9 +87,9 @@ test("o anel de foco global usa o token e tem pelo menos 3:1 sobre as superfíci
   }
 });
 
-const CABECALHO = "div.post-media-header.post-ig-header";
-const POST = "html > body > div.app-layout.agora-ui > main#app-main > article.post.insta-post";
-const NO_CABECALHO = ["a.avatar-link.post-media-header-avatar", "button.btn-overlay-follow", "button.btn-post-more-menu"];
+const CABECALHO = "header.post-head";
+const POST = "html > body > div.app-layout.agora-ui > main#app-main > article.post.insta-post.post-card";
+const NO_CABECALHO = ["a.avatar-link.post-head-avatar", "div.post-head-who > div.post-head-line > a.post-head-name", "div.post-head-who > div.post-head-line > a.post-head-time", "div.post-head-end > button.btn-post-more-menu"];
 
 /**
  * Cor hexadecimal de um valor (`var(...)`, `#rrggbb` ou `rgba(...)`), com a transparência composta sobre `fundo`.
@@ -128,35 +128,15 @@ function tokensHerdados(chain, valor, env) {
   return tokens;
 }
 
-/**
- * Fundo atrás do anel. No layout foto, o fundo da página (`--bg`: o cartão é transparente). Sobre a foto, o degradê
- * clareia até sumir embaixo, então o pior caso de um anel claro é a foto branca pura; o anel só passa se tiver atrás
- * um halo escuro (`box-shadow` de 4 px ou mais, que cobre o contorno de 2 px afastado 2 px), composto sobre o branco.
- * @param {boolean} layoutFoto Cabeçalho sobre o cartão (layout foto) ou sobre a mídia.
- * @param {Map<string, string>} tokens Variáveis do tema.
- * @param {(props: string[]) => string} vence Valor que vence no elemento focado, com a variável já resolvida.
- * @returns {string|null} `#rrggbb`.
- */
-function fundoAtras(layoutFoto, tokens, vence) {
-  if (layoutFoto) return hexOf(tokens, "--bg");
-  const halo = vence(["box-shadow"]).match(/^\s*0\s+0\s+0\s+(\d+)px\s+(.+)$/);
-  return halo && Number(halo[1]) >= 4 ? corComposta(halo[2], tokens, "#ffffff") : "#ffffff";
-}
-
 for (const [env, tema] of [[{ scheme: "dark" }, "escuro"], [{ scheme: "light" }, "claro"], [{ scheme: "light", mode: "dark" }, "escuro (escolhido)"]]) {
   for (const layoutFoto of [false, true]) {
-    test(`cabeçalho da mídia (${layoutFoto ? "layout foto, sobre a página" : "sobre a foto, com halo"}): anel visível e >= 3:1, tema ${tema}`, () => {
+    test(`cabeçalho do post (${layoutFoto ? "com foto" : "só texto"}): anel visível e >= 3:1, tema ${tema}`, () => {
       const tokens = themeTokens(env);
       const ruins = [];
       for (const el of NO_CABECALHO) {
-        const chain = buildChain(`${POST}${layoutFoto ? ".post-layout-photo" : ""} > ${CABECALHO} > ${el}`, ["focus-visible"]);
+        const chain = buildChain(`${env.mode ? POST.replace("html", `html[data-color-mode="${env.mode}"]`) : POST}${layoutFoto ? ".post-layout-photo" : ""} > ${CABECALHO} > ${el}`, ["focus-visible"]);
         const vence = (props) => cascade(chain, props, undefined, env)?.value ?? "";
-        const herdado = (props) => {
-          const v = vence(props);
-          const nome = v.match(/^var\(\s*(--[\w-]+)\s*\)$/)?.[1];
-          return nome ? (tokensHerdados(chain, v, env).get(nome) ?? "") : v;
-        };
-        const fundo = fundoAtras(layoutFoto, tokens, herdado);
+        const fundo = hexOf(tokens, "--bg");
         const contorno = vence(["outline"]);
         const cor = vence(["outline-color"]) || contorno;
         if (/^\s*(0|none)\b/.test(contorno) || /^\s*0/.test(vence(["outline-width"]))) ruins.push(`${el}: sem contorno (${contorno})`);

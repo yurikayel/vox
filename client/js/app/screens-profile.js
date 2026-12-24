@@ -7,7 +7,7 @@ import * as render from "../render.js";
 import { normalizeProfileTab } from "../render/profile-tabs.js";
 import * as localAccount from "../identity/index.js";
 import { createViewEpoch } from "../shared/view-epoch.js";
-import { getActiveUser, makeShellProps } from "./context.js";
+import { dropUnusedTextClamps, getActiveUser, makeShellProps } from "./context.js";
 import { getRouteScope, routeLeft } from "./navigation.js";
 import { bindIdentityMetaForm } from "./profile-identity-meta-ui.js";
 import { invalidateProfileCache as clearProfileCache, loadProfileData } from "./profile-screen-data.js";
@@ -101,7 +101,8 @@ async function refreshProfileTab({ existingLayout, slot, targetAddress, isSelf, 
  * @returns {Promise<void>}
  */
 async function drawProfileScreen({ targetAddress, isSelf, user, activeTab, stale }) {
-  const main = render.renderShell(makeShellProps(user, "profile", "Perfil"));
+  // O título "Perfil" põe a engrenagem no topo, que é de quem usa o aparelho: no perfil de outra pessoa vale o topo de tela de dentro.
+  const main = render.renderShell(makeShellProps(user, "profile", isSelf ? "Perfil" : "Perfil de outra pessoa"));
   render.renderLoading(main);
   const pData = await loadProfileData(targetAddress, isSelf, user, activeTab);
   if (stale()) return;
@@ -146,6 +147,7 @@ export async function showProfile(address, activeTab = "posts") {
  * @returns {void}
  */
 export function bindProfileButtons(user, address, isSelf, dmPub, activeTab = "posts") {
+  dropUnusedTextClamps();
   /**
    * Recarrega o perfil na rota e aba dadas (ou nas atuais).
    *

@@ -2,6 +2,7 @@ import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as rf from "../client/js/app/read-first.js";
+import { shouldShowCantinaGate } from "../client/js/app/cantina-gate.js";
 
 function fakeDoc() {
   const listeners = { click: [], submit: [] };
@@ -88,4 +89,11 @@ test("read-first - a denúncia da mesa fica no aparelho e não pede entrada; os 
   assert.equal(rf.submitNeedsEntry(mesa("safety-report-form")), false, "quem está sem vínculo precisa conseguir denunciar");
   assert.equal(rf.submitNeedsEntry(mesa("safety-lines-form")), true);
   assert.equal(rf.submitNeedsEntry(mesa("create-campaign-form")), true);
+});
+
+test("read-first - visitante abre Saúde da rede sem a janela de criar conta", () => {
+  const visitante = { getItem: () => null };
+  assert.equal(rf.isReadFirstRoute("status"), true, "a tela só lê contadores deste aparelho");
+  assert.equal(shouldShowCantinaGate("status", visitante), false);
+  assert.equal(shouldShowCantinaGate("network-settings", visitante), true, "Preferências de rede continua pedindo a entrada");
 });

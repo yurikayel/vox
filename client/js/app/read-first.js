@@ -27,6 +27,7 @@ export const READ_FIRST_ROUTES = new Set([
   "guardian-recover",
   "guardian-link",
   "urgent-help",
+  "status",
 ]);
 
 /** Cliques que escrevem algo em nome da pessoa. */

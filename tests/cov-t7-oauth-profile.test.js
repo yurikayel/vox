@@ -5,6 +5,7 @@
 import "./setup.js";
 import test, { beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { getLocalGithubHandle } from "../client/js/social.js";
 import * as oauth from "../client/js/oauth-profile.js";
 import * as localAccount from "../client/js/identity/local-account.js";
 
@@ -179,5 +180,5 @@ test("signInWithGithub - usa login quando não há nome e sem avatar/bio", async
   globalThis.fetch = async () => ({ ok: true, json: async () => ({ login: "so-login" }) });
   const r = await oauth.signInWithGithub("so-login");
   assert.deepEqual(r.profile, { displayName: "so-login", avatarUrl: "", bio: "", handle: "so-login" });
-  assert.equal(localStorage.getItem("vox-profile-github"), "so-login");
+  assert.equal(getLocalGithubHandle(), "so-login");
 });

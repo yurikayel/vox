@@ -9,7 +9,7 @@ import * as peopleIndex from "../people-index.js";
 import * as profileDirectory from "../profile-directory.js";
 import * as localAccount from "../identity/index.js";
 import { getActiveUser, makeShellProps } from "./context.js";
-import { addContactAndNotify, listPendingAddedYouNotices } from "./contact-notify-flow.js";
+import { CONTACT_NOT_SAVED, addContactAndNotify, listPendingAddedYouNotices } from "./contact-notify-flow.js";
 import { pollInboxMessages } from "./screens-dm.js";
 import { mountInviteCard } from "./vox-link-flow.js";
 import { rememberInviteArrival } from "../invite-arrival.js";
@@ -56,6 +56,20 @@ function ensureContactAddedLiveListener() {
 }
 
 /**
+ * Adiciona o contato e diz na tela se deu certo.
+ *
+ * @param {string} id Rota da pessoa.
+ * @param {string} [label=""] Nome de exibição.
+ * @returns {boolean} `true` se o contato foi salvo.
+ */
+export function addContactFromScreen(id, label = "") {
+  const ok = addContactAndNotify(id, label);
+  if (ok) share.showToast("Contato adicionado.");
+  else share.showToast(CONTACT_NOT_SAVED, "error");
+  return ok;
+}
+
+/**
  * Liga os botões de retribuir e dispensar de quem adicionou a pessoa.
  */
 function bindPeopleAddedYouActions() {
@@ -65,10 +79,7 @@ function bindPeopleAddedYouActions() {
     const dismiss = e.target.closest(".btn-added-you-dismiss");
     const id = (back || dismiss)?.dataset.route;
     if (!id) return;
-    if (back) {
-      addContactAndNotify(id, back.dataset.label || "");
-      share.showToast("Contato adicionado.");
-    }
+    if (back && !addContactFromScreen(id, back.dataset.label || "")) return;
     contactNotify.dismissIncomingContactNotice(id);
     void updatePeopleResultsContainer(document.getElementById("people-search-input")?.value || "");
   });
@@ -132,9 +143,7 @@ export async function showConnect(routeId, invite = "") {
 
   document.getElementById("btn-connect-add")?.addEventListener("click", (e) => {
     const id = e.currentTarget.dataset.route || routeId;
-    addContactAndNotify(id, profile.name || "");
-    share.showToast("Contato adicionado.");
-    showConnect(id, invite);
+    if (addContactFromScreen(id, profile.name || "")) showConnect(id, invite);
   });
 
   document.getElementById("btn-connect-share")?.addEventListener("click", () => {
