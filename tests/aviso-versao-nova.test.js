@@ -339,6 +339,12 @@ test("em tela larga, o cartão de versão nova desce para baixo do aviso, que co
   assert.match(readCss("style.css"), /@media \(min-width: 48em\) \{[^@]*body:has\(\.update-notice\) #app-main:has\(\[data-lazy-update\]\) \{ padding-top: calc\(var\(--update-notice-h, 62px\) \+ 1\.5rem\); \}/);
 });
 
+test("com o aviso na tela, as abas presas da comunidade ficam logo abaixo dele", () => {
+  const css = readCss("style.css");
+  assert.match(css, /@media \(max-width: 47\.99em\) and \(min-height: 30\.01em\) \{\s*body:has\(\.update-notice\) \.community-vox-nav \{ top: calc\(var\(--agora-topbar-h\) \+ var\(--update-notice-h, 0px\)\); \}/);
+  assert.match(css, /@media \(min-width: 48em\) \{[^@]*body:has\(\.update-notice\) \.community-vox-nav \{ top: calc\(4\.5rem \+ var\(--update-notice-h, 0px\)\); \}/);
+});
+
 test("sem o miolo da tela (saindo da Mesa), a falha depois da troca mostra o aviso em vez de estourar", async () => {
   const dom = installDom();
   dom.getElementById = () => null;

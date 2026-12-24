@@ -198,6 +198,7 @@ Spec: [`docs/specs/mirror-validate-v1.md`](../docs/specs/mirror-validate-v1.md).
    * Para ver: abra o app, recarregue uma vez (a primeira instalação não conta como versão nova), mude o `CACHE_NAME` da cópia local do `sw.js` (sem commitar) e clique em **Update** na aba Service Workers.
    * Com texto em edição, mídia anexada ou o assistente de ficha aberto, "Atualizar" pede confirmação. No celular o aviso entra no fluxo, abaixo da barra do topo; com folha ou janela aberta, fica atrás dela.
    * Módulos que tratam falha de `import()` consultam `globalThis.voxUpdate` antes de culpar a internet. Teste: `tests/aviso-versao-nova.test.js`.
+   * `voxUpdate`: `ready` (já houve troca nesta aba), `blocked` (uma parte do app já falhou ao carregar depois dela), `request()` (pede para recarregar, com confirmação se há o que perder), `showBlocked()` (mostra o aviso de que a parte pedida só abre depois de atualizar), `explain(erro)` (se a falha é de carga depois da troca, mostra o aviso e devolve o texto; senão, devolve vazio) e `keepsDraft(chave, fn)`, em que `fn(aqui)` devolve `{ what, href }` ou `null`, e `aqui` é a página já contada na pergunta.
    * Quem guarda rascunho na memória ao trocar de página (ficha em criação, foto da conversa) registra `voxUpdate.keepsDraft(chave, fn)`; "Atualizar" pergunta antes, diz o que se perde e "Continuar escrevendo" volta à página do rascunho.
 
 ---
