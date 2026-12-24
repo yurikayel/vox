@@ -146,7 +146,7 @@ test("initColorMode aplica data-posts-coloridos na raiz conforme a preferência 
   assert.equal(attrs.get("data-posts-coloridos"), "1");
 });
 
-test("a gaveta traz o alternador e o shell o liga; o clique guarda, marca a raiz e redesenha a rota", async () => {
+test("a gaveta traz o alternador e o shell o liga; o clique guarda, marca a raiz e não remonta a rota", async () => {
   const { renderSidebar } = await import("../client/js/render/shell-drawer.js");
   const { attachPostsColoridosToggle, renderPostsColoridosToggle } = await import("../client/js/render/shell-chrome.js");
   const { readFileSync } = await import("node:fs");
@@ -164,6 +164,7 @@ test("a gaveta traz o alternador e o shell o liga; o clique guarda, marca a raiz
   const velho = { document: globalThis.document, window: globalThis.window, Hash: globalThis.HashChangeEvent };
   globalThis.document = {
     getElementById: () => btn,
+    querySelectorAll: () => [],
     documentElement: { setAttribute: (k, v) => attrs.set(k, v), removeAttribute: (k) => attrs.delete(k) },
   };
   globalThis.window = { localStorage: storage, dispatchEvent: () => (eventos += 1) };
@@ -174,7 +175,7 @@ test("a gaveta traz o alternador e o shell o liga; o clique guarda, marca a raiz
     assert.equal(storage.getItem(VOX_POSTS_COLORIDOS_KEY), "1");
     assert.equal(attrs.get("data-posts-coloridos"), "1");
     assert.equal(btnAttrs["aria-pressed"], "true");
-    assert.equal(eventos, 1);
+    assert.equal(eventos, 0, "nenhum hashchange: o texto em edição fica");
     clique();
     assert.equal(storage.getItem(VOX_POSTS_COLORIDOS_KEY), null);
     assert.equal(attrs.has("data-posts-coloridos"), false);
