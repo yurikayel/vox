@@ -920,11 +920,11 @@ function createProposalDetailTestData() {
   return { proposal, tally };
 }
 
-test("render - renderProposalDetail com diff, apuração e votos", () => {
+test("render - renderProposalDetail com diff, apuração e votos", async () => {
   const main = createContainer();
   const { proposal, tally } = createProposalDetailTestData();
 
-  render.renderProposalDetail(main, proposal, tally, {
+  (await import("../client/js/render/proposal.js")).renderProposalDetail(main, proposal, tally, {
     userVote: { choice: "yes" },
     isEligible: true,
     isMember: true,
