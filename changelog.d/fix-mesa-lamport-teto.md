@@ -1,1 +1,0 @@
-- Mesa: ação de jogador com numeração fora do normal é recusada e não embaralha mais a ordem das ações do Mestre (névoa e camada do Mestre).

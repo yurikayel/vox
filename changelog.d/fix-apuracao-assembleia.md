@@ -1,4 +1,0 @@
-- Assembleia: só conta voto, bloqueio e presença de quem participa da comunidade, no painel e na ata; quem troca "vou" por "não vou" sai do mínimo de presença. Na comunidade oficial, participa toda conta que não saiu.
-- Assembleia: a cédula não vem mais com "Sim" marcado, e a convocação recusa mínimo 0 e data que já passou.
-- Comunidade: assinar o termo atualizado não muda mais a data de entrada, que decide quem vota nas propostas abertas.
-- Avisos: a contagem das respostas coladas entende "vou não" como "não vou" e ignora a mensagem do próprio aviso.

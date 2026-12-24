@@ -63,7 +63,8 @@ test("linked-accounts - buildReplicationPayload formats event data", () => {
   assert.equal(payload.title, "Manifesto pela Soberania Digital");
   assert.equal(payload.linkedNetworks.length, 1);
   assert.equal(payload.linkedNetworks[0].network, "bsky");
-  assert.ok(payload.janonesBurst.headline.includes("🚨 NOVO POST NO VOX"));
+  assert.equal(payload.janonesBurst.headline, "Manifesto pela Soberania Digital");
+  assert.equal(payload.explodeBurst.headline, "Manifesto pela Soberania Digital");
 });
 
 test("linked-accounts - postToBlueskyAtProto creates session and record via AT Protocol", async () => {

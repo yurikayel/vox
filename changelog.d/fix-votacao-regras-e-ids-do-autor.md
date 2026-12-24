@@ -1,1 +1,0 @@
-- Votação: prazo, quórum, abertura e pauta de propostas e assembleias ficam como foram publicados, e só entram como número inteiro (ou dígitos) e pauta em texto; adesão, saída, voto cívico e cartão de perfil só valem com a rota de quem publica.
