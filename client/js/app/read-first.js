@@ -27,6 +27,7 @@ export const READ_FIRST_ROUTES = new Set([
   "guardian-recover",
   "guardian-link",
   "urgent-help",
+  "status",
 ]);
 
 /** Cliques que escrevem algo em nome da pessoa. */
@@ -140,6 +141,7 @@ export function installReadFirstGuards({ doc = globalThis.document, hasEntered, 
   const block = (e) => {
     e.preventDefault();
     e.stopImmediatePropagation();
+    e.target?.closest?.("dialog[open]")?.close?.(); // folha aberta cobriria a entrada
     openEntry();
   };
   doc.addEventListener(

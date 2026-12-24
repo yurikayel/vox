@@ -6,6 +6,7 @@
  * O valor de produção da flag não é decidido aqui: o teste cobre as duas posições.
  */
 import "./setup.js";
+import { contaEntrou } from "./helpers/conta-entrou.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -42,6 +43,7 @@ function setCreate(on) {
 async function account() {
   await cacheNode.clearLocalPosts();
   await localAccount.ensureLocalAccount();
+  contaEntrou();
   return localAccount.getRouteId();
 }
 
