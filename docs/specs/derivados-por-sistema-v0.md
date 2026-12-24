@@ -9,7 +9,7 @@ Os três pacotes (`5e`, `t20`, `gurps4e`) já existem, mas a tela e o HUD seguem
 
 - **Faixa de derivados** (`screen-sheet-derived.js`, `renderDerivedStrip`): lista fixa de cinco números (proficiência, CA, iniciativa, percepção passiva, deslocamento), depois salvaguardas, testes contra a morte, condições, Exaustão, Dados de Vida e descansos. Só os **rótulos** vêm do pacote (`pack.labels`); a lista não.
 - **Motor** (`system-derive.js`, `deriveSheet`): exige as fórmulas `armorClass`, `initiative` e `passivePerception` em todo pacote, mesmo quando o sistema não tem o conceito. O `t20` preenche com valores que não são regra (treino em zero, percepção passiva 10 + perícia); o `gurps4e` põe o rótulo "DX" no campo de CA e deixa a percepção passiva sem perícia. A matemática certa do GURPS (Esquiva, Deslocamento, carga) está em `system-gurps-math.js`, que **nenhuma tela usa**.
-- **HUD** (`screen-hud-status.js`, `hud-status-model.js`): o texto "CA" é literal e o número vem de `attributes_lww.armor_class`, não do pacote. A linha móvel é "Nome · PV · CA". O indicador de magia procura o recurso `spell-slots` (`hud-bar-model.js`), que só a 5e tem; o `t20` (PM) e o `gurps4e` (PF) não aparecem.
+- **HUD** (`screen-hud-status.js`, `hud-status-model.js`): o texto "CA" é literal e o número vem de `attributes_lww.armor_class`, não do pacote. A linha móvel é "Nome · Vida · CA". O indicador de magia procura o recurso `spell-slots` (`hud-bar-model.js`), que só a 5e tem; o `t20` (PM) e o `gurps4e` (PF) não aparecem.
 - **Ficha** `.voxchar` não grava derivado (voxchar-v0 §3), então trocar a tela não muda arquivo nenhum.
 
 Resultado: uma ficha `t20` mostra "Defesa" com o número certo por acaso, "Proficiência +0" e "Percepção passiva" sem sentido; uma ficha `gurps4e` mostra DX no lugar da Esquiva.
@@ -50,7 +50,7 @@ Os blocos opcionais (salvaguardas, testes contra a morte, descansos) passam a ap
 | Barra de vida | PV | PV | PV |
 | Indicador de magia | espaços de magia (rótulo do recurso `spell-slots`) | PM (só se o máximo for maior que zero; depende da D8) | PF (só se o personagem tiver magias; ver D4; depende da D8) |
 | Defesa no retrato | "CA 16" | "Defesa 14" | "Esquiva 8" |
-| Linha móvel | Nome · PV 18/24 · CA 16 | Nome · PV 18/24 · Defesa 14 | Nome · PV 12/12 · Esquiva 8 |
+| Linha móvel | Nome · Vida 18/24 · CA 16 | Nome · Vida 18/24 · Defesa 14 | Nome · Vida 12/12 · Esquiva 8 |
 | Cinto e favoritos | iguais (não dependem do sistema) | iguais | iguais |
 
 O HUD lê `display.hud` do pacote da ficha e usa o **rótulo do pacote**, não o literal "CA". O número vem do derivado declarado; o campo `attributes_lww.armor_class` continua valendo para a 5e e para fichas sem `display` (§5). De outras pessoas só aparece o que a projeção do jogador já entrega; **nenhum campo novo passa a sair na projeção** (o rótulo vem do pacote, que é público).

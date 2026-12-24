@@ -559,7 +559,7 @@ export async function applySheetLevelUp(state, store = getDefaultVttStore(), pre
   state.rollError = "";
   await dispatchCampaignOp(state, "LEVEL_UP_APPLY", { sheetId: state.sheet?.character_id, plan: plan.plan }, { store });
   state.levelUpOpen = false;
-  state.campaignNotice = `Nível ${level} alcançado (+${plan.plan.hpGain} PV máx · proficiência +${plan.plan.proficiencyBonus}).`;
+  state.campaignNotice = `Nível ${level} alcançado (+${plan.plan.hpGain} de Vida máxima · proficiência +${plan.plan.proficiencyBonus}).`;
   return { ok: true };
 }
 
