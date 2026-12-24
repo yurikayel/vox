@@ -44,12 +44,12 @@ export function setAfterShellMount(fn) {
  * @param {object} options
  * @returns {string}
  */
-function renderShellMarkup({ activeTab, sidebarHtml, identity, chipHtml }) {
+function renderShellMarkup({ activeTab, title, sidebarHtml, identity, chipHtml }) {
   return `
     <div class="app-layout agora-ui" data-active-tab="${escapeHtml(activeTab)}">
       ${sidebarHtml}
       <div class="main-column">
-        ${renderTopBar(identity, networkChipText(chipHtml))}
+        ${renderTopBar(identity, networkChipText(chipHtml), { activeTab, title })}
         <main id="app-main"></main>
         <footer class="app-footer">Vox · ${escapeHtml(appShellFooterTagline)} · <a href="#/ajuda/teste">Teste aberto</a> · <a href="#/sobre">Sobre &amp; DPO</a> · <a href="./proposta-vox.html" target="_blank">Proposta</a> · <button type="button" class="app-footer-feedback" data-app-feedback>Algo errado aqui?</button></footer>
       </div>
@@ -73,7 +73,7 @@ function attachShellBehaviors() {
 /**
  * Monta o layout completo do app e devolve o elemento `#app-main` para a rota preencher.
  * @param {object} options Metadados da tela e estado de rede.
- * @param {string} [options.title] Reservado (título por rota no `main`).
+ * @param {string} [options.title] Título da tela; em Vote, Comunidades e Perfil ele aparece no topo.
  * @param {string} [options.subtitle] Reservado.
  * @param {string} [options.breadcrumb] HTML opcional inserido no topo do `main`.
  * @param {string|null} [options.walletAddress] Conta ativa para badge e gaveta.
@@ -86,7 +86,7 @@ function attachShellBehaviors() {
  * @returns {HTMLElement|null} Elemento `#app-main`.
  */
 export function renderShell({
-  title: _title,
+  title,
   subtitle: _subtitle,
   breadcrumb,
   walletAddress,
@@ -101,7 +101,7 @@ export function renderShell({
   const sidebarHtml = renderSidebar(activeTab, { showFeedNav, activeFeed, chipHtml, walletBadge: renderWalletBadge(walletAddress) });
   const identity = readIdentitySummary(walletAddress);
 
-  root().innerHTML = renderShellMarkup({ activeTab, sidebarHtml, identity, chipHtml });
+  root().innerHTML = renderShellMarkup({ activeTab, title, sidebarHtml, identity, chipHtml });
 
   attachShellBehaviors();
   for (const fn of afterShellMountFns) fn();

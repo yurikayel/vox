@@ -927,7 +927,7 @@ Script: [`scripts/write-oauth-deploy-config.mjs`](../scripts/write-oauth-deploy-
 
 | Uso | Arquivo | Nota |
 |-----|---------|------|
-| **Aba do navegador** | `icons/icon.svg` (+ `favicon-16.png` / `favicon-32.png` / `favicon.png`) | **Logo do megafone** (`docs/branding/vox_logo_mark-transparent.png`, desde 08/11/2026, PR #20). A marca do topo usa `icons/logo-mark.png`. |
+| **Aba do navegador** | `icons/icon.svg` (+ `favicon-16.png` / `favicon-32.png` / `favicon.png`) | **Logo do megafone** (`docs/branding/vox_logo_mark-transparent.png`, desde 08/11/2026, PR #20). A marca do topo usa `icons/marca-vox-cores.png` (tema escuro) e `icons/marca-vox-preto.png` (tema claro), sempre em imagem. |
 | **PWA / “Adicionar à tela”** | `icon-192.png`, `icon-512.png`, `icon-white-192.png`, `icon-white-512.png` | O mesmo logo sobre squircle escuro. |
 | **Avatar oficial** | `profile-vox-official-512.png` | Mesmo logo; avatares da UI em squircle (`agora.css`). |
 | **Meta Dashboard** | `icon-1024.png` (PNG navy, legado) | Upload opcional; shell/PWA usam só tile branco. |

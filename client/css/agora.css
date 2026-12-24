@@ -94,7 +94,7 @@
   --sidebar-width: 280px;
   --feed-max: 720px;
   --agora-content-max: 1080px;
-  --agora-topbar-h: 64px;
+  --agora-topbar-h: 68px;
 }
 
 /* ── 2. Remapeamento dos tokens legados no tema escuro (padrão do guia de design) ── */
@@ -369,22 +369,10 @@ body,
     margin-left: var(--sidebar-width-collapsed);
   }
 
-  .agora-ui.sidebar-collapsed .agora-wordmark-text,
   .agora-ui.sidebar-collapsed .agora-circles,
   .agora-ui.sidebar-collapsed .tab-label,
   .agora-ui.sidebar-collapsed .sidebar-feed-label {
     display: none;
-  }
-
-  .agora-ui .agora-sidebar-brand {
-    flex-shrink: 0;
-    height: var(--agora-topbar-h);
-    display: flex;
-    align-items: center;
-    padding: 0 0.5rem;
-    margin: 0 -1rem 0.75rem;
-    padding-left: 1.5rem;
-    border-bottom: 1px solid var(--entablature-hairline);
   }
 
   .agora-ui .tab-nav {
@@ -392,6 +380,8 @@ body,
     flex-direction: column;
     gap: 2px;
   }
+
+  .agora-ui .tab-nav { margin-top: 0.75rem; }
 
   .agora-ui .tab-item {
     justify-content: flex-start;
@@ -512,55 +502,74 @@ body,
   }
 }
 
-/* Wordmark */
+/* Marca: imagem oficial, uma por tema (nunca desenhada em CSS). */
 .agora-wordmark {
   display: inline-flex;
   align-items: center;
-  gap: 0.6rem;
-  text-decoration: none;
-  color: var(--travertine-linen);
+  justify-content: center;
+  width: 44px;
+  height: 44px;
 }
 
-.agora-wordmark:hover {
-  text-decoration: none;
+.agora-wordmark img { width: 38px; height: 38px; }
+
+:root[data-color-mode="light"] .agora-marca-escuro,
+:root:not([data-color-mode="light"]) .agora-marca-claro { display: none; }
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-color-mode]) .agora-marca-escuro { display: none; }
+  :root:not([data-color-mode]) .agora-marca-claro { display: block; }
 }
 
-.agora-wordmark-mark {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius);
-}
-
-.agora-wordmark-text {
-  font-family: var(--font-epigraphic);
-  font-weight: 700;
-  font-size: 1.15rem;
-  letter-spacing: 0.08em;
-  color: var(--sa-primary);
-}
-
-/* ── 5. Topbar ── */
+/* ── 5. Topbar: três colunas; o centro fica no meio da tela e só cede quando o contador precisa do lugar. ── */
 .agora-topbar {
   position: sticky;
   top: 0;
   z-index: 80;
+  box-sizing: border-box;
   height: var(--agora-topbar-h);
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(44px, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   align-items: center;
-  gap: 1rem;
-  padding: 0 1.5rem;
+  padding: 0 max(10px, env(safe-area-inset-right, 0px)) 4px max(10px, env(safe-area-inset-left, 0px));
   background: var(--obsidian-oled);
-  border-bottom: 1px solid var(--entablature-hairline);
 }
 
-.agora-topbar-brand {
-  display: none;
+/* Filete duplo de bronze. */
+.agora-topbar::after {
+  content: "";
+  position: absolute;
+  inset: auto 18px 0;
+  height: 2px;
+  border: solid var(--sa-secondary);
+  border-width: 1px 0;
+  opacity: 0.7;
+}
+
+.agora-topbar-title {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-epigraphic);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+/* O título já está no topo: o da página fica só para o leitor de tela. */
+.agora-topbar--titulo ~ #app-main .agora-page-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .agora-search {
   position: relative;
-  flex: 1;
-  max-width: 440px;
+  max-width: min(440px, 100% - 1rem);
   margin: 0;
 }
 
@@ -1807,33 +1816,18 @@ body,
   .agora-search {
     display: none;
   }
-
 }
 
 /* ── 11. Mobile (< 768px): topbar compacta + barra inferior com 5 primários + FAB Postar ── */
 @media (max-width: 47.99em) {
-  .agora-topbar {
-    height: 56px;
-    padding: 0 max(12px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
-    gap: 0.5rem;
-  }
-
-  .agora-topbar-brand {
-    display: block;
-    margin-right: auto;
-  }
-
-  .agora-wordmark-mark {
-    width: 26px;
-    height: 26px;
-  }
-
   .agora-search,
-  .agora-identity-text {
+  .agora-identity-chip {
     display: none;
   }
 
-  .agora-sidebar-brand {
+  /* O + do topo publica: sai o botão da barra de baixo e o que repetia a mesma ação no cabeçalho da página. */
+  .agora-ui .sidebar-compose-slot,
+  .agora-topbar--titulo ~ #app-main .agora-page-actions {
     display: none;
   }
 
@@ -1878,31 +1872,6 @@ body,
 
   .agora-ui .tab-item.active .tab-icon {
     filter: drop-shadow(0 0 6px rgba(120, 214, 207, 0.5));
-  }
-
-  .agora-ui .sidebar-compose-slot {
-    position: fixed;
-    right: max(16px, env(safe-area-inset-right, 0px));
-    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
-    z-index: 96;
-    padding: 0;
-  }
-
-  .agora-ui .sidebar-compose-slot .tab-item.compose-tab {
-    width: auto;
-    height: 48px;
-    min-height: 48px;
-    padding: 0 1.1rem;
-    gap: 0.4rem;
-    flex-direction: row;
-    border-radius: var(--radius) !important;
-    box-shadow: var(--aurora-glow);
-  }
-
-  .agora-ui .sidebar-compose-slot .tab-item.compose-tab .tab-label {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    color: var(--on-gradient);
   }
 
   .agora-ui main#app-main {
@@ -2075,16 +2044,14 @@ body,
   background: rgba(105, 219, 169, 0.1);
 }
 
-/* Topbar: chip de malha + ícones (escudo → saúde do nó, engrenagem → rede) */
 .agora-topbar {
   background: color-mix(in srgb, var(--sa-surface-low) 92%, transparent);
 }
 
 .agora-topbar-tools {
-  margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  justify-content: flex-end;
 }
 
 .agora-mesh-chip {
@@ -2111,20 +2078,31 @@ body,
 .agora-mesh-chip.is-paused .agora-presence-dot { background: var(--sa-secondary); box-shadow: none; }
 
 .agora-topbar-icon {
-  width: 38px;
-  height: 38px;
+  min-width: 44px;
+  height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   border-radius: var(--radius);
-  color: var(--sa-on-surface-variant);
+  color: var(--text);
+  cursor: pointer;
   text-decoration: none;
 }
 
 .agora-topbar-icon:hover {
-  background: var(--sa-surface-high);
   color: var(--sa-primary);
   text-decoration: none;
+}
+
+.agora-topbar-svg { stroke-width: 2; flex: none; }
+
+@media (min-width: 68.75em) {
+  .agora-topbar { padding-inline: 1.5rem; }
+  .agora-topbar-lupa { display: none; }
 }
 
 .agora-topbar-icon--mobile { display: none; }
@@ -2133,11 +2111,6 @@ body,
 
 /* Sidebar: botão Postar (gradiente soberano), Círculos territoriais e estela do nó */
 @media (min-width: 48em) {
-  .agora-ui .agora-sidebar-brand {
-    border-bottom: none;
-    margin-bottom: 0.25rem;
-  }
-
   .agora-ui .sidebar-compose-slot .tab-item.compose-tab {
     background: var(--sa-gradient-sovereign);
     color: var(--on-gradient) !important;
@@ -2516,12 +2489,10 @@ body,
   overflow-wrap: anywhere;
 }
 
-/* Mobile: barra inferior do guia de design — Ágora · Vote · [Publicar] · Comunidades · Perfil */
+/* Mobile: barra inferior — Ágora · Vote · subVersus · Comunidades · Perfil */
 @media (max-width: 47.99em) {
 
-  .agora-topbar-tools { gap: 0; }
   .agora-topbar-icon--mobile { display: inline-flex; }
-  .agora-topbar-tools .agora-topbar-icon[href="#/settings/network"] { display: none; }
 
   .agora-circles { display: none !important; }
 
@@ -2547,36 +2518,6 @@ body,
     letter-spacing: 0;
     text-transform: none;
   }
-
-  .agora-ui .sidebar-compose-slot {
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
-    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-    z-index: 101;
-  }
-
-  .agora-ui .sidebar-compose-slot .tab-item.compose-tab {
-    width: 54px;
-    height: 54px;
-    min-height: 54px;
-    padding: 0;
-    flex-direction: column;
-    justify-content: center;
-    background: var(--sa-primary-container);
-    border-radius: var(--radius) !important;
-    box-shadow: 0 0 0 4px var(--sa-surface-low), var(--sa-chisel-shadow);
-  }
-
-  .agora-ui .sidebar-compose-slot .tab-item.compose-tab .tab-label {
-    position: absolute !important;
-    width: 1px !important;
-    height: 1px !important;
-    overflow: hidden !important;
-    clip: rect(0 0 0 0) !important;
-  }
-
-  .agora-ui .sidebar-compose-slot .tab-item.compose-tab .tab-svg { color: var(--on-gradient); }
 
   .agora-tablet { padding: 1.1rem; }
   .agora-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -3524,12 +3465,6 @@ body,
   font-size: 0.8125rem;
 }
 
-/* ── 20. Wordmark VOX nas três cores primárias do tema ── */
-.agora-wordmark-text { letter-spacing: 0.06em; }
-.agora-wordmark-v { color: var(--sa-primary); }
-.agora-wordmark-o { color: var(--sa-secondary); }
-.agora-wordmark-x { color: var(--sa-tertiary); }
-
 /* ── 21. Esfera cívica no feed (aba Cívico, bloco de posicionamento/enquete) ── */
 .civic-feed-intro {
   display: flex;
@@ -3694,18 +3629,20 @@ body,
 
 .agora-dm-badge[hidden] { display: none; }
 
-.agora-topbar-icon { position: relative; }
-
+/* No topo a contagem é só o número ao lado do ícone. */
 .agora-topbar-icon .agora-dm-badge {
-  position: absolute;
-  top: 2px;
-  right: 0;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 4px;
+  min-width: 0;
+  height: auto;
+  padding: 0;
   margin: 0;
-  font-size: 0.625rem;
-  box-shadow: 0 0 0 2px var(--sa-surface-low);
+  background: none;
+  color: inherit;
+  font-size: 0.8125rem;
+}
+
+.agora-topbar-icon:has(.agora-dm-badge:not([hidden])) {
+  width: auto;
+  padding: 0 5px 0 12px;
 }
 
 .agora-ui.sidebar-collapsed .tab-item .agora-dm-badge {
@@ -4703,9 +4640,5 @@ body,
   }
 }
 
-/* Navegação móvel: Postar cabe na barra de baixo (58px); a gaveta mostra "Ir para" só no celular. */
-@media (max-width: 47.99em) {
-  .agora-ui .sidebar-compose-slot { bottom: calc(7px + env(safe-area-inset-bottom, 0px)); }
-  .agora-ui .sidebar-compose-slot .tab-item.compose-tab { width: 44px; height: 44px; min-height: 44px; box-shadow: 0 0 0 3px var(--sa-surface-low), var(--sa-chisel-shadow); }
-}
+/* Navegação móvel: a gaveta mostra "Ir para" só no celular. */
 @media (min-width: 48em) { .agora-drawer .agora-drawer-section--mobile { display: none; } }

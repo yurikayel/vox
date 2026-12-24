@@ -8,7 +8,7 @@ import { SHELL_DESKTOP_QUERY } from "../breakpoints.js";
 import { readColorMode, readPostsColoridos } from "../color-mode.js";
 import { escapeHtml } from "./util.js";
 import { ICONS, renderFeedNavSlot, renderSidebarNav } from "./shell-nav.js";
-import { renderAgoraWordmark, renderPostsColoridosToggle, renderThemeModeToggle } from "./shell-chrome.js";
+import { renderPostsColoridosToggle, renderThemeModeToggle } from "./shell-chrome.js";
 import { createFocusTrap } from "./focus-trap.js";
 
 const SIDEBAR_SYNC_PLACEHOLDER = "\u00a0";
@@ -81,14 +81,13 @@ function renderDrawerKeyRow(identity) {
 }
 
 /**
- * Atalhos de Pessoas e Voxpedia na gaveta (só no celular: no desktop eles ficam na barra lateral).
+ * Atalho da Voxpedia na gaveta (só no celular: no desktop ele fica na barra lateral). Pessoas abre pela lupa do topo.
  *
  * @returns {string}
  */
 function renderDrawerDestinos() {
-  return `<section class="agora-drawer-section agora-drawer-section--mobile" aria-label="Pessoas e Voxpedia">
+  return `<section class="agora-drawer-section agora-drawer-section--mobile" aria-label="Voxpedia">
         <p class="agora-title-monument">Ir para</p>
-        <a class="agora-drawer-link" href="#/people">Pessoas<span aria-hidden="true">›</span></a>
         <a class="agora-drawer-link" href="#/voxpedia">Voxpedia<span aria-hidden="true">›</span></a>
       </section>`;
 }
@@ -147,14 +146,16 @@ function attachCopyIdentityButton(drawer) {
 }
 
 /**
- * Liga a gaveta de identidade (abrir, fechar, Esc, backdrop) e o botão de copiar o ID.
+ * Liga a gaveta de identidade (abrir, fechar, Esc, backdrop) e o botão de copiar o ID. Abre pela identidade no computador
+ * e pela engrenagem do Perfil no celular; ao fechar, o foco volta a quem abriu.
  */
 export function attachIdentityDrawerBehavior() {
-  const toggle = document.getElementById("agora-identity-toggle");
+  const toggles = ["agora-identity-toggle", "agora-ajustes-toggle"].map((id) => document.getElementById(id)).filter(Boolean);
   const drawer = document.getElementById("agora-identity-drawer");
   const backdrop = document.getElementById("agora-drawer-backdrop");
-  if (!toggle || !drawer || toggle.dataset.bound === "1") return;
-  toggle.dataset.bound = "1";
+  if (!toggles.length || !drawer || toggles[0].dataset.bound === "1") return;
+  toggles[0].dataset.bound = "1";
+  let opener = toggles[0];
   /** Gaveta modal (`aria-modal`): Tab circula dentro dela e Esc fecha com o foco onde estiver; ao fechar, o foco volta ao botão. */
   const trap = createFocusTrap(drawer, { onEscape: () => setOpen(false) });
   /**
@@ -165,12 +166,17 @@ export function attachIdentityDrawerBehavior() {
   const setOpen = (open) => {
     drawer.hidden = !open;
     if (backdrop) backdrop.hidden = !open;
-    toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    opener.setAttribute("aria-expanded", open ? "true" : "false");
     if (!open) return trap.deactivate();
-    trap.activate({ returnFocus: toggle });
+    trap.activate({ returnFocus: opener });
     document.getElementById("agora-drawer-close")?.focus();
   };
-  toggle.addEventListener("click", () => setOpen(drawer.hidden));
+  for (const toggle of toggles) {
+    toggle.addEventListener("click", () => {
+      opener = toggle;
+      setOpen(drawer.hidden);
+    });
+  }
   backdrop?.addEventListener("click", () => setOpen(false));
   document.getElementById("agora-drawer-close")?.addEventListener("click", () => setOpen(false));
   drawer.addEventListener("click", (e) => { if (e.target.closest("a")) setOpen(false); });
@@ -192,7 +198,6 @@ export function renderSidebar(activeTab, { showFeedNav, activeFeed, chipHtml, wa
     <div class="sidebar-backdrop" id="sidebar-backdrop" hidden aria-hidden="true"></div>
     <aside class="app-sidebar tab-bar" id="app-sidebar" aria-label="Navegação principal">
       <div class="sidebar-scroll">
-        <div class="agora-sidebar-brand">${renderAgoraWordmark()}</div>
         <nav class="tab-nav" aria-label="Seções">
           ${renderSidebarNav(activeTab)}
         </nav>
