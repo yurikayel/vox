@@ -3,7 +3,7 @@
  * @module dungeon/canvas-token-layers
  */
 import { decodeBitmapCapped } from "./map-image-size.js";
-import { activeTurnTokenId, movementPath, reachableCells, speedInCells } from "./token-ficha.js";
+import { activeTurnTokenId, linkedSheetsById, movementPath, reachableCells, speedInCells } from "./token-ficha.js";
 
 /**
  * Desenha o alcance (células) e o caminho do deslocamento do token selecionado.
@@ -82,7 +82,7 @@ export function drawTurnBadge(ctx, b) {
 }
 
 /**
- * Opções do renderizador 2D para tokens ligados à ficha: PV da ficha, token da vez, retratos e,
+ * Opções do renderizador 2D para tokens ligados à ficha: PV e condições da ficha (sem campanha salva, a ficha aberta), token da vez, retratos e,
  * para o token selecionado com ficha, o alcance do deslocamento e o caminho até `ov.moveTarget`.
  *
  * @param {object} state Estado da sessão (`campaignDoc`, `selectedTokenId`).
@@ -91,7 +91,7 @@ export function drawTurnBadge(ctx, b) {
  * @returns {{sheetsById: object, turnTokenId: string, avatars: Map<string, object>, movePreview: object|null}} Opções extras.
  */
 export function tokenFichaRenderOpts(state, scene, ov) {
-  const sheetsById = state?.campaignDoc?.sheetsById || {};
+  const sheetsById = linkedSheetsById(state);
   const base = { sheetsById, turnTokenId: activeTurnTokenId(state?.campaignDoc?.initiative), avatars: ov.avatars || new Map() };
   return { ...base, movePreview: buildMovePreview(state, scene, ov) };
 }
@@ -124,21 +124,52 @@ export function sharedAvatarCache() {
 }
 
 /**
- * Carrega no mapa `avatars` os bitmaps dos retratos dos tokens da cena (por `avatarBlobHash`).
+ * Fecha os retratos decodificados e esvazia o mapa compartilhado. Só quando a Mesa saiu da tela: aí nenhum desenho os usa.
+ * @returns {number} Quantos bitmaps foram fechados.
+ */
+export function releaseSharedAvatars() {
+  const count = SHARED_AVATARS.size;
+  for (const bmp of SHARED_AVATARS.values()) bmp?.close?.();
+  SHARED_AVATARS.clear();
+  return count;
+}
+
+/**
+ * Decodifica um retrato e o guarda em `avatars`. Se a tela saiu no meio (`signal` abortado), fecha o bitmap recém-decodificado
+ * em vez de guardá-lo: o mapa compartilhado já foi esvaziado por `releaseSharedAvatars`.
+ * @param {{getBlob: function(string): Promise<Uint8Array|null>}} store Armazém de blobs.
+ * @param {string} hash Hash do retrato.
+ * @param {{avatars: Map<string, ImageBitmap>, signal?: AbortSignal}} target Mapa destino e sinal de parada.
+ * @returns {Promise<boolean>} `true` se o retrato entrou no mapa.
+ */
+async function loadOneAvatar(store, hash, { avatars, signal }) {
+  const bytes = await store.getBlob(hash);
+  if (!bytes || signal?.aborted) return false;
+  const bmp = await decodeBitmapCapped(bytes, AVATAR_MAX_SIDE);
+  if (signal?.aborted) {
+    bmp?.close?.();
+    return false;
+  }
+  avatars.set(hash, bmp);
+  return true;
+}
+
+/**
+ * Carrega no mapa `avatars` os bitmaps dos retratos dos tokens da cena (por `avatarBlobHash`). O laço para quando `signal`
+ * aborta (a tela da Mesa desmontou): nada mais é lido nem guardado, e o bitmap que terminava de decodificar é fechado.
  * @param {object} scene Cena ativa.
  * @param {{getBlob: function(string): Promise<Uint8Array|null>}} store Armazém de blobs.
  * @param {Map<string, ImageBitmap>} avatars Mapa destino, preenchido in-place.
+ * @param {AbortSignal} [signal] Sinal de parada, abortado quando a tela sai.
  * @returns {Promise<number>} Quantos retratos novos foram carregados.
  */
-export async function loadTokenAvatars(scene, store, avatars) {
+export async function loadTokenAvatars(scene, store, avatars, signal) {
   if (typeof globalThis.createImageBitmap !== "function") return 0;
   const hashes = (scene?.tokens || []).map((t) => t.avatarBlobHash).filter((h) => h && !avatars.has(h));
   let loaded = 0;
   for (const hash of new Set(hashes)) {
-    const bytes = await store.getBlob(hash);
-    if (!bytes) continue;
-    avatars.set(hash, await decodeBitmapCapped(bytes, AVATAR_MAX_SIDE));
-    loaded += 1;
+    if (signal?.aborted) break;
+    if (await loadOneAvatar(store, hash, { avatars, signal })) loaded += 1;
   }
   return loaded;
 }

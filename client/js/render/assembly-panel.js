@@ -82,7 +82,7 @@ function renderAssemblyComposer(communityId) {
       <label for="assembly-place">Local (opcional)</label>
       <input id="assembly-place" name="eventPlace" type="text" maxlength="80" placeholder="Ex.: Associação de moradores ou link" />
       <label for="assembly-quorum">Quórum mínimo</label>
-      <input id="assembly-quorum" name="quorumMin" type="number" min="0" max="9999" value="2" />
+      <input id="assembly-quorum" name="quorumMin" type="number" min="1" max="9999" value="2" />
       <label><input type="checkbox" name="ritualRule" value="monthly" /> Encontro recorrente mensal</label>
       <p class="error" data-assembly-error hidden></p>
       <button type="submit" class="btn btn-primary btn-sm">Assinar e publicar pauta</button>
@@ -115,7 +115,8 @@ function renderSignedPresenceSection(assemblyId, presence, { canRespond = false,
 }
 
 /**
- * Renderiza formulário de voto de um item de pauta quando o prazo está aberto.
+ * Renderiza formulário de voto de um item de pauta quando o prazo está aberto. Sem voto anterior nenhuma escolha vem
+ * marcada: a cédula não sugere um voto.
  * @param {string} assemblyId ID da convocação.
  * @param {object} agendaItem Item da pauta apurado.
  * @returns {string}
@@ -123,9 +124,10 @@ function renderSignedPresenceSection(assemblyId, presence, { canRespond = false,
 function renderAgendaVoteForm(assemblyId, agendaItem) {
   const aId = escapeHtml(assemblyId);
   const pId = escapeHtml(agendaItem.id);
-  const myChoice = agendaItem.myVote?.choice || "yes";
+  const myChoice = agendaItem.myVote?.choice || "";
   const myReason = agendaItem.myVote?.blockReason || "";
-  const options = VOTE_CHOICES.map(([val, lbl]) => {
+  const choices = myChoice ? VOTE_CHOICES : [["", "Escolha seu voto"], ...VOTE_CHOICES];
+  const options = choices.map(([val, lbl]) => {
     const selected = myChoice === val ? " selected" : "";
     return `<option value="${val}"${selected}>${lbl}</option>`;
   }).join("");
@@ -167,7 +169,8 @@ function renderAgendaList(convocacao, { agendaItems = [], canRespond = false, vo
     const voteHtml = canRespond && votingOpen ? renderAgendaVoteForm(convocacao.id, item) : "";
     return `<li><strong>${escapeHtml(item.title)}</strong>${countsHtml}${renderBlockReasons(item.blockReasons)}${voteHtml}</li>`;
   }).join("");
-  const closedNote = !votingOpen ? `<p class="desc" style="margin:0.25rem 0;">⏳ Prazo de votação encerrado.</p>` : "";
+  const openNote = canRespond ? "" : `<p class="desc" style="margin:0.25rem 0;">Só quem participa da comunidade vota e confirma presença.</p>`;
+  const closedNote = votingOpen ? openNote : `<p class="desc" style="margin:0.25rem 0;">⏳ Prazo de votação encerrado.</p>`;
   return `<ol class="assembly-agenda-list" style="margin:0.5rem 0 0.5rem 1.25rem;">${lis}</ol>${closedNote}`;
 }
 

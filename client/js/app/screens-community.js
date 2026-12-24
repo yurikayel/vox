@@ -23,9 +23,9 @@ import * as newKeyGuard from "../new-key-guard.js";
 import { markCommunitySeen } from "../community-unread.js";
 import { parseRoute } from "./route-parse.js";
 import { runButtonAction } from "./action-runner.js";
-import { getActiveUser, makeShellProps, attachPostShareHandlers } from "./context.js";
+import { getActiveUser, makeShellProps, attachPostShareHandlers, showLinkVisitorState } from "./context.js";
 import { getRouteScope, route } from "./navigation.js";
-import { resolveCommunityMetadata, checkCommunityMembership, dispatchCommunityModAction } from "./community-metadata.js";
+import { resolveCommunityMetadata, checkCommunityMembership, dispatchCommunityModAction, countCommunityMembers, isUnknownCommunity } from "./community-metadata.js";
 import { loadCommunityMetaAndTopics, loadCommunityTabSpecifics, buildCommunityRecentPeople, resolveCommunitySeedChecklist } from "./community-data.js";
 import { bindCommunityHeaderEvents } from "./community-controls.js";
 import { attachCommunityListingHandlers, handleListingStatusUpdate, handleListingRetract } from "./community-listing-handlers.js";
@@ -87,8 +87,10 @@ async function submitCommunityJoin(communityId, user, btn) {
   btn.disabled = true;
   btn.textContent = "Gravando…";
   try {
+    // O id leva a rota que assina (não o endereço da carteira): os outros aparelhos só aceitam o id com a rota do autor.
+    const routeId = (await localAccount.getRouteId()) || user;
     const termoFields = await import("./community-termo-flow.js").then((m) => m.joinTermoFields(communityId)).catch(() => ({}));
-    const signed = await localAccount.signPayload({ id: `mem_${communityId}_${user}`, type: "membership", communityId, joinedAt: Date.now(), ...termoFields });
+    const signed = await localAccount.signPayload({ id: `mem_${communityId}_${routeId}`, type: "membership", communityId, joinedAt: Date.now(), ...termoFields });
     await cacheNode.saveLocalPost(signed);
     peers.broadcastGossip(signed);
     if (featureFlags.isFeatureEnabled("arweaveUpload") && wallet.hasWallet()) {
@@ -112,7 +114,7 @@ async function submitCommunityJoin(communityId, user, btn) {
  */
 async function submitCommunityLeave(communityId, user, btn) {
   await runButtonAction(btn, async () => {
-    const signed = await localAccount.signPayload({ id: `mem_leave_${communityId}_${user}`, type: "membership_leave", communityId, leftAt: Date.now() });
+    const signed = await localAccount.signPayload({ id: `mem_leave_${communityId}_${(await localAccount.getRouteId()) || user}`, type: "membership_leave", communityId, leftAt: Date.now() });
     await cacheNode.saveLocalPost(signed);
     peers.broadcastGossip(signed);
     if (featureFlags.isFeatureEnabled("arweaveUpload") && wallet.hasWallet()) {
@@ -204,6 +206,41 @@ function buildCommunityTabProps({ communityId, meta, base, specifics, recentPeop
 }
 
 /**
+ * Aplica o que uma proposta já aprovada liga na comunidade (ofertas comerciais).
+ *
+ * @param {object} meta Metadados da comunidade.
+ * @param {object[]} proposals Propostas da comunidade.
+ * @returns {object} Metadados, com `commercialEnabled` quando uma proposta aprovada o ligou.
+ */
+function withMergedCommercial(meta, proposals) {
+  const merged = proposals.some((p) => p.state === "merged" && (p.diffText || "").includes("commercialEnabled: true"));
+  return merged ? { ...meta, commercialEnabled: true } : meta;
+}
+
+/**
+ * Link de uma comunidade que este aparelho não conhece: sem conta mostra como entrar, com conta espera e tenta de novo
+ * sozinha, e depois do prazo diz que não achou e leva de volta à lista de comunidades.
+ *
+ * @param {string} communityId Identificador da comunidade pedida.
+ * @param {string} user Rota de quem vê.
+ * @param {string} tab Aba pedida.
+ * @param {{signal: AbortSignal}|null} routeScope Escopo da rota que pediu a tela.
+ * @returns {void}
+ */
+function showMissingCommunity(communityId, user, tab, routeScope) {
+  if (routeScope?.signal?.aborted) return; // a pessoa já foi para outra rota: não desenhar por cima dela
+  const main = render.renderShell(makeShellProps(user, "communities", "Comunidade"));
+  showLinkVisitorState(main, {
+    what: "comunidade",
+    key: `comunidade:${communityId}`,
+    backHref: "#/communities",
+    backLabel: "Ver as comunidades",
+    probe: async () => !(await isUnknownCommunity(communityId, await loadCommunityMetaAndTopics(communityId, user))),
+    onArrived: () => void showCommunity(communityId, tab),
+  });
+}
+
+/**
  * Monta página da comunidade e suas abas (`posts`, `listings`, `governance`, `members`).
  *
  * @param {string} communityId Identificador da comunidade.
@@ -218,14 +255,13 @@ export async function showCommunity(communityId, tab = "posts") {
   const slot = existingComm?.querySelector("#community-tab-content");
 
   const base = await loadCommunityMetaAndTopics(communityId, user);
-  let meta = base.meta;
+  if (await isUnknownCommunity(communityId, base)) return void showMissingCommunity(communityId, user, tab, routeScope);
   const specifics = await loadCommunityTabSpecifics(communityId, tab, user, base.demo);
-  if (specifics.proposals.some((p) => p.state === "merged" && (p.diffText || "").includes("commercialEnabled: true"))) {
-    meta = { ...meta, commercialEnabled: true };
-  }
+  const meta = withMergedCommercial(base.meta, specifics.proposals);
   const isMember = await checkCommunityMembership(communityId, user, meta);
   const recentPeople = await buildCommunityRecentPeople({ filteredTopics: base.filteredTopics, meta, user, isMember, tab, communityId });
-  const memberCount = meta.memberCount != null ? Number(meta.memberCount) : (communityId === "vox" ? Math.max(1, recentPeople.length) : null);
+  const memberCount = meta.memberCount != null ? Number(meta.memberCount)
+    : (communityId === "vox" ? Math.max(1, recentPeople.length) : await countCommunityMembers(communityId, meta));
   const tabProps = buildCommunityTabProps({ communityId, meta, base, specifics, recentPeople, isMember, memberCount });
   if (routeScope?.signal?.aborted) return; // a pessoa já foi para outra rota: não desenhar por cima dela
 

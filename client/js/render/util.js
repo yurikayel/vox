@@ -454,3 +454,91 @@ export function renderInviteFriendsCard({
     </details>
   </section>`;
 }
+
+/** Teto de entradas do cache de cores por chave; passado dele o cache recomeça vazio. @type {number} */
+const COR_CACHE_MAX = 512;
+
+/** @type {Map<string, string>} Gradientes já calculados, por chave estável do autor. */
+const corCache = new Map();
+
+/**
+ * Hash FNV-1a de 32 bits sobre os pontos de código da chave.
+ * @param {string} chave Texto a resumir.
+ * @returns {number} Inteiro sem sinal de 32 bits.
+ */
+function fnv1a(chave) {
+  let h = 2166136261;
+  for (const ch of chave) {
+    h ^= ch.codePointAt(0);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h;
+}
+
+/**
+ * Gerador pseudoaleatório xorshift32 semeado, determinístico em qualquer aparelho.
+ * @param {number} seed Semente (0 vira 1).
+ * @returns {() => number} Função que devolve números em [0, 1).
+ */
+function xorshift(seed) {
+  let x = seed || 1;
+  return () => {
+    x ^= x << 13;
+    x >>>= 0;
+    x ^= x >> 17; // deslocamento com sinal, como no protótipo aprovado: muda a sequência e, com ela, as cores
+    x ^= x << 5;
+    x >>>= 0;
+    return x / 4294967296;
+  };
+}
+
+/**
+ * Gradientes radiais (CSS) derivados da chave: um matiz base e dois vizinhos, com posição e tamanho das manchas.
+ * A mesma chave dá a mesma cor em qualquer aparelho; só gradiente CSS, sem imagem nem desfoque. A opacidade
+ * (20%, travada) fica no CSS, não aqui.
+ * @param {string} chave Chave estável do autor (veja {@link chaveDaCor}).
+ * @returns {string} Valor de `background-image` com três `radial-gradient`, ou `""` se a chave é vazia.
+ */
+export function corDoNome(chave) {
+  const key = String(chave || "");
+  if (!key) return "";
+  const hit = corCache.get(key);
+  if (hit) return hit;
+  const r = xorshift(fnv1a(key));
+  const base = Math.floor(r() * 360);
+  const tons = [base, (base + 40 + r() * 40) % 360, (base + 180 + r() * 60) % 360];
+  const css = tons
+    .map((h, i) => {
+      const x = Math.round(r() * 100);
+      const y = Math.round(r() * 100);
+      const t = Math.round(55 + r() * 35);
+      return `radial-gradient(${t}% ${t}% at ${x}% ${y}%, hsl(${Math.round(h)} 75% ${i === 2 ? 45 : 55}%) 0%, transparent 70%)`;
+    })
+    .join(",");
+  if (corCache.size >= COR_CACHE_MAX) corCache.clear();
+  corCache.set(key, css);
+  return css;
+}
+
+/**
+ * Chave da cor do post: a rota estável do autor (a mesma de `#/u/`), nunca o nome exibido, para que renomear não
+ * mude a cor e quem imita um nome não herde a dele. Post externo usa o handle sem `@`.
+ * @param {object} t Post.
+ * @returns {string} Chave, ou `""` se o post não tem autor.
+ */
+export function chaveDaCor(t) {
+  if (t?.isExternal) return String(t.authorHandle || "").replace(/^@/, "");
+  return String(t?.author || t?.owner || "");
+}
+
+/**
+ * Camada de cor do cartão (`.post-cor`). Só existe com o ajuste ligado: desligado não emite `style` nenhum.
+ * @param {object} t Post.
+ * @param {boolean} ligado Se o ajuste "Posts coloridos" está ligado.
+ * @returns {string} HTML da camada ou `""`.
+ */
+export function renderPostCorHtml(t, ligado) {
+  if (!ligado) return "";
+  const css = corDoNome(chaveDaCor(t));
+  return css ? `<div class="post-cor" aria-hidden="true" style="background-image:${css}"></div>` : "";
+}

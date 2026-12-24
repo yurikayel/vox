@@ -1,7 +1,7 @@
 /**
  * @file Fachada de persistência, rolagem por fórmula, notas, ficha e backup/importação da Mesa Soberana (E1 + E4).
- * Conecta `dungeon-sync-bridge.js`, `vtt-store.js`, `dice-engine.js`, `vtt-portable.js` e `obsidian-bridge.js`
- * ao estado de sessão do `#/dungeon` sem acoplamento circular com `dungeon-state.js`.
+ * Conecta `dungeon-sync-bridge.js`, `vtt-store.js` e `dice-engine.js` ao estado de sessão do `#/dungeon` sem acoplamento
+ * circular com `dungeon-state.js`; `vtt-portable.js` e `obsidian-bridge.js` chegam por `import()` só ao exportar ou importar.
  * @module dungeon/dungeon-persistence
  */
 import { asGmRoll, parseDiceCommand, rollDiceFormula } from "./dice-engine.js";
@@ -9,17 +9,13 @@ import {
   buildCampaignFromSession,
   dispatchCampaignOp,
   hydrateStateFromCampaign,
+  leaveCampaignRoom,
+  leaveRoomUnlessSame,
+  roomBoundStore,
+  roomLeftAsResult,
 } from "./dungeon-sync-bridge.js";
-import {
-  chronicleToMarkdown,
-  markdownToNote,
-  markdownToSheet,
-  parseObsidianCanvas,
-  splitFrontmatter,
-} from "./obsidian-bridge.js";
 import { formatInWorldDate } from "./vtt-calendar.js";
 import { buildLevelUpPlan } from "./vtt-levelup.js";
-import { packEncryptedVoxRpg, packVoxRpg, referencedBlobHashes, unpackEncryptedVoxRpg, unpackVoxRpg } from "./vtt-portable.js";
 import { createCampaign, createNoteDoc, ensureSheetMeta, sanitizeVttId } from "./vtt-schema.js";
 import { dropPendingRestore, isExplicitTable, refreshStoreSummary, saveRestoredPackage } from "./dungeon-restore.js";
 import { getDefaultVttStore } from "./vtt-store.js";
@@ -30,6 +26,10 @@ import { mergePatchedAbilities, systemFieldsForSave, withSpeed } from "./dungeon
 export { buildCampaignFromSession, hydrateStateFromCampaign };
 
 const DUNGEON_PREFS_KEY = "vox-dungeon-prefs-v1";
+/** Ponte Markdown/Canvas, sob demanda: só exportar a crônica e importar `.md`/`.canvas` a usam (abrir a mesa não a baixa). */
+const loadBridge = () => import("./obsidian-bridge.js");
+/** Pacote portátil `.voxrpg`, sob demanda: só o backup e a restauração o usam. */
+const loadPortable = () => import("./vtt-portable.js");
 const ENC = new TextEncoder();
 const DEC = new TextDecoder();
 
@@ -79,7 +79,7 @@ export async function createAndSelectCampaign(state, name, opts = {}) {
     ],
   });
   const saved = await store.saveCampaign(doc);
-  hydrateStateFromCampaign(state, saved);
+  hydrateStateFromCampaign(leaveCampaignRoom(state), saved);
   await refreshStoreSummary(state, store);
   state.campaignNotice = `Campanha "${saved.name}" salva neste aparelho.`;
   return saved;
@@ -98,7 +98,7 @@ export async function openSavedCampaign(state, campaignId, store = getDefaultVtt
     state.campaignNotice = "Campanha não encontrada no armazenamento local.";
     return null;
   }
-  hydrateStateFromCampaign(state, loaded);
+  hydrateStateFromCampaign(leaveRoomUnlessSame(state, campaignId), loaded);
   await refreshStoreSummary(state, store);
   state.campaignNotice = `Campanha "${loaded.name}" aberta.`;
   return loaded;
@@ -113,7 +113,8 @@ export async function openSavedCampaign(state, campaignId, store = getDefaultVtt
  * @param {object} state Estado da sessão.
  * @param {string} rawInput Comando ou fórmula de dados.
  * @param {object} [opts={}] Opções (`mode`, `randomBytesFn`, `store`, `requestId` do pedido de teste, `secret`).
- * @returns {Promise<object>} Resultado de `rollDiceFormula`.
+ * @returns {Promise<object>} Resultado de `rollDiceFormula`; `{ok: false, roomLeft: true}` quando a sessão trocou de
+ * campanha antes de a rolagem pela mesa abrir (nada é gravado na campanha aberta agora).
  */
 export async function recordFormulaRoll(state, rawInput, opts = {}) {
   const chip = Boolean(state.rollSecret);
@@ -122,7 +123,7 @@ export async function recordFormulaRoll(state, rawInput, opts = {}) {
   const input = secret ? asGmRoll(rawInput) : rawInput;
   const store = opts.store || getDefaultVttStore();
   const mode = opts.mode || state.rollMode || "normal";
-  const viaTable = await tryStartFairplayRoll(state, input, { ...opts, store, mode });
+  const viaTable = await tryStartFairplayRoll(state, input, { ...opts, store: roomBoundStore(store, state), mode }).catch(roomLeftAsResult); // a rolagem pela mesa só grava na sala em que foi pedida
   if (viaTable) return viaTable;
   const result = rollDiceFormula(input, { sheet: state.sheet, mode, randomBytesFn: opts.randomBytesFn });
   if (!result.ok) {
@@ -264,17 +265,13 @@ export async function updateSheetBasicInfo(state, patch = {}, opts = {}) {
  * @returns {Promise<void>} Concluído após atualizar o estado.
  */
 export async function deleteSavedCampaign(state, campaignId, store = getDefaultVttStore()) {
+  const isOpen = state.campaignId === campaignId;
+  if (isOpen) Object.assign(leaveCampaignRoom(state), { campaignId: "", campaignDoc: null }); // fecha a sala antes de apagar: o par não grava mais nela
   await store.deleteCampaign(campaignId);
   state.pendingDeleteId = "";
   await refreshStoreSummary(state, store);
-  if (state.campaignId === campaignId) {
-    state.campaignId = "";
-    state.campaignDoc = null;
-    if (state.campaigns[0]?.id) {
-      const next = await store.loadCampaign(state.campaigns[0].id);
-      if (next) hydrateStateFromCampaign(state, next);
-    }
-  }
+  const next = isOpen && state.campaigns[0]?.id ? await store.loadCampaign(state.campaigns[0].id) : null;
+  if (next && !state.campaignId) hydrateStateFromCampaign(state, next); // outra campanha aberta no meio da exclusão fica na tela
   state.campaignNotice = `Campanha "${campaignId}" removida deste aparelho.`;
 }
 
@@ -298,7 +295,8 @@ export async function claimLegacyCampaign(state, campaignId, store = getDefaultV
 }
 
 /**
- * Persiste turnos narrativos recém-adicionados em `submitTableAction` e respectivos deltas CRDT quando há campanha ativa.
+ * Persiste as entradas de crônica recém-adicionadas (a frase da Mesa, em `submitTableAction`) e os deltas de ficha
+ * dados, quando há campanha ativa.
  * @param {object} state Estado da sessão.
  * @param {Array<object>} newEntries Entradas de crônica geradas no turno.
  * @param {Array<object>} newDeltas Operações de `delta_ledger` geradas no turno.
@@ -340,9 +338,11 @@ export async function exportCampaignBackup(state, opts = {}) {
   const doc = state.campaignId ? (await store.loadCampaign(state.campaignId)) || buildCampaignFromSession(state) : buildCampaignFromSession(state);
   const format = opts.format || "zip";
   if (format === "md") {
+    const { chronicleToMarkdown } = await loadBridge();
     const md = chronicleToMarkdown(doc, { includePrivate: opts.includeGmSecrets !== false });
     return { filename: `${doc.id}-cronica.md`, bytes: ENC.encode(md), mime: "text/markdown;charset=utf-8" };
   }
+  const { packEncryptedVoxRpg, packVoxRpg, referencedBlobHashes } = await loadPortable();
   const blobs = await store.getBlobsMap(referencedBlobHashes(doc));
   if (format === "enc") {
     const json = await packEncryptedVoxRpg(doc, opts.passphrase, blobs);
@@ -354,6 +354,7 @@ export async function exportCampaignBackup(state, opts = {}) {
 
 async function importMarkdownIntoCampaign(state, text, fileName, store) {
   if (!state.campaignId) await createAndSelectCampaign(state, state.tableName || "Campanha Importada", { store });
+  const { markdownToNote, markdownToSheet, splitFrontmatter } = await loadBridge();
   const { data } = splitFrontmatter(text);
   const isSheet = data.tipo === "ficha" || data.tipo === "npc" || data.vox_tipo === "ficha" || Boolean(data.atributos) || Boolean(data.abilities);
   if (isSheet) {
@@ -381,7 +382,7 @@ export async function importCampaignFile(state, fileSpec, opts = {}) {
   const name = String(fileSpec?.name || "").trim();
   const rawBytes = fileSpec?.bytes instanceof Uint8Array ? fileSpec.bytes : ENC.encode(String(fileSpec?.bytes ?? ""));
   if (/\.canvas$/i.test(name)) {
-    const canvasJson = parseObsidianCanvas(JSON.parse(DEC.decode(rawBytes)));
+    const canvasJson = (await loadBridge()).parseObsidianCanvas(JSON.parse(DEC.decode(rawBytes)));
     const note = createNoteDoc({ title: name.replace(/\.canvas$/i, ""), folder: "Pistas", canvasJson, visibility: "shared" });
     if (!state.campaignId) await createAndSelectCampaign(state, state.tableName || "Campanha Importada", { store });
     await upsertCampaignNote(state, note, store);
@@ -389,6 +390,7 @@ export async function importCampaignFile(state, fileSpec, opts = {}) {
     return { ok: true, kind: "canvas", campaignId: state.campaignId };
   }
   if (/\.md$/i.test(name)) return importMarkdownIntoCampaign(state, DEC.decode(rawBytes), name, store);
+  const { unpackEncryptedVoxRpg, unpackVoxRpg } = await loadPortable();
   if (/\.enc$/i.test(name) || rawBytes[0] === 0x7b) {
     const unpacked = await unpackEncryptedVoxRpg(DEC.decode(rawBytes), opts.passphrase);
     return saveRestoredPackage(state, unpacked, store, "voxrpg-enc", opts);
@@ -398,18 +400,15 @@ export async function importCampaignFile(state, fileSpec, opts = {}) {
 }
 
 /**
- * Lê preferências locais da Mesa (dados 3D, papel visual e roteiro da primeira mesa dispensado) do `localStorage`.
- * @returns {{ dice3d: boolean, viewerRole: "gm"|"player", firstTableDismissed: boolean }}
+ * Lê preferências locais da Mesa (dados 3D, papel visual, roteiro da primeira mesa dispensado e "Quem fala") do
+ * `localStorage`. `actionAuthor` vazio quer dizer que o Mestre ainda não escolheu.
+ * @returns {{ dice3d: boolean, viewerRole: "gm"|"player", firstTableDismissed: boolean, actionAuthor: ""|"gm"|"sheet", actionAuthorSheetId: string }}
  */
 export function loadDungeonPrefs() {
-  try {
-    const raw = globalThis.localStorage?.getItem(DUNGEON_PREFS_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    const role = parsed.viewerRole === "player" ? "player" : "gm";
-    return { dice3d: parsed.dice3d !== false, viewerRole: role, firstTableDismissed: parsed.firstTableDismissed === true };
-  } catch {
-    return { dice3d: true, viewerRole: "gm", firstTableDismissed: false };
-  }
+  const parsed = readStoredDungeonPrefs();
+  const author = ["gm", "sheet"].includes(parsed.actionAuthor) ? parsed.actionAuthor : "";
+  const role = parsed.viewerRole === "player" ? "player" : "gm";
+  return { dice3d: parsed.dice3d !== false, viewerRole: role, firstTableDismissed: parsed.firstTableDismissed === true, actionAuthor: author, actionAuthorSheetId: String(parsed.actionAuthorSheetId || "") };
 }
 
 /**
@@ -437,6 +436,31 @@ export function toggleDice3dPref(state) {
 export function dismissFirstTablePref(state) {
   state.dungeonPrefs = { ...state.dungeonPrefs, firstTableDismissed: true };
   saveDungeonPrefs({ firstTableDismissed: true });
+}
+
+/**
+ * Guarda a escolha de "Quem fala" na sessão e nas prefs da Mesa, com a ficha ativa no momento da escolha, para o
+ * seletor não voltar sozinho para a ficha quando a tela redesenha nem depois do F5.
+ * @param {object} state Estado da sessão.
+ * @param {string} value `"gm"` para o Mestre; qualquer outro valor é a ficha.
+ * @returns {void}
+ */
+export function chooseActionAuthor(state, value) {
+  state.actionAuthor = value === "gm" ? "gm" : "sheet";
+  state.actionAuthorSheetId = String(state.sheet?.character_id || "");
+  saveDungeonPrefs({ actionAuthor: state.actionAuthor, actionAuthorSheetId: state.actionAuthorSheetId });
+}
+
+/**
+ * Troca do seletor "Quem fala" na Mesa: guarda a escolha (ver `chooseActionAuthor`).
+ * @param {object} state Estado da sessão.
+ * @param {EventTarget|null} target Campo alterado.
+ * @returns {boolean} `true` quando o campo era o seletor "Quem fala" (o evento já foi tratado).
+ */
+export function syncActionAuthor(state, target) {
+  if (target?.name !== "actionAuthor") return false;
+  chooseActionAuthor(state, target.value);
+  return true;
 }
 
 /** Ações de clique (`data-dungeon`) que só mexem nas preferências do aparelho. */

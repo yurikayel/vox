@@ -25,7 +25,6 @@ import { getRouteScope, routeLeft } from "./navigation.js";
 
 export { attachBskyManagerHandlers };
 
-let postOverlayMenuHandlersBound = false;
 let quoteExternalBound = false;
 
 /**
@@ -72,22 +71,6 @@ export function attachQuoteExternalHandlers() {
         window.location.hash = "#/compose/topic";
       } catch {}
     }
-  });
-}
-
-/**
- * Liga menu de ações no overlay do post.
- *
- * @returns {void}
- */
-export function attachPostOverlayActionMenuHandlers() {
-  if (postOverlayMenuHandlersBound) return;
-  postOverlayMenuHandlersBound = true;
-  document.addEventListener("click", (e) => {
-    if (e.target.closest(".post-actions-overlay .post-overlay-actions-more")) return;
-    document.querySelectorAll(".post-actions-overlay .post-overlay-actions-more[open]").forEach((el) => {
-      el.removeAttribute("open");
-    });
   });
 }
 
@@ -233,14 +216,16 @@ function attachFeedStateActions(onRetry) {
 
 /**
  * Falha de rede que torna a lista vazia suspeita: aparelho sem conexão. "Seguindo" sem ninguém acompanhado não depende
- * da rede (a lista é local), então ali o vazio continua sendo o vazio.
+ * da rede (a lista é local), então ali o vazio continua sendo o vazio; vale o mesmo para "Redes externas" sem perfis.
  *
  * @param {string} activeFeed Feed ativo.
  * @returns {"offline"|""}
  */
 function offlineFailure(activeFeed) {
   if (globalThis.navigator?.onLine !== false) return "";
-  return activeFeed === "following" && !social.getWatchedProfiles().length ? "" : "offline";
+  if (activeFeed === "following" && !social.getWatchedProfiles().length) return "";
+  if (activeFeed === "external" && !bskyFeed.loadBskySubscriptions().length) return "";
+  return "offline";
 }
 
 /**
@@ -252,7 +237,6 @@ function wireHomeInteractiveHandlers(activeFeed) {
   attachFeedStateActions(() => showHome(activeFeed));
   attachPostShareHandlers();
   attachPostMoreMenuHandlers();
-  attachPostOverlayActionMenuHandlers();
   attachInlineComposerHandlers(() => showHome(activeFeed));
   attachWelcomeTopicDismissHandlers(() => showHome(activeFeed));
   attachBskyManagerHandlers(() => showHome(activeFeed));
@@ -397,6 +381,22 @@ async function loadHomeVitrine(activeFeed) {
 }
 
 /**
+ * Prepara a faixa "Agora" (só para quem já entrou). Carregada por `import()` como o cartão de boas-vindas; sem ela a
+ * Praça segue igual.
+ *
+ * @param {string} activeFeed Feed ativo.
+ * @param {string} user Rota de quem vê.
+ * @returns {Promise<{html: string}|null>} Faixa pronta, ou `null`.
+ */
+async function loadHomeAgora(activeFeed, user) {
+  try {
+    return await (await import("./home-agora.js")).prepareHomeAgora({ activeFeed, user });
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Desenha o feed da home: faixa do gateway (se houver), cartão de boas-vindas e a lista.
  *
  * @param {HTMLElement} main Miolo da home.
@@ -404,12 +404,13 @@ async function loadHomeVitrine(activeFeed) {
  * @param {object} options Gateway, cartão de boas-vindas e as opções de `renderFeed`.
  * @param {string} [options.gateway] Gateway em uso, para a faixa de aviso.
  * @param {{html: string}|null} [options.vitrine] Cartão de boas-vindas pronto, ou `null`.
+ * @param {{html: string}|null} [options.agora] Faixa "Agora" pronta, ou `null`.
  * @returns {void}
  */
-function paintHomeFeed(main, topics, { gateway, vitrine, ...feedOpts }) {
+function paintHomeFeed(main, topics, { gateway, vitrine, agora, ...feedOpts }) {
   main.innerHTML = "";
   if (gateway) render.renderGatewayBanner(main, gateway);
-  render.renderFeed(main, topics, { ...feedOpts, vitrineHtml: vitrine?.html });
+  render.renderFeed(main, topics, { ...feedOpts, vitrineHtml: vitrine?.html, agoraHtml: agora?.html });
 }
 
 /**
@@ -432,7 +433,7 @@ export async function showHome(feed = "for-you") {
   let finalTopics = [];
   let failure = offlineFailure(activeFeed);
   const watching = social.getWatchedProfiles().length > 0;
-  const vitrine = await loadHomeVitrine(activeFeed);
+  const [vitrine, agora] = await Promise.all([loadHomeVitrine(activeFeed), loadHomeAgora(activeFeed, user)]);
 
   try {
     const { items: remoteItems, gateway, failed } = await fetchRemoteHomeItems(activeFeed);
@@ -441,7 +442,7 @@ export async function showHome(feed = "for-you") {
     const commMap = await buildCommunityTitleMap();
     finalTopics = await assembleHomeFeedTopics(remoteItems, commMap, user, activeFeed);
     if (routeLeft(routeScope)) return;
-    paintHomeFeed(main, finalTopics, { gateway, vitrine, activeFeed, userRouteId: user || "", externalSubs, failure, watching });
+    paintHomeFeed(main, finalTopics, { gateway, vitrine, agora, activeFeed, userRouteId: user || "", externalSubs, failure, watching });
   } catch {
     failure ||= "error";
     finalTopics = await renderFallbackHome(main, { activeFeed, user, externalSubs, failure, routeScope });

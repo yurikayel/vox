@@ -7,14 +7,15 @@ import { projectCharacterPools } from "../rpg-sheet-and-lore.js";
 import { resolveSessionMode, SESSION_MODES } from "./dungeon-ui-contract.js";
 import { dungeonIcon, renderCavernArchSvg } from "./rpg-illustrations.js";
 import { renderMapHud } from "./screen-map-hud.js";
-import { renderZ3SessionBlock } from "./screen-table-layout.js";
+import { renderTableGaveta, renderZ3SessionBlock } from "./screen-table-layout.js";
 import { renderCheckRequestForm } from "./check-request-ui.js";
 import { renderAddDoorForm, renderCompactWorldClock, renderSelectedTokenEditor } from "./screen-table-panels.js";
-import { renderInitiativePanel, renderTacticalToolbar } from "./screen-table-tactics.js";
+import { renderInitiativePanel, renderTacticalToolbar, renderTurnBanner } from "./screen-table-tactics.js";
 import { buildCoinsView, buildVitalsView } from "./sheet-view-model.js";
 import { createDefaultScene } from "./vtt-scene-schema.js";
 import { isDioramaFlagEnabled, renderDioramaModePill } from "./diorama-lens.js";
 import { renderAvatar } from "./sv-avatar.js";
+import { linkedSheet, tokenConditions } from "./token-ficha.js";
 import { renderTokenTray } from "./screen-token-tray.js";
 import { formatFairplayBadge } from "./vtt-fairplay-roll.js";
 import { projectInitiativeForPlayer } from "./vtt-tactics-reducer.js";
@@ -37,12 +38,12 @@ function renderUnlockedVaultBanner(vaultSecret) {
 
 function renderStatusChip(state, scene) {
   const tok = (scene?.tokens || []).find((t) => t.sheetId && t.sheetId === state.sheet?.character_id);
-  const firstCond = tok?.conditions?.[0];
+  const firstCond = tok ? tokenConditions(tok, state.sheet)[0] : null;
   if (firstCond?.label) return `<span class="dungeon-chip">${escapeHtml(firstCond.label)}</span>`;
   const lastRoll = state.campaignDoc?.rolls?.[state.campaignDoc.rolls.length - 1];
   const fairplay = formatFairplayBadge(lastRoll);
   if (fairplay.label) return `<span class="dungeon-chip" title="${escapeHtml(fairplay.title)}">${escapeHtml(fairplay.label)}</span>`;
-  return state.joinMode === "p2p_player" ? `<span class="dungeon-chip">Conectado P2P</span>` : `<span class="dungeon-chip">Pronto</span>`;
+  return state.joinMode === "p2p_player" ? `<span class="dungeon-chip">Conectado à mesa</span>` : `<span class="dungeon-chip">Pronto</span>`;
 }
 
 function renderPlayerStatusStrip(state, pools, scene) {
@@ -84,7 +85,7 @@ function renderTokenRosterRow(tok, isGm, selectedId) {
 
 function renderRoleToggleOrBadge(state, isGm) {
   if (state.joinMode === "p2p_player") {
-    return `<span class="dungeon-code-tag">Visão: Jogador (P2P)</span>`;
+    return `<span class="dungeon-code-tag">Visão: Jogador (convidado)</span>`;
   }
   const roleLabel = isGm ? "Visão: Mestre" : "Visão: Jogador";
   return `<button type="button" class="dungeon-chip-btn${isGm ? " is-selected" : ""}" data-dungeon="toggle-viewer-role" aria-label="${roleLabel}. Ative para trocar para ${isGm ? "Jogador" : "Mestre"}">${roleLabel}</button>`;
@@ -159,6 +160,7 @@ function renderInteractiveMapSection(state, scene) {
   return `
     <section class="dungeon-panel dungeon-map-hero" aria-label="Mapa tático 2D" data-dungeon-zone="mapHero">
       ${renderMapControlsBar(scene, floor, state, isGm)}
+      ${isGm ? "" : renderTurnBanner(state, scene)}
       ${emptyHtml}
       <div class="sv-stage" data-sv-stage>
         <canvas id="dungeon-vtt-canvas" class="dungeon-vtt-canvas" width="768" height="480" tabindex="0" aria-label="Tabuleiro 2D da cena" aria-describedby="sv-map-hint"></canvas>
@@ -168,8 +170,9 @@ function renderInteractiveMapSection(state, scene) {
       <p id="sv-map-hint" class="sv-map-hint">Arraste tokens para mover · Ctrl+roda ou pinça para zoom</p>
       ${renderMapHud(state, scene)}
       ${notice}
+      ${renderTableGaveta(state)}
       <ul class="dungeon-clean-list dungeon-token-roster">${rosterHtml}</ul>
-      ${renderSelectedTokenEditor(scene, state.selectedTokenId, isGm)}
+      ${renderSelectedTokenEditor(scene, state.selectedTokenId, isGm, (t) => linkedSheet(state, t))}
       ${renderTokenTray(state, scene)}
       ${renderMapFormsRow(isGm, state)}
     </section>`;
@@ -229,6 +232,6 @@ export function renderTableScreen(state) {
     ${clockHtml}
     ${renderSafetyBar(state, { adolescente: viewerIsMinor() })}
     ${renderSafetyGmPanel(state)}
-    ${renderZ3SessionBlock(state, playerLayout)}
+    ${renderZ3SessionBlock(state, playerLayout, { diceNearMap: true })}
     ${renderDiceAuditBlock()}`
 }

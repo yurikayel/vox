@@ -145,7 +145,7 @@ test("executeInlinePublish — texto limpo e fluxo sem slot publicam direto sem 
   assert.equal(published.length, 2, "sem slot nunca impede publicação programática");
 });
 
-test("post-more-actions — toggleBlurPostFromMenu e refreshBlurLabel alternam borrão local sem rede", () => {
+test("post-more-actions — toggleBlurPostFromMenu alterna borrão local sem rede", () => {
   localStorage.clear();
   const origFetch = globalThis.fetch;
   let fetchCalls = 0;
@@ -157,7 +157,6 @@ test("post-more-actions — toggleBlurPostFromMenu e refreshBlurLabel alternam b
   try {
     assert.deepEqual(actions.toggleBlurPostFromMenu(""), { ok: false, blurred: false, localOnly: true });
     assert.equal(actions.applyLocalBlurStateToCard("inexistente", true), false);
-    assert.doesNotThrow(() => actions.refreshBlurLabel(null, "p_blur_ui"));
 
     doc.body.replaceChildren();
     const card = mount(
@@ -184,7 +183,7 @@ test("post-more-actions — toggleBlurPostFromMenu e refreshBlurLabel alternam b
   }
 });
 
-test("post-more-menu — ação 1 toque Borrar/ocultar aqui e Mostrar novamente no sheet com 0 fetch", async () => {
+test("post-more-menu — ação 1 toque Borrar só aqui e Mostrar novamente no sheet com 0 fetch", async () => {
   localStorage.clear();
   menu.attachPostMoreMenuHandlers();
   const origFetch = globalThis.fetch;
@@ -208,8 +207,8 @@ test("post-more-menu — ação 1 toque Borrar/ocultar aqui e Mostrar novamente 
     click(trigger);
     const sheet = doc.getElementById("post-more-sheet");
     const blurBtn = sheet.querySelector('[data-action="blur-post"]');
-    assert.ok(blurBtn, "item Borrar/ocultar aqui presente no sheet");
-    assert.equal(blurBtn.textContent, "Borrar/ocultar aqui");
+    assert.ok(blurBtn, "item Borrar só aqui presente no sheet");
+    assert.equal(blurBtn.textContent, "Borrar só aqui");
 
     click(blurBtn);
     await waitUntil(() => moderation.isPostBlurredLocally("p_sheet_blur"));
@@ -218,9 +217,8 @@ test("post-more-menu — ação 1 toque Borrar/ocultar aqui e Mostrar novamente 
     assert.equal(card.getAttribute("data-locally-blurred"), "true");
 
     click(trigger);
-    const unblurBtn = sheet.querySelector('[data-action="unblur-post"]');
-    assert.ok(unblurBtn, "ao reabrir, ação muda para unblur-post");
-    assert.equal(unblurBtn.textContent, "Mostrar novamente");
+    const unblurBtn = sheet.querySelector('[data-action="blur-post"]');
+    assert.equal(unblurBtn.textContent, "Mostrar novamente", "ao reabrir, o mesmo item vira o inverso");
 
     click(unblurBtn);
     await waitUntil(() => !moderation.isPostBlurredLocally("p_sheet_blur"));

@@ -38,7 +38,7 @@ ROTAS = [
     ("dm", "#/dm", "Mensagens diretas"),
     ("perfil", "#/perfil", "Perfil"),
     ("rede", "#/settings/network", "Configurar participação na rede"),
-    ("status", "#/status", "Saúde do nó"),
+    ("status", "#/status", "Saúde da rede"),
     ("voxpedia", "#/voxpedia", "Voxpedia"),
     ("vote", "#/vote", "Vote"),
     ("comunidades", "#/communities", "Comunidades"),

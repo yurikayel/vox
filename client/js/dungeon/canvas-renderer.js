@@ -29,7 +29,7 @@ function drawTokenLabel(ctx, token, b, isGmTok) {
 import { cellToWorldCenter, createCamera, tokenBoundsWorld } from "./vtt-geometry.js";
 import { hpStatusLabel } from "./vtt-scene-schema.js";
 import { drawMovePreview, drawTokenPortrait, drawTurnBadge } from "./canvas-token-layers.js";
-import { tokenHp } from "./token-ficha.js";
+import { tokenConditions, tokenHp } from "./token-ficha.js";
 import {
   drawAoeLayer,
   drawDoorsLayer,
@@ -158,7 +158,8 @@ function resolveRenderedTokens(scene, floor, opts) {
   return (scene.tokens || [])
     .filter((t) => t.floorZ === floor.z && (viewerRole === "gm" || t.layer === "player"))
     .map((t) => {
-      const linked = opts.sheetsById?.[t.sheetId] ? { ...t, ...tokenHp(t, opts.sheetsById[t.sheetId]) } : t;
+      const sheet = opts.sheetsById?.[t.sheetId];
+      const linked = sheet ? { ...t, ...tokenHp(t, sheet), conditions: tokenConditions(t, sheet) } : t;
       const moved = preview && preview.tokenId === t.tokenId ? { ...linked, x: preview.x, y: preview.y } : linked;
       if (viewerRole !== "gm" && moved.hpVisible === "status" && moved.hpCurrent !== null) {
         return { ...moved, hpCurrent: null, hpMax: null, hpStatus: hpStatusLabel(moved.hpCurrent, moved.hpMax) };

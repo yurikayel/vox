@@ -27,7 +27,7 @@ const sheet = (id, name, extra = {}) => ({
 
 function campState() {
   const state = createDungeonSessionState({});
-  state.campaign = { sheetsById: { ana: sheet("ana", "Ana"), bia: sheet("bia", "Bia", { pools_base: { hp_max: 10 }, delta_ledger: [] }) } };
+  state.campaignDoc = { sheetsById: { ana: sheet("ana", "Ana"), bia: sheet("bia", "Bia", { pools_base: { hp_max: 10 }, delta_ledger: [] }) } };
   state.campaignId = "c1";
   state.campaigns = [{ id: "c1", name: "Crônicas", system: "d20_fantasy", sheetCount: 2, chronicleCount: 0 }, { id: "c2", name: "Outra", sheetCount: 1, chronicleCount: 0 }];
   return state;
@@ -72,7 +72,7 @@ test("o grupo vira uma linha por personagem, com barra de PV só quando a ficha 
   assert.match(html, /style="width:100%"/);
   const bare = { character_id: "x", name: "X", attributes_lww: {}, pools_base: {}, delta_ledger: [] };
   const semPv = createDungeonSessionState({});
-  semPv.campaign = { sheetsById: { x: bare } };
+  semPv.campaignDoc = { sheetsById: { x: bare } };
   const row = renderPartyPanel(semPv);
   assert.match(row, /sv-party-row/);
   assert.doesNotMatch(row, /progressbar/, "sem PV na ficha não há barra inventada");

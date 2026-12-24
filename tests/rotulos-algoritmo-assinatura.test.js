@@ -35,6 +35,8 @@ test("nenhum texto para o usuário diz que a chave da conta é Ed25519", () => {
   }
 });
 
-test("a tela de status mostra o algoritmo que a conta usa", () => {
-  assert.match(read("js/render/status.js"), /agora-tile-value">P-256 \(ECDSA\)</);
+test("a tela de status explica a assinatura em português, sem nome de algoritmo", () => {
+  const src = read("js/render/status.js");
+  assert.match(src, /Cada ação é assinada neste aparelho/);
+  assert.doesNotMatch(src, /ECDSA|Ed25519/i);
 });

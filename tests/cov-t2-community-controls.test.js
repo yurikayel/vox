@@ -86,7 +86,7 @@ test("exportar gênesis: baixa JSON com a comunidade e os tópicos filtrados", a
   assert.equal(payload.type, "vox-community-genesis");
   assert.equal(payload.topicsCount, 2);
   assert.deepEqual(payload.topics.map((t) => t.author), ["vx_a", "vx_b"]);
-  assert.deepEqual(toasts, ["Gênesis da comunidade exportado com sucesso!"]);
+  assert.deepEqual(toasts, ["Cópia da comunidade baixada."]);
 });
 
 test("controles de vizinhança e semente: apoiador, convite e dispensar", async () => {

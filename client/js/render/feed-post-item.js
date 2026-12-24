@@ -8,14 +8,15 @@ import * as frames from "../frames.js";
 import * as postOwnership from "../post-ownership.js";
 import * as gossipRetract from "../gossip-retract-ui.js";
 import * as moderation from "../moderation.js";
-import { escapeHtml, resolvePostAuthorLabels } from "./util.js";
+import { escapeHtml, renderPostCorHtml, resolvePostAuthorLabels } from "./util.js";
+import { readPostsColoridos } from "../color-mode.js";
 import { renderPostBodyMarkdown } from "./markdown-body.js";
-import { renderIgToolbar } from "./ig-toolbar.js";
 import { renderRepostCiteHtml } from "./repost-cite.js";
 import { renderPhotoHiddenMessageHtml } from "./photo-chrome.js";
 import { renderCivicBlock, renderCivicPendingNote } from "./civic-block.js";
 import { renderPostComments } from "./feed-comments.js";
 import { renderPostToolbar } from "./feed-post-toolbar.js";
+import { renderIgToolbar } from "./ig-toolbar.js";
 import {
   getPostFeedLayout,
   renderPostMediaHeader,
@@ -238,14 +239,43 @@ function getLocalBlurMarkup(t) {
 }
 
 /**
+ * Se o ajuste "Posts coloridos" vale para este render: `opts.colorido` manda; sem ele, vale o que a pessoa
+ * guardou no aparelho (desligado por padrão). Storage indisponível conta como desligado.
+ *
+ * @param {{colorido?: boolean}} opts
+ * @returns {boolean}
+ */
+function isPostColorido(opts) {
+  if (typeof opts?.colorido === "boolean") return opts.colorido;
+  try {
+    return readPostsColoridos(globalThis.localStorage);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Camada de cor e classe do cartão, ambas vazias com o ajuste desligado.
+ *
+ * @param {object} t Publicação.
+ * @param {{colorido?: boolean}} opts
+ * @returns {{ cls: string, layer: string }}
+ */
+function getCorMarkup(t, opts) {
+  const layer = renderPostCorHtml(t, isPostColorido(opts));
+  return { cls: layer ? " post-colorido" : "", layer };
+}
+
+/**
  * Item de post com foto.
  *
  * @param {object} t
  * @param {string} author
  * @param {object} labels
+ * @param {{colorido?: boolean}} opts
  * @returns {string}
  */
-function renderPhotoPostItem(t, author, labels) {
+function renderPhotoPostItem(t, author, labels, opts) {
   const igHead = renderPostMediaHeader(t, author, labels);
   const igBar = renderIgToolbar(t, labels.authorDisplay);
   const media = renderPostMediaHero(t, "", "");
@@ -254,10 +284,11 @@ function renderPhotoPostItem(t, author, labels) {
   const captionHtml = textHtml ? `<div class="post-photo-caption post-photo-message"><strong class="post-photo-caption-author">${escapeHtml(labels.authorDisplay)}</strong> ${textHtml}${renderRepostCiteHtml(t)}</div>` : "";
   const comments = renderPostComments(t.id, t.communityId, { prefaceHtml: preface });
   const blur = getLocalBlurMarkup(t);
+  const cor = getCorMarkup(t, opts);
 
   return `
-    <article class="post insta-post post-layout-photo post-photo-bleed${blur.cls}" data-id="${escapeHtml(t.id)}" data-layout="photo"${t.isOwnLocalPost ? ' data-is-own="true"' : ""}${blur.attr}>
-      ${blur.banner}${igHead}
+    <article class="post insta-post post-layout-photo post-photo-bleed${blur.cls}${cor.cls}" data-id="${escapeHtml(t.id)}" data-layout="photo"${t.isOwnLocalPost ? ' data-is-own="true"' : ""}${blur.attr}>
+      ${cor.layer}${blur.banner}${igHead}
       ${media}
       ${igBar}
       ${captionHtml}
@@ -275,22 +306,23 @@ function renderPhotoPostItem(t, author, labels) {
  * @param {string} author
  * @param {object} labels
  * @param {string} layout
- * @param {boolean} isPinned
+ * @param {{isPinned?: boolean, colorido?: boolean}} opts
  * @returns {string}
  */
-function renderTextOrGithubPostItem(t, author, labels, layout, isPinned) {
-  const isPostPinned = Boolean(isPinned || t.isPinned);
-  const pinnedRibbon = renderPostPinnedRibbon(t, isPinned);
+function renderTextOrGithubPostItem(t, author, labels, layout, opts) {
+  const isPostPinned = Boolean(opts.isPinned || t.isPinned);
+  const pinnedRibbon = renderPostPinnedRibbon(t, opts.isPinned);
   const header = renderPostHeaderBlock(t, author, labels, { photoOverlay: false });
   const caption = `<div class="post-caption-block">${renderPostText(t)}${renderRepostCiteHtml(t)}</div>`;
   const gist = layout === "github" ? renderPostGithubGist(t) : "";
   const toolbar = renderPostToolbar(t, author, labels.authorDisplay, labels.authorHandle);
   const comments = renderPostComments(t.id, t.communityId);
   const blur = getLocalBlurMarkup(t);
+  const cor = getCorMarkup(t, opts);
 
   return `
-    <article class="post insta-post post-layout-${layout}${isPostPinned ? " post-pinned-highlight" : ""}${blur.cls}" data-id="${escapeHtml(t.id)}" data-layout="${layout}"${blur.attr}>
-      ${blur.banner}${pinnedRibbon}
+    <article class="post insta-post post-layout-${layout}${isPostPinned ? " post-pinned-highlight" : ""}${blur.cls}${cor.cls}" data-id="${escapeHtml(t.id)}" data-layout="${layout}"${blur.attr}>
+      ${cor.layer}${blur.banner}${pinnedRibbon}
       ${header}
       ${caption}
       ${gist}
@@ -307,6 +339,7 @@ function renderTextOrGithubPostItem(t, author, labels, layout, isPinned) {
  * @param {object} t Post normalizado.
  * @param {object} [opts={}]
  * @param {boolean} [opts.isPinned] Destaca fita de fixado.
+ * @param {boolean} [opts.colorido] Força o ajuste "Posts coloridos"; sem ele, vale o guardado no aparelho.
  * @returns {string} HTML do `<article class="post">` ou `""` se apagado por gossip.
  */
 export function renderPostItem(t, opts = {}) {
@@ -319,7 +352,7 @@ export function renderPostItem(t, opts = {}) {
   });
   const layout = getPostFeedLayout(t);
   if (layout === "photo") {
-    return renderPhotoPostItem(t, author, labels);
+    return renderPhotoPostItem(t, author, labels, opts);
   }
-  return renderTextOrGithubPostItem(t, author, labels, layout, opts.isPinned);
+  return renderTextOrGithubPostItem(t, author, labels, layout, opts);
 }

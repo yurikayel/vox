@@ -76,22 +76,21 @@ export function buildInlineTopicPayload({ title, body, commSlug, draft = current
 }
 
 /**
- * Exibe notificação toast sobre o resultado da publicação no P2P e permaweb.
+ * Exibe notificação toast sobre o resultado da publicação entre aparelhos e na permaweb.
  * @param {object} [permawebResult] Resultado do upload para a permaweb.
  * @returns {void}
  */
 export function showPublishToast(permawebResult) {
   if (permawebResult?.success) {
-    const badge = permawebResult.via === "turbo" ? "Turbo ⚡" : "Arweave";
-    share.showToast(`Post publicado no P2P e gravado na Permaweb (${badge})!`);
+    share.showToast("Post publicado e guardado para sempre!");
   } else if (permawebResult?.skipped === permanence.CHOICE_MESH) {
-    share.showToast("Post publicado só na malha P2P (não permanente).");
+    share.showToast("Post publicado entre aparelhos. Ele não fica guardado para sempre.");
   } else if (permawebResult?.skipped === "arweave-disabled") {
     share.showToast("Post publicado na rede de seguidores!");
   } else if (wallet.hasWallet()) {
-    share.showToast("Post publicado no P2P local (Permaweb indisponível).", "warning");
+    share.showToast("Post publicado neste aparelho. Não deu para guardar para sempre agora.", "warning");
   } else {
-    share.showToast("Post publicado na rede P2P!");
+    share.showToast("Post publicado na rede!");
   }
 }
 

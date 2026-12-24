@@ -195,14 +195,6 @@ test("home — citar sem compositor guarda o prefill e vai para a tela de novo t
   }
 });
 
-test("home — menu de ações do overlay fecha os abertos ao clicar fora e preserva o clicado", () => {
-  home.attachPostOverlayActionMenuHandlers();
-  home.attachPostOverlayActionMenuHandlers();
-  const open = makeEl();
-  open.attrs.set("open", "");
-  dom.group(".post-actions-overlay .post-overlay-actions-more[open]", [open]);
-  dom.document.docFire("click", { target: { closest: (sel) => (sel.includes("post-overlay-actions-more") ? {} : null) } });
-  assert.equal(open.attrs.has("open"), true, "clique dentro do menu não fecha");
-  dom.document.docFire("click", { target: { closest: () => null } });
-  assert.equal(open.attrs.has("open"), false);
+test("home — o tratador do overlay de ações do post saiu junto com o markup que ele atendia", () => {
+  assert.equal(home.attachPostOverlayActionMenuHandlers, undefined);
 });

@@ -1,77 +1,142 @@
 /**
- * @file Ações do sheet ⋯: salvar, republicar, apoiar com Pix, marcar em foto e ouvir.
+ * @file Menu ⋯ da publicação: o catálogo único de ações (ordem e visibilidade por tipo de post e por quem lê) e as
+ * ações locais da folha (borrar, apoiar com Pix, marcar em foto e ouvir).
+ *
+ * @module app/post-more-actions
  */
 
 import * as social from "../social.js";
 import * as share from "../share.js";
-import * as repost from "../repost.js";
 import * as moderation from "../moderation.js";
 import { isSpeakingPost, togglePostSpeech } from "../shared/post-speech.js";
 import { beginTagMode } from "./photo-tag-ui.js";
 import { openZapModal } from "./zap-modal.js";
-import { toastRepostResult } from "./repost-ui.js";
+import { escapeHtml } from "../shared/html.js";
+
+/** Traços (24×24, sem preenchimento) dos ícones da folha ⋯, pela ação. */
+const ICON_PATHS = {
+  edit: "M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z",
+  quote: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
+  star: "M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z",
+  zap: "M13 2L3 14h9l-1 8 10-12h-9z",
+  link: "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71",
+  blur: "M9.9 9.9a3 3 0 1 0 4.2 4.2M10.7 5.1A10.4 10.4 0 0 1 12 5c7 0 10 7 10 7a13 13 0 0 1-1.7 2.7M6.6 6.6A13.5 13.5 0 0 0 2 12s3 7 10 7a9.7 9.7 0 0 0 5.4-1.6M2 2l20 20",
+  ban: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM4.9 4.9l14.2 14.2",
+  trash: "M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2",
+  report: "M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7",
+  copy: "M8 2h8v4H8zM16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2",
+  listen: "M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7",
+  qr: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v7M14 20h3",
+  about: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
+  goto: "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3",
+  mediation: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z",
+  tag: "M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8zM7 7h.01",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  back: "M19 12H5M12 19l-7-7 7-7",
+  close: "M18 6L6 18M6 6l12 12",
+};
 
 /**
- * Atualiza o rótulo da ação salvar conforme estado local.
+ * Ícone de traço da folha ⋯ (decorativo: o nome acessível vem do texto do item).
  *
- * @param {HTMLElement} sheet Painel do menu.
- * @param {string} postId Id do post.
- * @returns {void}
+ * @param {string} name Chave de {@link ICON_PATHS}.
+ * @returns {string} HTML do `<svg>`.
  */
-export function refreshSaveLabel(sheet, postId) {
-  const btn = sheet?.querySelector('[data-action="save"]');
-  if (btn) btn.textContent = social.isSaved(postId) ? "Remover dos salvos" : "Salvar";
+function icon(name) {
+  return `<svg class="post-more-sheet-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${escapeHtml(ICON_PATHS[name] ?? "")}"/></svg>`;
+}
+
+/** Dados do item de citar: o que o tratador de citação do feed lê. */
+function quoteData(c) {
+  return { id: c.postId, title: c.title, author: c.authorName, handle: c.authorHandle, body: (c.body || c.title || "").slice(0, 280), url: c.externalUrl };
+}
+
+/** Dados do item de copiar em Markdown: o que o tratador de cópia lê. */
+function copyMdData(c) {
+  return { id: c.postId, title: c.title, body: c.body, author: c.authorName, handle: c.authorHandle };
+}
+
+/** Dados do item que o tratador global localiza só pelo id do post. */
+const idData = (c) => ({ id: c.postId });
+
+/**
+ * Cada item do menu: ação, grupo, rótulo e quando aparece. Com `cls` e `data`, o item leva a classe e os dados que o
+ * tratador global da ação já lê (e que o portão de quem não entrou vigia).
+ */
+const CATALOG = [
+  { action: "edit", group: "main", label: () => "Editar", when: (c) => c.canEdit && c.entered, cls: "btn-post-edit", data: idData },
+  { action: "quote", group: "main", label: () => "Citar e debater na Vox", when: (c) => c.isExternal && c.entered && !c.isOwn, cls: "btn-quote-external", data: quoteData },
+  { action: "star", group: "main", label: (c) => (social.isStarred(c.postId) ? "Tirar a estrela" : "Dar estrela"), when: (c) => c.entered, cls: "btn-star", data: (c) => ({ id: c.postId, count: "0" }) },
+  { action: "zap", group: "main", label: () => "Apoiar com Pix", when: (c) => Boolean(c.pix) && !c.isOwn && !c.isExternal },
+  { action: "copy-link", icon: "link", group: "main", label: () => "Copiar link" },
+  { action: "blur-post", icon: "blur", group: "main", label: (c) => (moderation.isPostBlurredLocally(c.postId) ? "Mostrar novamente" : "Borrar só aqui") },
+  { action: "quarantine", icon: "ban", group: "main", label: (c) => (moderation.isPostQuarantined(c.postId) ? "Tirar da quarentena local" : moderation.QUARANTINE_ACTION_LABEL) },
+  { action: "delete", icon: "trash", group: "main", label: () => "Apagar", when: (c) => c.canEdit && c.entered, cls: "btn-post-delete", danger: true, data: idData },
+  { action: "report", group: "main", label: () => "Denunciar", when: (c) => !c.isOwn, danger: true },
+  { action: "copy-md", icon: "copy", group: "more", label: () => "Copiar como Markdown", cls: "btn-copy-md", data: copyMdData },
+  { action: "listen", group: "more", label: (c) => (isSpeakingPost(c.postId) ? "Parar leitura" : "Ouvir post") },
+  { action: "qr", group: "more", label: () => "QR deste link" },
+  { action: "about", group: "more", label: () => "Sobre esta conta", when: (c) => Boolean(c.authorRoute) },
+  { action: "goto", group: "more", label: () => "Ir para a publicação" },
+  { action: "mediation", group: "more", label: () => "Pedir mediação", when: (c) => !c.isOwn && c.entered },
+  { action: "tag", group: "more", label: () => "Marcar pessoas", when: (c) => c.isOwn && c.hasImage },
+];
+
+/**
+ * Itens do menu ⋯ para esta publicação e este leitor, na ordem em que aparecem. Quem ainda não entrou (visitante) não
+ * vê o que escreve ou precisa de conta (estrela, citar, editar, apagar, mediação).
+ *
+ * @param {object} ctx Contexto: `postId`, `isOwn`, `canEdit`, `isExternal`, `hasImage`, `pix`, `authorRoute`, `entered` e textos.
+ * @returns {Array<{action: string, group: "main"|"more", icon: string, label: string, cls: string, danger: boolean, data: object}>}
+ */
+export function postMenuItems(ctx) {
+  return CATALOG.filter((i) => !i.when || i.when(ctx)).map((i) => ({
+    action: i.action,
+    group: i.group,
+    icon: i.icon || i.action,
+    label: i.label(ctx),
+    cls: i.cls || "",
+    danger: Boolean(i.danger),
+    data: i.data ? i.data(ctx) : {},
+  }));
 }
 
 /**
- * Atualiza o rótulo da ação de ouvir conforme o estado da síntese de voz.
+ * HTML de um item: botão com alvo de 44 px, ícone e texto; mantém a classe do tratador global, se houver.
  *
- * @param {HTMLElement} sheet Painel do menu.
- * @param {string} postId Id do post.
- * @returns {void}
+ * @param {ReturnType<typeof postMenuItems>[number]} it Item.
+ * @returns {string}
  */
-export function refreshListenLabel(sheet, postId) {
-  const btn = sheet?.querySelector('[data-action="listen"]');
-  if (btn) btn.textContent = isSpeakingPost(postId) ? "Parar leitura" : "Ouvir post";
+function itemHtml(it) {
+  const data = Object.entries(it.data).map(([k, v]) => ` data-${k}="${escapeHtml(String(v ?? ""))}"`).join("");
+  const cls = `post-more-sheet-item${it.danger ? " post-more-sheet-item--destructive" : ""}${it.cls ? ` ${it.cls}` : ""}`;
+  return `<button type="button" class="${escapeHtml(cls)}" data-action="${escapeHtml(it.action)}"${data}>${icon(it.icon)}<span>${escapeHtml(it.label)}</span></button>`;
 }
 
 /**
- * Atualiza o rótulo e o `data-action` da ação local de borrão/ocultação em 1 toque.
+ * Botão de navegação interna da folha ("Mais…" e "Voltar").
  *
- * @param {HTMLElement} sheet Painel do menu.
- * @param {string} postId Id do post.
- * @returns {void}
+ * @param {"more"|"back"} action Ação.
+ * @param {string} text Texto visível.
+ * @returns {string}
  */
-export function refreshBlurLabel(sheet, postId) {
-  const btn = sheet?.querySelector('[data-action="blur-post"]')
-    || sheet?.querySelector('[data-action="unblur-post"]');
-  if (!btn) return;
-  const blurred = moderation.isPostBlurredLocally(postId);
-  const nextAction = blurred ? "unblur-post" : "blur-post";
-  if (btn.dataset) btn.dataset.action = nextAction;
-  btn.setAttribute?.("data-action", nextAction);
-  btn.textContent = blurred ? "Mostrar novamente" : "Borrar/ocultar aqui";
+function navItemHtml(action, text) {
+  return `<button type="button" class="post-more-sheet-item" data-action="${escapeHtml(action)}">${icon(action)}<span>${text}</span></button>`;
 }
 
 /**
- * Sincroniza rótulos e visibilidade de ações extras do sheet (tag, zap, repost, ouvir, borrão local).
+ * Conteúdo da folha ⋯: cabeçalho com Fechar, o grupo principal (com "Mais…") e o grupo secundário, escondido.
  *
- * @param {HTMLElement} sheet Painel do menu.
- * @param {object} ctx Contexto do post (`postId`, `isOwn`, `hasImage`, `pix`, etc.).
- * @returns {void}
+ * @param {object} ctx Contexto da publicação (ver {@link postMenuItems}).
+ * @returns {string} HTML interno do painel.
  */
-export function refreshSheetExtras(sheet, ctx) {
-  refreshSaveLabel(sheet, ctx.postId);
-  refreshListenLabel(sheet, ctx.postId);
-  refreshBlurLabel(sheet, ctx.postId);
-  const tagBtn = sheet.querySelector('[data-action="tag"]');
-  if (tagBtn) tagBtn.hidden = !(ctx.isOwn && ctx.hasImage);
-  const zapBtn = sheet.querySelector('[data-action="zap"]');
-  if (zapBtn) zapBtn.hidden = !ctx.pix;
-  const rp = sheet.querySelector('[data-action="repost"]');
-  if (rp) rp.textContent = repost.hasOwnRepost(ctx.postId) ? "Desfazer republicação" : repost.REPOST_LABEL;
+export function renderPostMenuHtml(ctx) {
+  const items = postMenuItems(ctx);
+  const of = (g) => items.filter((i) => i.group === g).map(itemHtml).join("");
+  return `<div class="post-more-sheet-head"><span class="post-more-sheet-title">Opções</span><button type="button" class="post-more-sheet-close" data-action="cancel" aria-label="Fechar">${icon("close")}</button></div>
+    <div class="post-more-sheet-group" data-group="main">${of("main")}${navItemHtml("more", "Mais…")}</div>
+    <div class="post-more-sheet-group" data-group="more" hidden>${navItemHtml("back", "Voltar")}${of("more")}</div>`;
 }
-
 /**
  * Localiza o cartão `.post` correspondente ao `postId` no DOM atual.
  *
@@ -125,29 +190,6 @@ export function toggleBlurPostFromMenu(postId, action = "") {
       : "Borrão local removido deste aparelho."
   );
   return { ok, blurred, localOnly: true };
-}
-
-/**
- * Alterna salvar local e mostra toast.
- *
- * @param {string} postId Id do post.
- * @returns {void}
- */
-export function toggleSaveFromMenu(postId) {
-  const saved = social.toggleSave(postId);
-  share.showToast(saved ? "Post salvo neste aparelho." : "Post removido dos salvos.");
-}
-
-/**
- * Republica ou desfaz republicação a partir do menu do post.
- *
- * @param {object} ctx Contexto passado a {@link repost.toggleFromContext}.
- * @returns {Promise<void>}
- */
-export async function republicarFromMenu(ctx) {
-  const res = await repost.toggleFromContext(ctx);
-  toastRepostResult(res);
-  if (res?.ok) window.location.hash = "#/";
 }
 
 /**

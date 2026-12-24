@@ -1,0 +1,2 @@
+- Compartilhar: a mensagem para outras redes leva só o que a pessoa escreveu: título, trecho do texto, as hashtags dela e o link. Saem o chamado pronto, os emojis e as hashtags que o app acrescentava, e a folha "Espalhe esta pauta" diz o que vai na mensagem.
+- Redes externas: a lista de perfis começa vazia e a linha de sugestões saiu. Sem nenhum perfil, a tela explica como adicionar o primeiro, com ou sem internet. Quem já tem lista salva continua com ela.

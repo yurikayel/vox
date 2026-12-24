@@ -11,6 +11,7 @@
  * @module app/storage-durability-flow
  */
 import * as storagePersistence from "../storage-persistence.js";
+import { claimMesaTabLock } from "../shared/lead-tab.js";
 
 /** @type {string} Id do elemento da faixa do Safari, para não montar duas vezes. */
 export const SAFARI_BANNER_ID = "safariHomeBanner";
@@ -70,4 +71,16 @@ export async function sweepForgottenMesaTabs({ local = globalThis.localStorage, 
   } catch {
     return 0;
   }
+}
+
+/**
+ * Na abertura do app, a aba que já tem id de jogador (`vox-vtt-tab` no `sessionStorage`, a mesma chave de
+ * `vtt-sync-codec`) pega a trava dele, mesmo fora da Mesa: uma aba nova que abre o mesmo convite não toma o id desta.
+ * @param {{storage?: Storage|null, locks?: object|null}} [opts] `sessionStorage` e travas (trocáveis em teste).
+ * @returns {Promise<boolean>} Verdadeiro quando esta página segura a trava do id da aba.
+ */
+export async function holdMesaTabLock({ storage = globalThis.sessionStorage, locks = globalThis.navigator?.locks } = {}) {
+  let tabId = "";
+  try { tabId = storage?.getItem("vox-vtt-tab") || ""; } catch { /* sem armazenamento: a aba não tem id a segurar */ }
+  return claimMesaTabLock(locks, tabId);
 }

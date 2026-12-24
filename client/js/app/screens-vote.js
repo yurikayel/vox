@@ -13,8 +13,9 @@ import * as share from "../share.js";
 import * as profileDirectory from "../profile-directory.js";
 import { buildProposalPossePayload, firePosseWebhooks, loadPosseWebhooks } from "../posse-dispatch.js";
 import { buildChatSummaryCopy } from "../chat-bridge.js";
-import { getActiveUser, makeShellProps } from "./context.js";
-import { resolveCommunityMetadata } from "./community-metadata.js";
+import { getActiveUser, makeShellProps, showLinkVisitorState } from "./context.js";
+import { encodeRouteParam } from "../shared/state-card.js";
+import { resolveCommunityMetadata, withFounderMembership } from "./community-metadata.js";
 
 /**
  * Monta tela de proposta de governança.
@@ -29,10 +30,10 @@ export async function showProposal(communityId, proposalId) {
   render.renderLoading(main);
   const data = await fetchProposalData(communityId, proposalId, user);
   if (!data?.proposal) {
-    main.innerHTML = `<div class="empty card"><p>Proposta não encontrada.</p><a href="#/c/${encodeURIComponent(communityId)}?tab=governance" class="btn btn-outline">← Voltar</a></div>`;
+    showMissingProposal(main, { communityId, proposalId, user });
     return;
   }
-  const { proposal, tally, userVote, isEligible, isMember } = data;
+  const { proposal, votes, tally, userVote, isEligible, isMember } = data;
   const meta = await resolveCommunityMetadata(communityId).catch(() => ({}));
   main.innerHTML = "";
   render.renderProposalDetail(main, proposal, tally, {
@@ -44,6 +45,27 @@ export async function showProposal(communityId, proposalId) {
   });
   attachProposalVotingHandlers(proposal, user);
   attachProposalBridgeHandlers(proposal, tally);
+  attachProposalExportHandlers(proposal, votes, userVote, tally);
+}
+
+/**
+ * Votação que o link pede e ainda não está no aparelho: sem conta mostra como entrar, com conta espera e tenta de novo
+ * sozinha, e depois do prazo diz que não achou e leva de volta à comunidade.
+ *
+ * @param {HTMLElement} main Miolo da tela.
+ * @param {{communityId: string, proposalId: string, user: string}} link Votação pedida e quem está vendo.
+ * @returns {void}
+ */
+function showMissingProposal(main, { communityId, proposalId, user }) {
+  const open = () => showProposal(communityId, proposalId);
+  showLinkVisitorState(main, {
+    what: "votação",
+    key: `proposta:${communityId}:${proposalId}`,
+    backHref: `#/c/${encodeRouteParam(communityId)}?tab=governance`,
+    backLabel: "Voltar para a comunidade",
+    probe: async () => Boolean(await fetchProposalData(communityId, proposalId, user)),
+    onArrived: () => void open(),
+  });
 }
 
 /**
@@ -60,7 +82,9 @@ export async function fetchProposalData(communityId, proposalId, user) {
   if (!proposal) return null;
 
   const votes = await loadProposalVotes(proposalId);
-  const localMems = await cacheNode.getLocalPosts({ type: "membership", communityId: proposal.communityId });
+  const storedMems = await cacheNode.getLocalPosts({ type: "membership", communityId: proposal.communityId });
+  const meta = await resolveCommunityMetadata(proposal.communityId).catch(() => null);
+  const localMems = withFounderMembership(storedMems, meta); // comunidades antigas não publicaram a adesão do fundador
   const userMem = localMems.find((m) => m.author === user);
   const isMember = Boolean(userMem);
   const isEligible = isMember && gov.isEligibleToVote({
@@ -99,11 +123,15 @@ export async function loadProposalVotes(proposalId) {
  */
 function attachProposalBridgeHandlers(proposal, tally) {
   const payload = buildProposalPossePayload(proposal, tally);
+  document.getElementById("btn-proposal-whatsapp")?.addEventListener("click", () => {
+    const message = share.proposalShareMessage({ title: proposal.title, communityId: proposal.communityId, proposalId: proposal.id });
+    void share.shareViaWhatsApp(message, "Votação na Vox");
+  });
   document.getElementById("btn-proposal-copy-discord")?.addEventListener("click", async () => {
     const summary = buildChatSummaryCopy(payload, { format: "discord" });
     try {
       await navigator.clipboard.writeText(summary);
-      share.showToast("Resumo da proposta copiado para Discord / Slack!");
+      share.showToast("Resumo da proposta copiado. Cole no chat do grupo.");
     } catch {
       share.showToast(summary.slice(0, 120), "info");
     }
@@ -111,11 +139,54 @@ function attachProposalBridgeHandlers(proposal, tally) {
   document.getElementById("btn-proposal-webhook-echo")?.addEventListener("click", async () => {
     const urls = loadPosseWebhooks();
     if (!urls.length) {
-      share.showToast("Configure webhooks do Discord/Slack em Configurações → Rede.", "info");
+      share.showToast("Cadastre o endereço do chat do grupo em Configurações → Rede.", "info");
       return;
     }
     const res = await firePosseWebhooks(payload, urls);
-    share.showToast(res.sent > 0 ? `Proposta enviada para ${res.sent} webhook(s)!` : "Falha ao disparar webhook.", res.sent > 0 ? "info" : "error");
+    share.showToast(res.sent > 0 ? `Aviso enviado para ${res.sent} ${res.sent === 1 ? "chat" : "chats"}!` : "Não deu para avisar o chat do grupo.", res.sent > 0 ? "info" : "error");
+  });
+}
+
+/** Carregador do módulo de exportação (por `import()`, fora do boot); trocável em teste para simular a falha de carga. */
+export const exportModule = { load: () => import("./deliberation-export.js") };
+const EXPORT_OFFLINE_MSG = "Sem internet, este botão ainda não abre. Tente de novo quando a conexão voltar.";
+const EXPORT_LOAD_MSG = "Não consegui abrir o download agora. Tente de novo em instantes.";
+const EXPORT_FAIL_MSG = "Não deu para montar o arquivo. Nada foi alterado; tente de novo.";
+
+/**
+ * Liga os botões que baixam o pacote da deliberação e o recibo do voto próprio (módulo carregado no clique).
+ *
+ * @param {object} proposal Proposta.
+ * @param {object[]} votes Votos conhecidos da proposta.
+ * @param {object|null} userVote Voto mais recente da pessoa, se houver.
+ * @param {object} tally Apuração atual.
+ * @returns {void}
+ */
+function attachProposalExportHandlers(proposal, votes, userVote, tally) {
+  const run = (btnId, action) => {
+    const btn = document.getElementById(btnId);
+    btn?.addEventListener("click", async () => {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      try {
+        const m = await exportModule.load().catch(() => null);
+        if (!m) share.showToast(navigator.onLine === false ? EXPORT_OFFLINE_MSG : EXPORT_LOAD_MSG, "error");
+        else share.showToast(await action(m));
+      } catch {
+        share.showToast(EXPORT_FAIL_MSG, "error");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  };
+  run("btn-proposal-export-bundle", async (m) => {
+    const bundle = await m.downloadDeliberationBundle(proposal, votes);
+    const out = bundle.omitted.votes + bundle.omitted.memberships;
+    return out ? `Pacote baixado. ${out} item(ns) sem assinatura ficaram de fora (por exemplo, o fundador de comunidade antiga); a conferência fora do app pode contar diferente.` : "Pacote baixado.";
+  });
+  run("btn-proposal-export-receipt", async (m) => {
+    await m.downloadVoteReceipt(proposal, userVote, tally);
+    return "Recibo do seu voto baixado.";
   });
 }
 
@@ -271,7 +342,7 @@ function bindVoteChoiceButtons(main, items, user, rerender) {
  */
 export async function showVote({ filter = "all" } = {}) {
   const user = await getActiveUser();
-  const main = render.renderShell(makeShellProps(user, "vote", "Democracia Direta"));
+  const main = render.renderShell(makeShellProps(user, "vote", "Vote"));
   render.renderLoading(main);
   const items = await loadVoteItems(user);
   let activeFilter = filter;

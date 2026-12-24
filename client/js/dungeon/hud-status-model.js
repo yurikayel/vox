@@ -84,33 +84,37 @@ function portrait(token, name) {
 
 /**
  * Ficha do espectador: a ligada a um token cujo dono é a identidade dele. Com identidade e sem token dele, nada (não mostra ficha de outra pessoa);
- * a ficha ativa da sessão só vale quando não há nenhuma identidade.
- * @param {object} state Estado da sessão (`vttKeypair`, `localActor`, `campaign`, `sheet`).
+ * a ficha ativa da sessão só vale quando não há nenhuma identidade. Quem tem vários tokens (o Mestre, numa mesa num aparelho só) vê a ficha
+ * ativa quando ela tem token dele; senão, a do primeiro token dele que tem ficha. A ficha vem da campanha aberta (`campaignDoc`).
+ * @param {object} state Estado da sessão (`vttKeypair`, `localActor`, `campaignDoc`, `sheet`).
  * @param {object[]} tokens Tokens da cena.
  * @returns {object|null} Ficha própria.
  */
 export function resolveOwnSheet(state, tokens) {
   const viewer = state?.vttKeypair?.routeId || state?.localActor || "";
-  const mine = viewer ? tokens.find((t) => t.sheetId && t.ownerRouteId === viewer) : null;
-  if (viewer) return sheetOfToken(state, mine);
-  return state?.sheet || null;
+  if (!viewer) return state?.sheet || null;
+  const mine = tokens.filter((t) => t.sheetId && t.ownerRouteId === viewer).map((t) => sheetOfToken(state, t)).filter(Boolean);
+  return mine.find((s) => s.character_id === state.sheet?.character_id) || mine[0] || null;
 }
 
 function sheetOfToken(state, token) {
   if (!token) return null;
   const active = state.sheet?.character_id === token.sheetId ? state.sheet : null;
-  return state.campaign?.sheetsById?.[token.sheetId] || active;
+  return state.campaignDoc?.sheetsById?.[token.sheetId] || active;
 }
 
 /**
- * Linha móvel "Nome · PV 18/24 · CA 16"; partes sem dado são omitidas.
- * @param {{name: string, hp: string|null, ac: number|null}} own Resumo da ficha própria.
+ * Linha móvel "Nome · PV 18/24 · CA 16 · Caído"; partes sem dado são omitidas. No celular é a única linha da ficha
+ * à vista, então leva também as condições (as mesmas do HUD, com "+N" quando passam do limite).
+ * @param {{name: string, hp: string|null, ac: number|null, conditions?: {shown: Array<{label: string}>, more: number}}} own Resumo da ficha própria.
  * @returns {string} Linha de uma só linha.
  */
 export function buildMobileLine(own) {
   const parts = [own.name];
   if (own.hp) parts.push(`PV ${own.hp}`);
   if (Number.isFinite(own.ac)) parts.push(`${own.acLabel || "CA"} ${own.ac}`);
+  for (const c of own.conditions?.shown || []) parts.push(c.label);
+  if (own.conditions?.more) parts.push(`+${own.conditions.more}`);
   return parts.join(" · ");
 }
 

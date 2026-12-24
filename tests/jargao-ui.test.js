@@ -68,7 +68,8 @@ test("jargão UI — tela de status em português claro", () => {
   assert.ok(flatUserCopy(html), "HTML de #/status sem jargão de implementação na superfície");
   assert.ok(html.includes("Como está este aparelho na rede"));
   assert.ok(html.includes("2 aparelhos"));
-  assert.ok(html.includes("P-256 (ECDSA)"), "algoritmo honesto continua visível");
+  assert.ok(!html.includes("ECDSA"), "nome do algoritmo não aparece na tela");
+  assert.ok(html.includes("Cada ação é assinada neste aparelho"), "a assinatura continua explicada");
   assert.ok(html.includes("Canal WebSocket"), "rótulo técnico de diagnóstico permanece na tabela");
 });
 

@@ -179,12 +179,27 @@ async function resolveKitMetadata(data) {
 }
 
 /**
+ * Publica a adesão do fundador, igual à de quem entra depois: sem ela o voto dele não conta e o círculo nasce sem membros.
+ *
+ * @param {string} communityId Comunidade recém-criada.
+ * @param {number} joinedAt Instante da criação (a adesão vale desde a fundação).
+ */
+async function publishFounderMembership(communityId, joinedAt) {
+  // O id leva a rota que assina (não o endereço da carteira): os outros aparelhos só aceitam o id com a rota do autor.
+  const user = (await localAccount.getRouteId()) || (await getActiveUser());
+  const signed = await localAccount.signPayload({ id: `mem_${communityId}_${user}`, type: "membership", communityId, joinedAt });
+  await cacheNode.saveLocalPost(signed);
+  peers.broadcastGossip(signed);
+}
+
+/**
  * Assina o registro da comunidade, guarda no aparelho e espalha pela rede.
  *
  * @param {object} data Campos lidos do formulário.
  */
 async function signAndBroadcastCommunity(data) {
   const kitMeta = await resolveKitMetadata(data);
+  const createdAt = Date.now();
   const signed = await localAccount.signPayload({
     id: "c_" + data.id,
     type: "community",
@@ -198,10 +213,11 @@ async function signAndBroadcastCommunity(data) {
     ...(data.newKeyQuarantine ? { newKeyQuarantine: true } : {}),
     ...kitMeta,
     language: "Português",
-    createdAt: Date.now(),
+    createdAt,
   });
   await cacheNode.saveLocalPost(signed);
   peers.broadcastGossip(signed);
+  await publishFounderMembership(data.id, createdAt);
 }
 
 /**

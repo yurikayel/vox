@@ -89,11 +89,10 @@ export function renderCommunityMirrorHint(mirrorStatus) {
   if (!mirrorStatus) return "";
   if (mirrorStatus.ok) {
     const timeLabel = formatMirrorTime(mirrorStatus.at);
-    const label = timeLabel ? `atualizado ${timeLabel}` : "atualizado";
-    return `<p class="community-vox-mirror-hint meta" role="status">Espelho relay ${escapeHtml(label)}.</p>`;
+    const label = timeLabel ? `atualizada ${timeLabel}` : "atualizada";
+    return `<p class="community-vox-mirror-hint meta" role="status">Cópia de segurança ${escapeHtml(label)}.</p>`;
   }
-  const code = mirrorStatus.code || "erro";
-  return `<p class="community-vox-mirror-hint meta community-vox-mirror-hint--warn" role="status">Último espelho: falha (<code>${escapeHtml(code)}</code>).</p>`;
+  return `<p class="community-vox-mirror-hint meta community-vox-mirror-hint--warn" role="status">A cópia de segurança desta comunidade não foi atualizada. Tente de novo mais tarde.</p>`;
 }
 
 /**
@@ -106,7 +105,7 @@ function formatNeighborReadLabel(stats) {
   if (stats.readOriginInsufficient || stats.localReadPct == null) {
     return "Ainda coletando estimativa local das leituras neste aparelho (precisamos de algumas leituras na rede)";
   }
-  return `~${stats.localReadPct}% das leituras recentes via cache local, malha ou relay comunitário`;
+  return `~${stats.localReadPct}% das leituras recentes vieram deste aparelho, de aparelhos vizinhos ou de um apoiador da comunidade`;
 }
 
 /**
@@ -125,8 +124,8 @@ export function renderCommunityNeighborPanel(stats, { commOnly = false } = {}) {
   const readLabel = formatNeighborReadLabel(stats);
   const alert = stats.degraded ? '<p class="community-vox-neighbor-alert" role="status">Velocidade reduzida: poucos apoiadores online nesta comunidade. <a href="#/settings/network#net-supporter">Seja um apoiador da rede</a></p>' : "";
   const commCta = commOnly
-    ? '<span class="meta">Você já prioriza suas comunidades na malha.</span>'
-    : '<button type="button" class="btn btn-sm btn-outline" id="btn-neighbor-comm-only">Priorizar esta comunidade na malha</button>';
+    ? '<span class="meta">Você já dá prioridade às suas comunidades.</span>'
+    : '<button type="button" class="btn btn-sm btn-outline" id="btn-neighbor-comm-only">Dar prioridade a esta comunidade</button>';
 
   return `
     <section class="community-vox-neighbor card" aria-labelledby="community-vox-neighbor-title">
@@ -137,7 +136,7 @@ export function renderCommunityNeighborPanel(stats, { commOnly = false } = {}) {
         <a class="btn btn-sm btn-outline" href="#/settings/network">Ajustar participação na rede</a>
         ${commCta}
       </div>
-      <p class="community-vox-neighbor-foot meta">Sem ranking público de nós — só agregados desta comunidade.</p>
+      <p class="community-vox-neighbor-foot meta">Sem ranking público de aparelhos — só números somados desta comunidade.</p>
     </section>`;
 }
 

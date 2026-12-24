@@ -13,32 +13,50 @@ import * as upload from "../upload.js";
 import * as peers from "../peers.js";
 
 /**
- * Resolve metadados da comunidade (cache local, atualizações assinadas e remoto).
+ * Resolve metadados da comunidade (cache local, atualizações assinadas e remoto). Comunidade que nenhuma fonte conhece
+ * volta com `unknown: true` (e só o código no título), para a tela poder dizer isso em vez de mostrar uma página vazia.
  *
  * @param {string} communityId Identificador da comunidade.
  * @returns {Promise<object>} Metadados consolidados da comunidade.
  */
 export async function resolveCommunityMetadata(communityId) {
   let meta = { id: communityId, title: communityId, owner: "" };
+  let known = false;
   try {
     const comms = await gql.fetchCommunities().catch(() => mock.mockCommunities());
     const found = comms?.items?.find((c) => c.id === communityId);
-    if (found) meta = found;
+    if (found) { meta = found; known = true; }
   } catch {}
-  const localComms = await cacheNode.getLocalCommunities();
-  const localFound = localComms.find((c) => c.id === communityId);
-  if (localFound) meta = { ...meta, ...localFound };
+  const localFound = (await cacheNode.getLocalCommunities()).find((c) => c.id === communityId);
+  if (localFound) { meta = { ...meta, ...localFound }; known = true; }
   try {
     const localUpdates = await cacheNode.getLocalPosts({ type: communityUpdates.COMMUNITY_UPDATE_TYPE, communityId });
     meta = communityUpdates.applyCommunityUpdates(meta, localUpdates);
+    known = known || localUpdates.length > 0;
   } catch {}
   if (!meta.commercialEnabled && communityId === mock.MOCK_DEMO_COMMUNITY_FEIRA.id) {
     meta = { ...mock.MOCK_DEMO_COMMUNITY_FEIRA, ...meta, commercialEnabled: true };
+    known = true;
   }
   if (communityId === "vox" || communityId === mock.MOCK_OFFICIAL_COMMUNITY_VOX?.id) {
     meta = { ...mock.MOCK_OFFICIAL_COMMUNITY_VOX, ...meta };
+    known = true;
   }
-  return meta;
+  return known ? meta : { ...meta, unknown: true };
+}
+
+/**
+ * Diz se o link aponta para uma comunidade que este aparelho não conhece: nenhuma fonte a lista, e não há post nem
+ * publicação dela guardada. Quem tem conteúdo da comunidade não cai aqui, mesmo sem o cadastro.
+ *
+ * @param {string} communityId Identificador da comunidade.
+ * @param {{meta: object, filteredTopics: object[], localTopics: object[]}} base Dados já carregados da comunidade.
+ * @returns {Promise<boolean>} `true` quando não há nada a mostrar além do código.
+ */
+export async function isUnknownCommunity(communityId, base) {
+  if (!base.meta?.unknown || base.filteredTopics.length || base.localTopics.length) return false;
+  const stored = await cacheNode.getLocalPosts({ communityId }).catch(() => []);
+  return stored.length === 0;
 }
 
 /**
@@ -69,6 +87,57 @@ export async function checkCommunityMembership(communityId, user, meta = null) {
   } catch {
     return communityId === "vox";
   }
+}
+
+/**
+ * Garante a adesão do fundador na lista: comunidades criadas antes de a fundação publicar a adesão não a têm.
+ * Vale a data de criação da comunidade; sem dono ou sem data, nada é inventado.
+ *
+ * @param {object[]} memberships Adesões conhecidas da comunidade.
+ * @param {{ owner?: string, createdAt?: number|null, id?: string }|null} meta Metadados da comunidade.
+ * @returns {object[]} A mesma lista, ou uma cópia com a adesão do fundador acrescentada.
+ */
+export function withFounderMembership(memberships, meta) {
+  const owner = meta?.owner;
+  const joinedAt = Number(meta?.createdAt);
+  if (!owner || !Number.isFinite(joinedAt) || joinedAt <= 0) return memberships;
+  if (memberships.some((m) => (m.author || m.owner) === owner)) return memberships;
+  return [...memberships, { id: `mem_${meta.id || ""}_${owner}`, type: "membership", communityId: meta.id, author: owner, joinedAt, ts: joinedAt }];
+}
+
+/**
+ * Mapa da saída mais recente de cada pessoa.
+ *
+ * @param {object[]} leaves Posts `membership_leave`.
+ * @returns {Map<string, number>} Instante da última saída por autor.
+ */
+function lastLeaveByAuthor(leaves) {
+  const lastLeave = new Map();
+  for (const l of leaves) {
+    const who = l.author || l.owner;
+    lastLeave.set(who, Math.max(lastLeave.get(who) || 0, Number(l.leftAt || l.ts || 0)));
+  }
+  return lastLeave;
+}
+
+/**
+ * Conta quem participa da comunidade neste aparelho: o fundador e cada pessoa com adesão que não saiu depois.
+ *
+ * @param {string} communityId Identificador da comunidade.
+ * @param {{ owner?: string, createdAt?: number|null }|null} meta Metadados da comunidade.
+ * @returns {Promise<number|null>} Total conhecido, ou `null` quando nada é conhecido.
+ */
+export async function countCommunityMembers(communityId, meta) {
+  const mems = await cacheNode.getLocalPosts({ type: "membership", communityId }).catch(() => []);
+  const leaves = await cacheNode.getLocalPosts({ type: "membership_leave", communityId }).catch(() => []);
+  const lastLeave = lastLeaveByAuthor(leaves);
+  const active = new Set();
+  for (const m of withFounderMembership(mems, { ...meta, id: communityId })) {
+    const who = m.author || m.owner;
+    const stayed = who === meta?.owner || Number(m.joinedAt || m.ts || 0) > (lastLeave.get(who) || 0);
+    if (who && stayed) active.add(who);
+  }
+  return active.size || null;
 }
 
 /**

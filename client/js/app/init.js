@@ -37,4 +37,5 @@ export function initGossipListeners() {
 export { executeFrameAction, handleFrameActionClick } from "./init-frame-actions.js";
 export { openPostEditModal, handleDeletePost } from "./init-post-mutation.js";
 export { initSocialInteractions } from "./init-social-actions.js";
+// Estático de propósito: o ouvinte precisa estar ligado antes da primeira mensagem direta chegar.
 export { initDmListeners } from "./screens-dm.js";

@@ -29,7 +29,7 @@
 | Notas de perfil 24h | perfil | `profile-note.js` | no ar | `profile-note` |
 | Hashtags e feed por tag (+ Pol.is-lite) | `#/tag/:slug` | `hashtags.js`, `render/tag-polis.js` | no ar. O agrupamento de opiniões de `polis.js` **não está plugado** (só o `bridging-rank.js`, também órfão, o importa) | `hashtags`, `polis` |
 | Feed do Bluesky (leitura) | feed | `bsky-feed.js` | no ar | `bsky-feed` |
-| Modo eleitoral (sem "Sugestões cívicas") | feed | `electoral-period.js`, `render/feed.js` | no ar: automático de 16/08 a 31/10 de ano par, ou forçado por `electoralMode` em `flags.json` (REV-24) | `electoral-period` |
+| Modo eleitoral (aviso em "Redes externas"; a Vox não sugere perfis em época nenhuma) | feed | `electoral-period.js`, `render/feed.js` | no ar: automático de 16/08 a 31/10 de ano par, ou forçado por `electoralMode` em `flags.json` (REV-24) | `electoral-period` |
 | Open Frames (mini-apps no feed) | feed, `#/labs/frames` | `frames.js`, `open-frames-host.js` | no ar (host iframe em lab) | `frames`, `open-frames-host` |
 | Cartuchos Webxdc + CRDT | — | `labs/parado/webxdc-crdt.js`, `labs/parado/webxdc-host.js`, `labs/parado/webxdc-loader.js` | **escrito, não plugado** | `webxdc-*` |
 | Depoimentos | — | `labs/parado/testimonials.js` | **escrito, não plugado** | `testimonials` |
@@ -50,7 +50,7 @@
 | Canal: só a moderação publica posts, todos comentam | faixa na página da comunidade | `community-channel.js`, `app/community-channel-flow.js`, `render/channel-bar.js` | no ar (PM-81): `community_update` com `postingMode`; a regra vale na leitura de cada aparelho ([spec](./specs/canal-comunidade-v0.md)) | `community-channel` |
 | Manifesto de comunidade v1 (subrede: texto longo, tema de lista fechada, sugestões de relay que cada pessoa liga) | página da comunidade, Ajustes → Rede | — | **planejado** ([ADR-038](./adr/038-subrede-malha-e-manifesto.md) proposto, [spec v1](./specs/community-manifest-v1.md)) | — |
 | Proposta com diff + voto assinado | `#/c/:id/proposal/:id`, `#/vote` | `governance.js`, `app/vote-confirm.js` | no ar | `governance`, `vote-layout` |
-| Modo Assembleia v0 (pauta, RSVP, lista de presença assinável, voto com prazo e ata assinada) | `#/c/:id` (painel de assembleia) | `app/assembly-ui.js`, `assembly-minutes.js`, `assembly-presence.js`, `render/assembly-panel.js` | no ar (`main` `#480`, via `#456` e `#463`, PM-23; validação de fluxo completo pré-PIL-02 pendente; [spec](./specs/modo-assembleia-v0.md)) | `pm23-*`, `assembly-*` |
+| Modo Assembleia v0 (pauta, RSVP, lista de presença assinável, voto com prazo e ata assinada) | `#/c/:id` (painel de assembleia) | `app/assembly-ui.js`, `assembly-convocacao.js`, `assembly-minutes.js`, `assembly-presence.js`, `render/assembly-panel.js` | no ar (`main` `#480`, via `#456` e `#463`, PM-23; validação de fluxo completo pré-PIL-02 pendente; [spec](./specs/modo-assembleia-v0.md)) | `pm23-*`, `assembly-*` |
 | Enquete cívica 2–6 opções | composer cívico | `civic-post.js` | no ar | `civic-post` |
 | Feira (classificados assinados) | `#/c/:id?tab=feira`, `#/compose/listing` | `listing.js`, `listing-ui.js` | no ar | `listing*` |
 | Pix Zaps (BR Code offline) | post/perfil, `#/pix/:key` | `brcode.js`, `pix-key.js`, `app/zap-modal.js` | no ar (só Pix; sem Lightning). Avisa que o nome civil do DICT aparece com qualquer chave (REV-13) | `brcode`, `pix-key` |

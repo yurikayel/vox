@@ -55,7 +55,7 @@ function bindGenesisExport(communityId, meta, filteredTopics) {
     const data = buildCommunityGenesisPayload(communityId, meta, filteredTopics);
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     share.downloadBlob(blob, `comunidade-${communityId}-genesis.json`);
-    share.showToast("Gênesis da comunidade exportado com sucesso!");
+    share.showToast("Cópia da comunidade baixada.");
   });
 }
 
@@ -426,6 +426,10 @@ export function bindCommunityHeaderEvents({ main, communityId, meta, user, peerS
   document.getElementById("btn-share-comm")?.addEventListener("click", () => {
     share.shareCommunity({ title: meta.title || communityId, communityId });
     if (user && communitySeed.shouldOfferSeedRitual(communityId, user, meta)) communitySeed.recordSeedInvite(communityId);
+  });
+  document.getElementById("btn-whatsapp-comm")?.addEventListener("click", async () => {
+    const sent = await share.shareViaWhatsApp(share.communityInviteMessage({ title: meta.title || communityId, communityId }), "Comunidade Vox");
+    if (sent && user && communitySeed.shouldOfferSeedRitual(communityId, user, meta)) communitySeed.recordSeedInvite(communityId);
   });
   bindGenesisExport(communityId, meta, filteredTopics);
   bindSeedAndNeighborControls(communityId, meta, peerSettings);

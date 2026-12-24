@@ -136,6 +136,7 @@ test("entrada - as 3 portas ficam acima do formulário, marcam o passo aberto e 
   assert.match(html, /id="btn-genesis-continuar"/);
   assert.equal((html.match(/data-genesis-go="have"/g) || []).length, 1, "uma só porta para Já tenho conta");
   assert.ok(html.includes("vitrine-cena"), "a cena abre o cabeçalho");
+  assert.match(html, /<p class="genesis-brand-name">Vox<\/p>/, "marca sem slogan no cabeçalho");
 
   const btn = (go) => ({ dataset: { genesisGo: go }, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } });
   const doors = [btn("entry"), btn("have")];

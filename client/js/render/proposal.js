@@ -18,6 +18,20 @@ import {
 import { isPrazoInvalido, renderApoioPrazoInvalido, renderAvisoProvisorio, renderAvisoVotosTardios } from "./community-governance.js";
 
 /**
+ * Botão do WhatsApp (só com a votação aberta) e barra de ecos para chats do QG.
+ * @param {string} state Estado da pauta.
+ * @returns {string} HTML.
+ */
+function renderProposalShareBars(state) {
+  const wa = state === "open" ? `<button type="button" id="btn-proposal-whatsapp" class="btn btn-primary btn-whatsapp">Mandar no WhatsApp</button>` : "";
+  return `${wa}<div class="proposal-bridge-bar">
+        <span class="meta">📣 Avisar o grupo:</span>
+        <button type="button" id="btn-proposal-copy-discord" class="btn btn-sm btn-outline">📋 Copiar resumo para colar em um chat</button>
+        <button type="button" id="btn-proposal-webhook-echo" class="btn btn-sm btn-outline">🔔 Avisar o chat do grupo</button>
+      </div>`;
+}
+
+/**
  * Artigo da proposta com autor, texto e diff.
  *
  * @param {object} proposal
@@ -50,12 +64,28 @@ function renderProposalArticle(proposal, labels, timeLabel, state, diffHtml) {
       </div>
       <div class="post-text agora-proposal-body">${renderMarkdownLight(proposal.body)}</div>
       ${diffHtml}
-      <div class="proposal-bridge-bar">
-        <span class="meta">📣 Ecoar no QG:</span>
-        <button type="button" id="btn-proposal-copy-discord" class="btn btn-sm btn-outline">📋 Copiar resumo (Discord / Slack)</button>
-        <button type="button" id="btn-proposal-webhook-echo" class="btn btn-sm btn-outline">🔔 Disparar Webhook</button>
-      </div>
+      ${renderProposalShareBars(state)}
     </article>`;
+}
+
+/**
+ * Faixa para conferir o resultado fora do app: baixa o pacote assinado e, havendo voto próprio, o recibo dele.
+ * @param {boolean} hasOwnVote A pessoa já votou nesta proposta.
+ * @returns {string} HTML da faixa.
+ */
+export function renderProposalExportBar(hasOwnVote) {
+  const receipt = hasOwnVote
+    ? `<button type="button" id="btn-proposal-export-receipt" class="btn btn-outline">Baixar recibo do meu voto</button>`
+    : "";
+  return `
+    <div class="agora-stele proposal-export-bar">
+      <h3 class="agora-proposal-side-title">Conferir o resultado</h3>
+      <p class="desc">Baixe os votos assinados e confira a contagem em outro aparelho. Nada sai pela rede.</p>
+      <div class="proposal-export-actions">
+        <button type="button" id="btn-proposal-export-bundle" class="btn btn-outline">Baixar pacote</button>
+        ${receipt}
+      </div>
+    </div>`;
 }
 
 /**
@@ -93,7 +123,7 @@ export function renderProposalDetail(main, proposal, tally, opts = {}) {
         <div class="agora-proposal-main">${renderProposalArticle(proposal, labels, timeLabel, state, diffHtml)}</div>
         <aside class="agora-proposal-aside" aria-label="Apuração e voto">
           ${renderProposalTally(tally, proposal)}
-          ${renderProposalVotingBox(proposal, tally, opts)}
+          ${renderProposalVotingBox(proposal, tally, opts)}${renderProposalExportBar(Boolean(opts.userVote))}
         </aside>
       </div>
       ${renderProposalVotesList(tally)}
@@ -110,7 +140,7 @@ export function renderProposalDiff(diffText) {
   return `
     <div style="margin-top: 1.5rem;">
       <h4 style="margin: 0 0 0.5rem; display:flex; align-items:center; gap:6px;">
-        <span>📝</span> Patch proposto (Diff unificado)
+        <span>📝</span> Mudança proposta nas regras
       </h4>
       ${renderUnifiedDiffHtml(diffText)}
     </div>`;
@@ -169,10 +199,10 @@ export function renderProposalTally(tally, _proposal) {
  */
 function renderProposalVoterWarning(isMember, isEligible) {
   if (!isMember) {
-    return `<div class="banner-warning">⚠️ Você ainda não é membro desta comunidade. Membresia obtida após a abertura não confere voto nesta proposta (marco de corte anti-brigading).</div>`;
+    return `<div class="banner-warning">⚠️ Você ainda não é membro desta comunidade. Membresia obtida após a abertura não confere voto nesta proposta (só vota quem já era do grupo quando a proposta abriu).</div>`;
   }
   if (!isEligible) {
-    return `<div class="banner-warning">⚠️ <strong>Atenção ao marco de corte:</strong> Você aderiu à comunidade após a abertura desta proposta. Seu voto será gravado e visível publicamente, mas <strong>não será computado</strong> no resultado oficial (regra canônica anti-brigading).</div>`;
+    return `<div class="banner-warning">⚠️ <strong>Atenção:</strong> Você aderiu à comunidade após a abertura desta proposta. Seu voto será gravado e visível publicamente, mas <strong>não será computado</strong> no resultado oficial (só vota quem já era do grupo quando a proposta abriu).</div>`;
   }
   return "";
 }
@@ -203,7 +233,7 @@ export function renderProposalVotingBox(proposal, tally, { userVote, isEligible,
       <h3 class="agora-proposal-side-title">Registrar seu voto</h3>
       ${renderProposalVoterWarning(isMember, isEligible)}
       <p class="desc">
-        🛡️ Cada membro tem peso idêntico (1×). Seu voto será assinado localmente com sua chave ECDSA e propagado para os pares.
+        🛡️ Cada membro tem peso idêntico (1×). Seu voto será assinado neste aparelho com a sua chave e enviado às pessoas do círculo.
         ${choiceHint}
       </p>
       <div class="vote-action-buttons">

@@ -1,0 +1,1 @@
+- Assembleia: o voto conta para quem o assinou e só na assembleia que ele nomeia, no painel e na ata.

@@ -139,8 +139,6 @@ const IGNORED_LIGHTBOX_SELECTORS = [
   ".photo-tag-bar",
   ".btn-photo-tag",
   ".btn-photo-tag-vis",
-  ".post-overlay",
-  ".post-actions-overlay",
   ".post-media-header",
   ".post-ig-toolbar",
   ".post-toolbar",

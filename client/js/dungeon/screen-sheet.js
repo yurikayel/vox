@@ -1,11 +1,12 @@
 /**
- * @file Tela 3 do AI Social Dungeon: Grimório da Ficha & Crônica @tag (#/dungeon/ficha/:charId).
+ * @file Tela 3 do AI Social Dungeon: Grimório da Ficha (#/dungeon/ficha/:charId). A crônica de boatos e o teste de
+ * proteção contra gasto, que eram demonstração, saíram da tela de jogo.
  */
 import { escapeHtml } from "../shared/html.js";
 import { renderStateCard } from "../shared/state-card.js";
 import { projectCharacterPools } from "../rpg-sheet-and-lore.js";
 import { abilityModifier } from "./dice-engine.js";
-import { dungeonIcon, renderHeroPortraitSvg } from "./rpg-illustrations.js";
+import { renderHeroPortraitSvg } from "./rpg-illustrations.js";
 import { renderLevelUpWizard, renderSheetEditPanel } from "./screen-sheet-levelup.js";
 import { renderDerivedStrip, resolveSheetSystem } from "./screen-sheet-derived.js";
 import { renderPlayTab, renderSheetTabs, splitSheetActions } from "./screen-sheet-tabs.js";
@@ -163,7 +164,8 @@ export function renderAbilitiesPanel(state) {
 
 function renderResourceMeters(sheet, projected) {
   const pools = projected.pools;
-  const hpMax = sheet.pools_base?.hp_max || 24;
+  const hpMaxRaw = Number(sheet.pools_base?.hp_max);
+  const hpMax = Number.isFinite(hpMaxRaw) && hpMaxRaw > 0 ? hpMaxRaw : 24;
   const slotMax = Number(sheet.pools_base?.spell_slots_max?.l1) || 3;
   const conflictHtml = projected.overdraftConflicts.length
     ? `<p class="dungeon-alert-warn" role="status"><strong>Proteção contra gasto além do saldo:</strong> ${projected.overdraftConflicts.length} tentativa(s) de gastar mais do que havia foram travadas em 0.</p>`
@@ -182,35 +184,12 @@ function renderResourceMeters(sheet, projected) {
         </div>
       </div>
       <div class="dungeon-meters-grid">
-        <div class="dungeon-meter-card"><span>Vida Total</span><strong>${pools.hp_current ?? hpMax} / ${hpMax} PV</strong></div>
+        <div class="dungeon-meter-card"><span>Vida Total</span><strong>${escapeHtml(String(pools.hp_current ?? hpMax))} / ${hpMax} PV</strong></div>
         <div class="dungeon-meter-card"><span>Moedas de Ouro</span><strong>${pools.currency_gp ?? 0}</strong></div>
         <div class="dungeon-meter-card"><span>Espaços de Magia (1º)</span><strong>${pools.spell_slot_l1 ?? slotMax} / ${slotMax}</strong></div>
       </div>
       ${conflictHtml}
     </section>`;
-}
-
-function renderLoreCard(node) {
-  const badgeCls = node.verified ? "is-verified" : node.disputed ? "is-disputed" : "is-rumor";
-  const badgeLabel = node.verified ? "Fato Confirmado" : node.disputed ? "Contestado pela Mesa" : "Boato de Taverna";
-  const icon = node.verified ? dungeonIcon("verified", 16) : dungeonIcon("beer", 16);
-  const witnessesLabel = node.attestations.length === 1 ? "testemunha" : "testemunhas";
-  const actionsHtml = node.verified
-    ? `<span class="dungeon-muted">Assinado por ${node.attestations.length} ${witnessesLabel}</span>`
-    : `<div class="dungeon-card-actions">
-        <button type="button" class="dungeon-btn dungeon-btn-primary" data-dungeon="confirm-lore" data-lore-id="${escapeHtml(node.id)}">Confirmar como Verdade</button>
-        <button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="dispute-lore" data-lore-id="${escapeHtml(node.id)}">Desmentir</button>
-      </div>`;
-  return `
-    <article class="dungeon-lore-card ${badgeCls}">
-      <div class="dungeon-lore-top">
-        <span class="dungeon-code-tag">${escapeHtml(node.tag)}</span>
-        <span class="dungeon-lore-badge ${badgeCls}">${icon}<span>${badgeLabel}</span></span>
-      </div>
-      <h3>${escapeHtml(node.title)}</h3>
-      <p class="dungeon-muted">${escapeHtml(node.summary)}</p>
-      <div class="dungeon-lore-foot"><span class="dungeon-muted">Relator: ${escapeHtml(node.authorName)}</span>${actionsHtml}</div>
-    </article>`;
 }
 
 function renderLedgerPanel(sheet) {
@@ -237,30 +216,6 @@ function renderPublicNotesSection(state) {
     return `<article class="dungeon-lore-card"><div class="dungeon-lore-top"><h3>${escapeHtml(n.title)}</h3><div>${tags}</div></div><p class="dungeon-muted">${escapeHtml(n.publicMarkdown || "")}</p>${links}</article>`;
   }).join("");
   return `<section class="dungeon-panel" aria-label="Notas públicas importadas"><span class="dungeon-eyebrow">Obsidian · Handouts Públicos</span><h2>Notas e Pistas da Campanha</h2><div class="dungeon-lore-grid">${cards}</div></section>`;
-}
-
-function renderLoreSection(loreNodes) {
-  const loreHtml = loreNodes.map(renderLoreCard).join("");
-  return `
-    <section class="dungeon-panel">
-      <div class="dungeon-section-head">
-        <div><span class="dungeon-eyebrow">Memória Coletiva Anti-Metagaming</span><h2>Crônica @tag (Fatos vs Boatos de Taverna)</h2></div>
-      </div>
-      <p class="dungeon-muted">Boatos unilaterais começam com <strong>peso baixo</strong> até outro jogador ou o Mestre confirmar em mesa.</p>
-      <div class="dungeon-lore-grid">${loreHtml}</div>
-    </section>`;
-}
-
-function renderSheetAudit(orderedOpsCount) {
-  return `
-    <details class="dungeon-audit" data-dungeon-details="sheet-audit">
-      <summary>Para conferir: como a ficha é guardada</summary>
-      <div class="dungeon-audit-body">
-        <p><strong>Ações registradas:</strong> <code>${orderedOpsCount}</code>, em ordem, cada uma contada uma só vez.</p>
-        <p><strong>Confiança nas fontes:</strong> <code>DM_CANON = 1.0</code> · <code>BILATERAL_VERIFIED = 0.85</code> · <code>UNCORROBORATED_CLAIM = 0.35</code>.</p>
-        <div class="dungeon-card-actions"><button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="test-overdraft">Testar proteção contra gasto além do saldo</button></div>
-      </div>
-    </details>`;
 }
 
 /**
@@ -297,7 +252,7 @@ function renderSheetNotice(state) {
 }
 
 /**
- * Renderiza a Tela 3 (Grimório da Ficha & Crônica @tag) com saldo protegido, mochila unificada e Assistente de Nível.
+ * Renderiza a Tela 3 (Grimório da Ficha) com saldo protegido, mochila unificada e Assistente de Nível.
  *
  * @param {object} state Estado atual da sessão AI Social Dungeon.
  * @returns {string} HTML interno para a moldura `.dungeon-sanctum`.
@@ -311,7 +266,7 @@ export function renderSheetScreen(state) {
     play: `${renderDerivedStrip(state.sheet, projected.pools?.hp_current ?? null)}${renderPlayTab(actions, sys?.derived.skills, hasAbilityButtons(sys), state.sheet?.system?.id)}`,
     abilities: renderAbilitiesPanel(state),
     items: renderInventoryPanel(state),
-    about: `${renderSheetEditPanel(state.sheet, { issues: state.sheetEditIssues, draft: state.sheetEditDraft, link: state.voxcharLink, over: state.voxcharOver })}${renderLedgerPanel(state.sheet)}${renderPublicNotesSection(state)}${renderLoreSection(state.loreNodes)}${renderSheetAudit(projected.orderedOpsCount)}`,
+    about: `${renderSheetEditPanel(state.sheet, { issues: state.sheetEditIssues, draft: state.sheetEditDraft, link: state.voxcharLink, over: state.voxcharOver })}${renderLedgerPanel(state.sheet)}${renderPublicNotesSection(state)}`,
   };
   return `
     ${renderNewSheetSlot(state)}

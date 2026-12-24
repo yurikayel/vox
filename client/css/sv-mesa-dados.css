@@ -113,3 +113,83 @@
 .sv-dice-modes .sv-seg {
   margin-top: 0;
 }
+
+/* Gaveta "Dados e crônica" logo abaixo do mapa: no celular os dados e as últimas linhas da crônica ficam a um passo do
+ * mapa, sem descer até a coluna longa. Recolhível pelo puxador de 44 px; o texto quebra em vez de alargar a tela. */
+.sv-mesa-gaveta {
+  min-width: 0;
+  margin-top: 0.5rem;
+  border: 1px solid var(--sa-outline-variant);
+  border-radius: var(--sv-radius);
+  background: var(--sa-surface-container);
+}
+
+.sv-mesa-gaveta > summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sv-gaveta-linhas {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.sv-gaveta-linhas li {
+  min-width: 0;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.sv-gaveta-linhas li.is-secret-roll {
+  color: var(--sa-on-surface-variant);
+}
+
+.sv-gaveta-vazia {
+  margin: 0.6rem 0 0;
+}
+
+/* A bandeja dentro da gaveta não repete moldura: a gaveta já é o painel. */
+.sv-mesa-gaveta .dungeon-dice-tray {
+  margin: 0;
+  padding: 0 0.9rem 0.9rem;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* "Rolar d20" e "Só para o Mestre" lado a lado, inclusive no celular (onde as ações de cartão viram grade); o aviso do
+ * botão secreto ocupa a linha de baixo. */
+.sv-dice .sv-dice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sv-dice .sv-dice-actions > .dungeon-btn,
+.sv-dice .sv-dice-actions > .dungeon-chip-btn {
+  flex: 1 1 7.5rem;
+  min-height: 2.75rem;
+}
+
+.sv-dice .sv-secret-hint {
+  flex-basis: 100%;
+  font-size: 0.78rem;
+}
+
+/* Na gaveta, o dado desenhado encolhe: os botões de rolar e a crônica sobem para perto do mapa. */
+.sv-mesa-gaveta .dungeon-dice-tray .dungeon-d20-stage {
+  width: 2.75rem;
+}
+
+.sv-mesa-gaveta .sv-dice-result h2 {
+  font-size: 0.95rem;
+}

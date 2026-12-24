@@ -1,1 +1,0 @@
-- Apuração: a governança ignora adesão com `ts` inválido ou negativo (e aceita `joinedAt`), trata `closesAt` booleano como inválido, não coage voto sem `ts` para `0` e devolve `isPassed: false` sem proposta; o núcleo deduplica o mesmo voto escrito com sinônimos ("yes" e "Sim").

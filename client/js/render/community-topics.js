@@ -64,7 +64,7 @@ export const TOPICS_PAGE_SIZE = 20;
 export function renderNewKeyHeldNoticeHtml(count) {
   const n = Number(count) || 0;
   const what = n === 1 ? "1 post de chave nova está recolhido" : `${n} posts de chaves novas estão recolhidos`;
-  return `<p class="feed-notice community-newkey-notice" role="status">${what} pela quarentena desta comunidade (anti-spam).
+  return `<p class="feed-notice community-newkey-notice" role="status">${what} porque a comunidade segura posts de quem acabou de chegar (contra spam).
     <button type="button" class="btn btn-outline btn-sm btn-reveal-new-keys">Ver mesmo assim</button></p>`;
 }
 

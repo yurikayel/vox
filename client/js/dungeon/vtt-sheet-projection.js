@@ -1,7 +1,11 @@
 /**
- * @file Projeção do jogador para fichas: fichas alheias só pela lista de permissão; o PV delas segue pelo token.
+ * @file Projeção do jogador para fichas: fichas alheias só pela lista de permissão; o PV e as condições delas seguem
+ * pelo token. Fail-closed: a ficha alheia só sai quando um token ligado a ela está à vista do jogador (camada do jogador,
+ * cena ativa, fora da névoa). A própria (token dele ou dono declarado em `owner_pubkey_p256`) sai sempre, inteira.
  */
 import { projectCharacterPools } from "../rpg-sheet-and-lore.js";
+import { sheetConditionState, tokenConditions } from "./token-ficha.js";
+import { isTokenRevealedByFog } from "./vtt-tactics-geometry.js";
 
 /**
  * Ids das fichas próprias: ficha ligada (`token.sheetId`) a um token cujo `ownerRouteId` é o do viewer.
@@ -19,6 +23,34 @@ export function ownedSheetIds(scenesById, viewerRouteId) {
     }
   }
   return owned;
+}
+
+/**
+ * Ids das fichas próprias do viewer: as do token dele (`ownedSheetIds`) e as que declaram ele como dono
+ * (`owner_pubkey_p256`), mesmo sem token. É a mesma regra de dono que autoriza a gravação (`isSheetOwner`).
+ * @param {{sheetsById?: object, scenesById?: object}} state Estado completo da campanha.
+ * @param {string} viewerRouteId Identidade de quem lê.
+ * @returns {Set<string>} Ids de ficha próprios.
+ */
+export function viewerSheetIds(state, viewerRouteId) {
+  const owned = ownedSheetIds(state?.scenesById, viewerRouteId);
+  if (!viewerRouteId) return owned;
+  for (const [id, s] of Object.entries(state?.sheetsById || {})) if (s?.owner_pubkey_p256 === viewerRouteId) owned.add(id);
+  return owned;
+}
+
+/**
+ * Ids das fichas ligadas a um token que o jogador vê no mapa: camada do jogador, na cena ativa e fora da névoa do piso
+ * dele (a regra do token no snapshot). Ficha de token da Camada do Mestre, sob a névoa ou de outra cena fica de fora.
+ * @param {{activeSceneId?: string, scenesById?: object}} state Estado completo da campanha.
+ * @returns {Set<string>} Ids de ficha que o jogador pode saber que existem.
+ */
+export function playerVisibleSheetIds(state) {
+  const scene = state?.scenesById?.[state?.activeSceneId];
+  const floorOf = (t) => (scene?.floors || []).find((f) => f.z === t.floorZ);
+  const ids = new Set();
+  for (const t of scene?.tokens || []) if (t.sheetId && t.layer === "player" && isTokenRevealedByFog(t, floorOf(t))) ids.add(t.sheetId);
+  return ids;
 }
 
 /**
@@ -52,32 +84,55 @@ function sheetHp(sheet) {
   return Number.isFinite(cur) ? { hpCurrent: cur, hpMax: max } : null;
 }
 
+/** Token com o PV e as condições da ficha alheia ligada a ele (o que já está no token, se a ficha não tem). */
+function foreignSheetOnToken(token, sheet) {
+  const hp = sheetHp(sheet);
+  const withHp = hp ? { ...token, ...hp } : token;
+  return sheetConditionState(sheet) ? { ...withHp, conditions: tokenConditions(token, sheet) } : withHp;
+}
+
 /**
- * Grava no token o PV calculado da ficha alheia ligada a ele; o modo `hpVisible` ainda decide o que o jogador vê.
+ * Um token como a mesa o vê pela ficha alheia ligada a ele: o PV calculado (o modo `hpVisible` ainda decide o que o
+ * jogador vê) e as condições marcadas na ficha, que é a fonte única delas. Quem não é dono não recebe a ficha inteira,
+ * então é o token que leva a condição ao mapa dele, marcada no token ou na ficha. O dono lê a própria ficha. Vale para o
+ * snapshot (`withForeignSheetOnToken`) e para o delta `TOKEN_UPSERT` (`vtt-sync-filter.js`), que dão a mesma visão.
+ * @param {object} token Token completo.
+ * @param {object} sheetsById Fichas completas.
+ * @param {Set<string>} owned Ids de ficha próprios.
+ * @returns {object} O mesmo token (sem ficha alheia ligada) ou uma cópia com PV e condições da ficha.
+ */
+export function foreignSheetTokenView(token, sheetsById, owned) {
+  if (!token?.sheetId || owned.has(token.sheetId) || !sheetsById?.[token.sheetId]) return token;
+  return foreignSheetOnToken(token, sheetsById[token.sheetId]);
+}
+
+/**
+ * Grava em cada token da cena o que a mesa vê da ficha alheia ligada a ele (`foreignSheetTokenView`).
  * @param {object} scene Cena completa.
  * @param {object} sheetsById Fichas completas.
  * @param {Set<string>} owned Ids de ficha próprios.
- * @returns {object} Cena com PV de fichas alheias nos tokens.
+ * @returns {object} Cena com PV e condições de fichas alheias nos tokens.
  */
-export function withForeignSheetHp(scene, sheetsById, owned) {
-  const tokens = (scene.tokens || []).map((t) => {
-    if (!t.sheetId || owned.has(t.sheetId)) return t;
-    const hp = sheetHp(sheetsById?.[t.sheetId]);
-    return hp ? { ...t, ...hp } : t;
-  });
+export function withForeignSheetOnToken(scene, sheetsById, owned) {
+  const tokens = (scene.tokens || []).map((t) => foreignSheetTokenView(t, sheetsById, owned));
   return { ...scene, tokens };
 }
 
 /**
- * Fichas para o jogador: sem notas do Mestre; as alheias reduzidas à lista de permissão.
- * @param {{sheetsById?: object, scenesById?: object}} state Estado completo da campanha.
+ * Fichas para o jogador: sem notas do Mestre; as alheias reduzidas à lista de permissão, e só as de token que ele vê no
+ * mapa (`playerVisibleSheetIds`). As próprias (`viewerSheetIds`) passam sempre e inteiras, com o dono declarado, mesmo
+ * antes de ganhar token.
+ * @param {{sheetsById?: object, scenesById?: object, activeSceneId?: string}} state Estado completo da campanha.
  * @param {string} viewerRouteId Identidade de quem lê.
  * @returns {{sheetsById: object, owned: Set<string>}} Fichas projetadas e ids próprios.
  */
 export function projectSheetsForPlayer(state, viewerRouteId) {
-  const owned = ownedSheetIds(state.scenesById, viewerRouteId);
+  const owned = viewerSheetIds(state, viewerRouteId);
+  const visible = playerVisibleSheetIds(state);
   const noGmNotes = Object.fromEntries(
-    Object.entries(state.sheetsById || {}).map(([id, s]) => [id, s?.sheet_meta ? { ...s, sheet_meta: { ...s.sheet_meta, notes_gm: "" } } : s]),
+    Object.entries(state.sheetsById || {})
+      .filter(([id]) => owned.has(id) || visible.has(id))
+      .map(([id, s]) => [id, s?.sheet_meta ? { ...s, sheet_meta: { ...s.sheet_meta, notes_gm: "" } } : s]),
   );
   return { sheetsById: hideForeignSheetFields(noGmNotes, owned), owned };
 }

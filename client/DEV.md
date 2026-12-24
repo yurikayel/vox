@@ -335,6 +335,10 @@ Para manter a clareza e acolhimento para o usuário leigo, jargões técnicos s�
 
 Regra de ouro: frases curtas (≤ ~8 palavras na interface principal), contraste WCAG testado e zero dependências externas de ícones ou frameworks.
 
+**Varredura das telas principais:** `tests/ui-jargao-telas.test.js` lê os módulos da Praça, Comunidades, Vote, DM e Mesa pela árvore sintática (`tests/helpers/texto-de-tela.js`) e reprova se o texto que a pessoa lê (texto entre tags, `title`, `aria-label`, `placeholder`, `alt`, avisos) trouxer peer, relay, sync, hash, snapshot, payload, P2P, WebRTC, nó, malha ou chave pública. Ids, classes, chaves de armazenamento, comentários e logs ficam de fora. Ao criar um módulo novo de uma dessas telas com outro prefixo de nome, inclua o prefixo na lista `TELAS` do teste. A lista cobre também o aviso de gravar para sempre (`permanence-notice.js`), o aviso de dado pessoal (`shared/local-advisory.js`), a moldura (`render/shell-*`, `render/compose-*`), a ata da assembleia (`app/assembly-*`) e a escolha de rede da Mesa (`dungeon/vtt-rede-escolha.js`).
+
+**Pendente (parte 3):** `render/voxpedia.js` (glossário técnico, que explica relay, WebRTC e P2P de propósito e pede regra própria), `render/network-steward.js` (guia de quem sobe um servidor da comunidade) e `dungeon/vtt-fairplay-driver.js` (aviso "não bate com o hash publicado", em arquivo travado para outra frente) ficam fora da varredura. A lista `PENDENTES` do teste guarda um teto de textos com jargão por arquivo; o teto só pode cair, e o arquivo sai da lista quando zerar e entrar em `TELAS`.
+
 ### 10.2 Tokens de Design & Estética Futurista (Glass / Deep Space)
 
 A interface utiliza uma estética translúcida (*glass / deep space*) com profundidade e acabamento refinado:
@@ -986,6 +990,16 @@ Três direções consideradas (Google Fonts, PT-BR em 14–16px na sidebar):
 
 Layout: `.toolbar-primary` (engajamento + Pix) · `.toolbar-secondary` (⋯ toolbar + bookmark). Tema celeste nos hovers (`var(--accent-soft)`). Comentários nunca usam `.post-overlay` / scrim — só o card foto tem overlay de legenda.
 
+### 31.0 Barra única do cartão (atualização de 16/12/2026)
+
+`renderPostToolbar` (`render/feed-post-toolbar.js`) é a única barra do cartão de texto e de foto (`render/ig-toolbar.js` virou um atalho que a chama, com `{ withMore: false, photo: true }`, e sai com o esqueleto único do cartão). Markup: `div.post-actions.post-bar[role="toolbar"]` com os botões `.action-btn` na ordem Curtir, Comentar, Republicar, Enviar e, em `.post-bar-end`, o ⋯ (só no cartão de texto; a foto tem o seu no cabeçalho) e Salvar. O texto usa `.post-toolbar` (gancho de `sv-agora.css` e do tópico); a foto usa `.post-ig-toolbar`.
+
+- **Nome acessível** pelo conteúdo: `<span class="sr-only">Curtir</span>` mais o contador `.action-count` (o JS só troca o texto do contador). Ícones com `aria-hidden`. O Comentar ganha `aria-label` com o total quando uma resposta nova chega (`bumpReplyCount`).
+- **Estado ligado**: `aria-pressed` (Curtir, Salvar, Republicar), `aria-expanded` e `aria-controls` (Comentar). O CSS lê `aria-pressed="true"` para encher o desenho e traçar o filete de 2 px; Curtir ligado pinta só o ícone de `--post-like`.
+- **Medidas** (bloco "Barra de ações única" de `sv-agora.css`): ícone de 13 px, número de 12 px em negrito com algarismos tabulares, colunas de 72 px que encolhem até 44, alvo de 44 px por botão. Desativado usa `--post-muted`, sem `opacity` (regra do repositório).
+- **Quarentena local**: Enviar e Republicar saem com `disabled` e o aviso `p.post-bar-note` aparece sob a barra.
+- **Folha ⋯**: Enviar e Salvar não são itens (`post-more-actions.js`); Citar e debater continua nela, só em post vindo de outra rede.
+
 ### 31.1 Header sobre mídia (foto)
 
 **Addendum 2026-10-25:** posts `layout=photo` usam `.post-media-header` **dentro** de `.post-media-hero` (z-index 3), faixa compacta sobre a imagem:
@@ -1068,7 +1082,7 @@ OAuth e compartilhamento nativo citam provedores apenas onde exigido por integra
 
 **Código:** `client/js/posse-dispatch.js` · testes `tests/posse-dispatch.test.js`. A folha antiga pós-publicação (`vox-posse-sheet-skip`) saiu em 2026-11-12: nada a abria desde o cockpit Ecoe (2168dae).
 
-**Webhooks (Tier B):** `#/settings/network` → textarea **Ecoe POSSE — Webhooks** (`vox-posse-webhooks`); POST JSON ao usar **Exportar JSON** no cockpit Ecoe.
+**Webhooks (Tier B):** `#/settings/network` → textarea **Avisar o chat do grupo** (`vox-posse-webhooks`); POST JSON ao tocar em **Avisar o chat do grupo** numa proposta ou no disparo do cockpit Ecoe. Na tela o termo técnico não aparece (`tests/ui-jargao-restante.test.js`).
 
 **Markdown:** blocos fenced ` ```lang ` em corpo de post → `render/markdown-body.js` (feed, overlay, `#/t/:id`); sem HTML bruto; hashtags fora de fences.
 

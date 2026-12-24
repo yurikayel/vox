@@ -13,6 +13,7 @@ import { renderFeed } from "../client/js/render/feed-chrome.js";
 import { renderStateCard } from "../client/js/shared/state-card.js";
 import * as home from "../client/js/app/screens-home.js";
 import * as social from "../client/js/social.js";
+import { BSKY_SUBS_STORAGE_KEY } from "../client/js/bsky-feed.js";
 import { __resetGatewayConfigForTests } from "../client/js/graphql-gateway.js";
 
 const dom = installFakeDom();
@@ -333,6 +334,36 @@ test("Redes externas online com os gateways fora do ar: sem 'Não deu para carre
   const html = dom.main.innerHTML;
   assert.doesNotMatch(sem(html), /Não deu para carregar o feed agora/);
   assert.doesNotMatch(html, /sv-state--error/);
+});
+
+test("Redes externas sem nenhum perfil: vazio que explica o próximo passo, com ou sem conexão", async () => {
+  const antes = localStorage.getItem(BSKY_SUBS_STORAGE_KEY);
+  localStorage.removeItem(BSKY_SUBS_STORAGE_KEY);
+  try {
+    for (const preparar of [() => gateway(null), semConexao]) {
+      preparar();
+      await home.showHome("external");
+      const html = dom.main.innerHTML;
+      assert.match(html, /<div class="sv-state sv-state--empty" role="status">/);
+      assert.match(sem(html), /Você ainda não acompanha nenhum perfil de outras redes\. Adicione um no campo acima\./);
+      assert.doesNotMatch(html, /sv-state--(error|offline)/);
+    }
+  } finally {
+    if (antes !== null) localStorage.setItem(BSKY_SUBS_STORAGE_KEY, antes);
+  }
+});
+
+test("Redes externas com perfil salvo e sem conexão: segue o aviso 'sem rede'", async () => {
+  const antes = localStorage.getItem(BSKY_SUBS_STORAGE_KEY);
+  localStorage.setItem(BSKY_SUBS_STORAGE_KEY, '["fonte.example.org"]');
+  try {
+    semConexao();
+    await home.showHome("external");
+    assert.match(dom.main.innerHTML, /sv-state--offline/);
+  } finally {
+    if (antes === null) localStorage.removeItem(BSKY_SUBS_STORAGE_KEY);
+    else localStorage.setItem(BSKY_SUBS_STORAGE_KEY, antes);
+  }
 });
 
 test("Para você online com o gateway respondendo: sem aviso nenhum, só a lista", async () => {

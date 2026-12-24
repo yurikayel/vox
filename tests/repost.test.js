@@ -109,7 +109,7 @@ test("repost - toolbar foto e texto com ciclo, sem zap/avião no botão", () => 
     author: "vx_demo_ac",
     ts: Date.now(),
   });
-  const left = photo.slice(photo.indexOf("post-ig-toolbar-left"), photo.indexOf("btn-save"));
+  const left = photo.slice(photo.indexOf("post-ig-toolbar"), photo.indexOf("btn-save"));
   assert.ok(left.indexOf("btn-like") < left.indexOf("btn-comment"));
   assert.ok(left.indexOf("btn-comment") < left.indexOf("btn-repost"));
   assert.ok(left.indexOf("btn-repost") < left.indexOf("btn-share"));
@@ -123,9 +123,10 @@ test("repost - toolbar foto e texto com ciclo, sem zap/avião no botão", () => 
     author: "vx_demo_sp",
     ts: Date.now(),
   });
-  const prim = text.slice(text.indexOf("toolbar-primary"), text.indexOf("toolbar-secondary"));
+  const prim = text.slice(text.indexOf("post-bar"), text.indexOf("btn-save"));
   assert.ok(prim.includes("btn-repost"));
   assert.ok(prim.includes("icon-repost"));
   assert.ok(!prim.includes("btn-zap-post"));
-  assert.ok(text.includes("btn-zap-post"));
+  assert.ok(!text.includes("btn-zap-post"), "Apoiar com Pix mora na folha ⋯");
+  assert.ok(text.includes("btn-post-more-menu"));
 });

@@ -53,7 +53,7 @@ test("ADR-032: importar nome e foto (Perfil) traz os provedores e diz que não g
   assert.ok(!html.includes('data-genesis-step="pact"') && !html.includes("form-oauth-custom-name"), "importar não é a entrada");
 });
 
-test("ADR-032 §6: entrada 1-etapa com e-mail, senha sem confirmação, frase opcional desmarcada e cartão §6.5", () => {
+test("ADR-032 §6: entrada 1-etapa com e-mail, senha sem confirmação, sem frase por e-mail e cartão §6.5", () => {
   const c = { innerHTML: "" };
   render.renderOAuthEnrich(c);
   const html = c.innerHTML;
@@ -61,8 +61,6 @@ test("ADR-032 §6: entrada 1-etapa com e-mail, senha sem confirmação, frase op
     "oauth-entry-email-input",
     "oauth-entry-pass-input",
     "btn-oauth-toggle-pass",
-    "oauth-entry-include-phrase",
-    "btn-oauth-name-only",
     "oauth-restore-email-input",
     "oauth-restore-kit-text",
   ]) {
@@ -71,8 +69,8 @@ test("ADR-032 §6: entrada 1-etapa com e-mail, senha sem confirmação, frase op
   assert.ok(html.includes('autocomplete="username"') && html.includes('autocomplete="new-password"'));
   assert.ok(html.includes('autocomplete="current-password"'));
   assert.ok(html.includes("Seu e-mail fica neste aparelho"));
-  assert.match(html, /id="oauth-entry-include-phrase"[^>]*>/);
-  assert.doesNotMatch(html, /id="oauth-entry-include-phrase"[^>]*checked/);
+  assert.ok(!html.includes("oauth-entry-include-phrase"), "a frase não pode ser oferecida por e-mail");
+  assert.match(html, /anote em papel/);
 
   const card = render.renderEmailKitCardHtml({ email: "ana@exemplo.com", mailtoUrl: "mailto:ana%40exemplo.com?subject=ok" });
   for (const id of ["btn-email-kit-fix-email", "btn-email-kit-open-app", "btn-email-kit-copy", "btn-email-kit-download", "btn-email-kit-confirm", "btn-email-kit-later"]) {

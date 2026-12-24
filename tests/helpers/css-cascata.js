@@ -1,7 +1,8 @@
 /**
  * @file Cascata de CSS para os testes de contraste e de estado: dado um elemento com os seus ancestrais (`buildChain`),
  * diz qual declaração vence para uma propriedade, como o navegador decide: `!important`, depois especificidade, depois
- * a ordem das folhas (`style.css`, `agora.css`, `sv-*.css`, a ordem do `index.html`). Entende seletor composto,
+ * a ordem das folhas (a dos `<link rel="stylesheet">` do `client/index.html`, lida dele a cada carga; as `sv-*.css` que
+ * ele não lista, carregadas depois pelo JS da mesa, entram ao fim em ordem alfabética). Entende seletor composto,
  * combinadores descendente e filho, `:is`, `:where`, `:not`, `:disabled`, estados (`:hover`, `:focus-visible`…) e
  * atributos. Lê `@media (prefers-color-scheme: …)` (inclusive o bloco do atributo `data-color-mode` dentro do `@media`
  * do outro tema) e o escolhe pelo ambiente `{scheme}` passado à busca; ignora o que não tem como ser medido num
@@ -10,9 +11,28 @@
  * `buildChain` o pede (`summary::before`), e então só regras que o trazem. É o que o `renderedDecl` de `css-tema.js` não faz (ele compara só o último
  * pedaço do seletor e ignora ancestral, classe de variante e `@media`).
  */
+import fs from "node:fs";
 import { blocks, readSheet, SV_SHEETS } from "./css-tema.js";
 
-const DEFAULT_FILES = ["style.css", "agora.css", ...SV_SHEETS];
+const INDEX_HTML = new URL("../../client/index.html", import.meta.url);
+
+/**
+ * Folhas de `client/css` na ordem do `client/index.html` (a ordem dos `<link rel="stylesheet" href="css/…">`), seguidas das
+ * `sv-*.css` que o `index.html` não lista (o JS da mesa as acrescenta depois), em ordem alfabética.
+ * @param {string} [html] Texto do `index.html`; por padrão, o arquivo do cliente.
+ * @param {string[]} [extras] Folhas `sv-*.css` existentes; por padrão, as de `client/css`.
+ * @returns {string[]} Nomes de arquivo na ordem de carga.
+ */
+export function sheetsInIndexOrder(html = fs.readFileSync(INDEX_HTML, "utf8"), extras = SV_SHEETS) {
+  const listed = [];
+  for (const [tag] of html.replace(/<!--[\s\S]*?-->/g, "").matchAll(/<link\b[^>]*>/gi)) {
+    const href = tag.match(/\bhref\s*=\s*"css\/([^"/]+\.css)"/i)?.[1];
+    if (href && /\brel\s*=\s*"stylesheet"/i.test(tag) && !listed.includes(href)) listed.push(href);
+  }
+  return [...listed, ...extras.filter((f) => !listed.includes(f))];
+}
+
+const DEFAULT_FILES = sheetsInIndexOrder();
 const STATES = new Set(["hover", "active", "focus", "focus-visible", "focus-within", "visited", "checked"]);
 const PIECE = /^(?:(\*|[a-zA-Z][\w-]*)|#([\w-]+)|\.([\w-]+)|\[([^\]]*)\]|(::?)([\w-]+))/;
 const ATTR = /^\s*([\w-]+)\s*(?:([~|^$*]?=)\s*(?:"([^"]*)"|'([^']*)'|([^\s\]]+)))?\s*$/;
@@ -322,14 +342,85 @@ export function themeTokens(env = {}, files = DEFAULT_FILES) {
  * @returns {Map<string, string>} Nome da variável para o valor declarado.
  */
 export function tokensIn(rules, { scheme, mode } = {}) {
-  const chain = buildChain(mode ? `html[data-color-mode="${mode}"]` : "html");
+  return declaredIn(rules, buildChain(mode ? `html[data-color-mode="${mode}"]` : "html"), { scheme });
+}
+
+/** Variáveis `--x` declaradas no último elemento de `chain`: a que vence por `!important`, especificidade e ordem. */
+function declaredIn(rules, chain, env) {
   const best = new Map();
   for (const rule of rules) {
-    if (!appliesIn(rule, { scheme }) || !matchComplex(rule.sel, chain)) continue;
+    if (!appliesIn(rule, env) || !matchComplex(rule.sel, chain)) continue;
     for (const [prop, d] of rule.decls) {
       const cand = { value: d.value, important: d.important, spec: rule.spec, order: rule.order };
       if (prop.startsWith("--") && (!best.has(prop) || beats(cand, best.get(prop)))) best.set(prop, cand);
     }
   }
   return new Map([...best].map(([prop, c]) => [prop, c.value]));
+}
+
+/** Índice da primeira vírgula fora de parênteses, ou -1. */
+function firstTopComma(text) {
+  let depth = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    depth += text[i] === "(" ? 1 : text[i] === ")" ? -1 : 0;
+    if (text[i] === "," && depth === 0) return i;
+  }
+  return -1;
+}
+
+/**
+ * Troca cada `var(--x, fallback)` de `value` pelo valor de `lookup(--x)` (ou pelo fallback, também substituído).
+ * @param {string} value Valor declarado.
+ * @param {(name: string) => string|undefined} lookup Valor computado de uma variável.
+ * @returns {string|undefined} Valor sem `var()`, ou `undefined` quando uma variável sem fallback não existe.
+ */
+export function substituteVars(value, lookup) {
+  const at = value.indexOf("var(");
+  if (at < 0) return value;
+  const end = closeParen(value, at + 3);
+  const inner = value.slice(at + 4, end);
+  const comma = firstTopComma(inner);
+  const name = (comma < 0 ? inner : inner.slice(0, comma)).trim();
+  const got = lookup(name) ?? (comma < 0 ? undefined : substituteVars(inner.slice(comma + 1).trim(), lookup));
+  if (got === undefined) return undefined;
+  const rest = substituteVars(value.slice(end + 1), lookup);
+  return rest === undefined ? undefined : `${value.slice(0, at)}${got}${rest}`;
+}
+
+/** Valores computados de um nível: os declarados no elemento, com `var()` resolvido; o resto herda do pai. */
+function computeLevel(own, inherited) {
+  const done = new Map();
+  const lookup = (name, seen) => {
+    if (!own.has(name)) return inherited.get(name);
+    if (done.has(name)) return done.get(name);
+    if (seen.has(name)) return undefined; // ciclo: valor inválido
+    const v = substituteVars(own.get(name), (n) => lookup(n, new Set([...seen, name])));
+    done.set(name, v);
+    return v;
+  };
+  const out = new Map(inherited);
+  for (const name of own.keys()) {
+    const v = lookup(name, new Set());
+    if (v === undefined) out.delete(name);
+    else out.set(name, v);
+  }
+  return out;
+}
+
+/**
+ * Variáveis `--x` computadas num elemento, como o navegador as entrega: cada nível de `path` declara as suas (pela
+ * cascata, no ambiente `env`), o `var()` se resolve no nível em que foi declarado, e o resto herda do pai. É o que
+ * mostra um escopo que redefine tokens num contêiner (os `var()` declarados na raiz já chegam resolvidos com os valores
+ * da raiz, e só mudam se o escopo os declarar de novo).
+ * @param {string} path Caminho de `buildChain`, do `html` ao elemento.
+ * @param {{scheme?: "light"|"dark"}} [env] Tema do sistema (`prefers-color-scheme`).
+ * @param {string[]} [files] Folhas na ordem de carga.
+ * @returns {Map<string, string>} Nome da variável para o valor computado (sem `var()`).
+ */
+export function computedTokens(path, env = {}, files = DEFAULT_FILES) {
+  const { rules } = loadRules(files);
+  const chain = buildChain(path);
+  let inherited = new Map();
+  for (let i = 1; i <= chain.length; i += 1) inherited = computeLevel(declaredIn(rules, chain.slice(0, i), env), inherited);
+  return inherited;
 }

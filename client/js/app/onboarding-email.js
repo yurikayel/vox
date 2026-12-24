@@ -124,8 +124,15 @@ function setInputValue(id, value) {
   else el.value = String(value);
 }
 
-/** Reabre a entrada sem PII guardada; e-mail e senha voltam vazios (foco no e-mail). */
+/** Abre o bloco recolhido de e-mail e senha da entrada (para mostrar um erro ou devolver o foco). */
+function openEntryProtect() {
+  const box = document.getElementById("oauth-entry-protect");
+  if (box) box.open = true;
+}
+
+/** Reabre a entrada sem PII guardada; e-mail e senha voltam vazios (bloco aberto, foco no e-mail). */
 function applyEntryResume(resume) {
+  openEntryProtect();
   setInputValue("oauth-custom-name-input", resume.rawName);
   setInputValue("oauth-entry-include-phrase", resume.includePhrase);
   document.getElementById("oauth-entry-email-input")?.focus();
@@ -198,6 +205,7 @@ function showEmailKitCard({ kit, routeId, email, form, finish }) {
     slot.hidden = true;
     form.hidden = false;
     if (links) links.hidden = false;
+    openEntryProtect();
     document.getElementById("oauth-entry-email-input")?.focus();
   });
   document.getElementById("btn-email-kit-copy")?.addEventListener("click", () => void emailKit.copyEmailKit(kit));
@@ -225,7 +233,10 @@ function showEmailKitCard({ kit, routeId, email, form, finish }) {
 async function handleEntryFormSubmit({ draftState, form, finish, finishNameOnly }) {
   const v = readEntryFormValues();
   const issue = emailKit.validateEmailEntryIssue(v);
-  if (issue) return setOAuthEnrichError(issue.message, EMAIL_ENTRY_FOCUS_ID[issue.field]);
+  if (issue) {
+    if (issue.field !== "name") openEntryProtect();
+    return setOAuthEnrichError(issue.message, EMAIL_ENTRY_FOCUS_ID[issue.field]);
+  }
   setOAuthEnrichError("");
   if (!v.email && !v.pass) return finishNameOnly(v.rawName);
   const btn = document.getElementById("btn-oauth-save-name");
@@ -254,7 +265,6 @@ export function bindEmailEntryForm(form, { finish, finishNameOnly, entryResume =
   bindEntryPasswordToggle();
   bindEntryDraftPersistence(form);
   if (entryResume) applyEntryResume(entryResume);
-  document.getElementById("btn-oauth-name-only")?.addEventListener("click", () => void finishNameOnly(readEntryFormValues().rawName));
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     void handleEntryFormSubmit({ draftState, form, finish, finishNameOnly });
@@ -361,12 +371,25 @@ function startMeshPollLoop(getInputs, onRestored) {
   })();
 }
 
+/** Operações da malha trocadas por testes; `null` usa o fluxo e o cofre reais. */
+let meshOpsOverride = null;
+
+/**
+ * Troca as operações da busca em malha (coleta, abertura do cofre e cancelamento). Só para testes.
+ * @param {{ vault: object, ops: { collect: Function, restore: Function, cancel: Function }, flow?: object }|null} next `null` volta ao real.
+ * @returns {void}
+ */
+export function setMeshOpsForTest(next) {
+  meshOpsOverride = next;
+}
+
 /**
  * Carrega o fluxo e o cofre usados na busca em malha.
  *
  * @returns {Promise<{flow: object, vault: object, ops: object}>}
  */
 async function meshOps() {
+  if (meshOpsOverride) return meshOpsOverride;
   const [flow, vault] = await Promise.all([import("./mesh-vault-flow.js"), import("../vault/index.js")]);
   return { flow, vault, ops: { collect: () => flow.collectMeshReply(), restore: vault.restoreFromPassphraseVault, cancel: flow.cancelMeshRequest } };
 }

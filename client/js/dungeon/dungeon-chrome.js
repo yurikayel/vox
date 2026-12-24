@@ -37,39 +37,42 @@ function renderTabLink(tab, activeTab, mobile) {
   return `<a class="${cls}${activeCls}" href="${escapeHtml(tab.href)}"${currentAttr}>${dungeonIcon(tab.icon, mobile ? 18 : 16)}<span>${escapeHtml(label)}</span></a>`;
 }
 
-/** Textos de demonstração: com a Mesa pela rede (par conectado) não dizem "sem rede" nem "nada sai desta aba". */
+/**
+ * Avisos de limite da Mesa, sem faixa de laboratório: dizem o que ela faz hoje. Com a Mesa pela rede (par conectado)
+ * não dizem "só nesta aba"; o aviso de rede fala do mesmo Wi-Fi, onde a ligação entre celulares funciona melhor.
+ */
 function demoTexts(networked) {
   if (networked) {
     return {
-      badge: "Laboratório · roteiro fixo, sem IA",
-      lead: "Esta mesa é um laboratório.",
-      detail: " O roteiro é fixo (ainda sem IA), os guardiões são de exemplo e a Mesa troca dados só com os aparelhos conectados.",
-      footer: "Demonstração local: sem servidor de contas; a Mesa troca dados só entre os aparelhos conectados. Histórias de mesa nunca se misturam às votações cívicas da Vox.",
+      badge: "Roteiro fixo, sem IA",
+      lead: "Como a Mesa funciona hoje:",
+      detail: " o roteiro é fixo (ainda sem IA), os guardiões são de exemplo e a Mesa troca dados só com os aparelhos conectados. Funciona melhor no mesmo Wi-Fi.",
+      footer: "Sem servidor de contas: a Mesa troca dados só entre os aparelhos conectados. Histórias de mesa nunca se misturam às votações da Vox.",
     };
   }
   return {
-    badge: "Laboratório · roteiro fixo, sem IA, sem rede",
-    lead: "Esta mesa é um laboratório.",
-    detail: " O roteiro é fixo (ainda sem IA), os outros jogadores são de exemplo e nada sai desta aba.",
-    footer: "Demonstração local: tudo acontece só nesta aba, sem rede e sem servidor. Histórias de mesa nunca se misturam às votações cívicas da Vox.",
+    badge: "Roteiro fixo, sem IA",
+    lead: "Como a Mesa funciona hoje:",
+    detail: " o roteiro é fixo (ainda sem IA), os outros jogadores são de exemplo e tudo fica só nesta aba.",
+    footer: "Sem servidor de contas: tudo fica só nesta aba. Histórias de mesa nunca se misturam às votações da Vox.",
   };
 }
 
 function renderSanctumFrame({ activeTab, mode, variantClass, onlineCount, desktopNav, mobileDock, bodyHtml, networked }) {
   const t = demoTexts(networked);
   return `
-    <div class="dungeon-sanctum${variantClass}" data-dungeon-screen="${escapeHtml(activeTab)}" data-dungeon-ui-mode="${escapeHtml(mode)}">
+    <div class="dungeon-sanctum${variantClass}" data-realm="subversus" data-dungeon-screen="${escapeHtml(activeTab)}" data-dungeon-ui-mode="${escapeHtml(mode)}">
       <div class="dungeon-segregation-strip" role="note">
-        <a class="dungeon-exit-link" href="#/">${dungeonIcon("arrowLeft", 15)}<span>Sair do Subversus · Voltar à Vox</span></a>
+        <a class="dungeon-exit-link" href="#/">${dungeonIcon("arrowLeft", 15)}<span>Sair do subVersus · Voltar à Vox</span></a>
         <span class="dungeon-fiction-badge">${t.badge}</span>
-        <span class="sr-only">Subversus VTT · Lab AI Social Dungeon</span>
+        <span class="sr-only">subVersus: mesa de RPG</span>
       </div>
       <header class="dungeon-topbar">
         <div class="dungeon-brand-group">
           <a class="dungeon-brand" href="#/dungeon">${dungeonIcon("flame", 20)}<span>SUBVERSUS</span></a>
           <span class="dungeon-guardians-pill" aria-live="polite">${onlineCount} guardiões de exemplo</span>
         </div>
-        <nav class="dungeon-topnav" aria-label="Navegação do Subversus">${desktopNav}</nav>
+        <nav class="dungeon-topnav" aria-label="Navegação do subVersus">${desktopNav}</nav>
       </header>
       <main class="dungeon-main" id="dungeon-main">
         <p class="dungeon-demo-note" role="note">${t.lead}<span class="dungeon-demo-detail">${t.detail}</span></p>
@@ -103,7 +106,7 @@ export function renderTableMissing() {
  * @param {string} [opts.charId="lyra"] Identificador da ficha em foco.
  * @param {number} [opts.guardiansOnline=5] Quantidade de guardiões de exemplo mostrados.
  * @param {string} [opts.viewerRole="player"] Papel local (`player`|`gm`) para cromo de sessão.
- * @param {boolean} [opts.networked=false] `true` quando a Mesa está ligada pela rede (os textos de demonstração deixam de dizer "sem rede").
+ * @param {boolean} [opts.networked=false] `true` quando a Mesa está ligada pela rede (os avisos de limite deixam de dizer "só nesta aba").
  * @param {string} opts.bodyHtml HTML principal renderizado para a sub-tela ativa.
  * @returns {string} Documento completo da rota segregada AI Social Dungeon.
  */

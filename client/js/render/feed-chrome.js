@@ -98,23 +98,13 @@ function renderCitizenShieldBarHtml() {
 }
 
 /**
- * Linha de sugestões do Bluesky; no período eleitoral mostra só um aviso.
+ * Aviso do período eleitoral no gerenciador de perfis externos; fora do período, nada.
  *
  * @returns {string}
  */
-function renderBskySuggestionsRow() {
-  if (isElectoralModeActive()) {
-    return '<p class="meta bsky-suggestions-row" role="note">Período eleitoral: a Vox não sugere perfis nem ranqueia conteúdo político (Res. TSE 23.755/2026).</p>';
-  }
-  return `
-    <div class="bsky-suggestions-row">
-      <span class="bsky-sugg-label">Sugestões cívicas:</span>
-      <button type="button" class="btn-add-suggestion" data-handle="lula.com.br">+ @lula.com.br</button>
-      <button type="button" class="btn-add-suggestion" data-handle="brasildefato.com.br">+ @brasildefato.com.br</button>
-      <button type="button" class="btn-add-suggestion" data-handle="theintercept.com">+ @theintercept.com</button>
-      <button type="button" class="btn-add-suggestion" data-handle="apublica.org">+ @apublica.org</button>
-      <button type="button" class="btn-add-suggestion" data-handle="cartacapital.com.br">+ @cartacapital.com.br</button>
-    </div>`;
+function renderElectoralNotice() {
+  if (!isElectoralModeActive()) return "";
+  return '<p class="meta bsky-electoral-note" role="note">Período eleitoral: a Vox não sugere perfis nem ranqueia conteúdo político (Res. TSE 23.755/2026).</p>';
 }
 
 /**
@@ -135,7 +125,7 @@ function renderBskyFormAndImport() {
         <input type="text" id="input-bsky-import-me" class="bsky-input" placeholder="Seu @handle para importar quem você segue..." aria-label="Seu perfil do Bluesky" />
         <button type="button" id="btn-import-bsky-follows" class="btn btn-outline btn-sm">📥 Puxar quem eu sigo</button>
       </div>
-      ${renderBskySuggestionsRow()}
+      ${renderElectoralNotice()}
     </div>`;
 }
 
@@ -176,6 +166,9 @@ const EMPTY_STATES = Object.freeze({
   external: {
     text: "Nenhum post de redes externas ainda. Adicione um perfil no campo acima ou confira sua conexão.",
   },
+  externalNone: {
+    text: "Você ainda não acompanha nenhum perfil de outras redes. Adicione um no campo acima.",
+  },
   following: {
     text: "Você ainda não acompanha ninguém. Toque em Acompanhar no perfil de uma pessoa para ver as publicações dela aqui.",
     action: { label: "Encontrar pessoas", data: { "feed-go": "#/pessoas" } },
@@ -203,16 +196,20 @@ const FAILURE_STATES = Object.freeze({
  * Cartão do feed sem posts: a falha (`offline` ou `error`) vem antes do vazio, porque lista vazia sem rede ou depois de
  * erro não quer dizer que ninguém publicou.
  * @param {string} activeFeed Feed ativo.
- * @param {"offline"|"error"|""} [failure=""] Falha da carga do feed, se houve.
- * @param {boolean} [watching=false] Há alguém acompanhado: em "Seguindo", o vazio não é "você não acompanha ninguém".
+ * @param {object} [opts={}] Opções de `renderFeed`.
+ * @param {"offline"|"error"|""} [opts.failure] Falha da carga do feed, se houve.
+ * @param {boolean} [opts.watching] Há alguém acompanhado: em "Seguindo", o vazio não é "você não acompanha ninguém".
+ * @param {string[]} [opts.externalSubs] Perfis externos: em "Redes externas", lista vazia pede para adicionar o primeiro.
  * @returns {string} HTML de `renderStateCard`.
  */
-function renderFeedEmptyState(activeFeed, failure = "", watching = false) {
+function renderFeedEmptyState(activeFeed, { failure = "", watching = false, externalSubs } = {}) {
   if (FAILURE_STATES[failure]) {
     const { text } = FAILURE_STATES[failure];
     return renderStateCard({ kind: failure, text, action: { label: "Tentar de novo", data: { "feed-retry": "1" } } });
   }
-  const key = activeFeed === "following" && watching ? "followingQuiet" : activeFeed;
+  let key = activeFeed;
+  if (activeFeed === "following" && watching) key = "followingQuiet";
+  if (activeFeed === "external" && externalSubs?.length === 0) key = "externalNone";
   return renderStateCard({ kind: "empty", ...(EMPTY_STATES[key] || EMPTY_STATES.default) });
 }
 
@@ -228,6 +225,7 @@ function renderFeedEmptyState(activeFeed, failure = "", watching = false) {
  * vazio; com posts (os que já estão no aparelho), o mesmo cartão vem acima da lista, sem escondê-la.
  * @param {boolean} [opts.watching] Há alguém acompanhado (muda o texto do vazio em "Seguindo").
  * @param {string} [opts.vitrineHtml] Cartão de boas-vindas para quem ainda não entrou (vem pronto de `app/home-vitrine.js`).
+ * @param {string} [opts.agoraHtml] Faixa "Agora" para quem já entrou (vem pronta de `app/home-agora.js`).
  * @returns {void}
  */
 export function renderFeed(main, topics = [], opts = {}) {
@@ -242,6 +240,7 @@ export function renderFeed(main, topics = [], opts = {}) {
     <div class="feed-chrome">
       <h1 class="sr-only">Ágora</h1>
       ${opts.vitrineHtml || ""}
+      ${opts.agoraHtml || ""}
       ${isCivic ? "" : renderStoriesStrip()}
       ${tabsBar}
       ${managerHtml}
@@ -252,13 +251,13 @@ export function renderFeed(main, topics = [], opts = {}) {
     </div>`;
 
   if (!topics.length) {
-    main.innerHTML += html + renderFeedEmptyState(activeFeed, opts.failure, opts.watching);
+    main.innerHTML += html + renderFeedEmptyState(activeFeed, opts);
     return;
   }
 
   const visible = gossipRetract.filterFeedTopicsForGossipRetract(topics);
   rememberVisible(visible, userRouteId);
   const items = visible.map((t) => renderPostItem(t)).join("");
-  const notice = FAILURE_STATES[opts.failure] ? renderFeedEmptyState(activeFeed, opts.failure) : "";
+  const notice = FAILURE_STATES[opts.failure] ? renderFeedEmptyState(activeFeed, opts) : "";
   main.innerHTML += `${html}${notice}<div class="feed-container">${items}</div>`;
 }

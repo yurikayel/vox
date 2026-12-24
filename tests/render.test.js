@@ -888,7 +888,7 @@ test("render - renderCommunity tab Governança e renderProposalItem", () => {
   assert.ok(html.includes("Deliberações Comunitárias"));
   assert.ok(html.includes("Ativar feira comunitária popular"));
   assert.ok(html.includes("Em votação"));
-  assert.ok(html.includes("Contém diff unificado"));
+  assert.ok(html.includes("Mostra o que muda no texto"));
   assert.ok(html.includes("Ver proposta & votos →"));
 });
 
@@ -933,7 +933,7 @@ test("render - renderProposalDetail com diff, apuração e votos", () => {
 
   const html = main.innerHTML;
   assert.ok(html.includes("Moderação transparente"));
-  assert.ok(html.includes("Patch proposto (Diff unificado)"));
+  assert.ok(html.includes("Mudança proposta nas regras"));
   assert.ok(html.includes("diff-line-add"));
   assert.ok(html.includes("+ modPolicy: pública"));
   assert.ok(html.includes("diff-line-del"));
@@ -971,9 +971,9 @@ test("render - renderPostItem exibe botao de Pix Zap se o autor tiver chave", ()
     ts: Date.now() - 60000,
   };
   const htmlPix = render.renderPostItem(postWithPix);
-  assert.ok(htmlPix.includes("btn-zap-post"));
+  assert.ok(htmlPix.includes("btn-post-more-menu"), "o Pix agora vive no menu ⋯ único");
+  assert.ok(!htmlPix.includes("btn-zap-post"), "sem botão de Pix solto na barra");
   assert.ok(htmlPix.includes(`data-pix="${mgPixKey}"`));
-  assert.ok(htmlPix.includes("Apoiar"));
 
   // Autor sem pix
   const postNoPix = {
@@ -984,8 +984,7 @@ test("render - renderPostItem exibe botao de Pix Zap se o autor tiver chave", ()
     ts: Date.now() - 60000,
   };
   const htmlNoPix = render.renderPostItem(postNoPix);
-  assert.ok(htmlNoPix.includes("btn-zap-post disabled"));
-  assert.ok(htmlNoPix.includes("disabled"));
+  assert.ok(htmlNoPix.includes('data-pix=""'), "sem chave, o menu não oferece Apoiar");
 });
 
 test("render - renderZapModal gera payload BR Code e aviso regulatorio", () => {
@@ -1246,7 +1245,7 @@ test("render - renderNetworkSettings inclui toggle malha", () => {
     meshDiscoverable: true,
   });
   assert.ok(main.innerHTML.includes("net-mesh-discoverable"));
-  assert.ok(main.innerHTML.includes("busca da malha"));
+  assert.ok(main.innerHTML.includes("busca de outros aparelhos"));
   assert.ok(main.innerHTML.includes("🔗❌"));
 });
 

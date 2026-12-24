@@ -62,7 +62,7 @@ test("renderMeshStatusChip - estado da malha segue o chip de rede", () => {
   const offline = shell.renderMeshStatusChip(shell.renderNetworkChip(null, { isOnline: false }, {}));
   assert.match(offline, /is-offline[\s\S]*Offline/);
   assert.match(shell.renderMeshStatusChip(shell.renderNetworkChip(null, null, { enabled: false })), /is-paused/);
-  assert.match(shell.renderMeshStatusChip(shell.renderNetworkChip(null, null, {})), /is-active[\s\S]*Malha ativa/);
+  assert.match(shell.renderMeshStatusChip(shell.renderNetworkChip(null, null, {})), /is-active[\s\S]*Rede ligada/);
 });
 
 test("renderCirclesList - vazio, nome, não lidas e escape de HTML", () => {

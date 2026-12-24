@@ -4,7 +4,7 @@ import { escapeHtml } from "./util.js";
 const COMPOSE_TYPES = [
   { key: "topic", label: "Publicação social", hint: "Fotos e diálogo", href: (c) => `#/compose/topic${c ? `?c=${encodeURIComponent(c)}` : ""}` },
   { key: "proposal", label: "Deliberação cívica", hint: "Votação da comunidade", href: (c) => `#/compose/proposal?c=${encodeURIComponent(c || "vox")}` },
-  { key: "listing", label: "Feira local", hint: "Economia P2P", href: (c) => `#/compose/listing${c ? `?c=${encodeURIComponent(c)}` : ""}` },
+  { key: "listing", label: "Feira local", hint: "Troca entre vizinhos", href: (c) => `#/compose/listing${c ? `?c=${encodeURIComponent(c)}` : ""}` },
   { key: "community", label: "Nova comunidade", hint: "Fundar um círculo", href: () => "#/compose/community" },
 ];
 
@@ -31,8 +31,8 @@ export function renderComposeTypeSelector(activeKey, communityId = "") {
  */
 export function renderComposeSignaturePanel() {
   return `
-    <section class="agora-signature-panel" aria-label="Assinatura criptográfica">
-      <p class="agora-signature-body">Toda publicação é assinada neste aparelho com a sua chave e propagada pela malha de pares — sem intermediários.</p>
+    <section class="agora-signature-panel" aria-label="Sua assinatura">
+      <p class="agora-signature-body">Toda publicação é assinada neste aparelho com a sua chave e passa direto para as pessoas do círculo, sem intermediários.</p>
     </section>`;
 }
 

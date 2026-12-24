@@ -102,23 +102,18 @@ test("bluesky — importação com a API fora do ar não quebra e devolve o bot�
   assert.match(f.btn.textContent, /Puxar quem eu sigo/);
 });
 
-test("bluesky — chips adicionam e removem assinaturas; botão sem handle é ignorado", () => {
-  const add = Object.assign(makeEl(), { dataset: { handle: "t1chip.bsky.social" } });
-  const addBlank = makeEl();
+test("bluesky — o × do chip remove a assinatura; botão sem handle é ignorado", () => {
   const remove = Object.assign(makeEl(), { dataset: { handle: "t1chip.bsky.social" } });
   const removeBlank = makeEl();
-  dom.group(".btn-add-suggestion", [add, addBlank]);
   dom.group(".btn-remove-bsky-sub", [remove, removeBlank]);
   let refreshed = 0;
   home.attachBskyManagerHandlers(() => { refreshed += 1; });
-  addBlank.fire("click");
+  bsky.addBskySubscription("t1chip.bsky.social");
   removeBlank.fire("click");
   assert.equal(refreshed, 0);
-  add.fire("click");
-  assert.ok(bsky.loadBskySubscriptions().includes("t1chip.bsky.social"));
   remove.fire("click");
   assert.equal(bsky.loadBskySubscriptions().includes("t1chip.bsky.social"), false);
-  assert.equal(refreshed, 2);
+  assert.equal(refreshed, 1);
 });
 
 test("comunidades — lista a oficial Vox e as locais; só conta não lidas de quem já visitou", async () => {

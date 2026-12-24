@@ -104,7 +104,7 @@ test("resumo e texto: cada estado tem texto, o erro é dito com clareza e a regi
   assert.equal(s("open", { gm: "open" }), "open");
   assert.equal(s("open", {}, false), "open");
   for (const status of ["connecting", "waiting_peer", "open", "error"]) assert.ok(connectionText({ transport: "rede", status }).length > 10);
-  assert.match(connectionText({ transport: "rede", status: "error" }), /Sem conexão com o nó/);
+  assert.match(connectionText({ transport: "rede", status: "error" }), /Sem conexão com o servidor de encontro/);
   assert.equal(connectionText({ transport: "mesma_origem", fallback: false }), "");
   assert.match(connectionText({ transport: "mesma_origem", fallback: true }), /mesma origem/);
   const html = renderVttConnection({ vttConnection: { transport: "rede", status: "error" } });

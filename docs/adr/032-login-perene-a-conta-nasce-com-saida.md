@@ -166,10 +166,10 @@ O corpo leva:
 
 **A senha nunca vai no e-mail.**
 
-**A frase de recuperação é opcional e vem desmarcada.** Uma caixa "Incluir a frase de 12 palavras neste e-mail" fica ao lado do botão, com o aviso: "Com a frase no e-mail, quem ler sua caixa de entrada entra como você, mesmo sem a senha. Só marque se você confia mais no seu e-mail do que na sua memória."
-- Desmarcada (padrão): o e-mail sozinho não abre a conta; precisa da senha. Vale o §3.3.6.
-- Marcada: o e-mail passa a ser a conta, e a segurança dela é a do provedor de e-mail. É escolha da pessoa, registrada em Perfil → Segurança ("frase enviada por e-mail em <data>").
-- Para quem esquece a senha e não marcou a caixa, os caminhos são os do §3.2: frase no papel e guardiões.
+**A frase de recuperação nunca vai no e-mail.** A tela não oferece mais a caixa "Incluir a frase de 12 palavras neste e-mail" e o kit (`mailto:`, texto copiado e arquivo `.txt`) não aceita a frase, qualquer que seja a opção recebida. Motivo: o `mailto:` passa em claro por Intents do Android, pelo tratador de links do sistema e pelo provedor de e-mail, e a frase é a chave da conta.
+- O e-mail leva só o link `#/sync?b=…` e o código `VOX1:…` do cofre cifrado: sem a senha, não abrem a conta. Vale o §3.3.6.
+- Para quem esquece a senha, os caminhos são os do §3.2: frase no papel (tela "Pronto") e guardiões.
+- Contas antigas que enviaram a frase por e-mail continuam vendo o aviso em Perfil → Segurança ("frase enviada por e-mail em <data>"), porque a caixa de entrada delas segue exposta.
 
 ### 6.5 Quando o `mailto:` não abre (ou o e-mail foi digitado errado)
 Depois de "Criar conta", sem bloquear a navegação, um cartão "Confirme o envio do seu e-mail de segurança" mostra `Para: <e-mail>` (com ação **Corrigir e-mail**) e oferece:

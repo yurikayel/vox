@@ -5,7 +5,7 @@
  */
 import { isDoorRevealedByFog, isPointRevealedByFog, isTokenRevealedByFog } from "./vtt-tactics-geometry.js";
 import { canPlayerSeeNote, projectTokenForPlayer } from "./vtt-reducer.js";
-import { ownedSheetIds } from "./vtt-sheet-projection.js";
+import { foreignSheetTokenView, viewerSheetIds } from "./vtt-sheet-projection.js";
 import { isExpelledIn } from "./vtt-sync-expel.js";
 import { isTableAdmittedIn } from "./vtt-safety-reducer.js";
 
@@ -46,14 +46,21 @@ function filterTokenChangeFloor(campaign, op) {
   return tok?.layer === "gm" ? null : { refreshSnapshot: true };
 }
 
-/** Token do jogador revelado segue com a mesma projeção do snapshot: PV numérico só para o dono (`hpVisible: "status"`). */
+/**
+ * Token do jogador revelado segue com a mesma projeção do snapshot: ligado a ficha alheia, leva o PV e as condições da
+ * ficha (o token cru do Mestre não guarda cópia delas); PV numérico só para o dono (`hpVisible: "status"`).
+ * Camada, posição e piso valem os do estado já aplicado, não os do payload. Token que o estado não acha pelo id do
+ * payload (token novo sem `tokenId`, ou id que o redutor normalizou) pede o snapshot, que é fechado: senão o payload
+ * cru passaria por cima da névoa.
+ */
 function filterTokenUpsert(campaign, op, viewerRouteId) {
-  const token = op.payload?.token;
-  if (token?.layer === "gm") return null;
+  if (op.payload?.token?.layer === "gm") return null;
   const { tok, floor } = findSceneToken(campaign, op);
-  if (tok && !isTokenRevealedByFog(tok, floor)) return { refreshSnapshot: true };
-  if (!token || token.hpVisible !== "status" || token.ownerRouteId === viewerRouteId) return op;
-  return { ...op, payload: { ...op.payload, token: projectTokenForPlayer(token, viewerRouteId) } };
+  if (!tok) return { refreshSnapshot: true };
+  if (tok.layer !== "player") return null;
+  if (!isTokenRevealedByFog(tok, floor)) return { refreshSnapshot: true };
+  const seen = foreignSheetTokenView(tok, campaign?.sheetsById, viewerSheetIds(campaign, viewerRouteId));
+  return { ...op, payload: { ...op.payload, token: projectTokenForPlayer(seen, viewerRouteId) } };
 }
 
 function filterDoorUpsert(campaign, op) {
@@ -119,7 +126,6 @@ export const PLAYER_PASS_OPS = new Set([
   "FAIRPLAY_REVEAL",
   "FAIRPLAY_SHARE",
   "FAIRPLAY_CLOSE",
-  "SAFETY_XCARD",
   "SAFETY_LINES_SET",
   "SAFETY_PAUSE_SET",
   "SAFETY_MUTE_SET",
@@ -145,18 +151,18 @@ function filterNoteUpsert(campaign, op, viewerRouteId) {
   return { ...op, payload: { ...op.payload, note: { ...note, gmSecretMarkdown: "" } } };
 }
 
-/** Piscinas da ficha que o jogador enxerga por fora dela: o PV vai ao token (`withForeignSheetHp`). */
+/** Piscinas da ficha que o jogador enxerga por fora dela: o PV vai ao token (`withForeignSheetOnToken`). */
 const PUBLIC_SHEET_POOLS = new Set(["hp_current", "hp_max"]);
 
-/** A ficha alvo da op é do jogador (token ligado a ela e a ele), a mesma regra da projeção do snapshot. */
+/** A ficha alvo da op é do jogador (token dele ou dono declarado), a mesma regra da projeção do snapshot. */
 function isViewerSheet(campaign, op, viewerRouteId) {
   const sheetId = String(op.payload?.sheetId || campaign?.activeSheetId || "");
-  return Boolean(sheetId) && ownedSheetIds(campaign?.scenesById, viewerRouteId).has(sheetId);
+  return Boolean(sheetId) && viewerSheetIds(campaign, viewerRouteId).has(sheetId);
 }
 
 /**
- * Op de ficha: só o dono da ficha recebe a op inteira. Os outros jogadores veem da ficha alheia só o nome, a CA e o PV pelo
- * token (`projectStateForPlayer`), então a op não vai (`null`) ou pede o snapshot quando muda o que eles veem.
+ * Op de ficha: só o dono da ficha recebe a op inteira. Os outros jogadores veem da ficha alheia só o nome, a CA, e o PV e as
+ * condições pelo token (`projectStateForPlayer`), então a op não vai (`null`) ou pede o snapshot quando muda o que eles veem.
  * @param {(op: object) => boolean} changesPublicView Diz se a op mexe no que o jogador de fora enxerga.
  * @returns {(campaign: object, op: object, viewerRouteId: string) => object|null} Filtro da op.
  */
@@ -168,10 +174,22 @@ const sheetOwnerFilter = (changesPublicView) => (campaign, op, viewerRouteId) =>
 /** `SHEET_UPSERT`: o dono recebe a ficha sem a nota do Mestre; os outros pedem o snapshot (que traz só nome e CA). */
 function filterSheetUpsert(campaign, op, viewerRouteId) {
   const sheet = op.payload?.sheet;
-  const own = ownedSheetIds(campaign?.scenesById, viewerRouteId).has(String(sheet?.character_id || ""));
+  const own = viewerSheetIds(campaign, viewerRouteId).has(String(sheet?.character_id || ""));
   if (!own) return { refreshSnapshot: true };
   if (!sheet?.sheet_meta) return op;
   return { ...op, payload: { ...op.payload, sheet: { ...sheet, sheet_meta: { ...sheet.sheet_meta, notes_gm: "" } } } };
+}
+
+/**
+ * Carta X anônima para os outros jogadores: segue só o que o redutor usa (o contador), sem a rota, a chave pública, a
+ * assinatura e o payload de quem a acionou. O autor vira o Mestre, que é quem repassa a op, para o redutor do jogador
+ * aceitá-la (a Carta X não exige assinatura no jogador; ver `needsSignature`).
+ * @param {object} campaign Estado completo da campanha no Mestre.
+ * @param {object} op `SAFETY_XCARD` já aplicada no Mestre.
+ * @returns {object} Cópia anônima da op.
+ */
+function filterXCard(campaign, op) {
+  return { opId: op.opId, type: op.type, payload: {}, actor: String(campaign?.gmRouteId || ""), lamport: op.lamport, ts: op.ts };
 }
 
 const OP_FILTERS = {
@@ -195,10 +213,12 @@ const OP_FILTERS = {
   INVENTORY_MUTATE: sheetOwnerFilter(() => false),
   CURRENCY_DELTA: sheetOwnerFilter(() => false),
   LEVEL_UP_APPLY: sheetOwnerFilter(() => true),
+  SHEET_CONDITION_SET: sheetOwnerFilter(() => true),
   TOKEN_CONDITION_SET: filterTokenMove,
   TOKEN_CONDITION_REMOVE: filterTokenMove,
   ROLL_RECORDED: filterRollOp,
   CHRONICLE_APPEND: filterRollOp,
+  SAFETY_XCARD: filterXCard,
 };
 
 /** Tipos de op com filtro próprio para o jogador (cada um decide o que sai); os demais seguem `PLAYER_PASS_OPS` ou pedem snapshot. */

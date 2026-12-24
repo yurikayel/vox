@@ -13,11 +13,14 @@ import { AVISO_CHOICES } from "./aviso.js";
 
 const BRACKET_LINE = /^\[\d{1,2}\/\d{1,2}\/\d{2,4},? \d{1,2}:\d{2}(?::\d{2})?\]\s*([^:]+):\s*(.*)$/;
 const DASH_LINE = /^\d{1,2}\/\d{1,2}\/\d{2,4},? \d{1,2}:\d{2}\s*-\s*([^:]+):\s*(.*)$/;
+/** Começo e fim da mensagem do próprio aviso (`buildAvisoShareText`), que lista todas as respostas possíveis. */
+const NOTICE_START = /📣 \*?Aviso — /;
+const NOTICE_OPTIONS = /^Responda aqui: /;
 const CODE_TAG = /—\s*([0-9A-Z]{4})\b/;
 
-/** Ordem importa: "não vou" antes de "vou". Texto já sem acento e em minúsculas. */
+/** Ordem importa: "não vou" (e "vou não") antes de "vou". Texto já sem acento e em minúsculas. */
 const RULES = [
-  ["nao-vou", /(\bnao vou\b|\bnao posso\b|❌)/],
+  ["nao-vou", /(\bnao vou\b|\bnao posso\b|\bvou (poder )?nao\b|\bposso nao\b|❌)/],
   ["talvez", /(\btalvez\b|🤔)/],
   ["vou", /(\bvou\b|\bconfirmo\b|\bestarei\b|🙋)/],
   ["ciente", /(\bciente\b|\bok\b|✅|👍)/],
@@ -62,6 +65,24 @@ function isForOtherAviso(message, code) {
 }
 
 /**
+ * Tira as linhas da mensagem do próprio aviso: do cabeçalho 📣 até as opções de resposta, ou até a próxima mensagem se
+ * o aviso veio cortado.
+ * @param {string[]} lines Linhas coladas
+ * @returns {string[]} Linhas que podem ser resposta.
+ */
+function withoutNotice(lines) {
+  let inNotice = false;
+  return lines.filter((line) => {
+    const { sender, message } = splitReplyLine(line);
+    if (NOTICE_START.test(message)) inNotice = true;
+    else if (sender) inNotice = false;
+    const isNotice = inNotice || NOTICE_OPTIONS.test(message);
+    if (NOTICE_OPTIONS.test(message)) inNotice = false;
+    return !isNotice;
+  });
+}
+
+/**
  * Junta as respostas coladas do WhatsApp, ficando com a última de cada remetente.
  * @param {string[]} lines Linhas coladas
  * @param {string} code Código do aviso
@@ -86,7 +107,7 @@ function collectReplies(lines, code) {
  * Conta as respostas de um texto colado.
  *
  * Vale a última resposta de cada nome; uma linha sem remetente conta sozinha. Linhas que citam o
- * código de outro aviso são ignoradas.
+ * código de outro aviso são ignoradas, e a mensagem do próprio aviso também.
  *
  * @param {string} [text=""] Conversa colada, uma mensagem por linha.
  * @param {string} [code=""] Código curto do aviso contado (4 caracteres); vazio aceita qualquer linha.
@@ -97,8 +118,9 @@ function collectReplies(lines, code) {
  */
 export function countPastedReplies(text = "", code = "") {
   const lines = String(text).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  const { choices, ignored } = collectReplies(lines, code);
+  const candidates = withoutNotice(lines);
+  const { choices, ignored } = collectReplies(candidates, code);
   const counts = Object.fromEntries(AVISO_CHOICES.map((c) => [c, 0]));
   for (const choice of choices) counts[choice] += 1;
-  return { counts, counted: choices.length, ignored };
+  return { counts, counted: choices.length, ignored: ignored + lines.length - candidates.length };
 }

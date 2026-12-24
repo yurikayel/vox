@@ -140,7 +140,7 @@ test("inline-voice — ao parar, o áudio gravado vira mídia de áudio com pré
     assert.equal(state.draft.media.dataUrl, "data:audio/webm;base64,QUJD");
     assert.equal(el["inline-topic-attach-meta"].textContent, "🎙️ Recado de voz · 1 KB");
     assert.equal(el["inline-topic-preview-audio"].src, "data:audio/webm;base64,QUJD");
-    assert.equal(el["lofi-weight-badge"].textContent, "⚡ ~1 KB (Voz Gravada Lo-Fi 48k · malha)");
+    assert.equal(el["lofi-weight-badge"].textContent, "⚡ ~1 KB (voz leve para enviar)");
     assert.equal(stream.tracks[0].stopped, true, "microfone liberado");
     assert.equal(state.voiceMachine.matches("idle"), true);
   } finally {

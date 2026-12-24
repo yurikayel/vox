@@ -1,7 +1,7 @@
 /** @file Hash router — dispatches to screen modules. */
 import { closePostMoreMenu } from "./post-more-menu.js";
 import { parseRoute, routeTitle } from "./route-parse.js";
-import { getRouteScope, setRoute, setRouteScope } from "./navigation.js";
+import { beginAreaMount, getRouteScope, setRoute, setRouteScope, settleAreaMount } from "./navigation.js";
 import { checkCantinaGate } from "./onboarding.js";
 import { showHome, showCommunities, showTagFeed } from "./screens-home.js";
 import { showCommunity } from "./screens-community.js";
@@ -32,6 +32,8 @@ export { getRouteScope } from "./navigation.js";
 export const voxpediaView = lazyModule(() => import("./screens-voxpedia.js"));
 /** Ajuda e teste: igual à Voxpédia (`lazy-module.js`). */
 export const ajudaTesteView = lazyModule(() => import("./screens-ajuda-teste.js"));
+/** Telas de compor: fora do boot; no precache, então abrem sem rede depois da instalação. */
+export const composeView = lazyModule(() => import("./screens-compose.js"));
 /** @type {Promise<typeof import("./screens-labs.js")>|null} */
 let labsRoute = null;
 
@@ -60,8 +62,6 @@ function loadGuardianLinkRoute() {
 
 /** @type {Promise<typeof import("./aviso-flow.js")>|null} */
 let avisoRoute = null;
-/** @type {Promise<typeof import("./screens-compose.js")>|null} */
-let composeRoute = null;
 
 /** A tela de espera do menor sem vínculo não pode cobrir a rota que leva ao vínculo nem a de ajuda. */
 function dropGuardianWait() {
@@ -76,16 +76,6 @@ function dropGuardianWait() {
 function loadAvisoRoute() {
   avisoRoute ??= import("./aviso-flow.js");
   return avisoRoute;
-}
-
-/**
- * Carrega sob demanda as telas de compor.
- *
- * @returns {Promise<object>}
- */
-function loadComposeRoute() {
-  composeRoute ??= import("./screens-compose.js");
-  return composeRoute;
 }
 
 /** @type {Promise<typeof import("./screens-posse-return.js")>|null} */
@@ -148,9 +138,9 @@ const ROUTE_DISPATCH_TABLE = {
   status: () => showStatus(),
   "labs-frames": async () => { (await loadLabsRoute()).showLabsFrames(); },
   "labs-mofn": async () => { (await loadLabsRoute()).showLabsMofn(); },
-  "labs-dungeon": async () => { (await loadLabsRoute()).showLabsDungeon(); },
+  "labs-dungeon": async (_r, scope) => { (await loadLabsRoute()).showLabsDungeon(scope); },
   "ficha-ver": async (r) => { (await import("./screens-ficha-ver.js")).showFichaVer(r); },
-  dungeon: async (r) => { (await loadLabsRoute()).showDungeonScreen(r); },
+  dungeon: async (r, scope) => { (await loadLabsRoute()).showDungeonScreen(r, scope); },
   community: (r) => showCommunity(r.id, r.tab),
   "community-avisos": async (r) => { (await loadAvisoRoute()).showAvisos(r.communityId); },
   "compose-aviso": async (r) => { (await loadAvisoRoute()).showComposeAviso(r.communityId); },
@@ -168,13 +158,11 @@ const ROUTE_DISPATCH_TABLE = {
   "guardian-recover": () => showGuardianRecover(),
   "guardian-link": async () => { dropGuardianWait(); (await loadGuardianLinkRoute()).showGuardianLink(); },
   "urgent-help": async () => { dropGuardianWait(); (await loadGuardianLinkRoute()).showUrgentHelp(); },
-  "compose-community": async () => { (await loadComposeRoute()).showComposeCommunity(); },
-  "compose-listing": async (r) => { (await loadComposeRoute()).showComposeListing(r.communityId); },
-  "compose-proposal": async (r) => { (await loadComposeRoute()).showComposeProposal(r.communityId); },
-  "compose-topic": async (r) => { (await loadComposeRoute()).showComposeTopic(r.communityId); },
-  "compose-reply": async (r) => {
-    (await loadComposeRoute()).showComposeReply(r.topicId, r.communityId, r.parentId);
-  },
+  "compose-community": () => composeView.open((view) => { view.showComposeCommunity(); }),
+  "compose-listing": (r) => composeView.open((view) => { view.showComposeListing(r.communityId); }),
+  "compose-proposal": (r) => composeView.open((view) => { view.showComposeProposal(r.communityId); }),
+  "compose-topic": (r) => composeView.open((view) => { view.showComposeTopic(r.communityId); }),
+  "compose-reply": (r) => composeView.open((view) => { view.showComposeReply(r.topicId, r.communityId, r.parentId); }),
   sync: (r) => showSyncScreen(r),
   "not-found": () => showNotFound(),
 };
@@ -291,7 +279,8 @@ export async function runWithViewTransition(update, doc = globalThis.document, e
 }
 
 /**
- * Aplica a rota atual: fecha menus, checa portão, despacha e restaura rolagem.
+ * Aplica a rota atual: fecha menus, checa portão, desmonta a tela anterior (escopo da rota), despacha, restaura a
+ * rolagem e, no fim, desmonta as áreas de tela que a rota nova não reivindicou (`onAreaUnmount` em `navigation.js`).
  *
  * @returns {Promise<void>}
  */
@@ -308,13 +297,18 @@ export async function routeImpl() {
   setRouteScope(scope);
   const r = parseRoute();
   const handler = ROUTE_DISPATCH_TABLE[r.name] || ((_route, _scope) => showHome());
-  return await runWithViewTransition(async () => {
-    const result = await handler(r, scope);
-    announceRoute(r);
-    lastRenderedHash = nextHash;
-    restoreRouteScroll(nextHash, isBack);
-    return result;
-  });
+  const claim = beginAreaMount();
+  try {
+    return await runWithViewTransition(async () => {
+      const result = await handler(r, scope);
+      announceRoute(r);
+      lastRenderedHash = nextHash;
+      restoreRouteScroll(nextHash, isBack);
+      return result;
+    });
+  } finally {
+    settleAreaMount(claim); // a tela nova já reivindicou a sua área; as outras fecham o que abriram
+  }
 }
 
 /**

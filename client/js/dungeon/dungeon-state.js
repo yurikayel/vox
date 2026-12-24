@@ -18,7 +18,6 @@ import {
   appendPoolDeltaOp,
   projectCharacterPools,
   applyLoreEdgeAttestation,
-  applyTurnResolutionToSheet,
   packFourTierTurnContext,
 } from "../rpg-sheet-and-lore.js";
 import {
@@ -35,9 +34,7 @@ import { ensureSheetMeta } from "./vtt-schema.js";
 import { createDefaultScene } from "./vtt-scene-schema.js";
 import { createInitiativeState } from "./vtt-tactics-schema.js";
 import { applyInventoryMutation, listInventoryItems, totalCarriedWeight } from "./vtt-inventory.js";
-
-/** Selo do narrador na crônica: é roteiro fixo, não IA (ADR-033). */
-export const NARRATOR_BADGE = "Roteiro";
+import { isSheetOwner } from "./vtt-sheet-auth.js";
 
 /** Segredo do mestre na demonstração. Só existe em claro aqui e depois de aberto pelas partes. */
 const VAULT_DEMO_SECRET = "O antigo sino sob a praça foi silenciado pelo próprio Conselho de Pedra para ocultar a nascente.";
@@ -344,29 +341,47 @@ function markVaultTrigger(state) {
   state.vaultSecret.triggerMet = evaluateVaultTrigger(gameState, state.vaultSecret.trigger).unlocked;
 }
 
+/** Assinatura da fala do Mestre na crônica. */
+export const GM_SPEAKER = "Mestre";
+
+/** Selo da fala do Mestre na crônica. Só sai quando o Mestre escolhe falar como Mestre, nunca pelo nome da ficha. */
+export const GM_BADGE = "Fala do Mestre";
+
 /**
- * Registra uma ação do jogador na crônica e aplica resposta mecânica via CRDT de ficha.
+ * Diz quem assina a frase do campo da Mesa e se é fala do Mestre. A fala do Mestre vem só da escolha "Mestre" na
+ * visão de Mestre (ou da visão de Mestre sem ficha com nome); o nome da ficha nunca a produz. Ficha chamada
+ * "Mestre" assina "Mestre (jogador)". Sem ficha própria com nome, o jogador assina "Jogador".
  *
  * @param {object} state Estado da sessão atual.
- * @param {string} actionText Texto da ação declarada pelo jogador.
- * @returns {object} Estado atualizado com novo turno na crônica e ficha projetada.
+ * @param {string} [as] `"gm"` quando o Mestre escolheu falar como Mestre; qualquer outro valor usa a ficha.
+ * @returns {{ speaker: string, isGm: boolean }} Nome que assina a entrada e se ela é fala do Mestre.
  */
-export function submitTableAction(state, actionText) {
+export function resolveTableActionAuthor(state, as) {
+  const gmView = state.viewerRole === "gm" && state.joinMode !== "p2p_player";
+  // Jogador que entrou pela rede só assina com o nome da ficha se ela for dele: a ficha ativa pode ser de outra pessoa.
+  const mine = state.joinMode !== "p2p_player" || isSheetOwner(state.campaignDoc || {}, state.sheet?.character_id, state.vttKeypair?.routeId || state.localActor);
+  const name = mine ? String(state.sheet?.name || "").trim() : "";
+  if (gmView && (as === "gm" || !name)) return { speaker: GM_SPEAKER, isGm: true };
+  if (!name) return { speaker: "Jogador", isGm: false };
+  return { speaker: name.toLowerCase() === GM_SPEAKER.toLowerCase() ? `${name} (jogador)` : name, isGm: false };
+}
+
+/**
+ * Registra a frase do campo "O que você faz neste turno?" na crônica, assinada por quem tem a ficha ativa ou pelo
+ * Mestre. É só registro: não rola dado, não responde com narração pronta e não mexe em PV nem em moedas.
+ *
+ * @param {object} state Estado da sessão atual.
+ * @param {string} actionText Frase escrita na Mesa.
+ * @param {{ as?: string }} [opts] `as: "gm"` para o Mestre assinar como Mestre.
+ * @returns {object} Estado com a nova entrada na crônica.
+ */
+export function submitTableAction(state, actionText, opts = {}) {
   const clean = String(actionText || "").trim();
   if (!clean) return state;
-  const roll = performFairD20Roll(state).lastRoll.value;
-  const coinDelta = /poção|comprar|pagar|moeda/i.test(clean) ? -5 : roll >= 16 ? 4 : 0;
-  const hpDelta = /armadilha|cair|ferir|veneno/i.test(clean) ? -3 : /descans|curar|poção/i.test(clean) ? 4 : 0;
-  state.chronicle.push({ id: `turn-${state.chronicle.length + 1}`, speaker: "Lyra (Você)", badge: "Ação do Turno", text: clean, rollNote: `d20 = ${roll}` });
-  const outcome = coinDelta > 0
-    ? "Seu movimento preciso revela algumas moedas antigas junto à fenda de pedra (+4 moedas)."
-    : hpDelta > 0
-      ? "Você retoma o fôlego e firma a guarda sob a luz âmbar (+4 PV)."
-      : "O eco percorre a cripta; o altar responde com um zumbido baixo e atento.";
-  state.chronicle.push({ id: `turn-dm-${state.chronicle.length + 1}`, speaker: "Narrador da Mesa", badge: NARRATOR_BADGE, text: outcome, rollNote: coinDelta ? `CRDT ${coinDelta > 0 ? "+" : ""}${coinDelta} moedas` : "Cena viva" });
-  const mutations = [...(hpDelta ? [{ target_pool: "hp_current", delta: hpDelta, reason: clean.slice(0, 28) }] : []), ...(coinDelta ? [{ target_pool: "currency_gp", delta: coinDelta, reason: clean.slice(0, 28) }] : [])];
-  if (mutations.length) state.sheet = { ...state.sheet, ...applyTurnResolutionToSheet(state.sheet, { state_mutations: mutations }, "pk-lyra") };
-  state.coDmWhispers = buildOverhearingCoDmSuggestion({ speaker: "Lyra", text: clean, locationName: "Cripta Subterrânea", hasDisputedRumor: state.loreNodes.some((n) => !n.verified) });
+  const { speaker, isGm } = resolveTableActionAuthor(state, opts.as);
+  state.chronicle.push({ id: `turn-${state.chronicle.length + 1}`, speaker, badge: isGm ? GM_BADGE : "Ação", text: clean, rollNote: "" });
+  // Sugestão de teste só para o Escudo do Mestre: não entra na crônica nem mexe na ficha.
+  state.coDmWhispers = buildOverhearingCoDmSuggestion({ speaker, text: clean, locationName: "Cripta Subterrânea", hasDisputedRumor: (state.loreNodes || []).some((n) => !n.verified) });
   return state;
 }
 

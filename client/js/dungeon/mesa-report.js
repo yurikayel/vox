@@ -100,6 +100,18 @@ export function renderMesaReportDoneHtml({ grave, channels }) {
 }
 
 /**
+ * Host do modal, anexado ao `<body>`, fora da moldura `.dungeon-sanctum`. Leva `data-realm="subversus"` para herdar o
+ * escopo escuro de `sv-tokens.css`: com o tema claro da Praça ligado, a denúncia continua no tema do subVersus.
+ * @param {Document} doc Documento onde o nó é criado.
+ * @returns {HTMLElement} Host vazio com o id do modal.
+ */
+function createModalHost(doc) {
+  const host = Object.assign(doc.createElement("div"), { id: MODAL_ID });
+  host.setAttribute("data-realm", "subversus");
+  return host;
+}
+
+/**
  * Abre o modal da denúncia da mesa: Tab e Shift+Tab circulam dentro dele, Esc fecha e o foco volta ao botão que o abriu.
  * O preso de foco vem de {@link setMesaReportFocusTrap} (o módulo fica em `dungeon/`, que não importa a camada de render).
  * @param {{tableId?: string, targetRoute?: string}} ctx Mesa atual e, se houver, a pessoa denunciada.
@@ -108,7 +120,7 @@ export function renderMesaReportDoneHtml({ grave, channels }) {
  */
 export function openMesaReport(ctx, { doc = globalThis.document, returnFocus = globalThis.document?.activeElement ?? null } = {}) {
   if (!doc?.body) return;
-  const host = doc.getElementById(MODAL_ID) || doc.body.appendChild(Object.assign(doc.createElement("div"), { id: MODAL_ID }));
+  const host = doc.getElementById(MODAL_ID) || doc.body.appendChild(createModalHost(doc));
   const trap = focusTrapFactory?.(host, { doc, onEscape: () => close() }) ?? escapeOnlyTrap(doc, () => close());
   const close = () => {
     trap.deactivate();

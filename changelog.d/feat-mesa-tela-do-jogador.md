@@ -1,0 +1,1 @@
+- Mesa: no celular, quem entra pelo convite vê fora do mapa uma faixa com de quem é a vez, com destaque "Sua vez!" quando é a vez dele, e a vez muda quando o Mestre passa o turno. A linha da ficha no celular mostra nome, PV, CA e condições, e o mapa fica mais baixo na visão de jogador para os dados e a crônica aparecerem logo abaixo.

@@ -77,7 +77,7 @@ export function renderCommunityGovernanceTab(communityId, commTitle, meta, propo
     </div>
     <div class="gov-info-card" style="padding: 1rem; margin-bottom: 1rem;">
       <p class="desc" style="margin:0; font-size:0.875rem;">
-        🏛️ <strong>Rede como repo público:</strong> Mudanças de regras e moderação são propostas abertas com diff unificado, apuração estrita de <strong>1 membro = 1 voto</strong> e marco de corte anti-brigading.
+        🏛️ <strong>Regras abertas a todos:</strong> mudanças de regras e de moderação viram propostas públicas, com <strong>1 pessoa = 1 voto</strong>. Só vota quem já era do grupo quando a proposta abriu.
       </p>
     </div>
     ${renderAssemblyEntrySlot(communityId)}`;
@@ -101,7 +101,7 @@ export function renderCommunityGovernanceTab(communityId, commTitle, meta, propo
  * @returns {string}
  */
 function renderProposalMetaFooter(item, commId, timeLabel) {
-  const diffBadge = item.diffText ? '<span class="pill">📄 Contém diff unificado</span>' : "";
+  const diffBadge = item.diffText ? '<span class="pill">📄 Mostra o que muda no texto</span>' : "";
   return `
     <div class="proposal-meta-row" style="margin-top: 0.75rem;">
       ${diffBadge}
@@ -315,10 +315,31 @@ function proposalWhyStepHtml() {
 function proposalDiffStepHtml() {
   return `
         <div class="form-group agora-compose-field">
-          <label for="prop-diff" class="agora-field-label">Diff unificado das regras</label>
-          <textarea id="prop-diff" class="form-control agora-diff-input" rows="6" placeholder="@@ -1,2 +1,3 @@&#10;- regra antiga&#10;+ nova regra"></textarea>
-          <span class="agora-field-hint">Linhas com + indicam inclusões e - indicam exclusões. Pode pular.</span>
+          <label for="prop-diff" class="agora-field-label">Mudança nas regras</label>
+          <textarea id="prop-diff" class="form-control agora-diff-input" rows="6" placeholder="- regra antiga&#10;+ regra nova"></textarea>
+          <span class="agora-field-hint">Escreva + antes do que entra e - antes do que sai. Pode pular.</span>
         </div>`;
+}
+
+/**
+ * Passo da proposta: prazo e quórum da votação.
+ *
+ * @param {{days?: number[], defaultDays?: number, quorum?: number, max?: number}} rules Opções do passo.
+ * @returns {string}
+ */
+function proposalRulesStepHtml({ days: options = [1, 3, 7], defaultDays = 7, quorum: q = 2, max = 2 }) {
+  const days = options.map((d) => `<option value="${d}"${d === defaultDays ? " selected" : ""}>${d === 1 ? "1 dia" : `${d} dias`}</option>`).join("");
+  return `
+        <div class="form-group agora-compose-field">
+          <label for="prop-days" class="agora-field-label">Por quanto tempo a votação fica aberta</label>
+          <select id="prop-days" class="form-control prop-rule-field">${days}</select>
+        </div>
+        <div class="form-group agora-compose-field">
+          <label for="prop-quorum" class="agora-field-label">Quantas pessoas precisam votar</label>
+          <input type="number" id="prop-quorum" class="form-control prop-rule-field" inputmode="numeric" min="2" max="${max}" step="1" value="${q}" />
+          <span class="agora-field-hint">Sugerido: um terço do círculo, no mínimo 2.</span>
+        </div>
+        <p class="compose-step-lead" id="prop-rules-summary" aria-live="polite"></p>`;
 }
 
 /**
@@ -342,15 +363,17 @@ function proposalReviewStepHtml() {
  * @param {HTMLElement} main Container da rota.
  * @param {string} communityId Comunidade alvo.
  * @param {string} [commTitle=""] Título no kicker.
+ * @param {{days?: number[], defaultDays?: number, quorum?: number, max?: number}} [rules] Prazos oferecidos, quórum padrão e máximo.
  * @returns {void}
  */
-export function renderComposeProposal(main, communityId, commTitle = "") {
+export function renderComposeProposal(main, communityId, commTitle = "", rules = {}) {
   const backHref = `#/c/${encodeURIComponent(communityId)}?tab=governance`;
   const nav = { backHref, submitId: "btn-submit-proposal", submitLabel: "Publicar Proposta Assinada" };
   const steps = [
     { key: "what", title: "O que muda?", required: ["prop-title"], requiredMsg: "Dê um título à proposta.", body: proposalWhatStepHtml() },
     { key: "why", title: "Por quê?", required: ["prop-body"], requiredMsg: "Explique a motivação.", body: proposalWhyStepHtml() },
     { key: "diff", title: "Quais regras mudam? (opcional)", body: proposalDiffStepHtml() },
+    { key: "rules", title: "Prazo e quórum", body: proposalRulesStepHtml(rules) },
     { key: "review", title: "Revisar a proposta", body: proposalReviewStepHtml() },
   ];
   main.innerHTML = `

@@ -14,14 +14,12 @@ globalThis.location.origin = "https://vox.example";
 globalThis.location.pathname = "/app/";
 globalThis.location.href = "https://vox.example/app/";
 const copied = [];
-const shared = [];
 Object.defineProperty(globalThis.navigator, "clipboard", { configurable: true, value: { writeText: async (t) => { copied.push(t); } } });
-Object.defineProperty(globalThis.navigator, "share", { configurable: true, value: async (d) => { shared.push(d); } });
 
 const menu = await import("../client/js/app/post-more-menu.js");
-const social = await import("../client/js/social.js");
 const moderation = await import("../client/js/moderation.js");
 
+let entered = true;
 const settle = () => drainMicrotasks(400);
 const sheet = () => doc.getElementById("post-more-sheet");
 const lastToast = () => toasts.at(-1)?.text;
@@ -42,7 +40,7 @@ function openFrom(id, extra = "") {
 test("abrir sem postId não cria a folha; com postId cria fechada por padrão e abre com foco no 1º item", () => {
   menu.openPostMoreMenu({});
   assert.equal(sheet(), null);
-  menu.attachPostMoreMenuHandlers();
+  menu.attachPostMoreMenuHandlers({ hasEntered: () => entered });
   menu.attachPostMoreMenuHandlers();
   const btn = openFrom("m1");
   const el = sheet();
@@ -50,21 +48,24 @@ test("abrir sem postId não cria a folha; com postId cria fechada por padrão e 
   assert.equal(el.hidden, false);
   assert.equal(el.getAttribute("aria-hidden"), "false");
   assert.ok(doc.body.classList.contains("post-more-sheet-open"));
-  assert.equal(doc.activeElement.dataset.action, "report", "foco no primeiro item");
+  assert.equal(doc.activeElement.dataset.action, "star", "foco no primeiro item");
   assert.equal(el.getAttribute("role"), "dialog");
   assert.notEqual(btn, null);
 });
 
-test("itens extras: Apoiar só com Pix, Marcar só em post próprio com imagem, rótulo de salvar", () => {
+test("itens extras: Apoiar só com Pix, Marcar só em post próprio com imagem, Salvar e Enviar não entram", () => {
   click(sheet().querySelector('[data-action="cancel"]'));
   openFrom("m2");
-  assert.equal(sheet().querySelector('[data-action="zap"]').hidden, true);
-  assert.equal(sheet().querySelector('[data-action="tag"]').hidden, true);
-  assert.equal(sheet().querySelector('[data-action="save"]').textContent, "Salvar");
+  assert.equal(sheet().querySelector('[data-action="zap"]'), null, "sem Pix não há Apoiar");
+  assert.equal(sheet().querySelector('[data-action="tag"]'), null, "post alheio não marca");
+  for (const gone of ["save", "share"]) assert.equal(sheet().querySelector(`[data-action="${gone}"]`), null, `${gone} mora na barra do post`);
   click(sheet().querySelector('[data-action="cancel"]'));
   openFrom("m2b", 'data-pix="chave@pix" data-is-own="1" data-has-image="1"');
-  assert.equal(sheet().querySelector('[data-action="zap"]').hidden, false);
-  assert.equal(sheet().querySelector('[data-action="tag"]').hidden, false);
+  assert.equal(sheet().querySelector('[data-action="zap"]'), null, "o autor não apoia a si mesmo");
+  assert.ok(sheet().querySelector('[data-action="tag"]'));
+  click(sheet().querySelector('[data-action="cancel"]'));
+  openFrom("m2c", 'data-pix="chave@pix"');
+  assert.ok(sheet().querySelector('[data-action="zap"]'));
 });
 
 test("fechar: Cancelar, fundo e Escape; devolve o foco ao botão que abriu", () => {
@@ -94,19 +95,16 @@ test("cliques com a folha fechada ou em área sem item não fazem nada", () => {
   menu.closePostMoreMenu();
 });
 
-test("ouvir: o texto lido sai do botão, do botão de copiar ou do corpo do cartão", async () => {
+test("ouvir: o texto lido sai do botão ou do corpo do cartão", async () => {
   const spoken = [];
   globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
   globalThis.speechSynthesis = { speak: (u) => spoken.push(u.text), cancel() {} };
   const withDataset = mount(doc, `<article class="post"><button class="btn-post-more-menu" data-post-id="m5" data-body="Corpo no botão"></button></article>`);
   click(withDataset.querySelector(".btn-post-more-menu"));
   await pick("listen");
-  const withCopy = mount(doc, `<article class="post"><button class="btn-copy-md" data-body="Corpo do copiar"></button><button class="btn-post-more-menu" data-post-id="m5b"></button></article>`);
-  click(withCopy.querySelector(".btn-post-more-menu"));
-  await pick("listen");
   openFrom("m5c");
   await pick("listen");
-  assert.deepEqual(spoken, ["Corpo no botão", "Corpo do copiar", "Título m5c. Texto do post m5c"]);
+  assert.deepEqual(spoken, ["Corpo no botão", "Título m5c. Texto do post m5c"]);
   assert.equal(lastToast(), "Lendo publicação em voz alta…");
   openFrom("m5c");
   assert.equal(sheet().querySelector('[data-action="listen"]').textContent, "Parar leitura");
@@ -122,31 +120,16 @@ test("ouvir: o texto lido sai do botão, do botão de copiar ou do corpo do cart
   assert.equal(lastToast(), "Leitura em voz alta não suportada neste aparelho.");
 });
 
-test("Salvar alterna o post nos salvos e avisa; o rótulo seguinte vira Remover", async () => {
-  openFrom("m6");
-  await pick("save");
-  assert.equal(social.isSaved("m6"), true);
-  assert.equal(lastToast(), "Post salvo neste aparelho.");
-  assert.equal(sheet().hidden, true, "escolher uma ação fecha a folha");
-  openFrom("m6");
-  assert.equal(sheet().querySelector('[data-action="save"]').textContent, "Remover dos salvos");
-  await pick("save");
-  assert.equal(social.isSaved("m6"), false);
-  assert.equal(lastToast(), "Post removido dos salvos.");
-});
-
 test("navegação: Ir para a publicação e Sobre esta conta mudam o hash, com escape", async () => {
   openFrom("m/7");
-  await pick("goto-post");
+  await pick("goto");
   assert.equal(globalThis.location.hash, "#/t/m%2F7");
   openFrom("m7b");
-  await pick("about-account");
+  await pick("about");
   assert.equal(globalThis.location.hash, "#/u/vx_autor");
-  const noAuthor = mount(doc, `<button class="btn-post-more-menu" data-post-id="m7c"></button>`);
-  globalThis.location.hash = "#/antes";
-  click(noAuthor);
-  await pick("about-account");
-  assert.equal(globalThis.location.hash, "#/antes", "sem rota de autor não navega");
+  click(mount(doc, `<button class="btn-post-more-menu" data-post-id="m7c"></button>`));
+  assert.equal(sheet().querySelector('[data-action="about"]'), null, "sem rota de autor não há Sobre esta conta");
+  menu.closePostMoreMenu();
 });
 
 test("copiar link usa o endereço da página; falha da área de transferência avisa erro", async () => {
@@ -160,12 +143,7 @@ test("copiar link usa o endereço da página; falha da área de transferência a
   assert.deepEqual([lastToast(), toasts.at(-1).type], ["Não foi possível copiar o link.", "error"]);
 });
 
-test("compartilhar entrega o link do tópico ao Web Share; QR abre a folha com o endereço", async () => {
-  openFrom("m9");
-  await pick("share");
-  assert.equal(shared.length, 1);
-  assert.match(shared[0].url, /#\/t\/m9$/);
-  assert.match(shared[0].title, /Título m9/);
+test("QR abre a folha com o endereço do post", async () => {
   openFrom("m9b");
   await pick("qr");
   const qr = doc.getElementById("qr-url-sheet");
@@ -173,19 +151,15 @@ test("compartilhar entrega o link do tópico ao Web Share; QR abre a folha com o
   assert.match(qr.querySelector(".qr-url-href").textContent, /#\/t\/m9b$/);
 });
 
-test("post em quarentena: compartilhar e QR avisam em vez de espalhar", async () => {
+test("post em quarentena: QR avisa em vez de espalhar", async () => {
   moderation.quarantinePost("m10");
-  const sharedBefore = shared.length;
-  openFrom("m10");
-  await pick("share");
-  assert.equal(lastToast(), moderation.QUARANTINE_HINT);
   openFrom("m10");
   await pick("qr");
   assert.equal(lastToast(), moderation.QUARANTINE_HINT);
-  assert.equal(shared.length, sharedBefore, "nada foi compartilhado");
+  await settle();
 });
 
-test("Marcar pessoas entra no modo de marcar; Apoiar abre o modal Pix; textos de aviso", async () => {
+test("Marcar pessoas entra no modo de marcar; Apoiar abre o modal Pix; sem ações de enfeite", async () => {
   openFrom("m11", 'data-is-own="1" data-has-image="1" data-pix="pix@vox.org"');
   await pick("tag");
   assert.ok(doc.body.classList.contains("photo-tagging"));
@@ -194,11 +168,8 @@ test("Marcar pessoas entra no modo de marcar; Apoiar abre o modal Pix; textos de
   assert.ok(doc.getElementById("zap-modal-container").querySelector("#zap-modal-overlay"), "o modal Pix entrou no DOM");
   assert.match(doc.getElementById("zap-modal-container").textContent, /Título m11b/);
   openFrom("m11c");
-  await pick("not-interested");
-  assert.equal(lastToast(), "Mostraremos menos publicações como esta.");
-  openFrom("m11d");
-  await pick("embed");
-  assert.equal(lastToast(), "Incorporar — em breve.");
+  assert.equal(sheet().querySelector('[data-action="not-interested"]'), null, "sem ação de enfeite que o app não cumpre");
+  assert.equal(sheet().querySelector('[data-action="embed"]'), null);
 });
 
 test("Denunciar abre o formulário de denúncia do post", async () => {
@@ -209,21 +180,17 @@ test("Denunciar abre o formulário de denúncia do post", async () => {
   assert.match(doc.getElementById("report-title").textContent, /Denunciar publicação/);
 });
 
-test("Republicar cria a republicação, avisa e volta ao início", async () => {
-  globalThis.location.hash = "#/t/m13";
+test("Republicar sai da folha: já está na barra", () => {
   openFrom("m13");
-  click(sheet().querySelector('[data-action="repost"]'));
-  await waitUntil(()=> lastToast() === "Republicado (sem impulsionar).");
-  assert.equal(lastToast(), "Republicado (sem impulsionar).");
-  assert.equal(globalThis.location.hash, "#/");
-  openFrom("m13");
-  assert.equal(sheet().querySelector('[data-action="repost"]').textContent, "Desfazer republicação");
+  assert.equal(sheet().querySelector('[data-action="repost"]'), null);
+  menu.closePostMoreMenu();
 });
 
 test("Pedir mediação sem moderação conhecida avisa e não navega", async () => {
   globalThis.location.hash = "#/inicio";
   openFrom("m14");
   await pick("mediation");
+  await waitUntil(() => lastToast() === "Esta publicação não tem moderação conhecida no seu aparelho.");
   assert.equal(lastToast(), "Esta publicação não tem moderação conhecida no seu aparelho.");
   assert.equal(globalThis.location.hash, "#/inicio");
 });
@@ -251,6 +218,7 @@ test("gatilho ⋯ de feed-post-media emite data-community-id e menu repassa comm
   globalThis.location.hash = "#/inicio";
   click(btn);
   await pick("mediation");
+  await waitUntil(() => globalThis.location.hash.startsWith("#/dm/"));
   assert.match(globalThis.location.hash, /^#\/dm\/vx_mod_t6_hdr\?/);
   assert.match(globalThis.location.hash, /c=t6_comm_hdr/);
 });

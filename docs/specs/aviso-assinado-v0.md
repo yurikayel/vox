@@ -115,8 +115,9 @@ Na tela do aviso, quem organiza cola as mensagens do grupo (copiadas ou do arqui
   - *ciente*: `ciente`, `ok`, ✅, 👍;
   - *vou*: `vou`, `confirmo`, `estarei`, 🙋;
   - *talvez*: `talvez`, 🤔;
-  - *não vou*: `não vou`, `nao vou`, `não posso`, ❌.
+  - *não vou*: `não vou`, `vou não`, `nao vou`, `não posso`, `posso não`, ❌.
 - se a linha traz um código de aviso, conta só a que traz o código deste aviso;
+- ignora a mensagem do próprio aviso (do cabeçalho 📣 até "Responda aqui: …"), que vem junto quando se cola a conversa inteira;
 - conta só a última resposta de cada nome. Os nomes servem só para isso, em memória, e somem quando a tela fecha;
 - mostra o resultado e quantas linhas ignorou, antes de assinar. Quem organiza confere e assina a `aviso-contagem`.
 
@@ -259,7 +260,7 @@ Extensão opcional da **convocação**: quem convoca lista papéis com vagas e u
 ## Termo de convivência e mediação (lote 3, 11/11/2026)
 
 - **Termo:** dono ou moderação publica `community-termo` (`communityId`, `termoText` de 20 a 2000 caracteres, `ts`), assinado. Vale o mais recente da moderação. Quem entra assina, junto com a entrada (`membership`), o **SHA-256 do texto** (`termoHash`, no topo), no molde do pacto 18+.
-- O termo aparece no topo da comunidade. Visitante lê "Ao participar, você assina este termo". Se o texto mudar, quem já entrou vê "O termo mudou" e pode **assinar o termo atual**, que publica a entrada de novo com o hash novo. Ninguém é tirado da comunidade por não reassinar nesta versão.
+- O termo aparece no topo da comunidade. Visitante lê "Ao participar, você assina este termo". Se o texto mudar, quem já entrou vê "O termo mudou" e pode **assinar o termo atual**, que publica a entrada de novo com o hash novo, a **mesma `joinedAt`** (é ela que decide quem vota) e o instante da concordância em `termoAcceptedAt`. Ninguém é tirado da comunidade por não reassinar nesta versão.
 - **Pedir mediação**, no menu ⋯ do post: abre a conversa cifrada com o dono da comunidade, já com o cartão do post e o título "Pedido de mediação". Diferente da denúncia, **não oculta nem arquiva nada**. Congelar a discussão segue poder da moderação; o membro só pede.
 - **Fora desta versão:** o padrinho (moderador natural) como destinatário da mediação, que espera o PM-83.
 - **Peso:** os dois módulos novos foram pagos recomprimindo a imagem dentro do `icon.svg` (PNG com paleta de 256 cores; 18,5 KB para 5,8 KB; diferença média de 0,6 em 255 por canal).

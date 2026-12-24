@@ -193,7 +193,21 @@ export function withoutFocusZone(sel) {
 }
 
 /**
- * Dispara o overlay de dados 3D sob demanda após o redesenho da tela (evitando destruição imediata).
+ * Diz se o dado 3D aparece para a rolagem. A rolagem "Só para o Mestre" (`gm` ou `blind`) não aparece: o dado 3D toma a
+ * tela, e na mesa num aparelho só quem está em volta veria o resultado.
+ * @param {object} rollResult Resultado de `rollDiceFormula` (ou `{ ok, attack }`).
+ * @param {boolean} enabled Preferência de dados 3D ativa.
+ * @returns {boolean} `true` quando o dado 3D deve aparecer.
+ */
+export function isRollShownIn3d(rollResult, enabled) {
+  const payload = rollResult?.attack?.ok ? rollResult.attack : rollResult;
+  if (!enabled || !payload?.ok) return false;
+  return payload.visibility !== "gm" && payload.visibility !== "blind";
+}
+
+/**
+ * Dispara o overlay de dados 3D sob demanda após o redesenho da tela (evitando destruição imediata); a rolagem secreta
+ * não ganha dado 3D (`isRollShownIn3d`).
  * @param {HTMLElement|object} container Contêiner raiz.
  * @param {object} rollResult Resultado de `rollDiceFormula` (ou `{ ok, attack }`).
  * @param {boolean} enabled Preferência de dados 3D ativa.
@@ -201,7 +215,7 @@ export function withoutFocusZone(sel) {
  */
 export async function showDice3dAfterRedraw(container, rollResult, enabled) {
   const payload = rollResult?.attack?.ok ? rollResult.attack : rollResult;
-  if (!enabled || !payload?.ok) return;
+  if (!isRollShownIn3d(rollResult, enabled)) return;
   try {
     const mod = await import("./dice-3d.js");
     mod.mountDice3dOverlay(container, payload);

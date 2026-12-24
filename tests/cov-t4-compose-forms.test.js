@@ -80,6 +80,28 @@ test("compose-proposal — enviar valida, assina, guarda e navega para a propost
   }
 });
 
+test("compose-proposal — prazo e quórum escolhidos vão para a proposta; fora do limite é recusado", async () => {
+  await cacheNode.clearLocalPosts();
+  await localAccount.ensureLocalAccount();
+  for (let i = 0; i < 6; i++) await cacheNode.saveLocalPost({ id: `mem_vizinhos_u${i}`, type: "membership", communityId: "vizinhos", author: `u${i}`, joinedAt: 1 });
+  const { dom, els, toasts } = mountForm({ ...PROPOSAL_FIELDS, "prop-days": "3", "prop-quorum": "4" });
+  try {
+    proposal.attachComposeProposalHandlers("vizinhos", "vx_me");
+    els["prop-quorum"].value = "9";
+    await els["form-compose-proposal"].fire("submit", { preventDefault() {} });
+    assert.equal((await cacheNode.getLocalPosts({ type: "governance-proposal" })).length, 0);
+    assert.match(toasts.list().at(-1).text, /no máximo 6/);
+    els["prop-quorum"].value = "4";
+    await els["form-compose-proposal"].fire("submit", { preventDefault() {} });
+    const [saved] = await cacheNode.getLocalPosts({ type: "governance-proposal" });
+    assert.equal(saved.minQuorum, 4);
+    assert.equal(saved.closesAt - saved.createdAt, 3 * 24 * 3600 * 1000);
+  } finally {
+    toasts.stop();
+    dom.restore();
+  }
+});
+
 test("compose-proposal — validação recusa título vazio sem gravar nem travar o botão", async () => {
   await cacheNode.clearLocalPosts();
   const { dom, els, toasts } = mountForm({ ...PROPOSAL_FIELDS, "prop-title": "   " });
