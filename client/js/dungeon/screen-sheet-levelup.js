@@ -71,7 +71,12 @@ export function renderLevelUpWizard(state) {
     </section>`;
 }
 
-/** Valor digitado no Salvar recusado, se houver; senão o da ficha. */
+/** O que ficou digitado, só na ficha em que foi digitado: a de outro personagem não recebe os valores deste. */
+function draftFor(sheet, draft) {
+  return draft && (!draft.sheetId || draft.sheetId === sheet?.character_id) ? draft : null;
+}
+
+/** Valor digitado no Salvar que não gravou, se houver; senão o da ficha. */
 function draftOr(draft, key, fallback) {
   return draft[key] ?? fallback;
 }
@@ -143,12 +148,13 @@ function renderSheetShareRow(link, over) {
 /**
  * Renderiza o painel retrátil de edição básica da ficha (nome, classe, CA e atributos FOR–CAR).
  * @param {object} sheet Ficha ativa.
- * @param {{issues?: Array<{field: string, message: string}>, draft?: object|null, link?: object|null, over?: object|null}} [edit] Avisos e valores digitados do último Salvar recusado, o estado do link de ficha e o do "importar por cima".
+ * @param {{issues?: Array<{field: string, message: string}>, draft?: object|null, link?: object|null, over?: object|null}} [edit] Avisos e valores digitados do último Salvar que não gravou (com rascunho, o painel nasce aberto), o estado do link de ficha e o do "importar por cima".
  * @returns {string} HTML do formulário de edição.
  */
 export function renderSheetEditPanel(sheet, edit = {}) {
   const attrs = sheet?.attributes_lww || {};
-  const draft = edit.draft || {};
+  const kept = draftFor(sheet, edit.draft);
+  const draft = kept || {};
   const issues = edit.issues || [];
   const ab = attrs.abilities || {};
   const abInputs = ABILITY_FIELDS.map((f) => {
@@ -156,7 +162,7 @@ export function renderSheetEditPanel(sheet, edit = {}) {
     return `<label class="dungeon-field-mini"><span>${f.label}</span><input class="dungeon-input" name="${f.key}" type="number" min="1" max="30" value="${val}"${fieldErrorAttrs(issues, f.key, EDIT_ISSUE_PREFIX)} /></label>`;
   }).join("");
   return `
-    <details class="dungeon-audit" data-dungeon-details="sheet-edit"${issues.length ? " open" : ""}>
+    <details class="dungeon-audit" data-dungeon-details="sheet-edit"${issues.length || kept ? " open" : ""}>
       <summary>Editar Dados da Ficha (Nome, Classe, CA e Atributos)</summary>
       ${renderEditIssues(issues)}
       <form class="dungeon-token-edit-form" data-dungeon="edit-sheet-form" novalidate>

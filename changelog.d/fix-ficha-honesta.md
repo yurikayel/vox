@@ -1,0 +1,2 @@
+- subVersus: a ficha só diz "Ficha salva" depois de gravar. Com o armazenamento cheio ou bloqueado, a tela diz que não salvou e o que fazer, e o que foi digitado continua no formulário. Sem campanha aberta, ou na mesa de outra pessoa, o aviso diz o que falta.
+- subVersus: abrir uma campanha que nunca teve convite não avisa mais que falta a chave do Mestre.

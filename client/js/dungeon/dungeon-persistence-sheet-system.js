@@ -1,7 +1,8 @@
 /**
  * @file Persistência das escolhas do pacote de sistema na ficha: o que o painel Editar grava (`system`,
  * `system_choices`, Deslocamento) e as marcas dos testes contra a morte. Tudo passa por `SHEET_UPSERT`;
- * derivado nenhum é gravado.
+ * derivado nenhum é gravado. Também diz a verdade sobre a gravação da ficha: "salva" só depois de gravar, e o motivo e o
+ * que fazer quando o aparelho não gravou.
  *
  * @module dungeon/dungeon-persistence-sheet-system
  */
@@ -12,6 +13,74 @@ import { validHitDie } from "./system-rest.js";
 import { liveTrainedSkills, migrateLegacySheet } from "./system-migrate.js";
 import { ensureSheetMeta } from "./vtt-schema.js";
 import { getDefaultVttStore } from "./vtt-store.js";
+
+/** Motivo e primeiro passo, em português, para o erro da gravação. */
+function notSavedReason(err) {
+  if (err?.name === "QuotaExceededError") return "O armazenamento deste aparelho está cheio. Libere espaço";
+  if (err instanceof DOMException || /IndexedDB|banco local/.test(err?.message)) {
+    return "O navegador não deixou gravar neste aparelho. Confira se esta não é uma janela anônima, se o site pode guardar dados";
+  }
+  return `${err?.message || "Erro na gravação."} Confira se a campanha ainda está no Acampamento`;
+}
+
+/**
+ * O que fazer quando a ficha não foi gravada. A recusa da própria mesa já vem explicada em português e com `code` de
+ * texto; o erro do navegador (disco cheio, gravação bloqueada) vem técnico, às vezes em inglês, e é trocado aqui.
+ * @param {Error} err Erro da gravação.
+ * @param {string} retry Como tentar de novo.
+ * @returns {Error} Erro com mensagem para a tela (`cause`: o original).
+ */
+function sheetSaveError(err, retry) {
+  if (typeof err?.code === "string") return err;
+  return new Error(`A ficha não foi salva. ${notSavedReason(err)} e ${retry}`, { cause: err });
+}
+
+/**
+ * Despacha uma op de ficha e, se o aparelho não gravou, falha com um texto que a pessoa entende.
+ * @param {object} state Estado da sessão.
+ * @param {string} type Tipo da op (`SHEET_UPSERT`, `INVENTORY_MUTATE`, `LEVEL_UP_APPLY`, ...).
+ * @param {object} payload Carga da op.
+ * @param {{store?: object, retry?: string}} [opts] Store e a frase de como tentar de novo.
+ * @returns {Promise<object>} O mesmo de `dispatchCampaignOp`.
+ * @throws {Error} Ficha não gravada, com o motivo e o que fazer.
+ */
+export async function dispatchSheetOp(state, type, payload, { store, retry = "tente de novo." } = {}) {
+  try {
+    return await dispatchCampaignOp(state, type, payload, { store });
+  } catch (err) {
+    throw sheetSaveError(err, retry);
+  }
+}
+
+/** Aviso do Salvar que deu certo: "salva" só para a ficha gravada neste aparelho. */
+function sheetSavedNotice(state, name) {
+  if (state.joinMode === "p2p_player") return `A ficha "${name}" muda quando o Mestre aceitar.`;
+  if (!state.campaignId && !state.syncPeer) return `A ficha "${name}" mudou só nesta tela. Para guardar, crie uma campanha no Acampamento.`;
+  return `Ficha salva: "${name}".`;
+}
+
+/**
+ * Grava a ficha do painel Editar e avisa o que de fato aconteceu. Sem gravar, o que foi digitado volta para o formulário
+ * (`state.sheetEditDraft`), a não ser que a pessoa já tenha aberto outra campanha.
+ * @param {object} state Estado da sessão.
+ * @param {object} sheet Ficha já com os campos editados.
+ * @param {object} patch Campos como foram digitados.
+ * @param {object} store Store da mesa.
+ * @returns {Promise<object>} Campanha atualizada, ou a op enviada ao Mestre.
+ * @throws {Error} Ficha não gravada, com o motivo e o que fazer.
+ */
+export async function saveSheetEdit(state, sheet, patch, store) {
+  const { campaignId } = state;
+  try {
+    const retry = "toque em Salvar Ficha de novo: o que você digitou continua aqui.";
+    const res = await dispatchSheetOp(state, "SHEET_UPSERT", { sheet, setActive: true }, { store, retry });
+    state.campaignNotice = sheetSavedNotice(state, sheet.attributes_lww.name);
+    return res;
+  } catch (err) {
+    if (state.campaignId === campaignId) state.sheetEditDraft = { ...patch, sheetId: sheet.character_id };
+    throw err;
+  }
+}
 
 const ABILITY_KEYS = Object.freeze(["str", "dex", "con", "int", "wis", "cha"]);
 
