@@ -47,10 +47,9 @@ test("Mesa sem faixa de laboratório, com aviso honesto de limite", () => {
   assert.match(renderDungeonChrome({ activeTab: "mesa", networked: false, bodyHtml: "" }), /só nesta aba/);
 });
 
-test("CSS: barra de baixo com seis colunas, subVersus na quinta e rótulos numa linha só", () => {
-  assert.match(css.ruleBody(svAgora, ".agora-ui .tab-nav"), /grid-template-columns:\s*repeat\(6, minmax\(0, 1fr\)\)/);
-  assert.match(css.ruleBody(svAgora, '.agora-ui .tab-nav > .tab-item[data-tab="subversus"]'), /grid-column:\s*5/);
-  assert.match(css.ruleBody(svAgora, '.agora-ui .tab-nav > .tab-item[data-tab="profile"]'), /grid-column:\s*6/);
+test("CSS: barra de baixo com cinco colunas, subVersus na do meio e rótulos numa linha só", () => {
+  assert.match(css.readCss("agora.css"), /grid-template-columns:\s*repeat\(5, minmax\(0, 1fr\)\)/);
+  assert.match(css.ruleBody(svAgora, '.agora-ui .tab-nav > .tab-item[data-tab="subversus"]'), /grid-column:\s*3/);
   assert.match(css.ruleBody(svAgora, ".agora-ui .tab-item .tab-label"), /text-transform:\s*none/);
   css.assertNoImportant(svAgora, "sv-agora.css");
 });

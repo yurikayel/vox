@@ -3424,128 +3424,75 @@ p.profile-grid-handle {
   color: var(--muted);
 }
 
-.community-vox-header {
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--border-subtle);
-  box-shadow: var(--elevation-1);
+/* Página da comunidade: capa, folha "Mais" e abas presas ao rolar. */
+/* A lista de uma aba não zera a margem da página: a capa e as abas ficam no mesmo lugar ao trocar. */
+@media (max-width: 47.99em) {
+  .app-layout.agora-ui:has(.community-vox-page) main#app-main { padding-inline: 1rem; }
 }
+.community-avatar-lg .community-avatar-fallback { font-size: 1.45rem; }
+.agora-ui .community-vox-name { margin: 1.125rem 0 0; font-size: 1.625rem; font-weight: 600; line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; }
+.community-vox-meta { margin: 0.5rem 0 0; font-size: 0.90625rem; line-height: 1.5; color: var(--muted); }
+.community-vox-desc { margin: 1rem 0 0; font-family: var(--font-epigraphic); font-size: 1.03125rem; line-height: 1.65; text-wrap: pretty; overflow-wrap: anywhere; }
+.community-vox-sobre { margin-top: 0.5rem; }
+.agora-ui .community-vox-sobre summary { display: list-item; width: fit-content; min-height: 44px; font-size: 0.90625rem; font-weight: 600; line-height: 44px; cursor: pointer; }
+.community-vox-sobre dl { margin: 0; font-size: 0.90625rem; line-height: 1.5; }
+.community-vox-sobre dl > div { display: flex; align-items: center; gap: 0.75rem; min-height: 32px; }
+.community-vox-sobre dt { flex: 0 0 5.5rem; color: var(--muted); }
+.community-vox-sobre dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.community-vox-sobre a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-underline-offset: 4px; }
 
-.community-vox-accent-rail {
-  height: 4px;
-  background: linear-gradient(
-    90deg,
-    var(--community-accent, var(--brand-chrome)) 0%,
-    color-mix(in srgb, var(--community-accent, var(--brand-chrome)) 55%, var(--brand-green)) 100%
-  );
-}
-
-.community-vox-header-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem 1.25rem;
-  justify-content: space-between;
-  align-items: flex-end;
-  padding: 1rem 1.15rem 0.85rem;
-}
-
-.community-vox-header-copy {
-  flex: 1 1 220px;
-  min-width: 0;
-}
-
-.community-vox-kicker {
-  margin: 0 0 0.25rem;
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-}
-
-.community-vox-name {
-  margin: 0;
-  font-size: clamp(1.25rem, 4vw, 1.55rem);
-  line-height: 1.2;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-
-.community-vox-chip-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin: 0.55rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.community-vox-chip {
-  margin: 0;
-  padding: 0.2rem 0.55rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  border-radius: 999px;
-  border: 1px solid var(--border-subtle);
-  background: var(--surface-2, var(--surface-1));
-  color: var(--muted);
-}
-
-.community-vox-chip-accent {
-  color: var(--brand-chrome);
-  border-color: color-mix(in srgb, var(--brand-chrome) 35%, var(--border-subtle));
-  background: color-mix(in srgb, var(--brand-chrome) 8%, var(--surface-1));
-}
-
-.community-vox-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  align-items: center;
-  justify-content: flex-end;
-  flex: 0 1 auto;
-}
-
-.community-vox-about {
-  margin: 0 1.15rem 1rem;
-  padding: 0.75rem 0.85rem;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background: color-mix(in srgb, var(--community-accent, var(--brand-chrome)) 4%, var(--surface-1));
-}
-
-.community-vox-desc {
-  margin: 0;
-  font-size: 0.9rem;
-  line-height: 1.5;
-  color: var(--text);
-}
-
-.community-vox-owner {
-  margin: 0.45rem 0 0;
-  font-size: 0.8rem;
-}
-
+.community-vox-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.25rem; margin-top: 0.75rem; }
 .community-vox-join-pill {
-  border: none;
-  border-radius: 999px;
-  padding: 0.5rem 1.15rem;
-  font-size: 0.86rem;
-  font-weight: 700;
-  cursor: pointer;
-  background: var(--brand-chrome);
-  color: #fff;
-  box-shadow: 0 1px 0 color-mix(in srgb, var(--brand-chrome) 35%, #000);
+  flex: 1 1 100%; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  min-height: 44px; padding: 0 1.25rem; border: 0; border-radius: 8px;
+  background: var(--text); color: var(--bg); font: inherit; font-size: 0.9375rem; font-weight: 600; text-decoration: none; cursor: pointer;
 }
+.community-vox-join-pill:hover { background: var(--post-hover); color: var(--bg); text-decoration: none; }
+.community-vox-join-pill:disabled { opacity: 0.45; cursor: default; }
+.community-vox-acao {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-width: 44px; min-height: 44px; padding: 0; border: 0;
+  background: none; color: var(--text); font: inherit; font-size: 0.90625rem; font-weight: 600; cursor: pointer;
+}
+.community-vox-voto {
+  display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 0 0.625rem; margin-top: 0.875rem; padding: 0.8125rem 0.875rem 0.25rem;
+  border: 1px solid color-mix(in srgb, var(--sa-secondary) 45%, var(--bg)); border-radius: 8px;
+  background: color-mix(in srgb, var(--sa-secondary) 22%, var(--bg)); font-size: 0.90625rem; line-height: 1.45;
+}
+.community-vox-voto > svg { color: var(--sa-secondary); }
+.community-vox-voto p { margin: 0; }
+.community-vox-voto .community-vox-acao { grid-column: 2; justify-self: start; text-decoration: underline; text-underline-offset: 4px; }
 
-.community-vox-join-pill:hover {
-  filter: brightness(1.06);
+.community-vox-mais {
+  box-sizing: border-box; width: 100%; max-width: 480px; max-height: 90dvh; margin: auto auto 0; overflow-y: auto;
+  padding: 0.5rem 1.125rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+  border: 0; border-top: 1px solid var(--border); background: var(--surface-1); color: var(--text);
 }
+.community-vox-mais::backdrop { background: rgba(0, 0, 0, 0.72); }
+.community-vox-mais-head { display: flex; align-items: center; justify-content: space-between; }
+.community-vox-mais h2 { margin: 0; font-family: inherit; font-size: 1.125rem; }
+.community-vox-mais-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; box-sizing: border-box; width: 100%; min-height: 56px; padding: 0.5rem 0;
+  border: 0; border-top: 1px solid var(--border); background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer;
+}
+.community-quarantine-control { cursor: default; }
+.community-quarantine-control .community-vox-acao { text-decoration: underline; text-underline-offset: 4px; }
+.community-vox-mais-item[data-sair] { color: var(--sa-error); }
+@media (min-width: 48em) { .community-vox-mais { margin: auto; border: 1px solid var(--border); border-radius: 8px; } }
 
-.community-vox-join-pill.is-member {
-  background: var(--brand-green);
-  cursor: default;
+/* A sombra da cor do fundo cobre a fresta quando a barra do topo é mais baixa que a variável (celular). */
+.community-vox-nav {
+  position: sticky; top: var(--agora-topbar-h); z-index: 12; display: flex; overflow-x: auto; scrollbar-width: none;
+  border-bottom: 1px solid var(--border); background: var(--bg); box-shadow: 0 -12px 0 var(--bg);
 }
+.community-vox-aba {
+  flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 0.4375rem; min-height: 50px; padding: 0 0.25rem;
+  color: var(--muted); font-size: 0.9375rem; font-weight: 500; white-space: nowrap; text-decoration: none;
+}
+.community-vox-aba[aria-selected="true"] { border-bottom: 3px solid var(--sa-secondary); color: var(--text); font-weight: 700; }
+.community-vox-aba:focus-visible, [role="tabpanel"][id^="comm-panel-"]:focus-visible { outline-offset: -4px; }
+.community-vox-falta { flex: none; border: 4px solid var(--sa-secondary); transform: rotate(45deg); }
+:is(.community-vox-acao, .community-vox-mais-item:not([data-sair]):not(div), .community-vox-aba, .community-vox-sobre summary, .community-vox-sobre a):hover { color: var(--post-hover); text-decoration-color: currentColor; }
+@media (min-width: 48em) { .community-vox-toolbar .community-vox-join-pill { flex: 0 0 auto; } }
 
 .community-vox-recado {
   margin: 0;
@@ -3573,25 +3520,6 @@ p.profile-grid-handle {
   line-height: 1.45;
 }
 
-.community-vox-nav {
-  position: sticky;
-  top: 0;
-  z-index: 12;
-  margin: 0;
-  padding: 0.35rem;
-  border-radius: var(--radius);
-  border: 1px solid var(--border-subtle);
-  background: color-mix(in srgb, var(--bg) 94%, transparent);
-  backdrop-filter: blur(8px);
-  box-shadow: 0 1px 0 var(--border-subtle);
-}
-
-.community-vox-nav .tab-btn {
-  flex: 1;
-  text-align: center;
-  border-radius: var(--radius-sm);
-}
-
 .community-vox-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, min(300px, 32%));
@@ -3607,18 +3535,6 @@ p.profile-grid-handle {
 @media (max-width: 51.25em) {
   .community-vox-layout {
     grid-template-columns: 1fr;
-  }
-
-  .community-vox-toolbar {
-    width: 100%;
-    justify-content: stretch;
-  }
-
-  .community-vox-toolbar .community-vox-join-pill,
-  .community-vox-toolbar .btn {
-    flex: 1 1 auto;
-    justify-content: center;
-    text-align: center;
   }
 
   .community-vox-aside {
@@ -5014,47 +4930,6 @@ p.profile-grid-handle {
 }
 
 /* Feira Comunitária e Classificados (Fase M1) */
-/* No celular as quatro abas não cabem em 360-412px: rolam de lado em vez de alargar a página inteira. */
-.community-tabs {
-  display: flex;
-  gap: 0.5rem;
-  margin: 1rem 0 1.25rem;
-  border-bottom: 1px solid var(--border);
-  padding-bottom: 0.35rem;
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-
-.community-tabs::-webkit-scrollbar {
-  display: none;
-}
-
-.community-tabs .tab-btn {
-  flex-shrink: 0;
-  white-space: nowrap;
-  padding: 0.45rem 0.9rem;
-  font-size: 0.92rem;
-  font-weight: 600;
-  color: var(--muted);
-  border-radius: var(--radius-sm);
-  transition: all 0.15s ease;
-  text-decoration: none;
-}
-
-.community-tabs .tab-btn:hover {
-  color: var(--text);
-  background: var(--surface-soft);
-  text-decoration: none;
-}
-
-.community-tabs .tab-btn.active {
-  color: var(--text);
-  background: var(--surface-1);
-  border: 1px solid var(--outline);
-  box-shadow: var(--elevation-1);
-  font-weight: 700;
-}
 
 .listing-card {
   padding: 1.25rem;
@@ -7647,8 +7522,8 @@ blockquote.repost-cite {
 }
 
 .community-avatar-lg {
-  width: 96px;
-  height: 96px;
+  width: 64px;
+  height: 64px;
 }
 
 .community-avatar-md {
@@ -7678,92 +7553,6 @@ blockquote.repost-cite {
 
 .community-avatar-md .community-avatar-fallback {
   font-size: 1.3rem;
-}
-
-.community-vox-avatar-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.45rem;
-  flex-shrink: 0;
-}
-
-.btn-change-comm-photo {
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 3px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--text-muted);
-  transition: all 0.15s ease;
-}
-
-.btn-change-comm-photo:hover {
-  background: var(--surface-3);
-  color: var(--text);
-  border-color: var(--brand-chrome);
-}
-
-.community-orkut-ficha {
-  margin: 0 1.15rem 1rem;
-  padding: 0.85rem 1rem;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-  background: color-mix(in srgb, var(--community-accent, var(--brand-chrome)) 4%, var(--surface-1));
-}
-
-.community-orkut-details-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 0.5rem 1.25rem;
-  margin-top: 0.75rem;
-  padding-top: 0.75rem;
-  border-top: 1px dashed var(--border-subtle);
-  font-size: 0.82rem;
-}
-
-.community-orkut-detail-item {
-  display: flex;
-  gap: 0.4rem;
-  align-items: center;
-}
-
-.community-orkut-detail-label {
-  font-weight: 700;
-  color: var(--muted);
-  min-width: 65px;
-}
-
-.community-orkut-detail-val {
-  color: var(--text);
-  font-weight: 500;
-}
-
-.community-orkut-owner-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  text-decoration: none;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.community-orkut-owner-link:hover {
-  color: var(--brand-chrome);
-}
-
-.community-orkut-owner-name {
-  font-weight: 700;
-}
-
-.community-orkut-owner-handle {
-  font-size: 0.75rem;
-  color: var(--muted);
 }
 
 .community-orkut-members-box {

@@ -9,6 +9,9 @@ import * as contacts from "../contacts.js";
 import * as contactNotify from "../contact-notify.js";
 import { isWelcomeRouteId } from "../vox-welcome-profile.js";
 
+/** Aviso quando a agenda não coube no armazenamento deste navegador. */
+export const CONTACT_NOT_SAVED = "O contato não foi salvo: falta espaço neste navegador. Libere espaço e tente de novo.";
+
 /**
  * Carrega as dependências reais do envio do aviso de contato.
  *

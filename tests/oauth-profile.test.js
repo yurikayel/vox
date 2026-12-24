@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { getLocalGithubHandle } from "../client/js/social.js";
 import "./setup.js";
 import * as oauth from "../client/js/oauth-profile.js";
 import * as localAccount from "../client/js/identity/local-account.js";
@@ -59,7 +60,7 @@ test("oauth-profile - signInWithGithub enriches profile from github api", async 
     const enrichment = localAccount.getProfileEnrichment();
     assert.equal(enrichment.displayName, "Dev Brasil");
     assert.equal(enrichment.oauthProvider, "github");
-    assert.equal(localStorage.getItem("vox-profile-github"), "devbrasil");
+    assert.equal(getLocalGithubHandle(), "devbrasil");
     assert.equal(oauth.hasCompletedOAuthStep(), true);
   } finally {
     globalThis.fetch = origFetch;

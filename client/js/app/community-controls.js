@@ -5,7 +5,7 @@
 import { escapeHtml } from "../shared/html.js";
 import { renderStateCard } from "../shared/state-card.js";
 import { compressCommunityAvatarFile, validateCommunityAvatarFile, acceptCommunityAvatarDataUrl } from "../shared/community-avatar-image.js";
-import { addContactAndNotify } from "./contact-notify-flow.js";
+import { CONTACT_NOT_SAVED, addContactAndNotify } from "./contact-notify-flow.js";
 import * as render from "../render.js";
 import * as share from "../share.js";
 import * as cacheNode from "../cache-node.js";
@@ -60,6 +60,17 @@ function bindGenesisExport(communityId, meta, filteredTopics) {
 }
 
 /**
+ * Refaz a página inteira da comunidade: quem vê mudou de papel, e trocar só o painel deixaria a capa velha na tela.
+ *
+ * @param {string} communityId Comunidade.
+ * @returns {void}
+ */
+export function remountCommunity(communityId) {
+  document.querySelector(".community-vox-page")?.remove();
+  route(parseRoute(location.hash.slice(1) || `/c/${communityId}`));
+}
+
+/**
  * Liga os botões de semente e de modo apoiador da vizinhança.
  *
  * @param {string} communityId
@@ -77,12 +88,12 @@ function bindSeedAndNeighborControls(communityId, meta, peerSettings) {
     communitySeed.recordSeedInvite(communityId);
     share.shareCommunity({ title: meta.title || communityId, communityId });
     share.showToast(`Convite ${communitySeed.loadSeedState(communityId).invitesSent}/2 registrado.`);
-    route(parseRoute(location.hash.slice(1) || `/c/${communityId}`));
+    remountCommunity(communityId);
   });
   document.getElementById("btn-seed-dismiss")?.addEventListener("click", () => {
     communitySeed.dismissSeedRitual(communityId);
     share.showToast("Checklist dispensado — você pode reabrir em Configurações → Rede.");
-    route(parseRoute(location.hash.slice(1) || `/c/${communityId}`));
+    remountCommunity(communityId);
   });
 }
 
@@ -169,13 +180,12 @@ function paintCommunityQuarantineOnDom(nextState) {
   if (typeof document === "undefined") return;
   const on = Boolean(nextState);
   const stateEl = document.querySelector(".community-quarantine-state");
-  if (stateEl) stateEl.textContent = on ? "Ligada" : "Desligada";
+  if (stateEl) stateEl.textContent = on ? "ligado" : "desligado";
   const btn = document.getElementById("btn-toggle-comm-quarantine");
-  if (btn) {
-    btn.dataset.next = on ? "false" : "true";
-    btn.textContent = on ? "Desligar" : "Ligar";
-    btn.title = on ? "Desligar quarentena de chaves novas" : "Ligar quarentena de chaves novas";
-  }
+  if (!btn) return;
+  btn.dataset.next = String(!on);
+  btn.textContent = on ? "Desligar" : "Ligar";
+  btn.title = `${btn.textContent} quarentena de chaves novas`;
 }
 
 /**
@@ -407,35 +417,63 @@ function bindCommunityTopicControls(main, communityId, filteredTopics) {
 }
 
 /**
- * Liga botões de cabeçalho, compartilhamento, foto, moderação, busca e paginação da comunidade.
+ * Liga o que mora dentro do painel da aba (contatos, moderação, busca, ordem, paginação e assembleia). Roda a cada troca
+ * de aba, porque o painel é refeito.
  *
- * @param {{ main: HTMLElement, communityId: string, meta: object, user: string, peerSettings: object, filteredTopics: object[] }} ctx Contexto da comunidade montada.
+ * @param {{ main: HTMLElement, communityId: string, meta: object, filteredTopics: object[] }} ctx Contexto da comunidade montada.
  * @returns {void}
  */
-export function bindCommunityHeaderEvents({ main, communityId, meta, user, peerSettings, filteredTopics }) {
+export function bindCommunityPanelEvents({ main, communityId, meta, filteredTopics }) {
   document.querySelectorAll(".btn-community-add-contact").forEach((btn) => {
     btn.addEventListener("click", () => {
       const id = btn.dataset.route;
       if (!id) return;
-      addContactAndNotify(id, btn.dataset.label || "");
+      if (!addContactAndNotify(id, btn.dataset.label || "")) {
+        share.showToast(CONTACT_NOT_SAVED, "error");
+        return;
+      }
       share.showToast("Contato adicionado.");
       btn.disabled = true;
       btn.textContent = "✓";
     });
   });
+  bindCommunityModHideButtons(communityId);
+  bindCommunityTopicControls(main, communityId, filteredTopics);
+  void import("./assembly-ui.js").then((m) => m.bindAssemblyPanelHost(main, { communityId, meta })).catch(() => {});
+}
+
+/**
+ * Liga a folha "Mais" da capa. O `<dialog>` cuida do foco, do Esc e do fundo; aqui ela fecha ao tocar numa ação ou fora.
+ *
+ * @param {Document} [doc=globalThis.document] Documento da página.
+ * @returns {void}
+ */
+export function bindCommunityMoreSheet(doc = globalThis.document) {
+  const sheet = doc.getElementById("comm-mais");
+  doc.getElementById("btn-comm-mais")?.addEventListener("click", () => sheet?.showModal());
+  sheet?.addEventListener("click", (e) => { if (e.target === sheet || e.target.closest("button, label")) sheet.close(); });
+}
+
+/**
+ * Liga capa, folha "Mais", compartilhamento, foto e o painel da aba aberta.
+ *
+ * @param {{ main: HTMLElement, communityId: string, meta: object, user: string, peerSettings: object, filteredTopics: object[] }} ctx Contexto da comunidade montada.
+ * @returns {void}
+ */
+export function bindCommunityHeaderEvents({ main, communityId, meta, user, peerSettings, filteredTopics }) {
+  const title = meta.title || communityId;
+  const countInvite = () => { if (user && communitySeed.shouldOfferSeedRitual(communityId, user, meta)) communitySeed.recordSeedInvite(communityId); };
   document.getElementById("btn-share-comm")?.addEventListener("click", () => {
-    share.shareCommunity({ title: meta.title || communityId, communityId });
-    if (user && communitySeed.shouldOfferSeedRitual(communityId, user, meta)) communitySeed.recordSeedInvite(communityId);
+    share.shareCommunity({ title, communityId });
+    countInvite();
   });
   document.getElementById("btn-whatsapp-comm")?.addEventListener("click", async () => {
-    const sent = await share.shareViaWhatsApp(share.communityInviteMessage({ title: meta.title || communityId, communityId }), "Comunidade Vox");
-    if (sent && user && communitySeed.shouldOfferSeedRitual(communityId, user, meta)) communitySeed.recordSeedInvite(communityId);
+    if (await share.shareViaWhatsApp(share.communityInviteMessage({ title, communityId }), "Comunidade Vox")) countInvite();
   });
+  bindCommunityMoreSheet();
   bindGenesisExport(communityId, meta, filteredTopics);
   bindSeedAndNeighborControls(communityId, meta, peerSettings);
   bindCommunityPhotoInput(communityId, meta);
   bindCommunityQuarantineToggle(communityId, meta);
-  bindCommunityModHideButtons(communityId);
-  bindCommunityTopicControls(main, communityId, filteredTopics);
-  void import("./assembly-ui.js").then((m) => m.bindAssemblyPanelHost(main, { communityId, meta })).catch(() => {});
+  bindCommunityPanelEvents({ main, communityId, meta, filteredTopics });
 }

@@ -309,14 +309,13 @@ test("render - renderCommunity header compacto, Entrar e layout", (t) => {
   assert.ok(html.includes("community-vox-page"));
   assert.ok(html.includes("community-vox-header"));
   assert.ok(html.includes("Sustentada por vizinhos"));
-  assert.ok(html.includes("community-vox-chip-list"));
   assert.ok(html.includes("community-vox-toolbar"));
   assert.ok(html.includes("Entrar"));
   assert.ok(html.includes("Recado da comunidade"));
   assert.ok(html.includes("community-vox-posts-wrap"));
   assert.ok(html.includes("community-vox-feed"));
   assert.ok(html.includes("?tab=members"));
-  assert.ok(html.includes("Membros</a>"));
+  assert.match(html, /role="tab"[^>]*>Membros<\/a>/);
   // Design, tela 7: a lateral voltou (só ao lado em telas ≥ 1100px), com vizinhos e primeiros passos;
   // os membros online continuam na aba Membros (decisão de ce34833).
   assert.ok(html.includes('class="community-vox-aside"'));
@@ -329,8 +328,7 @@ test("render - renderCommunity header compacto, Entrar e layout", (t) => {
     isMember: true,
     activeTab: "posts",
   });
-  assert.ok(mainMember.innerHTML.includes("is-member"));
-  assert.ok(mainMember.innerHTML.includes("Membro"));
+  assert.ok(mainMember.innerHTML.includes("Você é membro"));
 });
 
 test("render - renderCommunity Posts tab usa lista de t�picos estilo f�rum (sem hero IG)", () => {
@@ -690,8 +688,7 @@ function assertFeiraAtivadaTab(pixKey) {
   });
 
   const htmlFeira = mainFeira.innerHTML;
-  assert.ok(htmlFeira.includes("community-tabs"));
-  assert.ok(htmlFeira.includes("Classificados"));
+  assert.match(htmlFeira, /aria-selected="true"[^>]*>Feira</);
   assert.ok(htmlFeira.includes("Nova oferta"));
   assert.ok(htmlFeira.includes("Pão artesanal &amp; geleia"));
   assert.ok(htmlFeira.includes("R$ 28"));
@@ -869,7 +866,7 @@ test("render - renderCommunity tab Governança e renderProposalItem", () => {
   });
 
   const html = main.innerHTML;
-  assert.ok(html.includes("Governança (1)"));
+  assert.match(html, /aria-selected="true"[^>]*>Governança</);
   assert.ok(html.includes("Deliberações Comunitárias"));
   assert.ok(html.includes("Ativar feira comunitária popular"));
   assert.ok(html.includes("Em votação"));
@@ -905,11 +902,11 @@ function createProposalDetailTestData() {
   return { proposal, tally };
 }
 
-test("render - renderProposalDetail com diff, apuração e votos", () => {
+test("render - renderProposalDetail com diff, apuração e votos", async () => {
   const main = createContainer();
   const { proposal, tally } = createProposalDetailTestData();
 
-  render.renderProposalDetail(main, proposal, tally, {
+  (await import("../client/js/render/proposal.js")).renderProposalDetail(main, proposal, tally, {
     userVote: { choice: "yes" },
     isEligible: true,
     isMember: true,

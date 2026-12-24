@@ -8,6 +8,8 @@ import * as localAccount from "../identity/index.js";
 import { KIND_WRAPPED, exportAccountBundle, importAccountBundle, peekBackupKind } from "../identity/index.js";
 import { isInboxBackupText, restoreInboxBackup } from "../identity/index.js";
 import * as profileDirectory from "../profile-directory.js";
+import { restoreKeepingData } from "../email-kit.js";
+import { dropAccountData } from "../social.js";
 import { clearWalletOwner, registeredWalletOwnerRoute } from "../dm-owner.js";
 import { releaseWalletDms } from "../cache-node.js";
 import { describeWipeOutcome, wipeLocalDevice } from "./onboarding.js";
@@ -59,6 +61,9 @@ async function releaseWalletOwnerOf(routeId) {
   return true;
 }
 
+const REMOVE_ACCOUNT_QUESTION =
+  "Remover esta conta deste aparelho? Os contatos, os posts salvos, as curtidas e a apresentação que ela guardou aqui saem junto.";
+
 /**
  * Liga os botões de remover conta do cofre.
  *
@@ -71,9 +76,9 @@ function bindRemoveVaultAccount(address, onReload) {
       e.preventDefault();
       const targetRoute = btn.dataset.route;
       if (!targetRoute) return;
-      if (confirm("Remover esta conta do cofre local deste aparelho?")) {
+      if (confirm(REMOVE_ACCOUNT_QUESTION)) {
         if (!(await releaseWalletOwnerOf(targetRoute))) return;
-        localAccount.removeVaultAccount(targetRoute);
+        if (localAccount.removeVaultAccount(targetRoute)) dropAccountData(targetRoute);
         share.showToast("Conta removida do cofre.");
         if (onReload) onReload(address, "about");
       }
@@ -184,7 +189,7 @@ function bindSovereigntyExport() {
 async function restoreSovereigntyFile(file, activeTab, onReload) {
   const text = await file.text();
   const secret = await resolveImportPassphrase(text, readSovereigntyPassphrase());
-  const ok = await importAccountBundle(text, secret, { asFile: true });
+  const ok = await restoreKeepingData(() => importAccountBundle(text, secret, { asFile: true }));
   if (!ok) {
     share.showToast("Falha ao validar chaves do backup.", "error");
     return;
@@ -208,7 +213,9 @@ async function restoreBackupFiles(files, activeTab, onReload) {
   if (backups !== files.length) throw new Error("Escolha um .voxid sozinho ou só backups do e-mail (.txt).");
   const secret = readSovereigntyPassphrase() || window.prompt("Senha Soberana dos backups:") || "";
   const ordered = texts.sort((a, b) => JSON.parse(a).to - JSON.parse(b).to);
-  for (const text of ordered) await restoreInboxBackup(text, secret);
+  await restoreKeepingData(async () => {
+    for (const text of ordered) await restoreInboxBackup(text, secret);
+  });
   share.showToast(`Conta restaurada de ${ordered.length} backup(s) do e-mail.`);
   if (onReload) onReload(null, activeTab);
 }

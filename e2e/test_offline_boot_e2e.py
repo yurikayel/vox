@@ -4,7 +4,7 @@ Sobe o servidor estático de `client/`, deixa o Service Worker instalar e popula
 socket de escuta e todas as conexões abertas, não só "modo offline" do navegador) e recarrega a página. O `SHELL_ASSETS`
 tem de bastar para o boot: sem `pageerror`, sem arquivo do shell que falhou, e com o `#app-root` desenhado. Um módulo
 estático fora do precache aborta a avaliação de `app.js` inteira e o `#app-root` fica vazio.
-Também abre, ainda sem servidor, as telas da lista offline (backup, guardiões, voltar, frase, status, perfil, carteira); as telas sob demanda (Voxpédia,
+Também abre, ainda sem servidor, as telas da lista offline (backup, guardiões, voltar, frase, status, perfil, carteira, votação); as telas sob demanda (Voxpédia,
 ajuda/teste) mostram o aviso com "Tentar de novo", nunca a página vazia.
 Também reabre a mesa (`#/dungeon`) sem servidor, por recarga e por navegação (módulos de `js/dungeon/` e folhas `sv-*.css`).
 Execução: `python -m unittest e2e.test_offline_boot_e2e`.
@@ -28,7 +28,7 @@ import test_vox_e2e as base
 from navegador import abrir_navegador
 
 # Telas que abrem sem rede (`OFFLINE_LAZY_ROOTS`) e telas que ficam sob demanda (precisam de rede na 1ª vez).
-_TELAS_OFFLINE = ["#/backup", "#/guardioes", "#/voltar", "#/frase", "#/status", "#/perfil", "#/wallet"]
+_TELAS_OFFLINE = ["#/backup", "#/guardioes", "#/voltar", "#/frase", "#/status", "#/perfil", "#/wallet", "#/vote"]
 _TELAS_SOB_DEMANDA = ["#/voxpedia", "#/ajuda/teste"]
 
 
@@ -174,7 +174,7 @@ class BootOfflineE2ETests(unittest.TestCase):
         self.erros.clear()
 
     def test_71_telas_offline_abrem_sem_servidor(self):
-        """Backup, guardiões, voltar, frase, status, perfil e carteira fazem parte do que abre sem rede (`OFFLINE_LAZY_ROOTS`): mesmo título que com a rede."""
+        """Backup, guardiões, voltar, frase, status, perfil, carteira e votação fazem parte do que abre sem rede (`OFFLINE_LAZY_ROOTS`): mesmo título que com a rede."""
         self.page.goto(f"{self.url}/", wait_until="load")
         self._espera_texto()
         online = self._titulos(_TELAS_OFFLINE)
