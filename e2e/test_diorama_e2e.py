@@ -19,7 +19,7 @@ _E2E_DIR = pathlib.Path(__file__).resolve().parent
 if str(_E2E_DIR) not in sys.path:
     sys.path.insert(0, str(_E2E_DIR))
 
-from test_mesa_sync_e2e import _add_token, _drag_cell, _generate_invite, _watch_errors
+from test_mesa_sync_e2e import _add_token, _drag_cell, _generate_invite, _next_spawn_cell, _reset_camera, _watch_errors
 from test_mesa_ttrpg_e2e import _goto_mesa, _join_as_player, _onboard_and_campaign, _set_viewer_gm
 from test_vox_e2e import PlaywrightE2EHarness, _close_ctx, _new_isolated_page
 
@@ -141,8 +141,11 @@ class DioramaPlaywrightE2ETests(PlaywrightE2EHarness):
         _goto_mesa(gm, self.base_url, table_id)
         _set_viewer_gm(gm)
         self._reveal_around_lyra(gm)
+        _reset_camera(gm)  # com a câmera em 100%, a casa onde o token nasce fica dentro do canvas
+        spawn = _next_spawn_cell(gm)
         _add_token(gm, "Longe", "player")
-        _drag_cell(gm, (1, 1), (9, 6))
+        _drag_cell(gm, spawn, (9, 6))
+        expect(gm.locator(".dungeon-token-roster")).to_contain_text("Longe (9,6)")  # sem isto, clicar em LONGE não prova nada
         player = ctx.new_page()
         _watch_errors(player, errors)
         _join_as_player(player, invite)

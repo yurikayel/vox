@@ -68,7 +68,7 @@ test("Descanso e Espólios ficam em <details> fechados, com os botões e os iten
 test("o grupo vira uma linha por personagem, com barra de PV só quando a ficha tem PV", () => {
   const html = renderPartyPanel(campState());
   assert.equal((html.match(/<li class="sv-party-row">/g) || []).length, 2);
-  assert.match(html, /role="progressbar" aria-label="PV de Ana" aria-valuemin="0" aria-valuemax="20" aria-valuenow="20"/);
+  assert.match(html, /role="progressbar" aria-label="Vida de Ana" aria-valuemin="0" aria-valuemax="20" aria-valuenow="20"/);
   assert.match(html, /style="width:100%"/);
   const bare = { character_id: "x", name: "X", attributes_lww: {}, pools_base: {}, delta_ledger: [] };
   const semPv = createDungeonSessionState({});

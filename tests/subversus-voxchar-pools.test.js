@@ -60,7 +60,7 @@ test("4. valor fora de 0–9999, fracionário, negativo, texto ou nulo é recusa
   for (const bad of [10000, -1, 1.5, "12", null, true, [], {}]) {
     const out = checkVoxchar(file({ hp_max: bad }));
     assert.equal(out.ok, false, JSON.stringify(bad));
-    assert.match(out.issues.join(" "), /PV máximo/);
+    assert.match(out.issues.join(" "), /Vida máxima/);
   }
   assert.match(checkVoxchar(file({ mp_max: 10000 })).issues.join(" "), /PM máximo.*0–9999/);
   assert.equal(checkVoxchar(file({ hp_max: 9999, mp_max: 0 })).ok, true);
@@ -122,6 +122,15 @@ test("chaves permitidas: hp_max só se o pacote tem PV; reservas pelo id e rótu
   const { poolKeys } = await import("../client/js/dungeon/voxchar-pools.js");
   const sem = poolKeys({ resources: [{ id: "mp", label: "Mana", kind: "pool" }, { id: "slots", kind: "slots" }] });
   assert.deepEqual(sem, [{ key: "mp_max", label: "Mana máximo" }]);
-  assert.deepEqual(poolKeys({ resources: [{ id: "hp", kind: "pool" }] }), [{ key: "hp_max", label: "PV máximo" }]);
+  assert.deepEqual(poolKeys({ resources: [{ id: "hp", kind: "pool" }] }), [{ key: "hp_max", label: "Vida máxima" }]);
   assert.deepEqual(poolKeys(null), []);
+});
+
+test('ficha exportada com "PV" escrito pela pessoa importa com o texto igual e a Vida máxima certa', async () => {
+  const sheet_meta = { notes_public: "Cura 5 PV por dia", clickable_actions: [{ id: "a1", label: "Curar PV", roll: "1d8" }] };
+  const { state, out } = await importTo(file({ hp_max: 24 }, { extra: { sheet_meta } }));
+  assert.equal(out.ok, true);
+  assert.equal(state.sheet.pools_base.hp_max, 24);
+  assert.equal(state.sheet.sheet_meta.notes_public, "Cura 5 PV por dia");
+  assert.equal(state.sheet.sheet_meta.clickable_actions[0].label, "Curar PV");
 });

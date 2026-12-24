@@ -50,14 +50,14 @@ function hpText(sheet, token) {
   const max = Number(sheet.pools_base?.hp_max);
   if (!Number.isFinite(max) || max <= 0) return tokenHpText(token);
   const hp = Number(projectCharacterPools(sheet.pools_base, sheet.delta_ledger || []).pools?.hp_current);
-  return `${Number.isFinite(hp) ? hp : NO_DATA} / ${max} PV`;
+  return `Vida ${Number.isFinite(hp) ? hp : NO_DATA} / ${max}`;
 }
 
 /** Ficha alheia chega sem pools: o PV vem do token projetado (número, ou só o rótulo de estado). */
 function tokenHpText(token) {
-  if (Number.isFinite(token?.hpCurrent) && Number(token?.hpMax) > 0) return `${token.hpCurrent} / ${token.hpMax} PV`;
+  if (Number.isFinite(token?.hpCurrent) && Number(token?.hpMax) > 0) return `Vida ${token.hpCurrent} / ${token.hpMax}`;
   if (token?.hpStatus) return String(token.hpStatus);
-  return `${NO_DATA} / ${NO_DATA} PV`;
+  return `Vida ${NO_DATA} / ${NO_DATA}`;
 }
 
 function tokensBySheet(state) {
