@@ -1,0 +1,1 @@
+- Abertura do app: o desenho do Perfil, da carteira e das telas de publicar deixou de ser carregado junto com a primeira tela (11 arquivos a menos na abertura). Continua guardado no aparelho e abre sem internet; se faltar conexão antes disso, a tela avisa e oferece "Tentar de novo".
