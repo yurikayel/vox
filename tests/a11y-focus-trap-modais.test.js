@@ -196,6 +196,16 @@ describe("grupo de radios é uma parada só", () => {
   });
 });
 
+describe("radio fora do marcado com o foco", () => {
+  it("Shift+Tab num radio não marcado conta como a parada do grupo e fica no diálogo", () => {
+    mesa.openMesaReport({ tableId: "t1" }, { doc, returnFocus: opener });
+    $('input[name="mesa-report-reason"]').focus(); // o 1º radio (spam), que não está marcado
+    const back = doc.press("Tab", { shiftKey: true });
+    assert.equal(back.defaultPrevented, true);
+    assert.ok(doc.activeElement === $('[data-dungeon="safety-report-close"]'));
+  });
+});
+
 describe("trocar de rota fecha a janela como cancelamento", () => {
   let tela;
   beforeEach(() => {

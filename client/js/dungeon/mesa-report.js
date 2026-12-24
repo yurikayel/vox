@@ -159,7 +159,7 @@ export function openMesaReport(ctx, { doc = globalThis.document, returnFocus = g
   host.innerHTML = renderMesaReportFormHtml();
   wireClose();
   trap.activate({ returnFocus, refocus: () => findReportTrigger(doc) });
-  host.querySelector("input")?.focus?.();
+  (host.querySelector("input:checked") ?? host.querySelector("input"))?.focus?.(); // entra pelo radio marcado, a parada do grupo
   host.querySelector("form")?.addEventListener("submit", (e) => {
     e.preventDefault();
     const reason = host.querySelector('input[name="mesa-report-reason"]:checked')?.value || "";

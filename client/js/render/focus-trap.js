@@ -67,6 +67,17 @@ export function focusableIn(root) {
 }
 
 /**
+ * A parada que o elemento focado ocupa: um radio fora do marcado conta como o representante do seu grupo.
+ * @param {Element|null} el Elemento com foco.
+ * @param {HTMLElement[]} items Paradas do diálogo.
+ * @returns {Element|null}
+ */
+function asStop(el, items) {
+  if (!el || !isNamedRadio(el) || items.includes(el)) return el;
+  return items.find((r) => isNamedRadio(r) && r.getAttribute("name") === el.getAttribute("name")) ?? el;
+}
+
+/**
  * @param {KeyboardEvent} e
  * @param {ParentNode} root
  * @param {Document} doc
@@ -77,7 +88,7 @@ function handleTrapTab(e, root, doc) {
   if (items.length === 0) return;
   const first = items[0];
   const last = items[items.length - 1];
-  const current = doc.activeElement;
+  const current = asStop(doc.activeElement, items);
   const inside = current && root.contains?.(current);
   if (e.shiftKey) {
     if (current === first || !inside) {
