@@ -1,13 +1,12 @@
 /** @file Hash router — dispatches to screen modules. */
 import { closePostMoreMenu } from "./post-more-menu.js";
 import { parseRoute, routeTitle } from "./route-parse.js";
-import { beginAreaMount, getRouteScope, setRoute, setRouteScope, settleAreaMount } from "./navigation.js";
+import { beginAreaMount, getRouteScope, routeLeft, setRoute, setRouteScope, settleAreaMount } from "./navigation.js";
 import { checkCantinaGate } from "./onboarding.js";
 import { showHome, showCommunities, showTagFeed } from "./screens-home.js";
 import { showCommunity } from "./screens-community.js";
 import { showTopic } from "./community-topic-screen.js";
 import { showProposal, showVote } from "./screens-vote.js";
-import { showProfile, showHandleLookup, showWallet, showPixLookup } from "./screens-profile.js";
 import { showPeople, showConnect } from "./screens-people.js";
 import { showNetworkSettings, showStewardWizard, showLinkedAccounts } from "./screens-network.js";
 import { showDmList, showDmThread } from "./screens-dm.js";
@@ -34,6 +33,21 @@ export const voxpediaView = lazyModule(() => import("./screens-voxpedia.js"));
 export const ajudaTesteView = lazyModule(() => import("./screens-ajuda-teste.js"));
 /** Telas de compor: fora do boot; no precache, então abrem sem rede depois da instalação. */
 export const composeView = lazyModule(() => import("./screens-compose.js"));
+/** Perfil, arroba, carteira e Pix: fora do boot; no precache, então abrem sem rede depois da instalação. */
+export const profileView = lazyModule(() => import("./screens-profile.js"));
+
+/**
+ * Abre uma tela do Perfil, se a pessoa ainda estiver na rota quando o módulo chegar: a tela captura o escopo da rota ao
+ * começar, e depois da carga ele já pode ser o da rota seguinte.
+ *
+ * @param {{ signal: AbortSignal }} scope Escopo da rota que pediu a tela.
+ * @param {(view: typeof import("./screens-profile.js")) => unknown} draw Desenha a tela.
+ * @returns {Promise<unknown>}
+ */
+function openProfileView(scope, draw) {
+  return profileView.open(draw, () => routeLeft(scope));
+}
+
 /** @type {Promise<typeof import("./screens-labs.js")>|null} */
 let labsRoute = null;
 
@@ -122,12 +136,12 @@ const ROUTE_DISPATCH_TABLE = {
   communities: () => showCommunities(),
   people: (r) => showPeople(r.query),
   connect: (r) => showConnect(r.routeId, r.invite),
-  perfil: (r) => showProfile(null, r.tab),
-  "pix-lookup": (r) => showPixLookup(r.query),
+  perfil: (r, scope) => openProfileView(scope, (view) => view.showProfile(null, r.tab)),
+  "pix-lookup": (r, scope) => openProfileView(scope, (view) => view.showPixLookup(r.query)),
   "network-settings": () => showNetworkSettings(),
   "linked-accounts": () => showLinkedAccounts(),
   "steward-wizard": () => showStewardWizard(),
-  "handle-lookup": (r) => showHandleLookup(r.slug),
+  "handle-lookup": (r, scope) => openProfileView(scope, (view) => view.showHandleLookup(r.slug)),
   "dm-list": () => showDmList(),
   "dm-thread": (r) => showDmThread(r.address),
   voxpedia: () => voxpediaView.open((view) => view.showVoxpedia()),
@@ -147,8 +161,8 @@ const ROUTE_DISPATCH_TABLE = {
   proposal: (r) => showProposal(r.communityId, r.proposalId),
   topic: (r) => showTopic(r.id, r.communityId),
   "posse-return": async (r) => { (await loadPosseReturnRoute()).showPosseReturn(r); },
-  profile: (r) => showProfile(r.address, r.tab),
-  wallet: () => showWallet(),
+  profile: (r, scope) => openProfileView(scope, (view) => view.showProfile(r.address, r.tab)),
+  wallet: (_r, scope) => openProfileView(scope, (view) => view.showWallet()),
   "wallet-wizard": () => showWalletWizard(),
   "network-wizard": () => showNetworkWizard(),
   "backup-wizard": () => showBackupWizard(),

@@ -1,0 +1,1 @@
+- Abertura do app: a tela de Perfil, com a busca por arroba, a carteira e a busca por Pix, deixou de ser carregada junto com a primeira tela (10 arquivos a menos na abertura). Ela continua guardada no aparelho para abrir sem internet; se faltar conexão antes disso, a tela avisa e oferece "Tentar de novo".

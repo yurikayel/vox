@@ -69,25 +69,25 @@ function memoizeSuccess(getLoader) {
  * @param {() => Promise<M>} loader Faz o `import()` do módulo.
  * @returns {{
  *   load: () => Promise<M>,
- *   open: <R>(run: (mod: M) => R) => Promise<R|void>,
+ *   open: <R>(run: (mod: M) => R, left?: () => boolean) => Promise<R|void>,
  *   useLoaderForTests: (next: () => Promise<M>) => () => void,
  * }} `load` devolve o módulo (rejeita se falhar); `open(run)` carrega e roda `run`, e na falha de carga mostra o aviso com
- * "Tentar de novo"; `useLoaderForTests` troca o `import()` por outro e devolve a função que restaura o original.
+ * "Tentar de novo"; com `left`, quem já saiu da tela quando a carga termina não vê nem a tela nem o aviso por cima da nova; `useLoaderForTests` troca o `import()` por outro e devolve a função que restaura o original.
  */
 export function lazyModule(loader) {
   let current = loader;
   const memo = memoizeSuccess(() => current);
   let failures = 0;
-  async function open(run) {
+  async function open(run, left = () => false) {
     let mod;
     try {
       mod = await memo.load();
       failures = 0;
     } catch {
       failures += 1;
-      return showLoadFailure(() => open(run), failures);
+      return left() ? undefined : showLoadFailure(() => open(run, left), failures);
     }
-    return run(mod);
+    return left() ? undefined : run(mod);
   }
   function useLoaderForTests(next) {
     const original = current;

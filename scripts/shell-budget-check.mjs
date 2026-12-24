@@ -18,7 +18,7 @@
  *   node scripts/shell-budget-check.mjs --json
  *   node scripts/shell-budget-check.mjs --max-boot-ms 3000
  *   node scripts/shell-budget-check.mjs --max-graph-modules 368
- *   node scripts/shell-budget-check.mjs --max-graph-depth 6 --max-cold-boot-ms 14175
+ *   node scripts/shell-budget-check.mjs --max-graph-depth 6 --max-cold-boot-ms 13830
  */
 
 import fs from "node:fs";
@@ -48,7 +48,8 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // puxar `aviso.js` e `aviso/aviso-link.js`, que só o `app/assembly-ui.js` (por `import()`) usa ao publicar.
   // 369 → 366: as telas de compor (`app/screens-compose.js` e o que só ela puxa, 7 módulos) saíram do boot; o medido é 362. Os 4 de folga
   // são o máximo que `tests/explode-sob-demanda.test.js` aceita e ficam para as peças da interface nova.
-  maxGraphModules: 366,
+  // 366 → 356: a tela de Perfil (`app/screens-profile.js` e o que só ela puxa, 10 módulos) saiu do boot; o medido é 352, com os mesmos 4 de folga.
+  maxGraphModules: 356,
   // Cascata do grafo estático (PM-01): profundidade máxima de `import` a partir de `js/app.js` (a entrada é 0). Cada nível é uma ida e
   // volta a mais em Slow 3G, porque o navegador só descobre o módulo filho depois de baixar e ler o pai. Catraca "não piora", calibrada
   // no valor medido (6, nas pontas `assembly-minutes.js`, `assembly-presence.js`, `bsky-oauth.js`, `linked-accounts-secrets.js`,
@@ -57,7 +58,8 @@ export const DEFAULT_BUDGETS = Object.freeze({
   maxGraphDepth: 6,
   // Boot a frio estimado em Slow 3G (PM-01): `coldBoot` = (RTTs do boot crítico + profundidade do grafo) * RTT + transferência gzip do
   // boot crítico somado ao grafo estático. É um modelo (sem DNS, TLS nem CPU). Medido em 14/12/2026: 13.858 ms (eram 14.736 ms antes de a convocação da assembleia sair do boot: 2 níveis de cascata e 7 KiB gzip a menos); catraca "não piora" com folga de cerca de 1,4% (192 ms, ~17 KiB gzip) para a variação do zlib entre versões do Node e o crescimento de um PR de texto ou CSS.
-  maxColdBootMs: 14_175,
+  // 14.175 → 13.830: com o Perfil fora do boot o medido é 13.635 ms (24/12/2026); a folga segue em cerca de 1,4%.
+  maxColdBootMs: 13_830,
 });
 
 /** Parâmetros do perfil simulado Slow 3G (LAN-23). */
