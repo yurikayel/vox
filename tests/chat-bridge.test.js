@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import * as chatBridge from "../client/js/chat-bridge.js";
 import * as posse from "../client/js/posse-dispatch.js";
 import * as render from "../client/js/render.js";
+import { renderProposalDetail } from "../client/js/render/proposal.js";
 
 function createContainer() {
   return { innerHTML: "" };
@@ -115,7 +116,7 @@ test("chat-bridge: UI renders Slack/Discord import in compose topic and bridge b
   assert.ok(main.innerHTML.includes('id="btn-convert-chat-transcript"'));
   assert.ok(main.innerHTML.includes('id="btn-convert-and-notarize"'));
 
-  render.renderProposalDetail(
+  renderProposalDetail(
     main,
     {
       id: "prop_1",

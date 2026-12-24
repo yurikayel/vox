@@ -2,7 +2,7 @@
 
 Uso (servidor em client/ na porta 8080):
   python e2e/capture_dungeon_ui.py
-  python e2e/capture_dungeon_ui.py --base-url http://127.0.0.1:8080
+  python e2e/capture_dungeon_ui.py --base-url http://127.0.0.1:8080   # só 127.0.0.1: o navegador não abre outro nome
 
 Saída: docs/design/stitch-captures/dungeon-ui-<data>/ + .zip no mesmo nível.
 """
@@ -22,6 +22,7 @@ _ROOT = _E2E_DIR.parent
 if str(_E2E_DIR) not in sys.path:
     sys.path.insert(0, str(_E2E_DIR))
 
+from navegador import abrir_navegador  # noqa: E402
 from test_vox_e2e import _complete_onboarding, _new_isolated_page  # noqa: E402
 
 COLOR_MODE_KEY = "vox-color-mode"
@@ -29,34 +30,10 @@ COLOR_MODE_KEY = "vox-color-mode"
 
 def _new_page(browser, base_url, viewport, color_mode: str):
   """Contexto isolado com tema fixo antes do boot do PWA."""
-  ctx = browser.new_context(
-      service_workers="block",
-      viewport=viewport,
-      color_scheme=color_mode,
-  )
-  cfg = {
-      "signalingUrls": [],
-      "nostrRelays": [],
-      "nostrSignaling": {"enabled": False},
-      "stun": [],
-      "turn": [],
-  }
-  errors, external_hits = [], []
-
-  def _route(route):
-      url = route.request.url
-      if url.startswith(base_url):
-          route.continue_()
-          return
-      external_hits.append(url)
-      route.abort()
-
-  ctx.route("**/*", _route)
+  ctx, page, errors, _ = _new_isolated_page(browser, base_url, viewport=viewport, color_scheme=color_mode)
   ctx.add_init_script(
       f"localStorage.setItem('{COLOR_MODE_KEY}', '{color_mode}');"
   )
-  page = ctx.new_page()
-  page.on("pageerror", lambda err: errors.append(f"pageerror: {err}"))
   page.on("console", lambda msg: errors.append(f"console.{msg.type}: {msg.text}") if msg.type == "error" else None)
   return ctx, page, errors
 
@@ -214,10 +191,7 @@ Refs: docs/specs/mesa-ui-brainstorm-v0.md · docs/design/sovereign-agora.md
   )
 
   with sync_playwright() as pw:
-      browser = pw.chromium.launch(
-          headless=True,
-          args=["--disable-features=WebRtcHideLocalIpsWithMdns", "--no-sandbox"],
-      )
+      browser = abrir_navegador(pw, ["--disable-features=WebRtcHideLocalIpsWithMdns"])
       try:
           base = args.base_url.rstrip("/")
           for theme in themes:

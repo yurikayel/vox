@@ -8,7 +8,6 @@ respondem. Não roda no CI (pede Playwright para Python): `npm run test:e2e`, co
 import functools
 import http.server
 import json
-import os
 import pathlib
 import socket
 import socketserver
@@ -22,7 +21,13 @@ import urllib.request
 
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, expect, sync_playwright
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
+_E2E_DIR = pathlib.Path(__file__).resolve().parent
+if str(_E2E_DIR) not in sys.path:
+    sys.path.insert(0, str(_E2E_DIR))
+
+from navegador import SINALIZACAO_VAZIA, abrir_navegador
+
+ROOT = _E2E_DIR.parent
 CLIENT_DIR = ROOT / "client"
 
 
@@ -37,6 +42,17 @@ class _QuietHandler(http.server.SimpleHTTPRequestHandler):
         ".mjs": "application/javascript; charset=utf-8",
         ".css": "text/css; charset=utf-8",
     }
+
+    def do_GET(self):
+        """Nunca entrega a sinalização publicada: vale também para o service worker, que o `ctx.route` não cobre."""
+        if self.path.split("?")[0] != "/config/signaling.json":
+            return super().do_GET()
+        corpo = json.dumps(SINALIZACAO_VAZIA).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(corpo)))
+        self.end_headers()
+        self.wfile.write(corpo)
 
     def log_message(self, format, *args):
         return
@@ -86,18 +102,14 @@ def _start_ws_signaling():
     raise RuntimeError("Timeout aguardando relay/signaling.py")
 
 
-def _new_isolated_page(browser, base_url, signaling_cfg=None, viewport=None):
+def _new_isolated_page(browser, base_url, signaling_cfg=None, viewport=None, **contexto):
+    """Página num contexto novo, com a rede de fora abortada. `signaling_cfg` só troca o que citar da sinalização vazia."""
     ctx = browser.new_context(
         service_workers="block",
         viewport=viewport or {"width": 1280, "height": 840},
+        **contexto,
     )
-    cfg = signaling_cfg or {
-        "signalingUrls": [],
-        "nostrRelays": [],
-        "nostrSignaling": {"enabled": False},
-        "stun": [],
-        "turn": [],
-    }
+    cfg = {**SINALIZACAO_VAZIA, **(signaling_cfg or {})}
     errors, external_hits = [], []
 
     def _route(route):
@@ -170,14 +182,7 @@ class PlaywrightE2EHarness(unittest.TestCase):
     def setUpClass(cls):
         cls.httpd, cls.base_url = _start_static_server()
         cls.pw = sync_playwright().start()
-        exe = os.environ.get("CHROMIUM_EXECUTABLE_PATH")
-        launch_kw = {
-            "headless": True,
-            "args": ["--disable-features=WebRtcHideLocalIpsWithMdns", "--no-sandbox"],
-        }
-        if exe:
-            launch_kw["executable_path"] = exe
-        cls.browser = cls.pw.chromium.launch(**launch_kw)
+        cls.browser = abrir_navegador(cls.pw, ["--disable-features=WebRtcHideLocalIpsWithMdns"])
 
     @classmethod
     def tearDownClass(cls):
