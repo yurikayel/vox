@@ -169,7 +169,7 @@ function renderComecar() {
   return section(
     "voxpedia-comecar",
     "Começar",
-    "Vox é uma rede comunitária aberta: você lê, posta e conversa sem depender de servidores de big techs, com soberania de chaves no aparelho e preservação colaborativa.",
+    "Vox é uma rede comunitária aberta: você lê, publica e conversa sem depender de servidores de big techs, com soberania de chaves no aparelho e preservação colaborativa.",
     layers
   );
 }

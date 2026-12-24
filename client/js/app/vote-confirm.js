@@ -3,6 +3,7 @@
  * voto por impulso. Abre por cima da página, sem tocar no #modal-container.
  */
 import { escapeHtml } from "../render/util.js";
+import { createFocusTrap } from "../render/focus-trap.js";
 
 const CHOICE_LABELS = { yes: "Sim (aprovar)", no: "Não (rejeitar)", abstain: "Abstenção" };
 
@@ -78,6 +79,8 @@ export function confirmGovernanceVote(proposal, choice) {
     host.innerHTML = renderVoteConfirmHtml(proposal, choice);
     const overlay = host.firstElementChild;
     document.body.appendChild(overlay);
+    const trap = createFocusTrap(overlay, { onEscape: () => done(false), onRouteLeave: () => done(false, { restoreFocus: false }) });
+    trap.activate();
     /**
      * Mostra uma etapa da confirmação e foca o botão principal.
      *
@@ -91,8 +94,13 @@ export function confirmGovernanceVote(proposal, choice) {
      * Fecha a confirmação e entrega o resultado.
      *
      * @param {boolean} ok A pessoa confirmou.
+     * @param {{ restoreFocus?: boolean }} [opts] `restoreFocus: false` na troca de rota: cancela e deixa o foco com a tela nova.
      */
-    const done = (ok) => {
+    let closed = false;
+    const done = (ok, { restoreFocus = true } = {}) => {
+      if (closed) return;
+      closed = true;
+      trap.deactivate({ restoreFocus });
       overlay.remove();
       resolve(ok);
     };
@@ -102,7 +110,6 @@ export function confirmGovernanceVote(proposal, choice) {
       else if (e.target.closest("[data-vote-back]")) show("understand");
       else if (e.target.closest("[data-vote-confirm]")) done(true);
     });
-    overlay.addEventListener("keydown", (e) => { if (e.key === "Escape") done(false); });
     show("understand");
   });
 }

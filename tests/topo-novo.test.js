@@ -105,7 +105,7 @@ test("marca: o arquivo de cada tema é o certo e é leve", () => {
   for (const alvo of [[0x39, 0xb0, 0x81], [0xe7, 0xc2, 0x6b], [0x4b, 0xac, 0xa5]]) assert.ok(tem(alvo), `cor ${alvo}`);
 });
 
-test("sem repetir ação: a barra de baixo perde o Postar, a lateral perde a marca e a gaveta perde Pessoas", () => {
+test("sem repetir ação: a barra de baixo perde o Publicar, a lateral perde a marca e a gaveta perde Pessoas", () => {
   assert.doesNotMatch(renderSidebar("home", { showFeedNav: false, activeFeed: "", chipHtml: "", walletBadge: "" }), /agora-marca|agora-wordmark|agora-sidebar-brand/);
   assert.doesNotMatch(renderIdentityDrawer(PESSOA, ""), /href="#\/people"/);
   assert.doesNotMatch(topo("home"), /#\/status|#\/settings\/network/);

@@ -204,7 +204,7 @@ export async function updateTokenPropsInScene(state, tokenId, patch = {}, opts =
       sizeCells: patch.sizeCells ? Math.max(1, Math.min(4, Math.trunc(Number(patch.sizeCells)))) : tok.sizeCells,
     },
   }, { store });
-  state.mapNotice = `Token "${tok.name}" atualizado (${hpCurrent}/${hpMax} PV).`;
+  state.mapNotice = `Token "${tok.name}" atualizado (Vida ${hpCurrent}/${hpMax}).`;
   return getActiveScene(state);
 }
 

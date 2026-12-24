@@ -9,7 +9,7 @@ import {
   loadPosseWebhooks,
 } from "./posse-dispatch.js";
 import { recordExplosion } from "./social.js";
-import { buildExplodeText, resolveIntentTargetUrl } from "./explode-intent.js";
+import { buildExplodeText, resolveIntentTargetUrl, textWithoutUrl } from "./explode-intent.js";
 import {
   EXPLODE_SHEET_ID,
   getActiveExplodePost,
@@ -25,6 +25,22 @@ import {
   handleCascadeClick,
 } from "./explode-crosspost.js";
 
+/** Nome do app de destino e o que fazer nele; o cartão avulso não tem app. */
+const CARD_TARGETS = { instagram: "Instagram", tiktok: "TikTok" };
+
+/**
+ * Aviso do que ficou de fato com a pessoa: a imagem copiada substitui a legenda na área de transferência.
+ * @param {string} action Ação escolhida.
+ * @param {boolean} imageCopied Se a imagem foi copiada (senão, foi baixada).
+ * @param {boolean} captionCopied Se a legenda foi copiada antes.
+ * @returns {string} Texto do aviso.
+ */
+function cardToast(action, imageCopied, captionCopied) {
+  const target = CARD_TARGETS[action];
+  if (imageCopied) return `Imagem copiada. Cole ${target ? `no ${target}` : "onde quiser"}.`;
+  return `Imagem baixada${captionCopied ? " e legenda copiada" : ""}.${target ? ` Abra o ${target}.` : ""}`;
+}
+
 /**
  * Compartilha o cartão visual (Instagram ou TikTok) e avisa a pessoa.
  * @param {string} action Ação escolhida
@@ -33,13 +49,14 @@ import {
  * @returns {Promise<void>} Conclui após o aviso.
  */
 async function handleVisualMediaShare(action, text, post) {
-  try { await navigator.clipboard.writeText(text); } catch {}
-  const cardRes = await copyStoryCardToClipboard(post);
-  const target = action === "tiktok" ? "TikTok 🎵" : "Instagram 📸";
-  const msg = cardRes?.imageCopied
-    ? `📸 Card copiado + legenda! Cole no ${target}`
-    : `📸 Card baixado + legenda copiada! Abra o ${target}`;
-  showToast(msg);
+  let captionCopied = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    captionCopied = true;
+  } catch {}
+  const card = await copyStoryCardToClipboard(post).catch(() => null);
+  if (card?.ok) showToast(cardToast(action, card.imageCopied, captionCopied));
+  else showToast(`Não foi possível gerar a imagem.${captionCopied ? " A legenda foi copiada." : ""}`, "error");
   if (action === "story-card") return true;
   const appUrl = action === "tiktok" ? "https://www.tiktok.com/upload" : "https://www.instagram.com/";
   window.open(appUrl, "_blank", "noopener,noreferrer");
@@ -129,7 +146,7 @@ async function handleExplodeCopy(text) {
 async function handleExplodeNativeShare(post, text, canonicalUrl) {
   if (!navigator.share) return handleExplodeCopy(text);
   try {
-    await navigator.share({ title: post.title || "Vox", text, url: canonicalUrl });
+    await navigator.share({ title: post.title || "Vox", text: textWithoutUrl(text, canonicalUrl), url: canonicalUrl });
   } catch {}
   closeExplodeSheet();
 }

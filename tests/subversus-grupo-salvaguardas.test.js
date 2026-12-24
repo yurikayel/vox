@@ -30,7 +30,7 @@ function stateWith(sheets) {
 test("grupo: uma linha por ficha da campanha, com classe, nível e PV", () => {
   const view = buildPartyView(stateWith([sheet("ana", "Ana"), sheet("bia", "Bia")]));
   assert.deepEqual(view.map((m) => m.name), ["Ana", "Bia"]);
-  assert.deepEqual(view[0], { id: "ana", name: "Ana", role: "Bardo", level: "3", hp: "20 / 20 PV" });
+  assert.deepEqual(view[0], { id: "ana", name: "Ana", role: "Bardo", level: "3", hp: "Vida 20 / 20" });
 });
 
 test("grupo: sem dado vira '—', nunca um número inventado", () => {
@@ -38,7 +38,7 @@ test("grupo: sem dado vira '—', nunca um número inventado", () => {
   const row = buildPartyView(stateWith([bare]))[0];
   assert.equal(row.level, NO_DATA);
   assert.equal(row.role, NO_DATA);
-  assert.equal(row.hp, "— / — PV");
+  assert.equal(row.hp, "Vida — / —");
 });
 
 test("grupo: sem campanha carregada mostra só a ficha ativa; sem ficha nenhuma, nada", () => {

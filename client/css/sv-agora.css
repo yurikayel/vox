@@ -750,8 +750,8 @@ summary {
 }
 
 /* Entrada do subVersus na navegação principal. No menu lateral a dica "jogar RPG" fica ao lado do nome (some quando o
- * menu está recolhido). No celular a barra de baixo ganha uma sexta coluna: Ágora · Vote · [Postar] · Comunidades ·
- * subVersus · Perfil; o Postar acompanha o centro da terceira coluna e os rótulos, sem caixa alta, cabem numa linha só até 360 px. */
+ * menu está recolhido). No celular a barra de baixo tem cinco colunas: Ágora · Vote · subVersus · Comunidades ·
+ * Perfil; os rótulos, sem caixa alta, cabem numa linha só. */
 .agora-ui .tab-item .tab-hint {
   margin-left: auto;
   font-size: 0.75rem;

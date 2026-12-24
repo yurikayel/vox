@@ -186,7 +186,7 @@ function renderAjudaCarteiraEFeira() {
       <section class="voxpedia-section card" id="teste-carteira" aria-labelledby="teste-carteira-title">
         <h2 id="teste-carteira-title">Carteira Arweave (opcional)</h2>
         <p class="desc">
-          Postar na malha e no tour demo funciona com a conta <code>vx_…</code>.
+          Publicar na malha e no tour demo funciona com a conta <code>vx_…</code>.
           A <a href="#/wallet">Carteira</a> guarda chaves e habilita leitura pública; envio ao Arweave só se a flag estiver ligada (hoje desligada por padrão).
         </p>
       </section>
