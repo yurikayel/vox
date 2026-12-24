@@ -93,7 +93,7 @@ export function hasDirectReplicationTargets(accounts = loadLinkedAccounts()) {
 function bskyReplicationTask(acc, payload) {
   if (!acc?.enabled) return null;
   if (acc.via === "oauth" && loadBskySession()) {
-    return () => postWithBskySession(bskyPostText(payload));
+    return async () => postWithBskySession(await bskyPostText(payload));
   }
   if (acc.handle && acc.appPassword) return () => postToBlueskyAtProto(acc.handle, acc.appPassword, payload);
   return null;
@@ -125,11 +125,11 @@ export function buildReplicationPayload(post) {
     publishedAt: new Date().toISOString(),
     linkedNetworks: activeNetworks,
     explodeBurst: {
-      headline: `🚨 NOVO POST NO VOX: ${title || body.slice(0, 70)}`,
+      headline: title || body.slice(0, 70),
       actionUrl: canonicalUrl,
     },
     janonesBurst: {
-      headline: `🚨 NOVO POST NO VOX: ${title || body.slice(0, 70)}`,
+      headline: title || body.slice(0, 70),
       actionUrl: canonicalUrl,
     },
   };

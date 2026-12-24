@@ -6,6 +6,7 @@
 import * as mock from "../mock.js";
 import * as social from "../social.js";
 import { isAllowed } from "../age-gate.js";
+import { shareBody } from "../hashtags.js";
 import * as mod from "../moderation.js";
 import * as i18n from "../i18n-pt-br.js";
 import { escapeHtml } from "./util.js";
@@ -208,7 +209,7 @@ function renderToolbarShareBtn(t, authorDisplay) {
   const baseExplodes = Number(t.explodesCount) || 0;
   const explodes = social.getExplodesCount(t.id, baseExplodes);
   const exploded = social.isExploded(t.id);
-  const bodySlice = escapeHtml((t.body || t.title || "").slice(0, 200));
+  const bodySlice = escapeHtml(shareBody(t.body));
 
   return `<button type="button" class="action-btn btn-share btn-share-post${exploded ? " exploded" : ""}" data-id="${escapeHtml(t.id)}" data-count="${baseExplodes}" data-title="${escapeHtml(t.title)}" data-author="${escapeHtml(authorDisplay || "")}" data-body="${bodySlice}" data-comm="${escapeHtml(t.communityId || "")}"${quarantineShareAttrs(t.id)}>${barInner(barIcon("share", "icon-share"), "Enviar", "count-explodes", explodes)}</button>`;
 }
