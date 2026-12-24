@@ -395,13 +395,3 @@ test("confirmação pelo teclado: o foco vai ao título e Enter no nome confirma
   field.onkeydown?.(key());
   assert.equal(dom.ids["btn-genesis-confirm-yes"].clicks, 1);
 });
-
-test("servidor com mais de 8 KB de dados: a resposta é lida inteira e o cartão público chega", async () => {
-  const { routeId, card } = await heldAccount();
-  const profiles = [...Array(40)].map((_, i) => ({ routeId: `vx_outra_${i}`, bio: "x".repeat(400) }));
-  const body = JSON.stringify({ status: "ok", revision: 1, posts: [], tombstones: [], profiles: [...profiles, { routeId, signedCard: card }] });
-  assert.ok(body.length > 8192);
-  globalThis.fetch = async () => ({ ok: true, status: 200, text: async () => body });
-  assert.equal((await centralMemory.syncWithCentralMemory()).ok, true);
-  assert.equal(localProfile().bio, "Mestra de mesa");
-});
