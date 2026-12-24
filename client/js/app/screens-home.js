@@ -216,14 +216,16 @@ function attachFeedStateActions(onRetry) {
 
 /**
  * Falha de rede que torna a lista vazia suspeita: aparelho sem conexão. "Seguindo" sem ninguém acompanhado não depende
- * da rede (a lista é local), então ali o vazio continua sendo o vazio.
+ * da rede (a lista é local), então ali o vazio continua sendo o vazio; vale o mesmo para "Redes externas" sem perfis.
  *
  * @param {string} activeFeed Feed ativo.
  * @returns {"offline"|""}
  */
 function offlineFailure(activeFeed) {
   if (globalThis.navigator?.onLine !== false) return "";
-  return activeFeed === "following" && !social.getWatchedProfiles().length ? "" : "offline";
+  if (activeFeed === "following" && !social.getWatchedProfiles().length) return "";
+  if (activeFeed === "external" && !bskyFeed.loadBskySubscriptions().length) return "";
+  return "offline";
 }
 
 /**

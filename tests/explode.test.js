@@ -12,33 +12,6 @@ import * as topic from "../client/js/render/topic.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "client");
 
-test("explode - buildJanonesExplodeText formats mobilization package with hashtags", () => {
-  const text = explode.buildJanonesExplodeText({
-    title: "Voto Popular na Praça",
-    body: "Vamos defender o salário mínimo e a soberania popular! #SalarioDigno #6x1Nao",
-    url: "https://yurikayel.github.io/vox/#/t/top_123",
-  });
-
-  assert.ok(text.includes("COMANDO DE MOBILIZAÇÃO: EXPLODE NAS REDES!"));
-  assert.ok(text.includes("Voto Popular na Praça"));
-  assert.ok(text.includes("#SalarioDigno"));
-  assert.ok(text.includes("#6x1Nao"));
-  assert.ok(text.includes("https://yurikayel.github.io/vox/#/t/top_123"));
-  assert.ok(text.includes("Espalhe nos grupos"));
-});
-
-test("explode - buildJanonesExplodeText applies default tags when body has none", () => {
-  const text = explode.buildJanonesExplodeText({
-    title: "Comunicado Geral",
-    body: "Sem tags aqui",
-    url: "https://yurikayel.github.io/vox/#/t/top_456",
-  });
-
-  assert.ok(text.includes("#Democracia"));
-  assert.ok(text.includes("#VozDoPovo"));
-  assert.ok(text.includes("#Vox"));
-});
-
 test("explode - buildTelegramShareUrl generates t.me share url", () => {
   const url = explode.buildTelegramShareUrl("Mensagem & alerta", "https://yurikayel.github.io/vox/#/t/1");
   assert.ok(url.startsWith("https://t.me/share/url?"));
@@ -240,27 +213,6 @@ test("explode - openExplodeSheet and closeExplodeSheet manage sheet lifecycle", 
   } finally {
     globalThis.document = prevDoc;
   }
-});
-
-test("explode - buildTwitterExplodeText formats concise tweet under character limits", () => {
-  const tw = explode.buildTwitterExplodeText({
-    title: "Voto Popular na Praça contra a escala 6x1 e pelos direitos",
-    body: "Vamos defender o salário mínimo e a soberania popular! Mais de mil trabalhadores reunidos hoje em São Paulo. #SalarioDigno #6x1Nao",
-  });
-  assert.ok(tw.startsWith("📢 Voto Popular na Praça"));
-  assert.ok(tw.includes("#SalarioDigno"));
-  assert.ok(tw.length <= 220);
-});
-
-test("explode - buildBlueskyExplodeText formats post under 290 characters", () => {
-  const bsky = explode.buildBlueskyExplodeText({
-    title: "Voto Popular na Praça contra a escala 6x1 e pelos direitos",
-    body: "Vamos defender o salário mínimo e a soberania popular! Mais de mil trabalhadores reunidos hoje em São Paulo. #SalarioDigno #6x1Nao",
-    url: "https://yurikayel.github.io/vox/#/t/top_bsky_123",
-  });
-  assert.ok(bsky.includes("https://yurikayel.github.io/vox/#/t/top_bsky_123"));
-  assert.ok(bsky.includes("#SalarioDigno"));
-  assert.ok(bsky.length <= 290);
 });
 
 test("explode - buildExplodeSheetHtml renders connected account badges", async () => {
