@@ -12,6 +12,7 @@ import { guardExternalWebSockets } from "./e2e-ws-guard.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CLIENT_DIR = path.join(ROOT, "client");
+const ISOLATION = JSON.parse(fs.readFileSync(path.join(ROOT, "e2e", "isolamento.json"), "utf8"));
 
 /** Mapa MIME suportado pelo servidor estático local. @type {Record<string, string>} */
 export const MIME = Object.freeze({
@@ -29,14 +30,11 @@ export const MIME = Object.freeze({
   ".woff2": "font/woff2",
 });
 
-/** Configuração padrão de sinalização com rede externa desativada. */
-export const DEFAULT_SIGNALING_CONFIG = Object.freeze({
-  signalingUrls: [],
-  nostrRelays: [],
-  nostrSignaling: { enabled: false },
-  stun: [],
-  turn: [],
-});
+/**
+ * Sinalização vazia dos E2E (a mesma de `e2e/navegador.py`). `nostrSignaling.enabled: false` é obrigatório: com
+ * `nostrRelays` vazio o app usa os relays embutidos no código.
+ */
+export const DEFAULT_SIGNALING_CONFIG = Object.freeze(ISOLATION.sinalizacao);
 
 const RTC_PROBE_SCRIPT = `
 (() => {
@@ -124,13 +122,18 @@ export function getFreePort() {
 }
 
 /**
- * Serve um arquivo estático para uma resposta HTTP.
+ * Serve um arquivo estático para uma resposta HTTP. A sinalização publicada nunca é entregue: vale também para o
+ * service worker, que o `context.route` não cobre.
  * @param {import("node:http").IncomingMessage} req Requisição.
  * @param {import("node:http").ServerResponse} res Resposta.
  * @param {string} clientDir Diretório base estático.
  * @returns {void}
  */
 function serveStaticFile(req, res, clientDir) {
+  if (classifyRequestUrl(String(req.url).split("?")[0], "") === "signaling") {
+    res.writeHead(200, { "content-type": MIME[".json"] }).end(JSON.stringify(DEFAULT_SIGNALING_CONFIG));
+    return;
+  }
   const file = resolveClientPath(req.url, clientDir);
   if (!file || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
     res.writeHead(404).end("not found");
@@ -189,6 +192,19 @@ export async function loadPlaywright() {
   if (explicit) return import(pathToFileURL(explicit).href);
   try { return await import("playwright-core"); } catch {}
   return import("playwright");
+}
+
+/**
+ * Abre o Chromium dos E2E sem saída para a rede: só resolve 127.0.0.1, e barra as portas 3920 e 3921, onde o app
+ * procura um nó local da Vox. É o único lugar de `scripts/` que pode chamar `launch`.
+ * @param {string[]} [args=[]] Opções a mais do Chromium.
+ * @returns {Promise<any>} Navegador do Playwright.
+ */
+export async function launchIsolatedBrowser(args = []) {
+  const { chromium } = await loadPlaywright();
+  const opts = { headless: true, args: ["--no-sandbox", ...args, `--host-resolver-rules=${ISOLATION.regrasDeNome}`] };
+  if (process.env.CHROMIUM_EXECUTABLE_PATH) opts.executablePath = process.env.CHROMIUM_EXECUTABLE_PATH;
+  return chromium.launch(opts);
 }
 
 /**
@@ -261,7 +277,7 @@ export async function createIsolatedPage(browser, baseUrl, options = {}) {
   const debug = [];
   const externalHits = [];
   const externalResponses = [];
-  await setupRouteHandler(context, baseUrl, signalingConfig, debug, externalHits);
+  await setupRouteHandler(context, baseUrl, { ...DEFAULT_SIGNALING_CONFIG, ...signalingConfig }, debug, externalHits);
   await guardExternalWebSockets(context, { bridges: wsBridges, debug, externalHits });
   const page = await context.newPage();
   page.on("response", (res) => {
