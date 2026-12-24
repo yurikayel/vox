@@ -82,3 +82,23 @@ export function formatPtBrDateOnly(at) {
   const d = parseInstant(at);
   return d ? d.toLocaleDateString(LOCALE) : "";
 }
+
+const MONTHS_SHORT = "jan fev mar abr mai jun jul ago set out nov dez".split(" ");
+
+/**
+ * Idade curta de uma publicação: `agora`, `5 min`, `2 h`, `3 d`; passados 30 dias, a data (`12 nov`, com o ano se for outro).
+ * @param {unknown} ts Instantâneo em ms.
+ * @param {number} [now] Agora em ms (para teste).
+ * @returns {string} Texto curto, ou `""` se o instantâneo é inválido.
+ */
+export function formatPostAge(ts, now = Date.now()) {
+  const d = parseInstant(ts);
+  if (!d) return "";
+  const mins = Math.floor((now - d.getTime()) / 60000);
+  if (mins < 1) return "agora";
+  if (mins < 60) return `${mins} min`;
+  if (mins < 1440) return `${Math.floor(mins / 60)} h`;
+  if (mins < 43200) return `${Math.floor(mins / 1440)} d`;
+  const day = `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
+  return d.getFullYear() === new Date(now).getFullYear() ? day : `${day} ${d.getFullYear()}`;
+}

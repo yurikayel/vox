@@ -7,7 +7,7 @@ import * as render from "../render.js";
 import { normalizeProfileTab } from "../render/profile-tabs.js";
 import * as localAccount from "../identity/index.js";
 import { createViewEpoch } from "../shared/view-epoch.js";
-import { getActiveUser, makeShellProps } from "./context.js";
+import { dropUnusedTextClamps, getActiveUser, makeShellProps } from "./context.js";
 import { getRouteScope, routeLeft } from "./navigation.js";
 import { bindIdentityMetaForm } from "./profile-identity-meta-ui.js";
 import { invalidateProfileCache as clearProfileCache, loadProfileData } from "./profile-screen-data.js";
@@ -146,6 +146,7 @@ export async function showProfile(address, activeTab = "posts") {
  * @returns {void}
  */
 export function bindProfileButtons(user, address, isSelf, dmPub, activeTab = "posts") {
+  dropUnusedTextClamps();
   /**
    * Recarrega o perfil na rota e aba dadas (ou nas atuais).
    *

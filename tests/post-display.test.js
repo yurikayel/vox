@@ -57,3 +57,11 @@ test("renderPostTextHtml - multilinha exibe mensagem sem post-title separado", (
 test("postEditInitialText - campo único para post de linha única", () => {
   assert.equal(render.postEditInitialText({ title: "A Meta", body: "A Meta" }), "A Meta");
 });
+
+test("formatPostDisplay - título cortado no meio da frase vira texto corrido, sem partir palavra", () => {
+  const frase = "A votação da pauta da praça fecha hoje às 20 h e quem ainda não votou consegue pelo celular, mesmo sem internet boa, porque o voto fica guardado.";
+  assert.deepEqual(postOwnership.formatPostDisplay({ title: frase.slice(0, 120), body: frase }), { mode: "caption", text: frase });
+  assert.deepEqual(postOwnership.formatPostDisplay({ title: "T", body: "Texto" }), { mode: "caption", text: "Texto" });
+  assert.deepEqual(postOwnership.formatPostDisplay({ title: "", body: frase }), { mode: "title-body", title: "", body: frase }, "sem título, o texto não se repete");
+  assert.equal(postOwnership.formatPostDisplay({ title: "Aviso", body: "Aviso\r\nCorpo" }).body, "Corpo");
+});

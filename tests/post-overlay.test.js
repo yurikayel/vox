@@ -8,7 +8,7 @@ import * as render from "../client/js/render.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "client");
 
-test("photo chrome - thin header, toolbar, title; body só nos comentários", () => {
+test("post com foto: cabeçalho, texto uma vez só, foto e barra", () => {
   const html = render.renderPostItem({
     id: "overlay-1",
     title: "Mutirão na praça",
@@ -19,24 +19,13 @@ test("photo chrome - thin header, toolbar, title; body só nos comentários", ()
   });
   assert.ok(html.includes("post-media-hero"));
   assert.ok(html.includes("post-media-lightbox-trigger"));
-  assert.ok(html.includes("post-ig-header"));
+  assert.ok(html.includes('<header class="post-head">'));
   assert.ok(html.includes("btn-post-more-menu"));
-  assert.ok(html.includes("post-ig-toolbar"));
+  assert.ok(html.includes("post-toolbar"));
   assert.ok(html.includes("btn-save"));
-  assert.ok(!html.includes("post-photo-title"));
-
-  assert.ok(!html.includes("post-caption-block"));
-  assert.ok(!html.includes("post-media-scrim-top"));
-  assert.ok(!html.includes("post-overlay-title"));
-  assert.ok(!html.includes("post-overlay-caption-only"));
-  assert.ok(!html.includes("post-toolbar"));
   assert.ok(!html.includes("Demo ·"));
-  assert.ok(!html.includes("btn-zap-post overlay-action-btn"));
-  assert.ok(html.includes("post-photo-message"));
-  assert.ok(html.includes("#verde"));
-  const msg = html.slice(html.indexOf("post-photo-message"));
-  assert.ok(msg.includes("#verde"));
-  assert.ok(html.includes("hidden"));
+  assert.equal(html.match(/>#verde</g).length, 1, "o texto sai uma vez só, acima da foto");
+  assert.ok(html.indexOf(">#verde<") < html.indexOf("post-media-hero"));
 });
 
 test("photo chrome - caption-only não duplica título no expander", () => {
@@ -60,34 +49,12 @@ test("post overlay - index.html exposes lightbox shell", () => {
   assert.ok(indexHtml.includes("post-lightbox"));
 });
 
-test("photo chrome - CSS compacto", () => {
+test("cartão - CSS sem as marcações antigas do cabeçalho e da barra", () => {
+  for (const file of ["style.css", "agora.css", "sv-agora.css", "sv-tokens.css"]) {
+    const css = fs.readFileSync(path.join(root, "css", file), "utf8");
+    assert.doesNotMatch(css, /\.post-ig-|\.post-media-header|\.btn-overlay-follow|\.post-photo-bleed|\.post-photo-message/, file);
+  }
   const css = fs.readFileSync(path.join(root, "css/style.css"), "utf8");
-  assert.ok(css.includes(".post-ig-toolbar"));
-  // .post-photo-title saiu em 2026-11-11: nenhuma tela gera mais título em post de foto (CSS morto removido).
-  assert.ok(css.includes(".post-ig-header"));
   assert.ok(css.includes(".post-lightbox"));
-  assert.ok(css.includes("#post-more-sheet") || css.includes(".post-more-sheet"));
-});
-
-test("photo chrome - header/media and title/body sit tight", () => {
-  const css = fs.readFileSync(path.join(root, "css/style.css"), "utf8");
-  const igHead = css.match(/\.post-ig-header\.post-media-header\s*\{[^}]+\}/)?.[0] || "";
-  const message = css.match(/\.post-photo-message\s*\{[^}]+\}/)?.[0] || "";
-  const comments = css.match(
-    /\.post-layout-photo\.post-photo-bleed \.post-comments,\s*\.post-layout-photo\.post-photo-bleed \.post-comments-surface\s*\{[^}]+\}/
-  )?.[0] || "";
-  const media = css.match(/\.post-layout-photo\.post-photo-bleed \.post-media-container\s*\{[^}]+\}/)?.[0] || "";
-  assert.match(igHead, /top:\s*0/);
-  const igTool = css.match(/\.post-layout-photo\s+\.post-media-hero\s+\.post-ig-toolbar\s*\{[^}]+\}/)?.[0] || "";
-  assert.match(igTool, /bottom:\s*0/);
-  assert.match(igHead, /linear-gradient/);
-  assert.match(igHead, /min-height:\s*0/);
-  assert.match(message, /padding:\s*4px 12px 8px/);
-  assert.match(comments, /padding:\s*0/);
-  assert.match(comments, /margin:\s*0/);
-  assert.ok(!comments.includes("padding: 10px 0 0"), "expander must not reserve overlay caption pad");
-  assert.match(media, /align-items:\s*stretch/);
-  assert.match(media, /justify-content:\s*flex-start/);
-  assert.match(css, /\.post-layout-photo\.post-photo-bleed \.post-comments-feed\s*\{[^}]*28px/);
-  assert.match(message, /margin:\s*0 0 16px 0/);
+  assert.ok(css.includes(".post-more-sheet"));
 });

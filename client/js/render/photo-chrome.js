@@ -1,13 +1,11 @@
 /**
- * @file Corpo da foto no card compacto: texto fica no expander; republicação em citação.
+ * @file Foto do cartão: texto alternativo e botão que a abre inteira.
  */
 
-import * as postOwnership from "../post-ownership.js";
 import { escapeHtml } from "../shared/html.js";
-import { renderPostBodyMarkdown } from "./markdown-body.js";
-import { renderRepostCiteHtml } from "./repost-cite.js";
 
-const IMAGE_ONLY_ALT = "Foto da publicação";
+/** Rótulo de foto publicada sem texto nem descrição. */
+export const IMAGE_ONLY_ALT = "Foto da publicação";
 
 /**
  * Diz se o post define `imageAlt` (mesmo vazio).
@@ -59,17 +57,4 @@ export function renderPostImageLightboxTriggerHtml(src, altText) {
 export function coerceImageAltString(value) {
   if (value == null) return "";
   return String(value);
-}
-
-/**
- * Markdown do corpo (modo title-body) mais citação de repost, ou só a citação.
- * @param {object} post Post com título/corpo e metadados de republicação.
- * @returns {string}
- */
-export function renderPhotoHiddenMessageHtml(post) {
-  const disp = postOwnership.formatPostDisplay({ title: post?.title, body: post?.body });
-  const body = disp.mode === "title-body" ? disp.body : "";
-  if (!body) return renderRepostCiteHtml(post);
-  const md = renderPostBodyMarkdown(body);
-  return `<div class="post-photo-message">${md}</div>${renderRepostCiteHtml(post)}`;
 }
