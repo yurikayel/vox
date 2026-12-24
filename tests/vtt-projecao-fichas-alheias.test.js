@@ -87,7 +87,7 @@ test("PV alheio vem pelo token: número com hpVisible exact, só rótulo com sta
 test("painel do grupo e tokenHp mostram o PV certo com a projeção", () => {
   const camp = projectStateForPlayer(campaign("exact"), "player", "vx_ana");
   const view = buildPartyView({ campaignDoc: camp });
-  assert.deepEqual(view.map((m) => m.hp), ["30 / 30 PV", "7822 / 7822 PV"]);
+  assert.deepEqual(view.map((m) => m.hp), ["Vida 30 / 30", "Vida 7822 / 7822"]);
   assert.deepEqual(tokenHp(camp.scenesById.s1.tokens[1], camp.sheetsById.bia), { hpCurrent: 7822, hpMax: 7822 });
 });
 

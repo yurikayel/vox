@@ -24,10 +24,10 @@ test("R4: dano do Mestre depois de um Dado de Vida perto do máximo dá o que o 
   await as(m.state, "peerA", () => spendSheetHitDie(m.state, { roll: 8, store: m.store }));
   assert.equal(hpOf(m), max, "a cura do Dado de Vida para no máximo");
   await gmHp(m, "damage", 5);
-  assert.match(m.state.mapNotice, new RegExp(`Kael perdeu 5 PV \\(${max - 5}/${max}\\)`));
+  assert.match(m.state.mapNotice, new RegExp(`Kael perdeu 5 de Vida \\(${max - 5}/${max}\\)`));
   assert.equal(hpOf(m), max - 5, "a ficha fica com o que o aviso diz");
   const panel = renderSelectedTokenEditor(getActiveScene(m.state), TOKEN, true, () => sheetOf(m));
-  assert.match(panel, new RegExp(`PV agora: ${max - 5} de ${max}`));
+  assert.match(panel, new RegExp(`Vida agora: ${max - 5} de ${max}`));
 });
 
 test("R2: cura do Mestre depois de o dono passar de 0 com -1 dá o que o aviso mostra", async () => {
@@ -38,6 +38,6 @@ test("R2: cura do Mestre depois de o dono passar de 0 com -1 dá o que o aviso m
   await as(m.state, "peerA", () => ACTION_HANDLERS["hp-minus"](m.state, {}, null, { store: m.store }));
   assert.equal(hpOf(m), 0, "o -1 em 0 não mostra PV negativo");
   await gmHp(m, "heal", 4);
-  assert.match(m.state.mapNotice, new RegExp(`Kael recuperou 4 PV \\(4/${max}\\)`));
+  assert.match(m.state.mapNotice, new RegExp(`Kael recuperou 4 de Vida \\(4/${max}\\)`));
   assert.equal(hpOf(m), 4, "a ficha fica com o que o aviso diz");
 });

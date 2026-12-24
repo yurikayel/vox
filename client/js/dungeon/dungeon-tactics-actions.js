@@ -148,7 +148,7 @@ function hpStep(amount) {
 
 function hpNotice(name, applied, now) {
   const tail = `(${now.cur}/${now.max})`;
-  return applied < 0 ? `${name} perdeu ${-applied} PV ${tail}.` : `${name} recuperou ${applied} PV ${tail}.`;
+  return applied < 0 ? `${name} perdeu ${-applied} de Vida ${tail}.` : `${name} recuperou ${applied} de Vida ${tail}.`;
 }
 
 /**
@@ -182,13 +182,13 @@ export async function applyTokenHpChange(state, tokenId, change, opts = {}) {
   const tok = (scene.tokens || []).find((t) => t.tokenId === tokenId);
   if (!tok) return scene;
   const step = hpStep(change?.amount);
-  if (!step) { state.mapNotice = `Digite quantos PV, de 1 a ${HP_STEP_MAX}.`; return scene; }
+  if (!step) { state.mapNotice = `Digite quanto de Vida, de 1 a ${HP_STEP_MAX}.`; return scene; }
   const sheet = linkedSheet(state, tok);
   const hp = tokenHp(tok, sheet);
   const max = Math.max(1, Number(hp.hpMax) || 1);
   const cur = Math.max(0, Math.min(max, Number(hp.hpCurrent) || 0));
   const next = Math.max(0, Math.min(max, cur + (change.kind === "heal" ? step : -step)));
-  if (next === cur) { state.mapNotice = change.kind === "heal" ? `${tok.name} já está com os PV cheios.` : `${tok.name} já está com 0 PV.`; return scene; }
+  if (next === cur) { state.mapNotice = change.kind === "heal" ? `${tok.name} já está com a Vida cheia.` : `${tok.name} já está com 0 de Vida.`; return scene; }
   await writeTokenHp(state, { tok, sheet, cur, next }, opts.store || getDefaultVttStore());
   state.mapNotice = hpNotice(tok.name, next - cur, { cur: next, max });
   return getActiveScene(state);

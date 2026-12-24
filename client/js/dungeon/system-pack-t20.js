@@ -80,7 +80,7 @@ export const T20_PACK = Object.freeze({
     skill("vontade", "Vontade", "wis"),
   ]),
   resources: Object.freeze([
-    Object.freeze({ id: "hp", label: "PV", kind: "pool" }),
+    Object.freeze({ id: "hp", label: "Vida", kind: "pool" }),
     Object.freeze({ id: "mp", label: "PM", kind: "pool" }),
   ]),
   labels: Object.freeze({ armorClass: "Defesa", initiative: "Iniciativa", proficiency: "Proficiência", passivePerception: "Percepção passiva", speed: "Deslocamento", saves: "Salvaguardas", deathSaves: "Testes contra a morte", conditions: "Condições", exhaustion: "Exaustão", hitDice: "Dados de Vida", shortRest: "Descanso curto", longRest: "Descanso longo" }),
@@ -89,7 +89,7 @@ export const T20_PACK = Object.freeze({
       Object.freeze({ id: "armorClass", label: "Defesa", source: Object.freeze({ formula: "armorClass" }) }),
       Object.freeze({ id: "initiative", label: "Iniciativa", source: Object.freeze({ formula: "initiative" }) }),
       Object.freeze({ id: "speed", label: "Deslocamento", source: Object.freeze({ formula: "speed" }) }),
-      Object.freeze({ id: "hp", label: "PV", source: Object.freeze({ resource: "hp" }) }),
+      Object.freeze({ id: "hp", label: "Vida", source: Object.freeze({ resource: "hp" }) }),
       Object.freeze({ id: "mp", label: "PM", source: Object.freeze({ resource: "mp" }) }),
     ]),
     blocks: Object.freeze([]),
