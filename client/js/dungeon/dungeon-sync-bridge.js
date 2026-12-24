@@ -259,6 +259,17 @@ export function closeRoomLinks(state) {
 }
 
 /**
+ * Callbacks de um par que só valem enquanto `isCurrent()`: a mensagem que chegou antes de o par fechar termina de ser
+ * conferida depois, e não pode pôr a ligação nova ao vivo nem trazer a mesa deixada por cima da campanha aberta.
+ * @param {() => boolean} isCurrent Diz se o par ainda é o da sessão.
+ * @param {Record<string, Function>} callbacks Callbacks do par.
+ * @returns {Record<string, Function>} Os mesmos callbacks, mudos depois que o par deixa a sessão.
+ */
+export function onlyWhile(isCurrent, callbacks) {
+  return Object.fromEntries(Object.entries(callbacks).map(([name, fn]) => [name, (...args) => (isCurrent() ? fn(...args) : undefined)]));
+}
+
+/**
  * Fecha a sala da campanha aberta (par, condutor Fairplay e trava de anfitrião) e limpa os campos dela na sessão.
  * A sessão gravada do anfitrião (chave e sala no aparelho) fica: reabrir a campanha retoma a mesma sala. O convite
  * guardado de quem estava como jogador sai: a aba deixou a mesa alheia.

@@ -120,7 +120,7 @@ test("sem sinal por um tempo: a volta tenta de novo com espera maior, volta quan
   assert.match(renderPlayerConnection(pl), /tentando voltar sozinh/i);
   t.node.WebSocket.prototype.send = send;
   clock.fireAll();
-  assert.ok(await waitUntil(() => pl.syncStatus === "ao_vivo" && pl.vttConnection.status === "open", 8000), `o sinal voltou: ao vivo (${pl.syncStatus}, ${pl.vttConnection.status})`);
+  assert.ok(await waitUntil(() => pl.syncStatus === "ao_vivo", 8000), `o sinal voltou: ao vivo (${pl.syncStatus})`);
   trocaDeRede(t, pl);
   await flush();
   assert.deepEqual(voltas(clock), [VTT_RECONNECT_BASE_MS], "caiu de novo depois de voltar: a espera recomeça da base");

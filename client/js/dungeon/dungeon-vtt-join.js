@@ -17,7 +17,7 @@
  * @module dungeon/dungeon-vtt-join
  */
 import { hydrateStateFromCampaign } from "./dungeon-persistence.js";
-import { roomToken, stillInRoom } from "./dungeon-sync-bridge.js";
+import { onlyWhile, roomToken, stillInRoom } from "./dungeon-sync-bridge.js";
 import { createMemoryVttBackend, createVttStore, currentVttAccount } from "./vtt-store.js";
 import { createVttSyncPeer } from "./vtt-sync.js";
 import { chooseVttTransport, connectionNeedsRetry, loadRtcVttTransport, loadVttSignalingClient, redeReturnFor, renderVttConnection } from "./vtt-rede-escolha.js";
@@ -228,7 +228,7 @@ function wirePlayerSyncPeer(state, invite, opts, transport) {
   if (state.syncPeer?.close) state.syncPeer.close();
   const store = createGuestStore(opts);
   const hold = createHold(state, invite, opts);
-  state.syncPeer = createVttSyncPeer({
+  const peer = createVttSyncPeer({
     role: "player",
     campaignId: invite.tableId,
     keypair: state.vttKeypair,
@@ -239,9 +239,9 @@ function wirePlayerSyncPeer(state, invite, opts, transport) {
     displayName: opts.displayName,
     schedule: opts.schedule,
     cancel: opts.cancel,
-    ...playerSyncCallbacks(state, opts),
+    ...onlyWhile(() => state.syncPeer === peer, playerSyncCallbacks(state, opts)),
   });
-  holdPlayerOps(state, hold);
+  holdPlayerOps(Object.assign(state, { syncPeer: peer }), hold);
   transport.onMessage(hostPresenceListener(state, invite, opts));
   state.syncPeer.join();
   const onStatus = (status) => {

@@ -194,3 +194,39 @@ test("o convidado que abre do disco a campanha de mesmo id sai da sala: ela é a
   assert.equal(state.syncPeer, null, "não fica na sala do Mestre com o documento do disco");
   assert.equal(convite(), null);
 });
+
+/** Store do convidado que segura a gravação do estado do Mestre até `solta()`: a mensagem já chegou e ainda é conferida. */
+function storeQueSegura() {
+  const store = novoDisco();
+  let solta;
+  let segurou = false;
+  const porta = new Promise((resolve) => { solta = resolve; });
+  const saveCampaign = async (camp) => { segurou = true; await porta; return store.saveCampaign(camp); };
+  return { store: { ...store, saveCampaign }, solta, segurou: () => segurou };
+}
+
+test("o estado do Mestre que acaba de ser conferido depois da saída não troca a campanha própria", async () => {
+  const mesa = await mesaAlheia();
+  const lento = storeQueSegura();
+  const state = novaSessao();
+  await attachVttPlayerJoin(state, mesa.href, { store: lento.store });
+  assert.ok(await waitUntil(lento.segurou, 2000), "o estado do Mestre chegou e está sendo conferido");
+  const minha = await createAndSelectCampaign(state, "Minha", { store: novoDisco() });
+  const { syncStatus } = state;
+  lento.solta();
+  assert.ok(!(await waitUntil(() => state.campaignId !== minha.id || state.syncStatus !== syncStatus, 150)), "a sessão não volta para a mesa alheia");
+  assert.equal(state.campaignDoc.name, "Minha");
+});
+
+test("o estado que chegou pela ligação caída não põe a nova ligação ao vivo antes da hora", async () => {
+  const mesa = await mesaAlheia();
+  const lento = storeQueSegura();
+  const state = novaSessao();
+  await attachVttPlayerJoin(state, mesa.href, { store: lento.store });
+  assert.ok(await waitUntil(lento.segurou, 2000), "o estado do Mestre chegou e está sendo conferido");
+  mesa.gm.syncPeer.close(); // ninguém responde à nova ligação
+  await state._redeRetry();
+  lento.solta();
+  assert.ok(!(await waitUntil(() => state.syncStatus === "ao_vivo", 150)), "só a ligação nova põe o jogador ao vivo");
+  assert.equal(state.syncStatus, "conectando");
+});
