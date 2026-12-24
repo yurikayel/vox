@@ -2,6 +2,18 @@
 import * as localAccount from "./identity/index.js";
 
 /**
+ * Quando o texto do post foi editado pela última vez. Marcar pessoa na foto também renova `editedAt`, mas grava a mesma data
+ * em `tagsEditedAt` e guarda a edição de texto anterior em `textEditedAt`. Versão mais nova que a marcação é edição de texto,
+ * mesmo vinda de um aparelho que não conhece esses campos.
+ * @param {object} post Post.
+ * @returns {number} Data em ms, ou 0 se o texto nunca mudou.
+ */
+export function lastTextEditAt(post) {
+  const editedAt = Number(post.editedAt) || 0;
+  return editedAt === post.tagsEditedAt ? Number(post.textEditedAt) || 0 : editedAt;
+}
+
+/**
  * Deriva título e corpo limpo a partir do texto único do compositor.
  * @param {string} bodyRaw Texto bruto digitado.
  * @returns {{ title: string, body: string }} Título derivado e corpo aparado.

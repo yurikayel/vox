@@ -33,15 +33,23 @@ const URL_RE = /https?:\/\/(?:[^\s<>"'`\p{P}\p{S}]|[!#$%&()*+,\-.\/:;=?@[\\\]^_{
 /** Quanto do caminho aparece depois do nome do site. */
 const URL_PATH_MAX = 24;
 
+/** Par de abertura de cada fecho que pode ser da frase em volta do endereço. */
+const URL_CLOSERS = { ")": "(", "]": "[", "}": "{" };
+
 /**
- * Separa do endereço a pontuação que é da frase: ponto ou vírgula no fim e parêntese que o endereço não abriu.
+ * Separa do endereço a pontuação que é da frase: ponto ou vírgula no fim, fecho que o endereço não abriu e asterisco que
+ * também vem antes dele. O sublinhado fica: nome de perfil pode terminar nele, e tirá-lo levaria a outra pessoa.
  *
  * @param {string} raw Trecho casado por `URL_RE`.
+ * @param {string} before Caractere anterior ao endereço.
  * @returns {string} Endereço sem a sobra.
  */
-function trimUrlTail(raw) {
-  let url = raw.replace(/[.,;:!?…\]}*_]+$/, "");
-  while (url.endsWith(")") && url.split(")").length > url.split("(").length) url = url.slice(0, -1).replace(/[.,;:!?…]+$/, "");
+function trimUrlTail(raw, before) {
+  let url = raw;
+  const isLoose = (c) => ".,;:!?".includes(c)
+    || (c === "*" && before === "*")
+    || (URL_CLOSERS[c] && url.split(c).length > url.split(URL_CLOSERS[c]).length);
+  while (isLoose(url.at(-1))) url = url.slice(0, -1);
   return url;
 }
 
@@ -76,7 +84,7 @@ export function linkifyPostText(text) {
   let out = "";
   let last = 0;
   for (const m of src.matchAll(URL_RE)) {
-    const url = trimUrlTail(m[0]);
+    const url = trimUrlTail(m[0], src[m.index - 1]);
     out += hashtags.linkifyHashtags(escapeHtml(src.slice(last, m.index))) + renderUrlLink(url);
     last = m.index + url.length;
   }

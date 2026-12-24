@@ -3,6 +3,7 @@
  *
  * @module render/feed-post-media
  */
+import { lastTextEditAt } from "../post-ownership.js";
 import { isWelcomeRouteId } from "../vox-welcome-profile.js";
 import { formatAbsoluteDateTime, formatPostAge } from "../shared/date-format.js";
 import { escapeHtml, normalizePostAspect, renderAvatarHtml, formatIsoTimestamp } from "./util.js";
@@ -100,7 +101,7 @@ function renderHeadContext(t, isPinned) {
   const parts = [
     isPinned && `${PIN_ICON}fixado`,
     t.communityId && t.communityTitle && `em <a href="#/c/${encodeURIComponent(t.communityId)}">${escapeHtml(t.communityTitle)}</a>`,
-    (t.textEditedAt ?? t.editedAt) && "editado",
+    lastTextEditAt(t) > 0 && "editado",
   ].filter(Boolean);
   return parts.length ? `<div class="post-head-ctx">${parts.join(" · ")}</div>` : "";
 }

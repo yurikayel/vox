@@ -21,12 +21,14 @@ export async function persistPhotoTags(postId, tags) {
   const me = await localAccount.getRouteId();
   if (!postOwnership.canMutateLocalPost(rec, me)) return clean;
   const { sig: _sig, pubKey: _pubKey, ...rest } = rec;
+  const now = Date.now();
   const signed = await localAccount.signPayload({
     ...rest,
     photoTags: clean,
-    editedAt: Date.now(),
-    // Marcar pessoa cria versão nova, mas não é edição do texto: o cabeçalho lê esta data.
-    textEditedAt: rec.textEditedAt ?? rec.editedAt ?? 0,
+    editedAt: now,
+    // Marcar pessoa cria versão nova, mas não é edição do texto (`postOwnership.lastTextEditAt`).
+    tagsEditedAt: now,
+    textEditedAt: postOwnership.lastTextEditAt(rec),
   });
   await cacheNode.saveLocalPost(signed);
   return clean;

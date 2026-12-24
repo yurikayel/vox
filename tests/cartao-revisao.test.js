@@ -33,6 +33,17 @@ test("endereço: aspas curvas, vírgula larga e outra pontuação de fora do ASC
   assert.match(md.linkifyPostText("https://exemplo.org/praça/são-joão"), /href="https:\/\/exemplo\.org\/pra%C3%A7a\/s%C3%A3o-jo%C3%A3o"/);
 });
 
+test("fim do endereço: sublinhado, asterisco e chave que são dele ficam; os que são da frase saem", () => {
+  const href = (t) => md.linkifyPostText(t).match(/href="([^"]*)"/)[1];
+  for (const u of ["https://instagram.com/maria_", "https://instagram.com/__maria__", "https://exemplo.org/busca?q=a*", "https://exemplo.org/a_{b}", "https://exemplo.org/a[1]"]) {
+    assert.equal(href(u), new URL(u).href);
+    assert.equal(href(`Veja ${u}.`), new URL(u).href, "o ponto da frase sai");
+  }
+  for (const t of ["*https://exemplo.org/a*", "**https://exemplo.org/a**.", "{https://exemplo.org/a}", "[https://exemplo.org/a]", "([https://exemplo.org/a])."]) {
+    assert.equal(href(t), "https://exemplo.org/a", t);
+  }
+});
+
 test("endereço sem proteção mostra http://; o https continua só com o site", () => {
   assert.match(md.linkifyPostText("http://banco.com"), />http:\/\/banco\.com<\/a>/);
   assert.match(md.linkifyPostText("https://banco.com"), />banco\.com<\/a>/);
@@ -143,7 +154,13 @@ test("editado: marcar pessoa na foto não conta como edição; mudar o texto con
   assert.ok(soMarcado.editedAt > 0, "a sincronização ainda vê a versão nova");
   assert.equal(editado(soMarcado), false);
   assert.equal(editado({ editedAt: 5 }), true, "post editado antes desta versão");
-  assert.equal(editado({ editedAt: 9, textEditedAt: 5 }), true);
+  // O app da v7.180 copia os campos que não conhece e troca só o texto e `editedAt`.
+  const naAntiga = await localAccount.signPayload({ ...soMarcado, title: "Outro", editedAt: soMarcado.editedAt + 5 });
+  assert.equal(editado(naAntiga), true, "texto editado num aparelho na versão anterior");
+  await cacheNode.saveLocalPost(naAntiga);
+  await persistPhotoTags("foto_ed", [{ x: 2, y: 2, targetId: me, label: "eu" }]);
+  assert.equal(editado(await cacheNode.getLocalPost("foto_ed")), true, "marcar outra pessoa depois não apaga a marca");
+  assert.equal(editado({ editedAt: 9, tagsEditedAt: 9, textEditedAt: 5 }), true);
 });
 
 test("aro: desenhado fora do fluxo, então o nome começa no mesmo ponto com e sem ele", () => {
