@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { renderMesaReportFormHtml } from "../client/js/dungeon/mesa-report.js";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
@@ -22,7 +23,7 @@ test("folha registrada, alvo de 44 px, acima da faixa de conta e sem !important"
 test("PM-111: Carta X e Denunciar fixos reaproveitam as ações da barra, e Outro motivo já vem marcado", () => {
   const safety = read("client/js/dungeon/screen-table-safety.js");
   assert.match(safety, /sv-report-fab sv-xcard-fab" data-dungeon="safety-xcard"/);
-  assert.match(read("client/js/dungeon/mesa-report.js"), /value="\$\{r\.id\}"\$\{r\.id === "outro" \? " checked" : ""\}/);
+  assert.match(renderMesaReportFormHtml(), /value="outro" checked/);
   assert.match(read("client/css/sv-mesa-denunciar.css"), /\.sv-report-fab\.sv-xcard-fab/);
 });
 

@@ -40,7 +40,14 @@
   }
 }
 
-/* Folha da denúncia: "Guardar denúncia" fica colado no rodapé da folha, visível sem rolar (375x667). */
+/* Folha da denúncia: sair da mesa em toda a largura; canais de ajuda com alvo de 44 px. */
+.sv-report-leave { width: 100%; }
+.sv-report-help { margin: 0.5rem 0; padding: 0; list-style: none; }
+.sv-report-help a,
+.sv-report-more summary { display: flex; align-items: center; min-height: 2.75rem; padding: 0.35rem 0; }
+.sv-report-more summary { cursor: pointer; }
+
+/* Folha da denúncia: no passo do motivo, "Continuar" fica colado no rodapé da folha, visível sem rolar (375x667). */
 .sv-report-actions {
   position: sticky;
   bottom: 0;
