@@ -3,3 +3,4 @@
 - Já tenho conta: quem volta só com a senha e não acha a cópia recebe a dica de preencher também o e-mail usado ao guardar.
 - Já tenho conta: quem volta sem nome (pelas palavras, pela senha ou pelos guardiões) recebe o próprio cartão público inteiro (nome, bio, foto, pronomes), ou a Vox pergunta como a pessoa quer aparecer. Vale também para o arquivo da conta. Enquanto nenhum servidor responde, nada é publicado por cima do cartão antigo, e o Perfil avisa; quem nunca teve cartão publica assim que um servidor confirma.
 - Perfil: exportar o arquivo da conta agora exige a Senha Soberana. Sem ela, o arquivo saía com as chaves abertas.
+- Servidor da comunidade com mais de 8 KB de dados: a Vox volta a ler a resposta inteira. Antes ela era cortada e a sincronização falhava sem aviso.

@@ -77,7 +77,8 @@ async function fetchJsonWithTimeout(url, options = {}) {
   try {
     const res = await fetchWithTimeout(url, options, { timeoutMs: REQUEST_TIMEOUT_MS });
     if (typeof res.text === "function") {
-      const text = await readResponseText(res);
+      // readResponseText recorta (serve a mensagens de erro): recortado, o JSON de um servidor com dados não abre.
+      const text = res.ok ? await res.text() : await readResponseText(res);
       if (!res.ok) return null;
       if (text) return JSON.parse(text);
     }
