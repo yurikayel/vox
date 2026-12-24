@@ -5,36 +5,86 @@ import {
   buildTwitterIntentUrl,
   buildBlueskyIntentUrl,
 } from "./posse-dispatch.js";
+import { withoutRepeatedTitle } from "./chat-bridge.js";
+import { postTags } from "./hashtags.js";
 
-/** Hashtag escrita pela pessoa; âncora de link (`…/a#parte`), entidade HTML e `#` seguido só de números ficam de fora. */
-const TAG_RE = /(?<![&\w\u00C0-\u00FF])#(?!\d+(?![\w\u00C0-\u00FF]))[\w\u00C0-\u00FF]+/g;
+/** Limite do texto levado ao Bluesky, em grafemas: a rede aceita 300, e a folga é da pessoa que edita antes de publicar. */
+const BLUESKY_MAX = 280;
+/** Limite da publicação direta no Bluesky, em grafemas: o da própria rede. */
+const BLUESKY_POST_MAX = 300;
+/** Espaço mínimo do texto da pessoa: abaixo disso, sai uma hashtag do fim. */
+const MIN_LEAD = 40;
 
-/** Remove marcações HTML de forma iterativa sem regex multi-caractere.
+const segmenter = globalThis.Intl?.Segmenter ? new Intl.Segmenter("pt-BR", { granularity: "grapheme" }) : null;
+
+/**
+ * Separa o texto em grafemas (o que a pessoa vê como um caractere; emoji composto é um só).
+ * @param {string} text Texto.
+ * @returns {string[]} Grafemas; sem suporte no navegador, pontos de código.
+ */
+export function graphemes(text) {
+  return segmenter ? Array.from(segmenter.segment(text), (part) => part.segment) : Array.from(text);
+}
+
+/**
+ * Fecha um texto cortado com reticências, sem espaço antes. Hashtag partida pelo corte sai inteira, para não virar
+ * outra que a pessoa não escreveu.
+ * @param {string} text Texto já cortado.
+ * @returns {string} Texto com reticências.
+ */
+export function closeCut(text) {
+  return `${text.replace(/#[\w\u00C0-\u00FF]*$/, "").replace(/[\s…]+$/, "")}…`;
+}
+
+/** Marcação HTML inteira a partir de `lastIndex`; `<` sem o `>` dele é texto da pessoa. */
+const MARKUP_RE = /<[a-z/!][^<>]*>/iy;
+
+/** Remove marcações HTML inteiras, numa passada. `<3`, `5 > 4` e `a<b` são texto da pessoa e ficam.
  * @param {string} [text=""] Texto bruto.
  * @returns {string} Texto limpo em linha única.
  */
 export function stripHtmlTags(text = "") {
   const src = String(text || "");
   let out = "";
-  let inTag = false;
   for (let i = 0; i < src.length; i++) {
-    const ch = src[i];
-    if (ch === "<") inTag = true;
-    else if (ch === ">") inTag = false;
-    else if (!inTag) out += ch;
+    MARKUP_RE.lastIndex = i;
+    const markup = src[i] === "<" ? MARKUP_RE.exec(src) : null;
+    if (markup) i += markup[0].length - 1;
+    else out += src[i];
   }
   return out.replace(/\s+/g, " ").trim();
 }
 
+/** Fim do corte que não pode encostar nas reticências: links inteiros, com ou sem hashtag partida depois deles. */
+const LOOSE_END_RE = /(?:(?:^|\s+)(?:https?:\/\/|www\.)\S+)+(?:\s+#[\w\u00C0-\u00FF]*)?\s*$/i;
+
 /**
- * Corta o texto no limite. Hashtag partida pelo corte sai inteira, para não virar outra que a pessoa não escreveu.
- * @param {string} text Texto.
- * @param {number} max Limite em caracteres, já com as reticências.
- * @returns {string} Texto dentro do limite.
+ * Recua o corte para antes do link em que ele cairia: link partido, ou colado nas reticências, abre outro endereço.
+ * @param {string} text Texto inteiro.
+ * @param {number} end Posição do corte.
+ * @returns {number} Posição fora de link.
  */
-function cutText(text, max) {
-  if (text.length <= max) return text;
-  return `${text.slice(0, max - 3).replace(/#[\w\u00C0-\u00FF]*$/, "")}…`;
+function cutBeforeLink(text, end) {
+  const hit = [...text.matchAll(/(?:https?:\/\/|www\.)\S+/gi)].find((m) => m.index < end && end <= m.index + m[0].length);
+  return hit ? hit.index : end;
+}
+
+/**
+ * Corta o texto no limite, sem partir grafema nem link.
+ * @param {string} text Texto.
+ * @param {number} max Limite, já com as reticências.
+ * @param {(part: string) => number} [sizeOf] Quanto vale cada grafema; o padrão conta unidades UTF-16.
+ * @returns {string} Texto dentro do limite; vazio se não sobrou nada antes do corte.
+ */
+function cutText(text, max, sizeOf = (part) => part.length) {
+  const parts = graphemes(text);
+  const sizes = parts.map(sizeOf);
+  if (sizes.reduce((sum, size) => sum + size, 0) <= max) return text;
+  let used = 0;
+  const end = sizes.findIndex((size) => (used += size) > max - 3);
+  const cut = text.slice(0, cutBeforeLink(text, parts.slice(0, end).join("").length));
+  const kept = closeCut(cut.replace(LOOSE_END_RE, "")).replace(/\s*—(?: ")?…$/, "…");
+  return kept === "…" ? "" : kept;
 }
 
 /**
@@ -43,11 +93,10 @@ function cutText(text, max) {
  * @param {number} maxExcerpt Limite do trecho, em caracteres.
  * @returns {{title: string, quote: string, tags: string[]}} Partes do texto; as que faltam vêm vazias.
  */
-function postParts({ title, body }, maxExcerpt) {
-  const cleanTitle = String(title || "").trim();
-  const cleanBody = stripHtmlTags(body);
-  const quote = cleanBody && cleanBody !== cleanTitle ? `"${cutText(cleanBody, maxExcerpt)}"` : "";
-  return { title: cleanTitle, quote, tags: Array.from(new Set(cleanBody.match(TAG_RE) || [])) };
+function postParts(post, maxExcerpt) {
+  const { title, body } = withoutRepeatedTitle(post);
+  const excerpt = cutText(stripHtmlTags(body), maxExcerpt);
+  return { title, quote: excerpt ? `"${excerpt}"` : "", tags: postTags(stripHtmlTags(post.body)) };
 }
 
 /**
@@ -59,7 +108,7 @@ function postParts({ title, body }, maxExcerpt) {
  * @returns {string} Texto final.
  */
 function joinShareText(lead, url, tags, maxTags = Infinity) {
-  const shown = new Set(lead.match(TAG_RE) || []);
+  const shown = new Set(postTags(lead));
   const missing = tags.filter((tag) => !shown.has(tag)).slice(0, maxTags);
   return [lead, url, missing.join(" ")].filter(Boolean).join("\n\n");
 }
@@ -77,13 +126,23 @@ export function buildExplodeText({ title = "", body = "", url = "" } = {}) {
   return joinShareText([parts.title, parts.quote].filter(Boolean).join("\n\n"), url, parts.tags);
 }
 
-/** Monta URL de compartilhamento no Telegram.
+/**
+ * Texto sem o endereço, para a rede que o recebe num campo próprio.
+ * @param {string} text Texto de `buildExplodeText`.
+ * @param {string} url Endereço do post.
+ * @returns {string} Texto sem o bloco do endereço.
+ */
+export function textWithoutUrl(text, url) {
+  return String(text || "").split("\n\n").filter((block) => block !== url).join("\n\n");
+}
+
+/** Monta URL de compartilhamento no Telegram, que recebe o endereço à parte.
  * @param {string} [text] Texto de entrada.
  * @param {string} [url] URL de destino.
  * @returns {string} URL t.me gerada.
  */
 export function buildTelegramShareUrl(text, url) {
-  const t = encodeURIComponent(String(text || ""));
+  const t = encodeURIComponent(textWithoutUrl(text, url));
   const u = encodeURIComponent(String(url || ""));
   return `https://t.me/share/url?url=${u}&text=${t}`;
 }
@@ -94,7 +153,8 @@ export function buildTelegramShareUrl(text, url) {
  * @returns {string} URL threads.net gerada.
  */
 export function buildThreadsIntentUrl(text, url) {
-  const full = `${String(text || "")}\n${String(url || "")}`.trim();
+  const body = String(text || "");
+  const full = url && body.split("\n\n").includes(url) ? body : `${body}\n${String(url || "")}`.trim();
   return `https://www.threads.net/intent/post?text=${encodeURIComponent(full)}`;
 }
 
@@ -105,7 +165,7 @@ export function buildThreadsIntentUrl(text, url) {
  */
 export function buildFacebookShareUrl(url, quote = "") {
   const u = encodeURIComponent(String(url || ""));
-  const q = encodeURIComponent(String(quote || ""));
+  const q = encodeURIComponent(textWithoutUrl(quote, url));
   return `https://www.facebook.com/sharer/sharer.php?u=${u}&quote=${q}`;
 }
 
@@ -121,18 +181,70 @@ export function buildTwitterExplodeText({ title = "", body = "" } = {}) {
   return joinShareText(lead, "", parts.tags, 2);
 }
 
-/** Monta o texto para o Bluesky, só com as palavras da pessoa.
+/**
+ * Tamanho do texto como o Bluesky conta: em grafemas.
+ * @param {string} text Texto.
+ * @returns {number} Quantidade de grafemas.
+ */
+const graphemeCount = (text) => graphemes(text).length;
+
+/**
+ * Começo do texto da pessoa que cabe no espaço: o título ou, sem ele, o trecho com as aspas fechadas.
+ * @param {{title: string, quote: string}} parts Partes do post.
+ * @param {number} room Espaço em grafemas.
+ * @returns {string} Texto cortado.
+ */
+function blueskyLead({ title, quote }, room) {
+  if (title || !quote) return cutText(title, room, () => 1);
+  const excerpt = cutText(quote.slice(1, -1), room - 2, () => 1);
+  return excerpt && `"${excerpt}"`;
+}
+
+/**
+ * Corta o texto da pessoa para caber com o endereço inteiro e as hashtags; se o endereço tomar o espaço, saem hashtags.
+ * @param {{url: string, tags: string[], max: number, size: number}} limits Endereço, hashtags, limite e tamanho do texto, em grafemas.
+ * @param {(room: number) => string} leadFor Texto cortado para o espaço dado.
+ * @returns {string} Texto final.
+ */
+function fitAroundUrl({ url, tags, max, size }, leadFor) {
+  const longest = [...tags].sort((a, b) => b.length - a.length);
+  for (const maxTags of [2, 1, 0]) {
+    const room = max - graphemeCount(joinShareText("-", url, longest, maxTags)) + 1;
+    if (room >= Math.min(MIN_LEAD, size)) return joinShareText(leadFor(room), url, tags, maxTags);
+  }
+  return url;
+}
+
+/**
+ * Texto da publicação direta no Bluesky: título, corpo, endereço inteiro e, se o corte as tirar do texto, até 2 hashtags.
+ * @param {{title?: string, body?: string, canonicalUrl?: string}} [post={}] Post publicado.
+ * @returns {string} Texto com até 300 grafemas.
+ */
+export function buildBlueskyPostText(post = {}) {
+  const { title, body } = withoutRepeatedTitle(post);
+  const url = String(post.canonicalUrl || "").trim();
+  const text = [title, body].filter(Boolean).join("\n\n");
+  const full = [text, url].filter(Boolean).join("\n\n");
+  if (graphemeCount(full) <= BLUESKY_POST_MAX) return full;
+  const limits = { url, tags: postTags(text), max: BLUESKY_POST_MAX, size: graphemeCount(text) };
+  return fitAroundUrl(limits, (room) => cutText(text, room, () => 1));
+}
+
+/** Monta o texto para o Bluesky, só com as palavras da pessoa. O endereço nunca é cortado: o texto e as hashtags ficam
+ * com o espaço que sobra dele.
  * @param {object} [options={}] Post e link.
  * @param {string} [options.title] Título.
  * @param {string} [options.body] Corpo (trecho de até 100 caracteres).
  * @param {string} [options.url] Link do post.
- * @returns {string} Título, trecho, link e até 2 hashtags da pessoa; acima de 280 caracteres, sai o trecho.
+ * @returns {string} Título, trecho, link e até 2 hashtags da pessoa; acima de 280 grafemas, sai o trecho,
+ *   depois o fim do título e, se o endereço for muito longo, as hashtags.
  */
 export function buildBlueskyExplodeText({ title = "", body = "", url = "" } = {}) {
   const parts = postParts({ title, body }, 100);
   const full = joinShareText([parts.title, parts.quote].filter(Boolean).join(" — "), url, parts.tags, 2);
-  if (full.length <= 280) return full;
-  return joinShareText(cutText(parts.title || parts.quote, 180), url, parts.tags, 2);
+  if (graphemeCount(full) <= BLUESKY_MAX) return full;
+  const limits = { url, tags: parts.tags, max: BLUESKY_MAX, size: graphemeCount(parts.title || parts.quote) };
+  return fitAroundUrl(limits, (room) => blueskyLead(parts, room));
 }
 
 /** Resolve URL de intenção web conforme rede selecionada.

@@ -102,6 +102,7 @@ test("compartilhar nativo: sem Web Share cai na cópia; com Web Share entrega t�
   assert.equal(shared[0].title, "Título e4b");
   assert.match(shared[0].url, /#\/t\/e4b/);
   assert.match(shared[0].text, /Título e4b/);
+  assert.doesNotMatch(shared[0].text, /#\/t\/e4b/, "o endereço já vai no campo próprio");
   assert.equal(sheet().classList.contains("is-open"), false);
   Object.defineProperty(globalThis.navigator, "share", { configurable: true, value: async () => { throw new Error("cancelado"); } });
   openFor("e4c");
@@ -127,7 +128,7 @@ test("Instagram e card de Stories: copiam a legenda, baixam o card e só o Insta
   openFor("e6");
   opened.length = 0;
   await act("instagram");
-  assert.match(lastToast(), /Card baixado \+ legenda copiada! Abra o Instagram/);
+  assert.match(lastToast(), /^Imagem baixada e legenda copiada\. Abra o Instagram\.$/);
   assert.equal(opened[0][0], "https://www.instagram.com/");
   openFor("e6b");
   opened.length = 0;
@@ -137,7 +138,7 @@ test("Instagram e card de Stories: copiam a legenda, baixam o card e só o Insta
   clipboardFails = true;
   await act("tiktok");
   clipboardFails = false;
-  assert.match(lastToast(), /TikTok/);
+  assert.equal(lastToast(), "Imagem baixada. Abra o TikTok.", "sem legenda copiada, o aviso não promete legenda");
   assert.equal(opened.at(-1)[0], "https://www.tiktok.com/upload");
 });
 
@@ -229,4 +230,30 @@ test("ação sem post ativo e ação desconhecida não fazem nada", async () => 
   await act("desconhecida");
   assert.equal(toasts.length, toastsBefore, "ação desconhecida não gera aviso");
   assert.equal(sheet().classList.contains("is-open"), true);
+});
+
+test("imagem copiada substitui a legenda na área de transferência: o aviso fala só da imagem", async () => {
+  const story = await import("../client/js/story-card.js");
+  assert.equal(typeof story.copyStoryCardToClipboard, "function");
+  const make = doc.createElement;
+  const clip = globalThis.navigator.clipboard;
+  doc.createElement = (tag) => {
+    const el = make(tag);
+    if (tag === "canvas") el.toBlob = (cb) => cb(new Blob(["x"]));
+    return el;
+  };
+  globalThis.ClipboardItem = class {};
+  Object.defineProperty(globalThis.navigator, "clipboard", { configurable: true, value: { ...clip, write: async () => {} } });
+  try {
+    openFor("e13");
+    await act("instagram");
+    assert.equal(lastToast(), "Imagem copiada. Cole no Instagram.");
+    openFor("e13b");
+    await act("story-card");
+    assert.equal(lastToast(), "Imagem copiada. Cole onde quiser.");
+  } finally {
+    doc.createElement = make;
+    delete globalThis.ClipboardItem;
+    Object.defineProperty(globalThis.navigator, "clipboard", { configurable: true, value: clip });
+  }
 });
