@@ -5,7 +5,7 @@
  */
 import { sha256Hex } from "../rpg-crypto-table.js";
 import { isValidVttId } from "./vtt-schema.js";
-import { claimMesaTabLock, holdsMesaTabLock } from "../shared/lead-tab.js";
+import { claimMesaTabLock, holdsMesaTabLock } from "../shared/mesa-tab-lock.js";
 
 /** Tamanho padrão de cada bloco `BLOB_CHUNK` em bytes (16 KiB). */
 export const BLOB_CHUNK_BYTES = 16 * 1024;

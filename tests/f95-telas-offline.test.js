@@ -27,6 +27,7 @@ const FACHADAS = {
   "./js/app/deliberation-export.js": "screens-vote.js", // exportar a deliberação abre sem rede
   "./js/app/screens-compose.js": "route.js", // publicar abre sem rede
   "./js/app/home-agora.js": "screens-home.js", // o painel Agora da Praça abre sem rede
+  "./js/vote-locked-rules.js": "../post-supersede.js", // proposta e convocação que chegam sem rede são conferidas
 };
 
 test("cada raiz offline é o módulo que a fachada da tela importa por import()", () => {
@@ -34,7 +35,8 @@ test("cada raiz offline é o módulo que a fachada da tela importa por import()"
   for (const [raiz, fachada] of Object.entries(FACHADAS)) {
     assert.equal(fs.existsSync(path.join(clientRoot, raiz)), true, `${raiz} existe`);
     const fonte = fs.readFileSync(path.join(clientRoot, "js", "app", fachada), "utf8");
-    assert.ok(fonte.includes(`import("${raiz.replace("./js/app", ".")}")`), `${fachada} importa ${raiz} por import()`);
+    const alvo = path.posix.relative(path.posix.join("js/app", path.posix.dirname(fachada)), raiz.slice(2));
+    assert.ok(fonte.includes(`import("./${alvo}")`), `${fachada} importa ${raiz} por import()`);
   }
 });
 

@@ -1,5 +1,0 @@
-- Mesa: quem entrou numa mesa por convite e depois cria, abre, restaura ou conduz a própria campanha não é mais puxado de volta à mesa alheia ao tocar em Grimório ou Acampamento, e a mesa que conduz segue aberta.
-- Mesa: o Acampamento de quem entrou por convite mostra as campanhas guardadas no aparelho, em vez de "Nenhuma campanha salva".
-- Mesa: o convite guardado na aba vale só para a conta que entrou; trocar de conta não leva a outra conta à mesma mesa.
-- Mesa: o estado da mesa que chegou pela conexão antiga e só termina de ser conferido depois da saída não volta por cima da campanha aberta nem marca a nova conexão como ao vivo antes da hora.
-- Feed: ligar ou desligar "Posts coloridos" pinta os cartões na hora sem recarregar a tela, e o texto que a pessoa está escrevendo não se perde.
