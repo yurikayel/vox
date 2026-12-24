@@ -26,6 +26,9 @@ export const BRAND_MARK_SRC = "icons/marca-vox-cores.png";
 /** A mesma marca no tema claro, em preto. */
 export const BRAND_MARK_LIGHT_SRC = "icons/marca-vox-preto.png";
 
+/** Marca guardada no aparelho (`SHELL_ASSETS`): entra se a imagem do tema não carregar, por exemplo sem internet. */
+const BRAND_MARK_FALLBACK_SRC = "icons/logo-mark.png";
+
 /**
  * Arquivo da marca de cada tema. A troca na tela é do CSS (`.agora-marca-escuro` e `.agora-marca-claro`).
  * @param {boolean} dark Tema escuro.
@@ -88,6 +91,17 @@ export function renderAgoraWordmark() {
   /** Imagem de um tema. */
   const img = (tema, src) => `<img class="agora-marca-${tema}" src="${src}" width="38" height="38" alt="" loading="lazy" decoding="async" />`;
   return `<a href="#/" class="agora-wordmark" aria-label="Vox, ir para a Ágora">${img("escuro", BRAND_MARK_SRC)}${img("claro", BRAND_MARK_LIGHT_SRC)}</a>`;
+}
+
+/**
+ * Troca a marca que não carregou pela que já está guardada no aparelho, uma vez por imagem. Chamar logo depois de
+ * montar a shell, antes de o navegador avisar a falha.
+ */
+export function attachBrandFallback() {
+  for (const tema of ["escuro", "claro"]) {
+    const img = document.querySelector(`.agora-marca-${tema}`);
+    img?.addEventListener("error", () => { img.src = BRAND_MARK_FALLBACK_SRC; }, { once: true });
+  }
 }
 
 /**

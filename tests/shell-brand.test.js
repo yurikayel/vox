@@ -25,7 +25,7 @@ test("shell brand — um arquivo de marca por tema", () => {
   assert.equal(brandMarkSrcForColorScheme(false), "icons/marca-vox-preto.png");
   assert.equal(brandMarkSrcForColorScheme(true), "icons/marca-vox-cores.png");
   assert.ok(shellSrc.includes("export const BRAND_MARK_SRC"));
-  assert.ok(!shellSrc.includes("icons/logo-mark.png"));
+  assert.ok(shellSrc.includes('BRAND_MARK_FALLBACK_SRC = "icons/logo-mark.png"'), "a antiga fica só de reserva, sem internet");
   assert.ok(!shellSrc.includes("attachBrandMarkTheme"));
   assert.ok(!shellSrc.includes("icons/icon-512.png"));
 });

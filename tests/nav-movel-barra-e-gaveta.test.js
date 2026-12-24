@@ -32,5 +32,5 @@ test("gaveta: Voxpedia aparece uma vez, antes da seção de rede, só no celular
   assert.equal(html.split('href="#/voxpedia"').length - 1, 1);
   assert.ok(html.indexOf('href="#/voxpedia"') < html.indexOf("Rede deste aparelho"), "destino acima da seção de rede, visível sem rolar");
   assert.match(html, /agora-drawer-section--mobile/);
-  assert.match(blocoFinal(), /@media \(min-width: 48em\)\s*\{\s*\.agora-drawer \.agora-drawer-section--mobile\s*\{\s*display:\s*none/);
+  assert.match(blocoFinal(), /@media \(min-width: 48em\)\s*\{\s*\.app-footer-visita,\s*\.agora-drawer \.agora-drawer-section--mobile\s*\{\s*display:\s*none/);
 });

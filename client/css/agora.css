@@ -4640,5 +4640,6 @@ body,
   }
 }
 
-/* Navegação móvel: a gaveta mostra "Ir para" só no celular. */
-@media (min-width: 48em) { .agora-drawer .agora-drawer-section--mobile { display: none; } }
+/* Navegação móvel: "Ir para" na gaveta e os atalhos do rodapé de quem está sem conta só aparecem no celular. */
+body:not(:has(#read-first-banner)) .app-footer-visita { display: none; }
+@media (min-width: 48em) { .app-footer-visita, .agora-drawer .agora-drawer-section--mobile { display: none; } }

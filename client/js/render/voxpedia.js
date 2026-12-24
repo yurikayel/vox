@@ -162,7 +162,7 @@ function renderComecar() {
       <li>Abra a Vox no navegador (funciona como app instalável — PWA).</li>
       <li>Na entrada, informe nome, e-mail e senha para gerar seu kit de volta ao próprio e-mail, ou entre só com nome.</li>
       <li>Leia o <strong>Pacto Vox</strong>: por padrão você atua como nó leve; pode pausar em <a href="#/settings/network">Sua rede</a>.</li>
-      <li>Use <strong>Ágora</strong> para ver posts; <strong>Postar</strong> para publicar.</li>
+      <li>Use <strong>Ágora</strong> para ver posts. Para escrever o seu, toque em <strong>+</strong> no topo, no celular, ou em <strong>Publicar</strong> no menu lateral, no computador.</li>
     </ol>`
   );
   const layers = `${stepsLayer}\n${layerTresLogicas()}\n${layerContaCarteira()}\n${layerSaidaSoberana()}\n${layerFeeds()}`;
@@ -229,7 +229,7 @@ function renderComunidades() {
     ${layerPrCivico()}
     ${layer("Publicar e responder", `<ol class="voxpedia-steps">
         <li>Crie comunidade em <code>#/compose/community</code> (índice local e malha).</li>
-        <li>Publique tópicos em <strong>Postar</strong> ou <code>#/compose/topic?c=…</code>.</li>
+        <li>Para publicar um tópico, toque em <strong>+</strong> no topo, no celular, ou em <strong>Publicar</strong> no menu lateral, no computador, ou abra <code>#/compose/topic?c=…</code>.</li>
         <li>Respostas inline no feed; compartilhar gera link <code>#/t/&lt;id&gt;</code>.</li>
       </ol>`)}
     ${layerModoCanalEFrames()}

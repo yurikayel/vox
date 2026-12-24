@@ -6,9 +6,14 @@ import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { READ_FIRST_BANNER_ID } from "../client/js/app/read-first.js";
+import { renderShell } from "../client/js/render/shell.js";
+import { renderAjudaTeste } from "../client/js/render/ajuda-teste.js";
+import { renderVoxpedia } from "../client/js/render/voxpedia.js";
+import { installDom, makeEl } from "./helpers/cov-t3-dom.mjs";
 import * as css from "./helpers/css-contrato.js";
 import { FakeElement, installFakeDocument } from "./helpers/cov-t7-fake-dom.mjs";
-import { renderTopBar } from "../client/js/render/shell-chrome.js";
+import { attachBrandFallback, renderTopBar } from "../client/js/render/shell-chrome.js";
 import { attachIdentityDrawerBehavior, renderIdentityDrawer, renderSidebar } from "../client/js/render/shell-drawer.js";
 
 const agora = css.readCss("agora.css");
@@ -111,4 +116,79 @@ test("grade: o centro cede só quando o lado direito precisa, e o título corta 
   assert.match(corpos(".agora-topbar"), /grid-template-columns:\s*minmax\(44px, 1fr\) minmax\(0, auto\) minmax\(max-content, 1fr\)/);
   assert.match(corpos(".agora-topbar-title"), /text-overflow:\s*ellipsis/);
   assert.match(corpos(".agora-topbar-icon"), /min-width:\s*44px[\s\S]*height:\s*44px/);
+});
+
+test("marca nova que não carrega (sem internet) dá lugar à que já está guardada no aparelho, uma vez só", () => {
+  const dom = installFakeDocument();
+  try {
+    dom.document.body.innerHTML = topo("home");
+    const imgs = ["escuro", "claro"].map((tema) => dom.document.querySelector(`.agora-marca-${tema}`));
+    /** Guarda o ouvinte com as opções, que o DOM falso não registra. */
+    for (const img of imgs) img.addEventListener = (ev, fn, opts) => { img.ouvinte = { ev, fn, opts }; };
+    attachBrandFallback();
+    const guardada = "icons/logo-mark.png";
+    assert.ok(fs.readFileSync(new URL("../client/sw.js", import.meta.url), "utf8").includes(`"./${guardada}"`), "a reserva está no precache");
+    for (const img of imgs) {
+      assert.equal(img.ouvinte?.ev, "error");
+      assert.equal(img.ouvinte.opts?.once, true, "se a reserva também falhar, não repete");
+      img.ouvinte.fn();
+      assert.equal(img.src, guardada);
+    }
+  } finally {
+    dom.restore();
+  }
+});
+
+test("sem conta, o rodapé do celular leva à Voxpedia e à saúde da rede; o sinal é a faixa de quem só lê", () => {
+  const dom = installFakeDocument();
+  window.matchMedia ??= () => ({ matches: false });
+  try {
+    for (const id of ["app-root", "app-main"]) dom.document.body.appendChild(Object.assign(new FakeElement(), { id }));
+    renderShell({ activeTab: "home", walletAddress: "vx_do_aparelho" });
+    const rodape = /<footer class="app-footer">[\s\S]*?<\/footer>/.exec(dom.document.getElementById("app-root").innerHTML)[0];
+    assert.match(rodape, /<span class="app-footer-visita">[\s\S]*href="#\/voxpedia">Voxpedia<[\s\S]*href="#\/status">Saúde da rede</);
+  } finally {
+    dom.restore();
+  }
+  assert.ok(agora.includes(`body:not(:has(#${READ_FIRST_BANNER_ID})) .app-footer-visita { display: none; }`));
+  assert.match(agora, /@media \(min-width: 48em\)\s*\{\s*\.app-footer-visita,\s*\.agora-drawer \.agora-drawer-section--mobile\s*\{\s*display:\s*none/);
+});
+
+test("perfil de outra pessoa: topo das telas de dentro, com símbolo e +, sem a engrenagem", async () => {
+  const { showProfile, invalidateProfileCache } = await import("../client/js/app/screens-profile.js");
+  const { ensureLocalAccount } = await import("../client/js/identity/index.js");
+  const fetchReal = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error("sem rede"); };
+  globalThis.location = { hash: "#/", origin: "https://vox.test", pathname: "/" };
+  try {
+    await ensureLocalAccount();
+    /** Topo montado ao abrir um perfil. */
+    const topoDoPerfil = async (id) => {
+      const raiz = makeEl();
+      installDom({ ids: { "app-root": raiz, "app-main": makeEl() } });
+      await showProfile(id);
+      return /<header class="agora-topbar[\s\S]*?<\/header>/.exec(raiz.innerHTML)[0];
+    };
+    const outra = await topoDoPerfil("vx_outrapessoa");
+    assert.match(outra, /agora-marca-escuro/);
+    assert.match(outra, /aria-label="Escrever um post"/);
+    assert.doesNotMatch(outra, /agora-ajustes-toggle|agora-topbar-title/);
+    assert.match(await topoDoPerfil(undefined), /agora-ajustes-toggle/);
+  } finally {
+    globalThis.fetch = fetchReal;
+    invalidateProfileCache();
+  }
+});
+
+test("Ajuda e Voxpedia dizem onde publicar no celular e no computador", () => {
+  const caminho = /<strong>\+<\/strong> no topo, no celular, ou em <strong>Publicar<\/strong> no menu lateral, no computador/g;
+  /** Marcação de uma tela que escreve no `main`. */
+  const html = (render) => {
+    const main = new FakeElement("main");
+    return render(main) || main.innerHTML;
+  };
+  const [ajuda, voxpedia] = [html(renderAjudaTeste), html(renderVoxpedia)];
+  assert.equal(ajuda.match(caminho)?.length, 1);
+  assert.equal(voxpedia.match(caminho)?.length, 2);
+  for (const t of [ajuda, voxpedia]) assert.doesNotMatch(t, /<strong>Postar<\/strong>/);
 });

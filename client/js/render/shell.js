@@ -12,7 +12,7 @@ import { appShellFooterTagline } from "../i18n-pt-br.js";
 import { escapeHtml, root } from "./util.js";
 import { renderToastLiveRegionsHtml } from "../honest-errors.js";
 import {
-  attachPostsColoridosToggle, attachThemeModeToggle, attachTopBarSearch, networkChipText, readIdentitySummary, renderNetworkChip, renderTopBar, renderWalletBadge,
+  attachBrandFallback, attachPostsColoridosToggle, attachThemeModeToggle, attachTopBarSearch, networkChipText, readIdentitySummary, renderNetworkChip, renderTopBar, renderWalletBadge,
 } from "./shell-chrome.js";
 import { attachIdentityDrawerBehavior, attachSidebarBehavior, renderIdentityDrawer, renderSidebar } from "./shell-drawer.js";
 import { mountDemoModeBanner, mountOpsNotice, pointSkipLink } from "./shell-layout.js";
@@ -39,6 +39,13 @@ export function setAfterShellMount(fn) {
 }
 
 /**
+ * Atalhos de leitura livre no rodapé do celular. A gaveta que os guarda abre pela engrenagem do Perfil, e sem conta o Perfil
+ * pede a entrada; por isso o CSS (`.app-footer-visita`) só os mostra a quem está sem conta, enquanto há a faixa "Entrar na
+ * Vox" (`#read-first-banner`). O endereço não serve de sinal: o aparelho já tem um antes da entrada.
+ */
+const VISITOR_LINKS_HTML = `<span class="app-footer-visita"><a href="#/voxpedia">Voxpedia</a> · <a href="#/status">Saúde da rede</a> · </span>`;
+
+/**
  * Estrutura do app (barra lateral, barra superior e conteúdo).
  *
  * @param {object} options
@@ -51,7 +58,7 @@ function renderShellMarkup({ activeTab, title, sidebarHtml, identity, chipHtml }
       <div class="main-column">
         ${renderTopBar(identity, networkChipText(chipHtml), { activeTab, title })}
         <main id="app-main"></main>
-        <footer class="app-footer">Vox · ${escapeHtml(appShellFooterTagline)} · <a href="#/ajuda/teste">Teste aberto</a> · <a href="#/sobre">Sobre &amp; DPO</a> · <a href="./proposta-vox.html" target="_blank">Proposta</a> · <button type="button" class="app-footer-feedback" data-app-feedback>Algo errado aqui?</button></footer>
+        <footer class="app-footer">Vox · ${escapeHtml(appShellFooterTagline)} · ${VISITOR_LINKS_HTML}<a href="#/ajuda/teste">Teste aberto</a> · <a href="#/sobre">Sobre &amp; DPO</a> · <a href="./proposta-vox.html" target="_blank">Proposta</a> · <button type="button" class="app-footer-feedback" data-app-feedback>Algo errado aqui?</button></footer>
       </div>
     </div>
     ${renderIdentityDrawer(identity, chipHtml)}
@@ -63,6 +70,7 @@ function renderShellMarkup({ activeTab, title, sidebarHtml, identity, chipHtml }
  * Liga todos os comportamentos do shell após desenhá-lo.
  */
 function attachShellBehaviors() {
+  attachBrandFallback();
   attachSidebarBehavior();
   attachThemeModeToggle();
   attachPostsColoridosToggle();

@@ -62,7 +62,7 @@ function renderAjudaRoteiro() {
           <li>Entre pelo site (PWA). Na <strong>Porta da Cantina</strong>, aceite entrar — cria sua identidade local <code>vx_…</code> no aparelho.</li>
           <li>Leia e aceite o <strong>Pacto Vox</strong> (ajuda leve à malha). Para pausar depois: <a href="#/settings/network">Sua rede</a> → marque <strong>Pausar ajuda à rede</strong>.</li>
           <li>Entre na comunidade demo <a href="#/c/${escapeHtml(DEMO_COMMUNITY)}">Aprenda Vox</a> ou na feira de teste <a href="#/c/${escapeHtml(DEMO_FEIRA)}?tab=listings">Feira demo</a>.</li>
-          <li>Publique <strong>um post</strong> (menu <strong>Postar</strong> ou compositor na Ágora). Texto curto basta.</li>
+          <li>Publique <strong>um post</strong>: toque em <strong>+</strong> no topo, no celular, ou em <strong>Publicar</strong> no menu lateral, no computador. O compositor na Ágora também serve. Texto curto basta.</li>
           <li>Abra <a href="#/status">Status da malha</a> neste aparelho e veja gateways, relay e versão do cache (Service Worker).</li>
           <li>Encontrou bug ou texto confuso? Abra um issue no <a href="${VOX_GITHUB_ISSUES}" target="_blank" rel="noopener noreferrer">GitHub</a> (screenshot + navegador ajudam).</li>
         </ol>
