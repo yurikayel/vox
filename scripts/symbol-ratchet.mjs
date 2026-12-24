@@ -4,8 +4,8 @@
  * mede as funções de produção, os testes e o módulo pela árvore sintática e reprova o símbolo que piorou em relação à
  * base, ou o símbolo novo que passa do máximo. Não usa arquivo de baseline: a base é o próprio Git (`git show`).
  * Um arquivo renomeado ou movido conta como novo e é julgado pelo máximo. Só arquivos rastreados pelo Git entram na conta.
- * Se a base (`origin/develop`) não estiver no clone (clone de um ramo só ou raso, como o do nightly), busca-a uma vez e, no
- * clone raso, aprofunda até achar o ponto de partida; se ainda faltar, sai com 2, nunca com falso verde.
+ * Se a base (`origin/develop`) não estiver no clone (clone de um ramo só ou raso, como o do nightly), busca-a uma vez; o
+ * clone raso é completado antes de procurar o ponto de partida. Se ainda faltar, sai com 2, nunca com falso verde.
  *
  * Uso: `npm run audit:symbols` (base `origin/develop`) · `node scripts/symbol-ratchet.mjs --base <ref> [--json]`.
  * Sai com 1 se houver violação.
@@ -36,9 +36,6 @@ function parseArgs(argv) {
   return { base, json: argv.includes("--json") };
 }
 
-/** Commits pedidos além dos que o clone raso já tem, em tentativas crescentes, até aparecer o ponto de partida da base. */
-const EXTRA_DEPTHS = [50, 250, 1000];
-
 /** Comandos do Git que falharam ao achar a base, com o stderr de cada um: vão para a mensagem de erro (o log do CI mostra a causa). */
 const gitFailures = [];
 
@@ -58,24 +55,23 @@ function tryGit(...args) {
  * @returns {string | null} Commit de partida, ou `null` se a base não pôde ser obtida.
  */
 function resolveMergeBase(base) {
-  const direct = tryGit("merge-base", base, "HEAD");
-  if (direct) return direct.trim();
+  const isShallow = () => tryGit("rev-parse", "--is-shallow-repository")?.trim() !== "false";
+  const mergeBase = () => tryGit("merge-base", base, "HEAD")?.trim() || null;
+  const shallow = isShallow();
+  const direct = shallow ? null : mergeBase();
+  if (direct) return direct;
   const remote = /^([\w.-]+)\/([\w./-]+)$/.exec(base);
   if (!remote) return null;
   const [, name, branch] = remote;
-  const shallow = tryGit("rev-parse", "--is-shallow-repository")?.trim() === "true";
   const head = tryGit("rev-parse", "HEAD")?.trim();
+  // Com o histórico cortado, o Git pode devolver uma base mais velha que a certa e esconder a piora: só o completo serve.
+  // O HEAD vai pelo SHA porque o merge de um PR sai das refs do servidor quando a base anda.
   const wants = [`+refs/heads/${branch}:refs/remotes/${name}/${branch}`, ...(shallow && head ? [head] : [])];
-  // `--depth` conta a partir dos alvos pedidos; `--deepen` conta a partir das refs do servidor e deixa raso o HEAD que já
-  // saiu delas (o merge de um PR, refeito quando a base anda). A soma com o que já existe não encurta o histórico do HEAD.
-  const have = shallow ? Number(tryGit("rev-list", "--count", "--all")) : 0;
-  for (const limit of shallow ? EXTRA_DEPTHS.map((extra) => [`--depth=${have + extra}`]) : [[]]) {
-    if (tryGit("fetch", "--no-tags", ...limit, name, ...wants) === null) return null;
-    const found = tryGit("merge-base", base, "HEAD");
-    if (found) return found.trim();
-  }
-  gitFailures.push(`estado final: HEAD=${head} raso=${shallow} commits=${tryGit("rev-list", "--count", "--all")?.trim()}`);
-  return null;
+  if (tryGit("fetch", "--no-tags", ...(shallow ? ["--unshallow"] : []), name, ...wants) === null) return null;
+  const stillShallow = isShallow();
+  const found = stillShallow ? null : mergeBase();
+  if (!found) gitFailures.push(`estado final: HEAD=${head} raso=${stillShallow} commits=${tryGit("rev-list", "--count", "--all")?.trim()}`);
+  return found;
 }
 
 /**
