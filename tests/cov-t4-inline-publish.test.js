@@ -105,8 +105,8 @@ test("inline-publish — updateSubmitButtonsState desabilita e troca o rótulo d
   assert.deepEqual([el["btn-inline-submit"].disabled, el["btn-inline-submit"].textContent], [true, "Publicando…"]);
   assert.equal(el["btn-inline-echo"].textContent, "Publicando…");
   pub.updateSubmitButtonsState(false);
-  assert.deepEqual([el["btn-inline-submit"].disabled, el["btn-inline-submit"].textContent], [false, "Postar"]);
-  assert.equal(el["btn-inline-echo"].textContent, "🚀 Postar & Ecoar");
+  assert.deepEqual([el["btn-inline-submit"].disabled, el["btn-inline-submit"].textContent], [false, "Publicar"]);
+  assert.equal(el["btn-inline-echo"].textContent, "🚀 Publicar & Ecoar");
   dom.restore();
 });
 
@@ -200,7 +200,7 @@ test("inline-publish — enviar mostra erro quando o callback falha e libera os 
   }
 });
 
-test("inline-publish — Postar & Ecoar abre a folha de ecoar depois de publicar", async () => {
+test("inline-publish — Publicar & Ecoar abre a folha de ecoar depois de publicar", async () => {
   await cacheNode.clearLocalPosts();
   const { dom, el } = mountComposer();
   const form = new FakeEl("form");

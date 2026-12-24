@@ -12,17 +12,17 @@ import { renderTableScreen } from "../client/js/dungeon/screen-table.js";
 
 test("vitais: ficha sem PV mostra '—' e barra vazia, não 24", () => {
   const v = buildVitalsView({}, {});
-  assert.equal(v.text, "— / — PV");
+  assert.equal(v.text, "— / —");
   assert.equal(v.pct, 0);
-  assert.equal(buildVitalsView({ pools_base: { hp_max: 20 } }, {}).text, "— / 20 PV");
-  assert.equal(buildVitalsView({}, { hp_current: 7 }).text, "7 / — PV");
+  assert.equal(buildVitalsView({ pools_base: { hp_max: 20 } }, {}).text, "— / 20");
+  assert.equal(buildVitalsView({}, { hp_current: 7 }).text, "7 / —");
 });
 
 test("vitais: valores reais, PV acima do máximo e abaixo de zero ficam na barra 0–100", () => {
-  assert.deepEqual(buildVitalsView({ pools_base: { hp_max: 20 } }, { hp_current: 5 }), { hp: 5, hpMax: 20, text: "5 / 20 PV", pct: 25 });
+  assert.deepEqual(buildVitalsView({ pools_base: { hp_max: 20 } }, { hp_current: 5 }), { hp: 5, hpMax: 20, text: "5 / 20", pct: 25 });
   assert.equal(buildVitalsView({ pools_base: { hp_max: 20 } }, { hp_current: 40 }).pct, 100);
   assert.equal(buildVitalsView({ pools_base: { hp_max: 20 } }, { hp_current: -3 }).pct, 0);
-  assert.equal(buildVitalsView({ pools_base: { hp_max: 0 } }, { hp_current: 3 }).text, "3 / — PV");
+  assert.equal(buildVitalsView({ pools_base: { hp_max: 0 } }, { hp_current: 3 }).text, "3 / —");
 });
 
 test("moedas: ausente mostra '—'; zero é um valor real", () => {
@@ -55,7 +55,7 @@ test("mesa: a faixa de status mostra os números da ficha ativa, não constantes
   const state = createDungeonSessionState({ viewerRole: "player" });
   state.sheet.pools_base = { ...state.sheet.pools_base, hp_max: 31, gold_initial: 7 };
   const html = renderTableScreen(state);
-  assert.match(html, /<strong>31 \/ 31 PV<\/strong>/);
+  assert.match(html, /<span>Vida<\/span><strong>31 \/ 31<\/strong>/);
   assert.match(html, /7 Moedas/);
-  assert.doesNotMatch(html, /24 \/ 24 PV|50 Moedas/);
+  assert.doesNotMatch(html, /24 \/ 24<|50 Moedas/);
 });

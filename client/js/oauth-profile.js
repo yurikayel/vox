@@ -1,6 +1,7 @@
 /** OAuth client-only — enriquece perfil local (V-DIS-08/10) com Google, Meta ou GitHub. */
 
 import * as localAccount from "./identity/index.js";
+import { setLocalGithubHandle } from "./social.js";
 import { restoreOrBindGoogleIdentity, restoreOrBindMetaIdentity } from "./vault/index.js";
 
 let configCache = null;
@@ -216,7 +217,7 @@ export async function signInWithGithub(handle = "") {
     const avatar = data.avatar_url || "";
     const bio = data.bio || "";
     localAccount.setProfileEnrichment({ displayName: name, avatarUrl: avatar, bio, oauthProvider: "github" });
-    if (typeof localStorage !== "undefined") localStorage.setItem("vox-profile-github", cleanHandle);
+    setLocalGithubHandle(cleanHandle);
     return { ok: true, profile: { displayName: name, avatarUrl: avatar, bio, handle: cleanHandle } };
   } catch (e) {
     return { ok: false, reason: e.message || "Falha na conexão com GitHub" };

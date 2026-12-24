@@ -16,7 +16,7 @@ import { splitFeedBySphere } from "../civic-post.js";
 import * as localAccount from "../identity/index.js";
 import { loadCivicVotes, attachCivicVoteHandlers } from "./civic-actions.js";
 import * as welcomeProfile from "../vox-welcome-profile.js";
-import { getActiveUser, makeShellProps, attachPostShareHandlers } from "./context.js";
+import { getActiveUser, makeShellProps, attachPostShareHandlers, dropUnusedTextClamps } from "./context.js";
 import { attachPostMoreMenuHandlers } from "./post-more-menu.js";
 import { ensureOnboardingSideEffects } from "./onboarding-side-effects.js";
 import { getCommunityLastSeenTs, computeCommunityUnreadCount } from "../community-unread.js";
@@ -527,6 +527,7 @@ export async function showTagFeed(slug) {
       postOwnership.mapOwnLocalFlags(await cacheNode.getPostsByTag(cleanSlug), user),
     );
     render.renderTagFeed(main, cleanSlug, posts);
+    dropUnusedTextClamps();
   } catch {
     render.renderTagFeed(main, cleanSlug, []);
   }

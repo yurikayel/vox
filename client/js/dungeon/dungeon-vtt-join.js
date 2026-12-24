@@ -483,16 +483,16 @@ function retryPlayerJoin(state, locationHash, opts) {
 
 /**
  * Liga o transporte do jogador e confere se a sessão ainda quer esta entrada: quem criou ou abriu uma campanha enquanto a
- * rede ligava fica nela (`sala_deixada`) e o transporte é fechado.
+ * rede ligava fica nela (`sala_deixada`), o transporte é fechado e os avisos dele não chegam mais à tela, que é da outra mesa.
  */
 async function openPlayerTransport(state, { invite, keypair, epoch, retry }, opts) {
+  const here = () => epoch === (state._roomEpoch || 0);
   const chosen = await chooseVttTransport({
     tableId: invite.tableId, peerId: keypair.routeId, keypair, initiate: true, rede: invite.rede, ...opts.network,
-    onConnection: playerConnectionListener(state, opts), reconnect: redeReturnFor(state, invite.tableId, { ...opts, run: retry }),
+    ...onlyWhile(here, { onConnection: playerConnectionListener(state, opts) }), reconnect: redeReturnFor(state, invite.tableId, { ...opts, run: retry }),
   });
-  if (!chosen) return { error: "broadcast_channel_unavailable" };
-  if (epoch === (state._roomEpoch || 0)) return { transport: chosen.transport };
-  chosen.transport.close?.();
+  if (here()) return chosen ? { transport: chosen.transport } : { error: "broadcast_channel_unavailable" };
+  chosen?.transport.close?.();
   return { error: "sala_deixada" };
 }
 

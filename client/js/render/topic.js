@@ -55,12 +55,12 @@ function shareTopicAria(topicId) {
 export function renderTopicDetailText(topicId, title, bodyText, notaryRecord = null) {
   const disp = postOwnership.formatPostDisplay({ title, body: bodyText });
   if (disp.mode === "empty") return "";
-  const displayTitle = disp.mode === "title-body" ? disp.title : (disp.title || (disp.body ? "" : disp.text));
-  const titleHtml = displayTitle ? `<h1 class="topic-detail-title">${escapeHtml(displayTitle)}</h1>` : "";
-  const fullText = disp.mode === "title-body" ? (disp.body || "") : (disp.body || (displayTitle ? "" : disp.text) || "");
+  const plain = disp.mode === "caption" && (disp.text.length > 120 || disp.text.includes("\n")); // um parágrafo só: sem <h1> gigante
+  const heading = plain ? "" : disp.title || disp.text;
+  const titleHtml = heading ? `<h1 class="topic-detail-title">${escapeHtml(heading)}</h1>` : '<h1 class="sr-only">Publicação</h1>';
+  const fullText = plain ? disp.text : disp.body;
   const notaryHtml = notaryRecord ? renderNotaryBadgeHtml(notaryRecord) : "";
-  const bodyHtml = fullText ? renderPostBodyMarkdown(fullText) : "";
-  return `<div class="post-body post-body-md post-topic-detail">${titleHtml}${bodyHtml}${notaryHtml}</div>`;
+  return `<div class="post-body post-body-md post-topic-detail">${titleHtml}${fullText ? renderPostBodyMarkdown(fullText) : ""}${notaryHtml}</div>`;
 }
 
 /**

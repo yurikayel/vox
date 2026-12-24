@@ -56,7 +56,7 @@ test("dano e cura em token sem ficha: muda pelo valor, para em 0 e no máximo", 
   const id = byName(state, "Goblin").tokenId;
   await hpButton(state, id, "damage", "7");
   assert.equal(tok(state, id).hpCurrent, 13);
-  assert.match(state.mapNotice, /Goblin perdeu 7 PV \(13\/20\)/);
+  assert.match(state.mapNotice, /Goblin perdeu 7 de Vida \(13\/20\)/);
   await hpButton(state, id, "damage", 99);
   assert.equal(tok(state, id).hpCurrent, 0);
   await hpButton(state, id, "heal", 5);
@@ -73,10 +73,10 @@ test("dano e cura: valor vazio, zero ou negativo não mexe e pede um número; PV
   for (const amount of ["", "0", "-4", "abc"]) {
     await hpButton(state, id, "damage", amount);
     assert.equal(tok(state, id).hpCurrent, 10, `valor ${JSON.stringify(amount)}`);
-    assert.match(state.mapNotice, /Digite quantos PV/);
+    assert.match(state.mapNotice, /Digite quanto de Vida/);
   }
   await hpButton(state, id, "heal", 3);
-  assert.match(state.mapNotice, /Orc já está com os PV cheios/);
+  assert.match(state.mapNotice, /Orc já está com a Vida cheia/);
   const scene = getActiveScene(state);
   assert.equal(await hpButton(state, "nao-existe", "damage", 3), scene);
 });
@@ -90,7 +90,7 @@ test("dano no token ligado à ficha mexe nos PV da ficha, que é o que o mapa mo
   assert.equal(sheetHp(state.sheet), 9);
   await hpButton(state, "tok-lyra", "heal", 99);
   assert.equal(sheetHp(state.sheet), 24);
-  assert.match(state.mapNotice, /recuperou 15 PV \(24\/24\)/);
+  assert.match(state.mapNotice, /recuperou 15 de Vida \(24\/24\)/);
   assert.deepEqual(tokenFichaRenderOpts(state, getActiveScene(state), {}).sheetsById.lyra.character_id, "lyra");
 });
 
@@ -180,12 +180,12 @@ test("painel do token: Mestre tem valor, Aplicar dano e Curar; jogador não; PV 
   assert.match(gm, /name="hpAmount"[^>]*inputmode="numeric"/);
   assert.match(gm, /data-dungeon="token-hp" data-hp-kind="damage"[^>]*>Aplicar dano</);
   assert.match(gm, /data-dungeon="token-hp" data-hp-kind="heal"[^>]*>Curar</);
-  assert.match(gm, /PV agora: 24 de 24/);
+  assert.match(gm, /Vida agora: 24 de 24/);
   assert.match(gm, /type="hidden" name="hpCurrent"/, "PV de token ligado não se reescreve à mão: vem da ficha");
   const player = renderSelectedTokenEditor(scene, "tok-lyra", false, sheetOf(state));
   assert.doesNotMatch(player, /token-hp|Aplicar dano|Curar/);
   const free = renderSelectedTokenEditor(scene, "tok-sentinela", true, sheetOf(state));
-  assert.match(free, /PV agora: 30 de 30/);
+  assert.match(free, /Vida agora: 30 de 30/);
   assert.match(free, /name="hpCurrent" type="number"/);
 });
 
