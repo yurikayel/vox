@@ -476,15 +476,15 @@ test("retomar a espera da malha: avisa que e-mail e senha precisam ser digitados
   assert.equal(ids["oauth-restore-email-input"].value, "ana@exemplo.com");
 });
 
-test("cofre não achado com e-mail e senha: pede à malha e deixa o pedido guardado", async () => {
+test("cofre não achado com e-mail e senha, e o pedido não sai (sem rede): diz isso e não deixa espera falsa", async () => {
   reset();
   const { error } = genesisDom({ "oauth-mesh-status": makeEl() });
   let restored = null;
   email.handleRestoreFailure({ notFound: true }, { email: "ana@exemplo.com", pass: "uma senha bem longa de teste" }, (r) => { restored = r; });
   await waitFor(() => document.getElementById("oauth-mesh-status").textContent || error.textContent);
-  assert.equal(email.readGenesisResume().meshWaiting, true);
-  assert.equal(restored, null, "nada chegou ainda");
-  const status = document.getElementById("oauth-mesh-status").textContent;
-  assert.ok(status === email.MESH_WAITING_STATUS || error.textContent.length > 0, "ou espera a malha, ou explica por que não deu");
+  assert.equal(document.getElementById("oauth-mesh-status").textContent, "", "não diz que pediu");
+  assert.match(error.textContent, /não conseguimos pedir à sua rede/);
+  assert.equal(email.readGenesisResume(), null, "nada para retomar");
+  assert.equal(restored, null, "nada chegou");
   email.stopMeshPoll();
 });

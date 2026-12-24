@@ -136,6 +136,49 @@ test("volta - 2 de 3: uma resposta não basta; duas devolvem a mesma conta, a me
   assert.equal(second.ok, true);
 });
 
+/** Volta completa pela tela: junta 2 respostas e toca em "Entrar na minha conta". */
+async function recoverOnScreen(cardName) {
+  const { owner, ids } = await ownerWithGuardians();
+  const req = await newDevice(owner);
+  const replies = [await giveBack(ids[0], req.link, []), await giveBack(ids[1], req.link, [])];
+  await localAccount.switchActiveAccount(req.device);
+  for (const r of replies) await flow.addPastedReply(r.pasteText);
+  if (cardName) (await import("../client/js/profile-directory.js")).setProfileCard(owner, { name: cardName }, { fromNetwork: true });
+  const { makeEl, installDom, waitFor } = await import("./helpers/cov-t5-dom.mjs");
+  const dom = {};
+  for (const id of ["guardian-recover", "btn-guardian-recover-finish", "form-guardian-recover-name", "guardian-recover-name"]) dom[id] = makeEl();
+  const saved = { document: globalThis.document, location: globalThis.location, fetch: globalThis.fetch };
+  let reloads = 0;
+  globalThis.fetch = async () => { throw new TypeError("sem rede no teste"); };
+  globalThis.location = { hash: "#/voltar", search: "", reload: () => { reloads += 1; } };
+  installDom({ ids: dom });
+  try {
+    await (await import("../client/js/app/screens-guardian-return-view.js")).showGuardianRecover();
+    await dom["btn-guardian-recover-finish"].fire("click");
+    await waitFor(() => reloads > 0 || dom["form-guardian-recover-name"].listeners.submit);
+    const asked = reloads === 0;
+    dom["guardian-recover-name"].value = "Ana Digitada";
+    if (asked) await dom["form-guardian-recover-name"].fire("submit");
+    return { asked, reloads, active: await localAccount.getRouteId(), owner, name: localAccount.getDisplayName() };
+  } finally {
+    Object.assign(globalThis, saved);
+  }
+}
+
+test("volta pela tela - conta sem nome recebe o do cartão público dela, sem perguntar", async () => {
+  const got = await recoverOnScreen("Ana Teste");
+  assert.equal(got.active, got.owner);
+  assert.equal(got.name, "Ana Teste");
+  assert.deepEqual([got.asked, got.reloads], [false, 1]);
+});
+
+test("volta pela tela - sem nome conhecido, pergunta antes de abrir o perfil", async () => {
+  const got = await recoverOnScreen("");
+  assert.equal(got.asked, true);
+  assert.equal(got.name, "Ana Digitada");
+  assert.equal(got.reloads, 1);
+});
+
 /** Dependências reais do aparelho novo, com `pull` trocável. */
 async function flowDeps() {
   const [inbox, phrase] = [await import("../client/js/inbox.js"), await import("../client/js/identity/account-phrase.js")];

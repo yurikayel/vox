@@ -1,0 +1,5 @@
+- Já tenho conta: depois das palavras, a tela mostra de quem é a conta antes de entrar. Se a Vox não achou nada dela, ou se não deu para conferir (sem internet, por exemplo), diz isso e oferece "Voltar e corrigir". Antes, uma palavra trocada podia abrir uma conta vazia com aviso de sucesso.
+- Já tenho conta: a tela só diz que pediu a cópia à sua rede quando o pedido saiu. Se não saiu, tocar em Entrar de novo reenvia. O texto da espera avisa que o e-mail ou a senha podem estar errados.
+- Já tenho conta: quem volta só com a senha e não acha a cópia recebe a dica de preencher também o e-mail usado ao guardar.
+- Já tenho conta: quem volta sem nome (pelas palavras, pela senha ou pelos guardiões) recebe o nome do próprio cartão público, ou a Vox pergunta como a pessoa quer aparecer.
+- Perfil: exportar o arquivo da conta agora exige a Senha Soberana. Sem ela, o arquivo saía com as chaves abertas.

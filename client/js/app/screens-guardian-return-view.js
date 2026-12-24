@@ -9,10 +9,12 @@ import * as share from "../share.js";
 import * as contacts from "../contacts.js";
 import * as guardians from "../identity/index.js";
 import { skipOAuthEnrichment } from "../oauth-profile.js";
+import { findAccountTraces } from "../central-memory.js";
 import { getAuthorAvatarSync, getAuthorDisplaySync } from "../profile-directory.js";
 import { shortId } from "../short-id.js";
 import {
   renderGuardianReturnHtml,
+  renderRecoverNameHtml,
   renderRecoverPendingHtml,
   renderRecoverStartHtml,
   renderReturnSentHtml,
@@ -105,18 +107,44 @@ export async function showGuardianReturn(query) {
 }
 
 /**
- * Conclui a recuperação da conta e leva ao perfil, ou mostra o motivo da falha.
+ * Dá as boas-vindas e leva ao perfil, recarregando com a conta que voltou.
+ *
+ * @param {string} name Nome da conta (vazio se a pessoa não quis dizer).
+ */
+function enterRecovered(name) {
+  share.showToast(`Conta de volta. Boas-vindas, ${name || "de novo"}!`);
+  location.hash = "#/perfil";
+  location.reload();
+}
+
+/**
+ * Pergunta o nome da conta que voltou sem nome conhecido.
+ */
+function askRecoveredName() {
+  document.getElementById("guardian-recover").innerHTML = renderRecoverNameHtml();
+  document.getElementById("form-guardian-recover-name")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    enterRecovered(guardians.setDisplayName(document.getElementById("guardian-recover-name")?.value || ""));
+  });
+}
+
+/**
+ * Conclui a recuperação da conta e leva ao perfil, ou mostra o motivo da falha. Os pedaços não trazem o nome: usa o
+ * do cartão público da conta ou pergunta.
  */
 async function onFinish() {
+  const btn = document.getElementById("btn-guardian-recover-finish");
+  if (btn) btn.disabled = true;
   const res = await flow.finishRecovery().catch(() => ({ ok: false, reason: "error" }));
-  if (res.ok) {
-    skipOAuthEnrichment();
-    share.showToast(`Conta de volta. Boas-vindas, ${res.displayName || "de novo"}!`);
-    location.hash = "#/perfil";
-    location.reload();
-    return;
+  if (!res.ok) {
+    if (btn) btn.disabled = false;
+    return setError("guardian-recover-error", finishFailure(res));
   }
-  setError("guardian-recover-error", finishFailure(res));
+  skipOAuthEnrichment();
+  if (res.displayName) return enterRecovered(res.displayName);
+  const { name } = await findAccountTraces(res.routeId).catch(() => ({ name: "" }));
+  if (name) enterRecovered(guardians.setDisplayName(name));
+  else askRecoveredName();
 }
 
 /**

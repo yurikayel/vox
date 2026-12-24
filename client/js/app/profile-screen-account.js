@@ -158,14 +158,20 @@ async function resolveImportPassphrase(text, fieldValue) {
 }
 
 /**
- * Liga o botão de exportar a conta soberana.
+ * Liga o botão de exportar a conta soberana. Só exporta com senha: sem ela o arquivo sairia com as chaves em claro.
  */
 function bindSovereigntyExport() {
   const btn = document.getElementById("btn-export-account");
   if (!btn) return;
   btn.addEventListener("click", async () => {
+    const pass = readSovereigntyPassphrase();
+    if (!pass.trim()) {
+      share.showToast("Digite uma senha no campo Senha Soberana antes de exportar. Sem ela, quem achasse o arquivo entraria na sua conta.", "error");
+      document.getElementById("input-sovereignty-passphrase")?.focus();
+      return;
+    }
     try {
-      const jsonStr = await exportAccountBundle(readSovereigntyPassphrase(), { asFile: true });
+      const jsonStr = await exportAccountBundle(pass, { asFile: true });
       downloadSovereigntyFile(jsonStr, JSON.parse(jsonStr).routeId);
       share.showToast("Arquivo de soberania exportado — guarde offline.");
     } catch (err) {

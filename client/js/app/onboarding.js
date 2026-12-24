@@ -4,13 +4,11 @@ import * as render from "../render.js";
 import * as share from "../share.js";
 import * as localAccount from "../identity/index.js";
 import * as oauthProfile from "../oauth-profile.js";
-import * as emailKit from "../email-kit.js";
 import {
   bindEmailEntryForm,
   clearGenesisResume,
-  handleRestoreFailure,
   readGenesisResume,
-  readRestoreInputs,
+  restoreFromForm,
   resumeGenesisAfterRender,
 } from "./onboarding-email.js";
 import * as meshProfile from "../mesh-profile.js";
@@ -34,6 +32,7 @@ import { addContactAndNotify } from "./contact-notify-flow.js";
 import { showConnect } from "./screens-people.js";
 import { forgetAllMesh } from "../vault/index.js";
 import {
+  adoptOwnCardName,
   setOAuthEnrichError,
   warnIfAccountNotPersisted,
   setOAuthButtonBusy,
@@ -86,10 +85,9 @@ function applyOAuthProviderAvailability() {
 function syncIdentityAndDirectoryAfterOnboarding(restored = false) {
   void syncIdentity();
   void meshProfile.syncMeshProfileCard();
-  const sync = centralMemory.syncWithCentralMemory();
   // Conta recuperada: o nome pode chegar pela rede depois da entrada; redesenha a casca quando chegar.
-  if (restored) void sync.then((r) => (r?.hydratedCount > 0 ? redrawWhenEntryDone() : undefined), () => {});
-  else void sync;
+  if (restored) void centralMemory.joinOrStartSync().then((r) => (adoptOwnCardName() || r?.hydratedCount > 0 ? redrawWhenEntryDone() : undefined), () => {});
+  else void centralMemory.syncWithCentralMemory();
 }
 
 /** Verdadeiro entre o fim de uma recuperação de conta e o primeiro redesenho da casca (portão 18+ pode vir no meio). */
@@ -211,7 +209,7 @@ function bindCustomNameForm(modalContainer, onComplete) {
 }
 
 /**
- * Liga o formulário de restaurar a conta pela senha soberana.
+ * Liga o formulário "Já tenho conta" (senha, palavras, código ou arquivos).
  *
  * @param {HTMLElement} modalContainer Contêiner do modal.
  * @param {Function} onComplete Chamado ao concluir.
@@ -225,17 +223,7 @@ function bindSovereignPassphraseForm(modalContainer, onComplete) {
     setOAuthButtonBusy(btn, true);
     setOAuthEnrichError("");
     try {
-      const inputs = readRestoreInputs();
-      const res = await emailKit.restoreAccountFromInputs(inputs);
-      /**
-       * Conclui a restauração com o aviso de boas-vindas.
-       *
-       * @param {{routeId: string, displayName?: string}} ok Resultado da restauração.
-       * @returns {void}
-       */
-      const done = (ok) => completeEntryOnboarding(modalContainer, onComplete, { ok: true, restored: true, routeId: ok.routeId }, restoredToast(ok.displayName));
-      if (res.ok) done(res);
-      else handleRestoreFailure(res, inputs, done);
+      await restoreFromForm(modalContainer, (ok) => completeRestoredOnboarding(modalContainer, onComplete, ok));
     } catch (err) {
       setOAuthEnrichError(err?.message || "Erro ao decifrar cofre soberano.");
     } finally {
@@ -263,13 +251,13 @@ function endGenesis(modalContainer, onComplete, res) {
 }
 
 /**
- * Conclui o onboarding depois de restaurar a conta pela malha.
+ * Conclui o onboarding depois de restaurar a conta.
  *
  * @param {HTMLElement} modalContainer Contêiner do modal.
  * @param {Function} onComplete Chamado ao concluir.
  * @param {{routeId: string, displayName?: string}} ok Resultado da restauração.
  */
-function completeMeshRestoredOnboarding(modalContainer, onComplete, ok) {
+function completeRestoredOnboarding(modalContainer, onComplete, ok) {
   completeEntryOnboarding(
     modalContainer,
     onComplete,
@@ -312,7 +300,7 @@ export function openOAuthEnrichModal({ onComplete, withPact = false, mode = "ent
 
   resumeGenesisAfterRender(modalContainer, {
     onEmailKitFinish: (result, toastMsg) => completeEntryOnboarding(modalContainer, onComplete, result, toastMsg),
-    onMeshRestored: (ok) => completeMeshRestoredOnboarding(modalContainer, onComplete, ok),
+    onMeshRestored: (ok) => completeRestoredOnboarding(modalContainer, onComplete, ok),
   });
 }
 

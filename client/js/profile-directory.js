@@ -215,6 +215,16 @@ export function hasChosenCardName(card) {
   return Boolean(name) && !id.startsWith(name) && !/^vx_/i.test(name);
 }
 
+/**
+ * Nome escolhido no cartão público de uma conta.
+ * @param {string} routeId Id de rota (`vx_...`).
+ * @returns {string} O nome, ou "" se não há cartão ou ele só traz o id.
+ */
+export function getChosenCardName(routeId) {
+  const card = getProfileCard(routeId);
+  return hasChosenCardName(card) ? String(card.name).trim() : "";
+}
+
 // Só sai do aparelho cartão com nome escolhido: conta só com a chave é a descartável que suja a rede.
 // O próprio cartão também não sai quando a pessoa desligou "aparecer na malha".
 /**

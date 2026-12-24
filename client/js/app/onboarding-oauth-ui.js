@@ -1,10 +1,14 @@
 /**
  * @module app/onboarding-oauth-ui
- * Feedback de UI compartilhado entre entrada OAuth e importação (quebra ciclo com `onboarding.js`).
+ * Partes da entrada usadas por mais de um caminho (quebra ciclo com `onboarding.js`): erro e botão ocupado, e a tela
+ * que confirma de quem é a conta das palavras e resolve o nome de quem voltou sem nome.
  */
 
+import * as render from "../render.js";
 import * as share from "../share.js";
 import * as localAccount from "../identity/index.js";
+import { findAccountTraces } from "../central-memory.js";
+import { getChosenCardName } from "../profile-directory.js";
 
 /** Campo hoje marcado como inválido pelo erro da etapa (no máximo um por vez). */
 let markedField = null;
@@ -124,4 +128,131 @@ export async function runOAuthEnrichSignIn(btn, signInFn, { fallbackError }) {
   } finally {
     setOAuthButtonBusy(btn, false);
   }
+}
+
+/** Vez da tela de confirmação: resposta da rede ou toque de uma vez anterior não vale. */
+let confirmTurn = 0;
+
+/** Lembrete da confirmação: as palavras têm conferência fraca, uma troca pode passar e abrir outra conta. */
+const CHECK_WORDS = "Confira as palavras: uma trocada pode abrir outra conta, vazia.";
+
+/**
+ * Preenche a tela de confirmação.
+ * @param {{ text: string, title?: string, yes?: string, askName?: boolean, canGoBack?: boolean }} view
+ * @returns {void}
+ */
+function paintConfirm({ text, title = "Esta é a sua conta?", yes = "É esta mesmo", askName = false, canGoBack = true }) {
+  document.getElementById("genesis-confirm-title").textContent = title;
+  document.getElementById("genesis-confirm-text").textContent = text;
+  document.getElementById("btn-genesis-confirm-yes").textContent = yes;
+  document.getElementById("btn-genesis-confirm-back").hidden = !canGoBack;
+  document.getElementById("genesis-confirm-name").hidden = !askName;
+}
+
+/**
+ * Abre a tela de confirmação e liga os botões desta vez.
+ * @param {ParentNode} container Contêiner do modal.
+ * @param {object} view Ver `paintConfirm`.
+ * @param {(typedName: string) => void} onYes Chamado uma vez, com o nome digitado (ou "").
+ * @returns {() => boolean} Diz se a tela ainda é a desta vez.
+ */
+function openConfirmStep(container, view, onYes) {
+  const turn = (confirmTurn += 1);
+  const field = document.getElementById("genesis-confirm-name");
+  field.value = "";
+  paintConfirm(view);
+  document.getElementById("btn-genesis-confirm-yes").onclick = () => {
+    if (turn !== confirmTurn) return;
+    confirmTurn += 1;
+    onYes(field.hidden ? "" : field.value.trim());
+  };
+  document.getElementById("btn-genesis-confirm-back").onclick = () => {
+    confirmTurn += 1;
+    render.showGenesisStep(container, "have");
+    document.getElementById("oauth-restore-phrase")?.focus();
+  };
+  render.showGenesisStep(container, "confirm");
+  return () => turn === confirmTurn;
+}
+
+/**
+ * Diz de quem é a conta das palavras, sem afirmar o que não deu para conferir.
+ * @param {{ name: string, found: boolean, checked: boolean }} traces
+ * @returns {string}
+ */
+function describeTraces({ name, found, checked }) {
+  if (name) return `Esta conta é de ${name}.`;
+  if (found) return "Achamos publicações desta conta, mas nenhum nome.";
+  if (checked) return `Ainda não achamos nada desta conta. ${CHECK_WORDS}`;
+  const why = globalThis.navigator?.onLine === false ? "Sem internet" : "Ninguém respondeu";
+  return `${why}: não dá para conferir agora de quem é esta conta. ${CHECK_WORDS}`;
+}
+
+/**
+ * Nome e publicações da conta: primeiro as contas deste aparelho, depois a rede.
+ * @param {string} routeId
+ * @returns {Promise<{ name: string, found: boolean, checked: boolean }>}
+ */
+async function identifyAccount(routeId) {
+  const name = localAccount.listVaultAccountsSync().find((a) => a.routeId === routeId)?.displayName;
+  if (name) return { name, found: true, checked: true };
+  return findAccountTraces(routeId).catch(() => ({ name: "", found: false, checked: false }));
+}
+
+/**
+ * Mostra de quem é a conta das palavras antes de mexer em qualquer chave do aparelho.
+ * @param {ParentNode} container Contêiner do modal.
+ * @param {string} phraseText Palavras digitadas.
+ * @param {(name: string) => void} proceed Chamado com o nome conhecido ou digitado depois de "É esta mesmo".
+ * @returns {Promise<void>} Termina com a tela aberta; a resposta da rede chega depois.
+ * @throws {Error} Palavras que não formam uma conta.
+ */
+export async function confirmPhraseAccount(container, phraseText, proceed) {
+  const { signing } = await localAccount.identityFromPhrase(phraseText);
+  const routeId = await localAccount.computeRouteId(signing.publicJwk);
+  let known = "";
+  const checking = { text: "Conferindo de quem é esta conta…", yes: "Continuar sem conferir" };
+  const isOpen = openConfirmStep(container, checking, (typed) => proceed(known || typed));
+  void identifyAccount(routeId).then((traces) => {
+    if (!isOpen()) return;
+    known = traces.name;
+    paintConfirm({ text: describeTraces(traces), askName: !known });
+  });
+}
+
+/**
+ * Grava o nome da conta que voltou sem nome.
+ * @param {{ routeId: string, displayName?: string }} ok Conta restaurada.
+ * @param {string} name Nome conhecido ou digitado.
+ * @returns {{ routeId: string, displayName?: string }}
+ */
+export function withName(ok, name) {
+  return ok.displayName || !name ? ok : { ...ok, displayName: localAccount.setDisplayName(name) };
+}
+
+/**
+ * Conta que voltou sem nome: usa o do cartão público dela ou pergunta, e só então conclui.
+ * @param {ParentNode} container Contêiner do modal.
+ * @param {{ routeId: string, displayName?: string }} ok Conta restaurada.
+ * @param {(ok: object) => void} onRestored Conclui a entrada.
+ * @returns {Promise<void>}
+ */
+export async function finishWithName(container, ok, onRestored) {
+  if (ok.displayName || !document.getElementById("genesis-confirm-text")) return onRestored(ok);
+  const view = { title: "Sua conta voltou", text: "Procurando seu nome…", yes: "Continuar", canGoBack: false };
+  const isOpen = openConfirmStep(container, view, (typed) => onRestored(withName(ok, typed)));
+  const { name } = await identifyAccount(ok.routeId);
+  if (!isOpen()) return;
+  if (!name) return paintConfirm({ ...view, text: "Não achamos seu nome. Como você quer aparecer?", askName: true });
+  confirmTurn += 1;
+  onRestored(withName(ok, name));
+}
+
+/**
+ * Dá à conta ativa sem nome o nome do cartão público dela, quando a rede o entrega depois da entrada.
+ * @returns {boolean} `true` se o nome foi gravado agora.
+ */
+export function adoptOwnCardName() {
+  const name = localAccount.getDisplayName() ? "" : getChosenCardName(localAccount.getCachedRouteIdSync());
+  return Boolean(name && localAccount.setDisplayName(name));
 }

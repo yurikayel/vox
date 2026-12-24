@@ -20,12 +20,28 @@ const PORTA_STEPS = new Set(["entry", "have"]);
 const GENESIS_CONTINUAR_ID = "btn-genesis-continuar";
 
 /**
- * Trata a tecla Esc na entrada: volta ao passo inicial quando está num passo interno; no passo inicial sai sem
+ * Esc na confirmação da conta: volta às palavras ou, se a conta já entrou (sem "Voltar"), segue.
+ *
+ * @param {HTMLElement|null} container
+ * @returns {boolean} `true` se a confirmação estava aberta.
+ */
+function leaveConfirmStep(container) {
+  const step = container?.querySelector?.('[data-genesis-step="confirm"]');
+  if (!step || step.hidden) return false;
+  const back = step.querySelector("#btn-genesis-confirm-back");
+  (back.hidden ? step.querySelector("#btn-genesis-confirm-yes") : back).click();
+  return true;
+}
+
+/**
+ * Trata a tecla Esc na entrada: na confirmação da conta volta às palavras (ou segue, se a conta já entrou); volta ao
+ * passo inicial quando está num passo interno; no passo inicial sai sem
  * conta ("Continuar sem conta") e, onde essa porta não existe, pula o nome.
  *
  * @param {HTMLElement|null} container
  */
 function handleGenesisEscape(container) {
+  if (leaveConfirmStep(container)) return;
   const have = container?.querySelector?.('[data-genesis-step="have"]');
   if (have && !have.hidden) {
     showGenesisStep(container, "entry");
@@ -166,6 +182,23 @@ function renderGenesisHaveHtml() {
           </form>`;
 }
 
+/**
+ * Confirmação da conta que as palavras abrem, antes de entrar nela; também pergunta o nome quando ninguém o conhece.
+ * Textos e botões são preenchidos por `app/onboarding-email.js`.
+ *
+ * @returns {string}
+ */
+function renderGenesisConfirmHtml() {
+  return `
+          <h2 id="genesis-confirm-title" class="genesis-panel-title">Esta é a sua conta?</h2>
+          <p id="genesis-confirm-text" class="genesis-lead" role="status" aria-live="polite"></p>
+          <div class="genesis-inline-form genesis-inline-form--stack">
+            <input type="text" id="genesis-confirm-name" class="agora-inscription genesis-input" maxlength="30" autocomplete="nickname" placeholder="Seu nome ou apelido (opcional)" aria-label="Seu nome ou apelido (opcional)" hidden />
+            <button type="button" id="btn-genesis-confirm-yes" class="agora-btn agora-btn--primary">É esta mesmo</button>
+            <button type="button" id="btn-genesis-confirm-back" class="agora-btn agora-btn--secondary">Voltar e corrigir</button>
+          </div>`;
+}
+
 /** Onboarding em duas telas para quem é novo: entrada e pacto (18+). "Já tenho conta" é o desvio. */
 function renderGenesisStepsHtml(currentName, invite = null) {
   return `
@@ -174,6 +207,7 @@ function renderGenesisStepsHtml(currentName, invite = null) {
           <div id="oauth-enrich-error" class="oauth-enrich-error" role="alert" hidden></div>
           ${genesisStep("entry", renderGenesisEntryHtml(currentName, invite), { hidden: false })}
           ${genesisStep("have", renderGenesisHaveHtml(), { back: "entry" })}
+          ${genesisStep("confirm", renderGenesisConfirmHtml())}
           ${genesisStep("pact", renderPactStepHtml())}
         </section>`;
 }

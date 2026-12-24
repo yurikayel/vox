@@ -130,7 +130,7 @@ O que mudou em relação ao §7, e por quê:
 1. **Dizer quem é (§7.1):** o aparelho novo aceita o link do perfil ou o código `vx_…`. O `@handle` ainda não: num aparelho novo não há diretório para achar a conta pelo nome, e o pedido tem que ser exato.
 2. **Chave temporária (§7.2):** fica na aba, como dito, mas a parte privada vai **cifrada pela chave do aparelho** (`sealJsonStrict`), nunca em claro. Navegador sem chave do aparelho (aba anônima sem IndexedDB) não cria pedido.
 3. **Volta pessoal (§7.4):** em vez de WebRTC direto (o aparelho novo não tem endereço na sinalização), o guardião manda a **resposta selada como texto** (`vox-volta:…`) pelo canal que quiser, e o aparelho novo cola. Só a chave temporária abre o texto, então o canal não importa. Com relay, a resposta vai também para a caixa `vxtmp_`.
-4. **Nome e foto (§7.3):** vêm dos contatos e do diretório do guardião; sem eles, do nome que a dona assinou no pedaço. Nunca do pedido, que não leva nome.
+4. **Nome e foto (§7.3):** vêm dos contatos e do diretório do guardião; sem eles, do nome que a dona assinou no pedaço. Nunca do pedido, que não leva nome. No aparelho novo, a conta que volta sem nome recebe o do próprio cartão público; se ninguém o conhece, a tela pergunta.
 5. **Juntar (§7.5):** cada pedaço só conta com a assinatura da dona; a conta juntada tem que ser a pedida, conferido **antes** de trocar qualquer chave.
 6. **QR do pedido:** o link tem uns 146 caracteres, mais do que o codificador guardava (106). Feito no SW v7.121: o codificador ganhou as versões 6–9 (blocos intercalados, padrões de alinhamento e informação de versão) e a tela do pedido mostra o QR.
 
