@@ -1056,7 +1056,10 @@ summary {
   .app-layout:has(.dm-thread-container),
   .app-layout.in-dm-thread {
     height: calc(100dvh - var(--exit-banner-h, 0px));
+    min-height: 0; /* sem isto o min-height da tela vence o height e o composer desce para baixo da faixa */
   }
+  /* Na conversa a barra de baixo some; a faixa vai ao fim da janela (e não flutua sobre o campo e o Enviar). */
+  body:has(.dm-thread-container) .account-exit-banner { bottom: 0; }
 }
 
 /* Alvos de 44 px no celular e no toque (QA em navegador): voto da proposta, botões de ação, abas e pílulas da comunidade,
