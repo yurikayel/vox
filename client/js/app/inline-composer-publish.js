@@ -123,7 +123,7 @@ export async function broadcastAndPersistInlineTopic(payload, title, body, commS
 /**
  * Anexa botão "Desfazer" ao toast visível atual sem alterar `share.js`.
  * @param {() => void} onUndo Ação de cancelamento ao clicar em Desfazer.
- * @returns {void}
+ * @returns {HTMLElement|undefined} O botão, para quem agenda o envio tirá-lo quando não dá mais para desfazer.
  */
 function attachUndoButtonToToast(onUndo) {
   const toast = document.querySelector?.(".vox-toast");
@@ -133,24 +133,26 @@ function attachUndoButtonToToast(onUndo) {
   btn.className = "vox-toast-undo";
   btn.textContent = "Desfazer";
   btn.style.marginLeft = "0.75rem";
-  toast.style.pointerEvents = "auto";
-  toast.removeAttribute?.("aria-hidden");
   btn.addEventListener("click", () => {
     onUndo();
     toast.remove?.();
   });
   toast.appendChild(btn);
+  return btn;
 }
 
 /**
- * Agenda o broadcast P2P com janela de 4 s para desfazer localmente antes de enviar aos pares.
- * @param {{ signed: object, blob: object|null, bodyRaw: string }} params Dados da publicação.
+ * Agenda o broadcast P2P com janela para desfazer (o mesmo tempo do aviso) antes de enviar aos pares.
+ * @param {{ signed: object, blob: object|null, bodyRaw: string, onSent: () => void }} params Dados da publicação e o que fazer quando já não dá para desfazer.
  * @returns {{ undo: () => void, flush: () => void, isPending: () => boolean }} Controles do agendamento.
  */
-function scheduleInlineBroadcast({ signed, blob, bodyRaw }) {
+function scheduleInlineBroadcast({ signed, blob, bodyRaw, onSent }) {
   return scheduleCommit({
-    delayMs: 4000,
-    onCommit: () => peers.broadcastGossip(signed, blob),
+    delayMs: share.TOAST_MIN_VISIBLE_MS,
+    onCommit: () => {
+      onSent();
+      peers.broadcastGossip(signed, blob);
+    },
     onUndo: async () => {
       await cacheNode.deleteLocalPost(signed.id);
       const bodyInput = document.getElementById("inline-topic-body");
@@ -346,10 +348,11 @@ export async function executeInlinePublish(form, onPublished, state, shouldEcho 
   clearMedia(state);
   const onScreen = await finishPublishOnScreen({ state, draft, permaResult, signed, onPublished });
 
-  const { undo } = scheduleInlineBroadcast({ signed, blob, bodyRaw });
+  let undoBtn;
+  const { undo } = scheduleInlineBroadcast({ signed, blob, bodyRaw, onSent: () => undoBtn?.remove?.() });
   // O aviso de "ecoar depois" troca o toast da publicação: o Desfazer vai para o toast que estiver na tela depois dele.
   if (shouldEcho) await openEchoSheetIfOnScreen(onScreen, signed);
-  attachUndoButtonToToast(undo);
+  undoBtn = attachUndoButtonToToast(undo);
 }
 
 const SUBMIT_BUTTON_LABELS = { "btn-inline-submit": "Postar", "btn-inline-echo": "🚀 Postar & Ecoar" };

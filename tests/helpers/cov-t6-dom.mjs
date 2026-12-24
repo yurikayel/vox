@@ -21,6 +21,7 @@ class FakeText {
 
 /** Compara um elemento com um seletor composto (`tag#id.classe[attr="v"]:checked`). */
 function matchCompound(el, selector) {
+  if (/:(hover|focus-within)/.test(selector)) return false; // o fake não tem mouse nem foco dentro
   let sel = selector;
   for (const n of selector.matchAll(/:not\((\[[^\]]*\])\)/g)) {
     if (matchCompound(el, n[1])) return false;

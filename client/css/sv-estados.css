@@ -140,14 +140,78 @@
   height: 18px;
 }
 
-/* Aviso de erro: fundo do tema com filete de perigo, sem o fundo saturado que gritava mais que o conteúdo. */
-.vox-toast.error {
-  background: var(--sa-surface-high);
-  color: var(--sa-on-surface);
-  border: 1px solid var(--sa-outline-variant);
-  border-left: 3px solid var(--sa-error);
-  text-shadow: none;
+/* Cartão de página inteira (com título): centrado, sem caixa, com o ornamento do post memorial. Vence a falha em linha acima. */
+.sv-state.sv-state--page {
+  display: block;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 44px 28px 40px;
+  border: 0;
+  background: transparent;
+  text-align: center;
 }
+.sv-state-ornament {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 18px;
+  color: var(--sa-secondary);
+}
+.sv-state-ornament::before,
+.sv-state-ornament::after {
+  content: "";
+  box-sizing: border-box;
+  width: 44px;
+  height: 4px;
+  border-block: 1px solid currentColor;
+  opacity: 0.7;
+}
+.sv-state-ornament i {
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  background: currentColor;
+}
+.sv-state-title {
+  margin: 0;
+  font-family: var(--font-epigraphic);
+  font-size: 1.3125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.sv-state.sv-state--page .sv-state-text {
+  margin-top: 8px;
+  color: var(--sa-on-surface-variant);
+  font-size: 0.96875rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.sv-state.sv-state--page .sv-state-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 22px 0 0;
+  padding: 0 20px;
+  border-color: transparent;
+  border-radius: var(--sv-radius);
+  background: var(--sa-on-surface);
+  color: var(--sa-surface);
+  font-family: inherit;
+  font-size: 0.9375rem;
+  text-decoration: none;
+}
+.sv-state.sv-state--page .sv-state-action:hover { background: var(--sa-primary); }
+/* Repetir ("Tentar de novo") é link sublinhado; o botão cheio fica para o próximo passo. */
+.sv-state--page:is(.sv-state--error, .sv-state--offline) .sv-state-action.sv-state-action {
+  padding: 0;
+  background: transparent;
+  color: var(--sa-on-surface);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.sv-state--page:is(.sv-state--error, .sv-state--offline) .sv-state-action.sv-state-action:hover { background: transparent; color: var(--sa-primary); }
 
 
 /* Faixa "Agora" da Ágora (quem já entrou): lista curta do que pede atenção. Só tokens do tema. */

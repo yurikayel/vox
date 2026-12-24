@@ -30,39 +30,109 @@ export const SHARE_CLIPBOARD_SUCCESS_TOAST = "Link copiado — cole onde quiser 
 /** Microcopy exibida na interface. @type {string} */
 export const SHARE_CLIPBOARD_RICH_TOAST = "Texto formatado copiado — cole no Zap ou onde quiser.";
 
-/**
- * Botão × do toast, fora da árvore de acessibilidade e do foco (o anúncio sai pela região `aria-live`).
- * @param {HTMLElement} toast Toast já com o texto.
- */
-function attachToastClose(toast) {
-  if (typeof toast.appendChild !== "function") return;
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "vox-toast-close";
-  btn.tabIndex = -1;
-  btn.title = "Fechar aviso";
-  btn.setAttribute?.("aria-label", "Fechar aviso");
-  btn.addEventListener?.("click", () => toast.remove());
-  toast.appendChild(btn);
-}
-
 /** Tempo mínimo que o aviso fica na tela, em ms (WCAG 2.2.1: dar tempo de ler). @type {number} */
 export const TOAST_MIN_VISIBLE_MS = 5000;
+/** Tempo mínimo do aviso de atenção, em ms. */
+const TOAST_WARNING_MS = 8000;
+/** De quanto em quanto tempo um aviso vencido confere se a pessoa ainda está com o mouse, o dedo ou o foco nele. */
+const TOAST_HOLD_MS = 1000;
+const TOAST_MAX = 3;
+const TOAST_GAP_PX = 8;
 
 /**
- * Tempo do aviso: no mínimo {@link TOAST_MIN_VISIBLE_MS}; textos longos e erros ganham mais, até 12 s.
+ * Tempo do aviso: 5 s, ou 8 s se for atenção; texto longo ganha mais, até 12 s. Erro fica até a pessoa fechar.
  * @param {string} message Texto do aviso.
- * @param {string} [type="info"] Tipo do toast; erro fica ao menos 7 s.
- * @returns {number} Milissegundos.
+ * @param {string} [type="info"] Tipo do toast.
+ * @returns {number} Milissegundos; `Infinity` para erro.
  */
 export function toastDurationMs(message, type = "info") {
-  const floor = type === "error" ? 7000 : TOAST_MIN_VISIBLE_MS;
+  if (type === "error") return Infinity;
+  const floor = type === "warning" ? TOAST_WARNING_MS : TOAST_MIN_VISIBLE_MS;
   const extra = Math.max(0, String(message ?? "").length - 80) * 40;
   return Math.min(12_000, floor + extra);
 }
 
+/** Avisos na tela, do mais novo para o mais velho (o contrário da ordem do documento). */
+const toastsOnScreen = () => [...(globalThis.document?.querySelectorAll?.(".vox-toast") ?? [])].reverse();
+
+/** Empilha os avisos: cada um sobe a altura dos mais novos, que ficam perto da base. */
+function stackToasts() {
+  let shift = 0;
+  for (const toast of toastsOnScreen()) {
+    toast.style.setProperty?.("--toast-shift", `${shift}px`);
+    shift += toast.offsetHeight + TOAST_GAP_PX;
+  }
+}
+globalThis.addEventListener?.("resize", stackToasts);
+
 /**
- * Exibe toast visual e anuncia o texto numa região `aria-live` (sem mover o foco).
+ * Põe o aviso no fim do documento, tira a cópia da mesma mensagem e o que passar de três.
+ * @param {HTMLElement} toast Aviso já com o texto.
+ */
+function placeToast(toast) {
+  const others = toastsOnScreen();
+  document.body.appendChild(toast);
+  const sameText = (t) => t.className.includes(toast.className) && t.firstChild?.textContent === toast.firstChild?.textContent;
+  others.filter((t, i) => sameText(t) || i >= TOAST_MAX - 1).forEach((t) => t.remove());
+}
+
+/**
+ * Botão × do aviso.
+ * @param {HTMLElement} toast Aviso já com o texto.
+ */
+function attachToastClose(toast) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "vox-toast-close";
+  btn.title = "Fechar aviso";
+  btn.setAttribute?.("aria-label", "Fechar aviso");
+  toast.appendChild?.(btn);
+}
+
+/**
+ * Fecha o aviso em qualquer botão dele (×, Desfazer, Recarregar). O foco nunca vai para o aviso sozinho; se a pessoa o
+ * levou até lá pelo teclado, ele volta para onde estava.
+ * @param {HTMLElement} toast Aviso.
+ * @param {() => void} onClosed Chamado uma vez, com o aviso já fora da tela.
+ * @returns {() => void} Fecha o aviso; chamar de novo não faz nada.
+ */
+function makeToastClosable(toast, onClosed) {
+  let cameFrom = null;
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    const hadFocus = toast.contains?.(document.activeElement);
+    toast.remove();
+    if (hadFocus) cameFrom?.focus?.();
+    onClosed();
+  };
+  toast.addEventListener?.("focusin", (e) => {
+    if (e.relatedTarget && !toast.contains(e.relatedTarget)) cameFrom = e.relatedTarget;
+  });
+  toast.addEventListener?.("click", (e) => {
+    if (e.target.closest?.("button")) close();
+  });
+  return close;
+}
+
+/**
+ * Fecha o aviso quando o tempo acaba; com o mouse, o dedo ou o foco em cima, espera a pessoa sair.
+ * @param {HTMLElement} toast Aviso.
+ * @param {number} ms Tempo até fechar; infinito não fecha.
+ * @param {() => void} close Fecha o aviso.
+ */
+function closeToastLater(toast, ms, close) {
+  if (!Number.isFinite(ms)) return;
+  setTimeout(() => {
+    if (toast.matches?.(":hover, :focus-within")) return closeToastLater(toast, TOAST_HOLD_MS, close);
+    toast.classList.remove("visible");
+    setTimeout(close, 300);
+  }, ms);
+}
+
+/**
+ * Exibe o aviso flutuante e anuncia o texto numa região `aria-live` (sem mover o foco).
  * @param {string} rawMessage Texto do aviso (erros técnicos crus são traduzidos).
  * @param {string} [type="info"] `error` usa região assertiva; demais tipos são `polite`.
  */
@@ -70,8 +140,6 @@ export function showToast(rawMessage, type = "info") {
   const message = type === "error" ? friendlyErrorText(rawMessage) : rawMessage;
   if (typeof process !== "undefined" && process.env?.NODE_ENV === "test") return;
   if (typeof document === "undefined") return;
-  const existing = document.querySelector(".vox-toast");
-  if (existing) existing.remove();
 
   const region = resolveToastLiveRegion(document, type);
   region.textContent = "";
@@ -82,19 +150,20 @@ export function showToast(rawMessage, type = "info") {
 
   const toast = document.createElement("div");
   toast.className = `vox-toast ${type}`;
-  toast.setAttribute("aria-hidden", "true");
   toast.textContent = message;
   attachToastClose(toast);
-  document.body.appendChild(toast);
+  placeToast(toast);
+  const close = makeToastClosable(toast, () => {
+    clearTimeout(timer);
+    if (region.textContent === message) region.textContent = "";
+    stackToasts();
+  });
 
   setTimeout(() => {
     toast.classList.add("visible");
+    stackToasts();
   }, 10);
-
-  setTimeout(() => {
-    toast.classList.remove("visible");
-    setTimeout(() => toast.remove(), 300);
-  }, toastDurationMs(message, type));
+  closeToastLater(toast, toastDurationMs(message, type), close);
 }
 
 /**

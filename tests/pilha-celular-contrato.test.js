@@ -31,13 +31,11 @@ test("as faixas do celular sobem acima da barra pelo token", () => {
   assert.match(css, /\.read-first-banner \{[^}]*bottom: var\(--ui-bottom-nav\)/);
 });
 
-test("no celular o toast pousa acima da barra e da faixa e o desktop não muda", () => {
+test("o toast pousa acima da barra e da faixa, no celular e no computador", () => {
   assert.match(css, /--toast-bottom:\s*calc\(var\(--nav-bottom\) \+ var\(--faixa-h\)/);
   assert.match(css, /--nav-bottom:\s*0px/);
-  const mobile = css.match(/@media \(max-width: 47\.99em\)\s*\{\s*\.vox-toast \{([^}]*)\}/)?.[1] ?? "";
-  assert.match(mobile, /top: auto/);
-  assert.match(mobile, /bottom: var\(--toast-bottom\)/);
-  assert.match(ruleBody(css, ".vox-toast"), /top: 4\.5rem/);
+  assert.match(ruleBody(css, ".vox-toast"), /bottom: var\(--toast-bottom\)/);
+  assert.doesNotMatch(ruleBody(css, ".vox-toast"), /(?:^|[;\s])top:/);
 });
 
 test("a mesa usa o mesmo token e não cobre a barra", () => {

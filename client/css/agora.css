@@ -2799,15 +2799,6 @@ body,
   box-shadow: none;
 }
 
-/* Toasts */
-.toast,
-.vox-toast {
-  border-radius: var(--radius-sm);
-  border-left: 3px solid var(--sa-tertiary);
-  background: var(--sa-surface-high);
-  color: var(--sa-on-surface);
-}
-
 /* Rodapé do menu: a estela do nó substitui chip de rede e atalho de conta (ambos já na topbar) */
 @media (min-width: 48em) {
   .agora-ui .sidebar-footer .sidebar-network-slot,

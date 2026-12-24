@@ -5,6 +5,9 @@
  * O botão é opcional e só existe com `action`: ele leva `data-*` para o tratador da tela (sem `data-*` não há como o
  * tratador achar o botão, então o cartão recusa). Assim nenhum estado traz botão morto. O link secundário (`link`) é
  * só navegação interna (`#/…`), sem tratador, e vem depois do botão.
+ *
+ * Com `title` o cartão é o de página inteira (ornamento, título em serifa, texto e uma ação só); sem `title` é a forma
+ * compacta, que segue nas telas ainda não migradas e na falha em linha acima de uma lista.
  * @module shared/state-card
  */
 import { escapeHtml } from "./html.js";
@@ -38,10 +41,16 @@ function dataAttributes(data) {
     .join(" ");
 }
 
+function internalHref(href) {
+  if (!LINK_HREF_RE.test(String(href || ""))) throw new Error(`Link de estado só aceita rota interna (#/…): ${href}`);
+  return escapeHtml(href);
+}
+
 function actionButton(action) {
   if (!action) return "";
   const label = String(action.label || "").trim();
   if (!label) throw new Error("Botão de estado sem rótulo.");
+  if (action.href) return `<a class="sv-state-action" href="${internalHref(action.href)}">${escapeHtml(label)}</a>`;
   return `<button type="button" class="sv-state-action" ${dataAttributes(action.data)}>${escapeHtml(label)}</button>`;
 }
 
@@ -65,8 +74,7 @@ function secondaryLink(link) {
   if (!link) return "";
   const label = String(link.label || "").trim();
   if (!label) throw new Error("Link de estado sem rótulo.");
-  if (!LINK_HREF_RE.test(String(link.href || ""))) throw new Error(`Link de estado só aceita rota interna (#/…): ${link.href}`);
-  return `<a class="sv-state-link" href="${escapeHtml(link.href)}">${escapeHtml(label)}</a>`;
+  return `<a class="sv-state-link" href="${internalHref(link.href)}">${escapeHtml(label)}</a>`;
 }
 
 function skeletonRows(rows) {
@@ -80,6 +88,12 @@ function loadingCard({ text, rows }) {
   return `<div class="sv-state sv-state--loading" role="status" aria-busy="true">${message}${skeletonRows(rows)}</div>`;
 }
 
+function pageCard({ kind, title, text, action, secondaryAction, link }) {
+  if (secondaryAction || link) throw new Error("O cartão de página leva uma ação só.");
+  const body = text ? `<p class="sv-state-text">${escapeHtml(text)}</p>` : "";
+  return `<div class="sv-state sv-state--${kind} sv-state--page" role="${kind === "error" ? "alert" : "status"}"><span class="sv-state-ornament" aria-hidden="true"><i></i></span><h2 class="sv-state-title">${escapeHtml(title)}</h2>${body}${actionButton(action)}</div>`;
+}
+
 /**
  * Desenha o cartão de um dos 4 estados de tela.
  * - `loading`: `aria-busy`, `rows` barras de esqueleto (padrão 3) e "Carregando…" só para leitor de tela, ou o `text` visível.
@@ -87,17 +101,19 @@ function loadingCard({ text, rows }) {
  * com o principal) e no máximo 1 link secundário.
  * @param {object} spec Descrição do cartão.
  * @param {"loading"|"empty"|"error"|"offline"} spec.kind Estado; qualquer outro valor lança erro.
+ * @param {string} [spec.title] Título; com ele sai o cartão de página inteira, em que o erro é `role="alert"`.
  * @param {string} [spec.text] Frase do estado (escapada); nos 3 últimos kinds é o corpo do cartão.
- * @param {{label: string, data: Object<string, string>}} [spec.action] Botão único; `data` vira `data-*` escapado e
- * não pode ser vazio. Sem `action` não há `<button>`.
+ * @param {{label: string, data?: Object<string, string>, href?: string}} [spec.action] Ação principal: com `href` (`#/…`) é
+ * um link com cara de botão; sem ele, `data` vira `data-*` escapado e não pode ser vazio. Sem `action` não há `<button>`.
  * @param {{label: string, data: Object<string, string>}} [spec.secondaryAction] Segundo botão, depois do principal (por exemplo
  * "Recarregar a página" ao lado de "Tentar de novo"); mesmas regras de `action`, e sem `action` lança erro.
  * @param {{label: string, href: string}} [spec.link] Link secundário para uma rota interna (`#/…`); outro endereço lança erro.
  * @param {number} [spec.rows=3] Barras do esqueleto (de 1 a 8), só em `loading`.
- * @returns {string} HTML do cartão, com `role="status"`.
+ * @returns {string} HTML do cartão.
  */
-export function renderStateCard({ kind, text = "", action = null, secondaryAction = null, link = null, rows = DEFAULT_ROWS } = {}) {
+export function renderStateCard({ kind, title = "", text = "", action = null, secondaryAction = null, link = null, rows = DEFAULT_ROWS } = {}) {
   if (!STATE_KINDS.includes(kind)) throw new Error(`Estado de tela desconhecido: ${kind}`);
   if (kind === "loading") return loadingCard({ text, rows });
+  if (title) return pageCard({ kind, title, text, action, secondaryAction, link });
   return `<div class="sv-state sv-state--${kind}" role="status">${iconSvg(kind)}<p class="sv-state-text">${escapeHtml(text)}</p>${actionButton(action)}${secondaryActionButton(secondaryAction, action)}${secondaryLink(link)}</div>`;
 }

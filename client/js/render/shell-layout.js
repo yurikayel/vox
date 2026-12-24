@@ -79,32 +79,16 @@ export function renderPageHead({ title, subtitle = "", actionsHtml = "", id = ""
     </header>`;
 }
 
+const POST_SKELETON = `<div class="skeleton-item" aria-hidden="true"><div class="skeleton-header"><i class="skeleton-avatar"></i><i class="skeleton-name"></i></div><i class="skeleton-line"></i><i class="skeleton-line"></i><div class="skeleton-bar">${"<i></i>".repeat(5)}</div></div>`;
+
 /**
- * Placeholder esqueleto enquanto a rota carrega dados.
+ * Silhueta de dois cartões de post enquanto a rota carrega dados.
  * @param {HTMLElement} main Container da rota.
- * @param {string} [msg="Carregando…"] Texto para leitores de tela (`aria-label`).
+ * @param {string} [msg="Carregando…"] Texto para leitores de tela.
  * @returns {void}
  */
 export function renderLoading(main, msg = "Carregando…") {
-  main.innerHTML = `
-    <div class="skeleton-container" aria-busy="true" aria-label="${escapeHtml(msg)}">
-      <div class="skeleton-item card">
-        <div class="skeleton-header">
-          <div class="skeleton-avatar"></div>
-          <div class="skeleton-line skeleton-line-sm"></div>
-        </div>
-        <div class="skeleton-line skeleton-line-lg"></div>
-        <div class="skeleton-line"></div>
-      </div>
-      <div class="skeleton-item card">
-        <div class="skeleton-header">
-          <div class="skeleton-avatar"></div>
-          <div class="skeleton-line skeleton-line-sm"></div>
-        </div>
-        <div class="skeleton-line skeleton-line-lg"></div>
-        <div class="skeleton-line"></div>
-      </div>
-    </div>`;
+  main.innerHTML = `<div class="skeleton-container" role="status"><span class="sr-only">${escapeHtml(msg)}</span>${POST_SKELETON.repeat(2)}</div>`;
 }
 
 /**

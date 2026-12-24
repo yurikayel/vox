@@ -133,7 +133,7 @@ test("scheduleCommit — evento pagehide faz flush imediato de onCommit() 1 vez 
   }
 });
 
-test("inline-publish — desfazer no toast cancela broadcast P2P e remove post otimista; após 4 s propaga", async () => {
+test("inline-publish — desfazer no toast cancela broadcast P2P e remove post otimista; quando o aviso acaba (5 s) propaga", async () => {
   await cacheNode.clearLocalPosts();
   const { dom, ids } = setupPublishDom();
   const toasts = captureToasts(dom);
@@ -146,21 +146,22 @@ test("inline-publish — desfazer no toast cancela broadcast P2P e remove post o
     await pub.executeInlinePublish(form, (s) => published.push(s), { cleanupRecordingState() {} });
     assert.equal(published.length, 1);
     assert.ok(await cacheNode.getLocalPost(published[0].id), "post salvo otimisticamente");
-    assert.equal(meshMessages.length, 0, "broadcast P2P aguardando 4 s");
+    assert.equal(meshMessages.length, 0, "broadcast P2P aguardando a janela de desfazer");
     const toast = dom.doc.querySelector(".vox-toast");
     const undoBtn = toast?.children?.find((c) => c.className === "vox-toast-undo");
     assert.ok(undoBtn, "botão Desfazer anexado ao toast");
     undoBtn.click();
     await new Promise((r) => setImmediate(r));
     assert.equal(await cacheNode.getLocalPost(published[0].id), null, "post local removido ao desfazer");
-    mock.timers.tick(4500);
+    mock.timers.tick(5500);
     assert.equal(meshMessages.length, 0, "broadcast cancelado após Desfazer");
 
     ids["inline-topic-body"].value = "Post confirmado";
     await pub.executeInlinePublish(form, (s) => published.push(s), { cleanupRecordingState() {} });
-    assert.equal(meshMessages.length, 0);
-    mock.timers.tick(4000);
-    assert.equal(meshMessages.length, 1, "broadcast P2P enviado após 4 s");
+    mock.timers.tick(4900);
+    assert.equal(meshMessages.length, 0, "enquanto o aviso está na tela dá para desfazer");
+    mock.timers.tick(100);
+    assert.equal(meshMessages.length, 1, "broadcast P2P enviado aos 5 s");
     assert.equal(meshMessages[0].item.id, published[1].id);
   } finally {
     peersTransport.setBroadcastChannel(null);

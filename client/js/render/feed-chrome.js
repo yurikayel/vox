@@ -157,40 +157,56 @@ export function renderExternalFeedManagerHtml(subscriptions = []) {
 }
 
 const COMPOSER_TARGET = "#feed-inline-composer .inline-composer-collapsed";
+const ADD_PROFILE_ACTION = { label: "Adicionar perfil", data: { "focus-target": "#input-bsky-handle" } };
 
-/** Estado vazio de cada feed: frase, botão primário (`data-*`) e link secundário. Só os feeds que levam a algum lugar têm ação. */
+/** Estado vazio de cada feed: título, texto e uma ação. */
 const EMPTY_STATES = Object.freeze({
   civic: {
-    text: "Nenhum post cívico ainda. Publique uma pauta, ideia, debate ou enquete com título e argumento: ela aparece aqui para a comunidade se posicionar.",
+    title: "Nenhum post cívico ainda",
+    text: "Publique uma pauta, ideia, debate ou enquete com título e argumento: ela aparece aqui para a comunidade se posicionar.",
+    action: { label: "Escrever post cívico", href: "#/compose/topic" },
   },
   external: {
-    text: "Nenhum post de redes externas ainda. Adicione um perfil no campo acima ou confira sua conexão.",
+    title: "Nenhum post de redes externas ainda",
+    text: "Os perfis que você acompanha ainda não trouxeram nada. Você pode adicionar outro ou conferir sua conexão.",
+    action: ADD_PROFILE_ACTION,
   },
   externalNone: {
-    text: "Você ainda não acompanha nenhum perfil de outras redes. Adicione um no campo acima.",
+    title: "Nenhum perfil de outras redes",
+    text: "Você ainda não acompanha nenhum perfil de outras redes. Adicione o primeiro e os posts dele aparecem aqui.",
+    action: ADD_PROFILE_ACTION,
   },
   following: {
-    text: "Você ainda não acompanha ninguém. Toque em Acompanhar no perfil de uma pessoa para ver as publicações dela aqui.",
+    title: "Você ainda não acompanha ninguém",
+    text: "Toque em Acompanhar no perfil de uma pessoa para ver as publicações dela aqui.",
     action: { label: "Encontrar pessoas", data: { "feed-go": "#/pessoas" } },
-    link: { label: "Ver o feed Social", href: "#/" },
   },
   followingQuiet: {
+    title: "Nada novo por enquanto",
     text: "As pessoas que você acompanha ainda não publicaram nada por aqui.",
     action: { label: "Encontrar pessoas", data: { "feed-go": "#/pessoas" } },
-    link: { label: "Ver o feed Social", href: "#/" },
   },
   default: {
-    text: "Ainda é cedo por aqui. Seja a primeira pessoa a compartilhar uma ideia, foto, áudio ou vídeo.",
+    title: "Ainda é cedo por aqui",
+    text: "Seja a primeira pessoa a compartilhar uma ideia, foto, áudio ou vídeo.",
     action: { label: "Criar publicação", data: { "click-target": COMPOSER_TARGET } },
-    link: { label: "Encontrar pessoas", href: "#/pessoas" },
   },
 });
 
-/** Falhas do feed: "sem rede" (aparelho offline) e "erro" (a busca falhou); as duas oferecem tentar de novo. */
+/** Falhas do feed: "sem rede" (aparelho offline) e "erro" (a busca falhou); as duas oferecem tentar de novo. `inline` é a frase da linha acima da lista. */
 const FAILURE_STATES = Object.freeze({
-  offline: { text: "Você está sem conexão. O feed mostra só o que já está neste aparelho." },
-  error: { text: "Não deu para carregar o feed agora." },
+  offline: {
+    title: "Sem internet agora",
+    text: "O feed mostra só o que já está neste aparelho, e ainda não há nada aqui.",
+    inline: "Você está sem conexão. O feed mostra só o que já está neste aparelho.",
+  },
+  error: {
+    title: "Não deu para carregar o feed",
+    text: "Seus posts e votos continuam guardados neste aparelho.",
+    inline: "Não deu para carregar o feed agora.",
+  },
 });
+const RETRY_ACTION = { label: "Tentar de novo", data: { "feed-retry": "1" } };
 
 /**
  * Cartão do feed sem posts: a falha (`offline` ou `error`) vem antes do vazio, porque lista vazia sem rede ou depois de
@@ -204,13 +220,23 @@ const FAILURE_STATES = Object.freeze({
  */
 function renderFeedEmptyState(activeFeed, { failure = "", watching = false, externalSubs } = {}) {
   if (FAILURE_STATES[failure]) {
-    const { text } = FAILURE_STATES[failure];
-    return renderStateCard({ kind: failure, text, action: { label: "Tentar de novo", data: { "feed-retry": "1" } } });
+    const { title, text } = FAILURE_STATES[failure];
+    return renderStateCard({ kind: failure, title, text, action: RETRY_ACTION });
   }
   let key = activeFeed;
   if (activeFeed === "following" && watching) key = "followingQuiet";
   if (activeFeed === "external" && externalSubs?.length === 0) key = "externalNone";
   return renderStateCard({ kind: "empty", ...(EMPTY_STATES[key] || EMPTY_STATES.default) });
+}
+
+/**
+ * Falha da carga com posts na tela: uma linha acima da lista.
+ * @param {"offline"|"error"|""} [failure] Falha, se houve.
+ * @returns {string} HTML da linha, ou texto vazio sem falha.
+ */
+function renderFeedFailureLine(failure) {
+  const failed = FAILURE_STATES[failure];
+  return failed ? renderStateCard({ kind: failure, text: failed.inline, action: RETRY_ACTION }) : "";
 }
 
 /**
@@ -222,7 +248,7 @@ function renderFeedEmptyState(activeFeed, { failure = "", watching = false, exte
  * @param {string} [opts.userRouteId] Conta para o composer.
  * @param {string[]} [opts.externalSubs] Handles Bluesky quando `activeFeed === "external"`.
  * @param {"offline"|"error"} [opts.failure] Falha da carga: sem posts, mostra o cartão "sem rede" ou "erro" no lugar do
- * vazio; com posts (os que já estão no aparelho), o mesmo cartão vem acima da lista, sem escondê-la.
+ * vazio; com posts (os que já estão no aparelho), a falha vira uma linha acima da lista, sem escondê-la.
  * @param {boolean} [opts.watching] Há alguém acompanhado (muda o texto do vazio em "Seguindo").
  * @param {string} [opts.vitrineHtml] Cartão de boas-vindas para quem ainda não entrou (vem pronto de `app/home-vitrine.js`).
  * @param {string} [opts.agoraHtml] Faixa "Agora" para quem já entrou (vem pronta de `app/home-agora.js`).
@@ -258,6 +284,5 @@ export function renderFeed(main, topics = [], opts = {}) {
   const visible = gossipRetract.filterFeedTopicsForGossipRetract(topics);
   rememberVisible(visible, userRouteId);
   const items = visible.map((t) => renderPostItem(t)).join("");
-  const notice = FAILURE_STATES[opts.failure] ? renderFeedEmptyState(activeFeed, opts) : "";
-  main.innerHTML += `${html}${notice}<div class="feed-container">${items}</div>`;
+  main.innerHTML += `${html}${renderFeedFailureLine(opts.failure)}<div class="feed-container">${items}</div>`;
 }

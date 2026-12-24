@@ -40,18 +40,47 @@
      (o `#1877f2` de `style.css` dá 4,23:1). Igual nos dois temas; medido em `tests/oauth-meta-contraste.test.js`. */
   --sv-meta-fundo: #166fe5;
   --sv-meta-fundo-ativo: #135fc9;
+  /* Aviso flutuante (`.vox-toast`): cor do tipo, fundo a 22% dela e contorno a 45%, já misturados com o preto (escuro) e o
+     branco (claro) para navegador sem `color-mix`. 22% é o teto: acima disso o ícone cai de 4,5:1 no claro. */
+  --sv-aviso-ok: #4baca5;
+  --sv-aviso-ok-fundo: #102624;
+  --sv-aviso-ok-traco: #224d4a;
+  --sv-aviso-atencao: #e7c26b;
+  --sv-aviso-atencao-fundo: #332b18;
+  --sv-aviso-atencao-traco: #685730;
+  --sv-aviso-erro: #ff7a7a;
+  --sv-aviso-erro-fundo: #381b1b;
+  --sv-aviso-erro-traco: #733737;
 }
 
 @media (prefers-color-scheme: light) {
   :root:not([data-color-mode="dark"]) {
     --sv-on-civic: #ffffff;
     --sv-on-error-container: #ffffff;
+    --sv-aviso-ok: #006a65;
+    --sv-aviso-ok-fundo: #c7dedd;
+    --sv-aviso-ok-traco: #8cbcba;
+    --sv-aviso-atencao: #7a5c00;
+    --sv-aviso-atencao-fundo: #e2dbc7;
+    --sv-aviso-atencao-traco: #c3b68c;
+    --sv-aviso-erro: #b3261e;
+    --sv-aviso-erro-fundo: #eed0cf;
+    --sv-aviso-erro-traco: #dd9d9a;
   }
 }
 
 :root[data-color-mode="light"] {
   --sv-on-civic: #ffffff;
   --sv-on-error-container: #ffffff;
+  --sv-aviso-ok: #006a65;
+  --sv-aviso-ok-fundo: #c7dedd;
+  --sv-aviso-ok-traco: #8cbcba;
+  --sv-aviso-atencao: #7a5c00;
+  --sv-aviso-atencao-fundo: #e2dbc7;
+  --sv-aviso-atencao-traco: #c3b68c;
+  --sv-aviso-erro: #b3261e;
+  --sv-aviso-erro-fundo: #eed0cf;
+  --sv-aviso-erro-traco: #dd9d9a;
 }
 
 /* Fundo `--sa-primary`: botão primário da mesa, célula do jogador e chip selecionado (agora.css fixa #00201e; no tema
@@ -401,6 +430,15 @@
    por `tests/subversus-tema-escuro.test.js`. */
 [data-realm="subversus"] {
   color-scheme: dark;
+  --sv-aviso-ok: #4baca5;
+  --sv-aviso-ok-fundo: #102624;
+  --sv-aviso-ok-traco: #224d4a;
+  --sv-aviso-atencao: #e7c26b;
+  --sv-aviso-atencao-fundo: #332b18;
+  --sv-aviso-atencao-traco: #685730;
+  --sv-aviso-erro: #ff7a7a;
+  --sv-aviso-erro-fundo: #381b1b;
+  --sv-aviso-erro-traco: #733737;
   --post-hover: #78d6cf;
   --post-muted: #a8a8a8;
   --post-like: #ff3040;
