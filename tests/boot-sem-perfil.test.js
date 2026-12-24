@@ -105,10 +105,12 @@ for (const [caso, terminar] of [["chega", (p, modulo) => p.resolve(modulo)], ["f
       await settle();
       await irPara("#/compose/topic");
       assert.equal(main.innerHTML, "tela de publicar");
+      const titulo = globalThis.document.title;
       terminar(carga, perfilFalso(chamadas));
       await saindo;
       assert.deepEqual(chamadas, [], "o Perfil não é desenhado depois da saída");
       assert.equal(main.innerHTML, "tela de publicar", "nem o aviso de falha cobre a tela nova");
+      assert.equal(globalThis.document.title, titulo, "a rota de onde a pessoa saiu não troca o título, o foco nem a rolagem");
     } finally {
       restore();
     }

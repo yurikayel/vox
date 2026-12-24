@@ -315,6 +315,7 @@ export async function routeImpl() {
   try {
     return await runWithViewTransition(async () => {
       const result = await handler(r, scope);
+      if (routeLeft(scope)) return result; // carga atrasada de uma rota que já ficou para trás: título, foco e rolagem são da nova
       announceRoute(r);
       lastRenderedHash = nextHash;
       restoreRouteScroll(nextHash, isBack);
