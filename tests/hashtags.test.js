@@ -161,3 +161,11 @@ test("hashtags - renderTagFeed gera cabeçalho limpo e empty state honesto", () 
   assert.ok(!html.includes("Em alta"));
   assert.ok(!html.includes("Trending"));
 });
+
+test("hashtags - shareBody corta em palavra inteira e guarda as hashtags do resto do texto", () => {
+  assert.equal(hashtags.shareBody("Curto #Horta"), "Curto #Horta");
+  const long = hashtags.shareBody(`${"palavra ".repeat(24)}#Cortada ${"mais ".repeat(40)}#Horta #Horta`);
+  assert.ok(long.length < 240, String(long.length));
+  assert.match(long, /palavra… #Cortada #Horta$|#Cortada… #Horta$/);
+  assert.deepEqual(hashtags.postTags("a #Um #Um https://x.y/a#b #12 #Dois"), ["#Um", "#Dois"]);
+});

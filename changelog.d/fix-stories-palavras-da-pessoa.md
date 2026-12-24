@@ -1,0 +1,4 @@
+- Imagem para Stories: leva só o título, o trecho, o nome e as hashtags que a pessoa escreveu, mais o endereço e a marca. Saem os slogans, os chamados e os emojis do app. Texto longo, nome comprido e emoji não estouram nem ficam por cima de outro texto.
+- Compartilhar no Bluesky: com endereço longo e hashtags, a mensagem cabe no limite e o endereço vai sempre inteiro. O limite conta emoji composto como um caractere só.
+- Compartilhar: post sem título não sai mais com "Post na Vox" no lugar do título, e as hashtags do fim de um texto longo vão junto, inteiras.
+- Avisos para o chat do grupo e outros destinos conectados: saem os slogans do rodapé e o chamado que o app punha antes do título.

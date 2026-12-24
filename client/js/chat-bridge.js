@@ -58,7 +58,7 @@ const PROPOSAL_STATUS_CONFIG = {
  */
 function formatProposalTally(tally) {
   if (!tally || tally.yes == null) {
-    return "1 membro = 1 voto (corte anti-brigading)";
+    return "Ainda sem apuração";
   }
   return `🟢 Sim: ${tally.yes || 0} · 🔴 Não: ${tally.no || 0} · ⚪ Abst: ${tally.abstain || 0}`;
 }
@@ -85,7 +85,7 @@ function buildDiscordProposalEmbed(p) {
       { name: "Status", value: cfg.label, inline: true },
       { name: "Apuração", value: tallyStr, inline: false },
     ],
-    footer: { text: "Vox · Governança Cívica Auditável" },
+    footer: { text: "Vox" },
   };
 }
 
@@ -105,7 +105,7 @@ function buildDiscordListingEmbed(p) {
     description: clip(p.body || "", 500),
     color: 0xf59e0b,
     fields,
-    footer: { text: "Vox · Feira Comunitária P2P (0% taxa)" },
+    footer: { text: "Vox" },
   };
 }
 
@@ -116,12 +116,12 @@ function buildDiscordListingEmbed(p) {
  */
 function buildDiscordTopicEmbed(p) {
   const embed = {
-    title: clip(p.title || "Publicação na Vox", 240),
+    title: clip(p.title, 240) || undefined,
     url: p.canonicalUrl || undefined,
     description: clip(p.body || "", 600),
     color: 0x2b5fb8,
     fields: p.communityId ? [{ name: "Comunidade", value: String(p.communityId), inline: true }] : [],
-    footer: { text: "Vox · Rede Comunitária Soberana" },
+    footer: { text: "Vox" },
   };
   if (p.image && /^https?:\/\//i.test(p.image)) {
     embed.thumbnail = { url: p.image };
@@ -188,13 +188,11 @@ function buildSlackExtraBlocks(payload, kind) {
  */
 export function formatSlackWebhookPayload(payload = {}) {
   const kind = resolveKind(payload);
-  const prefix = kind === "proposal" ? "🗳️ Proposta:" : kind === "listing" ? "🛒 Oferta:" : "📣";
-  const headText = clip(`${prefix} ${payload.title || "Publicação na Vox"}`, 140);
+  const prefix = kind === "proposal" ? "🗳️ Proposta:" : kind === "listing" ? "🛒 Oferta:" : "";
+  const headText = clip(`${prefix} ${payload.title || ""}`, 140);
   const bodyText = clip(payload.body || "", 600);
   const url = String(payload.canonicalUrl || "").trim();
-  const blocks = [
-    { type: "header", text: { type: "plain_text", text: headText, emoji: true } },
-  ];
+  const blocks = headText ? [{ type: "header", text: { type: "plain_text", text: headText, emoji: true } }] : [];
   if (bodyText) {
     blocks.push({ type: "section", text: { type: "mrkdwn", text: bodyText } });
   }
@@ -206,7 +204,7 @@ export function formatSlackWebhookPayload(payload = {}) {
     });
   }
   return {
-    text: `${headText}${url ? ` — ${url}` : ""}`,
+    text: [headText || clip(payload.body, 140), url].filter(Boolean).join(" — "),
     blocks,
   };
 }
@@ -264,10 +262,10 @@ function buildListingSummaryLines(payload) {
 export function buildChatSummaryCopy(payload = {}, { format = "discord" } = {}) {
   const kind = resolveKind(payload);
   const bold = format === "slack" ? "*" : "**";
-  const icon = kind === "proposal" ? "🗳️" : kind === "listing" ? "🛒" : "📣";
-  const title = payload.title || "Publicação na Vox";
+  const icon = kind === "proposal" ? "🗳️" : kind === "listing" ? "🛒" : "";
+  const title = payload.title ? `${bold}${payload.title}${bold}` : "";
   const comm = payload.communityId ? ` · \`#${payload.communityId}\`` : "";
-  const lines = [`${icon} ${bold}${title}${bold}${comm}`];
+  const lines = [`${icon} ${title}${comm}`.trim()].filter(Boolean);
   if (payload.body) lines.push(clip(payload.body, 320));
 
   if (kind === "proposal") {

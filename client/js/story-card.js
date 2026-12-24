@@ -1,6 +1,11 @@
-/** @file Gerador de Card Visual 9:16 para Instagram Stories e TikTok — Zero npm, HTML5 Canvas nativo. */
+/**
+ * @file Imagem 9:16 para Stories e TikTok, em canvas nativo: título, trecho, nome e hashtags como a pessoa escreveu, o
+ * endereço (QR e texto) e a marca oficial. O app não acrescenta frase, emoji nem hashtag.
+ */
 
 import { encodeVoxUrl } from "./qr-url.js";
+import { closeCut, graphemes, stripHtmlTags } from "./explode-intent.js";
+import { postTags } from "./hashtags.js";
 import { buildCanonicalTopicUrl } from "./posse-dispatch.js";
 
 /** Largura padrão (px) do card vertical 9:16 de compartilhamento. */
@@ -8,8 +13,70 @@ export const STORY_CARD_WIDTH = 540;
 /** Altura padrão (px) do card vertical 9:16 de compartilhamento. */
 export const STORY_CARD_HEIGHT = 960;
 
+/** Marca oficial, a mesma do topo do app. */
+const BRAND_MARK_SRC = "./icons/logo-mark.png";
+/** Espera máxima pela marca: sem ela a imagem sai do mesmo jeito. */
+const BRAND_WAIT_MS = 1500;
+
+/** Margem lateral, em px. */
+const MARGIN = 40;
+/** Faixas livres em cima e embaixo, onde o Stories põe os próprios botões. */
+const SAFE_Y = 84;
+/** Lado da marca, em px. */
+const MARK_SIZE = 44;
+/** Espaço entre blocos de texto, em px. */
+const GAP = 24;
+/** Lado de cada módulo do QR, em px. */
+const QR_PX = 4;
+const CONTENT_WIDTH = STORY_CARD_WIDTH - MARGIN * 2;
+
+/** Aparência de cada bloco de texto. */
+const STYLES = {
+  title: { font: "bold 34px system-ui, sans-serif", line: 42, color: "#ffffff" },
+  lead: { font: "30px system-ui, sans-serif", line: 41, color: "#ffffff" },
+  body: { font: "23px system-ui, sans-serif", line: 33, color: "#e2e8f0" },
+  author: { font: "bold 19px system-ui, sans-serif", line: 26, color: "#cbd5e1" },
+  tags: { font: "19px system-ui, sans-serif", line: 28, color: "#fbbf24" },
+};
+
 /**
- * Quebra um texto em linhas que cabem na largura máxima do canvas com reticências na última linha.
+ * Divide uma palavra mais larga que a linha em pedaços que cabem, sem partir grafema.
+ * @param {CanvasRenderingContext2D} ctx Contexto com a fonte já escolhida.
+ * @param {string} word Palavra.
+ * @param {number} maxWidth Largura máxima em pixels.
+ * @returns {string[]} Pedaços; a própria palavra quando ela cabe.
+ */
+function splitWord(ctx, word, maxWidth) {
+  if (ctx.measureText(word).width <= maxWidth) return [word];
+  const pieces = [];
+  let piece = "";
+  for (const part of graphemes(word)) {
+    if (piece && ctx.measureText(piece + part).width > maxWidth) {
+      pieces.push(piece);
+      piece = "";
+    }
+    piece += part;
+  }
+  return [...pieces, piece];
+}
+
+/**
+ * Encurta a última linha até caberem as reticências.
+ * @param {CanvasRenderingContext2D} ctx Contexto com a fonte já escolhida.
+ * @param {string} line Linha cheia, com mais texto depois dela.
+ * @param {number} maxWidth Largura máxima em pixels.
+ * @returns {string} Linha com reticências.
+ */
+function ellipsizeLine(ctx, line, maxWidth) {
+  const parts = graphemes(line);
+  while (parts.length && ctx.measureText(`${parts.join("")}…`).width > maxWidth) parts.pop();
+  const kept = parts.join("");
+  const closed = kept === line ? `${line}…` : closeCut(kept);
+  return closed.replace(/[\s.,;:…]+$/, "…");
+}
+
+/**
+ * Quebra um texto em linhas que cabem na largura; palavra maior que a linha é dividida. Só há reticências se faltou texto.
  * @param {CanvasRenderingContext2D} ctx Contexto 2D usado para medir largura do texto.
  * @param {string} text Texto original.
  * @param {number} maxWidth Largura máxima em pixels.
@@ -17,26 +84,21 @@ export const STORY_CARD_HEIGHT = 960;
  * @returns {string[]} Linhas quebradas.
  */
 export function wrapTextLines(ctx, text, maxWidth, maxLines = 4) {
-  const words = String(text || "").split(/\s+/);
   const lines = [];
-  let currentLine = "";
-
-  for (const word of words) {
-    const testLine = currentLine ? `${currentLine} ${word}` : word;
-    if (ctx.measureText(testLine).width <= maxWidth) {
-      currentLine = testLine;
-    } else {
-      if (currentLine) lines.push(currentLine);
-      currentLine = word;
-      if (lines.length === maxLines - 1) break;
+  let line = "";
+  for (const word of String(text || "").split(/\s+/).filter(Boolean)) {
+    for (const piece of splitWord(ctx, word, maxWidth)) {
+      const joined = line ? `${line} ${piece}` : piece;
+      if (ctx.measureText(joined).width <= maxWidth) {
+        line = joined;
+        continue;
+      }
+      if (line) lines.push(line);
+      line = piece;
+      if (lines.length >= maxLines) return [...lines.slice(0, -1), ellipsizeLine(ctx, lines.at(-1), maxWidth)];
     }
   }
-  if (currentLine && lines.length < maxLines) lines.push(currentLine);
-  if (lines.length === maxLines) {
-    const last = lines[lines.length - 1];
-    lines[lines.length - 1] = last.length > 3 ? `${last.slice(0, -3)}…` : last;
-  }
-  return lines;
+  return line ? [...lines, line] : lines;
 }
 
 /**
@@ -62,153 +124,152 @@ function drawCardBackground(ctx, w, h) {
 }
 
 /**
- * Desenha o cabeçalho do cartão.
- * @param {CanvasRenderingContext2D} ctx Contexto de desenho
- * @param {number} w Largura
+ * Prepara um bloco de texto: estilo, linhas e altura.
+ * @param {CanvasRenderingContext2D} ctx Contexto de desenho.
+ * @param {string} name Estilo em `STYLES`.
+ * @param {string} text Texto.
+ * @param {number} maxLines Máximo de linhas.
+ * @returns {{style: object, lines: string[], height: number}} Bloco; sem texto, altura zero.
  */
-function drawCardHeader(ctx, w) {
-  ctx.fillStyle = "#f59e0b";
-  ctx.font = "bold 16px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("📢 VOX • PRAÇA CÍVICA SOBERANA", w / 2, 60);
-
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.15)";
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(40, 80);
-  ctx.lineTo(w - 40, 80);
-  ctx.stroke();
+function textBlock(ctx, name, text, maxLines) {
+  const style = STYLES[name];
+  ctx.font = style.font;
+  const lines = maxLines > 0 ? wrapTextLines(ctx, text, CONTENT_WIDTH, maxLines) : [];
+  return { style, lines, height: lines.length ? lines.length * style.line + GAP : 0 };
 }
 
 /**
- * Desenha a caixa de citação com o corpo do post.
- * @param {CanvasRenderingContext2D} ctx Contexto de desenho
- * @param {string} body Corpo do post
- * @param {string} title Título
- * @param {number} w Largura
- * @param {number} startY Posição vertical inicial
- * @returns {number} Posição vertical depois da caixa.
+ * Bloco das hashtags em até 2 linhas. A que não cabe sai inteira.
+ * @param {CanvasRenderingContext2D} ctx Contexto de desenho.
+ * @param {string[]} tags Hashtags da pessoa.
+ * @returns {{style: object, lines: string[], height: number}} Bloco.
  */
-function drawQuoteBox(ctx, body, title, w, startY) {
-  const cleanBody = (body || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
-  if (!cleanBody || cleanBody === title) return startY;
-
-  const y = startY + 16;
-  ctx.fillStyle = "rgba(255, 255, 255, 0.05)";
-  ctx.fillRect(36, y, w - 72, 170);
-  ctx.strokeStyle = "rgba(245, 158, 11, 0.3)";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(36, y, w - 72, 170);
-
-  ctx.fillStyle = "#e2e8f0";
-  ctx.font = "italic 18px serif";
-  const bodyLines = wrapTextLines(ctx, `"${cleanBody}"`, w - 110, 4);
-  let quoteY = y + 36;
-  for (const bline of bodyLines) {
-    ctx.fillText(bline, 54, quoteY);
-    quoteY += 28;
+function tagsBlock(ctx, tags) {
+  for (let n = Math.min(tags.length, 12); n > 0; n--) {
+    const block = textBlock(ctx, "tags", tags.slice(0, n).join(" "), 3);
+    if (block.lines.length <= 2) return block;
   }
-  return y + 180;
+  return textBlock(ctx, "tags", "", 0);
 }
 
 /**
- * Desenha o título, o corpo e o autor.
- * @param {CanvasRenderingContext2D} ctx Contexto de desenho
- * @param {string} title Título
- * @param {string} body Corpo
- * @param {string} author Autor
- * @param {number} w Largura
+ * Escolhe o que cabe na altura: título, nome e hashtags têm lugar garantido, e o trecho fica com o resto.
+ * @param {CanvasRenderingContext2D} ctx Contexto de desenho.
+ * @param {object} post Publicação.
+ * @param {number} height Altura livre em pixels.
+ * @returns {{style: object, lines: string[], height: number}[]} Blocos na ordem de leitura.
  */
-function drawCardContent(ctx, title, body, author, w) {
-  ctx.textAlign = "left";
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 26px sans-serif";
-  const titleLines = wrapTextLines(ctx, title || "Mobilização Cívica na Vox", w - 80, 4);
-  let y = 130;
-  for (const line of titleLines) {
-    ctx.fillText(line, 40, y);
-    y += 34;
-  }
-
-  y = drawQuoteBox(ctx, body, title, w, y);
-  y += 24;
-  ctx.fillStyle = "#94a3b8";
-  ctx.font = "bold 16px sans-serif";
-  const cleanAuthor = String(author || "Cidadão Vox").replace(/^@/, "");
-  ctx.fillText(`✍️ Por @${cleanAuthor}`, 40, y);
-  return y;
+function layoutText(ctx, post, height) {
+  const title = stripHtmlTags(post?.title);
+  const body = stripHtmlTags(post?.body);
+  const tags = postTags(`${title} ${body}`);
+  const titleBlock = textBlock(ctx, "title", title, 5);
+  const author = textBlock(ctx, "author", post?.author, 2);
+  const room = height - titleBlock.height - author.height - tagsBlock(ctx, tags).height - GAP;
+  const bodyStyle = title ? "body" : "lead";
+  const bodyBlock = textBlock(ctx, bodyStyle, body === title ? "" : body, Math.floor(room / STYLES[bodyStyle].line));
+  const shown = postTags([...titleBlock.lines, ...bodyBlock.lines].join(" "));
+  const missing = tagsBlock(ctx, tags.filter((tag) => !shown.includes(tag)));
+  return [titleBlock, bodyBlock, author, missing].filter((block) => block.lines.length);
 }
 
 /**
- * Desenha os módulos do QR code.
+ * Desenha as palavras da pessoa no meio do espaço livre.
+ * @param {CanvasRenderingContext2D} ctx Contexto de desenho.
+ * @param {object} post Publicação.
+ * @param {number} top Início do espaço livre.
+ * @param {number} bottom Fim do espaço livre.
+ */
+function drawPostText(ctx, post, top, bottom) {
+  const blocks = layoutText(ctx, post, bottom - top);
+  const used = blocks.reduce((sum, block) => sum + block.height, -GAP);
+  let y = top + Math.max(0, (bottom - top - used) / 2);
+  for (const { style, lines } of blocks) {
+    ctx.font = style.font;
+    ctx.fillStyle = style.color;
+    for (const line of lines) {
+      y += style.line;
+      ctx.fillText(line, MARGIN, y - style.line * 0.25);
+    }
+    y += GAP;
+  }
+}
+
+/**
+ * Módulos do QR do endereço.
+ * @param {string} url Endereço do post.
+ * @returns {boolean[][]} Módulos; vazio quando o endereço não cabe num QR.
+ */
+function qrModules(url) {
+  try {
+    return encodeVoxUrl(url).modules;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Desenha o QR com a margem branca de 4 módulos que a câmera precisa.
  * @param {CanvasRenderingContext2D} ctx Contexto de desenho
  * @param {boolean[][]} modules Módulos do QR
- * @param {number} startX Posição X inicial
- * @param {number} startY Posição Y inicial
- * @param {number} pxSize Tamanho de cada módulo em pixels
+ * @param {number} top Posição vertical do quadro branco
+ * @param {number} side Lado do quadro branco
  */
-function drawQrModules(ctx, modules, startX, startY, pxSize) {
-  const modCount = modules.length;
-  const qrDim = modCount * pxSize;
+function drawQrModules(ctx, modules, top, side) {
   ctx.fillStyle = "#ffffff";
-  ctx.fillRect(startX - 8, startY - 8, qrDim + 16, qrDim + 16);
+  ctx.fillRect(MARGIN, top, side, side);
   ctx.fillStyle = "#000000";
-  for (let r = 0; r < modCount; r++) {
-    for (let c = 0; c < modCount; c++) {
-      if (modules[r][c]) {
-        ctx.fillRect(startX + c * pxSize, startY + r * pxSize, pxSize, pxSize);
-      }
-    }
+  modules.forEach((row, r) => row.forEach((dark, c) => {
+    if (dark) ctx.fillRect(MARGIN + (c + 4) * QR_PX, top + (r + 4) * QR_PX, QR_PX, QR_PX);
+  }));
+}
+
+/**
+ * Escolhe a maior letra em que o endereço inteiro cabe no espaço.
+ * @param {CanvasRenderingContext2D} ctx Contexto de desenho; sai com a fonte escolhida.
+ * @param {string} url Endereço do post.
+ * @param {number} width Largura livre.
+ * @param {number} height Altura livre.
+ * @returns {{lines: string[], line: number}} Linhas do endereço e a altura de cada uma.
+ */
+function fitAddress(ctx, url, width, height) {
+  let fitted = null;
+  for (const size of [17, 15, 13, 11, 9]) {
+    ctx.font = `${size}px system-ui, sans-serif`;
+    fitted = { lines: wrapTextLines(ctx, url, width, Infinity), line: Math.ceil(size * 1.4) };
+    if (fitted.lines.length * fitted.line <= height) break;
   }
+  return fitted;
 }
 
 /**
- * Desenha a seção do QR code com o link do post.
- * @param {CanvasRenderingContext2D} ctx Contexto de desenho
- * @param {string} url Link do post
- * @param {number} w Largura
- * @param {number} h Altura
+ * Desenha o endereço no pé da imagem: QR com o texto ao lado ou, se não couber num QR, só o texto.
+ * @param {CanvasRenderingContext2D} ctx Contexto de desenho.
+ * @param {string} url Endereço do post.
+ * @returns {number} Topo do bloco, onde termina o espaço do texto.
  */
-function drawQrCodeSection(ctx, url, w, h) {
-  try {
-    const encoded = encodeVoxUrl(url);
-    const pxSize = 4;
-    const qrDim = encoded.modules.length * pxSize;
-    const startX = 40;
-    const startY = h - qrDim - 80;
-
-    drawQrModules(ctx, encoded.modules, startX, startY, pxSize);
-    ctx.fillStyle = "#f8fafc";
-    ctx.font = "bold 16px sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText("Aponte a câmera 📲", startX + qrDim + 24, startY + 36);
-
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = "14px sans-serif";
-    ctx.fillText("Participe do debate e vote", startX + qrDim + 24, startY + 64);
-    ctx.fillText("na praça pública soberana.", startX + qrDim + 24, startY + 86);
-  } catch {}
+function drawAddress(ctx, url) {
+  const bottom = STORY_CARD_HEIGHT - SAFE_Y;
+  if (!url) return bottom;
+  const modules = qrModules(url);
+  const side = modules.length ? (modules.length + 8) * QR_PX : 0;
+  const x = side ? MARGIN + side + 20 : MARGIN;
+  const { lines, line } = fitAddress(ctx, url, STORY_CARD_WIDTH - MARGIN - x, side || 200);
+  const height = Math.max(side, lines.length * line);
+  if (side) drawQrModules(ctx, modules, bottom - side, side);
+  ctx.fillStyle = "#cbd5e1";
+  const first = bottom - height / 2 - (lines.length * line) / 2;
+  lines.forEach((text, i) => ctx.fillText(text, x, first + (i + 0.75) * line));
+  return bottom - height;
 }
 
 /**
- * Desenha o rodapé do cartão.
- * @param {CanvasRenderingContext2D} ctx Contexto de desenho
- * @param {number} w Largura
- * @param {number} h Altura
- */
-function drawCardFooter(ctx, w, h) {
-  ctx.textAlign = "center";
-  ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
-  ctx.font = "12px sans-serif";
-  ctx.fillText("VOX • 100% Livre de Algoritmos de Ódio e Vigilância", w / 2, h - 30);
-}
-
-/**
- * Renderiza o card visual 9:16 de uma publicação em um `<canvas>` HTML5 com QR Code.
+ * Desenha a imagem 9:16 de uma publicação em um `<canvas>`, só com o que a pessoa escreveu, o endereço e a marca.
  * @param {object} post Publicação com `id`, `title`, `body`, `author`, `communityId` e/ou `canonicalUrl`.
+ * @param {{mark?: HTMLImageElement|null}} [options={}] Marca oficial já carregada; sem ela, a imagem sai sem marca.
  * @returns {HTMLCanvasElement|null} Canvas renderizado ou `null` sem DOM.
  */
-export function renderStoryCardCanvas(post) {
+export function renderStoryCardCanvas(post, { mark = null } = {}) {
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
   canvas.width = STORY_CARD_WIDTH;
@@ -218,12 +279,31 @@ export function renderStoryCardCanvas(post) {
 
   const url = post?.canonicalUrl || buildCanonicalTopicUrl(post?.id, { communityId: post?.communityId });
   drawCardBackground(ctx, STORY_CARD_WIDTH, STORY_CARD_HEIGHT);
-  drawCardHeader(ctx, STORY_CARD_WIDTH);
-  drawCardContent(ctx, post?.title, post?.body, post?.author, STORY_CARD_WIDTH);
-  drawQrCodeSection(ctx, url, STORY_CARD_WIDTH, STORY_CARD_HEIGHT);
-  drawCardFooter(ctx, STORY_CARD_WIDTH, STORY_CARD_HEIGHT);
+  ctx.textAlign = "left";
+  if (mark) ctx.drawImage(mark, MARGIN, SAFE_Y, MARK_SIZE, MARK_SIZE);
+  const textBottom = drawAddress(ctx, url) - GAP;
+  drawPostText(ctx, post, SAFE_Y + MARK_SIZE + GAP, textBottom);
 
   return canvas;
+}
+
+/**
+ * Carrega a marca oficial do próprio app.
+ * @returns {Promise<HTMLImageElement|null>} Imagem, ou `null` se falhar ou demorar.
+ */
+function loadBrandMark() {
+  if (typeof Image === "undefined") return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const img = new Image();
+    const timer = setTimeout(() => resolve(null), BRAND_WAIT_MS);
+    const finish = (result) => {
+      clearTimeout(timer);
+      resolve(result);
+    };
+    img.onload = () => finish(img);
+    img.onerror = () => finish(null);
+    img.src = BRAND_MARK_SRC;
+  });
 }
 
 /**
@@ -248,7 +328,7 @@ export function downloadStoryCardPng(canvas, filename = "story-card-vox.png") {
  * @returns {Promise<{ ok: boolean, method?: string, reason?: string }>} Resultado da cópia/download.
  */
 export async function copyStoryCardToClipboard(post) {
-  const canvas = renderStoryCardCanvas(post);
+  const canvas = renderStoryCardCanvas(post, { mark: await loadBrandMark() });
   if (!canvas) return { ok: false, reason: "canvas_unavailable" };
 
   let imageCopied = false;

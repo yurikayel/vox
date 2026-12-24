@@ -71,3 +71,29 @@ export function linkifyHashtags(escapedHtml) {
     return `<a href="#/tag/${encodeURIComponent(slug)}" class="hashtag-link">#${rawTag}</a>`;
   });
 }
+
+/** Hashtag escrita pela pessoa; âncora de link (`…/a#parte`), entidade HTML e `#` seguido só de números ficam de fora. */
+const TAG_RE = /(?<![&\w\u00C0-\u00FF])#(?!\d+(?![\w\u00C0-\u00FF]))[\w\u00C0-\u00FF]+/g;
+
+/**
+ * Hashtags que a pessoa escreveu, sem repetir, na ordem do texto.
+ * @param {string} [text=""] Texto.
+ * @returns {string[]} Hashtags com o `#`.
+ */
+export function postTags(text = "") {
+  return [...new Set(String(text || "").match(TAG_RE) || [])];
+}
+
+/**
+ * Trecho do corpo que o botão de compartilhar carrega: até 200 caracteres, cortado entre palavras, mais as hashtags da
+ * pessoa que ficaram depois do corte.
+ * @param {string} [body=""] Corpo do post.
+ * @returns {string} Corpo curto, ou o próprio corpo se couber.
+ */
+export function shareBody(body = "") {
+  const text = String(body || "");
+  if (text.length <= 200) return text;
+  const cut = `${text.slice(0, 200).replace(/\s+\S*$|[\uD800-\uDBFF]$/, "")}…`;
+  const shown = postTags(cut);
+  return [cut, ...postTags(text).filter((tag) => !shown.includes(tag))].join(" ");
+}
