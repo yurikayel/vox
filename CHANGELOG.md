@@ -52,6 +52,7 @@ Como manter: cada PR com mudança visível cria `changelog.d/<slug>.md` (ver `ch
 - Mesa: o convite guardado na aba vale só para a conta que entrou; trocar de conta não leva a outra conta à mesma mesa.
 - Mesa: o estado da mesa que chegou pela conexão antiga e só termina de ser conferido depois da saída não volta por cima da campanha aberta nem marca a nova conexão como ao vivo antes da hora.
 - Feed: ligar ou desligar "Posts coloridos" pinta os cartões na hora sem recarregar a tela, e o texto que a pessoa está escrevendo não se perde.
+- Mesa: quem está com o app aberto quando a versão nova chega consegue abrir a Mesa sem recarregar a página.
 
 ## [2026-12-15] — SW `v7.179-mvp-alpha` (corte `develop → main`)
 
