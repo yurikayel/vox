@@ -257,19 +257,18 @@ export function communityShareUrl(communityId) {
   return `${formatShareBaseUrl()}#/c/${encodeURIComponent(communityId)}`;
 }
 
-/** Texto do post.
+/** Texto do post: só o que a pessoa escreveu, o nome dela e o endereço.
  * @param {object} [options={}] Dados do post.
  * @returns {*} Resultado.
  */
 export function buildTopicShareText({ title, topicId, communityId: _communityId = "", author = "", body = "" }) {
   const base = formatShareBaseUrl().replace(/\/+$/, "");
   const url = `${base}/#/t/${encodeURIComponent(topicId)}`;
-  const cleanTitle = (title || "Publicação na Vox").trim();
-  const authorTag = author ? ` (${author.trim()})` : "";
+  const cleanTitle = (title || "").trim();
+  const head = [cleanTitle && `*${cleanTitle}*`, author && `(${author.trim()})`].filter(Boolean).join(" ");
   const cleanBody = (body || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
   const excerpt = cleanBody.length > 120 ? `${cleanBody.slice(0, 117)}…` : cleanBody;
-  const excerptBlock = excerpt && excerpt !== cleanTitle ? `\n\n"${excerpt}"` : "";
-  return `📢 *${cleanTitle}*${authorTag}${excerptBlock}\n\n👉 Veja e debata na Vox:\n${url}`;
+  return [head, excerpt && excerpt !== cleanTitle ? `"${excerpt}"` : "", url].filter(Boolean).join("\n\n");
 }
 
 /** Link do post no WhatsApp.
