@@ -18,7 +18,7 @@ import {
   applyPostsColoridosToRoot,
 } from "../color-mode.js";
 import { applySkyTheme } from "../sky-theme.js";
-import { escapeHtml, renderAvatarHtml } from "./util.js";
+import { escapeHtml, pintarPostsNaTela, renderAvatarHtml } from "./util.js";
 import { ICONS, DM_BADGE_HTML } from "./shell-nav.js";
 
 /** Squircle branco + X azul — mesmo asset em claro/escuro (sem tile navy na shell). */
@@ -262,8 +262,8 @@ export function renderPostsColoridosToggle(on) {
 }
 
 /**
- * Liga o alternador de posts coloridos: guarda a escolha, marca a raiz e redesenha a rota atual, porque a
- * camada de cor só é emitida com o ajuste ligado.
+ * Liga o alternador de posts coloridos: guarda a escolha, marca a raiz e pinta (ou limpa) os cartões já na tela. A rota
+ * não é remontada: o texto em edição em `#/compose/...` e nos outros formulários fica.
  */
 export function attachPostsColoridosToggle() {
   const btn = document.getElementById("posts-coloridos-toggle");
@@ -274,6 +274,6 @@ export function attachPostsColoridosToggle() {
     writePostsColoridos(window.localStorage, next);
     applyPostsColoridosToRoot(document.documentElement, next);
     btn.setAttribute("aria-pressed", next ? "true" : "false");
-    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    pintarPostsNaTela(document, next);
   });
 }

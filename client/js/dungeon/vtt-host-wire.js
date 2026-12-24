@@ -19,7 +19,7 @@ import { buildCampaignFromSession, hasStoredViewerRole, hydrateStateFromCampaign
 import { createVttOp } from "./vtt-schema.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { createVttSyncPeer } from "./vtt-sync.js";
-import { buildRoomInviteHref, generateVttKeypair, signVttOp, verifyVttOpSignature } from "./vtt-sync-codec.js";
+import { buildRoomInviteHref, forgetGuestInvite, generateVttKeypair, signVttOp, verifyVttOpSignature } from "./vtt-sync-codec.js";
 import { chooseVttTransport, readMesaRedeConvite, saveMesaRedeConvite } from "./vtt-rede-escolha.js";
 import { wireFairplayDriver } from "./vtt-fairplay-wire.js";
 import { closeRoomLinks, leaveCampaignRoom, roomToken, stillInRoom } from "./dungeon-sync-bridge.js";
@@ -219,6 +219,7 @@ async function openHostPeer(state, opts, { pair, tableId, roomKey, store }) {
   state.syncPeer = createVttSyncPeer({ role: "gm", campaignId: tableId, keypair: pair, store, transport, roomKey, ...hostSyncCallbacks(state, opts, room) });
   wireFairplayDriver(state, { peer: state.syncPeer, peerId: pair.routeId, store, campaignId: tableId });
   announceHost(state, transport, roomKey);
+  forgetGuestInvite(); // quem conduz uma mesa não volta à mesa do convite guardado na aba
   return "resumed";
 }
 

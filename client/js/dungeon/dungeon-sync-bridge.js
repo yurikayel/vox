@@ -17,6 +17,7 @@ import { createCampaign, createVttOp, ensureSheetMeta } from "./vtt-schema.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { assertTableWrite, ALWAYS_ALLOWED_OPS } from "./table-age-gate.js";
 import { createInitiativeState } from "./vtt-tactics-schema.js";
+import { forgetGuestInvite } from "./vtt-sync-codec.js";
 
 /**
  * Projeta um `VoxCRDTCharacterSheet` para o formato esperado pela UI da Mesa/Grimório.
@@ -258,12 +259,25 @@ export function closeRoomLinks(state) {
 }
 
 /**
+ * Callbacks de um par que só valem enquanto `isCurrent()`: a mensagem que chegou antes de o par fechar termina de ser
+ * conferida depois, e não pode pôr a ligação nova ao vivo nem trazer a mesa deixada por cima da campanha aberta.
+ * @param {() => boolean} isCurrent Diz se o par ainda é o da sessão.
+ * @param {Record<string, Function>} callbacks Callbacks do par.
+ * @returns {Record<string, Function>} Os mesmos callbacks, mudos depois que o par deixa a sessão.
+ */
+export function onlyWhile(isCurrent, callbacks) {
+  return Object.fromEntries(Object.entries(callbacks).map(([name, fn]) => [name, (...args) => (isCurrent() ? fn(...args) : undefined)]));
+}
+
+/**
  * Fecha a sala da campanha aberta (par, condutor Fairplay e trava de anfitrião) e limpa os campos dela na sessão.
- * A sessão gravada do anfitrião (chave e sala no aparelho) fica: reabrir a campanha retoma a mesma sala.
+ * A sessão gravada do anfitrião (chave e sala no aparelho) fica: reabrir a campanha retoma a mesma sala. O convite
+ * guardado de quem estava como jogador sai: a aba deixou a mesa alheia.
  * @param {object} state Estado da sessão dungeon.
  * @returns {object} O mesmo estado, sem sala.
  */
 export function leaveCampaignRoom(state) {
+  forgetGuestInvite();
   return Object.assign(closeRoomLinks(state), roomlessFields());
 }
 
@@ -288,13 +302,15 @@ export function stillInRoom(state, token) {
 }
 
 /**
- * Sai da sala aberta só quando a campanha pedida é outra: reabrir a mesma campanha não derruba a sala dela.
+ * Sai da sala aberta só quando a campanha pedida é outra: reabrir a mesma campanha não derruba a sala dela. O jogador
+ * convidado sai sempre: a campanha do disco é aberta como própria, nunca dentro da sala do Mestre.
  * @param {object} state Estado da sessão dungeon.
  * @param {string} nextCampaignId Campanha que vai ser aberta.
  * @returns {object} O mesmo estado.
  */
 export function leaveRoomUnlessSame(state, nextCampaignId) {
-  return state.campaignId === nextCampaignId ? state : leaveCampaignRoom(state);
+  const same = state.campaignId === nextCampaignId && state.joinMode !== "p2p_player";
+  return same ? state : leaveCampaignRoom(state);
 }
 
 const ROOM_LEFT_NOTICE = "A campanha mudou antes de a rolagem pela mesa terminar. Role de novo nesta campanha.";
