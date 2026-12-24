@@ -19,6 +19,7 @@ import { buildLevelUpPlan } from "./vtt-levelup.js";
 import { createCampaign, createNoteDoc, ensureSheetMeta, sanitizeVttId } from "./vtt-schema.js";
 import { dropPendingRestore, isExplicitTable, refreshStoreSummary, saveRestoredPackage } from "./dungeon-restore.js";
 import { getDefaultVttStore } from "./vtt-store.js";
+import { forgetGuestInvite } from "./vtt-sync-codec.js";
 import { tryStartFairplayRoll } from "./vtt-fairplay-roll-flow.js";
 import { migrateLegacySheet } from "./system-migrate.js";
 import { mergePatchedAbilities, systemFieldsForSave, withSpeed } from "./dungeon-persistence-sheet-system.js";
@@ -47,7 +48,10 @@ export async function bootstrapDungeonPersistence(state, store = getDefaultVttSt
   const targetId = routed || (isExplicitTable(routeTableId) ? "" : state.campaignId || state.campaigns[0]?.id || "");
   if (targetId) {
     const loaded = await store.loadCampaign(targetId);
-    if (loaded) hydrateStateFromCampaign(state, loaded);
+    if (loaded && state.joinMode !== "p2p_player") { // quem entrou por convite durante a leitura segue na mesa do convite
+      hydrateStateFromCampaign(state, loaded);
+      forgetGuestInvite(); // a campanha própria está aberta: a aba não volta mais à mesa alheia
+    }
   }
   return state;
 }

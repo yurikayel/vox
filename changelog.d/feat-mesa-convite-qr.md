@@ -1,1 +1,0 @@
-- subVersus: no convite do Mestre, com "Jogadores em outros celulares" marcado, aparece um QR do link para o jogador apontar a câmera, com a dica "Todos no mesmo Wi-Fi funciona melhor. Na primeira vez do dia pode levar até 1 minuto.". O QR é feito no próprio celular, só aparece para o Mestre e não fica gravado. O "Copiar link" continua.

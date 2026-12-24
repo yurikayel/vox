@@ -5,7 +5,7 @@
  */
 import { sha256Hex } from "../rpg-crypto-table.js";
 import { isValidVttId } from "./vtt-schema.js";
-import { claimMesaTabLock, holdsMesaTabLock } from "../shared/lead-tab.js";
+import { claimMesaTabLock, holdsMesaTabLock } from "../shared/mesa-tab-lock.js";
 
 /** Tamanho padrão de cada bloco `BLOB_CHUNK` em bytes (16 KiB). */
 export const BLOB_CHUNK_BYTES = 16 * 1024;
@@ -266,7 +266,7 @@ export async function tabPlayerKeypair({ tableId, account = "", storage = global
   }
 }
 
-/** Chave do `sessionStorage` com o convite pelo qual esta aba entrou como jogador e o painel aberto: `{ href, panel }`. */
+/** Chave do `sessionStorage` com o convite pelo qual esta aba entrou como jogador, o painel aberto e a conta que entrou: `{ href, panel, account }`. */
 export const GUEST_INVITE_KEY = "vox-vtt-convite";
 
 function readGuestInvite(storage) {
@@ -283,25 +283,36 @@ function readGuestInvite(storage) {
  * voltar à mesma mesa. Devolve o painel guardado com este mesmo convite (o que estava aberto antes de recarregar).
  * @param {string} href Convite (`#/dungeon/entrar/...`).
  * @param {Storage|null} [storage] `sessionStorage` da aba.
+ * @param {string} [account] Conta que entrou (`""` sem conta): o convite guardado só vale para ela.
  * @returns {string} Painel aberto antes de recarregar, ou texto vazio.
  */
-export function rememberGuestInvite(href, storage = globalThis.sessionStorage) {
+export function rememberGuestInvite(href, storage = globalThis.sessionStorage, account = "") {
   const saved = readGuestInvite(storage);
-  const panel = saved?.href === href && typeof saved.panel === "string" ? saved.panel : "";
-  try { storage?.setItem(GUEST_INVITE_KEY, JSON.stringify({ href, panel })); } catch { /* sem armazenamento: recarregar pede o link de novo */ }
+  const panel = saved?.href === href && saved.account === account && typeof saved.panel === "string" ? saved.panel : "";
+  try { storage?.setItem(GUEST_INVITE_KEY, JSON.stringify({ href, panel, account })); } catch { /* sem armazenamento: recarregar pede o link de novo */ }
   return panel;
+}
+
+/**
+ * Encerra o convite guardado nesta aba: quem cria, abre, restaura ou conduz outra campanha não é mais convidado, e as
+ * rotas sem id de mesa (Grimório, Acampamento) não o levam de volta à mesa alheia.
+ * @param {Storage|null} [storage] `sessionStorage` da aba.
+ * @returns {void}
+ */
+export function forgetGuestInvite(storage = globalThis.sessionStorage) {
+  try { storage?.removeItem(GUEST_INVITE_KEY); } catch { /* armazenamento indisponível: não há convite guardado */ }
 }
 
 /**
  * Jogador que entrou pelo convite: guarda o convite na sessão da aba, reabre o painel que estava aberto antes de
  * recarregar e, ao sair da página (`pagehide`), guarda o painel aberto agora. Um ouvinte só por sessão da Mesa.
- * @param {object} state Estado da sessão (`hudPanel`, `joinMode`).
+ * @param {object} state Estado da sessão (`hudPanel`, `joinMode`, `accountRouteId`).
  * @param {string} href Convite (`#/dungeon/entrar/...`).
  * @param {Storage|null} [storage] `sessionStorage` da aba.
  * @returns {void}
  */
 export function rememberGuestView(state, href, storage = globalThis.sessionStorage) {
-  const panel = rememberGuestInvite(href, storage);
+  const panel = rememberGuestInvite(href, storage, state.accountRouteId || "");
   if (panel && !state.hudPanel) state.hudPanel = panel;
   if (state._guestPanelWatch || typeof globalThis.addEventListener !== "function") return;
   state._guestPanelWatch = true;
@@ -317,18 +328,20 @@ export function rememberGuestView(state, href, storage = globalThis.sessionStora
 export function saveGuestPanel(panel, storage = globalThis.sessionStorage) {
   const saved = readGuestInvite(storage);
   if (!saved) return;
-  try { storage.setItem(GUEST_INVITE_KEY, JSON.stringify({ href: saved.href, panel: String(panel || "") })); } catch { /* sem armazenamento */ }
+  try { storage.setItem(GUEST_INVITE_KEY, JSON.stringify({ ...saved, panel: String(panel || "") })); } catch { /* sem armazenamento */ }
 }
 
 /**
  * Convite pelo qual esta aba entrou como jogador, se a rota aberta é uma tela interna da mesma mesa (Grimório,
- * Acampamento, ou Mapa e Escudo desta mesa). Rota de outra mesa, ou aba que nunca entrou por convite: texto vazio.
+ * Acampamento, ou Mapa e Escudo desta mesa). Rota de outra mesa, outra conta, ou aba que nunca entrou por convite: texto vazio.
  * @param {{tableId?: string}} route Rota aberta.
+ * @param {string} [account] Conta ativa (`""` sem conta).
  * @param {Storage|null} [storage] `sessionStorage` da aba.
  * @returns {string} Convite (`#/dungeon/entrar/...`) ou texto vazio.
  */
-export function guestInviteFor(route, storage = globalThis.sessionStorage) {
-  const href = readGuestInvite(storage)?.href || "";
+export function guestInviteFor(route, account = "", storage = globalThis.sessionStorage) {
+  const saved = readGuestInvite(storage);
+  const href = saved?.account === account ? saved.href : "";
   const invite = parseRoomInviteHref(href);
   return invite && (!route?.tableId || route.tableId === invite.tableId) ? href : "";
 }
