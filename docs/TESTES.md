@@ -18,6 +18,8 @@ npm run test:e2e         # Chromium real, rede de fora bloqueada (fora do CI; ve
 
 Requisitos: Node 22+ (o CI roda 22 e 24) e Python 3.11+ (o CI roda 3.11 e 3.12). Não há dependência de runtime para testar; `npm install` só traz o ESLint.
 
+`npm run test:changed` roda só os testes afetados pelo que mudou em relação a `origin/develop`: os que têm o nome do módulo, os que o importam, os que importam uma fachada que o reexporta e os que leem a pasta inteira. Estes últimos não importam o módulo, por isso ficam numa lista (`SWEEPS`, em `scripts/test-changed.mjs`); um teste novo que lista `client/js` ou `tests/` entra nela, e `tests/test-changed.test.js` cobra. Serve para retorno rápido e não substitui `npm run validate`.
+
 ## 2. Cliente (`tests/*.test.js`, `node:test`)
 
 - **Um arquivo por módulo ou fluxo**, com o nome do módulo: `tests/<modulo>.test.js`.
