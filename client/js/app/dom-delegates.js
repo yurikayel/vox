@@ -7,10 +7,14 @@
  * - [data-focus-target="seletor"][data-focus-fallback="#/rota"]: foca o alvo ou navega para a rota.
  * - [data-app-feedback]: abre "Algo errado aqui?", carregando o modal só no clique (fora do boot).
  * - [data-action="reveal-blurred-post"]: remove borrão local persistido e revela o cartão no feed.
+ * - .post-text-more: mostra ou recolhe o texto comprido do cartão.
+ * - [data-post-open]: tocar no texto do cartão abre a publicação (pelo teclado, o tempo do cabeçalho é o link).
+ * - foto do cartão carregada: a camada de marcas acompanha o corte em 4:5.
  */
 
 import { showToast } from "../share.js";
 import * as moderation from "../moderation.js";
+import { fitPhotoTagLayer } from "../render/photo-tag-pins.js";
 
 /**
  * Fallback de avatar: esconde a imagem que falhou e mostra iniciais no irmão seguinte.
@@ -77,6 +81,7 @@ function clearCardLocalBlur(card, btn) {
   card.classList.remove("is-locally-blurred");
   card.removeAttribute("data-locally-blurred");
   card.querySelector("[data-local-blur-banner]")?.remove();
+  card.querySelector(".post-content-body")?.removeAttribute("inert");
 }
 
 /**
@@ -96,6 +101,38 @@ export function handleRevealBlurredPostClick(target) {
   return true;
 }
 
+/**
+ * "mais" / "menos" do texto comprido do cartão.
+ *
+ * @param {EventTarget} target Alvo do clique.
+ * @returns {boolean} `true` quando tratou o clique.
+ */
+export function handlePostTextMoreClick(target) {
+  const btn = target?.closest?.(".post-text-more");
+  if (!btn) return false;
+  const clamped = Boolean(btn.parentNode.querySelector(".post-text")?.classList.toggle("is-clamped"));
+  btn.setAttribute("aria-expanded", String(!clamped));
+  btn.textContent = clamped ? "mais" : "menos";
+  return true;
+}
+
+/**
+ * Tocar no texto do cartão abre a publicação. Link, botão e texto selecionado seguem como estão.
+ *
+ * @param {EventTarget} target Alvo do clique.
+ * @param {Location} [loc=globalThis.location] Localização.
+ * @param {Selection|null} [selection] Seleção de texto atual.
+ * @returns {boolean} `true` quando navegou.
+ */
+export function handlePostTextOpenClick(target, loc = globalThis.location, selection = globalThis.getSelection?.()) {
+  const text = target?.closest?.("[data-post-open]");
+  if (!text || target.closest("a, button") || String(selection ?? "")) return false;
+  const id = text.closest(".post")?.dataset.id;
+  if (!id) return false;
+  loc.hash = `#/t/${encodeURIComponent(id)}`;
+  return true;
+}
+
 let installed = false;
 
 /**
@@ -108,8 +145,11 @@ export function installDomDelegates(doc = globalThis.document) {
   if (installed || !doc?.addEventListener) return;
   installed = true;
   doc.addEventListener("error", (e) => handleImageFallback(e.target), true);
+  doc.addEventListener("load", (e) => fitPhotoTagLayer(e.target), true);
   doc.addEventListener("click", (e) => (
     handleRevealBlurredPostClick(e.target)
+    || handlePostTextMoreClick(e.target)
+    || handlePostTextOpenClick(e.target)
     || openFeedbackOnClick(e.target)
     || handleDelegatedClick(e.target, doc)
   ));

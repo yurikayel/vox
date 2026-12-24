@@ -3,54 +3,65 @@
  *
  * @module render/feed-post-item
  */
-import * as hashtags from "../hashtags.js";
 import * as frames from "../frames.js";
 import * as postOwnership from "../post-ownership.js";
 import * as gossipRetract from "../gossip-retract-ui.js";
 import * as moderation from "../moderation.js";
 import { escapeHtml, renderPostCorHtml, resolvePostAuthorLabels } from "./util.js";
 import { readPostsColoridos } from "../color-mode.js";
-import { renderPostBodyMarkdown } from "./markdown-body.js";
-import { renderRepostCiteHtml } from "./repost-cite.js";
-import { renderPhotoHiddenMessageHtml } from "./photo-chrome.js";
+import { linkifyPostText, renderPostBodyMarkdown } from "./markdown-body.js";
+import { ownRepostText, renderRepostCiteHtml } from "./repost-cite.js";
 import { renderCivicBlock, renderCivicPendingNote } from "./civic-block.js";
 import { renderPostComments } from "./feed-comments.js";
-import { renderPostToolbar } from "./feed-post-toolbar.js";
 import { renderIgToolbar } from "./ig-toolbar.js";
-import {
-  getPostFeedLayout,
-  renderPostMediaHeader,
-  renderPostMediaHero,
-  renderPostHeaderBlock,
-} from "./feed-post-media.js";
+import { getPostFeedLayout, isRecentPost, postCardLabel, renderPostHeader, renderPostMediaHero } from "./feed-post-media.js";
+
+/** Texto com mais caracteres que isto pode passar de cinco linhas num celular e ganha o botão "mais". */
+const CLAMP_MIN_CHARS = 200;
+const TAIL_MAX_CHARS = 24;
 
 /**
- * Corpo textual do post (markdown leve ou legenda única).
- * @param {object} post Publicação com título/corpo.
- * @returns {string} HTML do corpo ou `""` se vazio.
+ * Junta as três últimas palavras com espaço que não quebra, para não sobrar palavra sozinha na última linha. Texto curto,
+ * palavra longa, hashtag, endereço e código ficam como estão.
+ *
+ * @param {string} text Texto bruto.
+ * @returns {string}
  */
-export function renderPostTextHtml(post) {
-  const id = post?.id || "";
-  const href = id ? `#/t/${encodeURIComponent(id)}` : "#";
-  const disp = postOwnership.formatPostDisplay({ title: post?.title, body: post?.body });
-  if (disp.mode === "empty") return "";
-  if (disp.mode === "caption") {
-    const linked = hashtags.linkifyHashtags(escapeHtml(disp.text));
-    return `<p class="post-body post-caption-only"><a href="${href}">${linked}</a></p>`;
-  }
-  const bodyPart = disp.body ? String(disp.body) : "";
-  const fullText = disp.title ? `${disp.title}\n\n${bodyPart}`.trim() : bodyPart;
-  return `<div class="post-body post-body-md">${renderPostBodyMarkdown(fullText)}</div>`;
+function joinLastWords(text) {
+  const m = text.trimEnd().match(/^([\s\S]*\S\s)(\S+) (\S+) (\S+)$/);
+  if (!m) return text;
+  const tail = m.slice(2).join("\u00a0");
+  return tail.length > TAIL_MAX_CHARS || /[#`]|:\/\//.test(tail) ? text : m[1] + tail;
 }
 
 /**
- * Texto do post já formatado e escapado.
+ * Parágrafos do texto do post: linha única, ou título em negrito e corpo.
  *
- * @param {object} t
+ * @param {{mode: string, text?: string, title?: string, body?: string}} disp Saída de `formatPostDisplay`.
  * @returns {string}
  */
-function renderPostText(t) {
-  return renderPostTextHtml(t);
+function renderPostParagraphs(disp) {
+  if (disp.mode === "caption" && /\n/.test(disp.text)) return `<div class="post-body post-body-md">${renderPostBodyMarkdown(joinLastWords(disp.text))}</div>`;
+  if (disp.mode === "caption") return `<p class="post-body post-caption-only">${linkifyPostText(joinLastWords(disp.text))}</p>`;
+  const body = joinLastWords(String(disp.body || ""));
+  const title = String(disp.title || "");
+  if (title.includes("```")) return `<div class="post-body post-body-md">${renderPostBodyMarkdown(`${title}\n\n${body}`)}</div>`;
+  const head = title ? `<p class="post-text-title"><strong>${linkifyPostText(title)}</strong></p>` : "";
+  return `<div class="post-body post-body-md">${head}${renderPostBodyMarkdown(body)}</div>`;
+}
+
+/**
+ * Texto do post. Tocar nele abre a publicação (`app/dom-delegates.js`); texto comprido sai cortado em cinco linhas, com "mais".
+ * @param {object} post Publicação com título/corpo.
+ * @returns {string} HTML do texto ou `""` se vazio.
+ */
+export function renderPostTextHtml(post) {
+  const disp = postOwnership.formatPostDisplay({ title: post?.title, body: post?.body });
+  if (disp.mode === "empty") return "";
+  const raw = disp.mode === "caption" ? disp.text : `${disp.title || ""}\n${disp.body || ""}`;
+  const long = !raw.includes("```") && (raw.length > CLAMP_MIN_CHARS || raw.split("\n").length > 5);
+  const more = long ? '<button type="button" class="post-text-more" aria-expanded="false">mais</button>' : "";
+  return `<div class="post-text${long ? " is-clamped" : ""}" data-post-open>${renderPostParagraphs(disp)}</div>${more}`;
 }
 
 /**
@@ -192,22 +203,6 @@ export function renderPostFrame(t) {
 }
 
 /**
- * Faixa de post fixado, vazia se não está fixado.
- *
- * @param {object} t
- * @param {boolean} isPinned
- * @returns {string}
- */
-function renderPostPinnedRibbon(t, isPinned) {
-  const isPostPinned = Boolean(isPinned || t.isPinned);
-  if (!isPostPinned) return "";
-  const dismissBtn = t.id === "vox-official-manifesto-welcome" || t.isDismissable
-    ? '<button type="button" class="btn-dismiss-welcome-topic" title="Dispensar este post" aria-label="Dispensar post de boas-vindas" style="margin-left:auto; background:none; border:none; color:inherit; cursor:pointer; font-size:0.9rem; padding:0 4px; opacity:0.8;">✕</button>'
-    : "";
-  return `<div class="post-pinned-ribbon"><span class="pin-icon">📌</span> <span>${t.isOfficial ? "Bem-vindo à Vox" : "Publicação Fixada"}</span>${dismissBtn}</div>`;
-}
-
-/**
  * Aviso discreto de borrão local com botão de 1 toque para revelar o conteúdo.
  *
  * @param {string} postId Id da publicação.
@@ -222,19 +217,21 @@ function renderLocalBlurBanner(postId) {
 }
 
 /**
- * Classe, atributo e banner de borrão local para o cartão de post.
+ * Classe, atributo e banner de borrão local para o cartão de post. Só o corpo borra (e sai do teclado, com `inert`): o
+ * cabeçalho e as ações continuam utilizáveis.
  *
  * @param {object} t Publicação.
- * @returns {{ cls: string, attr: string, banner: string }}
+ * @returns {{ cls: string, attr: string, banner: string, inert: string }}
  */
 function getLocalBlurMarkup(t) {
   if (!moderation.isPostBlurredLocally(t?.id)) {
-    return { cls: "", attr: "", banner: "" };
+    return { cls: "", attr: "", banner: "", inert: "" };
   }
   return {
     cls: " is-locally-blurred",
     attr: ' data-locally-blurred="1"',
     banner: renderLocalBlurBanner(t.id),
+    inert: " inert",
   };
 }
 
@@ -267,92 +264,65 @@ function getCorMarkup(t, opts) {
 }
 
 /**
- * Item de post com foto.
+ * Corpo do cartão, na ordem: texto, citação, código, mídia e blocos anexos.
  *
- * @param {object} t
- * @param {string} author
- * @param {object} labels
- * @param {{colorido?: boolean}} opts
+ * @param {object} t Publicação.
+ * @param {string} layout Layout de `getPostFeedLayout`.
  * @returns {string}
  */
-function renderPhotoPostItem(t, author, labels, opts) {
-  const igHead = renderPostMediaHeader(t, author, labels);
-  const igBar = renderIgToolbar(t, labels.authorDisplay);
-  const media = renderPostMediaHero(t, "", "");
-  const preface = renderPhotoHiddenMessageHtml(t);
-  const textHtml = renderPostText(t);
-  const captionHtml = textHtml ? `<div class="post-photo-caption post-photo-message"><strong class="post-photo-caption-author">${escapeHtml(labels.authorDisplay)}</strong> ${textHtml}${renderRepostCiteHtml(t)}</div>` : "";
-  const comments = renderPostComments(t.id, t.communityId, { prefaceHtml: preface });
-  const blur = getLocalBlurMarkup(t);
-  const cor = getCorMarkup(t, opts);
-
-  return `
-    <article class="post insta-post post-layout-photo post-photo-bleed${blur.cls}${cor.cls}" data-id="${escapeHtml(t.id)}" data-layout="photo"${t.isOwnLocalPost ? ' data-is-own="true"' : ""}${blur.attr}>
-      ${cor.layer}${blur.banner}${igHead}
-      ${media}
-      ${igBar}
-      ${captionHtml}
-      ${renderPostFrame(t)}
-      ${renderCivicBlock(t)}
-      ${renderCivicPendingNote(t)}
-      ${comments}
-    </article>`;
+function renderPostContent(t, layout) {
+  const cite = renderRepostCiteHtml(t);
+  const text = renderPostTextHtml(cite ? ownRepostText(t) : t);
+  const caption = text || cite ? `<div class="post-caption-block">${text}${cite}</div>` : "";
+  return `${caption}
+        ${layout === "github" ? renderPostGithubGist(t) : ""}
+        ${renderPostMediaHero(t)}
+        ${renderPostFrame(t)}
+        ${renderCivicBlock(t)}
+        ${renderCivicPendingNote(t)}`;
 }
 
 /**
- * Item de post de texto ou de código do GitHub.
+ * Atributos do `<article>`: nome acessível, estado e posição na lista.
  *
- * @param {object} t
- * @param {string} author
- * @param {object} labels
- * @param {string} layout
- * @param {{isPinned?: boolean, colorido?: boolean}} opts
+ * @param {object} t Publicação.
+ * @param {string} name Nome exibido do autor.
+ * @param {{pos?: number, size?: number}} opts Posição (a partir de 1) e total, só dentro de `role="feed"`.
  * @returns {string}
  */
-function renderTextOrGithubPostItem(t, author, labels, layout, opts) {
-  const isPostPinned = Boolean(opts.isPinned || t.isPinned);
-  const pinnedRibbon = renderPostPinnedRibbon(t, opts.isPinned);
-  const header = renderPostHeaderBlock(t, author, labels, { photoOverlay: false });
-  const caption = `<div class="post-caption-block">${renderPostText(t)}${renderRepostCiteHtml(t)}</div>`;
-  const gist = layout === "github" ? renderPostGithubGist(t) : "";
-  const toolbar = renderPostToolbar(t, author, labels.authorDisplay, labels.authorHandle);
-  const comments = renderPostComments(t.id, t.communityId);
-  const blur = getLocalBlurMarkup(t);
-  const cor = getCorMarkup(t, opts);
-
-  return `
-    <article class="post insta-post post-layout-${layout}${isPostPinned ? " post-pinned-highlight" : ""}${blur.cls}${cor.cls}" data-id="${escapeHtml(t.id)}" data-layout="${layout}"${blur.attr}>
-      ${cor.layer}${blur.banner}${pinnedRibbon}
-      ${header}
-      ${caption}
-      ${gist}
-      ${renderPostFrame(t)}
-      ${renderCivicBlock(t)}
-      ${renderCivicPendingNote(t)}
-      ${toolbar}
-      ${comments}
-    </article>`;
+function postCardAttrs(t, name, { pos, size }) {
+  const own = t.isOwnLocalPost ? ' data-is-own="true"' : "";
+  const place = pos ? ` aria-posinset="${pos}" aria-setsize="${size}"` : "";
+  return ` aria-label="${escapeHtml(postCardLabel(t, name))}"${own}${place}`;
 }
 
 /**
- * Cartão completo de publicação no feed (layout foto, texto ou gist GitHub).
+ * Cartão completo de publicação no feed: um esqueleto só para texto, foto, vídeo, áudio e código do GitHub, na ordem
+ * cabeçalho, texto, mídia, ações.
  * @param {object} t Post normalizado.
  * @param {object} [opts={}]
- * @param {boolean} [opts.isPinned] Destaca fita de fixado.
+ * @param {boolean} [opts.isPinned] Mostra "fixado" no cabeçalho.
  * @param {boolean} [opts.colorido] Força o ajuste "Posts coloridos"; sem ele, vale o guardado no aparelho.
+ * @param {boolean} [opts.recent] A pessoa postou nas últimas 24 h; sem ele, vale a data deste post.
+ * @param {number} [opts.pos] Posição na lista com `role="feed"`.
+ * @param {number} [opts.size] Total da lista com `role="feed"`.
  * @returns {string} HTML do `<article class="post">` ou `""` se apagado por gossip.
  */
 export function renderPostItem(t, opts = {}) {
   if (gossipRetract.shouldHideGossipDeletedPost(t)) return "";
   const author = t.author || t.owner || "";
-  const labels = resolvePostAuthorLabels(author, {
-    authorDisplay: t.authorDisplay,
-    authorHandle: t.authorHandle,
-    isOwnLocalPost: t.isOwnLocalPost,
-  });
+  const labels = resolvePostAuthorLabels(author, t);
   const layout = getPostFeedLayout(t);
-  if (layout === "photo") {
-    return renderPhotoPostItem(t, author, labels, opts);
-  }
-  return renderTextOrGithubPostItem(t, author, labels, layout, opts);
+  const isPinned = Boolean(opts.isPinned || t.isPinned);
+  const blur = getLocalBlurMarkup(t);
+  const cor = getCorMarkup(t, opts);
+  const cls = `post insta-post post-card post-layout-${layout}${isPinned ? " post-pinned-highlight" : ""}${blur.cls}${cor.cls}`;
+
+  return `
+    <article class="${cls}" data-id="${escapeHtml(t.id)}" data-layout="${layout}"${blur.attr}${postCardAttrs(t, labels.authorDisplay, opts)}>
+      ${cor.layer}${renderPostHeader(t, author, labels, { isPinned, recent: opts.recent ?? isRecentPost(t) })}
+      <div class="post-content">${blur.banner}<div class="post-content-body"${blur.inert}>${renderPostContent(t, layout)}</div></div>
+      ${renderIgToolbar(t, labels.authorDisplay)}
+      ${renderPostComments(t.id, t.communityId)}
+    </article>`;
 }

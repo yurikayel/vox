@@ -17,12 +17,11 @@ const ORDEM_FOLHAS = ["style.css", "agora.css", "sv-tokens.css", "sv-agora.css",
 const REM_PX = 16;
 /** Altura de linha do nome do autor medida no navegador a 375 px. */
 const LINHA_AUTOR_PX = 19.5;
-/** Altura de linha do nome do autor sobre a foto (0.74rem x 1.1) e ancestrais imediatos que não podem recortar. */
-const LINHA_FOTO_PX = 0.74 * REM_PX * 1.1;
+/** Ancestrais imediatos que não podem recortar o alvo ampliado. */
 const ANCESTRAIS = {
   ".post-author": [".post-author-line", ".post-header-meta"],
-  ".post-media-header-username": [".post-media-header-name-row", ".post-media-header-text", ".post-media-header-left", ".post-ig-header"],
-  ".avatar-link": [".post-media-header-left", ".post-header-meta"]
+  ".post-head-name": [".post-head-name", ".post-head-line", ".post-head-who", ".post-head"],
+  ".avatar-link": [".post-head", ".post-header-meta"]
 };
 const CLASSES_DE_CAMPO = /\.agora-(?:inscription(?:--[\w-]+)?|reply-dock-field)(?![\w-])/;
 
@@ -168,7 +167,7 @@ function avaliarRecorte(folhas) {
       for (const r of regrasDe(folhas, alvo)) if (recorta(r.corpo)) falhas.push(`${r.seletor}: overflow recorta o ::after de ${host}`);
     }
   }
-  for (const alvo of [".post-media-header-username", ".post-author"]) {
+  for (const alvo of [".post-head-name", ".post-author"]) {
     for (const anc of ANCESTRAIS[alvo]) for (const r of regrasDe(folhas, anc)) if (recorta(r.corpo)) falhas.push(`${r.seletor}: overflow recorta o nome ${alvo}`);
   }
   return falhas.concat(hosts.length < 2 ? [`hosts coletados: ${hosts}`] : []);
@@ -177,13 +176,13 @@ function avaliarRecorte(folhas) {
 test("alvo do autor não é recortado: nem o host de ::after nem os ancestrais imediatos têm overflow que corta", () => {
   const folhas = Object.fromEntries(ORDEM_FOLHAS.map((nome) => [nome, css.readCss(nome)]));
   assert.deepEqual(avaliarRecorte(folhas), []);
-  for (const [alvo, cls] of [[".post-media-header-name-row", "agora.css"], [".avatar-link", "style.css"], [".post-author-line", "agora.css"]]) {
+  for (const [alvo, cls] of [[".post-head-line", "agora.css"], [".avatar-link", "style.css"], [".post-author-line", "agora.css"]]) {
     const mutada = { ...folhas, [cls]: `${folhas[cls]}\n${alvo} { overflow: hidden; }` };
     assert.ok(avaliarRecorte(mutada).length > 0, `overflow em ${alvo} deveria reprovar`);
   }
 });
 
-test("nome do autor ganha 44 px por padding, sem passar do topo do cartão (comum e sobre a foto)", () => {
+test("nome do autor ganha 44 px por padding, e por ::after no cartão", () => {
   const bloco = regrasAchatadas(blocoToque(sv));
   const recorteAutor = regrasDe({ "style.css": css.readCss("style.css"), "agora.css": agora }, ".post-author").some((r) => /\bhidden\b/.test(r.corpo.get("overflow") ?? ""));
   assert.ok(recorteAutor, "style.css ainda tem overflow: hidden em .post-author (motivo do padding)");
@@ -193,14 +192,8 @@ test("nome do autor ganha 44 px por padding, sem passar do topo do cartão (comu
   assert.ok(padding >= 0.8125 * REM_PX, `padding-block ${autor.get("padding-block")} < 0.8125rem`);
   assert.equal(Number.parseFloat(autor.get("margin-block")) * REM_PX, -padding, "margin-block é o negativo do padding");
   assert.ok(padding * 2 + LINHA_AUTOR_PX >= 44, `${padding * 2 + LINHA_AUTOR_PX} px < 44 px`);
-  const foto = bloco.find((r) => r.seletor === ".post-ig-header .post-media-header-username")?.corpo;
-  assert.ok(foto, "nome sobre a foto no bloco de toque");
-  const [cima, baixo] = foto.get("padding-block").split(/\s+/).map((v) => Number.parseFloat(v) * REM_PX);
-  const margens = foto.get("margin-block").split(/\s+/).map((v) => Number.parseFloat(v) * REM_PX);
-  assert.deepEqual(margens, [-cima, -baixo], "margens negativas iguais ao padding (layout não muda)");
-  assert.ok(cima + baixo + LINHA_FOTO_PX >= 44, `${cima + baixo + LINHA_FOTO_PX} px < 44 px sobre a foto`);
-  const topoCabecalho = regrasDe({ "style.css": css.readCss("style.css"), "agora.css": agora }, ".post-ig-header").map((r) => r.corpo.get("padding")).filter(Boolean).at(-1);
-  assert.ok(cima <= Number.parseFloat(topoCabecalho), `padding-top ${cima} px passa do padding do cabeçalho (${topoCabecalho}): o cartão recorta`);
+  const alvo = regrasAchatadas(sv).find((r) => r.seletor.endsWith("a.post-head-name::after"))?.corpo;
+  assert.equal(alvo?.get("height"), "44px", "nome no cartão: alvo de 44 px por ::after");
 });
 
 test("campos de destaque: o piso não achata o título do compositor e !important ou classe de campo menor reprovam", () => {

@@ -28,6 +28,59 @@ export function splitMarkdownFences(text) {
   return parts;
 }
 
+const URL_RE = /https?:\/\/[^\s<>"'`]+/gi;
+/** Quanto do caminho aparece depois do nome do site. */
+const URL_PATH_MAX = 24;
+
+/**
+ * Separa do endereço a pontuação que é da frase: ponto ou vírgula no fim e parêntese que o endereço não abriu.
+ *
+ * @param {string} raw Trecho casado por `URL_RE`.
+ * @returns {string} Endereço sem a sobra.
+ */
+function trimUrlTail(raw) {
+  let url = raw.replace(/[.,;:!?…\]}*_]+$/, "");
+  while (url.endsWith(")") && url.split(")").length > url.split("(").length) url = url.slice(0, -1).replace(/[.,;:!?…]+$/, "");
+  return url;
+}
+
+/**
+ * Link de um endereço http(s): mostra o nome do site inteiro (sem usuário embutido, com letras parecidas em punycode) e o
+ * começo do caminho; o endereço completo fica no link.
+ *
+ * @param {string} url Endereço como a pessoa escreveu.
+ * @returns {string} HTML do link, ou o texto escapado se não for um endereço válido.
+ */
+function renderUrlLink(url) {
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    return escapeHtml(url);
+  }
+  const path = `${u.pathname}${u.search}${u.hash}`.replace(/^\/$/, "");
+  const short = path.length > URL_PATH_MAX ? `${path.slice(0, URL_PATH_MAX)}…` : path;
+  const href = escapeHtml(u.href);
+  return `<a class="post-link" href="${href}" title="${href}" target="_blank" rel="noopener noreferrer nofollow">${escapeHtml(u.host + short)}</a>`;
+}
+
+/**
+ * Texto bruto em HTML seguro, com endereços http(s) encurtados e hashtags como links. `#` dentro de endereço não vira hashtag.
+ * @param {string} text Texto como a pessoa escreveu (sem escape).
+ * @returns {string}
+ */
+export function linkifyPostText(text) {
+  const src = String(text ?? "");
+  let out = "";
+  let last = 0;
+  for (const m of src.matchAll(URL_RE)) {
+    const url = trimUrlTail(m[0]);
+    out += hashtags.linkifyHashtags(escapeHtml(src.slice(last, m.index))) + renderUrlLink(url);
+    last = m.index + url.length;
+  }
+  return out + hashtags.linkifyHashtags(escapeHtml(src.slice(last)));
+}
+
 /**
  * Converte um trecho de texto comum em HTML seguro.
  *
@@ -42,7 +95,7 @@ function renderTextSegment(raw) {
     .map((p) => {
       const line = p.replace(/\n/g, " ").trim();
       if (!line) return "";
-      return `<p class="post-md-para">${hashtags.linkifyHashtags(escapeHtml(line))}</p>`;
+      return `<p class="post-md-para">${linkifyPostText(line)}</p>`;
     })
     .filter(Boolean)
     .join("");

@@ -196,7 +196,7 @@ test("Pedir mediação sem moderação conhecida avisa e não navega", async () 
 });
 
 test("gatilho ⋯ de feed-post-media emite data-community-id e menu repassa communityId para mediação", async () => {
-  const [{ renderPostMediaHeader }, cacheNode] = await Promise.all([
+  const [{ renderPostHeader }, cacheNode] = await Promise.all([
     import("../client/js/render/feed-post-media.js"),
     import("../client/js/cache-node.js"),
   ]);
@@ -208,10 +208,10 @@ test("gatilho ⋯ de feed-post-media emite data-community-id e menu repassa comm
     author: "vx_mod_t6_hdr",
     ts: 1,
   });
-  const headerHtml = renderPostMediaHeader(
+  const headerHtml = renderPostHeader(
     { id: "m15_sem_cache", communityId: "t6_comm_hdr", title: "Post na comunidade", ts: 1000 },
     "vx_autor_t6",
-    { authorDisplay: "Autor T6" },
+    { primary: "Autor T6", routeTitle: "vx_autor_t6" },
   );
   const btn = mount(doc, `<article class="post">${headerHtml}</article>`).querySelector(".btn-post-more-menu");
   assert.equal(btn.dataset.communityId, "t6_comm_hdr");

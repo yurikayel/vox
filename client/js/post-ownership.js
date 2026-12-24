@@ -25,6 +25,19 @@ function stripLeadingTitle(b, t) {
   return rest.trimStart();
 }
 
+/**
+ * Separa o título do corpo que começa por ele. O título guardado é a primeira linha cortada em 120 letras: sem quebra de
+ * linha logo depois dele, o texto é um só e não se parte no meio.
+ * @param {string} b Corpo inteiro.
+ * @param {string} t Título, prefixo de `b` (pode ser vazio).
+ * @returns {{ mode: "caption"|"title-body", text?: string, title?: string, body?: string }} Layout textual.
+ */
+function splitRepeatedTitle(b, t) {
+  if (t && !/^\s*?\n/.test(b.slice(t.length))) return { mode: "caption", text: b };
+  const rest = stripLeadingTitle(b, t);
+  return rest ? { mode: "title-body", title: t, body: rest } : { mode: "caption", text: t };
+}
+
 const BODY_CANDIDATE_KEYS = [
   "body", "content", "text", "message", "mensagem", "desc", "description"
 ];
@@ -135,8 +148,7 @@ export function formatPostDisplay({ title = "", body = "" } = {}) {
     return { mode: "caption", text: t || b };
   }
   if (b.startsWith(t)) {
-    const rest = stripLeadingTitle(b, t);
-    return rest ? { mode: "title-body", title: t, body: rest } : { mode: "caption", text: t };
+    return splitRepeatedTitle(b, t);
   }
   const fallbackTitle = t || b.split(/\r?\n/)[0].trim();
   return { mode: "title-body", title: fallbackTitle, body: b };

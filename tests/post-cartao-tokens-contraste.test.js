@@ -111,8 +111,8 @@ describe("bloco CSS do cartão de post", () => {
     }
   });
 
-  it("a barra do post com foto (post-ig-toolbar) segue as mesmas regras", () => {
-    const photo = "html > body > div.app-layout.agora-ui > article.post.post-layout-photo > div.post-ig-toolbar > div.post-ig-toolbar-left > button.action-btn.btn-like.active";
+  it("a barra do post com foto segue as mesmas regras", () => {
+    const photo = "html > body > div.app-layout.agora-ui > article.post.post-card.post-layout-photo > div.post-actions.post-bar.post-toolbar > button.action-btn.btn-like.active";
     for (const state of ["hover", "focus-visible"]) assert.equal(value(photo, ["color"], [state]), "var(--post-hover)", state);
     assert.equal(value(photo, ["color"]), "var(--text)");
     assert.equal(value(`${photo} > svg.action-icon`, ["fill"]), "var(--post-like)");
@@ -142,7 +142,7 @@ describe("bloco CSS do cartão de post", () => {
 
   it("movimento reduzido desliga a transição e a animação dos botões da barra", () => {
     const css = readSheet("agora.css");
-    const m = css.match(/@media \(prefers-reduced-motion: reduce\) \{\s*\.agora-ui \.post :is\(\.post-toolbar, \.post-ig-toolbar\) \.action-btn,[^{]*\{([^}]*)\}/);
+    const m = css.match(/@media \(prefers-reduced-motion: reduce\) \{\s*\.agora-ui \.post \.post-toolbar \.action-btn,[^{]*\{([^}]*)\}/);
     assert.ok(m, "bloco de movimento reduzido da barra não encontrado");
     assert.match(m[1], /transition:\s*none/);
     assert.match(m[1], /animation:\s*none/);

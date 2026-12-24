@@ -12,6 +12,7 @@ import { isSpeakingPost, togglePostSpeech } from "../shared/post-speech.js";
 import { beginTagMode } from "./photo-tag-ui.js";
 import { openZapModal } from "./zap-modal.js";
 import { escapeHtml } from "../shared/html.js";
+import { isWelcomeRouteId } from "../vox-welcome-profile.js";
 
 /** Traços (24×24, sem preenchimento) dos ícones da folha ⋯, pela ação. */
 const ICON_PATHS = {
@@ -59,6 +60,9 @@ function copyMdData(c) {
 /** Dados do item que o tratador global localiza só pelo id do post. */
 const idData = (c) => ({ id: c.postId });
 
+/** Seguir vale para outra pessoa da Vox: nem a própria conta, nem rede externa, nem a conta oficial. */
+const canFollow = (c) => Boolean(c.authorRoute) && !c.isOwn && !c.isExternal && !isWelcomeRouteId(c.authorRoute);
+
 /**
  * Cada item do menu: ação, grupo, rótulo e quando aparece. Com `cls` e `data`, o item leva a classe e os dados que o
  * tratador global da ação já lê (e que o portão de quem não entrou vigia).
@@ -67,6 +71,7 @@ const CATALOG = [
   { action: "edit", group: "main", label: () => "Editar", when: (c) => c.canEdit && c.entered, cls: "btn-post-edit", data: idData },
   { action: "quote", group: "main", label: () => "Citar e debater na Vox", when: (c) => c.isExternal && c.entered && !c.isOwn, cls: "btn-quote-external", data: quoteData },
   { action: "star", group: "main", label: (c) => (social.isStarred(c.postId) ? "Tirar a estrela" : "Dar estrela"), when: (c) => c.entered, cls: "btn-star", data: (c) => ({ id: c.postId, count: "0" }) },
+  { action: "follow", icon: "about", group: "main", label: (c) => (social.isWatching(c.authorRoute) ? "Deixar de seguir" : "Seguir"), when: canFollow, cls: "btn-watch-profile", data: (c) => ({ route: c.authorRoute }) },
   { action: "zap", group: "main", label: () => "Apoiar com Pix", when: (c) => Boolean(c.pix) && !c.isOwn && !c.isExternal },
   { action: "copy-link", icon: "link", group: "main", label: () => "Copiar link" },
   { action: "blur-post", icon: "blur", group: "main", label: (c) => (moderation.isPostBlurredLocally(c.postId) ? "Mostrar novamente" : "Borrar só aqui") },
@@ -165,6 +170,8 @@ export function applyLocalBlurStateToCard(postId, blurred) {
   } else {
     card.removeAttribute?.("data-locally-blurred");
   }
+  const body = card.querySelector?.(".post-content-body");
+  if (body) body.inert = Boolean(blurred);
   return true;
 }
 

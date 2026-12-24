@@ -229,8 +229,7 @@ test("feed - renderPostItem renders external badge for bluesky posts (Citar fica
   };
 
   const html = feed.renderPostItem(p);
-  assert.ok(html.includes("badge-post-external bsky"));
-  assert.ok(html.includes("Bluesky"));
+  assert.match(html, /class="post-head-ext"[^>]*>Rede externa/, "selo neutro, sem marca");
   assert.ok(html.includes("https://bsky.app/sample"));
   assert.ok(!html.includes("btn-quote-external"), "Citar e debater mora na folha ⋯, não na barra");
 });

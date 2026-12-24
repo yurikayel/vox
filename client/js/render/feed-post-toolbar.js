@@ -104,32 +104,27 @@ function renderQuarantineNote(postId) {
 }
 
 /**
- * Barra de ações única do cartão (texto, foto e tópico): Curtir, Comentar, Republicar e Enviar em colunas fixas e, no
- * fim, o ⋯ (quando `withMore`) e Salvar. Citar, Pix, estrela e denúncia ficam na folha ⋯.
+ * Barra de ações única do cartão: Curtir, Comentar, Republicar e Enviar em colunas fixas e, no fim, Salvar. O ⋯ mora no
+ * cabeçalho; citar, Pix, estrela, seguir e denúncia ficam na folha dele.
  *
  * @param {object} t Post normalizado.
- * @param {string} author Rota do autor.
  * @param {string} authorDisplay Nome exibido.
- * @param {string} authorHandle Handle secundário.
- * @param {{withMore?: boolean, photo?: boolean}} [opts={}] `withMore`: inclui o gatilho ⋯ (o cabeçalho da foto já tem o seu); `photo`: mantém o gancho `post-ig-toolbar` do layout foto.
  * @returns {string} HTML da barra e, em quarentena, da linha de aviso.
  */
-export function renderPostToolbar(t, author, authorDisplay, authorHandle, { withMore = true, photo = false } = {}) {
+export function renderPostToolbar(t, authorDisplay) {
   const baseLikes = Number(t.likesCount) || 0;
   const liked = social.isLiked(t.id);
   const likes = isAllowed("likeCounts") ? social.getLikesCount(t.id, baseLikes) : 0;
   const saved = social.isSaved(t.id);
   const id = escapeHtml(t.id);
-  const more = withMore ? renderPostMoreMenuTrigger(t, author, authorDisplay, authorHandle) : "";
 
   return `
-    <div class="post-actions post-bar ${photo ? "post-ig-toolbar" : "post-toolbar"}" role="toolbar" aria-label="Ações da publicação">
+    <div class="post-actions post-bar post-toolbar" role="toolbar" aria-label="Ações da publicação">
       <button type="button" class="action-btn btn-like${liked ? " active" : ""}" data-id="${id}" data-count="${baseLikes}" aria-pressed="${liked}">${barInner(barIcon("heart", "icon-heart", liked), "Curtir", "count-likes", likes)}</button>
       ${renderCommentButton(t)}
       ${renderRepostBtn(t, { size: 13 })}
       ${renderToolbarShareBtn(t, authorDisplay)}
       <div class="post-bar-end">
-        ${more}
         <button type="button" class="action-btn btn-save${saved ? " active" : ""}" data-id="${id}" aria-pressed="${saved}">${barInner(barIcon("save", "icon-bookmark", saved), "Salvar")}</button>
       </div>
     </div>${renderQuarantineNote(t.id)}`;
@@ -199,7 +194,7 @@ export function renderPostMoreMenuTrigger(t, author, authorDisplay, authorHandle
   const attrs = { ...moreMenuTextData(t, author, authorDisplay, authorHandle), ...moreMenuFlagData(t) };
   const data = Object.entries(attrs).map(([k, v]) => ` data-${k}="${escapeHtml(String(v))}"`).join("");
   const label = escapeHtml(`Mais opções do post${authorDisplay ? ` de ${authorDisplay}` : ""}`);
-  return `<button type="button" class="btn-post-more-menu" aria-label="${label}" aria-haspopup="dialog"${data}><span aria-hidden="true">⋯</span></button>`;
+  return `<button type="button" class="btn-post-more-menu" aria-label="${label}" aria-haspopup="dialog"${data}><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><circle cx="3" cy="12" r="2.4"/><circle cx="12" cy="12" r="2.4"/><circle cx="21" cy="12" r="2.4"/></svg></button>`;
 }
 
 /**

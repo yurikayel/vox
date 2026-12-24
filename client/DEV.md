@@ -670,11 +670,13 @@ A sprint v6.2 implementa a cooptagem da especificação **Open Frames** (`of:*` 
 Feed com fundo cinza extremo (`#fafafa` / `#000`), coluna `--feed-max: 500px`, posts **sem caixa** (só hairline entre itens) e layouts por tipo (`getPostFeedLayout`):
 
 ### 21.1 Layouts (`renderPostItem`)
-- **Texto (X):** header → caption → frame (se houver) → toolbar → comentários. Sem `.post-media-container` vazio.
-- **Foto (IG):** header → mídia 4:5 full-bleed → frame → toolbar → caption.
-- **GitHub (`.post-github-gist`):** bloco mono estilo README/diff fixado (ex.: tour Raj).
-
-Toolbar tripartida mantém Zap, estrela, copiar MD e bookmark.
+- **Esqueleto único** (24/12/2026): todo cartão é `article.post-card.post-layout-{text|photo|github}` com cabeçalho, texto, mídia, ações e comentários, nessa ordem. Cantos retos; respiro lateral de 18 px em tudo, menos na mídia, que vai de borda a borda.
+- **Cabeçalho** (`renderPostHeader`, `render/feed-post-media.js`; `renderCiteHeader` na citação): 44 px. Linha 1: nome, selo da conta oficial, tempo (link para a publicação, com `<time>`) e "Rede externa ↗". Linha 2, só se houver: fixado, comunidade e editado. À direita, o ⋯.
+- **Aro** (`isRecentPost`): só para quem tem post das últimas 24 h entre os visíveis do feed; em outras telas vale a data do próprio post. Post externo não ganha aro.
+- **Texto** (`renderPostTextHtml`): acima de cinco linhas sai cortado, com "mais". Tocar no texto abre a publicação. Endereço comprido aparece com o site inteiro e o caminho encurtado (`linkifyPostText`); só `http` e `https` viram link.
+- **Foto e vídeo:** quadro 4:5. A foto é cortada no feed e abre inteira ao toque; o vídeo não é cortado. As marcas de pessoas seguem a foto inteira (`fitPhotoTagLayer`).
+- **Borrado:** só `.post-content-body` borra e fica `inert`; cabeçalho e ações seguem utilizáveis.
+- **Código (`.post-github-gist`):** bloco mono no estilo README/diff.
 
 ### 21.2 Composer inline (estilo X)
 - `renderInlineComposer`: repouso = uma linha; foco expande textarea, contador `0 / 2000`, **Postar** desabilitado até haver texto, **Esc** recolhe, anexo de imagem (`FileReader` → `post.image`), comunidade opcional (`attachInlineComposerHandlers` em `inline-composer.js`).
@@ -685,8 +687,8 @@ Toolbar tripartida mantém Zap, estrela, copiar MD e bookmark.
 
 ### 21.4 Editar / apagar posts locais
 - **Escopo:** Somente posts gravados no aparelho via `cacheNode.saveLocalPost`, com `sig` ECDSA e `author` igual ao `routeId` ativo (`vx_…`). Posts do tour/demo (`mock.js`) não têm assinatura local — menu oculto; tentativa programática exibe toast *"Só é possível editar/apagar posts seus."*
-- **UI:** Botões **Editar** / **Apagar** no header do card (`renderPostOwnerMenu`) e na página `#/t/:id`. Edição abre modal (`renderPostEditModal`, campo único + contador); exclusão usa `confirm()` nativo. Microcopy pt-BR em `i18n-pt-br.js` (tooltip + linha sutil no menu, compositor inline e modal) — retratação gossip (`GOSSIP_UPDATE` / `GOSSIP_DELETE`) propaga na malha quando há pares online; local imediato neste aparelho.
-- **Exibição sem duplicata:** Compositor inline grava `title` = primeira linha e `body` = texto integral; `formatPostDisplay` + `renderPostTextHtml` mostram **uma** linha quando são iguais (modo caption), e título + resto em posts multilinha.
+- **UI:** **Editar** e **Apagar** na folha ⋯ do cartão e na página `#/t/:id` (`renderPostOwnerMenu`). Edição abre modal (`renderPostEditModal`, campo único + contador); exclusão usa `confirm()` nativo. Microcopy pt-BR em `i18n-pt-br.js` (tooltip + linha sutil no menu, compositor inline e modal) — retratação gossip (`GOSSIP_UPDATE` / `GOSSIP_DELETE`) propaga na malha quando há pares online; local imediato neste aparelho.
+- **Exibição sem duplicata:** Compositor inline grava `title` = primeira linha e `body` = texto integral; `formatPostDisplay` + `renderPostTextHtml` mostram **uma** linha quando são iguais (modo caption), e título + resto em posts multilinha. Título que é só o começo cortado de um parágrafo comprido não vira negrito: o texto sai inteiro.
 - **Persistência:** `deleteLocalPost(id)` remove do IndexedDB; edição reutiliza `saveLocalPost` (mesmo `id`, `ts` original, `editedAt` novo) após `localAccount.signPayload`.
 - **Gossip Retratação (v1):** Eventos `GOSSIP_UPDATE` e `GOSSIP_DELETE` propagam na malha `vox-local-v0`. Edições exigem assinatura válida do autor original e `editedAt` estritamente maior que a versão local (LWW). Exclusões gravam tombstone assinado (`post-tombstone`) no IndexedDB (`saveTombstone`), ocultando o post do feed e blindando contra ressurreição por creates atrasados.
 
@@ -986,13 +988,13 @@ Três direções consideradas (Google Fonts, PT-BR em 14–16px na sidebar):
 | ⭐ Estrela | Menu **⋯** (overflow) | **Recolhe** — afinitude tipo GitHub; power user, não compete com curtida no mobile. |
 | 📋 Copiar Markdown | Menu **⋯** | **Recolhe** — jornalismo/dev; thread `#/t/:id` mantém ações completas. |
 | 🔖 Salvar | Barra secundária (direita) | **Mantém** — ícone único de salvamento. |
-| **Seguir** | **Header sobre a mídia** (`.btn-overlay-follow`, texto branco sem pill) | **Fora da barra** — `social.toggleWatch`; oculto em post próprio e conta **Vox** (`vx_voxbrasil_welcome`). Perfil segue com 👁️ Watch. |
+| **Seguir** | **Folha ⋯** (`.btn-watch-profile`) | **Fora da barra** — `social.toggleWatch`; oculto em post próprio e conta **Vox** (`vx_voxbrasil_welcome`). Perfil segue com 👁️ Watch. |
 
 Layout: `.toolbar-primary` (engajamento + Pix) · `.toolbar-secondary` (⋯ toolbar + bookmark). Tema celeste nos hovers (`var(--accent-soft)`). Comentários nunca usam `.post-overlay` / scrim — só o card foto tem overlay de legenda.
 
 ### 31.0 Barra única do cartão (atualização de 16/12/2026)
 
-`renderPostToolbar` (`render/feed-post-toolbar.js`) é a única barra do cartão de texto e de foto (`render/ig-toolbar.js` virou um atalho que a chama, com `{ withMore: false, photo: true }`, e sai com o esqueleto único do cartão). Markup: `div.post-actions.post-bar[role="toolbar"]` com os botões `.action-btn` na ordem Curtir, Comentar, Republicar, Enviar e, em `.post-bar-end`, o ⋯ (só no cartão de texto; a foto tem o seu no cabeçalho) e Salvar. O texto usa `.post-toolbar` (gancho de `sv-agora.css` e do tópico); a foto usa `.post-ig-toolbar`.
+`renderPostToolbar` (`render/feed-post-toolbar.js`) é a única barra do cartão (`render/ig-toolbar.js` só a reexporta). Markup: `div.post-actions.post-bar.post-toolbar[role="toolbar"]` com os botões `.action-btn` na ordem Curtir, Comentar, Republicar, Enviar e, em `.post-bar-end`, Salvar. O ⋯ fica no cabeçalho.
 
 - **Nome acessível** pelo conteúdo: `<span class="sr-only">Curtir</span>` mais o contador `.action-count` (o JS só troca o texto do contador). Ícones com `aria-hidden`. O Comentar ganha `aria-label` com o total quando uma resposta nova chega (`bumpReplyCount`).
 - **Estado ligado**: `aria-pressed` (Curtir, Salvar, Republicar), `aria-expanded` e `aria-controls` (Comentar). O CSS lê `aria-pressed="true"` para encher o desenho e traçar o filete de 2 px; Curtir ligado pinta só o ícone de `--post-like`.
@@ -1002,7 +1004,7 @@ Layout: `.toolbar-primary` (engajamento + Pix) · `.toolbar-secondary` (⋯ tool
 
 ### 31.1 Header sobre mídia (foto)
 
-**Addendum 2026-10-25:** posts `layout=photo` usam `.post-media-header` **dentro** de `.post-media-hero` (z-index 3), faixa compacta sobre a imagem:
+**Addendum 2026-10-25** (substituído em 24/12/2026 pelo esqueleto único, §21.1): posts `layout=photo` usam `.post-media-header` **dentro** de `.post-media-hero` (z-index 3), faixa compacta sobre a imagem:
 
 - **Esquerda:** avatar → perfil · **nome** branco bold · selo verificado só **Vox** · `·` · tempo (`formatTimeAgo`) · linha 2 opcional `Demo · UF` (perfis estereótipo).
 - **Direita:** **Seguir** / **Seguindo** (texto, sem pill) · **⋯** abre `#post-more-sheet` (`post-more-menu.js`, handlers em `screens-home.js` + delegação global idempotente).
@@ -1040,7 +1042,7 @@ OAuth e compartilhamento nativo citam provedores apenas onde exigido por integra
 
 **Entregue (UX):**
 
-- **Foto bleed:** posts com mídia usam `.post-photo-bleed` — hero flush no `--bg` (sem card externo); overlay/caption/ações na imagem; comentários borderless abaixo.
+- **Foto bleed:** a mídia do cartão vai de borda a borda no `--bg`, abaixo do texto (§21.1).
 - **Newsletter:** `.post-layout-text` tipografia mais larga (~1.02rem corpo) e coluna até ~540px.
 - **Sidebar cívica:** barra verde `inset` + superfícies pergaminho/carbono.
 - **Stories:** anel plano verde/outline (sem gradiente arco-íris); conta **Vox** ✓ com `.story-ring--official`.

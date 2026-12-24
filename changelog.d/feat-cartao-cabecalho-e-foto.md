@@ -1,0 +1,4 @@
+- Feed: o cartão de post tem um desenho só, com cabeçalho, texto, mídia e ações nessa ordem. O tempo aparece ao lado do nome e abre a publicação; comunidade, fixado e editado ficam na linha de baixo. O contorno colorido no avatar aparece só para quem publicou nas últimas 24 horas. Seguir, Editar e Apagar ficam no menu ⋯.
+- Feed: foto e vídeo ocupam a largura toda do cartão, em 4:5. A foto em outro formato é cortada no feed e abre inteira ao toque, também quando tem pessoas marcadas.
+- Feed: texto comprido aparece em cinco linhas, com "mais", e endereço comprido aparece encurtado, com o nome do site à vista. Um parágrafo longo não é mais partido no meio, com o começo em negrito.
+- Feed: em post borrado, só o conteúdo fica borrado; o cabeçalho e as ações continuam legíveis.
