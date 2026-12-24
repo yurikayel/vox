@@ -140,7 +140,7 @@
   height: 18px;
 }
 
-/* Cartão de página inteira (com título): centrado, sem caixa, com o ornamento do post memorial. Vence a falha em linha acima. */
+/* Cartão de página inteira (com título). */
 .sv-state.sv-state--page {
   display: block;
   max-width: 34rem;

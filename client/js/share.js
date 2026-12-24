@@ -30,12 +30,8 @@ export const SHARE_CLIPBOARD_SUCCESS_TOAST = "Link copiado — cole onde quiser 
 /** Microcopy exibida na interface. @type {string} */
 export const SHARE_CLIPBOARD_RICH_TOAST = "Texto formatado copiado — cole no Zap ou onde quiser.";
 
-/** Tempo mínimo que o aviso fica na tela, em ms (WCAG 2.2.1: dar tempo de ler). @type {number} */
+/** Tempo mínimo do aviso na tela, em ms (WCAG 2.2.1). @type {number} */
 export const TOAST_MIN_VISIBLE_MS = 5000;
-/** Tempo mínimo do aviso de atenção, em ms. */
-const TOAST_WARNING_MS = 8000;
-/** De quanto em quanto tempo um aviso vencido confere se a pessoa ainda está com o mouse, o dedo ou o foco nele. */
-const TOAST_HOLD_MS = 1000;
 const TOAST_MAX = 3;
 const TOAST_GAP_PX = 8;
 
@@ -47,33 +43,25 @@ const TOAST_GAP_PX = 8;
  */
 export function toastDurationMs(message, type = "info") {
   if (type === "error") return Infinity;
-  const floor = type === "warning" ? TOAST_WARNING_MS : TOAST_MIN_VISIBLE_MS;
+  const floor = type === "warning" ? 8000 : TOAST_MIN_VISIBLE_MS;
   const extra = Math.max(0, String(message ?? "").length - 80) * 40;
   return Math.min(12_000, floor + extra);
 }
 
-/** Avisos na tela, do mais novo para o mais velho (o contrário da ordem do documento). */
+/** Avisos na tela, do mais novo para o mais velho. */
 const toastsOnScreen = () => [...(globalThis.document?.querySelectorAll?.(".vox-toast") ?? [])].reverse();
 
-/**
- * Piso da pilha na conversa: a distância da base até acima do compositor, que muda de altura (resposta, foto) e de lugar
- * (rolagem). O CSS usa o maior entre este piso e a base normal, então a faixa pode abrir ou fechar sem refazer a conta.
- * @param {HTMLElement[]} toasts Avisos na tela, do mais novo para o mais velho.
- * @returns {number} Pixels; 0 sem conversa aberta ou com o compositor fora do caminho.
- */
+/** Distância da base até acima do compositor da conversa (0 se ele não está no caminho); o CSS usa o maior entre ela e a base normal. */
 function composerFloor(toasts) {
   const box = toasts.length ? document.querySelector?.(".dm-composer-stack")?.getBoundingClientRect?.() : null;
   if (!box?.height) return 0;
-  toasts[0].style.setProperty("--toast-piso", "0px"); // mede a base normal, sem o piso de antes
+  toasts[0].style.setProperty("--toast-piso", "0px");
   const base = globalThis.innerHeight - parseFloat(getComputedStyle(toasts[0]).bottom);
   const pile = toasts.reduce((sum, t) => sum + t.offsetHeight + TOAST_GAP_PX, 0);
   return box.top < base && box.bottom > base - pile ? globalThis.innerHeight - box.top + TOAST_GAP_PX : 0;
 }
 
-/**
- * Empilha os avisos: cada um se afasta a altura dos mais novos, que ficam perto da base (na Mesa, do alto do mapa).
- * `data-level` é o lugar na pilha, 0 para o mais novo.
- */
+/** Empilha os avisos: cada um se afasta a altura dos mais novos; `data-level` é o lugar na pilha, 0 para o mais novo. */
 export function stackToasts() {
   const toasts = toastsOnScreen();
   const floor = composerFloor(toasts);
@@ -88,10 +76,7 @@ export function stackToasts() {
 globalThis.addEventListener?.("resize", stackToasts);
 globalThis.addEventListener?.("scroll", stackToasts, { passive: true });
 
-/**
- * Põe o aviso no fim do documento, tira a cópia da mesma mensagem e o que passar de três.
- * @param {HTMLElement} toast Aviso já com o texto.
- */
+/** Põe o aviso no fim do documento, tira a cópia da mesma mensagem e o que passar de três. */
 function placeToast(toast) {
   const others = toastsOnScreen();
   document.body.appendChild(toast);
@@ -99,10 +84,7 @@ function placeToast(toast) {
   others.filter((t, i) => sameText(t) || i >= TOAST_MAX - 1).forEach((t) => t.remove());
 }
 
-/**
- * Botão × do aviso.
- * @param {HTMLElement} toast Aviso já com o texto.
- */
+/** Botão × do aviso. */
 function attachToastClose(toast) {
   const btn = document.createElement("button");
   btn.type = "button";
@@ -112,13 +94,7 @@ function attachToastClose(toast) {
   toast.appendChild?.(btn);
 }
 
-/**
- * Fecha o aviso em qualquer botão dele (×, Desfazer, Recarregar). O foco nunca vai para o aviso sozinho; se a pessoa o
- * levou até lá pelo teclado, ele volta para onde estava.
- * @param {HTMLElement} toast Aviso.
- * @param {() => void} onClosed Chamado uma vez, com o aviso já fora da tela.
- * @returns {() => void} Fecha o aviso; chamar de novo não faz nada.
- */
+/** Fecha o aviso em qualquer botão dele e devolve o foco a quem o tinha antes; `onClosed` roda uma vez só. */
 function makeToastClosable(toast, onClosed) {
   let cameFrom = null;
   let closed = false;
@@ -139,16 +115,11 @@ function makeToastClosable(toast, onClosed) {
   return close;
 }
 
-/**
- * Fecha o aviso quando o tempo acaba; com o mouse, o dedo ou o foco em cima, espera a pessoa sair.
- * @param {HTMLElement} toast Aviso.
- * @param {number} ms Tempo até fechar; infinito não fecha.
- * @param {() => void} close Fecha o aviso.
- */
+/** Fecha o aviso quando o tempo acaba; com o mouse, o dedo ou o foco em cima, espera a pessoa sair. */
 function closeToastLater(toast, ms, close) {
   if (!Number.isFinite(ms)) return;
   setTimeout(() => {
-    if (toast.matches?.(":hover, :focus-within")) return closeToastLater(toast, TOAST_HOLD_MS, close);
+    if (toast.matches?.(":hover, :focus-within")) return closeToastLater(toast, 1000, close);
     toast.classList.remove("visible");
     setTimeout(close, 300);
   }, ms);

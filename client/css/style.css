@@ -4890,8 +4890,7 @@ p.profile-grid-handle {
   border: 1px solid var(--border);
 }
 
-/* Toast: bloco solto acima da barra de baixo, na coluna do conteúdo. Cores do tipo em `sv-tokens.css`; a pilha (`--toast-shift`,
-   posta por `share.js`) usa `translate` para não disputar com o `transform` da entrada. O ícone é máscara: não entra no texto. */
+/* Toast: a pilha (`--toast-shift`, de `share.js`) usa `translate` para não disputar com o `transform` da entrada. */
 .vox-toast {
   --toast-cor: var(--sv-aviso-ok);
   --toast-fundo: var(--sv-aviso-ok-fundo);
@@ -4941,7 +4940,6 @@ p.profile-grid-handle {
   .vox-toast { transition: opacity 0.2s ease, transform 0.2s ease, translate 0.2s ease; }
 }
 
-/* No computador a coluna do conteúdo começa depois do menu lateral. */
 @media (min-width: 48em) {
   .vox-toast { left: calc(var(--sidebar-width, 0px) + 12px); }
   body:has(.sidebar-collapsed) .vox-toast { left: calc(var(--sidebar-width-collapsed, 0px) + 12px); }
@@ -4964,7 +4962,7 @@ p.profile-grid-handle {
 }
 .vox-toast-close::before { content: "\00d7"; }
 
-/* Desfazer e Recarregar: link dentro do texto, com alvo de 44 px que não aumenta a linha. */
+/* Alvo de 44 px que não aumenta a linha. */
 .vox-toast > button:not(.vox-toast-close) {
   height: 44px;
   margin-block: -12px;

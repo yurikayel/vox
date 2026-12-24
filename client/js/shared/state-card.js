@@ -6,8 +6,7 @@
  * tratador achar o botão, então o cartão recusa). Assim nenhum estado traz botão morto. O link secundário (`link`) é
  * só navegação interna (`#/…`), sem tratador, e vem depois do botão.
  *
- * Com `title` o cartão é o de página inteira (ornamento, título em serifa, texto e uma ação só); sem `title` é a forma
- * compacta, que segue nas telas ainda não migradas e na falha em linha acima de uma lista.
+ * Com `title` o cartão é o de página inteira, com uma ação só; sem ele, a forma compacta.
  * @module shared/state-card
  */
 import { escapeHtml } from "./html.js";
@@ -101,7 +100,7 @@ function pageCard({ kind, title, text, action, secondaryAction, link }) {
  * com o principal) e no máximo 1 link secundário.
  * @param {object} spec Descrição do cartão.
  * @param {"loading"|"empty"|"error"|"offline"} spec.kind Estado; qualquer outro valor lança erro.
- * @param {string} [spec.title] Título; com ele sai o cartão de página inteira, em que o erro é `role="alert"`.
+ * @param {string} [spec.title] Título do cartão de página, em que o erro é `role="alert"`.
  * @param {string} [spec.text] Frase do estado (escapada); nos 3 últimos kinds é o corpo do cartão.
  * @param {{label: string, data?: Object<string, string>, href?: string}} [spec.action] Ação principal: com `href` (`#/…`) é
  * um link com cara de botão; sem ele, `data` vira `data-*` escapado e não pode ser vazio. Sem `action` não há `<button>`.
