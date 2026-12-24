@@ -47,6 +47,11 @@ Como manter: cada PR com mudança visível cria `changelog.d/<slug>.md` (ver `ch
 - interface: ficam para uma parte 3 a Voxpedia (glossário técnico, que explica esses termos de propósito), o guia de quem sobe um servidor da comunidade e um aviso do sorteio justo da Mesa; a varredura de jargão guarda um teto para cada um, que só pode cair.
 - Mesa: no celular, quem entra pelo convite vê fora do mapa uma faixa com de quem é a vez, com destaque "Sua vez!" quando é a vez dele, e a vez muda quando o Mestre passa o turno. A linha da ficha no celular mostra nome, PV, CA e condições, e o mapa fica mais baixo na visão de jogador para os dados e a crônica aparecerem logo abaixo.
 - subVersus: no convite do Mestre, com "Jogadores em outros celulares" marcado, aparece um QR do link para o jogador apontar a câmera, com a dica "Todos no mesmo Wi-Fi funciona melhor. Na primeira vez do dia pode levar até 1 minuto.". O QR é feito no próprio celular, só aparece para o Mestre e não fica gravado. O "Copiar link" continua.
+- Mesa: quem entrou numa mesa por convite e depois cria, abre, restaura ou conduz a própria campanha não é mais puxado de volta à mesa alheia ao tocar em Grimório ou Acampamento, e a mesa que conduz segue aberta.
+- Mesa: o Acampamento de quem entrou por convite mostra as campanhas guardadas no aparelho, em vez de "Nenhuma campanha salva".
+- Mesa: o convite guardado na aba vale só para a conta que entrou; trocar de conta não leva a outra conta à mesma mesa.
+- Mesa: o estado da mesa que chegou pela conexão antiga e só termina de ser conferido depois da saída não volta por cima da campanha aberta nem marca a nova conexão como ao vivo antes da hora.
+- Feed: ligar ou desligar "Posts coloridos" pinta os cartões na hora sem recarregar a tela, e o texto que a pessoa está escrevendo não se perde.
 
 ## [2026-12-15] — SW `v7.179-mvp-alpha` (corte `develop → main`)
 
