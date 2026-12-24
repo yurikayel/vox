@@ -168,17 +168,18 @@ test("na mesa antiga vila-nova de um amigo, a vila-nova do aparelho não aparece
 /** Entrada pela rede parada na leitura do endereço do nó: a tela já diz "Conectando…". */
 function entradaPresa(state) {
   let solta;
+  let lendo = false;
   const config = new Promise((resolve) => { solta = () => resolve({ loadSignalingConfig: async () => ({ signalingUrls: ["wss://no.exemplo"] }), getSignalingCandidates: (c) => c.signalingUrls }); });
   class SemRede { send() {} close() {} addEventListener() {} }
-  const network = { storage: { getItem: () => null }, loadSignalingConfig: () => config, WebSocketImpl: SemRede, fetchImpl: async () => ({}), schedule: () => 0, cancel: () => {}, createPeerConnection: () => ({}) };
+  const network = { storage: { getItem: () => null }, loadSignalingConfig: () => { lendo = true; return config; }, WebSocketImpl: SemRede, fetchImpl: async () => ({}), schedule: () => 0, cancel: () => {}, createPeerConnection: () => ({}) };
   const href = buildRoomInviteHref({ tableId: "mesa-longe", gmRouteId: "vx_gm", roomKey: generateRoomKey(), rede: true });
-  return { solta, entrada: attachVttPlayerJoin(state, href, { store: novoDisco(), network }) };
+  return { solta, presa: () => lendo, entrada: attachVttPlayerJoin(state, href, { store: novoDisco(), network }) };
 }
 
 test("criar a própria campanha enquanto a rede do convite carrega não deixa a tela em Conectando", async () => {
   const state = novaSessao();
-  const { solta, entrada } = entradaPresa(state);
-  await new Promise((r) => setTimeout(r, 20));
+  const { solta, presa, entrada } = entradaPresa(state);
+  assert.ok(await waitUntil(presa, 2000), "a entrada chegou à leitura do endereço do nó");
   await createAndSelectCampaign(state, "Minha", { store: novoDisco() });
   solta();
   assert.deepEqual(await entrada, { ok: false, error: "sala_deixada" });
@@ -188,8 +189,8 @@ test("criar a própria campanha enquanto a rede do convite carrega não deixa a 
 
 test("a entrada abandonada não apaga nem troca a conexão da mesa que a pessoa passou a conduzir", async () => {
   const state = novaSessao();
-  const { solta, entrada } = entradaPresa(state);
-  await new Promise((r) => setTimeout(r, 20));
+  const { solta, presa, entrada } = entradaPresa(state);
+  assert.ok(await waitUntil(presa, 2000), "a entrada chegou à leitura do endereço do nó");
   await createAndSelectCampaign(state, "Minha", { store: novoDisco() });
   const minha = { transport: "rede", status: "open", convite: true };
   state.vttConnection = minha;
