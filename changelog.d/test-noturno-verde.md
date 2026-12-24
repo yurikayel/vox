@@ -1,0 +1,1 @@
+- Início: no celular, o aviso "Não deu para carregar o feed agora" volta a caber em uma linha, com "Tentar de novo" ao lado da frase.

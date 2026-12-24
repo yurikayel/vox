@@ -1,0 +1,3 @@
+- Mesa: quem visitou uma mesa como jogador e cria, abre, restaura ou recarrega a própria campanha volta a vê-la como Mestre, com o Escudo e os tokens; a Prévia Jogador escolhida de propósito continua valendo.
+- Mesa: cada mesa aberta pelo convite sem campanha tem id próprio, e a campanha do aparelho não aparece mais como ativa enquanto a pessoa está na mesa de outra.
+- Mesa: criar a própria campanha enquanto a entrada pelo convite ainda liga não deixa mais "Conectando à mesa pela rede…" na tela.
