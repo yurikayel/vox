@@ -5,68 +5,10 @@
 import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { installDom, makeEl, waitFor, withToasts } from "./helpers/cov-t3-dom.mjs";
 import {
-  account, contacts, social, vault, notify, profileAccount, OWNER_KEY, FULL, seen, fillAll, putLegacy, assertLegacyIntact, openApp, freshDevice, newAccount, withFullStorage, removeByProfile, PASS, inList, contactIds,
+  account, contacts, social, vault, notify, OWNER_KEY, FULL, seen, fillAll, putLegacy, assertLegacyIntact, openApp, freshDevice, newAccount, withFullStorage, removeByProfile, PASS, inList, contactIds,
 } from "./helpers/contas-no-aparelho.mjs";
-import { buildShareBodies } from "../client/js/identity/guardians.js";
-import { openRecoverySecret } from "../client/js/identity/account-phrase.js";
-
-const emailKit = await import("../client/js/email-kit.js");
-const guardianReturn = await import("../client/js/app/guardian-return-flow.js");
-const { sealDm } = await import("../client/js/app/dm-seal.js");
-if (!globalThis.sessionStorage) {
-  const data = new Map();
-  globalThis.sessionStorage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)), removeItem: (k) => data.delete(k), clear: () => data.clear() };
-}
-
-/** Conta "Dona" com as três formas de voltar já guardadas; o aparelho fica limpo, com uma conta sem nome aberta. */
-async function backInUnnamedAccount() {
-  await freshDevice();
-  const owner = (await account.ensureLocalAccount()).routeId;
-  account.setDisplayName("Dona");
-  const { words } = await account.getAccountPhrase();
-  const { bodies } = buildShareBodies({ ...(await openRecoverySecret()), ownerName: "Dona", guardians: ["vx_g1", "vx_g2"], m: 2 });
-  const shares = await Promise.all(bodies.map(({ body }) => account.signPayload(body)));
-  const file = await account.exportAccountBundle(PASS, { asFile: true }); // trava a conta: por último
-  await freshDevice();
-  const visitor = (await account.ensureLocalAccount()).routeId;
-  openApp();
-  return { owner, visitor, words: words.join(" "), file, shares };
-}
-
-const voxid = (text) => ({ text: async () => text });
-
-/** Pede a conta, cola as respostas seladas de dois guardiões e entra, pelo fluxo real. */
-async function backByGuardians({ owner, visitor, shares }) {
-  const { request } = await guardianReturn.startRecovery(owner);
-  for (const share of shares) {
-    const meta = { from: visitor, to: await account.mailboxFor(request.k) };
-    const text = account.buildReplyText(share, await account.requestId(request));
-    const envelope = await sealDm(account.decodeTempPub(request.k), text, meta);
-    assert.equal((await guardianReturn.addPastedReply(account.encodePasteText(envelope))).ok, true);
-  }
-  assert.equal((await guardianReturn.finishRecovery()).ok, true);
-}
-
-/** Volta pelo arquivo, no campo do Perfil. */
-async function backByProfileFile({ file }) {
-  await withToasts(async () => {
-    const input = makeEl({ files: [voxid(file)] });
-    installDom({ ids: { "file-import-account": input, "input-sovereignty-passphrase": makeEl({ value: PASS }) } });
-    let reloaded = 0;
-    profileAccount.bindSovereigntyBackup(true, "about", () => { reloaded += 1; });
-    await input.fire("change");
-    await waitFor(() => reloaded === 1);
-  });
-}
-
-const WAYS = {
-  "pelas palavras": ({ words }) => emailKit.restoreAccountFromInputs({ phraseText: words }),
-  "pelos guardiões": backByGuardians,
-  "pelo arquivo .voxid, na entrada": ({ file }) => emailKit.restoreAccountFromInputs({ files: [voxid(file)], pass: PASS }),
-  "pelo arquivo .voxid, no Perfil": backByProfileFile,
-};
+import { WAYS, backInUnnamedAccount, emailKit } from "./helpers/volta-da-conta.mjs";
 
 for (const [way, goBack] of Object.entries(WAYS)) {
   test(`voltar ${way} traz os dados de quem usava sem nome, e remover a conta sem nome não os apaga`, async () => {

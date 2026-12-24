@@ -2,6 +2,7 @@
 import * as share from "../share.js";
 import * as render from "../render.js";
 import * as social from "../social.js";
+import { warnDataLeftBehindSoon } from "../email-kit.js";
 import { isAllowed } from "../age-gate.js";
 import { onActiveAccountChange } from "../identity/index.js";
 import { route } from "./navigation.js";
@@ -268,6 +269,7 @@ function dispatchSocialFeedbackClicks(e) {
 export function initSocialInteractions() {
   social.claimUnownedData();
   onActiveAccountChange(social.claimUnownedData);
+  warnDataLeftBehindSoon();
   document.addEventListener("click", (e) => {
     if (dispatchPostActionClicks(e)) return;
     dispatchSocialFeedbackClicks(e);

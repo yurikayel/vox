@@ -13,7 +13,7 @@
  */
 
 import * as ret from "../identity/index.js";
-import { bringProvisionalData } from "../social.js";
+import { restoreKeepingData } from "../email-kit.js";
 
 /**
  * Carrega as dependências reais do fluxo de devolução.
@@ -203,7 +203,7 @@ export async function finishRecovery(d = null) {
   const owner = pending.request.o;
   const joined = await ret.joinShares(await openReplies(x, pending), owner, x.verify);
   if (!joined.ok) return { ok: false, reason: "not-enough", have: joined.have, need: joined.need };
-  const res = await bringProvisionalData(() => x.restore(joined, owner));
+  const res = await restoreKeepingData(() => x.restore(joined, owner));
   joined.secret.fill(0);
   if (!res.ok) return res;
   ret.clearPending();

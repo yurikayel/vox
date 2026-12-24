@@ -3,10 +3,8 @@
  *
  * Métricas locais são privadas deste aparelho e não substituem contadores de rede.
  *
- * Cada conta do aparelho tem os seus dados, na chave `<base>:<routeId>`; a agenda (`contacts.js`) usa as mesmas funções.
- * O que versões antigas (ou quem só lia, sem conta) deixaram na chave sem conta é da primeira conta ativa: em vez de
- * copiar, grava-se uma vez quem é a dona, e só ela lê a chave antiga, até a primeira gravação criar a chave dela. A
- * chave antiga nunca é alterada depois disso, então repetir a abertura, abrir duas abas ou ficar sem espaço não perde nada.
+ * Cada conta tem os seus dados em `<base>:<routeId>`; a agenda (`contacts.js`) usa as mesmas funções. O que havia sem conta não se
+ * copia: grava-se quem é a dona, e só ela lê a chave antiga, que não muda mais. Regras: docs/IDENTITY.md, "Dados sociais por conta".
  */
 
 import { mergeContactLists } from "./shared/device-merge.js";
@@ -28,7 +26,10 @@ export const ADDED_BY_KEY = "vox-added-by-v1";
 /** Contas que podem ler os dados guardados sem conta: `dona|outras que já existiam`, ou `NO_OWNER` se todas saíram. */
 const UNOWNED_OWNER_KEY = "vox-unowned-data-owner-v1";
 const NO_OWNER = "-";
-/** `conta ativa|conta provisória de onde ela veio`, mais `|volta` se foi numa restauração: diz de quem são os dados a juntar. */
+/**
+ * `ativa|conta sem nome de onde se veio|estado`. Vazio: junta se ela sair da lista; `volta`: junta já; `duvida`: não junta;
+ * `aviso`: não junta e falta avisar.
+ */
 const LAST_ACCOUNTS_KEY = "vox-last-accounts-v1";
 const TEXT_KEYS = [README_KEY, GITHUB_KEY];
 const ACCOUNT_DATA_KEYS = [
@@ -53,7 +54,7 @@ function parseJson(text) {
 }
 
 /**
- * Conta ativa gravada no aparelho. Lida direto do armazenamento: `identity/` importa a agenda, e importá-lo aqui fecharia um ciclo.
+ * Conta ativa. Lida direto do armazenamento: importar `identity/` aqui fecharia um ciclo.
  * @returns {string} `routeId` (público: hash da chave pública), ou "" sem conta.
  */
 function activeRouteId() {
@@ -78,8 +79,7 @@ function unownedDataOwners() {
 }
 
 /**
- * Entrega os dados sem conta à conta ativa, só na primeira vez. As outras contas que já estavam no aparelho ficam anotadas:
- * os dados podem ser delas também, e uma os recebe se a dona for removida. Conta criada depois nunca os recebe.
+ * Entrega os dados sem conta à conta ativa, uma vez, e anota as outras que já existiam: só elas podem herdá-los.
  * @returns {string} A dona, ou "" se ainda não há conta.
  */
 function claimOwner() {
@@ -111,7 +111,7 @@ function mergeNotices(mine, other) {
 }
 
 /**
- * Junta um dado de duas contas sem apagar nada da que fica. Texto (apresentação, GitHub) não se junta: vale o dela.
+ * Junta um dado de duas contas. Texto não se junta: vale o da conta que fica.
  * @param {string} base Chave sem conta.
  * @param {string|null} mine Dado da conta que fica.
  * @param {string} other Dado da outra.
@@ -127,6 +127,14 @@ function mergeData(base, mine, other) {
 }
 
 /**
+ * De onde se veio na última troca de conta (`LAST_ACCOUNTS_KEY`).
+ * @returns {string[]} Conta ativa, conta sem nome anterior e estado.
+ */
+function lastAccounts() {
+  return (localStorage.getItem(LAST_ACCOUNTS_KEY) || "").split("|");
+}
+
+/**
  * O que uma conta lê hoje: a chave dela ou, se é a dona e ainda não regravou, a antiga.
  * @param {string} base Chave sem conta.
  * @param {string} routeId Conta.
@@ -137,8 +145,7 @@ function visibleData(base, routeId) {
 }
 
 /**
- * Tira as chaves da conta provisória que saiu da lista. Texto que perdeu para o da conta que entrou fica guardado: não aparece,
- * mas não se apaga sem avisar.
+ * Tira as chaves da provisória que saiu da lista. Texto que não valeu fica guardado.
  * @param {string} from Conta provisória.
  * @param {string} active Conta que entrou.
  */
@@ -151,15 +158,13 @@ function dropJoinedData(from, active) {
 }
 
 /**
- * Quem lia sem ter entrado usa uma conta provisória, sem nome. Ao entrar na conta de verdade, os dados dela se juntam aos da
- * conta que entrou. Pela senha a provisória costuma sair da lista sozinha (`cleanupSupersededIdentity`), e as chaves dela saem
- * depois de tudo gravado. Pelos outros caminhos ela continua na lista e fica com a cópia dela; quem marca essa volta é
- * `bringProvisionalData`. Sem espaço, nada sai do lugar e a próxima leitura tenta de novo.
+ * Junta os dados da conta provisória aos da que entrou. Se a provisória segue na lista, fica com a cópia dela. Sem espaço, a
+ * próxima leitura tenta de novo.
  */
 function adoptProvisionalData() {
-  const [active, from, cameBack] = (localStorage.getItem(LAST_ACCOUNTS_KEY) || "").split("|");
+  const [active, from, state] = lastAccounts();
   const listed = from ? accountsOnDevice() : {};
-  if (!from || !listed[active] || (listed[from] && !cameBack)) return;
+  if (!from || !listed[active] || (listed[from] ? state !== "volta" : state === "duvida" || state === "aviso")) return;
   const owners = unownedDataOwners();
   try {
     for (const base of ACCOUNT_DATA_KEYS) {
@@ -167,7 +172,7 @@ function adoptProvisionalData() {
       if (theirs !== null) localStorage.setItem(`${base}:${active}`, mergeData(base, visibleData(base, active), theirs));
     }
     if (owners.includes(from)) {
-      // Provisória ainda dona: quem entrou já tem a cópia, e herdar os dados antigos depois traria de volta o que apagou.
+      // Quem entrou já tem a cópia: herdar os antigos depois traria de volta o que apagou.
       const left = listed[from] ? owners.filter((id) => id !== active || owners[0] !== from) : owners.map((id) => (id === from ? active : id));
       localStorage.setItem(UNOWNED_OWNER_KEY, [...new Set(left)].join("|"));
     }
@@ -179,41 +184,70 @@ function adoptProvisionalData() {
 }
 
 /**
- * Conta que a pessoa não identificou: sem nome, login vinculado nem Pix. Só os dados de uma assim se juntam aos de outra; com
- * qualquer um deles, pode ser de outra pessoa.
- * @param {{displayName?: string, pixKey?: string, enrichment?: {oauthProvider?: string}}} [entry] Conta na lista do aparelho.
+ * A conta sem nome nasceu aqui só para ler? Qualquer sinal de dona nega: saída registrada, chave travada ou aparelho em que já se
+ * entrou ou trocou de conta (só isso grava `vox-discoverable-mesh-v1`).
+ * @param {string} routeId Conta.
+ * @param {{privateJwk?: object}} entry Conta na lista do aparelho.
  * @returns {boolean}
  */
-function isProvisional(entry) {
-  return Boolean(entry) && /^(vx_|$)/.test(entry.displayName || "") && !entry.pixKey && !entry.enrichment?.oauthProvider;
+function isProvisional(routeId, entry) {
+  const exits = parseJson(localStorage.getItem(`vox-account-exits-v1:${routeId}`)) || {};
+  return !Object.keys(exits).length && !entry.privateJwk?.locked && localStorage.getItem("vox-discoverable-mesh-v1") === null;
 }
 
 /**
- * Roda a volta a uma conta (palavras, guardiões, arquivo `.voxid`, senha) e, se ela trocou uma conta provisória pela de verdade,
- * traz os dados da provisória. Trocar de conta pelo Perfil não passa por aqui, e por isso não junta nada.
+ * Anota de que conta se veio, se ela não tem nome, login vinculado nem Pix.
+ * @param {string} routeId Conta de onde se veio.
+ * @returns {string} Trecho de `LAST_ACCOUNTS_KEY` depois da conta ativa.
+ */
+function cameFrom(routeId) {
+  const entry = accountsOnDevice()[routeId];
+  if (!entry || !/^(vx_|$)/.test(entry.displayName || "") || entry.pixKey || entry.enrichment?.oauthProvider) return "";
+  return isProvisional(routeId, entry) ? routeId : `${routeId}|duvida`;
+}
+
+/**
+ * Roda a volta a uma conta e traz os dados da provisória que estava aberta. Se a conta sem nome pode ser de alguém, nada se
+ * junta, e `takeLeftBehind` diz que falta avisar.
  * @template T
  * @param {() => Promise<T>} restore Restauração.
+ * @param {(routeId: string) => Promise<boolean>} hasOwnContent A conta tem post ou conversa neste aparelho?
  * @returns {Promise<T>} O que a restauração devolveu.
  */
-export async function bringProvisionalData(restore) {
+export async function bringProvisionalData(restore, hasOwnContent) {
   const before = activeRouteId();
   const result = await restore();
   claimUnownedData();
   try {
-    const cameBack = `${activeRouteId()}|${before}`;
-    if (before && localStorage.getItem(LAST_ACCOUNTS_KEY) === cameBack) {
-      localStorage.setItem(LAST_ACCOUNTS_KEY, `${cameBack}|volta`);
-      adoptProvisionalData();
-    }
+    const [active, from, state] = lastAccounts();
+    if (!from || from !== before || active !== activeRouteId()) return result;
+    const join = !state && !(await hasOwnContent(from));
+    const leftBehind = ACCOUNT_DATA_KEYS.some((base) => visibleData(base, from)?.length > 2);
+    localStorage.setItem(LAST_ACCOUNTS_KEY, `${active}|${from}|${join ? "volta" : leftBehind ? "aviso" : "duvida"}`);
+    adoptProvisionalData();
   } catch {
-    /* armazenamento indisponível: os dados seguem na conta provisória */
+    /* armazenamento indisponível: os dados seguem na conta sem nome */
   }
   return result;
 }
 
 /**
- * Acerta de quem são os dados deste aparelho. Roda ao abrir o app e a cada troca de conta, antes de a conta que entra poder
- * ler qualquer coisa: entrega os dados sem dona e anota a conta provisória de onde se veio.
+ * Falta avisar que os dados ficaram na conta sem nome? Responde uma vez só.
+ * @returns {"listed"|"gone"|""} `listed`: a conta sem nome está na lista do Perfil; `gone`: saiu dela; "": nada a avisar.
+ */
+export function takeLeftBehind() {
+  try {
+    const [active, from, state] = lastAccounts();
+    if (state !== "aviso") return "";
+    localStorage.setItem(LAST_ACCOUNTS_KEY, `${active}|${from}|duvida`);
+    return accountsOnDevice()[from] ? "listed" : "gone";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Entrega os dados sem dona e anota de que conta se veio. Roda ao abrir e a cada troca, antes de a conta que entra ler algo.
  * @returns {void}
  */
 export function claimUnownedData() {
@@ -221,17 +255,15 @@ export function claimUnownedData() {
     adoptProvisionalData();
     claimOwner();
     const active = activeRouteId();
-    const before = (localStorage.getItem(LAST_ACCOUNTS_KEY) || "").split("|")[0];
-    if (!active || active === before) return;
-    localStorage.setItem(LAST_ACCOUNTS_KEY, `${active}|${isProvisional(accountsOnDevice()[before]) ? before : ""}`);
+    const before = lastAccounts()[0];
+    if (active && active !== before) localStorage.setItem(LAST_ACCOUNTS_KEY, `${active}|${cameFrom(before)}`);
   } catch {
     /* armazenamento indisponível: a próxima leitura tenta de novo */
   }
 }
 
 /**
- * Chave dos dados de uma conta. Sem conta é a chave antiga; se ela já tem dona, é uma à parte, para não mostrar nem
- * alterar os dados de ninguém.
+ * Chave dos dados de uma conta. Sem conta é a antiga ou, se ela já tem dona, uma à parte.
  * @param {string} base Chave sem conta.
  * @param {string} routeId Conta, ou "".
  * @returns {string}
@@ -276,9 +308,7 @@ export function writeAccountData(base, value, routeId = "") {
 }
 
 /**
- * Apaga os dados de uma conta removida do aparelho. Se ela era a dona dos dados antigos, eles passam a outra conta que já
- * existia quando foram entregues (a ativa, de preferência); sem nenhuma, ficam guardados sem que conta alguma os leia. A chave
- * antiga só sai com "apagar tudo do aparelho".
+ * Apaga os dados de uma conta removida. Se era a dona dos antigos, eles passam a outra que já existia; a chave antiga fica.
  * @param {string} routeId Conta removida.
  * @returns {void}
  */

@@ -1,4 +1,4 @@
 - Contas no mesmo aparelho: contatos, avisos de quem adicionou você, curtidas, posts salvos, estrelas, quem você acompanha, posts fixados, apresentação, GitHub e contagem de compartilhamentos agora são de cada conta. Uma conta nova começa vazia e, ao voltar para a sua, está tudo lá.
 - Contas no mesmo aparelho: o que já estava guardado fica com a conta aberta na primeira vez que você entrar nesta versão, e nada é apagado. Remover uma conta avisa o que sai junto e apaga só os dados dela.
-- Entrada: quem usava a Vox sem nome leva os contatos, os salvos e as curtidas ao voltar à sua conta pela Senha Soberana, pelas palavras, pelos guardiões ou pelo arquivo `.voxid`. Os dados de uma conta com nome não se misturam.
+- Entrada: quem só usava a Vox sem nome neste aparelho leva os contatos, os salvos e as curtidas ao voltar à sua conta. Se a conta sem nome pode ser de outra pessoa, nada se mistura: os dados ficam nela, e a Vox avisa.
 - Contatos: sem espaço no navegador, a Vox diz que o contato não foi salvo, em vez de confirmar.

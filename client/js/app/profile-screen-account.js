@@ -8,7 +8,8 @@ import * as localAccount from "../identity/index.js";
 import { KIND_WRAPPED, exportAccountBundle, importAccountBundle, peekBackupKind } from "../identity/index.js";
 import { isInboxBackupText, restoreInboxBackup } from "../identity/index.js";
 import * as profileDirectory from "../profile-directory.js";
-import { bringProvisionalData, dropAccountData } from "../social.js";
+import { restoreKeepingData } from "../email-kit.js";
+import { dropAccountData } from "../social.js";
 import { clearWalletOwner, registeredWalletOwnerRoute } from "../dm-owner.js";
 import { releaseWalletDms } from "../cache-node.js";
 import { describeWipeOutcome, wipeLocalDevice } from "./onboarding.js";
@@ -188,7 +189,7 @@ function bindSovereigntyExport() {
 async function restoreSovereigntyFile(file, activeTab, onReload) {
   const text = await file.text();
   const secret = await resolveImportPassphrase(text, readSovereigntyPassphrase());
-  const ok = await bringProvisionalData(() => importAccountBundle(text, secret, { asFile: true }));
+  const ok = await restoreKeepingData(() => importAccountBundle(text, secret, { asFile: true }));
   if (!ok) {
     share.showToast("Falha ao validar chaves do backup.", "error");
     return;
@@ -212,7 +213,7 @@ async function restoreBackupFiles(files, activeTab, onReload) {
   if (backups !== files.length) throw new Error("Escolha um .voxid sozinho ou só backups do e-mail (.txt).");
   const secret = readSovereigntyPassphrase() || window.prompt("Senha Soberana dos backups:") || "";
   const ordered = texts.sort((a, b) => JSON.parse(a).to - JSON.parse(b).to);
-  await bringProvisionalData(async () => {
+  await restoreKeepingData(async () => {
     for (const text of ordered) await restoreInboxBackup(text, secret);
   });
   share.showToast(`Conta restaurada de ${ordered.length} backup(s) do e-mail.`);
