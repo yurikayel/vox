@@ -281,13 +281,15 @@ export function isOwnCardHeld(routeId = localAccount.getCachedRouteIdSync()) {
 
 // Só sai do aparelho cartão com nome escolhido: conta só com a chave é a descartável que suja a rede.
 // O próprio cartão também não sai quando a pessoa desligou "aparecer na malha" nem enquanto está segurado.
+// Sem assinatura (nome visto num post, conta que acabou de voltar) não sai: quem recebe ignora, mas o servidor de memória
+// o guardaria no lugar do assinado, e a bio e a foto da pessoa sumiriam.
 /**
  * Diz se o cartão pode ser compartilhado com a malha.
  * @param {object} card Cartão
  * @returns {boolean} `true` se pode.
  */
 function isShareableCard(card) {
-  if (!hasChosenCardName(card) || isOwnCardHeld(card.routeId)) return false;
+  if (!card.signedCard || !hasChosenCardName(card) || isOwnCardHeld(card.routeId)) return false;
   return card.routeId !== localAccount.getCachedRouteIdSync() || (localAccount.getMeshDiscoverable() && isAllowed("discoverable"));
 }
 

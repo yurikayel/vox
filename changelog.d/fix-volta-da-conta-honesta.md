@@ -6,3 +6,4 @@
 - Servidor da comunidade com mais de 8 KB de dados: a Vox volta a ler a resposta inteira. Antes ela era cortada e a sincronização falhava sem aviso.
 - Já tenho conta: quem tinha saído da busca volta fora dela, e quem foi bloqueado antes naquele aparelho recupera o próprio cartão.
 - Perfil: ao desmarcar "Aparecer na busca de outros aparelhos", a caixa fica desmarcada. Antes ela voltava marcada, embora a escolha tivesse valido.
+- Perfil público: a bio e a foto não somem mais do servidor da comunidade quando outro aparelho, ou uma conta que acabou de voltar, sincroniza conhecendo só o nome da pessoa.
