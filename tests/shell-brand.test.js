@@ -63,7 +63,7 @@ test("shell layout — Sovereign Agora: topbar com busca, escudo/engrenagem e id
   assert.ok(shellSrc.includes('id="agora-search-form"'));
   const topBar = shellSrc.slice(shellSrc.indexOf("function renderTopBar"), shellSrc.indexOf("function renderDrawerKeyRow"));
   assert.ok(topBar.length > 0 && !topBar.includes("agora-mesh-chip"), "selo de malha saiu da barra do topo");
-  assert.ok(shellSrc.includes('href="#/status" class="agora-topbar-icon" aria-label="Saúde do nó"'));
+  assert.ok(shellSrc.includes('href="#/status" class="agora-topbar-icon" aria-label="Saúde da rede"'));
   assert.ok(shellSrc.includes('href="#/settings/network" class="agora-topbar-icon"'));
   assert.ok(!shellSrc.includes("agora-protocol-strip"), "sem faixa decorativa de protocolo");
   assert.ok(!shellSrc.includes("agora-identity-key"), "chip de identidade mostra só o nome");

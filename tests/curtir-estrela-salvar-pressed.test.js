@@ -49,7 +49,7 @@ for (const [nome, render] of Object.entries(RENDERS)) {
   });
 }
 
-for (const nome of ["feed", "post aberto"]) {
+for (const nome of ["post aberto"]) { // no feed a estrela mora na folha ⋯ única (menu-unico-do-post.test.js)
   test(`${nome}: a estrela do menu é menuitemcheckbox com aria-checked igual ao estado`, () => {
     for (const on of [false, true]) {
       setState({ liked: false, starred: on, saved: false });

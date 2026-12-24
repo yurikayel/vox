@@ -16,6 +16,7 @@ import * as localAccount from "../identity/index.js";
 import * as share from "../share.js";
 import { isModerator } from "../moderation.js";
 import { randomBase36 } from "../shared/html.js";
+import { OFFICIAL_COMMUNITY_ID } from "../vox-welcome-profile.js";
 import {
   buildAssemblyBundleFromPosts,
   buildDecisionStatusUpdate,
@@ -65,21 +66,45 @@ async function signAndBroadcast(payload) {
   return signed;
 }
 
+/** Recusa de quem não participa: vale para voto, resposta e check-in, inclusive por botão que ficou na tela. */
+const NOT_MEMBER = "Só quem participa da comunidade vota e confirma presença.";
+
+const authorOf = (post) => post.author || post.owner || "";
+
 /**
- * Calcula conjunto de membros ativos da comunidade a partir de entradas e saídas.
- * @param {object[]} joins Entradas `membership`.
- * @param {object[]} leaves Saídas `membership_leave`.
- * @param {string} [owner=""] Dono da comunidade.
- * @returns {Set<string>}
+ * Instante mais recente de um campo, por autor.
+ * @param {object[]} items Entradas ou saídas.
+ * @param {string} field Campo do instante (`joinedAt` ou `leftAt`; sem ele vale o `ts`).
+ * @returns {Map<string, number>}
  */
-function resolveMemberSet(joins = [], leaves = [], owner = "") {
-  const members = new Set(owner ? [owner] : []);
-  const maxTs = (items, author, field) =>
-    Math.max(0, ...items.filter((m) => (m.author || m.owner) === author).map((m) => Number(m[field] || m.ts || 0)));
-  for (const author of new Set(joins.map((m) => m.author || m.owner).filter(Boolean))) {
-    if (maxTs(joins, author, "joinedAt") > maxTs(leaves, author, "leftAt")) members.add(author);
-  }
-  return members;
+function lastByAuthor(items, field) {
+  const last = new Map();
+  for (const m of items) last.set(authorOf(m), Math.max(last.get(authorOf(m)) || 0, Number(m[field] || m.ts || 0)));
+  return last;
+}
+
+/**
+ * Regra de quem participa e de quais registros contam. O aparelho guarda só a última entrada e a última saída de cada
+ * pessoa (o id é fixo), então `joinedAt` depois do voto não prova que ela era de fora: pode ter saído e voltado, ou
+ * reassinado o termo antigo. Só fica de fora o que se prova: quem nunca entrou, e o que foi assinado depois da última
+ * saída por quem não voltou.
+ *
+ * Na comunidade oficial toda conta entra sozinha e essa entrada não sai do aparelho: participa quem não publicou saída,
+ * e a entrada automática é ignorada, para todo aparelho chegar ao mesmo resultado.
+ * @param {{communityId: string, joins: object[], leaves: object[], owner?: string}} input Comunidade, entradas e saídas.
+ * @returns {{isMember: (who: string) => boolean, counts: (post: object) => boolean}}
+ */
+function membershipRule({ communityId, joins, leaves, owner = "" }) {
+  const official = communityId === OFFICIAL_COMMUNITY_ID;
+  const joined = lastByAuthor(official ? joins.filter((m) => !m.isDefaultAutoJoin) : joins, "joinedAt");
+  const left = lastByAuthor(leaves, "leftAt");
+  const hasJoined = (who) => official || joined.has(who);
+  const isMember = (who) => Boolean(who) && (who === owner || (hasJoined(who) && (!left.has(who) || (joined.get(who) || 0) > left.get(who))));
+  const counts = (post) => {
+    const who = authorOf(post);
+    return isMember(who) || (Boolean(who) && hasJoined(who) && Number(post.signedAt || post.ts || 0) < left.get(who));
+  };
+  return { isMember, counts };
 }
 
 /**
@@ -114,21 +139,14 @@ function latestDecisionStatus(statuses, assemblyId, meta) {
 }
 
 /**
- * Conta participantes únicos somando presença assinada e RSVP (`vou`/`ciente`).
- * @param {object} presence Resumo de `summarizeAssemblyPresence`.
- * @param {object[]} responses Respostas `aviso-resposta`.
- * @param {string} assemblyId ID da assembleia.
- * @returns {number}
+ * O mínimo de presença foi atingido? Usa a lista da própria ata, para o painel e a ata nunca discordarem.
+ * @param {object} convocacao Post de convocação.
+ * @param {{responses: object[], presences: object[]}} state Respostas e presenças que contam.
+ * @returns {boolean}
  */
-function countUniqueParticipants(presence, responses, assemblyId) {
-  const pubkeys = new Set((presence.entries || []).map((e) => e.pubkey));
-  for (const r of responses || []) {
-    if (r?.avisoId === assemblyId && (r.choice === "vou" || r.choice === "ciente") && r.sig) {
-      const pk = String(r.author || r.owner || "").trim();
-      if (pk) pubkeys.add(pk);
-    }
-  }
-  return pubkeys.size;
+function isQuorumMet(convocacao, { responses, presences }) {
+  const { attendance, quorumMin } = buildAssemblyBundleFromPosts({ convocacao, responses, presences });
+  return new Set(attendance.map((a) => a.pubkey)).size >= quorumMin;
 }
 
 /**
@@ -139,8 +157,7 @@ function countUniqueParticipants(presence, responses, assemblyId) {
  */
 function buildAssemblyViewItem(convocacao, state) {
   const presence = summarizeAssemblyPresence(state.presences, convocacao.id);
-  const quorumMin = Number.isInteger(convocacao.assemblyQuorumMin) ? convocacao.assemblyQuorumMin : Number(convocacao.quorumMin || 0);
-  const quorumMet = countUniqueParticipants(presence, state.responses, convocacao.id) >= quorumMin;
+  const quorumMet = isQuorumMet(convocacao, state);
   return {
     convocacao,
     tally: aviso.tallyAvisoResponses(state.responses, convocacao.id, state.members),
@@ -154,7 +171,8 @@ function buildAssemblyViewItem(convocacao, state) {
 }
 
 /**
- * Carrega contexto local de assembleias de uma comunidade.
+ * Carrega contexto local de assembleias de uma comunidade. É o ponto único em que respostas, presenças e votos de quem
+ * não é da comunidade saem: o painel e as exportações da ata e da presença partem todos deste contexto.
  * @param {string} communityId Comunidade.
  * @param {object} [meta={}] Metadados da comunidade.
  * @param {number} [now=Date.now()] Instante de referência em ms.
@@ -162,14 +180,16 @@ function buildAssemblyViewItem(convocacao, state) {
  */
 export async function loadAssemblyContext(communityId, meta = {}, now = Date.now()) {
   const types = ["topic", "aviso-resposta", "assembly-presence", "vote", "assembly-status", "membership", "membership_leave"];
-  const [topics, responses, presences, votes, statuses, joins, leaves] = await Promise.all(types.map((t) => localOf(t, communityId)));
+  const [topics, allResponses, allPresences, allVotes, statuses, joins, leaves] = await Promise.all(types.map((t) => localOf(t, communityId)));
   const routeId = await localAccount.getRouteId();
-  const members = resolveMemberSet(joins, leaves, meta?.owner);
+  const { isMember, counts } = membershipRule({ communityId, joins, leaves, owner: meta?.owner });
+  const [responses, presences, votes] = [allResponses, allPresences, allVotes].map((posts) => posts.filter(counts));
+  const members = new Set(responses.map(authorOf).filter(isMember));
   const isMod = isModerator(routeId, meta?.owner, meta?.moderators);
   const convocacoes = aviso.classifyAvisos(topics, meta).filter(isAssemblyConvocacao);
   const state = { responses, presences, votes, statuses, members, routeId, meta, now };
   const items = convocacoes.map((convocacao) => buildAssemblyViewItem(convocacao, state));
-  return { communityId, meta, routeId, isMod, canRespond: Boolean(routeId), responses, presences, votes, items };
+  return { communityId, meta, routeId, isMod, canRespond: isMember(routeId), responses, presences, votes, items };
 }
 
 /**
@@ -261,7 +281,8 @@ function triggerDownload(output, filename, isJson, download) {
 
 /**
  * Gera e opcionalmente baixa a ata assinada em Markdown ou JSON.
- * @param {{convocacao: object, responses?: object[], presences?: object[], votes?: object[], format?: "md"|"json", download?: boolean}} input Parâmetros.
+ * @param {{convocacao: object, responses?: object[], presences?: object[], votes?: object[], format?: "md"|"json", download?: boolean}} input Parâmetros;
+ *   respostas, presenças e votos já filtrados por `loadAssemblyContext`.
  * @returns {Promise<{tally: object, output: string, filename: string}>}
  */
 export async function exportAssemblyMinutes({ convocacao, responses = [], presences = [], votes = [], format = "md", download = true }) {
@@ -346,13 +367,13 @@ async function runExportAction(action, item, ctx) {
       votes: ctx.votes,
       format,
     });
-    share.showToast(`Ata exportada (${format.toUpperCase()}) · hash ${tally.minutesHash.slice(0, 10)}…`);
+    share.showToast(`Ata exportada (${format.toUpperCase()}) · código de conferência ${tally.minutesHash.slice(0, 10)}…`);
     return;
   }
   if (action === "export-presence-md" || action === "export-presence-json") {
     const format = action === "export-presence-json" ? "json" : "md";
     const { data } = await exportAssemblyPresence({ convocacao: item.convocacao, presences: ctx.presences, format });
-    share.showToast(`Presença exportada (${format.toUpperCase()}) · hash ${data.presenceHash.slice(0, 10)}…`);
+    share.showToast(`Presença exportada (${format.toUpperCase()}) · código de conferência ${data.presenceHash.slice(0, 10)}…`);
   }
 }
 
@@ -372,6 +393,7 @@ async function runAssemblyAction(button, slot, { communityId, meta }) {
   const ctx = await loadAssemblyContext(communityId, meta);
   const item = ctx.items.find((i) => i.convocacao.id === button.dataset.assemblyId);
   if (!item) return;
+  if (!ctx.canRespond && (action === "rsvp" || action === "checkin")) throw new Error(NOT_MEMBER);
   if (action === "rsvp") {
     await submitAssemblyRsvp(item.convocacao, button.dataset.choice);
     share.showToast("Presença (RSVP) assinada.");
@@ -428,11 +450,13 @@ async function runVoteSubmit(form, slot, { communityId, meta }) {
     const ctx = await loadAssemblyContext(communityId, meta);
     const item = ctx.items.find((i) => i.convocacao.id === form.dataset.assemblyId);
     if (!item) throw new Error("Assembleia não encontrada.");
+    if (!ctx.canRespond) throw new Error(NOT_MEMBER);
     const data = new FormData(form);
+    if (!data.get("choice")) throw new Error("Escolha uma opção antes de assinar o voto.");
     await submitAssemblyVote({
       convocacao: item.convocacao,
       agendaId: form.dataset.agendaId,
-      choice: String(data.get("choice") || ""),
+      choice: String(data.get("choice")),
       blockReason: String(data.get("blockReason") || ""),
     });
     share.showToast("Voto assinado e registrado.");

@@ -102,3 +102,33 @@
     gap: 0.4rem;
   }
 }
+
+/* Tela do jogador: faixa "de quem é a vez" fora do mapa, com destaque quando a vez é de quem olha. */
+.sv-vez {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.6rem;
+  margin: 0.4rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--sa-outline-variant);
+  border-radius: var(--sv-radius);
+  background: var(--sa-surface-container);
+}
+
+.sv-vez.is-minha-vez {
+  border-color: var(--sa-primary);
+  background: var(--sa-primary);
+  color: var(--sv-on-primary);
+}
+
+.sv-vez-rodada {
+  font-size: 0.8rem;
+}
+
+/* Celular, visão de jogador: mapa mais baixo, para a ficha, os dados e a crônica logo abaixo ficarem à vista. */
+@media (max-width: 40em) {
+  .dungeon-sanctum[data-dungeon-ui-mode="player_session"] .sv-stage .dungeon-vtt-canvas {
+    height: clamp(220px, 40vh, 420px);
+  }
+}

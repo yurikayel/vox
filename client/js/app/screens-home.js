@@ -25,7 +25,6 @@ import { getRouteScope, routeLeft } from "./navigation.js";
 
 export { attachBskyManagerHandlers };
 
-let postOverlayMenuHandlersBound = false;
 let quoteExternalBound = false;
 
 /**
@@ -72,22 +71,6 @@ export function attachQuoteExternalHandlers() {
         window.location.hash = "#/compose/topic";
       } catch {}
     }
-  });
-}
-
-/**
- * Liga menu de ações no overlay do post.
- *
- * @returns {void}
- */
-export function attachPostOverlayActionMenuHandlers() {
-  if (postOverlayMenuHandlersBound) return;
-  postOverlayMenuHandlersBound = true;
-  document.addEventListener("click", (e) => {
-    if (e.target.closest(".post-actions-overlay .post-overlay-actions-more")) return;
-    document.querySelectorAll(".post-actions-overlay .post-overlay-actions-more[open]").forEach((el) => {
-      el.removeAttribute("open");
-    });
   });
 }
 
@@ -233,14 +216,16 @@ function attachFeedStateActions(onRetry) {
 
 /**
  * Falha de rede que torna a lista vazia suspeita: aparelho sem conexão. "Seguindo" sem ninguém acompanhado não depende
- * da rede (a lista é local), então ali o vazio continua sendo o vazio.
+ * da rede (a lista é local), então ali o vazio continua sendo o vazio; vale o mesmo para "Redes externas" sem perfis.
  *
  * @param {string} activeFeed Feed ativo.
  * @returns {"offline"|""}
  */
 function offlineFailure(activeFeed) {
   if (globalThis.navigator?.onLine !== false) return "";
-  return activeFeed === "following" && !social.getWatchedProfiles().length ? "" : "offline";
+  if (activeFeed === "following" && !social.getWatchedProfiles().length) return "";
+  if (activeFeed === "external" && !bskyFeed.loadBskySubscriptions().length) return "";
+  return "offline";
 }
 
 /**
@@ -252,7 +237,6 @@ function wireHomeInteractiveHandlers(activeFeed) {
   attachFeedStateActions(() => showHome(activeFeed));
   attachPostShareHandlers();
   attachPostMoreMenuHandlers();
-  attachPostOverlayActionMenuHandlers();
   attachInlineComposerHandlers(() => showHome(activeFeed));
   attachWelcomeTopicDismissHandlers(() => showHome(activeFeed));
   attachBskyManagerHandlers(() => showHome(activeFeed));

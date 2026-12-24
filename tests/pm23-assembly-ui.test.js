@@ -39,6 +39,8 @@ import {
 import { drainMicrotasks, waitUntil } from "./helpers/wait-until.js";
 
 const T0 = Date.UTC(2026, 10, 15, 14, 0, 0);
+/** Data que não passa: publicar uma convocação com data passada é recusado. */
+const FUTURO = Date.UTC(2126, 10, 15, 14, 0, 0);
 
 test("PM-23 UI: convocação com pauta estende aviso convocacao com campos planos e verifica offline", async () => {
   await localAccount.ensureLocalAccount();
@@ -69,7 +71,7 @@ test("PM-23 UI: RSVP reutiliza aviso-resposta e ritual mensal calcula próxima o
     communityId: "vila-esperanca",
     title: "Encontro mensal do bairro",
     assemblyAgenda: "Prestação de contas",
-    eventAt: T0,
+    eventAt: FUTURO,
     quorumMin: 1,
     ritualRule: "monthly",
   });
@@ -132,10 +134,10 @@ test("PM-23 UI: exportação de ata (JSON e Markdown) tem paridade exata com scr
     { type: "aviso-resposta", avisoId: "asm-2026-11", author: "pk_carla", authorDisplay: "Carla", choice: "nao-vou", ts: T0 + 2500, sig: "sig_att_carla" },
   ];
   const votes = [
-    { agendaId: "pauta-1", voterPubkey: "pk_ana", choice: "yes", signedAt: T0 + 5000, sig: "sig_v_ana" },
-    { agendaId: "pauta-1", voterPubkey: "pk_bruno", choice: "block", blockReason: "Falta orçamento acessível.", signedAt: T0 + 6000, sig: "sig_v_bruno" },
+    { assemblyId: "asm-2026-11", agendaId: "pauta-1", author: "pk_ana", voterPubkey: "pk_ana", choice: "yes", signedAt: T0 + 5000, sig: "sig_v_ana" },
+    { assemblyId: "asm-2026-11", agendaId: "pauta-1", author: "pk_bruno", voterPubkey: "pk_bruno", choice: "block", blockReason: "Falta orçamento acessível.", signedAt: T0 + 6000, sig: "sig_v_bruno" },
     // Voto block sem blockReason deve ser recusado na leitura
-    { agendaId: "pauta-1", voterPubkey: "pk_invalido", choice: "block", blockReason: "  ", signedAt: T0 + 6500, sig: "sig_v_inv" },
+    { assemblyId: "asm-2026-11", agendaId: "pauta-1", author: "pk_invalido", voterPubkey: "pk_invalido", choice: "block", blockReason: "  ", signedAt: T0 + 6500, sig: "sig_v_inv" },
   ];
 
   const bundle = buildAssemblyBundleFromPosts({ convocacao, responses, votes });
@@ -219,7 +221,7 @@ test("PM-23 UI: loadAssemblyContext, mountAssemblyPanel e cliques delegados", as
     communityId,
     title: "Assembleia do Host",
     assemblyAgenda: "1. Pauta A",
-    eventAt: T0,
+    eventAt: FUTURO,
     eventPlace: "Praça",
   });
   await submitAssemblyRsvp(conv, "vou");
@@ -265,7 +267,7 @@ test("PM-23 UI: bindAssemblyPanelHost trata submit inválido e válido do formul
     await waitUntil(() => errorEl.hidden === false);
     assert.equal(errorEl.hidden, false);
 
-    fields = { title: "Nova Convocação", assemblyAgenda: "1. Item único", eventAt: "2026-12-01T10:00", eventPlace: "Sede", quorumMin: "5", ritualRule: "monthly" };
+    fields = { title: "Nova Convocação", assemblyAgenda: "1. Item único", eventAt: "2126-12-01T10:00", eventPlace: "Sede", quorumMin: "5", ritualRule: "monthly" };
     listeners.submit({ target: formStub, preventDefault() {} });
     await waitUntil(() => slot.innerHTML.includes("Nova Convocação"));
     assert.ok(slot.innerHTML.includes("Nova Convocação"));

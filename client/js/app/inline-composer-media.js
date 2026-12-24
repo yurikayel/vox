@@ -37,7 +37,7 @@ export async function renderLofiPreview(state) {
     if (previewImg) previewImg.src = result.dataUrl;
     const kb = Math.max(1, Math.round((result.byteLength || 0) / 1024));
     const qPct = Math.round((result.qualityUsed || 0.8) * 100);
-    if (badge) badge.textContent = `⚡ ~${kb} KB (${qPct}% qualidade · mídia leve para a malha)`;
+    if (badge) badge.textContent = `⚡ ~${kb} KB (${qPct}% qualidade · mídia leve para enviar)`;
   } else {
     share.showToast(result.message || "Erro no processamento da imagem", "error");
   }
@@ -99,7 +99,7 @@ export function bindAudioFileInput(state) {
     state.draft.media = { type: "audio", dataUrl, byteLength: file.size };
     if (!composerIsLive(state)) return;
     setAttachmentMeta("audio", file.name, file.size);
-    updateComposerMediaPreview("audio", dataUrl, `⚡ ~${kb} KB (Áudio Lo-Fi 48k · malha)`, state.draft);
+    updateComposerMediaPreview("audio", dataUrl, `⚡ ~${kb} KB (áudio leve para enviar)`, state.draft);
   });
 }
 

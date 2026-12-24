@@ -22,7 +22,7 @@ import {
   resolvePostImageAltText,
   renderPostImageLightboxTriggerHtml,
 } from "./photo-chrome.js";
-import { renderPostOwnerMenu } from "./feed-post-toolbar.js";
+import { renderPostOwnerMenu, renderPostMoreMenuTrigger } from "./feed-post-toolbar.js";
 
 /**
  * Layout visual do cartão: `github`, `photo` ou `text`.
@@ -155,22 +155,6 @@ function photoHeaderUf(author) {
 }
 
 /**
- * Gatilho do menu Mais do post.
- *
- * @param {object} t
- * @param {string} author
- * @param {string} authorDisplay
- * @returns {string}
- */
-function renderPostMoreMenuTrigger(t, author, authorDisplay) {
-  const hasImage = t.image || t.mediaRef?.hash ? "1" : "";
-  const isOwn = t.isOwnLocalPost ? "1" : "";
-  const pix = escapeHtml(t.contactPix || "");
-  const comm = escapeHtml(t.communityId || "");
-  return `<button type="button" class="btn-post-more-menu" aria-label="Mais opções da publicação" data-post-id="${escapeHtml(t.id)}" data-community-id="${comm}" data-author-route="${escapeHtml(author)}" data-title="${escapeHtml(t.title || authorDisplay || "")}" data-has-image="${hasImage}" data-is-own="${isOwn}" data-pix="${pix}"><span aria-hidden="true">⋯</span></button>`;
-}
-
-/**
  * Cabeçalho estilo Instagram sobre o hero de mídia.
  * @param {object} t Post.
  * @param {string} author Rota do autor.
@@ -203,7 +187,7 @@ export function renderPostMediaHeader(t, author, labels) {
     </div>
     <div class="post-ig-header-end">
       ${followBtn}
-      ${renderPostMoreMenuTrigger(t, author, authorDisplay)}
+      ${renderPostMoreMenuTrigger(t, author, authorDisplay, labels.authorHandle)}
     </div>
   </div>`;
 }
@@ -289,7 +273,7 @@ function renderLazyMediaHero(t, layer, overlayHeaderHtml, overlayFooterHtml) {
   return `
     <div class="post-media-container post-media-hero post-media-lazy" data-media-hash="${escapeHtml(t.mediaRef.hash)}">
       <div class="media-placeholder" style="aspect-ratio:4/5; display:flex; align-items:center; justify-content:center; background:var(--surface-soft); color:var(--muted); font-size:0.85rem;">
-        <span>📦 Mídia P2P (${escapeHtml(t.mediaRef.mime || "mídia")})</span>
+        <span>📦 Mídia chegando de outro aparelho…</span>
       </div>
       ${layer}
       ${overlayHeaderHtml}

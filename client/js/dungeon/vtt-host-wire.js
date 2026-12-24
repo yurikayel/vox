@@ -19,7 +19,7 @@ import { buildCampaignFromSession, hasStoredViewerRole, hydrateStateFromCampaign
 import { createVttOp } from "./vtt-schema.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { createVttSyncPeer } from "./vtt-sync.js";
-import { buildRoomInviteHref, generateVttKeypair, signVttOp, verifyVttOpSignature } from "./vtt-sync-codec.js";
+import { buildRoomInviteHref, forgetGuestInvite, generateVttKeypair, signVttOp, verifyVttOpSignature } from "./vtt-sync-codec.js";
 import { chooseVttTransport, readMesaRedeConvite, saveMesaRedeConvite } from "./vtt-rede-escolha.js";
 import { wireFairplayDriver } from "./vtt-fairplay-wire.js";
 import { closeRoomLinks, leaveCampaignRoom, roomToken, stillInRoom } from "./dungeon-sync-bridge.js";
@@ -27,9 +27,9 @@ import { closeRoomLinks, leaveCampaignRoom, roomToken, stillInRoom } from "./dun
 const HOST_ELSEWHERE_NOTICE = "Esta mesa já está aberta como Mestre em outra aba deste aparelho. Use aquela aba, ou feche-a e recarregue esta.";
 const HOST_KEY_MISMATCH_NOTICE = "A chave do Mestre guardada neste aparelho não confere com esta mesa. Gere um novo convite para voltar a conduzir; os convites antigos deixam de valer.";
 const HOST_KEY_MISSING_NOTICE = "A chave do Mestre desta mesa não está neste aparelho. Gere um novo convite para voltar a conduzir; os convites antigos deixam de valer.";
-const HOST_INVITE_NOTICE = "Convite P2P ativo: a mesa sincroniza alterações com abas convidadas.";
+const HOST_INVITE_NOTICE = "Convite ativo: as mudanças da mesa aparecem nas abas convidadas.";
 const HOST_INVITE_REDE_NOTICE = "Convite ativo: cada jogador entra pelo link no próprio celular. A mesa liga pela internet.";
-const HOST_UNSAVED_NOTICE = "Convite P2P ativo, mas este aparelho não conseguiu guardar a chave do Mestre: se você recarregar a página, vai precisar gerar um novo convite.";
+const HOST_UNSAVED_NOTICE = "Convite ativo, mas este aparelho não conseguiu guardar a chave do Mestre: se você recarregar a página, vai precisar gerar um novo convite.";
 /** Espera pela trava: cobre a aba antiga ainda soltando a trava durante um recarregamento. */
 const HOST_LOCK_WAIT_MS = 1500;
 
@@ -219,6 +219,7 @@ async function openHostPeer(state, opts, { pair, tableId, roomKey, store }) {
   state.syncPeer = createVttSyncPeer({ role: "gm", campaignId: tableId, keypair: pair, store, transport, roomKey, ...hostSyncCallbacks(state, opts, room) });
   wireFairplayDriver(state, { peer: state.syncPeer, peerId: pair.routeId, store, campaignId: tableId });
   announceHost(state, transport, roomKey);
+  forgetGuestInvite(); // quem conduz uma mesa não volta à mesa do convite guardado na aba
   return "resumed";
 }
 

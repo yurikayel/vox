@@ -212,13 +212,13 @@ export function summarizeConnection(parts) {
 const TEXTS = {
   connecting: "Conectando à Mesa pela rede…",
   waiting_peer: "Aguardando o Mestre entrar na Mesa…",
-  gm_absent: "O Mestre não está na mesa agora. Peça para ele abrir a Mesa e toque em Tentar de novo.",
+  gm_absent: "O Mestre ainda não abriu a mesa. Você entra sozinho assim que ele abrir; não precisa fazer nada.",
   open: "Conectado à Mesa pela rede.",
   signaling_lost: "Mesa ligada. O servidor de encontro caiu: quem chegar agora não consegue entrar.",
   unreachable: "Não deu para ligar ao celular do Mestre. Confiram se estão no mesmo Wi-Fi e tentem de novo.",
   in_use: "Sua conexão anterior ainda está no servidor; tentando de novo…",
   in_use_error: "Sua conexão anterior ainda está no servidor. Espere alguns minutos e toque em Tentar de novo.",
-  error: "Sem conexão com o nó de sinalização. A Mesa pela rede não está disponível.",
+  error: "Sem conexão com o servidor de encontro. A Mesa pela rede não está disponível.",
   auth_failed: "Não foi possível confirmar que este é o Mestre da Mesa.",
 };
 const FALLBACK_TEXT = "Mesa pela rede indisponível neste aparelho; usando a mesma origem (outra aba).";
@@ -227,6 +227,9 @@ const CONVITE_CONNECTING_TEXT = "Conectando à mesa pela rede… Na primeira vez
 /** Mesa aberta pelo convite em rede que não ligou: texto simples e com ação, sem jargão. */
 const CONVITE_ERROR_TEXT = "Não deu para ligar à mesa pela internet. Confira a conexão e toque em Tentar de novo.";
 const OFFLINE_TEXT = "Você está sem internet. A mesa em outros celulares precisa de internet para começar.";
+/** A mesa ligada caiu (troca de Wi-Fi para 4G, sinal fraco) e a volta automática está marcada. */
+const RECONNECTING_TEXT = "A conexão caiu. A mesa está tentando voltar sozinha; você não precisa fazer nada.";
+const RECONNECTING_OFFLINE_TEXT = "Você está sem internet. A mesa está tentando voltar sozinha e volta quando a internet voltar.";
 /** Estados de rede que já desistiram e não voltam sozinhos: a tela oferece "Tentar de novo". */
 const RETRY_STATUSES = new Set(["error", "unreachable", "gm_absent", "in_use_error"]);
 
@@ -245,6 +248,7 @@ export function connectionNeedsRetry(conn) {
 /** Texto da rede; na mesa do convite, ligando, sem internet ou sem o nó, a tela diz o que esperar ou o que fazer. */
 function redeText(conn) {
   if (!conn.convite) return TEXTS[conn.status] || "";
+  if (conn.reconnecting) return globalThis.navigator?.onLine === false ? RECONNECTING_OFFLINE_TEXT : RECONNECTING_TEXT;
   if (conn.status === "connecting") return CONVITE_CONNECTING_TEXT;
   if (RETRY_STATUSES.has(conn.status) && globalThis.navigator?.onLine === false) return OFFLINE_TEXT;
   return conn.status === "error" ? CONVITE_ERROR_TEXT : TEXTS[conn.status] || "";
@@ -382,18 +386,73 @@ function openNetwork(opts, url, { rtc, sig, onSignaling, onLink, onAbort }) {
 
 /** Sem prazo da espera pelo Mestre: a flag de laboratório sem a marca, como antes. */
 const NO_WATCH = { update() {}, stop() {} };
+/** Sem volta automática: a flag de laboratório, e quem não passou o `reconnect`. */
+const NO_DROP_WATCH = { update() {}, stop() {}, pending: () => false };
 
-/** Publicador do estado resumido; na mesa do convite, também arma e desarma o prazo da espera pelo Mestre. `stop()` cala os dois. */
+/** Primeira espera (ms) da volta automática da mesa que caiu; dobra a cada tentativa seguida até {@link VTT_RECONNECT_MAX_MS}. */
+export const VTT_RECONNECT_BASE_MS = 2_000;
+/** Teto (ms) da espera entre as voltas automáticas. */
+export const VTT_RECONNECT_MAX_MS = 30_000;
+/** Desistências que a volta automática trata (o Mestre ausente não: quando ele chega, o elo liga sozinho). */
+const DROP_RETRY = new Set(["error", "unreachable", "in_use_error"]);
+
+/**
+ * Estado da volta automática de uma mesa, o mesmo entre as tentativas (a espera cresce e a marca de "já esteve ligada"
+ * fica): na mesa do convite que já abriu e caiu (troca de Wi-Fi para 4G, sinal fraco), refaz a entrada inteira sozinha.
+ * @param {object} state Estado da sessão (guarda em `_redeVolta`).
+ * @param {string} tableId Mesa do convite.
+ * @param {{run: Function, schedule?: Function, cancel?: Function}} opts `run` refaz a entrada; relógio (testes).
+ * @returns {{tableId: string, tries: number, armed: boolean, run: Function, schedule?: Function, cancel?: Function}} Estado da volta.
+ */
+export function redeReturnFor(state, tableId, opts) {
+  const back = state._redeVolta?.tableId === tableId ? state._redeVolta : { tableId, tries: 0, armed: false };
+  state._redeVolta = Object.assign(back, { run: opts.run, schedule: opts.schedule, cancel: opts.cancel });
+  return back;
+}
+
+/**
+ * Volta automática: a mesa que abriu fica marcada; se depois cair numa desistência ({@link DROP_RETRY}), agenda a nova
+ * entrada com espera crescente. Voltar a internet (`online`) adianta a tentativa. `stop()` (mesa fechada) cancela.
+ */
+function dropWatch(back) {
+  const schedule = back.schedule || unrefTimeout;
+  const cancel = back.cancel || clearTimeout;
+  let timer = null;
+  const stop = () => {
+    if (timer) cancel(timer);
+    timer = null;
+    globalThis.removeEventListener?.("online", now);
+  };
+  function now() { if (timer) { stop(); back.run(); } }
+  const update = (status) => {
+    if (status === "open" || status === "signaling_lost") {
+      Object.assign(back, { armed: true, tries: 0 });
+      return stop();
+    }
+    if (!back.armed || !DROP_RETRY.has(status) || timer) return undefined;
+    timer = schedule(now, Math.min(VTT_RECONNECT_BASE_MS * 2 ** back.tries, VTT_RECONNECT_MAX_MS));
+    back.tries += 1;
+    return globalThis.addEventListener?.("online", now);
+  };
+  return { update, stop, pending: () => timer !== null };
+}
+
+/**
+ * Publicador do estado resumido; na mesa do convite, também arma e desarma o prazo da espera pelo Mestre e a volta
+ * automática depois da queda ({@link dropWatch}). `stop()` cala os três.
+ */
 function connectionPublisher(opts, parts) {
   let live = true;
   const watch = opts.rede ? absenceWatch(parts, opts, () => publish()) : NO_WATCH;
+  const back = opts.rede && opts.reconnect ? dropWatch(opts.reconnect) : NO_DROP_WATCH;
   function publish() {
     if (!live) return;
     const status = summarizeConnection(parts);
     watch.update(status);
-    opts.onConnection?.({ transport: "rede", status, convite: Boolean(opts.rede) });
+    back.update(status);
+    opts.onConnection?.({ transport: "rede", status, convite: Boolean(opts.rede), reconnecting: back.pending() });
   }
-  return { publish, stop: () => { live = false; watch.stop(); } };
+  return { publish, stop: () => { live = false; watch.stop(); back.stop(); } };
 }
 
 async function buildNetwork(opts, url) {

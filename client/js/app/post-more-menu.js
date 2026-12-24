@@ -1,9 +1,10 @@
 /**
- * @file Menu ⋯ das publicações (`#post-more-sheet`): compartilhar, QR, salvar, republicar, apoiar, denunciar
- * e pedir mediação (civic lote 3; com a flag do moderador natural, a mediação vai também aos padrinhos).
+ * @file Menu ⋯ único das publicações (`#post-more-sheet`): folha de baixo com as ações do post (Estrela,
+ * Copiar link, Borrar, Quarentena, Denunciar, e as de autoria no post próprio), a ordem e o que aparece variando por
+ * tipo de post e por quem lê (visitante sem conta só vê o que um visitante pode).
  *
- * Uma única folha por página, criada sob demanda e reaproveitada; o contexto da publicação aberta fica
- * em memória até o menu fechar.
+ * Uma única folha por página, criada sob demanda; o conteúdo é montado a cada abertura. Enquanto aberta: `role="dialog"`,
+ * foco preso, resto da página `inert`, Esc e toque no véu fecham e o foco volta ao botão ⋯.
  *
  * @module app/post-more-menu
  * @see client/js/report.js
@@ -13,37 +14,16 @@ import * as share from "../share.js";
 import { openQrUrlSheet } from "../qr-url.js";
 import * as mod from "../moderation.js";
 import {
-  refreshSheetExtras,
-  toggleSaveFromMenu,
+  renderPostMenuHtml,
   toggleBlurPostFromMenu,
-  republicarFromMenu,
   apoiarFromMenu,
   marcarFromMenu,
   ouvirFromMenu,
 } from "./post-more-actions.js";
+import { getActiveUser, toggleQuarantineById } from "./context.js";
 import { createFocusTrap } from "../render/focus-trap.js";
 
 const SHEET_ID = "post-more-sheet";
-
-/** Itens do menu ⋯ da publicação, na ordem em que aparecem. */
-const SHEET_ITEMS_HTML = `
-  <button type="button" class="post-more-sheet-item post-more-sheet-item--destructive" data-action="report">Denunciar</button>
-  <button type="button" class="post-more-sheet-item" data-action="mediation">Pedir mediação</button>
-  <button type="button" class="post-more-sheet-item" data-action="not-interested">Não tenho interesse</button>
-  <button type="button" class="post-more-sheet-item" data-action="blur-post">Borrar/ocultar aqui</button>
-  <button type="button" class="post-more-sheet-item" data-action="about-account">Sobre esta conta</button>
-  <button type="button" class="post-more-sheet-item" data-action="goto-post">Ir para a publicação</button>
-  <button type="button" class="post-more-sheet-item" data-action="listen">Ouvir post</button>
-  <button type="button" class="post-more-sheet-item" data-action="repost">Republicar</button>
-  <button type="button" class="post-more-sheet-item" data-action="save">Salvar</button>
-  <button type="button" class="post-more-sheet-item" data-action="zap" hidden>Apoiar</button>
-  <button type="button" class="post-more-sheet-item" data-action="tag" hidden>Marcar pessoas</button>
-  <button type="button" class="post-more-sheet-item" data-action="share">Compartilhar…</button>
-  <button type="button" class="post-more-sheet-item" data-action="copy-link">Copiar link</button>
-  <button type="button" class="post-more-sheet-item" data-action="qr">QR deste link</button>
-  <button type="button" class="post-more-sheet-item" data-action="embed">Incorporar</button>
-  <button type="button" class="post-more-sheet-item post-more-sheet-cancel" data-action="cancel">Cancelar</button>
-`;
 
 /**
  * Cria a folha do menu "mais" do post se ainda não existe e devolve a raiz.
@@ -61,7 +41,7 @@ function ensurePostMoreSheet() {
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-modal", "true");
   root.setAttribute("aria-label", "Mais opções da publicação");
-  root.innerHTML = `<div class="post-more-sheet-panel" role="document">${SHEET_ITEMS_HTML}</div>`;
+  root.innerHTML = '<div class="post-more-sheet-panel" role="document"></div>';
   document.body.appendChild(root);
   return root;
 }
@@ -69,8 +49,29 @@ function ensurePostMoreSheet() {
 let activeContext = null;
 let lastOpener = null;
 let wired = false;
+/** Diz se a pessoa já entrou (conta e pacto). Sem a ligação do boot, vale como visitante: o menu mostra menos, nunca mais. */
+let entryProbe = () => false;
+/** Irmãos da folha que receberam `inert` na abertura (só estes voltam ao normal no fechamento). */
+let inertSiblings = [];
 /** @type {ReturnType<typeof createFocusTrap>|null} */
 let sheetTrap = null;
+
+/**
+ * Deixa o resto da página `inert` enquanto a folha está aberta (leitor de tela e Tab não saem dela) e desfaz no fechamento.
+ *
+ * @param {HTMLElement} sheet Raiz da folha.
+ * @param {boolean} on Ligar.
+ * @returns {void}
+ */
+function setBackgroundInert(sheet, on) {
+  if (on) {
+    inertSiblings = [...document.body.children].filter((el) => el !== sheet && el.setAttribute && !el.hasAttribute("inert"));
+    inertSiblings.forEach((el) => el.setAttribute("inert", ""));
+    return;
+  }
+  inertSiblings.forEach((el) => el.removeAttribute("inert"));
+  inertSiblings = [];
+}
 
 /**
  * Abre ou fecha a folha do menu e ajusta os atributos de acessibilidade.
@@ -84,7 +85,9 @@ function setSheetOpen(sheet, open) {
     sheet.classList.add("is-open");
     sheet.setAttribute("aria-hidden", "false");
     document.body.classList.add("post-more-sheet-open");
+    setBackgroundInert(sheet, true);
   } else {
+    setBackgroundInert(sheet, false);
     sheet.hidden = true;
     sheet.classList.remove("is-open");
     sheet.setAttribute("aria-hidden", "true");
@@ -125,16 +128,16 @@ export function closePostMoreMenu() {
 /**
  * Abre o menu para uma publicação e põe o foco no primeiro item.
  *
- * @param {{postId: string, communityId?: string, authorRoute?: string, title?: string}} ctx Publicação e contexto; sem `postId`, nada acontece.
+ * @param {{postId: string, communityId?: string, authorRoute?: string, title?: string, entered?: boolean}} ctx Publicação e contexto; sem `postId`, nada acontece. `entered` omitido vale o que o boot ligou.
  * @param {HTMLElement|null} [openerEl] Botão que abriu, para devolver o foco ao fechar.
  * @returns {void}
  */
 export function openPostMoreMenu(ctx, openerEl) {
   if (!ctx?.postId) return;
   const sheet = ensurePostMoreSheet();
-  activeContext = { ...ctx };
+  activeContext = { entered: entryProbe(), ...ctx };
   lastOpener = openerEl instanceof HTMLElement ? openerEl : null;
-  refreshSheetExtras(sheet, activeContext);
+  sheet.querySelector(".post-more-sheet-panel").innerHTML = renderPostMenuHtml(activeContext);
   setSheetOpen(sheet, true);
   if (!sheetTrap) sheetTrap = createFocusTrap(sheet);
   sheetTrap.activate({ returnFocus: lastOpener ?? document.activeElement });
@@ -142,51 +145,22 @@ export function openPostMoreMenu(ctx, openerEl) {
 }
 
 /**
- * Compartilha o post da folha, exceto se estiver em quarentena.
- *
- * @param {object} ctx Contexto do post aberto.
- */
-async function shareSheetPost(ctx) {
-  if (!mod.canEchoPost(ctx.postId)) {
-    share.showToast(mod.QUARANTINE_HINT);
-    return;
-  }
-  await share.shareTopic({ title: ctx.title || "Post na Vox", topicId: ctx.postId });
-}
-
-/**
- * Trata as ações sociais da folha (ouvir, salvar e afins); devolve se tratou.
+ * Trata as ações locais da folha (ouvir, borrar, apoiar, marcar, quarentena); devolve se tratou.
  *
  * @param {string} action Ação escolhida.
  * @param {object} ctx Contexto do post aberto.
- * @returns {Promise<boolean>}
+ * @returns {boolean}
  */
-async function onSocialSheetAction(action, ctx) {
-  if (action === "blur-post" || action === "unblur-post") {
-    toggleBlurPostFromMenu(ctx.postId, action);
-    return true;
-  }
-  if (action === "listen") {
-    ouvirFromMenu(ctx);
-    return true;
-  }
-  if (action === "save") {
-    toggleSaveFromMenu(ctx.postId);
-    return true;
-  }
-  if (action === "repost") {
-    await republicarFromMenu(ctx);
-    return true;
-  }
-  if (action === "zap") {
-    apoiarFromMenu(ctx);
-    return true;
-  }
-  if (action === "tag") {
-    marcarFromMenu(ctx);
-    return true;
-  }
-  return false;
+function onLocalSheetAction(action, ctx) {
+  const run = {
+    "blur-post": () => toggleBlurPostFromMenu(ctx.postId),
+    listen: () => ouvirFromMenu(ctx),
+    zap: () => apoiarFromMenu(ctx),
+    tag: () => marcarFromMenu(ctx),
+    quarantine: () => toggleQuarantineById(ctx.postId, ctx.card),
+  }[action];
+  run?.();
+  return Boolean(run);
 }
 
 /**
@@ -218,23 +192,19 @@ function handleQrAction(ctx) {
 }
 
 /**
- * Trata as ações de navegação e compartilhamento da folha; devolve se tratou.
+ * Trata as ações de navegação e de cópia de link da folha; devolve se tratou.
  *
  * @param {string} action Ação escolhida.
  * @param {object} ctx Contexto do post aberto.
  * @returns {Promise<boolean>}
  */
 async function onNavigationOrShareAction(action, ctx) {
-  if (action === "about-account" && ctx.authorRoute) {
+  if (action === "about" && ctx.authorRoute) {
     window.location.hash = `#/u/${encodeURIComponent(ctx.authorRoute)}`;
     return true;
   }
-  if (action === "goto-post") {
+  if (action === "goto") {
     window.location.hash = `#/t/${encodeURIComponent(ctx.postId)}`;
-    return true;
-  }
-  if (action === "share") {
-    await shareSheetPost(ctx);
     return true;
   }
   if (action === "copy-link") {
@@ -263,8 +233,8 @@ async function mediateByNaturalModerators(self, request) {
 
 /** Lote 3 — leva à conversa com a moderação da comunidade do post, com o cartão do post. */
 async function openMediation(ctx) {
-  const [{ resolveModeratorRoute }, { buildMediationDmHash }, { getActiveUser }] = await Promise.all([
-    import("./report-flow.js"), import("../report.js"), import("./context.js"),
+  const [{ resolveModeratorRoute }, { buildMediationDmHash }] = await Promise.all([
+    import("./report-flow.js"), import("../report.js"),
   ]);
   const { communityId, moderator } = await resolveModeratorRoute(ctx.postId, ctx.communityId || "");
   const self = await getActiveUser().catch(() => "");
@@ -277,7 +247,8 @@ async function openMediation(ctx) {
 }
 
 /**
- * Fecha o menu e executa a ação escolhida sobre o post aberto.
+ * Fecha o menu e executa a ação escolhida sobre o post aberto. Itens com classe de tratador global (editar, apagar,
+ * estrela, citar, copiar em Markdown) só fecham aqui: o clique segue para o tratador de sempre.
  *
  * @param {string} action Ação escolhida.
  */
@@ -285,35 +256,49 @@ async function onSheetAction(action) {
   const ctx = activeContext;
   closePostMoreMenu();
   if (!ctx) return;
-  if (await onSocialSheetAction(action, ctx)) return;
+  if (onLocalSheetAction(action, ctx)) return;
   if (await onNavigationOrShareAction(action, ctx)) return;
-
   if (action === "report") {
     const { openReportFlow } = await import("./report-flow.js");
     openReportFlow(ctx);
-    return;
-  }
-  if (action === "mediation") {
-    await openMediation(ctx);
-    return;
-  }
-  if (action === "not-interested") share.showToast("Mostraremos menos publicações como esta.");
-  if (action === "embed") share.showToast("Incorporar — em breve.");
+  } else if (action === "mediation") await openMediation(ctx);
 }
 
 /**
- * Texto do post a partir do botão, do botão de copiar ou do corpo do cartão.
+ * Texto do post a partir do botão ou do corpo do cartão.
  *
  * @param {HTMLElement} openBtn Botão que abriu o menu.
  * @returns {string}
  */
 function extractPostText(openBtn) {
   if (openBtn.dataset.body) return openBtn.dataset.body;
-  const card = openBtn.closest(".post");
-  const copyBtn = card?.querySelector(".btn-copy-md");
-  if (copyBtn?.dataset.body) return copyBtn.dataset.body;
-  const bodyEl = card?.querySelector(".post-body");
-  return bodyEl?.textContent?.trim() || "";
+  return openBtn.closest(".post")?.querySelector(".post-body")?.textContent?.trim() || "";
+}
+
+/**
+ * Lê do botão ⋯ o contexto da publicação.
+ *
+ * @param {HTMLElement} openBtn Botão gatilho.
+ * @returns {object} Contexto para {@link openPostMoreMenu}.
+ */
+function contextFromTrigger(openBtn) {
+  const d = openBtn.dataset;
+  return {
+    postId: d.postId || "",
+    communityId: d.communityId || "",
+    authorRoute: d.authorRoute || "",
+    authorName: d.authorName || "",
+    authorHandle: d.authorHandle || "",
+    externalUrl: d.externalUrl || "",
+    title: d.title || "",
+    body: extractPostText(openBtn),
+    isOwn: d.isOwn === "1",
+    canEdit: d.canEdit === "1",
+    isExternal: d.isExternal === "1",
+    hasImage: d.hasImage === "1",
+    pix: d.pix || "",
+    card: openBtn.closest("article.post"),
+  };
 }
 
 /**
@@ -325,20 +310,20 @@ function extractPostText(openBtn) {
 function handlePostMoreMenuTriggerClick(openBtn, e) {
   e.preventDefault();
   e.stopPropagation();
-  const d = openBtn.dataset;
-  openPostMoreMenu(
-    {
-      postId: d.postId || "",
-      communityId: d.communityId || "",
-      authorRoute: d.authorRoute || "",
-      title: d.title || "",
-      body: extractPostText(openBtn),
-      isOwn: d.isOwn === "1",
-      hasImage: d.hasImage === "1",
-      pix: d.pix || "",
-    },
-    openBtn,
-  );
+  openPostMoreMenu(contextFromTrigger(openBtn), openBtn);
+}
+
+/**
+ * Alterna entre o grupo principal e o "Mais…" da folha e leva o foco ao primeiro item do grupo que ficou à vista.
+ *
+ * @param {HTMLElement} sheet Raiz da folha.
+ * @param {boolean} showMore Mostrar o grupo secundário.
+ */
+function showSheetGroup(sheet, showMore) {
+  sheet.querySelector('[data-group="main"]').hidden = showMore;
+  const more = sheet.querySelector('[data-group="more"]');
+  more.hidden = !showMore;
+  (showMore ? more : sheet.querySelector('[data-group="main"]')).querySelector(".post-more-sheet-item")?.focus();
 }
 
 /**
@@ -357,16 +342,23 @@ function handlePostMoreMenuDocumentClick(e) {
     e.preventDefault();
     return closePostMoreMenu();
   }
-  const item = e.target.closest(".post-more-sheet-item");
+  const item = e.target.closest("[data-action]");
   if (!item) return;
   e.preventDefault();
   const action = item.dataset.action || "cancel";
   if (action === "cancel") return closePostMoreMenu();
+  if (action === "more" || action === "back") return showSheetGroup(sheet, action === "more");
   void onSheetAction(action);
 }
 
-/** Wire sheet + feed ⋯ buttons (idempotent). Sheet DOM is created on first open. */
-export function attachPostMoreMenuHandlers() {
+/**
+ * Liga o menu ⋯ (idempotente): cliques no gatilho e na folha, e Esc.
+ *
+ * @param {{hasEntered?: () => boolean}} [options] `hasEntered` diz se a pessoa já entrou; sem ele, vale visitante.
+ * @returns {void}
+ */
+export function attachPostMoreMenuHandlers({ hasEntered } = {}) {
+  if (hasEntered) entryProbe = hasEntered;
   if (wired) return;
   wired = true;
   document.addEventListener("click", handlePostMoreMenuDocumentClick);

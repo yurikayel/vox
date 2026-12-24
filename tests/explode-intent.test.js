@@ -1,0 +1,97 @@
+/**
+ * @file Texto levado a cada rede (`explode-intent.js`): só o que a pessoa escreveu (título, trecho, hashtags dela) e o
+ * link, dentro do limite de cada rede, sem chamado, emoji nem hashtag do app.
+ */
+import "./setup.js";
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as explode from "../client/js/explode-dispatch.js";
+
+const LINK = "https://yurikayel.github.io/vox/#/t/top_123";
+const APP_WORDS = /mobiliza|explode|espalhe|algoritmo|veja e participe|democracia|vozdopovo|#vox\b|\p{Extended_Pictographic}/iu;
+
+/** Texto de cada rede para o mesmo post. */
+const textsFor = (post) => ({
+  geral: explode.buildExplodeText({ ...post, url: LINK }),
+  x: explode.buildTwitterExplodeText(post),
+  bluesky: explode.buildBlueskyExplodeText({ ...post, url: LINK }),
+});
+
+test("explode - cada rede leva só título, trecho, hashtags da pessoa e link", () => {
+  const body = `${"Reunião na quadra para falar da horta. ".repeat(5)}#Horta #Bairro`;
+  const t = textsFor({ title: "Horta do bairro", body });
+  assert.equal(t.geral, `Horta do bairro\n\n"${body.slice(0, 137)}…"\n\n${LINK}\n\n#Horta #Bairro`);
+  assert.equal(t.x, `Horta do bairro — "${body.slice(0, 77)}…"\n\n#Horta #Bairro`);
+  assert.equal(t.bluesky, `Horta do bairro — "${body.slice(0, 97)}…"\n\n${LINK}\n\n#Horta #Bairro`);
+});
+
+test("explode - post sem hashtag sai sem hashtag, emoji nem chamado do app", () => {
+  const t = textsFor({ title: "Comunicado geral", body: "Sem tags aqui" });
+  assert.equal(t.geral, `Comunicado geral\n\n"Sem tags aqui"\n\n${LINK}`);
+  assert.equal(t.x, 'Comunicado geral — "Sem tags aqui"');
+  assert.equal(t.bluesky, `Comunicado geral — "Sem tags aqui"\n\n${LINK}`);
+  for (const [rede, text] of Object.entries(t)) assert.doesNotMatch(text.replace(LINK, ""), APP_WORDS, rede);
+});
+
+test("explode - post sem título não ganha título do app; sem nada, vai só o link", () => {
+  assert.deepEqual(textsFor({ title: "  ", body: "Só o texto" }), {
+    geral: `"Só o texto"\n\n${LINK}`,
+    x: '"Só o texto"',
+    bluesky: `"Só o texto"\n\n${LINK}`,
+  });
+  assert.deepEqual(textsFor({}), { geral: LINK, x: "", bluesky: LINK });
+});
+
+test("explode - hashtag que já aparece no trecho não se repete no fim", () => {
+  const t = textsFor({ title: "Horta", body: "Hoje tem #Horta" });
+  for (const [rede, text] of Object.entries(t)) assert.equal(text.match(/#Horta/g).length, 1, rede);
+});
+
+test("explode - corte no meio de uma hashtag não cria outra hashtag", () => {
+  for (const [rede, max] of [["geral", 137], ["x", 77], ["bluesky", 97]]) {
+    const text = textsFor({ title: "T", body: `${"a".repeat(max - 5)} #SalarioDigno ${"b".repeat(60)}` })[rede];
+    assert.deepEqual(text.replace(LINK, "").match(/#[a-z]+/gi), ["#SalarioDigno"], rede);
+  }
+});
+
+test("explode - âncora de link, entidade e número não viram hashtag", () => {
+  const body = `${"x ".repeat(90)}https://exemplo.org/a#parte &#39; #123 #Feira`;
+  for (const [rede, text] of Object.entries(textsFor({ title: "T", body }))) {
+    assert.deepEqual(text.replace(LINK, "").match(/#\w+/g), ["#Feira"], rede);
+  }
+});
+
+test("explode - título enorme respeita o limite de cada rede", () => {
+  const t = textsFor({ title: "título longo ".repeat(40), body: "corpo #Feira" });
+  assert.ok(t.x.length <= 220, String(t.x.length));
+  assert.ok(t.bluesky.length <= 280, String(t.bluesky.length));
+  for (const text of [t.x, t.bluesky]) assert.ok(text.includes("#Feira"));
+  assert.ok(t.bluesky.includes(LINK));
+});
+
+test("explode - a dica da folha descreve o que vai na mensagem", () => {
+  const html = explode.buildExplodeSheetHtml({ id: "post_dica", title: "Dica" });
+  assert.ok(html.includes("Vai o título, um trecho do texto, as hashtags do post e o link."));
+  assert.ok(!html.includes("Mensagem pronta"));
+});
+
+test("explode - buildTwitterExplodeText formats concise tweet under character limits", () => {
+  const tw = explode.buildTwitterExplodeText({
+    title: "Voto Popular na Praça contra a escala 6x1 e pelos direitos",
+    body: "Vamos defender o salário mínimo e a soberania popular! Mais de mil trabalhadores reunidos hoje em São Paulo. #SalarioDigno #6x1Nao",
+  });
+  assert.ok(tw.startsWith("Voto Popular na Praça"));
+  assert.ok(tw.includes("#SalarioDigno"));
+  assert.ok(tw.length <= 220);
+});
+
+test("explode - buildBlueskyExplodeText formats post under 290 characters", () => {
+  const bsky = explode.buildBlueskyExplodeText({
+    title: "Voto Popular na Praça contra a escala 6x1 e pelos direitos",
+    body: "Vamos defender o salário mínimo e a soberania popular! Mais de mil trabalhadores reunidos hoje em São Paulo. #SalarioDigno #6x1Nao",
+    url: "https://yurikayel.github.io/vox/#/t/top_bsky_123",
+  });
+  assert.ok(bsky.includes("https://yurikayel.github.io/vox/#/t/top_bsky_123"));
+  assert.ok(bsky.includes("#SalarioDigno"));
+  assert.ok(bsky.length <= 290);
+});

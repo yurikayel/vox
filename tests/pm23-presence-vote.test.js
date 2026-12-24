@@ -108,10 +108,10 @@ test("PM-23 presença: buildAssemblyBundleFromPosts integra check-ins assinados 
     { type: "assembly-presence", assemblyId: convocacao.id, author: "pk_bruno", present: true, ts: T0 + 200, sig: "sig_p2" },
   ];
   const votes = [
-    { assemblyId: convocacao.id, agendaId: "pauta-1", voterPubkey: "pk_ana", choice: "yes", signedAt: T0 + 300, sig: "sig_v1" },
-    { assemblyId: convocacao.id, agendaId: "pauta-2", voterPubkey: "pk_bruno", choice: "yes", signedAt: T0 + 400, sig: "sig_v2" },
-    { assemblyId: convocacao.id, agendaId: "pauta-1", voterPubkey: "pk_tarde", choice: "no", signedAt: T_CLOSE + 1, sig: "sig_v3" },
-    { assemblyId: "outra", agendaId: "pauta-1", voterPubkey: "pk_outra", choice: "no", signedAt: T0 + 350, sig: "sig_v4" },
+    { assemblyId: convocacao.id, agendaId: "pauta-1", author: "pk_ana", voterPubkey: "pk_ana", choice: "yes", signedAt: T0 + 300, sig: "sig_v1" },
+    { assemblyId: convocacao.id, agendaId: "pauta-2", author: "pk_bruno", voterPubkey: "pk_bruno", choice: "yes", signedAt: T0 + 400, sig: "sig_v2" },
+    { assemblyId: convocacao.id, agendaId: "pauta-1", author: "pk_tarde", voterPubkey: "pk_tarde", choice: "no", signedAt: T_CLOSE + 1, sig: "sig_v3" },
+    { assemblyId: "outra", agendaId: "pauta-1", author: "pk_outra", voterPubkey: "pk_outra", choice: "no", signedAt: T0 + 350, sig: "sig_v4" },
   ];
   const bundle = buildAssemblyBundleFromPosts({ convocacao, presences, votes });
   const tally = await tallyAssemblyClient(bundle);
@@ -247,7 +247,7 @@ test("PM-23 UI fluxo completo: check-in, export de presença e carregamento de c
     communityId,
     title: "Assembleia de Presença",
     assemblyAgenda: "1. Construir horta",
-    eventAt: Date.now() - 10_000,
+    eventAt: Date.now() + 60_000,
     assemblyClosesAt: Date.now() + 3_600_000,
     quorumMin: 1,
   });
@@ -282,7 +282,7 @@ test("PM-23 UI fluxo de voto: exige blockReason no submit e registra bloqueio v�
     communityId,
     title: "Assembleia de Voto",
     assemblyAgenda: "1. Drenagem da praça",
-    eventAt: Date.now() - 10_000,
+    eventAt: Date.now() + 60_000,
     assemblyClosesAt: Date.now() + 3_600_000,
     quorumMin: 1,
   });

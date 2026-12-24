@@ -161,7 +161,7 @@ export function resetMediaControlBars() {
   const tagsChips = document.getElementById("inline-composer-tags-chips");
   if (tagsChips) tagsChips.innerHTML = "";
   const badge = document.getElementById("lofi-weight-badge");
-  if (badge) badge.textContent = "⚡ ~45 KB (mídia leve para a malha)";
+  if (badge) badge.textContent = "⚡ ~45 KB (mídia leve para enviar)";
 }
 
 /**

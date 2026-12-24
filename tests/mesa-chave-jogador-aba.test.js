@@ -102,7 +102,7 @@ test("expulso abre o convite em aba nova: routeId novo, fica esperando sem a mes
   assert.equal(volta.tableAccess, "ok");
 });
 
-test("a chave privada do jogador fica não extraível no armazém e o sessionStorage guarda só um id, nunca JWK", async () => {
+test("a chave privada do jogador fica não extraível no armazém e o sessionStorage guarda só um id e o convite, nunca JWK", async () => {
   const mesa = await mesaComConvite();
   const aba = novaAba();
   const jogador = await abreConvite(mesa, aba);
@@ -111,7 +111,9 @@ test("a chave privada do jogador fica não extraível no armazém e o sessionSto
   assert.equal(guardado.privateKey.extractable, false);
   assert.equal(jogador.vttKeypair.privateKey.extractable, false, "o par em uso também não é extraível");
   await assert.rejects(crypto.subtle.exportKey("jwk", guardado.privateKey));
-  assert.equal(aba.length, 1, "uma chave só no sessionStorage");
+  const chaves = [...aba.store.keys()].sort();
+  assert.deepEqual(chaves, [codec.PLAYER_TAB_KEY, codec.GUEST_INVITE_KEY].sort(), "no sessionStorage, só o id da aba e o convite pelo qual ela entrou");
+  assert.deepEqual(JSON.parse(aba.getItem(codec.GUEST_INVITE_KEY)), { href: mesa.href, panel: "", account: "" }, "o convite guardado é o próprio link e a conta que entrou, sem chave privada");
   assert.equal(guardado.id, `${aba.getItem(TAB_KEY)}|${mesa.id}`, "o id da aba aponta para o par");
   assert.match(aba.getItem(TAB_KEY), /^[A-Za-z0-9_-]{22}$/, "o valor é só um identificador aleatório");
 });

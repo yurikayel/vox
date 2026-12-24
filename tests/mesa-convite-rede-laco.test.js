@@ -180,7 +180,7 @@ test("o Mestre não está no nó: a espera tem prazo, a tela diz o que fazer, e 
   assert.equal(state.vttConnection.status, "gm_absent");
   assert.equal(state.syncStatus, "mestre_inacessivel", "a desistência do HELLO guardada vale");
   const html = renderVttConnection(state);
-  assert.match(html, /O Mestre não está na mesa agora\. Peça para ele abrir a Mesa e toque em Tentar de novo\./);
+  assert.match(html, /O Mestre ainda não abriu a mesa\. Você entra sozinho assim que ele abrir; não precisa fazer nada\./);
   assert.ok(html.includes(RETRY_OP));
   node.attach("vx_gm");
   await flush();
@@ -215,7 +215,7 @@ test("peer_id_in_use na tela: \"tentando de novo\" enquanto tenta; vencido o pra
   const hello = fakeClock();
   const keypair = await generateVttKeypair();
   node.ghost(keypair.routeId);
-  const state = createDungeonSessionState({ campaignId: "", syncPeer: null, vttKeypair: keypair });
+  const state = createDungeonSessionState({ joinMode: "p2p_player", campaignId: "", syncPeer: null, vttKeypair: keypair });
   const href = buildRoomInviteHref({ tableId: "mesa-laco", gmRouteId: "vx_gm", roomKey: generateRoomKey(), rede: true });
   await attachVttPlayerJoin(state, href, { network: net.network, schedule: hello.schedule, cancel: hello.cancel });
   await flush();

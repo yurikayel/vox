@@ -194,7 +194,7 @@ export function renderOAuthEnrich(container, { invite = null, mode = "entry" } =
           ${mode === "import" ? "" : renderVitrineCenaHtml()}
           <div class="genesis-brand">
             <img class="genesis-brand-mark" src="icons/icon-white-192.png" width="48" height="48" alt="" decoding="async" />
-            <p class="genesis-brand-name">VOX · Rede cívica soberana</p>
+            <p class="genesis-brand-name">Vox</p>
           </div>
           <h1 class="genesis-title">Sua voz. <span>Sua chave.</span></h1>
         </header>

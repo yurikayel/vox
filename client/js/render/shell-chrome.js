@@ -13,9 +13,12 @@ import {
   readColorMode,
   writeColorMode,
   applyColorModeToRoot,
+  readPostsColoridos,
+  writePostsColoridos,
+  applyPostsColoridosToRoot,
 } from "../color-mode.js";
 import { applySkyTheme } from "../sky-theme.js";
-import { escapeHtml, renderAvatarHtml } from "./util.js";
+import { escapeHtml, pintarPostsNaTela, renderAvatarHtml } from "./util.js";
 import { ICONS, DM_BADGE_HTML } from "./shell-nav.js";
 
 /** Squircle branco + X azul — mesmo asset em claro/escuro (sem tile navy na shell). */
@@ -130,14 +133,14 @@ function renderIdentityChip(identity, chipText) {
 function meshChipState(chipHtml) {
   if (chipHtml.includes("network-chip offline")) return { cls: "is-offline", label: "Offline" };
   if (chipHtml.includes("network-chip paused")) return { cls: "is-paused", label: "Só leitura" };
-  return { cls: "is-active", label: "Malha ativa" };
+  return { cls: "is-active", label: "Rede ligada" };
 }
 
 /**
- * Selo "Malha ativa / Offline / Só leitura" da tela de configurações da rede. Saiu da barra do topo
+ * Selo "Rede ligada / Offline / Só leitura" da tela de configurações da rede. Saiu da barra do topo
  * (pedido do mantenedor): o estado da malha é assunto de configuração, não de toda tela.
  * @param {string} chipHtml Saída de {@link renderNetworkChip}; o selo segue o mesmo estado.
- * @returns {string} HTML do link para `#/status` (Saúde do nó), com o detalhe (ex.: "2 aparelhos") no `title`.
+ * @returns {string} HTML do link para `#/status` (Saúde da rede), com o detalhe (ex.: "2 aparelhos") no `title`.
  */
 export function renderMeshStatusChip(chipHtml) {
   const mesh = meshChipState(chipHtml);
@@ -161,7 +164,7 @@ export function renderTopBar(identity, chipText) {
       </form>
       <div class="agora-topbar-tools">
         <a href="#/dm" class="agora-topbar-icon agora-topbar-icon--mobile" aria-label="Mensagens">${ICONS.dmTop}${DM_BADGE_HTML}</a>
-        <a href="#/status" class="agora-topbar-icon" aria-label="Saúde do nó">${ICONS.shield}</a>
+        <a href="#/status" class="agora-topbar-icon" aria-label="Saúde da rede">${ICONS.shield}</a>
         <a href="#/settings/network" class="agora-topbar-icon" aria-label="Configurações da rede">${ICONS.gear}</a>
       </div>
       ${renderIdentityChip(identity, chipText)}
@@ -243,5 +246,34 @@ export function attachThemeModeToggle() {
     applyColorModeToRoot(document.documentElement, next);
     applySkyTheme(document);
     syncThemeModeToggleUi(btn, next);
+  });
+}
+
+/**
+ * Alternador "Posts coloridos" (desligado por padrão), ao lado do botão de tema.
+ *
+ * @param {boolean} on Estado atual do ajuste.
+ * @returns {string} HTML do botão com `aria-pressed`.
+ */
+export function renderPostsColoridosToggle(on) {
+  return `<button type="button" class="theme-mode-toggle posts-coloridos-toggle" id="posts-coloridos-toggle" aria-pressed="${on ? "true" : "false"}">
+          <span class="theme-mode-label">Posts coloridos</span>
+        </button>`;
+}
+
+/**
+ * Liga o alternador de posts coloridos: guarda a escolha, marca a raiz e pinta (ou limpa) os cartões já na tela. A rota
+ * não é remontada: o texto em edição em `#/compose/...` e nos outros formulários fica.
+ */
+export function attachPostsColoridosToggle() {
+  const btn = document.getElementById("posts-coloridos-toggle");
+  if (!btn || btn.dataset.bound === "1") return;
+  btn.dataset.bound = "1";
+  btn.addEventListener("click", () => {
+    const next = !readPostsColoridos(window.localStorage);
+    writePostsColoridos(window.localStorage, next);
+    applyPostsColoridosToRoot(document.documentElement, next);
+    btn.setAttribute("aria-pressed", next ? "true" : "false");
+    pintarPostsNaTela(document, next);
   });
 }

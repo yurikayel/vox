@@ -17,6 +17,10 @@
 /* ── 1. Tokens do design system (o tema escuro é o canônico do guia de design) ── */
 :root {
   /* Sovereign Agora — paleta canônica */
+  /* Cartão de post (docs/design: cartão de post, 3.2 a 3.4): hover e foco menta, cinza de apoio e coração do tema */
+  --post-hover: #78d6cf;
+  --post-muted: #a8a8a8;
+  --post-like: #ff3040;
   --sa-surface: #111316;
   --sa-surface-lowest: #0c0e11;
   --sa-surface-low: #1a1c1f;
@@ -178,6 +182,10 @@
    teal profundo (inverse-primary) e bronze oxidado, mantendo contraste AA. */
 @media (prefers-color-scheme: light) {
   :root:not([data-color-mode="dark"]) {
+    /* Cartão de post, tema claro: valores medidos sobre as manchas coloridas a 20% (3.3) */
+    --post-hover: #00625d;
+    --post-muted: #595959;
+    --post-like: #d6243a;
     --sa-surface: #f3f1ec;
     --sa-surface-lowest: #ffffff;
     --sa-surface-low: #ebe8e1;
@@ -214,6 +222,10 @@
 }
 
 :root[data-color-mode="light"] {
+  /* Cartão de post, tema claro: valores medidos sobre as manchas coloridas a 20% (3.3) */
+  --post-hover: #00625d;
+  --post-muted: #595959;
+  --post-like: #d6243a;
   --sa-surface: #f3f1ec;
   --sa-surface-lowest: #ffffff;
   --sa-surface-low: #ebe8e1;
@@ -1002,18 +1014,6 @@ body,
   .agora-ui .feed-container > article:hover {
     background: transparent;
     box-shadow: inset 2px 0 0 var(--sa-secondary);
-  }
-}
-
-.agora-ui .post.post-pinned-highlight {
-  background: transparent !important;
-  border: none !important;
-}
-
-@media (hover: hover) {
-  .agora-ui .post.post-pinned-highlight:hover {
-    background: transparent !important;
-    box-shadow: inset 2px 0 0 var(--sa-secondary) !important;
   }
 }
 
@@ -2543,9 +2543,9 @@ body,
   .agora-ui .tab-item.active .tab-icon { filter: none; }
 
   .agora-ui .tab-item .tab-label {
-    font-size: 0.5625rem !important;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-size: clamp(0.625rem, 2.9vw, 0.6875rem) !important;
+    letter-spacing: 0;
+    text-transform: none;
   }
 
   .agora-ui .sidebar-compose-slot {
@@ -4648,6 +4648,59 @@ body,
   .dungeon-hud-panel { position: fixed; top: auto; right: 0; bottom: 0; left: 0; width: auto; max-height: 75dvh; z-index: 50; border-left: 0; border-top: 2px solid var(--sa-on-surface-variant, #bbc9c7); }
   .dungeon-hud-panel-bar { flex-wrap: nowrap; overflow-x: auto; }
   .dungeon-hud-panel-bar kbd { display: none; }
+}
+
+/* Cartão de post: bloco único (docs/design, cartão de post). Sem trocar markup: hover e foco menta com contorno (3.2),
+   coração só no ícone (3.4), cinza e cores do claro medidos (3.3), fixado e movimento reduzido. Tokens `--post-*` na seção 1.
+   O prefixo `.agora-ui .post` vence as regras de `style.css` pela especificidade, sem forçar a cascata. */
+.agora-ui .post :is(.post-meta, .post-dot, .post-handle, .post-time) {
+  color: var(--post-muted);
+}
+
+/* Pinned: o destaque é só o filete do hover; fundo e borda já nascem transparentes e sem linha. */
+.agora-ui .post.post-pinned-highlight {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  .agora-ui .post.post-pinned-highlight:hover {
+    background: transparent;
+    box-shadow: inset 2px 0 0 var(--sa-secondary);
+  }
+}
+
+/* Curtido: o número segue na cor do texto; só o ícone fica vermelho. */
+.agora-ui .post :is(.post-toolbar, .post-ig-toolbar) .action-btn:where(.btn-like.active) {
+  color: var(--text);
+}
+
+.agora-ui .post :is(.post-toolbar, .post-ig-toolbar) .action-btn:where(.btn-like.active) .action-icon {
+  fill: var(--post-like);
+  stroke: var(--post-like);
+}
+
+/* Hover e foco: menta (depois da regra do curtido, para o número também acompanhar). */
+.agora-ui .post :is(.post-toolbar, .post-ig-toolbar) .action-btn:hover,
+.agora-ui .post :is(.post-toolbar, .post-ig-toolbar) .action-btn:focus-visible {
+  color: var(--post-hover);
+  background: transparent;
+}
+
+/* Foco visível por contorno, não só por cor (2.4.7); em forced-colors o navegador troca para Highlight. */
+.agora-ui .post :is(.post-toolbar, .post-ig-toolbar) .action-btn:focus-visible {
+  outline: 2px solid var(--post-hover);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agora-ui .post :is(.post-toolbar, .post-ig-toolbar) .action-btn,
+  .agora-ui .post :is(.post-toolbar, .post-ig-toolbar) .action-btn .action-icon {
+    transition: none;
+    animation: none;
+  }
 }
 
 /* Navegação móvel: Postar cabe na barra de baixo (58px); a gaveta mostra "Ir para" só no celular. */

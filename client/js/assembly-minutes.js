@@ -25,6 +25,8 @@ export const MAX_BLOCK_REASON_LEN = 280;
 export const DEFAULT_DURATION_MS = 7_200_000;
 
 const VALID_VOTE_CHOICES = new Set(["yes", "no", "abstain", "block"]);
+const RSVP_CHOICES = new Set(["ciente", "vou", "talvez", "nao-vou"]);
+const RSVP_PRESENT = new Set(["vou", "ciente"]);
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 /**
@@ -187,27 +189,40 @@ function deduplicateByLatest(items, keyFn) {
       continue;
     }
     duplicatesRemoved += 1;
-    if (item.signedAt > prev.signedAt || (item.signedAt === prev.signedAt && item.sig >= prev.sig)) byKey.set(key, item);
+    if (isLater(item, prev)) byKey.set(key, item);
   }
   return { items: [...byKey.values()], duplicatesRemoved };
 }
 
 /**
- * Converte respostas `aviso-resposta` em entradas de presença assinada para a ata.
+ * O registro `a` vale sobre `b`? Vale o de maior `signedAt`; em empate, o de maior `sig` (comparação binária).
+ * @param {{signedAt: number, sig: string}} a Registro que chega.
+ * @param {{signedAt: number, sig: string}} b Registro guardado.
+ * @returns {boolean}
+ */
+const isLater = (a, b) => a.signedAt > b.signedAt || (a.signedAt === b.signedAt && a.sig >= b.sig);
+
+/**
+ * Converte respostas `aviso-resposta` em entradas de presença assinada para a ata. Só entra quem tem "vou" ou "ciente"
+ * como última resposta: quem trocou para "não vou" ou "talvez" não completa o mínimo.
  * @param {object[]} responses Respostas da comunidade.
  * @param {string} assemblyId ID da convocação.
  * @returns {Array<{pubkey: string, displayName: string, signedAt: number, sig: string}>}
  */
 function responsesToAttendance(responses, assemblyId) {
-  return (responses || [])
-    .filter((r) => r?.type === "aviso-resposta" && r.avisoId === assemblyId && (r.choice === "vou" || r.choice === "ciente") && cleanText(r.sig))
-    .map((r) => ({
-      pubkey: cleanText(r.author || r.owner),
-      displayName: cleanText(r.authorDisplay),
-      signedAt: Number(r.ts || 0),
-      sig: cleanText(r.sig),
-    }))
-    .filter((a) => a.pubkey && a.signedAt >= 0);
+  const latest = new Map();
+  const present = [];
+  for (const r of responses || []) {
+    if (r?.type !== "aviso-resposta" || r.avisoId !== assemblyId || !RSVP_CHOICES.has(r.choice)) continue;
+    const entry = { pubkey: cleanText(r.author || r.owner), displayName: cleanText(r.authorDisplay), signedAt: Number(r.ts || 0), sig: cleanText(r.sig) };
+    if (!entry.pubkey || !entry.sig || !(entry.signedAt >= 0)) continue;
+    const isPresent = RSVP_PRESENT.has(r.choice);
+    if (isPresent) present.push(entry);
+    const prev = latest.get(entry.pubkey);
+    if (!prev || isLater(entry, prev)) latest.set(entry.pubkey, { ...entry, isPresent });
+  }
+  // As repetidas de quem segue presente continuam: a ata conta quantas removeu, e o hash das atas antigas não muda.
+  return present.filter((entry) => latest.get(entry.pubkey).isPresent);
 }
 
 /**
@@ -229,7 +244,23 @@ function presencesToAttendance(presences, assemblyId) {
 }
 
 /**
- * Confere se um voto pertence à assembleia e respeita o prazo (`closesAt`) quando informados.
+ * Quem votou. No voto assinado é o `author`, que a assinatura prende à chave: voto sem `author` não vale, e um
+ * `voterPubkey` diferente dele também não, porque só o autor fala por si. Só a ata já normalizada (`normalized`, lida
+ * por `tallyAssemblyClient`) traz o votante em `voterPubkey`, sem `author`.
+ * @param {object} vote Voto assinado, ou entrada da ata normalizada.
+ * @param {{normalized?: boolean}} [options] `normalized` para a entrada da ata.
+ * @returns {string} Rota de quem votou, ou vazio quando o voto não vale.
+ */
+export function assemblyVoterOf(vote, { normalized = false } = {}) {
+  const declared = cleanText(vote?.voterPubkey);
+  if (normalized) return declared;
+  const author = cleanText(vote?.author);
+  return !author || (declared && declared !== author) ? "" : author;
+}
+
+/**
+ * Confere se um voto pertence à assembleia e respeita o prazo (`closesAt`) quando informados. Com a assembleia
+ * informada, o voto precisa dizer que é dela: voto sem `assemblyId` não vale em toda assembleia da comunidade.
  * @param {object} vote Voto bruto.
  * @param {{assemblyId?: string, closesAt?: number}} scope Escopo da assembleia.
  * @param {number} signedAt Timestamp do voto em ms.
@@ -237,7 +268,7 @@ function presencesToAttendance(presences, assemblyId) {
  */
 function isVoteInScope(vote, scope, signedAt) {
   const voteAsmId = cleanText(vote.assemblyId);
-  if (scope.assemblyId && voteAsmId && voteAsmId !== scope.assemblyId) return false;
+  if (scope.assemblyId && voteAsmId !== scope.assemblyId) return false;
   return !(scope.closesAt > 0 && signedAt > scope.closesAt);
 }
 
@@ -245,7 +276,8 @@ function isVoteInScope(vote, scope, signedAt) {
  * Normaliza e valida um único voto contra a pauta e prazo opcional; retorna `null` se inválido.
  * @param {object} vote Voto bruto.
  * @param {Set<string>} agendaIds Ids da pauta.
- * @param {{assemblyId?: string, closesAt?: number}} [scope={}] Escopo opcional de assembleia e prazo.
+ * @param {{assemblyId?: string, closesAt?: number, normalized?: boolean}} [scope={}] Escopo opcional de assembleia e
+ *   prazo; `normalized` para entradas da ata já normalizada.
  * @returns {object|null}
  */
 function normalizeSingleVote(vote, agendaIds, scope = {}) {
@@ -253,7 +285,7 @@ function normalizeSingleVote(vote, agendaIds, scope = {}) {
   const signedAt = Number(vote.signedAt || vote.ts || 0);
   if (!isVoteInScope(vote, scope, signedAt)) return null;
   const agendaId = cleanText(vote.agendaId);
-  const voterPubkey = cleanText(vote.voterPubkey || vote.author || vote.owner);
+  const voterPubkey = assemblyVoterOf(vote, { normalized: Boolean(scope.normalized) });
   const choice = cleanText(vote.choice);
   const sig = cleanText(vote.sig);
   if (!agendaIds.has(agendaId) || !voterPubkey || !VALID_VOTE_CHOICES.has(choice) || !sig) return null;
@@ -266,7 +298,7 @@ function normalizeSingleVote(vote, agendaIds, scope = {}) {
  * Converte votos locais em entradas válidas do bundle, rejeitando `block` sem `blockReason`.
  * @param {object[]} votes Votos recebidos.
  * @param {Set<string>} agendaIds Ids da pauta.
- * @param {{assemblyId?: string, closesAt?: number}} [scope={}] Escopo opcional de assembleia e prazo.
+ * @param {{assemblyId?: string, closesAt?: number, normalized?: boolean}} [scope={}] Escopo opcional.
  * @returns {Array<object>}
  */
 function normalizeAssemblyVotes(votes, agendaIds, scope = {}) {
@@ -389,7 +421,7 @@ export async function tallyAssemblyClient(bundle) {
   const agenda = parseAgendaLines(bundle.agenda);
   const agendaIds = new Set(agenda.map((i) => i.id));
   const dedupAtt = deduplicateByLatest(bundle.attendance || [], (e) => e.pubkey);
-  const dedupVotes = tallyAgendaVotes(normalizeAssemblyVotes(bundle.votes, agendaIds), agenda, bundle.closedAt);
+  const dedupVotes = tallyAgendaVotes(normalizeAssemblyVotes(bundle.votes, agendaIds, { normalized: true }), agenda, bundle.closedAt);
   const attendance = dedupAtt.items.sort((a, b) => compareBinary(a.pubkey, b.pubkey));
   const votes = dedupVotes.items;
   const quorumMet = attendance.length >= bundle.quorumMin;

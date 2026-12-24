@@ -12,7 +12,7 @@ import { appShellFooterTagline } from "../i18n-pt-br.js";
 import { escapeHtml, root } from "./util.js";
 import { renderToastLiveRegionsHtml } from "../honest-errors.js";
 import {
-  attachThemeModeToggle, attachTopBarSearch, networkChipText, readIdentitySummary, renderNetworkChip, renderTopBar, renderWalletBadge,
+  attachPostsColoridosToggle, attachThemeModeToggle, attachTopBarSearch, networkChipText, readIdentitySummary, renderNetworkChip, renderTopBar, renderWalletBadge,
 } from "./shell-chrome.js";
 import { attachIdentityDrawerBehavior, attachSidebarBehavior, renderIdentityDrawer, renderSidebar } from "./shell-drawer.js";
 import { mountDemoModeBanner, mountOpsNotice, pointSkipLink } from "./shell-layout.js";
@@ -65,6 +65,7 @@ function renderShellMarkup({ activeTab, sidebarHtml, identity, chipHtml }) {
 function attachShellBehaviors() {
   attachSidebarBehavior();
   attachThemeModeToggle();
+  attachPostsColoridosToggle();
   attachTopBarSearch();
   attachIdentityDrawerBehavior();
 }

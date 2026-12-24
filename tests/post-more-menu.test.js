@@ -23,15 +23,16 @@ test("post more menu - hero exposes trigger with post id", () => {
 
 test("post more menu - module defines sheet id and closed-by-default", () => {
   const src = fs.readFileSync(path.join(root, "js/app/post-more-menu.js"), "utf8");
+  const actionsSrc = fs.readFileSync(path.join(root, "js/app/post-more-actions.js"), "utf8");
   assert.ok(src.includes("post-more-sheet"));
-  assert.ok(src.includes("Denunciar"));
-  assert.ok(src.includes("Incorporar"));
-  assert.ok(src.includes("QR deste link"));
-  assert.ok(src.includes('data-action="qr"'));
+  assert.ok(actionsSrc.includes("Denunciar"));
+  assert.ok(actionsSrc.includes("QR deste link"));
+  assert.ok(actionsSrc.includes('action: "qr"'));
   assert.ok(src.includes('aria-hidden", "true"'));
   assert.ok(src.includes("is-open"));
   assert.ok(!src.includes("ensurePostMoreSheet();\n  if (!wired)"));
   assert.ok(src.includes("lastOpener"));
+  assert.ok(!actionsSrc.includes("Incorporar"), "sem ação que o app não cumpre");
 });
 
 test("post more menu - CSS hides sheet until is-open", () => {
@@ -41,7 +42,7 @@ test("post more menu - CSS hides sheet until is-open", () => {
   assert.ok(css.includes(".post:has(.toolbar-overflow[open])"));
 });
 
-test("post more menu - sheet keeps Apoiar, photo toolbar has no zap", () => {
+test("post more menu - Apoiar mora na folha, nenhuma barra tem zap solto", () => {
   const html = render.renderPostItem({
     id: "pm-zap-1",
     title: "Foto",
@@ -51,11 +52,11 @@ test("post more menu - sheet keeps Apoiar, photo toolbar has no zap", () => {
   });
   assert.ok(html.includes("post-ig-toolbar"));
   assert.ok(!html.includes("btn-zap-post"));
-  const src = fs.readFileSync(path.join(root, "js/app/post-more-menu.js"), "utf8");
-  assert.ok(src.includes('data-action="zap"'));
-  assert.ok(src.includes("Apoiar"));
-  assert.ok(src.includes('data-action="repost"'));
-  assert.ok(src.includes('data-action="save"'));
+  const src = fs.readFileSync(path.join(root, "js/app/post-more-actions.js"), "utf8");
+  assert.ok(src.includes('action: "zap"'));
+  assert.ok(src.includes("Apoiar com Pix"));
+  assert.ok(!src.includes('action: "save"') && !src.includes('action: "share"'), "Salvar e Enviar moram na barra");
+  assert.ok(!src.includes('action: "repost"'), "Republicar já está na barra");
 });
 
 test("post more menu - route closes sheet on navigation", () => {

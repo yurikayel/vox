@@ -75,7 +75,7 @@ function renderComposerPreviewWrap() {
         <p id="inline-topic-attach-meta" class="inline-composer-attach-meta hidden" hidden aria-live="polite"></p>
         <button type="button" class="composer-attach-remove inline-composer-remove-img" id="btn-inline-remove-img" aria-label="Remover anexo" title="Remover anexo">✕</button>
       </div>
-      <span class="lofi-weight-pill composer-attach-weight" id="lofi-weight-badge">⚡ ~45 KB (mídia leve para a malha)</span>
+      <span class="lofi-weight-pill composer-attach-weight" id="lofi-weight-badge">⚡ ~45 KB (mídia leve para enviar)</span>
       <div class="composer-tag-bar composer-edit-row" id="composer-tag-bar" style="display:none;">
         <button type="button" class="composer-edit-btn" data-edit-panel="style" aria-expanded="false">🎨 Estilo</button>
         <button type="button" class="composer-edit-btn" data-edit-panel="aspect" aria-expanded="false">⬚ Proporção</button>
@@ -209,7 +209,7 @@ function renderComposerMeta() {
   return `
     <div class="inline-composer-meta" aria-live="polite">
       <div class="inline-composer-meta-left">
-        <span class="inline-composer-badge-sovereign" title="Assinado no aparelho e sincronizado na malha peer-to-peer sem controle central.">🔒 Soberano</span>
+        <span class="inline-composer-badge-sovereign" title="Assinado neste aparelho e enviado direto para outros aparelhos, sem ninguém no controle.">🔒 Soberano</span>
         <span class="inline-composer-hint meta"> · <a href="#/compose/topic">Formulário completo</a> · <a href="#/wallet">Criar ou importar chave</a></span>
         <span class="inline-composer-local-hint meta" title="${escapeHtml(i18n.localMutateEditDeleteTooltip)}"> · ${escapeHtml(i18n.localMutateComposerHint)}</span>
       </div>

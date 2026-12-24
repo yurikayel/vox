@@ -96,7 +96,7 @@ test("render - renderPostItem renderiza .count-replies mesmo com 0 respostas", (
   const topicTwo = { id: "top_two", title: "Dois", repliesCount: 2 };
   const htmlTwo = feed.renderPostItem(topicTwo);
   assert.ok(htmlTwo.includes('>2</span>'));
-  assert.ok(htmlTwo.includes('aria-label="Comentar, 2 comentários"'));
+  assert.ok(htmlTwo.includes('<span class="sr-only">Comentar</span>'), "nome pelo conteúdo, com o número ao lado");
 });
 
 test("screens-compose - bumpReplyCount incrementa a contagem de respostas corretamente", () => {

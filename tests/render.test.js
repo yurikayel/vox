@@ -971,9 +971,9 @@ test("render - renderPostItem exibe botao de Pix Zap se o autor tiver chave", ()
     ts: Date.now() - 60000,
   };
   const htmlPix = render.renderPostItem(postWithPix);
-  assert.ok(htmlPix.includes("btn-zap-post"));
+  assert.ok(htmlPix.includes("btn-post-more-menu"), "o Pix agora vive no menu ⋯ único");
+  assert.ok(!htmlPix.includes("btn-zap-post"), "sem botão de Pix solto na barra");
   assert.ok(htmlPix.includes(`data-pix="${mgPixKey}"`));
-  assert.ok(htmlPix.includes("Apoiar"));
 
   // Autor sem pix
   const postNoPix = {
@@ -984,8 +984,7 @@ test("render - renderPostItem exibe botao de Pix Zap se o autor tiver chave", ()
     ts: Date.now() - 60000,
   };
   const htmlNoPix = render.renderPostItem(postNoPix);
-  assert.ok(htmlNoPix.includes("btn-zap-post disabled"));
-  assert.ok(htmlNoPix.includes("disabled"));
+  assert.ok(htmlNoPix.includes('data-pix=""'), "sem chave, o menu não oferece Apoiar");
 });
 
 test("render - renderZapModal gera payload BR Code e aviso regulatorio", () => {
@@ -1246,7 +1245,7 @@ test("render - renderNetworkSettings inclui toggle malha", () => {
     meshDiscoverable: true,
   });
   assert.ok(main.innerHTML.includes("net-mesh-discoverable"));
-  assert.ok(main.innerHTML.includes("busca da malha"));
+  assert.ok(main.innerHTML.includes("busca de outros aparelhos"));
   assert.ok(main.innerHTML.includes("🔗❌"));
 });
 
