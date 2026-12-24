@@ -16,10 +16,11 @@ from test_vox_e2e import PlaywrightE2EHarness, _close_ctx, _complete_onboarding,
 _MOSTRAR_AVISO = """async () => {
   const m = await import('/js/share.js');
   m.showToast('Aviso de teste do sistema de UI');
+  [...document.querySelectorAll('.vox-toast')].at(-1).setAttribute('data-medir', ''); // o mais novo é o de baixo da pilha
 }"""
 _CAIXAS = """() => {
   const r = (s) => { const e = document.querySelector(s); if (!e || !e.checkVisibility()) return null; const b = e.getBoundingClientRect(); return {top: b.top, bottom: b.bottom, height: b.height, width: b.width}; };
-  return {toast: r('.vox-toast'), faixa: r('#accountExitBanner'), nav: r('.app-sidebar.tab-bar, .tab-bar'),
+  return {toast: r('.vox-toast[data-medir]'), faixa: r('#accountExitBanner'), nav: r('.app-sidebar.tab-bar, .tab-bar'),
           botoes: [...document.querySelectorAll('#accountExitBanner a, #accountExitBanner button')].map((e) => { const b = e.getBoundingClientRect(); return b.height; })};
 }"""
 
@@ -34,7 +35,7 @@ class UiToastFaixaE2ETests(PlaywrightE2EHarness):
             _complete_onboarding(page, "Aviso UI")
             page.locator("#accountExitBanner").wait_for(state="visible", timeout=15000)
             page.evaluate(_MOSTRAR_AVISO)
-            page.locator(".vox-toast.visible").wait_for(state="visible", timeout=5000)
+            page.locator(".vox-toast.visible[data-medir]").wait_for(state="visible", timeout=5000)
             page.wait_for_timeout(300)
             return page.evaluate(_CAIXAS)
         finally:
