@@ -252,6 +252,7 @@ function bindHeldCardNote(address) {
   void meshProfile.syncMeshProfileCard().then((card) => card && note.remove(), () => {});
   document.getElementById("btn-publish-held-card")?.addEventListener("click", () => {
     setOwnCardHeld(address, false); // soltar já publica
+    invalidateProfileCache();
     note.remove();
     share.showToast(localAccount.getDisplayName() ? "Cartão publicado." : "Salve um nome para o seu cartão aparecer.");
   });
@@ -265,6 +266,7 @@ function bindHeldCardNote(address) {
  * @returns {Promise<object|null>} Cartão publicado, ou `null` se ele segue segurado.
  */
 async function publishWithVisibility(on) {
+  invalidateProfileCache(); // sem isto o Perfil redesenha com a escolha antiga
   localAccount.setMeshDiscoverable(on);
   const card = await meshProfile.syncMeshProfileCard();
   if (localAccount.getMeshDiscoverable() === on) return card;

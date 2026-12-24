@@ -5,3 +5,4 @@
 - Perfil: exportar o arquivo da conta agora exige a Senha Soberana. Sem ela, o arquivo saía com as chaves abertas.
 - Servidor da comunidade com mais de 8 KB de dados: a Vox volta a ler a resposta inteira. Antes ela era cortada e a sincronização falhava sem aviso.
 - Já tenho conta: quem tinha saído da busca volta fora dela, e quem foi bloqueado antes naquele aparelho recupera o próprio cartão.
+- Perfil: ao desmarcar "Aparecer na busca de outros aparelhos", a caixa fica desmarcada. Antes ela voltava marcada, embora a escolha tivesse valido.

@@ -175,3 +175,23 @@ test("marcar 'Aparecer na busca' vale mais que a retirada antiga que o servidor 
   assert.ok(await waitFor(() => profileDirectory.getProfileCard(ana.routeId)?.signedCard?.discoverable));
   assert.equal(localAccount.getMeshDiscoverable(), true);
 });
+
+test("o Perfil redesenhado mostra a escolha nova: visibilidade desmarcada e cartão já solto", async () => {
+  const { loadProfileData, invalidateProfileCache } = await import("../client/js/app/profile-screen-data.js");
+  const ana = await anaElsewhere();
+  await comeBack(ana);
+  invalidateProfileCache();
+  const load = () => loadProfileData(ana.routeId, true, ana.routeId, "about");
+  const before = await load();
+  assert.deepEqual([before.meshDiscoverable, before.cardHeld], [true, true]);
+  const box = makeEl();
+  const btn = makeEl();
+  installDom({ ids: { "profile-card-held": makeEl(), "btn-publish-held-card": btn, "profile-mesh-discoverable": box } });
+  let reloads = 0;
+  bindDisplayNameAndOAuthButtons(ana.routeId, "about", () => { reloads += 1; });
+  await btn.fire("click");
+  assert.equal((await load()).cardHeld, false);
+  await box.fire("change", { target: { checked: false } });
+  assert.ok(await waitFor(() => reloads > 0));
+  assert.equal((await load()).meshDiscoverable, false);
+});
