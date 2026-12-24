@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as render from "../client/js/render.js";
+import * as desenhoPerfil from "../client/js/render/profile.js";
 import { renderDemoModeBanner } from "../client/js/render/shell.js";
 import { MOCK_DEMO_COMMUNITY } from "../client/js/mock.js";
 import { readFeedRenderSource } from "./helpers/feed-render-source.mjs";
@@ -24,7 +25,7 @@ function assertNoForbiddenCopy(filePath) {
 
 test("DOC-04 - perfil próprio cita malha e arweaveUpload desligado", () => {
   const main = { innerHTML: "" };
-  render.renderProfile(main, "vx_self_test", [], true, { activeTab: "about", displayName: "Teste" });
+  desenhoPerfil.renderProfile(main, "vx_self_test", [], true, { activeTab: "about", displayName: "Teste" });
   assert.match(main.innerHTML, /arweaveUpload: false/);
   assert.match(main.innerHTML, /Carteira Arweave \(opcional\)/);
   assert.ok(!main.innerHTML.includes("permanentemente no permaweb"));

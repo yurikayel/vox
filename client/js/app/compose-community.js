@@ -5,6 +5,7 @@
  */
 
 import * as render from "../render.js";
+import { renderComposeCommunity } from "../render/profile-compose-wizards.js";
 import * as wallet from "../wallet.js";
 import * as upload from "../upload.js";
 import * as featureFlags from "../feature-flags.js";
@@ -258,7 +259,7 @@ export async function showComposeCommunity() {
   const user = await getActiveUser();
   const main = render.renderShell(makeShellProps(user, "compose", "Nova Comunidade"));
   if (renderIfPaused(main, "communityCreate")) return;
-  render.renderComposeCommunity(main);
+  renderComposeCommunity(main);
 
   const state = { photoDataUrl: "", kitId: "", includeCartridges: false };
   bindCommunityPhotoInputs(state);
