@@ -21,16 +21,21 @@ import { applySkyTheme } from "../sky-theme.js";
 import { escapeHtml, pintarPostsNaTela, renderAvatarHtml } from "./util.js";
 import { ICONS, DM_BADGE_HTML } from "./shell-nav.js";
 
-/** Squircle branco + X azul — mesmo asset em claro/escuro (sem tile navy na shell). */
-export const BRAND_MARK_SRC = "icons/logo-mark.png";
+/** Marca oficial (versão B) no tema escuro, em cores. */
+export const BRAND_MARK_SRC = "icons/marca-vox-cores.png";
+/** A mesma marca no tema claro, em preto. */
+export const BRAND_MARK_LIGHT_SRC = "icons/marca-vox-preto.png";
+
+/** Marca guardada no aparelho (`SHELL_ASSETS`): entra se a imagem do tema não carregar, por exemplo sem internet. */
+const BRAND_MARK_FALLBACK_SRC = "icons/logo-mark.png";
 
 /**
- * URL do mark Vox; não varia com tema (mesmo PNG em claro e escuro).
- * @param {boolean} _dark Reservado para skins futuras; ignorado hoje.
- * @returns {string} Caminho relativo do ícone ({@link BRAND_MARK_SRC}).
+ * Arquivo da marca de cada tema. A troca na tela é do CSS (`.agora-marca-escuro` e `.agora-marca-claro`).
+ * @param {boolean} dark Tema escuro.
+ * @returns {string} Caminho relativo da imagem.
  */
-export function brandMarkSrcForColorScheme(_dark) {
-  return BRAND_MARK_SRC;
+export function brandMarkSrcForColorScheme(dark) {
+  return dark ? BRAND_MARK_SRC : BRAND_MARK_LIGHT_SRC;
 }
 
 /**
@@ -78,15 +83,25 @@ export function renderWalletBadge(walletAddress) {
 }
 
 /**
- * Marca Vox e Ágora no topo.
+ * Símbolo da Vox no topo, que leva à Ágora: sempre imagem, uma por tema (a escondida não é baixada, por `loading="lazy"`).
  *
  * @returns {string}
  */
 export function renderAgoraWordmark() {
-  return `<a href="#/" class="agora-wordmark" aria-label="Vox — Ágora">
-      <img class="agora-wordmark-mark" src="${BRAND_MARK_SRC}" width="28" height="28" alt="" decoding="async" />
-      <span class="agora-wordmark-text" aria-label="VOX"><span class="agora-wordmark-v">V</span><span class="agora-wordmark-o">O</span><span class="agora-wordmark-x">X</span></span>
-    </a>`;
+  /** Imagem de um tema. */
+  const img = (tema, src) => `<img class="agora-marca-${tema}" src="${src}" width="38" height="38" alt="" loading="lazy" decoding="async" />`;
+  return `<a href="#/" class="agora-wordmark" aria-label="Vox, ir para a Ágora">${img("escuro", BRAND_MARK_SRC)}${img("claro", BRAND_MARK_LIGHT_SRC)}</a>`;
+}
+
+/**
+ * Troca a marca que não carregou pela que já está guardada no aparelho, uma vez por imagem. Chamar logo depois de
+ * montar a shell, antes de o navegador avisar a falha.
+ */
+export function attachBrandFallback() {
+  for (const tema of ["escuro", "claro"]) {
+    const img = document.querySelector(`.agora-marca-${tema}`);
+    img?.addEventListener("error", () => { img.src = BRAND_MARK_FALLBACK_SRC; }, { once: true });
+  }
 }
 
 /**
@@ -147,27 +162,57 @@ export function renderMeshStatusChip(chipHtml) {
   return `<a href="#/status" class="agora-mesh-chip ${mesh.cls}" title="${escapeHtml(networkChipText(chipHtml))}"><span class="agora-presence-dot" aria-hidden="true"></span><span>${escapeHtml(mesh.label)}</span></a>`;
 }
 
+/** Abas com título no topo: o título da tela (as de dentro têm outro e ficam com o símbolo) e o que o + abre em cada uma. */
+const TOPO_ABAS = {
+  vote: { titulo: "Vote", mais: "Propor votação", href: "#/compose/proposal?c=vox" },
+  communities: { titulo: "Comunidades", mais: "Criar comunidade", href: "#/compose/community" },
+  profile: { titulo: "Perfil" },
+};
+const TOPO_PADRAO = { titulo: "", mais: "Escrever um post", href: "#/compose/topic" };
+
 /**
- * Barra superior com busca, rede e identidade.
+ * Última ação do topo no celular: o + da aba ou, no Perfil, a engrenagem que abre a gaveta de identidade.
+ *
+ * @param {object} aba Item de `TOPO_ABAS` ou o padrão.
+ * @param {string} activeTab
+ * @returns {string}
+ */
+function renderTopBarAction(aba, activeTab) {
+  if (activeTab === "compose") return "";
+  if (!aba.href) {
+    return `<button type="button" class="agora-topbar-icon agora-topbar-icon--mobile" id="agora-ajustes-toggle" aria-haspopup="dialog" aria-controls="agora-identity-drawer" aria-expanded="false" aria-label="Ajustes">${ICONS.gear}</button>`;
+  }
+  return `<a href="${aba.href}" class="agora-topbar-icon agora-topbar-icon--mobile" data-requires-entry aria-label="${aba.mais}">${ICONS.plus}</a>`;
+}
+
+/**
+ * Barra do topo: busca à esquerda, símbolo ou título no centro da tela e, à direita, Mensagens e + (celular) ou a
+ * identidade (computador, onde Mensagens e a publicação ficam na barra lateral).
  *
  * @param {object} identity
  * @param {string} chipText
+ * @param {{activeTab?: string, title?: string}} [tela={}] Aba e título da tela montada.
  * @returns {string}
  */
-export function renderTopBar(identity, chipText) {
+export function renderTopBar(identity, chipText, { activeTab = "home", title = "" } = {}) {
+  const daAba = TOPO_ABAS[activeTab];
+  const aba = daAba?.titulo === title ? daAba : TOPO_PADRAO;
+  const centro = aba.titulo ? `<p class="agora-topbar-title">${aba.titulo}</p>` : renderAgoraWordmark();
   return `
-    <header class="agora-topbar" role="banner">
-      <div class="agora-topbar-brand">${renderAgoraWordmark()}</div>
-      <form class="agora-search" role="search" id="agora-search-form" action="#/people">
-        <svg class="agora-search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input type="search" name="q" id="agora-search-input" placeholder="Buscar cidadãos, @arrobas ou chaves cívicas…" aria-label="Buscar pessoas" autocomplete="off" />
-      </form>
+    <header class="agora-topbar${aba.titulo ? " agora-topbar--titulo" : ""}" role="banner">
+      <div class="agora-topbar-busca">
+        <a href="#/people" class="agora-topbar-icon agora-topbar-lupa" aria-label="Buscar pessoas">${ICONS.search}</a>
+        <form class="agora-search" role="search" id="agora-search-form" action="#/people">
+          <span class="agora-search-icon">${ICONS.search}</span>
+          <input type="search" name="q" id="agora-search-input" placeholder="Buscar pessoas" aria-label="Buscar pessoas" autocomplete="off" />
+        </form>
+      </div>
+      ${centro}
       <div class="agora-topbar-tools">
         <a href="#/dm" class="agora-topbar-icon agora-topbar-icon--mobile" aria-label="Mensagens">${ICONS.dmTop}${DM_BADGE_HTML}</a>
-        <a href="#/status" class="agora-topbar-icon" aria-label="Saúde da rede">${ICONS.shield}</a>
-        <a href="#/settings/network" class="agora-topbar-icon" aria-label="Configurações da rede">${ICONS.gear}</a>
+        ${renderTopBarAction(aba, activeTab)}
+        ${renderIdentityChip(identity, chipText)}
       </div>
-      ${renderIdentityChip(identity, chipText)}
     </header>`;
 }
 

@@ -5,6 +5,7 @@
  * fim. Montado com o endereço da carteira, o registro ficaria só no aparelho de quem entrou ou saiu.
  */
 import "./setup.js";
+import { contaEntrou } from "./helpers/conta-entrou.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -30,6 +31,7 @@ navigation.setRoute(async () => {});
 async function contaComCarteira() {
   await cacheNode.clearLocalPosts();
   await localAccount.ensureLocalAccount();
+  contaEntrou();
   if (!wallet.hasWallet()) await wallet.generateNewWallet();
   assert.ok(await wallet.getAddress(), "a carteira existe");
   return localAccount.getRouteId();
