@@ -50,3 +50,23 @@ class UiToastFaixaE2ETests(PlaywrightE2EHarness):
     def test_02_desktop_toast_acima_da_faixa(self):
         c = self._caixas(1280, 800)
         self.assertLessEqual(c["toast"]["bottom"], c["faixa"]["top"] + 0.5, f"toast cobre a faixa: {c}")
+
+    def test_03_desktop_erro_na_conversa_fica_acima_do_compositor(self):
+        ctx, page, _errors, _ = _new_isolated_page(self.browser, self.base_url, viewport={"width": 1280, "height": 800})
+        try:
+            page.goto(f"{self.base_url}/#/", wait_until="domcontentloaded")
+            _complete_onboarding(page, "Aviso DM")
+            page.evaluate("async () => { const m = await import('/js/share.js'); m.showToast('Não deu para guardar a mensagem. Tente de novo.', 'error'); }")
+            page.evaluate("location.hash = '#/dm/vx_voxbrasil_welcome'")  # o erro já estava aberto antes de entrar na conversa
+            campo = page.locator(".dm-composer-stack")
+            campo.wait_for(state="visible", timeout=15000)
+            page.locator("#btnAccountExitLater").click()
+            for resposta in (False, True):
+                page.evaluate("(v) => { document.getElementById('dm-reply-draft-bar').hidden = !v; }", resposta)
+                page.wait_for_timeout(500)
+                topo = campo.bounding_box()["y"]
+                for aviso in page.locator(".vox-toast").all():
+                    b = aviso.bounding_box()
+                    self.assertLessEqual(b["y"] + b["height"], topo + 0.5, f"aviso cobre o compositor (resposta={resposta})")
+        finally:
+            _close_ctx(ctx)

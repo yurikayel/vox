@@ -34,12 +34,12 @@ test("as faixas do celular sobem acima da barra pelo token", () => {
 test("o toast pousa acima da barra e da faixa, no celular e no computador", () => {
   assert.match(css, /--toast-bottom:\s*calc\(var\(--nav-bottom\) \+ var\(--faixa-h\)/);
   assert.match(css, /--nav-bottom:\s*0px/);
-  assert.match(ruleBody(css, ".vox-toast"), /bottom: var\(--toast-bottom\)/);
+  assert.match(ruleBody(css, ".vox-toast"), /bottom: max\(var\(--toast-bottom\), /);
   assert.doesNotMatch(ruleBody(css, ".vox-toast"), /(?:^|[;\s])top:/);
 });
 
-test("a mesa usa o mesmo token e não cobre a barra", () => {
-  assert.match(mesa, /body:has\(\.dungeon-sanctum\) \.vox-toast \{[^}]*bottom: var\(--toast-bottom/);
+test("na mesa o aviso fica no alto do mapa, longe da barra e dos botões de baixo", () => {
+  assert.match(mesa, /body:has\(\.dungeon-sanctum\) \.vox-toast \{[^}]*top: 8\.875rem[^}]*bottom: auto/);
 });
 
 test("em forced-colors toast, faixa e barra têm contorno", () => {

@@ -343,6 +343,12 @@ function markThreadSeen(peerAddress) {
   consumeHashContextForThread(peerAddress);
 }
 
+/** Refaz a pilha de avisos quando o compositor aparece, muda de altura (resposta, foto) ou sai da tela, para não o cobrirem. */
+function keepToastsAboveComposer() {
+  const composer = document.querySelector?.(".dm-composer-stack");
+  if (composer && globalThis.ResizeObserver) new ResizeObserver(share.stackToasts).observe(composer);
+}
+
 /**
  * Desenha a conversa a partir do aparelho e, com `pullInbox`, pede a caixa de entrada em segundo plano.
  *
@@ -376,6 +382,7 @@ async function mountDmThread(peerAddress, pullInbox) {
   const c = document.getElementById("dm-thread-container");
   if (c) c.scrollTop = c.scrollHeight;
   bindDmThreadFormEvents(main, user, peerAddress, peerDmPub);
+  keepToastsAboveComposer();
   lockSendButtonIfSending();
   followDmSplit(peerAddress);
   if (pullInbox) void refreshDmThreadFromInbox(user, peerAddress, mountId);

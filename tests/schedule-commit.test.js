@@ -9,6 +9,7 @@ import { FakeEl, installFakeDocument, captureToasts } from "./helpers/cov-t4-dom
 const { scheduleCommit } = await import("../client/js/shared/schedule-commit.js");
 const pub = await import("../client/js/app/inline-composer-publish.js");
 const st = await import("../client/js/app/inline-composer-state.js");
+const share = await import("../client/js/share.js");
 const cacheNode = await import("../client/js/cache-node.js");
 const peersTransport = await import("../client/js/peers-transport.js");
 
@@ -32,7 +33,7 @@ function createFakeTarget() {
   };
 }
 
-/** Prepara DOM fake do compositor com suporte a `.vox-toast` via `querySelector`. */
+/** Prepara DOM fake do compositor; `querySelector(".vox-toast")` devolve o primeiro do documento, como no navegador. */
 function setupPublishDom() {
   const dom = installFakeDocument();
   const ids = {};
@@ -43,7 +44,7 @@ function setupPublishDom() {
   const origQuerySelector = dom.doc.querySelector;
   dom.doc.querySelector = (sel) => {
     if (sel === ".vox-toast") {
-      return dom.doc.body.appended.findLast((el) => String(el.className || "").startsWith("vox-toast")) || null;
+      return dom.doc.body.appended.find((el) => String(el.className || "").startsWith("vox-toast")) || null;
     }
     return origQuerySelector(sel);
   };
@@ -133,6 +134,33 @@ test("scheduleCommit — evento pagehide faz flush imediato de onCommit() 1 vez 
   }
 });
 
+/** Botão Desfazer do aviso da publicação (o único que fala em "Post publicado"). */
+function undoButtonOf(dom) {
+  const toast = dom.doc.body.appended.find((el) => String(el.className).startsWith("vox-toast") && el.textContent.startsWith("Post publicado"));
+  return toast?.children?.find((c) => c.className === "vox-toast-undo");
+}
+
+test("inline-publish — com um erro antigo aberto e um aviso que chega no meio, o Desfazer fica no aviso da publicação", async () => {
+  await cacheNode.clearLocalPosts();
+  const { dom, ids } = setupPublishDom();
+  const toasts = captureToasts(dom);
+  peersTransport.setBroadcastChannel({ postMessage() {} });
+  try {
+    share.showToast("Não conseguimos falar com outros aparelhos agora.", "error");
+    ids["inline-topic-body"].value = "Post com erro na tela";
+    await pub.executeInlinePublish(new FakeEl("form"), () => share.showToast("Aviso que chegou depois"), { cleanupRecordingState() {} });
+    const withUndo = dom.doc.body.appended.filter((el) => el.children?.some((c) => c.className === "vox-toast-undo"));
+    assert.equal(withUndo.length, 1);
+    assert.match(withUndo[0].textContent, /^Post publicado/);
+    undoButtonOf(dom).click();
+    await new Promise((r) => setImmediate(r));
+  } finally {
+    peersTransport.setBroadcastChannel(null);
+    toasts.stop();
+    dom.restore();
+  }
+});
+
 test("inline-publish — desfazer no toast cancela broadcast P2P e remove post otimista; quando o aviso acaba (5 s) propaga", async () => {
   await cacheNode.clearLocalPosts();
   const { dom, ids } = setupPublishDom();
@@ -147,8 +175,7 @@ test("inline-publish — desfazer no toast cancela broadcast P2P e remove post o
     assert.equal(published.length, 1);
     assert.ok(await cacheNode.getLocalPost(published[0].id), "post salvo otimisticamente");
     assert.equal(meshMessages.length, 0, "broadcast P2P aguardando a janela de desfazer");
-    const toast = dom.doc.querySelector(".vox-toast");
-    const undoBtn = toast?.children?.find((c) => c.className === "vox-toast-undo");
+    const undoBtn = undoButtonOf(dom);
     assert.ok(undoBtn, "botão Desfazer anexado ao toast");
     undoBtn.click();
     await new Promise((r) => setImmediate(r));

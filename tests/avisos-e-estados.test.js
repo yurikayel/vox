@@ -79,6 +79,53 @@ test("aviso: até três na pilha, o mais novo mais perto da base", () => withPag
   assert.deepEqual(balloons().map((t) => t.vars["--toast-shift"]), ["0px", "58px", "116px"], "altura de 50 px mais 8 px entre avisos");
 }));
 
+test("aviso: showToast devolve o aviso criado, para quem precisa pôr uma ação nele", () => withPage(({ balloons }) => {
+  share.showToast("Erro antigo", "error");
+  const mine = share.showToast("Post publicado");
+  share.showToast("Chegou depois");
+  assert.ok(mine);
+  assert.equal(mine, balloons()[1]);
+  assert.equal(mine.own, "Post publicado");
+}));
+
+test("aviso: na conversa a pilha sobe até ficar acima do compositor, e volta quando ele sai", () => withPage(({ doc, balloons, tick }) => {
+  // janela de 800 px, avisos a 12 px da base (linha em 788) e compositor de 721 a 783
+  Object.assign(globalThis, { innerHeight: 800, getComputedStyle: () => ({ bottom: "12px" }) });
+  const composer = { getBoundingClientRect: () => ({ top: 721, bottom: 783, height: 62 }) };
+  const find = doc.querySelector;
+  doc.querySelector = (sel) => (sel === ".dm-composer-stack" ? composer : find(sel));
+  const floors = () => balloons().map((t) => t.vars["--toast-piso"]);
+  try {
+    share.showToast("Não deu para guardar a mensagem", "error");
+    share.showToast("Outro erro", "error");
+    tick(20);
+    assert.deepEqual(floors(), ["87px", "87px"], "base em 713: 8 px acima do campo");
+    assert.deepEqual(balloons().map((t) => t.vars["--toast-shift"]), ["0px", "58px"]);
+    composer.getBoundingClientRect = () => ({ top: 400, bottom: 462, height: 62 });
+    share.stackToasts();
+    assert.deepEqual(floors(), ["0px", "0px"], "compositor longe da pilha não a empurra");
+    composer.getBoundingClientRect = () => ({ top: 850, bottom: 912, height: 62 });
+    share.stackToasts();
+    assert.deepEqual(floors(), ["0px", "0px"], "compositor abaixo da janela não a empurra");
+    composer.getBoundingClientRect = () => ({ top: 0, bottom: 0, height: 0 });
+    share.stackToasts();
+    assert.deepEqual(floors(), ["0px", "0px"], "compositor fora da tela não a empurra");
+  } finally {
+    delete globalThis.innerHeight;
+    delete globalThis.getComputedStyle;
+  }
+}));
+
+test("aviso na Mesa: no alto do mapa, um por vez no celular, sem encostar em Carta X e Denunciar", () => {
+  const css = readCss("sv-mesa-visual.css");
+  const body = ruleBody(css, "body:has(.dungeon-sanctum) .vox-toast");
+  assert.match(body, /(?:^|[;\s])top: 8\.875rem/);
+  assert.match(body, /bottom: auto/);
+  assert.match(body, /--toast-sentido: 1/, "a pilha desce em vez de subir");
+  assert.match(ruleBody(readCss("style.css"), ".vox-toast"), /translate: 0 calc\(var\(--toast-sentido, -1\) \* var\(--toast-shift, 0px\)\)/);
+  assert.match(css, /@media \(max-width: 47\.99em\) \{\s*body:has\(\.dungeon-sanctum\) \.vox-toast\[data-level\]:not\(\[data-level="0"\]\) \{ display: none; \}/);
+});
+
 test("aviso: repetir a mesma mensagem não empilha cópias", () => withPage(({ texts }) => {
   share.showToast("Sem espaço", "error");
   share.showToast("Outro");
@@ -145,7 +192,7 @@ test("aviso: o × entra na ordem do teclado; aparecer não move o foco e fechar 
 test("aviso no CSS: embaixo, acima da barra, sem cortar o texto e sem animação para quem pediu menos movimento", () => {
   const css = readCss("style.css");
   const body = ruleBody(css, ".vox-toast");
-  assert.match(body, /bottom: var\(--toast-bottom\)/);
+  assert.match(body, /bottom: max\(var\(--toast-bottom\), var\(--toast-piso, 0px\)\)/);
   assert.match(css, /--toast-bottom: calc\(var\(--nav-bottom\) \+ var\(--faixa-h\) \+ 12px\)/);
   assert.doesNotMatch(body, /max-height|overflow: hidden|(?:^|[;\s])top:/);
   const semMedia = css.replace(/@media \(prefers-reduced-motion: no-preference\) \{\s*\.vox-toast \{[^}]*\}\s*\}/, "");

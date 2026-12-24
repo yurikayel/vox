@@ -55,15 +55,38 @@ export function toastDurationMs(message, type = "info") {
 /** Avisos na tela, do mais novo para o mais velho (o contrário da ordem do documento). */
 const toastsOnScreen = () => [...(globalThis.document?.querySelectorAll?.(".vox-toast") ?? [])].reverse();
 
-/** Empilha os avisos: cada um sobe a altura dos mais novos, que ficam perto da base. */
-function stackToasts() {
+/**
+ * Piso da pilha na conversa: a distância da base até acima do compositor, que muda de altura (resposta, foto) e de lugar
+ * (rolagem). O CSS usa o maior entre este piso e a base normal, então a faixa pode abrir ou fechar sem refazer a conta.
+ * @param {HTMLElement[]} toasts Avisos na tela, do mais novo para o mais velho.
+ * @returns {number} Pixels; 0 sem conversa aberta ou com o compositor fora do caminho.
+ */
+function composerFloor(toasts) {
+  const box = toasts.length ? document.querySelector?.(".dm-composer-stack")?.getBoundingClientRect?.() : null;
+  if (!box?.height) return 0;
+  toasts[0].style.setProperty("--toast-piso", "0px"); // mede a base normal, sem o piso de antes
+  const base = globalThis.innerHeight - parseFloat(getComputedStyle(toasts[0]).bottom);
+  const pile = toasts.reduce((sum, t) => sum + t.offsetHeight + TOAST_GAP_PX, 0);
+  return box.top < base && box.bottom > base - pile ? globalThis.innerHeight - box.top + TOAST_GAP_PX : 0;
+}
+
+/**
+ * Empilha os avisos: cada um se afasta a altura dos mais novos, que ficam perto da base (na Mesa, do alto do mapa).
+ * `data-level` é o lugar na pilha, 0 para o mais novo.
+ */
+export function stackToasts() {
+  const toasts = toastsOnScreen();
+  const floor = composerFloor(toasts);
   let shift = 0;
-  for (const toast of toastsOnScreen()) {
+  toasts.forEach((toast, level) => {
     toast.style.setProperty?.("--toast-shift", `${shift}px`);
+    toast.style.setProperty?.("--toast-piso", `${floor}px`);
+    toast.setAttribute?.("data-level", String(level));
     shift += toast.offsetHeight + TOAST_GAP_PX;
-  }
+  });
 }
 globalThis.addEventListener?.("resize", stackToasts);
+globalThis.addEventListener?.("scroll", stackToasts, { passive: true });
 
 /**
  * Põe o aviso no fim do documento, tira a cópia da mesma mensagem e o que passar de três.
@@ -135,6 +158,7 @@ function closeToastLater(toast, ms, close) {
  * Exibe o aviso flutuante e anuncia o texto numa região `aria-live` (sem mover o foco).
  * @param {string} rawMessage Texto do aviso (erros técnicos crus são traduzidos).
  * @param {string} [type="info"] `error` usa região assertiva; demais tipos são `polite`.
+ * @returns {HTMLElement|undefined} O aviso criado, para quem precisa pôr uma ação nele; nada quando não há tela.
  */
 export function showToast(rawMessage, type = "info") {
   const message = type === "error" ? friendlyErrorText(rawMessage) : rawMessage;
@@ -164,6 +188,7 @@ export function showToast(rawMessage, type = "info") {
     stackToasts();
   }, 10);
   closeToastLater(toast, toastDurationMs(message, type), close);
+  return toast;
 }
 
 /**
