@@ -15,17 +15,24 @@
 "use strict";
 
 if ("serviceWorker" in navigator) {
-  const NOTICE_ID = "voxUpdateNotice";
   const TEXT_READY = "Há uma versão nova da Vox.";
   const TEXT_BLOCKED = "Há uma versão nova da Vox. Atualize para abrir esta parte.";
-  const TEXT_UNSENT = "O que você escreveu aqui e ainda não enviou ou salvou se perde ao atualizar.";
+  const TEXT_UNSENT = "O que você escreveu ou anexou aqui e ainda não enviou ou salvou se perde ao atualizar.";
   /** Falha de `import()` nos navegadores: arquivo que não veio, ou módulo novo que não casa com o velho. */
   const LOAD_FAILURE = /dynamically imported module|importing a module script|requested module|importing binding name|import not found/i;
   const NOT_TEXT = new Set(["hidden", "search", "checkbox", "radio", "range", "color", "file", "button", "submit", "reset", "image"]);
-  /** Assistente de criar ficha aberto: o rascunho dele mora na memória e pode ter campos de outro passo. */
-  const OPEN_WIZARD = '[data-dungeon="wizard-cancel"]';
+  /**
+   * O que se perde sem estar num campo de texto à mostra: o assistente de criar ficha aberto, em qualquer passo e também na
+   * pergunta de descarte (o rascunho mora na memória), e a mídia anexada no post, na conversa e na comunidade nova.
+   */
+  const OPEN_WORK = "[data-dungeon-wizard], #inline-topic-preview-wrap:not([hidden]), #dm-media-draft-bar:not([hidden]), #comm-photo-preview img";
   /** O que foi digitado nesta tela, por campo: uma tela que se redesenha repõe o texto como valor inicial do campo novo. */
   const typed = new Map();
+  /** O aviso na tela, se houver, e se ele está na pergunta sobre o que se perde. */
+  let notice = null;
+  let asking = false;
+  /** Observa o app: cada troca de tela o redesenha inteiro e leva o aviso junto, que então volta para o lugar. */
+  let redraws = null;
   let controlled = Boolean(navigator.serviceWorker.controller);
 
   const fieldKey = (el) => el.id || el.name || "";
@@ -37,23 +44,45 @@ if ("serviceWorker" in navigator) {
     return value !== "" && (el.value !== el.defaultValue || typed.get(fieldKey(el)) === el.value);
   }
 
-  /** O campo em edição (ou o assistente aberto), se houver. */
+  /** O campo em edição, o assistente aberto ou a mídia anexada, se houver. */
   function findUnsent() {
-    return [...document.querySelectorAll("textarea, input")].find(hasUnsentText) || document.querySelector(OPEN_WIZARD);
+    return [...document.querySelectorAll("textarea, input")].find(hasUnsentText) || document.querySelector(OPEN_WORK);
+  }
+
+  /** Volta ao que estava em edição, se ainda está na tela. No assistente e na mídia o foco nunca vai a um botão que descarta. */
+  function focusUnsent() {
+    const unsent = findUnsent();
+    if (!unsent?.matches(OPEN_WORK)) return unsent?.focus();
+    const composer = unsent.closest("#feed-inline-composer, .dm-composer-stack, form");
+    (unsent.querySelector("[data-wizard-focus]") || unsent.querySelector("h3[tabindex]") || composer?.querySelector("textarea, input:not([type=file])"))?.focus();
+  }
+
+  /** Põe o aviso logo abaixo da barra do topo, na ordem do teclado; sem barra (Mesa), antes do app. */
+  function placeNotice() {
+    const topbar = document.querySelector(".agora-topbar");
+    const root = document.getElementById("app-root");
+    if (topbar && topbar.nextElementSibling !== notice) topbar.after(notice);
+    else if (!topbar && root.previousElementSibling !== notice) root.before(notice);
   }
 
   function closeNotice() {
-    document.getElementById(NOTICE_ID)?.remove();
+    redraws?.disconnect();
+    notice?.remove();
+    notice = null;
+    asking = false;
     document.body.style.removeProperty("--update-notice-h");
   }
 
   function createNotice() {
     const box = document.createElement("div");
-    box.id = NOTICE_ID;
+    box.id = "voxUpdateNotice";
     box.className = "update-notice";
     box.setAttribute("role", "region");
     box.setAttribute("aria-label", "Versão nova da Vox");
-    document.body.append(box);
+    notice = box;
+    placeNotice();
+    redraws = new MutationObserver(placeNotice);
+    redraws.observe(document.getElementById("app-root"), { childList: true });
     return box;
   }
 
@@ -68,7 +97,7 @@ if ("serviceWorker" in navigator) {
 
   /** Desenha o aviso (um só na página). O texto entra depois do parágrafo vazio, para o leitor de tela anunciar a mudança. */
   function drawNotice(text, buttons) {
-    const box = document.getElementById(NOTICE_ID) || createNotice();
+    const box = notice || createNotice();
     const message = document.createElement("p");
     message.setAttribute("role", "status");
     const actions = document.createElement("div");
@@ -82,24 +111,25 @@ if ("serviceWorker" in navigator) {
   }
 
   function showNotice(text) {
+    asking = false;
     const close = button("", "update-notice-close", closeNotice);
     close.setAttribute("aria-label", "Fechar aviso");
     drawNotice(text, [button("Atualizar", "agora-btn agora-btn--primary", request), close]);
   }
 
-  /** Há texto em edição: recarregar pede uma confirmação; o foco vai para a saída que não perde nada. */
-  function confirmReload(unsent) {
+  /** Há algo a perder: recarregar pede uma confirmação; o foco vai para a saída que não perde nada. */
+  function confirmReload() {
+    asking = true;
     const keep = button("Continuar escrevendo", "agora-btn agora-btn--primary", () => {
       showNotice(TEXT_READY);
-      unsent.focus();
+      focusUnsent();
     });
     drawNotice(TEXT_UNSENT, [keep, button("Atualizar mesmo assim", "update-notice-plain", () => window.location.reload())]);
     keep.focus();
   }
 
   function request() {
-    const unsent = findUnsent();
-    if (unsent) confirmReload(unsent);
+    if (findUnsent()) confirmReload();
     else window.location.reload();
   }
 
@@ -126,7 +156,10 @@ if ("serviceWorker" in navigator) {
     controlled = true;
   });
   window.addEventListener("unhandledrejection", (event) => explain(event.reason));
-  window.addEventListener("hashchange", () => typed.clear());
+  window.addEventListener("hashchange", () => {
+    typed.clear();
+    if (asking) showNotice(TEXT_READY); // a pergunta era sobre a tela que ficou para trás
+  });
   window.addEventListener("input", (event) => {
     if (event.target && fieldKey(event.target)) typed.set(fieldKey(event.target), event.target.value);
   }, true);

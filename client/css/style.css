@@ -5353,12 +5353,13 @@ p.profile-grid-handle {
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
 }
 
-/* Aviso de versão nova (`boot-sw.js`): no lugar do toast, mas fica até a pessoa fechar ou atualizar; o toast desce para baixo dele. */
+/* Aviso de versão nova (`boot-sw.js`): no lugar do toast, mas fica até a pessoa fechar ou atualizar; o toast desce
+   para baixo dele. Acima da barra de baixo (95) e abaixo de gavetas, folhas e janelas: aparece quando elas fecham. */
 .update-notice {
   position: fixed;
   top: 4.5rem;
   right: 1rem;
-  z-index: var(--z-toast, 10050);
+  z-index: calc(var(--z-nav-bottom, 95) + 1);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -5386,6 +5387,29 @@ p.profile-grid-handle {
 }
 .update-notice-plain { text-decoration: underline; }
 .update-notice-close::before { content: "\00d7"; font-size: 1.1rem; }
+/* Celular: no fluxo, logo abaixo da barra do topo (56px), empurrando o conteúdo; ao rolar, fica preso junto dela. */
+@media (max-width: 47.99em) {
+  .update-notice {
+    position: sticky;
+    top: 56px;
+    right: auto;
+    z-index: 79;
+    flex: none;
+    max-width: none;
+    padding-left: var(--ui-space-3, 12px);
+    border-width: 0 0 1px;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .update-notice p { flex-basis: 7rem; }
+  /* Conversa aberta e Mesa não têm a barra do topo. */
+  .app-layout:has(.dm-thread-container) .update-notice,
+  body:has(.dungeon-sanctum) .update-notice { top: 0; }
+}
+/* Janela baixa (zoom alto ou celular deitado): rola com a página, para não tomar a tela. */
+@media (max-width: 47.99em) and (max-height: 30em) {
+  .update-notice { position: static; }
+}
 /* Na Mesa em tela larga o cabeçalho é mais alto: o aviso fica abaixo das abas. */
 @media (min-width: 48em) {
   body:has(.dungeon-sanctum) .update-notice { top: 7.75rem; }

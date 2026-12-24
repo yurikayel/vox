@@ -196,7 +196,7 @@ Spec: [`docs/specs/mirror-validate-v1.md`](../docs/specs/mirror-validate-v1.md).
    * Ao autorizar permissão no navegador, o Service Worker sincroniza a configuração via mensagem `VOX_SETTINGS_UPDATED`.
 4. **Versão nova com o app aberto** (`js/boot-sw.js`): o SW novo assume as abas abertas; a página mostra "Há uma versão nova da Vox." com "Atualizar" e nunca recarrega sozinha.
    * Para ver: abra o app, recarregue uma vez (a primeira instalação não conta como versão nova), mude o `CACHE_NAME` da cópia local do `sw.js` (sem commitar) e clique em **Update** na aba Service Workers.
-   * Com texto em edição, "Atualizar" pede confirmação. Foto anexada e ainda não enviada não é detectada.
+   * Com texto em edição, mídia anexada ou o assistente de ficha aberto, "Atualizar" pede confirmação. No celular o aviso entra no fluxo, abaixo da barra do topo; com folha ou janela aberta, fica atrás dela.
    * Módulos que tratam falha de `import()` consultam `globalThis.voxUpdate` antes de culpar a internet. Teste: `tests/aviso-versao-nova.test.js`.
 
 ---

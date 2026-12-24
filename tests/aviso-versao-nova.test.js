@@ -38,29 +38,45 @@ function elemento(tag) {
     setAttribute: (k, v) => { el.attrs[k] = v; },
     remove: () => { el.pai.filhos = el.pai.filhos.filter((f) => f !== el); },
     focus: () => { el.focos += 1; },
+    matches: () => false,
+    after: (f) => { el.vizinho = f; f.isConnected = true; f.pai = el.pai || el; },
   });
 }
 
-/** Página com o `boot-sw.js` rodando; `controlada` diz se já havia um service worker no comando. */
-function pagina({ controlada = true, campos = [], assistente = null } = {}) {
+/**
+ * Página com o `boot-sw.js` rodando; `controlada` diz se já havia um service worker no comando, `barra` é a barra do topo e
+ * `aPerder` é o que está à mostra além dos campos de texto, com o seletor que o acha (`sinal`).
+ */
+function pagina({ controlada = true, campos = [], aPerder = null, sinal = "", barra = null } = {}) {
   const sw = alvo({ controller: controlada ? {} : null, register: async () => ({}) });
   const corpo = elemento("body");
-  corpo.append = (f) => { f.pai = corpo; corpo.filhos.push(f); };
+  const raiz = Object.assign(elemento("div"), {
+    before: (f) => { f.pai = corpo; f.isConnected = true; if (!corpo.filhos.includes(f)) corpo.filhos.push(f); },
+  });
   corpo.style = { setProperty() {}, removeProperty() {} };
   const documento = alvo({
     body: corpo,
     createElement: elemento,
-    getElementById: (id) => corpo.filhos.find((f) => f.id === id) || null,
+    getElementById: (id) => (id === "app-root" ? raiz : null),
     querySelectorAll: () => campos,
-    querySelector: () => assistente,
+    querySelector: (sel) => {
+      if (sel === ".agora-topbar") return pag.barra;
+      return aPerder && sel.split(", ").includes(sinal) ? aPerder : null;
+    },
   });
-  const estado = { recargas: 0 };
+  const pag = { barra };
+  const estado = { recargas: 0, redesenha: () => {} };
+  class MutationObserver {
+    constructor(fn) { estado.redesenha = fn; }
+    observe() {}
+    disconnect() { estado.redesenha = () => {}; }
+  }
   const janela = alvo({ location: { reload: () => { estado.recargas += 1; } } });
-  vm.runInNewContext(fonte, { console, navigator: { serviceWorker: sw }, window: janela, document: documento, setTimeout: (fn) => fn() });
+  vm.runInNewContext(fonte, { console, navigator: { serviceWorker: sw }, window: janela, document: documento, MutationObserver, setTimeout: (fn) => fn() });
   const aviso = () => corpo.filhos[0];
   const texto = () => aviso()?.filhos.find((f) => f.tag === "p").textContent;
   const botao = (nome) => aviso()?.filhos.flatMap((f) => [f, ...f.filhos]).find((f) => f.tag === "button" && (f.textContent === nome || f.attrs["aria-label"] === nome));
-  return { estado, janela, documento, aviso, texto, botao, troca: () => sw.dispara("controllerchange"), toca: (nome) => botao(nome).dispara("click") };
+  return { pag, estado, janela, documento, aviso, texto, botao, troca: () => sw.dispara("controllerchange"), toca: (nome) => botao(nome).dispara("click") };
 }
 
 /** Campo de texto como o navegador o mostra. */
@@ -128,17 +144,56 @@ test("campo vazio, busca, somente leitura e valor que a tela já trouxe não con
   assert.equal(p.estado.recargas, 1);
 });
 
-test("texto digitado que a tela redesenhou, e o assistente de ficha aberto, contam", () => {
+test("texto digitado que a tela redesenhou conta", () => {
   const redesenhado = campo({ value: "Lia", defaultValue: "Lia" });
   const p = pagina({ campos: [redesenhado] });
   p.janela.dispara("input", { target: { ...redesenhado } });
   p.troca();
   p.toca("Atualizar");
   assert.equal(p.estado.recargas, 0);
-  const mesa = pagina({ assistente: elemento("button") });
-  mesa.troca();
-  mesa.toca("Atualizar");
-  assert.equal(mesa.estado.recargas, 0);
+});
+
+test("assistente de ficha aberto (também em 'Descartar o rascunho?') e foto anexada contam como algo a perder", () => {
+  for (const sinal of ["[data-dungeon-wizard]", "#inline-topic-preview-wrap:not([hidden])", "#dm-media-draft-bar:not([hidden])", "#comm-photo-preview img"]) {
+    const [alvoDoFoco, descartar] = [elemento("button"), elemento("button")];
+    const assistente = sinal === "[data-dungeon-wizard]";
+    const aPerder = Object.assign(elemento("section"), {
+      matches: () => true,
+      querySelector: (sel) => (sel.includes("button") ? descartar : assistente && sel === "[data-wizard-focus]" ? alvoDoFoco : null),
+      closest: () => ({ querySelector: (sel) => (sel.startsWith("textarea") ? alvoDoFoco : null) }),
+    });
+    const p = pagina({ sinal, aPerder });
+    p.troca();
+    p.toca("Atualizar");
+    assert.equal(p.estado.recargas, 0, sinal);
+    p.toca("Continuar escrevendo");
+    assert.deepEqual([alvoDoFoco.focos, descartar.focos], [1, 0], "o foco volta à escrita, nunca a um botão que descarta");
+  }
+});
+
+test("trocar de página desfaz a pergunta, e 'Continuar escrevendo' não foca um campo que saiu da tela", () => {
+  const campos = [campo({ value: "meu post" })];
+  const antigo = campos[0];
+  const p = pagina({ campos });
+  p.troca();
+  p.toca("Atualizar");
+  p.janela.dispara("hashchange");
+  assert.equal(p.texto(), "Há uma versão nova da Vox.");
+  assert.ok(p.botao("Fechar aviso"), "o aviso simples volta com o fechar");
+  p.toca("Atualizar");
+  campos.length = 0;
+  p.toca("Continuar escrevendo");
+  assert.equal(antigo.focos, 0);
+});
+
+test("o aviso mora logo abaixo da barra do topo e volta para lá quando a tela é redesenhada", () => {
+  const p = pagina({ barra: elemento("header") });
+  p.troca();
+  const caixa = p.pag.barra.vizinho;
+  assert.equal(caixa?.className, "update-notice");
+  p.pag.barra = elemento("header");
+  p.estado.redesenha();
+  assert.equal(p.pag.barra.vizinho, caixa);
 });
 
 test("import() que falha sem ninguém tratar (abrir a Mesa) traz o aviso de volta, só depois da troca", () => {
