@@ -8,9 +8,9 @@ import { escapeHtml } from "../shared/html.js";
 import { scrollableTableHtml } from "../shared/table-scroll.js";
 import { buildLootView, buildPartyView, buildSavesView } from "./party-view-model.js";
 
-/** Lê "atual / máximo PV" do texto do PV; sem os dois números (ficha sem dado) não há barra. */
+/** Lê "Vida atual / máxima" do texto da linha; sem os dois números (ficha sem dado) não há barra. */
 function hpFraction(hpText) {
-  const m = /^(-?\d+) \/ (\d+) PV$/.exec(String(hpText));
+  const m = /^Vida (-?\d+) \/ (\d+)$/.exec(String(hpText));
   if (!m || Number(m[2]) <= 0) return null;
   return { now: Math.max(0, Number(m[1])), max: Number(m[2]) };
 }
@@ -19,7 +19,7 @@ function hpBar(member) {
   const hp = hpFraction(member.hp);
   if (!hp) return "";
   const pct = Math.min(100, Math.round((hp.now / hp.max) * 100));
-  return `<div class="dungeon-bar sv-party-bar" role="progressbar" aria-label="PV de ${escapeHtml(member.name)}" aria-valuemin="0" aria-valuemax="${hp.max}" aria-valuenow="${hp.now}"><div class="dungeon-bar-fill" style="width:${pct}%"></div></div>`;
+  return `<div class="dungeon-bar sv-party-bar" role="progressbar" aria-label="Vida de ${escapeHtml(member.name)}" aria-valuemin="0" aria-valuemax="${hp.max}" aria-valuenow="${hp.now}"><div class="dungeon-bar-fill" style="width:${pct}%"></div></div>`;
 }
 
 function partyRow(member) {

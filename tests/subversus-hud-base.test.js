@@ -110,12 +110,12 @@ test("região viva: nó único e estável, só troca o texto quando muda", () =>
     getElementById: (id) => nodes.get(id) || null,
     createElement: () => ({ attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, textContent: "" }),
   };
-  assert.equal(syncHudLive("PV 5/10", doc), true);
+  assert.equal(syncHudLive("Vida 5/10", doc), true);
   const first = nodes.get("dungeon-hud-live");
   assert.equal(first.attrs["aria-live"], "polite");
   assert.equal(first.attrs.role, "status");
-  assert.equal(syncHudLive("PV 5/10", doc), false);
-  assert.equal(syncHudLive("PV 4/10", doc), true);
+  assert.equal(syncHudLive("Vida 5/10", doc), false);
+  assert.equal(syncHudLive("Vida 4/10", doc), true);
   assert.equal(nodes.get("dungeon-hud-live"), first);
   assert.equal(nodes.size, 1);
   assert.equal(syncHudLive("x", {}), false);

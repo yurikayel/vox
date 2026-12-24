@@ -25,7 +25,7 @@ Tamanho: **P** = uma tarde, sem decisão de arquitetura. Nenhuma mexe em cripto,
 
 ### 2. Ouvir um post em voz alta (PM-27)
 - **Por quê:** inclui quem lê com dificuldade.
-- **O que fazer:** botão "Ouvir" na barra de ações do post (`client/js/render/ig-toolbar.js`) que lê título e texto com `speechSynthesis` em `pt-BR`; tocar de novo para. Esconder o botão quando o navegador não tiver `speechSynthesis`.
+- **O que fazer:** botão "Ouvir" na barra de ações do post (`client/js/render/feed-post-toolbar.js`) que lê título e texto com `speechSynthesis` em `pt-BR`; tocar de novo para. Esconder o botão quando o navegador não tiver `speechSynthesis`.
 - **Pronto quando:** teste em `tests/` cobre "com e sem `speechSynthesis`", e o botão tem rótulo acessível.
 
 ### 3. Abrir o projeto num clique (PM-64)

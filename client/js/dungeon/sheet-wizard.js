@@ -32,7 +32,7 @@ const STEP_TITLES = { who: "Quem é", abilities: "Atributos", skills: "Perícias
  */
 export const WIZARD_SYSTEMS = Object.freeze({
   "5e": Object.freeze({ label: "5e", steps: Object.freeze(["who", "abilities", "skills", "saves", "defense", "items", "summary"]), ancestry: "Ancestralidade", expertise: true, pools: false, derivedExtras: true, abilityBonus: false }),
-  t20: Object.freeze({ label: "Tormenta20", steps: Object.freeze(["who", "abilities", "skills", "defense", "items", "summary"]), ancestry: "Raça", defenseTitle: "Defesa, PV e PM", expertise: false, pools: true, derivedExtras: false, abilityBonus: true }),
+  t20: Object.freeze({ label: "Tormenta20", steps: Object.freeze(["who", "abilities", "skills", "defense", "items", "summary"]), ancestry: "Raça", defenseTitle: "Defesa, Vida e PM", expertise: false, pools: true, derivedExtras: false, abilityBonus: true }),
 });
 
 /** Faixa do valor do livro nos sistemas que pedem o bônus do atributo (Tormenta20). */

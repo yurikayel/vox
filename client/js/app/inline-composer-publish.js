@@ -307,7 +307,7 @@ async function finishPublishOnScreen({ state, draft, permaResult, signed, onPubl
 }
 
 /**
- * Abre a folha de ecoar do post que acabou de sair ("Postar & Ecoar"), se a pessoa ainda está na tela do compositor. A folha
+ * Abre a folha de ecoar do post que acabou de sair ("Publicar & Ecoar"), se a pessoa ainda está na tela do compositor. A folha
  * prende o foco e abre por cima da tela de agora: com a pessoa já em outra tela (a publicação demorou e ela saiu), abri-la ali
  * seria um diálogo que ela não pediu naquela tela. Nesse caso o post continua publicado e um aviso diz como ecoar depois (o
  * botão Compartilhar do post). O `onScreen` vem de `finishPublishOnScreen`, medido antes do callback.
@@ -357,7 +357,7 @@ export async function executeInlinePublish(form, onPublished, state, shouldEcho 
   undoBtn = attachUndoButtonToToast(toast, undo);
 }
 
-const SUBMIT_BUTTON_LABELS = { "btn-inline-submit": "Postar", "btn-inline-echo": "🚀 Postar & Ecoar" };
+const SUBMIT_BUTTON_LABELS = { "btn-inline-submit": "Publicar", "btn-inline-echo": "🚀 Publicar & Ecoar" };
 
 /**
  * Atualiza o estado de habilitação e texto dos botões de envio.

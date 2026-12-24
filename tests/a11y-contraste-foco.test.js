@@ -264,14 +264,14 @@ describe("WCAG 2.2 AA — Texto sobre o destaque (--accent), na cascata real", (
   }
 });
 
-const POST_FOTO = "html > body > div.app-layout.agora-ui > main#app-main > div.feed-container > article.post.insta-post.post-layout-photo.post-photo-bleed";
-const TEXTO_CABECALHO = `${POST_FOTO} > div.post-media-header.post-ig-header > div.post-media-header-left > div.post-media-header-text`;
-/** Textos do cabeçalho do post com foto, como `renderPostMediaHeader` os monta. */
+const POST_FOTO = "html > body > div.app-layout.agora-ui > main#app-main > div.feed-container > article.post.insta-post.post-card.post-layout-photo";
+const TEXTO_CABECALHO = `${POST_FOTO} > header.post-head > div.post-head-who`;
+/** Textos do cabeçalho do post, como `renderPostHeader` os monta. */
 const NO_CABECALHO_FOTO = [
-  "div.post-media-header-name-row > a.post-media-header-username",
-  "div.post-media-header-name-row > span.post-ig-header-uf",
-  "div.post-media-header-handle-row > span.post-ig-header-handle",
-  "div.post-media-header-handle-row > span.post-media-header-time",
+  "div.post-head-line > a.post-head-name",
+  "div.post-head-line > a.post-head-time",
+  "div.post-head-line > a.post-head-ext",
+  "div.post-head-ctx",
 ];
 
 /**
@@ -292,7 +292,7 @@ function corDoTexto(el, env, fundo) {
 
 describe("WCAG 2.2 AA — Cabeçalho do post com foto (layout foto: o texto fica sobre a página, não sobre a imagem)", () => {
   for (const [env, nome] of AMBIENTES) {
-    it(`nome, UF, @usuário e hora passam de 4,5:1 sobre o fundo do post (${nome})`, () => {
+    it(`nome, tempo, selo e contexto passam de 4,5:1 sobre o fundo do post (${nome})`, () => {
       const tokens = new Map(themeTokens(env));
       tokens.set("--medida", cascade(buildChain(POST_FOTO), ["background", "background-color"], undefined, env)?.value ?? "");
       // O post do feed é transparente (`.feed-container .post`): atrás do cabeçalho fica o fundo da página.

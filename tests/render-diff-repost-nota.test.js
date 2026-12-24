@@ -43,8 +43,8 @@ test("repost-cite - monta link para o original e usa o ID quando falta trecho", 
   const html = renderRepostCiteHtml({ originalId: "p_abc", originalAuthor: "Ana" });
   assert.match(html, /href="#\/t\/p_abc"/);
   assert.match(html, />p_abc</);
-  assert.match(html, /De Ana/);
-  assert.match(renderRepostCiteHtml({ originalId: "p_abc" }), /De publicação original/);
+  assert.match(html, /post-head--cite[\s\S]*Ana[\s\S]*Republicação · sem impulsionar/);
+  assert.match(renderRepostCiteHtml({ originalId: "p_abc" }), /Publicação original/);
 });
 
 test("repost-cite - trecho, autor e id hostis não abrem tag nem atributo", () => {
