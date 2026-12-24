@@ -22,7 +22,7 @@ const GALLERY = `<div class="feed">
   <div class="post-media-lightbox-trigger" data-media-src="b.jpg" data-media-alt="Foto B"></div>
   <img class="post-media-hero-img" src="c.jpg" alt="Foto C">
   <img class="post-media-hero-img" alt="sem src">
-  <div class="post-ig-toolbar"><img class="post-media-hero-img" src="t.jpg"></div>
+  <div class="post-toolbar"><img class="post-media-hero-img" src="t.jpg"></div>
 </div>`;
 
 const key = (k) => doc.dispatchEvent({ type: "keydown", key: k });
@@ -75,7 +75,7 @@ test("lightbox: clique na mídia abre; barra, marcação e long-press não abrem
   lightbox.initPostMediaLightbox();
   const lb = doc.getElementById("post-media-lightbox");
   const [first] = doc.querySelectorAll(".post-media-hero-img");
-  const inBar = doc.querySelector(".post-ig-toolbar .post-media-hero-img");
+  const inBar = doc.querySelector(".post-toolbar .post-media-hero-img");
   click(inBar);
   assert.equal(lb.hidden, true, "clique na barra não abre");
   doc.body.classList.add("photo-tagging");
