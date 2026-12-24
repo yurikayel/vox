@@ -18,7 +18,7 @@ import * as profileDirectory from "../client/js/profile-directory.js";
 import { applyDirectoryProfileCard } from "../client/js/peers-gossip-profile.js";
 import { renderGeneralPreferencesHtml } from "../client/js/render/network-participation.js";
 import { renderProfileActions } from "../client/js/render/profile-settings.js";
-import { bindDisplayNameAndOAuthButtons } from "../client/js/app/profile-screen-settings.js";
+import { bindDisplayNameAndOAuthButtons, deliverOwnExit, searchExitHtml } from "../client/js/app/profile-screen-settings.js";
 
 const DAY_MS = 864e5;
 const entry = (card) => ({ routeId: card.routeId, editedAt: card.editedAt, signedCard: card });
@@ -48,7 +48,7 @@ async function sync() {
 async function leave() {
   localAccount.setMeshDiscoverable(false);
   const signed = await meshProfile.syncMeshProfileCard();
-  return { signed, delivered: await meshProfile.deliverOwnExit() };
+  return { signed, delivered: await deliverOwnExit() };
 }
 
 beforeEach(async () => {
@@ -210,11 +210,11 @@ test("o Perfil diz a verdade: vem ligado, há servidor, e só fala que saiu depo
     assert.match(html, /servidor da comunidade/);
     assert.doesNotMatch(html, /assinado (opt-in|\(opt-in\))|nem servidor central|via gossip/i);
   }
-  assert.doesNotMatch(actions({ meshDiscoverable: true }), /profile-search-exit/);
-  assert.match(actions({ exitStatus: "pending" }), /ainda não chegou ao servidor/);
-  assert.doesNotMatch(actions({ exitStatus: "pending" }), /Você está fora da busca/);
-  assert.match(actions({ exitStatus: "left" }), /Você está fora da busca/);
-  assert.match(actions({ exitStatus: "elsewhere" }), /Outro aparelho seu.*btn-leave-search-again/s);
+  assert.equal(searchExitHtml(""), "", "na busca não há aviso");
+  assert.match(searchExitHtml("pending"), /ainda não chegou ao servidor/);
+  assert.doesNotMatch(searchExitHtml("pending"), /Você está fora da busca/);
+  assert.match(searchExitHtml("left"), /Você está fora da busca/);
+  assert.match(searchExitHtml("elsewhere"), /Outro aparelho seu.*btn-leave-search-again/s);
 });
 
 test("Perfil aberto com a saída pendente: o aviso muda sozinho quando o servidor confirma", async () => {
@@ -226,14 +226,12 @@ test("Perfil aberto com a saída pendente: o aviso muda sozinho quando o servido
   globalThis.addEventListener = events.addEventListener.bind(events);
   globalThis.dispatchEvent = events.dispatchEvent.bind(events);
   const note = makeEl();
-  note.dataset.state = "pending";
-  installDom({ ids: { "profile-search-exit": note, "profile-search-exit-text": note } });
+  installDom({ ids: { "profile-search-exit": note } });
   bindDisplayNameAndOAuthButtons(mine(), "about", () => {});
   await settle();
-  assert.equal(note.dataset.state, "pending");
+  assert.match(note.innerHTML, /pendente/);
   server.online = true;
   await sync();
   await settle();
-  assert.equal(note.dataset.state, "left");
-  assert.match(note.textContent, /Você está fora da busca/);
+  assert.match(note.innerHTML, /Você está fora da busca/);
 });

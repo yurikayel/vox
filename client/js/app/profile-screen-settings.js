@@ -13,8 +13,7 @@ import { escapeHtml } from "../shared/html.js";
 import * as meshProfile from "../mesh-profile.js";
 import * as centralMemory from "../central-memory.js";
 import { setOwnCardHeld } from "../profile-directory.js";
-import { SEARCH_EXIT_EVENT } from "../central-memory-directory.js";
-import { SEARCH_EXIT_TEXT } from "../render/profile-settings.js";
+import { SEARCH_EXIT_EVENT, ownExitStatus } from "../central-memory-directory.js";
 import { openOAuthEnrichModal } from "./onboarding.js";
 import { syncIdentity } from "./screens-network.js";
 import * as voxels from "../voxels.js";
@@ -276,26 +275,57 @@ async function publishWithVisibility(on) {
   return meshProfile.syncMeshProfileCard();
 }
 
-/** O servidor confirmou a saída com o Perfil aberto: o aviso deixa de dizer que está pendente. */
-function showExitConfirmed() {
-  invalidateProfileCache();
+/** O que o Perfil diz de quem desligou a busca, por situação (`ownExitStatus`). */
+const SEARCH_EXIT_TEXT = Object.freeze({
+  pending: "Sua saída da busca está pendente: ela ainda não chegou ao servidor da comunidade. Até chegar, outras pessoas podem ver seu nome, foto e bio. A Vox tenta de novo sozinha.",
+  left: "Você está fora da busca. Quem já tinha seu cartão deixa de vê-lo quando se conectar.",
+  elsewhere: "Outro aparelho seu publicou seu cartão, e você aparece na busca.",
+});
+
+/**
+ * Aviso de quem desligou a busca. Mora aqui, e não em `render/`, para não pesar na abertura do app.
+ *
+ * @param {string} status `pending`, `left`, `elsewhere` ou vazio (na busca).
+ * @returns {string} HTML, ou vazio.
+ */
+export function searchExitHtml(status) {
+  if (!SEARCH_EXIT_TEXT[status]) return "";
+  const again = `<button type="button" class="btn btn-sm" id="btn-leave-search-again" style="margin-top:0.5rem;">Sair da busca de novo</button>`;
+  return `<p class="desc" style="margin:0.75rem 0 0;">${SEARCH_EXIT_TEXT[status]}</p>${status === "elsewhere" ? again : ""}`;
+}
+
+/** Mostra no Perfil a situação de agora. */
+function paintSearchExit() {
   const note = document.getElementById("profile-search-exit");
-  if (note?.dataset.state !== "pending") return;
-  note.dataset.state = "left";
-  document.getElementById("profile-search-exit-text").textContent = SEARCH_EXIT_TEXT.left;
+  if (note) note.innerHTML = searchExitHtml(ownExitStatus());
 }
 
 /**
- * Aviso de quem saiu da busca: tenta entregar a retirada ao abrir o Perfil e liga "Sair da busca de novo".
+ * Entrega a retirada da busca a um servidor agora. Até três idas: a sincronização em curso pode ter saído sem ela, e o
+ * servidor pode ter um cartão mais novo, que pede outra assinatura. Sem rede, o ciclo normal tenta de novo.
+ * @returns {Promise<boolean>} `true` se um servidor confirmou que a pessoa saiu.
+ */
+export async function deliverOwnExit() {
+  for (let i = 0; i < 3 && ownExitStatus() === "pending"; i += 1) {
+    const res = await centralMemory.joinOrStartSync().catch(() => null);
+    if (!res?.ok) break;
+  }
+  return ownExitStatus() === "left";
+}
+
+/**
+ * Aviso de quem saiu da busca: tenta entregar a retirada ao abrir o Perfil, muda sozinho quando um servidor confirma e
+ * liga "Sair da busca de novo".
  *
  * @param {string} address Rota do perfil.
  * @param {string} activeTab Aba ativa.
  * @param {Function} [onReload] Recarrega a tela.
  */
 function bindSearchExitNote(address, activeTab, onReload) {
-  if (document.getElementById("profile-search-exit")?.dataset.state === "pending") {
-    globalThis.addEventListener?.(SEARCH_EXIT_EVENT, showExitConfirmed, { once: true });
-    void meshProfile.deliverOwnExit();
+  paintSearchExit();
+  if (ownExitStatus() === "pending") {
+    globalThis.addEventListener?.(SEARCH_EXIT_EVENT, paintSearchExit, { once: true });
+    void deliverOwnExit();
   }
   document.getElementById("btn-leave-search-again")?.addEventListener("click", () => {
     void publishWithVisibility(false).then(() => onReload?.(address, activeTab));
