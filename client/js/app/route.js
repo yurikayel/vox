@@ -32,6 +32,8 @@ export { getRouteScope } from "./navigation.js";
 export const voxpediaView = lazyModule(() => import("./screens-voxpedia.js"));
 /** Ajuda e teste: igual à Voxpédia (`lazy-module.js`). */
 export const ajudaTesteView = lazyModule(() => import("./screens-ajuda-teste.js"));
+/** Telas de compor: fora do boot; no precache, então abrem sem rede depois da instalação. */
+export const composeView = lazyModule(() => import("./screens-compose.js"));
 /** @type {Promise<typeof import("./screens-labs.js")>|null} */
 let labsRoute = null;
 
@@ -60,8 +62,6 @@ function loadGuardianLinkRoute() {
 
 /** @type {Promise<typeof import("./aviso-flow.js")>|null} */
 let avisoRoute = null;
-/** @type {Promise<typeof import("./screens-compose.js")>|null} */
-let composeRoute = null;
 
 /** A tela de espera do menor sem vínculo não pode cobrir a rota que leva ao vínculo nem a de ajuda. */
 function dropGuardianWait() {
@@ -76,16 +76,6 @@ function dropGuardianWait() {
 function loadAvisoRoute() {
   avisoRoute ??= import("./aviso-flow.js");
   return avisoRoute;
-}
-
-/**
- * Carrega sob demanda as telas de compor.
- *
- * @returns {Promise<object>}
- */
-function loadComposeRoute() {
-  composeRoute ??= import("./screens-compose.js");
-  return composeRoute;
 }
 
 /** @type {Promise<typeof import("./screens-posse-return.js")>|null} */
@@ -168,13 +158,11 @@ const ROUTE_DISPATCH_TABLE = {
   "guardian-recover": () => showGuardianRecover(),
   "guardian-link": async () => { dropGuardianWait(); (await loadGuardianLinkRoute()).showGuardianLink(); },
   "urgent-help": async () => { dropGuardianWait(); (await loadGuardianLinkRoute()).showUrgentHelp(); },
-  "compose-community": async () => { (await loadComposeRoute()).showComposeCommunity(); },
-  "compose-listing": async (r) => { (await loadComposeRoute()).showComposeListing(r.communityId); },
-  "compose-proposal": async (r) => { (await loadComposeRoute()).showComposeProposal(r.communityId); },
-  "compose-topic": async (r) => { (await loadComposeRoute()).showComposeTopic(r.communityId); },
-  "compose-reply": async (r) => {
-    (await loadComposeRoute()).showComposeReply(r.topicId, r.communityId, r.parentId);
-  },
+  "compose-community": () => composeView.open((view) => { view.showComposeCommunity(); }),
+  "compose-listing": (r) => composeView.open((view) => { view.showComposeListing(r.communityId); }),
+  "compose-proposal": (r) => composeView.open((view) => { view.showComposeProposal(r.communityId); }),
+  "compose-topic": (r) => composeView.open((view) => { view.showComposeTopic(r.communityId); }),
+  "compose-reply": (r) => composeView.open((view) => { view.showComposeReply(r.topicId, r.communityId, r.parentId); }),
   sync: (r) => showSyncScreen(r),
   "not-found": () => showNotFound(),
 };

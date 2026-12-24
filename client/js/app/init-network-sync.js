@@ -7,13 +7,47 @@ import { honestMessage } from "../honest-errors.js";
 import { parseRoute } from "./route-parse.js";
 import { route } from "./navigation.js";
 import { showHome, showTagFeed } from "./screens-home.js";
-import { showPeople } from "./screens-people.js";
-import { showCommunity } from "./screens-community.js";
-import { showTopic } from "./community-topic-screen.js";
-import { showProposal } from "./screens-vote.js";
-import { bumpReplyCount, appendInlineReply } from "./screens-compose.js";
+import { bumpReplyCount, appendInlineReply } from "./compose-inline-replies.js";
 import { syncIdentity } from "./screens-network.js";
 import { clearInFlight } from "../shared/async-dedupe.js";
+
+/**
+ * Telas (fora a Praça, que é a primeira) que uma novidade da rede redesenha: rota → carregador da função de desenho.
+ * O redesenho só acontece com a tela aberta, ou seja, com o módulo já carregado pelo roteador: o `import()` devolve o
+ * que está na memória e não vai à rede. Assim estes ouvintes não prendem as telas no boot (PM-01).
+ */
+const SCREEN_REDRAWS = {
+  people: async () => {
+    const { showPeople } = await import("./screens-people.js");
+    return (cur) => showPeople(cur.query);
+  },
+  community: async () => {
+    const { showCommunity } = await import("./screens-community.js");
+    return (cur) => showCommunity(cur.id, cur.tab);
+  },
+  topic: async () => {
+    const { showTopic } = await import("./community-topic-screen.js");
+    return (cur) => showTopic(cur.id, cur.communityId);
+  },
+  proposal: async () => {
+    const { showProposal } = await import("./screens-vote.js");
+    return (cur) => showProposal(cur.communityId, cur.proposalId);
+  },
+};
+
+/**
+ * Redesenha a tela aberta, se a pessoa ainda estiver nela quando o módulo chegar. Falha de carga é ignorada: sem o
+ * módulo a tela não estava desenhada, e quem mostra o aviso de conexão é o roteador.
+ *
+ * @param {{name: string}} cur Rota atual.
+ * @param {() => Promise<(cur: object) => unknown>} [load] Carregador da função de desenho (padrão: o da rota).
+ * @returns {Promise<void>}
+ */
+export async function redrawOpenScreen(cur, load = SCREEN_REDRAWS[cur.name]) {
+  const hash = location.hash;
+  const draw = await load().catch(() => null);
+  if (draw && location.hash === hash) await draw(cur);
+}
 
 /**
  * Reflete uma resposta recebida pela rede: contador, painel aberto e rota atual.
@@ -31,7 +65,7 @@ function handleGossipReply(item, cur) {
     }
   }
   if (cur.name === "topic" && (cur.id === item.id || cur.id === item.replyTo)) {
-    showTopic(cur.id, cur.communityId);
+    void redrawOpenScreen(cur);
   }
   share.showToast(`Nova resposta na publicação: ${(item.body || "").slice(0, 24)}…`);
 }
@@ -46,11 +80,11 @@ function refreshRouteForGossip(cur, item) {
   if (cur.name === "home") {
     showHome(cur.feed);
   } else if (cur.name === "community" && cur.id === item.communityId) {
-    showCommunity(cur.id, cur.tab);
+    void redrawOpenScreen(cur);
   } else if (cur.name === "proposal" && (cur.proposalId === item.proposalId || cur.proposalId === item.id)) {
-    showProposal(cur.communityId, cur.proposalId);
+    void redrawOpenScreen(cur);
   } else if (cur.name === "topic" && (cur.id === item.id || cur.id === item.replyTo)) {
-    showTopic(cur.id, cur.communityId);
+    void redrawOpenScreen(cur);
   } else if (cur.name === "tag-feed" && cur.slug) {
     showTagFeed(cur.slug);
   }
@@ -89,7 +123,7 @@ function handleGossipTombstone(tombstone, cur) {
   if (cur.name === "home") {
     showHome(cur.feed);
   } else if (cur.name === "community") {
-    showCommunity(cur.id, cur.tab);
+    void redrawOpenScreen(cur);
   } else if (cur.name === "topic" && cur.id === tombstone.id) {
     location.hash = "#/";
   } else if (cur.name === "tag-feed" && cur.slug) {
@@ -104,16 +138,10 @@ function refreshAfterCentralMemorySync() {
   const cur = parseRoute();
   if (cur.name === "home") {
     showHome(cur.feed);
-  } else if (cur.name === "people") {
-    showPeople(cur.query);
-  } else if (cur.name === "community") {
-    showCommunity(cur.id, cur.tab);
-  } else if (cur.name === "topic") {
-    showTopic(cur.id, cur.communityId);
-  } else if (cur.name === "proposal") {
-    showProposal(cur.communityId, cur.proposalId);
   } else if (cur.name === "tag-feed" && cur.slug) {
     showTagFeed(cur.slug);
+  } else if (Object.hasOwn(SCREEN_REDRAWS, cur.name)) {
+    void redrawOpenScreen(cur);
   }
 }
 
