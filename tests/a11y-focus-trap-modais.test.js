@@ -154,7 +154,9 @@ describe("confirmação de voto: fechar duas vezes", () => {
     const overlay = $(".vote-confirm-overlay");
     const cancel = $("[data-vote-cancel]");
     doc.press("Escape");
-    assert.equal(await pending, false);
+    // Um ciclo basta: na base (sem o preso) o Esc não resolve e o teste falha por asserção, em vez de pendurar.
+    const settled = await Promise.race([pending, new Promise((r) => setImmediate(() => r("aberto")))]);
+    assert.equal(settled, false);
     opener.focus();
     overlay.emit("click", { target: cancel });
     assert.equal(doc.activeElement, opener);
