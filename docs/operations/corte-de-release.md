@@ -17,7 +17,7 @@ A branch precisa se chamar `release/*` ou `chore/release-*`; com outro nome o jo
 3. Feche o precache: `node scripts/sync-shell-assets.mjs --write`. O script só acrescenta o que o boot offline exige e ainda não está no `SHELL_ASSETS`. Confira com `node scripts/sync-shell-assets.mjs --check` (sai com 0).
 4. Suba o `CACHE_NAME` em `client/sw.js` (`vox-pwa-v<versão>-<slug>`). Faça isso em todo corte que leve mudança de `client/`, mesmo com a lista igual: arquivo de mesmo caminho e conteúdo novo também só chega ao aparelho com nome novo.
 5. Compile o changelog: `python scripts/release_line.py --changelog --summary "<uma linha>"` (junta `changelog.d/*.md` numa entrada datada e apaga os fragmentos; `--dry-run` mostra sem gravar).
-6. Gere o metadata por último: `npm run release-line`. Ele roda a suíte, grava `docs/release-metadata.json` (SHA, contagens, `CACHE_NAME`) e atualiza a tabela do README. Nunca edite esse arquivo à mão; `tests/release-metadata-drift.test.js` reprova se o `cache_name` dele não bater com o `sw.js`.
+6. Gere o metadata por último, em dois comandos: `python scripts/release_line.py --metadata-only --no-test-run`, que leva o `CACHE_NAME` novo ao arquivo (sem isso a suíte do passo seguinte reprova), e `npm run release-line`. O segundo roda a suíte, grava `docs/release-metadata.json` (SHA, contagens, `CACHE_NAME`) e atualiza a tabela do README. Nunca edite esse arquivo à mão; `tests/release-metadata-drift.test.js` reprova se o `cache_name` dele não bater com o `sw.js`.
 7. `npm run validate` com saída 0, depois abra o PR para `develop`.
 
 ## 2. PR de fechamento (`develop` → `main`)
