@@ -512,28 +512,7 @@ a:hover {
   padding: 0.35rem 0.65rem;
 }
 
-@media (max-width: 30em) {
-  .post-header-inline {
-    padding: 4px 10px 2px;
-  }
-  .insta-actions {
-    padding: 2px 6px 4px;
-  }
-}
-
 @media (max-width: 47.99em) {
-  .wallet-badge-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
-
   .wallet-badge.account-access {
     padding: 0.4rem;
   }
@@ -1351,7 +1330,6 @@ main#app-main,
   border-radius: 50%;
   display: inline-block;
   box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
-  animation: pulseRed 1.5s infinite;
 }
 
 @keyframes pulseRed {
@@ -1877,10 +1855,7 @@ label:has(+ input.sr-only[type="file"]:focus-visible) {
 }
 
 .post-owner-menu {
-  display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  flex-wrap: wrap;
   justify-content: flex-end;
 }
 
@@ -1991,57 +1966,32 @@ label:has(+ input.sr-only[type="file"]:focus-visible) {
   aspect-ratio: 1 / 1;
   max-height: 640px;
 }
-.post-media-container.post-aspect-1-1 .post-media-hero-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
 
 .post-media-container.post-aspect-4-3 {
   aspect-ratio: 4 / 3;
   max-height: 640px;
-}
-.post-media-container.post-aspect-4-3 .post-media-hero-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 
 .post-media-container.post-aspect-16-9 {
   aspect-ratio: 16 / 9;
   max-height: 640px;
 }
-.post-media-container.post-aspect-16-9 .post-media-hero-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
 
 .post-media-container.post-aspect-9-16 {
   aspect-ratio: 9 / 16;
   max-height: 780px;
-}
-.post-media-container.post-aspect-9-16 .post-media-hero-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 
 .post-media-container.post-aspect-3-4 {
   aspect-ratio: 3 / 4;
   max-height: 720px;
 }
-.post-media-container.post-aspect-3-4 .post-media-hero-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
 
 .post-media-container.post-aspect-4-5 {
   aspect-ratio: 4 / 5;
   max-height: 600px;
 }
-.post-media-container.post-aspect-4-5 .post-media-hero-img {
+.post-media-container:is(.post-aspect-1-1, .post-aspect-4-3, .post-aspect-16-9, .post-aspect-9-16, .post-aspect-3-4, .post-aspect-4-5) .post-media-hero-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -3867,11 +3817,6 @@ p.profile-grid-handle {
   border-bottom: none;
 }
 
-.community-vox-empty {
-  padding: 1.5rem 1rem;
-  text-align: center;
-}
-
 .community-topic-row {
   display: flex;
   align-items: flex-start;
@@ -3914,16 +3859,6 @@ p.profile-grid-handle {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem 0.35rem;
-}
-
-.community-topic-row-author {
-  font-weight: 600;
-  color: var(--text);
-  text-decoration: none;
-}
-
-.community-topic-row-author:hover {
-  color: var(--brand-chrome);
 }
 
 .community-topic-row-dot {
@@ -4181,9 +4116,6 @@ p.profile-grid-handle {
   margin: 0;
   font-size: 0.85rem;
   color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* Thread DM Aberta (Full Height Glass) */
@@ -4668,14 +4600,7 @@ p.profile-grid-handle {
 }
 
 .oauth-enrich-error {
-  margin: 0 0 0.75rem;
-  padding: 0.55rem 0.75rem;
-  border-radius: var(--radius-sm, 8px);
-  font-size: 0.875rem;
-  line-height: 1.4;
-  color: #fecaca;
   background: rgba(220, 38, 38, 0.18);
-  border: 1px solid rgba(248, 113, 113, 0.45);
 }
 
 .oauth-enrich-error:empty,
@@ -4754,17 +4679,6 @@ p.profile-grid-handle {
   color: #fff;
 }
 
-.oauth-btn--skip {
-  background: transparent;
-  color: var(--text);
-  border: 1px solid var(--border);
-  font-weight: 500;
-}
-
-.oauth-btn--skip:hover {
-  background: var(--surface-soft);
-}
-
 .oauth-enrich-error {
   margin: 0.75rem 0 0;
   padding: 0.55rem 0.65rem;
@@ -4817,10 +4731,6 @@ p.profile-grid-handle {
   background: rgba(0, 0, 0, 0.5);
 }
 
-.modal-sheet--raised {
-  z-index: 10001;
-}
-
 .modal-dialog {
   background: var(--surface-1);
   color: var(--text);
@@ -4870,10 +4780,6 @@ p.profile-grid-handle {
 .modal-actions--stack {
   flex-direction: column;
   margin-top: 1.25rem;
-}
-
-.modal-actions--row {
-  margin-top: 1rem;
 }
 
 .modal-card .btn-primary,
@@ -5379,11 +5285,6 @@ p.profile-grid-handle {
   padding: 2px 5px;
   border-radius: 4px;
   font-size: 0.84rem;
-}
-
-.following-empty {
-  padding: 2.5rem 1.5rem;
-  text-align: center;
 }
 
 /* Governança Comunitária FOSS (G1) */
@@ -6060,36 +5961,17 @@ p.profile-grid-handle {
 }
 
 .profile-note-bubble {
-  position: absolute;
-  top: -10px;
-  right: -8px;
-  max-width: 9.5rem;
-  padding: 6px 8px;
-  border: 1px solid var(--outline);
-  border-radius: 12px 12px 12px 4px;
-  background: var(--surface-solid, var(--surface-1));
-  box-shadow: var(--elevation-1);
-  font-size: 0.72rem;
-  line-height: 1.25;
   text-align: left;
-  color: var(--text);
-  cursor: default;
-  z-index: 2;
 }
 
 .profile-note-bubble[data-note-own="1"] {
   cursor: pointer;
 }
 
-.profile-note-bubble--empty {
-  opacity: 0.7;
-}
-
 .profile-note-bubble-text {
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .profile-note-sheet:not(.is-open),
@@ -6113,34 +5995,11 @@ p.profile-grid-handle {
   margin: 0 0 0.6rem;
 }
 
-.photo-tag-pins {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-}
-
 .photo-tag-pin {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  pointer-events: auto;
   max-width: 8rem;
-  padding: 3px 7px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.72);
-  color: #fff;
-  font-size: 0.72rem;
-  text-decoration: none;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.photo-tag-bar {
-  position: absolute;
-  z-index: 4;
-  display: flex;
-  gap: 6px;
 }
 
 .photo-tag-bar button {
@@ -6161,15 +6020,6 @@ p.profile-grid-handle {
   max-height: 40vh;
   overflow: auto;
   margin-bottom: 0.6rem;
-}
-
-.photo-tag-pick-item {
-  border: 0;
-  background: transparent;
-  text-align: left;
-  padding: 0.55rem 0.2rem;
-  color: var(--text);
-  cursor: pointer;
 }
 
 .photo-tag-paste {
@@ -6484,22 +6334,6 @@ body.photo-tagging .post-media-hero.photo-tag-mode {
     display: none;
   }
 
-  /* Abas do feed estilo flat nativo de ponta a ponta */
-  .feed-tabs-bar {
-    width: 100%;
-    max-width: 100%;
-    border-left: none;
-    border-right: none;
-    margin: 0;
-    background: var(--bg);
-  }
-
-  .feed-tab-chip {
-    padding: 10px 8px;
-    font-size: 0.82rem;
-    min-height: 44px;
-  }
-
   /* Raiz do tópico e bloco de respostas no mobile sem margens vazadas e fundo preto puro */
   .topic-root,
   .topic-root.card {
@@ -6568,13 +6402,8 @@ body.photo-tagging .post-media-hero.photo-tag-mode {
 
   /* Compositores sleek sem card rígido no mobile */
   .compose-card-sleek {
-    margin: 0 auto;
-    padding: 1rem 0.85rem;
-    border-radius: 0;
     border-left: none;
     border-right: none;
-    box-shadow: none;
-    background: transparent;
   }
 
   .compose-pill-group {
@@ -6584,7 +6413,6 @@ body.photo-tagging .post-media-hero.photo-tag-mode {
 
   .compose-pill-input {
     flex: 1;
-    width: auto;
     min-width: 0;
   }
 
@@ -6790,10 +6618,6 @@ fieldset.pact-age-check input { width: 1.5rem; height: 1.5rem; margin: 0; }
   pointer-events: none;
 }
 
-.photo-tag-pins.hidden {
-  display: none;
-}
-
 .photo-tag-pin {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -6833,25 +6657,15 @@ fieldset.pact-age-check input { width: 1.5rem; height: 1.5rem; margin: 0; }
   gap: 6px;
 }
 
-.btn-photo-tag,
 .btn-photo-tag-vis {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 10px;
-  background: rgba(20, 18, 24, 0.65);
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  cursor: pointer;
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
   transition: background 0.15s ease, transform 0.15s ease;
 }
 
-.btn-photo-tag:hover,
 .btn-photo-tag-vis:hover {
   background: rgba(20, 18, 24, 0.85);
   transform: translateY(-1px);
@@ -7563,72 +7377,6 @@ blockquote.repost-cite {
   gap: 6px;
 }
 
-/* ==========================================================================
-   🌐 ABAS DE FEED & INGESTÃO PREDATÓRIA (AT Protocol / Bluesky)
-   ========================================================================== */
-
-.feed-tabs-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-around;
-  gap: 0;
-  overflow-x: auto;
-  padding: 0;
-  margin: 0 auto;
-  border: none;
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--bg);
-  border-radius: 0;
-  max-width: var(--feed-max, 640px);
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
-}
-
-.feed-tabs-bar::-webkit-scrollbar {
-  display: none;
-}
-
-.feed-tab-chip {
-  flex: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 12px 14px;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  color: var(--muted);
-  font-size: 0.88rem;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-  position: relative;
-  transition: all 0.15s ease;
-}
-
-.feed-tab-chip:hover {
-  background: var(--paper-highlight, rgba(255, 255, 255, 0.03));
-  color: var(--text);
-}
-
-.feed-tab-chip.active {
-  background: transparent;
-  color: var(--text);
-  font-weight: 700;
-}
-
-.feed-tab-chip.active::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: 15%;
-  right: 15%;
-  height: 3px;
-  border-radius: 3px;
-  background: var(--accent);
-}
-
 .bsky-feed-manager {
   background: var(--surface);
   border: 1px solid var(--outline);
@@ -7753,27 +7501,6 @@ blockquote.repost-cite {
 
 .bsky-electoral-note {
   font-size: 0.72rem;
-}
-
-.action-btn.btn-quote-external {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  font-size: 0.76rem;
-  font-weight: 600;
-  border-radius: 999px;
-  border: 1px solid var(--outline);
-  background: var(--surface-2);
-  color: var(--text);
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.action-btn.btn-quote-external:hover {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent);
 }
 
 /* Cartão inline "Convide amigos" (#/people e #/settings/network) */

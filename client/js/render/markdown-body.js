@@ -33,24 +33,30 @@ const URL_RE = /https?:\/\/(?:[^\s<>"'`\p{P}\p{S}]|[!#$%&()*+,\-.\/:;=?@[\\\]^_{
 /** Quanto do caminho aparece depois do nome do site. */
 const URL_PATH_MAX = 24;
 
+/** Endereço maior que isto fica como texto. */
+const URL_MAX = 2000;
+
 /** Par de abertura de cada fecho que pode ser da frase em volta do endereço. */
 const URL_CLOSERS = { ")": "(", "]": "[", "}": "{" };
 
 /**
  * Separa do endereço a pontuação que é da frase: ponto ou vírgula no fim, fecho que o endereço não abriu e asterisco que
- * também vem antes dele. O sublinhado fica: nome de perfil pode terminar nele, e tirá-lo levaria a outra pessoa.
+ * fecha um de antes. O sublinhado fica: nome de perfil pode terminar nele, e tirá-lo levaria a outra pessoa. O texto vem de
+ * outras pessoas: conta uma vez e anda de trás para a frente, para o custo crescer em linha reta.
  *
  * @param {string} raw Trecho casado por `URL_RE`.
- * @param {string} before Caractere anterior ao endereço.
+ * @param {boolean} starOpen Há asterisco sem par antes do endereço.
  * @returns {string} Endereço sem a sobra.
  */
-function trimUrlTail(raw, before) {
-  let url = raw;
+function trimUrlTail(raw, starOpen) {
+  const count = {};
+  for (const c of raw) count[c] = (count[c] || 0) + 1;
   const isLoose = (c) => ".,;:!?".includes(c)
-    || (c === "*" && before === "*")
-    || (URL_CLOSERS[c] && url.split(c).length > url.split(URL_CLOSERS[c]).length);
-  while (isLoose(url.at(-1))) url = url.slice(0, -1);
-  return url;
+    || (c === "*" && starOpen)
+    || (URL_CLOSERS[c] && count[c] > (count[URL_CLOSERS[c]] || 0));
+  let end = raw.length;
+  while (isLoose(raw[end - 1])) count[raw[--end]] -= 1;
+  return raw.slice(0, end);
 }
 
 /**
@@ -75,7 +81,7 @@ function renderUrlLink(url) {
 }
 
 /**
- * Texto bruto em HTML seguro, com endereços http(s) encurtados e hashtags como links. `#` dentro de endereço não vira hashtag.
+ * Texto bruto em HTML seguro, com endereços http(s) encurtados (até `URL_MAX` letras) e hashtags como links. `#` dentro de endereço não vira hashtag.
  * @param {string} text Texto como a pessoa escreveu (sem escape).
  * @returns {string}
  */
@@ -83,9 +89,12 @@ export function linkifyPostText(text) {
   const src = String(text ?? "");
   let out = "";
   let last = 0;
+  let stars = 0;
   for (const m of src.matchAll(URL_RE)) {
-    const url = trimUrlTail(m[0], src[m.index - 1]);
-    out += hashtags.linkifyHashtags(escapeHtml(src.slice(last, m.index))) + renderUrlLink(url);
+    const gap = src.slice(last, m.index);
+    stars += gap.match(/\*+/g)?.length || 0;
+    const url = trimUrlTail(m[0], stars % 2 === 1);
+    out += hashtags.linkifyHashtags(escapeHtml(gap)) + (url.length > URL_MAX ? escapeHtml(url) : renderUrlLink(url));
     last = m.index + url.length;
   }
   return out + hashtags.linkifyHashtags(escapeHtml(src.slice(last)));

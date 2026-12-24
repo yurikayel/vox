@@ -39,9 +39,63 @@ test("fim do endereço: sublinhado, asterisco e chave que são dele ficam; os qu
     assert.equal(href(u), new URL(u).href);
     assert.equal(href(`Veja ${u}.`), new URL(u).href, "o ponto da frase sai");
   }
-  for (const t of ["*https://exemplo.org/a*", "**https://exemplo.org/a**.", "{https://exemplo.org/a}", "[https://exemplo.org/a]", "([https://exemplo.org/a])."]) {
+  for (const t of ["*https://exemplo.org/a*", "**https://exemplo.org/a**.", "{https://exemplo.org/a}", "[https://exemplo.org/a]", "([https://exemplo.org/a]).", "*Veja https://exemplo.org/a*", "**Veja https://exemplo.org/a**.", "*Um* e *dois: https://exemplo.org/a*"]) {
     assert.equal(href(t), "https://exemplo.org/a", t);
   }
+  assert.equal(href("Isto *vale* em https://exemplo.org/busca?q=a*"), "https://exemplo.org/busca?q=a*", "os asteriscos de antes já fecharam");
+});
+
+/**
+ * Letras que os métodos de texto percorrem durante `fn` (`slice` conta o pedaço copiado): mede o custo sem relógio. Passou do teto, interrompe, para um custo
+ * que cresce com o quadrado falhar em vez de travar.
+ */
+function lettersRead(fn, ceiling) {
+  const names = ["split", "slice", "replace", "match", "matchAll", "indexOf", "lastIndexOf", "trim", "includes", "endsWith"];
+  const original = Object.fromEntries(names.map((n) => [n, String.prototype[n]]));
+  let read = 0;
+  try {
+    for (const n of names) {
+      String.prototype[n] = function (...args) {
+        const result = original[n].apply(this, args);
+        read += n === "slice" ? result.length : this.length;
+        if (read > ceiling) throw new Error(`custo acima de ${ceiling} letras`);
+        return result;
+      };
+    }
+    fn();
+  } finally {
+    Object.assign(String.prototype, original);
+  }
+  return read;
+}
+
+test("texto de 500 KB feito para travar: o custo cresce em linha reta", () => {
+  const casos = {
+    "parênteses": (n) => `Olha https://a.b/${")".repeat(n)}`,
+    colchetes: (n) => `Olha https://a.b/${"]".repeat(n)}`,
+    chaves: (n) => `Olha https://a.b/${"}".repeat(n)}`,
+    pares: (n) => `https://a.b/${"(".repeat(n / 2)}${")".repeat(n / 2)}`,
+    misturado: (n) => `*https://a.b/${")].}*".repeat(n / 5)}`,
+    "muitos endereços": (n) => "*https://a.b/c) ".repeat(n / 16),
+    crases: (n) => "`".repeat(n),
+    "blocos sem fim": (n) => "```a\n".repeat(n / 5),
+    linhas: (n) => "\n".repeat(n) + "x",
+  };
+  for (const [nome, texto] of Object.entries(casos)) {
+    const custo = (n) => {
+      const t = texto(n);
+      return lettersRead(() => md.renderPostBodyMarkdown(t), 40 * n);
+    };
+    const [meio, inteiro] = [custo(250_000), custo(500_000)];
+    assert.ok(inteiro <= meio * 2.1, `${nome}: ${meio} letras em 250 KB, ${inteiro} em 500 KB`);
+  }
+});
+
+test("endereço com mais de 2.000 letras fica como texto; até 2.000 vira link", () => {
+  const de = (n) => `https://a.b/${"c".repeat(n - 12)}`;
+  assert.match(md.linkifyPostText(de(2000)), /^<a /);
+  assert.equal(md.linkifyPostText(de(2001)), de(2001));
+  assert.match(md.linkifyPostText(`https://a.b/c${")".repeat(3000)}`), /^<a [^>]*href="https:\/\/a\.b\/c"/, "a sobra da frase não conta");
 });
 
 test("endereço sem proteção mostra http://; o https continua só com o site", () => {
