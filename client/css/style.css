@@ -8399,34 +8399,8 @@ blockquote.repost-cite {
   gap: 8px;
 }
 
-.bsky-suggestions-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
+.bsky-electoral-note {
   font-size: 0.72rem;
-}
-
-.bsky-sugg-label {
-  color: var(--muted);
-  font-weight: 600;
-}
-
-.btn-add-suggestion {
-  background: var(--surface-2);
-  border: 1px solid var(--outline);
-  border-radius: 999px;
-  padding: 2px 7px;
-  font-size: 0.7rem;
-  color: var(--accent);
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.btn-add-suggestion:hover {
-  background: var(--accent);
-  color: #000;
-  border-color: var(--accent);
 }
 
 .action-btn.btn-quote-external {

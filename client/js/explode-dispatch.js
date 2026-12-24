@@ -1,17 +1,9 @@
 /** @file Fachada de disparo tático EXPLODE! — Fricção zero, ondas de rede e webhooks em lote. */
 
-/** Constante de tags padrão para mobilização. @type {string[]} */
-export { DEFAULT_EXPLODE_TAGS } from "./explode-intent.js";
-
-/** Monta texto de mobilização com título, resumo, link e hashtags.
+/** Monta o texto para compartilhar com título, trecho, link e hashtags da própria pessoa.
  * @type {Function}
  */
 export { buildExplodeText } from "./explode-intent.js";
-
-/** Alias histórico para buildExplodeText.
- * @type {Function}
- */
-export { buildJanonesExplodeText } from "./explode-intent.js";
 
 /** Monta URL de compartilhamento no Telegram.
  * @type {Function}

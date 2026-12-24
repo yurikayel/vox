@@ -29,7 +29,7 @@
 | Notas de perfil 24h | perfil | `profile-note.js` | no ar | `profile-note` |
 | Hashtags e feed por tag (+ Pol.is-lite) | `#/tag/:slug` | `hashtags.js`, `render/tag-polis.js` | no ar. O agrupamento de opiniões de `polis.js` **não está plugado** (só o `bridging-rank.js`, também órfão, o importa) | `hashtags`, `polis` |
 | Feed do Bluesky (leitura) | feed | `bsky-feed.js` | no ar | `bsky-feed` |
-| Modo eleitoral (sem "Sugestões cívicas") | feed | `electoral-period.js`, `render/feed.js` | no ar: automático de 16/08 a 31/10 de ano par, ou forçado por `electoralMode` em `flags.json` (REV-24) | `electoral-period` |
+| Modo eleitoral (aviso em "Redes externas"; a Vox não sugere perfis em época nenhuma) | feed | `electoral-period.js`, `render/feed.js` | no ar: automático de 16/08 a 31/10 de ano par, ou forçado por `electoralMode` em `flags.json` (REV-24) | `electoral-period` |
 | Open Frames (mini-apps no feed) | feed, `#/labs/frames` | `frames.js`, `open-frames-host.js` | no ar (host iframe em lab) | `frames`, `open-frames-host` |
 | Cartuchos Webxdc + CRDT | — | `labs/parado/webxdc-crdt.js`, `labs/parado/webxdc-host.js`, `labs/parado/webxdc-loader.js` | **escrito, não plugado** | `webxdc-*` |
 | Depoimentos | — | `labs/parado/testimonials.js` | **escrito, não plugado** | `testimonials` |
