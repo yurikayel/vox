@@ -104,14 +104,14 @@ function sheetOfToken(state, token) {
 }
 
 /**
- * Linha móvel "Nome · PV 18/24 · CA 16 · Caído"; partes sem dado são omitidas. No celular é a única linha da ficha
+ * Linha móvel "Nome · Vida 18/24 · CA 16 · Caído"; partes sem dado são omitidas. No celular é a única linha da ficha
  * à vista, então leva também as condições (as mesmas do HUD, com "+N" quando passam do limite).
  * @param {{name: string, hp: string|null, ac: number|null, conditions?: {shown: Array<{label: string}>, more: number}}} own Resumo da ficha própria.
  * @returns {string} Linha de uma só linha.
  */
 export function buildMobileLine(own) {
   const parts = [own.name];
-  if (own.hp) parts.push(`PV ${own.hp}`);
+  if (own.hp) parts.push(`Vida ${own.hp}`);
   if (Number.isFinite(own.ac)) parts.push(`${own.acLabel || "CA"} ${own.ac}`);
   for (const c of own.conditions?.shown || []) parts.push(c.label);
   if (own.conditions?.more) parts.push(`+${own.conditions.more}`);

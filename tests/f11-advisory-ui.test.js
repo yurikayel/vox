@@ -34,7 +34,7 @@ function mountInlineComposer({ withSlot = true, slotByAttr = false } = {}) {
         <textarea id="inline-topic-body"></textarea>
         <input id="inline-topic-comm" value="geral" />
         ${slotHtml}
-        <button id="btn-inline-submit" type="submit">Postar</button>
+        <button id="btn-inline-submit" type="submit">Publicar</button>
       </form>
     </section>`
   );

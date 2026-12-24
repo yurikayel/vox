@@ -139,7 +139,7 @@ function renderAdvanced(accounts) {
   return `
     <details class="link-advanced">
       <summary>Opções avançadas</summary>
-      <p class="link-hint">Para quem usa automação: um webhook recebe cada postagem da Vox; App Password posta direto no Bluesky sem login.</p>
+      <p class="link-hint">Para quem usa automação: um webhook recebe cada post da Vox; App Password publica direto no Bluesky sem login.</p>
       <label for="input-general-webhook" class="agora-field-label">Webhook geral</label>
       <div class="link-manual-row">
         <input type="url" id="input-general-webhook" class="form-control" placeholder="https://seu-n8n.com/webhook/vox" value="${escapeHtml(getGeneralWebhookUrl())}" />

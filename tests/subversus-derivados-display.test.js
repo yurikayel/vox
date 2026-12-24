@@ -71,7 +71,7 @@ test("texto puro: rótulo com HTML é escapado na faixa e no HUD", () => {
   assert.equal(defenseLabel(pack), mal);
   const hud = buildMobileLine({ name: "A", hp: null, ac: 12, acLabel: defenseLabel(pack) });
   assert.equal(hud, `A · ${mal} 12`);
-  assert.equal(buildMobileLine({ name: "A", hp: "1/2", ac: 12 }), "A · PV 1/2 · CA 12");
+  assert.equal(buildMobileLine({ name: "A", hp: "1/2", ac: 12 }), "A · Vida 1/2 · CA 12");
 });
 
 test("defesa do HUD: id que não existe ou rótulo grande demais cai no literal CA", () => {
@@ -111,7 +111,7 @@ const t20Sheet = () => ({ ...sheet(), system: { id: "t20", version: 1 } });
 
 test("T20: a faixa mostra Defesa, Iniciativa e Deslocamento, sem salvaguardas por atributo nem testes contra a morte", () => {
   const html = renderDerivedStrip(t20Sheet(), 0);
-  assert.match(html, /<dl class="dungeon-derived-list">\s*<div class="dungeon-derived-stat"><dt>Defesa<\/dt><dd>14<\/dd><\/div>\s*<div class="dungeon-derived-stat"><dt>Iniciativa<\/dt><dd>\+4<\/dd><\/div>\s*<div class="dungeon-derived-stat"><dt>Deslocamento<\/dt><dd>9 m<\/dd><\/div>\s*<div class="dungeon-derived-stat"><dt>PV<\/dt><dd>24\/24<\/dd><\/div>\s*<\/dl>/);
+  assert.match(html, /<dl class="dungeon-derived-list">\s*<div class="dungeon-derived-stat"><dt>Defesa<\/dt><dd>14<\/dd><\/div>\s*<div class="dungeon-derived-stat"><dt>Iniciativa<\/dt><dd>\+4<\/dd><\/div>\s*<div class="dungeon-derived-stat"><dt>Deslocamento<\/dt><dd>9 m<\/dd><\/div>\s*<div class="dungeon-derived-stat"><dt>Vida<\/dt><dd>24\/24<\/dd><\/div>\s*<\/dl>/);
   assert.equal(/<dt>PM<\/dt>/.test(html), false, "sem máximo de PM gravado a reserva não aparece na lista de números");
   assert.equal(html.includes("Condições"), false, "o pacote t20 não declara condições; o bloco só aparece quando houver lista");
   assert.equal(html.includes("sem armadura"), false);
@@ -121,7 +121,7 @@ test("T20: a faixa mostra Defesa, Iniciativa e Deslocamento, sem salvaguardas po
 test("T20: o HUD chama a defesa de Defesa; a 5e segue com o mesmo hash e com CA", () => {
   assert.equal(defenseLabel(getSystemPack("t20")), "Defesa");
   assert.equal(defenseLabel(getSystemPack("5e")), "CA");
-  assert.equal(buildMobileLine({ name: "A", hp: "18/24", ac: 14, acLabel: defenseLabel(getSystemPack("t20")) }), "A · PV 18/24 · Defesa 14");
+  assert.equal(buildMobileLine({ name: "A", hp: "18/24", ac: 14, acLabel: defenseLabel(getSystemPack("t20")) }), "A · Vida 18/24 · Defesa 14");
   assert.equal(createHash("sha256").update(renderDerivedStrip(sheet(), 18)).digest("hex"), "2a81793865e326036473983ac44af6e4a9ff7fa2525c22deaa141bf28166104b");
 });
 
@@ -156,10 +156,10 @@ const gurpsSheet = (inv = {}) => ({ character_id: "g", system: { id: "gurps4e", 
 const gstat = (html, label) => html.match(new RegExp(`<dt>${label.replace(/[.()]/g, (c) => `\\${c}`)}</dt><dd>([^<]*)</dd>`))?.[1];
 const bag = (weightLb, extra = {}) => ({ saco: { id: "saco", label: "Saco", qty: 1, weightLb, equipped: false, tags: [], ...extra } });
 
-test("GURPS: a faixa mostra PV, PF, Esquiva, Deslocamento, Desloc. Básico, Velocidade Básica e Carga, sem blocos da 5e", () => {
+test("GURPS: a faixa mostra Vida, PF, Esquiva, Deslocamento, Desloc. Básico, Velocidade Básica e Carga, sem blocos da 5e", () => {
   const html = renderDerivedStrip(gurpsSheet());
-  const got = Object.fromEntries(["PV (ST)", "PF (HT)", "Esquiva", "Deslocamento", "Desloc. Básico", "Velocidade Básica", "Carga"].map((l) => [l, gstat(html, l)]));
-  assert.deepEqual(got, { "PV (ST)": "13", "PF (HT)": "12", Esquiva: "8", Deslocamento: "5", "Desloc. Básico": "5", "Velocidade Básica": "5,75", Carga: "Nenhuma" });
+  const got = Object.fromEntries(["Vida (ST)", "PF (HT)", "Esquiva", "Deslocamento", "Desloc. Básico", "Velocidade Básica", "Carga"].map((l) => [l, gstat(html, l)]));
+  assert.deepEqual(got, { "Vida (ST)": "13", "PF (HT)": "12", Esquiva: "8", Deslocamento: "5", "Desloc. Básico": "5", "Velocidade Básica": "5,75", Carga: "Nenhuma" });
   for (const gone of ["Proficiência", "CA", "Percepção passiva", "Salvaguardas", "Testes contra a morte", "Condições"]) assert.equal(html.includes(`<dt>${gone}`) || html.includes(gone + "</h4>"), false, gone);
 });
 

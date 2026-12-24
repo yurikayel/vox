@@ -16,7 +16,7 @@ async function testBskyConnection(data) {
       title: "Teste de Conexão Vox",
       body: "Testando autenticação AT Protocol.",
     });
-    if (res.ok) return { ok: true, message: `✅ Sessão AT Protocol ativa para @${data.handle}! Pronto para postar direto.` };
+    if (res.ok) return { ok: true, message: `✅ Sessão AT Protocol ativa para @${data.handle}! Pronto para publicar direto.` };
     return { ok: false, message: `⚠️ Falha na autenticação AT Protocol: verifique o App Password de @${data.handle}.` };
   }
   try {
@@ -104,6 +104,6 @@ export async function testLinkedAccount(netId) {
     ok: false,
     state: "unverified",
     profileUrl,
-    message: `O ${name} não permite verificar a conta sem login. Abra o perfil @${data.handle}, confira se é você e confirme. Sem webhook, a Vox replica abrindo o app da rede com o texto copiado — não posta sozinho.`,
+    message: `O ${name} não permite verificar a conta sem login. Abra o perfil @${data.handle}, confira se é você e confirme. Sem webhook, a Vox replica abrindo o app da rede com o texto copiado — não publica sozinho.`,
   };
 }

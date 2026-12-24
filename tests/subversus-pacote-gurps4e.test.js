@@ -19,7 +19,7 @@ test("gurps4e: formato válido, registrado, 3d6 sob NH, quatro atributos e recur
   assert.ok(listSystemPackIds().includes("gurps4e"));
   assert.equal(GURPS4E_PACK.testKind, "3d6_sob_nh");
   assert.deepEqual(GURPS4E_PACK.abilities.map((a) => a.short), ["ST", "DX", "IQ", "HT"]);
-  assert.deepEqual(GURPS4E_PACK.resources.map((r) => [r.id, r.label, r.kind]), [["hp", "PV", "pool"], ["fp", "PF", "pool"]]);
+  assert.deepEqual(GURPS4E_PACK.resources.map((r) => [r.id, r.label, r.kind]), [["hp", "Vida", "pool"], ["fp", "PF", "pool"]]);
   assert.deepEqual(GURPS4E_PACK.skills, []);
 });
 
