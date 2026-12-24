@@ -30,7 +30,7 @@ import {
 } from "./dungeon-persistence.js";
 import { CANVAS_DETACHERS, DIORAMA_OVERLAYS, isDungeonUnmounted, mountSceneCanvas, unmountDungeonContainer, uploadSceneMapBlob } from "./dungeon-scene-actions.js";
 import { nudgeTokenAnnounced } from "./token-nudge-live.js";
-import { markPersistenceUnavailable, resetSessionForAccountChange, tableRouteStatus } from "./dungeon-restore.js";
+import { canReadCampaigns, listCampaignsForGuest, markPersistenceUnavailable, resetSessionForAccountChange, settleGuestJoin, storedInviteFor, tableRouteStatus } from "./dungeon-restore.js";
 import { leaveGuestSeatFor, resumeHostAfter } from "./vtt-host-wire.js";
 import { getDungeonSession, updateFavoriteSlider } from "./dungeon-state.js";
 import {
@@ -47,7 +47,6 @@ import { renderSheetScreen } from "./screen-sheet.js";
 import { renderTableScreen } from "./screen-table.js";
 import { refreshFairplaySeals } from "./vtt-fairplay-selo.js";
 import { currentVttAccount, getDefaultVttStore } from "./vtt-store.js";
-import { guestInviteFor } from "./vtt-sync-codec.js";
 import { announceNotice, closeNotice, rememberNoticeFocus } from "./notice-live.js";
 import { activeFloor, dioramaScene } from "./diorama-scene.js";
 import { clearActionFormIssue, revealActionFormIssue } from "./action-form-issue.js";
@@ -335,29 +334,26 @@ export function handleCanvasKeydown(container, viewOpts, ev, settle = settleAndR
   return settle(job, container, viewOpts, { focusSelector: "#dungeon-vtt-canvas" });
 }
 
-/** Entrada pelo convite (`#/dungeon/entrar/...`) ou, recarregada numa tela interna, pelo convite guardado na aba. */
+/** Entrada pelo convite (`#/dungeon/entrar/...`) ou, recarregada numa tela interna, pelo convite guardado na aba; as campanhas do aparelho são listadas junto. */
 function hydrateP2pJoin(container, viewOpts) {
   const state = viewOpts.state || getDungeonSession();
-  const hash = viewOpts.joinP2p ? (typeof location !== "undefined" ? location.hash : "") : guestInviteFor(viewOpts);
+  const hash = viewOpts.joinP2p ? (typeof location !== "undefined" ? location.hash : "") : storedInviteFor(state, viewOpts);
   if (!hash && !viewOpts.joinP2p) return false;
+  const listed = listCampaignsForGuest(state, viewOpts.store);
   const job = attachVttPlayerJoin(state, hash, {
     store: viewOpts.store,
     displayName: viewOpts.displayName,
     onCampaign: () => (state._onSyncUpdate ? state._onSyncUpdate() : redrawContainer(container, viewOpts, "", true)),
-  }).then((res) => {
-    if (res?.ok === false) state.rollError = joinFailureRollMessage(res.error);
-    return res;
-  });
+  }).then((res) => settleGuestJoin(state, res, viewOpts, { listed, failureText: joinFailureRollMessage }));
   settleAndRedraw(job, container, viewOpts);
   return true;
 }
 
 function hydrateViewPersistence(container, viewOpts) {
-  if (hydrateP2pJoin(container, viewOpts)) return;
   const state = viewOpts.state || getDungeonSession();
-  const hasBackend = Boolean(viewOpts.store || typeof globalThis.indexedDB?.open === "function");
-  if (!hasBackend) return markPersistenceUnavailable(state, () => redrawContainer(container, viewOpts, "", true));
-  if (state.persistenceReady && (state.accountRouteId ?? "") !== currentVttAccount()) resetSessionForAccountChange(state);
+  if (state.persistenceReady && (state.accountRouteId ?? "") !== currentVttAccount()) resetSessionForAccountChange(state); // antes do convite: ele é da conta que entrou
+  if (hydrateP2pJoin(container, viewOpts)) return;
+  if (!canReadCampaigns(viewOpts.store)) return markPersistenceUnavailable(state, () => redrawContainer(container, viewOpts, "", true));
   // A aba anfitriã que abriu o próprio convite volta a ser Mestre pela rota da Mesa; aba de jogador não (ver leaveGuestSeatFor).
   const switchTable = viewOpts.tableId && (viewOpts.tableId !== state.campaignId || leaveGuestSeatFor(state, viewOpts.tableId)) && state.campaigns?.some((c) => c.id === viewOpts.tableId);
   const work = !state.persistenceReady ? bootstrapDungeonPersistence(state, viewOpts.store, viewOpts.tableId) : switchTable ? openSavedCampaign(state, viewOpts.tableId, viewOpts.store) : null;

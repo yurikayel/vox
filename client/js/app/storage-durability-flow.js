@@ -11,7 +11,7 @@
  * @module app/storage-durability-flow
  */
 import * as storagePersistence from "../storage-persistence.js";
-import { claimMesaTabLock } from "../shared/lead-tab.js";
+import { claimMesaTabLock } from "../shared/mesa-tab-lock.js";
 
 /** @type {string} Id do elemento da faixa do Safari, para não montar duas vezes. */
 export const SAFARI_BANNER_ID = "safariHomeBanner";

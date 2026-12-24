@@ -1,1 +1,0 @@
-- Perfis: um post ou cartão de outra pessoa com a mesma foto não apaga mais o cartão de quem já estava no diretório.

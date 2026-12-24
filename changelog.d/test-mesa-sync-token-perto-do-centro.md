@@ -1,1 +1,0 @@
-- Testes: o teste de ponta a ponta da Mesa que confere que o jogador não move o token do Mestre volta a passar. Ele lê a casa onde o token nasce pela regra nova, a casa livre mais perto do centro do mapa na tela, em vez de esperar o canto do mapa.

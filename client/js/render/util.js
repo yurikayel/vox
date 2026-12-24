@@ -542,3 +542,18 @@ export function renderPostCorHtml(t, ligado) {
   const css = corDoNome(chaveDaCor(t));
   return css ? `<div class="post-cor" aria-hidden="true" style="background-image:${css}"></div>` : "";
 }
+
+/**
+ * Põe ou tira a camada de cor dos cartões já na tela, sem redesenhar nada: um comentário em edição no cartão fica como está.
+ * @param {Document|HTMLElement} raiz Onde procurar os cartões (`data-cor-autor` traz a chave de {@link chaveDaCor}).
+ * @param {boolean} ligado Se o ajuste "Posts coloridos" está ligado.
+ * @returns {void}
+ */
+export function pintarPostsNaTela(raiz, ligado) {
+  for (const card of raiz.querySelectorAll("article.post[data-cor-autor]")) {
+    card.querySelector(":scope > .post-cor")?.remove();
+    const camada = renderPostCorHtml({ author: card.dataset.corAutor }, ligado);
+    if (camada) card.insertAdjacentHTML("afterbegin", camada);
+    card.classList.toggle("post-colorido", Boolean(camada));
+  }
+}
