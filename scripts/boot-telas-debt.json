@@ -3,7 +3,6 @@
   "screens": [
     "js/app/community-topic-screen.js",
     "js/app/screens-community.js",
-    "js/app/screens-compose.js",
     "js/app/screens-dm-draft.js",
     "js/app/screens-dm-inbox.js",
     "js/app/screens-dm-list.js",
@@ -17,7 +16,6 @@
     "js/app/screens-not-found.js",
     "js/app/screens-people.js",
     "js/app/screens-phrase.js",
-    "js/app/screens-profile.js",
     "js/app/screens-status.js",
     "js/app/screens-sync.js",
     "js/app/screens-vote.js"

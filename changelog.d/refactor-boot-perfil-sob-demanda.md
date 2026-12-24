@@ -1,0 +1,3 @@
+- Abertura do app: a tela de Perfil, com a busca por arroba, a carteira e a busca por Pix, deixou de ser carregada junto com a primeira tela (10 arquivos a menos na abertura). Ela continua guardada no aparelho para abrir sem internet; se faltar conexão antes disso, a tela avisa e oferece "Tentar de novo".
+- Troca de tela: se a pessoa sai de uma tela que ainda está carregando, o título da página, o foco e a rolagem continuam sendo os da tela nova.
+- Telas que não carregaram por falta de conexão: o aviso com "Tentar de novo" aparece também em link direto e ao sair da Mesa, a página não congela enquanto a tela é baixada, e a tela abandonada no meio da carga não cobre a nova.

@@ -1,4 +1,0 @@
-- Mesa: o jogador que fecha a aba e abre o link do convite de novo volta à mesma mesa como o mesmo jogador: não pede para entrar outra vez e continua dono do próprio token. Duas abas abertas ao mesmo tempo seguem sendo dois jogadores, também quando uma delas foi recarregada fora da Mesa (na Praça ou no feed), e "Sair rápido" ou outra conta não herdam o lugar.
-- Mesa: recarregar a página no Grimório, no Mapa ou no Acampamento devolve o jogador à mesa do convite, na mesma tela e com o mesmo painel aberto (Crônica, Ficha), sem abrir o link de novo.
-- Mesa: quando o celular troca de Wi-Fi para 4G e a mesa cai, ela tenta voltar sozinha, com espera que cresce a cada tentativa, e diz isso na tela; a mesa continua visível enquanto volta e o aviso não diz mais que o Mestre saiu.
-- Mesa: com o Mestre fora da mesa, o aviso agora diz que o jogador entra sozinho assim que ele abrir; não precisa tocar em nada.

@@ -17,7 +17,7 @@
  * @module dungeon/dungeon-vtt-join
  */
 import { hydrateStateFromCampaign } from "./dungeon-persistence.js";
-import { roomToken, stillInRoom } from "./dungeon-sync-bridge.js";
+import { onlyWhile, roomToken, stillInRoom } from "./dungeon-sync-bridge.js";
 import { createMemoryVttBackend, createVttStore, currentVttAccount } from "./vtt-store.js";
 import { createVttSyncPeer } from "./vtt-sync.js";
 import { chooseVttTransport, connectionNeedsRetry, loadRtcVttTransport, loadVttSignalingClient, redeReturnFor, renderVttConnection } from "./vtt-rede-escolha.js";
@@ -228,7 +228,7 @@ function wirePlayerSyncPeer(state, invite, opts, transport) {
   if (state.syncPeer?.close) state.syncPeer.close();
   const store = createGuestStore(opts);
   const hold = createHold(state, invite, opts);
-  state.syncPeer = createVttSyncPeer({
+  const peer = createVttSyncPeer({
     role: "player",
     campaignId: invite.tableId,
     keypair: state.vttKeypair,
@@ -239,9 +239,9 @@ function wirePlayerSyncPeer(state, invite, opts, transport) {
     displayName: opts.displayName,
     schedule: opts.schedule,
     cancel: opts.cancel,
-    ...playerSyncCallbacks(state, opts),
+    ...onlyWhile(() => state.syncPeer === peer, playerSyncCallbacks(state, opts)),
   });
-  holdPlayerOps(state, hold);
+  holdPlayerOps(Object.assign(state, { syncPeer: peer }), hold);
   transport.onMessage(hostPresenceListener(state, invite, opts));
   state.syncPeer.join();
   const onStatus = (status) => {
@@ -461,12 +461,14 @@ export function renderPlayerConnection(state) {
 
 /**
  * Par de chaves do jogador nesta entrada. O par vive na aba (chave não extraível no IndexedDB): recarregar mantém o
- * `routeId`; aba nova nasce com outro. O par do Mestre (a aba anfitriã que abre o próprio convite) não serve de chave de
- * jogador: essa aba ganha a marca da sala dela (`hostSeat`), e só ela volta a ser Mestre pela rota da Mesa.
+ * `routeId`; aba nova nasce com outro. O par que a sessão tem só é reaproveitado se ela já é de jogador: a chave de Mestre
+ * de quem conduz (esta mesa ou outra) nunca vira identidade de jogador. A aba anfitriã que abre o próprio convite ganha a
+ * marca da sala dela (`hostSeat`), e só ela volta a ser Mestre pela rota da Mesa.
  */
 async function playerKeyFor(state, invite, opts) {
-  const hostSeat = state.joinMode !== "p2p_player" && state.vttKeypair?.routeId === invite.gmRouteId ? invite.tableId : "";
-  const own = state.vttKeypair?.routeId === invite.gmRouteId ? null : state.vttKeypair;
+  const isPlayer = state.joinMode === "p2p_player";
+  const hostSeat = !isPlayer && state.vttKeypair?.routeId === invite.gmRouteId ? invite.tableId : "";
+  const own = isPlayer && state.vttKeypair?.routeId !== invite.gmRouteId ? state.vttKeypair : null;
   const keypair = own || await tabPlayerKeypair({ tableId: invite.tableId, account: currentVttAccount(), ...opts.playerKey });
   return { keypair, hostSeat };
 }
@@ -477,6 +479,21 @@ function retryPlayerJoin(state, locationHash, opts) {
   try { state.fairplayDriver?.close?.(); } catch { /* condutor já parado */ }
   Object.assign(state, { syncPeer: null, fairplayDriver: null, vttConnection: null });
   return attachVttPlayerJoin(state, locationHash, opts);
+}
+
+/**
+ * Liga o transporte do jogador e confere se a sessão ainda quer esta entrada: quem criou ou abriu uma campanha enquanto a
+ * rede ligava fica nela (`sala_deixada`) e o transporte é fechado.
+ */
+async function openPlayerTransport(state, { invite, keypair, epoch, retry }, opts) {
+  const chosen = await chooseVttTransport({
+    tableId: invite.tableId, peerId: keypair.routeId, keypair, initiate: true, rede: invite.rede, ...opts.network,
+    onConnection: playerConnectionListener(state, opts), reconnect: redeReturnFor(state, invite.tableId, { ...opts, run: retry }),
+  });
+  if (!chosen) return { error: "broadcast_channel_unavailable" };
+  if (epoch === (state._roomEpoch || 0)) return { transport: chosen.transport };
+  chosen.transport.close?.();
+  return { error: "sala_deixada" };
 }
 
 /**
@@ -495,15 +512,14 @@ export async function attachVttPlayerJoin(state, locationHash, opts = {}) {
   if (state.joinMode === "p2p_player" && state.syncPeer && state.campaignId === invite.tableId && state.roomKey === invite.roomKey) {
     return { ok: true };
   }
+  const epoch = state._roomEpoch || 0;
   const { keypair, hostSeat } = await playerKeyFor(state, invite, opts);
-  const chosen = await chooseVttTransport({
-    tableId: invite.tableId, peerId: keypair.routeId, keypair, initiate: true, rede: invite.rede, ...opts.network,
-    onConnection: playerConnectionListener(state, opts), reconnect: redeReturnFor(state, invite.tableId, { ...opts, run: () => retryPlayerJoin(state, locationHash, opts) }),
-  });
-  if (!chosen) return { ok: false, error: "broadcast_channel_unavailable" };
+  const retry = () => retryPlayerJoin(state, locationHash, opts);
+  const { transport, error } = await openPlayerTransport(state, { invite, keypair, epoch, retry }, opts);
+  if (error) return { ok: false, error };
   stampPlayerJoinState(state, invite, keypair);
-  Object.assign(state, { _hostSeat: hostSeat || state._hostSeat || "", _redeRetry: () => retryPlayerJoin(state, locationHash, opts) });
+  Object.assign(state, { _hostSeat: hostSeat || state._hostSeat || "", _redeRetry: retry });
   if (!hostSeat) rememberGuestView(state, locationHash, heldStorage(opts)); // a aba anfitriã que abriu o próprio convite volta como Mestre
-  wirePlayerSyncPeer(state, invite, opts, chosen.transport);
+  wirePlayerSyncPeer(state, invite, opts, transport);
   return { ok: true };
 }

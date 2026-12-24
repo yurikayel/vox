@@ -8,7 +8,7 @@ import * as frames from "../frames.js";
 import * as postOwnership from "../post-ownership.js";
 import * as gossipRetract from "../gossip-retract-ui.js";
 import * as moderation from "../moderation.js";
-import { escapeHtml, renderPostCorHtml, resolvePostAuthorLabels } from "./util.js";
+import { escapeHtml, chaveDaCor, renderPostCorHtml, resolvePostAuthorLabels } from "./util.js";
 import { readPostsColoridos } from "../color-mode.js";
 import { renderPostBodyMarkdown } from "./markdown-body.js";
 import { renderRepostCiteHtml } from "./repost-cite.js";
@@ -255,15 +255,16 @@ function isPostColorido(opts) {
 }
 
 /**
- * Camada de cor e classe do cartão, ambas vazias com o ajuste desligado.
+ * Camada de cor e classe do cartão, ambas vazias com o ajuste desligado. `attr` traz sempre a chave da cor, para o
+ * botão do ajuste pintar o cartão já na tela.
  *
  * @param {object} t Publicação.
  * @param {{colorido?: boolean}} opts
- * @returns {{ cls: string, layer: string }}
+ * @returns {{ cls: string, layer: string, attr: string }}
  */
 function getCorMarkup(t, opts) {
   const layer = renderPostCorHtml(t, isPostColorido(opts));
-  return { cls: layer ? " post-colorido" : "", layer };
+  return { cls: layer ? " post-colorido" : "", layer, attr: ` data-cor-autor="${escapeHtml(chaveDaCor(t))}"` };
 }
 
 /**
@@ -287,7 +288,7 @@ function renderPhotoPostItem(t, author, labels, opts) {
   const cor = getCorMarkup(t, opts);
 
   return `
-    <article class="post insta-post post-layout-photo post-photo-bleed${blur.cls}${cor.cls}" data-id="${escapeHtml(t.id)}" data-layout="photo"${t.isOwnLocalPost ? ' data-is-own="true"' : ""}${blur.attr}>
+    <article class="post insta-post post-layout-photo post-photo-bleed${blur.cls}${cor.cls}" data-id="${escapeHtml(t.id)}"${cor.attr} data-layout="photo"${t.isOwnLocalPost ? ' data-is-own="true"' : ""}${blur.attr}>
       ${cor.layer}${blur.banner}${igHead}
       ${media}
       ${igBar}
@@ -321,7 +322,7 @@ function renderTextOrGithubPostItem(t, author, labels, layout, opts) {
   const cor = getCorMarkup(t, opts);
 
   return `
-    <article class="post insta-post post-layout-${layout}${isPostPinned ? " post-pinned-highlight" : ""}${blur.cls}${cor.cls}" data-id="${escapeHtml(t.id)}" data-layout="${layout}"${blur.attr}>
+    <article class="post insta-post post-layout-${layout}${isPostPinned ? " post-pinned-highlight" : ""}${blur.cls}${cor.cls}" data-id="${escapeHtml(t.id)}"${cor.attr} data-layout="${layout}"${blur.attr}>
       ${cor.layer}${blur.banner}${pinnedRibbon}
       ${header}
       ${caption}
