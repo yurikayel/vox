@@ -75,13 +75,43 @@ test("bsky - cacheBskyPosts and getCachedBskyPostById persist external posts loc
 test("bsky - subscription management add and remove", () => {
   localStorage.clear();
   const init = bskyFeed.loadBskySubscriptions();
-  assert.ok(Array.isArray(init));
+  assert.deepEqual(init, [], "a lista começa vazia: o app não escolhe perfis pela pessoa");
 
   const afterAdd = bskyFeed.addBskySubscription("novo.perfil.social");
   assert.ok(afterAdd.includes("novo.perfil.social"));
 
   const afterRemove = bskyFeed.removeBskySubscription("novo.perfil.social");
   assert.ok(!afterRemove.includes("novo.perfil.social"));
+});
+
+test("bsky - lista salva fica como está; vazia ou estragada volta vazia", () => {
+  const load = (raw) => {
+    localStorage.setItem(bskyFeed.BSKY_SUBS_STORAGE_KEY, raw);
+    return bskyFeed.loadBskySubscriptions();
+  };
+  assert.deepEqual(load('["fonte1.com","fonte2.com"]'), ["fonte1.com", "fonte2.com"]);
+  for (const raw of ["[]", "{estragado", '{"a":1}', "null"]) assert.deepEqual(load(raw), [], raw);
+  localStorage.clear();
+});
+
+test("bsky - remover o último perfil deixa a lista vazia", () => {
+  localStorage.clear();
+  bskyFeed.addBskySubscription("unico.social");
+  bskyFeed.removeBskySubscription("unico.social");
+  assert.deepEqual(bskyFeed.loadBskySubscriptions(), []);
+});
+
+test("bsky - sem perfis o feed externo devolve vazio sem chamar a rede", async () => {
+  localStorage.clear();
+  const origFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls += 1; throw new Error("sem rede"); };
+  try {
+    assert.deepEqual(await bskyFeed.fetchAggregatedBskyFeed(), []);
+    assert.equal(calls, 0);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });
 
 test("bsky - importBskyFollows adds unique handles to subscriptions", async () => {
@@ -154,7 +184,7 @@ test("feed - renderFeedTabsBar tem Social e Cívico e o filtro com Seguindo, Red
   assert.ok(extTabs.includes('<a href="#/?feed=external" aria-current="page">Redes externas</a>'));
 });
 
-test("feed - renderExternalFeedManagerHtml renders citizen shield, input, import follows and civic suggestions", () => {
+test("feed - renderExternalFeedManagerHtml renders citizen shield, input, and import follows, without suggestions", () => {
   const html = feed.renderExternalFeedManagerHtml(["lula.com.br", "intercept.com"]);
   assert.ok(html.includes("bsky-feed-manager"));
   assert.ok(html.includes("vox-citizen-shield-bar"));
@@ -165,8 +195,23 @@ test("feed - renderExternalFeedManagerHtml renders citizen shield, input, import
   assert.ok(html.includes("@intercept.com"));
   assert.ok(html.includes("btn-remove-bsky-sub"));
   assert.ok(html.includes("btn-import-bsky-follows"));
-  assert.ok(html.includes("btn-add-suggestion"));
-  assert.ok(html.includes("Sugestões cívicas:"));
+  assert.doesNotMatch(html, /btn-add-suggestion|Sugest/i);
+});
+
+test("feed - sem perfis o gerenciador não cita conta nenhuma e diz que a lista está vazia", () => {
+  const html = feed.renderExternalFeedManagerHtml([]);
+  assert.ok(html.includes("Nenhum perfil cadastrado."));
+  assert.doesNotMatch(html, /data-handle=/);
+});
+
+test("feed - no período eleitoral o aviso continua; fora dele não aparece", () => {
+  const RealDate = globalThis.Date;
+  const htmlAt = (iso) => {
+    globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [iso])); } };
+    try { return feed.renderExternalFeedManagerHtml([]); } finally { globalThis.Date = RealDate; }
+  };
+  assert.match(htmlAt("2028-09-10T12:00:00"), /Período eleitoral: a Vox não sugere perfis/);
+  assert.doesNotMatch(htmlAt("2027-09-10T12:00:00"), /Período eleitoral/);
 });
 
 test("feed - renderPostItem renders external badge for bluesky posts (Citar fica na folha ⋯)", () => {

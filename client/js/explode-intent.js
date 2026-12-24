@@ -6,8 +6,8 @@ import {
   buildBlueskyIntentUrl,
 } from "./posse-dispatch.js";
 
-/** Constante de tags padrão para mobilização. @type {string[]} */
-export const DEFAULT_EXPLODE_TAGS = ["#Democracia", "#VozDoPovo", "#Vox"];
+/** Hashtag escrita pela pessoa; âncora de link (`…/a#parte`), entidade HTML e `#` seguido só de números ficam de fora. */
+const TAG_RE = /(?<![&\w\u00C0-\u00FF])#(?!\d+(?![\w\u00C0-\u00FF]))[\w\u00C0-\u00FF]+/g;
 
 /** Remove marcações HTML de forma iterativa sem regex multi-caractere.
  * @param {string} [text=""] Texto bruto.
@@ -26,30 +26,56 @@ export function stripHtmlTags(text = "") {
   return out.replace(/\s+/g, " ").trim();
 }
 
-/** Monta texto de mobilização com título, resumo, link e hashtags.
- * @param {object} [options={}] Texto e metadados do disparo.
- * @returns {string} Texto formatado para disparo.
+/**
+ * Corta o texto no limite. Hashtag partida pelo corte sai inteira, para não virar outra que a pessoa não escreveu.
+ * @param {string} text Texto.
+ * @param {number} max Limite em caracteres, já com as reticências.
+ * @returns {string} Texto dentro do limite.
  */
-export function buildExplodeText({ title = "", body = "", url = "", hashtags = [] } = {}) {
-  const cleanTitle = (title || "Mobilização na Vox").trim();
-  const cleanBody = stripHtmlTags(body);
-  const excerpt = cleanBody.length > 140 ? `${cleanBody.slice(0, 137)}…` : cleanBody;
-
-  const foundTags = cleanBody.match(/#[a-zA-Z0-9_À-ÿ]+/g) || [];
-  const merged = Array.from(new Set([...foundTags, ...hashtags]));
-  const tagList = merged.length ? merged : DEFAULT_EXPLODE_TAGS;
-  const tagLine = `\n\n🔥 ${tagList.join(" ")}`;
-
-  const quote = excerpt && excerpt !== cleanTitle ? `\n\n"${excerpt}"` : "";
-  const lead = "🚨🚨 *COMANDO DE MOBILIZAÇÃO: EXPLODE NAS REDES!* 🚨🚨";
-  const action = `👉 *VEJA E PARTICIPE DA CONVERSA:*\n${url}`;
-  const foot = "\n\n*(Espalhe nos grupos e redes antes que o algoritmo esconda!)*";
-
-  return `${lead}\n\n📢 *${cleanTitle}*${quote}\n\n${action}${tagLine}${foot}`;
+function cutText(text, max) {
+  if (text.length <= max) return text;
+  return `${text.slice(0, max - 3).replace(/#[\w\u00C0-\u00FF]*$/, "")}…`;
 }
 
-/** Alias histórico para buildExplodeText. @type {Function} */
-export const buildJanonesExplodeText = buildExplodeText;
+/**
+ * Separa título, trecho entre aspas e hashtags do post, sem acrescentar palavra nenhuma.
+ * @param {{title?: string, body?: string}} post Título e corpo como a pessoa escreveu.
+ * @param {number} maxExcerpt Limite do trecho, em caracteres.
+ * @returns {{title: string, quote: string, tags: string[]}} Partes do texto; as que faltam vêm vazias.
+ */
+function postParts({ title, body }, maxExcerpt) {
+  const cleanTitle = String(title || "").trim();
+  const cleanBody = stripHtmlTags(body);
+  const quote = cleanBody && cleanBody !== cleanTitle ? `"${cutText(cleanBody, maxExcerpt)}"` : "";
+  return { title: cleanTitle, quote, tags: Array.from(new Set(cleanBody.match(TAG_RE) || [])) };
+}
+
+/**
+ * Junta o texto, o link e as hashtags que ainda não aparecem no texto, em blocos separados por linha vazia.
+ * @param {string} lead Título e trecho.
+ * @param {string} url Link do post, ou vazio.
+ * @param {string[]} tags Hashtags da pessoa.
+ * @param {number} [maxTags=Infinity] Máximo de hashtags no fim.
+ * @returns {string} Texto final.
+ */
+function joinShareText(lead, url, tags, maxTags = Infinity) {
+  const shown = new Set(lead.match(TAG_RE) || []);
+  const missing = tags.filter((tag) => !shown.has(tag)).slice(0, maxTags);
+  return [lead, url, missing.join(" ")].filter(Boolean).join("\n\n");
+}
+
+/** Monta o texto para compartilhar com o que a pessoa escreveu: título, trecho, link e as hashtags dela. O app não
+ * acrescenta chamado, emoji nem hashtag.
+ * @param {object} [options={}] Post e link.
+ * @param {string} [options.title] Título.
+ * @param {string} [options.body] Corpo (trecho de até 140 caracteres).
+ * @param {string} [options.url] Link do post.
+ * @returns {string} Texto pronto para enviar.
+ */
+export function buildExplodeText({ title = "", body = "", url = "" } = {}) {
+  const parts = postParts({ title, body }, 140);
+  return joinShareText([parts.title, parts.quote].filter(Boolean).join("\n\n"), url, parts.tags);
+}
 
 /** Monta URL de compartilhamento no Telegram.
  * @param {string} [text] Texto de entrada.
@@ -83,46 +109,30 @@ export function buildFacebookShareUrl(url, quote = "") {
   return `https://www.facebook.com/sharer/sharer.php?u=${u}&quote=${q}`;
 }
 
-/** Monta texto conciso para publicação no X (Twitter).
- * @param {object} [options={}] Opções de título e corpo.
- * @returns {string} Texto formatado sob limite de caracteres.
+/** Monta o texto para o X (Twitter), só com as palavras da pessoa. O link vai à parte, no parâmetro `url` da intenção.
+ * @param {object} [options={}] Post.
+ * @param {string} [options.title] Título.
+ * @param {string} [options.body] Corpo (trecho de até 80 caracteres).
+ * @returns {string} Título e trecho em até 180 caracteres, mais até 2 hashtags da pessoa.
  */
 export function buildTwitterExplodeText({ title = "", body = "" } = {}) {
-  const cleanTitle = (title || "Mobilização na Vox").trim();
-  const cleanBody = stripHtmlTags(body);
-  const excerpt = cleanBody && cleanBody !== cleanTitle ? cleanBody : "";
-  const maxExcerpt = 80;
-  const shortExcerpt = excerpt.length > maxExcerpt ? `${excerpt.slice(0, 77)}…` : excerpt;
-  const quote = shortExcerpt ? ` — "${shortExcerpt}"` : "";
-
-  const foundTags = (cleanBody.match(/#[a-zA-Z0-9_À-ÿ]+/g) || []).slice(0, 2);
-  const tagList = foundTags.length ? foundTags : ["#Democracia", "#Vox"];
-  const tagStr = tagList.join(" ");
-
-  const lead = `📢 ${cleanTitle}${quote}`;
-  const trimmed = lead.length > 180 ? `${lead.slice(0, 177)}…` : lead;
-  return `${trimmed}\n\n${tagStr}`;
+  const parts = postParts({ title, body }, 80);
+  const lead = cutText([parts.title, parts.quote].filter(Boolean).join(" — "), 180);
+  return joinShareText(lead, "", parts.tags, 2);
 }
 
-/** Monta texto para publicação no Bluesky.
- * @param {object} [options={}] Opções de título, corpo e URL.
- * @returns {string} Texto formatado sob 290 caracteres.
+/** Monta o texto para o Bluesky, só com as palavras da pessoa.
+ * @param {object} [options={}] Post e link.
+ * @param {string} [options.title] Título.
+ * @param {string} [options.body] Corpo (trecho de até 100 caracteres).
+ * @param {string} [options.url] Link do post.
+ * @returns {string} Título, trecho, link e até 2 hashtags da pessoa; acima de 280 caracteres, sai o trecho.
  */
 export function buildBlueskyExplodeText({ title = "", body = "", url = "" } = {}) {
-  const cleanTitle = (title || "Mobilização na Vox").trim();
-  const cleanBody = stripHtmlTags(body);
-  const excerpt = cleanBody && cleanBody !== cleanTitle ? cleanBody : "";
-  const maxExcerpt = 100;
-  const shortExcerpt = excerpt.length > maxExcerpt ? `${excerpt.slice(0, 97)}…` : excerpt;
-  const quote = shortExcerpt ? ` — "${shortExcerpt}"` : "";
-
-  const foundTags = (cleanBody.match(/#[a-zA-Z0-9_À-ÿ]+/g) || []).slice(0, 2);
-  const tagList = foundTags.length ? foundTags : ["#Democracia", "#Vox"];
-  const tagStr = tagList.join(" ");
-
-  const full = `📢 ${cleanTitle}${quote}\n\n${url}\n\n${tagStr}`.trim();
+  const parts = postParts({ title, body }, 100);
+  const full = joinShareText([parts.title, parts.quote].filter(Boolean).join(" — "), url, parts.tags, 2);
   if (full.length <= 280) return full;
-  return `📢 ${cleanTitle}\n\n${url}\n\n${tagStr}`.trim();
+  return joinShareText(cutText(parts.title || parts.quote, 180), url, parts.tags, 2);
 }
 
 /** Resolve URL de intenção web conforme rede selecionada.

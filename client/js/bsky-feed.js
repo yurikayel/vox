@@ -6,21 +6,17 @@ export const BSKY_SUBS_STORAGE_KEY = "vox-bsky-subs-v1";
 export const BSKY_POST_CACHE_KEY = "vox-bsky-cached-posts-v1";
 /** URL ou endpoint público. @type {string} */
 export const BSKY_PUBLIC_ENDPOINT = "https://public.api.bsky.app/xrpc";
-/** Constante de configuração exportada. @type {Array} */
-export const BSKY_DEFAULT_SEEDS = ["lula.com.br", "brasildefato.com.br", "theintercept.com"];
 
-/** Carrega BskySubscriptions do armazenamento ou rede.
- * @returns {*} Resultado da operação.
+/** Lê os perfis externos que a pessoa escolheu acompanhar. Começa vazia: o app não escolhe nem sugere contas.
+ * @returns {string[]} Handles salvos neste aparelho; vazia sem lista salva ou com o registro estragado.
  */
 export function loadBskySubscriptions() {
-  if (typeof localStorage === "undefined") return [...BSKY_DEFAULT_SEEDS];
+  if (typeof localStorage === "undefined") return [];
   try {
-    const raw = localStorage.getItem(BSKY_SUBS_STORAGE_KEY);
-    if (!raw) return [...BSKY_DEFAULT_SEEDS];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length ? parsed : [...BSKY_DEFAULT_SEEDS];
+    const parsed = JSON.parse(localStorage.getItem(BSKY_SUBS_STORAGE_KEY) || "[]");
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return [...BSKY_DEFAULT_SEEDS];
+    return [];
   }
 }
 
