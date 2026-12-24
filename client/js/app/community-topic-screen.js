@@ -193,8 +193,10 @@ function bindTopicModHideActions(finalCommId) {
  * @param {string} finalCommId Comunidade do tópico.
  */
 function bindTopicScreenEvents(topicId, topic, finalCommId) {
-  document.getElementById("btn-share-topic")?.addEventListener("click", () => {
-    shareTopicUnlessQuarantined({ title: topic.title || "Tópico na Vox", topicId, communityId: finalCommId });
+  const shareBtn = document.getElementById("btn-share-topic");
+  shareBtn?.addEventListener("click", () => {
+    const { author, body } = shareBtn.dataset;
+    shareTopicUnlessQuarantined({ title: topic.title, author, body, topicId, communityId: finalCommId });
   });
   bindTopicModToggleActions(finalCommId, topicId);
   bindTopicModHideActions(finalCommId);
