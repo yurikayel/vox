@@ -17,6 +17,7 @@ import { captureMemoryUrlFromLocation, postToFirstAvailable, registerDiscoveredM
 import { buildLocalSyncBundle, syncCursor } from "./central-memory-bundle.js";
 import { applyRemoteBundle, isHydratingFromCentralMemory } from "./central-memory-apply.js";
 import { settleOwnCard } from "./peers-gossip-profile.js";
+import { confirmOwnExit } from "./central-memory-directory.js";
 import { isRehearsalMode, isRehearsalPayload } from "./rehearsal-mode.js";
 
 export {
@@ -103,7 +104,10 @@ async function runSync(onHydrated) {
   recordRemoteSyncWatermark(remote, syncStartedMs);
   const hydratedCount = remote.upToDate ? 0 : await applyRemoteBundle(remote);
   const answeredAll = !bundle.clientRevision && !bundle.since && !remote.upToDate && Array.isArray(remote.profiles);
-  if (answeredAll) await settleOwnCard(remote.profiles);
+  if (answeredAll) {
+    await settleOwnCard(remote.profiles);
+    await confirmOwnExit(remote.profiles);
+  }
   const cb = typeof onHydrated === "function" ? onHydrated : lastHydratedCallback;
   if (hydratedCount > 0 && typeof cb === "function") {
     cb({ hydratedCount, revision: remote.revision });
@@ -151,7 +155,7 @@ export async function findAccountTraces(routeId, { waitMs = TRACES_WAIT_MS } = {
   const res = await Promise.race([joinOrStartSync().catch(() => ({ ok: false })), timeout]);
   clearTimeout(timer);
   const name = profileDirectory.getChosenCardName(routeId);
-  const found = Boolean(name) || (await cacheNode.getWirePosts()).some((p) => (p.author || p.owner) === routeId);
+  const found = Boolean(name) || profileDirectory.hasLeftSearch(routeId) || (await cacheNode.getWirePosts()).some((p) => (p.author || p.owner) === routeId);
   return { name, found, checked: Boolean(res.ok) };
 }
 

@@ -5,6 +5,7 @@
  * @module central-memory-directory
  */
 import * as localAccount from "./identity/index.js";
+import { buildRevokeProfileCard } from "./profile-card.js";
 import * as profileDirectory from "./profile-directory.js";
 import { isAllowed } from "./age-gate.js";
 
@@ -89,6 +90,65 @@ function syncActiveAccountCard() {
   if (profileDirectory.hasChosenCardName({ name: myName, routeId: myId })) {
     upsertDirectoryCardIfNeeded(myId, myName, enrichObj.avatarUrl, enrichObj.bio);
   }
+}
+
+/** Evento da janela: um servidor confirmou que a conta ativa saiu da busca. @type {string} */
+export const SEARCH_EXIT_EVENT = "vox-search-exit";
+
+/**
+ * Situação da conta ativa: `""` na busca; `pending` saiu, mas nenhum servidor confirmou; `left` fora, confirmado;
+ * `elsewhere` fora neste aparelho, mas outro aparelho da conta publicou o cartão depois.
+ * @returns {""|"pending"|"left"|"elsewhere"}
+ */
+export function ownExitStatus() {
+  if (localAccount.getMeshDiscoverable()) return "";
+  const own = profileDirectory.getSearchExit(localAccount.getCachedRouteIdSync());
+  if (own?.elsewhere) return "elsewhere";
+  return own?.card && !own.pending ? "left" : "pending";
+}
+
+/**
+ * Retirada assinada da conta ativa, que está fora da busca: a que já existe ou uma nova.
+ * @param {{ after?: number }} [opts] `after`: data que a retirada precisa vencer (o servidor tem um cartão desta data).
+ * @returns {Promise<object>} Retirada assinada.
+ */
+export async function ensureOwnExit({ after = 0 } = {}) {
+  const known = profileDirectory.getSearchExit(localAccount.getCachedRouteIdSync())?.card;
+  if (known && known.editedAt > after) return known;
+  const signed = await buildRevokeProfileCard({ after });
+  profileDirectory.recordSearchExit(signed);
+  return signed;
+}
+
+/**
+ * Quem saiu da busca antes de a retirada ir ao servidor não tem nenhuma anotada: assina agora, sem pedir nada à pessoa.
+ * @returns {Promise<void>}
+ */
+export async function prepareOwnExit() {
+  const me = localAccount.getCachedRouteIdSync();
+  if (!me || localAccount.getMeshDiscoverable() || profileDirectory.isOwnCardHeld(me)) return;
+  if (profileDirectory.getSearchExit(me) || !localAccount.getDisplayName()) return;
+  await ensureOwnExit().catch(() => null); // conta trancada: tenta na próxima sincronização
+}
+
+/**
+ * Um servidor respondeu com tudo o que tem: a retirada só conta como recebida se ele a guardou. Se ele guarda um cartão
+ * mais novo desta conta, assina outra retirada, com data maior, para a próxima sincronização.
+ * @param {object[]} profiles Entradas do diretório que o servidor mandou.
+ * @returns {Promise<void>}
+ */
+export async function confirmOwnExit(profiles) {
+  const me = localAccount.getCachedRouteIdSync();
+  if (ownExitStatus() !== "pending" || profileDirectory.isOwnCardHeld(me)) return;
+  const exit = profileDirectory.getSearchExit(me);
+  const kept = profiles.find((p) => p?.routeId === me)?.signedCard;
+  const keptAt = Number(kept?.editedAt || 0);
+  if (!exit?.card || keptAt < exit.at) return;
+  if (kept.discoverable === false) {
+    profileDirectory.recordSearchExit(kept, false);
+    if (typeof dispatchEvent === "function") dispatchEvent(new Event(SEARCH_EXIT_EVENT));
+  }
+  else await ensureOwnExit({ after: keptAt });
 }
 
 /**

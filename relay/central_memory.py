@@ -397,31 +397,81 @@ def _apply_tombstone(state: Dict[str, Any], tombstone: Dict[str, Any]) -> bool:
     return True
 
 
+# Teto da data de um cartão assinado, em ms além de agora. É largo porque um aparelho com o relógio adiantado também
+# precisa conseguir sair da busca, e os cartões dele só perdem para uma data ainda maior.
+CARD_FUTURE_MS = 366 * 24 * 3600 * 1000
+
+
+def _signed_card(entry: Dict[str, Any], route_id: str) -> Optional[Dict[str, Any]]:
+    """Cartão assinado que a entrada carrega, ou None. Só confere a forma: a assinatura quem confere é o aparelho que lê."""
+    signed = entry.get("signedCard")
+    if not isinstance(signed, dict) or signed.get("routeId") != route_id:
+        return None
+    if signed.get("type") != "profile-card" or not signed.get("sig"):
+        return None
+    return signed if genesis_guard.positive_ms(signed.get("editedAt")) else None
+
+
+def _signed_loses(old: Dict[str, Any], new: Dict[str, Any], entry: Dict[str, Any]) -> bool:
+    """True se o cartão assinado `new` não pode entrar no lugar de `old`.
+
+    Vale a data assinada. Na mesma data vale a retirada da busca (`discoverable: false`). A retirada só cede a uma
+    entrada com a data também no topo: a v7.180 não a manda e, sem isso, reporia o cartão de quem saiu.
+    """
+    old_at, new_at = old["editedAt"], new["editedAt"]
+    if old["sig"] == new["sig"] or new_at < old_at:
+        return True
+    if old.get("discoverable") is not False or new.get("discoverable") is False:
+        return False
+    return new_at == old_at or entry.get("editedAt") != new_at
+
+
+def _profile_loses(existing: Dict[str, Any], card: Dict[str, Any], route_id: str) -> bool:
+    """True se a entrada `card` não pode entrar no lugar de `existing`: sem assinatura nunca substitui assinada."""
+    old, new = _signed_card(existing, route_id), _signed_card(card, route_id)
+    if old and new:
+        return _signed_loses(old, new, card)
+    if old or new:
+        return new is None
+    same = {k: v for k, v in existing.items() if k != "receivedAt"} == card
+    return same or _item_timestamp(existing) > _item_timestamp(card)
+
+
+def _drop_same_photo(state: Dict[str, Any], card: Dict[str, Any], route_id: str) -> None:
+    """Tira as entradas de outras contas com a mesma foto do Google; uma sem assinatura não tira uma assinada."""
+    avatar = str(card.get("avatarUrl") or "")
+    if "lh3.googleusercontent.com/a/" not in avatar:
+        return
+    signed = _signed_card(card, route_id) is not None
+    for key, other in list(state["profiles"].items()):
+        if key == route_id or not isinstance(other, dict) or other.get("avatarUrl") != avatar:
+            continue
+        if signed or _signed_card(other, key) is None:
+            del state["profiles"][key]
+
+
 @_capped
 def _apply_profile(state: Dict[str, Any], card: Dict[str, Any]) -> bool:
-    """Aplica um cartão de perfil ao estado; True se mudou."""
+    """Aplica um cartão de perfil (ou a retirada da busca) ao estado; True se mudou.
+
+    `receivedAt` é a hora em que a entrada chegou: uma retirada assinada sem internet chega com data antiga e, sem
+    essa marca, não iria para quem já tinha sincronizado depois daquela data.
+    """
     if not isinstance(card, dict):
         return False
     route_id = str(card.get("author") or card.get("routeId") or card.get("id") or "").strip()
     if not _is_valid_id(route_id) or genesis_guard.refuses_profile(route_id):
         return False
-    incoming_ts = _item_timestamp(card)
+    now = int(time.time() * 1000)
+    signed = _signed_card(card, route_id)
+    if signed and signed["editedAt"] > now + CARD_FUTURE_MS:
+        return False
+    card = {k: v for k, v in card.items() if k != "receivedAt"}
     existing = state["profiles"].get(route_id)
-    if isinstance(existing, dict):
-        if _item_timestamp(existing) > incoming_ts:
-            return False
-        if existing == card:
-            return False
-    in_avatar = str(card.get("avatarUrl") or "")
-    if "lh3.googleusercontent.com/a/" in in_avatar:
-        dup_keys = [
-            k
-            for k, v in state["profiles"].items()
-            if k != route_id and isinstance(v, dict) and v.get("avatarUrl") == in_avatar
-        ]
-        for k in dup_keys:
-            del state["profiles"][k]
-    state["profiles"][route_id] = card
+    if isinstance(existing, dict) and _profile_loses(existing, card, route_id):
+        return False
+    _drop_same_photo(state, card, route_id)
+    state["profiles"][route_id] = {**card, "receivedAt": now}
     state["revision"] += 1
     return True
 
@@ -598,6 +648,16 @@ def sync_bundle(payload: Dict[str, Any]) -> Dict[str, Any]:
         return exported
 
 
+def _profiles_since(profiles: Dict[str, Dict[str, Any]], since: int) -> List[Dict[str, Any]]:
+    """Perfis que chegaram ou mudaram desde `since` (hora de chegada ou data do cartão); sem `since`, todos."""
+
+    def exported_at(card: Dict[str, Any]) -> int:
+        """Maior entre a hora de chegada e a data do cartão."""
+        return max(genesis_guard.positive_ms(card.get("receivedAt")), _item_timestamp(card))
+
+    return sorted((c for c in profiles.values() if exported_at(c) >= since), key=exported_at)
+
+
 def _filter_since(mapping: Dict[str, Dict[str, Any]], since: int) -> List[Dict[str, Any]]:
     """Filtra os itens com carimbo >= `since` (se positivo) e os ordena por tempo."""
     items = list(mapping.values())
@@ -650,7 +710,7 @@ def export_state(
             "counts": _state_counts(state),
             "posts": _filter_since(state["posts"], since),
             "tombstones": _filter_since(state["tombstones"], since),
-            "profiles": _filter_since(state["profiles"], since),
+            "profiles": _profiles_since(state["profiles"], since),
             "manifests": _filter_since(state["manifests"], since),
             "blobs": _load_blobs_for_export(state, include_blobs, known_blobs),
         }

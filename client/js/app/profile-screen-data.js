@@ -14,6 +14,7 @@ import * as social from "../social.js";
 import * as pixKeyHelper from "../pix-key.js";
 import * as postOwnership from "../post-ownership.js";
 import * as profileDirectory from "../profile-directory.js";
+import { ownExitStatus } from "../central-memory-directory.js";
 import * as welcomeProfile from "../vox-welcome-profile.js";
 import { getCachedBskyPosts } from "../bsky-feed.js";
 import * as voxels from "../voxels.js";
@@ -239,7 +240,7 @@ function buildProfileDataObject({
     isBlocked: mod.isUserBlocked(targetAddress),
     isMuted: mod.isUserMuted(targetAddress),
     meshDiscoverable: (localAccount.getMeshDiscoverable() && isAllowed("discoverable")),
-    cardHeld: isSelf && profileDirectory.isOwnCardHeld(targetAddress),
+    cardHeld: isSelf && profileDirectory.isOwnCardHeld(targetAddress), exitStatus: isSelf ? ownExitStatus() : "",
     receipts: voxels.loadVoxelReceipts(targetAddress),
     memberships, dmPub, activeTab,
   };

@@ -23,6 +23,23 @@
 
 Revogação: `GOSSIP_UPDATE` com mesmo `id`, `discoverable: false`, `editedAt` maior. Opcional `GOSSIP_DELETE` tombstone no mesmo `id`.
 
+`editedAt` é sempre maior que o do último cartão ou retirada da conta, mesmo que o relógio do aparelho tenha sido atrasado. A retirada vai com nome, foto e bio vazios.
+
+## Servidor de memória
+
+A entrada em `profiles` é `{ routeId, editedAt, signedCard, … }`, com `editedAt` igual ao do `signedCard`. Regras de `relay/central_memory.py`, que qualquer outro servidor precisa seguir:
+
+1. Entrada sem `signedCard` válido na forma (mesmo `routeId`, `type`, `sig`, `editedAt`) nunca substitui uma com ele.
+2. Entre assinadas, vale o `editedAt` de dentro do `signedCard`; o menor perde. Mesma `sig` não muda nada.
+3. Na mesma data, vale a retirada (`discoverable: false`).
+4. A retirada só cede a uma entrada cujo `editedAt` do topo é igual ao assinado. Aplicativos até a v7.180 não mandam a data no topo e por isso não repõem o cartão de quem saiu.
+5. `editedAt` mais de 366 dias à frente do servidor é recusado.
+6. O servidor grava `receivedAt` (hora de chegada) e usa o maior entre ele e a data para responder a `since`: retirada assinada sem conexão chega com data antiga.
+
+O servidor confere só a forma. Quem confere a assinatura é o aparelho que lê.
+
+O aparelho guarda as retiradas que conhece (`vox-search-exits-v1`) e manda a da conta ativa em toda sincronização enquanto a conta está fora da busca. Ela conta como entregue quando uma resposta completa do servidor a traz de volta.
+
 ## Wire
 
 - Novo: `GOSSIP` com item profile-card.
@@ -38,6 +55,9 @@ Revogação: `GOSSIP_UPDATE` com mesmo `id`, `discoverable: false`, `editedAt` m
 | T3 | `author` ≠ `routeId` | Rejeitado |
 | T4 | Assinatura inválida | Rejeitado |
 | T5 | UPDATE discoverable false | Card removido do diretório |
+| T5b | Retirada sem conexão | Pendente; reenviada; confirmada só quando o servidor a devolve |
+| T5c | Cartão antigo depois da retirada, inclusive após recarregar | Ignorado |
+| T5d | Quem saiu tem posts | Some da busca; os posts continuam no feed |
 | T6 | GOSSIP profile-card | `onGossipPost` **não** disparado |
 
-Implementação: `tests/profile-card.test.js`, `tests/peers-profile-card.test.js`.
+Implementação: `tests/profile-card.test.js`, `tests/peers-profile-card.test.js`, `tests/sair-da-busca.test.js`, `relay/test_central_memory_saida_da_busca.py`.

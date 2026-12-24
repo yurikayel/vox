@@ -13,6 +13,8 @@ import { escapeHtml } from "../shared/html.js";
 import * as meshProfile from "../mesh-profile.js";
 import * as centralMemory from "../central-memory.js";
 import { setOwnCardHeld } from "../profile-directory.js";
+import { SEARCH_EXIT_EVENT } from "../central-memory-directory.js";
+import { SEARCH_EXIT_TEXT } from "../render/profile-settings.js";
 import { openOAuthEnrichModal } from "./onboarding.js";
 import { syncIdentity } from "./screens-network.js";
 import * as voxels from "../voxels.js";
@@ -274,6 +276,32 @@ async function publishWithVisibility(on) {
   return meshProfile.syncMeshProfileCard();
 }
 
+/** O servidor confirmou a saída com o Perfil aberto: o aviso deixa de dizer que está pendente. */
+function showExitConfirmed() {
+  invalidateProfileCache();
+  const note = document.getElementById("profile-search-exit");
+  if (note?.dataset.state !== "pending") return;
+  note.dataset.state = "left";
+  document.getElementById("profile-search-exit-text").textContent = SEARCH_EXIT_TEXT.left;
+}
+
+/**
+ * Aviso de quem saiu da busca: tenta entregar a retirada ao abrir o Perfil e liga "Sair da busca de novo".
+ *
+ * @param {string} address Rota do perfil.
+ * @param {string} activeTab Aba ativa.
+ * @param {Function} [onReload] Recarrega a tela.
+ */
+function bindSearchExitNote(address, activeTab, onReload) {
+  if (document.getElementById("profile-search-exit")?.dataset.state === "pending") {
+    globalThis.addEventListener?.(SEARCH_EXIT_EVENT, showExitConfirmed, { once: true });
+    void meshProfile.deliverOwnExit();
+  }
+  document.getElementById("btn-leave-search-again")?.addEventListener("click", () => {
+    void publishWithVisibility(false).then(() => onReload?.(address, activeTab));
+  });
+}
+
 /**
  * Associa formulário de nome de exibição, alternador de malha e modal de OAuth.
  *
@@ -285,11 +313,14 @@ async function publishWithVisibility(on) {
 export function bindDisplayNameAndOAuthButtons(address, activeTab, onReload) {
   bindDisplayNameForm(address, onReload);
   bindHeldCardNote(address);
+  bindSearchExitNote(address, activeTab, onReload);
   document.getElementById("profile-mesh-discoverable")?.addEventListener("change", (e) => {
-    void publishWithVisibility(Boolean(e.target.checked)).then((card) => {
-      void centralMemory.syncWithCentralMemory();
-      const shown = card ? "Cartão publicado na malha." : "Seu cartão sai quando um servidor responder.";
-      share.showToast(e.target.checked ? shown : "Cartão revogado na malha.");
+    const on = Boolean(e.target.checked);
+    void publishWithVisibility(on).then((card) => {
+      if (on) {
+        void centralMemory.syncWithCentralMemory();
+        share.showToast(card ? "Cartão publicado." : "Seu cartão sai quando um servidor responder.");
+      }
       if (onReload) onReload(address, activeTab);
     });
   });

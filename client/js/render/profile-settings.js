@@ -10,6 +10,7 @@ import * as localAccount from "../identity/index.js";
 import { LOCAL_WIPE_NOTICE } from "../identity/index.js";
 import { PIX_RECEIVER_NAME_NOTICE_PT } from "../pix-key.js";
 import { MINORS_ENABLED } from "../age-gate.js";
+import { meshDiscoverableHint } from "../i18n-pt-br.js";
 import { escapeHtml, shortId } from "./util.js";
 import { renderIdentityMetaForm } from "./profile-identity-meta.js";
 import { renderSovereigntyCard } from "./profile-sovereignty.js";
@@ -112,14 +113,39 @@ function renderProfileIdentitySettingsCard({ displayName, oauthProvider, current
     </div>`;
 }
 
+/** O que o Perfil diz de quem desligou a busca, por situação (`ownExitStatus`). @type {Readonly<Record<string, string>>} */
+export const SEARCH_EXIT_TEXT = Object.freeze({
+  pending: "Sua saída da busca está pendente: ela ainda não chegou ao servidor da comunidade. Até chegar, outras pessoas podem ver seu nome, foto e bio. A Vox tenta de novo sozinha.",
+  left: "Você está fora da busca. Quem já tinha seu cartão deixa de vê-lo quando se conectar.",
+  elsewhere: "Outro aparelho seu publicou seu cartão, e você aparece na busca.",
+});
+
 /**
- * Cartão de ser descoberto na malha.
+ * Situação de quem desligou a busca.
+ *
+ * @param {string} status `pending`, `left`, `elsewhere` ou vazio.
+ * @returns {string}
+ */
+function renderSearchExitNote(status) {
+  if (!SEARCH_EXIT_TEXT[status]) return "";
+  const again = status === "elsewhere"
+    ? `<button type="button" class="btn btn-sm" id="btn-leave-search-again" style="margin-top:0.5rem;">Sair da busca de novo</button>`
+    : "";
+  return `<div id="profile-search-exit" data-state="${status}" style="margin-top:0.75rem;">
+        <p class="desc" id="profile-search-exit-text" role="status" style="margin:0;">${SEARCH_EXIT_TEXT[status]}</p>
+        ${again}
+      </div>`;
+}
+
+/**
+ * Cartão de aparecer na busca.
  *
  * @param {boolean} meshDiscoverable
  * @param {boolean} cardHeld A conta voltou e o cartão novo espera a resposta de um servidor.
+ * @param {string} exitStatus Situação de quem desligou a busca.
  * @returns {string}
  */
-function renderProfileMeshDiscoverableCard(meshDiscoverable, cardHeld) {
+function renderProfileMeshDiscoverableCard(meshDiscoverable, cardHeld, exitStatus) {
   const held = meshDiscoverable && cardHeld
     ? `<div id="profile-card-held" style="margin-top:0.75rem;">
         <p class="desc" role="status" style="margin:0;">Seu cartão público ainda não foi publicado. Antes, a Vox procura o que você já tinha, num servidor da comunidade ou num aparelho por perto. Se você publicar agora, a bio e a foto antigas podem ser trocadas pelas deste aparelho.</p>
@@ -128,15 +154,15 @@ function renderProfileMeshDiscoverableCard(meshDiscoverable, cardHeld) {
     : "";
   return `
     <div class="card" style="margin-top:0.75rem;">
-      <h3>Descoberta na malha</h3>
+      <h3>Aparecer na busca</h3>
       <div class="form-group" style="display:flex; align-items:flex-start; gap:0.6rem; margin-top:0.5rem;">
         <input type="checkbox" id="profile-mesh-discoverable" ${meshDiscoverable ? "checked" : ""} style="width:1.1rem; height:1.1rem; margin-top:0.2rem;" />
         <div>
           <label for="profile-mesh-discoverable" style="margin:0; font-weight:600;">Aparecer na busca de outros aparelhos</label>
-          <p class="desc" style="font-size:0.82rem; margin:0.25rem 0 0;">Cartão assinado opt-in para pares conectados; sem ranking nem servidor central.</p>
+          <p class="desc" style="font-size:0.82rem; margin:0.25rem 0 0;">${escapeHtml(meshDiscoverableHint)}</p>
         </div>
       </div>
-      ${held}
+      ${held}${meshDiscoverable ? "" : renderSearchExitNote(exitStatus)}
     </div>`;
 }
 
@@ -272,14 +298,15 @@ function renderMultiAccountCard(currentAddress) {
  * @param {boolean} [options._isMuted=false] Se está silenciado.
  * @param {boolean} [options.meshDiscoverable=false] Se está visível na malha.
  * @param {boolean} [options.cardHeld=false] Se o cartão público ainda espera a resposta de um servidor.
+ * @param {string} [options.exitStatus=""] Situação de quem desligou a busca (`ownExitStatus`).
  * @returns {string} Fragmento HTML com os cartões de configuração.
  */
-export function renderProfileActions({ address, isCurrentWallet, handle, displayName, hasWallet, balance, currentPixKey = "", currentGithub = "", oauthProvider = "", identityMeta = {}, _isBlocked = false, _isMuted = false, meshDiscoverable = false, cardHeld = false }) {
+export function renderProfileActions({ address, isCurrentWallet, handle, displayName, hasWallet, balance, currentPixKey = "", currentGithub = "", oauthProvider = "", identityMeta = {}, _isBlocked = false, _isMuted = false, meshDiscoverable = false, cardHeld = false, exitStatus = "" }) {
   if (!isCurrentWallet) return "";
   return `
     ${renderMultiAccountCard(address)}
     ${renderProfileIdentitySettingsCard({ displayName, oauthProvider, currentPixKey, currentGithub, identityMeta })}
-    ${renderProfileMeshDiscoverableCard(meshDiscoverable, cardHeld)}
+    ${renderProfileMeshDiscoverableCard(meshDiscoverable, cardHeld, exitStatus)}
     ${MINORS_ENABLED ? '<div id="guardian-mount"></div>' : ""}
     ${renderSovereigntyCard(address)}
     ${renderLocalWipeCard()}

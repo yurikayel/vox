@@ -236,7 +236,7 @@ function renderProfileAboutTab(p) {
   const routeIdLine = `<p class="meta profile-route-id">ID de rede: <code>${escapeHtml(p.address)}</code></p>`;
   const readmeHtml = renderProfileReadme(p.address, p.displayName, p.finalReadme, p.isCurrentWallet);
   const actionsHtml = p.isCurrentWallet
-    ? renderProfileActions({ address: p.address, isCurrentWallet: p.isCurrentWallet, handle: p.handle, displayName: p.displayName, hasWallet: p.hasWallet, balance: p.balance, currentPixKey: p.pixKey, currentGithub: p.finalGithub, oauthProvider: p.oauthProvider, identityMeta: p.identityMeta, _isBlocked: p.isBlocked, _isMuted: p.isMuted, meshDiscoverable: p.meshDiscoverable, cardHeld: p.cardHeld })
+    ? renderProfileActions({ address: p.address, isCurrentWallet: p.isCurrentWallet, handle: p.handle, displayName: p.displayName, hasWallet: p.hasWallet, balance: p.balance, currentPixKey: p.pixKey, currentGithub: p.finalGithub, oauthProvider: p.oauthProvider, identityMeta: p.identityMeta, _isBlocked: p.isBlocked, _isMuted: p.isMuted, meshDiscoverable: p.meshDiscoverable, cardHeld: p.cardHeld, exitStatus: p.exitStatus })
     : "";
   const starredHtml = renderProfileAboutStarredSection(p.starredList || [], p.activeTab);
   const commHtml = renderProfileAboutCommunitiesSection(p.memberships || [], p.activeTab);
@@ -353,7 +353,7 @@ export function renderProfile(main, address, memberships = [], isCurrentWallet =
     address, isCurrentWallet, handle: opts.handle, authorPostList, finalPinned, savedList, displayName: opts.displayName,
     finalReadme, hasWallet: opts.hasWallet, balance: opts.balance, pixKey: opts.pixKey, finalGithub, identityMeta,
     oauthProvider: opts.oauthProvider, isBlocked: opts.isBlocked, isMuted: opts.isMuted,
-    meshDiscoverable: opts.meshDiscoverable, cardHeld: opts.cardHeld, starredList, memberships, activeTab: opts.activeTab,
+    meshDiscoverable: opts.meshDiscoverable, cardHeld: opts.cardHeld, exitStatus: opts.exitStatus, starredList, memberships, activeTab: opts.activeTab,
   });
 
   main.innerHTML = `<div class="profile-grid-layout" data-profile-address="${escapeHtml(address)}">${headerHtml}${tabsHtml}<div class="profile-tab-content-slot" id="profile-tab-content">${contentHtml}</div></div>`;

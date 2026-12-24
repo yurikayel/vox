@@ -7,6 +7,7 @@ import { markProfileCardSeen, seenStamp } from "./peers-gossip-profile.js";
 import * as profileNote from "./profile-note.js";
 import * as peers from "./peers.js";
 import * as centralMemory from "./central-memory.js";
+import { ensureOwnExit, ownExitStatus } from "./central-memory-directory.js";
 import * as featureFlags from "./feature-flags.js";
 import { isAllowed } from "./age-gate.js";
 
@@ -55,7 +56,7 @@ async function publishHeldCard() {
 
 /**
  * Sincroniza ou revoga o cartão de perfil local e propaga a atualização pela malha. Cartão segurado (conta que voltou
- * e ainda não achou o seu) só sai depois que um servidor responde; a revogação sempre sai.
+ * e ainda não achou o seu) só sai depois que um servidor responde; a retirada da busca sempre sai.
  * @returns {Promise<object|null>} Cartão assinado, registro de revogação emitido ou `null` se está segurado.
  */
 export async function syncMeshProfileCard() {
@@ -72,8 +73,22 @@ export async function syncMeshProfileCard() {
     }
     return signed;
   }
-  const revoke = await profileCard.buildRevokeProfileCard();
+  // Quem desligou a busca tem a retirada guardada, para ir também ao servidor; a trava de idade só tira o cartão da malha.
+  const revoke = localAccount.getMeshDiscoverable() ? await profileCard.buildRevokeProfileCard() : await ensureOwnExit();
   applyLocalCardFromSigned(revoke);
   peers.broadcastProfileCardUpdate(revoke);
   return revoke;
+}
+
+/**
+ * Entrega a retirada da busca a um servidor agora. Até três idas: a sincronização em curso pode ter saído sem ela, e o
+ * servidor pode ter um cartão mais novo, que pede outra assinatura. Sem rede, o ciclo normal tenta de novo.
+ * @returns {Promise<boolean>} `true` se um servidor confirmou que a pessoa saiu.
+ */
+export async function deliverOwnExit() {
+  for (let i = 0; i < 3 && ownExitStatus() === "pending"; i += 1) {
+    const res = await centralMemory.joinOrStartSync().catch(() => null);
+    if (!res?.ok) break;
+  }
+  return ownExitStatus() === "left";
 }
