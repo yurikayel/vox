@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { stripComments } from "../scripts/mutate-tier-a-resolve.mjs";
 import { parseArgs, resolveChangedTests, SWEEPS } from "../scripts/test-changed.mjs";
 
 /**
@@ -120,14 +121,37 @@ test("resolveChangedTests: no repositório, acha os testes que ficavam de fora",
 
 /** Listam pasta, mas não `client/js`, `tests/`, `scripts/` nem `e2e/`: folhas de estilo, imagens, vendor, workflows ou pasta temporária. */
 const FORA_DA_LISTA = new Set(["deps-inventory-sri", "frase-do-dia", "media-queries-em", "release-line-changelog", "smoke-pos-deploy-workflow", "ui-state-card", "helpers/css-tema.js"]);
+/** Chamam script que lista pasta, mas só sobre pasta temporária, com a lista passada pelo teste, fora das quatro pastas ou só citando o nome dele. */
+const SCRIPT_SEM_VARRER = new Set(["docs-audit-alcancabilidade", "docs-audit-orfaos", "legal-compliance-audit", "mutate-tier-a-resolve", "secrets-audit", "sync-shell-assets"]);
+const LISTA_PASTA = /readdirSync|globSync|ls-files|os\.walk|\.r?glob\(|iterdir|listdir|scandir/;
 
-test("SWEEPS: todo teste ou ajudante que lista uma pasta está na lista ou tem exceção escrita", () => {
+/**
+ * Scripts de `scripts/` que um teste importa ou executa, com os que eles importam por sua vez.
+ * @param {string} texto Conteúdo do teste, sem comentários.
+ * @param {Map<string, string>} scripts Nome do arquivo para o conteúdo, sem comentários.
+ * @returns {string[]} Nomes dos arquivos.
+ */
+function scriptsDoTeste(texto, scripts) {
+  const citados = (corpo, regra) => [...corpo.matchAll(regra)].map((m) => m[1]).filter((nome) => scripts.has(nome));
+  const vistos = new Set(citados(texto, /["'`/]([\w-]+\.(?:mjs|py))["'`]/g));
+  for (const nome of vistos) citados(scripts.get(nome), /(?:from|import)\s*\(?\s*["']\.\/([\w-]+\.mjs)["']/g).forEach((n) => vistos.add(n));
+  return [...vistos];
+}
+
+test("SWEEPS: todo teste ou ajudante que lista uma pasta, por si ou por um script, está na lista ou tem exceção escrita", () => {
   const dir = import.meta.dirname;
+  const ler = (...partes) => stripComments(fs.readFileSync(path.join(dir, ...partes), "utf8"));
+  const pasta = path.join(dir, "..", "scripts");
+  const scripts = new Map(fs.readdirSync(pasta).filter((f) => /\.(?:mjs|py)$/.test(f)).map((f) => [f, ler("..", "scripts", f)]));
   const listados = new Set(SWEEPS.flatMap(([, nomes]) => nomes));
   const nomes = fs.readdirSync(dir).filter((f) => f.endsWith(".test.js")).concat(fs.readdirSync(path.join(dir, "helpers")).filter((f) => /\.m?js$/.test(f)).map((f) => `helpers/${f}`));
-  const faltam = nomes
-    .filter((f) => /readdirSync|globSync|ls-files/.test(fs.readFileSync(path.join(dir, f), "utf8")))
-    .map((f) => f.replace(/\.test\.js$/, ""))
-    .filter((f) => f !== "test-changed" && !listados.has(f) && !FORA_DA_LISTA.has(f));
+  const faltam = nomes.flatMap((f) => {
+    const nome = f.replace(/\.test\.js$/, "");
+    if (listados.has(nome)) return [];
+    const texto = ler(f);
+    if (LISTA_PASTA.test(texto) && !FORA_DA_LISTA.has(nome)) return [nome];
+    const por = scriptsDoTeste(texto, scripts).filter((s) => LISTA_PASTA.test(scripts.get(s)));
+    return por.length > 0 && !SCRIPT_SEM_VARRER.has(nome) && !FORA_DA_LISTA.has(nome) ? [`${nome} (por ${por.join(", ")})`] : [];
+  });
   assert.deepEqual(faltam, [], "inclua em SWEEPS (scripts/test-changed.mjs) com a pasta que ele lê");
 });

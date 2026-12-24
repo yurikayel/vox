@@ -62,7 +62,17 @@ O app liga a sinalização sozinho ao abrir, mesmo sem conta. Um roteiro que o a
 - **`nostrSignaling.enabled: false` é obrigatório.** Listas vazias não desligam o Nostr: com `nostrRelays: []` o app completa com os relays embutidos no código. `signaling_cfg` e `signalingConfig` só trocam o que citam; o resto continua vazio.
 - **Portas 3920 e 3921:** aberto em 127.0.0.1, o app procura ali um nó da Vox e manda a ele o que publica. O ajudante barra as duas. Um servidor do seu teste usa porta livre.
 
-A regra de nomes e a sinalização vazia ficam em `e2e/isolamento.json`, lido pelos dois ajudantes. `tests/e2e-isolamento.test.js` (no `npm test`) reprova roteiro novo que escape disso, e `e2e/test_isolamento_e2e.py` prova o bloqueio no Chromium. Para provar um vazamento, use servidores seus em 127.0.0.1, nunca o serviço real.
+A regra de nomes e a sinalização vazia ficam em `e2e/isolamento.json`, lido pelos dois ajudantes. `e2e/test_isolamento_e2e.py` prova o bloqueio no Chromium. Para provar um vazamento, use servidores seus em 127.0.0.1, nunca o serviço real.
+
+`tests/e2e-isolamento.test.js` (no `npm test`) lê o texto dos arquivos `.py`, `.js`, `.ts` (e variantes), `.sh`, `.ps1`, `.bat` e `.cmd` de `e2e/`, `scripts/` e `tests/`, e o dos arquivos de fora que eles importam ou citam pelo nome. Reprova:
+
+- quem importa ou chama o Playwright (ou Puppeteer, Selenium). A lista `IMPORTAM`, no teste, traz os oito que entregam `pw` ao ajudante ou conferem a instalação; `expect` é livre;
+- quem cita o motor `chromium`, `firefox` ou `webkit`, ou chama `launch`, fora dos dois ajudantes;
+- subprocesso ou arquivo de linha de comando que cite um navegador, e quem abra o navegador padrão do sistema;
+- quem passe `--host-resolver-rules` ou `--proxy-server` ao ajudante;
+- quem use o ajudante com servidor próprio, ou crie contexto sem o servidor comum.
+
+A guarda não executa nada. Ela não vê nome montado em pedaços (`"chro" + "mium"`), caminho de executável vindo de variável sem nome de navegador, pacote de `node_modules` que abra navegador por dentro, comandos do `package.json` nem dos workflows. Nesses casos, quem revisa confere.
 
 ### 3.1.1 Login no navegador (`scripts/login-e2e.mjs`, LT-08)
 
