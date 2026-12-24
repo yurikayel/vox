@@ -12,6 +12,7 @@ import { formatPtBrDateOnly } from "./shared/date-format.js";
 import * as localAccount from "./identity/index.js";
 import * as oauthVault from "./vault/index.js";
 import * as share from "./share.js";
+import { bringProvisionalData } from "./social.js";
 import { decodeVaultBundleFromUrl, encodeVaultBundleForUrl, normalizeVaultEmail } from "./vault/index.js";
 
 /** Prefixo do código cifrado colável em "Já tenho conta". */
@@ -349,11 +350,20 @@ export function validateEmailEntry(values) {
 
 /**
  * Tenta restaurar uma conta existente a partir de link/código do kit, frase (ADR-032),
- * arquivos `.txt`/`.voxid` ou busca de cofre por e-mail/senha (§6.3.8).
+ * arquivos `.txt`/`.voxid` ou busca de cofre por e-mail/senha (§6.3.8). Quem usava uma conta sem nome leva os dados dela.
  * @param {{ email?: string, pass?: string, kitText?: string, phraseText?: string, files?: File[] }} opts Dados informados na volta.
  * @returns {Promise<{ ok: boolean, reason?: string, routeId?: string, displayName?: string, noServer?: boolean }>} Resultado.
  */
-export async function restoreAccountFromInputs({ email = "", pass = "", kitText = "", phraseText = "", files = [] } = {}) {
+export function restoreAccountFromInputs(opts = {}) {
+  return bringProvisionalData(() => restoreFromInputs(opts));
+}
+
+/**
+ * Escolhe o caminho da volta pelo que a pessoa informou.
+ * @param {{ email?: string, pass?: string, kitText?: string, phraseText?: string, files?: File[] }} opts Dados informados na volta.
+ * @returns {Promise<object>} Resultado.
+ */
+async function restoreFromInputs({ email = "", pass = "", kitText = "", phraseText = "", files = [] }) {
   const directRecord = extractVaultRecordFromEmailKit(kitText || phraseText);
   if (directRecord) {
     if (!pass) return { ok: false, reason: "Digite a Senha Soberana para abrir o link ou código do e-mail." };

@@ -28,7 +28,7 @@ export const ADDED_BY_KEY = "vox-added-by-v1";
 /** Contas que podem ler os dados guardados sem conta: `dona|outras que já existiam`, ou `NO_OWNER` se todas saíram. */
 const UNOWNED_OWNER_KEY = "vox-unowned-data-owner-v1";
 const NO_OWNER = "-";
-/** `conta ativa|conta provisória de onde ela veio`: diz de quem são os dados se a provisória sair da lista sozinha. */
+/** `conta ativa|conta provisória de onde ela veio`, mais `|volta` se foi numa restauração: diz de quem são os dados a juntar. */
 const LAST_ACCOUNTS_KEY = "vox-last-accounts-v1";
 const TEXT_KEYS = [README_KEY, GITHUB_KEY];
 const ACCOUNT_DATA_KEYS = [
@@ -127,34 +127,88 @@ function mergeData(base, mine, other) {
 }
 
 /**
- * Quem lia sem ter entrado usa uma conta provisória, sem nome. Ao entrar na conta de verdade, a provisória pode sair da lista
- * sozinha (`cleanupSupersededIdentity`): os dados dela passam à conta que entrou, juntos com os dela. As chaves da provisória só
- * saem depois de tudo gravado; sem espaço, ficam e a próxima leitura tenta de novo. Texto que perdeu para o da conta que entrou
- * também fica guardado na chave da provisória: não aparece, mas não se apaga sem avisar.
+ * O que uma conta lê hoje: a chave dela ou, se é a dona e ainda não regravou, a antiga.
+ * @param {string} base Chave sem conta.
+ * @param {string} routeId Conta.
+ * @returns {string|null}
+ */
+function visibleData(base, routeId) {
+  return localStorage.getItem(`${base}:${routeId}`) ?? (unownedDataOwners()[0] === routeId ? localStorage.getItem(base) : null);
+}
+
+/**
+ * Tira as chaves da conta provisória que saiu da lista. Texto que perdeu para o da conta que entrou fica guardado: não aparece,
+ * mas não se apaga sem avisar.
+ * @param {string} from Conta provisória.
+ * @param {string} active Conta que entrou.
+ */
+function dropJoinedData(from, active) {
+  for (const base of ACCOUNT_DATA_KEYS) {
+    const theirs = `${base}:${from}`;
+    const lost = TEXT_KEYS.includes(base) && localStorage.getItem(theirs) !== localStorage.getItem(`${base}:${active}`);
+    if (!lost) localStorage.removeItem(theirs);
+  }
+}
+
+/**
+ * Quem lia sem ter entrado usa uma conta provisória, sem nome. Ao entrar na conta de verdade, os dados dela se juntam aos da
+ * conta que entrou. Pela senha a provisória costuma sair da lista sozinha (`cleanupSupersededIdentity`), e as chaves dela saem
+ * depois de tudo gravado. Pelos outros caminhos ela continua na lista e fica com a cópia dela; quem marca essa volta é
+ * `bringProvisionalData`. Sem espaço, nada sai do lugar e a próxima leitura tenta de novo.
  */
 function adoptProvisionalData() {
-  const [active, from] = (localStorage.getItem(LAST_ACCOUNTS_KEY) || "").split("|");
+  const [active, from, cameBack] = (localStorage.getItem(LAST_ACCOUNTS_KEY) || "").split("|");
   const listed = from ? accountsOnDevice() : {};
-  if (!from || listed[from] || !listed[active]) return;
+  if (!from || !listed[active] || (listed[from] && !cameBack)) return;
   const owners = unownedDataOwners();
   try {
     for (const base of ACCOUNT_DATA_KEYS) {
-      const theirs = localStorage.getItem(`${base}:${from}`) ?? (owners[0] === from ? localStorage.getItem(base) : null);
-      const key = `${base}:${active}`;
-      if (theirs !== null) localStorage.setItem(key, mergeData(base, localStorage.getItem(key), theirs));
+      const theirs = visibleData(base, from);
+      if (theirs !== null) localStorage.setItem(`${base}:${active}`, mergeData(base, visibleData(base, active), theirs));
     }
     if (owners.includes(from)) {
-      localStorage.setItem(UNOWNED_OWNER_KEY, [...new Set(owners.map((id) => (id === from ? active : id)))].join("|"));
+      // Provisória ainda dona: quem entrou já tem a cópia, e herdar os dados antigos depois traria de volta o que apagou.
+      const left = listed[from] ? owners.filter((id) => id !== active || owners[0] !== from) : owners.map((id) => (id === from ? active : id));
+      localStorage.setItem(UNOWNED_OWNER_KEY, [...new Set(left)].join("|"));
     }
     localStorage.setItem(LAST_ACCOUNTS_KEY, `${active}|`);
-    for (const base of ACCOUNT_DATA_KEYS) {
-      const theirs = `${base}:${from}`;
-      const lost = TEXT_KEYS.includes(base) && localStorage.getItem(theirs) !== localStorage.getItem(`${base}:${active}`);
-      if (!lost) localStorage.removeItem(theirs);
-    }
+    if (!listed[from]) dropJoinedData(from, active);
   } catch {
     /* armazenamento cheio: nada saiu do lugar */
   }
+}
+
+/**
+ * Conta que a pessoa não identificou: sem nome, login vinculado nem Pix. Só os dados de uma assim se juntam aos de outra; com
+ * qualquer um deles, pode ser de outra pessoa.
+ * @param {{displayName?: string, pixKey?: string, enrichment?: {oauthProvider?: string}}} [entry] Conta na lista do aparelho.
+ * @returns {boolean}
+ */
+function isProvisional(entry) {
+  return Boolean(entry) && /^(vx_|$)/.test(entry.displayName || "") && !entry.pixKey && !entry.enrichment?.oauthProvider;
+}
+
+/**
+ * Roda a volta a uma conta (palavras, guardiões, arquivo `.voxid`, senha) e, se ela trocou uma conta provisória pela de verdade,
+ * traz os dados da provisória. Trocar de conta pelo Perfil não passa por aqui, e por isso não junta nada.
+ * @template T
+ * @param {() => Promise<T>} restore Restauração.
+ * @returns {Promise<T>} O que a restauração devolveu.
+ */
+export async function bringProvisionalData(restore) {
+  const before = activeRouteId();
+  const result = await restore();
+  claimUnownedData();
+  try {
+    const cameBack = `${activeRouteId()}|${before}`;
+    if (before && localStorage.getItem(LAST_ACCOUNTS_KEY) === cameBack) {
+      localStorage.setItem(LAST_ACCOUNTS_KEY, `${cameBack}|volta`);
+      adoptProvisionalData();
+    }
+  } catch {
+    /* armazenamento indisponível: os dados seguem na conta provisória */
+  }
+  return result;
 }
 
 /**
@@ -169,9 +223,7 @@ export function claimUnownedData() {
     const active = activeRouteId();
     const before = (localStorage.getItem(LAST_ACCOUNTS_KEY) || "").split("|")[0];
     if (!active || active === before) return;
-    const entry = accountsOnDevice()[before];
-    const provisional = entry && /^(vx_|$)/.test(entry.displayName || "");
-    localStorage.setItem(LAST_ACCOUNTS_KEY, `${active}|${provisional ? before : ""}`);
+    localStorage.setItem(LAST_ACCOUNTS_KEY, `${active}|${isProvisional(accountsOnDevice()[before]) ? before : ""}`);
   } catch {
     /* armazenamento indisponível: a próxima leitura tenta de novo */
   }
@@ -280,6 +332,20 @@ function saveSet(key, set) {
 }
 
 /**
+ * Põe o id no conjunto guardado ou, se já está, tira.
+ * @param {string} key Chave sem conta.
+ * @param {string} id Post, comentário ou perfil.
+ * @returns {boolean} `true` se passou a estar.
+ */
+function toggleInSet(key, id) {
+  const set = loadSet(key);
+  const added = !set.delete(id);
+  if (added) set.add(id);
+  saveSet(key, set);
+  return added;
+}
+
+/**
  * Lê um mapa da conta ativa.
  * @param {string} key Chave
  * @returns {object} Mapa lido, ou vazio.
@@ -332,16 +398,7 @@ export function getLikesCount(postId, baseCount = 0) {
  */
 export function toggleLike(postId, baseCount = 0) {
   if (!postId) return { liked: false, count: Number(baseCount) || 0 };
-  const set = loadSet(LIKES_KEY);
-  let liked = false;
-  if (set.has(postId)) {
-    set.delete(postId);
-    liked = false;
-  } else {
-    set.add(postId);
-    liked = true;
-  }
-  saveSet(LIKES_KEY, set);
+  const liked = toggleInSet(LIKES_KEY, postId);
   const count = (Number(baseCount) || 0) + (liked ? 1 : 0);
   return { liked, count };
 }
@@ -377,16 +434,7 @@ export function getCommentReactCount(commentId, baseCount = 0) {
  */
 export function toggleCommentReact(commentId, baseCount = 0) {
   if (!commentId) return { reacted: false, count: Number(baseCount) || 0 };
-  const set = loadSet(COMMENT_REACT_KEY);
-  let reacted = false;
-  if (set.has(commentId)) {
-    set.delete(commentId);
-    reacted = false;
-  } else {
-    set.add(commentId);
-    reacted = true;
-  }
-  saveSet(COMMENT_REACT_KEY, set);
+  const reacted = toggleInSet(COMMENT_REACT_KEY, commentId);
   const count = (Number(baseCount) || 0) + (reacted ? 1 : 0);
   return { reacted, count };
 }
@@ -422,16 +470,7 @@ export function getStarsCount(postId, baseCount = 0) {
  */
 export function toggleStar(postId, baseCount = 0) {
   if (!postId) return { starred: false, count: Number(baseCount) || 0 };
-  const set = loadSet(STARS_KEY);
-  let starred = false;
-  if (set.has(postId)) {
-    set.delete(postId);
-    starred = false;
-  } else {
-    set.add(postId);
-    starred = true;
-  }
-  saveSet(STARS_KEY, set);
+  const starred = toggleInSet(STARS_KEY, postId);
   const count = (Number(baseCount) || 0) + (starred ? 1 : 0);
   return { starred, count };
 }
@@ -463,17 +502,7 @@ export function isSaved(postId) {
  */
 export function toggleSave(postId) {
   if (!postId) return false;
-  const set = loadSet(SAVED_KEY);
-  let saved = false;
-  if (set.has(postId)) {
-    set.delete(postId);
-    saved = false;
-  } else {
-    set.add(postId);
-    saved = true;
-  }
-  saveSet(SAVED_KEY, set);
-  return saved;
+  return toggleInSet(SAVED_KEY, postId);
 }
 
 /**
@@ -503,17 +532,7 @@ export function isWatching(routeId) {
  */
 export function toggleWatch(routeId) {
   if (!routeId) return false;
-  const set = loadSet(WATCHED_KEY);
-  let watching = false;
-  if (set.has(routeId)) {
-    set.delete(routeId);
-    watching = false;
-  } else {
-    set.add(routeId);
-    watching = true;
-  }
-  saveSet(WATCHED_KEY, set);
-  return watching;
+  return toggleInSet(WATCHED_KEY, routeId);
 }
 
 /**
