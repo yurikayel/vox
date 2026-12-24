@@ -215,7 +215,7 @@ test("peer_id_in_use na tela: \"tentando de novo\" enquanto tenta; vencido o pra
   const hello = fakeClock();
   const keypair = await generateVttKeypair();
   node.ghost(keypair.routeId);
-  const state = createDungeonSessionState({ campaignId: "", syncPeer: null, vttKeypair: keypair });
+  const state = createDungeonSessionState({ joinMode: "p2p_player", campaignId: "", syncPeer: null, vttKeypair: keypair });
   const href = buildRoomInviteHref({ tableId: "mesa-laco", gmRouteId: "vx_gm", roomKey: generateRoomKey(), rede: true });
   await attachVttPlayerJoin(state, href, { network: net.network, schedule: hello.schedule, cancel: hello.cancel });
   await flush();

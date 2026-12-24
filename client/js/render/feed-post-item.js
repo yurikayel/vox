@@ -7,7 +7,7 @@ import * as frames from "../frames.js";
 import * as postOwnership from "../post-ownership.js";
 import * as gossipRetract from "../gossip-retract-ui.js";
 import * as moderation from "../moderation.js";
-import { escapeHtml, renderPostCorHtml, resolvePostAuthorLabels } from "./util.js";
+import { escapeHtml, chaveDaCor, renderPostCorHtml, resolvePostAuthorLabels } from "./util.js";
 import { readPostsColoridos } from "../color-mode.js";
 import { linkifyPostText, renderPostBodyMarkdown } from "./markdown-body.js";
 import { ownRepostText, renderRepostCiteHtml } from "./repost-cite.js";
@@ -252,15 +252,16 @@ function isPostColorido(opts) {
 }
 
 /**
- * Camada de cor e classe do cartão, ambas vazias com o ajuste desligado.
+ * Camada de cor e classe do cartão, ambas vazias com o ajuste desligado. `attr` traz sempre a chave da cor, para o
+ * botão do ajuste pintar o cartão já na tela.
  *
  * @param {object} t Publicação.
  * @param {{colorido?: boolean}} opts
- * @returns {{ cls: string, layer: string }}
+ * @returns {{ cls: string, layer: string, attr: string }}
  */
 function getCorMarkup(t, opts) {
   const layer = renderPostCorHtml(t, isPostColorido(opts));
-  return { cls: layer ? " post-colorido" : "", layer };
+  return { cls: layer ? " post-colorido" : "", layer, attr: ` data-cor-autor="${escapeHtml(chaveDaCor(t))}"` };
 }
 
 /**
@@ -319,7 +320,7 @@ export function renderPostItem(t, opts = {}) {
   const cls = `post insta-post post-card post-layout-${layout}${isPinned ? " post-pinned-highlight" : ""}${blur.cls}${cor.cls}`;
 
   return `
-    <article class="${cls}" data-id="${escapeHtml(t.id)}" data-layout="${layout}"${blur.attr}${postCardAttrs(t, labels.authorDisplay, opts)}>
+    <article class="${cls}" data-id="${escapeHtml(t.id)}"${cor.attr} data-layout="${layout}"${blur.attr}${postCardAttrs(t, labels.authorDisplay, opts)}>
       ${cor.layer}${renderPostHeader(t, author, labels, { isPinned, recent: opts.recent ?? isRecentPost(t) })}
       <div class="post-content">${blur.banner}<div class="post-content-body"${blur.inert}>${renderPostContent(t, layout)}</div></div>
       ${renderIgToolbar(t, labels.authorDisplay)}
