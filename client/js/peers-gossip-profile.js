@@ -80,26 +80,29 @@ export async function applyVerifiedProfileCardItem(item) {
   if (isProfileCardSeen(item)) return false;
   const applied = applyProfileCard(item);
   if (applied) markProfileCardSeen(item);
-  if (applied && item.routeId === localAccount.getCachedRouteIdSync()) await adoptOwnSignedCard();
+  if (applied && item.routeId === localAccount.getCachedRouteIdSync()) await adoptOwnSignedCard(item);
   return applied;
 }
 
 /**
  * Conta que voltou sem perfil: preenche nome, bio, foto, pronomes, gênero e orientação com o cartão público assinado
  * por ela mesma, sem trocar o que a pessoa já escreveu aqui, e solta a publicação do cartão. A nota entra quando o
- * cartão chega (`ingestRemoteNote`).
+ * cartão chega (`ingestRemoteNote`). Cartão vencido ainda diz quem ela é; se o último foi a retirada da busca, ela
+ * volta fora da busca.
+ * @param {object} [card] Cartão assinado; sem ele, o que este aparelho guarda no diretório.
  * @returns {Promise<boolean>} `true` se o cartão valia e foi adotado; sem ele o cartão segue segurado.
  */
-export async function adoptOwnSignedCard() {
+export async function adoptOwnSignedCard(card = profileDirectory.getProfileCard(localAccount.getCachedRouteIdSync())?.signedCard) {
   const me = localAccount.getCachedRouteIdSync();
   if (!profileDirectory.isOwnCardHeld(me)) return false;
-  const card = profileDirectory.getProfileCard(me)?.signedCard;
-  if (card?.routeId !== me || !card.discoverable || !profileCard.validateProfileCardItem(card).ok) return false;
+  const { ok, reason } = profileCard.validateProfileCardItem(card);
+  if (card?.routeId !== me || !(ok || reason === "expired")) return false;
   if (!(await localAccount.verifyPayload(card)) || localAccount.getCachedRouteIdSync() !== me) return false;
   const mine = localAccount.getProfileEnrichment() || {};
   localAccount.setProfileEnrichment({ bio: mine.bio || card.bio, avatarUrl: mine.avatarUrl || card.avatarUrl });
   if (!localAccount.getDisplayName()) localAccount.setDisplayName(card.displayName);
   setLocalIdentityMeta(me, pickIdentityMeta(getLocalIdentityMeta(me), card));
+  if (!card.discoverable) localAccount.setMeshDiscoverable(false);
   profileDirectory.setOwnCardHeld(me, false);
   return true;
 }
@@ -115,13 +118,16 @@ export function holdRestoredCard(routeId) {
 }
 
 /**
- * Um servidor respondeu com tudo o que tem: adota o cartão público da conta ativa ou, se não há nenhum válido, solta a
- * publicação, porque não existe nada a apagar.
+ * Um servidor respondeu com tudo o que tem: adota o cartão público da conta ativa ou, se ele não conhece nenhum, solta
+ * a publicação, porque não existe nada a apagar. Entrada desta conta que não deu para adotar mantém o cartão segurado.
+ * @param {object[]} profiles Entradas do diretório que o servidor mandou.
  * @returns {Promise<void>}
  */
-export async function settleOwnCard() {
+export async function settleOwnCard(profiles) {
   const me = localAccount.getCachedRouteIdSync();
-  if (!profileDirectory.isOwnCardHeld(me) || (await adoptOwnSignedCard())) return;
+  if (!profileDirectory.isOwnCardHeld(me)) return;
+  const known = profiles.find((p) => p?.routeId === me || p?.author === me);
+  if ((await adoptOwnSignedCard(known?.signedCard)) || known) return;
   if (localAccount.getCachedRouteIdSync() === me) profileDirectory.setOwnCardHeld(me, false);
 }
 
@@ -159,6 +165,16 @@ function applyProfileCard(item) {
 }
 
 /**
+ * Cartão barrado pelo bloqueio local. O bloqueio não vale para a conta ativa: ela pode ter sido bloqueada por quem
+ * usava este aparelho antes, e barrar o cartão dela apagaria a bio e a foto públicas.
+ * @param {string} routeId Dono do cartão.
+ * @returns {boolean}
+ */
+export function dropsCardOf(routeId) {
+  return routeId !== localAccount.getCachedRouteIdSync() && moderation.shouldDropGossip(routeId);
+}
+
+/**
  * Cartão de diretório que chega da sincronização (malha ao conectar ou memória central). Só vale o cartão
  * assinado que ele carrega (`signedCard`), conferido pela chave do próprio dono; os campos soltos do diretório
  * (nome, foto, bio) não são confiados, porque qualquer par ou servidor poderia escrevê-los para outra conta.
@@ -170,7 +186,7 @@ export async function applyDirectoryProfileCard(card) {
   const signed = card?.signedCard;
   if (!signed || typeof signed !== "object") return false;
   const routeId = String(card.routeId || card.author || "").trim();
-  if (!routeId || signed.routeId !== routeId || moderation.shouldDropGossip(routeId)) return false;
+  if (!routeId || signed.routeId !== routeId || dropsCardOf(routeId)) return false;
   if (!(await localAccount.verifyPayload(signed))) return false;
   return applyVerifiedProfileCardItem(signed);
 }

@@ -121,7 +121,10 @@ function renderProfileIdentitySettingsCard({ displayName, oauthProvider, current
  */
 function renderProfileMeshDiscoverableCard(meshDiscoverable, cardHeld) {
   const held = meshDiscoverable && cardHeld
-    ? `<p id="profile-card-held" class="desc" role="status" style="margin:0.75rem 0 0;">Seu cartão público ainda não foi publicado. Antes, a Vox procura o que você já tinha, para não apagar sua bio e sua foto. Ele sai sozinho quando um servidor responder.</p>`
+    ? `<div id="profile-card-held" style="margin-top:0.75rem;">
+        <p class="desc" role="status" style="margin:0;">Seu cartão público ainda não foi publicado. Antes, a Vox procura o que você já tinha, num servidor da comunidade ou num aparelho por perto. Se você publicar agora, a bio e a foto antigas podem ser trocadas pelas deste aparelho.</p>
+        <button type="button" class="btn btn-sm" id="btn-publish-held-card" style="margin-top:0.5rem;">Publicar assim mesmo</button>
+      </div>`
     : "";
   return `
     <div class="card" style="margin-top:0.75rem;">

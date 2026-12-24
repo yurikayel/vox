@@ -103,7 +103,7 @@ async function runSync(onHydrated) {
   recordRemoteSyncWatermark(remote, syncStartedMs);
   const hydratedCount = remote.upToDate ? 0 : await applyRemoteBundle(remote);
   const answeredAll = !bundle.clientRevision && !bundle.since && !remote.upToDate && Array.isArray(remote.profiles);
-  if (answeredAll) await settleOwnCard();
+  if (answeredAll) await settleOwnCard(remote.profiles);
   const cb = typeof onHydrated === "function" ? onHydrated : lastHydratedCallback;
   if (hydratedCount > 0 && typeof cb === "function") {
     cb({ hydratedCount, revision: remote.revision });
