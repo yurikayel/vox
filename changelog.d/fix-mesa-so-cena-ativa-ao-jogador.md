@@ -1,1 +1,0 @@
-- Mesa: o jogador recebe só a cena aberta pelo Mestre; as cenas preparadas (mapa, nome, tokens e PV) só chegam quando o Mestre as abre.

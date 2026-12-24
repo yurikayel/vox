@@ -1,1 +1,0 @@
-- Abertura do app: as telas de publicar, criar comunidade, oferta e proposta deixaram de ser carregadas junto com a primeira tela (7 arquivos a menos na abertura). Elas continuam guardadas no aparelho para abrir sem internet; se faltar conexão antes disso, a tela avisa e oferece "Tentar de novo".
