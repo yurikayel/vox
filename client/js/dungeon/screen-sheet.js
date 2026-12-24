@@ -178,13 +178,13 @@ function renderResourceMeters(sheet, projected) {
           <h2>Vida, Moedas e Magia</h2>
         </div>
         <div class="dungeon-card-actions">
-          <button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="hp-minus">-1 PV</button>
-          <button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="hp-plus">+1 PV</button>
+          <button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="hp-minus">-1 Vida</button>
+          <button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="hp-plus">+1 Vida</button>
           <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="spend-10">Comprar Poção (-10 moedas)</button>
         </div>
       </div>
       <div class="dungeon-meters-grid">
-        <div class="dungeon-meter-card"><span>Vida Total</span><strong>${escapeHtml(String(pools.hp_current ?? hpMax))} / ${hpMax} PV</strong></div>
+        <div class="dungeon-meter-card"><span>Vida Total</span><strong>${escapeHtml(String(pools.hp_current ?? hpMax))} / ${hpMax}</strong></div>
         <div class="dungeon-meter-card"><span>Moedas de Ouro</span><strong>${pools.currency_gp ?? 0}</strong></div>
         <div class="dungeon-meter-card"><span>Espaços de Magia (1º)</span><strong>${pools.spell_slot_l1 ?? slotMax} / ${slotMax}</strong></div>
       </div>
@@ -195,7 +195,7 @@ function renderResourceMeters(sheet, projected) {
 function renderLedgerPanel(sheet) {
   const ops = (sheet.delta_ledger || []).slice(-6).reverse().map((op) => {
     const sign = op.delta >= 0 ? "+" : "";
-    const label = op.target_pool === "currency_gp" ? "moedas" : op.target_pool === "hp_current" ? "PV" : (op.target_pool || "recurso");
+    const label = op.target_pool === "currency_gp" ? "moedas" : op.target_pool === "hp_current" ? "de Vida" : (op.target_pool || "recurso");
     return `<li><strong>${escapeHtml(`${sign}${op.delta}`)} ${escapeHtml(label)}</strong> — ${escapeHtml(op.reason || "Ação em mesa")}</li>`;
   }).join("");
   return `

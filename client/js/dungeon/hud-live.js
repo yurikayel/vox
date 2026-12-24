@@ -24,7 +24,7 @@ function liveNode(doc) {
 
 /**
  * Atualiza o texto da região viva; só mexe no nó quando o texto muda. Sem DOM, não faz nada.
- * @param {string} text Texto a anunciar (ex.: "PV 18/24").
+ * @param {string} text Texto a anunciar (ex.: "Vida 18/24").
  * @param {Document|undefined} [doc] Documento (padrão: o global).
  * @returns {boolean} Se o texto foi trocado.
  */

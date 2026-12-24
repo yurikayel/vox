@@ -3,13 +3,16 @@
  * e reprova se o texto que a pessoa lê (rótulos, botões, avisos, `title`, `aria-label`, `placeholder`) trouxer termo
  * técnico de rede. Ids, classes, chaves de armazenamento, comentários e mensagens de log ficam de fora
  * (`tests/helpers/texto-de-tela.js`); os termos só contam como palavra solta, então `data-peer` ou `peerId` não pegam.
+ * No fim, as palavras fixas do produto, em todo o cliente: a ação é "Publicar" (nunca "Postar") e os pontos do
+ * personagem são "Vida" (nunca "PV").
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { screenTexts } from "./helpers/texto-de-tela.js";
+import { screenTexts, visibleFromHtml } from "./helpers/texto-de-tela.js";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "../client/js");
 
@@ -102,8 +105,7 @@ test("jargão nas telas — os módulos achados na revisão entram na varredura"
   assert.deepEqual(esperados.filter((rel) => !cobertos.includes(rel)), []);
 });
 
-test("jargão nas telas — a varredura pega o termo no texto e ignora id, classe e comentário", async () => {
-  const { visibleFromHtml } = await import("./helpers/texto-de-tela.js");
+test("jargão nas telas — a varredura pega o termo no texto e ignora id, classe e comentário", () => {
   const pega = (t) => TERMOS.some((re) => re.test(visibleFromHtml(t)));
   assert.equal(pega('<span class="badge">Na malha</span>'), true);
   assert.equal(pega('<button title="Conectar peer">Ok</button>'), true);
@@ -111,4 +113,46 @@ test("jargão nas telas — a varredura pega o termo no texto e ignora id, class
   assert.equal(pega('<button data-peer="x" class="post-local-sync-hint" id="dm-peer-input">Ok</button>'), false);
   assert.equal(pega("queued-relay"), false);
   assert.equal(pega("Cada um de nós vota uma vez."), false);
+});
+
+/**
+ * Palavras que o produto não usa e a que vale no lugar. O substantivo "post" continua. "PV" conta também em "PV/PM"
+ * e só em maiúsculas; `-` e `_` colados são de id ou classe.
+ */
+const PALAVRAS_FIXAS = [
+  { certa: "Publicar", re: /(?<![\p{L}\p{N}_-])(?:re)?post(?:ar|ando|ad[oa]s?|a|am|e|em|ou|ei|amos|aram|aria)(?![\p{L}\p{N}_-])/iu },
+  { certa: "Vida", re: /(?<![\p{L}\p{N}_-])PVs?(?![\p{L}\p{N}_-])/u },
+];
+
+/** Módulos e páginas do cliente versionados, menos o código de terceiros. */
+function arquivosDoCliente() {
+  const raiz = path.join(ROOT, "../..");
+  const lista = execFileSync("git", ["ls-files", "-z", "client/*.js", "client/*.html"], { cwd: raiz, encoding: "utf8" });
+  return lista.split("\0").filter((f) => f && !f.startsWith("client/vendor/")).map((f) => path.join(raiz, f));
+}
+
+/** Textos de tela de um módulo (com as mensagens de erro) ou de uma página HTML. */
+function textosDoCliente(arquivo) {
+  if (arquivo.endsWith(".js")) return screenTexts(arquivo, { errors: true });
+  return [visibleFromHtml(readFileSync(arquivo, "utf8").replace(/<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1>/g, " "))];
+}
+
+/** Lista "use X: trecho" das palavras trocadas num texto de tela. */
+const trocadas = (texto) => PALAVRAS_FIXAS.filter(({ re }) => re.test(texto)).map(({ certa, re }) => `use "${certa}": ${texto.slice(Math.max(0, texto.search(re) - 40)).replace(/\s+/g, " ").slice(0, 90)}`);
+
+test('palavras fixas — nenhum texto do cliente diz "Postar" nem "PV"', () => {
+  const arquivos = arquivosDoCliente();
+  assert.ok(arquivos.length > 300, `a varredura leu só ${arquivos.length} arquivos`);
+  const erros = arquivos.flatMap((f) => textosDoCliente(f).flatMap(trocadas).map((t) => `${path.basename(f)}: ${t}`));
+  assert.deepEqual(erros, []);
+});
+
+test("palavras fixas — a varredura pega rótulo, atributo e frase, e deixa passar o substantivo e os ids", () => {
+  const pega = (t) => trocadas(visibleFromHtml(t)).length > 0;
+  for (const t of ["<b>Postar</b>", '<a aria-label="Postar agora">+</a>', "Postando…", "+1 PV", "Defesa, PV/PM", '<i title="PV de Ana"></i>']) {
+    assert.equal(pega(t), true, t);
+  }
+  for (const t of ["Novo post", "Posts", "Publicando…", "Dado de Vida", '<a id="btn-postar" class="pv">Publicar</a>', "hp_current"]) {
+    assert.equal(pega(t), false, t);
+  }
 });

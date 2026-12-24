@@ -60,7 +60,7 @@ Para identidade e criptografia em profundidade: [IDENTITY.md](./IDENTITY.md). Pa
 | **Mensagens** (DM) | Conversa privada entre dois `vx_…`. Texto cifrado para o destinatário; histórico fica neste aparelho; entrega online via malha/WebRTC ou offline via relay (TTL limitado). |
 | **Mochila** | Repasse **cego** de DMs entre aparelhos da mesma pessoa (em evolução): a mochila carrega envelopes sem ler o texto. |
 | **Para você** / **Seguindo** | Feeds na **Ágora**: autores que você segue vs mistura com descoberta recente — sem leilão de anúncios nem ranking opaco. |
-| **Postar** / **tópico** | Publicação em comunidade ou feed; assinada pela sua conta local. |
+| **Publicar** / **tópico** | Publicação em comunidade ou feed; assinada pela sua conta local. |
 | **POSSE** | Estratégia “publicar aqui e compartilhar o link” no WhatsApp ou outras redes; o Vox guarda o original, **não** posta sozinho no Instagram/Facebook. |
 | **Handle `@nome`** | Apelido legível; resolução depende do que você e contatos já viram — não é DNS centralizado de rede fechada. |
 | **Permanência / Arweave** | Aviso quando algo poderia ir ao permaweb; hoje a gravação nova no Arweave costuma estar **pausada** — circulação pela malha. |

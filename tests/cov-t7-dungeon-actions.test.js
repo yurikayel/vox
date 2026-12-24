@@ -55,7 +55,7 @@ test("updateTokenPropsInScene - limita PV e tamanho; token inexistente não muda
   await scene.updateTokenPropsInScene(state, id, { hpMax: 5, hpCurrent: -3 });
   g = byName("Goblin");
   assert.deepEqual([g.hpCurrent, g.hpMax], [0, 5]);
-  assert.match(state.mapNotice, /0\/5 PV/);
+  assert.match(state.mapNotice, /Vida 0\/5/);
   const before = tokens().length;
   await scene.updateTokenPropsInScene(state, "nao-existe", { hpMax: 1 });
   assert.equal(tokens().length, before);

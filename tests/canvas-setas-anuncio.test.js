@@ -66,12 +66,12 @@ test("na borda do mapa o token não anda e o aviso diz isso, em vez de silêncio
 test("o redesenho com o mesmo PV não apaga o aviso; quando o PV muda, o PV volta", async (t) => {
   const doc = installDoc(t);
   const state = await mesaWithPawn(1, 1);
-  syncHudLive("PV 5/10");
+  syncHudLive("Vida 5/10");
   await press(state, "ArrowRight");
-  assert.equal(syncHudLive("PV 5/10"), false, "o redesenho depois da seta não troca o texto");
+  assert.equal(syncHudLive("Vida 5/10"), false, "o redesenho depois da seta não troca o texto");
   assert.equal(live(doc).textContent, "Peão movido para (2, 1).");
-  assert.equal(syncHudLive("PV 4/10"), true);
-  assert.equal(live(doc).textContent, "PV 4/10");
+  assert.equal(syncHudLive("Vida 4/10"), true);
+  assert.equal(live(doc).textContent, "Vida 4/10");
 });
 
 test("sem token selecionado a seta não faz nada nem anuncia", async (t) => {

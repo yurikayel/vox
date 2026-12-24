@@ -31,19 +31,19 @@ function renderHpFields(tok, linked) {
   if (linked) {
     return `<input type="hidden" name="hpCurrent" value="${escapeHtml(String(tok.hpCurrent ?? 20))}" /><input type="hidden" name="hpMax" value="${escapeHtml(String(tok.hpMax ?? 20))}" />`;
   }
-  return `<label class="dungeon-field-mini"><span>PV atual</span><input class="dungeon-input" name="hpCurrent" type="number" min="0" max="999" value="${tok.hpCurrent ?? 20}" /></label>
-      <label class="dungeon-field-mini"><span>PV máx</span><input class="dungeon-input" name="hpMax" type="number" min="1" max="999" value="${tok.hpMax ?? 20}" /></label>`;
+  return `<label class="dungeon-field-mini"><span>Vida atual</span><input class="dungeon-input" name="hpCurrent" type="number" min="0" max="999" value="${tok.hpCurrent ?? 20}" /></label>
+      <label class="dungeon-field-mini"><span>Vida máxima</span><input class="dungeon-input" name="hpMax" type="number" min="1" max="999" value="${tok.hpMax ?? 20}" /></label>`;
 }
 
 /** Dano e cura por valor: o botão lê o campo do mesmo grupo (`data-token-hp`). */
 function renderTokenHpControls(tok, sheet) {
   const id = escapeHtml(tok.tokenId);
   const hp = tokenHp(tok, sheet?.pools_base ? sheet : null);
-  const now = hp.hpCurrent === null || hp.hpCurrent === undefined ? "" : `<span class="sv-token-hp-now">PV agora: ${escapeHtml(String(hp.hpCurrent))} de ${escapeHtml(String(hp.hpMax))}${sheet?.pools_base ? " (da ficha)" : ""}</span>`;
+  const now = hp.hpCurrent === null || hp.hpCurrent === undefined ? "" : `<span class="sv-token-hp-now">Vida agora: ${escapeHtml(String(hp.hpCurrent))} de ${escapeHtml(String(hp.hpMax))}${sheet?.pools_base ? " (da ficha)" : ""}</span>`;
   return `
     <div class="sv-token-hp" role="group" aria-label="Dano e cura de ${escapeHtml(tok.name)}" data-token-hp>
       ${now}
-      <label class="dungeon-field-mini"><span>Quantos PV</span><input class="dungeon-input" name="hpAmount" type="number" inputmode="numeric" min="1" max="999" /></label>
+      <label class="dungeon-field-mini"><span>Quanto de Vida</span><input class="dungeon-input" name="hpAmount" type="number" inputmode="numeric" min="1" max="999" /></label>
       <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="token-hp" data-hp-kind="damage" data-token-id="${id}">Aplicar dano</button>
       <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="token-hp" data-hp-kind="heal" data-token-id="${id}">Curar</button>
     </div>`;
@@ -56,7 +56,7 @@ function renderGmTokenForm(tok, linked) {
   return `
     <form class="dungeon-token-edit-form" data-dungeon="edit-token-form" data-token-id="${escapeHtml(tok.tokenId)}">
       ${renderHpFields(tok, linked)}
-      <label class="dungeon-field-mini"><span>Exibir PV</span><select class="dungeon-input" name="hpVisible">${visOpts}</select></label>
+      <label class="dungeon-field-mini"><span>Exibir Vida</span><select class="dungeon-input" name="hpVisible">${visOpts}</select></label>
       <label class="dungeon-field-mini"><span>Tamanho</span><select class="dungeon-input" name="sizeCells">${sizeOpts}</select></label>
       <label class="dungeon-field-mini"><span>Cor</span><select class="dungeon-input" name="color">${colorOpts}</select></label>
       <button type="submit" class="dungeon-btn dungeon-btn-secondary">Salvar Token</button>

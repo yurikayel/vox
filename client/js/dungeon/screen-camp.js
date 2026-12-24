@@ -121,7 +121,16 @@ function renderCampaignCardShell(camp, { badge, actions, featured = false }) {
     </article>`;
 }
 
-function renderSavedCampaignCard(camp, activeId, pendingDeleteId) {
+/**
+ * Na sessão de convidado nenhuma campanha do aparelho está ativa. Se uma delas tem o id da mesa visitada, o endereço da
+ * Mesa leva à do Mestre: o cartão fica só com "Abrir Campanha", menos na aba anfitriã que abriu o próprio convite.
+ */
+function campaignCardScope(state) {
+  if (state.joinMode !== "p2p_player") return { activeId: state.campaignId, visitedId: "" };
+  return { activeId: "", visitedId: state._hostSeat === state.campaignId ? "" : state.campaignId };
+}
+
+function renderSavedCampaignCard(camp, { activeId, visitedId }, pendingDeleteId) {
   const isActive = camp.id === activeId;
   const isConfirming = camp.id === pendingDeleteId;
   const badge = isActive
@@ -131,8 +140,9 @@ function renderSavedCampaignCard(camp, activeId, pendingDeleteId) {
   const deleteControl = isConfirming
     ? `<p class="dungeon-delete-warning" role="alert">Isto apaga a campanha neste aparelho e não dá para desfazer.</p><button type="button" class="dungeon-btn dungeon-btn-danger" data-dungeon="confirm-delete-campaign" data-campaign-id="${escapeHtml(camp.id)}" aria-label="Confirmar exclusão de ${escapeHtml(camp.name)}">Confirmar exclusão</button><button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="cancel-delete-campaign">Cancelar</button>`
     : `<button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="arm-delete-campaign" data-campaign-id="${escapeHtml(camp.id)}" aria-label="Excluir ${escapeHtml(camp.name)}">Excluir</button>`;
+  const play = camp.id === visitedId ? "" : `<a class="dungeon-btn dungeon-btn-play" href="#/dungeon/mesa/${encodeURIComponent(camp.id)}">Jogar na Mesa →</a>`;
   const actions = `
-        <a class="dungeon-btn dungeon-btn-play" href="#/dungeon/mesa/${encodeURIComponent(camp.id)}">Jogar na Mesa →</a>
+        ${play}
         <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="open-campaign" data-campaign-id="${escapeHtml(camp.id)}" aria-label="${openLabel} ${escapeHtml(camp.name)}">${openLabel}</button>
         ${deleteControl}`;
   return renderCampaignCardShell(camp, { badge, actions, featured: isActive });
@@ -207,7 +217,7 @@ function renderSavedCampaignsGrid(state, list) {
   if (!list.length) {
     return renderStateCard({ kind: "empty", text: "Nenhuma campanha salva ainda neste aparelho. Crie sua primeira campanha acima ou importe um pacote .voxrpg.zip, nota .md ou quadro .canvas." });
   }
-  return `<div class="dungeon-tables-grid">${list.map((c) => renderSavedCampaignCard(c, state.campaignId, state.pendingDeleteId)).join("")}</div>`;
+  return `<div class="dungeon-tables-grid">${list.map((c) => renderSavedCampaignCard(c, campaignCardScope(state), state.pendingDeleteId)).join("")}</div>`;
 }
 
 function renderCampaignsSection(state) {

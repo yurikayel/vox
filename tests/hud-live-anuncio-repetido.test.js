@@ -38,36 +38,36 @@ const press = (state, key) => handleCanvasKeydown({}, { state }, arrow(key), (jo
 const live = (doc) => doc.getElementById("dungeon-hud-live");
 const spoken = (doc) => live(doc).textContent.replace(/ /g, "");
 
-test("PV muda, depois a seta empurra o token: o redesenho com o PV novo mantém o aviso", async (t) => {
+test("Vida muda, depois a seta empurra o token: o redesenho com o PV novo mantém o aviso", async (t) => {
   const doc = installDoc(t);
   const state = await mesaWithPawn(1, 1);
-  syncHudLive("PV 5/10");
-  assert.equal(syncHudLive("PV 4/10"), true);
+  syncHudLive("Vida 5/10");
+  assert.equal(syncHudLive("Vida 4/10"), true);
   await press(state, "ArrowRight");
-  assert.equal(syncHudLive("PV 4/10"), false, "o PV novo já é o anunciado");
+  assert.equal(syncHudLive("Vida 4/10"), false, "o PV novo já é o anunciado");
   assert.equal(spoken(doc), "Peão movido para (2, 1).");
 });
 
 test("duas setas seguidas e um redesenho: fica o aviso da última, e só um PV diferente o substitui", async (t) => {
   const doc = installDoc(t);
   const state = await mesaWithPawn(1, 1);
-  syncHudLive("PV 5/10");
+  syncHudLive("Vida 5/10");
   await press(state, "ArrowRight");
   await press(state, "ArrowDown");
-  assert.equal(syncHudLive("PV 5/10"), false);
+  assert.equal(syncHudLive("Vida 5/10"), false);
   assert.equal(spoken(doc), "Peão movido para (2, 2).");
-  assert.equal(syncHudLive("PV 3/10"), true);
-  assert.equal(spoken(doc), "PV 3/10");
+  assert.equal(syncHudLive("Vida 3/10"), true);
+  assert.equal(spoken(doc), "Vida 3/10");
 });
 
-test("PV depois do aviso volta ao PV mesmo que seja o mesmo valor de antes do aviso", async (t) => {
+test("Vida depois do aviso volta ao PV mesmo que seja o mesmo valor de antes do aviso", async (t) => {
   const doc = installDoc(t);
   const state = await mesaWithPawn(1, 1);
-  syncHudLive("PV 5/10");
+  syncHudLive("Vida 5/10");
   await press(state, "ArrowRight");
-  syncHudLive("PV 4/10");
-  assert.equal(syncHudLive("PV 5/10"), true);
-  assert.equal(spoken(doc), "PV 5/10");
+  syncHudLive("Vida 4/10");
+  assert.equal(syncHudLive("Vida 5/10"), true);
+  assert.equal(spoken(doc), "Vida 5/10");
 });
 
 test("token parado na borda: a 2ª seta igual muda o nó, para o leitor reler", async (t) => {
@@ -118,9 +118,9 @@ test("seta antes de qualquer PV anunciado: o redesenho sem PV (texto vazio) não
 
 test("o redesenho do mesmo PV depois de um aviso repetido não apaga o aviso", async (t) => {
   const doc = installDoc(t);
-  syncHudLive("PV 5/10");
+  syncHudLive("Vida 5/10");
   announceHudLive("Aviso.");
   announceHudLive("Aviso.");
-  assert.equal(syncHudLive("PV 5/10"), false);
+  assert.equal(syncHudLive("Vida 5/10"), false);
   assert.equal(spoken(doc), "Aviso.");
 });

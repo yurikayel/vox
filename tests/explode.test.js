@@ -434,10 +434,10 @@ test("explode - tryAutoSubmitExplodeIntent clicks publish button when #vox-explo
   assert.equal(clicked, true);
 });
 
-test("explode - compositor do feed inclui botão Postar & Ecoar para disparo POSSE", () => {
+test("explode - compositor do feed inclui botão Publicar & Ecoar para disparo POSSE", () => {
   const composerHtml = feed.renderInlineComposer();
   assert.ok(composerHtml.includes("btn-inline-echo"));
-  assert.ok(composerHtml.includes("Postar & Ecoar") || composerHtml.includes("Postar &amp; Ecoar"));
+  assert.ok(composerHtml.includes("Publicar & Ecoar") || composerHtml.includes("Publicar &amp; Ecoar"));
   assert.ok(composerHtml.includes("btn-inline-submit"));
 });
 

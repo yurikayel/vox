@@ -60,7 +60,7 @@ export const PACK_5E = Object.freeze({
     { id: "survival", label: "Sobrevivência", ability: "wis" },
   ]),
   resources: Object.freeze([
-    { id: "hp", label: "PV", kind: "pool" },
+    { id: "hp", label: "Vida", kind: "pool" },
     { id: "hit-dice", label: "Dados de Vida", kind: "uses" },
     { id: "spell-slots", label: "Espaços de magia", kind: "slots" },
     { id: "heroic-inspiration", label: "Inspiração Heroica", kind: "flag" },
