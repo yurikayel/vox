@@ -8,6 +8,60 @@ import { escapeHtml } from "../shared/html.js";
 
 const MODAL_ID = "mesa-report-container";
 
+/** Fábrica do preso de foco, injetada pela camada de aplicação (esta camada não importa a de renderização). @type {Function|null} */
+let focusTrapFactory = null;
+
+/**
+ * Injeta a fábrica do preso de foco (`createFocusTrap`) da denúncia da mesa.
+ * @param {Function|null} factory Fábrica, ou `null` para tirar.
+ * @returns {void}
+ */
+export function setMesaReportFocusTrap(factory) {
+  focusTrapFactory = factory;
+}
+
+/**
+ * Preso mínimo de reserva, para quando ninguém injetou a fábrica: o Esc fecha, a troca de rota cancela e o foco volta
+ * ao gatilho. Mantém o contrato do preso completo (`activate({ returnFocus, refocus })` e `deactivate({ restoreFocus })`).
+ * @param {Document} doc Documento que ouve o teclado.
+ * @param {{onEscape: () => void, onRouteLeave: () => void}} on Ações do Esc e da troca de rota.
+ * @returns {{activate: (opts?: {returnFocus?: Element|null, refocus?: (() => Element|null)|null}) => void, deactivate: (opts?: {restoreFocus?: boolean}) => void}}
+ */
+function escapeOnlyTrap(doc, { onEscape, onRouteLeave }) {
+  let target = null;
+  let refocusFn = null;
+  const onKey = (ev) => { if (ev.key === "Escape") onEscape(); };
+  const view = doc.defaultView;
+  return {
+    activate: ({ returnFocus = null, refocus = null } = {}) => {
+      target = returnFocus;
+      refocusFn = refocus;
+      doc.addEventListener("keydown", onKey, true);
+      view?.addEventListener?.("hashchange", onRouteLeave);
+      view?.addEventListener?.("popstate", onRouteLeave);
+    },
+    deactivate: ({ restoreFocus = true } = {}) => {
+      doc.removeEventListener("keydown", onKey, true);
+      view?.removeEventListener?.("hashchange", onRouteLeave);
+      view?.removeEventListener?.("popstate", onRouteLeave);
+      const back = target?.isConnected === false ? refocusFn?.() : target;
+      if (restoreFocus) back?.focus?.();
+      target = null;
+      refocusFn = null;
+    },
+  };
+}
+
+/**
+ * Acha na tela o botão Denunciar que está à vista (a ação redesenha a tela e o botão de antes sai do documento).
+ * @param {Document} doc Documento.
+ * @returns {Element|null}
+ */
+function findReportTrigger(doc) {
+  const all = [...(doc.body?.querySelectorAll?.('[data-dungeon="safety-report"]') ?? [])];
+  return all.find((el) => typeof el.getClientRects !== "function" || el.getClientRects().length > 0) ?? null;
+}
+
 /**
  * Registra a denúncia da mesa. Motivo comum: salva e entrega ao fluxo comunitário (`deliver`). Motivo grave: só salva e devolve os canais oficiais.
  * @param {{tableId: string, targetRoute?: string, reason: string, detail?: string}} fields Mesa, denunciado, motivo e detalhes.
@@ -84,8 +138,8 @@ function createModalHost(doc) {
 }
 
 /**
- * Abre o modal da denúncia da mesa: Esc fecha e o foco volta ao botão que o abriu. Camada própria (sem `render/`):
- * o módulo fica em `dungeon/`, que não importa a camada de render.
+ * Abre o modal da denúncia da mesa: Tab e Shift+Tab circulam dentro dele, Esc fecha e o foco volta ao botão que o abriu.
+ * O preso de foco vem de {@link setMesaReportFocusTrap} (o módulo fica em `dungeon/`, que não importa a camada de render).
  * @param {{tableId?: string, targetRoute?: string}} ctx Mesa atual e, se houver, a pessoa denunciada.
  * @param {{returnFocus?: Element|null, doc?: Document}} [opts] Gatilho para onde o foco volta e documento.
  * @returns {void}
@@ -93,16 +147,19 @@ function createModalHost(doc) {
 export function openMesaReport(ctx, { doc = globalThis.document, returnFocus = globalThis.document?.activeElement ?? null } = {}) {
   if (!doc?.body) return;
   const host = doc.getElementById(MODAL_ID) || doc.body.appendChild(createModalHost(doc));
-  const close = () => {
+  /** Fecha o modal; na troca de rota (`restoreFocus: false`) é cancelamento e o foco fica com a tela nova. */
+  const close = ({ restoreFocus = true } = {}) => {
+    trap.deactivate({ restoreFocus });
     host.innerHTML = "";
-    host.onkeydown = null;
-    returnFocus?.focus?.();
   };
-  const wireClose = () => host.querySelector('[data-dungeon="safety-report-close"]')?.addEventListener("click", close);
+  const onEscape = () => close();
+  const onRouteLeave = () => close({ restoreFocus: false });
+  const trap = focusTrapFactory?.(host, { doc, onEscape, onRouteLeave }) ?? escapeOnlyTrap(doc, { onEscape, onRouteLeave });
+  const wireClose = () => host.querySelector('[data-dungeon="safety-report-close"]')?.addEventListener("click", () => close());
   host.innerHTML = renderMesaReportFormHtml();
-  host.onkeydown = (e) => { if (e.key === "Escape") close(); };
   wireClose();
-  host.querySelector("input")?.focus?.();
+  trap.activate({ returnFocus, refocus: () => findReportTrigger(doc) });
+  (host.querySelector("input:checked") ?? host.querySelector("input"))?.focus?.(); // entra pelo radio marcado, a parada do grupo
   host.querySelector("form")?.addEventListener("submit", (e) => {
     e.preventDefault();
     const reason = host.querySelector('input[name="mesa-report-reason"]:checked')?.value || "";

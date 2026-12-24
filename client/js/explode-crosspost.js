@@ -247,12 +247,13 @@ export async function executeExplodeBurst(post, { triggerIntents = true } = {}) 
   }
 
   const copied = await tryCopyToClipboard(text);
-  await prepareVisualMediaIfNeeded(intentTargets, post);
+  const card = await prepareVisualMediaIfNeeded(intentTargets, post);
   const bgSent = await fireAllBurstChannels(post, canonicalUrl);
   bumpPostExplodeCounter(post);
 
   return {
-    copied,
+    copied: copied && !card?.imageCopied,
+    imageCopied: Boolean(card?.imageCopied),
     webhooksSent: bgSent + launched.opened,
     intentsLaunched: launched.opened,
     connectedCount: intentTargets.length,
@@ -267,9 +268,10 @@ export async function executeExplodeBurst(post, { triggerIntents = true } = {}) 
  */
 export async function quickExplodePost(post) {
   const res = await executeExplodeBurst(post);
+  const kept = res.imageCopied ? " + imagem copiada" : res.copied ? " + mensagem copiada" : "";
   showToast(
     res.webhooksSent > 0
-      ? `📢 Disparo rápido! ${res.webhooksSent} destino(s) + mensagem copiada!`
+      ? `📢 Disparo rápido! ${res.webhooksSent} destino(s)${kept}!`
       : "📢 Mensagem copiada! Cole nos grupos ou redes.",
   );
   return res;
