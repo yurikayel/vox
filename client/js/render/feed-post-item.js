@@ -13,7 +13,7 @@ import { linkifyPostText, renderPostBodyMarkdown } from "./markdown-body.js";
 import { ownRepostText, renderRepostCiteHtml } from "./repost-cite.js";
 import { renderCivicBlock, renderCivicPendingNote } from "./civic-block.js";
 import { renderPostComments } from "./feed-comments.js";
-import { renderPostToolbar } from "./feed-post-toolbar.js";
+import { renderIgToolbar } from "./ig-toolbar.js";
 import { getPostFeedLayout, isRecentPost, postCardLabel, renderPostHeader, renderPostMediaHero } from "./feed-post-media.js";
 
 /** Texto com mais caracteres que isto pode passar de cinco linhas num celular e ganha o botão "mais". */
@@ -323,7 +323,7 @@ function buildPostCard(t, opts) {
     <article class="${cls}" data-id="${escapeHtml(t.id)}"${cor.attr} data-layout="${layout}"${blur.attr}${postCardAttrs(t, labels.authorDisplay, opts)}>
       ${cor.layer}${renderPostHeader(t, author, labels, { isPinned, recent: opts.recent ?? isRecentPost(t) })}
       <div class="post-content">${blur.banner}<div class="post-content-body"${blur.inert}>${renderPostContent(t, layout)}</div></div>
-      ${renderPostToolbar(t, labels.authorDisplay)}
+      ${renderIgToolbar(t, labels.authorDisplay)}
       ${renderPostComments(t.id, t.communityId)}
     </article>`;
 }
