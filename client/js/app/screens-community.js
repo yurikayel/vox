@@ -21,13 +21,12 @@ import * as gatewayTelemetry from "../gateway-telemetry.js";
 import { computeCommunityNeighborStats } from "../render/community.js";
 import * as newKeyGuard from "../new-key-guard.js";
 import { markCommunitySeen } from "../community-unread.js";
-import { parseRoute } from "./route-parse.js";
 import { runButtonAction } from "./action-runner.js";
 import { getActiveUser, makeShellProps, attachPostShareHandlers, showLinkVisitorState } from "./context.js";
-import { getRouteScope, route } from "./navigation.js";
+import { getRouteScope } from "./navigation.js";
 import { resolveCommunityMetadata, checkCommunityMembership, dispatchCommunityModAction, countCommunityMembers, isUnknownCommunity } from "./community-metadata.js";
-import { loadCommunityMetaAndTopics, loadCommunityTabSpecifics, buildCommunityRecentPeople, resolveCommunitySeedChecklist } from "./community-data.js";
-import { bindCommunityHeaderEvents } from "./community-controls.js";
+import { loadCommunityMetaAndTopics, loadCommunityTabSpecifics, buildCommunityRecentPeople, resolveCommunitySeedChecklist, findPendingVote } from "./community-data.js";
+import { bindCommunityHeaderEvents, bindCommunityPanelEvents, remountCommunity } from "./community-controls.js";
 import { attachCommunityListingHandlers, handleListingStatusUpdate, handleListingRetract } from "./community-listing-handlers.js";
 import { resolveTopicContent } from "./community-topic-screen.js";
 
@@ -43,17 +42,51 @@ export {
 };
 
 /**
- * Marca a aba ativa na navegação da comunidade.
+ * Marca a aba escolhida na faixa; aba desconhecida cai em Tópicos.
  *
- * @param {HTMLElement} commEl Raiz da comunidade.
+ * @param {HTMLElement} page Raiz da comunidade.
  * @param {string} tab Aba ativa.
  */
-function updateCommunityTabIndicator(commEl, tab) {
-  const nav = commEl.querySelector(".community-vox-nav");
-  if (!nav) return;
-  const target = (tab === "listings" || tab === "governance" || tab === "members") ? tab : "posts";
-  nav.querySelectorAll(".tab-btn").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.tab === target);
+function updateCommunityTabIndicator(page, tab) {
+  const tabs = [...page.querySelectorAll('.community-vox-nav [role="tab"]')];
+  const target = tabs.some((el) => el.dataset.tab === tab) ? tab : "posts";
+  for (const el of tabs) {
+    el.setAttribute("aria-selected", String(el.dataset.tab === target));
+    el.setAttribute("tabindex", el.dataset.tab === target ? "0" : "-1");
+  }
+}
+
+/** Posição da aba para onde a tecla leva; `undefined` se a tecla não é da faixa. */
+const tabKeyTarget = (key, at, count) => ({ Home: 0, End: count - 1, ArrowRight: (at + 1) % count, ArrowLeft: (at - 1 + count) % count })[key];
+
+/**
+ * Troca de aba sem sair do lugar: o endereço muda, mas a rota não roda de novo, porque ela rolaria a página ao alto e
+ * tiraria o foco da aba. Clique entra no histórico; as setas trocam a entrada atual, para o Voltar não repassar cada aba.
+ *
+ * @param {HTMLElement} page Raiz da comunidade.
+ * @param {string} communityId Comunidade.
+ * @returns {void}
+ */
+export function bindCommunityTabs(page, communityId) {
+  const nav = page?.querySelector(".community-vox-nav");
+  const select = (el, method) => {
+    history[method](null, "", el.getAttribute("href"));
+    updateCommunityTabIndicator(page, el.dataset.tab);
+    void showCommunity(communityId, el.dataset.tab);
+  };
+  nav?.addEventListener("click", (e) => {
+    const el = e.target.closest('[role="tab"]');
+    if (!el || e.ctrlKey || e.metaKey || e.shiftKey) return; // com tecla, o navegador abre em outra aba ou janela
+    e.preventDefault();
+    if (el.getAttribute("aria-selected") !== "true") select(el, "pushState");
+  });
+  nav?.addEventListener("keydown", (e) => {
+    const tabs = [...nav.querySelectorAll('[role="tab"]')];
+    const next = tabs[tabKeyTarget(e.key, tabs.indexOf(e.target.closest('[role="tab"]')), tabs.length)];
+    if (!next || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    next.focus();
+    select(next, "replaceState");
   });
 }
 
@@ -97,11 +130,11 @@ async function submitCommunityJoin(communityId, user, btn) {
       try { await upload.postData(new Uint8Array(), upload.buildTags("membership", { "Community-Id": communityId })); } catch {}
     }
     share.showToast(i18n.joinedToast);
-    route(parseRoute(location.hash.slice(1) || `/c/${communityId}`));
+    remountCommunity(communityId);
   } catch (err) {
     share.showToast(`Erro ao participar: ${err.message}`, "error");
     btn.disabled = false;
-    btn.textContent = "Participar da Comunidade";
+    btn.textContent = "Entrar";
   }
 }
 
@@ -121,12 +154,15 @@ async function submitCommunityLeave(communityId, user, btn) {
       try { await upload.postData(new Uint8Array(), upload.buildTags("membership_leave", { "Community-Id": communityId })); } catch {}
     }
     share.showToast(i18n.leftToast);
-    route(parseRoute(location.hash.slice(1) || `/c/${communityId}`));
+    remountCommunity(communityId);
   }, {
     busyText: "Gravando…",
     onError: (err) => share.showToast(`Erro ao sair: ${err.message}`, "error"),
   });
 }
+
+/** Voltar conta como entrada nova, e só vota quem já participava quando a votação abriu. */
+const LEAVE_CONFIRM = "Sair da comunidade? Se você voltar depois, não vota nas votações que já estavam abertas.";
 
 /**
  * Liga os botões de entrar e sair da comunidade.
@@ -139,7 +175,9 @@ function bindCommunityMembershipToggle(communityId, user, isMember) {
   const btnJoin = document.getElementById("btn-join-comm");
   if (btnJoin && !isMember) btnJoin.addEventListener("click", () => void submitCommunityJoin(communityId, user, btnJoin));
   const btnLeave = document.getElementById("btn-leave-comm");
-  if (btnLeave && isMember) btnLeave.addEventListener("click", () => void submitCommunityLeave(communityId, user, btnLeave));
+  if (btnLeave && isMember) btnLeave.addEventListener("click", () => {
+    if (globalThis.confirm?.(LEAVE_CONFIRM) !== false) void submitCommunityLeave(communityId, user, btnLeave);
+  });
 }
 
 /**
@@ -180,13 +218,14 @@ async function mountFullCommunityPage({ communityId, tab, user, base, specifics,
 
   render.renderCommunity(main, communityId, base.filteredTopics, meta, {
     isMember, isMod: base.isUserMod, walletAddress: user, routeId, activeTab: tab, listings: specifics.listings,
-    proposals: specifics.proposals, recentPeople, neighborStats, commOnly: peerSettings.commOnly,
+    proposals: specifics.proposals, pendingVote: specifics.pendingVote, recentPeople, neighborStats, commOnly: peerSettings.commOnly,
     seedChecklist, mirrorStatus: communityMirror.getMirrorStatusForCommunity(communityId),
   });
   if (tab === "posts") void communityMirror.tryMirrorCommunityToRelay(meta, base.filteredTopics);
   attachCommunityListingHandlers(main);
   attachPostShareHandlers();
   bindCommunityHeaderEvents({ main, communityId, meta, user, peerSettings, filteredTopics: base.filteredTopics });
+  bindCommunityTabs(main.querySelector(".community-vox-page"), communityId);
   bindCommunityMembershipToggle(communityId, user, isMember);
   if (tab === "posts") void import("./aviso-flow.js").then((m) => m.mountCommunityAvisoBanner(main, communityId)).catch(() => {});
   if (tab === "posts") void import("./community-termo-flow.js").then((m) => m.mountCommunityTermo(main, { communityId, meta, isMember, isMod: base.isUserMod })).catch(() => {});
@@ -241,6 +280,23 @@ function showMissingCommunity(communityId, user, tab, routeScope) {
 }
 
 /**
+ * Troca só o painel da aba, com a capa e a faixa no lugar.
+ *
+ * @param {HTMLElement} page Raiz da comunidade.
+ * @param {HTMLElement} slot Lugar dos painéis.
+ * @param {string} tab Aba pedida.
+ * @param {object} tabProps Dados de {@link buildCommunityTabProps}.
+ * @returns {void}
+ */
+function swapCommunityPanel(page, slot, tab, tabProps) {
+  updateCommunityTabIndicator(page, tab);
+  slot.innerHTML = render.renderCommunityPanels(tab, tabProps);
+  attachCommunityListingHandlers(page);
+  attachPostShareHandlers();
+  bindCommunityPanelEvents({ main: page.parentElement || page, communityId: tabProps.communityId, meta: tabProps.meta, filteredTopics: tabProps.topics });
+}
+
+/**
  * Monta página da comunidade e suas abas (`posts`, `listings`, `governance`, `members`).
  *
  * @param {string} communityId Identificador da comunidade.
@@ -253,6 +309,7 @@ export async function showCommunity(communityId, tab = "posts") {
   const user = await getActiveUser();
   const existingComm = document.querySelector(`.community-vox-page[data-community-id="${communityId}"]`);
   const slot = existingComm?.querySelector("#community-tab-content");
+  if (existingComm) existingComm.dataset.tab = tab;
 
   const base = await loadCommunityMetaAndTopics(communityId, user);
   if (await isUnknownCommunity(communityId, base)) return void showMissingCommunity(communityId, user, tab, routeScope);
@@ -266,11 +323,9 @@ export async function showCommunity(communityId, tab = "posts") {
   if (routeScope?.signal?.aborted) return; // a pessoa já foi para outra rota: não desenhar por cima dela
 
   if (existingComm && slot) {
-    updateCommunityTabIndicator(existingComm, tab);
-    slot.innerHTML = render.renderCommunityTabContent(tab, tabProps);
-    attachCommunityListingHandlers(existingComm);
-    attachPostShareHandlers();
+    if (existingComm.dataset.tab === tab) swapCommunityPanel(existingComm, slot, tab, tabProps); // senão, já pediram outra aba
     return;
   }
+  specifics.pendingVote = await findPendingVote(communityId, specifics.proposals, user, isMember);
   await mountFullCommunityPage({ communityId, tab, user, base, specifics, meta, isMember, recentPeople, memberCount, routeScope });
 }

@@ -28,7 +28,7 @@ export {
   renderCommunitySeedChecklist,
 } from "./community-neighbors.js";
 
-export { renderCommunity, renderCommunityTabContent } from "./community-page.js";
+export { renderCommunity, renderCommunityPanels, renderCommunityTabContent } from "./community-page.js";
 
 export {
   renderCommunityGovernanceTab,

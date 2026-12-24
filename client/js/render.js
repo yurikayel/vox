@@ -63,6 +63,7 @@ export {
   renderComposeProposal,
   computeCommunityNeighborStats,
   renderCommunitySeedChecklist,
+  renderCommunityPanels,
   renderCommunityTabContent,
   renderCommunityTopicFeedInner,
   renderCommunityPostsTab,

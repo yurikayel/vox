@@ -16,6 +16,7 @@ import * as newKeyGuard from "../new-key-guard.js";
 import * as peopleIndex from "../people-index.js";
 import * as profileDirectory from "../profile-directory.js";
 import { resolveCommunityMetadata } from "./community-metadata.js";
+import { fetchProposalData } from "./screens-vote.js";
 
 /**
  * Busca os tópicos da comunidade nos gateways; sem rede, usa os de demonstração.
@@ -187,5 +188,24 @@ export function resolveCommunitySeedChecklist(communityId, user, meta, topicCoun
     return { state: seedState, ctx: { topicCount, peerEnabled: peerSettings.enabled, commOnly: peerSettings.commOnly } };
   }
   communitySeed.finalizeSeedIfComplete(communityId, { topicCount, peerEnabled: peerSettings.enabled });
+  return null;
+}
+
+/**
+ * Votação aberta que encerra primeiro entre as que ainda esperam o voto da pessoa. Só conta a que ela pode votar.
+ *
+ * @param {string} communityId Identificador da comunidade.
+ * @param {object[]} proposals Votações conhecidas.
+ * @param {string} user Rota de quem vê.
+ * @param {boolean} isMember Participa da comunidade.
+ * @returns {Promise<object|null>} A votação, ou `null` se não falta voto.
+ */
+export async function findPendingVote(communityId, proposals, user, isMember) {
+  if (!user || !isMember) return null;
+  const open = proposals.filter((p) => (p.state || "open") === "open" && Number(p.closesAt) > Date.now());
+  for (const p of open.sort((a, b) => a.closesAt - b.closesAt)) {
+    const found = await fetchProposalData(communityId, p.id, user).catch(() => null);
+    if (found?.isEligible && !found.userVote) return p;
+  }
   return null;
 }

@@ -105,7 +105,7 @@ test("showCommunity: falha ao assinar a entrada avisa e devolve o botão", async
   assert.equal(toasts.length, 1);
   assert.match(toasts[0], /^Erro ao participar:/);
   assert.equal(join.disabled, false);
-  assert.equal(join.textContent, "Participar da Comunidade");
+  assert.equal(join.textContent, "Entrar");
 });
 
 test("showCommunity: com a página já montada só troca o conteúdo da aba e o indicador", async () => {
@@ -115,14 +115,14 @@ test("showCommunity: com a página já montada só troca o conteúdo da aba e o 
   const page = doc.add("div", { cls: "community-vox-page", dataset: { communityId: "abas-scr" } });
   const slot = doc.add("div", { id: "community-tab-content", parent: page });
   const nav = doc.add("nav", { cls: "community-vox-nav", parent: page });
-  const posts = doc.add("button", { cls: "tab-btn active", parent: nav, dataset: { tab: "posts" } });
-  const members = doc.add("button", { cls: "tab-btn", parent: nav, dataset: { tab: "members" } });
+  const [posts, members] = ["posts", "members"].map((tab) => doc.add("a", { parent: nav, dataset: { tab } }));
+  for (const el of [posts, members]) el.setAttribute("role", "tab");
   await sc.showCommunity("abas-scr", "members");
-  assert.equal(members.classList.contains("active"), true);
-  assert.equal(posts.classList.contains("active"), false);
+  assert.equal(members.getAttribute("aria-selected"), "true");
+  assert.equal(posts.getAttribute("aria-selected"), "false");
   assert.notEqual(slot.innerHTML, "");
   await sc.showCommunity("abas-scr", "qualquer");
-  assert.equal(posts.classList.contains("active"), true, "aba desconhecida cai em posts");
+  assert.equal(posts.getAttribute("aria-selected"), "true", "aba desconhecida cai em posts");
 });
 
 test("showCommunity: proposta aprovada liga o comércio e a aba de ofertas mostra o conteúdo", async () => {

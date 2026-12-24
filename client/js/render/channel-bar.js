@@ -1,36 +1,27 @@
-/** @file PM-81 — faixa do canal no topo da comunidade, selo do tópico retido e aviso da página do tópico. */
+/** @file PM-81 — aviso e botão do canal na página da comunidade, selo do tópico retido e aviso da página do tópico. */
 
 import { escapeHtml } from "./util.js";
 import { isChannel, POSTING_MODE_MODS, POSTING_MODE_OPEN } from "../community-channel.js";
 
 /**
- * Botão de modo da barra de canais.
- *
- * @param {string} communityId
- * @param {string} mode
- * @param {string} label
- * @returns {string}
+ * Botão que liga ou desliga o canal, para a folha "Mais" de quem modera (o clique é tratado por `community-channel-flow`).
+ * @param {object} meta Metadados da comunidade (postingMode).
+ * @param {string} communityId Id da comunidade.
+ * @returns {string} HTML do botão.
  */
-function modeButtonHtml(communityId, mode, label) {
-  return `<button type="button" class="btn btn-sm btn-outline btn-channel-mode" data-comm="${escapeHtml(communityId)}" data-mode="${mode}" data-requires-entry>${label}</button>`;
+export function renderChannelModeButtonHtml(meta, communityId) {
+  const [mode, label] = isChannel(meta) ? [POSTING_MODE_OPEN, "Abrir para todos publicarem"] : [POSTING_MODE_MODS, "Transformar em canal"];
+  return `<button type="button" class="community-vox-mais-item btn-channel-mode" data-comm="${escapeHtml(communityId)}" data-mode="${mode}" data-requires-entry>${label}</button>`;
 }
 
 /**
- * Faixa no topo da comunidade: aviso de canal ou botão para moderador alternar modo (PM-81).
- * @param {object} meta Metadados da comunidade (id, postingMode).
- * @param {object} [options={}]
- * @param {string} [options.communityId=""] ID se não vier em `meta`.
- * @param {boolean} [options.isMod=false] Se o visitante é moderador.
- * @returns {string} HTML da faixa ou `""` quando não há o que mostrar.
+ * Aviso de canal na capa da comunidade (PM-81).
+ * @param {object} meta Metadados da comunidade (postingMode).
+ * @returns {string} HTML do aviso ou `""` quando a comunidade não é canal.
  */
-export function renderChannelBarHtml(meta, { communityId = "", isMod = false } = {}) {
-  const id = communityId || meta?.id || "";
-  if (isChannel(meta)) {
-    const action = isMod ? modeButtonHtml(id, POSTING_MODE_OPEN, "Abrir para todos publicarem") : "";
-    return `<div class="banner-info community-channel-bar" role="note"><strong>📣 Canal:</strong> só a moderação publica posts; todo mundo pode comentar. ${action}</div>`;
-  }
-  if (!isMod) return "";
-  return `<div class="community-channel-bar community-channel-bar-off">${modeButtonHtml(id, POSTING_MODE_MODS, "📣 Transformar em canal")}</div>`;
+export function renderChannelBarHtml(meta) {
+  if (!isChannel(meta)) return "";
+  return `<div class="banner-info community-channel-bar" role="note"><strong>📣 Canal:</strong> só a moderação publica posts; todo mundo pode comentar.</div>`;
 }
 
 /**

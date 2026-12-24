@@ -1,0 +1,4 @@
+- Comunidades: a página abre com uma capa: emblema, nome, quantas pessoas, se é aberta e se você participa, descrição e uma ação principal (Entrar, ou Novo post para quem participa). Enviar e Guardar uma cópia ficam logo abaixo; WhatsApp, foto, canal e "Segurar posts de quem chegou" foram para "Mais"; dono, categoria, idioma e data, para "Sobre".
+- Comunidades: Tópicos, Feira, Governança e Membros viraram abas que ficam presas sob a barra do topo ao rolar e obedecem às setas, Home e End. Trocar de aba não rola a página nem perde a busca, a ordem e o painel de assembleia.
+- Comunidades: quem pode votar e ainda não votou vê "Falta você" na capa e um losango na aba Governança.
+- Comunidades: voltou o botão "Sair da comunidade", em "Mais", com confirmação. Depois de entrar ou sair, a capa mostra a situação nova na hora, em vez de ficar em "Gravando…".
