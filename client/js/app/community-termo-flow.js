@@ -111,13 +111,19 @@ async function publish(payload) {
 /**
  * Reassina a entrada da comunidade com o hash do termo atual.
  *
+ * O registro novo substitui o antigo (mesmo id), então leva junto a data de entrada: é ela que decide quem vota nas
+ * propostas já abertas. O instante da concordância fica em `termoAcceptedAt`.
+ *
  * @param {string} communityId
  * @param {string} routeId
  * @param {object|null} current Termo vigente.
  */
 async function resign(communityId, routeId, current) {
   const fields = await termo.membershipTermoFields(current);
-  await publish({ id: `mem_${communityId}_${routeId}`, type: "membership", communityId, joinedAt: Date.now(), ...fields });
+  const previous = await myMembership(communityId, routeId);
+  const now = Date.now();
+  const joinedAt = Number(previous?.joinedAt || previous?.ts) || now;
+  await publish({ id: `mem_${communityId}_${routeId}`, type: "membership", communityId, joinedAt, termoAcceptedAt: now, ...fields });
   share.showToast("Termo assinado.");
 }
 

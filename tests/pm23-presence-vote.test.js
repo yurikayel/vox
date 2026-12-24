@@ -247,7 +247,7 @@ test("PM-23 UI fluxo completo: check-in, export de presença e carregamento de c
     communityId,
     title: "Assembleia de Presença",
     assemblyAgenda: "1. Construir horta",
-    eventAt: Date.now() - 10_000,
+    eventAt: Date.now() + 60_000,
     assemblyClosesAt: Date.now() + 3_600_000,
     quorumMin: 1,
   });
@@ -282,7 +282,7 @@ test("PM-23 UI fluxo de voto: exige blockReason no submit e registra bloqueio v�
     communityId,
     title: "Assembleia de Voto",
     assemblyAgenda: "1. Drenagem da praça",
-    eventAt: Date.now() - 10_000,
+    eventAt: Date.now() + 60_000,
     assemblyClosesAt: Date.now() + 3_600_000,
     quorumMin: 1,
   });

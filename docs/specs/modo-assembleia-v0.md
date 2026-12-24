@@ -35,6 +35,14 @@ Igual ao [aviso assinado](./aviso-assinado-v0.md): **campos no topo do objeto**,
 |---|---|
 | `decisionStatus` | Depois que a proposta encerra: `em_andamento`, `cumprida` ou `arquivada` (inspiração Decidim / Brasil Participativo). Campo plano no objeto da decisão assinada; atualizável só por quem a governança já autoriza a encerrar ou arquivar. |
 
+### Quem conta (painel e ata)
+
+- **Voto, bloqueio e presença:** só de quem participa da comunidade, ou participava ao assinar e saiu depois. Sair não apaga o voto já dado. Quem não participa não recebe a cédula.
+- **Mínimo de presença:** check-in assinado, ou "vou"/"ciente" como **última** resposta da pessoa (em empate de instante, a maior `sig`). Trocar para "não vou" ou "talvez" tira a pessoa da conta; o check-in assinado vale por si.
+- **Cédula:** nasce sem escolha marcada. Enviar sem escolher mostra erro e não assina nada.
+- **Convocação:** mínimo a partir de 1; data e prazo de votação não podem ter passado (o minuto atual vale). A recusa é ao publicar: convocação antiga com mínimo 0 continua sendo lida.
+- **Sem corte de adesão:** diferente das propostas ([deliberacao-v0](./deliberacao-v0.md)), quem entra na comunidade durante a assembleia vota.
+
 ## Rituais v0.1 (inspiração Énóis, dentro do PM-23)
 
 Não criar tipo de post novo: estender **aviso** `convocacao` ([aviso-assinado-v0](./aviso-assinado-v0.md)):
