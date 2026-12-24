@@ -479,7 +479,7 @@ async function finishPactAcceptance(modalContainer) {
   if (!acceptPact()) return;
   render.closePactModal(modalContainer);
   protectNewAccount();
-  if (returning) return void redrawIfRestored(); // só faltava confirmar os 18+: sem boas-vindas nem convite de novo
+  if (returning) return void (redrawIfRestored() || redrawCommunity()); // só faltava confirmar os 18+: sem boas-vindas nem convite de novo
   const user = await localAccount.getRouteId().catch(() => "");
   await ensureOnboardingSideEffects(user);
   share.showToast("Bem-vindo à Vox! 🔗🟢");
@@ -487,6 +487,12 @@ async function finishPactAcceptance(modalContainer) {
   if (redrawIfRestored()) return;
   const cur = parseRoute();
   if (cur.name === "home") showHome(cur.feed);
+  else redrawCommunity();
+}
+
+/** Quem entrou a partir de uma comunidade deixa de ser visitante: a capa precisa mostrar isso. */
+function redrawCommunity() {
+  if (parseRoute().name === "community") void redrawRoute();
 }
 
 /** Chegou por convite: quem chamou vira contato e a pessoa cai na tela dele, com o cartão do vínculo. */

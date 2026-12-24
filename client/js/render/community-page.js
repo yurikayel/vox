@@ -2,7 +2,7 @@
  * @module render/community-page
  */
 import { escapeHtml, getCommunityColor } from "./util.js";
-import { renderCommunityCover } from "./community-toolbar.js";
+import { renderCommunityCover, renderPendingVote } from "./community-toolbar.js";
 import { showsComposeButton } from "./channel-bar.js";
 import { resolveCommunityMemberCount, renderCommunityForkBanner, renderCommunityWelcomeRecado } from "./community-shared.js";
 import { renderCommunityNeighborPanel, renderCommunitySeedChecklist } from "./community-neighbors.js";
@@ -22,17 +22,38 @@ const knownTab = (tab) => (COMMUNITY_TABS.some(([key]) => key === tab) ? tab : "
  *
  * @param {string} communityId
  * @param {string} activeTab
- * @param {boolean} votePending Falta o voto da pessoa em alguma votação aberta.
  * @returns {string}
  */
-function renderCommunityNavTabs(communityId, activeTab, votePending) {
-  const mark = `<span class="community-vox-falta" aria-hidden="true"></span><span class="sr-only">, uma votação espera o seu voto</span>`;
+function renderCommunityNavTabs(communityId, activeTab) {
   const tabs = COMMUNITY_TABS.map(([key, label]) => {
     const on = key === knownTab(activeTab);
     const href = `#/c/${encodeURIComponent(communityId)}${key === "posts" ? "" : `?tab=${key}`}`;
-    return `<a class="community-vox-aba" role="tab" id="comm-tab-${key}" data-tab="${key}" href="${href}" aria-controls="comm-panel-${key}" aria-selected="${on}" tabindex="${on ? 0 : -1}">${label}${votePending && key === "governance" ? mark : ""}</a>`;
+    return `<a class="community-vox-aba" role="tab" id="comm-tab-${key}" data-tab="${key}" href="${href}" aria-controls="comm-panel-${key}" aria-selected="${on}" tabindex="${on ? 0 : -1}">${label}</a>`;
   }).join("");
   return `<div class="community-vox-nav" role="tablist" aria-label="Seções da comunidade">${tabs}</div>`;
+}
+
+/** Losango da aba Governança, com o texto para leitor de tela. */
+const VOTE_MARK = `<span class="community-vox-falta" aria-hidden="true"></span><span class="sr-only">, uma votação espera o seu voto</span>`;
+
+/**
+ * Acrescenta à página já desenhada o aviso "Falta você" e o losango da aba Governança. Quem já rolou continua vendo o
+ * mesmo trecho: a rolagem anda o tanto que o aviso ocupou.
+ * @param {HTMLElement} page Raiz `.community-vox-page`.
+ * @param {string} communityId Comunidade.
+ * @param {{id: string, closesAt?: number}} pendingVote Votação que espera a pessoa.
+ * @returns {void}
+ */
+export function insertPendingVote(page, communityId, pendingVote) {
+  const root = document.documentElement;
+  const content = globalThis.scrollY > 0 ? page.querySelector("#community-tab-content") : null;
+  const top = content?.getBoundingClientRect().top;
+  if (content) root.style.overflowAnchor = "none"; // senão o navegador compensa também, e a tela anda em dobro
+  page.querySelector(".community-vox-toolbar")?.insertAdjacentHTML("afterend", renderPendingVote(communityId, pendingVote));
+  page.querySelector('[role="tab"][data-tab="governance"]')?.insertAdjacentHTML("beforeend", VOTE_MARK);
+  if (!content) return;
+  globalThis.scrollBy({ top: content.getBoundingClientRect().top - top, behavior: "instant" });
+  root.style.overflowAnchor = "";
 }
 
 /**
@@ -49,12 +70,12 @@ export function renderCommunityPanels(tab, ctx) {
 /**
  * Monta a página em duas faixas: conteúdo (abas e painéis) e lateral (vizinhos, primeiros passos).
  * No celular a lateral desce para depois do conteúdo; em telas largas fica ao lado (CSS).
- * @param {{communityId: string, accent: string, top: string, main: string, aside: string}} parts Pedaços já renderizados.
+ * @param {{communityId: string, isMember: boolean, accent: string, top: string, main: string, aside: string}} parts Pedaços já renderizados.
  * @returns {string} HTML da `.community-vox-page`.
  */
-function renderCommunityPageHtml({ communityId, accent, top, main, aside }) {
+function renderCommunityPageHtml({ communityId, isMember, accent, top, main, aside }) {
   return `
-    <div class="community-vox-page agora-wide" data-community-id="${escapeHtml(communityId)}" style="--community-accent:${accent};">
+    <div class="community-vox-page agora-wide" data-community-id="${escapeHtml(communityId)}" data-member="${isMember}" style="--community-accent:${accent};">
       ${top}
       <div class="community-vox-layout">
         <div class="community-vox-main">${main}</div>
@@ -69,7 +90,7 @@ function renderCommunityPageHtml({ communityId, accent, top, main, aside }) {
  * @param {string} communityId Slug.
  * @param {object[]} topics Tópicos carregados.
  * @param {object} [meta={}] Metadados da comunidade.
- * @param {object} [opts={}] Aba, quem vê, propostas, voto que falta, checklist e stats de vizinhos.
+ * @param {object} [opts={}] Aba, quem vê, propostas, checklist e stats de vizinhos.
  * @returns {void}
  */
 export function renderCommunity(main, communityId, topics, meta = {}, opts = {}) {
@@ -89,9 +110,10 @@ export function renderCommunity(main, communityId, topics, meta = {}, opts = {})
 
   main.innerHTML += renderCommunityPageHtml({
     communityId,
+    isMember: Boolean(opts.isMember),
     accent: getCommunityColor(communityId),
     top: `${renderCommunityCover(meta, communityId, opts)}${renderCommunityForkBanner(meta)}`,
-    main: `${renderCommunityNavTabs(communityId, opts.activeTab, Boolean(opts.pendingVote))}
+    main: `${renderCommunityNavTabs(communityId, opts.activeTab)}
       <div class="community-tab-content-slot" id="community-tab-content">${panels}</div>`,
     aside: `${neighborHtml}${seedHtml}`,
   });

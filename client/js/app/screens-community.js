@@ -24,6 +24,7 @@ import { markCommunitySeen } from "../community-unread.js";
 import { runButtonAction } from "./action-runner.js";
 import { getActiveUser, makeShellProps, attachPostShareHandlers, showLinkVisitorState } from "./context.js";
 import { getRouteScope } from "./navigation.js";
+import { parseRoute } from "./route-parse.js";
 import { resolveCommunityMetadata, checkCommunityMembership, dispatchCommunityModAction, countCommunityMembers, isUnknownCommunity } from "./community-metadata.js";
 import { loadCommunityMetaAndTopics, loadCommunityTabSpecifics, buildCommunityRecentPeople, resolveCommunitySeedChecklist, findPendingVote } from "./community-data.js";
 import { bindCommunityHeaderEvents, bindCommunityPanelEvents, remountCommunity } from "./community-controls.js";
@@ -196,6 +197,33 @@ function renderCommunityBanners(main, base, tab) {
 }
 
 /**
+ * Procura o voto que falta depois de a página estar na tela e acrescenta o aviso, se a pessoa ainda estiver nela.
+ *
+ * @param {HTMLElement|null} page Raiz da comunidade.
+ * @param {{communityId: string, proposals: object[], user: string, isMember: boolean, meta: object}} ctx Dados já carregados.
+ * @returns {Promise<void>}
+ */
+export async function showPendingVote(page, { communityId, proposals, user, isMember, meta }) {
+  const vote = await findPendingVote(communityId, proposals, user, isMember, meta).catch(() => null);
+  const here = parseRoute();
+  if (!vote || page?.isConnected !== true || here.name !== "community" || here.id !== communityId) return;
+  render.insertPendingVote(page, communityId, vote);
+}
+
+/**
+ * Participa da comunidade e já passou pela entrada. Sem conta, a pessoa é visitante, mesmo na comunidade oficial.
+ *
+ * @param {string} communityId Comunidade.
+ * @param {string} user Rota de quem vê.
+ * @param {object} meta Metadados da comunidade.
+ * @returns {Promise<boolean>}
+ */
+async function isEnteredMember(communityId, user, meta) {
+  const { hasFullEntry } = await import("./onboarding.js"); // sob demanda: a importação direta fecharia um ciclo
+  return hasFullEntry() && checkCommunityMembership(communityId, user, meta);
+}
+
+/**
  * Monta a página completa da comunidade.
  *
  * @param {{communityId: string, tab: string, user: string, base: object, specifics: object, meta: object, isMember: boolean, recentPeople: object[], memberCount: number, routeScope?: {signal: AbortSignal}|null}} options Dados já carregados da comunidade.
@@ -218,14 +246,16 @@ async function mountFullCommunityPage({ communityId, tab, user, base, specifics,
 
   render.renderCommunity(main, communityId, base.filteredTopics, meta, {
     isMember, isMod: base.isUserMod, walletAddress: user, routeId, activeTab: tab, listings: specifics.listings,
-    proposals: specifics.proposals, pendingVote: specifics.pendingVote, recentPeople, neighborStats, commOnly: peerSettings.commOnly,
+    proposals: specifics.proposals, recentPeople, neighborStats, commOnly: peerSettings.commOnly,
     seedChecklist, mirrorStatus: communityMirror.getMirrorStatusForCommunity(communityId),
   });
   if (tab === "posts") void communityMirror.tryMirrorCommunityToRelay(meta, base.filteredTopics);
   attachCommunityListingHandlers(main);
   attachPostShareHandlers();
   bindCommunityHeaderEvents({ main, communityId, meta, user, peerSettings, filteredTopics: base.filteredTopics });
-  bindCommunityTabs(main.querySelector(".community-vox-page"), communityId);
+  const page = main.querySelector(".community-vox-page");
+  bindCommunityTabs(page, communityId);
+  void showPendingVote(page, { communityId, proposals: specifics.proposals, user, isMember, meta });
   bindCommunityMembershipToggle(communityId, user, isMember);
   if (tab === "posts") void import("./aviso-flow.js").then((m) => m.mountCommunityAvisoBanner(main, communityId)).catch(() => {});
   if (tab === "posts") void import("./community-termo-flow.js").then((m) => m.mountCommunityTermo(main, { communityId, meta, isMember, isMod: base.isUserMod })).catch(() => {});
@@ -315,17 +345,15 @@ export async function showCommunity(communityId, tab = "posts") {
   if (await isUnknownCommunity(communityId, base)) return void showMissingCommunity(communityId, user, tab, routeScope);
   const specifics = await loadCommunityTabSpecifics(communityId, tab, user, base.demo);
   const meta = withMergedCommercial(base.meta, specifics.proposals);
-  const isMember = await checkCommunityMembership(communityId, user, meta);
+  const isMember = await isEnteredMember(communityId, user, meta);
   const recentPeople = await buildCommunityRecentPeople({ filteredTopics: base.filteredTopics, meta, user, isMember, tab, communityId });
   const memberCount = meta.memberCount != null ? Number(meta.memberCount)
     : (communityId === "vox" ? Math.max(1, recentPeople.length) : await countCommunityMembers(communityId, meta));
   const tabProps = buildCommunityTabProps({ communityId, meta, base, specifics, recentPeople, isMember, memberCount });
   if (routeScope?.signal?.aborted) return; // a pessoa já foi para outra rota: não desenhar por cima dela
 
-  if (existingComm && slot) {
-    if (existingComm.dataset.tab === tab) swapCommunityPanel(existingComm, slot, tab, tabProps); // senão, já pediram outra aba
-    return;
-  }
-  specifics.pendingVote = await findPendingVote(communityId, specifics.proposals, user, isMember);
+  if (existingComm && existingComm.dataset.tab !== tab) return; // já pediram outra aba
+  const sameRole = [undefined, String(isMember)].includes(existingComm?.dataset.member);
+  if (slot && sameRole) return void swapCommunityPanel(existingComm, slot, tab, tabProps);
   await mountFullCommunityPage({ communityId, tab, user, base, specifics, meta, isMember, recentPeople, memberCount, routeScope });
 }

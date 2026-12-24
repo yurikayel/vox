@@ -3,6 +3,7 @@
  * e criação de comunidade (`compose-community`), sobre um DOM falso e o render real.
  */
 import "./setup.js";
+import { contaNova as account } from "./helpers/conta-entrou.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -35,12 +36,6 @@ const i18n = await import("../client/js/i18n-pt-br.js");
 
 const routed = [];
 navigation.setRoute(async () => { routed.push(globalThis.location.hash); });
-
-async function account() {
-  await cacheNode.clearLocalPosts();
-  await localAccount.ensureLocalAccount();
-  return localAccount.getRouteId();
-}
 
 /** Documento com a raiz do shell já montada (`app-root` e `app-main`). */
 function shell() {

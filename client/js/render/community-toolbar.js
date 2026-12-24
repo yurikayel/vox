@@ -87,11 +87,10 @@ function renderAbout(meta, opts) {
  * Aviso de votação aberta em que a pessoa pode votar e ainda não votou.
  *
  * @param {string} communityId
- * @param {{id: string, closesAt?: number}|null|undefined} pendingVote
+ * @param {{id: string, closesAt?: number}} pendingVote
  * @returns {string}
  */
-function renderPendingVote(communityId, pendingVote) {
-  if (!pendingVote) return "";
+export function renderPendingVote(communityId, pendingVote) {
   const when = formatCountdown(pendingVote.closesAt).replace("Encerra", "encerra") || "espera o seu voto";
   return `<div class="community-vox-voto">${icon("clock")}<p><strong>Falta você.</strong> Uma votação ${escapeHtml(when)}.</p>
       <a class="community-vox-acao" href="#/c/${encodeURIComponent(communityId)}/proposal/${encodeURIComponent(pendingVote.id)}">Votar</a></div>`;
@@ -129,7 +128,7 @@ function renderMoreSheet(meta, communityId, opts) {
       ${canManage ? `<label class="community-vox-mais-item">Trocar a foto<input type="file" id="input-comm-photo-file" class="sr-only" accept="${COMPOSER_IMAGE_ACCEPT_ATTR}" /></label>` : ""}
       ${opts.isMod ? renderChannelModeButtonHtml(meta, communityId) : ""}
       ${canHold ? renderQuarantineItem(meta, id) : ""}
-      ${opts.isMember && !isOwner(meta, viewer(opts)) ? item(`id="btn-leave-comm" data-sair`, "Sair da comunidade") : ""}
+      ${opts.isMember && !isOwner(meta, viewer(opts)) ? item(`id="btn-leave-comm" data-sair data-requires-entry`, "Sair da comunidade") : ""}
     </dialog>`;
 }
 
@@ -137,7 +136,7 @@ function renderMoreSheet(meta, communityId, opts) {
  * Capa da comunidade, com a folha "Mais" logo depois dela.
  * @param {object} meta Metadados da comunidade.
  * @param {string} communityId Id da comunidade.
- * @param {{isMember?: boolean, isMod?: boolean, routeId?: string, walletAddress?: string, mirrorStatus?: object|null, pendingVote?: {id: string, closesAt?: number}|null}} [opts={}] Quem vê e o que espera por ela.
+ * @param {{isMember?: boolean, isMod?: boolean, routeId?: string, walletAddress?: string, mirrorStatus?: object|null}} [opts={}] Quem vê.
  * @returns {string} HTML do `<header>` e do `<dialog>`.
  */
 export function renderCommunityCover(meta, communityId, opts = {}) {
@@ -156,7 +155,6 @@ export function renderCommunityCover(meta, communityId, opts = {}) {
         <button id="btn-export-comm-genesis" type="button" class="community-vox-acao" data-id="${id}">${icon("down")}Guardar uma cópia</button>
         <button id="btn-comm-mais" type="button" class="community-vox-acao" aria-haspopup="dialog" aria-label="Mais ações">${icon("more")}Mais</button>
       </div>
-      ${renderPendingVote(communityId, opts.pendingVote)}
       ${renderChannelBarHtml(meta)}
     </header>
     ${renderMoreSheet(meta, communityId, opts)}`;

@@ -55,6 +55,16 @@ test("read-first - envio de formulário: resposta pede entrada; busca e denúnci
   assert.equal(opened, 2);
 });
 
+test("read-first - a entrada fecha a folha aberta, que ficaria por cima dela", () => {
+  rf.__resetReadFirstGuardsForTests();
+  const doc = fakeDoc();
+  const ordem = [];
+  rf.installReadFirstGuards({ doc, hasEntered: () => false, openEntry: () => ordem.push("entrada") });
+  const sair = { closest: (sel) => (sel === "dialog[open]" ? { close: () => ordem.push("fecha") } : sel === rf.WRITE_CLICK_SELECTOR ? {} : null) };
+  assert.equal(fire(doc, "click", sair).stopped, true);
+  assert.deepEqual(ordem, ["fecha", "entrada"]);
+});
+
 test("read-first - rotas de leitura e faixa", () => {
   assert.equal(rf.isReadFirstRoute("topic"), true);
   assert.equal(rf.isReadFirstRoute("home"), true, "a home abre para leitura: a entrada vem na primeira ação que escreve");

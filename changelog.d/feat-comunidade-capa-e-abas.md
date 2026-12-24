@@ -2,3 +2,4 @@
 - Comunidades: Tópicos, Feira, Governança e Membros viraram abas que ficam presas sob a barra do topo ao rolar e obedecem às setas, Home e End. Trocar de aba não rola a página nem perde a busca, a ordem e o painel de assembleia.
 - Comunidades: quem pode votar e ainda não votou vê "Falta você" na capa e um losango na aba Governança.
 - Comunidades: voltou o botão "Sair da comunidade", em "Mais", com confirmação. Depois de entrar ou sair, a capa mostra a situação nova na hora, em vez de ficar em "Gravando…".
+- Comunidades: quem ainda não entrou na Vox vê a comunidade oficial como visitante, com o botão Entrar, e não mais como membro.

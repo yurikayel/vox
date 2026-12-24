@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { installFakeDom, settle } from "./helpers/cov-t2-dom.mjs";
 import { waitUntil } from "./helpers/wait-until.js";
 import { readCss, ruleBody } from "./helpers/css-contrato.js";
+import { contaEntrou } from "./helpers/conta-entrou.js";
 import * as render from "../client/js/render.js";
 
 globalThis.fetch = async () => { throw new Error("offline"); };
@@ -80,10 +81,25 @@ test("abas: tablist com quatro abas, uma escolhida, e só o painel dela visível
   assert.match(trecho(html, 'id="comm-panel-governance"', 'id="comm-panel-members"'), /data-assembly-slot/, "o painel da assembleia continua na aba");
 });
 
+/** Página com barra de ações, as quatro abas e o lugar dos painéis, já na tela. */
+function paginaMontada() {
+  const doc = installFakeDom();
+  const page = doc.add("div", { cls: "community-vox-page" });
+  page.isConnected = true;
+  const toolbar = doc.add("div", { cls: "community-vox-toolbar", parent: page });
+  const abas = ["posts", "listings", "governance", "members"].map((tab) => {
+    const el = doc.add("a", { parent: page, dataset: { tab } });
+    el.setAttribute("role", "tab");
+    return el;
+  });
+  return { doc, page, toolbar, abas, slot: doc.add("div", { id: "community-tab-content", parent: page }) };
+}
+
 test("voto que falta: losango com texto na aba e aviso na capa que leva à votação", () => {
-  const html = pagina({ isMember: true, pendingVote: { id: "p 1", closesAt: Date.now() + 3 * DIA + 5000 } });
-  assert.match(trecho(html, 'id="comm-tab-governance"', "</a>"), /uma votação espera o seu voto/);
-  assert.match(capa(html), /Falta você\.[\s\S]*encerra em 3 dias[\s\S]*#\/c\/centro\/proposal\/p%201/);
+  const { page, toolbar, abas } = paginaMontada();
+  render.insertPendingVote(page, "centro", { id: "p 1", closesAt: Date.now() + 3 * DIA + 5000 });
+  assert.match(abas[2].insertedHtml.join(), /uma votação espera o seu voto/);
+  assert.match(toolbar.insertedHtml.join(), /Falta você\.[\s\S]*encerra em 3 dias[\s\S]*#\/c\/centro\/proposal\/p%201/);
   assert.doesNotMatch(pagina({ isMember: true }), /Falta você|espera o seu voto/);
 });
 
@@ -100,6 +116,121 @@ test("voto que falta: vale para quem participa, em votação aberta, até votar"
   assert.equal(await data.findPendingVote("voto-x", [{ ...p, closesAt: agora - 1 }], eu, true), null, "encerrada");
   await cacheNode.saveLocalPost({ id: "v1", type: "governance-vote", proposalId: "p1", communityId: "voto-x", author: eu, choice: "yes", ts: agora });
   assert.equal(await data.findPendingVote("voto-x", [p], eu, true), null, "já votou");
+});
+
+/** Comunidade com `n` votações abertas em que a conta deste aparelho participa; `votou` grava o voto em todas. */
+async function comVotacoes(id, n, votou = false) {
+  await cacheNode.clearLocalPosts();
+  await localAccount.ensureLocalAccount();
+  contaEntrou();
+  const author = await localAccount.getRouteId();
+  const ts = Date.now();
+  await cacheNode.saveLocalPost({ id: `c_${id}`, type: "community", communityId: id, title: id, author: "vx_dona", createdAt: 1 });
+  await cacheNode.saveLocalPost({ id: `m_${id}`, type: "membership", communityId: id, author, joinedAt: ts - 2 * DIA });
+  const proposals = [];
+  for (let i = 0; i < n; i++) {
+    const p = { id: `${id}_${i}`, type: "governance-proposal", communityId: id, title: "t", author: "vx_dona", createdAt: ts - DIA, closesAt: ts + DIA };
+    proposals.push(p);
+    await cacheNode.saveLocalPost(p);
+    if (votou) await cacheNode.saveLocalPost({ id: `v_${p.id}`, type: "governance-vote", proposalId: p.id, communityId: id, author, choice: "yes", ts });
+  }
+  return { user: author, proposals, meta: { id, title: id, owner: "vx_dona" }, communityId: id, isMember: true };
+}
+
+/** Raiz do shell; devolve o miolo da tela. */
+function shell() {
+  const doc = installFakeDom();
+  doc.add("div", { id: "app-root" });
+  return doc.add("main", { id: "app-main" });
+}
+
+test("voto que falta: a página é desenhada sem esperar por ele, e nenhuma votação consulta a rede", async () => {
+  const semRede = globalThis.fetch;
+  let pedidos = 0;
+  globalThis.fetch = async () => { pedidos++; throw new Error("offline"); };
+  try {
+    const abrir = async (id, n) => {
+      await comVotacoes(id, n, true);
+      const main = shell();
+      pedidos = 0;
+      await sc.showCommunity(id);
+      await settle();
+      return { pedidos, html: main.innerHTML };
+    };
+    const nenhuma = await abrir("rede-zero", 0);
+    const quatro = await abrir("rede-quatro", 4);
+    assert.equal(quatro.pedidos, nenhuma.pedidos);
+    await comVotacoes("pendente", 1);
+    const main = shell();
+    await sc.showCommunity("pendente");
+    assert.match(main.innerHTML, /Você é membro/);
+    assert.doesNotMatch(main.innerHTML, /Falta você/, "o aviso chega depois");
+  } finally {
+    globalThis.fetch = semRede;
+  }
+});
+
+test("voto que falta: não escreve em página que saiu da tela nem depois de trocar de endereço", async () => {
+  const ctx = await comVotacoes("atraso", 1);
+  const antes = globalThis.location.hash;
+  try {
+    for (const [hash, naTela, avisos] of [["#/c/atraso?tab=members", true, 1], ["#/c/atraso", false, 0], ["#/c/outra", true, 0], ["#/", true, 0]]) {
+      const { page, toolbar } = paginaMontada();
+      page.isConnected = naTela;
+      globalThis.location.hash = hash;
+      await sc.showPendingVote(page, ctx);
+      assert.equal(toolbar.insertedHtml.length, avisos, `${hash} na tela: ${naTela}`);
+    }
+  } finally {
+    globalThis.location.hash = antes;
+  }
+});
+
+test("voto que falta: quem já rolou não perde o lugar", () => {
+  const { page, slot } = paginaMontada();
+  document.documentElement ||= { style: {} };
+  let topo = 300;
+  slot.getBoundingClientRect = () => ({ top: topo });
+  page.querySelector(".community-vox-toolbar").insertAdjacentHTML = () => { topo += 88; };
+  const rolagens = [];
+  globalThis.scrollBy = (o) => rolagens.push(o.top);
+  try {
+    globalThis.scrollY = 500;
+    render.insertPendingVote(page, "centro", { id: "p1", closesAt: Date.now() + DIA });
+    globalThis.scrollY = 0;
+    render.insertPendingVote(page, "centro", { id: "p1", closesAt: Date.now() + DIA });
+    assert.deepEqual(rolagens, [88]);
+  } finally {
+    delete globalThis.scrollY;
+    delete globalThis.scrollBy;
+  }
+});
+
+test("visitante sem conta: a Vox oferece Entrar, sem 'Você é membro' nem Sair; depois da entrada, vale a participação", async () => {
+  await cacheNode.clearLocalPosts();
+  await localAccount.ensureLocalAccount();
+  localStorage.removeItem("vox-pact-accepted");
+  const visita = shell();
+  await sc.showCommunity("vox");
+  assert.match(visita.innerHTML, /btn-join-comm/);
+  assert.doesNotMatch(visita.innerHTML, /Você é membro|btn-leave-comm/);
+  contaEntrou();
+  const dentro = shell();
+  await sc.showCommunity("vox");
+  assert.match(dentro.innerHTML, /Você é membro[\s\S]*btn-leave-comm/);
+});
+
+test("quem era visitante e entrou recebe a capa nova, não só o painel", async () => {
+  const { doc, page, slot } = await paginaLigada("virou");
+  doc.add("div", { id: "app-root" });
+  page.dataset.member = "true"; // a tela guarda um papel que não vale mais
+  await sc.showCommunity("virou");
+  assert.equal(slot.innerHTML, "");
+  assert.match(doc.getElementById("app-main").innerHTML, /community-vox-header/);
+});
+
+test("Sair passa pela mesma porta das outras ações de escrita", () => {
+  assert.match(mais(pagina({ isMember: true, routeId: "vx_eu" })), /id="btn-leave-comm"[^>]*data-requires-entry/);
 });
 
 /** Página montada no DOM falso, com as quatro abas ligadas; devolve abas, conteúdo e o que foi para o histórico. */
