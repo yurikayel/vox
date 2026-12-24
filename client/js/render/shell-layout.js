@@ -82,7 +82,8 @@ export function renderPageHead({ title, subtitle = "", actionsHtml = "", id = ""
 const POST_SKELETON = `<div class="skeleton-item" aria-hidden="true"><div class="skeleton-header"><i class="skeleton-avatar"></i><i class="skeleton-name"></i></div><i class="skeleton-line"></i><i class="skeleton-line"></i><div class="skeleton-bar">${"<i></i>".repeat(5)}</div></div>`;
 
 /**
- * Silhueta de dois cartões de post enquanto a rota carrega dados.
+ * Silhueta de dois cartões de post enquanto a rota carrega dados. Só o texto é lido, numa região `status`; sem `aria-busy`
+ * nela, porque ele manda o leitor de tela adiar o anúncio.
  * @param {HTMLElement} main Container da rota.
  * @param {string} [msg="Carregando…"] Texto para leitores de tela.
  * @returns {void}
