@@ -194,6 +194,10 @@ Spec: [`docs/specs/mirror-validate-v1.md`](../docs/specs/mirror-validate-v1.md).
    * O SW só intercepta **GET do mesmo domínio**: POST/PUT/DELETE/HEAD e pedidos a outros domínios vão direto à rede, e `config/flags.json` nunca sai do cache (LAN-08). `config/signaling.json` é rede primeiro; o resto do shell é cache primeiro com atualização em segundo plano. Teste: `tests/sw-fetch-methods.test.js`.
 3. Em `#/settings/network`, ative a opção **"Atuar em segundo plano via Service Worker"** e clique em **"Ativar Notificações de Status"**:
    * Ao autorizar permissão no navegador, o Service Worker sincroniza a configuração via mensagem `VOX_SETTINGS_UPDATED`.
+4. **Versão nova com o app aberto** (`js/boot-sw.js`): o SW novo assume as abas abertas; a página mostra "Há uma versão nova da Vox." com "Atualizar" e nunca recarrega sozinha.
+   * Para ver: abra o app, recarregue uma vez (a primeira instalação não conta como versão nova), mude o `CACHE_NAME` da cópia local do `sw.js` (sem commitar) e clique em **Update** na aba Service Workers.
+   * Com texto em edição, "Atualizar" pede confirmação. Foto anexada e ainda não enviada não é detectada.
+   * Módulos que tratam falha de `import()` consultam `globalThis.voxUpdate` antes de culpar a internet. Teste: `tests/aviso-versao-nova.test.js`.
 
 ---
 

@@ -1,0 +1,1 @@
+- Versão nova: quando a Vox se atualiza com o app aberto, aparece "Há uma versão nova da Vox." com o botão "Atualizar". O app nunca recarrega sozinho e avisa antes se houver texto que você ainda não enviou. Uma tela que não abre por causa da troca diz isso, em vez de culpar a internet.

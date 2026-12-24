@@ -9,13 +9,27 @@ import { createFocusTrap } from "../render/focus-trap.js";
 
 const FAILURE_TEXT = "Esta tela precisa de conexão na primeira vez. Confira a internet e tente de novo.";
 const RELOAD_TEXT = " Se continuar falhando, recarregue a página.";
+/** Falha depois da troca de versão (`boot-sw.js`): o arquivo novo não casa com os módulos velhos desta aba, e a internet não tem culpa. */
+const NEW_VERSION_TEXT = "Há uma versão nova da Vox. Atualize para abrir esta tela.";
 /** A partir da 2ª falha seguida o aviso também oferece recarregar: o Chromium guarda a falha de rede no mapa de módulos e a mesma URL não é pedida de novo. */
 const RELOAD_AFTER_FAILURES = 2;
 
 /**
+ * Troca o miolo da tela pelo aviso de versão nova com "Atualizar"; sem miolo (saindo da Mesa), usa o aviso da página.
+ * @param {{request: () => void, showBlocked: () => void}} update O `globalThis.voxUpdate` de `boot-sw.js`.
+ * @returns {void}
+ */
+function showNewVersion(update) {
+  const main = document.getElementById("app-main");
+  if (!main) return update.showBlocked();
+  main.innerHTML = renderStateCard({ kind: "error", text: NEW_VERSION_TEXT, action: { label: "Atualizar", data: { "lazy-update": "1" } } });
+  main.querySelector("[data-lazy-update]")?.addEventListener("click", () => update.request());
+}
+
+/**
  * Troca o conteúdo da tela por um aviso de falha com "Tentar de novo" e, a partir da 2ª falha seguida, também "Recarregar
  * a página" (`location.reload`, sem mexer na URL do módulo, que quebraria o precache offline). A tela anterior continua no
- * shell; só o miolo muda.
+ * shell; só o miolo muda. Se a versão do app mudou com a aba aberta, o aviso é o de {@link showNewVersion}.
  *
  * @param {() => unknown} retry Refaz a abertura da tela quando a pessoa toca no botão.
  * @param {number} failures Quantas falhas seguidas já houve (esta inclusa).
@@ -23,6 +37,7 @@ const RELOAD_AFTER_FAILURES = 2;
  * @throws {Error} Quando não há miolo de tela para mostrar o aviso.
  */
 function showLoadFailure(retry, failures) {
+  if (globalThis.voxUpdate?.ready) return showNewVersion(globalThis.voxUpdate);
   const main = document.getElementById("app-main");
   if (!main) throw new Error("Tela rara sem conexão e sem lugar para mostrar o aviso.");
   const offerReload = failures >= RELOAD_AFTER_FAILURES;
@@ -147,7 +162,7 @@ const EXPLODE_RELOAD_TEXT = "Ainda não deu para carregar. Recarregue a página.
  * Liga o ouvinte que carrega a folha no primeiro clique num gatilho e repete o clique, uma vez, para o ouvinte de verdade,
  * já ligado, tratá-lo (inclusive Shift e Alt, que pedem o disparo rápido). Sem rede e fora do cache, avisa e deixa tentar de
  * novo; a partir da 2ª falha seguida o aviso pede para recarregar a página, porque o navegador guarda a falha de rede no mapa
- * de módulos e a mesma URL não é pedida de novo.
+ * de módulos e a mesma URL não é pedida de novo. Se a versão do app mudou, quem fala é o aviso de versão nova.
  * @param {Document} [doc=globalThis.document] Documento que recebe o ouvinte.
  * @param {(texto: string, opcoes?: { recarregar?: boolean }) => void} [avisar] Mostra o aviso de falha de carga;
  *   `recarregar` pede o botão "Recarregar a página" no aviso.
@@ -171,6 +186,7 @@ export function attachExplodeLazyTrigger(doc = globalThis.document, avisar = () 
         gatilho.dispatchEvent(repetido);
       },
       () => {
+        if (globalThis.voxUpdate?.ready) return globalThis.voxUpdate.showBlocked();
         falhas += 1;
         if (falhas >= 2) {
           avisar(EXPLODE_RELOAD_TEXT, { recarregar: true });

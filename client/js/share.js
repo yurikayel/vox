@@ -62,11 +62,13 @@ export function toastDurationMs(message, type = "info") {
 }
 
 /**
- * Exibe toast visual e anuncia o texto numa região `aria-live` (sem mover o foco).
+ * Exibe toast visual e anuncia o texto numa região `aria-live` (sem mover o foco). Erro de carga de módulo depois da troca
+ * de versão vira o aviso de versão nova (`boot-sw.js`), em vez de "sem internet".
  * @param {string} rawMessage Texto do aviso (erros técnicos crus são traduzidos).
  * @param {string} [type="info"] `error` usa região assertiva; demais tipos são `polite`.
  */
 export function showToast(rawMessage, type = "info") {
+  if (type === "error" && globalThis.voxUpdate?.explain(rawMessage)) return;
   const message = type === "error" ? friendlyErrorText(rawMessage) : rawMessage;
   if (typeof process !== "undefined" && process.env?.NODE_ENV === "test") return;
   if (typeof document === "undefined") return;

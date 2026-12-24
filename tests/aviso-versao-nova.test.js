@@ -1,0 +1,220 @@
+/**
+ * @file Aviso de versão nova: `boot-sw.js` percebe a troca do service worker que controla a página (sem confundir com a
+ * primeira instalação), mostra "Há uma versão nova da Vox." e só recarrega quando a pessoa pede. O script roda num
+ * contexto `vm` com DOM mínimo; os módulos que consultam `globalThis.voxUpdate` rodam com um objeto de mentira.
+ */
+import "./setup.js";
+import test, { afterEach } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+import { makeEl, installDom, settle, unrefLongTimers } from "./helpers/cov-t5-dom.mjs";
+import { lazyModule, explodeDispatch, attachExplodeLazyTrigger } from "../client/js/app/lazy-module.js";
+import { chooseVttTransport, renderVttConnection } from "../client/js/dungeon/vtt-rede-escolha.js";
+
+unrefLongTimers();
+afterEach(() => { delete globalThis.voxUpdate; });
+
+const fonte = fs.readFileSync(new URL("../client/js/boot-sw.js", import.meta.url), "utf8");
+const FALHA_DE_CARGA = new TypeError("Failed to fetch dynamically imported module: http://x/js/app/screens-labs.js");
+const FALHA_DE_MISTURA = new SyntaxError("The requested module './a.js' does not provide an export named 'b'");
+
+/** Alvo de eventos mínimo: guarda ouvintes e os dispara. */
+function alvo(props = {}) {
+  const ouvintes = {};
+  return {
+    ...props,
+    addEventListener: (tipo, fn) => (ouvintes[tipo] ||= []).push(fn),
+    dispara: (tipo, ev = {}) => (ouvintes[tipo] || []).forEach((fn) => fn(ev)),
+  };
+}
+
+/** Elemento mínimo, com filhos de verdade para achar o aviso, o texto e os botões. */
+function elemento(tag) {
+  const el = alvo({ tag, filhos: [], attrs: {}, textContent: "", focos: 0 });
+  return Object.assign(el, {
+    append: (...f) => el.filhos.push(...f),
+    replaceChildren: (...f) => { el.filhos = f; },
+    setAttribute: (k, v) => { el.attrs[k] = v; },
+    remove: () => { el.pai.filhos = el.pai.filhos.filter((f) => f !== el); },
+    focus: () => { el.focos += 1; },
+  });
+}
+
+/** Página com o `boot-sw.js` rodando; `controlada` diz se já havia um service worker no comando. */
+function pagina({ controlada = true, campos = [], assistente = null } = {}) {
+  const sw = alvo({ controller: controlada ? {} : null, register: async () => ({}) });
+  const corpo = elemento("body");
+  corpo.append = (f) => { f.pai = corpo; corpo.filhos.push(f); };
+  corpo.style = { setProperty() {}, removeProperty() {} };
+  const documento = alvo({
+    body: corpo,
+    createElement: elemento,
+    getElementById: (id) => corpo.filhos.find((f) => f.id === id) || null,
+    querySelectorAll: () => campos,
+    querySelector: () => assistente,
+  });
+  const estado = { recargas: 0 };
+  const janela = alvo({ location: { reload: () => { estado.recargas += 1; } } });
+  vm.runInNewContext(fonte, { console, navigator: { serviceWorker: sw }, window: janela, document: documento, setTimeout: (fn) => fn() });
+  const aviso = () => corpo.filhos[0];
+  const texto = () => aviso()?.filhos.find((f) => f.tag === "p").textContent;
+  const botao = (nome) => aviso()?.filhos.flatMap((f) => [f, ...f.filhos]).find((f) => f.tag === "button" && (f.textContent === nome || f.attrs["aria-label"] === nome));
+  return { estado, janela, documento, aviso, texto, botao, troca: () => sw.dispara("controllerchange"), toca: (nome) => botao(nome).dispara("click") };
+}
+
+/** Campo de texto como o navegador o mostra. */
+const campo = (props) => Object.assign(elemento("textarea"), { tagName: "TEXTAREA", id: "corpo", type: "textarea", value: "", defaultValue: "", ...props });
+
+test("a troca de versão mostra o aviso e não recarrega sozinha; 'Atualizar' recarrega", () => {
+  const p = pagina();
+  assert.equal(p.aviso(), undefined, "sem troca não há aviso");
+  p.troca();
+  assert.equal(p.texto(), "Há uma versão nova da Vox.");
+  assert.equal(p.estado.recargas, 0);
+  p.toca("Atualizar");
+  assert.equal(p.estado.recargas, 1);
+});
+
+test("a primeira instalação não é versão nova; a troca seguinte é", () => {
+  const p = pagina({ controlada: false });
+  p.troca();
+  assert.equal(p.aviso(), undefined);
+  assert.equal(p.janela.voxUpdate.ready, false);
+  p.troca();
+  assert.equal(p.texto(), "Há uma versão nova da Vox.");
+});
+
+test("fechar tira o aviso sem recarregar, e duas trocas não o duplicam", () => {
+  const p = pagina();
+  p.troca();
+  p.troca();
+  assert.equal(p.documento.body.filhos.length, 1);
+  p.toca("Fechar aviso");
+  assert.equal(p.aviso(), undefined);
+  assert.equal(p.estado.recargas, 0);
+});
+
+test("com texto em edição, 'Atualizar' avisa antes e só recarrega na confirmação", () => {
+  const p = pagina({ campos: [campo({ value: "meu post" })] });
+  p.troca();
+  p.toca("Atualizar");
+  assert.equal(p.estado.recargas, 0);
+  assert.match(p.texto(), /ainda não enviou.*se perde/);
+  p.toca("Atualizar mesmo assim");
+  assert.equal(p.estado.recargas, 1);
+});
+
+test("'Continuar escrevendo' devolve o foco ao campo e mantém o aviso à mão", () => {
+  const texto = campo({ value: "meu post" });
+  const p = pagina({ campos: [texto] });
+  p.troca();
+  p.toca("Atualizar");
+  p.toca("Continuar escrevendo");
+  assert.equal(texto.focos, 1);
+  assert.equal(p.estado.recargas, 0);
+  assert.equal(p.texto(), "Há uma versão nova da Vox.");
+});
+
+test("campo vazio, busca, somente leitura e valor que a tela já trouxe não contam como texto em edição", () => {
+  const p = pagina({ campos: [
+    campo({ value: "  " }),
+    campo({ tagName: "INPUT", type: "search", value: "ana" }),
+    campo({ value: "https://link", readOnly: true }),
+    campo({ value: "Ana", defaultValue: "Ana" }),
+  ] });
+  p.troca();
+  p.toca("Atualizar");
+  assert.equal(p.estado.recargas, 1);
+});
+
+test("texto digitado que a tela redesenhou, e o assistente de ficha aberto, contam", () => {
+  const redesenhado = campo({ value: "Lia", defaultValue: "Lia" });
+  const p = pagina({ campos: [redesenhado] });
+  p.janela.dispara("input", { target: { ...redesenhado } });
+  p.troca();
+  p.toca("Atualizar");
+  assert.equal(p.estado.recargas, 0);
+  const mesa = pagina({ assistente: elemento("button") });
+  mesa.troca();
+  mesa.toca("Atualizar");
+  assert.equal(mesa.estado.recargas, 0);
+});
+
+test("import() que falha sem ninguém tratar (abrir a Mesa) traz o aviso de volta, só depois da troca", () => {
+  const p = pagina();
+  p.janela.dispara("unhandledrejection", { reason: FALHA_DE_CARGA });
+  assert.equal(p.aviso(), undefined, "sem versão nova, a falha é de rede");
+  p.troca();
+  for (const reason of [FALHA_DE_CARGA, FALHA_DE_MISTURA]) {
+    p.toca("Fechar aviso");
+    p.janela.dispara("unhandledrejection", { reason });
+    assert.equal(p.texto(), "Há uma versão nova da Vox. Atualize para abrir esta parte.");
+  }
+  p.toca("Fechar aviso");
+  p.janela.dispara("unhandledrejection", { reason: new Error("outro erro") });
+  assert.equal(p.aviso(), undefined, "erro que não é de carga não vira aviso de versão");
+});
+
+/** `voxUpdate` de mentira para os módulos: já há versão nova. */
+function versaoNova() {
+  const chamadas = [];
+  globalThis.voxUpdate = {
+    ready: true, blocked: false,
+    request: () => chamadas.push("request"),
+    showBlocked: () => chamadas.push("showBlocked"),
+    explain() { this.blocked = true; chamadas.push("explain"); return "Há uma versão nova da Vox."; },
+  };
+  return chamadas;
+}
+
+test("tela sob demanda que falha depois da troca oferece 'Atualizar' e não fala de internet", async () => {
+  const atualizar = makeEl({ tagName: "BUTTON" });
+  const main = makeEl({ tagName: "MAIN", id: "app-main", kids: { "[data-lazy-update]": atualizar } });
+  installDom({ ids: { "app-main": main } });
+  const chamadas = versaoNova();
+  await lazyModule(async () => { throw FALHA_DE_CARGA; }).open(() => {});
+  assert.match(main.innerHTML, /Há uma versão nova da Vox/);
+  assert.match(main.innerHTML, />Atualizar</);
+  assert.doesNotMatch(main.innerHTML, /internet|conexão/i);
+  await atualizar.fire("click");
+  assert.deepEqual(chamadas, ["request"]);
+});
+
+test("sem o miolo da tela (saindo da Mesa), a falha depois da troca mostra o aviso em vez de estourar", async () => {
+  const dom = installDom();
+  dom.getElementById = () => null;
+  const chamadas = versaoNova();
+  await lazyModule(async () => { throw FALHA_DE_CARGA; }).open(() => {});
+  assert.deepEqual(chamadas, ["showBlocked"]);
+});
+
+test("a folha de compartilhar que falha depois da troca mostra o aviso, não o texto de internet", async () => {
+  const dom = installDom();
+  const chamadas = versaoNova();
+  const textos = [];
+  const restore = explodeDispatch.useLoaderForTests(async () => { throw FALHA_DE_CARGA; });
+  try {
+    attachExplodeLazyTrigger(dom, (t) => textos.push(t));
+    dom.docListeners.click[0]({ target: { closest: () => ({}) }, preventDefault() {}, stopImmediatePropagation() {} });
+    await settle();
+    assert.deepEqual([chamadas, textos], [["showBlocked"], []]);
+  } finally {
+    restore();
+  }
+});
+
+test("a rede da Mesa que não carrega depois da troca fala da versão, não da internet", async () => {
+  versaoNova();
+  let conn = null;
+  await chooseVttTransport({
+    tableId: "t", peerId: "p", initiate: true, rede: true, keypair: {}, createBroadcast: () => ({}),
+    storage: { getItem: (k) => (k === "vox.lab.mesa-rede.url" ? "wss://no.exemplo" : null) },
+    loadRtc: async () => { throw FALHA_DE_CARGA; }, loadSignaling: async () => ({}),
+    onConnection: (c) => { conn = c; },
+  });
+  assert.equal(conn.status, "error");
+  const html = renderVttConnection({ vttConnection: conn });
+  assert.match(html, /Há uma versão nova da Vox\. Atualize/);
+  assert.doesNotMatch(html, /Confira a conexão/);
+});
