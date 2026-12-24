@@ -309,7 +309,7 @@ function postCardAttrs(t, name, { pos, size }) {
  * @param {number} [opts.size] Total da lista com `role="feed"`.
  * @returns {string} HTML do `<article class="post">` ou `""` se apagado por gossip.
  */
-export function renderPostItem(t, opts = {}) {
+function buildPostCard(t, opts) {
   if (gossipRetract.shouldHideGossipDeletedPost(t)) return "";
   const author = t.author || t.owner || "";
   const labels = resolvePostAuthorLabels(author, t);
@@ -326,4 +326,20 @@ export function renderPostItem(t, opts = {}) {
       ${renderPostToolbar(t, labels.authorDisplay)}
       ${renderPostComments(t.id, t.communityId)}
     </article>`;
+}
+
+/**
+ * Cartão de publicação para uma lista. O post vem de outras pessoas e fica guardado no aparelho: um que não dá para desenhar
+ * (por exemplo, com texto malformado num endereço) sai da lista sozinho, em vez de derrubar os outros a cada abertura.
+ * @param {object} t Post normalizado.
+ * @param {object} [opts={}] Opções de {@link buildPostCard}.
+ * @returns {string} HTML do cartão ou `""`.
+ */
+export function renderPostItem(t, opts = {}) {
+  try {
+    return buildPostCard(t, opts);
+  } catch (err) {
+    console.warn("[feed] cartão que não dá para desenhar:", err?.message);
+    return "";
+  }
 }

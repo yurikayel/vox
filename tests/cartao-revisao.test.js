@@ -222,3 +222,21 @@ test("aro: desenhado fora do fluxo, então o nome começa no mesmo ponto com e s
   assert.match(val(av, "margin") || "0", /^0/);
   assert.match(val(av, "border") || "0", /^(0|none)/);
 });
+
+test("post recebido com texto malformado some sozinho: os outros cartões continuam na tela", (t) => {
+  const aviso = t.mock.method(console, "warn", () => {});
+  const bom = (id) => ({ ...base, id });
+  const ruins = {
+    comunidade: { communityId: "\ud800", communityTitle: "Praça" },
+    id: { id: "p\ud800" },
+    autor: { author: "vx_\ud800" },
+    republicação: { originalId: "\ud800", excerpt: "x" },
+  };
+  for (const [nome, ruim] of Object.entries(ruins)) {
+    const posts = [bom("a"), { ...bom("ruim"), ...ruim }, bom("b")];
+    const main = { innerHTML: "", querySelector: () => null, querySelectorAll: () => [] };
+    render.renderFeed(main, posts);
+    assert.deepEqual([...main.innerHTML.matchAll(/<article[^>]* data-id="([^"]*)"/g)].map((m) => m[1]), ["a", "b"], nome);
+  }
+  assert.equal(aviso.mock.callCount(), 4, "o descarte fica no console");
+});

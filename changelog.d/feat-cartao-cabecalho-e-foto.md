@@ -4,3 +4,4 @@
 - Feed: tocar no texto de um post não apaga mais um texto que você estava escrevendo: o app avisa e fica na tela.
 - Perfil: em Estrelados, seus próprios posts aparecem como seus no menu ⋯.
 - Feed: em post borrado, só o conteúdo fica borrado; o cabeçalho e as ações continuam legíveis.
+- Feed: um post recebido com texto malformado não derruba mais a lista inteira; só ele deixa de aparecer. Vale também em hashtag e em Estrelados.
