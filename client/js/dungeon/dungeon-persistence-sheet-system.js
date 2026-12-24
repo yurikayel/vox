@@ -18,7 +18,7 @@ import { getDefaultVttStore } from "./vtt-store.js";
 function notSavedReason(err) {
   if (err?.name === "QuotaExceededError") return "O armazenamento deste aparelho está cheio. Libere espaço";
   if (err instanceof DOMException || /IndexedDB|banco local/.test(err?.message)) {
-    return "O navegador não deixou gravar neste aparelho. Confira se esta não é uma janela anônima, se o site pode guardar dados";
+    return "O navegador não deixou gravar. Saia da janela anônima ou permita que o site guarde dados";
   }
   return `${err?.message || "Erro na gravação."} Confira se a campanha ainda está no Acampamento`;
 }

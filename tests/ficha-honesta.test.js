@@ -7,6 +7,7 @@
 import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { dispatchDungeonFormSubmit } from "../client/js/dungeon/dungeon-controller-actions.js";
 import { wireDungeonView } from "../client/js/dungeon/dungeon-controller.js";
 import {
@@ -188,4 +189,9 @@ test("campanha com convite gravado e sem a chave: o aviso continua", async () =>
   state.campaignDoc.gmRouteId = "rota-do-mestre";
   await resumeHostSession(state, { store });
   assert.match(state.campaignNotice, /chave do Mestre desta mesa não está neste aparelho/);
+});
+
+test("o aviso de erro cresce com o texto: o botão Fechar nunca fica cortado", () => {
+  const css = readFileSync(new URL("../client/css/sv-ficha.css", import.meta.url), "utf8");
+  assert.match(css, /\.dungeon-notice-erro \{[^}]*max-height: none;/);
 });

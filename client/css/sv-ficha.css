@@ -107,6 +107,7 @@
 }
 
 .dungeon-notice-erro {
+  max-height: none; /* o texto do erro diz o que fazer e o Fechar vem depois dele: nenhum dos dois pode ser cortado */
   border-left-color: var(--sa-error);
 }
 
