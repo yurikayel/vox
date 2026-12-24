@@ -21,19 +21,45 @@ export function setMesaReportFocusTrap(factory) {
 }
 
 /**
- * Preso mínimo de reserva, para quando ninguém injetou a fábrica: só o Esc fecha e o foco volta ao gatilho.
- * Mantém o contrato do preso completo (`activate({ returnFocus })` e `deactivate()`).
+ * Preso mínimo de reserva, para quando ninguém injetou a fábrica: o Esc fecha, a troca de rota cancela e o foco volta
+ * ao gatilho. Mantém o contrato do preso completo (`activate({ returnFocus, refocus })` e `deactivate({ restoreFocus })`).
  * @param {Document} doc Documento que ouve o teclado.
- * @param {() => void} onEscape Ação do Esc.
- * @returns {{activate: (opts?: {returnFocus?: Element|null}) => void, deactivate: () => void}}
+ * @param {{onEscape: () => void, onRouteLeave: () => void}} on Ações do Esc e da troca de rota.
+ * @returns {{activate: (opts?: {returnFocus?: Element|null, refocus?: (() => Element|null)|null}) => void, deactivate: (opts?: {restoreFocus?: boolean}) => void}}
  */
-function escapeOnlyTrap(doc, onEscape) {
+function escapeOnlyTrap(doc, { onEscape, onRouteLeave }) {
   let target = null;
+  let refocusFn = null;
   const onKey = (ev) => { if (ev.key === "Escape") onEscape(); };
+  const view = doc.defaultView;
   return {
-    activate: ({ returnFocus = null } = {}) => { target = returnFocus; doc.addEventListener("keydown", onKey, true); },
-    deactivate: () => { doc.removeEventListener("keydown", onKey, true); target?.focus?.(); target = null; },
+    activate: ({ returnFocus = null, refocus = null } = {}) => {
+      target = returnFocus;
+      refocusFn = refocus;
+      doc.addEventListener("keydown", onKey, true);
+      view?.addEventListener?.("hashchange", onRouteLeave);
+      view?.addEventListener?.("popstate", onRouteLeave);
+    },
+    deactivate: ({ restoreFocus = true } = {}) => {
+      doc.removeEventListener("keydown", onKey, true);
+      view?.removeEventListener?.("hashchange", onRouteLeave);
+      view?.removeEventListener?.("popstate", onRouteLeave);
+      const back = target?.isConnected === false ? refocusFn?.() : target;
+      if (restoreFocus) back?.focus?.();
+      target = null;
+      refocusFn = null;
+    },
   };
+}
+
+/**
+ * Acha na tela o botão Denunciar que está à vista (a ação redesenha a tela e o botão de antes sai do documento).
+ * @param {Document} doc Documento.
+ * @returns {Element|null}
+ */
+function findReportTrigger(doc) {
+  const all = [...(doc.body?.querySelectorAll?.('[data-dungeon="safety-report"]') ?? [])];
+  return all.find((el) => typeof el.getClientRects !== "function" || el.getClientRects().length > 0) ?? null;
 }
 
 /**
@@ -121,15 +147,18 @@ function createModalHost(doc) {
 export function openMesaReport(ctx, { doc = globalThis.document, returnFocus = globalThis.document?.activeElement ?? null } = {}) {
   if (!doc?.body) return;
   const host = doc.getElementById(MODAL_ID) || doc.body.appendChild(createModalHost(doc));
-  const trap = focusTrapFactory?.(host, { doc, onEscape: () => close() }) ?? escapeOnlyTrap(doc, () => close());
-  const close = () => {
-    trap.deactivate();
+  /** Fecha o modal; na troca de rota (`restoreFocus: false`) é cancelamento e o foco fica com a tela nova. */
+  const close = ({ restoreFocus = true } = {}) => {
+    trap.deactivate({ restoreFocus });
     host.innerHTML = "";
   };
-  const wireClose = () => host.querySelector('[data-dungeon="safety-report-close"]')?.addEventListener("click", close);
+  const onEscape = () => close();
+  const onRouteLeave = () => close({ restoreFocus: false });
+  const trap = focusTrapFactory?.(host, { doc, onEscape, onRouteLeave }) ?? escapeOnlyTrap(doc, { onEscape, onRouteLeave });
+  const wireClose = () => host.querySelector('[data-dungeon="safety-report-close"]')?.addEventListener("click", () => close());
   host.innerHTML = renderMesaReportFormHtml();
   wireClose();
-  trap.activate({ returnFocus });
+  trap.activate({ returnFocus, refocus: () => findReportTrigger(doc) });
   host.querySelector("input")?.focus?.();
   host.querySelector("form")?.addEventListener("submit", (e) => {
     e.preventDefault();

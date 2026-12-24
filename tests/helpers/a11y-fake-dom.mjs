@@ -75,12 +75,19 @@ export class FakeNode {
   /** @param {string} v Id. */
   set id(v) { this.attrs.id = v; }
 
+  /** @returns {boolean} O nó está ligado ao `body` do documento (como `Node.isConnected`). */
+  get isConnected() {
+    for (let n = this; n; n = n.parent) if (n === this.doc.body) return true;
+    return false;
+  }
+
   /** @returns {string} HTML atribuído por último. */
   get innerHTML() { return this._html; }
 
   /** @param {string} html Marcação; vira filhos (tags sem fechamento explícito entram como irmãs, o bastante aqui). */
   set innerHTML(html) {
     this._html = String(html);
+    this.children.forEach((c) => { c.parent = null; });
     this.children = [];
     const stack = [this];
     for (const m of this._html.matchAll(/<(\/)?([a-z][\w-]*)((?:\s+[\w:-]+(?:="[^"]*")?)*)\s*\/?>/gi)) {
@@ -168,7 +175,15 @@ export class FakeDoc {
     this.activeElement = null;
     this.body = new FakeNode(this, "body");
     this.docListeners = [];
+    this.winListeners = [];
+    this.defaultView = {
+      addEventListener: (type, fn) => this.winListeners.push({ type, fn }),
+      removeEventListener: (type, fn) => { this.winListeners = this.winListeners.filter((l) => !(l.type === type && l.fn === fn)); },
+    };
   }
+
+  /** @param {string} [type] Evento de navegação da janela (`hashchange` por padrão, como no Voltar). @returns {void} */
+  navigate(type = "hashchange") { [...this.winListeners].filter((l) => l.type === type).forEach((l) => l.fn({ type })); }
 
   /** @param {string} tag Tag. @returns {FakeNode} Nó. */
   createElement(tag) { return new FakeNode(this, tag); }

@@ -164,9 +164,18 @@ function setQrSheetOpen(root, open) {
  * @returns {void}
  */
 export function closeQrUrlSheet() {
+  closeQrSheet(true);
+}
+
+/**
+ * Fecha o painel; na troca de rota (`restoreFocus: false`) o foco fica com a tela nova.
+ * @param {boolean} restoreFocus Devolve o foco ao gatilho.
+ * @returns {void}
+ */
+function closeQrSheet(restoreFocus) {
   const root = document.getElementById(SHEET_ID);
   if (!root) return;
-  qrTraps.get(root)?.deactivate();
+  qrTraps.get(root)?.deactivate({ restoreFocus });
   setQrSheetOpen(root, false);
 }
 
@@ -182,7 +191,7 @@ export function openQrUrlSheet(url) {
   root.querySelector(".qr-url-copy").textContent = QR_URL_HONEST_COPY;
   root.querySelector(".qr-url-href").textContent = encoded.url;
   setQrSheetOpen(root, true);
-  if (!qrTraps.has(root) && focusTrapFactory) qrTraps.set(root, focusTrapFactory(root, { focusOnActivate: true }));
+  if (!qrTraps.has(root) && focusTrapFactory) qrTraps.set(root, focusTrapFactory(root, { focusOnActivate: true, onRouteLeave: () => closeQrSheet(false) }));
   qrTraps.get(root)?.activate();
   root.querySelector("[data-qr-url-close]")?.focus?.();
 }

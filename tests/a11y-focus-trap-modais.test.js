@@ -41,7 +41,7 @@ describe("denúncia da mesa", () => {
   it("Tab no último controle volta ao primeiro; Shift+Tab no primeiro vai ao último", () => {
     mesa.openMesaReport({ tableId: "t1" }, { doc, returnFocus: opener });
     const cancel = $('[data-dungeon="safety-report-close"]');
-    const first = $("input");
+    const first = $("input[checked]"); // o grupo de radios é uma parada só, e o marcado a representa
     cancel.focus();
     const e = doc.press("Tab");
     assert.equal(e.defaultPrevented, true);
@@ -162,5 +162,70 @@ describe("confirmação de voto: fechar duas vezes", () => {
     opener.focus();
     overlay.emit("click", { target: cancel });
     assert.ok(doc.activeElement === opener);
+  });
+});
+
+describe("denúncia da mesa com a tela redesenhada", () => {
+  it("fechar devolve o foco ao botão Denunciar novo, achado por seletor", () => {
+    const screen = doc.createElement("div");
+    screen.id = "tela";
+    doc.body.appendChild(screen);
+    screen.innerHTML = '<button data-dungeon="safety-report">Denunciar</button>';
+    const old = screen.querySelector("button");
+    old.focus();
+    mesa.openMesaReport({ tableId: "t1" }, { doc, returnFocus: old });
+    screen.innerHTML = '<button data-dungeon="safety-report">Denunciar</button>'; // a ação redesenha a tela inteira
+    const novo = screen.querySelector("button");
+    doc.press("Escape");
+    assert.ok(doc.activeElement === novo, "o foco vai ao botão que está na tela, não ao que saiu do documento");
+  });
+});
+
+describe("grupo de radios é uma parada só", () => {
+  it("Shift+Tab no radio marcado (1ª parada) vai ao último controle; Tab no último volta ao radio marcado", () => {
+    mesa.openMesaReport({ tableId: "t1" }, { doc, returnFocus: opener });
+    const marcado = $('input[name="mesa-report-reason"][checked]');
+    const cancel = $('[data-dungeon="safety-report-close"]');
+    marcado.focus();
+    const back = doc.press("Tab", { shiftKey: true });
+    assert.equal(back.defaultPrevented, true, "o navegador sairia do diálogo");
+    assert.ok(doc.activeElement === cancel);
+    const fwd = doc.press("Tab");
+    assert.equal(fwd.defaultPrevented, true);
+    assert.ok(doc.activeElement === marcado, "entra no grupo pelo radio marcado");
+  });
+});
+
+describe("trocar de rota fecha a janela como cancelamento", () => {
+  let tela;
+  beforeEach(() => {
+    tela = doc.createElement("button");
+    tela.id = "tela-nova";
+    doc.body.appendChild(tela);
+  });
+
+  it("voto: Voltar cancela sem votar e não mexe no foco da tela nova", async () => {
+    const pending = confirmGovernanceVote({ title: "Pauta", body: "Texto" }, "yes");
+    tela.focus();
+    doc.navigate();
+    assert.equal($(".vote-confirm-overlay"), null);
+    assert.equal(await settle(pending), false);
+    assert.ok(doc.activeElement === tela);
+  });
+
+  it("denúncia da mesa: Voltar fecha e não mexe no foco da tela nova", () => {
+    mesa.openMesaReport({ tableId: "t1" }, { doc, returnFocus: opener });
+    tela.focus();
+    doc.navigate();
+    assert.equal($("#mesa-report-container").innerHTML, "");
+    assert.ok(doc.activeElement === tela);
+  });
+
+  it("folha do QR: Voltar fecha e não mexe no foco da tela nova", () => {
+    qr.openQrUrlSheet("https://vox.test/#/t/abc123");
+    tela.focus();
+    doc.navigate();
+    assert.equal($("[data-qr-url-close]").closest("[hidden]") !== null, true);
+    assert.ok(doc.activeElement === tela);
   });
 });

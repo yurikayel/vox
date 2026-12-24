@@ -79,7 +79,7 @@ export function confirmGovernanceVote(proposal, choice) {
     host.innerHTML = renderVoteConfirmHtml(proposal, choice);
     const overlay = host.firstElementChild;
     document.body.appendChild(overlay);
-    const trap = createFocusTrap(overlay, { onEscape: () => done(false) });
+    const trap = createFocusTrap(overlay, { onEscape: () => done(false), onRouteLeave: () => done(false, { restoreFocus: false }) });
     trap.activate();
     /**
      * Mostra uma etapa da confirmação e foca o botão principal.
@@ -94,12 +94,13 @@ export function confirmGovernanceVote(proposal, choice) {
      * Fecha a confirmação e entrega o resultado.
      *
      * @param {boolean} ok A pessoa confirmou.
+     * @param {{ restoreFocus?: boolean }} [opts] `restoreFocus: false` na troca de rota: cancela e deixa o foco com a tela nova.
      */
     let closed = false;
-    const done = (ok) => {
+    const done = (ok, { restoreFocus = true } = {}) => {
       if (closed) return;
       closed = true;
-      trap.deactivate();
+      trap.deactivate({ restoreFocus });
       overlay.remove();
       resolve(ok);
     };

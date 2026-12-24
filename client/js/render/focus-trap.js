@@ -30,18 +30,40 @@ function isOutOfDetails(el) {
 }
 
 /**
- * Elementos focáveis visíveis dentro de `root`.
+ * @param {HTMLElement} el Elemento.
+ * @returns {boolean} É um radio com nome (entra na regra do grupo).
+ */
+function isNamedRadio(el) {
+  return el.getAttribute?.("type") === "radio" && Boolean(el.getAttribute("name"));
+}
+
+/**
+ * Um grupo de radios (mesmo `name`) é uma parada só do Tab: o navegador entra pelo marcado, ou pelo primeiro se nenhum
+ * está marcado. Diz se este radio NÃO representa o grupo.
+ * @param {HTMLElement} el Radio com nome.
+ * @param {HTMLElement[]} visible Focáveis visíveis do diálogo.
+ * @returns {boolean}
+ */
+function isRadioNotRepresentative(el, visible) {
+  const group = visible.filter((r) => isNamedRadio(r) && r.getAttribute("name") === el.getAttribute("name"));
+  const checked = group.find((r) => (typeof r.checked === "boolean" ? r.checked : r.hasAttribute("checked")));
+  return el !== (checked ?? group[0]);
+}
+
+/**
+ * Elementos focáveis visíveis dentro de `root`. Cada grupo de radios conta como uma parada só.
  * @param {ParentNode} root Nó raiz do diálogo ou menu.
  * @returns {HTMLElement[]}
  */
 export function focusableIn(root) {
   if (!root?.querySelectorAll) return [];
-  return [...root.querySelectorAll(FOCUSABLE)].filter((el) => {
+  const visible = [...root.querySelectorAll(FOCUSABLE)].filter((el) => {
     if (el.hidden || el.closest?.("[hidden]") || el.getAttribute?.("aria-hidden") === "true") return false;
     if (el.hasAttribute?.("disabled")) return false;
     if (isOutOfDetails(el)) return false;
     return !isNotRendered(el);
   });
+  return visible.filter((el) => !(isNamedRadio(el) && isRadioNotRepresentative(el, visible)));
 }
 
 /**
@@ -86,48 +108,73 @@ function focusInitial(root, doc) {
 }
 
 /**
+ * Liga `fn` à troca de rota da janela (`hashchange` e `popstate`, o que o Voltar dispara), sem tocar no roteador.
+ * @param {Document} doc Documento alvo.
+ * @param {(() => void)|null} fn Ação da troca de rota.
+ * @returns {() => void} Desliga o ouvinte.
+ */
+function listenRouteLeave(doc, fn) {
+  const view = doc?.defaultView;
+  const events = ["hashchange", "popstate"];
+  if (!fn || !view?.addEventListener) return () => {};
+  events.forEach((type) => view.addEventListener(type, fn));
+  return () => events.forEach((type) => view.removeEventListener?.(type, fn));
+}
+
+/**
+ * Para onde o foco volta: o gatilho, ou, se ele saiu do documento (tela redesenhada), o que `refocus` achar.
+ * @param {Element|null} trigger Gatilho guardado ao ativar.
+ * @param {(() => Element|null)|null} refocus Busca o gatilho atual.
+ * @returns {Element|null}
+ */
+function returnTarget(trigger, refocus) {
+  return trigger?.isConnected === false ? (refocus?.() ?? null) : trigger;
+}
+
+/**
  * Cria um preso de foco reutilizável para modais e folhas.
  * @param {ParentNode} root Contêiner onde o foco deve ficar.
  * @param {object} [options]
  * @param {Document} [options.doc=globalThis.document] Documento alvo.
  * @param {((e: KeyboardEvent) => void)|null} [options.onEscape=null] Ação opcional ao pressionar Escape.
+ * @param {(() => void)|null} [options.onRouteLeave=null] Chamado quando a pessoa troca de rota (Voltar, link, `hashchange`) com o diálogo aberto; quem chama fecha o diálogo como cancelamento, sem devolver o foco (a tela nova já é dona dele).
  * @param {boolean} [options.focusOnActivate=false] Ao ativar, leva o foco para dentro (o `[autofocus]`, ou o primeiro focável), a menos que ele já esteja dentro. Desligado por padrão: quem já posiciona o foco (entrada, gaveta, folha ⋯) não muda.
- * @returns {{ activate: (opts?: { returnFocus?: Element|null }) => void, deactivate: () => void, active: () => boolean }}
+ * @returns {{ activate: (opts?: { returnFocus?: Element|null, refocus?: (() => Element|null)|null }) => void, deactivate: (opts?: { restoreFocus?: boolean }) => void, active: () => boolean }}
  */
-export function createFocusTrap(root, { doc = globalThis.document, onEscape = null, focusOnActivate = false } = {}) {
-  let restoreFocus = null;
-  let onKeyDown = null;
+export function createFocusTrap(root, { doc = globalThis.document, onEscape = null, onRouteLeave = null, focusOnActivate = false } = {}) {
+  let session = null;
 
-  /** @returns {void} */
-  function deactivate() {
-    if (!onKeyDown) return;
+  /**
+   * Desliga o preso. O foco volta ao gatilho (ou ao que `refocus` achar se a tela foi redesenhada); com
+   * `restoreFocus: false` (troca de rota) o foco fica com a tela nova.
+   * @param {{ restoreFocus?: boolean }} [opts]
+   * @returns {void}
+   */
+  function deactivate({ restoreFocus = true } = {}) {
+    if (!session) return;
+    const { onKeyDown, unlisten, trigger, refocus } = session;
+    session = null;
     doc?.removeEventListener?.("keydown", onKeyDown, true);
-    onKeyDown = null;
-    const target = restoreFocus;
-    restoreFocus = null;
-    target?.focus?.();
+    unlisten();
+    if (restoreFocus) returnTarget(trigger, refocus)?.focus?.();
   }
 
   /**
    * Ativa o preso e opcionalmente define para onde devolver o foco ao desativar.
-   * @param {{ returnFocus?: Element|null }} [opts]
+   * @param {{ returnFocus?: Element|null, refocus?: (() => Element|null)|null }} [opts] `refocus` acha o gatilho de novo se ele sair do documento.
    * @returns {void}
    */
-  function activate({ returnFocus } = {}) {
+  function activate({ returnFocus, refocus = null } = {}) {
     deactivate();
     const candidate = returnFocus ?? doc?.activeElement;
-    restoreFocus = candidate?.focus ? candidate : null;
-    onKeyDown = (e) => {
-      if (e.key === "Escape" && onEscape) {
-        onEscape(e);
-        return;
-      }
-      if (e.key !== "Tab") return;
-      handleTrapTab(e, root, doc);
+    const onKeyDown = (e) => {
+      if (e.key === "Escape" && onEscape) onEscape(e);
+      else if (e.key === "Tab") handleTrapTab(e, root, doc);
     };
+    session = { onKeyDown, refocus, trigger: candidate?.focus ? candidate : null, unlisten: listenRouteLeave(doc, onRouteLeave) };
     doc?.addEventListener?.("keydown", onKeyDown, true);
     if (focusOnActivate) focusInitial(root, doc);
   }
 
-  return { activate, deactivate, active: () => Boolean(onKeyDown) };
+  return { activate, deactivate, active: () => Boolean(session) };
 }
