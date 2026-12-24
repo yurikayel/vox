@@ -5,7 +5,6 @@ dentro do canvas) e texto de 10 px. O helper aponta só o que está abaixo do m�
 Execução: `python -m unittest e2e.test_touch_targets_helper -v`.
 """
 
-import os
 import pathlib
 import sys
 import unittest
@@ -16,6 +15,7 @@ _E2E_DIR = pathlib.Path(__file__).resolve().parent
 if str(_E2E_DIR) not in sys.path:
     sys.path.insert(0, str(_E2E_DIR))
 
+from navegador import abrir_navegador
 from touch_targets import medir_pagina
 
 _HTML = """<!doctype html><meta charset="utf-8"><body style="margin:0">
@@ -44,11 +44,7 @@ class TouchTargetsHelperTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.pw = sync_playwright().start()
-        launch_kw = {"headless": True, "args": ["--no-sandbox"]}
-        exe = os.environ.get("CHROMIUM_EXECUTABLE_PATH")
-        if exe:
-            launch_kw["executable_path"] = exe
-        cls.browser = cls.pw.chromium.launch(**launch_kw)
+        cls.browser = abrir_navegador(cls.pw)
         cls.page = cls.browser.new_page(viewport={"width": 390, "height": 844})
         cls.page.set_content(_HTML)
         cls.res = medir_pagina(cls.page)

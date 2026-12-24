@@ -4,6 +4,7 @@
  */
 import { confirmGovernanceVote } from "./vote-confirm.js";
 import * as render from "../render.js";
+import { renderProposalDetail } from "../render/proposal.js";
 import * as mock from "../mock.js";
 import * as cacheNode from "../cache-node.js";
 import * as localAccount from "../identity/index.js";
@@ -36,7 +37,7 @@ export async function showProposal(communityId, proposalId) {
   const { proposal, votes, tally, userVote, isEligible, isMember } = data;
   const meta = await resolveCommunityMetadata(communityId).catch(() => ({}));
   main.innerHTML = "";
-  render.renderProposalDetail(main, proposal, tally, {
+  renderProposalDetail(main, proposal, tally, {
     userVote,
     isEligible,
     community: { id: communityId, title: meta.title || communityId },
@@ -74,16 +75,17 @@ function showMissingProposal(main, { communityId, proposalId, user }) {
  * @param {string} communityId Identificador da comunidade.
  * @param {string} proposalId Identificador da proposta.
  * @param {string} user Rota do usuário atual.
+ * @param {object|null} [knownMeta=null] Dados da comunidade, quando a tela já os carregou: evita consultar a rede de novo.
  * @returns {Promise<{ proposal: object, votes: object[], tally: object, userVote: object|null, isEligible: boolean, isMember: boolean }|null>} Dados apurados ou `null`.
  */
-export async function fetchProposalData(communityId, proposalId, user) {
+export async function fetchProposalData(communityId, proposalId, user, knownMeta = null) {
   let proposal = await cacheNode.getLocalPost(proposalId);
   if (!proposal) proposal = mock.MOCK_DEMO_PROPOSALS.find((p) => p.id === proposalId) || null;
   if (!proposal) return null;
 
   const votes = await loadProposalVotes(proposalId);
   const storedMems = await cacheNode.getLocalPosts({ type: "membership", communityId: proposal.communityId });
-  const meta = await resolveCommunityMetadata(proposal.communityId).catch(() => null);
+  const meta = knownMeta || await resolveCommunityMetadata(proposal.communityId).catch(() => null);
   const localMems = withFounderMembership(storedMems, meta); // comunidades antigas não publicaram a adesão do fundador
   const userMem = localMems.find((m) => m.author === user);
   const isMember = Boolean(userMem);

@@ -1,5 +1,7 @@
 /** @file Regras de formato, validação e resolução de URLs de redes para contas vinculadas. */
 
+import { getLocalGithubHandle } from "./social.js";
+
 /** Chave do `localStorage` com as contas vinculadas, por rede. */
 export const LINKED_ACCOUNTS_KEY = "vox-linked-accounts-v1";
 /** Chave do `localStorage` da replicação automática (`"true"` ligada). */
@@ -132,11 +134,11 @@ export function getNetworkAuthUrl(netId, handle = "") {
  * Handle já informado pelo próprio usuário para esta rede (nunca um palpite a partir do nome,
  * do ID local ou de contas seguidas — isso gerava vínculos com perfis de outras pessoas).
  * @param {string} [netId=""] Rede.
- * @returns {string} O usuário guardado em `vox-profile-${netId}`, se for válido; senão vazio.
+ * Só o do GitHub é guardado hoje, por conta (`social.js`).
+ * @returns {string} O usuário guardado, se for válido; senão vazio.
  */
 export function getSuggestedHandle(netId = "") {
-  if (typeof localStorage === "undefined") return "";
-  const saved = localStorage.getItem(`vox-profile-${netId}`);
+  const saved = netId === "github" ? getLocalGithubHandle() : "";
   const v = saved ? validateHandle(netId, saved) : null;
   return v?.ok ? v.handle : "";
 }

@@ -16,6 +16,7 @@ _E2E_DIR = pathlib.Path(__file__).resolve().parent
 if str(_E2E_DIR) not in sys.path:
     sys.path.insert(0, str(_E2E_DIR))
 
+from navegador import abrir_navegador
 from sinais import caixa_assentada, espera_registro, espera_texto
 
 _HTML = """<!doctype html><meta charset="utf-8"><style>
@@ -46,7 +47,7 @@ class SinaisHelperTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls._pw = sync_playwright().start()
-        cls.browser = cls._pw.chromium.launch(headless=os.environ.get("VOX_E2E_HEADED") != "1")
+        cls.browser = abrir_navegador(cls._pw, headless=os.environ.get("VOX_E2E_HEADED") != "1")
 
     @classmethod
     def tearDownClass(cls):

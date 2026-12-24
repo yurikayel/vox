@@ -22,6 +22,7 @@ if str(_E2E_DIR) not in sys.path:
 
 from playwright.sync_api import sync_playwright
 
+from navegador import abrir_navegador
 from test_mesa_sync_e2e import _generate_invite
 from test_mesa_ttrpg_e2e import _goto_mesa, _join_as_player, _onboard_and_campaign, _set_viewer_gm
 from test_vox_e2e import _close_ctx, _goto_ready, _new_isolated_page, _start_static_server
@@ -90,10 +91,7 @@ def coletar():
     httpd, base = _start_static_server()
     linhas = []
     with sync_playwright() as pw:
-        kw = {"headless": True, "args": ["--no-sandbox"]}
-        if os.environ.get("CHROMIUM_EXECUTABLE_PATH"):
-            kw["executable_path"] = os.environ["CHROMIUM_EXECUTABLE_PATH"]
-        browser = pw.chromium.launch(**kw)
+        browser = abrir_navegador(pw)
         try:
             for vp in VIEWPORTS:
                 _rodar_viewport(browser, base, vp, linhas)

@@ -115,11 +115,13 @@ test("recepção válida: registra, alerta com o nome; repetido não alerta; pas
 test("pendentes: some da lista quando a pessoa passa a ser contato", async () => {
   localStorage.clear();
   contacts.__resetContactsForTests();
+  localStorage.setItem("vox-local-account-v1", JSON.stringify({ routeId: "vx_eu" })); // a conta a que o aviso vai
   const d = recvDeps({ storage: localStorage });
   await flow.receiveContactAddedDm({ from: "vx_ana" }, dm(), d);
   assert.deepEqual(flow.listPendingAddedYouNotices().map((n) => n.routeId), ["vx_ana"]);
   contacts.addContact("vx_ana", "Ana");
   assert.deepEqual(flow.listPendingAddedYouNotices(), []);
+  localStorage.clear();
 });
 
 const account = await import("../client/js/identity/index.js");
@@ -142,12 +144,12 @@ test("dependências reais: sem rede nem chave o envio dá no-key; aviso assinado
   const events = [];
   globalThis.document = { dispatchEvent: (ev) => events.push(ev.type) };
   const signed = await signedFromStranger(me);
-  localStorage.removeItem(notify.ADDED_BY_STORAGE_KEY);
+  localStorage.removeItem(`${notify.ADDED_BY_STORAGE_KEY}:${me}`);
   assert.equal(await flow.receiveContactAddedDm({ from: signed.author }, notify.serializeContactAddedDm(signed)), true);
   assert.deepEqual(events, ["vox:contact-added-received"]);
   assert.deepEqual(flow.listPendingAddedYouNotices().map((n) => [n.routeId, n.name]), [[signed.author, "Estranha"]]);
   const forged = { ...signed, displayName: "Outra" };
-  localStorage.removeItem(notify.ADDED_BY_STORAGE_KEY);
+  localStorage.removeItem(`${notify.ADDED_BY_STORAGE_KEY}:${me}`);
   await flow.receiveContactAddedDm({ from: signed.author }, notify.serializeContactAddedDm(forged));
   assert.deepEqual(flow.listPendingAddedYouNotices(), [], "assinatura que não confere não registra");
   delete globalThis.document;

@@ -169,7 +169,7 @@ async function loadProfilePosts(targetAddress, isSelf, user, mockProf) {
   if (!authorPosts.length && mockProf) {
     authorPosts = mock.MOCK_DEMO_TOPICS.filter((t) => t.author === targetAddress);
   }
-  const allAvailable = [...localPosts, ...mock.MOCK_DEMO_TOPICS, ...getCachedBskyPosts()];
+  const allAvailable = postOwnership.mapOwnLocalFlags([...localPosts, ...mock.MOCK_DEMO_TOPICS, ...getCachedBskyPosts()], user);
   const starredPosts = collectByIds(allAvailable, social.getStarredPostIds());
   const savedPosts = collectByIds(allAvailable, social.getSavedPostIds());
   return { authorPosts, allAvailable, starredPosts, savedPosts };

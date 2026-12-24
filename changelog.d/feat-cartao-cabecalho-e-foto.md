@@ -1,0 +1,7 @@
+- Feed: o cartão de post tem um desenho só, com cabeçalho, texto, mídia e ações nessa ordem. O tempo aparece ao lado do nome e abre a publicação; comunidade, fixado e editado ficam na linha de baixo. O contorno colorido no avatar aparece só para quem publicou nas últimas 24 horas. Seguir, Editar e Apagar ficam no menu ⋯.
+- Feed: foto e vídeo ocupam a largura toda do cartão, em 4:5. A foto em outro formato é cortada no feed e abre inteira ao toque, também quando tem pessoas marcadas. No computador, a foto cabe na tela com o nome e as ações. Foto que não carrega mostra um aviso curto.
+- Feed: texto comprido aparece em cinco linhas, com "mais", e endereço comprido aparece encurtado, com o nome do site à vista (e `http://` quando a página não é segura). Endereço com mais de 2.000 letras fica como texto. Um parágrafo longo não é mais partido no meio, com o começo em negrito.
+- Feed: tocar no texto de um post não apaga mais um texto que você estava escrevendo: o app avisa e fica na tela.
+- Perfil: em Estrelados, seus próprios posts aparecem como seus no menu ⋯.
+- Feed: em post borrado, só o conteúdo fica borrado; o cabeçalho e as ações continuam legíveis.
+- Feed: um post recebido com texto malformado não derruba mais a lista inteira; só ele deixa de aparecer. Vale também em hashtag e em Estrelados.
