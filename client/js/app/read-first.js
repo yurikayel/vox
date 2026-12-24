@@ -141,6 +141,7 @@ export function installReadFirstGuards({ doc = globalThis.document, hasEntered, 
   const block = (e) => {
     e.preventDefault();
     e.stopImmediatePropagation();
+    e.target?.closest?.("dialog[open]")?.close?.(); // folha aberta cobriria a entrada
     openEntry();
   };
   doc.addEventListener(

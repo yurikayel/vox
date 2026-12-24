@@ -189,3 +189,24 @@ export function resolveCommunitySeedChecklist(communityId, user, meta, topicCoun
   communitySeed.finalizeSeedIfComplete(communityId, { topicCount, peerEnabled: peerSettings.enabled });
   return null;
 }
+
+/**
+ * Votação aberta que encerra primeiro entre as que ainda esperam o voto da pessoa. Só conta a que ela pode votar.
+ *
+ * @param {string} communityId Identificador da comunidade.
+ * @param {object[]} proposals Votações conhecidas.
+ * @param {string} user Rota de quem vê.
+ * @param {boolean} isMember Participa da comunidade.
+ * @param {object|null} [meta=null] Dados da comunidade já carregados; com eles, a busca fica só neste aparelho.
+ * @returns {Promise<object|null>} A votação, ou `null` se não falta voto.
+ */
+export async function findPendingVote(communityId, proposals, user, isMember, meta = null) {
+  if (!user || !isMember) return null;
+  const { fetchProposalData } = await import("./screens-vote.js"); // sob demanda: a votação fica fora da abertura
+  const open = proposals.filter((p) => (p.state || "open") === "open" && Number(p.closesAt) > Date.now());
+  for (const p of open.sort((a, b) => a.closesAt - b.closesAt)) {
+    const found = await fetchProposalData(communityId, p.id, user, meta).catch(() => null);
+    if (found?.isEligible && !found.userVote) return p;
+  }
+  return null;
+}

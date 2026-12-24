@@ -181,7 +181,7 @@ test("toggleCommunityQuarantine: estranho é recusado; dono liga, grava e atuali
   });
   assert.deepEqual(ligado, ["Quarentena de chave nova ativada!"]);
   assert.equal(meta.newKeyQuarantine, true);
-  assert.equal(state.textContent, "Ligada");
+  assert.equal(state.textContent, "ligado");
   assert.equal(btn.textContent, "Desligar");
   assert.equal(btn.dataset.next, "false");
   const desligado = await withToasts(doc, async () => { await controls.toggleCommunityQuarantine("q-ctl", meta, false); });
