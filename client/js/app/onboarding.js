@@ -30,7 +30,7 @@ import * as readFirst from "./read-first.js";
 import { startStorageDurability } from "./storage-durability-flow.js";
 import { startAccountExitBanner } from "./account-exit-banner.js";
 import * as inviteArrival from "../invite-arrival.js";
-import { addContactAndNotify } from "./contact-notify-flow.js";
+import { CONTACT_NOT_SAVED, addContactAndNotify } from "./contact-notify-flow.js";
 import { showConnect } from "./screens-people.js";
 import { forgetAllMesh } from "../vault/index.js";
 import {
@@ -494,7 +494,7 @@ function landOnInviter(user) {
   const arrival = inviteArrival.peekInviteArrival();
   if (!arrival || !user || arrival.inviter === user) return false;
   inviteArrival.clearInviteArrival();
-  addContactAndNotify(arrival.inviter, arrival.name);
+  if (!addContactAndNotify(arrival.inviter, arrival.name)) share.showToast(CONTACT_NOT_SAVED, "error");
   const target = inviteArrival.inviteArrivalHash(arrival);
   if (location.hash === target) void showConnect(arrival.inviter, arrival.token);
   else location.hash = target;

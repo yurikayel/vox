@@ -513,7 +513,7 @@ A versão 5.10 consolida o feed multimodal e traz elementos de interação socia
 - **Empty State Construtivo:** Se o usuário ainda não acompanha nenhum autor, a aba *Seguindo* exibe orientações claras sobre como dar "Watch" nos perfis do tour educativo ou de amigos, com atalhos de exploração direta.
 
 ### 16.3 GitHub UX Social
-- **👁️ Watch / Acompanhar:** Armazenado localmente em `localStorage` (`vox-watched-profiles` via `social.js`). Permite seguir autores diretamente no card do perfil ou no feed, alimentando a aba *Seguindo*.
+- **👁️ Watch / Acompanhar:** Armazenado localmente em `localStorage` (`vox-watched-profiles:<conta>` via `social.js`; cada conta do aparelho tem a sua lista, veja IDENTITY.md). Permite seguir autores diretamente no card do perfil ou no feed, alimentando a aba *Seguindo*.
 - **⭐ Star (Estrelados):** Convive harmoniosamente com o ❤️ Curtir tradicional:
   - O ❤️ Curtir representa reação rápida e afeto no post.
   - A ⭐ Estrela expressa salvamento e afinidade com projetos ou debates relevantes.
