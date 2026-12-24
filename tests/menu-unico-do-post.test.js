@@ -40,8 +40,8 @@ function card(id, attrs = "") {
 const key = (k, extra = {}) => doc.dispatchEvent({ type: "keydown", key: k, ...extra });
 
 test("ordem das ações: post de outra pessoa (Denunciar por último, em vermelho)", () => {
-  assert.deepEqual(main({}), ["star", "copy-link", "blur-post", "quarantine", "report"]);
-  assert.deepEqual(main({ pix: "chave" }), ["star", "zap", "copy-link", "blur-post", "quarantine", "report"]);
+  assert.deepEqual(main({}), ["star", "follow", "copy-link", "blur-post", "quarantine", "report"]);
+  assert.deepEqual(main({ pix: "chave" }), ["star", "follow", "zap", "copy-link", "blur-post", "quarantine", "report"]);
   const items = actions.postMenuItems({ ...BASE });
   assert.equal(items.filter((i) => i.danger).map((i) => i.action).join(), "report");
   assert.equal(items.find((i) => i.group === "main" && i.danger), items.filter((i) => i.group === "main").at(-1));
@@ -60,7 +60,7 @@ test("ordem das ações: post externo ganha Citar e debater em primeiro", () => 
 
 test("visitante sem conta: só o que um visitante pode (sem estrela, citar, editar, apagar nem mediação)", () => {
   const v = { entered: false };
-  assert.deepEqual(main(v), ["copy-link", "blur-post", "quarantine", "report"]);
+  assert.deepEqual(main(v), ["follow", "copy-link", "blur-post", "quarantine", "report"]);
   assert.deepEqual(main({ ...v, isExternal: true, canEdit: true, isOwn: true }), ["copy-link", "blur-post", "quarantine"]);
   assert.deepEqual(more(v), ["copy-md", "listen", "qr", "about", "goto"]);
   assert.deepEqual(more({ entered: true }), ["copy-md", "listen", "qr", "about", "goto", "mediation"]);
@@ -112,7 +112,8 @@ test("alvos de toque: item, Fechar e ⋯ têm 44 px no CSS", () => {
   assert.match(rule(".post-more-sheet-item"), /min-height:\s*44px/);
   assert.match(rule(".post-more-sheet-close"), /width:\s*44px/);
   assert.match(rule(".post-more-sheet-close"), /min-height:\s*44px/);
-  assert.match(rule(".post-toolbar .btn-post-more-menu"), /min-height:\s*44px/);
+  const sv = fs.readFileSync(path.join(root, "css/sv-agora.css"), "utf8");
+  assert.match(/\.post-head-end > button \{([^}]*)\}/.exec(sv)?.[1] ?? "", /min-width:\s*44px;\s*min-height:\s*44px/);
 });
 
 test("Esc fecha e o foco volta ao ⋯; outra tecla não fecha", () => {

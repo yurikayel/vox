@@ -1,5 +1,5 @@
 /**
- * @file Compositor aberto a 320 px: o rodapé (ferramentas + contador + Ecoar + Postar) quebra de linha em vez de
+ * @file Compositor aberto a 320 px: o rodapé (ferramentas + contador + Ecoar + Publicar) quebra de linha em vez de
  * estourar a largura (scrollWidth 464 antes do conserto), sem esconder ação e com alvo de toque de 44 px.
  */
 import "./setup.js";
@@ -32,7 +32,7 @@ test("a ≤30em a barra, as ferramentas e as ações do compositor quebram de li
   assert.match(css.ruleBody(block, ".inline-composer-actions"), /min-width:\s*0/);
 });
 
-test("nenhuma ação é escondida a 320 px e Ecoar e Postar mantêm 44 px de alvo", () => {
+test("nenhuma ação é escondida a 320 px e Ecoar e Publicar mantêm 44 px de alvo", () => {
   const block = f39Block();
   assert.doesNotMatch(block, /display:\s*none|visibility:\s*hidden/, "o conserto não esconde ação");
   for (const sel of [".btn-inline-submit", ".btn-inline-echo"]) {

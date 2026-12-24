@@ -170,16 +170,9 @@ function handleCopyMdClick(btn) {
 function handleWatchClick(btn) {
   const routeId = btn.dataset.route;
   const watching = social.toggleWatch(routeId);
-  if (btn.classList.contains("btn-overlay-follow")) {
-    btn.textContent = watching ? "Seguindo" : "Seguir";
-    btn.setAttribute("aria-pressed", watching ? "true" : "false");
-    btn.setAttribute("aria-label", watching ? "Deixar de seguir autor" : "Seguir autor");
-    btn.classList.toggle("is-following", watching);
-  } else {
-    btn.classList.toggle("btn-primary", !watching);
-    btn.classList.toggle("btn-outline", watching);
-    btn.textContent = watching ? "✓ Acompanhando" : "👁️ Acompanhar (Watch)";
-  }
+  btn.classList.toggle("btn-primary", !watching);
+  btn.classList.toggle("btn-outline", watching);
+  btn.textContent = watching ? "✓ Acompanhando" : "👁️ Acompanhar (Watch)";
   share.showToast(watching ? "Agora você acompanha este autor no feed Seguindo!" : "Deixou de acompanhar este autor.");
 }
 

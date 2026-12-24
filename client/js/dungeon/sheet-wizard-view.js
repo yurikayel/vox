@@ -122,7 +122,7 @@ function summaryDefense(d, pack) {
   const parts = [`${esc(pack.labels.armorClass)} ${esc(d.armor_class)}`];
   if (pack.formulas.speed) parts.push(`${esc(pack.labels.speed)} ${esc(d.speed_ft)} pés`);
   if (pack.formulas.hitDice) parts.push(`Dado de Vida d${esc(d.hitDie)}`);
-  if (wizardSystem(d.systemId).pools) for (const { key } of poolKeys(pack)) parts.push(`${esc(key === "hp_max" ? "PV" : pack.resources.find((r) => `${r.id}_max` === key)?.label)} ${esc(d.pools[key])}`);
+  if (wizardSystem(d.systemId).pools) for (const { key } of poolKeys(pack)) parts.push(`${esc(key === "hp_max" ? "Vida" : pack.resources.find((r) => `${r.id}_max` === key)?.label)} ${esc(d.pools[key])}`);
   return [...parts, `${d.items.length} item(ns)`].join(" · ");
 }
 

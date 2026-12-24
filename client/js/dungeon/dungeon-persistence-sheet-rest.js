@@ -91,7 +91,7 @@ export async function spendSheetHitDie(state, opts = {}) {
   const out = spendHitDie(cur.pack, choices, roll);
   if (!out.ok) { state.rollError = out.error; return undefined; }
   state.rollError = "";
-  state.campaignNotice = `Dado de Vida: +${out.heal} PV.`;
+  state.campaignNotice = `Dado de Vida: +${out.heal} de Vida.`;
   const sheet = out.heal > 0 ? withLedger(cur.base, [{ pool: "hp_current", delta: out.heal }], "Dado de Vida") : cur.base;
   return commit(state, withChoices(sheet, { hitDiceSpent: out.hitDiceSpent }), opts);
 }

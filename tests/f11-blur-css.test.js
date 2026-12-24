@@ -54,14 +54,14 @@ describe("F11 — Borrão local de post em client/css/agora.css", () => {
     }
   });
 
-  it("aplica blur(8px) e user-select: none apenas fora do banner, mantendo-o nítido e clicável", () => {
+  it("aplica blur(8px) e user-select: none só no corpo do post, fora do banner, mantendo-o nítido e clicável", () => {
     assert.match(
       F11_CSS,
-      /\.post\.is-locally-blurred\s*>\s*:not\(\[data-local-blur-banner\]\)[\s\S]*?filter:\s*blur\(8px\)/
+      /\.post\.is-locally-blurred \.post-content-body\s*\{[^}]*filter:\s*blur\(8px\)/
     );
     assert.match(
       F11_CSS,
-      /\.post\[data-locally-blurred="1"\]\s*>\s*:not\(\[data-local-blur-banner\]\)[\s\S]*?user-select:\s*none/
+      /\.post\.is-locally-blurred \.post-content-body\s*\{[^}]*user-select:\s*none/
     );
     assert.match(
       F11_CSS,
@@ -106,7 +106,7 @@ describe("F11 — Acessibilidade WCAG AA, foco, toque, movimento reduzido e toke
       /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?)\n\}/
     );
     assert.ok(reducedMatch, "Seção F11 deve declarar @media (prefers-reduced-motion: reduce)");
-    assert.match(reducedMatch[1], /\.post\.is-locally-blurred\s*>\s*:not\(\[data-local-blur-banner\]\)/);
+    assert.match(reducedMatch[1], /\.post\.is-locally-blurred \.post-content-body/);
     assert.match(reducedMatch[1], /transition:\s*none/);
   });
 

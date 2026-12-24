@@ -31,7 +31,7 @@ test("t20: seis atributos, 29 perícias básicas com atributo conhecido e ids ú
 });
 
 test("t20: recursos PV e PM, ambos reservas com máximo e atual", () => {
-  assert.deepEqual(T20_PACK.resources.map((r) => [r.id, r.label, r.kind]), [["hp", "PV", "pool"], ["mp", "PM", "pool"]]);
+  assert.deepEqual(T20_PACK.resources.map((r) => [r.id, r.label, r.kind]), [["hp", "Vida", "pool"], ["mp", "PM", "pool"]]);
 });
 
 test("t20: o modificador é o valor guardado menos 10 (o cartão mostra só o modificador)", () => {

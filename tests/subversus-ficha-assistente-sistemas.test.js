@@ -71,7 +71,7 @@ test("criar 5e pelo Guiado: sete passos, com salvaguardas, Dado de Vida e Desloc
 test("criar Tormenta20 pelo Guiado: Raça, perícias do T20, Defesa, PV e PM; sem salvaguardas, especialização, Dado de Vida nem pés", async () => {
   const { state, store, writes } = await ready();
   await openGuided(state, "t20");
-  assert.deepEqual(wizard.wizardSteps?.("t20"), ["Quem é", "Atributos", "Perícias", "Defesa, PV e PM", "Equipamento", "Resumo"]);
+  assert.deepEqual(wizard.wizardSteps?.("t20"), ["Quem é", "Atributos", "Perícias", "Defesa, Vida e PM", "Equipamento", "Resumo"]);
   assert.match(renderWizard(state.sheetWizard), /<span>Raça<\/span>/);
   await next(state, { sheetName: "Kaia", className: "Guerreira", ancestry: "Humana" }, store);
   await next(state, T20_ABILITIES, store);
@@ -80,9 +80,9 @@ test("criar Tormenta20 pelo Guiado: Raça, perícias do T20, Defesa, PV e PM; se
   assert.doesNotMatch(skills, /Especialização|value="stealth"/);
   await next(state, { skill: ["luta", "fortitude"] }, store);
   const defense = renderWizard(state.sheetWizard);
-  assert.match(defense, /Passo 4 de 6: Defesa, PV e PM/);
+  assert.match(defense, /Passo 4 de 6: Defesa, Vida e PM/);
   assert.match(defense, /<span>Defesa<\/span>/);
-  assert.match(defense, /<span>PV máximo<\/span>/);
+  assert.match(defense, /<span>Vida máxima<\/span>/);
   assert.match(defense, /<span>PM máximo<\/span>/);
   assert.doesNotMatch(defense, /Dado de Vida|pés|Salvaguardas|<span>CA<\/span>/);
   await next(state, { armorClass: "15", hp_max: "18", mp_max: "4" }, store);
@@ -90,7 +90,7 @@ test("criar Tormenta20 pelo Guiado: Raça, perícias do T20, Defesa, PV e PM; se
   await next(state, {}, store);
   const summary = renderWizard(state.sheetWizard);
   assert.match(summary, /Passo 6 de 6: Resumo/);
-  assert.match(summary, /Defesa 15 · PV 18 · PM 4/);
+  assert.match(summary, /Defesa 15 · Vida 18 · PM 4/);
   assert.doesNotMatch(summary, /Bônus de proficiência|Percepção passiva|Dado de Vida|pés/);
   await finish(state, store);
   assert.equal(state.sheetWizard, null, "a ficha foi criada e o assistente fechou");
@@ -112,7 +112,7 @@ test("Tormenta20: os avisos usam os nomes do sistema (Raça, Defesa, PV) e recus
   assert.match(wizard.validateStep(1, wz.draft)[0].message, /^Raça:/);
   const defense = wizard.validateStep(4, wz.draft).map((i) => i.message).join(" | ");
   assert.match(defense, /^Defesa:/);
-  assert.match(defense, /PV máximo/);
+  assert.match(defense, /Vida máxima/);
   assert.doesNotMatch(defense, /PM máximo/);
 });
 
