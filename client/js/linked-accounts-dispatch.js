@@ -93,7 +93,7 @@ export function hasDirectReplicationTargets(accounts = loadLinkedAccounts()) {
 function bskyReplicationTask(acc, payload) {
   if (!acc?.enabled) return null;
   if (acc.via === "oauth" && loadBskySession()) {
-    return () => postWithBskySession(bskyPostText(payload));
+    return async () => postWithBskySession(await bskyPostText(payload));
   }
   if (acc.handle && acc.appPassword) return () => postToBlueskyAtProto(acc.handle, acc.appPassword, payload);
   return null;

@@ -153,3 +153,19 @@ test("render: citação em Markdown leva o título só quando a pessoa deu um, s
   assert.doesNotMatch(render.formatPostMarkdown(post), /🔗/);
   assert.doesNotMatch(render.formatPostMarkdown({ ...post, title: "" }), /Publicação|\*\*\*\*/);
 });
+
+test("chat-bridge: título curto que é só o começo de outra palavra continua no post", () => {
+  assert.deepEqual(chatBridge.withoutRepeatedTitle({ title: "Oi", body: "Oitavo dia de mutirão" }), { title: "Oi", body: "Oitavo dia de mutirão" });
+});
+
+test("chat-bridge: corpo que começa pelo título não se repete no chat do grupo", () => {
+  const post = { title: "Mutirão no sábado", body: "Mutirão no sábado\nTragam luvas.", canonicalUrl: "https://vox.test/#/t/1" };
+  const line = "Hoje a associação de moradores se reuniu na quadra e decidiu cuidar da horta";
+  for (const format of [chatBridge.formatDiscordWebhookPayload, chatBridge.formatSlackWebhookPayload]) {
+    const { text: _fallback, ...message } = format(post);
+    assert.equal(JSON.stringify(message).match(/Mutirão/g).length, 1);
+    const { text: _cut, ...single } = format({ title: line.slice(0, 40), body: line });
+    assert.equal(JSON.stringify(single).match(/Hoje a/g).length, 1);
+    assert.ok(JSON.stringify(single).includes(line));
+  }
+});

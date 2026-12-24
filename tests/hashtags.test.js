@@ -169,3 +169,13 @@ test("hashtags - shareBody corta em palavra inteira e guarda as hashtags do rest
   assert.match(long, /palavra… #Cortada #Horta$|#Cortada… #Horta$/);
   assert.deepEqual(hashtags.postTags("a #Um #Um https://x.y/a#b #12 #Dois"), ["#Um", "#Dois"]);
 });
+
+test("hashtags - shareBody não parte link", () => {
+  const link = "https://exemplo.org/horta/fotos-do-mutirao";
+  for (let pad = 0; pad < 220; pad += 7) {
+    const cut = hashtags.shareBody(`${"a ".repeat(pad / 2)}${link} e ${"texto ".repeat(60)}`);
+    assert.doesNotMatch(cut.replace(`${link} `, ""), /https?:|exemplo/, String(pad));
+  }
+  const huge = `https://exemplo.org/${"x".repeat(300)}`;
+  assert.equal(hashtags.shareBody(`${huge} oi #Horta`), `${huge} #Horta`);
+});

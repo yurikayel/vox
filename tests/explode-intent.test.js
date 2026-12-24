@@ -140,3 +140,47 @@ test("explode - < e > escritos pela pessoa ficam; marcação HTML sai", () => {
   assert.equal(stripHtmlTags("Amo a horta <3 e 5 > 4 #Horta"), "Amo a horta <3 e 5 > 4 #Horta");
   assert.equal(stripHtmlTags("<p>Oi <b>gente</b></p>"), "Oi gente");
 });
+
+const TWO_LINES = "Mutirão da horta no sábado\nTragam luvas e água. #Horta";
+const LONG_LINE = "Hoje a associação de moradores se reuniu na quadra para decidir como cuidar da horta comunitária durante todo o verão e quem fica com a chave";
+
+test("explode - corpo que começa pelo título: cada trecho aparece uma vez só", () => {
+  for (const [rede, text] of Object.entries(textsFor({ title: "Mutirão da horta no sábado", body: TWO_LINES }))) {
+    assert.equal(text.match(/Mutirão da horta/g).length, 1, rede);
+    assert.match(text, /^Mutirão da horta no sábado(\n\n| — )"Tragam luvas e água\. #Horta"/, rede);
+  }
+  for (const [rede, text] of Object.entries(textsFor({ title: LONG_LINE.slice(0, 120), body: LONG_LINE }))) {
+    assert.equal(text.match(/Hoje a associação/g).length, 1, `${rede}, título cortado em 120`);
+  }
+  assert.equal(explode.buildExplodeText({ title: "Oi gente", body: "Oi gente", url: LINK }), `Oi gente\n\n${LINK}`);
+});
+
+test("explode - link da pessoa vai inteiro ou não vai, em qualquer ponto do corte", () => {
+  const link = "https://exemplo.org/horta/fotos-do-mutirao?dia=12";
+  for (let pad = 1; pad < 300; pad += 3) {
+    const words = `${"palavra ".repeat(40).slice(0, pad).trim()} ${link} e mais ${"texto ".repeat(60)}`;
+    for (const post of [{ title: "T", body: words }, { title: words, body: "" }, { title: "", body: words }]) {
+      for (const [rede, text] of Object.entries(textsFor(post))) {
+        const rest = text.replaceAll(LINK, "").replaceAll(`${link} `, "");
+        assert.doesNotMatch(rest, /https?:|exemplo\.org/, `${rede}, ${pad}`);
+        assert.doesNotMatch(rest, /— "?…/, `${rede}, ${pad}`);
+      }
+    }
+  }
+});
+
+test("explode - Telegram e Threads recebem o endereço uma vez", () => {
+  const post = { title: "Horta", body: "Oi #Feira" };
+  const text = explode.buildExplodeText({ ...post, url: LINK });
+  for (const rede of ["telegram", "threads", "facebook"]) {
+    const target = new URL(explode.resolveBurstTargetUrl(rede, text, LINK, post));
+    const all = [...target.searchParams.values()].join("\n");
+    assert.equal(all.split(LINK).length - 1, 1, rede);
+    assert.match(all, /Horta[^]*#Feira/, rede);
+  }
+});
+
+test("explode - \"<\" seguido de letra sem \">\" não apaga o resto do texto", () => {
+  for (const text of ["Se a<b então soma. #Horta", "nota <importante leiam tudo", "x <b y <c z", "fim <a"]) assert.equal(stripHtmlTags(text), text);
+  assert.equal(stripHtmlTags('a <a href="x">b</a> <br/>c <!-- d -->e <f'), "a b c e <f");
+});

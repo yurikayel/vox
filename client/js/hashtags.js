@@ -85,15 +85,16 @@ export function postTags(text = "") {
 }
 
 /**
- * Trecho do corpo que o botão de compartilhar carrega: até 200 caracteres, cortado entre palavras, mais as hashtags da
- * pessoa que ficaram depois do corte.
+ * Trecho do corpo que o botão de compartilhar carrega: até 200 caracteres, cortado entre palavras e sem partir link, mais as
+ * hashtags da pessoa que ficaram depois do corte.
  * @param {string} [body=""] Corpo do post.
  * @returns {string} Corpo curto, ou o próprio corpo se couber.
  */
 export function shareBody(body = "") {
   const text = String(body || "");
   if (text.length <= 200) return text;
-  const cut = `${text.slice(0, 200).replace(/\s+\S*$|[\uD800-\uDBFF]$/, "")}…`;
+  const words = text.slice(0, 200).replace(/\s+\S*$|[\uD800-\uDBFF]$/, "").replace(/(?:(?:^|\s+)(?:https?:\/\/|www\.)\S*)+$/i, "");
+  const cut = words ? `${words}…` : text.trim().split(/\s/, 1)[0];
   const shown = postTags(cut);
   return [cut, ...postTags(text).filter((tag) => !shown.includes(tag))].join(" ");
 }

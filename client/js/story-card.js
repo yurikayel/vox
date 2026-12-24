@@ -4,6 +4,7 @@
  */
 
 import { encodeVoxUrl } from "./qr-url.js";
+import { withoutRepeatedTitle } from "./chat-bridge.js";
 import { closeCut, graphemes, stripHtmlTags } from "./explode-intent.js";
 import { postTags } from "./hashtags.js";
 import { buildCanonicalTopicUrl } from "./posse-dispatch.js";
@@ -153,6 +154,16 @@ function tagsBlock(ctx, tags) {
 }
 
 /**
+ * Nome da pessoa. O código da conta (`vx_…`) não é nome: sem nome, a imagem sai sem ele.
+ * @param {{author?: string, authorDisplay?: string}} post Publicação.
+ * @returns {string} Nome, ou vazio.
+ */
+function authorName(post) {
+  const name = String(post?.authorDisplay || post?.author || "").trim();
+  return /^@?vx_/.test(name) ? "" : name;
+}
+
+/**
  * Escolhe o que cabe na altura: título, nome e hashtags têm lugar garantido, e o trecho fica com o resto.
  * @param {CanvasRenderingContext2D} ctx Contexto de desenho.
  * @param {object} post Publicação.
@@ -160,14 +171,15 @@ function tagsBlock(ctx, tags) {
  * @returns {{style: object, lines: string[], height: number}[]} Blocos na ordem de leitura.
  */
 function layoutText(ctx, post, height) {
-  const title = stripHtmlTags(post?.title);
-  const body = stripHtmlTags(post?.body);
+  const once = withoutRepeatedTitle(post || {});
+  const title = stripHtmlTags(once.title);
+  const body = stripHtmlTags(once.body);
   const tags = postTags(`${title} ${body}`);
   const titleBlock = textBlock(ctx, "title", title, 5);
-  const author = textBlock(ctx, "author", post?.author, 2);
+  const author = textBlock(ctx, "author", authorName(post), 2);
   const room = height - titleBlock.height - author.height - tagsBlock(ctx, tags).height - GAP;
   const bodyStyle = title ? "body" : "lead";
-  const bodyBlock = textBlock(ctx, bodyStyle, body === title ? "" : body, Math.floor(room / STYLES[bodyStyle].line));
+  const bodyBlock = textBlock(ctx, bodyStyle, body, Math.floor(room / STYLES[bodyStyle].line));
   const shown = postTags([...titleBlock.lines, ...bodyBlock.lines].join(" "));
   const missing = tagsBlock(ctx, tags.filter((tag) => !shown.includes(tag)));
   return [titleBlock, bodyBlock, author, missing].filter((block) => block.lines.length);

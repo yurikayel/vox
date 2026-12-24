@@ -2,3 +2,6 @@
 - Compartilhar no Bluesky: com endereço longo e hashtags, a mensagem cabe no limite e o endereço vai sempre inteiro. O limite conta emoji composto como um caractere só.
 - Compartilhar: post sem título não sai mais com "Post na Vox" no lugar do título, e as hashtags do fim de um texto longo vão junto, inteiras.
 - Avisos para o chat do grupo e outros destinos conectados: saem os slogans do rodapé e o chamado que o app punha antes do título.
+- Publicação direta no Bluesky: o endereço do post e as hashtags não são mais cortados em texto longo.
+- Compartilhar: quando o título é o começo do próprio texto, o trecho aparece uma vez só, na imagem e nas mensagens. Links da pessoa não saem partidos, o endereço não vai repetido no Telegram e no Threads, e um "<" no texto não apaga o que vem depois.
+- Imagem para Stories: mostra o nome da pessoa, nunca o código da conta. O aviso diz o que ficou de fato copiado, a imagem ou a legenda.

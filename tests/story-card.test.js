@@ -165,3 +165,18 @@ test("story-card - sw.js caches story-card.js", () => {
   assert.ok(sw.includes('"./js/story-card.js"'));
   assert.ok(sw.includes('"./icons/logo-mark.png"'));
 });
+
+test("story-card - post de duas linhas mostra o título uma vez; título cortado em 120 some e fica o texto", async () => {
+  const two = (await draw({ title: "Mutirão no sábado", body: "Mutirão no sábado\nTragam luvas.", author: "Maria" })).texts.map((t) => t.text);
+  assert.deepEqual(two.slice(0, 3), ["Mutirão no sábado", "Tragam luvas.", "Maria"]);
+  const line = "Hoje a associação de moradores se reuniu na quadra para decidir como cuidar da horta comunitária durante todo o verão e quem fica com a chave";
+  const { all } = await draw({ title: line.slice(0, 120), body: line, author: "Maria" });
+  assert.equal(all.match(/Hoje a/g).length, 1);
+  assert.match(all.replace(/\n/g, " "), /quem fica com a chave/);
+});
+
+test("story-card - usa o nome da pessoa e nunca o código vx_", async () => {
+  const named = await draw({ title: "Oi", author: "vx_abc123def456", authorDisplay: "Maria" });
+  assert.deepEqual(named.texts.slice(0, 2).map((t) => t.text), ["Oi", "Maria"]);
+  assert.doesNotMatch((await draw({ title: "Oi", author: "vx_abc123def456", authorDisplay: "" })).all, /vx_/);
+});

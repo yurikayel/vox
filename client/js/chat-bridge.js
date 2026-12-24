@@ -14,6 +14,24 @@ function clip(str, max = 280) {
 }
 
 /**
+ * Tira a repetição quando o corpo começa pelo título: na Ágora o título é a primeira linha, cortada em 120 caracteres.
+ * Primeira linha igual ao título sai do corpo; título que é só o começo da frase sai, e fica o texto inteiro.
+ * @param {{title?: string, body?: string}} post Título e corpo como estão no post.
+ * @returns {{title: string, body: string}} Título e corpo sem trecho repetido.
+ */
+export function withoutRepeatedTitle({ title, body }) {
+  const flat = (text) => text.replace(/\s+/g, " ").trim();
+  const head = flat(String(title || ""));
+  const text = String(body || "").trim();
+  if (!head || !text) return { title: head, body: text };
+  const [firstLine] = text.split(/\r?\n/, 1);
+  if (flat(firstLine) === head) return { title: head, body: text.slice(firstLine.length).trim() };
+  const rest = flat(text).startsWith(head) ? flat(text).slice(head.length) : null;
+  const repeated = rest !== null && (head.length >= 100 || !/^[\p{L}\p{N}]/u.test(rest));
+  return { title: repeated ? "" : head, body: text };
+}
+
+/**
  * Detecta a plataforma de webhook a partir da URL informada.
  * @param {string} [url=""] URL do webhook.
  * @returns {"discord"|"slack"|"generic"} Plataforma identificada.
@@ -115,10 +133,11 @@ function buildDiscordListingEmbed(p) {
  * @returns {object} Embed.
  */
 function buildDiscordTopicEmbed(p) {
+  const { title, body } = withoutRepeatedTitle(p);
   const embed = {
-    title: clip(p.title, 240) || undefined,
+    title: clip(title, 240) || undefined,
     url: p.canonicalUrl || undefined,
-    description: clip(p.body || "", 600),
+    description: clip(body, 600),
     color: 0x2b5fb8,
     fields: p.communityId ? [{ name: "Comunidade", value: String(p.communityId), inline: true }] : [],
     footer: { text: "Vox" },
@@ -189,8 +208,9 @@ function buildSlackExtraBlocks(payload, kind) {
 export function formatSlackWebhookPayload(payload = {}) {
   const kind = resolveKind(payload);
   const prefix = kind === "proposal" ? "🗳️ Proposta:" : kind === "listing" ? "🛒 Oferta:" : "";
-  const headText = clip(`${prefix} ${payload.title || ""}`, 140);
-  const bodyText = clip(payload.body || "", 600);
+  const { title, body } = withoutRepeatedTitle(payload);
+  const headText = clip(`${prefix} ${title}`, 140);
+  const bodyText = clip(body, 600);
   const url = String(payload.canonicalUrl || "").trim();
   const blocks = headText ? [{ type: "header", text: { type: "plain_text", text: headText, emoji: true } }] : [];
   if (bodyText) {
@@ -204,7 +224,7 @@ export function formatSlackWebhookPayload(payload = {}) {
     });
   }
   return {
-    text: [headText || clip(payload.body, 140), url].filter(Boolean).join(" — "),
+    text: [headText || clip(body, 140), url].filter(Boolean).join(" — "),
     blocks,
   };
 }
