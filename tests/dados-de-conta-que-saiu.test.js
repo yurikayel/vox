@@ -29,6 +29,7 @@ test("entrar com a Senha Soberana junta os dados de quem lia com os da conta, se
     social.setLocalReadme("Texto da dona");
   });
   const visitor = await newAccount("");
+  assert.equal(account.removeVaultAccount(owner), true, "fora da lista; os dados dela seguem guardados");
   contacts.addContact("vx_da_leitura");
   social.toggleSave("da-leitura");
   social.setLocalReadme("Texto de quem lia");
@@ -56,9 +57,20 @@ test("aparelho atualizado: quem só lia leva os dados antigos ao entrar, e a cha
 test("cota cheia ao juntar: os dados de quem lia esperam e chegam quando houver espaço", async () => {
   const owner = await vaultOnly();
   const visitor = await newAccount("");
+  assert.equal(account.removeVaultAccount(owner), true);
   fillAll();
-  await account.switchActiveAccount(owner);
-  account.removeVaultAccount(visitor);
+  const setItem = localStorage.setItem;
+  localStorage.setItem = function (key, value) {
+    if (Object.keys(LEGACY).some((base) => key === `${base}:${owner}`)) throw Object.assign(new Error("cheio"), { name: "QuotaExceededError" });
+    return setItem.call(this, key, value);
+  };
+  try {
+    assert.equal((await vault.restoreFromPassphraseVault(PASS)).ok, true);
+    assert.equal(inList(visitor), false, "premissa: o cofre tirou a conta provisória da lista");
+    assert.deepEqual(contactIds(), []);
+  } finally {
+    localStorage.setItem = setItem;
+  }
   withFullStorage(() => openApp());
   assert.deepEqual(seen(), FULL);
 });

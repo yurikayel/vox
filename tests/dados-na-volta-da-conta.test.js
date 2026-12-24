@@ -79,12 +79,13 @@ test("dados antigos lidos pela conta sem nome vêm junto; depois de removê-la, 
 
 test("a dona que ainda lia a chave antiga não perde os dados dela ao receber os da conta sem nome", async () => {
   await freshDevice();
-  await account.ensureLocalAccount();
+  const owner = (await account.ensureLocalAccount()).routeId;
   account.setDisplayName("Dona");
   putLegacy();
   openApp();
   assert.equal((await vault.savePassphraseVault(PASS)).ok, true);
   await newAccount("");
+  assert.equal(account.removeVaultAccount(owner), true, "fora da lista; segue dona dos dados antigos");
   contacts.addContact("vx_da_leitura");
   social.toggleSave("da-leitura");
   assert.equal((await vault.restoreFromPassphraseVault(PASS)).ok, true);

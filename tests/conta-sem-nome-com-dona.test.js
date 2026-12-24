@@ -6,7 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mockStores } from "./setup.js";
 import { installDom, withToasts } from "./helpers/cov-t3-dom.mjs";
-import { account, contacts, social, vault, FULL, EMPTY, seen, fillAll, openApp, freshDevice, newAccount, inList } from "./helpers/contas-no-aparelho.mjs";
+import { account, contacts, social, vault, OWNER_KEY, putLegacy, FULL, EMPTY, seen, fillAll, openApp, freshDevice, newAccount, inList } from "./helpers/contas-no-aparelho.mjs";
 import { WAYS, PASSWORD_WAYS, backInUnnamedAccount, emailKit, voxid } from "./helpers/volta-da-conta.mjs";
 
 const cacheNode = await import("../client/js/cache-node.js");
@@ -38,13 +38,13 @@ const OWNER_SIGNS = {
 };
 
 /** Aparelho com a conta sem nome da Bia aberta, com um sinal de dona e os dados dela. */
-async function deviceOfBia(sign) {
+async function deviceOfBia(sign, { fill = true } = {}) {
   for (const store of mockStores.values()) store.map?.clear();
   const device = await backInUnnamedAccount();
   await sign(device.visitor === account.getCachedRouteIdSync() ? device.visitor : "");
   const bia = account.getCachedRouteIdSync();
   assert.equal(account.getDisplayName(), "", "premissa: ela não disse o nome");
-  fillAll();
+  if (fill) fillAll();
   return { ...device, visitor: bia };
 }
 
@@ -90,6 +90,40 @@ test("aparelho em que já se trocou de conta: não dá para saber de quem é a c
     await account.switchActiveAccount(id);
   });
   await assertNothingLeaks(device, WAYS["pelas palavras"]);
+});
+
+/** Segunda conta criada pelo Perfil, num aparelho que já tem dona, com o nome apagado depois. */
+async function secondAccountWithNameErased() {
+  await newAccount("Bia");
+  account.setDisplayName("");
+  localStorage.setItem("vox-accounts-vault-v1", localStorage.getItem("vox-accounts-vault-v1").replace('"displayName":"Bia"', '"displayName":""'));
+}
+
+for (const [when, legacy] of [["", false], [", com os dados da versão anterior", true]]) {
+  test(`segunda conta do aparelho, sem nome${when}: quem volta não recebe os dados dela`, async () => {
+    const device = await deviceOfBia(async () => {
+      account.setDisplayName("Dona do aparelho");
+      await secondAccountWithNameErased();
+      if (!legacy) return;
+      localStorage.removeItem(OWNER_KEY);
+      putLegacy();
+      openApp();
+      assert.deepEqual(seen(), FULL, "premissa: ela lê os dados antigos do aparelho");
+    }, { fill: !legacy });
+    await assertNothingLeaks(device, WAYS["pelas palavras"]);
+  });
+}
+
+test("a dona do aparelho volta à conta dela: também não recebe os dados da segunda conta sem nome", async () => {
+  await freshDevice();
+  const ana = (await account.ensureLocalAccount()).routeId;
+  account.setDisplayName("Ana");
+  const words = (await account.getAccountPhrase()).words.join(" ");
+  openApp();
+  await secondAccountWithNameErased();
+  const visitor = account.getCachedRouteIdSync();
+  fillAll();
+  await assertNothingLeaks({ owner: ana, visitor, words }, WAYS["pelas palavras"]);
 });
 
 test("a dona da conta sem nome reencontra tudo ao voltar a ela", async () => {

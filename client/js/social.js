@@ -184,15 +184,15 @@ function adoptProvisionalData() {
 }
 
 /**
- * A conta sem nome nasceu aqui só para ler? Qualquer sinal de dona nega: saída registrada, chave travada ou aparelho em que já se
- * entrou ou trocou de conta (só isso grava `vox-discoverable-mesh-v1`).
+ * A conta sem nome nasceu aqui só para ler? Qualquer sinal de dona nega: saída registrada, chave travada, outra conta na lista (a
+ * que está entrando só vai para ela depois) ou aparelho em que já se entrou ou trocou de conta (`vox-discoverable-mesh-v1`).
  * @param {string} routeId Conta.
- * @param {{privateJwk?: object}} entry Conta na lista do aparelho.
+ * @param {Record<string, {privateJwk?: object}>} listed Contas do aparelho.
  * @returns {boolean}
  */
-function isProvisional(routeId, entry) {
+function isProvisional(routeId, listed) {
   const exits = parseJson(localStorage.getItem(`vox-account-exits-v1:${routeId}`)) || {};
-  return !Object.keys(exits).length && !entry.privateJwk?.locked && localStorage.getItem("vox-discoverable-mesh-v1") === null;
+  return !Object.keys(exits).length && Object.keys(listed).length === 1 && !listed[routeId].privateJwk?.locked && localStorage.getItem("vox-discoverable-mesh-v1") === null;
 }
 
 /**
@@ -201,9 +201,10 @@ function isProvisional(routeId, entry) {
  * @returns {string} Trecho de `LAST_ACCOUNTS_KEY` depois da conta ativa.
  */
 function cameFrom(routeId) {
-  const entry = accountsOnDevice()[routeId];
+  const listed = accountsOnDevice();
+  const entry = listed[routeId];
   if (!entry || !/^(vx_|$)/.test(entry.displayName || "") || entry.pixKey || entry.enrichment?.oauthProvider) return "";
-  return isProvisional(routeId, entry) ? routeId : `${routeId}|duvida`;
+  return isProvisional(routeId, listed) ? routeId : `${routeId}|duvida`;
 }
 
 /**
