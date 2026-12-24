@@ -2,7 +2,9 @@
 import * as share from "../share.js";
 import * as render from "../render.js";
 import * as social from "../social.js";
+import { warnDataLeftBehindSoon } from "../email-kit.js";
 import { isAllowed } from "../age-gate.js";
+import { onActiveAccountChange } from "../identity/index.js";
 import { route } from "./navigation.js";
 import { openZapModal } from "./zap-modal.js";
 import {
@@ -252,11 +254,15 @@ function dispatchSocialFeedbackClicks(e) {
 }
 
 /**
- * Liga cliques sociais globais (curtir, compartilhar, comentários inline, etc.).
+ * Liga cliques sociais globais (curtir, compartilhar, comentários inline, etc.) e, antes, entrega à conta ativa o que o
+ * aparelho guardava sem conta: agora, se já há conta, ou assim que a primeira nascer, antes de uma segunda poder ler.
  *
  * @returns {void}
  */
 export function initSocialInteractions() {
+  social.claimUnownedData();
+  onActiveAccountChange(social.claimUnownedData);
+  warnDataLeftBehindSoon();
   document.addEventListener("click", (e) => {
     if (dispatchPostActionClicks(e)) return;
     dispatchSocialFeedbackClicks(e);
