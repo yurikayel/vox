@@ -49,8 +49,8 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // 369 → 366: as telas de compor (`app/screens-compose.js` e o que só ela puxa, 7 módulos) saíram do boot; o medido é 362. Os 4 de folga
   // são o máximo que `tests/explode-sob-demanda.test.js` aceita e ficam para as peças da interface nova.
   // 366 → 356: a tela de Perfil (`app/screens-profile.js` e o que só ela puxa, 10 módulos) saiu do boot; o medido é 353, já com `shared/mesa-tab-lock.js` (v7.180).
-  // 356 → 351: a votação (`app/screens-vote.js`, `render/proposal.js` e o que só elas puxam, 5 módulos) saiu do boot, e o cartão de post dispensou `render/ig-toolbar.js`; o medido é 347. Os 4 de
-  // folga são o máximo que `tests/explode-sob-demanda.test.js` aceita.
+  // 356 → 351: a votação (`app/screens-vote.js`, `render/proposal.js` e o que só elas puxam, 5 módulos) saiu do boot; o medido é 348. O teto já conta com a
+  // saída de `render/ig-toolbar.js` no próximo corte (347), quando a folga chega aos 4 que `tests/explode-sob-demanda.test.js` aceita.
   maxGraphModules: 351,
   // Cascata do grafo estático (PM-01): profundidade máxima de `import` a partir de `js/app.js` (a entrada é 0). Cada nível é uma ida e
   // volta a mais em Slow 3G, porque o navegador só descobre o módulo filho depois de baixar e ler o pai. Catraca "não piora", calibrada
