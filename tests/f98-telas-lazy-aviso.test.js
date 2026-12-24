@@ -71,12 +71,12 @@ test("status: a falha não fica guardada, a próxima visita abre; o que a tela d
   }
 });
 
-test("route.js: Voxpédia e ajuda/teste abrem por lazyModule.open, sem import() solto nem promessa guardada", () => {
+test("route.js: Voxpédia e ajuda/teste abrem por lazyModule (lazyRoute), sem import() solto nem promessa guardada", () => {
   const route = lerApp("route.js");
   assert.match(route, /export const voxpediaView = lazyModule\(\(\) => import\("\.\/screens-voxpedia\.js"\)\)/);
   assert.match(route, /export const ajudaTesteView = lazyModule\(\(\) => import\("\.\/screens-ajuda-teste\.js"\)\)/);
-  assert.match(route, /voxpedia: \(\) => voxpediaView\.open\(\(view\) => view\.showVoxpedia\(\)\)/);
-  assert.match(route, /"ajuda-teste": \(\) => ajudaTesteView\.open\(\(view\) => view\.showAjudaTeste\(\)\)/);
+  assert.match(route, /voxpedia: lazyRoute\(voxpediaView, \(view\) => view\.showVoxpedia\(\)\)/);
+  assert.match(route, /"ajuda-teste": lazyRoute\(ajudaTesteView, \(view\) => view\.showAjudaTeste\(\)\)/);
   assert.doesNotMatch(route, /\?\?=\s*import\(\s*"\.\/screens-(?:voxpedia|ajuda-teste)\.js"/);
   assert.equal((route.match(/import\(\s*"\.\/screens-(?:voxpedia|ajuda-teste)\.js"/g) || []).length, 2, "um import() por tela, dentro do lazyModule");
 });
