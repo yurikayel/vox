@@ -5,6 +5,7 @@
  */
 import * as render from "../render.js";
 import * as share from "../share.js";
+import { restoreKeepingData } from "../email-kit.js";
 import * as accountExit from "../identity/index.js";
 import * as oauthProfile from "../oauth-profile.js";
 import { CANTINA_STORAGE_KEY } from "./cantina-gate.js";
@@ -57,7 +58,7 @@ export function renderSyncFormHtml({ legacyPassphrase = false, hasBundle = true 
 async function restoreWith(pass, bundle, email = "") {
   const { restoreFromPassphraseVault, decodeVaultBundleFromUrl } = await import("../vault/index.js");
   const directRecord = bundle ? decodeVaultBundleFromUrl(bundle) : null;
-  const res = await restoreFromPassphraseVault(pass, null, directRecord, email);
+  const res = await restoreKeepingData(() => restoreFromPassphraseVault(pass, null, directRecord, email));
   if (res.ok) {
     try { localStorage.setItem(CANTINA_STORAGE_KEY, "true"); } catch { /* ignore */ }
     oauthProfile.skipOAuthEnrichment();

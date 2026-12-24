@@ -18,7 +18,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   startStaticClientServer,
-  loadPlaywright,
+  launchIsolatedBrowser,
   createIsolatedPage,
 } from "./e2e-lib.mjs";
 
@@ -428,10 +428,7 @@ export async function runBrowserIdbBenchmark(options = {}) {
   const dataset = generateSyntheticDataset(cfg);
   const sampleSize = Math.min(cfg.verifySampleSize, dataset.totalPosts);
   const server = await startStaticClientServer();
-  const { chromium } = await loadPlaywright();
-  const launch = { headless: true, args: ["--no-sandbox"] };
-  if (process.env.CHROMIUM_EXECUTABLE_PATH) launch.executablePath = process.env.CHROMIUM_EXECUTABLE_PATH;
-  const browser = await chromium.launch(launch);
+  const browser = await launchIsolatedBrowser();
   const session = await createIsolatedPage(browser, server.baseUrl, { installProbe: false });
   try {
     const signedPosts = await signSampleInPage(session.page, dataset.posts, sampleSize);

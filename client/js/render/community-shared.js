@@ -31,6 +31,17 @@ export function formatCommunityMembers(n) {
 }
 
 /**
+ * Quantas pessoas, para a capa; a partir de mil, uma casa ("12,4 mil"), sempre para baixo.
+ * @param {number|null} n Contagem.
+ * @returns {string} Texto ou `""` se desconhecida.
+ */
+export function formatCommunityPeople(n) {
+  if (n == null) return "";
+  if (n === 1) return "1 pessoa";
+  return `${n < 1000 ? n : `${(Math.floor(n / 100) / 10).toLocaleString("pt-BR")} mil`} pessoas`;
+}
+
+/**
  * Banner quando a comunidade espelha outra (`community-fork`).
  * @param {object} meta Metadados com `forkOf` / `communityForkOf`.
  * @returns {string} HTML do aviso ou `""`.
@@ -189,26 +200,6 @@ export function renderCommunityOnlineGrid(people = [], { layout = "compact" } = 
 export function isSeedCompleteForRender(state, ctx) {
   const activeOk = state.activeAck || ctx.peerEnabled !== false;
   return activeOk && state.invitesSent >= 2 && ctx.topicCount > 0;
-}
-
-/**
- * Chips de meta no cabeçalho da comunidade (membros, visibilidade, demo).
- * @param {object} meta Metadados.
- * @param {string} communityId Slug.
- * @param {number|null} memberCount Contagem conhecida.
- * @returns {string} HTML da lista de chips.
- */
-export function renderCommunityMetaChips(meta, communityId, memberCount) {
-  const chips = [];
-  if (memberCount != null) {
-    chips.push(`<li class="community-vox-chip community-vox-chip-accent">${escapeHtml(formatCommunityMembers(memberCount))}</li>`);
-  }
-  const vis = meta.visibility === "closed" ? "Fechada" : "Aberta";
-  chips.push(`<li class="community-vox-chip">${escapeHtml(vis)}</li>`);
-  if (meta.communityForkOf || meta.forkOf) chips.push(`<li class="community-vox-chip">Espelho</li>`);
-  if (communityId === mock.MOCK_DEMO_COMMUNITY.id || meta.demo) chips.push(`<li class="community-vox-chip">Demo</li>`);
-  if (meta.category) chips.push(`<li class="community-vox-chip">${escapeHtml(meta.category)}</li>`);
-  return `<ul class="community-vox-chip-list" aria-label="Informações da comunidade">${chips.join("")}</ul>`;
 }
 
 /**

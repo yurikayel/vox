@@ -235,17 +235,9 @@ test("estrela e favorito: alternam o estado salvo e o ícone", async () => {
   assert.equal(save.classList.contains("active"), false);
 });
 
-test("acompanhar autor: botão de overlay vira 'Seguindo'; botão de perfil troca de estilo", async () => {
+test("acompanhar autor: botão de perfil troca de estilo", async () => {
   localStorage.clear();
   const doc = boot();
-  const overlay = makeEl({ dataset: { route: "vx_autor" } });
-  overlay.classList.add("btn-overlay-follow");
-  await clickOn(doc, ".btn-watch-profile", overlay);
-  assert.equal(overlay.textContent, "Seguindo");
-  assert.equal(overlay.getAttribute("aria-pressed"), "true");
-  await clickOn(doc, ".btn-watch-profile", overlay);
-  assert.equal(overlay.textContent, "Seguir");
-  assert.equal(overlay.getAttribute("aria-label"), "Seguir autor");
   const profile = makeEl({ dataset: { route: "vx_outro" } });
   await clickOn(doc, ".btn-watch-profile", profile);
   assert.equal(profile.textContent, "✓ Acompanhando");

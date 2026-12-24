@@ -17,7 +17,6 @@
     "js/app/screens-people.js",
     "js/app/screens-phrase.js",
     "js/app/screens-status.js",
-    "js/app/screens-sync.js",
-    "js/app/screens-vote.js"
+    "js/app/screens-sync.js"
   ]
 }

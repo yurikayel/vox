@@ -309,18 +309,6 @@ summary {
 .genesis-overlay .genesis-pass-row .genesis-input { flex: 1 1 100%; min-width: 0; }
 .genesis-overlay .genesis-pass-row .agora-btn { min-height: 44px; }
 
-/* Post com foto: o cabeçalho fica sobre a página (`--bg`), não sobre a imagem. O dourado claro e o branco fixos
- * davam 1,50:1 e 1,12:1 no tema claro; aqui usam as cores de texto do tema, sem sombra. */
-.agora-ui .post-layout-photo > .post-ig-header .post-media-header-username {
-  color: var(--sa-secondary);
-  text-shadow: none;
-}
-
-.post-layout-photo > .post-ig-header :is(.post-media-header-dot, .post-media-header-time, .post-ig-header-handle, .post-ig-header-uf) {
-  color: var(--text-muted);
-  text-shadow: none;
-}
-
 /* Tipografia sem caixa alta (referência das telas de design: a ordem e os componentes vêm de lá, a pele é a da Vox).
  * Caixa alta por CSS cansa a leitura em tela pequena. Botões, selos, filtros, contadores e rótulos de seção usam a caixa
  * do texto, sem espaçamento largo. O rótulo da barra inferior está em agora.css (regra com !important). Teste:
@@ -331,8 +319,6 @@ summary {
 .agora-filter-btn,
 .agora-ui .agora-pill,
 .agora-stamp,
-.agora-ui .feed-tab-chip,
-.agora-ui .post-pinned-ribbon,
 .agora-ui .profile-grid-stat-label,
 .profile-grid-tab,
 .compose-step-count,
@@ -347,19 +333,19 @@ summary {
 }
 
 /* Barra de ações única (texto e foto): Curtir, Comentar, Republicar e Enviar em quatro colunas de 72 px que encolhem até 44;
-   o ⋯ e Salvar encostados à direita. Ícone de 13 px, número de 12 px em negrito, alvo de 44 px, ligado por forma (ícone cheio
+   Salvar encostado à direita, na mesma vertical do ⋯ do cabeçalho. Ícone de 13 px, número de 12 px em negrito, alvo de 44 px, ligado por forma (ícone cheio
    e filete de 2 px) além do `aria-pressed`. Curtir ativo: só o desenho fica vermelho. */
 .agora-ui .post .post-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0;
-  margin-top: 8px;
-  padding: 0;
+  margin-top: 9px;
+  padding: 0 2.5px 0 16px;
 }
 
 .agora-ui .post .post-bar > .action-btn {
-  flex: 0 1 72px;
+  flex: 0 1 min(72px, calc((100% - 44px) / 4));
   min-width: 44px;
   min-height: 44px;
   justify-content: flex-start;
@@ -371,15 +357,13 @@ summary {
   margin-left: auto;
 }
 
-.agora-ui .post .post-bar-end > .action-btn,
-.agora-ui .post .post-bar-end > .btn-post-more-menu {
+.agora-ui .post .post-bar-end > .action-btn {
   min-width: 44px;
   min-height: 44px;
   justify-content: center;
 }
 
-.agora-ui .post .post-bar .action-btn,
-.agora-ui .post .post-bar .btn-post-more-menu {
+.agora-ui .post .post-bar .action-btn {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -443,14 +427,12 @@ summary {
   stroke: var(--post-like);
 }
 
-.agora-ui .post .post-bar .action-btn:not(:disabled):hover,
-.agora-ui .post .post-bar .btn-post-more-menu:not(:disabled):hover {
+.agora-ui .post .post-bar .action-btn:not(:disabled):hover {
   color: var(--post-hover);
   opacity: 1;
 }
 
-.agora-ui .post .post-bar .action-btn:focus-visible,
-.agora-ui .post .post-bar .btn-post-more-menu:focus-visible {
+.agora-ui .post .post-bar .action-btn:focus-visible {
   color: var(--post-hover);
   opacity: 1;
   outline: 2px solid var(--post-hover);
@@ -465,8 +447,369 @@ summary {
 
 .agora-ui .post .post-bar-note {
   margin: 0;
+  padding: 0 18px;
   font-size: 12px;
   color: var(--post-muted);
+}
+
+/* Esqueleto único do cartão de post: cabeçalho, texto, mídia e ações. Respiro de 20 px em cima e 18 px dos lados, cantos
+   retos; só a mídia vai de borda a borda. */
+.agora-ui .post-card,
+:root .agora-ui .feed-container .post-card {
+  padding: 20px 0 9px;
+  border-radius: 0;
+}
+
+.agora-ui .post-card > .post-content {
+  flex: none;
+  min-width: 0;
+}
+
+/* Cabeçalho único (texto, foto, código e, menor, na citação): 44 px, com nome e tempo na linha 1 e o contexto na 2. */
+.agora-ui .post-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 2.5px 0 18px;
+}
+
+.agora-ui .post-head--cite {
+  height: 36px;
+  padding: 0;
+}
+
+.agora-ui .post-head-avatar {
+  position: relative;
+  flex: none;
+  display: block;
+  text-decoration: none;
+}
+
+/* Canto suave (24%): `clip-path`, porque a forma geral dos avatares vem de uma máscara. */
+.agora-ui .post-head-avatar :is(.avatar-wrap, .avatar, .avatar-img) {
+  width: 36px;
+  height: 36px;
+  font-size: 0.875rem;
+  -webkit-mask: none;
+  mask: none;
+  clip-path: inset(0 round 24%);
+}
+
+.agora-ui .post-head--cite .post-head-avatar :is(.avatar-wrap, .avatar, .avatar-img) {
+  width: 28px;
+  height: 28px;
+}
+
+/* Aro de post das últimas 24 h: bronze a pátina, 1,5 px, com 2 px de respiro. Fica fora do fluxo, atrás do avatar, para o
+   nome começar no mesmo ponto com e sem ele. */
+.agora-ui .post-head-avatar.has-recent {
+  isolation: isolate;
+}
+
+.agora-ui .post-head-avatar.has-recent::before {
+  content: "";
+  position: absolute;
+  inset: -3.5px;
+  z-index: -1;
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  background: linear-gradient(var(--bg), var(--bg)) padding-box, var(--post-ring) border-box;
+}
+
+.agora-ui .post-head-who {
+  flex: 1;
+  min-width: 0;
+}
+
+.agora-ui .post-head-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  line-height: 19px;
+}
+
+.agora-ui .post-head-name {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* As reticências ficam no miolo: no link, `overflow` recortaria o alvo de toque. */
+.agora-ui .post-head-name > span:first-child,
+.agora-ui .post-head-ctx {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agora-ui .post-head-ok {
+  flex: none;
+  color: var(--sa-secondary);
+}
+
+.agora-ui .post-head-sep,
+.agora-ui .post-head-time {
+  flex: none;
+  font-size: 13px;
+  color: var(--post-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.agora-ui .post-head-time,
+.agora-ui .post-head-ext {
+  position: relative;
+  z-index: 1;
+}
+
+/* Alvo de 44 px do nome, do tempo e do selo, sem mudar o desenho. */
+.agora-ui a.post-head-name::after,
+.agora-ui .post-head-time::after,
+.agora-ui .post-head-ext::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: max(100%, 44px);
+  height: 44px;
+  transform: translateY(-50%);
+}
+
+.agora-ui .post-head-ext {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--post-muted);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--post-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.agora-ui .post-head-ctx {
+  position: relative;
+  z-index: 2;
+  width: fit-content;
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 17px;
+  color: var(--post-muted);
+}
+
+.agora-ui .post-head-ctx svg {
+  margin-right: 4px;
+  vertical-align: -1.5px;
+}
+
+/* O respiro interno dá 24 px de alvo ao link da comunidade (2.5.8) sem sair da linha de 17 px. */
+.agora-ui .post-head-ctx a {
+  padding-block: 4px;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+/* Acima do alvo de 44 px do tempo, que com nome longo chega até aqui. */
+.agora-ui .post-head-end {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  display: flex;
+  align-items: center;
+}
+
+.agora-ui .post-head-end > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+/* Menta no toque do mouse e no foco, como na barra de ações. */
+.agora-ui .post-head :is(.post-head-name, .post-head-time, .post-head-ext, .post-head-ctx a, .post-head-end > button):is(:hover, :focus-visible) {
+  color: var(--post-hover);
+}
+
+.agora-ui .post-head-avatar.has-recent:hover::before {
+  background: linear-gradient(var(--bg), var(--bg)) padding-box, linear-gradient(var(--post-hover), var(--post-hover)) border-box;
+}
+
+.agora-ui .post-head :is(a, button):focus-visible {
+  outline: 2px solid var(--post-hover);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.agora-ui .post-head-end > button:focus-visible {
+  outline-offset: -4px;
+}
+
+/* Texto do cartão: 16,5 px com linha 1,6; endereço e hashtag na cor do texto, em peso 600. */
+.agora-ui .post-caption-block {
+  padding: 14px 18px 0;
+}
+
+.agora-ui .post-card .post-text {
+  cursor: pointer;
+}
+
+.agora-ui .post-card .post-text .post-body {
+  margin: 0;
+  font-size: 16.5px;
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: 0.005em;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  color: var(--text);
+}
+
+.agora-ui .post-card .post-text .post-body > p {
+  margin: 0;
+}
+
+.agora-ui .post-card .post-text .post-body > * + p {
+  margin-top: 0.5em;
+}
+
+.agora-ui .post-card .post-text a {
+  padding: 0;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: none;
+}
+
+.agora-ui .post-card .post-text a:is(:hover, :focus-visible) {
+  color: var(--post-hover);
+  background: transparent;
+  text-decoration: underline;
+}
+
+.agora-ui .post-text.is-clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  overflow: hidden;
+}
+
+.agora-ui .post-text-more {
+  display: block;
+  min-width: 44px;
+  min-height: 44px;
+  margin-bottom: -14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--post-muted);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.agora-ui .post-text-more:is(:hover, :focus-visible) {
+  color: var(--post-hover);
+}
+
+.agora-ui .post-caption-block > .repost-cite:first-child {
+  margin-top: 0;
+}
+
+/* O resto do corpo segue o respiro do texto; a mídia, não. */
+.agora-ui .post-card .post-content-body > :not(.post-media-container, .post-caption-block) {
+  margin: 14px 18px 0;
+}
+
+.agora-ui .post-card [data-local-blur-banner] {
+  margin: 14px 18px 0;
+}
+
+/* Mídia de ponta a ponta em 4:5: foto em outro formato é cortada aqui e abre inteira ao toque; o vídeo não é cortado. */
+.agora-ui .post-card .post-media-container {
+  display: block;
+  width: 100%;
+  max-height: none;
+  margin: 14px 0 0;
+  aspect-ratio: 4 / 5;
+  border-radius: 0;
+  overflow: hidden;
+}
+
+/* No computador a coluna é larga: a mídia continua em 4:5, mas a altura cabe na tela com o cabeçalho, as ações e a faixa de
+   visitante, e fica no centro da coluna. */
+@media (min-width: 48em) {
+  .agora-ui .post-card .post-media-container {
+    width: min(100%, max(320px, calc((100dvh - 270px) * 0.8)));
+    margin-inline: auto;
+  }
+}
+
+/* Foto que não carregou: uma faixa com o aviso, sem o quadro 4:5 vazio. */
+.agora-ui .post-card .post-media-container.is-broken {
+  width: 100%;
+  height: 96px;
+  aspect-ratio: auto;
+}
+
+.agora-ui .post-card .post-media-container .post-media-lightbox-trigger {
+  height: 100%;
+}
+
+.agora-ui .post-card .post-media-container .post-media-hero-img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+}
+
+.agora-ui .post-card .post-media-video-container {
+  background: var(--post-video-bg);
+}
+
+.agora-ui .post-card .post-media-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.agora-ui .post-card .post-video-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  padding: 2px 6px;
+  background: var(--post-badge-bg);
+  color: var(--post-badge-text);
+  font-size: 0.7rem;
+  pointer-events: none;
+}
+
+.agora-ui .post-card .media-placeholder {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 8px 18px;
+  overflow: hidden;
+  text-align: center;
+  background: var(--surface-soft);
+  color: var(--post-muted);
+  font-size: 0.85rem;
 }
 
 /* Frase do dia (Praça), cartão-homenagem: o retrato do autor e a citação, sem rótulo (o nome da região é o `h2.sr-only`).
@@ -658,15 +1001,6 @@ summary {
     margin-block: -0.8125rem;
   }
 
-  /* Cabeçalho sobre a foto: o nome também tem overflow: hidden e o cartão (.post-photo-bleed) recorta acima do topo. A área
-   * de 44 px usa o padding de cima que o cabeçalho já tem (0.375rem = 6 px) e o resto vai para baixo, sobre a linha do
-   * @usuário; position: relative põe o nome acima dela. As margens negativas mantêm o layout. */
-  .post-ig-header .post-media-header-username {
-    position: relative;
-    padding-block: 0.375rem 1.5625rem;
-    margin-block: -0.375rem -1.5625rem;
-  }
-
   .avatar-link,
   .voxpedia-section .desc a {
     position: relative;
@@ -750,8 +1084,8 @@ summary {
 }
 
 /* Entrada do subVersus na navegação principal. No menu lateral a dica "jogar RPG" fica ao lado do nome (some quando o
- * menu está recolhido). No celular a barra de baixo ganha uma sexta coluna: Ágora · Vote · [Postar] · Comunidades ·
- * subVersus · Perfil; o Postar acompanha o centro da terceira coluna e os rótulos, sem caixa alta, cabem numa linha só até 360 px. */
+ * menu está recolhido). No celular a barra de baixo tem cinco colunas: Ágora · Vote · subVersus · Comunidades ·
+ * Perfil; os rótulos, sem caixa alta, cabem numa linha só. */
 .agora-ui .tab-item .tab-hint {
   margin-left: auto;
   font-size: 0.75rem;
@@ -786,18 +1120,14 @@ summary {
     display: none;
   }
 
+  /* Pessoas e Voxpedia, quando abertas, viram a sexta coluna da mesma linha. */
   .agora-ui .tab-nav {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
   }
 
   .agora-ui .tab-nav > .tab-item { padding-inline: 0; }
-  .agora-ui .tab-nav > .tab-item[data-tab="communities"] { grid-column: 4; }
-  .agora-ui .tab-nav > .tab-item[data-tab="subversus"] { grid-column: 5; grid-row: 1; }
-  .agora-ui .tab-nav > .tab-item[data-tab="profile"] { grid-column: 6; }
-
-  .agora-ui .sidebar-compose-slot {
-    left: calc(100% * 5 / 12);
-  }
+  .agora-ui .tab-nav > .tab-item[data-tab="subversus"] { grid-column: 3; grid-row: 1; }
 
   .agora-ui .tab-item .tab-label {
     letter-spacing: 0;

@@ -11,9 +11,9 @@ const css = fs.readFileSync(path.join(root, "css/style.css"), "utf8");
 const feedJs = readFeedRenderSource(root);
 
 test("carbon parchment identity — photo posts bleed flush", () => {
-  assert.ok(feedJs.includes("post-layout-photo post-photo-bleed"));
-  assert.ok(css.includes(".post-layout-photo.post-photo-bleed"));
-  assert.ok(css.includes("background: transparent"));
+  const sv = fs.readFileSync(path.join(root, "css/sv-agora.css"), "utf8");
+  assert.ok(feedJs.includes("post-layout-${layout}"));
+  assert.match(sv, /\.post-card \.post-media-container \{[^}]*margin: 14px 0 0;[^}]*border-radius: 0;/s);
   assert.ok(!feedJs.includes("post-mural"));
 });
 

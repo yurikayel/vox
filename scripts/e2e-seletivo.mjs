@@ -25,6 +25,7 @@ export const E2E_PATHS = [
   /^client\/js\/dungeon\/dungeon-(?:sync-bridge|vtt-join)\.js$/,
   /^relay\/signaling\.py$/,
   /^e2e\/test_(?:fairplay|mesa_rede|mesa_sync|mesa_ttrpg|vox|offline_boot)_e2e\.py$/,
+  /^e2e\/(?:navegador\.py|isolamento\.json)$/,
   // Boot offline (F95): o precache, o HTML e o ponto de entrada decidem se o app abre sem rede.
   /^client\/(?:sw\.js|index\.html)$/,
   /^client\/js\/app\.js$/,

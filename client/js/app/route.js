@@ -6,7 +6,6 @@ import { checkCantinaGate } from "./onboarding.js";
 import { showHome, showCommunities, showTagFeed } from "./screens-home.js";
 import { showCommunity } from "./screens-community.js";
 import { showTopic } from "./community-topic-screen.js";
-import { showProposal, showVote } from "./screens-vote.js";
 import { showPeople, showConnect } from "./screens-people.js";
 import { showNetworkSettings, showStewardWizard, showLinkedAccounts } from "./screens-network.js";
 import { showDmList, showDmThread } from "./screens-dm.js";
@@ -35,6 +34,8 @@ export const ajudaTesteView = lazyModule(() => import("./screens-ajuda-teste.js"
 export const composeView = lazyModule(() => import("./screens-compose.js"));
 /** Perfil, arroba, carteira e Pix: fora do boot; no precache, então abrem sem rede depois da instalação. */
 export const profileView = lazyModule(() => import("./screens-profile.js"));
+/** Votação (painel e página da proposta): fora do boot; no precache, então votar sem rede segue funcionando. */
+export const voteView = lazyModule(() => import("./screens-vote.js"));
 
 /**
  * Entrada da tabela de rotas para uma tela sob demanda. `prepare` carrega o módulo antes de a transição de tela começar
@@ -143,7 +144,7 @@ async function showAbout() {
 
 const ROUTE_DISPATCH_TABLE = {
   home: (r) => showHome(r.feed),
-  vote: () => showVote(),
+  vote: lazyRoute(voteView, (view) => view.showVote()),
   "tag-feed": (r) => showTagFeed(r.slug),
   communities: () => showCommunities(),
   people: (r) => showPeople(r.query),
@@ -170,7 +171,7 @@ const ROUTE_DISPATCH_TABLE = {
   community: (r) => showCommunity(r.id, r.tab),
   "community-avisos": async (r) => { (await loadAvisoRoute()).showAvisos(r.communityId); },
   "compose-aviso": async (r) => { (await loadAvisoRoute()).showComposeAviso(r.communityId); },
-  proposal: (r) => showProposal(r.communityId, r.proposalId),
+  proposal: lazyRoute(voteView, (view, r) => view.showProposal(r.communityId, r.proposalId)),
   topic: (r) => showTopic(r.id, r.communityId),
   "posse-return": async (r) => { (await loadPosseReturnRoute()).showPosseReturn(r); },
   profile: lazyRoute(profileView, (view, r) => view.showProfile(r.address, r.tab)),
