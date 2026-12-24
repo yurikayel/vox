@@ -182,3 +182,15 @@ test("o convite guardado vale só para a conta que entrou", async () => {
   navega(daA, store, GRIMORIO);
   assert.ok(await waitUntil(() => daA.syncStatus === "ao_vivo", 2000), "a conta que entrou volta à mesa ao recarregar");
 });
+
+test("o convidado que abre do disco a campanha de mesmo id sai da sala: ela é aberta como própria", async () => {
+  const mesa = await mesaAlheia();
+  const store = novoDisco();
+  await store.saveCampaign(createCampaign({ id: mesa.id, name: "Cópia no aparelho" }));
+  const state = novaSessao();
+  await attachVttPlayerJoin(state, mesa.href, { store: novoDisco() });
+  await openSavedCampaign(state, mesa.id, store);
+  assert.equal(state.joinMode, undefined);
+  assert.equal(state.syncPeer, null, "não fica na sala do Mestre com o documento do disco");
+  assert.equal(convite(), null);
+});
