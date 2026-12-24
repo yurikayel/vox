@@ -226,7 +226,7 @@ function buildExplodePrimaryHtml() {
         <span>EXPLODE!</span>
       </button>
     </div>
-    <p class="explode-hint">Mensagem pronta, com link e hashtags.</p>`;
+    <p class="explode-hint">Vai o título, um trecho do texto, as hashtags do post e o link.</p>`;
 }
 
 /**

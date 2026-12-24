@@ -18,8 +18,8 @@ A auditoria direta do código atual mostra que a base mínima de neutralidade al
    - O mesmo `flags.json` também provê `"notice"` (até 280 caracteres), exibido no topo via `renderOpsNotice()` em [`client/js/render/shell.js`](../../client/js/render/shell.js).
 3. **Feed puramente cronológico e supressão de recomendações (`client/js/render/feed-chrome.js`):**
    - O feed do Vox já ordena postagens por horário de assinatura, sem ranqueamento por engajamento nem leilão de impulsionamento.
-   - Em `renderBskySuggestionsRow()`, quando `isElectoralModeActive()` é `true`, os botões de `"Sugestões cívicas"` (que hoje trazem perfis fixos políticos e jornalísticos) são removidos e substituídos pela nota:
-     > *"Período eleitoral: o Vox não sugere perfis nem ranqueia conteúdo político (Res. TSE 23.755/2026)."*
+   - A Vox não sugere perfis em época nenhuma: a lista de perfis externos começa vazia e a linha `"Sugestões cívicas"` saiu. Quando `isElectoralModeActive()` é `true`, `renderElectoralNotice()` mostra a nota:
+     > *"Período eleitoral: a Vox não sugere perfis nem ranqueia conteúdo político (Res. TSE 23.755/2026)."*
    - O módulo experimental de ranqueamento por pontes de consenso ([`client/js/labs/parado/bridging-rank.js`](../../client/js/labs/parado/bridging-rank.js)) está isolado em `labs/parado/`, fora do app principal.
 4. **Cobertura automatizada existente:**
    - [`tests/electoral-period.test.js`](../../tests/electoral-period.test.js) verifica 2 casos: fronteiras da janela `16/08–31/10` em 2028 vs. 2027 (ano ímpar) e acionamento via `{ forced: true/false }`.
@@ -40,9 +40,9 @@ A base atual atende ao corte mínimo do `REV-24` ("não sugerir perfis nem ranqu
 
 - **Problema:** a janela automática só dispara em `16/08` (marco legal da propaganda eleitoral na Lei nº 9.504/1997, art. 36), mas disputas municipais começam meses antes (convenções entre julho e agosto, pré-campanha e vedações a pedido explícito de voto e enquetes não registradas).
 - **Superfícies no Vox:**
-  - `Sugestões cívicas` em [`feed-chrome.js`](../../client/js/render/feed-chrome.js) exibe perfis políticos/editoriais fixos fora da janela eleitoral;
+  - `Sugestões cívicas` em [`feed-chrome.js`](../../client/js/render/feed-chrome.js) exibia perfis políticos/editoriais fixos fora da janela eleitoral (**resolvido**: a linha foi removida);
   - Enquetes e votações comunitárias (**PM-23** modo assembleia) e futuras telas de descoberta não possuem distinção entre votação interna de associação/condomínio e enquete pública de intenção de voto (que sofre restrição específica na legislação eleitoral).
-- **Ação necessária:** revisar na política de comunidades/Termos (`LAN-02`) a proibição de uso de enquetes abertas para sondagem eleitoral no período vedado e avaliar neutralização ou remoção da lista fixa de perfis políticos de `Sugestões cívicas` antes mesmo de 16/08/2028.
+- **Ação necessária:** revisar na política de comunidades/Termos (`LAN-02`) a proibição de uso de enquetes abertas para sondagem eleitoral no período vedado.
 
 ### Lacuna 3 — Rotulagem de mídia sintética / IA e eventual retorno de módulos de ordenação
 

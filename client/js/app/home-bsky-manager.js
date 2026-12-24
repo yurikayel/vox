@@ -1,6 +1,6 @@
 /**
  * @file Gestão do feed "Redes externas" na Ágora: adicionar perfil da rede externa, importar quem a pessoa segue lá e
- * os botões de sugestão e de remoção. Só liga os tratadores no DOM já renderizado; a lista vem de `bsky-feed.js`.
+ * os botões de remoção. Só liga os tratadores no DOM já renderizado; a lista vem de `bsky-feed.js`.
  *
  * @module app/home-bsky-manager
  */
@@ -37,21 +37,11 @@ function bindBskyImportButton(onRefresh) {
 }
 
 /**
- * Liga os botões de sugestão do Bluesky.
+ * Liga o × de cada perfil acompanhado.
  *
  * @param {Function} onRefresh Chamado depois de mudar o estado.
  */
 function bindBskyChipActions(onRefresh) {
-  document.querySelectorAll(".btn-add-suggestion").forEach((btn) => {
-    if (btn.dataset.wired) return;
-    btn.dataset.wired = "1";
-    btn.addEventListener("click", () => {
-      if (!btn.dataset.handle) return;
-      bskyFeed.addBskySubscription(btn.dataset.handle);
-      share.showToast(`Perfil @${btn.dataset.handle} adicionado! 🌐`);
-      if (onRefresh) onRefresh();
-    });
-  });
   document.querySelectorAll(".btn-remove-bsky-sub").forEach((btn) => {
     if (btn.dataset.wired) return;
     btn.dataset.wired = "1";
