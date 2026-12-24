@@ -1,7 +1,7 @@
 /**
  * @file Carga sob demanda de telas raras (PM-01): `import()` que lembra só o sucesso. Uma falha (sem rede, arquivo
  * ainda fora do cache) não fica guardada; a tela mostra um aviso com "Tentar de novo" e a próxima tentativa importa de
- * novo; se falhar outra vez, o aviso passa a oferecer também "Recarregar a página". Antes, `x ??= import(...)` guardava a promessa rejeitada e a tela nunca mais abria até recarregar a página.
+ * novo; se falhar outra vez, o aviso passa a oferecer também "Recarregar a página".
  * @module app/lazy-module
  */
 import { renderStateCard } from "../shared/state-card.js";
@@ -10,7 +10,6 @@ import { getRouteScope, routeLeft } from "./navigation.js";
 
 const FAILURE_TEXT = "Esta tela precisa de conexão na primeira vez. Confira a internet e tente de novo.";
 const RELOAD_TEXT = " Se continuar falhando, recarregue a página.";
-/** Falha depois da troca de versão (`boot-sw.js`): o arquivo novo não casa com os módulos velhos desta aba, e a internet não tem culpa. */
 const NEW_VERSION_TEXT = "Há uma versão nova da Vox. Atualize para abrir esta tela.";
 /** A partir da 2ª falha seguida o aviso também oferece recarregar: o Chromium guarda a falha de rede no mapa de módulos e a mesma URL não é pedida de novo. */
 const RELOAD_AFTER_FAILURES = 2;
@@ -39,12 +38,7 @@ function leftSinceNow() {
   return () => routeLeft(scope);
 }
 
-/**
- * Troca o miolo da tela pelo aviso de versão nova com "Atualizar"; sem miolo nem casca, usa o aviso da página.
- * @param {{request: () => void, showBlocked: () => void}} update O `globalThis.voxUpdate` de `boot-sw.js`.
- * @param {HTMLElement|null} main Miolo da tela.
- * @returns {void}
- */
+/** Falha depois da troca de versão (`boot-sw.js`); sem miolo nem casca, usa o aviso da página. */
 function showNewVersion(update, main) {
   if (!main) return update.showBlocked();
   main.innerHTML = renderStateCard({ kind: "error", text: NEW_VERSION_TEXT, action: { label: "Atualizar", data: { "lazy-update": "1" } } });
@@ -54,8 +48,7 @@ function showNewVersion(update, main) {
 /**
  * Troca o conteúdo da tela por um aviso de falha com "Tentar de novo" e, a partir da 2ª falha seguida, também "Recarregar
  * a página" (`location.reload`, sem mexer na URL do módulo, que quebraria o precache offline). A tela anterior continua no
- * shell; só o miolo muda. Sem miolo, desenha a casca antes. Quem já saiu da rota não vê nada disso. Se a versão do app
- * mudou com a aba aberta, o aviso é o de {@link showNewVersion}.
+ * shell; só o miolo muda. Sem miolo, desenha a casca antes. Quem já saiu da rota não vê nada disso.
  *
  * @param {() => unknown} retry Refaz a abertura da tela quando a pessoa toca no botão.
  * @param {number} failures Quantas falhas seguidas já houve (esta inclusa).
@@ -197,7 +190,7 @@ const EXPLODE_RELOAD_TEXT = "Ainda não deu para carregar. Recarregue a página.
  * Liga o ouvinte que carrega a folha no primeiro clique num gatilho e repete o clique, uma vez, para o ouvinte de verdade,
  * já ligado, tratá-lo (inclusive Shift e Alt, que pedem o disparo rápido). Sem rede e fora do cache, avisa e deixa tentar de
  * novo; a partir da 2ª falha seguida o aviso pede para recarregar a página, porque o navegador guarda a falha de rede no mapa
- * de módulos e a mesma URL não é pedida de novo. Se a versão do app mudou, quem fala é o aviso de versão nova.
+ * de módulos e a mesma URL não é pedida de novo.
  * @param {Document} [doc=globalThis.document] Documento que recebe o ouvinte.
  * @param {(texto: string, opcoes?: { recarregar?: boolean }) => void} [avisar] Mostra o aviso de falha de carga;
  *   `recarregar` pede o botão "Recarregar a página" no aviso.

@@ -62,8 +62,7 @@ export function toastDurationMs(message, type = "info") {
 }
 
 /**
- * Exibe toast visual e anuncia o texto numa região `aria-live` (sem mover o foco). Erro de carga de módulo depois da troca
- * de versão vira o aviso de versão nova (`boot-sw.js`), em vez de "sem internet".
+ * Exibe toast visual e anuncia o texto numa região `aria-live` (sem mover o foco).
  * @param {string} rawMessage Texto do aviso (erros técnicos crus são traduzidos).
  * @param {string} [type="info"] `error` usa região assertiva; demais tipos são `polite`.
  */

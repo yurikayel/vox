@@ -2,8 +2,7 @@
  * @file Rascunho da conversa de DM: resposta citada, cartão de contexto vindo do hash e foto anexada.
  *
  * O rascunho é POR CONVERSA (um por par): o envio lê e limpa só o da conversa em que a pessoa está, e a tela de cada
- * conversa mostra só o dela. Antes era um objeto global, e a foto, a resposta ou o cartão de A saíam na mensagem enviada
- * em B (um vazamento de anexo entre conversas).
+ * conversa mostra só o dela; senão, um anexo de A sairia na mensagem enviada em B.
  *
  * @module app/screens-dm-draft
  */
@@ -31,16 +30,10 @@ export function getDmDraft(peerAddress) {
   return drafts.get(peerAddress) ?? EMPTY_DRAFT;
 }
 
-/**
- * Fotos anexadas que se perdem se o app recarregar, para o aviso de versão nova (`boot-sw.js`).
- *
- * @param {string} here Hash da conversa já contada na pergunta (vazio se nenhuma).
- * @returns {{what: string, href: string}|null} O que se perde e a conversa a que voltar, ou `null`.
- */
+/** Fotos que se perdem na recarga, fora a da conversa `here`. */
 function findUnsentPhotos(here) {
   const hrefs = [...drafts].filter(([, d]) => d.mediaDataUrl).map(([peer]) => `#/dm/${encodeURIComponent(peer)}`).filter((href) => href !== here);
-  if (!hrefs.length) return null;
-  return { what: hrefs.length > 1 ? `as fotos que anexou em ${hrefs.length} conversas` : "a foto que anexou numa conversa", href: hrefs[0] };
+  return hrefs.length ? { what: hrefs.length > 1 ? `as fotos que anexou em ${hrefs.length} conversas` : "a foto que anexou numa conversa", href: hrefs[0] } : null;
 }
 
 /**
