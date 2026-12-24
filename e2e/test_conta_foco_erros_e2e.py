@@ -53,6 +53,7 @@ class ContaFocoErrosE2ETests(PlaywrightE2EHarness):
     def test_03_mostrar_senha_mantem_o_nome_do_botao(self):
         ctx, page = self._abrir_entrada()
         try:
+            page.locator("#oauth-entry-protect > summary").click()  # e-mail e senha nascem recolhidos: a pessoa abre antes
             btn = page.locator("#btn-oauth-toggle-pass")
             nome = btn.inner_text()
             btn.click()
