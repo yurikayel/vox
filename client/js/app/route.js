@@ -20,7 +20,7 @@ import { showNotFound } from "./screens-not-found.js";
 import { getActiveUser, makeShellProps } from "./context.js";
 import { renderShell } from "../render/shell.js";
 import { createScope } from "../shared/signals.js";
-import { lazyModule } from "./lazy-module.js";
+import { lazyModule, setFailureShell } from "./lazy-module.js";
 
 // Escopo reativo da rota atual (descartado antes de montar a próxima) mora em `navigation.js`, onde as telas o
 // leem sem importar o roteador. Em telas async, capture o 2º argumento do handler (`handler(route, scope)`) ou
@@ -37,15 +37,27 @@ export const composeView = lazyModule(() => import("./screens-compose.js"));
 export const profileView = lazyModule(() => import("./screens-profile.js"));
 
 /**
- * Abre uma tela do Perfil, se a pessoa ainda estiver na rota quando o módulo chegar: a tela captura o escopo da rota ao
- * começar, e depois da carga ele já pode ser o da rota seguinte.
+ * Entrada da tabela de rotas para uma tela sob demanda. `prepare` carrega o módulo antes de a transição de tela começar
+ * (ela congela a página enquanto espera) e devolve a função que desenha a tela, ou o aviso se a carga falhar.
  *
- * @param {{ signal: AbortSignal }} scope Escopo da rota que pediu a tela.
- * @param {(view: typeof import("./screens-profile.js")) => unknown} draw Desenha a tela.
- * @returns {Promise<unknown>}
+ * @template M
+ * @param {{ prepare: (run: (view: M) => unknown) => Promise<() => unknown> }} lazyView Tela criada por `lazyModule`.
+ * @param {(view: M, route: object) => unknown} draw Desenha a tela com o módulo carregado.
+ * @returns {{ prepare: (route: object) => Promise<() => unknown> }}
  */
-function openProfileView(scope, draw) {
-  return profileView.open(draw, () => routeLeft(scope));
+function lazyRoute(lazyView, draw) {
+  return { prepare: (route) => lazyView.prepare((view) => draw(view, route)) };
+}
+
+/**
+ * Casca do app para o aviso de uma tela que não carregou, quando não há nenhuma na página (link direto, vindo da Mesa).
+ *
+ * @param {() => boolean} left Diz se a pessoa já saiu da rota.
+ * @returns {Promise<HTMLElement|null>} O miolo da tela, ou `null` se ela já saiu.
+ */
+async function mountShellForFailure(left) {
+  const user = await getActiveUser();
+  return left() ? null : renderShell(makeShellProps(user, ""));
 }
 
 /** @type {Promise<typeof import("./screens-labs.js")>|null} */
@@ -136,19 +148,19 @@ const ROUTE_DISPATCH_TABLE = {
   communities: () => showCommunities(),
   people: (r) => showPeople(r.query),
   connect: (r) => showConnect(r.routeId, r.invite),
-  perfil: (r, scope) => openProfileView(scope, (view) => view.showProfile(null, r.tab)),
-  "pix-lookup": (r, scope) => openProfileView(scope, (view) => view.showPixLookup(r.query)),
+  perfil: lazyRoute(profileView, (view, r) => view.showProfile(null, r.tab)),
+  "pix-lookup": lazyRoute(profileView, (view, r) => view.showPixLookup(r.query)),
   "network-settings": () => showNetworkSettings(),
   "linked-accounts": () => showLinkedAccounts(),
   "steward-wizard": () => showStewardWizard(),
-  "handle-lookup": (r, scope) => openProfileView(scope, (view) => view.showHandleLookup(r.slug)),
+  "handle-lookup": lazyRoute(profileView, (view, r) => view.showHandleLookup(r.slug)),
   "dm-list": () => showDmList(),
   "dm-thread": (r) => showDmThread(r.address),
-  voxpedia: () => voxpediaView.open((view) => view.showVoxpedia()),
+  voxpedia: lazyRoute(voxpediaView, (view) => view.showVoxpedia()),
   about: () => showAbout(),
   download: () => { window.location.href = "download.html"; },
   revolucao: () => { window.location.href = "revolucao.html"; },
-  "ajuda-teste": () => ajudaTesteView.open((view) => view.showAjudaTeste()),
+  "ajuda-teste": lazyRoute(ajudaTesteView, (view) => view.showAjudaTeste()),
   status: () => showStatus(),
   "labs-frames": async () => { (await loadLabsRoute()).showLabsFrames(); },
   "labs-mofn": async () => { (await loadLabsRoute()).showLabsMofn(); },
@@ -161,8 +173,8 @@ const ROUTE_DISPATCH_TABLE = {
   proposal: (r) => showProposal(r.communityId, r.proposalId),
   topic: (r) => showTopic(r.id, r.communityId),
   "posse-return": async (r) => { (await loadPosseReturnRoute()).showPosseReturn(r); },
-  profile: (r, scope) => openProfileView(scope, (view) => view.showProfile(r.address, r.tab)),
-  wallet: (_r, scope) => openProfileView(scope, (view) => view.showWallet()),
+  profile: lazyRoute(profileView, (view, r) => view.showProfile(r.address, r.tab)),
+  wallet: lazyRoute(profileView, (view) => view.showWallet()),
   "wallet-wizard": () => showWalletWizard(),
   "network-wizard": () => showNetworkWizard(),
   "backup-wizard": () => showBackupWizard(),
@@ -172,11 +184,11 @@ const ROUTE_DISPATCH_TABLE = {
   "guardian-recover": () => showGuardianRecover(),
   "guardian-link": async () => { dropGuardianWait(); (await loadGuardianLinkRoute()).showGuardianLink(); },
   "urgent-help": async () => { dropGuardianWait(); (await loadGuardianLinkRoute()).showUrgentHelp(); },
-  "compose-community": () => composeView.open((view) => { view.showComposeCommunity(); }),
-  "compose-listing": (r) => composeView.open((view) => { view.showComposeListing(r.communityId); }),
-  "compose-proposal": (r) => composeView.open((view) => { view.showComposeProposal(r.communityId); }),
-  "compose-topic": (r) => composeView.open((view) => { view.showComposeTopic(r.communityId); }),
-  "compose-reply": (r) => composeView.open((view) => { view.showComposeReply(r.topicId, r.communityId, r.parentId); }),
+  "compose-community": lazyRoute(composeView, (view) => { view.showComposeCommunity(); }),
+  "compose-listing": lazyRoute(composeView, (view, r) => { view.showComposeListing(r.communityId); }),
+  "compose-proposal": lazyRoute(composeView, (view, r) => { view.showComposeProposal(r.communityId); }),
+  "compose-topic": lazyRoute(composeView, (view, r) => { view.showComposeTopic(r.communityId); }),
+  "compose-reply": lazyRoute(composeView, (view, r) => { view.showComposeReply(r.topicId, r.communityId, r.parentId); }),
   sync: (r) => showSyncScreen(r),
   "not-found": () => showNotFound(),
 };
@@ -313,8 +325,10 @@ export async function routeImpl() {
   const handler = ROUTE_DISPATCH_TABLE[r.name] || ((_route, _scope) => showHome());
   const claim = beginAreaMount();
   try {
+    const draw = handler.prepare ? await handler.prepare(r) : () => handler(r, scope);
+    if (routeLeft(scope)) return undefined; // a pessoa saiu enquanto a tela carregava
     return await runWithViewTransition(async () => {
-      const result = await handler(r, scope);
+      const result = await draw();
       if (routeLeft(scope)) return result; // carga atrasada de uma rota que já ficou para trás: título, foco e rolagem são da nova
       announceRoute(r);
       lastRenderedHash = nextHash;
@@ -327,12 +341,13 @@ export async function routeImpl() {
 }
 
 /**
- * Registra {@link routeImpl} no desvio de {@link navigation.route}.
+ * Registra {@link routeImpl} no desvio de {@link navigation.route} e a casca usada pelo aviso de carga que falhou.
  *
  * @returns {void}
  */
 export function wireRoute() {
   setRoute(routeImpl);
+  setFailureShell(mountShellForFailure);
 }
 
 /**

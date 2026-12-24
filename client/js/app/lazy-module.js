@@ -6,24 +6,52 @@
  */
 import { renderStateCard } from "../shared/state-card.js";
 import { createFocusTrap } from "../render/focus-trap.js";
+import { getRouteScope, routeLeft } from "./navigation.js";
 
 const FAILURE_TEXT = "Esta tela precisa de conexão na primeira vez. Confira a internet e tente de novo.";
 const RELOAD_TEXT = " Se continuar falhando, recarregue a página.";
 /** A partir da 2ª falha seguida o aviso também oferece recarregar: o Chromium guarda a falha de rede no mapa de módulos e a mesma URL não é pedida de novo. */
 const RELOAD_AFTER_FAILURES = 2;
 
+/** @type {(left: () => boolean) => Promise<HTMLElement|null>} */
+let mountFailureShell = async () => null;
+
+/**
+ * Registra quem desenha a casca do app quando a carga falha e não há miolo de tela (link direto, vindo da Mesa). Entra por
+ * registro porque `context.js`, de onde sai a casca, já importa este módulo.
+ *
+ * @param {(left: () => boolean) => Promise<HTMLElement|null>} fn Desenha a casca e devolve o miolo; com `left()` verdadeiro, não desenha.
+ * @returns {void}
+ */
+export function setFailureShell(fn) {
+  mountFailureShell = fn;
+}
+
+/**
+ * Guarda a rota de agora e devolve a pergunta "a pessoa já saiu dela?".
+ *
+ * @returns {() => boolean}
+ */
+function leftSinceNow() {
+  const scope = getRouteScope();
+  return () => routeLeft(scope);
+}
+
 /**
  * Troca o conteúdo da tela por um aviso de falha com "Tentar de novo" e, a partir da 2ª falha seguida, também "Recarregar
  * a página" (`location.reload`, sem mexer na URL do módulo, que quebraria o precache offline). A tela anterior continua no
- * shell; só o miolo muda.
+ * shell; só o miolo muda. Sem miolo, desenha a casca antes. Quem já saiu da rota não vê nada disso.
  *
  * @param {() => unknown} retry Refaz a abertura da tela quando a pessoa toca no botão.
  * @param {number} failures Quantas falhas seguidas já houve (esta inclusa).
- * @returns {void}
+ * @param {() => boolean} left Diz se a pessoa já saiu da rota.
+ * @returns {Promise<void>}
  * @throws {Error} Quando não há miolo de tela para mostrar o aviso.
  */
-function showLoadFailure(retry, failures) {
-  const main = document.getElementById("app-main");
+async function showLoadFailure(retry, failures, left) {
+  if (left()) return;
+  const main = document.getElementById("app-main") ?? (await mountFailureShell(left));
+  if (left()) return;
   if (!main) throw new Error("Tela rara sem conexão e sem lugar para mostrar o aviso.");
   const offerReload = failures >= RELOAD_AFTER_FAILURES;
   main.innerHTML = renderStateCard({
@@ -70,24 +98,30 @@ function memoizeSuccess(getLoader) {
  * @returns {{
  *   load: () => Promise<M>,
  *   open: <R>(run: (mod: M) => R, left?: () => boolean) => Promise<R|void>,
+ *   prepare: <R>(run: (mod: M) => R, left?: () => boolean) => Promise<() => Promise<R|void>|R|void>,
  *   useLoaderForTests: (next: () => Promise<M>) => () => void,
  * }} `load` devolve o módulo (rejeita se falhar); `open(run)` carrega e roda `run`, e na falha de carga mostra o aviso com
- * "Tentar de novo"; com `left`, quem já saiu da tela quando a carga termina não vê nem a tela nem o aviso por cima da nova; `useLoaderForTests` troca o `import()` por outro e devolve a função que restaura o original.
+ * "Tentar de novo"; `prepare` só carrega e devolve
+ * a função que desenha a tela ou o aviso, para quem precisa do módulo pronto antes de desenhar; `left` (padrão: a rota mudou desde a
+ * chamada) evita que a tela abandonada, ou o aviso dela, cubra a nova; `useLoaderForTests` troca o `import()` por outro e devolve a função que restaura o original.
  */
 export function lazyModule(loader) {
   let current = loader;
   const memo = memoizeSuccess(() => current);
   let failures = 0;
-  async function open(run, left = () => false) {
-    let mod;
+  async function prepare(run, left = leftSinceNow()) {
     try {
-      mod = await memo.load();
+      const mod = await memo.load();
       failures = 0;
+      return () => (left() ? undefined : run(mod));
     } catch {
       failures += 1;
-      return left() ? undefined : showLoadFailure(() => open(run, left), failures);
+      return () => showLoadFailure(() => open(run, left), failures, left);
     }
-    return left() ? undefined : run(mod);
+  }
+  async function open(run, left = leftSinceNow()) {
+    const draw = await prepare(run, left);
+    return draw();
   }
   function useLoaderForTests(next) {
     const original = current;
@@ -98,7 +132,7 @@ export function lazyModule(loader) {
       memo.forget();
     };
   }
-  return { load: memo.load, open, useLoaderForTests };
+  return { load: memo.load, open, prepare, useLoaderForTests };
 }
 
 /**
