@@ -20,7 +20,7 @@ const STATIC_IMPORT = /import\s+([^"';]+?)\s+from\s*["'](\.{1,2}\/[^"']+)["']/g;
 const LOCAL_EXPORT = /export\s*\{([^}]*)\}(?!\s*from)/g;
 
 /**
- * Testes que leem uma pasta inteira, por si ou por um script, em vez de importar o módulo: `[prefixo, testes ou ajudantes de tests/helpers/]`.
+ * Testes que leem uma pasta inteira ou seguem o grafo de imports do app, por si ou por um script, em vez de importar o módulo: `[prefixo, testes ou ajudantes de tests/helpers/]`.
  * Um ajudante vale pelos testes que o importam. `tests/test-changed.test.js` reprova varredor novo fora daqui.
  */
 export const SWEEPS = [
@@ -28,10 +28,12 @@ export const SWEEPS = [
   ["scripts/", ["e2e-inventory", "e2e-isolamento", "higiene-caminhos-e-email", "internal-audit"]],
   ["e2e/", ["e2e-inventory", "e2e-isolamento", "higiene-caminhos-e-email", "internal-audit"]],
   ["client/js/", [
-    "a11y-rotas-botoes", "a11y-rotulos-varredura", "age-protecoes-padrao", "brand-gender-audit", "breakpoints-js-em", "cartao-post-sem-overlay-morto", "csp",
-    "dependencias-inventory", "depurple-paper", "dm-v2-assinada", "higiene-caminhos-e-email", "i18n-pt-br", "internal-audit",
-    "local-account-privacidade-menor", "local-wipe-bancos", "modal-esc-guarda", "modulos-medida", "project-map", "random-id-guard", "seg04-inventario-frase",
-    "sem-nomes-de-terceiros", "shell-reachability", "ui-jargao-telas", "helpers/webrtc-peer-source.mjs",
+    "a11y-rotas-botoes", "a11y-rotulos-varredura", "age-protecoes-padrao", "boot-sem-compositor", "boot-sem-perfil", "boot-sem-votacao",
+    "brand-gender-audit", "breakpoints-js-em", "cartao-post-sem-overlay-morto", "comunidade-sem-votacao", "csp",
+    "dependencias-inventory", "depurple-paper", "dm-v2-assinada", "explode-sob-demanda", "f95-telas-offline", "higiene-caminhos-e-email", "i18n-pt-br", "internal-audit",
+    "local-account-privacidade-menor", "local-wipe-bancos", "mesa-extras-sob-demanda", "mesa-nota-rascunho-sigilo",
+    "mesa-offline-precache", "mesa-offline-raizes", "modal-esc-guarda", "modulos-medida", "project-map", "random-id-guard", "seg04-inventario-frase",
+    "sem-nomes-de-terceiros", "shell-budget-grafo", "shell-offline-closure", "shell-reachability", "ui-jargao-telas", "helpers/offline-closure.mjs", "helpers/webrtc-peer-source.mjs",
   ]],
   ["client/js/render/", ["doc-04-honest-copy", "helpers/feed-render-source.mjs", "helpers/shell-render-source.mjs"]],
   ["client/js/app/", ["html-atributo-sem-escape", "helpers/inline-composer-source.mjs"]],

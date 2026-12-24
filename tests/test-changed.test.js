@@ -124,6 +124,8 @@ const FORA_DA_LISTA = new Set(["deps-inventory-sri", "frase-do-dia", "media-quer
 /** Chamam script que lista pasta, mas só sobre pasta temporária, com a lista passada pelo teste, fora das quatro pastas ou só citando o nome dele. */
 const SCRIPT_SEM_VARRER = new Set(["docs-audit-alcancabilidade", "docs-audit-orfaos", "legal-compliance-audit", "mutate-tier-a-resolve", "secrets-audit", "sync-shell-assets"]);
 const LISTA_PASTA = /readdirSync|globSync|ls-files|os\.walk|\.r?glob\(|iterdir|listdir|scandir/;
+/** Percorre o grafo de imports do app: um import novo em qualquer módulo pode reprovar o teste. */
+const SEGUE_IMPORTS = /\b(?:staticModules|measureStaticGraph|measureModules|requiredAssets)\(/;
 
 /**
  * Scripts de `scripts/` que um teste importa ou executa, com os que eles importam por sua vez.
@@ -149,7 +151,7 @@ test("SWEEPS: todo teste ou ajudante que lista uma pasta, por si ou por um scrip
     const nome = f.replace(/\.test\.js$/, "");
     if (listados.has(nome)) return [];
     const texto = ler(f);
-    if (LISTA_PASTA.test(texto) && !FORA_DA_LISTA.has(nome)) return [nome];
+    if ((LISTA_PASTA.test(texto) && !FORA_DA_LISTA.has(nome)) || SEGUE_IMPORTS.test(texto)) return [nome];
     const por = scriptsDoTeste(texto, scripts).filter((s) => LISTA_PASTA.test(scripts.get(s)));
     return por.length > 0 && !SCRIPT_SEM_VARRER.has(nome) && !FORA_DA_LISTA.has(nome) ? [`${nome} (por ${por.join(", ")})`] : [];
   });
