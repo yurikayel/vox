@@ -335,6 +335,10 @@ test("na Mesa em tela larga, com o aviso de versão aberto, o toast desce para b
   assert.match(regra, /bottom: auto;/);
 });
 
+test("em tela larga, o cartão de versão nova desce para baixo do aviso, que cobriria o botão dele", () => {
+  assert.match(readCss("style.css"), /@media \(min-width: 48em\) \{[^@]*body:has\(\.update-notice\) #app-main:has\(\[data-lazy-update\]\) \{ padding-top: calc\(var\(--update-notice-h, 62px\) \+ 1\.5rem\); \}/);
+});
+
 test("sem o miolo da tela (saindo da Mesa), a falha depois da troca mostra o aviso em vez de estourar", async () => {
   const dom = installDom();
   dom.getElementById = () => null;
