@@ -5,27 +5,27 @@
  * @module dungeon/screen-token-tray
  */
 import { escapeHtml } from "../shared/html.js";
-import { listPartySheets, piecesToGive } from "./party-view-model.js";
+import { listPartySheets, pieceToGive } from "./party-view-model.js";
 
 function sheetName(sheet) {
   return String(sheet.attributes_lww?.name || sheet.name || "Ficha").slice(0, 48) || "Ficha";
 }
 
-function trayAddButton(id, label, text) {
-  return `<button type="button" class="dungeon-chip-btn" data-dungeon="tray-add" data-tray-kind="sheet" data-sheet-id="${id}" aria-label="${label}">${text}</button>`;
+function trayAddButton(id, label, text, tokenId = "") {
+  return `<button type="button" class="dungeon-chip-btn" data-dungeon="tray-add" data-tray-kind="sheet" data-sheet-id="${id}"${tokenId ? ` data-token-id="${escapeHtml(tokenId)}"` : ""} aria-label="${label}">${text}</button>`;
 }
 
 /** Botão de dar a peça a quem joga. O nome da peça aparece quando não é o da ficha, para o Mestre ver o que está dando. */
 function giveButton(id, piece, sheetLabel) {
   const pieceName = escapeHtml(String(piece.name || "Token"));
-  return trayAddButton(id, `Dar a peça ${pieceName} a quem joga com ${pieceName === sheetLabel ? "ela" : sheetLabel}`, pieceName === sheetLabel ? "Dar a quem joga" : `Dar ${pieceName} a quem joga`);
+  return trayAddButton(id, `Dar a peça ${pieceName} a quem joga com ${pieceName === sheetLabel ? "ela" : sheetLabel}`, pieceName === sheetLabel ? "Dar a quem joga" : `Dar ${pieceName} a quem joga`, piece.tokenId);
 }
 
 function renderSheetRow(sheet, onMap, toGive) {
   const id = escapeHtml(sheet.character_id);
   const name = escapeHtml(sheetName(sheet));
   const button = onMap.has(sheet.character_id)
-    ? toGive[0] ? giveButton(id, toGive[0], name) : `<button type="button" class="dungeon-chip-btn" disabled aria-label="No mapa: ${name}">No mapa</button>`
+    ? toGive ? giveButton(id, toGive, name) : `<button type="button" class="dungeon-chip-btn" disabled aria-label="No mapa: ${name}">No mapa</button>`
     : trayAddButton(id, `Adicionar ao mapa: ${name}`, "Adicionar ao mapa");
   return `<li class="dungeon-token-tray-row"><span>${name}</span>${button}</li>`;
 }
@@ -49,7 +49,7 @@ export function renderTokenTray(state, scene) {
   if (state.viewerRole !== "gm") return "";
   const onMap = new Set((scene.tokens || []).map((t) => t.sheetId).filter(Boolean));
   const sheets = listPartySheets(state).filter((s) => s.character_id);
-  const rows = sheets.map((s) => renderSheetRow(s, onMap, piecesToGive(state, scene, s.character_id))).join("");
+  const rows = sheets.map((s) => renderSheetRow(s, onMap, pieceToGive(state, scene, s.character_id))).join("");
   return `
     <details class="dungeon-token-tray" data-dungeon-details="token-tray" data-token-tray>
       <summary>Tokens</summary>

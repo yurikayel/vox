@@ -6,8 +6,10 @@
  */
 import { dispatchCampaignOp } from "./dungeon-sync-bridge.js";
 import { addTokenToScene, getActiveScene, spawnCellNearView } from "./dungeon-scene-actions.js";
-import { piecesToGive, sheetPlayerRoute } from "./party-view-model.js";
+import { pieceToGive } from "./party-view-model.js";
+import { createTokenDoc } from "./vtt-scene-schema.js";
 import { getDefaultVttStore } from "./vtt-store.js";
+import { sheetPlayerIn } from "./vtt-tactics-reducer.js";
 
 const DEFAULT_HP = 20;
 
@@ -47,25 +49,25 @@ function onMapAlready(scene, sheetId) {
   return (scene.tokens || []).some((t) => t.sheetId === sheetId);
 }
 
-/**
- * Ficha que já está no mapa: a peça em nome de outra pessoa passa a quem joga com a ficha, a mesma peça, com posição,
- * Vida e condições. Sem peça a dar, só avisa.
- */
-async function giveSheetPieces(state, scene, sheetId, store) {
-  const pieces = piecesToGive(state, scene, sheetId);
-  const ownerRouteId = sheetPlayerRoute(state, sheetId);
-  for (const token of pieces) await dispatchCampaignOp(state, "TOKEN_UPSERT", { sceneId: scene.sceneId, token: { ...token, ownerRouteId } }, { store });
-  state.mapNotice = pieces.length ? `A peça "${pieces[0].name}" agora é de quem joga com ela.` : "Essa ficha já está no mapa.";
+/** Ficha que já está no mapa: dá a peça que o botão citou, a mesma, com posição, Vida e condições. Sem ela, só avisa. */
+async function giveSheetPiece(state, scene, spec, store) {
+  const piece = spec.tokenId ? pieceToGive(state, scene, spec.sheetId, spec.tokenId) : null;
+  state.mapNotice = "Essa ficha já está no mapa.";
+  if (!piece) return scene;
+  const ownerRouteId = sheetPlayerIn(state.campaignDoc, spec.sheetId);
+  await dispatchCampaignOp(state, "TOKEN_UPSERT", { sceneId: scene.sceneId, token: { ...piece, ownerRouteId } }, { store });
+  state.mapNotice = `A peça "${piece.name}" agora é de quem joga com ela.`;
   return getActiveScene(state);
 }
 
 /**
  * Adiciona um token à cena ativa pela bandeja. Só o Mestre: qualquer outro papel não muda nada. Ficha que já tem token
- * na cena não ganha um segundo; se ele ainda não é de quem joga com a ficha, passa a ser.
- * O dono do token de uma ficha é a pessoa que joga com ela (`sheetPlayerRoute`), para ela mover a própria peça. Isso não
- * concede ficha a ninguém: quem recebe a peça já é o dono da ficha. Ficha do Mestre e token simples ficam com o Mestre.
+ * na cena não ganha um segundo; o botão "Dar a quem joga" passa a peça que ele cita (`tokenId`) a quem joga com a ficha.
+ * O dono do token de uma ficha é a pessoa que joga com ela, para ela mover a própria peça; o redutor confere essa posse
+ * pela ficha exata que o token guarda (`withHonestOwner`). Ficha do Mestre e token simples ficam com o Mestre. Ficha
+ * antiga com espaço sobrando no id não vai ao mapa: o token guardaria o id de outra ficha.
  * @param {object} state Estado da sessão.
- * @param {{kind: "sheet"|"simple", sheetId?: string, name?: string, hidden?: boolean}} spec O que adicionar.
+ * @param {{kind: "sheet"|"simple", sheetId?: string, tokenId?: string, name?: string, hidden?: boolean}} spec O que adicionar.
  * @param {{store?: object, viewport?: {w: number, h: number}|null}} [opts={}] Opções (`store`, `viewport`: mapa na tela).
  * @returns {Promise<object>} Cena ativa depois da operação.
  */
@@ -74,12 +76,16 @@ export async function addTrayToken(state, spec, opts = {}) {
   if (state.viewerRole !== "gm") return scene;
   const store = opts.store || getDefaultVttStore();
   if (spec.kind === "sheet" && onMapAlready(scene, spec.sheetId)) {
-    return giveSheetPieces(state, scene, spec.sheetId, store);
+    return giveSheetPiece(state, scene, spec, store);
   }
   const token = spec.kind === "sheet" ? sheetToken(state, spec.sheetId) : simpleToken(spec);
   if (!token) return scene;
+  if (token.sheetId && createTokenDoc(token).sheetId !== token.sheetId) {
+    state.mapNotice = "Essa ficha não pode ir ao mapa. Peça a quem joga para criar a ficha de novo.";
+    return scene;
+  }
   const at = spawnCellNearView(scene, null, state.camera, opts.viewport);
-  const ownerRouteId = sheetPlayerRoute(state, token.sheetId) || state.vttKeypair?.routeId || state.localActor || "gm";
+  const ownerRouteId = sheetPlayerIn(state.campaignDoc, token.sheetId) || state.vttKeypair?.routeId || state.localActor || "gm";
   await dispatchCampaignOp(state, "TOKEN_UPSERT", { sceneId: scene.sceneId, token: { ...token, ...at, ownerRouteId } }, { store });
   state.mapNotice = token.layer === "gm" ? `Token "${token.name}" adicionado à Camada do Mestre (oculto).` : `Token "${token.name}" adicionado ao mapa.`;
   return getActiveScene(state);
@@ -88,14 +94,14 @@ export async function addTrayToken(state, spec, opts = {}) {
 /**
  * Clique em "Adicionar ao mapa" da bandeja (`data-dungeon="tray-add"`).
  * @param {object} state Estado da sessão.
- * @param {HTMLElement} el Botão clicado (`data-tray-kind`, `data-sheet-id`).
+ * @param {HTMLElement} el Botão clicado (`data-tray-kind`, `data-sheet-id` e, para dar uma peça, `data-token-id`).
  * @param {{store?: object}} [opts={}] Opções da tela (`store`).
  * @returns {Promise<object>} Cena ativa depois da operação.
  */
 export function handleTrayAdd(state, el, opts = {}) {
   const root = el.closest?.("[data-token-tray]");
   const spec = el.dataset.trayKind === "sheet"
-    ? { kind: "sheet", sheetId: el.dataset.sheetId || "" }
+    ? { kind: "sheet", sheetId: el.dataset.sheetId || "", tokenId: el.dataset.tokenId || "" }
     : { kind: "simple", name: root?.querySelector?.("#dungeon-tray-name")?.value, hidden: Boolean(root?.querySelector?.("#dungeon-tray-hidden")?.checked) };
   return addTrayToken(state, spec, { store: opts.store, viewport: mapViewportOf(el) });
 }

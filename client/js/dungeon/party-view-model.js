@@ -12,6 +12,8 @@
 import { projectCharacterPools } from "../rpg-sheet-and-lore.js";
 import { abilityModifier } from "./dice-engine.js";
 import { listInventoryItems } from "./vtt-inventory.js";
+import { isTokenRevealedByFog } from "./vtt-tactics-geometry.js";
+import { sheetPlayerIn } from "./vtt-tactics-reducer.js";
 
 /** Texto mostrado no lugar de um dado que a ficha não tem. @type {string} */
 export const NO_DATA = "—";
@@ -38,29 +40,20 @@ export function listPartySheets(state) {
 }
 
 /**
- * Rota de quem joga com a ficha, como a campanha do Mestre a guarda. O redutor grava ali quem assinou o envio da ficha,
- * não o dono escrito nela por quem joga. Ficha do Mestre, sem dono ou gravada como "local" antes do convite não tem.
- * @param {{campaignDoc?: {gmRouteId?: string, sheetsById?: object}|null}} state Estado da sessão do Mestre.
- * @param {string} id Id da ficha.
- * @returns {string} Rota da pessoa, ou vazio quando a ficha é do Mestre.
- */
-export function sheetPlayerRoute(state, id) {
-  const doc = state?.campaignDoc;
-  const owner = String(doc?.sheetsById?.[id]?.owner_pubkey_p256 || "");
-  return owner && owner !== "local" && owner !== String(doc.gmRouteId || "") ? owner : "";
-}
-
-/**
- * Peças da cena ligadas à ficha de quem joga que ainda estão em nome de outra pessoa: as que o Mestre pode dar a ela.
- * É o caso das mesas em que toda peça posta no mapa ficava em nome do Mestre.
+ * Peça da cena que o Mestre pode dar a quem joga com a ficha: ligada a ela, à vista de quem joga e ainda em nome de
+ * outra pessoa. É o caso das mesas em que toda peça posta no mapa ficava em nome do Mestre. A escondida (Camada do Mestre
+ * ou névoa) não se oferece: a peça só se dá pelo nome que o botão mostra.
  * @param {object} state Estado da sessão do Mestre.
- * @param {{tokens?: object[]}} scene Cena ativa.
+ * @param {{tokens?: object[], floors?: object[]}} scene Cena ativa.
  * @param {string} id Id da ficha.
- * @returns {object[]} Tokens a dar; vazio quando a ficha é do Mestre ou a peça já é de quem joga.
+ * @param {string} [tokenId=""] Só esta peça; vazio pega a primeira.
+ * @returns {object|null} Token a dar, ou `null`.
  */
-export function piecesToGive(state, scene, id) {
-  const route = sheetPlayerRoute(state, id);
-  return route ? (scene?.tokens || []).filter((t) => t.sheetId === id && t.ownerRouteId !== route) : [];
+export function pieceToGive(state, scene, id, tokenId = "") {
+  const route = sheetPlayerIn(state?.campaignDoc, id);
+  if (!route) return null;
+  const inSight = (t) => t.layer === "player" && isTokenRevealedByFog(t, (scene.floors || []).find((f) => f.z === t.floorZ));
+  return (scene?.tokens || []).find((t) => t.sheetId === id && t.ownerRouteId !== route && (!tokenId || t.tokenId === tokenId) && inSight(t)) || null;
 }
 
 function sheetId(sheet, index) {

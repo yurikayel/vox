@@ -1,14 +1,15 @@
 /**
  * @file A peça da ficha de quem joga é dessa pessoa: o Mestre põe a ficha no mapa e quem criou a ficha move a peça; só ela
  * e o Mestre. A posse sai da ficha que o Mestre guarda (o autor assinado do `SHEET_UPSERT`), nunca do dono escrito por
- * quem joga. Cobre a peça antiga (dada sem recriar), a op mandada à mão, a cena fechada, a névoa, a vez no combate e a
- * mesa com dois pares (Mestre e jogadora) por um canal em memória, sem rede.
+ * quem joga; ter a peça não dá ficha a ninguém. Cobre a peça antiga (dada sem recriar), a op mandada à mão, a cena
+ * fechada, a névoa na origem e no destino, a chave nova do Mestre, a faixa da vez e a mesa com dois pares (Mestre e
+ * jogadora) por um canal em memória, sem rede.
  */
 import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js";
-import { getActiveScene } from "../client/js/dungeon/dungeon-scene-actions.js";
+import { getActiveScene, moveTokenInScene } from "../client/js/dungeon/dungeon-scene-actions.js";
 import { hydrateStateFromCampaign } from "../client/js/dungeon/dungeon-sync-bridge.js";
 import { ACTION_HANDLERS } from "../client/js/dungeon/dungeon-controller-actions.js";
 import { addTrayToken } from "../client/js/dungeon/token-tray-actions.js";
@@ -17,6 +18,8 @@ import { renderTurnBanner } from "../client/js/dungeon/screen-table-tactics.js";
 import { createCampaign, createVttOp } from "../client/js/dungeon/vtt-schema.js";
 import { createSceneDoc } from "../client/js/dungeon/vtt-scene-schema.js";
 import { projectStateForPlayer, reduceCampaign } from "../client/js/dungeon/vtt-reducer.js";
+import { persistCampaignForHost } from "../client/js/dungeon/vtt-host-wire.js";
+import { roomToken } from "../client/js/dungeon/dungeon-sync-bridge.js";
 import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
 import { generateRoomKey, generateVttKeypair } from "../client/js/dungeon/vtt-sync-codec.js";
 import { createInMemorySyncHub, createVttSyncPeer } from "../client/js/dungeon/vtt-sync.js";
@@ -104,7 +107,7 @@ test("peça antiga: o Mestre a dá a quem joga pela bandeja, a mesma peça, sem 
   const html = renderTokenTray(m.state, getActiveScene(m.state));
   assert.match(html, /data-sheet-id="tuca"[^>]*aria-label="Dar a peça Tuca a quem joga com ela"[^>]*>Dar a quem joga</);
   const total = getActiveScene(m.state).tokens.length;
-  await ACTION_HANDLERS["tray-add"](m.state, { dataset: { trayKind: "sheet", sheetId: "tuca" } }, null, { store: m.store });
+  await ACTION_HANDLERS["tray-add"](m.state, { dataset: { trayKind: "sheet", sheetId: "tuca", tokenId: antes.tokenId } }, null, { store: m.store });
   assert.deepEqual(m.peca("tuca"), { ...antes, ownerRouteId: ANA });
   assert.equal(getActiveScene(m.state).tokens.length, total);
   assert.match(m.state.mapNotice, /Tuca.*quem joga/);
@@ -167,7 +170,150 @@ test("névoa e Camada do Mestre: a peça que a dona não vê não se move por el
   }
 });
 
-test("vez no combate: a faixa diz 'Sua vez!' só à dona da peça", async () => {
+/** Mesa com a Tuca em (1,1) e a névoa ligada: no térreo só a coluna 0 a 2 à vista; no andar 1 (menor), tudo coberto. */
+async function mesaComNevoa() {
+  const m = await mestre();
+  await m.poe("tuca");
+  const doc = structuredClone(apply(m.state.campaignDoc, GM, "TOKEN_MOVE", move(m.peca("tuca"))));
+  const scene = doc.scenesById[doc.activeSceneId];
+  const [terreo] = scene.floors;
+  terreo.fog = { enabled: true, revealedRects: [{ x: 0, y: 0, w: 3 * terreo.grid.cellPx, h: 9999 }] };
+  scene.floors = [terreo, { ...structuredClone(terreo), z: 1, name: "Sótão", widthPx: 4 * terreo.grid.cellPx, heightPx: 4 * terreo.grid.cellPx, fog: { enabled: true, revealedRects: [] } }];
+  return { doc, tuca: scene.tokens.find((t) => t.sheetId === "tuca") };
+}
+const tucaEm = (doc) => doc.scenesById[doc.activeSceneId].tokens.find((t) => t.sheetId === "tuca");
+
+test("névoa no destino: a peça não entra na casa nem no andar cobertos, fica à vista e segue andando", async () => {
+  const { doc, tuca } = await mesaComNevoa();
+  assert.ok(refused(doc, ANA, "TOKEN_MOVE", move(tuca, 3, 1)), "casa coberta");
+  assert.ok(refused(doc, ANA, "TOKEN_CHANGE_FLOOR", { tokenId: tuca.tokenId, floorZ: 1 }), "andar coberto");
+  assert.ok(refused(doc, ANA, "TOKEN_CHANGE_FLOOR", { tokenId: tuca.tokenId, floorZ: 0, x: 5, y: 1 }), "casa coberta pela troca de andar");
+  assert.ok(refused(doc, ANA, "TOKEN_CHANGE_FLOOR", { tokenId: tuca.tokenId, floorZ: 9 }), "andar que não existe");
+  assert.equal(tucaEm(apply(doc, ANA, "TOKEN_MOVE", move(tuca, 2, 1))).x, 2);
+  assert.equal(tucaEm(apply(doc, GM, "TOKEN_MOVE", move(tuca, 3, 1))).x, 3, "o Mestre leva aonde quiser");
+  doc.scenesById[doc.activeSceneId].floors[1].fog.enabled = false;
+  assert.equal(tucaEm(apply(doc, ANA, "TOKEN_CHANGE_FLOOR", { tokenId: tuca.tokenId, floorZ: 1 })).floorZ, 1, "andar à vista");
+});
+
+test("a recusa da névoa é a mesma com ou sem algo escondido no destino", async () => {
+  const { doc, tuca } = await mesaComNevoa();
+  const cheio = apply(doc, GM, "TOKEN_UPSERT", { token: { tokenId: "tok-emboscada", name: "Emboscada", layer: "gm", x: 3, y: 1 } });
+  for (const d of [doc, cheio]) {
+    const v = projectStateForPlayer(d, "player", ANA);
+    const state = { campaignDoc: v, scene: v.scenesById[v.activeSceneId], joinMode: "p2p_player", vttKeypair: { routeId: ANA }, rollError: "", syncPeer: { dispatchOp: () => assert.fail("nem sai do aparelho") } };
+    await moveTokenInScene(state, tuca.tokenId, 3, 1);
+    assert.equal(state.rollError, "A névoa cobre esse lugar. A peça ficou onde estava.");
+  }
+});
+
+test("posição sempre dentro do mapa do andar da peça, ao mover e ao trocar de andar", async () => {
+  const { doc, tuca } = await mesaComNevoa();
+  const longe = { tokenId: tuca.tokenId, x: 1e9, y: 1e9 };
+  const noSotao = tucaEm(apply(doc, GM, "TOKEN_CHANGE_FLOOR", { ...longe, floorZ: 1 }));
+  assert.deepEqual([noSotao.floorZ, noSotao.x, noSotao.y], [1, 3, 3]);
+  const depois = tucaEm(apply(apply(doc, GM, "TOKEN_CHANGE_FLOOR", { tokenId: tuca.tokenId, floorZ: 1 }), GM, "TOKEN_MOVE", longe));
+  assert.deepEqual([depois.x, depois.y], [3, 3], "limite do andar da peça, não do andar na tela do Mestre");
+});
+
+const lido = (doc, quem, id) => projectStateForPlayer(doc, "player", quem).sheetsById[id]?.pools_base;
+const dano = (sheetId) => ({ sheetId, target_pool: "hp_current", delta: -5 });
+
+test("id de ficha parecido não alcança a ficha de outra pessoa nem do Mestre", async () => {
+  for (const alvo of ["ogro", "tuca"]) {
+    for (const id of [`${alvo} `, ` ${alvo}`, `${alvo}\u00a0`, `${alvo}\n`, `${alvo}\u200b`, alvo.toUpperCase(), [alvo]]) {
+      const nome = JSON.stringify(id);
+      const base = campanha();
+      const enviada = apply(base, BIA, "SHEET_UPSERT", { sheet: sheet(id, "Bia", BIA) });
+      const forjada = structuredClone(base); // ficha já gravada por uma versão antiga
+      forjada.sheetsById[String(id)] = String(id) === alvo ? forjada.sheetsById[alvo] : sheet(String(id), "Bia", BIA);
+      for (const doc of [enviada, forjada]) {
+        const m = await mestre(structuredClone(doc));
+        await m.poe(String(id));
+        const fim = m.state.campaignDoc;
+        assert.equal(lido(fim, BIA, alvo), undefined, `${nome}: leitura`);
+        assert.ok(refused(fim, BIA, "SHEET_DELTA", dano(alvo)), `${nome}: gravação`);
+        assert.equal(m.peca(alvo)?.ownerRouteId === BIA, false, `${nome}: peça`);
+      }
+    }
+  }
+});
+
+test("id de ficha fora do formato: a mesa recusa a ficha nova; a já gravada não vai ao mapa, e o Mestre lê o motivo", async () => {
+  const base = campanha();
+  for (const id of ["ogro ", "ogro\u200b", "", ["nova"]]) assert.ok(refused(base, BIA, "SHEET_UPSERT", { sheet: sheet(id, "Bia", BIA) }), JSON.stringify(id));
+  const antiga = structuredClone(base);
+  antiga.sheetsById["ogro "] = sheet("ogro ", "Bia", BIA);
+  assert.equal(refused(antiga, BIA, "SHEET_UPSERT", { sheet: sheet("ogro ", "Bia", BIA) }), false, "a dona segue gravando a ficha antiga");
+  const m = await mestre(antiga);
+  await m.poe("ogro ");
+  assert.equal(m.peca("ogro"), undefined);
+  assert.match(m.state.mapNotice, /não pode ir ao mapa/);
+});
+
+test("ter a peça não dá a ficha: o redutor não grava peça de ficha alheia em nome de quem não é a dona", async () => {
+  const token = { tokenId: "tok-x", sheetId: "ogro", name: "Ogro", layer: "player", x: 1, y: 1, ownerRouteId: BIA };
+  const cena = createSceneDoc({ sceneId: "sc-nova", name: "Nova", tokens: [token] });
+  for (const doc of [apply(campanha(), GM, "TOKEN_UPSERT", { token }), apply(campanha(), GM, "SCENE_UPSERT", { scene: cena, setActive: true })]) {
+    assert.equal(doc.scenesById[doc.activeSceneId].tokens.find((t) => t.tokenId === "tok-x").ownerRouteId, GM);
+    assert.equal(lido(doc, BIA, "ogro"), undefined);
+    assert.ok(refused(doc, BIA, "SHEET_DELTA", dano("ogro")));
+  }
+});
+
+test("a ficha muda de dona pelo Mestre: a peça sai do nome da antiga, que perde leitura e gravação", async () => {
+  const m = await mestre();
+  await m.poe("tuca");
+  const doc = apply(m.state.campaignDoc, GM, "SHEET_UPSERT", { sheet: { ...m.state.campaignDoc.sheetsById.tuca, owner_pubkey_p256: BIA } });
+  assert.notEqual(tucaEm(doc).ownerRouteId, ANA);
+  assert.equal(lido(doc, ANA, "tuca"), undefined);
+  assert.ok(refused(doc, ANA, "SHEET_DELTA", dano("tuca")));
+});
+
+test("peça de ficha que não existe: a ficha nova com o mesmo id e nome não a alcança, e a bandeja não a oferece", async () => {
+  const doc = createCampaign({ id: "mesa-orfa", name: "Órfã", gmRouteId: GM, sheetsById: { ogro: sheet("ogro", "Ogro", "") } });
+  assert.ok(doc.scenesById[doc.activeSceneId].tokens.some((t) => t.sheetId === "lyra"), "a cena inicial traz a peça órfã");
+  const m = await mestre(apply(doc, ANA, "SHEET_UPSERT", { sheet: sheet("lyra", "Lyra", ANA) }));
+  const orfa = getActiveScene(m.state).tokens.find((t) => t.tokenId === "tok-lyra");
+  assert.deepEqual([orfa.sheetId, orfa.ownerRouteId], ["", GM]);
+  assert.doesNotMatch(renderTokenTray(m.state, getActiveScene(m.state)), /Dar /);
+  await m.poe("lyra");
+  assert.equal(m.peca("lyra").ownerRouteId, ANA, "a ficha dela ganha peça própria");
+});
+
+test("dar a peça: um toque dá só a que o botão cita, nunca a escondida", async () => {
+  const m0 = await mesaAntiga();
+  const antiga = m0.peca("tuca");
+  const extra = (d, t) => apply(d, GM, "TOKEN_UPSERT", { token: { ...antiga, ...t } });
+  const doc = extra(extra(m0.state.campaignDoc, { tokenId: "tok-lobo", name: "Lobo", layer: "gm" }), { tokenId: "tok-corvo", name: "Corvo", x: 6 });
+  const m = await mestre(doc);
+  const donos = () => Object.fromEntries(getActiveScene(m.state).tokens.filter((t) => t.sheetId === "tuca").map((t) => [t.name, t.ownerRouteId]));
+  const botao = () => renderTokenTray(m.state, getActiveScene(m.state)).match(/data-token-id="([^"]*)" aria-label="Dar a peça (\S+)/);
+  const toca = (tokenId) => ACTION_HANDLERS["tray-add"](m.state, { dataset: { trayKind: "sheet", sheetId: "tuca", tokenId } }, null, { store: m.store });
+  assert.equal(botao()[2], "Tuca");
+  await toca(botao()[1]);
+  assert.deepEqual(donos(), { Tuca: ANA, Lobo: GM, Corvo: GM });
+  assert.equal(botao()[2], "Corvo");
+  await toca("tok-lobo");
+  assert.equal(donos().Lobo, GM, "peça escondida não se dá nem com o id dela");
+  await toca(botao()[1]);
+  assert.deepEqual([donos(), botao()], [{ Tuca: ANA, Lobo: GM, Corvo: ANA }, null]);
+});
+
+test("convite novo com outra chave: fichas e peças da rota antiga do Mestre seguem dele; as da jogadora, dela", async () => {
+  const doc = campanha();
+  doc.sheetsById.ogro.owner_pubkey_p256 = GM;
+  const m = await mestre(doc);
+  for (const id of ["tuca", "ogro"]) await m.poe(id);
+  const NOVA = "vx_gm_nova";
+  await persistCampaignForHost(m.state, { routeId: NOVA }, m.store, roomToken(m.state));
+  m.state.vttKeypair = { routeId: NOVA };
+  assert.equal(m.state.campaignDoc.gmRouteId, NOVA);
+  assert.equal(m.state.campaignDoc.sheetsById.ogro.owner_pubkey_p256, NOVA);
+  assert.deepEqual([m.peca("ogro").ownerRouteId, m.peca("tuca").ownerRouteId], [NOVA, ANA]);
+  assert.doesNotMatch(renderTokenTray(m.state, getActiveScene(m.state)), /Dar /);
+});
+
+test("faixa da vez: a faixa diz 'Sua vez!' só à dona da peça", async () => {
   const m = await mestre();
   await m.poe("tuca");
   const tuca = m.peca("tuca");

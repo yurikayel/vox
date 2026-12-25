@@ -4,7 +4,7 @@
  * token andou, nem para onde, nem se bateu na borda do mapa.
  * @module dungeon/token-nudge-live
  */
-import { getActiveScene, nudgeTokenInScene } from "./dungeon-scene-actions.js";
+import { FOG_NOTICE, getActiveScene, nudgeTokenInScene } from "./dungeon-scene-actions.js";
 import { announceHudLive } from "./hud-live.js";
 
 function spotOf(scene, tokenId) {
@@ -37,6 +37,6 @@ export async function nudgeTokenAnnounced(state, tokenId, dx, dy, opts = {}) {
   const before = spotOf(getActiveScene(state), tokenId);
   const scene = await nudgeTokenInScene(state, tokenId, dx, dy, opts);
   const after = spotOf(scene, tokenId);
-  if (before && after) announceHudLive(describeTokenMove(before, after));
+  if (before && after) announceHudLive(state.rollError === FOG_NOTICE ? FOG_NOTICE : describeTokenMove(before, after));
   return scene;
 }

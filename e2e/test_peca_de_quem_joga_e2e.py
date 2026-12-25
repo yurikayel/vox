@@ -2,7 +2,8 @@
 
 A jogadora entra pelo convite e cria a ficha; a Mestre a põe no mapa pela bandeja; a jogadora move a própria peça com a seta
 e arrastando, e a Mestre vê. A peça da Mestre não se move por ela, nem arrastando, nem com a operação enviada à mão. Uma
-peça gravada como nas mesas antigas (em nome da Mestre) passa à jogadora pela bandeja, sem recriar. Relay em loopback como
+peça gravada como nas mesas antigas (em nome da Mestre) passa à jogadora pela bandeja, sem recriar. A peça não entra na
+névoa: a jogadora lê o aviso e segue movendo. Relay em loopback como
 em `test_mesa_rede_e2e.py`, sem tráfego externo e sem esperas fixas.
 Execução: `python -m unittest e2e.test_peca_de_quem_joga_e2e -v`.
 """
@@ -43,6 +44,18 @@ _OLD_PIECE_JS = f"""async (name) => {{
   const token = {{ ...scene.tokens.find((t) => t.name === name), ownerRouteId: st.campaignDoc.gmRouteId }};
   await st.syncPeer.dispatchOp({{ type: 'TOKEN_UPSERT', payload: {{ sceneId: scene.sceneId, token }} }});
 }}"""
+
+
+# Liga a névoa no andar e revela as colunas até a da peça, inclusive.
+_FOG_JS = f"""async (lastX) => {{
+  const st = {_ST};
+  const scene = st.campaignDoc.scenesById[st.campaignDoc.activeSceneId];
+  const floor = scene.floors.find((f) => f.z === scene.activeFloorZ);
+  const revealRect = {{ x: 0, y: 0, w: (lastX + 1) * floor.grid.cellPx, h: floor.heightPx }};
+  await st.syncPeer.dispatchOp({{ type: 'FOG_SET', payload: {{ sceneId: scene.sceneId, floorZ: floor.z, enabled: true, revealRect }} }});
+}}"""
+_FOG_ON_JS = f"async () => {{ const d = {_ST}.campaignDoc; return d.scenesById[d.activeSceneId].floors.some((f) => f.fog?.enabled); }}"
+_FOG_NOTICE = "A névoa cobre esse lugar. A peça ficou onde estava."
 
 
 def _piece(page, name):
@@ -166,6 +179,24 @@ class PecaDeQuemJogaE2ETests(PlaywrightE2EHarness):
         player.wait_for_function(f"async () => (await ({_PIECE_JS})('Tuca')).owner === {_ST}.vttKeypair.routeId", timeout=WAIT_MS)
         after = _piece(gm, "Tuca")
         self.assertEqual([after[k] for k in ("id", "x", "y")], [before[k] for k in ("id", "x", "y")])
+        _wait_at((gm, player), "Tuca", *self._drag_own(player))
+        self.assertEqual(self.errors, [[], []])
+
+    def test_03_piece_does_not_get_stuck_in_the_fog(self):
+        gm, player = self._table_with_sheet()
+        self._put_on_map(gm, player)
+        at = _piece(player, "Tuca")
+        gm.evaluate(_FOG_JS, at["x"])
+        player.wait_for_function(_FOG_ON_JS, timeout=WAIT_MS)
+        _drag_cell(player, (at["x"], at["y"]), (at["x"] + 1, at["y"]))
+        expect(player.get_by_role("alert").filter(has_text=_FOG_NOTICE)).to_be_visible()
+        _shot(player, "nevoa")
+        # À mão, sem passar pela tela: o Mestre recusa também.
+        player.evaluate(_CLEAR_ERROR_JS)
+        player.evaluate(_SEND_JS, ["TOKEN_MOVE", {"tokenId": at["id"], "x": at["x"] + 1, "y": at["y"]}])
+        _wait_refused(player)
+        for page in (gm, player):
+            self.assertEqual(_piece(page, "Tuca"), at)
         _wait_at((gm, player), "Tuca", *self._drag_own(player))
         self.assertEqual(self.errors, [[], []])
 

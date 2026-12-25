@@ -283,6 +283,23 @@ export async function wireHostSyncPeer(state, opts, ctx) {
 }
 
 /**
+ * Campanha com o Mestre na rota nova. O que estava em nome da rota antiga dele (fichas e tokens) passa junto: sem isso, a
+ * rota que ficou para trás pareceria a de alguém que joga.
+ */
+function withGmRoute(doc, gmRouteId) {
+  const old = doc.gmRouteId;
+  if (!old || old === NEVER_INVITED_ROUTE) return { ...doc, gmRouteId };
+  const mapValues = (map, fn) => Object.fromEntries(Object.entries(map || {}).map(([k, v]) => [k, fn(v)]));
+  const token = (t) => (t.ownerRouteId === old ? { ...t, ownerRouteId: gmRouteId } : t);
+  return {
+    ...doc,
+    gmRouteId,
+    sheetsById: mapValues(doc.sheetsById, (s) => (s?.owner_pubkey_p256 === old ? { ...s, owner_pubkey_p256: gmRouteId } : s)),
+    scenesById: mapValues(doc.scenesById, (sc) => ({ ...sc, tokens: (sc.tokens || []).map(token) })),
+  };
+}
+
+/**
  * Garante a campanha do convite gravada com `gmRouteId` apontando para o par do Mestre (ou cria uma a partir da sessão,
  * quando não há campanha aberta). Confere a sala depois de cada `await`: se a sessão trocou de campanha, desiste sem
  * regravar a campanha aberta agora e sem hidratar a anterior por cima dela.
@@ -296,7 +313,7 @@ export async function persistCampaignForHost(state, pair, store, room) {
   const cur = room.tableId ? await store.loadCampaign(room.tableId) : null;
   if (!stillInRoom(state, room)) return "";
   if (cur?.gmRouteId === pair.routeId) return room.tableId;
-  const saved = await store.saveCampaign({ ...(cur || buildCampaignFromSession(state)), gmRouteId: pair.routeId });
+  const saved = await store.saveCampaign(withGmRoute(cur || buildCampaignFromSession(state), pair.routeId));
   if (!stillInRoom(state, room)) return "";
   hydrateStateFromCampaign(state, saved);
   return saved.id;
