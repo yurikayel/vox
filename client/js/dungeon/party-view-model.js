@@ -13,6 +13,8 @@ import { projectCharacterPools } from "../rpg-sheet-and-lore.js";
 import { getSystemPack } from "./system-pack.js";
 import { abilityModifier } from "./system-derive.js";
 import { listInventoryItems } from "./vtt-inventory.js";
+import { isTokenRevealedByFog } from "./vtt-tactics-geometry.js";
+import { sheetPlayerIn } from "./vtt-tactics-reducer.js";
 
 /** Texto mostrado no lugar de um dado que a ficha não tem. @type {string} */
 export const NO_DATA = "—";
@@ -36,6 +38,23 @@ export function listPartySheets(state) {
   const fromCampaign = Object.values(state?.campaignDoc?.sheetsById || {}).filter((s) => s && typeof s === "object");
   if (fromCampaign.length) return fromCampaign;
   return state?.sheet && typeof state.sheet === "object" ? [state.sheet] : [];
+}
+
+/**
+ * Peça da cena que o Mestre pode dar a quem joga com a ficha: ligada a ela, à vista de quem joga e ainda em nome de
+ * outra pessoa. É o caso das mesas em que toda peça posta no mapa ficava em nome do Mestre. A escondida (Camada do Mestre
+ * ou névoa) não se oferece: a peça só se dá pelo nome que o botão mostra.
+ * @param {object} state Estado da sessão do Mestre.
+ * @param {{tokens?: object[], floors?: object[]}} scene Cena ativa.
+ * @param {string} id Id da ficha.
+ * @param {string} [tokenId=""] Só esta peça; vazio pega a primeira.
+ * @returns {object|null} Token a dar, ou `null`.
+ */
+export function pieceToGive(state, scene, id, tokenId = "") {
+  const route = sheetPlayerIn(state?.campaignDoc, id);
+  if (!route) return null;
+  const inSight = (t) => t.layer === "player" && isTokenRevealedByFog(t, (scene.floors || []).find((f) => f.z === t.floorZ));
+  return (scene?.tokens || []).find((t) => t.sheetId === id && t.ownerRouteId !== route && (!tokenId || t.tokenId === tokenId) && inSight(t)) || null;
 }
 
 function sheetId(sheet, index) {
