@@ -11,7 +11,7 @@ import { markDeathSave, normalizeChoices } from "./system-derive.js";
 import { getSystemPack } from "./system-pack.js";
 import { validHitDie } from "./system-rest.js";
 import { liveTrainedSkills, migrateLegacySheet } from "./system-migrate.js";
-import { ensureSheetMeta } from "./vtt-schema.js";
+import { actionsForSystem, ensureSheetMeta } from "./vtt-schema.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 
 /** Motivo e primeiro passo, em português, para o erro da gravação. */
@@ -187,7 +187,14 @@ export function systemFieldsForSave(base, patch, abilities) {
   const die = validHitDie(patch.hitDie);
   if (die !== null) next.hitDie = die;
   const choices = pack ? { ...next, ...pickNormalized(pack, next) } : next;
-  return { system: pack ? { id: pack.id, version: pack.version } : base.system, system_choices: choices };
+  return { system: pack ? { id: pack.id, version: pack.version } : base.system, system_choices: choices, ...metaForSystem(base, pack) };
+}
+
+/** Na troca de sistema, a proficiência guardada era a da regra antiga: sai, e vale a do pacote novo pelo nível. */
+function metaForSystem(base, pack) {
+  if (!pack || !base.system?.id || pack.id === base.system.id) return {};
+  const meta = base.sheet_meta || {};
+  return { sheet_meta: { ...meta, proficiency_bonus: undefined, clickable_actions: actionsForSystem(meta.clickable_actions || [], base.system.id, pack.id) } };
 }
 
 function pickNormalized(pack, choices) {

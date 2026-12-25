@@ -98,7 +98,7 @@ export function applyLevelUp(sheet, plan, opMeta = {}) {
   let next = {
     ...base,
     attributes_lww: { ...base.attributes_lww, level: plan.toLevel },
-    sheet_meta: { ...base.sheet_meta, proficiency_bonus: plan.proficiencyBonus, level_milestones: milestones },
+    sheet_meta: { ...base.sheet_meta, proficiency_bonus: plan.proficiencyBonus || undefined, level_milestones: milestones },
   };
   if (plan.hpGain) next = withHpGain(next, plan);
   return withSlotGain(next, plan);

@@ -11,7 +11,7 @@ import { normalizeFairplayState } from "./vtt-fairplay-log.js";
 import { normalizeSafetyState } from "./vtt-safety-reducer.js";
 import { normalizeFavorites } from "./hud-favorites.js";
 import { ABILITY_ALIASES } from "./dice-engine.js";
-import { getSystemPack } from "./system-pack.js";
+import { getSystemPack, listSystemPackIds } from "./system-pack.js";
 
 /** Versão canônica do schema de campanha da Mesa Soberana. */
 export const VTT_SCHEMA_VERSION = "1.0.0";
@@ -51,17 +51,34 @@ function isSeed(act, seed) {
     && String(act.damage || "") === String(seed.damage || "") && String(act.tag || "acao") === String(seed.tag || "acao");
 }
 
+/** A mesma semente, com ou sem `+@prof`: o Tormenta20 já semeou o ataque com ele. */
+const isSeedOf = (act, seed) => isSeed(withoutProficiency(act), withoutProficiency(seed));
+
 /**
- * Semente da 5e, intacta, numa ficha cujo pacote não a semeia (a ficha foi criada antes de cada sistema ter as suas):
+ * Ações da ficha que muda de sistema: a semente intacta do pacote antigo passa a ser a de mesmo id do novo. As outras
+ * ficam; a que o novo não tem só some da tela (`isForeignSeed`) e volta se a pessoa desfizer a troca.
+ * @param {object[]} actions Ações guardadas.
+ * @param {string} [fromId] Id do pacote antigo.
+ * @param {string} toId Id do pacote novo.
+ * @returns {object[]} Ações a gravar.
+ */
+export function actionsForSystem(actions, fromId, toId) {
+  const old = packOf(fromId).seedActions;
+  return actions.map((act) => (old.some((s) => isSeedOf(act, s)) && packOf(toId).seedActions.find((s) => s.id === act.id)) || act);
+}
+
+/**
+ * Semente intacta de outro sistema, numa ficha cujo pacote não a semeia (a ficha trocou de sistema, ou nasceu antes de cada um ter as suas):
  * a fórmula `@atributo` dela é da regra errada. Ação editada (em qualquer campo: rótulo, fórmula, dano ou etiqueta) ou
  * cadastrada à mão nunca é semente alheia. O ataque que o Tormenta20 semeava com `+@prof` segue sendo dele.
  * @param {object} act Ação clicável.
  * @param {string} [systemId] Id do pacote da ficha.
- * @returns {boolean} `true` se é uma semente da 5e que o pacote da ficha não tem.
+ * @returns {boolean} `true` se é uma semente de outro sistema que o pacote da ficha não tem.
  */
 export function isForeignSeed(act, systemId) {
   const own = packOf(systemId).seedActions || [];
-  return DEFAULT_CLICKABLE_ACTIONS.some((s) => isSeed(act, s)) && !own.some((s) => isSeed(withoutProficiency(act), withoutProficiency(s)));
+  const seeds = listSystemPackIds().flatMap((id) => packOf(id).seedActions || []);
+  return seeds.some((s) => isSeed(act, s)) && !own.some((s) => isSeedOf(act, s));
 }
 
 /**

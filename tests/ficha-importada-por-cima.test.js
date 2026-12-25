@@ -43,7 +43,10 @@ async function mesa(notes = [pista()]) {
   const state = createDungeonSessionState({ viewerRole: "gm", campaignId: saved.id, syncPeer: null });
   state.vttKeypair = { routeId: GM };
   hydrateStateFromCampaign(state, saved);
-  const importa = (name, bytes) => importCampaignFile(state, { name, bytes }, { store });
+  const importa = async (name, bytes) => {
+    await importCampaignFile(state, { name, bytes }, { store });
+    if (state.pendingRestore) await ACTION_HANDLERS["confirm-restore"](state, { dataset: {} }, null, { store }); // a ficha é de quem joga: trocar foi confirmado
+  };
   const ficha = () => state.campaignDoc.sheetsById.lyra;
   const nota = () => state.campaignDoc.notesById.pista;
   return { store, state, importa, ficha, nota };
@@ -150,7 +153,7 @@ test("nota só do Mestre com quadro ou anexo: um arquivo antigo aberto não a mo
 });
 
 test("nota só do Mestre e só de texto: o arquivo aberto a mostra, como antes", async () => {
-  const { importa, nota } = await mesa([pista({ visibility: "gm_only", canvasJson: null, links: [] })]);
+  const { importa, nota } = await mesa([pista({ visibility: "gm_only", canvasJson: null, links: [], pin: null })]);
   await importa("pista.md", noteToMarkdown(pista()));
   assert.equal(nota().visibility, "shared");
 });

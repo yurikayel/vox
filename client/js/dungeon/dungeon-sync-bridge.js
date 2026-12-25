@@ -535,3 +535,23 @@ export function roomLeftAsResult(err) {
   if (err?.code !== "sala_deixada") throw err;
   return { ok: false, error: err.message, roomLeft: true };
 }
+
+/** Rotas que respondem pela ficha: o dono declarado e os donos dos tokens ligados a ela. */
+function sheetOwnerRoutes(doc, sheetId) {
+  const tokens = Object.values(doc.scenesById || {}).flatMap((scene) => scene?.tokens || []);
+  const tokenOwners = tokens.filter((t) => t?.sheetId === sheetId).map((t) => t.ownerRouteId);
+  return [doc.sheetsById?.[sheetId]?.owner_pubkey_p256, ...tokenOwners];
+}
+
+/**
+ * Identidade de quem joga com a ficha: o primeiro dono, declarado ou por token, que não é o Mestre.
+ * @param {object} state Estado da sessão.
+ * @param {string} sheetId Id da ficha.
+ * @returns {string} `routeId` da pessoa, ou vazio quando a ficha é do Mestre ou não tem dono.
+ */
+export function playerRouteOf(state, sheetId) {
+  const doc = state.campaignDoc;
+  if (!doc || !sheetId) return "";
+  const gmId = String(doc.gmRouteId || state.gmRouteId || "");
+  return sheetOwnerRoutes(doc, sheetId).find((id) => id && id !== "local" && id !== gmId) || "";
+}

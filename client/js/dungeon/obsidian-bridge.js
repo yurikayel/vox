@@ -4,10 +4,11 @@
  * @module dungeon/obsidian-bridge
  */
 import { appendPoolDeltaOp, projectCharacterPools } from "../rpg-sheet-and-lore.js";
-import { actionsOverSaved, mergeSecrets, normalizeBreaks, noteOverSaved, savedBoard, splitCanvasSecrets, splitGmSecrets, textOverSaved } from "./dungeon-form-values.js";
+import { abilitiesToYaml, actionsOverSaved, mapYamlAbilities, mergeSecrets, normalizeBreaks, noteOverSaved, savedBoard, secretEnd, splitCanvasSecrets, splitGmSecrets, textOverSaved } from "./dungeon-form-values.js";
 import { createNoteDoc, ensureSheetMeta, sanitizeVttId } from "./vtt-schema.js";
 import { formatInWorldDate } from "./vtt-calendar.js";
 import { listInventoryItems } from "./vtt-inventory.js";
+import { getSystemPack } from "./system-pack.js";
 
 /** Teto de bytes para JSON Canvas 1.0 (INV-6). */
 export const MAX_CANVAS_JSON_BYTES = 256 * 1024;
@@ -114,19 +115,18 @@ function secretBlock(secret) {
 
 /**
  * Texto e segredo de um arquivo com o bloco no fim. O bloco vai até a linha em branco, para uma linha mexida em outro editor
- * (com recuo ou sem o `>`) continuar segredo. O que a pessoa escreveu fora dele ainda passa pelo corte, e só isso conta em
- * `hadSecrets`: o bloco já era segredo.
+ * (com recuo ou sem o `>`) continuar segredo, e segue nas citações depois dela. O que a pessoa escreveu fora dele ainda
+ * passa pelo corte. `hadSecrets` não conta o bloco, que já era segredo, só o de fora e a citação solta.
  */
 function splitSecretBlock(body) {
   const lines = body.split("\n");
   const head = lines.findLastIndex((line) => line.trim() === SECRET_BLOCK_HEAD);
   if (head < 0) return splitGmSecrets(body);
   const rest = lines.slice(head + 1);
-  const size = rest.findIndex((line) => !line.trim());
-  const end = size < 0 ? rest.length : size;
+  const end = secretEnd(rest);
   const secret = rest.slice(0, end).map((line) => line.replace(/^\s*> ?/, "")).join("\n").trim();
   const outside = splitGmSecrets([...lines.slice(0, head), ...rest.slice(end)].join("\n"));
-  return { ...addSecret(outside, secret), hadSecrets: outside.hadSecrets };
+  return { ...addSecret(outside, secret), hadSecrets: outside.hadSecrets || rest.slice(0, end).some((line) => !line.trim()) };
 }
 
 const addSecret = (split, secret) => ({ ...split, gmSecretMarkdown: [secret, split.gmSecretMarkdown].filter(Boolean).join("\n\n"), hadSecrets: true });
@@ -166,6 +166,7 @@ function yamlStr(value) {
 function buildSheetFrontmatter(sheet, pools, hasSecret) {
   const attrs = sheet.attributes_lww;
   const ab = attrs.abilities || {};
+  const abilityLines = abilitiesToYaml(ab);
   const actions = sheet.sheet_meta.clickable_actions || [];
   const actionLines = actions.length
     ? ["acoes:", ...actions.map((a) => `  - ${yamlStr(`${a.label} | ${a.roll}${a.damage ? ` | ${a.damage}` : ""}`)}`)]
@@ -178,13 +179,7 @@ function buildSheetFrontmatter(sheet, pools, hasSecret) {
     ...(attrs.class_name === undefined ? [] : [`classe: ${yamlStr(attrs.class_name)}`, `nivel: ${attrs.level}`]),
     `ca: ${attrs.armor_class}`,
     ...(sheet.pools_base ? [`hp_max: ${sheet.pools_base.hp_max}`, `hp_atual: ${pools.hp_current}`, `ouro: ${pools.currency_gp}`] : []),
-    "atributos:",
-    `  for: ${ab.str ?? 10}`,
-    `  des: ${ab.dex ?? 10}`,
-    `  con: ${ab.con ?? 10}`,
-    `  int: ${ab.int ?? 10}`,
-    `  sab: ${ab.wis ?? 10}`,
-    `  car: ${ab.cha ?? 10}`,
+    ...(abilityLines.length ? ["atributos:", ...abilityLines] : []),
     ...actionLines,
     ...(hasSecret ? ["segredo: bloco"] : []),
     "---",
@@ -216,13 +211,6 @@ function parseActionItem(line, idx) {
   const label = parts[0] || "";
   if (!label) return null;
   return { id: sanitizeVttId(label, `act${idx + 1}`), label, roll: parts[1] || "1d20", damage: parts[2] || "", tag: "acao" };
-}
-
-/** Só os atributos que o arquivo traz com valor. */
-function mapYamlAbilities(raw) {
-  const ab = raw && typeof raw === "object" ? raw : {};
-  const read = { str: ab.for ?? ab.str, dex: ab.des ?? ab.dex, con: ab.con, int: ab.int, wis: ab.sab ?? ab.wis, cha: ab.car ?? ab.cha };
-  return Object.fromEntries(Object.entries(read).map(([key, val]) => [key, Number(val)]).filter(([, val]) => val));
 }
 
 function firstFilled(values, fallback) {
@@ -300,7 +288,15 @@ function withFilePools(sheet, data) {
   }, base);
 }
 
-function attributesOverSaved(saved, fresh, data, name) {
+/** Atributos do arquivo que a ficha guardada tem, ou que o sistema dela usa. */
+function abilitiesFor(saved, data) {
+  const pack = getSystemPack(saved.system?.id) || getSystemPack("5e");
+  const own = new Set([...Object.keys(saved.attributes_lww?.abilities || {}), ...pack.abilities.map((a) => a.id)]);
+  return Object.fromEntries(Object.entries(mapYamlAbilities(data.atributos || data.abilities)).filter(([key]) => own.has(key)));
+}
+
+function attributesOverSaved(sheet, fresh, data, name) {
+  const saved = sheet.attributes_lww || {};
   const read = {
     name,
     class_name: firstFilled([data.classe, data.class_name], ""),
@@ -308,7 +304,7 @@ function attributesOverSaved(saved, fresh, data, name) {
     armor_class: firstPositiveInt([data.ca, data.armor_class], 0),
   };
   const brought = Object.keys(read).filter((key) => read[key]).map((key) => [key, fresh[key]]);
-  return { ...saved, ...Object.fromEntries(brought), abilities: { ...saved.abilities, ...mapYamlAbilities(data.atributos || data.abilities) } };
+  return { ...saved, ...Object.fromEntries(brought), abilities: { ...saved.abilities, ...abilitiesFor(sheet, data) } };
 }
 
 /** Lista da mochila que `sheetToMarkdown` escreve no corpo, logo depois do nome: é cópia do inventário, não nota. */
@@ -319,12 +315,13 @@ function sheetOverSaved(saved, fresh, { data, body }) {
   const own = split.publicMarkdown.replace(/^#\s+.+\n?/, "");
   const publicMarkdown = (Object.keys(saved.inventory_orset || {}).length ? own.replace(EXPORTED_BAG_RE, "") : own).trim();
   const meta = saved.sheet_meta || {};
-  const { text, secret } = textOverSaved({ ...split, publicMarkdown }, hasSecretBlock(data, body), { text: meta.notes_public, secret: meta.notes_gm });
+  const { text, secret, kept, hid } = textOverSaved({ ...split, publicMarkdown }, hasSecretBlock(data, body), { text: meta.notes_public, secret: meta.notes_gm });
   const name = firstFilled([data.nome, data.name, headingOf(split.publicMarkdown)], "");
-  const attrs = attributesOverSaved(saved.attributes_lww || {}, fresh.attributes_lww, data, name);
+  const attrs = attributesOverSaved(saved, fresh.attributes_lww, data, name);
   const actions = Array.isArray(data.acoes) ? actionsOverSaved(meta.clickable_actions || [], fresh.sheet_meta.clickable_actions) : meta.clickable_actions;
   const choices = saved.system_choices ? { system_choices: { ...saved.system_choices, level: attrs.level, abilities: attrs.abilities } } : {};
-  return withFilePools({ ...saved, ...choices, attributes_lww: attrs, sheet_meta: { ...meta, clickable_actions: actions, notes_public: text, notes_gm: secret } }, data);
+  const sheet = { ...saved, ...choices, attributes_lww: attrs, sheet_meta: { ...meta, clickable_actions: actions, notes_public: text, notes_gm: secret } };
+  return { sheet: ensureSheetMeta(withFilePools(sheet, data)), over: true, moved: split.hadSecrets || hid, kept };
 }
 
 /**
@@ -333,13 +330,13 @@ function sheetOverSaved(saved, fresh, { data, body }) {
  * @param {string} markdown Conteúdo `.md` com frontmatter YAML.
  * @param {object} [fallback={}] Valores de fallback (`character_id`, `campaign_id`, `name`).
  * @param {Record<string, object>} [sheetsById={}] Fichas guardadas na campanha.
- * @returns {{ sheet: object, over: boolean }} Ficha pronta para `SHEET_UPSERT`, e se entrou por cima de outra.
+ * @returns {{ sheet: object, over: boolean, moved: boolean, kept: string[] }} Ficha pronta para `SHEET_UPSERT`, se entrou por cima de outra, se texto à vista foi para o segredo, e o que ficou por não estar no arquivo.
  */
 export function readSheetFile(markdown, fallback = {}, sheetsById = {}) {
   const fresh = markdownToSheet(markdown, fallback);
   const saved = savedOf(sheetsById, fresh.character_id);
-  if (!saved) return { sheet: fresh, over: false };
-  return { sheet: ensureSheetMeta(sheetOverSaved(saved, fresh, splitFrontmatter(markdown))), over: true };
+  if (!saved) return { sheet: fresh, over: false, moved: false, kept: [] };
+  return sheetOverSaved(saved, fresh, splitFrontmatter(markdown));
 }
 
 /**
@@ -349,7 +346,7 @@ export function readSheetFile(markdown, fallback = {}, sheetsById = {}) {
  * @param {string} markdown Conteúdo `.md`.
  * @param {object} [fallback={}] Metadados de fallback (`id`, `title`).
  * @param {Record<string, object>} [notesById={}] Notas guardadas na campanha.
- * @returns {{ note: object, moved: boolean, closed: boolean }} `NoteDoc` normalizado, se parte do texto foi para o segredo, e se a nota ficou fechada apesar do arquivo.
+ * @returns {{ note: object, moved: boolean, closed: boolean, kept: string[] }} `NoteDoc` normalizado, se parte do texto foi para o segredo, se a nota ficou fechada apesar do arquivo, e o que ficou por não estar nele.
  */
 export function readNoteFile(markdown, fallback = {}, notesById = {}) {
   const { data, body } = splitFrontmatter(markdown);
@@ -369,7 +366,7 @@ export function readNoteFile(markdown, fallback = {}, notesById = {}) {
     links,
   });
   const saved = savedOf(notesById, note.id);
-  if (!saved) return { note, moved: hadSecrets, closed: false };
+  if (!saved) return { note, moved: hadSecrets, closed: false, kept: [] };
   const file = { split, title: ownTitle, tags: data.tags, says: data.visibilidade, hasBlock: hasSecretBlock(data, body) };
   const { fields, ...notice } = noteOverSaved(file, saved);
   const kept = createNoteDoc({ ...saved, ...fields });

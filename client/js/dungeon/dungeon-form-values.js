@@ -147,19 +147,38 @@ export function mergeSecrets(saved, fresh) {
   return [kept, ...parts].filter(Boolean).join("\n\n");
 }
 
+/** Leva para o segredo o texto que estava à vista, a não ser que o segredo já o tenha, mesmo no meio de um parágrafo. */
+function hideText(secret, text) {
+  const flat = (s) => String(s || "").replace(/\s+/g, " ").trim();
+  return flat(secret).includes(flat(text)) ? secret : mergeSecrets(secret, text);
+}
+
 /**
  * Texto e segredo de um arquivo por cima dos guardados. O bloco de segredo do arquivo é o segredo inteiro e vale; sem ele, o
- * guardado fica e o novo se junta. Arquivo sem texto mantém o guardado, a não ser que o texto dele tenha virado segredo:
- * aí o guardado também vai para o segredo, para não seguir à vista.
+ * guardado fica e o novo se junta. Arquivo sem texto e sem segredo mantém o texto guardado. Se ele traz segredo (no bloco
+ * ou no meio do texto) e nenhum texto, o guardado pode ter sido movido para lá: vai para o segredo, para não seguir à vista.
  * @param {{ publicMarkdown: string, gmSecretMarkdown: string, hadSecrets: boolean }} split Partes do arquivo.
  * @param {boolean} hasBlock O arquivo traz o bloco de segredo da exportação.
  * @param {{ text: string, secret: string }} saved O que está guardado.
- * @returns {{ text: string, secret: string }} O que gravar.
+ * @returns {{ text: string, secret: string, kept: string[], hid: boolean }} O que gravar, o que ficou por não estar no arquivo (`texto`, `segredo`), e se o texto guardado foi para o segredo.
  */
 export function textOverSaved({ publicMarkdown, gmSecretMarkdown, hadSecrets }, hasBlock, saved) {
   const secret = hasBlock ? gmSecretMarkdown : mergeSecrets(saved.secret, gmSecretMarkdown);
-  if (publicMarkdown) return { text: publicMarkdown, secret };
-  return hadSecrets ? { text: "", secret: mergeSecrets(secret, saved.text) } : { text: saved.text, secret };
+  const kept = !hasBlock && saved.secret ? ["segredo"] : [];
+  if (publicMarkdown) return { text: publicMarkdown, secret, kept, hid: false };
+  if (hasBlock || hadSecrets) return { text: "", secret: hideText(secret, saved.text), kept, hid: Boolean(saved.text) };
+  return { text: saved.text, secret, kept: saved.text ? ["texto", ...kept] : kept, hid: false };
+}
+
+/**
+ * Frase do aviso para o texto ou o segredo que ficou por não estar no arquivo.
+ * @param {string[]} kept O que ficou (`texto`, `segredo`).
+ * @param {string} howTo Como apagar ou trocar.
+ * @returns {string} Frase com espaço antes, ou vazio.
+ */
+export function keptNotice(kept, howTo) {
+  if (!kept.length) return "";
+  return kept.length > 1 ? ` O texto e o segredo guardados ficaram, porque o arquivo não os traz. ${howTo}` : ` O ${kept[0]} guardado ficou, porque o arquivo não o traz. ${howTo}`;
 }
 
 /**
@@ -183,23 +202,25 @@ function visibilityOver(says, saved, unseen) {
  * arquivo não leva, ficam.
  * @param {{ split: object, title: string, tags: unknown, says: unknown, hasBlock: boolean }} file Partes do arquivo (`says`: a visibilidade escrita nele).
  * @param {object} saved Nota guardada.
- * @returns {{ fields: object, moved: boolean, closed: boolean }} Campos a trocar, se houve texto que virou segredo, e se a nota ficou fechada apesar do arquivo.
+ * @returns {{ fields: object, moved: boolean, closed: boolean, kept: string[] }} Campos a trocar, se houve texto que virou segredo, se a nota ficou fechada apesar do arquivo, e o que ficou por não estar nele.
  */
 export function noteOverSaved({ split, title, tags, says, hasBlock }, saved) {
-  const { text, secret } = textOverSaved(split, hasBlock, { text: saved.publicMarkdown, secret: saved.gmSecretMarkdown });
+  const { text, secret, kept, hid } = textOverSaved(split, hasBlock, { text: saved.publicMarkdown, secret: saved.gmSecretMarkdown });
   const board = savedBoard(saved);
   const links = (saved.links || []).filter((link) => /^https?:/i.test(link));
-  const visibility = visibilityOver(says, saved, Boolean(board.canvasJson || links.length || (text && !split.publicMarkdown)));
+  const ownTags = Array.isArray(tags);
+  const unseen = [board.canvasJson, links.length, kept.includes("texto"), !title, !ownTags && saved.tags?.length, saved.pin].some(Boolean);
+  const visibility = visibilityOver(says, saved, unseen);
   const fields = {
     title: title || saved.title,
     visibility,
     publicMarkdown: text,
     gmSecretMarkdown: mergeSecrets(secret, board.gmSecretMarkdown),
     canvasJson: board.canvasJson,
-    tags: Array.isArray(tags) ? tags : saved.tags,
+    tags: ownTags ? tags : saved.tags,
     links,
   };
-  return { fields, moved: split.hadSecrets || Boolean(board.gmSecretMarkdown), closed: says === "shared" && visibility !== "shared" };
+  return { fields, moved: split.hadSecrets || hid || Boolean(board.gmSecretMarkdown), closed: says === "shared" && visibility !== "shared", kept };
 }
 
 /**
@@ -216,4 +237,43 @@ export function actionsOverSaved(saved, fromFile) {
     const [old] = left.splice(at, 1);
     return { ...old, roll: act.roll, damage: act.damage };
   });
+}
+
+/**
+ * Fim do bloco de segredo do arquivo: a linha em branco, a não ser que depois dela venha outra citação, que continua o segredo.
+ * @param {string[]} lines Linhas depois do título do bloco.
+ * @returns {number} Quantas linhas são do bloco.
+ */
+export function secretEnd(lines) {
+  let end = 0;
+  while (end < lines.length) {
+    if (!lines[end].trim()) {
+      const next = lines.findIndex((line, i) => i > end && line.trim());
+      if (next < 0 || !lines[next].trim().startsWith(">")) return end;
+      end = next;
+    }
+    end += 1;
+  }
+  return end;
+}
+
+/** Nome de cada atributo no arquivo. A ficha só leva os que tem: a do GURPS não ganha os da 5e. */
+const ABILITY_NAMES = { str: "for", dex: "des", con: "con", int: "int", wis: "sab", cha: "car" };
+
+/**
+ * Linhas dos atributos no arquivo da ficha.
+ * @param {Record<string, number>} abilities Atributos guardados.
+ * @returns {string[]} Uma linha por atributo que a ficha tem.
+ */
+export const abilitiesToYaml = (abilities) => Object.entries(ABILITY_NAMES).filter(([key]) => abilities[key] !== undefined).map(([key, name]) => `  ${name}: ${abilities[key]}`);
+
+/**
+ * Atributos lidos do arquivo, com o nome em português ou em inglês.
+ * @param {unknown} raw Bloco `atributos` do arquivo.
+ * @returns {Record<string, number>} Só os que têm valor.
+ */
+export function mapYamlAbilities(raw) {
+  const ab = raw && typeof raw === "object" ? raw : {};
+  const read = { str: ab.for ?? ab.str, dex: ab.des ?? ab.dex, con: ab.con, int: ab.int, wis: ab.sab ?? ab.wis, cha: ab.car ?? ab.cha };
+  return Object.fromEntries(Object.entries(read).map(([key, val]) => [key, Number(val)]).filter(([, val]) => val));
 }

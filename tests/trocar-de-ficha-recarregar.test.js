@@ -70,6 +70,19 @@ test("recarregar já atualizado no endereço que a v7.181 deixou: abre Nina, e a
   assert.equal(doc.sheetsById.lyra.delta_ledger.length, 0, "nada caiu na de exemplo");
 });
 
+test("recarregar antes de a campanha ser lida não prende na Lyra", async (t) => {
+  localStorage.clear();
+  novaAba();
+  const store = await discoDaV7181();
+  const guarda = { location: globalThis.location, history: globalThis.history };
+  const barra = { hash: V7181.endereco, pathname: "/", search: "" };
+  globalThis.location = barra;
+  globalThis.history = { state: null, replaceState: (_s, _t, url) => { barra.hash = url.slice(url.indexOf("#")); } };
+  renderDungeonView({ ...parseRoute(), state: novaSessao(), store }); // só o primeiro desenho, sem ler o disco
+  Object.assign(globalThis, guarda);
+  assert.equal((await carrega(t, barra.hash, { store })).h1, "Nina");
+});
+
 test("outra aba da v7.181, recarregada depois, também abre Nina", async (t) => {
   localStorage.clear();
   const store = await discoDaV7181();

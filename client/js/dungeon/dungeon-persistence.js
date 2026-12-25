@@ -24,13 +24,14 @@ import {
 import { formatInWorldDate } from "./vtt-calendar.js";
 import { buildLevelUpPlan } from "./vtt-levelup.js";
 import { createCampaign, ensureSheetMeta } from "./vtt-schema.js";
-import { dropPendingRestore, isExplicitTable, refreshStoreSummary, saveRestoredPackage } from "./dungeon-restore.js";
+import { dropPendingRestore, isExplicitTable, refreshStoreSummary, saveRestoredPackage, saveSheetFromFile } from "./dungeon-restore.js";
 import { boardReach, noteNotice, upsertNoteFromFile } from "./screen-notes.js";
+import { keptNotice } from "./dungeon-form-values.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { forgetGuestInvite } from "./vtt-sync-codec.js";
 import { tryStartFairplayRoll } from "./vtt-fairplay-roll-flow.js";
 import { migrateLegacySheet } from "./system-migrate.js";
-import { dispatchSheetOp, dropSheetDraft, inventoryNotice, levelUpNotice, mergePatchedAbilities, saveSheetEdit, sheetNotice, systemFieldsForSave, withSpeed } from "./dungeon-persistence-sheet-system.js";
+import { dispatchSheetOp, inventoryNotice, levelUpNotice, mergePatchedAbilities, saveSheetEdit, sheetNotice, systemFieldsForSave, withSpeed } from "./dungeon-persistence-sheet-system.js";
 
 export { buildCampaignFromSession, hydrateStateFromCampaign };
 
@@ -372,16 +373,13 @@ async function importMarkdownIntoCampaign(state, text, fileName, store) {
   const { data } = splitFrontmatter(text);
   const isSheet = data.tipo === "ficha" || data.tipo === "npc" || data.vox_tipo === "ficha" || Boolean(data.atributos) || Boolean(data.abilities);
   if (isSheet) {
-    const { sheet, over } = readSheetFile(text, { campaign_id: state.campaignId, name: fileName.replace(/\.md$/i, "") }, state.campaignDoc?.sheetsById);
-    await dispatchCampaignOp(state, "SHEET_UPSERT", { sheet, setActive: true }, { store });
-    dropSheetDraft(state, sheet.character_id); // o texto antigo não cobre o do arquivo
-    state.campaignNotice = `Ficha "${sheet.attributes_lww.name}" importada do Markdown.${over ? " A mochila e o que não estava no arquivo ficaram como estavam." : ""}`;
-    return { ok: true, kind: "sheet-md", campaignId: state.campaignId };
+    const read = (asNew) => readSheetFile(text, { campaign_id: state.campaignId, name: fileName.replace(/\.md$/i, "") }, asNew ? {} : state.campaignDoc?.sheetsById);
+    return saveSheetFromFile(state, read, store);
   }
-  const { note, moved, closed } = readNoteFile(text, { title: fileName.replace(/\.md$/i, "") }, state.campaignDoc?.notesById);
+  const { note, moved, closed, kept: held } = readNoteFile(text, { title: fileName.replace(/\.md$/i, "") }, state.campaignDoc?.notesById);
   const kept = await upsertNoteFromFile(state, note, store);
   const reach = closed ? " Só você vê: parte dela não estava no arquivo. Confira antes de mostrar." : "";
-  state.campaignNotice = noteNotice(`Nota "${note.title}" importada do Markdown.${reach}${kept}`, moved);
+  state.campaignNotice = noteNotice(`Nota "${note.title}" importada do Markdown.${reach}${keptNotice(held, "Para apagar, use Editar.")}${kept}`, moved);
   return { ok: true, kind: "note-md", campaignId: state.campaignId };
 }
 
