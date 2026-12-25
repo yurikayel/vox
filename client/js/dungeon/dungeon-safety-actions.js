@@ -2,7 +2,7 @@
  * @file Ações do kit de segurança da mesa (MVP-29): despacham as ops `SAFETY_*` e abrem a denúncia.
  * @module dungeon/dungeon-safety-actions
  */
-import { createDungeonSessionState } from "./dungeon-state.js";
+import { resetSessionInPlace } from "./dungeon-restore.js";
 import { dispatchCampaignOp, leaveCampaignRoom } from "./dungeon-sync-bridge.js";
 import { normalizeSafetyLines } from "./vtt-safety-reducer.js";
 import { openMesaReport } from "./mesa-report.js";
@@ -92,8 +92,7 @@ export function safetyLeaveTable(state, go = (hash) => globalThis.location?.repl
   leaveCampaignRoom(state);
   if (guest) {
     const { _onSyncUpdate, _roomEpoch, _guestPanelWatch, accountRouteId } = state;
-    for (const key of Object.keys(state)) delete state[key];
-    Object.assign(state, createDungeonSessionState(), { _onSyncUpdate, _roomEpoch, _guestPanelWatch, accountRouteId });
+    resetSessionInPlace(state, { _onSyncUpdate, _roomEpoch, _guestPanelWatch, accountRouteId });
   }
   Object.assign(state, { campaignId: "", campaignDoc: null, noticeError: false });
   state.campaignNotice = kept ? "Você saiu da mesa. A campanha continua guardada neste aparelho." : "Você saiu da mesa.";

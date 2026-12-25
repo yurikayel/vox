@@ -9,6 +9,7 @@ import { installFakeDoc } from "./helpers/a11y-fake-dom.mjs";
 import * as mesa from "../client/js/dungeon/mesa-report.js";
 import * as actions from "../client/js/dungeon/dungeon-safety-actions.js";
 import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js";
+import { resetSessionForAccountChange } from "../client/js/dungeon/dungeon-restore.js";
 import { createFocusTrap } from "../client/js/render/focus-trap.js";
 import { listReports, REPORT_REASONS, REPORTS_STORAGE_KEY } from "../client/js/report.js";
 
@@ -229,4 +230,28 @@ describe("Sair da mesa fecha a sala", () => {
     assert.equal(state.persistenceReady, true, "o Acampamento não abre a última campanha por conta própria");
     assert.equal(state.campaigns.length, 1);
   });
+});
+
+describe("os avisos seguem anunciados depois de trocar a sessão no lugar", () => {
+  const saidas = [
+    ["jogador sai da mesa", (state) => actions.safetyLeaveTable(state, () => {}), "Você saiu da mesa."],
+    ["Mestre sai da mesa", (state) => { state.joinMode = undefined; actions.safetyLeaveTable(state, () => {}); }, "Você saiu da mesa."],
+    ["troca de conta", (state) => resetSessionForAccountChange(state), ""],
+  ];
+  for (const [nome, sai, aviso] of saidas) {
+    it(`${nome}: o aviso fica pendente para o leitor de tela, e sucesso depois de erro não aparece como erro`, () => {
+      const state = Object.assign(createDungeonSessionState(), { joinMode: "p2p_player" });
+      state.campaignNotice = "Aviso antigo";
+      state.noticeError = true;
+      sai(state);
+      assert.equal(state.noticePending, aviso);
+      assert.equal(Boolean(state.noticeError), false);
+      state.campaignNotice = "Falhou";
+      state.noticeError = true;
+      state.campaignNotice = "Salvo";
+      assert.equal(state.noticePending, "Salvo");
+      assert.equal(state.noticeError, false);
+      assert.equal(state.campaignNotice, "Salvo");
+    });
+  }
 });
