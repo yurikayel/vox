@@ -6,6 +6,8 @@ import * as profileCard from "../client/js/profile-card.js";
 import * as profileDirectory from "../client/js/profile-directory.js";
 import * as gossipProfile from "../client/js/peers-gossip-profile.js";
 import * as localAccount from "../client/js/identity/local-account.js";
+import * as meshProfile from "../client/js/mesh-profile.js";
+import { upsertAuthorCard } from "../client/js/central-memory-directory.js";
 import { person } from "./signer.js";
 
 const fresh = () => {
@@ -33,9 +35,10 @@ async function sentProfiles(reply = {}) {
 
 test("P1 - só cartão com nome escolhido sai do aparelho", () => {
   fresh();
-  profileDirectory.setProfileCard("vx_comnome0000001", { name: "Ana", discoverable: true });
-  profileDirectory.setProfileCard("vx_semnome0000001", { name: "", discoverable: true });
-  profileDirectory.setProfileCard("vx_sochave0000001", { name: "vx_sochave", discoverable: true });
+  const signedCard = { sig: "x" };
+  profileDirectory.setProfileCard("vx_comnome0000001", { name: "Ana", discoverable: true, signedCard });
+  profileDirectory.setProfileCard("vx_semnome0000001", { name: "", discoverable: true, signedCard });
+  profileDirectory.setProfileCard("vx_sochave0000001", { name: "vx_sochave", discoverable: true, signedCard });
   const ids = profileDirectory.listShareableProfileCards().map((c) => c.routeId);
   assert.deepEqual(ids, ["vx_comnome0000001"]);
 });
@@ -45,6 +48,7 @@ test("P1 - conta ativa sem nome não publica cartão na memória central", async
   const acc = await localAccount.ensureLocalAccount();
   assert.equal((await sentProfiles()).includes(acc.routeId), false);
   localAccount.setDisplayName("Ana da Praça");
+  await meshProfile.syncMeshProfileCard();
   assert.equal((await sentProfiles()).includes(acc.routeId), true);
 });
 
@@ -53,6 +57,7 @@ test("P1 - as outras contas do cofre não são publicadas junto com a ativa", as
   const first = await localAccount.ensureLocalAccount();
   localAccount.setDisplayName("Conta Primeira");
   const second = await localAccount.createAdditionalAccount({ displayName: "Conta Segunda" });
+  await meshProfile.syncMeshProfileCard();
   const sent = await sentProfiles();
   assert.equal(sent.includes(second.routeId), true);
   assert.equal(sent.includes(first.routeId), false);
@@ -85,4 +90,23 @@ test("P1 - cartão sem nome vindo da malha ou da memória central não é guarda
   });
   assert.equal(profileDirectory.getProfileCard(semNome.routeId), null);
   assert.equal(profileDirectory.getProfileCard(comNome.routeId).name, "Bia");
+});
+
+test("cartão sem assinatura não sai: o servidor o trocaria pelo assinado, e a bio e a foto da pessoa sumiriam", async () => {
+  fresh();
+  const ana = await person();
+  upsertAuthorCard({ author: ana.routeId, authorDisplay: "Ana Teste" });
+  assert.equal(profileDirectory.getProfileCard(ana.routeId).name, "Ana Teste", "o nome segue valendo neste aparelho");
+  const acc = await localAccount.ensureLocalAccount();
+  localAccount.setDisplayName("Beto Teste");
+  assert.deepEqual(await sentProfiles(), [], "nem o de quem só foi visto num post, nem o próprio antes de assinado");
+  const pushed = [];
+  profileDirectory.registerProfileMemorySink((e) => pushed.push(e.card.routeId));
+  try {
+    profileDirectory.setProfileCard(ana.routeId, { name: "Ana T." });
+    await meshProfile.syncMeshProfileCard();
+  } finally {
+    profileDirectory.registerProfileMemorySink(null);
+  }
+  assert.deepEqual(pushed, [acc.routeId], "o envio imediato segue a mesma regra");
 });

@@ -23,6 +23,7 @@ import {
 } from "./peers-gossip-profile.js";
 import * as centralMemory from "./central-memory.js";
 import * as profileCard from "./profile-card.js";
+import { isOwnCardHeld } from "./profile-directory.js";
 import * as webrtcPeer from "./webrtc-peer.js";
 import { createPeerSync, defaultPeerSyncDeps, SYNC_INV, SYNC_WANT } from "./peer-sync.js";
 
@@ -122,7 +123,7 @@ webrtcPeer.onPeerIdentity((address, dmPub) => {
 
 webrtcPeer.onPeerConnect(async (remotePeerId, sendFn) => {
   try {
-    sendFn({ type: "PROFILE_CARD_HELLO", card: await profileCard.buildSignedProfileCard() });
+    if (!isOwnCardHeld()) sendFn({ type: "PROFILE_CARD_HELLO", card: await profileCard.buildSignedProfileCard() });
     const memoryUrl = centralMemory.getDiscoveredPublicMemoryUrl();
     if (memoryUrl) sendFn({ type: "MEMORY_BEACON", memoryUrl, fromPeer: myPeerId });
     await peerSync.onConnect(sendFn);

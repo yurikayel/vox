@@ -8,7 +8,14 @@ import * as render from "../render.js";
 import * as localAccount from "../identity/index.js";
 import * as emailKit from "../email-kit.js";
 import { normalizeVaultEmail } from "../vault/index.js";
-import { setOAuthButtonBusy, setOAuthEnrichError, warnIfAccountNotPersisted } from "./onboarding-oauth-ui.js";
+import {
+  confirmPhraseAccount,
+  finishWithName,
+  setOAuthButtonBusy,
+  setOAuthEnrichError,
+  warnIfAccountNotPersisted,
+  withName,
+} from "./onboarding-oauth-ui.js";
 
 /** Inputs de `#form-oauth-custom-name` (genesis-entry) para foco após erro na entrada (LT-07). */
 const EMAIL_ENTRY_FOCUS_ID = { name: "oauth-custom-name-input", email: "oauth-entry-email-input", pass: "oauth-entry-pass-input" };
@@ -286,9 +293,19 @@ export function readRestoreInputs() {
 }
 
 const MESH_POLL_MS = 15 * 1000;
-/** Texto de `#oauth-mesh-status` enquanto o pedido à malha está ativo (LT-07d). */
+/**
+ * Texto de `#oauth-mesh-status` enquanto o pedido à malha está ativo (LT-07d). Senha errada e cofre ausente dão o mesmo
+ * "não achado" (o endereço sai de e-mail + senha), por isso o texto fala dos dois.
+ */
 export const MESH_WAITING_STATUS =
-  "Pedimos seu cofre à sua rede. Chega em até 24 h, ou na hora se você aprovar num aparelho seu. Pode deixar esta tela aberta.";
+  "Não achamos sua cópia com este e-mail e esta senha. Se errou algum deles, corrija e toque em Entrar. Se estão certos, é só esperar: pedimos a cópia à sua rede. Ela chega em até 24 h, ou na hora se você aprovar num aparelho seu.";
+
+/** Erro quando o pedido à malha não saiu do aparelho: nada foi pedido e tocar em Entrar tenta de novo. */
+export const MESH_NOT_SENT =
+  "Não achamos sua cópia com este e-mail e esta senha, e não conseguimos pedir à sua rede agora. Confira os dois e a internet e toque em Entrar de novo, ou veja \"Outras formas de voltar\".";
+
+/** Dica na volta sem e-mail: o e-mail entra no endereço da cópia, então a senha sozinha não a acha. */
+const TRY_WITH_EMAIL = "Se você usou um e-mail ao guardar a cópia, preencha o e-mail também e tente de novo.";
 
 let meshPollGen = 0;
 
@@ -396,19 +413,26 @@ async function meshOps() {
 
 /**
  * Cofre não achado aqui nem nos servidores: pede à malha (ou retoma o pedido do mesmo endereço) e fica olhando a
- * resposta enquanto o formulário estiver na tela.
+ * resposta enquanto o formulário estiver na tela. Se o pedido não saiu, diz isso e o descarta, para o próximo toque
+ * em Entrar enviar outro.
  * @param {{ email: string, pass: string }} creds
  * @param {(res: object) => void} onRestored chamado quando a conta abriu
  * @returns {Promise<void>}
  */
 export async function startMeshRestore({ email, pass }, onRestored) {
-  persistGenesisMeshWait(email);
-  const { flow, vault } = await meshOps();
+  const { flow, vault, ops } = await meshOps();
   const address = await vault.meshVaultAddress(pass, email);
   if (vault.loadMeshPending()?.address !== address) {
     const out = await flow.requestFromMesh(email, pass);
     if (!out.ok) return setOAuthEnrichError("Este navegador não consegue guardar o pedido com segurança. Use o link do e-mail ou a frase.");
+    if (!out.viaRelay) {
+      ops.cancel();
+      stopMeshPoll();
+      clearGenesisResume();
+      return setOAuthEnrichError(MESH_NOT_SENT);
+    }
   }
+  persistGenesisMeshWait(email);
   setOAuthEnrichError("");
   setMeshStatus(MESH_WAITING_STATUS);
   startMeshPollLoop(() => ({ email, pass }), onRestored);
@@ -492,26 +516,80 @@ export function resumeGenesisAfterRender(modalContainer, { onEmailKitFinish, onM
   if (!panel) return;
   const show = genesisStepShower(panel);
   if (resume.step === "entry") return void (show("entry"), applyEntryResume(resume));
-  if (resume.step === "have") return resumeGenesisHave(resume, show, onMeshRestored);
+  if (resume.step === "have") return resumeGenesisHave(resume, show, onMeshRestored && ((ok) => finishWithName(modalContainer, ok, onMeshRestored)));
   if (resume.step === "email-kit") resumeGenesisEmailKit(resume, show, onEmailKitFinish);
 }
 
 /**
- * Mostra por que a volta falhou. Cofre não achado com e-mail e senha: pede à malha (ADR-037); sem servidor e sem como
- * pedir, aponta para o link ou código do e-mail.
+ * Diz se vale pedir a cópia à malha: não achada, com e-mail e senha digitados.
+ * @param {{ notFound?: boolean }|null} res
+ * @param {{ email?: string, pass?: string }|null} inputs
+ * @returns {boolean}
+ */
+function canAskMesh(res, inputs) {
+  return Boolean(res?.notFound && inputs?.email && inputs?.pass);
+}
+
+/**
+ * Dica do e-mail esquecido, com espaço na frente para emendar no aviso.
+ * @param {{ notFound?: boolean }|null} res
+ * @param {{ email?: string, pass?: string }|null} inputs
+ * @returns {string} A dica, ou "" se não é o caso.
+ */
+function missingEmailHint(res, inputs) {
+  return res?.notFound && inputs?.pass && !inputs.email ? ` ${TRY_WITH_EMAIL}` : "";
+}
+
+/**
+ * Mostra por que a volta falhou. Cofre não achado com e-mail e senha: pede à malha (ADR-037); só com a senha: sugere o
+ * e-mail; sem servidor e sem como pedir: aponta para o link ou código do e-mail.
  * @param {{ noServer?: boolean, notFound?: boolean, reason?: string }|null} res
  * @param {{ email?: string, pass?: string }|null} [inputs] o que a pessoa digitou
  * @param {((res: object) => void)|null} [onRestored] chamado se a malha devolver o cofre
+ * @returns {void}
  */
 export function handleRestoreFailure(res, inputs = null, onRestored = null) {
-  if (res?.notFound && inputs?.email && inputs?.pass && onRestored) {
+  if (onRestored && canAskMesh(res, inputs)) {
     void startMeshRestore({ email: inputs.email, pass: inputs.pass }, onRestored).catch(() => handleRestoreFailure({ ...res, notFound: false }));
     return;
   }
+  const hint = missingEmailHint(res, inputs);
   if (res?.noServer) {
-    setOAuthEnrichError("Nenhum servidor respondeu aqui. Toque no link do seu e-mail ou cole o link (#/sync?b=…) / código VOX1:… acima, mantendo sua senha.");
+    setOAuthEnrichError(`Nenhum servidor respondeu aqui. Toque no link do seu e-mail ou cole o link (#/sync?b=…) / código VOX1:… acima, mantendo sua senha.${hint}`);
     document.getElementById("oauth-restore-kit-text")?.focus();
     return;
   }
-  setOAuthEnrichError(res?.reason || "Senha incorreta ou cofre não encontrado.");
+  if (hint) setOAuthEnrichError(`Não achamos sua cópia só com esta senha.${hint}`, "oauth-restore-email-input");
+  else setOAuthEnrichError(res?.reason || "Senha incorreta ou cofre não encontrado.");
+}
+
+/**
+ * "Já tenho conta": lê o formulário e restaura. Pelas palavras, primeiro mostra de quem é a conta e espera o sim.
+ * @param {ParentNode} container Contêiner do modal.
+ * @param {(ok: { routeId: string, displayName?: string }) => void} onRestored Conclui a entrada.
+ * @returns {Promise<void>}
+ * @throws {Error} Entrada que não abre nenhuma conta, com o motivo em texto simples.
+ */
+export async function restoreFromForm(container, onRestored) {
+  const inputs = readRestoreInputs();
+  setMeshStatus("");
+  /**
+   * Restaura com o que foi digitado e entrega a conta, ou mostra o motivo da falha.
+   *
+   * @param {(ok: object) => void} done Recebe a conta restaurada.
+   * @returns {Promise<void>}
+   */
+  const restore = async (done) => {
+    const res = await emailKit.restoreAccountFromInputs(inputs);
+    if (res.ok) await done(res);
+    else handleRestoreFailure(res, inputs, done);
+  };
+  const byPhrase = inputs.phraseText && !inputs.kitText && !emailKit.extractVaultRecordFromEmailKit(inputs.phraseText);
+  if (!byPhrase) return restore((ok) => void finishWithName(container, ok, onRestored));
+  await confirmPhraseAccount(container, inputs.phraseText, (name) => {
+    restore(async (ok) => onRestored(await withName(ok, name))).catch((err) => {
+      render.showGenesisStep(container, "have");
+      setOAuthEnrichError(err?.message || "Não deu para entrar com estas palavras.");
+    });
+  });
 }

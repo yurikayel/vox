@@ -48,7 +48,7 @@ async function prepareWipedDevice({ pactDone, pactOnly = false, invite = false, 
 
 /** Monta a entrada falsa (três etapas) com a frase digitada e captura os toasts. */
 function mountEntryDom(words) {
-  const steps = ["entry", "have", "pact"].map((k) => makeEl({ dataset: { genesisStep: k }, hidden: k !== "entry" }));
+  const steps = ["entry", "have", "pact", "confirm"].map((k) => makeEl({ dataset: { genesisStep: k }, hidden: k !== "entry" }));
   const container = makeEl({ id: "modal-container", kids: { ".genesis-panel--steps": makeEl() }, kidsAll: { "[data-genesis-step]": steps } });
   const ids = {
     "modal-container": container,
@@ -59,6 +59,7 @@ function mountEntryDom(words) {
     "btn-pact-accept": makeEl({ dataset: {} }),
     "btn-pact-settings": makeEl(),
     "btn-genesis-continuar": makeEl(),
+    ...Object.fromEntries(["genesis-confirm-title", "genesis-confirm-text", "genesis-confirm-name", "btn-genesis-confirm-yes", "btn-genesis-confirm-back"].map((id) => [id, makeEl()])),
     [ageGate.AGE_CHECKBOX_ID]: makeEl({ checked: false }),
   };
   const doc = installDom({ ids });
@@ -97,6 +98,8 @@ async function openRestoreWithPhrase({ pactDone = false, pactOnly = false, invit
   try {
     onboarding.openOAuthEnrichModal({ withPact: true });
     await dom.ids["form-oauth-restore-passphrase"].fire("submit");
+    dom.ids["btn-genesis-confirm-yes"].onclick(); // "É esta mesmo" (ou "Continuar sem conferir", com a rede lenta)
+    await waitFor(() => dom.toasts.length > 0);
     await settle();
   } finally {
     process.env.NODE_ENV = env;

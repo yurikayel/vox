@@ -86,3 +86,20 @@ test("relay cliente — upload Turbo drena 413 e preserva trecho do corpo no err
     globalThis.fetch = originalFetch;
   }
 });
+
+test("memória central: resposta de sucesso com mais de 8 KB é lida inteira; erro grande vira null", async () => {
+  const { postToFirstAvailable } = await import("../client/js/central-memory-urls.js");
+  const before = globalThis.fetch;
+  localStorage.setItem("vox-central-memory-chosen-v2", "http://memoria.teste");
+  const body = JSON.stringify({ status: "ok", profiles: Array(40).fill({ bio: "x".repeat(400) }) });
+  assert.ok(body.length > 8192);
+  try {
+    globalThis.fetch = async () => ({ ok: true, status: 200, text: async () => body });
+    assert.equal((await postToFirstAvailable("/memory/sync", {}))?.profiles.length, 40);
+    globalThis.fetch = async () => ({ ok: false, status: 413, text: async () => body });
+    assert.equal(await postToFirstAvailable("/memory/sync", {}), null);
+  } finally {
+    globalThis.fetch = before;
+    localStorage.removeItem("vox-central-memory-chosen-v2");
+  }
+});
