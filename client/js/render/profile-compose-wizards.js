@@ -57,10 +57,11 @@ function communityPhotoStepHtml() {
   return `
       <div class="form-group">
         <label for="comm-type">Tipo de Comunidade:</label>
-        <select id="comm-type" class="form-control">
+        <select id="comm-type" class="form-control" aria-describedby="comm-type-note">
           <option value="open">Pública (Aberta a todos)</option>
-          <option value="closed">Moderada (Requer aprovação)</option>
+          <option value="closed">Pública, fora da Ágora</option>
         </select>
+        <span id="comm-type-note" class="agora-field-hint">Qualquer pessoa na Vox pode entrar e ler os tópicos, mesmo sem participar. Fora da Ágora: os tópicos só aparecem lá para quem participa.</span>
       </div>
       <div class="form-group" style="display:flex; gap:0.5rem; align-items:flex-start;">
         <input type="checkbox" id="comm-new-key-quarantine" style="margin-top:0.25rem;" />
