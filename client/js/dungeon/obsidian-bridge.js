@@ -15,6 +15,8 @@ const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor"]);
 const UNSAFE_YAML_VALUE_RE = /^(?:!!|[&*][a-z0-9_-])/i;
 const WIKILINK_RE = /(!?)\[\[([^\]|#]+?)(?:#[^\]|]+)?(?:\|([^\]]+))?\]\]/g;
 const INLINE_SECRET_RE = /%%([\s\S]*?)%%/g;
+/** Primeira linha do bloco em que a exportação guarda o segredo; o cabeçalho do arquivo avisa que ele existe (`segredo: bloco`). */
+const SECRET_BLOCK_HEAD = "> [!gm] Segredo do Mestre";
 const GM_CALLOUT_HEAD_RE = /^>\s*\[!gm\b[^\]]*\](.*)$/i;
 
 function isQuotedScalar(val) {
@@ -104,51 +106,94 @@ export function splitFrontmatter(markdown) {
   return { data: parseSimpleYaml(match[1]), body: text.slice(match[0].length) };
 }
 
+/** Tira do texto os callouts `> [!gm]`, que vão para `secrets`: o cabeçalho e as linhas de citação logo abaixo. */
 function stripGmCallouts(text, secrets) {
-  const lines = text.split(/\r?\n/);
   const kept = [];
-  let inCallout = false;
-  let current = [];
-  for (const line of lines) {
-    if (!inCallout && GM_CALLOUT_HEAD_RE.test(line)) {
-      inCallout = true;
-      const tail = line.replace(GM_CALLOUT_HEAD_RE, "$1").trim();
-      current = tail ? [tail] : [];
-      continue;
-    }
-    if (inCallout && /^>\s?/.test(line)) {
-      current.push(line.replace(/^>\s?/, ""));
-      continue;
-    }
-    if (inCallout) {
-      if (current.length) secrets.push(current.join("\n").trim());
-      inCallout = false;
-      current = [];
-    }
-    kept.push(line);
+  const blocks = [];
+  let open = false;
+  for (const line of text.split(/\r?\n/)) {
+    const head = open ? null : line.match(GM_CALLOUT_HEAD_RE);
+    open = Boolean(head) || (open && line.startsWith(">"));
+    if (head) blocks.push([head[1]]);
+    else if (open) blocks.at(-1).push(line.replace(/^>\s?/, ""));
+    else kept.push(line);
   }
-  if (inCallout && current.length) secrets.push(current.join("\n").trim());
+  secrets.push(...blocks.map((block) => block.join("\n").trim()).filter(Boolean));
   return kept.join("\n");
 }
 
+const markerCount = (text) => text.split("%%").length - 1;
+
 /**
- * Separa segredos do Mestre (`%%...%%` e callouts `> [!gm]`) do texto público (Zero-Spoiler).
- * Nenhum conteúdo secreto permanece em `publicMarkdown`.
- * @param {string} markdown Texto Markdown bruto.
- * @returns {{ publicMarkdown: string, gmSecretMarkdown: string, hadSecrets: boolean }} Partes separadas.
+ * Do primeiro `%%` ao fim, tudo é segredo. É a saída quando não dá para saber que sinal fecha qual: o Mestre pode achar
+ * no segredo um trecho que era público, mas a mesa nunca recebe um trecho que era segredo.
  */
-export function splitGmSecrets(markdown) {
-  const secrets = [];
-  const withoutComments = String(markdown || "").replace(INLINE_SECRET_RE, (_m, inner) => {
+function hideFromFirstMarker(text, secrets) {
+  const at = text.indexOf("%%");
+  const hidden = text.slice(at).replaceAll("%%", "").trim();
+  if (hidden) secrets.push(hidden);
+  return text.slice(0, at);
+}
+
+/** Tira do texto os trechos `%%...%%`, que vão para `secrets`. */
+function cutInlineSecrets(text, secrets) {
+  return text.replace(INLINE_SECRET_RE, (_m, inner) => {
     const clean = String(inner || "").trim();
     if (clean) secrets.push(clean);
     return "";
   });
-  const publicMarkdown = stripGmCallouts(withoutComments, secrets)
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-  const gmSecretMarkdown = secrets.join("\n\n").trim();
-  return { publicMarkdown, gmSecretMarkdown, hadSecrets: secrets.length > 0 };
+}
+
+/**
+ * Separa segredos do Mestre (`%%...%%` e callouts `> [!gm]`) do texto público (Zero-Spoiler).
+ * Nenhum conteúdo secreto permanece em `publicMarkdown`. Os callouts saem antes, para um `%%` dentro deles não casar com
+ * um de fora; com um `%%` sem par ao lado de um segredo, o texto a partir do primeiro sinal fica com o Mestre.
+ * @param {string} markdown Texto Markdown bruto.
+ * @returns {{ publicMarkdown: string, gmSecretMarkdown: string, hadSecrets: boolean }} Partes separadas.
+ */
+export function splitGmSecrets(markdown) {
+  const [inline, callouts] = [[], []];
+  const text = stripGmCallouts(String(markdown || ""), callouts);
+  const loose = markerCount(text);
+  const ambiguous = loose % 2 === 1 && (loose > 1 || markerCount(callouts.join("\n")) > 0);
+  const kept = ambiguous ? hideFromFirstMarker(text, inline) : cutInlineSecrets(text, inline);
+  const secrets = [...inline, ...callouts];
+  return {
+    publicMarkdown: kept.replace(/\n{3,}/g, "\n\n").trim(),
+    gmSecretMarkdown: secrets.join("\n\n").trim(),
+    hadSecrets: secrets.length > 0,
+  };
+}
+
+/** Segredo como bloco de citação no fim do arquivo: cada linha leva `> `, então nenhum sinal dentro dele o fecha antes. */
+function secretBlock(secret) {
+  return [SECRET_BLOCK_HEAD, ...secret.trim().split(/\r?\n/).map((line) => `> ${line}`)].join("\n");
+}
+
+/** Texto e segredo de um arquivo com o bloco no fim. O que a pessoa escreveu fora do bloco ainda passa pelo corte. */
+function splitSecretBlock(body) {
+  const lines = body.split(/\r?\n/);
+  const head = lines.findLastIndex((line) => line.trim() === SECRET_BLOCK_HEAD);
+  if (head < 0) return splitGmSecrets(body);
+  const rest = lines.slice(head + 1);
+  const size = rest.findIndex((line) => !line.startsWith(">"));
+  const end = size < 0 ? rest.length : size;
+  const secret = rest.slice(0, end).map((line) => line.replace(/^> ?/, "")).join("\n").trim();
+  const outside = splitGmSecrets([...lines.slice(0, head), ...rest.slice(end)].join("\n"));
+  return { ...outside, gmSecretMarkdown: [secret, outside.gmSecretMarkdown].filter(Boolean).join("\n\n"), hadSecrets: true };
+}
+
+/**
+ * Texto e segredo do corpo de um `.md`. O arquivo exportado antes do bloco trazia o segredo num só `%%...%%`: com mais de
+ * dois sinais, algum estava solto no texto ou no segredo, e o trecho todo fica com o Mestre.
+ */
+function splitFileSecrets(data, body) {
+  if (data.segredo === "bloco") return splitSecretBlock(body);
+  const oldExport = ["nota", "ficha"].includes(data.tipo) && data.id && !("visibilidade" in data);
+  if (!oldExport || markerCount(body) <= 2) return splitGmSecrets(body);
+  const hidden = [];
+  const outside = splitGmSecrets(hideFromFirstMarker(body, hidden));
+  return { ...outside, gmSecretMarkdown: [outside.gmSecretMarkdown, ...hidden].filter(Boolean).join("\n\n"), hadSecrets: true };
 }
 
 /**
@@ -171,7 +216,7 @@ function yamlStr(value) {
   return /[:#[\]{}&*!|>'",%]/.test(text) ? `"${text.replace(/"/g, "'")}"` : text;
 }
 
-function buildSheetFrontmatter(sheet, pools) {
+function buildSheetFrontmatter(sheet, pools, hasSecret) {
   const attrs = sheet.attributes_lww;
   const ab = attrs.abilities || {};
   const actions = sheet.sheet_meta.clickable_actions || [];
@@ -197,6 +242,7 @@ function buildSheetFrontmatter(sheet, pools) {
     `  sab: ${ab.wis ?? 10}`,
     `  car: ${ab.cha ?? 10}`,
     ...actionLines,
+    ...(hasSecret ? ["segredo: bloco"] : []),
     "---",
   ].join("\n");
 }
@@ -204,7 +250,7 @@ function buildSheetFrontmatter(sheet, pools) {
 /**
  * Serializa uma ficha CRDT (`VoxCRDTCharacterSheet` + `sheet_meta`) em Markdown compatível com Obsidian.
  * @param {object} rawSheet Ficha da campanha.
- * @param {{ includeGmNotes?: boolean }} [opts={}] Se `false`, omite blocos secretos `%%...%%`.
+ * @param {{ includeGmNotes?: boolean }} [opts={}] Se `false`, omite o segredo do Mestre.
  * @returns {string} Conteúdo `.md` pronto para o Vault do Obsidian.
  */
 export function sheetToMarkdown(rawSheet, { includeGmNotes = true } = {}) {
@@ -216,8 +262,9 @@ export function sheetToMarkdown(rawSheet, { includeGmNotes = true } = {}) {
     body.push("## Inventário", ...inv.map((it) => `- ${it.label}${it.qty > 1 ? ` ×${it.qty}` : ""}${it.equipped ? " (equipado)" : ""}`), "");
   }
   if (sheet.sheet_meta.notes_public) body.push(sheet.sheet_meta.notes_public.trim(), "");
-  if (includeGmNotes && sheet.sheet_meta.notes_gm) body.push(`%%${sheet.sheet_meta.notes_gm.trim()}%%`, "");
-  return `${buildSheetFrontmatter(sheet, pools)}\n\n${body.join("\n").trim()}\n`;
+  const secret = includeGmNotes ? String(sheet.sheet_meta.notes_gm || "").trim() : "";
+  if (secret) body.push(secretBlock(secret));
+  return `${buildSheetFrontmatter(sheet, pools, Boolean(secret))}\n\n${body.join("\n").trim()}\n`;
 }
 
 function parseActionItem(line, idx) {
@@ -276,7 +323,7 @@ function extractSheetIdentity(data, publicMarkdown, fallback) {
  */
 export function markdownToSheet(markdown, fallback = {}) {
   const { data, body } = splitFrontmatter(markdown);
-  const { publicMarkdown, gmSecretMarkdown } = splitGmSecrets(body);
+  const { publicMarkdown, gmSecretMarkdown } = splitFileSecrets(data, body);
   const cleanBody = publicMarkdown.replace(/^#\s+.+\r?\n?/, "").trim();
   const actions = Array.isArray(data.acoes) ? data.acoes.map(parseActionItem).filter(Boolean) : undefined;
   const hpMax = Number(data.hp_max ?? data.pv_max) || 20;
@@ -295,13 +342,14 @@ export function markdownToSheet(markdown, fallback = {}) {
 
 /**
  * Converte uma nota `.md` do Obsidian em `NoteDoc` separando segredos `%%...%%` e coletando `[[wikilinks]]`.
+ * A nota só volta para a mesa quando o arquivo diz `visibilidade: shared`; sem isso, só o Mestre vê.
  * @param {string} markdown Conteúdo `.md`.
  * @param {object} [fallback={}] Metadados de fallback (`id`, `title`).
  * @returns {object} `NoteDoc` normalizado.
  */
 export function markdownToNote(markdown, fallback = {}) {
   const { data, body } = splitFrontmatter(markdown);
-  const { publicMarkdown, gmSecretMarkdown } = splitGmSecrets(body);
+  const { publicMarkdown, gmSecretMarkdown } = splitFileSecrets(data, body);
   const heading = publicMarkdown.match(/^#\s+(.+)$/m)?.[1]?.trim();
   const title = String(data.titulo || data.title || heading || fallback.title || "Nota").trim();
   const links = extractWikilinks(publicMarkdown).map((l) => l.target);
@@ -309,6 +357,7 @@ export function markdownToNote(markdown, fallback = {}) {
   return createNoteDoc({
     id: data.id || fallback.id || sanitizeVttId(title, "nota"),
     title,
+    visibility: data.visibilidade === "shared" ? "shared" : "gm_only",
     publicMarkdown,
     gmSecretMarkdown,
     tags,
@@ -318,15 +367,18 @@ export function markdownToNote(markdown, fallback = {}) {
 
 /**
  * Serializa um `NoteDoc` para Markdown compatível com Obsidian (omitindo segredos GM quando `includeGmSecrets=false`).
+ * Leva a visibilidade da nota, e o segredo num bloco próprio no fim.
  * @param {object} note Documento `NoteDoc`.
  * @param {{ includeGmSecrets?: boolean }} [opts={}] Controle de segredo do Mestre.
  * @returns {string} Texto `.md`.
  */
 export function noteToMarkdown(note, { includeGmSecrets = true } = {}) {
   const tags = note?.tags?.length ? ["tags:", ...note.tags.map((t) => `  - ${yamlStr(t)}`)] : [];
-  const fm = ["---", "tipo: nota", `id: ${yamlStr(note.id)}`, `titulo: ${yamlStr(note.title)}`, ...tags, "---"].join("\n");
+  const secret = includeGmSecrets ? String(note.gmSecretMarkdown || "").trim() : "";
+  const seal = [`visibilidade: ${yamlStr(note.visibility || "gm_only")}`, ...(secret ? ["segredo: bloco"] : [])];
+  const fm = ["---", "tipo: nota", `id: ${yamlStr(note.id)}`, `titulo: ${yamlStr(note.title)}`, ...seal, ...tags, "---"].join("\n");
   const parts = [fm, "", String(note.publicMarkdown || "").trim()];
-  if (includeGmSecrets && note.gmSecretMarkdown) parts.push("", `%%${note.gmSecretMarkdown.trim()}%%`);
+  if (secret) parts.push("", secretBlock(secret));
   return `${parts.join("\n").trim()}\n`;
 }
 
@@ -359,6 +411,35 @@ export function parseObsidianCanvas(json) {
     file: String(n.file || "").slice(0, 200),
   }));
   return { nodes: normNodes, edges: edges.map((e, i) => ({ id: String(e.id || `e${i}`), fromNode: String(e.fromNode || ""), toNode: String(e.toNode || "") })) };
+}
+
+/**
+ * Tira o segredo do Mestre do texto dos cartões de um quadro. O quadro vai inteiro ao jogador quando a nota é mostrada.
+ * @param {object} canvas Quadro com `nodes`.
+ * @returns {{ canvasJson: object, gmSecretMarkdown: string }} Quadro só com o texto público e o segredo de todos os cartões.
+ */
+export function splitCanvasSecrets(canvas) {
+  const secrets = [];
+  const nodes = (Array.isArray(canvas?.nodes) ? canvas.nodes : []).map((node) => {
+    const { publicMarkdown, gmSecretMarkdown } = splitGmSecrets(node?.text);
+    if (gmSecretMarkdown) secrets.push(gmSecretMarkdown);
+    return { ...node, text: publicMarkdown };
+  });
+  return { canvasJson: { ...canvas, nodes }, gmSecretMarkdown: secrets.join("\n\n") };
+}
+
+/**
+ * Converte um arquivo `.canvas` em nota só do Mestre, com o segredo dos cartões no campo do segredo. O segredo sai antes
+ * do corte de tamanho de cada cartão, que poderia levar embora o `%%` que o fecha.
+ * @param {string} json Conteúdo do `.canvas`.
+ * @param {string} title Nome da nota.
+ * @returns {object} `NoteDoc` normalizado.
+ */
+export function canvasToNote(json, title) {
+  const raw = JSON.parse(json);
+  parseObsidianCanvas(raw);
+  const { canvasJson, gmSecretMarkdown } = splitCanvasSecrets(raw);
+  return createNoteDoc({ title, folder: "Pistas", canvasJson: parseObsidianCanvas(canvasJson), gmSecretMarkdown, visibility: "gm_only" });
 }
 
 /**

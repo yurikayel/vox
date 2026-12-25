@@ -101,6 +101,30 @@ function renderNoteLinks(note) {
   return `<div class="dungeon-card-actions">${anchors.join(" ")}</div><p class="sv-nota-dica">Abre no navegador, fora da Vox.</p>`;
 }
 
+/**
+ * Quantos cartões do quadro a mesa recebe: o quadro vai inteiro ao jogador, embora a tela mostre só os primeiros.
+ * @param {object|null|undefined} note Nota com `canvasJson`.
+ * @returns {string} Frase para o Mestre, ou vazio sem quadro.
+ */
+export function boardReach(note) {
+  const count = Array.isArray(note?.canvasJson?.nodes) ? note.canvasJson.nodes.length : 0;
+  if (!count) return "";
+  const cards = count === 1 ? "o único cartão do quadro, inteiro" : `os ${count} cartões do quadro, inteiros`;
+  return isSharedNote(note) ? `A mesa recebe ${cards}.` : `Ao mostrar, a mesa recebe ${cards}.`;
+}
+
+/** Quadro guardado antes do corte na importação, com segredo ainda dentro de um cartão. */
+function hasBoardSecrets(note) {
+  const nodes = Array.isArray(note.canvasJson?.nodes) ? note.canvasJson.nodes : [];
+  return nodes.some((n) => /%%[\s\S]*%%|^>\s*\[!gm\b/im.test(String(n?.text || "")));
+}
+
+/** Por que a nota ainda não pode ser mostrada pela lista, ou vazio. */
+function whyNotShown(note) {
+  if (hasBoardSecrets(note)) return "Há segredo dentro do quadro. Salve em Editar para separar.";
+  return hasTableContent(note) ? "" : "Falta o texto para a mesa. Escreva em Editar para poder mostrar.";
+}
+
 /** Há o que mostrar à mesa: texto, quadro importado ou anexo. */
 function hasTableContent(note) {
   return Boolean(String(note.publicMarkdown || "").trim() || canvasPinLabels(note.canvasJson).length || safeNoteLinks(note).length);
@@ -141,10 +165,10 @@ function renderWhoSees(n) {
   return `<p class="sv-nota-visto is-mesa">${dungeonIcon("eye", 16)} A mesa vê${n.gmSecretMarkdown ? ", menos o segredo" : ""}</p>`;
 }
 
-/** Mostrar ou recolher a nota num toque. Sem nada para a mesa ler, o motivo toma o lugar do botão: escreve-se em Editar. */
+/** Mostrar ou recolher a nota num toque. Sem nada para a mesa ler, ou com segredo no quadro, o motivo toma o lugar do botão: escreve-se em Editar. */
 function renderVisibilityToggle(n) {
   const isShared = isSharedNote(n);
-  if (!isShared && !hasTableContent(n)) return "";
+  if (!isShared && whyNotShown(n)) return "";
   return `<button type="button" class="dungeon-chip-btn" data-dungeon="note-toggle-vis" data-note-id="${escapeHtml(n.id)}" data-next-vis="${isShared ? "gm_only" : "shared"}">${isShared ? "Guardar só para você" : "Mostrar para a mesa"}</button>`;
 }
 
@@ -154,14 +178,13 @@ const pinTagOf = (n) => (n.pin ? `<span class="dungeon-code-tag">Alfinete (${esc
 function renderGmNoteCard(n, pendingDeleteId) {
   const text = String(n.publicMarkdown || "");
   const excerpt = text.length > EXCERPT_CHARS ? `${text.slice(0, cutEnd(text, EXCERPT_CHARS))}…` : text;
-  const missing = !hasTableContent(n) && n.visibility !== "player_private"
-    ? `<p class="sv-nota-dica">Falta o texto para a mesa. Escreva em Editar para poder mostrar.</p>` : "";
+  const hints = [boardReach(n), n.visibility === "player_private" ? "" : whyNotShown(n)].filter(Boolean);
   return `
     <article class="dungeon-lore-card sv-nota-cartao">
       <div class="dungeon-lore-top"><h3>${escapeHtml(n.title)}</h3>${pinTagOf(n)}</div>
       ${excerpt ? `<p class="dungeon-muted">${escapeHtml(excerpt)}</p>` : ""}
       ${renderCanvasPins(n, 4)}
-      ${renderWhoSees(n)}${missing}
+      ${renderWhoSees(n)}${hints.map((hint) => `<p class="sv-nota-dica">${escapeHtml(hint)}</p>`).join("")}
       <div class="dungeon-card-actions">
         ${renderVisibilityToggle(n)}
         <button type="button" class="dungeon-chip-btn" data-dungeon="note-pin" data-note-id="${escapeHtml(n.id)}">Pinar no Mapa</button>
@@ -236,7 +259,7 @@ function noteFormValues(state) {
     ? { title: editing.title, text: editing.publicMarkdown, secret: editing.gmSecretMarkdown, visibility: isSharedNote(editing) ? "shared" : "gm_only" }
     : { title: "", text: "", secret: "", visibility: "gm_only" };
   const limits = { textMax: textLimit(editing?.publicMarkdown), secretMax: textLimit(editing?.gmSecretMarkdown) };
-  return { ...base, ...(state.noteDraft || {}), ...limits, editId: editing ? editing.id : "" };
+  return { ...base, ...(state.noteDraft || {}), ...limits, board: boardReach(editing), editId: editing ? editing.id : "" };
 }
 
 /** Atributos de erro e ajuda do campo, e o aviso que vai logo abaixo dele. */
@@ -280,6 +303,7 @@ export function renderNoteForm(state) {
       ${title.alert}
       ${renderNoteArea(text, error)}
       <label class="sv-nota-chave"><span>Mostrar para a mesa</span><input type="checkbox" role="switch" name="noteVisibility" value="shared"${v.visibility === "shared" ? " checked" : ""} /></label>
+      ${v.board ? `<p class="sv-nota-dica">${escapeHtml(v.board)}</p>` : ""}
       <div class="sv-nota-segredo">${renderNoteArea(secret, error)}</div>
       <div class="dungeon-card-actions"><button type="submit" class="dungeon-btn dungeon-btn-secondary">Salvar nota</button>${cancel}</div>
     </form>`;
@@ -325,8 +349,8 @@ function mergeSecrets(saved, fresh) {
  * Nota pronta para `NOTE_UPSERT`. Na edição parte da nota guardada, para não perder o alfinete, a pasta nem o quadro de
  * uma nota importada; nota nova ganha um id próprio (o id pelo nome juntaria notas homônimas). O campo do segredo
  * substitui o guardado (vazio apaga); sem o campo, o guardado fica. O trecho entre `%%...%%` escrito no texto da mesa
- * ainda sai dele e se junta ao segredo, como na importação de `.md`; dentro do segredo o sinal é retirado, porque na
- * exportação em `.md` ele fecharia o segredo no meio. O corte vem da ponte Markdown/Canvas (`obsidian-bridge.js`),
+ * ainda sai dele e se junta ao segredo, como na importação de `.md`, e o mesmo vale para o segredo que um quadro antigo
+ * ainda tenha dentro dos cartões. O corte vem da ponte Markdown/Canvas (`obsidian-bridge.js`),
  * carregada por `import()` só ao salvar: ela está no precache, então salva sem rede, e abrir a Mesa não a baixa.
  * @param {{ title: string, text: string, secret?: string, visibility: "shared"|"gm_only" }} fields Campos lidos do formulário.
  * @param {object|null|undefined} existing Nota em edição, ou nada para nota nova.
@@ -334,10 +358,12 @@ function mergeSecrets(saved, fresh) {
  */
 export async function buildNoteFromFields(fields, existing) {
   const base = existing || { id: `nota-${crypto.randomUUID().slice(0, 12)}` };
-  const { splitGmSecrets } = await import("./obsidian-bridge.js");
+  const { splitCanvasSecrets, splitGmSecrets } = await import("./obsidian-bridge.js");
   const { publicMarkdown, gmSecretMarkdown } = splitGmSecrets(fields.text);
-  const secret = mergeSecrets((fields.secret ?? base.gmSecretMarkdown ?? "").replaceAll("%%", ""), gmSecretMarkdown);
-  return { ...base, title: fields.title, publicMarkdown, gmSecretMarkdown: secret, visibility: fields.visibility };
+  const board = base.canvasJson ? splitCanvasSecrets(base.canvasJson) : { canvasJson: null, gmSecretMarkdown: "" };
+  const fresh = [gmSecretMarkdown, board.gmSecretMarkdown].filter(Boolean).join("\n\n");
+  const secret = mergeSecrets(fields.secret ?? base.gmSecretMarkdown, fresh);
+  return { ...base, title: fields.title, publicMarkdown, gmSecretMarkdown: secret, canvasJson: board.canvasJson, visibility: fields.visibility };
 }
 
 /** Motivo para não gravar, ou vazio. O texto acima do limite é recusado, nunca cortado calado. */

@@ -1,3 +1,5 @@
 - subVersus, notas da mesa: o jogador lê a nota inteira, com as quebras de linha de quem escreveu; antes ela parava nas primeiras 220 letras. O anexo fica no fim e avisa que abre fora da Vox.
 - subVersus, notas do Mestre: a nota tem dois campos, "Para a mesa" e "Segredo do Mestre". O segredo já salvo aparece ao editar e pode ser corrigido ou apagado; ele continua só no aparelho do Mestre.
 - subVersus, notas do Mestre: a chave "Mostrar para a mesa" nasce desligada, e uma nota sem nada para a mesa ler não é publicada. Texto acima do limite avisa em vez de ser cortado.
+- subVersus, notas em `.md`: exportar e importar de volta não mistura mais o segredo do Mestre com o texto da mesa, mesmo com o sinal `%%` solto. O arquivo leva quem vê a nota; sem essa informação, ela entra só para o Mestre.
+- subVersus, quadro `.canvas`: entra só para o Mestre, com o segredo dos cartões separado, e avisa quantos cartões a mesa recebe ao mostrar.

@@ -68,8 +68,8 @@ def _onboard_and_campaign(page, base_url, display_name, campaign_name="E2E Mesa 
 
 
 def _import_shared_handout_md(page, title="E2E Handout"):
-    """Importa nota .md na campanha ativa (visibilidade compartilhada por padrão do reducer)."""
-    body = f"# {title}\n\nTexto público do handout E2E.\n"
+    """Importa nota .md na campanha ativa (com `visibilidade: shared`; sem isso a nota entra só para o Mestre)."""
+    body = f"---\nvisibilidade: shared\n---\n# {title}\n\nTexto público do handout E2E.\n"
     page.locator("#dungeon-import-file").set_input_files(
         {"name": f"{title}.md", "mimeType": "text/markdown", "buffer": body.encode("utf-8")}
     )
