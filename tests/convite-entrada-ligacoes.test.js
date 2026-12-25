@@ -107,3 +107,11 @@ test("antes da idade o cartão e o anúncio não levam o nome; completa a entrad
   aparelho({ cantina: true, pacto: true, faixa: "18+", nome: "Ana" });
   assert.equal(pactComplete(), true);
 });
+
+test("conta que só não tem nome vê um pedido só de nome, sem criar conta nem seguir sem conta", () => {
+  const cont = { innerHTML: "", querySelector: () => null, querySelectorAll: () => [] };
+  renderOAuthEnrich(cont, { requireName: true, nameOnly: true });
+  assert.match(cont.innerHTML, /Salvar e entrar na mesa/);
+  assert.ok(cont.innerHTML.includes("form-oauth-custom-name") && cont.innerHTML.includes("oauth-custom-name-input"), "o campo do nome");
+  assert.doesNotMatch(cont.innerHTML, /Criar conta|Já tenho conta|Continuar sem conta|nasce neste aparelho/);
+});

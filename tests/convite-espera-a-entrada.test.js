@@ -71,3 +71,16 @@ test("o aviso de espera some quando a entrada fecha ou quando já não há convi
   await drainMicrotasks();
   assert.equal(state.campaignNotice, "Outro aviso da mesa.", "só o texto da espera é retirado");
 });
+
+test("falta só o nome: o convite pede o nome (também o guardado na aba), e outros motivos não abrem o pedido", async () => {
+  for (const [why, pede] of [["nome", 1], ["idade", 0], ["entrada", 0]]) {
+    let abriu = 0;
+    globalThis.localStorage?.clear();
+    globalThis.BroadcastChannel = Channel;
+    const state = createDungeonSessionState();
+    globalThis.location = { hash: `#/dungeon/entrar/convite-nome?gm=vx_gm#k=${generateRoomKey()}` };
+    wireDungeonView(makeHost(), { screen: "mesa", state, joinP2p: true, entryHold: () => why, askName: () => { abriu += 1; } });
+    await waitUntil(() => state.campaignNotice, 1000);
+    assert.equal(abriu, pede, `motivo ${why}`);
+  }
+});

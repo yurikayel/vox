@@ -23,13 +23,12 @@ import {
   shouldShowCantinaGate,
 } from "./cantina-gate.js";
 import { forgetDraftsInTab } from "./inline-composer-state.js";
-import { ensureOnboardingSideEffects, hideSkipForInvite, isOAuthClientConfigured, isTypingSomewhere, restoredToast } from "./onboarding-side-effects.js";
+import { ensureOnboardingSideEffects, hideSkipForInvite, saveInviterContact, isOAuthClientConfigured, isTypingSomewhere, restoredToast } from "./onboarding-side-effects.js";
 import { showHome } from "./screens-home.js";
 import * as readFirst from "./read-first.js";
 import { startStorageDurability } from "./storage-durability-flow.js";
 import { startAccountExitBanner } from "./account-exit-banner.js";
 import * as inviteArrival from "../invite-arrival.js";
-import { CONTACT_NOT_SAVED, addContactAndNotify } from "./contact-notify-flow.js";
 import { showConnect } from "./screens-people.js";
 import { forgetAllMesh } from "../vault/index.js";
 import {
@@ -246,12 +245,12 @@ function completeRestoredOnboarding(modalContainer, onComplete, ok) {
  * Abre a entrada (primeiro acesso) ou, com `mode: "import"`, só a importação de nome e foto do Perfil (ADR-032).
  * @param {{ onComplete?: Function, withPact?: boolean, mode?: "entry" | "import" }} [opts]
  */
-export function openOAuthEnrichModal({ onComplete, withPact = false, mode = "entry" } = {}) {
+export function openOAuthEnrichModal({ onComplete, withPact = false, mode = "entry", nameOnly = false } = {}) {
   const modalContainer = document.getElementById("modal-container");
   if (!modalContainer) return;
   genesisWithPact = withPact;
 
-  render.renderOAuthEnrich(modalContainer, { invite: inviteArrival.peekInviteArrival(), mode, requireName: Boolean(parseRoute().joinP2p) }); // convite de mesa: nome e idade, sem "pular"
+  render.renderOAuthEnrich(modalContainer, { invite: inviteArrival.peekInviteArrival(), mode, requireName: Boolean(parseRoute().joinP2p), nameOnly }); // convite de mesa: nome e idade, sem "pular"
   modalContainer.querySelector(".genesis-panel--steps")?.addEventListener("click", (e) => {
     const go = e.target.closest("[data-genesis-go]");
     if (!go) return;
@@ -286,6 +285,8 @@ export function openOAuthEnrichModal({ onComplete, withPact = false, mode = "ent
  * @returns {void}
  */
 export function checkOAuthEnrichStep() {
+  if (document.getElementById("oauth-name-only") && parseRoute().name !== "dungeon") render.closeOAuthEnrich(document.getElementById("modal-container")); // o pedido do nome é do convite
+  hideSkipForInvite(Boolean(parseRoute().joinP2p)); // "Pular" só fora do convite de mesa
   if (oauthProfile.hasCompletedOAuthStep()) {
     checkPactModal();
     return;
@@ -295,7 +296,7 @@ export function checkOAuthEnrichStep() {
     checkPactModal();
     return;
   }
-  if (document.getElementById("oauth-enrich-overlay")) return void (parseRoute().joinP2p && hideSkipForInvite());
+  if (document.getElementById("oauth-enrich-overlay")) return;
   openOAuthEnrichModal({ onComplete: () => checkPactModal(), withPact: true });
 }
 
@@ -347,7 +348,7 @@ export function entryHold() {
 
 /** Convite de mesa sem nome escolhido: abre só o pedido do nome; salvo o nome, a rota é redesenhada e a mesa conecta. */
 export function askInviteName() {
-  if (!document.getElementById("oauth-enrich-overlay")) openOAuthEnrichModal({ onComplete: () => void redrawRoute() });
+  if (!document.getElementById("oauth-enrich-overlay")) openOAuthEnrichModal({ onComplete: () => void redrawRoute(), nameOnly: true });
 }
 
 /** Guardas de escrita desde o boot: valem antes de a 1ª rota rodar e para quem ainda não confirmou 18+. */
@@ -448,7 +449,7 @@ export function describeWipeOutcome(outcome) {
 
 /** Conta acabou de nascer: pede ao navegador para não apagar e avisa que ela ainda não tem saída (ADR-032). */
 function protectNewAccount() {
-  if (localAccount.getDisplayName()) syncIdentityAndDirectoryAfterOnboarding(syncAfterEntry?.restored); // o nome que esperava a idade segue agora, também depois de uma recarga
+  if (syncAfterEntry || localAccount.getDisplayName()) syncIdentityAndDirectoryAfterOnboarding(syncAfterEntry?.restored); // o que esperou a idade segue agora (conta recuperada sem nome inclusive), também depois de uma recarga
   void startStorageDurability({ hasAccount: hasFullEntry }).catch(() => {});
   void startAccountExitBanner({ hasAccount: hasFullEntry }).catch(() => {});
 }
@@ -481,10 +482,8 @@ function redrawCommunity() {
 
 /** Chegou por convite: quem chamou vira contato e a pessoa cai na tela dele, com o cartão do vínculo. */
 function landOnInviter(user) {
-  const arrival = inviteArrival.peekInviteArrival();
-  if (!arrival || !user || arrival.inviter === user) return false;
-  inviteArrival.clearInviteArrival();
-  if (!addContactAndNotify(arrival.inviter, arrival.name)) share.showToast(CONTACT_NOT_SAVED, "error");
+  const arrival = saveInviterContact(user);
+  if (!arrival) return false;
   if (parseRoute().joinP2p) return false; // o convite de mesa aberto vale primeiro: o contato fica criado e a pessoa segue na mesa
   const target = inviteArrival.inviteArrivalHash(arrival);
   if (location.hash === target) void showConnect(arrival.inviter, arrival.token);
@@ -527,7 +526,7 @@ function bindPactActions(modalContainer) {
     if (!confirmed() || !acceptPact()) return;
     render.closePactModal(modalContainer);
     protectNewAccount();
-    void localAccount.getRouteId().then((u) => ensureOnboardingSideEffects(u));
+    void localAccount.getRouteId().then((u) => { saveInviterContact(u); return ensureOnboardingSideEffects(u); });
     if (parseRoute().joinP2p) share.showToast("O convite da mesa continua valendo: use Voltar do navegador para conectar."); // o convite vive no endereço anterior do histórico
     location.hash = "#/settings/network";
   });

@@ -200,6 +200,25 @@ function renderGenesisConfirmHtml() {
           </div>`;
 }
 
+/**
+ * Pedido só do nome, para quem já tem conta e idade confirmada e abriu um convite de mesa sem nome escolhido.
+ * @param {string} currentName Nome atual, já escapado.
+ * @returns {string} Marcação do painel.
+ */
+function renderNameOnlyHtml(currentName) {
+  return `
+        <section class="genesis-panel genesis-panel--steps" id="oauth-name-only">
+          <div id="oauth-enrich-error" class="oauth-enrich-error" role="alert" hidden></div>
+          <h2 id="oauth-enrich-title" class="genesis-panel-title">Falta o seu nome</h2>
+          <p class="genesis-lead">Para entrar na mesa, escolha um nome ou apelido. A sua conta continua a mesma.</p>
+          <form id="form-oauth-custom-name" class="genesis-inline-form genesis-inline-form--stack">
+            <input type="text" id="oauth-custom-name-input" class="agora-inscription genesis-input" maxlength="30" autocomplete="nickname" placeholder="Seu nome ou apelido" value="${currentName}" aria-label="Nome ou apelido" />
+            <button type="submit" id="btn-oauth-save-name" class="agora-btn agora-btn--primary">Salvar e entrar na mesa</button>
+          </form>
+          <div class="genesis-links"><button type="button" id="${GENESIS_CONTINUAR_ID}" class="genesis-link">Agora não</button></div>
+        </section>`;
+}
+
 /** Onboarding em duas telas para quem é novo: entrada e pacto (18+). "Já tenho conta" é o desvio. */
 function renderGenesisStepsHtml(currentName, invite = null, requireName = false) {
   return `
@@ -214,13 +233,24 @@ function renderGenesisStepsHtml(currentName, invite = null, requireName = false)
 }
 
 /**
+ * Escolhe o painel do modal de entrada: importação, só o nome ou as etapas da entrada.
+ * @param {{ mode: string, currentName: string, invite: object|null, requireName: boolean, nameOnly: boolean }} o
+ * @returns {string} Marcação do painel.
+ */
+function renderEnrichPanelHtml({ mode, currentName, invite, requireName, nameOnly }) {
+  if (mode === "import") return renderImportPanelHtml();
+  return nameOnly ? renderNameOnlyHtml(currentName) : renderGenesisStepsHtml(currentName, invite, requireName);
+}
+
+/**
  * Onboarding — tela 12 do guia de design, em etapas (uma decisão por tela).
  * @param {HTMLElement} container
- * @param {{ invite?: { name: string } | null, mode?: "entry" | "import", requireName?: boolean }} [opts] `invite`: a entrada diz quem chamou;
+ * @param {{ invite?: { name: string } | null, mode?: "entry" | "import", requireName?: boolean, nameOnly?: boolean }} [opts] `invite`: a entrada diz quem chamou;
  *   `mode: "import"`: só importar nome e foto (Perfil), sem a entrada;
- *   `requireName`: entrada por convite de mesa, sem o "Pular, escolho o nome depois"
+ *   `requireName`: entrada por convite de mesa, sem o "Pular, escolho o nome depois";
+ *   `nameOnly`: conta que já entrou e só não tem nome, no convite de mesa (só o pedido do nome)
  */
-export function renderOAuthEnrich(container, { invite = null, mode = "entry", requireName = false } = {}) {
+export function renderOAuthEnrich(container, { invite = null, mode = "entry", requireName = false, nameOnly = false } = {}) {
   if (!container) return;
   const currentName = escapeHtml(localAccount.getDisplayName() || "");
   container.innerHTML = `
@@ -234,7 +264,7 @@ export function renderOAuthEnrich(container, { invite = null, mode = "entry", re
           </div>
           <h1 class="genesis-title">Sua voz. <span>Sua chave.</span></h1>
         </header>
-        ${mode === "import" ? renderImportPanelHtml() : renderGenesisStepsHtml(currentName, invite, requireName)}
+        ${renderEnrichPanelHtml({ mode, currentName, invite, requireName, nameOnly })}
       </div>
     </div>`;
   genesisTrap?.deactivate();

@@ -135,13 +135,13 @@ export async function showDungeonScreen(route = {}, scope = getRouteScope()) {
   if (!appRoot || routeLeft(scope)) return;
   const notice = render.renderOpsNotice?.(getFlags().notice) || "";
   const demoBanner = mock.isDemoMode?.() ? render.renderDemoModeBanner?.() || "" : "";
-  if (route.joinP2p && entryHold() === "nome") askInviteName(); // entrada completa mas sem nome (usou "Pular"): pede só o nome
   const opts = {
     screen: route.screen || "acampamento",
     tableId: route.tableId,
     charId: route.charId,
     joinP2p: Boolean(route.joinP2p),
     displayName: getLocalDisplayName(),
+    askName: askInviteName, // falta só o nome: abre o pedido do nome (vale para o convite novo e para o guardado na aba)
     entryHold, // convite de mesa só conecta com a entrada completa (`dungeon/` não importa `app/`)
   };
   appRoot.innerHTML = `${notice}${demoBanner}<div id="dungeon-host">${renderDungeonLab(opts)}</div>`;

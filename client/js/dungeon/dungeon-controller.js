@@ -342,7 +342,7 @@ function hydrateP2pJoin(container, viewOpts) {
   const state = viewOpts.state || getDungeonSession();
   const hash = viewOpts.joinP2p ? (typeof location !== "undefined" ? location.hash : "") : storedInviteFor(state, viewOpts);
   if (!hash && !viewOpts.joinP2p) return releaseInviteNotice(state); // sem convite pendente, o aviso de espera não vale
-  if (holdInvite(state, viewOpts.entryHold?.(), () => redrawContainer(container, viewOpts, "", true))) return true; // sem a entrada completa a mesa não conecta
+  if (holdInvite(state, viewOpts.entryHold?.(), () => redrawContainer(container, viewOpts, "", true), viewOpts.askName)) return true; // sem a entrada completa a mesa não conecta
   const listed = listCampaignsForGuest(state, viewOpts.store);
   const job = attachVttPlayerJoin(state, hash, {
     store: viewOpts.store,

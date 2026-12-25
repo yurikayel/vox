@@ -81,12 +81,14 @@ const INVITE_HELD_NOTICE = {
  * @param {object} state Estado da sessão.
  * @param {""|"entrada"|"nome"|"idade"|undefined} why Motivo da espera (`entryHold`).
  * @param {() => void} redraw Redesenho da tela.
+ * @param {() => void} [askName] Abre o pedido do nome quando é ele que falta.
  * @returns {boolean} `true` se o convite ficou em espera (nada conecta); `false` se pode conectar.
  */
-export function holdInvite(state, why, redraw) {
+export function holdInvite(state, why, redraw, askName) {
   if (!why) return releaseInviteNotice(state);
   state.campaignNotice = INVITE_HELD_NOTICE[why];
   state.noticeError = why === "idade";
+  if (why === "nome") askName?.();
   redraw();
   return true;
 }

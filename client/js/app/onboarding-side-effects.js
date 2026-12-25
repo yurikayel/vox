@@ -1,6 +1,9 @@
 /** @file Welcome onboarding after pact (no UI modals) and the "is someone typing?" guard that late redraws respect. */
 
 import * as welcomeProfile from "../vox-welcome-profile.js";
+import * as inviteArrival from "../invite-arrival.js";
+import * as share from "../share.js";
+import { CONTACT_NOT_SAVED, addContactAndNotify } from "./contact-notify-flow.js";
 
 /**
  * Efeitos colaterais pós-pacto (perfil de boas-vindas e seed de DM), sem modais extras.
@@ -32,12 +35,16 @@ export function isTypingSomewhere() {
 }
 
 /**
- * Entrada já aberta na Praça e convite de mesa aberto na mesma aba: nome e idade são pedidos, então o "Pular" some.
+ * Entrada já aberta na Praça: com um convite de mesa aberto na mesma aba nome e idade são pedidos, então o "Pular" some;
+ * fora do convite ele volta.
+ * @param {boolean} [hidden=true] `true` na rota de convite.
  * @returns {void}
  */
-export function hideSkipForInvite() {
-  document.getElementById("btn-oauth-skip")?.closest(".genesis-links")?.setAttribute("hidden", "");
-  document.getElementById("oauth-skip-note")?.setAttribute("hidden", "");
+export function hideSkipForInvite(hidden = true) {
+  for (const el of [document.getElementById("btn-oauth-skip")?.closest(".genesis-links"), document.getElementById("oauth-skip-note")]) {
+    if (hidden) el?.setAttribute("hidden", "");
+    else el?.removeAttribute("hidden");
+  }
 }
 
 /**
@@ -57,4 +64,17 @@ export function isOAuthClientConfigured(id) {
  */
 export function restoredToast(displayName) {
   return displayName ? `Identidade restaurada com sucesso! Boas-vindas, ${displayName}!` : "Identidade restaurada com sucesso!";
+}
+
+/** O convite guardado vira contato e some do aparelho; a promessa da entrada ("já fica nos seus contatos") vale em qualquer saída do pacto. */
+/**
+ * @param {string} user Rota da conta local.
+ * @returns {object|null} O convite que virou contato, ou `null` se não havia (ou era o da própria conta).
+ */
+export function saveInviterContact(user) {
+  const arrival = inviteArrival.peekInviteArrival();
+  if (!arrival || !user || arrival.inviter === user) return null;
+  inviteArrival.clearInviteArrival();
+  if (!addContactAndNotify(arrival.inviter, arrival.name)) share.showToast(CONTACT_NOT_SAVED, "error");
+  return arrival;
 }

@@ -65,3 +65,41 @@ test("nome digitado antes de uma recarga: ao aceitar o pacto o cartão é public
   await settle();
   assert.equal(profileDirectory.getProfileCard(routeId)?.name, "Ana");
 });
+
+test("\"Ajustar rede depois\" também cria o contato prometido, e o convite guardado some", async () => {
+  const sala = "vx_" + "b".repeat(24);
+  localStorage.clear();
+  await localAccount.ensureLocalAccount();
+  inviteArrival.rememberInviteArrival({ inviter: sala, token: "T".repeat(22), name: "Bia" });
+  globalThis.location = { hash: CONVITE_MESA, search: "" };
+  globalThis.window.location = globalThis.location;
+  navigation.setRoute(async () => {});
+  const ajustar = makeEl({ dataset: {} });
+  const idade = makeEl({ checked: false });
+  const aceitar = makeEl({ dataset: {} });
+  installDom({ ids: { "modal-container": makeEl({ id: "modal-container" }), "btn-pact-accept": aceitar, "btn-pact-settings": ajustar, [ageGate.AGE_CHECKBOX_ID]: idade } });
+  onboarding.checkPactModal();
+  idade.checked = true;
+  await idade.fire("change");
+  await ajustar.fire("click");
+  await settle();
+  assert.equal(contacts.hasContact(sala), true, "o contato foi criado");
+  assert.equal(inviteArrival.peekInviteArrival(), null, "o convite guardado foi usado");
+});
+
+test("o pedido só do nome fecha quando a rota deixa de ser a do convite; o \"Pular\" volta fora do convite", async () => {
+  const fechado = [];
+  const skipLinks = makeEl({ attrs: undefined });
+  skipLinks.setAttribute("hidden", "");
+  const skipBtn = makeEl({ id: "btn-oauth-skip", up: { ".genesis-links": skipLinks } });
+  const container = makeEl({ id: "modal-container" });
+  container.innerHTML = "<div id=\"oauth-enrich-overlay\"></div>";
+  installDom({ ids: { "modal-container": container, "oauth-name-only": makeEl(), "oauth-enrich-overlay": makeEl(), "btn-oauth-skip": skipBtn } });
+  globalThis.localStorage.clear();
+  globalThis.location = { hash: "#/people", search: "" };
+  globalThis.window.location = globalThis.location;
+  onboarding.checkOAuthEnrichStep();
+  fechado.push(container.innerHTML);
+  assert.equal(fechado[0], "", "o pedido do nome fechou fora da mesa");
+  assert.equal(skipLinks.getAttribute("hidden"), null, "o Pular voltou fora do convite");
+});
