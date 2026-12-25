@@ -21,7 +21,8 @@ import {
   validatePostDecisionStatus,
 } from "../client/js/assembly-minutes.js";
 import { buildAssemblyConvocacao } from "../client/js/assembly-convocacao.js";
-import { renderAssemblyEntrySlot, renderAssemblyPanel } from "../client/js/render/assembly-panel.js";
+import { renderAssemblyPanel } from "../client/js/render/assembly-panel.js";
+import { renderAssemblyEntrySlot } from "../client/js/render/community-shared.js";
 import { renderCommunityGovernanceTab } from "../client/js/render/community-governance.js";
 import {
   bindAssemblyPanelHost,

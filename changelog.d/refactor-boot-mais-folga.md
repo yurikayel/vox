@@ -1,0 +1,2 @@
+- Abertura do app: o painel da assembleia da comunidade deixou de ser carregado junto com a primeira tela (3 arquivos a menos na abertura)
+- Comunidade: se o painel da assembleia não carregar, o cartão avisa e oferece "Tentar de novo". Antes o botão "Abrir painel da assembleia" não fazia nada
