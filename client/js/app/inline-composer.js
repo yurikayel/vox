@@ -326,6 +326,7 @@ function keepDraftText(state) {
   };
   kept = k;
   hrefs.set(k.place, globalThis.location?.hash);
+  state.root.dataset.account = k.account || "";
   field.addEventListener("input", () => noteTyping(k));
   comm?.addEventListener("input", () => noteTyping(k));
   k.discard?.addEventListener("click", () => discardDraft(k));

@@ -24,12 +24,10 @@ test("feed - commentsPanelId higieniza id e renderPostComments não quebra atrib
   assert.ok(html.includes("&quot;&gt;&lt;img onerror=1&gt;"), "data-comm escapado");
 });
 
-test("feed - composer aninhado escapa parent, tópico, comunidade e menção", () => {
-  const html = feed.renderCommentNestedReplyComposer(XSS, XSS, XSS, XSS);
-  assert.ok(!html.includes('data-parent=""><img'));
-  assert.match(html, /data-parent="&quot;&gt;&lt;img onerror=1&gt;"/);
+test("feed - botão Responder escapa o comentário e o nome", () => {
+  const html = feed.renderInlineReplyItem({ id: XSS, author: "vx_x", authorDisplay: XSS, body: XSS }, { topicId: "t" });
   assert.ok(!html.includes("<img onerror"));
-  assert.match(html, />@&quot;&gt;&lt;img onerror=1&gt; /);
+  assert.match(html, /data-comment-id="&quot;&gt;&lt;img onerror=1&gt;" data-name="&quot;&gt;&lt;img onerror=1&gt;"/);
 });
 
 test("feed - quarentena local: data-id escapa id hostil e compartilhar fica disabled", () => {

@@ -20,6 +20,7 @@ import {
 import { route } from "./navigation.js";
 import * as permanence from "../permanence-notice.js";
 import { attachPowIfWanted } from "../new-key-guard.js";
+import { signAs } from "./compose-shared.js";
 import { assertCanPostTopic } from "./community-channel-flow.js";
 import { focusAfterComposePublish } from "../render/compose-chrome.js";
 import {
@@ -105,15 +106,16 @@ export function showPublishToast(permawebResult) {
  * @param {string} commSlug Slug/id da comunidade.
  * @param {object} [options={}] Opções de propagação.
  * @param {boolean} [options.deferBroadcast=false] Se `true`, deixa o broadcast P2P para o chamador.
+ * @param {string} [options.author=""] Conta que escreveu: só ela assina.
  * @returns {Promise<{ signed: object, permaResult: object|null, blob: object|null }>} Post assinado salvo e mídia destacada.
  */
-export async function broadcastAndPersistInlineTopic(payload, title, body, commSlug, { deferBroadcast = false } = {}) {
+export async function broadcastAndPersistInlineTopic(payload, title, body, commSlug, { deferBroadcast = false, author = "" } = {}) {
   // LAN-14: comunidade com quarentena de chave nova recebe o post com PoW leve.
   const community = (await cacheNode.getLocalCommunities()).find((c) => c.id === commSlug);
   await attachPowIfWanted(payload, community, await localAccount.getRouteId());
   // PM-87: a mídia sai antes da assinatura; o post assinado leva `mediaHash` e o blob viaja ao lado.
   const { detachedPost, mediaBlob: blob } = await mediaBlob.detachMedia(payload);
-  const signed = await localAccount.signPayload(detachedPost);
+  const signed = await signAs(author, detachedPost);
   if (blob) await mediaBlob.defaultBlobStorage.put(blob);
   await cacheNode.saveLocalPost(mediaBlob.withLocalMedia(signed, blob));
   if (payload.photoTags?.length) photoTags.setLocalTags(signed.id, payload.photoTags);
@@ -335,6 +337,7 @@ export async function executeInlinePublish(form, onPublished, state, shouldEcho 
   const draft = state?.draft ?? currentDraft();
   const { bodyRaw, commSlug, hasMedia } = readInlineDraftInputs(draft);
   if (!bodyRaw && !hasMedia) return;
+  const author = localAccount.getCachedRouteIdSync();
   if (!(await assertCanPostTopic(commSlug))) return;
 
   const { title, body } = postOwnership.deriveTopicTitleFromBody(bodyRaw);
@@ -345,7 +348,7 @@ export async function executeInlinePublish(form, onPublished, state, shouldEcho 
   if (!advisory.proceed) return;
 
   const payload = buildInlineTopicPayload({ title, body, commSlug, draft });
-  const { signed, permaResult, blob } = await broadcastAndPersistInlineTopic(payload, title, body, commSlug, { deferBroadcast: true });
+  const { signed, permaResult, blob } = await broadcastAndPersistInlineTopic(payload, title, body, commSlug, { deferBroadcast: true, author });
 
   form.reset();
   clearMedia(state);
