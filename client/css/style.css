@@ -2622,7 +2622,7 @@ body.post-lightbox-open {
   .agora-ui .post-comment-meta .post-author::after {
     content: "";
     position: absolute;
-    top: -16px;
+    top: -14px;
     left: 0;
     width: max(100%, 44px);
     height: 44px;
