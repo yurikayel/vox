@@ -172,7 +172,7 @@ class MesaTTRPGPlaywrightE2ETests(PlaywrightE2EHarness):
             for tab_sel in [
                 ".dungeon-topnav a[href='#/dungeon']",
                 ".dungeon-topnav a[href^='#/dungeon/mesa/']",
-                ".dungeon-topnav a[href^='#/dungeon/ficha/']",
+                ".dungeon-topnav a[href^='#/dungeon/ficha']",
                 ".dungeon-topnav a[href^='#/dungeon/mestre/']",
             ]:
                 page.locator(tab_sel).click()

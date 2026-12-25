@@ -46,7 +46,7 @@ async function useTemplateCold(store, name) {
   try {
     const { useAsTemplate } = await import(FICHA_VER);
     await useAsTemplate(await voxcharBytes(name), status, { store });
-    assert.equal(globalThis.location.hash, "#/dungeon/ficha", status.textContent);
+    assert.equal(globalThis.location.hash, `#/dungeon/ficha/${getDungeonSession().sheet.character_id}`, status.textContent);
   } finally { globalThis.location = realLocation; }
   return getDungeonSession();
 }

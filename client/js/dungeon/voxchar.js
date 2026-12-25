@@ -131,7 +131,7 @@ export function buildImportedSheet(state, doc, pack) {
  * @param {object} state Estado da sessão.
  * @param {{bytes: Uint8Array}} file Conteúdo do arquivo lido.
  * @param {{store?: object}} [opts] Opções (`store`).
- * @returns {Promise<{ok: boolean, issues?: string[]}>} Resultado; em recusa, os motivos em português.
+ * @returns {Promise<{ok: boolean, issues?: string[], sheetId?: string}>} Resultado: o id da ficha criada ou, em recusa, os motivos em português.
  */
 export async function importVoxchar(state, file, opts = {}) {
   if (state.voxcharOver?.armed) return (await import("./voxchar-over.js")).stageVoxcharOver(state, file);
@@ -141,5 +141,5 @@ export async function importVoxchar(state, file, opts = {}) {
   await dispatchCampaignOp(state, "SHEET_UPSERT", { sheet, setActive: true }, { store: opts.store || getDefaultVttStore() });
   const warn = missingPoolsNotice(checked.doc, checked.pack);
   state.campaignNotice = `Ficha "${sheet.attributes_lww.name}" importada do arquivo .voxchar.${warn ? ` ${warn}` : ""}`;
-  return { ok: true };
+  return { ok: true, sheetId: sheet.character_id };
 }

@@ -22,7 +22,7 @@ import { createVttSyncPeer } from "./vtt-sync.js";
 import { buildRoomInviteHref, forgetGuestInvite, generateVttKeypair, signVttOp, verifyVttOpSignature } from "./vtt-sync-codec.js";
 import { chooseVttTransport, readMesaRedeConvite, saveMesaRedeConvite } from "./vtt-rede-escolha.js";
 import { wireFairplayDriver } from "./vtt-fairplay-wire.js";
-import { closeRoomLinks, leaveCampaignRoom, roomToken, stillInRoom } from "./dungeon-sync-bridge.js";
+import { closeRoomLinks, leaveCampaignRoom, markHostTab, roomToken, stillInRoom } from "./dungeon-sync-bridge.js";
 
 const HOST_ELSEWHERE_NOTICE = "Esta mesa já está aberta como Mestre em outra aba deste aparelho. Use aquela aba, ou feche-a e recarregue esta.";
 const HOST_KEY_MISMATCH_NOTICE = "A chave do Mestre guardada neste aparelho não confere com esta mesa. Gere um novo convite para voltar a conduzir; os convites antigos deixam de valer.";
@@ -221,6 +221,7 @@ async function openHostPeer(state, opts, { pair, tableId, roomKey, store }) {
   state.syncPeer = createVttSyncPeer({ role: "gm", campaignId: tableId, keypair: pair, store, transport, roomKey, ...hostSyncCallbacks(state, opts, room) });
   wireFairplayDriver(state, { peer: state.syncPeer, peerId: pair.routeId, store, campaignId: tableId });
   announceHost(state, transport, roomKey);
+  markHostTab(tableId);
   forgetGuestInvite(); // quem conduz uma mesa não volta à mesa do convite guardado na aba
   return "resumed";
 }
