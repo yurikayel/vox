@@ -78,7 +78,7 @@ const recallAnswer = (key) => lastAnswers.get(key) || readKeptAnswers().find(([k
  * @param {string} query Nome da consulta em `QUERIES`.
  * @param {object} variables Variáveis da consulta.
  * @param {boolean} localOnly Não usar a rede.
- * @returns {Promise<{data: object, gateway: string}>}
+ * @returns {Promise<{data: object, gateway: string, recalled?: boolean}>} `recalled`: é a lembrada, não a de agora.
  * @throws {Error} Sem resposta do servidor nem resposta lembrada.
  */
 async function askOrRecall(query, variables, localOnly) {
@@ -94,7 +94,7 @@ async function askOrRecall(query, variables, localOnly) {
     return answer;
   } catch (err) {
     const recalled = recallAnswer(key);
-    if (recalled) return recalled;
+    if (recalled) return { ...recalled, recalled: true };
     throw err;
   }
 }
@@ -102,13 +102,13 @@ async function askOrRecall(query, variables, localOnly) {
 /**
  * Busca comunidades nos gateways configurados.
  * @param {{localOnly?: boolean}} [options] Com `localOnly`, só a última resposta lembrada, sem rede (rejeita se não há).
- * @returns {*} Resultado da operação.
+ * @returns {Promise<{items: object[], gateway: string, demo: boolean, recalled: boolean}>} `recalled`: o servidor não respondeu agora.
  */
 export async function fetchCommunities({ localOnly = false } = {}) {
-  const { data, gateway } = await askOrRecall("communities", {}, localOnly);
+  const { data, gateway, recalled = false } = await askOrRecall("communities", {}, localOnly);
   const edges = data.transactions?.edges || [];
   const items = edges.map((e) => mapCommunity(e.node));
-  return { items, gateway, demo: false };
+  return { items, gateway, demo: false, recalled };
 }
 
 /**

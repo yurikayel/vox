@@ -46,6 +46,22 @@ function withoutBlocked(items) {
   return blocked.size ? items.filter((item) => !blocked.has(item.author) && !blocked.has(item.owner)) : items;
 }
 
+/**
+ * Tira o que alguma ação de ocultar ou de banir guardada no aparelho atinge, quando ainda não se sabe quem modera a comunidade:
+ * só o servidor pode dizer se quem assinou podia. O resto aparece, com ou sem servidor.
+ *
+ * @param {object[]} items Publicações.
+ * @param {object[]} modActions Ações de moderação conhecidas.
+ * @returns {object[]}
+ */
+function withoutUndecided(items, modActions) {
+  const signers = new Set(modActions.map((act) => act.owner).filter(Boolean));
+  return [...signers].reduce((left, signer) => {
+    const kept = new Set(mod.applyFilters(left, modActions.filter((act) => act.owner === signer), signer).map((item) => item.id));
+    return left.filter((item) => kept.has(item.id));
+  }, items);
+}
+
 /** LAN-14: recolhe posts de chave nova sem PoW se a comunidade pediu; moderação vê tudo, marcado. */
 async function applyNewKeyQuarantine(topics, meta, communityId, user, isUserMod) {
   const held = await newKeyGuard.heldByQuarantine(topics, meta, { viewer: user || "" });
@@ -77,7 +93,8 @@ export async function loadCommunityMetaAndTopics(communityId, user, options = {}
   }
   let modActions = [];
   try { modActions = await mod.fetchModActions(communityId, options); } catch {}
-  const filtered = filterChannelTopics(mod.applyFilters(withoutBlocked(merged), modActions, meta.owner, meta.moderators, user), meta, user);
+  const candidates = meta.ownerPending ? withoutUndecided(withoutBlocked(merged), modActions) : withoutBlocked(merged);
+  const filtered = filterChannelTopics(mod.applyFilters(candidates, modActions, meta.owner, meta.moderators, user), meta, user);
   const isUserMod = mod.isModerator(user, meta.owner, meta.moderators);
   const { visible, heldCount } = await applyNewKeyQuarantine(filtered, meta, communityId, user, isUserMod);
   return { meta, filteredTopics: orderCommunityTopics(visible, "active"), localTopics, demo, gateway, isUserMod, heldCount };

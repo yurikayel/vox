@@ -268,3 +268,76 @@ test("conta bloqueada: o que ela publicou não aparece na comunidade, do aparelh
   await aparece(/Da vizinha/);
   assert.doesNotMatch(main().textContent, /Dela/);
 });
+
+const campoDaConvocacao = '<form data-assembly-form="publish"><input id="assembly-title"></form>';
+
+test("troca de conta na mesma página: o texto da conta nova também segura o redesenho", async () => {
+  const contas = await import("../client/js/identity/index.js");
+  await cache.saveLocalPost({ id: "c_largo", type: "community", communityId: "largo", title: "Largo", author: "vx_dona", ts: 1 });
+  await abreMuda("largo", "governance");
+  const pagina = main().querySelector(".community-vox-page");
+  await contas.createAdditionalAccount({ displayName: "Outra" });
+  await comunidade.showCommunity("largo", "governance");
+  assert.ok(main().querySelector(".community-vox-page") === pagina, "as duas contas têm o mesmo papel: a página é a mesma");
+  assert.equal(pagina.voxAccount, await contas.getRouteId(), "o que se escreve agora é da conta nova");
+  main().querySelector("#comm-panel-governance").insertAdjacentHTML("beforeend", campoDaConvocacao);
+  const campo = main().querySelector("#assembly-title");
+  campo.value = "Da conta nova";
+  campo.focus();
+  await comunidade.showCommunity("largo", "governance");
+  assert.ok(main().querySelector("#assembly-title") === campo, "o campo em uso não é trocado");
+  campo.value = "";
+  doc.activeElement = doc.body;
+});
+
+/** Põe no aparelho uma comunidade sem cadastro, com um post à vista e outro com ação de ocultar assinada por `autor`. */
+async function comunidadeSemCadastro(id, autor) {
+  await cache.saveLocalPost(post(`${id}-bom`, { communityId: id }));
+  await cache.saveLocalPost(post(`${id}-ruim`, { communityId: id }));
+  await cache.saveLocalPost({ id: `${id}-m`, type: "mod-action", communityId: id, action: "hide", target: `${id}-ruim`, author: autor, ts: 5 });
+}
+const naTela = () => main().querySelectorAll(".community-topic-row").map((linha) => linha.dataset.id ?? linha.getAttribute("data-id"));
+
+test("dono desconhecido e ocultação no aparelho: o post espera o servidor decidir, e o resto aparece", async (t) => {
+  t.after(() => Object.assign(servidor, { comunidades: [], fora: false }));
+  await comunidadeSemCadastro("beco", "vx_dona");
+  await abreMuda("beco");
+  assert.deepEqual(naTela(), ["beco-bom"], "servidor mudo: só o resto");
+  servidor.fora = true;
+  await assentaCom("beco");
+  assert.deepEqual((await dados.loadCommunityMetaAndTopics("beco", "vx_eu")).filteredTopics.map((p) => p.id), ["beco-bom"], "sem servidor algum: o resto aparece, e o post continua à espera");
+  servidor.fora = false;
+  servidor.comunidades = [edge("tx-beco", { "Community-Id": "beco", Title: "Beco" }, "vx_dona")];
+  libera([]);
+  assert.deepEqual((await dados.loadCommunityMetaAndTopics("beco", "vx_eu")).filteredTopics.map((p) => p.id), ["beco-bom"], "o dono ocultou: some de vez");
+  assert.deepEqual((await dados.loadCommunityMetaAndTopics("beco", "vx_eu", { localOnly: true })).meta.owner, "vx_dona", "o dono recebido fica no aparelho");
+});
+
+test("dono desconhecido: se o servidor diz que quem ocultou não modera, o post aparece", async (t) => {
+  t.after(() => { servidor.comunidades = []; });
+  await comunidadeSemCadastro("viela", "vx_estranha");
+  await abreMuda("viela");
+  assert.deepEqual(naTela(), ["viela-bom"]);
+  servidor.comunidades = [edge("tx-viela", { "Community-Id": "viela", Title: "Viela" }, "vx_dona")];
+  libera([]);
+  await aparece(/viela-ruim/);
+});
+
+test("dono desconhecido: ocultação já desfeita pela mesma pessoa não segura o post", async () => {
+  await comunidadeSemCadastro("patio", "vx_dona");
+  await cache.saveLocalPost({ id: "patio-m2", type: "mod-action", communityId: "patio", action: "unhide", target: "patio-ruim", author: "vx_dona", ts: 6 });
+  await abreMuda("patio");
+  assert.equal(naTela().length, 2);
+});
+
+test("resposta do servidor com a lista aberta mais adiante: as linhas abertas continuam abertas", async () => {
+  await cache.saveLocalPost({ id: "c_avenida", type: "community", communityId: "avenida", title: "Avenida", author: "vx_dona", ts: 1 });
+  for (let i = 0; i < 50; i += 1) await cache.saveLocalPost(post(`av-${i}`, { communityId: "avenida", ts: 1000 + i }));
+  await abreMuda("avenida");
+  assert.equal(naTela().length, 20);
+  click(main().querySelector(".btn-load-more-topics"));
+  assert.equal(naTela().length, 40);
+  libera([topico("av-longe", "Chegou de longe", "avenida")]);
+  assert.ok(await waitUntil(() => main().querySelector(".community-vox-page").textContent.includes("(11 restantes)"), 3000), "a novidade entrou");
+  assert.equal(naTela().length, 40);
+});

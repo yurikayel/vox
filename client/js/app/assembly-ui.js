@@ -40,6 +40,7 @@ import {
 import { renderAssemblyPanel } from "../render/assembly-panel.js";
 import { writtenAssemblyForms } from "../render/compose-chrome.js";
 import { writingMayEnd } from "../render/feed-comments.js";
+import { publishStaysLocal, showKeptLocalToast } from "./compose-shared.js";
 
 /**
  * Gera um identificador local com prefixo usando `randomBase36`.
@@ -468,7 +469,8 @@ async function runPublishSubmit(form, slot, { communityId, meta }) {
   const errorEl = form.querySelector("[data-assembly-error]");
   try {
     await publishAssemblyConvocacao(readPublishForm(form, communityId));
-    share.showToast("Convocação e pauta assinadas e publicadas.");
+    if (publishStaysLocal()) showKeptLocalToast("A convocação ficou guardada");
+    else share.showToast("Convocação e pauta assinadas e publicadas.");
     await refreshAssemblyPanel(slot, { communityId, meta }, form);
   } catch (err) {
     if (errorEl) {

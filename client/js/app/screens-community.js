@@ -358,7 +358,7 @@ async function loadCommunityState({ communityId, tab, user }, options = {}) {
 }
 
 /** Resumo do que a capa mostra: mudou, a página inteira é refeita. */
-const coverSignature = ({ meta, isMember, base }) => JSON.stringify([meta, isMember, base.isUserMod, base.heldCount]);
+const coverSignature = ({ meta, isMember, base }) => JSON.stringify([{ ...meta, ownerPending: undefined }, isMember, base.isUserMod, base.heldCount]);
 
 /**
  * Desenha a comunidade: só o painel da aba, se a página dela já está na tela com a mesma capa, ou a página inteira.
@@ -373,6 +373,7 @@ async function drawCommunity(state, routeScope) {
   const sameRole = [undefined, String(state.isMember)].includes(page?.dataset.member);
   if (slot && sameRole && [undefined, coverSignature(state)].includes(page.voxCover)) {
     page.voxTab = state.tab;
+    page.voxAccount = state.user; // o painel novo é desta conta: é o texto dela que segura o próximo redesenho
     swapCommunityPanel(page, slot, state.tab, buildCommunityTabProps(state));
     return false;
   }
@@ -385,17 +386,28 @@ const panelSignature = ({ base, memberCount, recentPeople }) => JSON.stringify([
   t.id, t.title, t.editedAt, t.repliesCount, t.lastReplyTs, t.isPinned, t.isLocked, t.inReview, t.newKeyHeld,
 ])]);
 
+/** Abre a lista até ter ao menos as linhas que estavam abertas; para quando não há mais o que abrir. */
+function reopenRows(page, rows) {
+  const count = () => page?.querySelectorAll(".community-topic-row").length || 0;
+  for (let shown = count(), before = -1; shown < rows && shown > before; shown = count()) {
+    before = shown;
+    page.querySelector(".btn-load-more-topics")?.click();
+  }
+}
+
 /**
- * Guarda a busca e a ordem escolhidas na lista de tópicos.
+ * Guarda a busca, a ordem e quantas linhas a pessoa abriu na lista de tópicos.
  *
- * @returns {(page: HTMLElement|null) => void} Repõe as duas na lista redesenhada.
+ * @returns {(page: HTMLElement|null) => void} Repõe as três na lista redesenhada.
  */
 function keepListChoices() {
   const query = document.querySelector("#input-comm-topic-search")?.value;
   const sort = document.querySelector(".btn-sort-topic.active")?.dataset.sort;
+  const rows = document.querySelectorAll(".community-topic-row").length;
   return (page) => {
     const sortBtn = sort && [...(page?.querySelectorAll(".btn-sort-topic") || [])].find((btn) => btn.dataset.sort === sort);
     if (sortBtn && !sortBtn.classList.contains("active")) sortBtn.click();
+    reopenRows(page, rows);
     const search = query && page?.querySelector("#input-comm-topic-search");
     if (!search) return;
     search.value = query;
@@ -404,7 +416,7 @@ function keepListChoices() {
 }
 
 /**
- * Redesenha a mesma aba sem tirar a pessoa do lugar: rolagem, foco no título, busca e ordem da lista ficam.
+ * Redesenha a mesma aba sem tirar a pessoa do lugar: rolagem, foco no título, busca, ordem e linhas abertas da lista ficam.
  *
  * @param {object} state Dados de {@link loadCommunityState}.
  * @param {{signal: AbortSignal}|null} routeScope Escopo da rota que pediu a tela.

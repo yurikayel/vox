@@ -12,9 +12,13 @@ import * as wallet from "../wallet.js";
 import * as upload from "../upload.js";
 import * as peers from "../peers.js";
 
+/** Marca a comunidade de que não se sabe quem modera, enquanto o servidor não responde. @returns {{ownerPending?: true}} */
+const pendingMark = (meta, answered) => (answered || meta.owner || meta.moderators?.length ? {} : { ownerPending: true });
+
 /**
  * Resolve metadados da comunidade (cache local, atualizações assinadas e remoto). Comunidade que nenhuma fonte conhece
  * volta com `unknown: true` (e só o código no título), para a tela poder dizer isso em vez de mostrar uma página vazia.
+ * Com `ownerPending: true`, não se sabe quem modera e o servidor ainda não respondeu.
  *
  * @param {string} communityId Identificador da comunidade.
  * @param {{localOnly?: boolean}} [options] Com `localOnly`, só o que há no aparelho e a última resposta desta visita, sem rede.
@@ -23,8 +27,10 @@ import * as peers from "../peers.js";
 export async function resolveCommunityMetadata(communityId, options = {}) {
   let meta = { id: communityId, title: communityId, owner: "" };
   let known = false;
+  let answered = false;
   try {
-    const comms = await gql.fetchCommunities(options).catch(() => mock.mockCommunities());
+    const comms = await gql.fetchCommunities(options).catch(() => ({ ...mock.mockCommunities(), recalled: true }));
+    answered = !comms.recalled;
     const found = comms?.items?.find((c) => c.id === communityId);
     if (found) { meta = found; known = true; }
   } catch {}
@@ -43,6 +49,7 @@ export async function resolveCommunityMetadata(communityId, options = {}) {
     meta = { ...mock.MOCK_OFFICIAL_COMMUNITY_VOX, ...meta };
     known = true;
   }
+  meta = { ...meta, ...pendingMark(meta, answered) };
   return known ? meta : { ...meta, unknown: true };
 }
 

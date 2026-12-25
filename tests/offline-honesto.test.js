@@ -170,3 +170,32 @@ test("subVersus: ação cujo módulo não carrega avisa em português; o texto j
   assert.equal(state.noticeError, true);
   assert.equal(await falhar("Escolha um nome para a ficha."), "Escolha um nome para a ficha.");
 });
+
+test("convocar assembleia: sem ninguém ligado diz que ficou no aparelho; com um aparelho ligado, que foi publicada", async (t) => {
+  conexao(t, true);
+  const dom = installFakeDocument();
+  const toasts = captureToasts(dom);
+  t.after(() => { toasts.stop(); dom.restore(); });
+  const { bindAssemblyPanelHost } = await import("../client/js/app/assembly-ui.js");
+  const contas = await import("../client/js/identity/index.js");
+  await contas.ensureLocalAccount();
+  const ouvintes = {};
+  const slot = { innerHTML: "", dataset: {}, querySelectorAll: () => [], querySelector: () => null };
+  const painel = { dataset: {}, addEventListener: (tipo, fn) => { ouvintes[tipo] = fn; }, querySelector: () => slot };
+  bindAssemblyPanelHost(painel, { communityId: "praca", meta: { owner: await contas.getRouteId() } });
+  const form = { querySelector: () => null, querySelectorAll: () => [] };
+  form.closest = (sel) => (sel === '[data-assembly-form="publish"]' ? form : sel === "[data-assembly-slot]" ? slot : null);
+  const FormDataReal = globalThis.FormData;
+  t.after(() => { globalThis.FormData = FormDataReal; });
+  const campos = { title: "Assembleia da praça", assemblyAgenda: "1. Quadra", eventAt: "2126-12-01T10:00" };
+  globalThis.FormData = class { get(nome) { return campos[nome] ?? ""; } };
+  const convoca = async () => {
+    const antes = toasts.list().length;
+    ouvintes.submit({ target: form, preventDefault() {} });
+    for (let i = 0; i < 2000 && toasts.list().length === antes; i += 1) await new Promise((r) => setImmediate(r)); // `captureToasts` para o `setTimeout`
+    return toasts.list().at(-1).text;
+  };
+  assert.match(await convoca(), /A convocação ficou guardada neste aparelho e vai para outros aparelhos quando algum se conectar/);
+  comAparelho(t);
+  assert.equal(await convoca(), "Convocação e pauta assinadas e publicadas.");
+});
