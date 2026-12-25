@@ -8,7 +8,7 @@
  */
 import { projectCharacterPools } from "../rpg-sheet-and-lore.js";
 import { rollDiceFormula } from "./dice-engine.js";
-import { getActiveScene, updateTokenPropsInScene } from "./dungeon-scene-actions.js";
+import { getActiveScene, stoppedByFog, updateTokenPropsInScene } from "./dungeon-scene-actions.js";
 import { dispatchCampaignOp } from "./dungeon-sync-bridge.js";
 import { valOf } from "./dungeon-form-values.js";
 import { resolveSheetSystem } from "./screen-sheet-derived.js";
@@ -361,7 +361,9 @@ export async function selectSceneFloor(state, floorZ, opts = {}) {
 export async function moveTokenToFloor(state, tokenId, targetFloorZ, opts = {}) {
   const store = opts.store || getDefaultVttStore();
   const scene = getActiveScene(state);
-  await dispatchCampaignOp(state, "TOKEN_CHANGE_FLOOR", { sceneId: scene.sceneId, tokenId, floorZ: Number(targetFloorZ) }, { store });
+  const payload = { sceneId: scene.sceneId, tokenId, floorZ: Number(targetFloorZ) };
+  if (stoppedByFog(state, "TOKEN_CHANGE_FLOOR", payload)) return scene;
+  await dispatchCampaignOp(state, "TOKEN_CHANGE_FLOOR", payload, { store });
   return getActiveScene(state);
 }
 

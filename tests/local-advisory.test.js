@@ -29,7 +29,7 @@ test("local-advisory - detecta exposição acidental de CPF, e-mail e telefone B
   assert.equal(emailRes.warnings[0].code, "pii-exposure");
   assert.deepEqual(emailRes.warnings[0].kinds, ["e-mail"]);
 
-  const phoneRes = analyzePrePublishAdvisory("Liga no +55 (11) 98765-4321 ou 21 3456-7890.");
+  const phoneRes = analyzePrePublishAdvisory("Liga no +55 (11) 98765-4321 ou 21 93456-7890.");
   assert.equal(phoneRes.warnings[0].code, "pii-exposure");
   assert.deepEqual(phoneRes.warnings[0].kinds, ["telefone"]);
 
@@ -39,23 +39,62 @@ test("local-advisory - detecta exposição acidental de CPF, e-mail e telefone B
   assert.deepEqual(allRes.warnings[0].kinds, ["CPF", "e-mail", "telefone"]);
 });
 
+test("local-advisory - telefone: DDD que existe e, sem parênteses nem +55, celular de 9 dígitos", () => {
+  const kinds = (text) => analyzePrePublishAdvisory(text).warnings[0]?.kinds;
+  for (const text of [
+    "Encontro 10 2025-2026 na praça", "Plano 21 2025-2026", "ata 25-1234-5678", "processo 12 3456 7890", "gestão 2025-2026",
+    "(25) 98765-4321", "+55 20 98765-4321", "protocolo 1198765432100", "código 11 98765-4321-00", "sala 11 8765-4321",
+    "Reunião (21) 2025-2026", "https://loja.com/p/11987654321", "loja.com.br/item?id=11987654321", "https://loja.com/p/52998224725",
+    "https://wa.me/message/ABC123", "pedido 5511987654", "wa.me/5520987654321",
+  ]) assert.equal(kinds(text), undefined, `não é telefone: ${text}`);
+  for (const text of [
+    "11 98765-4321", "11-98765-4321", "011 98765 4321", "11987654321", "(11) 3456-7890", "(11)98765-4321", "+5511987654321", "+55 21 3456-7890",
+    "(11) 9 8765-4321", "11 9 8765-4321", "+55 11 9 8765-4321", "(11) 98765 - 4321", "11 98765–4321", "5511987654321",
+    "wa.me/5511987654321", "https://wa.me/5511987654321?text=oi", "https://wa.me/+5511987654321", "wa.me/552134567890",
+    "https://api.whatsapp.com/send?phone=5511987654321", "veja https://loja.com/p/1 e ligue 11 98765-4321",
+  ]) assert.deepEqual(kinds(text), ["telefone"], `é telefone: ${text}`);
+});
+
+test("local-advisory - CPF sem pontuação só avisa quando os dígitos verificadores conferem", () => {
+  const kinds = (text) => analyzePrePublishAdvisory(text).warnings[0]?.kinds;
+  assert.deepEqual(kinds("meu cpf 52998224725"), ["CPF"]);
+  assert.deepEqual(kinds("meu cpf 529982247-25"), ["CPF"]);
+  assert.equal(kinds("pedido 52998224726"), undefined);
+  assert.equal(kinds("pedido 11111111111"), undefined);
+  assert.equal(kinds("pedido 5299822472500"), undefined);
+});
+
+test("local-advisory - só dado pessoal e link encurtado param o envio", () => {
+  const stops = (text) => analyzePrePublishAdvisory(text).stops;
+  for (const text of ["a@b.com", "(11) 98765-4321", "CPF 111.222.333-44", "https://bit.ly/ata"]) assert.equal(stops(text), true, text);
+  for (const text of ["", "Fonte: http://exemplo.org/documento", "ASSEMBLEIA GERAL DO BAIRRO NESTE SÁBADO"]) assert.equal(stops(text), false, text);
+});
+
+test("local-advisory - a frase diz o que foi achado, sem jargão", () => {
+  const texto = (rascunho) => renderLocalAdvisoryBanner(analyzePrePublishAdvisory(rascunho)).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  assert.match(texto("(11) 98765-4321"), /^Seu texto parece ter um telefone\. Quem ler vai poder ver\. Revisar texto Publicar assim mesmo$/);
+  assert.match(texto("a@b.com"), /^Seu texto parece ter um e-mail\. Quem ler vai poder ver\./);
+  assert.match(texto("a@b.com (11) 98765-4321 CPF 111.222.333-44"), /^Seu texto parece ter um CPF, um e-mail e um telefone\. Quem ler vai poder ver\./);
+  assert.match(texto("https://bit.ly/ata"), /^Seu texto tem um link encurtado\./);
+  assert.match(texto("a@b.com http://exemplo.org"), /e-mail.*http:\/\//);
+});
+
 test("local-advisory - detecta encurtadores opacos e http:// não-loopback, liberando https:// e loopback", () => {
   const shortRes = analyzePrePublishAdvisory("Veja os detalhes em https://bit.ly/reuniao-bairros");
   assert.equal(shortRes.hasWarnings, true);
-  assert.equal(shortRes.warnings[0].code, "opaque-or-insecure-link");
-  assert.deepEqual(shortRes.warnings[0].reasons, ["shortener"]);
+  assert.deepEqual(shortRes.warnings.map((w) => w.code), ["shortened-link"]);
 
   const bareShortRes = analyzePrePublishAdvisory("Confira tinyurl.com/ata-assembleia");
   assert.equal(bareShortRes.hasWarnings, true);
-  assert.deepEqual(bareShortRes.warnings[0].reasons, ["shortener"]);
+  assert.deepEqual(bareShortRes.warnings.map((w) => w.code), ["shortened-link"]);
 
   const httpRes = analyzePrePublishAdvisory("Fonte: http://exemplo.org/documento");
   assert.equal(httpRes.hasWarnings, true);
-  assert.deepEqual(httpRes.warnings[0].reasons, ["insecure-http"]);
+  assert.deepEqual(httpRes.warnings.map((w) => w.code), ["insecure-link"]);
 
   const bothRes = analyzePrePublishAdvisory("Acesse http://is.gd/abc123 agora");
   assert.equal(bothRes.hasWarnings, true);
-  assert.deepEqual(bothRes.warnings[0].reasons, ["shortener", "insecure-http"]);
+  assert.deepEqual(bothRes.warnings.map((w) => w.code), ["shortened-link", "insecure-link"]);
 
   const safeUrls = [
     "https://exemplo.org/documento",
@@ -101,8 +140,7 @@ test("local-advisory - renderLocalAdvisoryBanner escapa XSS, usa role=status e i
     warnings: [
       {
         code: 'xss" onclick="alert(1)',
-        title: "<script>alert('x')</script>",
-        detail: `Texto com <img src=x onerror="evil()"> & 'aspas'`,
+        text: `<script>alert('x')</script> Texto com <img src=x onerror="evil()"> & 'aspas'`,
       },
       {},
     ],
@@ -112,12 +150,11 @@ test("local-advisory - renderLocalAdvisoryBanner escapa XSS, usa role=status e i
   assert.ok(html.includes('role="status"'));
   assert.ok(html.includes('data-advisory-only="true"'));
   assert.ok(html.includes('data-advisory-action="publish-anyway"'));
-  assert.ok(html.includes("Ignorar e publicar assim mesmo"));
+  assert.ok(html.includes("Publicar assim mesmo"));
   assert.ok(!html.includes("<script>"));
   assert.ok(!html.includes("<img "));
   assert.ok(html.includes("&lt;script&gt;alert(&#39;x&#39;)&lt;/script&gt;"));
   assert.ok(html.includes("&quot; onclick=&quot;alert(1)"));
-  assert.ok(html.includes("Aviso consultivo"));
 });
 
 test("local-advisory e helpers 1-toque em moderation.js fazem 0 chamadas fetch", () => {
@@ -135,7 +172,7 @@ test("local-advisory e helpers 1-toque em moderation.js fazem 0 chamadas fetch",
     );
     assert.equal(res.advisoryOnly, true);
     assert.equal(res.blocksPublish, false);
-    assert.equal(res.warnings.length, 3);
+    assert.equal(res.warnings.length, 4);
     const banner = moderation.renderLocalAdvisoryBanner(res);
     assert.ok(banner.includes('role="status"'));
 
