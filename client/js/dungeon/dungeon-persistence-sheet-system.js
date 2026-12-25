@@ -95,11 +95,15 @@ export function levelUpNotice(plan) {
 }
 
 /**
- * Esquece o que ficou digitado no painel Editar da ficha na tela e os avisos dele: a ficha foi trocada por um arquivo ou a pessoa descartou.
+ * Esquece o que ficou digitado no painel Editar de uma ficha e, se ela está na tela, os avisos dele: a ficha foi trocada
+ * por um arquivo ou a pessoa descartou.
  * @param {object} state Estado da sessão.
+ * @param {string} [sheetId] Ficha do rascunho (padrão: a da tela).
  * @returns {object} O mesmo estado.
  */
-export function dropSheetDraft(state) {
+export function dropSheetDraft(state, sheetId = state.sheet?.character_id) {
+  state.sheetDrafts?.delete(sheetId);
+  if (sheetId !== state.sheet?.character_id) return state;
   return Object.assign(state, { sheetEditDraft: null, sheetEditIssues: [] });
 }
 

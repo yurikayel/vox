@@ -374,7 +374,7 @@ async function importMarkdownIntoCampaign(state, text, fileName, store) {
   if (isSheet) {
     const { sheet, over } = readSheetFile(text, { campaign_id: state.campaignId, name: fileName.replace(/\.md$/i, "") }, state.campaignDoc?.sheetsById);
     await dispatchCampaignOp(state, "SHEET_UPSERT", { sheet, setActive: true }, { store });
-    if ((state.sheetEditDraft?.sheetId || sheet.character_id) === sheet.character_id) dropSheetDraft(state); // o texto antigo não cobre o do arquivo
+    dropSheetDraft(state, sheet.character_id); // o texto antigo não cobre o do arquivo
     state.campaignNotice = `Ficha "${sheet.attributes_lww.name}" importada do Markdown.${over ? " A mochila e o que não estava no arquivo ficaram como estavam." : ""}`;
     return { ok: true, kind: "sheet-md", campaignId: state.campaignId };
   }

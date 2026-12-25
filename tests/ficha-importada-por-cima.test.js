@@ -10,7 +10,7 @@ import { projectCharacterPools } from "../client/js/rpg-sheet-and-lore.js";
 import { ACTION_HANDLERS } from "../client/js/dungeon/dungeon-controller-actions.js";
 import { importCampaignFile, mutateSheetInventory } from "../client/js/dungeon/dungeon-persistence.js";
 import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js";
-import { hydrateStateFromCampaign } from "../client/js/dungeon/dungeon-sync-bridge.js";
+import { hydrateStateFromCampaign, openSheetAt } from "../client/js/dungeon/dungeon-sync-bridge.js";
 import { markdownToSheet, noteToMarkdown, sheetToMarkdown } from "../client/js/dungeon/obsidian-bridge.js";
 import { captureNoteDraft, renderNotesPanel } from "../client/js/dungeon/screen-notes.js";
 import { renderSheetEditPanel } from "../client/js/dungeon/screen-sheet-levelup.js";
@@ -103,7 +103,14 @@ test("ficha: o rascunho antigo não cobre a importada, e o de outra ficha fica",
   assert.match(renderSheetEditPanel(state.sheet, { draft: state.sheetEditDraft }), /name="sheetName"[^>]*value="Lyra Nova"/);
   state.sheetEditDraft = { name: "Texto da Lyra", sheetId: "lyra" };
   await importa("nina.md", "---\ntipo: ficha\nid: nina\nnome: Nina\n---\n");
-  assert.equal(state.sheetEditDraft.name, "Texto da Lyra");
+  assert.equal(state.sheet.name, "Nina");
+  openSheetAt(state, "lyra");
+  assert.equal(state.sheetEditDraft.name, "Texto da Lyra", "importar Nina não mexe no de Lyra");
+  openSheetAt(state, "nina");
+  await importa("lyra.md", "---\ntipo: ficha\nid: lyra\nnome: Lyra Final\n---\n");
+  openSheetAt(state, "lyra");
+  assert.equal(state.sheet.name, "Lyra Final");
+  assert.equal(state.sheetEditDraft, null, "importada com Nina na tela: o texto antigo de Lyra não volta por cima");
 });
 
 test("nota: ida e volta mantém quadro, alfinete, pasta, anexo e segredo", async () => {
