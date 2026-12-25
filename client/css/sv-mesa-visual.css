@@ -73,11 +73,16 @@
   border-color: var(--sa-error);
 }
 
-/* Na Mesa o cabeçalho é mais alto que a barra do topo: o aviso sobe do canto inferior, acima da faixa de backup, e não cobre as abas. */
+/* Na Mesa o aviso fica no alto do mapa, abaixo do cabeçalho: embaixo moram a dock, a Carta X e Denunciar. A pilha desce. */
 body:has(.dungeon-sanctum) .vox-toast {
-  top: auto;
-  bottom: var(--toast-bottom, 1rem);
-  transform: translateY(20px);
+  --toast-sentido: 1;
+  top: 8.875rem;
+  bottom: auto;
+  transform: translateY(-20px);
+}
+/* No celular, um por vez (o mais novo): dois textos longos chegariam à Carta X. Fechar um mostra o seguinte. */
+@media (max-width: 47.99em) {
+  body:has(.dungeon-sanctum) .vox-toast[data-level]:not([data-level="0"]) { display: none; }
 }
 
 body:has(.dungeon-sanctum) .vox-toast.visible {

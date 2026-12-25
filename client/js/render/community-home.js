@@ -4,6 +4,7 @@
 import * as mock from "../mock.js";
 import * as profileDirectory from "../profile-directory.js";
 import { sanitizeMediaUrl } from "../shared/html.js";
+import { renderStateCard } from "../shared/state-card.js";
 import { renderCommunityCatchupBanner } from "../community-unread.js";
 import { renderPageHead } from "./shell.js";
 import {
@@ -154,7 +155,12 @@ export function renderHome(main, communities, { totalUnread = 0 } = {}) {
     wide: true,
   });
   if (!communities.length) {
-    main.innerHTML += `${head}<div class="agora-empty"><h2>Nenhuma comunidade ainda</h2><p>Crie a primeira comunidade da sua rede — um bairro, um coletivo, um grupo de estudo.</p><a class="agora-btn agora-btn--primary" href="#/compose/community">+ Criar comunidade</a></div>`;
+    main.innerHTML += head + renderStateCard({
+      kind: "empty",
+      title: "Nenhuma comunidade ainda",
+      text: "Crie a primeira: um bairro, uma turma, um grupo de vizinhas. Quem você convidar entra por um link.",
+      action: { label: "Criar comunidade", href: "#/compose/community" },
+    });
     return;
   }
   const items = communities.map(renderHomeCommunityCard).join("");
