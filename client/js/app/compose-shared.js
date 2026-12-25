@@ -10,6 +10,7 @@ import * as render from "../render.js";
 import * as share from "../share.js";
 import * as cacheNode from "../cache-node.js";
 import * as localAccount from "../identity/index.js";
+import { getChosenMemoryServer } from "../memory-server-choice.js";
 import * as mod from "../moderation.js";
 import * as peers from "../peers.js";
 import * as permanence from "../permanence-notice.js";
@@ -74,12 +75,14 @@ export function showKeptLocalToast(kept) {
   return share.showToast(keptLocalText(kept), isDisconnected() ? "warning" : "info");
 }
 
-/** Texto do aviso: o que ficou guardado e, se a troca está ligada, quando segue. */
+/** Texto do aviso: o que ficou guardado, quando segue (se a troca está ligada) e a cópia para o servidor de memória, se há um escolhido. */
 function keptLocalText(kept) {
   const offline = isDisconnected();
   const when = offline ? "quando a conexão voltar" : "quando algum se conectar";
   const later = isExchangeOn() ? ` e vai para outros aparelhos ${when}, com a Vox aberta` : "";
-  return `${offline ? "Sem conexão agora. " : ""}${kept} neste aparelho${later}.`;
+  const sendsCopy = globalThis.navigator?.onLine !== false && getChosenMemoryServer();
+  const copy = sendsCopy ? " O app também tenta mandar uma cópia ao servidor de memória que você escolheu." : "";
+  return `${offline ? "Sem conexão agora. " : ""}${kept} neste aparelho${later}.${copy}`;
 }
 
 /**

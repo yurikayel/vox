@@ -200,3 +200,19 @@ test("convocar assembleia: sem ninguém ligado diz que ficou no aparelho; com um
   comAparelho(t);
   assert.equal(await convoca(), "Convocação e pauta assinadas e publicadas.");
 });
+
+test("com servidor de memória escolhido: o aviso conta que uma cópia também vai para ele; sem internet, não", async (t) => {
+  const { chooseMemoryServer } = await import("../client/js/memory-server-choice.js");
+  const antes = { ...localStorage };
+  t.after(() => { for (const chave of Object.keys(localStorage)) if (!(chave in antes)) localStorage.removeItem(chave); });
+  assert.ok(chooseMemoryServer("https://memoria.example"));
+  const publica = () => pub.showPublishToast({ success: false, skipped: "arweave-disabled" });
+  conexao(t, true);
+  const [ligado, semInternet] = avisos(t, () => {
+    publica();
+    globalThis.navigator.onLine = false;
+    publica();
+  });
+  assert.match(ligado, /guardado neste aparelho.*O app também tenta mandar uma cópia ao servidor de memória que você escolheu\.$/);
+  assert.doesNotMatch(semInternet, /servidor/);
+});

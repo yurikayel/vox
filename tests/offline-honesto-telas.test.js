@@ -341,3 +341,27 @@ test("resposta do servidor com a lista aberta mais adiante: as linhas abertas co
   assert.ok(await waitUntil(() => main().querySelector(".community-vox-page").textContent.includes("(11 restantes)"), 3000), "a novidade entrou");
   assert.equal(naTela().length, 40);
 });
+
+for (const [nome, id] of [["fórum oficial", "vox"], ["comunidade de demonstração", "demo-feira-local"]]) {
+  test(`${nome}: ocultar e banir assinados por conta estranha não valem, com o servidor mudo ou fora`, async (t) => {
+    t.after(() => { servidor.fora = false; });
+    await comunidadeSemCadastro(id, "vx_estranha");
+    await cache.saveLocalPost(post(`${id}-banida`, { communityId: id, author: "vx_vizinha", owner: "vx_vizinha" }));
+    await cache.saveLocalPost({ id: `${id}-b`, type: "mod-action", communityId: id, action: "ban", target: "vx_vizinha", author: "vx_estranha", ts: 6 });
+    libera([]); // o servidor responde, e a lista dele não traz a comunidade
+    await dados.loadCommunityMetaAndTopics(id, "vx_eu");
+    const confere = async (quando, options) => {
+      const { meta, filteredTopics } = await dados.loadCommunityMetaAndTopics(id, "vx_eu", options);
+      const vistos = filteredTopics.map((p) => p.id);
+      for (const visto of [`${id}-bom`, `${id}-ruim`, `${id}-banida`]) assert.ok(vistos.includes(visto), `${visto} aparece ${quando}`);
+      assert.ok(meta.owner, `o dono fixo fica ${quando}`);
+    };
+    await confere("com o servidor mudo", { localOnly: true });
+    servidor.fora = true;
+    await confere("sem servidor", {});
+    servidor.fora = false;
+    await cache.saveLocalPost({ id: `${id}-dono`, type: "mod-action", communityId: id, action: "hide", target: `${id}-ruim`, author: id === "vox" ? "vx_voxbrasil_welcome" : "vx_vox_welcome", ts: 9 });
+    const { filteredTopics } = await dados.loadCommunityMetaAndTopics(id, "vx_eu", { localOnly: true });
+    assert.ok(!filteredTopics.some((p) => p.id === `${id}-ruim`), "o que o dono fixo oculta sai");
+  });
+}

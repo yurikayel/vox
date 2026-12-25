@@ -239,11 +239,10 @@ function mountPostsNotices(main, options) {
 /**
  * Monta a página completa da comunidade.
  *
- * @param {{communityId: string, tab: string, user: string, base: object, specifics: object, meta: object, isMember: boolean, recentPeople: object[], memberCount: number, routeScope?: {signal: AbortSignal}|null}} options Dados já carregados da comunidade.
+ * @param {{communityId: string, tab: string, user: string, base: object, specifics: object, meta: object, isMember: boolean, recentPeople: object[], memberCount: number, routeId: string, routeScope?: {signal: AbortSignal}|null}} options Dados já carregados da comunidade.
  */
-async function mountFullCommunityPage({ communityId, tab, user, base, specifics, meta, isMember, recentPeople, memberCount, routeScope }) {
-  const routeId = await localAccount.getRouteId();
-  if (routeScope?.signal?.aborted) return; // trocou de rota durante a leitura do routeId
+async function mountFullCommunityPage({ communityId, tab, user, base, specifics, meta, isMember, recentPeople, memberCount, routeId, routeScope }) {
+  if (routeScope?.signal?.aborted) return;
   const main = render.renderShell(makeShellProps(user, "communities", "Comunidade"));
   render.renderLoading(main);
   main.innerHTML = "";
@@ -266,7 +265,7 @@ async function mountFullCommunityPage({ communityId, tab, user, base, specifics,
   attachPostShareHandlers();
   bindCommunityHeaderEvents({ main, communityId, meta, user, peerSettings, filteredTopics: base.filteredTopics });
   const page = main.querySelector(".community-vox-page");
-  if (page) Object.assign(page, { voxTab: tab, voxAccount: user, voxCover: coverSignature({ meta, isMember, base }) }); // a conta é a de quem escreve aqui
+  if (page) Object.assign(page, { voxTab: tab, voxAccount: routeId, voxCover: coverSignature({ meta, isMember, base }) }); // a conta é a de quem escreve aqui
   bindCommunityTabs(page, communityId);
   void showPendingVote(page, { communityId, proposals: specifics.proposals, user, isMember, meta });
   bindCommunityMembershipToggle(communityId, user, isMember);
@@ -354,7 +353,8 @@ async function loadCommunityState({ communityId, tab, user }, options = {}) {
   const recentPeople = await buildCommunityRecentPeople({ filteredTopics: base.filteredTopics, meta, user, isMember, tab, communityId });
   const memberCount = meta.memberCount != null ? Number(meta.memberCount)
     : (communityId === "vox" ? Math.max(1, recentPeople.length) : await countCommunityMembers(communityId, meta));
-  return { communityId, tab, user, base, specifics, meta, isMember, recentPeople, memberCount };
+  const routeId = await localAccount.getRouteId(); // última espera: a conta não muda entre a comparação e a troca do painel
+  return { communityId, tab, user, routeId, base, specifics, meta, isMember, recentPeople, memberCount };
 }
 
 /** Resumo do que a capa mostra: mudou, a página inteira é refeita. */
@@ -373,7 +373,7 @@ async function drawCommunity(state, routeScope) {
   const sameRole = [undefined, String(state.isMember)].includes(page?.dataset.member);
   if (slot && sameRole && [undefined, coverSignature(state)].includes(page.voxCover)) {
     page.voxTab = state.tab;
-    page.voxAccount = state.user; // o painel novo é desta conta: é o texto dela que segura o próximo redesenho
+    page.voxAccount = state.routeId; // o painel novo é desta conta: é o texto dela que segura o próximo redesenho
     swapCommunityPanel(page, slot, state.tab, buildCommunityTabProps(state));
     return false;
   }
@@ -451,9 +451,9 @@ function isStale(request, routeScope) {
 }
 
 /** A aba pedida já está na tela, desenhada para a mesma conta. */
-const isSameTab = ({ communityId, tab, user }) => {
+const isSameTab = ({ communityId, tab, routeId }) => {
   const page = communityPage(communityId);
-  return Boolean(page) && page.voxTab === tab && page.voxAccount === user;
+  return Boolean(page) && page.voxTab === tab && page.voxAccount === routeId;
 };
 
 /**
@@ -462,11 +462,12 @@ const isSameTab = ({ communityId, tab, user }) => {
  * conta não segura nada.
  *
  * @param {{communityId: string, tab: string, user: string}} request Pedido de tela.
+ * @param {{communityId: string, tab: string, routeId: string}} state Dados a desenhar; `routeId` é a conta local. O endereço da carteira não serve: é o mesmo para todas as contas do aparelho.
  * @param {{signal: AbortSignal}|null} routeScope Escopo da rota que pediu a tela.
  * @returns {boolean} `true` se ficou para depois: não desenhe agora.
  */
-function mustWait(request, routeScope) {
-  if (!isSameTab(request)) return false;
+function mustWait(request, state, routeScope) {
+  if (!isSameTab(state)) return false;
   const redraw = () => (isStale(request, routeScope) ? undefined : showCommunity(request.communityId, request.tab));
   const search = document.activeElement?.closest?.("#input-comm-topic-search");
   if (!search) return holdRedraw(redraw, "[data-assembly-form], .post-comment-composer");
@@ -487,7 +488,7 @@ async function refreshFromServer(request, shown, { routeScope, mirror }) {
   if (!fresh || isStale(request, routeScope)) return;
   if (mirror) void communityMirror.tryMirrorCommunityToRelay(fresh.meta, fresh.base.filteredTopics);
   const same = shown && coverSignature(fresh) === coverSignature(shown) && panelSignature(fresh) === panelSignature(shown);
-  if (!same && !mustWait(request, routeScope)) await redrawInPlace(fresh, routeScope);
+  if (!same && !mustWait(request, fresh, routeScope)) await redrawInPlace(fresh, routeScope);
 }
 
 /**
@@ -506,9 +507,9 @@ export async function showCommunity(communityId, tab = "posts") {
   lastRequest = request;
   const local = await loadCommunityState(request, { localOnly: true });
   if (routeLeft(routeScope) || lastRequest !== request) return; // a pessoa já foi para outra rota ou pediu outra aba
-  if (local && mustWait(request, routeScope)) return false;
+  if (local && mustWait(request, local, routeScope)) return false;
   if (!local) showMissingCommunity(request);
-  const draw = isSameTab(request) ? redrawInPlace : drawCommunity;
+  const draw = local && isSameTab(local) ? redrawInPlace : drawCommunity;
   const fullPage = local ? await draw(local, routeScope) : false;
   void refreshFromServer(request, local, { routeScope, mirror: fullPage && tab === "posts" }).catch(() => {}); // sem servidor, fica o que há no aparelho
 }

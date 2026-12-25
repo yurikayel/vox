@@ -28,6 +28,7 @@ Object.defineProperties(FakeElement.prototype, {
       });
     },
   },
+  parentElement: { get() { return this.parent; } }, // sem ele, os eventos do painel se ligam duas vezes: na página e no pai
   defaultValue: { get() { return this.getAttribute("value") ?? ""; } },
   defaultChecked: { get() { return this.hasAttribute("checked"); } },
 });
@@ -44,9 +45,14 @@ globalThis.location = { hash: "#/c/praca?tab=governance", search: "", origin: "h
 const cacheNode = await import("../client/js/cache-node.js");
 const identity = await import("../client/js/identity/index.js");
 const assembly = await import("../client/js/app/assembly-ui.js");
+const wallet = await import("../client/js/wallet.js");
 const sync = await import("../client/js/app/init-network-sync.js");
 const { showCommunity } = await import("../client/js/app/screens-community.js");
 sync.bindGossipSubscriptions();
+
+/** Carteira guardada no aparelho: o endereço dela é o mesmo em todas as contas. */
+const saveWallet = () => wallet.saveJwk({ kty: "RSA", e: "AQAB", n: "carteira-do-aparelho", d: "d", p: "p", q: "q", dp: "dp", dq: "dq", qi: "qi" });
+test.afterEach(() => wallet.removeWallet());
 
 const reasons = () => doc.querySelectorAll("[data-assembly-form=vote] [name=blockReason]");
 const votes = () => cacheNode.getLocalPosts({ type: "vote", communityId: "praca" });
@@ -85,7 +91,8 @@ test("quem escreve segura o redesenho do painel: a tela responde que esperou e o
   assert.equal(field.value, "texto de A");
 });
 
-test("contas A, B, A na mesma página: cada texto fica protegido com a sua conta e nunca aparece na outra", async () => {
+for (const [onde, prepare] of [["", () => {}], [", com carteira no aparelho", saveWallet]]) test(`contas A, B, A na mesma página${onde}: cada texto fica protegido com a sua conta e nunca aparece na outra`, async () => {
+  await prepare();
   const { a, b } = await openAsA();
   reasons()[0].value = "texto de A";
   await identity.switchActiveAccount(b);
@@ -117,6 +124,29 @@ test("conta trocada antes de a tela se redesenhar: o voto escrito pela outra é 
 
   await assembly.mountAssemblyPanel(form.closest("[data-assembly-slot]"), { communityId: "praca", meta: { owner: a } });
   assert.equal(reasons()[0].value, "");
+});
+
+test("com carteira no aparelho, a conta que entrou assina o próprio voto na primeira tentativa", async () => {
+  await saveWallet();
+  const { b } = await openAsA();
+  reasons()[0].value = "texto de A";
+  await identity.switchActiveAccount(b);
+  await redrawAndWait();
+  const form = doc.querySelector("[data-assembly-form=vote]");
+  form.fields = { choice: "block", blockReason: "motivo de B" };
+  form.dispatchEvent({ type: "submit", target: form });
+  assert.ok(await waitUntil(async () => (await votes()).length === 1));
+  assert.deepEqual((await votes()).map((v) => [v.author, v.blockReason]), [[b, "motivo de B"]]);
+});
+
+test("criar uma carteira no meio da escrita não apaga o texto: a conta é a mesma", async () => {
+  await openAsA();
+  const [field] = reasons();
+  field.value = "texto de A";
+  await saveWallet();
+  assert.equal(await redraw(), false);
+  assert.equal(reasons()[0], field);
+  assert.equal(field.value, "texto de A");
 });
 
 test("refazer o painel devolve o formulário em escrita, menos o que foi enviado", async () => {
