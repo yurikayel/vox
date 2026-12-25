@@ -19,6 +19,7 @@ import {
   onForgetDrafts,
   onPublishUndone,
   readPostDrafts,
+  setPreviewVisible,
   writePostDraft,
 } from "./inline-composer-state.js";
 import {
@@ -44,21 +45,8 @@ export {
   expandInlineComposer,
   createVoiceRecordMachine,
   broadcastAndPersistInlineTopic,
+  setPreviewVisible,
 };
-
-/**
- * A prévia usa o atributo `hidden` **e** a classe `.hidden` na marcação; alternar só a classe
- * deixava a miniatura do anexo invisível. Este helper mantém os dois em sincronia.
- *
- * @param {HTMLElement|null} el Elemento alvo.
- * @param {boolean} visible Se deve ficar visível.
- * @returns {void}
- */
-export function setPreviewVisible(el, visible) {
-  if (!el) return;
-  el.classList.toggle("hidden", !visible);
-  el.hidden = !visible;
-}
 
 const DRAFT_SAVE_DELAY_MS = 400;
 const POST_TEXT_MAX = 2000;
@@ -77,6 +65,12 @@ let sentTexts = [];
 let kept = null;
 let draftEventsBound = false;
 
+/** Campo gravado leva `data-draft-saved`: o aviso de versão nova não o conta como perda. */
+function markSaved({ field, comm, place, saved, dirty }) {
+  field.dataset.draftSaved = field.value.trim() && saved && !dirty ? "1" : "";
+  if (place === "c:" && comm) comm.dataset.draftSaved = field.dataset.draftSaved;
+}
+
 /**
  * Mostra no compositor se o texto ficou guardado, o botão Descartar e, na faixa recolhida, o começo do rascunho.
  * @param {object} k Texto da montagem.
@@ -84,6 +78,7 @@ let draftEventsBound = false;
  */
 function showDraftStatus(k) {
   const text = k.field.value.trim();
+  markSaved(k);
   if (k.status) {
     const message = !text || k.saved === null ? "" : k.saved ? `${DRAFT_SAVED} Só o texto.` : DRAFT_NOT_SAVED;
     if (k.status.textContent !== message) k.status.textContent = message;
@@ -121,6 +116,7 @@ function noteTyping(k) {
   clearTimeout(k.timer);
   k.timer = setTimeout(() => saveKeptText(k), DRAFT_SAVE_DELAY_MS);
   k.timer?.unref?.();
+  showDraftStatus(k);
 }
 
 /**
@@ -273,6 +269,7 @@ function bindDraftEvents() {
   globalThis.document?.addEventListener?.("visibilitychange", saveNow);
   globalThis.addEventListener?.("hashchange", () => announceDraft(kept));
   onActiveAccountChange(followActiveAccount);
+  globalThis.voxUpdate?.keepsDraft?.("post", () => kept && draftOnlyInTab(kept.account) && !composerIsLive(kept.state) ? { what: "o post que estava escrevendo", href: kept.href } : null);
   listenToDeviceWipe();
 }
 
@@ -306,12 +303,12 @@ function keepDraftText(state) {
   form.querySelector(".inline-composer-form-head")?.insertAdjacentHTML("afterend", DRAFT_BAR_HTML);
   const comm = document.getElementById("inline-topic-comm");
   const k = {
-    state, field, comm, account: getCachedRouteIdSync(), place: `c:${(comm?.value || "").trim().toLowerCase()}`,
+    state, field, comm, href: globalThis.location?.hash, account: getCachedRouteIdSync(), place: `c:${(comm?.value || "").trim().toLowerCase()}`,
     strip: state.root.querySelector(".inline-composer-collapsed"), status: document.getElementById("inline-draft-status"),
     discard: document.getElementById("btn-inline-draft-discard"), saved: null, dirty: false, touched: false, sent: null, timer: null,
   };
   kept = k;
-  field.addEventListener("input", () => { noteTyping(k); showDraftStatus(k); });
+  field.addEventListener("input", () => noteTyping(k));
   comm?.addEventListener("input", () => noteTyping(k));
   k.discard?.addEventListener("click", () => discardDraft(k));
   // Na captura da raiz: roda antes de o formulário marcar "publicando".

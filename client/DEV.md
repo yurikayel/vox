@@ -200,7 +200,8 @@ Spec: [`docs/specs/mirror-validate-v1.md`](../docs/specs/mirror-validate-v1.md).
    * Com texto em edição, mídia anexada ou o assistente de ficha aberto, "Atualizar" pede confirmação. No celular o aviso entra no fluxo, abaixo da barra do topo; com folha ou janela aberta, fica atrás dela.
    * Módulos que tratam falha de `import()` consultam `globalThis.voxUpdate` antes de culpar a internet. Teste: `tests/aviso-versao-nova.test.js`.
    * `voxUpdate`: `ready` (já houve troca nesta aba), `blocked` (uma parte do app já falhou ao carregar depois dela), `request()` (pede para recarregar, com confirmação se há o que perder), `showBlocked()` (mostra o aviso de que a parte pedida só abre depois de atualizar), `explain(erro)` (se a falha é de carga depois da troca, mostra o aviso e devolve o texto; senão, devolve vazio) e `keepsDraft(chave, fn)`, em que `fn(aqui)` devolve `{ what, href }` ou `null`, e `aqui` é a página já contada na pergunta.
-   * Quem guarda rascunho na memória ao trocar de página (ficha em criação, foto da conversa) registra `voxUpdate.keepsDraft(chave, fn)`; "Atualizar" pergunta antes, diz o que se perde e "Continuar escrevendo" volta à página do rascunho.
+   * Quem guarda rascunho na memória ao trocar de página (ficha em criação, foto da conversa) registra `voxUpdate.keepsDraft(chave, fn)`; "Atualizar" pergunta antes, diz o que se perde e "Continuar escrevendo" volta à página do rascunho. O registro vale antes de o aviso existir, e a mesma chave troca o anterior.
+   * Campo com texto já gravado no aparelho leva `data-draft-saved` e não pede confirmação (`inline-composer.js`); a marca fica vazia enquanto a gravação espera ou quando ela falha. Foto, voz e vídeo não são gravados e sempre pedem.
 
 ---
 

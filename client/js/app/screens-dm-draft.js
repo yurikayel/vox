@@ -32,8 +32,8 @@ export function getDmDraft(peerAddress) {
 
 /** Fotos que se perdem na recarga, fora a da conversa `here`. */
 function findUnsentPhotos(here) {
-  const hrefs = [...drafts].filter(([, d]) => d.mediaDataUrl).map(([peer]) => `#/dm/${encodeURIComponent(peer)}`).filter((href) => href !== here);
-  return hrefs.length ? { what: hrefs.length > 1 ? `as fotos que anexou em ${hrefs.length} conversas` : "a foto que anexou numa conversa", href: hrefs[0] } : null;
+  const href = [...drafts].filter(([, d]) => d.mediaDataUrl).map(([peer]) => `#/dm/${encodeURIComponent(peer)}`).find((h) => h !== here);
+  return href ? { what: "o que anexou numa conversa", href } : null;
 }
 
 /**

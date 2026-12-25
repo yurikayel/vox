@@ -155,6 +155,42 @@ test("campo vazio, busca, somente leitura e valor que a tela já trouxe não con
   assert.equal(p.estado.recargas, 1);
 });
 
+test("texto já gravado no aparelho não pede confirmação; o que não coube e o que está anexado pedem", async () => {
+  const post = campo({ value: "meu post", dataset: { draftSaved: "1" } });
+  const p = pagina({ campos: [post] });
+  await p.troca();
+  p.toca("Atualizar");
+  assert.equal(p.estado.recargas, 1, "o texto volta sozinho");
+  post.dataset.draftSaved = "";
+  p.toca("Atualizar");
+  assert.equal(p.estado.recargas, 1, "a gravação falhou: pergunta");
+  assert.match(p.texto(), /você perde o que escreveu ou anexou nesta tela\./);
+
+  const previa = Object.assign(elemento("div"), { matches: () => true, querySelector: () => null, closest: () => null });
+  const comFoto = pagina({ campos: [campo({ value: "meu post", dataset: { draftSaved: "1" } })], aPerder: previa, sinal: "#inline-topic-preview-wrap:not([hidden])" });
+  await comFoto.troca();
+  comFoto.toca("Atualizar");
+  assert.equal(comFoto.estado.recargas, 0, "foto, voz e vídeo não ficam guardados");
+  assert.match(comFoto.texto(), /você perde o que anexou nesta tela\./, "sem dizer que o texto se perde");
+});
+
+test("keepsDraft: vale antes de o aviso existir, aceita quem devolve null e a mesma chave troca a anterior", async () => {
+  const p = pagina();
+  const { keepsDraft } = p.janela.voxUpdate;
+  assert.equal(p.estado.cargas, 0, "o arquivo do aviso ainda não veio");
+  keepsDraft("nota", () => ({ what: "uma nota velha", href: "#/a" }));
+  keepsDraft("nota", () => ({ what: "a nota que estava escrevendo", href: "#/b" }));
+  keepsDraft("comentário", () => null);
+  await p.troca();
+  p.toca("Atualizar");
+  assert.equal(p.texto(), "Ao atualizar, você perde a nota que estava escrevendo. Isso ainda não foi enviado nem salvo.");
+  p.toca("Continuar escrevendo");
+  assert.equal(p.janela.location.hash, "#/b");
+  keepsDraft("nota", () => null);
+  p.toca("Atualizar");
+  assert.equal(p.estado.recargas, 1, "registro feito com o aviso aberto também vale, e só null não pergunta");
+});
+
 test("texto digitado que a tela redesenhou conta", async () => {
   const redesenhado = campo({ value: "Lia", defaultValue: "Lia" });
   const p = pagina({ campos: [redesenhado] });
@@ -238,12 +274,12 @@ test("foto anexada em outra conversa: a pergunta a nomeia, volta à conversa e s
   await p.troca();
   p.toca("Atualizar");
   assert.equal(p.estado.recargas, 0);
-  assert.match(p.texto(), /você perde a foto que anexou numa conversa\./);
+  assert.match(p.texto(), /você perde o que anexou numa conversa\./);
   p.toca("Continuar escrevendo");
   assert.equal(p.janela.location.hash, "#/dm/par%20a");
   setDmDraft("par b", { mediaDataUrl: "data:image/png;base64,QkI=" });
   p.toca("Atualizar");
-  assert.match(p.texto(), /as fotos que anexou em 2 conversas/);
+  assert.match(p.texto(), /você perde o que anexou numa conversa\./);
   p.toca("Continuar escrevendo");
   for (const par of ["par a", "par b"]) setDmDraft(par, { mediaDataUrl: "" });
   assert.equal(getDmDraft("par a").mediaDataUrl, "");
@@ -258,7 +294,7 @@ test("a pergunta soma o que está na tela e o que ficou na outra página, sem co
   setDmDraft("a", { mediaDataUrl: "data:image/png;base64,QUE=" });
   await p.troca();
   p.toca("Atualizar");
-  assert.match(p.texto(), /perde o que escreveu ou anexou nesta tela e a foto que anexou numa conversa\./);
+  assert.match(p.texto(), /perde o que escreveu ou anexou nesta tela e o que anexou numa conversa\./);
   p.toca("Continuar escrevendo");
   assert.deepEqual([texto.focos, p.janela.location.hash], [1, "#/"], "com algo na tela, fica nela");
   p.janela.location.hash = "#/dm/a";
@@ -285,6 +321,7 @@ test("import() que falha sem ninguém tratar (abrir a Mesa) traz o aviso de volt
   for (const reason of [FALHA_DE_CARGA, FALHA_DE_MISTURA]) {
     p.toca("Fechar aviso");
     p.janela.dispara("unhandledrejection", { reason });
+    await settle();
     assert.equal(p.texto(), "Há uma versão nova da Vox. Atualize para abrir esta parte.");
   }
   p.toca("Fechar aviso");
@@ -321,7 +358,7 @@ test("se o arquivo do aviso não vier, o erro ainda é explicado e a pessoa deci
   assert.deepEqual([p.aviso(), p.estado.perguntas.length], [undefined, 0], "a troca sozinha não interrompe ninguém");
   assert.equal(p.janela.voxUpdate.explain(FALHA_DE_MISTURA), "Há uma versão nova da Vox. Atualize para abrir esta parte.");
   await settle();
-  assert.match(p.estado.perguntas[0], /versão nova.*ainda não foi enviado ou salvo se perde/);
+  assert.match(p.estado.perguntas[0], /versão nova.*não foi enviado ou salvo se perde/);
   assert.equal(p.estado.recargas, 0, "recusou: nada recarrega");
   p.estado.resposta = true;
   p.janela.voxUpdate.request();

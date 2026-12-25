@@ -7,6 +7,9 @@
  */
 const TEXT_READY = "Há uma versão nova da Vox.";
 const TEXT_ON_SCREEN = "o que escreveu ou anexou nesta tela";
+const MEDIA_ON_SCREEN = "o que anexou nesta tela";
+/** Mídia sozinha: o texto ao lado dela está vazio ou gravado, e a pergunta não fala dele. */
+const MEDIA = "#inline-topic-preview-wrap, #dm-media-draft-bar, #comm-photo-preview img";
 const NOT_TEXT = new Set(["hidden", "search", "checkbox", "radio", "range", "color", "file", "button", "submit", "reset", "image"]);
 /**
  * O que se perde fora dos campos de texto: o assistente de criar ficha aberto, em qualquer passo e também na pergunta de
@@ -24,11 +27,11 @@ let asking = false;
 /** Cada troca de tela redesenha o app e leva o aviso junto: este observador o repõe. */
 let redraws = null;
 
-/** Campo com texto que a pessoa pôs e a tela ainda mostra. */
+/** Campo com texto que a pessoa pôs e a tela ainda mostra; o que já foi gravado no aparelho (`data-draft-saved`) volta sozinho. */
 function hasUnsentText(el) {
-  if (el.disabled || el.readOnly || NOT_TEXT.has(el.type)) return false;
+  if (el.disabled || el.readOnly || el.dataset?.draftSaved || NOT_TEXT.has(el.type)) return false;
   const value = el.value.trim();
-  return value !== "" && (el.value !== el.defaultValue || typed.get(el.id || el.name || "") === el.value);
+  return value !== "" && (el.value !== el.defaultValue || typed.get(el.id || el.name) === el.value);
 }
 
 function findUnsent() {
@@ -129,7 +132,7 @@ function confirmReload(unsent, kept) {
     if (unsent || !kept.length) focusUnsent();
     else returnTo(kept[0].href);
   });
-  drawNotice(lossText([...(unsent ? [TEXT_ON_SCREEN] : []), ...kept.map((k) => k.what)]), [keep, button("Atualizar mesmo assim", "update-notice-plain", () => window.location.reload())]);
+  drawNotice(lossText([...(unsent ? [unsent.matches(MEDIA) ? MEDIA_ON_SCREEN : TEXT_ON_SCREEN] : []), ...kept.map((k) => k.what)]), [keep, button("Atualizar mesmo assim", "update-notice-plain", () => window.location.reload())]);
   keep.focus();
 }
 
