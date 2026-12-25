@@ -21,16 +21,45 @@ import { resolveCommunityMetadata } from "./community-metadata.js";
  * Busca os tópicos da comunidade nos gateways; sem rede, usa os de demonstração.
  *
  * @param {string} communityId
+ * @param {{localOnly?: boolean}} options Com `localOnly`, só a última resposta lembrada.
  * @returns {Promise<{topics: object[], demo: boolean, gateway: string}>}
  */
-async function fetchRawCommunityTopics(communityId) {
+async function fetchRawCommunityTopics(communityId, options) {
   try {
-    const res = await gql.fetchTopics(communityId).catch(() => mock.mockTopics(communityId));
+    const res = await gql.fetchTopics(communityId, options).catch(() => mock.mockTopics(communityId));
     return { topics: res.items, demo: res.demo, gateway: res.gateway };
   } catch {
     const fb = mock.mockTopics(communityId);
     return { topics: fb.items, demo: true, gateway: "" };
   }
+}
+
+/**
+ * Tira o que foi publicado por conta bloqueada neste aparelho.
+ *
+ * @param {object[]} items Publicações ou ofertas.
+ * @returns {object[]}
+ */
+function withoutBlocked(items) {
+  const authors = new Set(items.flatMap((item) => [item.author, item.owner]).filter(Boolean));
+  const blocked = new Set([...authors].filter((id) => mod.isUserBlocked(id)));
+  return blocked.size ? items.filter((item) => !blocked.has(item.author) && !blocked.has(item.owner)) : items;
+}
+
+/**
+ * Tira o que alguma ação de ocultar ou de banir guardada no aparelho atinge, quando ainda não se sabe quem modera a comunidade:
+ * só o servidor pode dizer se quem assinou podia. O resto aparece, com ou sem servidor.
+ *
+ * @param {object[]} items Publicações.
+ * @param {object[]} modActions Ações de moderação conhecidas.
+ * @returns {object[]}
+ */
+function withoutUndecided(items, modActions) {
+  const signers = new Set(modActions.map((act) => act.owner).filter(Boolean));
+  return [...signers].reduce((left, signer) => {
+    const kept = new Set(mod.applyFilters(left, modActions.filter((act) => act.owner === signer), signer).map((item) => item.id));
+    return left.filter((item) => kept.has(item.id));
+  }, items);
 }
 
 /** LAN-14: recolhe posts de chave nova sem PoW se a comunidade pediu; moderação vê tudo, marcado. */
@@ -48,11 +77,12 @@ async function applyNewKeyQuarantine(topics, meta, communityId, user, isUserMod)
  *
  * @param {string} communityId Identificador da comunidade.
  * @param {string} user Rota do usuário atual.
+ * @param {{localOnly?: boolean}} [options] Com `localOnly`, só o que há no aparelho e o que o servidor já mandou nesta visita, sem rede.
  * @returns {Promise<{ meta: object, filteredTopics: object[], localTopics: object[], demo: boolean, gateway: string, isUserMod: boolean, heldCount: number }>} Estado base da comunidade.
  */
-export async function loadCommunityMetaAndTopics(communityId, user) {
-  const { topics, demo, gateway } = await fetchRawCommunityTopics(communityId);
-  const meta = await resolveCommunityMetadata(communityId);
+export async function loadCommunityMetaAndTopics(communityId, user, options = {}) {
+  const { topics, demo, gateway } = await fetchRawCommunityTopics(communityId, options);
+  const meta = await resolveCommunityMetadata(communityId, options);
   const localTopics = await cacheNode.getLocalPosts({ type: "topic", communityId });
   const replyCounts = await cacheNode.getReplyCountsMap().catch(() => ({}));
   const replyActivity = await cacheNode.getReplyActivityMap().catch(() => ({}));
@@ -62,8 +92,9 @@ export async function loadCommunityMetaAndTopics(communityId, user) {
     if (!merged.some((t) => t.id === welcome.id)) merged.unshift(welcome);
   }
   let modActions = [];
-  try { modActions = await mod.fetchModActions(communityId); } catch {}
-  const filtered = filterChannelTopics(mod.applyFilters(merged, modActions, meta.owner, meta.moderators, user), meta, user);
+  try { modActions = await mod.fetchModActions(communityId, options); } catch {}
+  const candidates = meta.ownerPending ? withoutUndecided(withoutBlocked(merged), modActions) : withoutBlocked(merged);
+  const filtered = filterChannelTopics(mod.applyFilters(candidates, modActions, meta.owner, meta.moderators, user), meta, user);
   const isUserMod = mod.isModerator(user, meta.owner, meta.moderators);
   const { visible, heldCount } = await applyNewKeyQuarantine(filtered, meta, communityId, user, isUserMod);
   return { meta, filteredTopics: orderCommunityTopics(visible, "active"), localTopics, demo, gateway, isUserMod, heldCount };
@@ -86,7 +117,7 @@ async function loadCommunityListings(communityId, user, demo) {
     const items = [];
     for (const l of local) { seen.add(l.id); items.push(l); }
     for (const l of demoItems) { if (!seen.has(l.id)) { seen.add(l.id); items.push(l); } }
-    const prepared = listingUi.prepareListingsForTab(items, user);
+    const prepared = listingUi.prepareListingsForTab(withoutBlocked(items), user);
     return await listingUi.filterListingsByStoredTombstones(prepared, cacheNode.getTombstone);
   } catch {
     return [];

@@ -202,14 +202,16 @@ test("fetchTopicById - devolve tópico, null se ausente e null em falha total", 
   assert.equal(await gql.fetchTopicById("tp1"), null);
 });
 
-test("fetchUserMemberships / fetchModActions mapeiam e engolem falha com lista vazia", async () => {
+test("fetchUserMemberships / fetchModActions mapeiam; na falha valem a última resposta e, sem ela, lista vazia", async () => {
   useFetch({ graphql: { [A]: ok([edge("m1", { "Community-Id": "c1", "Display-Name": "Ana" }), edge("m2", {})]) } });
   assert.deepEqual(await gql.fetchUserMemberships("addr"), [{ id: "m1", communityId: "c1", displayName: "Ana" }]);
   useFetch({ graphql: { [A]: ok([edge("a1", { Action: "ban", Target: "t", "Community-Id": "c1" }, "mod1")]) } });
   assert.deepEqual(await gql.fetchModActions("c1"), [{ id: "a1", owner: "mod1", action: "ban", target: "t", communityId: "c1" }]);
   useFetch({ graphql: { [A]: FAIL, [B]: FAIL } });
-  assert.deepEqual(await gql.fetchUserMemberships("addr"), []);
-  assert.deepEqual(await gql.fetchModActions("c1"), []);
+  assert.equal((await gql.fetchUserMemberships("addr")).length, 1);
+  assert.equal((await gql.fetchModActions("c1")).length, 1);
+  assert.deepEqual(await gql.fetchUserMemberships("outra"), []);
+  assert.deepEqual(await gql.fetchModActions("c2"), []);
 });
 
 test("cache de chave DM - grava objeto ou string JSON e lê de volta", () => {

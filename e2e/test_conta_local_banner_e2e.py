@@ -104,7 +104,8 @@ class ContaLocalBannerE2ETests(PlaywrightE2EHarness):
             page.wait_for_timeout(300)
             foco = page.evaluate(_FOCADO)
             self.assertEqual(foco["id"], "dungeon-item-label")
-            self.assertLessEqual(foco["bottom"], faixa["top"], "o campo focado fica acima da faixa")
+            # O navegador só rola em pixel inteiro e o campo cai em posição fracionária: sobra menos de 1 px de arredondamento.
+            self.assertLess(foco["bottom"] - faixa["top"], 1, "o campo focado fica acima da faixa")
             self.assertGreaterEqual(foco["top"], 0, "e à vista")
             self.assertEqual(errors, [])
         finally:

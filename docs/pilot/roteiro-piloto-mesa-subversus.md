@@ -108,7 +108,7 @@ Uma ficha por jogador (3 a 5), no sistema escolhido, com os valores combinados a
 
 | # | Ação | Passa quando |
 |---|---|---|
-| 3.1 | Carregar a imagem de mapa e colocar no mapa o token de cada ficha do grupo, por **Adicionar ao mapa** | Cada ficha vira um token; nenhum token nasce em cima de outro; mover e dar zoom sem engasgar |
+| 3.1 | Carregar a imagem de mapa e colocar no mapa o token de cada ficha do grupo, por **Adicionar ao mapa** | Cada ficha vira um token; nenhum token nasce em cima de outro; mover e dar zoom sem engasgar; quem entrou pelo convite move a peça da própria ficha, e só ela e o Mestre. Peça posta no mapa antes da versão com essa regra: **Tokens**, **Dar a quem joga** |
 | 3.2 | Criar dois NPCs inimigos | Nascem em casas livres, não em cima de outro token |
 | 3.3 | Ligar a névoa, revelar só a entrada, depois **Cobrir Névoa** | Na visão de Jogador aparece só a área revelada; cobrir esconde tudo de novo |
 | 3.4 | **+ Andar** e mover um token de andar | O token não duplica; cada andar mostra só os seus tokens |
