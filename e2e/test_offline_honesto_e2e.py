@@ -99,6 +99,17 @@ class OfflineHonestoE2ETests(PlaywrightE2EHarness):
         page.locator("#comm-tab-members").click()
         page.locator("#comm-panel-members").wait_for(state="visible", timeout=3000)
 
+    def _selo_da_rede(self, tema):
+        ctx, page = self._abrir(tema)
+        self._ir(page, "#/perfil")
+        page.locator("#agora-ajustes-toggle").click()
+        selo = page.locator("#agora-identity-drawer .network-chip")
+        selo.wait_for(state="visible", timeout=10000)
+        ctx.set_offline(True)
+        page.locator("#agora-identity-drawer .network-chip.offline").wait_for(state="visible", timeout=5000)
+        self.assertNotIn("Rede ativa", selo.inner_text())
+        self._fotografar(page, f"selo-{tema}")
+
     def test_01_publicar_claro(self):
         self._publicar("light")
 
@@ -122,3 +133,9 @@ class OfflineHonestoE2ETests(PlaywrightE2EHarness):
 
     def test_08_comunidade_com_servidor_mudo_escuro(self):
         self._comunidade_com_servidor_mudo("dark")
+
+    def test_09_selo_da_rede_claro(self):
+        self._selo_da_rede("light")
+
+    def test_10_selo_da_rede_escuro(self):
+        self._selo_da_rede("dark")

@@ -380,7 +380,7 @@ function keepListChoices() {
   const query = document.querySelector("#input-comm-topic-search")?.value;
   const sort = document.querySelector(".btn-sort-topic.active")?.dataset.sort;
   return (page) => {
-    const sortBtn = sort && page?.querySelector(`.btn-sort-topic[data-sort="${sort}"]`);
+    const sortBtn = sort && [...(page?.querySelectorAll(".btn-sort-topic") || [])].find((btn) => btn.dataset.sort === sort);
     if (sortBtn && !sortBtn.classList.contains("active")) sortBtn.click();
     const search = query && page?.querySelector("#input-comm-topic-search");
     if (!search) return;

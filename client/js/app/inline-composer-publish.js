@@ -20,7 +20,7 @@ import {
 import { route } from "./navigation.js";
 import * as permanence from "../permanence-notice.js";
 import { attachPowIfWanted } from "../new-key-guard.js";
-import { signAs } from "./compose-shared.js";
+import { keptLocalText, publishStaysLocal, signAs } from "./compose-shared.js";
 import { assertCanPostTopic } from "./community-channel-flow.js";
 import { focusAfterComposePublish } from "../render/compose-chrome.js";
 import {
@@ -77,26 +77,6 @@ export function buildInlineTopicPayload({ title, body, commSlug, draft = current
 }
 
 /**
- * O post não tem por onde sair agora: sem internet, ou a sinalização caiu e nenhum outro aparelho está ligado a este.
- * @returns {boolean}
- */
-export function publishStaysLocal() {
-  const { signalingDown, remotePeersConnected } = peers.getRtcStatus();
-  return globalThis.navigator?.onLine === false || (signalingDown && !remotePeersConnected);
-}
-
-/**
- * Aviso de publicação sem conexão. O envio depois só é prometido com a troca entre aparelhos ligada: ao conectar, cada
- * aparelho conta ao outro o que tem e manda o que falta (`peer-sync.js`), e isso só roda com a Vox aberta.
- * @returns {string}
- */
-function keptLocalText() {
-  const { enabled, webrtcEnabled } = peers.getPeerSettings();
-  if (!enabled || !webrtcEnabled) return "Sem conexão agora. O post ficou guardado neste aparelho.";
-  return "Sem conexão agora. O post ficou guardado neste aparelho e vai para outros aparelhos quando a conexão voltar, com a Vox aberta.";
-}
-
-/**
  * Exibe notificação toast sobre o resultado da publicação entre aparelhos e na permaweb.
  * @param {object} [permawebResult] Resultado do upload para a permaweb.
  * @returns {HTMLElement|undefined} O aviso na tela, que recebe o Desfazer.
@@ -105,7 +85,7 @@ export function showPublishToast(permawebResult) {
   if (permawebResult?.success) {
     return share.showToast("Post publicado e guardado para sempre!");
   }
-  if (publishStaysLocal()) return share.showToast(keptLocalText(), "warning");
+  if (publishStaysLocal()) return share.showToast(keptLocalText("O post ficou guardado"), "warning");
   if (permawebResult?.skipped === permanence.CHOICE_MESH) {
     return share.showToast("Post publicado entre aparelhos. Ele não fica guardado para sempre.");
   }

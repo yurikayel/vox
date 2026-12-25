@@ -21,11 +21,11 @@ import { appendPollOptionsToBody } from "../civic-post.js";
 import { randomBase36 } from "../shared/html.js";
 import { bindComposeStepper, focusComposeAfterSteppedPublish, goToComposeStep } from "./compose-stepper.js";
 import { attachInlineComposerHandlers, expandInlineComposer } from "./inline-composer.js";
-import { publishStaysLocal, showPublishToast } from "./inline-composer-publish.js";
+import { showPublishToast } from "./inline-composer-publish.js";
 import { getActiveUser, makeShellProps } from "./context.js";
 import { bindPollBuilder, readPollOptions } from "./compose-poll.js";
 import { assertCanPostTopic } from "./community-channel-flow.js";
-import { getInputValue } from "./compose-shared.js";
+import { getInputValue, publishStaysLocal } from "./compose-shared.js";
 import { explodeDispatch } from "./lazy-module.js";
 
 /**

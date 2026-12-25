@@ -53,6 +53,7 @@ function bindComposeReplySubmit(form, topicId, communityId, parentId) {
       await persistLocalReply(topicId, communityId, body, { parentId });
       leaveComposeAfterPublish(
         "Resposta enviada.",
+        "A resposta ficou guardada",
         `#/t/${encodeURIComponent(topicId)}?c=${encodeURIComponent(communityId)}`,
       );
     } catch (err) {

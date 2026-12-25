@@ -8,7 +8,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { installFakeDom, mount, click } from "./helpers/cov-t6-dom.mjs";
 import { contaNova } from "./helpers/conta-entrou.js";
-import { drainMicrotasks, waitUntil } from "./helpers/wait-until.js";
+import { waitUntil } from "./helpers/wait-until.js";
 import { edge } from "./helpers/cov-t7-gateway-fetch.mjs";
 
 const doc = installFakeDom();
@@ -52,6 +52,11 @@ const semEsperar = async (promessa) => {
   promessa.then(() => { pronta = true; });
   return waitUntil(() => pronta, 3000);
 };
+
+/** Deixa terminar a leitura do aparelho (o banco falso usa a fila de `setImmediate`), para provar que nada mais mudou. */
+async function assenta() {
+  for (let volta = 0; volta < 200; volta += 1) await new Promise((r) => setImmediate(r));
+}
 
 /** Espera o texto aparecer no miolo da tela; falha se não aparecer. */
 async function aparece(texto) {
@@ -105,7 +110,7 @@ test("resposta do servidor sem novidade: não redesenha o que a pessoa lê", asy
   const pagina = main().querySelector(".community-vox-page");
   const cartao = main().querySelector("#community-tab-content").children[0];
   libera([edge("delonge", { Title: "Mutirão de longe", "Community-Id": "horta" })]);
-  await drainMicrotasks(500);
+  await assenta();
   assert.equal(main().querySelector(".community-vox-page"), pagina);
   assert.equal(main().querySelector("#community-tab-content").children[0], cartao);
 });
@@ -119,7 +124,7 @@ test("resposta do servidor com a pessoa digitando na busca: o campo fica, e a no
   busca.focus();
   assert.equal(doc.activeElement, busca);
   libera([edge("delonge", { Title: "Mutirão de longe", "Community-Id": "horta" }), edge("novo", { Title: "Aviso novo", "Community-Id": "horta" })]);
-  await new Promise((r) => setTimeout(r, 100));
+  assert.ok(await waitUntil(() => busca.listeners.some((l) => l.type === "blur")), "a novidade espera a pessoa sair do campo");
   assert.equal(main().querySelector("#input-comm-topic-search"), busca, "o campo em uso não é trocado");
   assert.doesNotMatch(main().textContent, /Aviso novo/);
   main().focus();
@@ -134,7 +139,7 @@ test("resposta atrasada: quem já foi para outra aba ou outra tela não vê a p�
   globalThis.location.hash = "#/sobre";
   main().innerHTML = "<p>outra tela</p>";
   libera([edge("atrasado", { Title: "Post atrasado", "Community-Id": "horta" })]);
-  await drainMicrotasks(500);
+  await assenta();
   assert.equal(main().textContent, "outra tela");
 });
 

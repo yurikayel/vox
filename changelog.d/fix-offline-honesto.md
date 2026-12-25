@@ -2,3 +2,5 @@
 - Sobre e avisos: sem internet na primeira vez, Sobre, avisos da comunidade e novo aviso mostram o cartão com "Tentar de novo" em vez de uma tela em branco.
 - subVersus: "Nova ficha" sem internet avisa em português que precisa de conexão na primeira vez; antes mostrava um erro técnico em inglês.
 - Comunidade: a página abre na hora com o que há no aparelho, mesmo com o servidor mudo; o que ele tiver de novo entra depois, sem tirar a pessoa do lugar.
+- Criar comunidade, proposta, oferta e resposta: sem conexão, o aviso diz que ficou guardado neste aparelho, em vez de "criada na rede", "publicada" ou "enviada".
+- Ajustes: o selo da rede mostra "Offline" quando não há conexão com outros aparelhos e acompanha a queda e a volta; antes seguia verde, com "Rede ativa".

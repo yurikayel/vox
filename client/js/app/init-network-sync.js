@@ -10,6 +10,7 @@ import { showHome, showTagFeed } from "./screens-home.js";
 import { bumpReplyCount, appendInlineReply } from "./compose-inline-replies.js";
 import { cardsOnScreen, isWritingComment, onWritingMayEnd, retractCard } from "../render/feed-comments.js";
 import { isWritingPost } from "../render/compose-chrome.js";
+import { refreshNetworkChips, renderNetworkChip } from "../render/shell.js";
 import { getCachedRouteIdSync } from "../identity/index.js";
 import { getTombstone } from "../cache-node.js";
 import { isUserBlocked } from "../moderation.js";
@@ -259,6 +260,11 @@ export function wireTabSyncAtBoot() {
   });
 }
 
+/** Acerta os selos de rede da tela com a conexão de agora. */
+function syncNetworkChips() {
+  refreshNetworkChips(renderNetworkChip(peers.getPeerMetrics(), peers.getRtcStatus(), peers.getPeerSettings()));
+}
+
 /**
  * Registra ouvintes de gossip, sinalização e recompensa de voxel local.
  *
@@ -282,7 +288,9 @@ export function bindGossipSubscriptions() {
   onWritingMayEnd(runHeldRedraw);
   setRedrawHold(holdWhileTyping);
 
+  for (const event of ["online", "offline"]) globalThis.addEventListener?.(event, syncNetworkChips);
   peers.onSignalingHealth((down) => {
+    syncNetworkChips();
     share.showToast(honestMessage(down ? "signalingDown" : "signalingBack"), down ? "warning" : "info");
   });
 

@@ -5,10 +5,14 @@
 import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import { installFakeDom, mount } from "./helpers/cov-t6-dom.mjs";
 import { installFakeDocument, captureToasts } from "./helpers/cov-t4-dom.mjs";
 import { drainMicrotasks } from "./helpers/wait-until.js";
 
 const pub = await import("../client/js/app/inline-composer-publish.js");
+const compartilhado = await import("../client/js/app/compose-shared.js");
+const shell = await import("../client/js/render/shell.js");
 const permanence = await import("../client/js/permanence-notice.js");
 const { friendlyErrorText } = await import("../client/js/honest-errors.js");
 const { wireDungeonView } = await import("../client/js/dungeon/dungeon-controller.js");
@@ -59,6 +63,47 @@ test("publicar sem internet e com a troca entre aparelhos desligada: não promet
 test("publicar com internet: o texto de sempre", (t) => {
   conexao(t, true);
   assert.deepEqual(avisos(t, () => pub.showPublishToast({ success: false, skipped: "arweave-disabled" })), ["Post publicado na rede de seguidores!"]);
+});
+
+test("comunidade, proposta, oferta e resposta sem internet: guardadas no aparelho, sem falso sucesso de rede", (t) => {
+  conexao(t, false);
+  const textos = avisos(t, () => {
+    for (const [feito, guardado] of [
+      ["Comunidade criada na rede!", "A comunidade ficou guardada"],
+      ["Proposta publicada na governança!", "A proposta ficou guardada"],
+    ]) compartilhado.leaveComposeAfterPublish(feito, guardado, "#/");
+  });
+  assert.deepEqual(textos.map((texto) => texto.replace(/ e vai para.*/, "")), [
+    "Sem conexão agora. A comunidade ficou guardada neste aparelho",
+    "Sem conexão agora. A proposta ficou guardada neste aparelho",
+  ]);
+  for (const nome of ["community", "proposal", "listing", "reply"]) {
+    const fonte = fs.readFileSync(new URL(`../client/js/app/compose-${nome}.js`, import.meta.url), "utf8");
+    assert.match(fonte, /leaveComposeAfterPublish\([^;]*"A \w+ ficou guardada"/, `compose-${nome}.js diz o que ficou guardado`);
+  }
+});
+
+test("selo da rede: sinalização caída e nenhum aparelho ligado não é 'Rede ativa'", () => {
+  const caida = shell.renderNetworkChip(null, { signalingDown: true, remotePeersConnected: 0 }, {});
+  assert.match(caida, /network-chip offline/);
+  assert.doesNotMatch(caida, /Rede ativa/);
+  assert.match(shell.renderNetworkChip(null, { signalingDown: true, remotePeersConnected: 2 }, {}), /active[\s\S]*2 aparelhos/, "com aparelho ligado, a rede funciona");
+});
+
+test("selo da rede já na tela muda quando a conexão cai e quando volta, sem trocar o elemento", (t) => {
+  const antes = globalThis.document;
+  t.after(() => { globalThis.document = antes; });
+  const doc = installFakeDom();
+  const ativa = shell.renderNetworkChip(null, {}, {});
+  mount(doc, ativa + shell.renderMeshStatusChip(ativa));
+  const selo = doc.querySelector(".network-chip");
+  shell.refreshNetworkChips(shell.renderNetworkChip(null, { signalingDown: true }, {}));
+  assert.equal(doc.querySelector(".network-chip"), selo);
+  assert.equal(selo.getAttribute("class"), "network-chip offline");
+  assert.match(selo.textContent, /Offline/);
+  assert.match(doc.querySelector(".agora-mesh-chip").getAttribute("class"), /is-offline/);
+  shell.refreshNetworkChips(ativa);
+  assert.match(selo.textContent, /Rede ativa/);
 });
 
 const FALHAS_DE_MODULO = [

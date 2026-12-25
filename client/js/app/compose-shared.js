@@ -45,14 +45,38 @@ export function renderIfPaused(main, flag) {
 }
 
 /**
+ * O que foi publicado não tem por onde sair agora: sem internet, ou a sinalização caiu e nenhum outro aparelho está ligado a este.
+ * @returns {boolean}
+ */
+export function publishStaysLocal() {
+  const { signalingDown, remotePeersConnected } = peers.getRtcStatus();
+  return globalThis.navigator?.onLine === false || (signalingDown && !remotePeersConnected);
+}
+
+/**
+ * Aviso de publicação sem conexão. O envio depois só é prometido com a troca entre aparelhos ligada: ao conectar, cada
+ * aparelho conta ao outro o que tem e manda o que falta (`peer-sync.js`), e isso só roda com a Vox aberta.
+ * @param {string} kept O que ficou no aparelho, com artigo e concordância ("A comunidade ficou guardada").
+ * @returns {string}
+ */
+export function keptLocalText(kept) {
+  const { enabled, webrtcEnabled } = peers.getPeerSettings();
+  const later = enabled && webrtcEnabled ? " e vai para outros aparelhos quando a conexão voltar, com a Vox aberta" : "";
+  return `Sem conexão agora. ${kept} neste aparelho${later}.`;
+}
+
+/**
  * Mostra toast, reposiciona foco acessível do compositor em etapas e navega para a rota destino.
  *
- * @param {string} message Mensagem de confirmação exibida ao usuário.
+ * @param {string} done Mensagem de confirmação, com conexão.
+ * @param {string} kept Sem conexão, o que ficou guardado (ver {@link keptLocalText}).
  * @param {string} hash Rota hash de destino.
  * @returns {void}
  */
-export function leaveComposeAfterPublish(message, hash) {
-  share.showToast(message);
+export function leaveComposeAfterPublish(done, kept, hash) {
+  const local = publishStaysLocal();
+  const message = local ? keptLocalText(kept) : done;
+  share.showToast(message, local ? "warning" : "info");
   focusComposeAfterSteppedPublish(message);
   location.hash = hash;
 }
