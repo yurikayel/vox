@@ -10,6 +10,7 @@ import { showHome, showTagFeed } from "./screens-home.js";
 import { bumpReplyCount, appendInlineReply } from "./compose-inline-replies.js";
 import { cardsOnScreen, isWritingComment, onWritingMayEnd, retractCard } from "../render/feed-comments.js";
 import { isWritingPost, writtenAssemblyForms } from "../render/compose-chrome.js";
+import { refreshNetworkChips, renderNetworkChip } from "../render/shell.js";
 import { getCachedRouteIdSync } from "../identity/index.js";
 import { getTombstone } from "../cache-node.js";
 import { isUserBlocked } from "../moderation.js";
@@ -137,16 +138,18 @@ async function redrawOrHold(cur, draw) {
 }
 
 /**
- * Guarda um redesenho pedido pelo app ou por outra aba, se o foco está num dos campos e a conta ainda é a que abriu a tela. Na
- * assembleia, texto mudado e sem foco também conta: ele não tem rascunho guardado que o traga de volta.
+ * Guarda um redesenho pedido pelo app ou por outra aba, se o foco está num dos campos, ou se há texto não enviado na
+ * assembleia ou num comentário, e a conta ainda é a que abriu a tela.
  * @param {() => unknown} draw Redesenho.
  * @param {string} fields Seletor dos campos.
  * @returns {boolean} `true` se guardou.
  */
 function holdWhileTyping(draw, fields) {
   const owner = document.getElementById?.("feed-inline-composer")?.dataset?.account;
-  const typing = document.activeElement?.closest?.(fields) || (fields.includes("[data-assembly-form]") && isWritingAssembly());
-  if (!typing || (owner && owner !== getCachedRouteIdSync())) {
+  const writing = document.activeElement?.closest?.(fields)
+    || (fields.includes("[data-assembly-form]") && isWritingAssembly())
+    || (fields.includes(".post-comment-composer") && isWritingComment());
+  if (!writing || (owner && owner !== getCachedRouteIdSync())) {
     held = null; // quem pediu desenha agora
     return false;
   }
@@ -264,6 +267,11 @@ export function wireTabSyncAtBoot() {
   });
 }
 
+/** Acerta os selos de rede da tela com a conexão de agora. */
+function syncNetworkChips() {
+  refreshNetworkChips(renderNetworkChip(peers.getPeerMetrics(), peers.getRtcStatus(), peers.getPeerSettings()));
+}
+
 /**
  * Registra ouvintes de gossip, sinalização e recompensa de voxel local.
  *
@@ -287,7 +295,9 @@ export function bindGossipSubscriptions() {
   onWritingMayEnd(runHeldRedraw);
   setRedrawHold(holdWhileTyping);
 
+  for (const event of ["online", "offline", "vox:aparelhos-mudou"]) globalThis.addEventListener?.(event, syncNetworkChips);
   peers.onSignalingHealth((down) => {
+    syncNetworkChips();
     share.showToast(honestMessage(down ? "signalingDown" : "signalingBack"), down ? "warning" : "info");
   });
 

@@ -76,7 +76,7 @@ async function executeListingPublish(form, pixNormalized, user, communityId) {
   if (!check.valid) throw new Error(check.error || "Oferta inválida");
   await cacheNode.saveLocalPost(signed);
   peers.broadcastGossip(signed);
-  leaveComposeAfterPublish(i18n.listingPublishedToast, `#/c/${encodeURIComponent(communityId)}?tab=listings`);
+  leaveComposeAfterPublish(i18n.listingPublishedToast, "A oferta ficou guardada", `#/c/${encodeURIComponent(communityId)}?tab=listings`);
 }
 
 /**

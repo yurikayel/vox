@@ -242,7 +242,7 @@ async function handleCommunityCreate(state, e) {
     await signAndBroadcastCommunity(data);
     await uploadCommunityToPermaweb({ id: data.id, title: data.title, category: data.category, description: data.desc, image: data.image });
     communitySeed.markSeedPending(data.id);
-    leaveComposeAfterPublish("Comunidade criada na rede!", `#/c/${encodeURIComponent(data.id)}?seed=1`);
+    leaveComposeAfterPublish("Comunidade criada na rede!", "A comunidade ficou guardada", `#/c/${encodeURIComponent(data.id)}?seed=1`);
   } catch (err) {
     share.showToast(`Erro: ${err.message}`, "error");
     btn.disabled = false;

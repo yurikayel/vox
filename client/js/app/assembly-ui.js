@@ -38,7 +38,7 @@ import {
   tallyAssemblyAgendaVotes,
 } from "../assembly-presence.js";
 import { renderAssemblyPanel } from "../render/assembly-panel.js";
-import { signAs } from "./compose-shared.js";
+import { publishStaysLocal, showKeptLocalToast, signAs } from "./compose-shared.js";
 import { writtenAssemblyForms } from "../render/compose-chrome.js";
 import { writingMayEnd } from "../render/feed-comments.js";
 
@@ -472,7 +472,8 @@ async function runPublishSubmit(form, slot, { communityId, meta }) {
   const errorEl = form.querySelector("[data-assembly-error]");
   try {
     await publishAssemblyConvocacao({ ...readPublishForm(form, communityId), author: slot.voxAccount });
-    share.showToast("Convocação e pauta assinadas e publicadas.");
+    if (publishStaysLocal()) showKeptLocalToast("A convocação ficou guardada");
+    else share.showToast("Convocação e pauta assinadas e publicadas.");
     await refreshAssemblyPanel(slot, { communityId, meta }, form);
   } catch (err) {
     if (errorEl) {

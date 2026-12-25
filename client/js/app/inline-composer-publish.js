@@ -20,7 +20,7 @@ import {
 import { route } from "./navigation.js";
 import * as permanence from "../permanence-notice.js";
 import { attachPowIfWanted } from "../new-key-guard.js";
-import { signAs } from "./compose-shared.js";
+import { publishStaysLocal, showKeptLocalToast, signAs } from "./compose-shared.js";
 import { assertCanPostTopic } from "./community-channel-flow.js";
 import { focusAfterComposePublish } from "../render/compose-chrome.js";
 import {
@@ -85,6 +85,7 @@ export function showPublishToast(permawebResult) {
   if (permawebResult?.success) {
     return share.showToast("Post publicado e guardado para sempre!");
   }
+  if (publishStaysLocal()) return showKeptLocalToast("O post ficou guardado");
   if (permawebResult?.skipped === permanence.CHOICE_MESH) {
     return share.showToast("Post publicado entre aparelhos. Ele não fica guardado para sempre.");
   }

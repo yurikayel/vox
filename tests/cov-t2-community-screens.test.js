@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { installFakeDom, withToasts, settle, installImageFakes } from "./helpers/cov-t2-dom.mjs";
 
+
 const remote = { replies: [], topic: null };
 const jsonRes = (data) => ({ ok: true, status: 200, json: async () => data, text: async () => JSON.stringify(data) });
 const GATEWAYS = JSON.parse(readFileSync(new URL("../client/config/gateways.json", import.meta.url), "utf8"));
@@ -382,7 +383,7 @@ test("compose comunidade: enviar assina a comunidade, marca a semente e navega p
   await cc.showComposeCommunity();
   t.url.value = "data:image/png;base64,AAAA";
   const toasts = await withToasts(t.doc, async () => { t.form.fire("submit", { target: t.form }); await settle(30); });
-  assert.deepEqual(toasts, ["Comunidade criada na rede!"]);
+  assert.match(toasts.join(), /^A comunidade ficou guardada neste aparelho/, "sem outro aparelho ligado, nada saiu daqui");
   assert.equal(globalThis.location.hash, "#/c/meu-bairro?seed=1");
   const [saved] = await cacheNode.getLocalPosts({ type: "community", communityId: "meu-bairro" });
   assert.equal(saved.title, "Meu Bairro");
