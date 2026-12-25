@@ -20,13 +20,14 @@ import {
 } from "./dungeon-sync-bridge.js";
 import { formatInWorldDate } from "./vtt-calendar.js";
 import { buildLevelUpPlan } from "./vtt-levelup.js";
-import { createCampaign, createNoteDoc, ensureSheetMeta } from "./vtt-schema.js";
+import { createCampaign, ensureSheetMeta } from "./vtt-schema.js";
 import { dropPendingRestore, isExplicitTable, refreshStoreSummary, saveRestoredPackage } from "./dungeon-restore.js";
+import { boardReach, hideBeforeUpsert, noteNotice } from "./screen-notes.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { forgetGuestInvite } from "./vtt-sync-codec.js";
 import { tryStartFairplayRoll } from "./vtt-fairplay-roll-flow.js";
 import { migrateLegacySheet } from "./system-migrate.js";
-import { mergePatchedAbilities, systemFieldsForSave, withSpeed } from "./dungeon-persistence-sheet-system.js";
+import { dispatchSheetOp, inventoryNotice, levelUpNotice, mergePatchedAbilities, saveSheetEdit, sheetNotice, systemFieldsForSave, withSpeed } from "./dungeon-persistence-sheet-system.js";
 
 export { buildCampaignFromSession, hydrateStateFromCampaign };
 
@@ -219,8 +220,9 @@ export async function addCustomSheetAction(state, action, opts = {}) {
   }
   state.actionFormIssue = null;
   state.rollError = "";
-  await dispatchCampaignOp(state, "SHEET_ACTION_UPSERT", { sheetId: state.sheet?.character_id, action: check.action }, { store });
-  state.campaignNotice = `Ação "${check.action.label}" adicionada à ficha.`;
+  await dispatchSheetOp(state, "SHEET_ACTION_UPSERT", { sheetId: state.sheet?.character_id, action: check.action }, { store });
+  const { label } = check.action;
+  state.campaignNotice = sheetNotice(state, { saved: `Ação "${label}" adicionada à ficha.`, asked: `a ação "${label}" entra na ficha` });
   return { ok: true };
 }
 
@@ -234,8 +236,8 @@ export async function addCustomSheetAction(state, action, opts = {}) {
 export async function removeCustomSheetAction(state, actionId, opts = {}) {
   const store = opts.store || getDefaultVttStore();
   const label = (state.sheet?.sheet_meta?.clickable_actions || []).find((a) => a.id === actionId)?.label;
-  const res = await dispatchCampaignOp(state, "SHEET_ACTION_REMOVE", { sheetId: state.sheet?.character_id, actionId }, { store });
-  if (label) state.campaignNotice = `Ação "${label}" removida.`;
+  const res = await dispatchSheetOp(state, "SHEET_ACTION_REMOVE", { sheetId: state.sheet?.character_id, actionId }, { store });
+  if (label) state.campaignNotice = sheetNotice(state, { saved: `Ação "${label}" removida.`, asked: `a ação "${label}" sai da ficha` });
   return res;
 }
 
@@ -245,6 +247,7 @@ export async function removeCustomSheetAction(state, actionId, opts = {}) {
  * @param {object} patch Campos editados na UI.
  * @param {object} [opts={}] Opções (`store`).
  * @returns {Promise<object>} Campanha ou ficha atualizada.
+ * @throws {Error} Se não gravou: a mensagem diz o motivo e o que fazer, e `patch` fica em `state.sheetEditDraft`.
  */
 export async function updateSheetBasicInfo(state, patch = {}, opts = {}) {
   const store = opts.store || getDefaultVttStore();
@@ -259,9 +262,7 @@ export async function updateSheetBasicInfo(state, patch = {}, opts = {}) {
     ...systemFieldsForSave(base, patch, abilities),
     attributes_lww: withSpeed({ ...attrs, name: nextName, class_name: nextClass, armor_class: nextAc, abilities }, patch.speedFt),
   });
-  const res = await dispatchCampaignOp(state, "SHEET_UPSERT", { sheet: updated, setActive: true }, { store });
-  state.campaignNotice = `Ficha salva: "${updated.attributes_lww.name}".`;
-  return res;
+  return saveSheetEdit(state, updated, patch, store);
 }
 
 /**
@@ -359,9 +360,15 @@ export async function exportCampaignBackup(state, opts = {}) {
   return { filename: `${doc.id}.voxrpg.zip`, bytes: zipBytes, mime: "application/zip" };
 }
 
+/** Nota de arquivo: por cima de uma que a mesa via, o aparelho do jogador é avisado antes. */
+async function upsertImportedNote(state, note, store) {
+  await hideBeforeUpsert(state, state.campaignDoc?.notesById?.[note.id], note.visibility, store);
+  await upsertCampaignNote(state, note, store);
+}
+
 async function importMarkdownIntoCampaign(state, text, fileName, store) {
   if (!state.campaignId) await createAndSelectCampaign(state, state.tableName || "Campanha Importada", { store });
-  const { markdownToNote, markdownToSheet, splitFrontmatter } = await loadBridge();
+  const { markdownToSheet, readNoteFile, splitFrontmatter } = await loadBridge();
   const { data } = splitFrontmatter(text);
   const isSheet = data.tipo === "ficha" || data.tipo === "npc" || data.vox_tipo === "ficha" || Boolean(data.atributos) || Boolean(data.abilities);
   if (isSheet) {
@@ -370,9 +377,9 @@ async function importMarkdownIntoCampaign(state, text, fileName, store) {
     state.campaignNotice = `Ficha "${sheet.attributes_lww.name}" importada do Markdown.`;
     return { ok: true, kind: "sheet-md", campaignId: state.campaignId };
   }
-  const note = markdownToNote(text, { title: fileName.replace(/\.md$/i, "") });
-  await dispatchCampaignOp(state, "NOTE_UPSERT", { note }, { store });
-  state.campaignNotice = `Nota "${note.title}" importada do Markdown.`;
+  const { note, moved } = readNoteFile(text, { title: fileName.replace(/\.md$/i, "") });
+  await upsertImportedNote(state, note, store);
+  state.campaignNotice = noteNotice(`Nota "${note.title}" importada do Markdown.`, moved);
   return { ok: true, kind: "note-md", campaignId: state.campaignId };
 }
 
@@ -389,11 +396,10 @@ export async function importCampaignFile(state, fileSpec, opts = {}) {
   const name = String(fileSpec?.name || "").trim();
   const rawBytes = fileSpec?.bytes instanceof Uint8Array ? fileSpec.bytes : ENC.encode(String(fileSpec?.bytes ?? ""));
   if (/\.canvas$/i.test(name)) {
-    const canvasJson = (await loadBridge()).parseObsidianCanvas(JSON.parse(DEC.decode(rawBytes)));
-    const note = createNoteDoc({ title: name.replace(/\.canvas$/i, ""), folder: "Pistas", canvasJson, visibility: "shared" });
+    const { note, moved } = (await loadBridge()).readCanvasFile(DEC.decode(rawBytes), name.replace(/\.canvas$/i, ""));
     if (!state.campaignId) await createAndSelectCampaign(state, state.tableName || "Campanha Importada", { store });
-    await upsertCampaignNote(state, note, store);
-    state.campaignNotice = `Quadro Obsidian "${note.title}" importado.`;
+    await upsertImportedNote(state, note, store);
+    state.campaignNotice = noteNotice(`Quadro Obsidian "${note.title}" importado. Só você vê. ${boardReach(note)}`, moved);
     return { ok: true, kind: "canvas", campaignId: state.campaignId };
   }
   if (/\.md$/i.test(name)) return importMarkdownIntoCampaign(state, DEC.decode(rawBytes), name, store);
@@ -510,25 +516,9 @@ export async function advanceCampaignCalendar(state, delta, store = getDefaultVt
  */
 export async function mutateSheetInventory(state, kind, payload, store = getDefaultVttStore()) {
   const removed = kind === "remove" ? (state.sheet?.inventoryItems || []).find((it) => it.id === payload.itemId)?.label : "";
-  const res = await dispatchCampaignOp(state, "INVENTORY_MUTATE", { sheetId: state.sheet?.character_id, kind, ...payload }, { store });
-  state.campaignNotice = inventoryNotice(kind, payload, removed);
+  const res = await dispatchSheetOp(state, "INVENTORY_MUTATE", { sheetId: state.sheet?.character_id, kind, ...payload }, { store });
+  state.campaignNotice = sheetNotice(state, inventoryNotice(kind, payload, removed));
   return res;
-}
-
-/**
- * Texto do aviso depois de mexer na mochila: diz qual item entrou ou saiu; as demais mudanças (equipar, quantidade,
- * posição), uma remoção cujo item não foi achado e uma inclusão sem rótulo (o item sem nome não entra na mochila)
- * ficam no aviso genérico, nunca com um nome vazio ou inventado.
- * @param {string} kind Tipo da mutação (`add`, `remove`, `toggle_equip`, ...).
- * @param {{label?: string}} payload Dados do item (o rótulo vale só no `add`).
- * @param {string|undefined} removedLabel Rótulo do item removido, lido antes da mutação (só no `remove`).
- * @returns {string} Aviso para `state.campaignNotice`.
- */
-function inventoryNotice(kind, payload, removedLabel) {
-  const added = String(payload?.label ?? "").trim();
-  if (kind === "add" && added) return `Item "${added}" adicionado à mochila.`;
-  if (kind === "remove" && removedLabel) return `Item "${removedLabel}" removido.`;
-  return "Mochila atualizada.";
 }
 
 /**
@@ -547,9 +537,9 @@ export async function applySheetLevelUp(state, store = getDefaultVttStore(), pre
     return plan;
   }
   state.rollError = "";
-  await dispatchCampaignOp(state, "LEVEL_UP_APPLY", { sheetId: state.sheet?.character_id, plan: plan.plan }, { store });
+  await dispatchSheetOp(state, "LEVEL_UP_APPLY", { sheetId: state.sheet?.character_id, plan: plan.plan }, { store });
   state.levelUpOpen = false;
-  state.campaignNotice = `Nível ${level} alcançado (+${plan.plan.hpGain} de Vida máxima · proficiência +${plan.plan.proficiencyBonus}).`;
+  state.campaignNotice = sheetNotice(state, levelUpNotice(plan.plan));
   return { ok: true };
 }
 

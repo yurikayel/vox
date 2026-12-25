@@ -6,7 +6,7 @@
  * @module render/feed
  */
 export { renderComposerStrip, renderInlineComposer } from "./feed-composer.js";
-export { formatPostMarkdown, commentsPanelId, renderCommentNestedReplyComposer, renderInlineReplyItem, renderCommentList, renderPostComments } from "./feed-comments.js";
+export { formatPostMarkdown, commentsPanelId, renderInlineReplyItem, renderCommentList, renderPostComments } from "./feed-comments.js";
 export { quarantineShareAttrs, renderQuarantineAction, renderPostOwnerMenu } from "./feed-post-toolbar.js";
 export { getPostFeedLayout } from "./feed-post-media.js";
 export { renderPostTextHtml, renderFrameContentHtml, renderPostFrame, renderPostItem } from "./feed-post-item.js";

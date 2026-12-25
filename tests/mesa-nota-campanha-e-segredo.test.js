@@ -45,7 +45,7 @@ async function twoCampaigns() {
   return { state, store, backend, a, b };
 }
 
-/** Formulário de mentira: `[name=x]` devolve o campo; a escolha de quem vê é o rádio marcado. */
+/** Formulário de mentira: `[name=x]` devolve o campo; a chave ligada vale "shared". */
 const noteForm = ({ title = "", text = "", who = "gm_only" } = {}, dataset = {}) => ({
   dataset,
   querySelector: (sel) => ({
@@ -61,11 +61,11 @@ const ctx = (store) => ({ viewOpts: { store }, redraw() {}, settle: (p) => p });
 function formAsRendered(html, title) {
   const noteId = /data-note-id="([^"]*)"/.exec(html)?.[1];
   const text = /<textarea[^>]*>([^<]*)<\/textarea>/.exec(html)?.[1] ?? "";
-  const who = /value="(shared|gm_only)" checked/.exec(html)?.[1] ?? "gm_only";
+  const who = / value="shared" checked/.test(html) ? "shared" : "gm_only";
   return noteForm({ title, text, who }, noteId ? { noteId } : {});
 }
 
-/** Na campanha A: abre a edição da taverna, digita o segredo, marca "A mesa toda", erra o envio e arma o apagar. */
+/** Na campanha A: abre a edição da taverna, digita o segredo, liga "Mostrar para a mesa", erra o envio e arma o apagar. */
 async function dirtyFormInA(state, store) {
   await ACTION_HANDLERS["note-edit"](state, { dataset: { noteId: "taverna" } }, null, { store });
   captureNoteDraft(state, noteForm({ title: "Taverna", text: `${SEGREDO}: o taverneiro é espião.`, who: "shared" }, { noteId: "taverna" }));
@@ -81,7 +81,7 @@ function assertCleanForm(state, label) {
   const form = renderNoteForm(state);
   assert.doesNotMatch(form, new RegExp(SEGREDO), `${label}: o texto de A não aparece`);
   assert.doesNotMatch(form, /data-note-id=/, `${label}: volta o formulário de nota nova`);
-  assert.match(form, /value="gm_only" checked/, `${label}: volta em "Só o Mestre"`);
+  assert.match(form, /name="noteVisibility" value="shared" \/>/, `${label}: a chave volta desligada`);
 }
 
 test("abrir a campanha B descarta o rascunho de A, mesmo com nota de mesmo id", async () => {
@@ -153,7 +153,9 @@ test("editar com %%...%% junta o segredo novo ao que a nota já guardava, sem re
   assert.equal(plain.gmSecretMarkdown, once.gmSecretMarkdown, "texto sem %% mantém o segredo guardado");
 });
 
-test("o formulário avisa que o trecho entre %%...%% fica só para o Mestre", async () => {
+test("o formulário não pede sinal especial: o segredo tem campo próprio, que avisa que a mesa nunca vê", async () => {
   const { state } = await twoCampaigns();
-  assert.match(renderNoteForm(state), /%%[^<]*%%[^<]*só (para )?o Mestre/i);
+  const html = renderNoteForm(state);
+  assert.doesNotMatch(html, /%%/);
+  assert.match(html, /name="noteSecret"[^>]*aria-describedby="dungeon-note-secret-hint"[\s\S]*id="dungeon-note-secret-hint"[^>]*>A mesa nunca vê esta parte\./);
 });

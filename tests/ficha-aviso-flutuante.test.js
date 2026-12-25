@@ -99,15 +99,15 @@ test("b) incluir item na mochila: o aviso novo sai flutuante, é anunciado uma v
   await incluirItem(handlers, "Lanterna Zeta");
   const m = aviso(container.innerHTML);
   assert.ok(m, "há um aviso desenhado");
-  assert.match(container.innerHTML, new RegExp(`<p class="dungeon-inline-status ${FLUTUANTE}">Item &quot;Lanterna Zeta&quot; adicionado à mochila\\.</p>`));
+  assert.match(container.innerHTML, new RegExp(`<p class="dungeon-inline-status ${FLUTUANTE}">Item &quot;Lanterna Zeta&quot; adicionado à mochila\\. Vale só nesta tela: para guardar, crie uma campanha no Acampamento\\.</p>`));
   const regiao = doc.getElementById("dungeon-notice-live");
   assert.ok(regiao, "a região fixa dos avisos existe");
-  assert.equal(regiao.textContent, 'Item "Lanterna Zeta" adicionado à mochila.', "anunciado na região fixa");
+  assert.equal(regiao.textContent, 'Item "Lanterna Zeta" adicionado à mochila. Vale só nesta tela: para guardar, crie uma campanha no Acampamento.', "anunciado na região fixa");
   assert.equal(m[0].includes("role="), false, "o aviso desenhado não é região viva: quem anuncia é a região fixa, uma vez só");
   assert.equal(state.noticePending, "", "o pendente foi consumido depois do anúncio");
   const depois = renderDungeonView({ screen: "ficha", state });
   assert.equal(depois.includes(FLUTUANTE), false, "o redesenho seguinte, sem aviso novo, não o repete flutuando");
-  assert.match(depois, /<p class="dungeon-inline-status">Item &quot;Lanterna Zeta&quot; adicionado à mochila\.<\/p>/, "o texto continua visível, no lugar normal");
+  assert.match(depois, /<p class="dungeon-inline-status">Item &quot;Lanterna Zeta&quot; adicionado à mochila\. Vale só nesta tela: para guardar, crie uma campanha no Acampamento\.<\/p>/, "o texto continua visível, no lugar normal");
 });
 
 test("c) erro de operação sai flutuante com o botão Fechar, sem região viva, e persiste nos redesenhos até a próxima operação", () => {

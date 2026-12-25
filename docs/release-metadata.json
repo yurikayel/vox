@@ -1,9 +1,9 @@
 {
-  "git_sha": "c28f615f",
-  "branch": "chore/release-v7.180-mvp-alpha",
-  "test_js": 7074,
-  "test_python": 439,
-  "test_total": 7513,
-  "cache_name": "vox-pwa-v7.180-mvp-alpha",
-  "generated_at": "2026-12-24T19:26:46Z"
+  "git_sha": "1a3211f8",
+  "branch": "chore/release-v7.181-mvp-alpha",
+  "test_js": 7566,
+  "test_python": 456,
+  "test_total": 8022,
+  "cache_name": "vox-pwa-v7.181-mvp-alpha",
+  "generated_at": "2026-12-25T05:06:11Z"
 }

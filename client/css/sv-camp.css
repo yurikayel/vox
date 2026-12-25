@@ -100,7 +100,7 @@
   font-weight: 700;
 }
 
-/* Formulário de nota do Mestre (D8): campos empilhados, cabe em 375 px; "Quem vê" com rótulos de 44 px de altura. */
+/* Formulário de nota do Mestre (D8): campos empilhados, cabe em 320 px; a chave tem 48 px de altura e o segredo, fundo e filete próprios. */
 .sv-nota-form {
   display: grid;
   gap: 0.5rem;
@@ -136,32 +136,111 @@
   box-sizing: border-box;
 }
 
-.sv-nota-quem {
+.sv-nota-form label > .dungeon-svg-icon,
+.sv-nota-visto > .dungeon-svg-icon {
+  vertical-align: -0.2em;
+}
+
+.sv-nota-form .sv-nota-chave {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-
-.sv-nota-quem legend {
-  padding: 0;
-  color: var(--sa-on-surface);
-  font-size: 0.88rem;
-}
-
-.sv-nota-quem label {
-  display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  min-height: 44px;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 48px;
+  font-weight: 600;
   cursor: pointer;
 }
 
-.sv-nota-quem input {
-  width: 1.25rem;
-  height: 1.25rem;
+/* A chave: trilho e botão desenhados no próprio campo, que segue sendo um checkbox para teclado e leitor de tela. */
+.sv-nota-form .sv-nota-chave input[role="switch"] {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 44px;
+  height: 24px;
   margin: 0;
+  border: 2px solid var(--sa-on-surface-variant);
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.sv-nota-form .sv-nota-chave input[role="switch"]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--sa-on-surface-variant);
+}
+
+.sv-nota-form .sv-nota-chave input[role="switch"]:checked {
+  border-color: var(--sa-primary);
+  background: var(--sa-primary);
+}
+
+.sv-nota-form .sv-nota-chave input[role="switch"]:checked::after {
+  left: 23px;
+  background: var(--sa-surface);
+}
+
+.sv-nota-segredo {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.75rem 0.875rem 0.875rem;
+  border-left: 3px solid var(--sa-primary);
+  background: var(--sa-surface-high);
+}
+
+/* Nota para ler: texto inteiro, com as quebras de linha de quem escreveu; palavra enorme quebra em vez de alargar a tela. */
+.sv-nota-cartao,
+.sv-nota-cartao .dungeon-lore-top > h3 {
+  min-width: 0;
+}
+
+.sv-nota-cartao {
+  overflow-wrap: anywhere;
+}
+
+.sv-nota-texto {
+  margin: 0;
+  color: var(--sa-on-surface);
+  font-size: 1rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+/* Texto enorme vem em blocos: o navegador só calcula os que estão perto da tela. */
+.sv-nota-texto.is-bloco {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 100rem;
+}
+
+.sv-nota-visto {
+  margin: 0.5rem 0 0;
+  color: var(--sa-on-surface-variant);
+  font-size: 0.82rem;
+}
+
+.sv-nota-visto.is-mesa {
+  color: var(--sa-tertiary);
+}
+
+@media (forced-colors: active) {
+  .sv-nota-form .sv-nota-chave input[role="switch"]::after {
+    background: ButtonText;
+    forced-color-adjust: none;
+  }
+
+  .sv-nota-form .sv-nota-chave input[role="switch"]:checked {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .sv-nota-form .sv-nota-chave input[role="switch"]:checked::after {
+    background: HighlightText;
+  }
 }

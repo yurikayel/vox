@@ -28,7 +28,7 @@ async function gmSession(notes = []) {
   return { state, store };
 }
 
-/** Formulário de mentira: `[name=x]` devolve o campo; a escolha de quem vê é o rádio marcado. */
+/** Formulário de mentira: `[name=x]` devolve o campo; a chave ligada vale "shared". */
 const noteForm = ({ title = "", text = "", who = "gm_only" } = {}, dataset = {}) => ({
   dataset,
   querySelector: (sel) => ({
@@ -45,7 +45,7 @@ test("o formulário de nota está registrado e só aparece para o Mestre com cam
   const { state } = await gmSession();
   assert.ok(SUBMIT_FORMS.has("note-form"));
   assert.match(renderNotesPanel(state), /data-dungeon="note-form"/);
-  assert.match(renderNotesPanel(state), /name="noteVisibility" value="gm_only" checked/, "nota nova nasce só do Mestre");
+  assert.match(renderNotesPanel(state), /name="noteVisibility" value="shared" \/>/, "nota nova nasce só do Mestre");
   assert.doesNotMatch(renderNotesPanel(asPlayer(state)), /data-dungeon="note-form"/);
   assert.doesNotMatch(renderNotesPanel({ ...state, campaignId: "" }), /data-dungeon="note-form"/);
 });

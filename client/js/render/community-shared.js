@@ -213,3 +213,22 @@ export function renderCommunityMetric(label, value, tone = "") {
   const toneCls = tone ? ` agora-metric-value--${tone}` : "";
   return `<div class="agora-metric"><span class="agora-metric-label">${escapeHtml(label)}</span><span class="agora-metric-value${toneCls}">${escapeHtml(value)}</span></div>`;
 }
+
+/**
+ * Slot inicial inserido na aba Governança da comunidade para o Modo Assembleia (v0). Mora aqui, e não em
+ * `assembly-panel.js`, para a aba não trazer o painel inteiro ao boot (PM-01).
+ * @param {string} communityId Identificador da comunidade.
+ * @returns {string} HTML do slot.
+ */
+export function renderAssemblyEntrySlot(communityId) {
+  const id = escapeHtml(communityId);
+  return `<section class="card assembly-entry-slot" data-assembly-slot data-community-id="${id}" style="padding:1rem; margin-bottom:1rem;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+      <div>
+        <strong>🏛️ Modo Assembleia (v0)</strong>
+        <p class="desc" style="margin:0.25rem 0 0; font-size:0.875rem;">Pauta assinada, presença assinável, voto com prazo e ata exportável em Markdown/JSON.</p>
+      </div>
+      <button type="button" class="btn btn-outline btn-sm" data-assembly-action="open" data-community-id="${id}">Abrir painel da assembleia</button>
+    </div>
+  </section>`;
+}

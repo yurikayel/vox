@@ -1,5 +1,4 @@
 [
-  "compose-inline-replies.js :: parentId",
   "compose-stepper.js :: k",
   "feedback-flow.js :: k.id",
   "init-network-sync.js :: item.replyTo",

@@ -273,6 +273,8 @@ function roomlessFields() {
     _hostSeat: "", // a aba anfitriã que abriu o próprio convite: só ela volta a ser Mestre pela rota da Mesa
     _heldOps: null, // fila de ações do jogador: fica gravada na sessão da aba e volta quando ele reabre o convite
     heldOpsCount: 0,
+    sheetEditIssues: [], // o que ficou digitado na ficha é desta campanha: não aparece na ficha da outra
+    sheetEditDraft: null,
   };
 }
 

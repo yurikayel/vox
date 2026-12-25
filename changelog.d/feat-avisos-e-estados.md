@@ -1,2 +1,0 @@
-- Avisos: o aviso flutuante ganhou ícone e cor por tipo, um botão para fechar e mais tempo na tela; o de erro fica até você fechar. Ele aparece acima da barra de baixo e, quando há mais de um, eles se empilham. Na Mesa os avisos ficam no alto do mapa, longe de Carta X e Denunciar.
-- Telas vazias e com erro: feed, hashtags, Assembleia, conversas e lista de comunidades explicam o que houve e mostram um botão com o próximo passo.

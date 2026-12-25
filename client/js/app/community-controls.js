@@ -17,7 +17,35 @@ import { TOPICS_PAGE_SIZE } from "../render/community.js";
 import { orderCommunityTopics } from "../community-topic-order.js";
 import { parseRoute } from "./route-parse.js";
 import { route } from "./navigation.js";
+import { lazyModule } from "./lazy-module.js";
 import { dispatchCommunityModAction } from "./community-metadata.js";
+
+/** Tela da assembleia: ela, o desenho do painel e as contas ficam fora do boot (PM-01). */
+export const assemblyView = lazyModule(() => import("./assembly-ui.js"));
+
+/**
+ * Carrega a tela da assembleia e a liga à página. Se a carga falha, o cartão de entrada vira um aviso com "Tentar de novo";
+ * da 2ª falha em diante oferece também recarregar, porque o navegador guarda a falha de rede do módulo.
+ *
+ * @param {HTMLElement} main Container da página da comunidade.
+ * @param {{communityId: string, meta?: object}} options Contexto da comunidade.
+ * @param {number} [failures=0] Falhas seguidas até aqui.
+ * @returns {Promise<void>}
+ */
+export async function loadAssemblyPanel(main, options, failures = 0) {
+  const ui = await assemblyView.load().catch(() => null);
+  if (ui) return ui.bindAssemblyPanelHost(main, options);
+  const slot = main?.querySelector("[data-assembly-slot]");
+  if (!slot) return;
+  slot.innerHTML = renderStateCard({
+    kind: "offline",
+    text: "O painel da assembleia não carregou. Confira a internet e tente de novo.",
+    action: { label: "Tentar de novo", data: { "lazy-retry": "1" } },
+    secondaryAction: failures ? { label: "Recarregar a página", data: { "lazy-reload": "1" } } : null,
+  });
+  slot.querySelector("[data-lazy-retry]")?.addEventListener("click", () => loadAssemblyPanel(main, options, failures + 1), { once: true });
+  slot.querySelector("[data-lazy-reload]")?.addEventListener("click", () => globalThis.location.reload());
+}
 
 /**
  * Monta o arquivo de gênesis da comunidade exportado pela moderação.
@@ -439,7 +467,7 @@ export function bindCommunityPanelEvents({ main, communityId, meta, filteredTopi
   });
   bindCommunityModHideButtons(communityId);
   bindCommunityTopicControls(main, communityId, filteredTopics);
-  void import("./assembly-ui.js").then((m) => m.bindAssemblyPanelHost(main, { communityId, meta })).catch(() => {});
+  void loadAssemblyPanel(main, { communityId, meta });
 }
 
 /**

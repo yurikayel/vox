@@ -11,6 +11,7 @@ import * as share from "../share.js";
 import * as mod from "../moderation.js";
 import * as cacheNode from "../cache-node.js";
 import * as peers from "../peers.js";
+import { getCachedRouteIdSync } from "../identity/index.js";
 import * as postOwnership from "../post-ownership.js";
 import { filterChannelTopic } from "../community-channel.js";
 import * as profileDirectory from "../profile-directory.js";
@@ -210,7 +211,7 @@ function bindTopicScreenEvents(topicId, topic, finalCommId) {
  */
 function hydrateMissingReplyBodies(filteredReplies, finalCommId) {
   filteredReplies.forEach(async (r) => {
-    if (!r.isLocalP2p && (!r.body || r.body.startsWith("("))) {
+    if (!r.isLocalP2p && (!r.body || String(r.body).startsWith("("))) {
       const d = await gql.fetchTransactionData(r.id, { communityId: finalCommId });
       if (d?.body) {
         const p = document.getElementById(`reply-${r.id}`)?.querySelector(".reply-body");
@@ -267,31 +268,66 @@ async function loadTopicScreenData(topicId, commIdParam, user, scope) {
   return { topic, topicData, isLocal, gateway, demo, hasLocalReplies, finalCommId, ...moderation };
 }
 
+/** Conta e tópico da última tela desenhada: só ela pode ser atualizada em volta do campo. */
+let drawnTopic = "";
+
+/**
+ * Atualiza publicação e respostas em volta do campo aberto, sem tocar nele: texto, cursor e acento em composição ficam.
+ *
+ * @param {(box: HTMLElement) => void} draw Desenha a tela nova do tópico numa caixa solta.
+ * @returns {boolean} `false` se não dá (campo fechado, ou tópico encerrado ou fora do ar): a tela precisa ser desenhada inteira.
+ */
+export function swapTopicAroundComposer(draw) {
+  if (!document.querySelector(".topic-composer .post-comment-composer:not([hidden])")) return false;
+  const box = document.createElement("div");
+  draw(box);
+  if (!box.querySelector(".topic-composer")) return false;
+  for (const sel of ["article.topic-root", ".topic-replies"]) document.querySelector(sel)?.replaceWith(box.querySelector(sel));
+  return true;
+}
+
+/** Casco da tela do tópico com o "carregando". */
+function openTopicShell(user) {
+  const main = render.renderShell(makeShellProps(user, "home", "Tópico"));
+  render.renderLoading(main);
+  return main;
+}
+
+/** Desenha a tela inteira do tópico, com a faixa de origem quando cabe. */
+function paintTopicScreen(main, { demo, isLocal, hasLocalReplies, gateway }, draw) {
+  main.innerHTML = "";
+  if (demo && !isLocal && !hasLocalReplies) render.renderDemoBanner(main);
+  else if (gateway) render.renderGatewayBanner(main, gateway);
+  draw(main);
+}
+
 /**
  * Monta a tela de visualização e respostas de um tópico. O escopo da rota é capturado antes do 1º `await` e conferido
  * depois de cada espera: quem já foi para outra tela não tem o casco, o "carregando" nem o tópico desenhados por cima dela.
+ * Com o campo de resposta aberto neste mesmo tópico, só o que está em volta dele é trocado.
  *
  * @param {string} topicId Identificador do tópico.
  * @param {string} [commIdParam=""] Identificador opcional da comunidade.
- * @returns {Promise<void>}
+ * @returns {Promise<false|void>} `false` se o campo ficou: título, foco e rolagem ficam com quem digita.
  */
 export async function showTopic(topicId, commIdParam = "") {
   const scope = getRouteScope();
   const user = await getActiveUser();
   if (routeLeft(scope)) return;
-  const main = render.renderShell(makeShellProps(user, "home", "Tópico"));
-  render.renderLoading(main);
+  const key = `${getCachedRouteIdSync()}|${topicId}`; // `user` pode ser a carteira, que não muda com a conta
+  const writing = drawnTopic === key && Boolean(document.querySelector(".topic-composer .post-comment-composer:not([hidden])"));
+  const main = writing ? null : openTopicShell(user);
   const data = await loadTopicScreenData(topicId, commIdParam, user, scope);
   if (!data) return;
-  const { topic, topicData, isLocal, gateway, demo, hasLocalReplies, finalCommId, filteredReplies, filteredTopic, isUserMod, communityTitle } = data;
+  const { topic, topicData, finalCommId, filteredReplies, filteredTopic, isUserMod, communityTitle } = data;
   const currentTopic = filteredTopic || topic;
-
-  main.innerHTML = "";
-  if (demo && !isLocal && !hasLocalReplies) render.renderDemoBanner(main);
-  else if (gateway) render.renderGatewayBanner(main, gateway);
-
-  render.renderTopic(main, topicId, currentTopic, filteredReplies, { topicData, isMod: isUserMod, communityId: finalCommId, communityTitle });
+  /** Desenha o tópico numa caixa. */
+  const draw = (box) => render.renderTopic(box, topicId, currentTopic, filteredReplies, { topicData, isMod: isUserMod, communityId: finalCommId, communityTitle });
+  const kept = writing && swapTopicAroundComposer(draw);
+  if (!kept) paintTopicScreen(main || openTopicShell(user), data, draw);
+  drawnTopic = key;
   hydrateMissingReplyBodies(filteredReplies, finalCommId);
   bindLiveProfileSync(currentTopic.author || currentTopic.owner, filteredReplies);
   bindTopicScreenEvents(topicId, currentTopic, finalCommId);
+  return kept ? false : undefined;
 }

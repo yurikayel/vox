@@ -330,6 +330,7 @@ export async function routeImpl() {
     if (routeLeft(scope)) return undefined; // a pessoa saiu enquanto a tela carregava
     return await runWithViewTransition(async () => {
       const result = await draw();
+      if (result === false) return result; // a tela esperou quem digita: título, foco e rolagem ficam
       if (routeLeft(scope)) return result; // carga atrasada de uma rota que já ficou para trás: título, foco e rolagem são da nova
       announceRoute(r);
       lastRenderedHash = nextHash;

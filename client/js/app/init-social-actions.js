@@ -9,10 +9,15 @@ import { route } from "./navigation.js";
 import { openZapModal } from "./zap-modal.js";
 import {
   togglePostComments,
-  toggleCommentReplyComposer,
+  openTopicComposer,
+  closeTopicComposer,
+  startReply,
+  cancelReply,
+  showMoreComments,
+  onCommentInput,
   onInlineReplySubmit,
-  onNestedCommentReplySubmit,
 } from "./compose-inline-replies.js"; // não a fachada screens-compose.js: ela traria as telas de compor para o boot (PM-01)
+import { writingMayEnd } from "../render/feed-comments.js";
 import { handleRepostClick } from "./repost-ui.js";
 import { runButtonAction } from "./action-runner.js";
 import { openPostEditModal, handleDeletePost } from "./init-post-mutation.js";
@@ -42,6 +47,18 @@ export function closeOverflowMenuOnEscape(e) {
 }
 
 /**
+ * Esc no campo de comentário: deixa de responder a alguém ou, na tela do tópico, fecha o campo. O Esc que encerra a
+ * composição de um acento é do teclado, não da tela.
+ *
+ * @param {KeyboardEvent} e
+ */
+export function closeCommentOnEscape(e) {
+  if (e.key !== "Escape" || e.defaultPrevented || e.isComposing || isModalOpen()) return;
+  const form = e.target?.closest?.(".post-comment-composer");
+  if (form && (closeTopicComposer(form) || cancelReply(form))) e.preventDefault();
+}
+
+/**
  * Alterna a reação a um comentário e atualiza o botão.
  *
  * @param {HTMLElement} btn
@@ -52,6 +69,7 @@ function handleCommentReactClick(btn) {
   const res = social.toggleCommentReact(commentId, baseCount);
   btn.classList.toggle("active", res.reacted);
   btn.setAttribute("aria-pressed", res.reacted ? "true" : "false");
+  btn.querySelector(".icon-heart")?.setAttribute("fill", res.reacted ? "currentColor" : "none");
   const countEl = btn.querySelector(".count-comment-reacts");
   if (countEl) {
     if (res.count > 0) {
@@ -64,20 +82,16 @@ function handleCommentReactClick(btn) {
   }
 }
 
-/**
- * Abre ou fecha o campo de resposta de um comentário (só um aberto por vez).
- *
- * @param {HTMLElement} btn
- */
-function handleCommentReplyClick(btn) {
-  const item = btn.closest(".post-comment-item");
-  const form = item?.querySelector(".post-comment-nested-reply");
-  const opening = form?.hidden !== false;
-  document.querySelectorAll(".post-comment-nested-reply:not([hidden])").forEach((f) => {
-    if (f !== form) toggleCommentReplyComposer(f.closest(".post-comment-item"), false);
-  });
-  toggleCommentReplyComposer(item, opening);
-}
+/** O que cada botão dos comentários faz, por classe. @type {Array<[string, (btn: HTMLElement) => unknown]>} */
+const COMMENT_CLICKS = [
+  [".btn-comment", togglePostComments],
+  [".btn-comment-react", handleCommentReactClick],
+  [".btn-comment-reply-cancel", (btn) => cancelReply(btn.closest(".post-comment-composer"))],
+  [".btn-comment-reply", startReply],
+  [".btn-comments-more", showMoreComments],
+  [".btn-topic-reply", openTopicComposer],
+  [".btn-topic-reply-close", (btn) => closeTopicComposer(btn.closest(".post-comment-composer"))],
+];
 
 /**
  * Marca o botão de alternância como ligado ou desligado: `aria-checked` no item de menu, `aria-pressed` nos demais.
@@ -195,21 +209,10 @@ function dispatchPostActionClicks(e) {
   const btnFrame = e.target.closest(".btn-frame-action:not([disabled])");
   if (btnFrame) { e.preventDefault(); handleFrameActionClick(btnFrame); return true; }
 
-  const btnComment = e.target.closest(".btn-comment");
-  if (btnComment) { e.preventDefault(); togglePostComments(btnComment); return true; }
-
-  const btnCommentReact = e.target.closest(".btn-comment-react");
-  if (btnCommentReact) { e.preventDefault(); handleCommentReactClick(btnCommentReact); return true; }
-
-  const btnCancel = e.target.closest(".btn-comment-reply-cancel");
-  if (btnCancel) {
-    e.preventDefault();
-    toggleCommentReplyComposer(btnCancel.closest(".post-comment-item"), false);
-    return true;
+  for (const [sel, act] of COMMENT_CLICKS) {
+    const btn = e.target.closest(sel);
+    if (btn) { e.preventDefault(); void act(btn); return true; }
   }
-
-  const btnReply = e.target.closest(".btn-comment-reply");
-  if (btnReply) { e.preventDefault(); handleCommentReplyClick(btnReply); return true; }
 
   return false;
 }
@@ -273,17 +276,22 @@ export function initSocialInteractions() {
 
   document.addEventListener("keydown", closeOverflowMenuOnEscape);
 
+  document.addEventListener("keydown", closeCommentOnEscape);
+
+  document.addEventListener("input", (e) => {
+    const form = e.target.closest?.(".post-comment-composer");
+    if (form) onCommentInput(form);
+  });
+
+  document.addEventListener("focusout", (e) => {
+    if (e.target.closest?.(".post-comment-composer, #form-inline-topic")) writingMayEnd();
+  });
+
   document.addEventListener("submit", (e) => {
-    const nestedForm = e.target.closest(".post-comment-nested-reply");
-    if (nestedForm) {
-      e.preventDefault();
-      onNestedCommentReplySubmit(nestedForm);
-      return;
-    }
     const form = e.target.closest(".post-comment-composer");
     if (form) {
       e.preventDefault();
-      onInlineReplySubmit(form);
+      void onInlineReplySubmit(form);
     }
   });
 }

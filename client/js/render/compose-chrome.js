@@ -56,6 +56,18 @@ function inlineCollapsedTrigger() {
 }
 
 /**
+ * Há um post em escrita: compositor aberto com o foco, com texto ou com anexo à mostra.
+ *
+ * @returns {boolean}
+ */
+export function isWritingPost() {
+  const form = document.getElementById?.("form-inline-topic");
+  if (!form || form.classList.contains("hidden")) return false;
+  const preview = document.getElementById("inline-topic-preview-wrap");
+  return Boolean(document.activeElement?.closest?.("#form-inline-topic") || document.getElementById("inline-topic-body")?.value?.trim() || (preview && !preview.hidden));
+}
+
+/**
  * Garante a região de status do compositor (no DOM ou criada sob demanda no feed).
  * @returns {HTMLElement|null}
  */

@@ -372,7 +372,7 @@ test("screens-community mantém acoplamento abaixo de 25 imports e preserva fach
   }
 });
 
-test("screens-compose mantém módulos focados (<= 350 linhas) e preserva todos os 20 exports na fachada", () => {
+test("screens-compose mantém módulos focados (<= 350 linhas) e preserva todos os 17 exports na fachada", () => {
   const modules = [
     "screens-compose.js",
     "compose-shared.js",
@@ -404,9 +404,6 @@ test("screens-compose mantém módulos focados (<= 350 linhas) e preserva todos 
     "fillCommentFeed",
     "togglePostComments",
     "appendInlineReply",
-    "appendNestedInlineReply",
-    "toggleCommentReplyComposer",
-    "onNestedCommentReplySubmit",
     "bumpReplyCount",
     "onInlineReplySubmit",
   ];
