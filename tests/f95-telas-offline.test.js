@@ -30,6 +30,7 @@ const FACHADAS = {
   "./js/app/screens-profile.js": "route.js", // perfil, arroba, carteira e Pix abrem sem rede
   "./js/app/screens-vote.js": "route.js", // ver a pauta e votar sem rede
   "./js/app/home-agora.js": "screens-home.js", // o painel Agora da Praça abre sem rede
+  "./js/app/assembly-ui.js": "community-controls.js", // o painel da assembleia abre sem rede
   "./js/vote-locked-rules.js": "../post-supersede.js", // proposta e convocação que chegam sem rede são conferidas
 };
 

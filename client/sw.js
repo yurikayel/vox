@@ -764,6 +764,9 @@ const SHELL_ASSETS = [
   "./js/vote-locked-rules.js",
 
   "./js/shared/mesa-tab-lock.js",
+
+  "./js/app/assembly-ui.js",
+  "./js/assembly-convocacao.js",
 ];
 
 /**
