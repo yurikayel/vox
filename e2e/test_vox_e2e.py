@@ -306,7 +306,7 @@ class VoxPlaywrightE2ETests(PlaywrightE2EHarness):
             # Mesa que não está salva neste aparelho: a tela diz isso em vez de inventar uma mesa de exemplo.
             # Mudar só o hash não recarrega a página: esperar a rota remontar em vez de ler o título da mesa anterior.
             expect(page.locator("#dungeon-table-missing")).to_have_text("Mesa não encontrada", timeout=10000)
-            page.locator(".dungeon-topnav a[href^='#/dungeon/ficha/']").click()
+            page.locator(".dungeon-topnav a[href^='#/dungeon/ficha']").click()
             page.locator("button[data-dungeon='spend-10']").click()
             page.locator("label[for='sheet-tab-about']").click()
             # O teste de gasto além do saldo e a crônica de boatos eram demonstração e saíram da Ficha.

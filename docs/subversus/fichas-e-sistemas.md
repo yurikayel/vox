@@ -8,4 +8,6 @@ Sistemas suportados: **Tormenta20**, **GURPS** e **5e**. A criação é **Rápid
 
 "Ficha salva" só aparece depois de gravar no aparelho. Se a gravação falha (armazenamento cheio ou bloqueado), a tela diz o que fazer e o que foi digitado continua no formulário, até salvar, importar por cima ou tocar em "Descartar o que digitei". Mochila, ações, descansos e nível seguem a mesma regra: o aviso separa o que foi gravado, o que espera o Mestre e o que vale só nesta tela.
 
+O endereço decide a ficha aberta, também depois de recarregar, e a mudança grava nela. O Grupo, no Acampamento, e a lista "Fichas da campanha", no Grimório, levam a cada ficha. Na mesa de outra pessoa, o jogador abre inteiras só as fichas dele; a de outra pessoa abre como resumo (nome, CA e a Vida que o Mestre deixa ver), sem botão que grave.
+
 O pacote `5e` usa só nomes e matemática do SRD 5.2, sob CC-BY-4.0; a atribuição completa está na [licença do README](../../README.md#licença). Os pacotes `t20` e `gurps4e` trazem apenas estrutura e matemática; textos e catálogos ficam com o jogador ([spec](../specs/ficha-personagem-brainstorm-v0.md), §9).

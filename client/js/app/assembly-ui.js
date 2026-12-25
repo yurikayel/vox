@@ -38,9 +38,9 @@ import {
   tallyAssemblyAgendaVotes,
 } from "../assembly-presence.js";
 import { renderAssemblyPanel } from "../render/assembly-panel.js";
+import { publishStaysLocal, showKeptLocalToast, signAs } from "./compose-shared.js";
 import { writtenAssemblyForms } from "../render/compose-chrome.js";
 import { writingMayEnd } from "../render/feed-comments.js";
-import { publishStaysLocal, showKeptLocalToast } from "./compose-shared.js";
 
 /**
  * Gera um identificador local com prefixo usando `randomBase36`.
@@ -60,10 +60,11 @@ const localOf = (type, communityId) => cacheNode.getLocalPosts({ type, community
 /**
  * Assina, persiste localmente e espalha via gossip.
  * @param {object} payload Payload plano.
+ * @param {string} [author=""] Conta que escreveu: só ela assina.
  * @returns {Promise<object>}
  */
-async function signAndBroadcast(payload) {
-  const signed = await localAccount.signPayload(payload);
+async function signAndBroadcast(payload, author = "") {
+  const signed = await signAs(author, payload);
   await cacheNode.saveLocalPost(signed);
   peers.broadcastGossip(signed);
   return signed;
@@ -197,7 +198,7 @@ export async function loadAssemblyContext(communityId, meta = {}, now = Date.now
 
 /**
  * Publica convocação de assembleia com pauta assinada.
- * @param {object} draft Rascunho da convocação.
+ * @param {object} draft Rascunho da convocação; `author`, se vier, é a única conta que assina.
  * @returns {Promise<object>} Post assinado.
  */
 export async function publishAssemblyConvocacao(draft) {
@@ -206,7 +207,7 @@ export async function publishAssemblyConvocacao(draft) {
     ...payload,
     id: newId("asm"),
     authorDisplay: localAccount.getDisplayName() || "",
-  });
+  }, draft.author);
 }
 
 /**
@@ -245,7 +246,7 @@ export async function submitAssemblyPresence(convocacao, note = "") {
 
 /**
  * Assina e publica um voto com prazo (`type: "vote"`) para um item da pauta.
- * @param {{convocacao: object, agendaId: string, choice: string, blockReason?: string}} input Dados do voto.
+ * @param {{convocacao: object, agendaId: string, choice: string, blockReason?: string, author?: string}} input Dados do voto; `author`, se vier, é a única conta que assina.
  * @param {number} [now=Date.now()] Instante em ms.
  * @returns {Promise<object>} Voto assinado.
  */
@@ -255,7 +256,7 @@ export async function submitAssemblyVote(input, now = Date.now()) {
     ...payload,
     id: newId("avt"),
     authorDisplay: localAccount.getDisplayName() || "",
-  });
+  }, input.author);
 }
 
 /**
@@ -358,7 +359,9 @@ async function refreshAssemblyPanel(slot, opts, sent = null) {
  */
 export async function mountAssemblyPanel(slot, { communityId, meta = {}, now = Date.now(), sent = null }) {
   const ctx = await loadAssemblyContext(communityId, meta, now);
-  const putBack = keepWrittenForms(slot, sent);
+  const sameAccount = [undefined, ctx.routeId].includes(slot.voxAccount); // o texto de uma conta não passa para o painel de outra
+  const putBack = sameAccount ? keepWrittenForms(slot, sent) : () => {};
+  slot.voxAccount = ctx.routeId;
   slot.innerHTML = renderAssemblyPanel({
     communityId,
     items: ctx.items,
@@ -468,7 +471,7 @@ async function runAssemblyAction(button, slot, { communityId, meta }) {
 async function runPublishSubmit(form, slot, { communityId, meta }) {
   const errorEl = form.querySelector("[data-assembly-error]");
   try {
-    await publishAssemblyConvocacao(readPublishForm(form, communityId));
+    await publishAssemblyConvocacao({ ...readPublishForm(form, communityId), author: slot.voxAccount });
     if (publishStaysLocal()) showKeptLocalToast("A convocação ficou guardada");
     else share.showToast("Convocação e pauta assinadas e publicadas.");
     await refreshAssemblyPanel(slot, { communityId, meta }, form);
@@ -502,6 +505,7 @@ async function runVoteSubmit(form, slot, { communityId, meta }) {
       agendaId: form.dataset.agendaId,
       choice: String(data.get("choice")),
       blockReason: String(data.get("blockReason") || ""),
+      author: slot.voxAccount,
     });
     share.showToast("Voto assinado e registrado.");
     await refreshAssemblyPanel(slot, { communityId, meta }, form);

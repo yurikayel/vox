@@ -19,6 +19,7 @@ import {
   showDice3dAfterRedraw,
 } from "./dungeon-dom-focus.js";
 import { ensureDungeonLayoutStyles } from "./dungeon-layout-style.js";
+import { openSheetAt } from "./dungeon-sync-bridge.js";
 import { bindInventoryDrag } from "./inventory-drag-ui.js";
 import {
   bootstrapDungeonPersistence,
@@ -30,7 +31,7 @@ import {
 } from "./dungeon-persistence.js";
 import { CANVAS_DETACHERS, DIORAMA_OVERLAYS, isDungeonUnmounted, mountSceneCanvas, unmountDungeonContainer, uploadSceneMapBlob } from "./dungeon-scene-actions.js";
 import { nudgeTokenAnnounced } from "./token-nudge-live.js";
-import { canReadCampaigns, listCampaignsForGuest, markPersistenceUnavailable, resetSessionForAccountChange, settleGuestJoin, storedInviteFor, tableRouteStatus } from "./dungeon-restore.js";
+import { canReadCampaigns, followSheetAddress, listCampaignsForGuest, markPersistenceUnavailable, resetSessionForAccountChange, settleGuestJoin, storedInviteFor, tableRouteStatus } from "./dungeon-restore.js";
 import { leaveGuestSeatFor, resumeHostAfter } from "./vtt-host-wire.js";
 import { getDungeonSession, updateFavoriteSlider } from "./dungeon-state.js";
 import {
@@ -75,12 +76,12 @@ export function renderDungeonView(opts = {}) {
   applyDungeonWirePrefs(state, opts);
   const missing = tableRouteStatus(state, opts.tableId) === "missing";
   if (opts.tableId && !missing) state.tableId = opts.tableId;
-  if (opts.charId) state.sheet.char_id = opts.charId;
+  if (opts.charId) openSheetAt(state, opts.charId);
   const renderer = SCREEN_RENDERERS[activeTab];
   return renderDungeonChrome({
     activeTab,
     tableId: state.tableId,
-    charId: state.sheet.char_id,
+    charId: state.campaignDoc ? state.sheet.char_id : "", // sem campanha, a ficha é a de exemplo: o id dela não é pedido de ninguém
     guardiansOnline: state.leases.length,
     viewerRole: state.viewerRole || "player",
     networked: state.vttConnection?.transport === "rede",
@@ -129,7 +130,8 @@ function redrawContainer(container, opts, focusOverride = "", preserveDraft = fa
   const state = opts.state || getDungeonSession();
   rememberNoticeFocus(container, state);
   DIORAMA_OVERLAYS.get(container)?.detach();
-  container.innerHTML = renderDungeonView(opts);
+  container.innerHTML = renderDungeonView({ ...opts, charId: "" }); // o endereço já foi aplicado ao montar; a ficha pode ter mudado desde então
+  followSheetAddress(opts, state);
   bindActiveCanvas(container, opts);
   rebindDioramaOverlay(container, state);
   restoreUiViewState(container, snap, focusOverride || takeHudPanelFocus(state), preserveDraft);
@@ -406,6 +408,8 @@ export function wireDungeonView(container, opts = {}) {
   container.dataset.dungeonWired = "1";
   const viewOpts = { ...opts };
   const sessionState = viewOpts.state || getDungeonSession();
+  if (viewOpts.charId) openSheetAt(sessionState, viewOpts.charId);
+  followSheetAddress(viewOpts, sessionState); // já aqui: recarregar antes de um redesenho abre a mesma campanha
   const onSync = () => redrawContainer(container, viewOpts, "", true);
   sessionState._onSyncUpdate = onSync;
   sessionState.pendingRestore = null;

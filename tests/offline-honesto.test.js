@@ -3,13 +3,13 @@
  * português, e a comunidade abre com o que há no aparelho enquanto o servidor não responde. Telas: `offline-honesto-telas.test.js`.
  */
 import "./setup.js";
-import test from "node:test";
+import test, { mock } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { installFakeDom, mount } from "./helpers/cov-t6-dom.mjs";
 import { installFakeDocument, captureToasts } from "./helpers/cov-t4-dom.mjs";
 import { ligaAparelho } from "./helpers/aparelho-ligado.mjs";
-import { drainMicrotasks } from "./helpers/wait-until.js";
+import { drainMicrotasks, waitUntil } from "./helpers/wait-until.js";
 
 const pub = await import("../client/js/app/inline-composer-publish.js");
 const compartilhado = await import("../client/js/app/compose-shared.js");
@@ -176,6 +176,7 @@ test("convocar assembleia: sem ninguém ligado diz que ficou no aparelho; com um
   const dom = installFakeDocument();
   const toasts = captureToasts(dom);
   t.after(() => { toasts.stop(); dom.restore(); });
+  mock.timers.reset(); // `captureToasts` para o relógio, e aqui a espera é pela assinatura de verdade
   const { bindAssemblyPanelHost } = await import("../client/js/app/assembly-ui.js");
   const contas = await import("../client/js/identity/index.js");
   await contas.ensureLocalAccount();
@@ -192,7 +193,7 @@ test("convocar assembleia: sem ninguém ligado diz que ficou no aparelho; com um
   const convoca = async () => {
     const antes = toasts.list().length;
     ouvintes.submit({ target: form, preventDefault() {} });
-    for (let i = 0; i < 2000 && toasts.list().length === antes; i += 1) await new Promise((r) => setImmediate(r)); // `captureToasts` para o `setTimeout`
+    await waitUntil(() => toasts.list().length > antes);
     return toasts.list().at(-1).text;
   };
   assert.match(await convoca(), /A convocação ficou guardada neste aparelho e vai para outros aparelhos quando algum se conectar/);

@@ -496,7 +496,7 @@ async function refreshFromServer(request, shown, { routeScope, mirror }) {
  *
  * @param {string} communityId Identificador da comunidade.
  * @param {string} [tab="posts"] Aba ativa.
- * @returns {Promise<void>}
+ * @returns {Promise<void|false>} `false` se a tela ficou como estava: o roteador não mexe em título, foco nem rolagem.
  */
 export async function showCommunity(communityId, tab = "posts") {
   const routeScope = getRouteScope(); // antes do 1º await: depois dele já pode ser a rota seguinte
@@ -506,7 +506,7 @@ export async function showCommunity(communityId, tab = "posts") {
   lastRequest = request;
   const local = await loadCommunityState(request, { localOnly: true });
   if (routeLeft(routeScope) || lastRequest !== request) return; // a pessoa já foi para outra rota ou pediu outra aba
-  if (local && mustWait(request, routeScope)) return;
+  if (local && mustWait(request, routeScope)) return false;
   if (!local) showMissingCommunity(request);
   const draw = isSameTab(request) ? redrawInPlace : drawCommunity;
   const fullPage = local ? await draw(local, routeScope) : false;

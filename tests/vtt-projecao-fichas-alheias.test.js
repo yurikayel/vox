@@ -44,7 +44,9 @@ test("ficha alheia chega só com a lista de permissão; a própria chega complet
   assert.deepEqual(view.sheetsById.bia, {
     character_id: "bia",
     campaign_id: "camp",
+    reduced: true,
     name: "bia",
+    armor_class: 15,
     attributes_lww: { name: "bia", armor_class: 15 },
   });
   assert.equal(view.sheetsById.ana.pools_base.hp_max, 30);
