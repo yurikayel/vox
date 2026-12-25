@@ -116,6 +116,54 @@ class ConviteDepoisDaEntradaE2ETests(PlaywrightE2EHarness):
             _close_ctx(ctx_gm)
             _close_ctx(ctx_gu)
 
+    def _connects(self, gm, guest):
+        for page in (gm, guest):
+            expect(page.locator(".dungeon-vtt-connection")).to_contain_text(CONNECTED, timeout=WAIT_MS)
+
+    def _accept_age(self, guest):
+        guest.locator("#oauth-custom-name-input").fill("Convidada")
+        guest.locator("#btn-oauth-save-name").click()
+        guest.locator("#pact-age-18").wait_for(state="visible", timeout=15000)
+        guest.locator("#pact-age-18").check()
+
+    def test_52_ajustar_rede_depois_guarda_o_convite_e_voltar_conecta(self):
+        ctx_gm, gm, invite = self._open_gm()
+        ctx_gu, guest, sockets, _ = self._open_guest(invite)
+        try:
+            self._accept_age(guest)
+            guest.locator("#btn-pact-settings").click()
+            expect(guest.locator(".vox-toast").filter(has_text="O convite da mesa continua valendo").first).to_be_visible(timeout=15000)
+            self.assertIn("#/settings/network", guest.evaluate("() => location.hash"))
+            self.assertEqual([u for u in sockets if u.rstrip("/") == self.ws_url], [], "a mesa não conecta fora do convite")
+            guest.go_back()
+            self._connects(gm, guest)
+        finally:
+            _close_ctx(ctx_gm)
+            _close_ctx(ctx_gu)
+
+    def test_53_sem_pular_sem_envio_do_nome_antes_da_idade_e_contato_antigo_nao_desvia(self):
+        ctx_gm, gm, invite = self._open_gm()
+        ctx_gu, guest, sockets, _ = self._open_guest(invite)
+        memory = []
+        guest.on("request", lambda r: memory.append(r.url) if "/memory/" in r.url else None)
+        try:
+            guest.locator("#oauth-custom-name-input").wait_for(state="visible", timeout=15000)
+            self.assertEqual(guest.locator("#btn-oauth-skip").count(), 0, "convite de mesa pede nome e idade: sem Pular")
+            guest.evaluate("() => localStorage.setItem('vox-convite-chegada-v1', JSON.stringify({ inviter: 'vx_amiga', token: 'AbCdEfGhIjKlMnOpQrStUv', at: Date.now() }))")
+            guest.locator("#oauth-custom-name-input").fill("Convidada")
+            guest.locator("#btn-oauth-save-name").click()
+            guest.locator("#pact-age-18").wait_for(state="visible", timeout=15000)
+            guest.wait_for_timeout(_SILENCE_MS)
+            self.assertEqual(memory, [], "o nome não vai ao servidor de memória antes de confirmar a idade")
+            guest.locator("#pact-age-18").check()
+            guest.locator("#btn-pact-accept").click()
+            self._connects(gm, guest)
+            self.assertTrue(guest.evaluate("() => location.hash").startswith("#/dungeon/entrar/"), "continua na mesa, não vai à tela do contato")
+            self.assertIsNotNone(guest.evaluate("() => localStorage.getItem('vox-convite-chegada-v1')"), "o convite de contato continua guardado")
+        finally:
+            _close_ctx(ctx_gm)
+            _close_ctx(ctx_gu)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -102,9 +102,10 @@ function renderInviteLeadHtml(invite) {
  *
  * @param {string} currentName
  * @param {object|null} [invite=null]
+ * @param {boolean} [requireName=false] Convite de mesa: nome e idade são pedidos, então "Pular" não aparece.
  * @returns {string}
  */
-function renderGenesisEntryHtml(currentName, invite = null) {
+function renderGenesisEntryHtml(currentName, invite = null, requireName = false) {
   return `
           <h2 id="oauth-enrich-title" class="genesis-panel-title">Entrar na Vox</h2>
           ${renderInviteLeadHtml(invite)}
@@ -126,10 +127,10 @@ function renderGenesisEntryHtml(currentName, invite = null) {
             <button type="submit" id="btn-oauth-save-name" class="agora-btn agora-btn--primary">Criar conta</button>
           </form>
           <div id="oauth-email-kit-slot" class="oauth-email-kit-slot" hidden></div>
-          <div class="genesis-links">
+          ${requireName ? "" : `<div class="genesis-links">
             <button type="button" id="btn-oauth-skip" class="genesis-link">Pular, escolho o nome depois</button>
           </div>
-          <p class="genesis-skip-note">Sem nome, você não aparece no diretório.</p>`;
+          <p class="genesis-skip-note">Sem nome, você não aparece no diretório.</p>`}`;
 }
 
 /**
@@ -200,12 +201,12 @@ function renderGenesisConfirmHtml() {
 }
 
 /** Onboarding em duas telas para quem é novo: entrada e pacto (18+). "Já tenho conta" é o desvio. */
-function renderGenesisStepsHtml(currentName, invite = null) {
+function renderGenesisStepsHtml(currentName, invite = null, requireName = false) {
   return `
         <section class="genesis-panel genesis-panel--steps">
           ${renderGenesisPortasHtml()}
           <div id="oauth-enrich-error" class="oauth-enrich-error" role="alert" hidden></div>
-          ${genesisStep("entry", renderGenesisEntryHtml(currentName, invite), { hidden: false })}
+          ${genesisStep("entry", renderGenesisEntryHtml(currentName, invite, requireName), { hidden: false })}
           ${genesisStep("have", renderGenesisHaveHtml(), { back: "entry" })}
           ${genesisStep("confirm", renderGenesisConfirmHtml())}
           ${genesisStep("pact", renderPactStepHtml())}
@@ -215,10 +216,11 @@ function renderGenesisStepsHtml(currentName, invite = null) {
 /**
  * Onboarding — tela 12 do guia de design, em etapas (uma decisão por tela).
  * @param {HTMLElement} container
- * @param {{ invite?: { name: string } | null, mode?: "entry" | "import" }} [opts] `invite`: a entrada diz quem chamou;
- *   `mode: "import"`: só importar nome e foto (Perfil), sem a entrada
+ * @param {{ invite?: { name: string } | null, mode?: "entry" | "import", requireName?: boolean }} [opts] `invite`: a entrada diz quem chamou;
+ *   `mode: "import"`: só importar nome e foto (Perfil), sem a entrada;
+ *   `requireName`: entrada por convite de mesa, sem o "Pular, escolho o nome depois"
  */
-export function renderOAuthEnrich(container, { invite = null, mode = "entry" } = {}) {
+export function renderOAuthEnrich(container, { invite = null, mode = "entry", requireName = false } = {}) {
   if (!container) return;
   const currentName = escapeHtml(localAccount.getDisplayName() || "");
   container.innerHTML = `
@@ -232,7 +234,7 @@ export function renderOAuthEnrich(container, { invite = null, mode = "entry" } =
           </div>
           <h1 class="genesis-title">Sua voz. <span>Sua chave.</span></h1>
         </header>
-        ${mode === "import" ? renderImportPanelHtml() : renderGenesisStepsHtml(currentName, invite)}
+        ${mode === "import" ? renderImportPanelHtml() : renderGenesisStepsHtml(currentName, invite, requireName)}
       </div>
     </div>`;
   genesisTrap?.deactivate();

@@ -23,7 +23,7 @@ import {
   shouldShowCantinaGate,
 } from "./cantina-gate.js";
 import { forgetDraftsInTab } from "./inline-composer-state.js";
-import { ensureOnboardingSideEffects } from "./onboarding-side-effects.js";
+import { ensureOnboardingSideEffects, isTypingSomewhere } from "./onboarding-side-effects.js";
 import { showHome } from "./screens-home.js";
 import * as readFirst from "./read-first.js";
 import { startStorageDurability } from "./storage-durability-flow.js";
@@ -85,12 +85,17 @@ function applyOAuthProviderAvailability() {
  * Sincroniza identidade, cartão da malha e diretório depois do onboarding.
  */
 function syncIdentityAndDirectoryAfterOnboarding(restored = false) {
+  if (!isPactComplete()) return void (syncAfterEntry = { restored }); // nome digitado, idade ainda não: nada sai do aparelho antes dos 18+
+  syncAfterEntry = null;
   void syncIdentity();
   void meshProfile.syncMeshProfileCard();
   // Conta recuperada: o nome e o cartão podem chegar pela rede depois da entrada; redesenha a casca quando chegarem.
   if (restored) void centralMemory.joinOrStartSync().then((r) => (adoptOwnCardName() || r?.hydratedCount > 0 ? redrawWhenEntryDone() : undefined), () => {});
   else void centralMemory.syncWithCentralMemory();
 }
+
+/** Sincronização que esperou o fim da entrada (nome e idade); roda quando o pacto é aceito. */
+let syncAfterEntry = null;
 
 /** Verdadeiro entre o fim de uma recuperação de conta e o primeiro redesenho da casca (portão 18+ pode vir no meio). */
 let restoredAwaitingRedraw = false;
@@ -119,18 +124,6 @@ function redrawWhenEntryDone() {
   restoredAwaitingRedraw = false;
   if (isTypingSomewhere()) return; // o nome tardio não pode apagar o que a pessoa está escrevendo
   void redrawRoute();
-}
-
-const TEXT_FIELDS = 'textarea, [contenteditable="true"], input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"])';
-
-/**
- * Há um campo de texto com foco ou com algo escrito na tela atual?
- * @returns {boolean}
- */
-function isTypingSomewhere() {
-  const active = document.activeElement;
-  if (active && active !== document.body && typeof active.matches === "function" && active.matches(TEXT_FIELDS)) return true;
-  return Array.from(document.querySelectorAll(TEXT_FIELDS)).some((el) => String(el.value ?? "") !== "");
 }
 
 /**
@@ -277,7 +270,7 @@ export function openOAuthEnrichModal({ onComplete, withPact = false, mode = "ent
   if (!modalContainer) return;
   genesisWithPact = withPact;
 
-  render.renderOAuthEnrich(modalContainer, { invite: inviteArrival.peekInviteArrival(), mode });
+  render.renderOAuthEnrich(modalContainer, { invite: inviteArrival.peekInviteArrival(), mode, requireName: Boolean(parseRoute().joinP2p) }); // convite de mesa: nome e idade, sem "pular"
   modalContainer.querySelector(".genesis-panel--steps")?.addEventListener("click", (e) => {
     const go = e.target.closest("[data-genesis-go]");
     if (!go) return;
@@ -468,6 +461,7 @@ export function describeWipeOutcome(outcome) {
 
 /** Conta acabou de nascer: pede ao navegador para não apagar e avisa que ela ainda não tem saída (ADR-032). */
 function protectNewAccount() {
+  if (syncAfterEntry) syncIdentityAndDirectoryAfterOnboarding(syncAfterEntry.restored); // o nome que esperava a idade segue agora
   void startStorageDurability({ hasAccount: hasFullEntry }).catch(() => {});
   void startAccountExitBanner({ hasAccount: hasFullEntry }).catch(() => {});
 }
@@ -501,7 +495,7 @@ function redrawCommunity() {
 /** Chegou por convite: quem chamou vira contato e a pessoa cai na tela dele, com o cartão do vínculo. */
 function landOnInviter(user) {
   const arrival = inviteArrival.peekInviteArrival();
-  if (!arrival || !user || arrival.inviter === user) return false;
+  if (!arrival || !user || arrival.inviter === user || parseRoute().joinP2p) return false; // o convite de mesa aberto vale primeiro; o de contato continua guardado
   inviteArrival.clearInviteArrival();
   if (!addContactAndNotify(arrival.inviter, arrival.name)) share.showToast(CONTACT_NOT_SAVED, "error");
   const target = inviteArrival.inviteArrivalHash(arrival);
@@ -546,6 +540,7 @@ function bindPactActions(modalContainer) {
     render.closePactModal(modalContainer);
     protectNewAccount();
     void localAccount.getRouteId().then((u) => ensureOnboardingSideEffects(u));
+    if (parseRoute().joinP2p) share.showToast("O convite da mesa continua valendo: use Voltar do navegador para conectar."); // o convite vive no endereço anterior do histórico
     location.hash = "#/settings/network";
   });
 }

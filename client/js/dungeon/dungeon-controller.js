@@ -31,7 +31,7 @@ import {
 } from "./dungeon-persistence.js";
 import { CANVAS_DETACHERS, DIORAMA_OVERLAYS, isDungeonUnmounted, mountSceneCanvas, unmountDungeonContainer, uploadSceneMapBlob } from "./dungeon-scene-actions.js";
 import { nudgeTokenAnnounced } from "./token-nudge-live.js";
-import { canReadCampaigns, followSheetAddress, holdInvite, listCampaignsForGuest, markPersistenceUnavailable, resetSessionForAccountChange, settleGuestJoin, storedInviteFor, tableRouteStatus } from "./dungeon-restore.js";
+import { canReadCampaigns, followSheetAddress, holdInvite, releaseInviteNotice, listCampaignsForGuest, markPersistenceUnavailable, resetSessionForAccountChange, settleGuestJoin, storedInviteFor, tableRouteStatus } from "./dungeon-restore.js";
 import { leaveGuestSeatFor, resumeHostAfter } from "./vtt-host-wire.js";
 import { getDungeonSession, updateFavoriteSlider } from "./dungeon-state.js";
 import {
@@ -340,9 +340,8 @@ export function handleCanvasKeydown(container, viewOpts, ev, settle = settleAndR
 function hydrateP2pJoin(container, viewOpts) {
   const state = viewOpts.state || getDungeonSession();
   const hash = viewOpts.joinP2p ? (typeof location !== "undefined" ? location.hash : "") : storedInviteFor(state, viewOpts);
-  if (!hash && !viewOpts.joinP2p) return false;
-  const held = viewOpts.entryHold?.();
-  if (held) return holdInvite(state, held, () => redrawContainer(container, viewOpts, "", true)); // sem a entrada completa nada é contatado
+  if (!hash && !viewOpts.joinP2p) return releaseInviteNotice(state); // sem convite pendente, o aviso de espera não vale
+  if (holdInvite(state, viewOpts.entryHold?.(), () => redrawContainer(container, viewOpts, "", true))) return true; // sem a entrada completa a mesa não conecta
   const listed = listCampaignsForGuest(state, viewOpts.store);
   const job = attachVttPlayerJoin(state, hash, {
     store: viewOpts.store,

@@ -58,3 +58,16 @@ test("convite com a entrada completa conecta como antes, sem passo a mais", asyn
   assert.ok(Channel.opened > 0);
   state.syncPeer?.close?.();
 });
+
+test("o aviso de espera some quando a entrada fecha ou quando já não há convite; outro aviso fica", async () => {
+  const state = openInvite(() => "entrada");
+  await waitUntil(() => state.campaignNotice, 1000);
+  globalThis.location = { hash: "#/dungeon" };
+  wireDungeonView(makeHost(), { screen: "acampamento", state, entryHold: () => "entrada" });
+  await drainMicrotasks();
+  assert.equal(state.campaignNotice, "", "sem convite pendente o aviso não vale");
+  state.campaignNotice = "Outro aviso da mesa.";
+  wireDungeonView(makeHost(), { screen: "acampamento", state, entryHold: () => "" });
+  await drainMicrotasks();
+  assert.equal(state.campaignNotice, "Outro aviso da mesa.", "só o texto da espera é retirado");
+});

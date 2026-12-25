@@ -74,17 +74,33 @@ const INVITE_HELD_NOTICE = {
 };
 
 /**
- * Convite que espera a entrada completa: grava o aviso (o que falta, ou que a faixa de idade não deixa a conta entrar) e redesenha.
+ * Convite que espera a entrada completa: grava o aviso (o que falta, ou que a faixa de idade não deixa a conta entrar) e
+ * redesenha. Com a entrada completa (`why` vazio) tira o aviso de espera e deixa o convite conectar.
  * @param {object} state Estado da sessão.
- * @param {"entrada"|"idade"} why Motivo da espera (`entryHold`).
+ * @param {""|"entrada"|"idade"|undefined} why Motivo da espera (`entryHold`).
  * @param {() => void} redraw Redesenho da tela.
- * @returns {true} Sempre `true`: a entrada pelo convite foi tratada, sem conectar.
+ * @returns {boolean} `true` se o convite ficou em espera (nada conecta); `false` se pode conectar.
  */
 export function holdInvite(state, why, redraw) {
+  if (!why) return releaseInviteNotice(state);
   state.campaignNotice = INVITE_HELD_NOTICE[why];
   state.noticeError = why === "idade";
   redraw();
   return true;
+}
+
+/**
+ * Tira da tela o aviso de espera quando ele já não vale (entrada completa, ou nenhum convite pendente). Só mexe no
+ * texto da espera: qualquer outro aviso da mesa fica.
+ * @param {object} state Estado da sessão.
+ * @returns {false} Sempre `false`: não há entrada pelo convite a tratar.
+ */
+export function releaseInviteNotice(state) {
+  if (Object.values(INVITE_HELD_NOTICE).includes(state.campaignNotice)) {
+    state.campaignNotice = "";
+    state.noticeError = false;
+  }
+  return false;
 }
 
 /**
