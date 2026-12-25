@@ -3,6 +3,7 @@
  * antigo, nem relógio adiantado, nem post a trazem de volta. Módulos reais; só a rede é falsa.
  */
 import "./setup.js";
+import { entradaCompleta } from "./helpers/entrada-completa.js";
 import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { person } from "./signer.js";
@@ -56,6 +57,7 @@ beforeEach(async () => {
   globalThis.fetch = async () => { throw new TypeError("sem rede no teste"); };
   await localAccount.wipeLocalAccount();
   localStorage.clear();
+  entradaCompleta();
   localStorage.setItem("vox-central-memory-chosen-v2", "http://memoria.teste");
   centralMemory.resetCentralMemoryCursor();
   await localAccount.ensureLocalAccount();

@@ -14,6 +14,7 @@ const ageGate = await import("../client/js/age-gate.js");
 const localAccount = await import("../client/js/identity/index.js");
 const navigation = await import("../client/js/app/navigation.js");
 const inviteArrival = await import("../client/js/invite-arrival.js");
+const contacts = await import("../client/js/contacts.js");
 
 /** Aceita o pacto com a pessoa no endereço `hash`; devolve quantas vezes a rota rodou de novo. */
 async function aceitarEm(hash, aoPreparar = () => {}) {
@@ -47,12 +48,20 @@ test("aceitar o pacto na rota do convite de mesa redesenha a rota uma vez, para 
   assert.equal(await aceitarEm(CONVITE_MESA), 1);
 });
 
-test("convite de contato guardado não desvia quem entra por um convite de mesa, e continua guardado", async () => {
+test("convite de contato guardado vira contato sem desviar quem entra por um convite de mesa", async () => {
   const sala = "vx_" + "a".repeat(24);
-  const token = "T".repeat(22);
-  // o convite de contato fica guardado ao entrar (a limpeza do aparelho em aceitarEm roda antes, por isso o semeio vem no 1º redesenho)
-  const redesenhos = await aceitarEm(CONVITE_MESA, () => inviteArrival.rememberInviteArrival({ inviter: sala, token, name: "Ana" }));
+  const redesenhos = await aceitarEm(CONVITE_MESA, () => inviteArrival.rememberInviteArrival({ inviter: sala, token: "T".repeat(22), name: "Ana" }));
   assert.equal(redesenhos, 1);
   assert.equal(globalThis.location.hash, CONVITE_MESA, "a pessoa continua na mesa");
-  assert.equal(inviteArrival.peekInviteArrival()?.inviter, sala, "o convite de contato continua guardado");
+  assert.equal(inviteArrival.peekInviteArrival(), null, "o convite de contato foi usado");
+  assert.equal(contacts.hasContact(sala), true, "o contato foi criado");
+});
+
+test("nome digitado antes de uma recarga: ao aceitar o pacto o cartão é publicado mesmo sem a pendência na memória", async () => {
+  const profileDirectory = await import("../client/js/profile-directory.js");
+  // a recarga zerou o módulo; só o nome ficou guardado no aparelho (aceitarEm limpa o aparelho antes de chamar aoPreparar)
+  await aceitarEm("#/c/vox", () => localStorage.setItem("vox-display-name", "Ana"));
+  const routeId = await localAccount.getRouteId();
+  await settle();
+  assert.equal(profileDirectory.getProfileCard(routeId)?.name, "Ana");
 });

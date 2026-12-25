@@ -23,7 +23,7 @@ import {
   shouldShowCantinaGate,
 } from "./cantina-gate.js";
 import { forgetDraftsInTab } from "./inline-composer-state.js";
-import { ensureOnboardingSideEffects, isTypingSomewhere } from "./onboarding-side-effects.js";
+import { ensureOnboardingSideEffects, hideSkipForInvite, isOAuthClientConfigured, isTypingSomewhere, restoredToast } from "./onboarding-side-effects.js";
 import { showHome } from "./screens-home.js";
 import * as readFirst from "./read-first.js";
 import { startStorageDurability } from "./storage-durability-flow.js";
@@ -50,16 +50,6 @@ export {
   reportOAuthEnrichFailure,
   runOAuthEnrichSignIn,
 } from "./onboarding-oauth-ui.js";
-
-/**
- * Diz se um id de cliente OAuth do `config/oauth.json` está preenchido de verdade.
- * @param {unknown} id Valor lido do arquivo (pode faltar ou ser o texto de exemplo `YOUR_…`).
- * @returns {boolean} `true` quando há um id real.
- */
-function isOAuthClientConfigured(id) {
-  const value = String(id || "").trim();
-  return Boolean(value) && !value.includes("YOUR_");
-}
 
 /**
  * Esconde os botões de Google e Meta quando o `config/oauth.json` não traz o id do cliente.
@@ -124,15 +114,6 @@ function redrawWhenEntryDone() {
   restoredAwaitingRedraw = false;
   if (isTypingSomewhere()) return; // o nome tardio não pode apagar o que a pessoa está escrevendo
   void redrawRoute();
-}
-
-/**
- * Aviso ao concluir a recuperação: só chama a pessoa pelo nome quando ele é conhecido neste aparelho.
- * @param {string} [displayName] Nome recuperado, se houver.
- * @returns {string}
- */
-function restoredToast(displayName) {
-  return displayName ? `Identidade restaurada com sucesso! Boas-vindas, ${displayName}!` : "Identidade restaurada com sucesso!";
 }
 
 /**
@@ -314,7 +295,7 @@ export function checkOAuthEnrichStep() {
     checkPactModal();
     return;
   }
-  if (document.getElementById("oauth-enrich-overlay")) return;
+  if (document.getElementById("oauth-enrich-overlay")) return void (parseRoute().joinP2p && hideSkipForInvite());
   openOAuthEnrichModal({ onComplete: () => checkPactModal(), withPact: true });
 }
 
@@ -357,10 +338,16 @@ export function hasFullEntry() {
  * Por que a entrada ainda não libera quem chegou por um convite de mesa: `""` (pode conectar), `"entrada"` (falta nome ou
  * o pacto com a confirmação de idade) ou `"idade"` (entrou, mas a faixa de idade não deixa escrever).
  *
- * @returns {"" | "entrada" | "idade"}
+ * @returns {"" | "entrada" | "nome" | "idade"} `"nome"`: entrada completa, mas sem nome escolhido (usou "Pular" antes).
  */
 export function entryHold() {
-  return hasFullEntry() ? "" : hasPassedCantinaGate() && isPactComplete() ? "idade" : "entrada";
+  if (hasFullEntry()) return localAccount.getDisplayName().trim() ? "" : "nome";
+  return hasPassedCantinaGate() && isPactComplete() ? "idade" : "entrada";
+}
+
+/** Convite de mesa sem nome escolhido: abre só o pedido do nome; salvo o nome, a rota é redesenhada e a mesa conecta. */
+export function askInviteName() {
+  if (!document.getElementById("oauth-enrich-overlay")) openOAuthEnrichModal({ onComplete: () => void redrawRoute() });
 }
 
 /** Guardas de escrita desde o boot: valem antes de a 1ª rota rodar e para quem ainda não confirmou 18+. */
@@ -461,7 +448,7 @@ export function describeWipeOutcome(outcome) {
 
 /** Conta acabou de nascer: pede ao navegador para não apagar e avisa que ela ainda não tem saída (ADR-032). */
 function protectNewAccount() {
-  if (syncAfterEntry) syncIdentityAndDirectoryAfterOnboarding(syncAfterEntry.restored); // o nome que esperava a idade segue agora
+  if (localAccount.getDisplayName()) syncIdentityAndDirectoryAfterOnboarding(syncAfterEntry?.restored); // o nome que esperava a idade segue agora, também depois de uma recarga
   void startStorageDurability({ hasAccount: hasFullEntry }).catch(() => {});
   void startAccountExitBanner({ hasAccount: hasFullEntry }).catch(() => {});
 }
@@ -495,9 +482,10 @@ function redrawCommunity() {
 /** Chegou por convite: quem chamou vira contato e a pessoa cai na tela dele, com o cartão do vínculo. */
 function landOnInviter(user) {
   const arrival = inviteArrival.peekInviteArrival();
-  if (!arrival || !user || arrival.inviter === user || parseRoute().joinP2p) return false; // o convite de mesa aberto vale primeiro; o de contato continua guardado
+  if (!arrival || !user || arrival.inviter === user) return false;
   inviteArrival.clearInviteArrival();
   if (!addContactAndNotify(arrival.inviter, arrival.name)) share.showToast(CONTACT_NOT_SAVED, "error");
+  if (parseRoute().joinP2p) return false; // o convite de mesa aberto vale primeiro: o contato fica criado e a pessoa segue na mesa
   const target = inviteArrival.inviteArrivalHash(arrival);
   if (location.hash === target) void showConnect(arrival.inviter, arrival.token);
   else location.hash = target;

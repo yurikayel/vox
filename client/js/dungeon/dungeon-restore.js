@@ -70,6 +70,7 @@ export function storedInviteFor(state, route) {
 
 const INVITE_HELD_NOTICE = {
   entrada: "Para entrar na mesa, conclua primeiro a sua entrada: nome e confirmação de idade. Ao terminar, a mesa conecta sozinha.",
+  nome: "Para entrar na mesa, escolha primeiro o seu nome. Ao salvar, a mesa conecta sozinha.",
   idade: "Esta conta não pode entrar numa mesa pela faixa de idade. Nada foi conectado.",
 };
 
@@ -77,7 +78,7 @@ const INVITE_HELD_NOTICE = {
  * Convite que espera a entrada completa: grava o aviso (o que falta, ou que a faixa de idade não deixa a conta entrar) e
  * redesenha. Com a entrada completa (`why` vazio) tira o aviso de espera e deixa o convite conectar.
  * @param {object} state Estado da sessão.
- * @param {""|"entrada"|"idade"|undefined} why Motivo da espera (`entryHold`).
+ * @param {""|"entrada"|"nome"|"idade"|undefined} why Motivo da espera (`entryHold`).
  * @param {() => void} redraw Redesenho da tela.
  * @returns {boolean} `true` se o convite ficou em espera (nada conecta); `false` se pode conectar.
  */

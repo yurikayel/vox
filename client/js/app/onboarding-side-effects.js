@@ -30,3 +30,31 @@ export function isTypingSomewhere() {
   if (active && active !== document.body && typeof active.matches === "function" && active.matches(TEXT_FIELDS)) return true;
   return Array.from(document.querySelectorAll(TEXT_FIELDS)).some((el) => String(el.value ?? "") !== "");
 }
+
+/**
+ * Entrada já aberta na Praça e convite de mesa aberto na mesma aba: nome e idade são pedidos, então o "Pular" some.
+ * @returns {void}
+ */
+export function hideSkipForInvite() {
+  document.getElementById("btn-oauth-skip")?.closest(".genesis-links")?.setAttribute("hidden", "");
+  document.getElementById("oauth-skip-note")?.setAttribute("hidden", "");
+}
+
+/**
+ * Diz se um id de cliente OAuth do `config/oauth.json` está preenchido de verdade.
+ * @param {unknown} id Valor lido do arquivo (pode faltar ou ser o texto de exemplo `YOUR_…`).
+ * @returns {boolean} `true` quando há um id real.
+ */
+export function isOAuthClientConfigured(id) {
+  const value = String(id || "").trim();
+  return Boolean(value) && !value.includes("YOUR_");
+}
+
+/**
+ * Aviso ao concluir a recuperação: só chama a pessoa pelo nome quando ele é conhecido neste aparelho.
+ * @param {string} [displayName] Nome recuperado, se houver.
+ * @returns {string}
+ */
+export function restoredToast(displayName) {
+  return displayName ? `Identidade restaurada com sucesso! Boas-vindas, ${displayName}!` : "Identidade restaurada com sucesso!";
+}

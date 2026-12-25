@@ -130,7 +130,7 @@ function renderGenesisEntryHtml(currentName, invite = null, requireName = false)
           ${requireName ? "" : `<div class="genesis-links">
             <button type="button" id="btn-oauth-skip" class="genesis-link">Pular, escolho o nome depois</button>
           </div>
-          <p class="genesis-skip-note">Sem nome, você não aparece no diretório.</p>`}`;
+          <p class="genesis-skip-note" id="oauth-skip-note">Sem nome, você não aparece no diretório.</p>`}`;
 }
 
 /**

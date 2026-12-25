@@ -4,7 +4,7 @@ import * as mock from "../mock.js";
 import { getFlags } from "../feature-flags.js";
 import { root } from "../render/util.js";
 import * as openFramesHost from "../open-frames-host.js";
-import { entryHold } from "./onboarding.js";
+import { askInviteName, entryHold } from "./onboarding.js";
 import { getActiveUser, getLocalDisplayName, makeShellProps } from "./context.js";
 import { renderMofnLab, wireMofnLab } from "../labs/mofn-lab.js";
 import { setMesaReportFocusTrap } from "../dungeon/mesa-report.js";
@@ -135,6 +135,7 @@ export async function showDungeonScreen(route = {}, scope = getRouteScope()) {
   if (!appRoot || routeLeft(scope)) return;
   const notice = render.renderOpsNotice?.(getFlags().notice) || "";
   const demoBanner = mock.isDemoMode?.() ? render.renderDemoModeBanner?.() || "" : "";
+  if (route.joinP2p && entryHold() === "nome") askInviteName(); // entrada completa mas sem nome (usou "Pular"): pede só o nome
   const opts = {
     screen: route.screen || "acampamento",
     tableId: route.tableId,

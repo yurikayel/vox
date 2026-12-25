@@ -4,6 +4,7 @@
  * `localStorage`; só o DOM e a rede são falsos.
  */
 import "./setup.js";
+import { entradaCompleta } from "./helpers/entrada-completa.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { makeEl, installDom, settle, unrefLongTimers, waitFor } from "./helpers/cov-t5-dom.mjs";
@@ -36,6 +37,7 @@ const webrtcState = await import("../client/js/webrtc-peer-state.js");
 
 function reset() {
   localStorage.clear();
+  entradaCompleta();
   relay = { online: false };
   blobs.length = 0;
   globalThis.confirm = () => true;

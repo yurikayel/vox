@@ -159,7 +159,30 @@ class ConviteDepoisDaEntradaE2ETests(PlaywrightE2EHarness):
             guest.locator("#btn-pact-accept").click()
             self._connects(gm, guest)
             self.assertTrue(guest.evaluate("() => location.hash").startswith("#/dungeon/entrar/"), "continua na mesa, não vai à tela do contato")
-            self.assertIsNotNone(guest.evaluate("() => localStorage.getItem('vox-convite-chegada-v1')"), "o convite de contato continua guardado")
+            self.assertIsNone(guest.evaluate("() => localStorage.getItem('vox-convite-chegada-v1')"), "o convite de contato foi usado")
+        finally:
+            _close_ctx(ctx_gm)
+            _close_ctx(ctx_gu)
+
+
+    def test_54_entrada_completa_sem_nome_pede_so_o_nome_e_conecta_em_seguida(self):
+        ctx_gm, gm, invite = self._open_gm()
+        ctx_gu, guest, sockets, _ = self._open_guest("%s/" % self.base_url)
+        try:
+            # quem usou "Pular" na Praça: pacto aceito e idade confirmada, nome vazio
+            guest.evaluate("""async () => {
+              localStorage.setItem('vox-cantina-v1', 'true'); localStorage.setItem('vox-pact-accepted', 'true');
+              localStorage.removeItem('vox-display-name');
+              (await import('/js/age-gate.js')).confirmAdult();
+            }""")
+            guest.goto(invite, wait_until="domcontentloaded")
+            guest.locator("#oauth-custom-name-input").wait_for(state="visible", timeout=15000)
+            self.assertEqual(guest.locator("#btn-oauth-skip").count(), 0, "sem Pular")
+            self.assertFalse(guest.locator("#pact-age-18").is_visible(), "a idade não é pedida de novo")
+            self._assert_quiet(gm, guest, sockets, "sem nome")
+            guest.locator("#oauth-custom-name-input").fill("Convidada")
+            guest.locator("#btn-oauth-save-name").click()
+            self._connects(gm, guest)
         finally:
             _close_ctx(ctx_gm)
             _close_ctx(ctx_gu)

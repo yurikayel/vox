@@ -14,10 +14,11 @@ import * as ageGate from "../client/js/age-gate.js";
 import { drainMicrotasks, waitUntil } from "./helpers/wait-until.js";
 
 /** Aparelho local (a faixa 13-17 só liga em host local) com a entrada no estado pedido. */
-function aparelho({ cantina = false, pacto = false, faixa = "" } = {}) {
+function aparelho({ cantina = false, pacto = false, faixa = "", nome = "Ana" } = {}) {
   globalThis.localStorage.clear();
   globalThis.__VOX_TEST_MINORS__ = true;
   globalThis.location = { hostname: "127.0.0.1", hash: "" };
+  if (nome) globalThis.localStorage.setItem("vox-display-name", nome);
   if (cantina) globalThis.localStorage.setItem("vox-cantina-v1", "true");
   if (pacto) globalThis.localStorage.setItem("vox-pact-accepted", "true");
   if (faixa) ageGate.declareTier(faixa, { minorsEnabled: true });
@@ -32,6 +33,10 @@ test("entryHold: entrada por fazer, idade que barra e entrada completa", () => {
   assert.equal(entryHold(), "idade", "adolescente sem responsável: entrou, mas não escreve");
   aparelho({ cantina: true, pacto: true, faixa: "18+" });
   assert.equal(entryHold(), "", "entrada completa");
+  aparelho({ cantina: true, pacto: true, faixa: "18+", nome: "" });
+  assert.equal(entryHold(), "nome", "idade confirmada, mas sem nome escolhido (usou Pular)");
+  aparelho({ cantina: true, pacto: true, faixa: "18+", nome: "   " });
+  assert.equal(entryHold(), "nome", "nome só com espaços não vale");
 });
 
 class Channel {
@@ -83,4 +88,22 @@ test("entrada por convite de mesa não oferece o \"Pular, escolho o nome depois\
   assert.ok(cont.innerHTML.includes("btn-oauth-save-name"), "o nome continua pedido");
   renderOAuthEnrich(cont, {});
   assert.ok(cont.innerHTML.includes("btn-oauth-skip"), "fora do convite, igual");
+});
+
+test("sem nome escolhido, a mesa não conecta e o aviso pede só o nome", async () => {
+  aparelho({ cantina: true, pacto: true, faixa: "18+", nome: "" });
+  const state = await abrirConvitePelaTela();
+  await waitUntil(() => state.campaignNotice, 1000);
+  assert.match(state.campaignNotice, /escolha primeiro o seu nome/);
+  assert.equal(Channel.opened, 0);
+});
+
+test("antes da idade o cartão e o anúncio não levam o nome; completa a entrada, sincronizam", async () => {
+  const { syncMeshProfileCard } = await import("../client/js/mesh-profile.js");
+  const { pactComplete } = await import("../client/js/central-memory-directory.js");
+  aparelho({ cantina: true, pacto: true, nome: "Ana" });
+  assert.equal(pactComplete(), false);
+  assert.equal(await syncMeshProfileCard(), null, "pacto sem idade: nada sai");
+  aparelho({ cantina: true, pacto: true, faixa: "18+", nome: "Ana" });
+  assert.equal(pactComplete(), true);
 });

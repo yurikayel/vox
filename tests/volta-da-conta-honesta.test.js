@@ -4,6 +4,7 @@
  * conta só sai com senha. Módulos reais; só o DOM (mini-DOM do repo), a rede e o envio do pedido são falsos.
  */
 import "./setup.js";
+import { entradaCompleta } from "./helpers/entrada-completa.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { makeEl, installDom, settle, waitFor } from "./helpers/cov-t5-dom.mjs";
@@ -43,6 +44,7 @@ const FOTO = "https://exemplo.test/ana.png";
 async function wipedDevice() {
   globalThis.fetch = OFFLINE;
   localStorage.clear();
+  entradaCompleta();
   sessionStorage.clear();
   globalThis.location = { hash: "#/", search: "", reload() { this.reloads = (this.reloads || 0) + 1; } };
   globalThis.window.location = globalThis.location;
@@ -52,6 +54,7 @@ async function wipedDevice() {
   const card = await profileCard.buildSignedProfileCard({ displayName: "Ana Teste", bio: "Mestra de mesa", avatarUrl: FOTO, pronouns: "ela/dela" });
   await localAccount.wipeLocalAccount();
   localStorage.clear();
+  entradaCompleta();
   localStorage.setItem("vox-central-memory-chosen-v2", "http://memoria.teste");
   return { words, routeId, card };
 }
@@ -336,6 +339,7 @@ test("volta pelo arquivo, que só traz o nome: bio e foto vêm do cartão públi
     const file = await localAccount.exportAccountBundle("senha de teste bem longa");
     await localAccount.wipeLocalAccount();
     localStorage.clear();
+    entradaCompleta();
     localStorage.setItem("vox-central-memory-chosen-v2", "http://memoria.teste");
     const server = memoryServer(routeId, [card]);
     await enter(typeof file === "string" ? file : JSON.stringify(file));
