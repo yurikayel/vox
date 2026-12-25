@@ -6,3 +6,4 @@
 - Comentários: enquanto você escreve, um post apagado por quem publicou sai da tela na hora. Se for o post que você está comentando, aparece um aviso e o seu texto fica no campo para copiar. As outras novidades aparecem quando você termina.
 - Comentários: se a publicação falhar depois que você saiu da tela, um aviso diz onde o texto ficou guardado.
 - Comentários: ao atualizar para uma versão nova, o app pergunta antes se houver um comentário começado em outra tela.
+- Publicar: o campo não fecha mais no meio da digitação quando chega um post de outra pessoa ou a tela se atualiza. As novidades aparecem quando você publica, recolhe o campo ou sai dele sem texto.

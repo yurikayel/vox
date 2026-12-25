@@ -5,10 +5,12 @@ import * as peers from "../peers.js";
 import * as voxels from "../voxels.js";
 import { honestMessage } from "../honest-errors.js";
 import { parseRoute } from "./route-parse.js";
-import { route } from "./navigation.js";
+import { route, setRedrawHold } from "./navigation.js";
 import { showHome, showTagFeed } from "./screens-home.js";
 import { bumpReplyCount, appendInlineReply } from "./compose-inline-replies.js";
 import { cardsOnScreen, isWritingComment, onWritingMayEnd, retractCard } from "../render/feed-comments.js";
+import { isWritingPost } from "../render/compose-chrome.js";
+import { getCachedRouteIdSync } from "../identity/index.js";
 import { getTombstone } from "../cache-node.js";
 import { isUserBlocked } from "../moderation.js";
 import { syncIdentity } from "./screens-network.js";
@@ -80,6 +82,13 @@ let held = null;
 let heldTimer = null;
 
 /**
+ * Há um comentário ou um post em escrita nesta tela.
+ *
+ * @returns {boolean}
+ */
+const isWriting = () => isWritingComment() || isWritingPost();
+
+/**
  * Executa o redesenho guardado, se a pessoa terminou de escrever. Em outra tela ele já não serve: a navegação a desenhou.
  *
  * @returns {void}
@@ -88,7 +97,7 @@ function runHeldRedraw() {
   if (!held) return;
   clearTimeout(heldTimer);
   heldTimer = setTimeout(() => {
-    if (!held || (held.hash === location.hash && isWritingComment())) return;
+    if (!held || (held.hash === location.hash && isWriting())) return;
     const { hash, draw } = held;
     held = null;
     if (hash === location.hash) void draw();
@@ -112,7 +121,7 @@ async function dropRemovedCards() {
 }
 
 /**
- * Redesenha a tela ou, se alguém escreve um comentário nela, guarda o redesenho para depois e só tira o que foi apagado ou
+ * Redesenha a tela ou, se alguém escreve um comentário ou um post nela, guarda o redesenho para depois e só tira o que foi apagado ou
  * bloqueado. A tela do tópico não espera, porque troca só o que está em volta do campo, a menos que o tópico tenha saído.
  *
  * @param {{name: string}} cur Rota atual.
@@ -120,7 +129,7 @@ async function dropRemovedCards() {
  * @returns {Promise<void>}
  */
 async function redrawOrHold(cur, draw) {
-  if (!isWritingComment()) {
+  if (!isWriting()) {
     draw();
     return;
   }
@@ -133,6 +142,25 @@ async function redrawOrHold(cur, draw) {
   }
   held = { hash, draw };
   runHeldRedraw(); // a pessoa pode ter terminado durante a consulta
+}
+
+/**
+ * Guarda um redesenho pedido pelo próprio app ou por outra aba, se o foco está num dos campos. Com a conta trocada não espera:
+ * a tela ainda é a da conta que saiu.
+ *
+ * @param {() => unknown} draw Redesenho.
+ * @param {string} fields Seletor dos campos.
+ * @returns {boolean} `true` se guardou.
+ */
+function holdWhileTyping(draw, fields) {
+  const owner = document.getElementById?.("feed-inline-composer")?.dataset?.userRoute;
+  if (!document.activeElement?.closest?.(fields) || (owner && owner !== getCachedRouteIdSync())) {
+    held = null; // quem pediu desenha agora
+    return false;
+  }
+  held = { hash: location.hash, draw };
+  void dropRemovedCards();
+  return true;
 }
 
 /**
@@ -193,7 +221,7 @@ function handleGossipTombstone(tombstone, cur) {
     void leaveRemovedTopic();
   } else if (cur.name === "tag-feed" && cur.slug) {
     void redrawOrHold(cur, () => showTagFeed(cur.slug));
-  } else if (isWritingComment()) {
+  } else if (isWriting()) {
     void dropRemovedCards();
   }
 }
@@ -269,6 +297,7 @@ export function bindGossipSubscriptions() {
   });
 
   onWritingMayEnd(runHeldRedraw);
+  setRedrawHold(holdWhileTyping);
 
   peers.onSignalingHealth((down) => {
     share.showToast(honestMessage(down ? "signalingDown" : "signalingBack"), down ? "warning" : "info");

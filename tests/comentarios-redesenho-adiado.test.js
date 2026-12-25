@@ -34,6 +34,9 @@ const render = await import("../client/js/render.js");
 const ir = await import("../client/js/app/compose-inline-replies.js");
 const actions = await import("../client/js/app/init-social-actions.js");
 const sync = await import("../client/js/app/init-network-sync.js");
+const home = await import("../client/js/app/screens-home.js");
+const navigation = await import("../client/js/app/navigation.js");
+const composer = await import("../client/js/app/inline-composer.js");
 const events = await import("../client/js/peers-events.js");
 const cacheNode = await import("../client/js/cache-node.js");
 const moderation = await import("../client/js/moderation.js");
@@ -233,4 +236,75 @@ test("versão nova: atualizar pergunta pelo comentário guardado em outra tela, 
     ir.onCommentInput(form);
   }
   assert.equal(kept("#/config"), null, "campo limpo não pergunta");
+});
+
+/** Abre o compositor da Ágora que está na tela e deixa a pessoa escrevendo nele. */
+function writePost(text) {
+  composer.expandInlineComposer();
+  const field = doc.getElementById("inline-topic-body");
+  field.focus();
+  field.value = text;
+  field.dispatchEvent({ type: "input", target: field });
+  return field;
+}
+
+/** Desenha a Ágora de verdade, com o compositor dela. */
+async function openHome() {
+  await localAccount.ensureLocalAccount();
+  await home.showHome("for-you");
+  assert.ok(doc.getElementById("inline-topic-body"), "a Ágora tem compositor");
+}
+
+/** O campo é o mesmo, com o texto inteiro e o foco. */
+function assertStillWriting(field, text) {
+  assert.ok(doc.getElementById("inline-topic-body") === field, "o campo não foi trocado");
+  assert.deepEqual([field.isConnected, field.value, doc.activeElement === field], [true, text, true]);
+}
+
+test("post novo no meio da digitação de um post não fecha o campo; ao recolher, a tela se atualiza", async () => {
+  await openHome();
+  const field = writePost("Mutirão de sáb");
+  await holdRedraw();
+  field.value += "ado, às 9 h";
+  assertStillWriting(field, "Mutirão de sábado, às 9 h");
+  mock.timers.enable({ apis: ["setTimeout"] });
+  leave(field);
+  mock.timers.tick(5000);
+  mock.timers.reset();
+  await drainMicrotasks();
+  await cacheNode.getLocalPosts({ type: "topic" });
+  assert.equal(field.isConnected, true, "ainda há texto por publicar");
+  field.focus();
+  composer.collapseInlineComposer();
+  leave(field);
+  assert.ok(await waitUntil(() => !field.isConnected), "recolheu: a tela se atualiza");
+});
+
+test("redesenho do próprio app que já tinha começado não leva o que a pessoa passou a escrever", async () => {
+  await openHome();
+  const late = home.showHome("for-you"); // como depois do pacto: a tela só é trocada quando os dados chegam
+  const field = writePost("começou a escrever");
+  await late;
+  assertStillWriting(field, "começou a escrever");
+});
+
+test("aviso de outra aba espera quem escreve um post; se a conta mudou, a tela é redesenhada", async () => {
+  await openHome();
+  let routed = 0;
+  navigation.setRoute(async () => { routed += 1; });
+  const field = writePost("em outra janela");
+  await navigation.route();
+  assert.equal(routed, 0);
+  assertStillWriting(field, "em outra janela");
+  doc.getElementById("feed-inline-composer").setAttribute("data-user-route", "vx_conta_que_saiu");
+  await navigation.route();
+  assert.equal(routed, 1);
+});
+
+test("quem volta à Ágora com o foco num campo de outra tela vê a Ágora desenhada", async () => {
+  await openHome();
+  app().innerHTML = "<p>outra tela</p>";
+  writeIn("p10", "vx_a");
+  await home.showHome("for-you");
+  assert.doesNotMatch(app().innerHTML, /outra tela/);
 });
