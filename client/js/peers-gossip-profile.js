@@ -47,6 +47,9 @@ function isCovered(seen, item) {
  */
 export function isProfileCardSeen(item) {
   if (isCovered(seenCards.get(item.id), item)) return true;
+  const exit = profileDirectory.getSearchExit(item.routeId);
+  // Retirada feita neste aparelho e ainda pendente: nenhum cartão a desfaz antes de um servidor responder.
+  if (exit && ((exit.pending && !exit.remote) || cardTime(item) <= exit.at)) return true;
   const stored = profileDirectory.getProfileCard(item.routeId);
   if (stored?.gossipCardId !== item.id) return false;
   return isCovered({ at: Number(stored.gossipCardAt || 0), sig: stored.gossipCardSig }, item);
@@ -80,7 +83,10 @@ export async function applyVerifiedProfileCardItem(item) {
   if (isProfileCardSeen(item)) return false;
   const applied = applyProfileCard(item);
   if (applied) markProfileCardSeen(item);
-  if (applied && item.routeId === localAccount.getCachedRouteIdSync()) await adoptOwnSignedCard(item);
+  if (applied && item.routeId === localAccount.getCachedRouteIdSync()) {
+    if (!item.discoverable) localAccount.setMeshDiscoverable(false); // saiu em outro aparelho da conta
+    await adoptOwnSignedCard(item);
+  }
   return applied;
 }
 
@@ -119,7 +125,8 @@ export function holdRestoredCard(routeId) {
 
 /**
  * Um servidor respondeu com tudo o que tem: adota o cartão público da conta ativa ou, se ele não conhece nenhum, solta
- * a publicação, porque não existe nada a apagar. Entrada desta conta que não deu para adotar mantém o cartão segurado.
+ * a publicação, porque não existe nada a apagar. Entrada desta conta que não deu para adotar mantém o cartão segurado,
+ * a não ser que a pessoa tenha saído da busca: aí é a retirada que precisa ir.
  * @param {object[]} profiles Entradas do diretório que o servidor mandou.
  * @returns {Promise<void>}
  */
@@ -127,7 +134,7 @@ export async function settleOwnCard(profiles) {
   const me = localAccount.getCachedRouteIdSync();
   if (!profileDirectory.isOwnCardHeld(me)) return;
   const known = profiles.find((p) => p?.routeId === me || p?.author === me);
-  if ((await adoptOwnSignedCard(known?.signedCard)) || known) return;
+  if ((await adoptOwnSignedCard(known?.signedCard)) || (known && localAccount.getMeshDiscoverable())) return;
   if (localAccount.getCachedRouteIdSync() === me) profileDirectory.setOwnCardHeld(me, false);
 }
 
@@ -139,15 +146,15 @@ export async function settleOwnCard(profiles) {
 function applyProfileCard(item) {
   // Validar antes de olhar a validade: um cartão vencido só apaga o cartão de quem o assinou.
   const check = profileCard.validateProfileCardItem(item);
+  if (item.discoverable === false && (check.ok || check.reason === "expired")) {
+    profileDirectory.recordSearchExit(item);
+    return true;
+  }
   if (check.reason === "expired") {
     profileDirectory.removeProfileCard(item.routeId);
     return true;
   }
   if (!check.ok) return false;
-  if (!item.discoverable) {
-    profileDirectory.removeProfileCard(item.routeId);
-    return true;
-  }
   // Cartão sem nome (de app antigo) não é guardado nem repassado.
   if (!profileDirectory.hasChosenCardName({ name: item.displayName, routeId: item.routeId })) return false;
   profileDirectory.setProfileCard(item.routeId, {

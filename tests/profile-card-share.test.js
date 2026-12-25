@@ -30,7 +30,8 @@ async function sentProfiles(reply = {}) {
     globalThis.fetch = originalFetch;
     centralMemory.setCentralMemoryAutoPush(false);
   }
-  return body.profiles.map((c) => c.routeId);
+  // A retirada da busca (`discoverable: false`) também vai, mas não é um cartão: não traz nome, foto nem bio.
+  return body.profiles.filter((c) => c.discoverable !== false).map((c) => c.routeId);
 }
 
 test("P1 - só cartão com nome escolhido sai do aparelho", () => {

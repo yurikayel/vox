@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as render from "../client/js/render.js";
+import { renderNetworkSettings } from "../client/js/render/network.js";
 import * as desenhoPerfil from "../client/js/render/profile.js";
 import * as polis from "../client/js/labs/parado/polis.js";
 
@@ -97,7 +98,7 @@ test("roadmap-ui: renderProfile exibe moderação local para outro autor", () =>
 
 test("roadmap-ui: renderNetworkSettings inclui seção de moderação local e regras", () => {
   const main = createContainer();
-  render.renderNetworkSettings(main, {
+  renderNetworkSettings(main, {
     settings: { enabled: true },
     metrics: {},
     cacheStats: { count: 0 },

@@ -7,8 +7,8 @@ import { markProfileCardSeen, seenStamp } from "./peers-gossip-profile.js";
 import * as profileNote from "./profile-note.js";
 import * as peers from "./peers.js";
 import * as centralMemory from "./central-memory.js";
+import { ensureOwnExit, publishesOwnCard } from "./central-memory-directory.js";
 import * as featureFlags from "./feature-flags.js";
-import { isAllowed } from "./age-gate.js";
 
 /**
  * Aplica ao diretório local o cartão de um perfil assinado.
@@ -55,11 +55,11 @@ async function publishHeldCard() {
 
 /**
  * Sincroniza ou revoga o cartão de perfil local e propaga a atualização pela malha. Cartão segurado (conta que voltou
- * e ainda não achou o seu) só sai depois que um servidor responde; a revogação sempre sai.
+ * e ainda não achou o seu) só sai depois que um servidor responde; a retirada da busca sempre sai.
  * @returns {Promise<object|null>} Cartão assinado, registro de revogação emitido ou `null` se está segurado.
  */
 export async function syncMeshProfileCard() {
-  if ((localAccount.getMeshDiscoverable() && isAllowed("discoverable"))) {
+  if (publishesOwnCard()) {
     if (profileDirectory.isOwnCardHeld()) return publishHeldCard();
     const signed = await profileCard.buildSignedProfileCard();
     applyLocalCardFromSigned(signed);
@@ -72,7 +72,8 @@ export async function syncMeshProfileCard() {
     }
     return signed;
   }
-  const revoke = await profileCard.buildRevokeProfileCard();
+  // Quem desligou a busca tem a retirada guardada, para ir também ao servidor; a trava de idade só tira o cartão da malha.
+  const revoke = localAccount.getMeshDiscoverable() ? await profileCard.buildRevokeProfileCard() : await ensureOwnExit();
   applyLocalCardFromSigned(revoke);
   peers.broadcastProfileCardUpdate(revoke);
   return revoke;

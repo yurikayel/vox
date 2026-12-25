@@ -11,7 +11,7 @@ import * as hydrate from "./central-memory-hydrate.js";
 import * as mediaBlob from "./media-blob.js";
 import * as manifestMesh from "./peers-cache-manifest.js";
 import * as profileDirectory from "./profile-directory.js";
-import { syncLocalAccountsToProfileDirectory } from "./central-memory-directory.js";
+import { honorNotedExit, ownExitStatus, prepareOwnExit, syncLocalAccountsToProfileDirectory } from "./central-memory-directory.js";
 
 /**
  * Cursor da sincronização: revisão e data do servidor e início da última sincronização local (ms).
@@ -99,14 +99,17 @@ export async function buildLocalSyncBundle() {
     cacheNode.getWirePosts(),
     cacheNode.getAllTombstones(),
   ]);
+  honorNotedExit();
   syncLocalAccountsToProfileDirectory(allPosts);
+  await prepareOwnExit();
   const posts = filterDeltaItems(allPosts, syncCursor.lastLocalSyncMs);
   const tombstones = filterDeltaItems(allTombstones, syncCursor.lastLocalSyncMs);
   const profiles = profileDirectory.listShareableProfileCards();
   const manifests = filterDeltaItems(manifestMesh.listKnownManifests(), syncCursor.lastLocalSyncMs);
   const blobs = await collectLocalBlobs(posts);
-  // Conta que voltou e procura o próprio cartão: pede tudo, senão a resposta não prova que o servidor não o tem.
-  const askAll = profileDirectory.isOwnCardHeld();
+  // Conta que voltou e procura o próprio cartão, ou que saiu da busca e espera a confirmação: pede tudo, senão a
+  // resposta não prova o que o servidor tem.
+  const askAll = profileDirectory.isOwnCardHeld() || ownExitStatus() === "pending";
   return {
     posts,
     tombstones,
