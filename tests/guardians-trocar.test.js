@@ -108,3 +108,11 @@ test("guardiões 3d - a tela diz pelo nome o que falta em cada pessoa, e o que f
   assert.match(removed, /Davi/);
   assert.doesNotMatch(removed, /btn-guardians-remove|confirmaram/);
 });
+
+test("parar de guardar: cada resultado do envio tem o texto do que aconteceu", () => {
+  const said = (notice) => screen.describeStop({ stopped: true, notice });
+  assert.match(said("delivered"), /foi avisada/);
+  for (const notice of ["queued-relay", "pending-retry"]) assert.match(said(notice), /recebe o aviso quando abrir/);
+  for (const notice of ["failed", "no-key", ""]) assert.match(said(notice), /o aviso não saiu/);
+  assert.match(screen.describeStop({ stopped: false, notice: "" }), /continua neste aparelho/);
+});

@@ -147,7 +147,7 @@ test("quem parou de guardar não volta a guardar por uma repetição, só por um
   await exchange(owner, first.sent);
   const released = [];
   await localAccount.switchActiveAccount(ids[0]);
-  assert.equal(await onDevice(ids[0], () => flow.stopGuarding(owner, makeDeps(ids[0], released))), true);
+  assert.equal((await onDevice(ids[0], () => flow.stopGuarding(owner, makeDeps(ids[0], released)))).stopped, true);
   await localAccount.switchActiveAccount(owner);
   await exchange(owner, first.sent.slice(0, 1));
   assert.equal(await reallyHeld(owner, ids, first.splitId), 2);
@@ -335,7 +335,7 @@ for (const legacy of [false, true]) {
     assert.equal((await guardians.openHeldShare(owner, b)).splitId, first.splitId, "a revogação endereçada a A não mexe no de B");
     await localAccount.switchActiveAccount(a);
     const released = [];
-    assert.equal(await flow.stopGuarding(owner, makeDeps(a, released)), true);
+    assert.equal((await flow.stopGuarding(owner, makeDeps(a, released))).stopped, true);
     assert.equal(bodyOf(released[0]).x, 1);
     assert.equal((await guardians.openHeldShare(owner, b))?.x, 2, "A parou; B continua");
     await receive([...second.sent].filter((env) => env.to === b));

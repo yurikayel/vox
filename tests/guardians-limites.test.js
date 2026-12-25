@@ -198,3 +198,60 @@ for (const key of [MEMORY, guardians.HELD_STORAGE]) {
     assert.deepEqual(JSON.parse(localStorage.getItem(MEMORY) || "{}"), JSON.parse(before[0] || "{}"));
   });
 }
+
+/** Roda `work` num navegador em que só cabem mais `free` caracteres, ou em que `denied` nunca grava. */
+async function withQuota({ free = Infinity, denied = "" }, work) {
+  const { setItem } = localStorage;
+  const size = (key) => (localStorage.getItem(key) === null ? 0 : key.length + localStorage.getItem(key).length);
+  const used = () => size(MEMORY) + size(guardians.HELD_STORAGE);
+  const cap = used() + free;
+  localStorage.setItem = function (key, value) {
+    if (key === denied || used() - size(key) + key.length + String(value).length > cap) throw new Error("cheio");
+    return setItem.call(this, key, value);
+  };
+  try {
+    return await work();
+  } finally {
+    localStorage.setItem = setItem;
+  }
+}
+
+for (const [name, splitId] of [["parar de guardar", ""], ["a revogação", "s1"]]) {
+  test(`aparelho sem nenhum espaço: ${name} apaga o pedaço e ainda lembra que ele não volta`, async () => {
+    await guardians.storeHeldShare(share("s1", NOW), "vx_g", NOW);
+    const dropped = await withQuota({ free: 0 }, () => guardians.dropHeldShare(ME, splitId, { me: "vx_g" }));
+    assert.deepEqual(dropped, { splitId: "s1", x: 1 });
+    assert.equal(await heldId(), null);
+    assert.equal(await guardians.storeHeldShare(share("s1", NOW), "vx_g", NOW), false);
+  });
+
+  test(`a memória não grava: ${name} apaga o pedaço mesmo assim`, async () => {
+    await guardians.storeHeldShare(share("s1", NOW), "vx_g", NOW);
+    const dropped = await withQuota({ denied: MEMORY }, () => guardians.dropHeldShare(ME, splitId, { me: "vx_g" }));
+    assert.deepEqual(dropped, { splitId: "s1", x: 1 });
+    assert.equal(await heldId(), null);
+  });
+
+  test(`a guarda não grava: ${name} não diz que apagou`, async () => {
+    await guardians.storeHeldShare(share("s1", NOW), "vx_g", NOW);
+    const dropped = await withQuota({ denied: guardians.HELD_STORAGE }, () => guardians.dropHeldShare(ME, splitId, { me: "vx_g" }));
+    assert.equal(dropped, null);
+    assert.equal(await heldId(), "s1");
+  });
+}
+
+test("aparelho sem nenhum espaço: a segunda conta também para de guardar, sem mexer no pedaço da primeira", async () => {
+  await guardians.storeHeldShare(share("s1", NOW), "vx_g", NOW);
+  await guardians.storeHeldShare(share("s1", NOW, { to: "vx_h", x: 2 }), "vx_h", NOW);
+  assert.deepEqual(await withQuota({ free: 0 }, () => guardians.dropHeldShare(ME, "", { me: "vx_h" })), { splitId: "s1", x: 2 });
+  assert.deepEqual((await guardians.listHeldBy("vx_h")).length, 0);
+  assert.equal((await guardians.openHeldShare(ME, "vx_g")).x, 1);
+});
+
+test("a dona só conhece as próprias divisões depois de escolher aqui", () => {
+  assert.equal(guardians.hasSplitHistory(ME), false);
+  put(split([row("vx_a")]));
+  assert.equal(guardians.hasSplitHistory(ME), true, "escolha da v7.181");
+  guardians.clearOwnerSplit(ME);
+  assert.equal(guardians.hasSplitHistory(ME), true, "depois de tirar todos");
+});

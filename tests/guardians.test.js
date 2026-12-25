@@ -112,7 +112,7 @@ test("guardiões - parar de guardar avisa a dona e derruba a saída abaixo do m�
   await localAccount.switchActiveAccount(ids[1]);
   const stopped = await onDevice(ids[1], () => flow.stopGuarding(owner, makeDeps(ids[1], released)));
   await localAccount.switchActiveAccount(owner);
-  assert.equal(stopped, true);
+  assert.deepEqual(stopped, { stopped: true, notice: "delivered" });
   await deliverToOwner(owner, released);
   assert.deepEqual(guardians.countConfirmed(owner), { confirmed: 2, m: 3, n: 3 });
   assert.equal(getAccountExits(owner).guardioes, undefined);

@@ -13,6 +13,7 @@ import { shortId } from "../short-id.js";
 import { phraseNeedsPassphrase } from "../identity/index.js";
 import * as localAccount from "../identity/index.js";
 import {
+  describeStop,
   describeThreshold,
   renderGuardianChooserHtml,
   renderGuardianStatusHtml,
@@ -155,8 +156,7 @@ function bindScreen() {
   document.getElementById("btn-guardians-remove")?.addEventListener("click", () => void removeAll());
   document.querySelectorAll("[data-stop-guarding]").forEach((btn) =>
     btn.addEventListener("click", async () => {
-      await stopGuarding(btn.dataset.stopGuarding);
-      share.showToast("Você parou de guardar. A pessoa foi avisada.");
+      share.showToast(describeStop(await stopGuarding(btn.dataset.stopGuarding)));
       await showGuardians();
     })
   );
@@ -171,7 +171,7 @@ export async function showGuardians() {
   const [candidates, needsPassphrase, held] = await Promise.all([loadCandidates(), phraseNeedsPassphrase(), guardians.listHeldBy(me)]);
   const status = ownerStatus(me);
   main.innerHTML = renderGuardiansScreenHtml({
-    statusHtml: renderGuardianStatusHtml(status),
+    statusHtml: renderGuardianStatusHtml(status, { knowsPast: guardians.hasSplitHistory(me) }),
     chooserHtml: renderGuardianChooserHtml({ candidates, m: status?.m || guardians.DEFAULT_M, needsPassphrase, hasSplit: Boolean(status?.n) }),
     heldHtml: renderHeldListHtml(held.map((h) => ({ owner: h.owner, name: labelFor(h.owner, h.ownerName) }))),
   });

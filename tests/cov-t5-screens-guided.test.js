@@ -220,7 +220,7 @@ test("guardiões: quem recusou a troca aparece na tela, com o que fazer", async 
   localAccount.recordOwnerSplit(me, { splitId: "nova", m: 2, guardians: ["vx_a", "vx_b", "vx_c"] });
   localAccount.applyReceipt(me, { author: "vx_a", splitId: "anterior", x: 1, heldAt: Date.now() });
   await guardiansScreen.showGuardians();
-  assert.match(doc.main.innerHTML, /Com outra escolha sua: <strong>[^<]+<\/strong>[^<]*outro aparelho/);
+  assert.match(doc.main.innerHTML, /Com outra escolha sua: <strong>[^<]+<\/strong>[^<]*não tem mais o outro aparelho[^<]*Tirar todos os guardiões/);
 });
 
 test("guardiões: tirar todos pede confirmação; 'parar de guardar' redesenha a tela", async () => {
@@ -242,6 +242,51 @@ test("guardiões: tirar todos pede confirmação; 'parar de guardar' redesenha a
   await stop.fire("click");
   await waitFor(() => doc.main.innerHTML.length > 0);
   assert.ok(doc.main.innerHTML.length > 0);
+});
+
+test("guardiões: 'parar de guardar' só diz que parou e que avisou quando isso aconteceu", async () => {
+  reset();
+  const me = (await localAccount.ensureLocalAccount()).routeId;
+  const stop = makeEl({ dataset: { stopGuarding: "vx_dona" } });
+  const { all, doc } = guardiansDom();
+  all["[data-stop-guarding]"] = [stop];
+  await localAccount.storeHeldShare({ author: "vx_dona", ownerName: "Dona", splitId: "s1", x: 1, createdAt: 1 }, me);
+  const { setItem } = localStorage;
+  const mode = process.env.NODE_ENV;
+  const said = () => doc.created.filter((el) => /vox-toast/.test(el.className)).map((el) => el.textContent).join(" | ");
+  process.env.NODE_ENV = "development";
+  try {
+    await guardiansScreen.showGuardians();
+    localStorage.setItem = function (key, value) {
+      if (key === localAccount.HELD_STORAGE) throw new Error("cheio");
+      return setItem.call(this, key, value);
+    };
+    await stop.fire("click");
+    await waitFor(() => said());
+    assert.match(said(), /Não deu para parar de guardar/);
+    assert.equal((await localAccount.listHeldBy(me)).length, 1);
+    localStorage.setItem = setItem;
+    await waitFor(() => /Você guarda a volta/.test(doc.main.innerHTML));
+    doc.created.length = 0;
+    await stop.fire("click");
+    await waitFor(() => said());
+    assert.match(said(), /Você parou de guardar, mas o aviso não saiu/, "sem a chave da dona, ninguém foi avisado");
+    await waitFor(() => /não guarda a volta de ninguém/.test(doc.main.innerHTML));
+  } finally {
+    localStorage.setItem = setItem;
+    process.env.NODE_ENV = mode;
+  }
+});
+
+test("guardiões: sem histórico neste aparelho, a tela avisa dos escolhidos em outro; depois de escolher aqui, não", async () => {
+  reset();
+  await localAccount.ensureLocalAccount();
+  const { doc } = guardiansDom();
+  await guardiansScreen.showGuardians();
+  assert.match(doc.main.innerHTML, /escolheu guardiões em outro aparelho[^<]*podem continuar com o pedaço/);
+  localAccount.recordOwnerSplit(await localAccount.getRouteId(), { splitId: "nova", m: 2, guardians: ["vx_a", "vx_b", "vx_c"] });
+  await guardiansScreen.showGuardians();
+  assert.doesNotMatch(doc.main.innerHTML, /podem continuar com o pedaço/);
 });
 
 function recoverDom(extra = {}) {

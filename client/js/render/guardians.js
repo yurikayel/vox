@@ -10,6 +10,8 @@ const HOW =
   "Cada pessoa recebe um pedaço cifrado da volta da sua conta. Sozinho, um pedaço não abre nada; o mínimo que você escolher, juntos, devolve a conta se você perder o celular.";
 const SWAP_NOTE =
   "Para trocar alguém ou mudar o mínimo, escolha de novo abaixo. Cada guardião fica com o pedaço antigo até receber o novo, e os antigos não se juntam com os novos. Quem você tirar da lista só perde o pedaço antigo quando o mínimo da nova escolha confirmar.";
+const OTHER_DEVICE_NOTE =
+  "Se você já escolheu guardiões em outro aparelho, eles podem continuar com o pedaço antigo: este aparelho não sabe quem são. Peça a quem não deve mais guardar que toque em “Parar de guardar”.";
 const RETURN_NOTE =
   "Para devolver, cada guardião confere com você por voz ou pessoalmente. Sem servidor da comunidade, a devolução é com os aparelhos juntos.";
 
@@ -91,7 +93,7 @@ function pendingHtml({ confirmed, m, n, waiting = [], outdated = [], elsewhere =
   const notes = [
     [waiting, "Sem confirmar", "Quem estiver offline confirma quando abrir a Vox. Se já guardava um pedaço antigo, continua com ele até lá."],
     [outdated, "Ainda com uma escolha anterior", "Pode ser a data deste aparelho ou do aparelho da pessoa, ou falta de espaço lá. Confira com ela e escolha de novo. Se não resolver, use “Tirar todos os guardiões” e depois escolha outra vez."],
-    [elsewhere, "Com outra escolha sua", "Se você escolheu guardiões em outro aparelho, confira lá antes de escolher de novo."],
+    [elsewhere, "Com outra escolha sua", "Se você escolheu guardiões em outro aparelho, confira lá antes de escolher de novo. Se não tem mais o outro aparelho, use “Tirar todos os guardiões” e escolha outra vez."],
     [leaving, "Fora da lista, mas talvez ainda com o pedaço antigo", leaves],
   ];
   return notes
@@ -105,9 +107,10 @@ function pendingHtml({ confirmed, m, n, waiting = [], outdated = [], elsewhere =
  * @param {{ confirmed: number, m: number, n: number, names: string[], waiting?: string[], outdated?: string[], elsewhere?: string[],
  *   leaving?: string[] }|null} status nomes por situação, como em `describeOwnerSplit`; `n` é 0 quando só resta quem saiu
  * @returns {string}
+ * @param {{ knowsPast?: boolean }} [opts] `knowsPast: false`: este aparelho nunca fez uma divisão desta conta
  */
-export function renderGuardianStatusHtml(status) {
-  if (!status) return "";
+export function renderGuardianStatusHtml(status, { knowsPast = true } = {}) {
+  if (!status) return knowsPast ? "" : `<p class="guardian-note">${OTHER_DEVICE_NOTE}</p>`;
   if (!status.n) return `<div class="guardian-status" role="status">${pendingHtml(status)}</div>`;
   const done = status.confirmed >= status.m;
   const text = done
@@ -120,6 +123,18 @@ export function renderGuardianStatusHtml(status) {
       <p class="guardian-note">${SWAP_NOTE}</p>
       <button type="button" class="genesis-link" id="btn-guardians-remove">Tirar todos os guardiões</button>
     </div>`;
+}
+
+/**
+ * O que dizer depois de "Parar de guardar": só o que aconteceu.
+ * @param {{ stopped: boolean, notice: string }} result De `stopGuarding`.
+ * @returns {string}
+ */
+export function describeStop({ stopped, notice }) {
+  if (!stopped) return "Não deu para parar de guardar: o pedaço continua neste aparelho. Libere espaço e tente de novo.";
+  if (notice === "delivered") return "Você parou de guardar. A pessoa foi avisada.";
+  if (notice === "queued-relay" || notice === "pending-retry") return "Você parou de guardar. A pessoa recebe o aviso quando abrir a Vox.";
+  return "Você parou de guardar, mas o aviso não saiu. Avise a pessoa.";
 }
 
 /**

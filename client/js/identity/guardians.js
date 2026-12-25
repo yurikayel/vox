@@ -280,8 +280,19 @@ export function describeOwnerSplit(owner) {
   };
 }
 
-/** Ids das divisões feitas neste aparelho. */
-const minedBy = (owner) => listOf(readStoredRecord(ownerMapKey(owner)).mine);
+/** Ids das divisões feitas neste aparelho, com a ativa: a feita na v7.181 não se anotou em `mine`. */
+function minedBy(owner) {
+  const mine = listOf(readStoredRecord(ownerMapKey(owner)).mine);
+  const split = getOwnerSplit(owner);
+  return split ? withId(mine, split.splitId, MAX_LISTED) : mine;
+}
+
+/**
+ * Este aparelho já fez alguma divisão desta conta? Sem isso, ele não sabe quem foi escolhido em outro aparelho.
+ * @param {string} owner
+ * @returns {boolean}
+ */
+export const hasSplitHistory = (owner) => minedBy(owner).length > 0;
 
 /**
  * Grava a divisão nova; a anterior vai para `past`, à espera da revogação. Só o que a dona escolheu: quem guarda cada `x`, nunca os pedaços.
@@ -293,8 +304,7 @@ const minedBy = (owner) => listOf(readStoredRecord(ownerMapKey(owner)).mine);
 export function recordOwnerSplit(owner, { splitId, m, guardians: chosen }, now = Date.now()) {
   const guardians = chosen.map((routeId, i) => ({ routeId, x: i + 1, sentAt: now, heldAt: null }));
   const { seenAt } = splitHistory(owner);
-  const mine = withId(minedBy(owner), splitId, MAX_LISTED);
-  const history = { ...(seenAt ? { seenAt } : {}), mine, past: pastWithCurrent(owner) };
+  const history = { ...(seenAt ? { seenAt } : {}), mine: withId(minedBy(owner), splitId, MAX_LISTED), past: pastWithCurrent(owner) };
   return writeStoredJson(ownerMapKey(owner), { splitId, m, n: chosen.length, guardians, ...history });
 }
 
@@ -375,7 +385,6 @@ function noteOtherSplit(guardian, { heldAt, splitId, released }) {
  */
 export function clearOwnerSplit(owner) {
   const history = { ...splitHistory(owner), mine: minedBy(owner), past: pastWithCurrent(owner).map(({ to, splitId }) => ({ to, splitId })) };
-  if (getOwnerSplit(owner)) history.mine = withId(history.mine, getOwnerSplit(owner).splitId, MAX_LISTED);
   localStorage.removeItem(ownerMapKey(owner));
   if (history.lastSentAt) writeStoredJson(ownerMapKey(owner), history);
 }
@@ -430,9 +439,7 @@ function withHeldLock(work) {
 }
 
 /** Pedaço guardado aberto, ou null se não há ou não abre neste aparelho. */
-async function openEntry(entry) {
-  return entry ? openSealed(entry.sealed).catch(() => null) : null;
-}
+const openEntry = async (entry) => (entry ? openSealed(entry.sealed).catch(() => null) : null);
 
 /** Conta e data do pedaço; o guardado até a v7.181 só as tem dentro da cifra. */
 async function describeEntry(entry) {
@@ -453,20 +460,35 @@ async function findSlot(held, owner, me) {
   return { entry, extra: Boolean(main || entry), memory };
 }
 
-/** Grava a memória de uma conta e depois o pedaço (ou a falta dele). Se o pedaço não couber, a memória volta ao que era. */
-function saveSlot(held, owner, me, { entry, extra, memory }) {
+/** Põe em `held` a memória de uma conta, e nela o pedaço que não coube na guarda principal (`extra`). */
+function placeMemory(held, owner, me, { entry, extra, memory }) {
   const key = memoryKey(me, owner);
-  const before = { ...held.memory };
   const kept = { owner, to: me, ...memory, ...(extra && entry ? { extra: entry } : {}) };
   if (memory.since || memory.revoked.length || memory.others.length || memory.receiptAt || kept.extra) held.memory[key] = kept;
   else delete held.memory[key];
+}
+
+/** Grava a memória de uma conta e depois o pedaço. Se o pedaço não couber, a memória volta ao que era. */
+function saveSlot(held, owner, me, slot) {
+  const before = { ...held.memory };
+  placeMemory(held, owner, me, slot);
   if (!writeStoredJson(MEMORY_STORAGE, held.memory)) return false;
-  if (extra) return true;
-  if (entry) held.shares[owner] = entry;
-  else delete held.shares[owner];
+  if (slot.extra || !slot.entry) return true;
+  held.shares[owner] = slot.entry;
   if (writeStoredJson(HELD_STORAGE, held.shares)) return true;
   writeStoredJson(MEMORY_STORAGE, before);
   return false;
+}
+
+/** Tira o pedaço, o que abre espaço, e só depois grava a memória. Sem espaço para ela, o pedaço continua apagado. */
+function saveDrop(held, owner, me, slot) {
+  slot.entry = null;
+  if (slot.extra) return saveSlot(held, owner, me, slot);
+  delete held.shares[owner];
+  if (!writeStoredJson(HELD_STORAGE, held.shares)) return false;
+  placeMemory(held, owner, me, slot);
+  writeStoredJson(MEMORY_STORAGE, held.memory);
+  return true;
 }
 
 const without = (ids, id) => ids.filter((known) => known !== id);
@@ -598,9 +620,8 @@ export function dropHeldShare(owner, splitId = "", { me = "", remember = true } 
     if (!entry && (!isSplitId(splitId) || !remember)) return null;
     slot.memory = splitId ? withRevoked(slot.memory, splitId) : withReleased(slot);
     const dropped = isDoomed(slot) && !slot.memory.others.length ? entry : null;
-    if (dropped) slot.entry = null;
-    const saved = saveSlot(held, owner, me || dropped?.to || "", slot);
-    return saved && dropped ? { splitId: dropped.splitId, x: dropped.x } : null;
+    if (!dropped) saveSlot(held, owner, me, slot);
+    return dropped && saveDrop(held, owner, me || dropped.to, slot) ? { splitId: dropped.splitId, x: dropped.x } : null;
   });
 }
 

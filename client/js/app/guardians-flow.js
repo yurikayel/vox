@@ -55,16 +55,17 @@ async function sendSigned(d, me, to, body, pub = null) {
 }
 
 /**
- * Manda à dona o recibo do que esta conta guarda (ou soltou), com as outras divisões que conhece; falha de envio é ignorada.
+ * Manda à dona o recibo do que esta conta guarda (ou soltou), com as outras divisões que conhece.
  *
  * @param {object} d Dependências.
  * @param {string} me Rota de quem guarda.
  * @param {{ owner: string, splitId: string, x: number, released?: boolean }} what Pedaço do recibo.
  * @param {{ now: number, others: string[] }} [facts] De `nextReceipt`, se já foi pedido.
+ * @returns {Promise<string>} O resultado do envio; `failed` se ele falhou.
  */
 async function sendReceipt(d, me, what, facts = null) {
   const { now, others } = facts || (await guardians.nextReceipt(what.owner, me));
-  await sendSigned(d, me, what.owner, guardians.buildReceiptBody({ ...what, now, others })).catch(() => {});
+  return sendSigned(d, me, what.owner, guardians.buildReceiptBody({ ...what, now, others })).catch(() => "failed");
 }
 
 /**
@@ -230,13 +231,13 @@ export async function receiveGuardianDm(env, rawText, deps = null) {
  * Para de guardar o pedaço de uma dona e avisa ela (o recibo vira "soltou").
  * @param {string} owner
  * @param {object|null} [deps]
- * @returns {Promise<boolean>} se havia pedaço
+ * @returns {Promise<{ stopped: boolean, notice: string }>} `stopped`: o pedaço não está mais aqui; `notice`: o resultado do envio do
+ *   aviso, como em `dispatchSealedEnvelope`, ou `no-key`; vazio se nada saiu
  */
 export async function stopGuarding(owner, deps = null) {
   const d = deps || (await defaultDeps());
   const me = await d.getMe();
   const dropped = await guardians.dropHeldShare(owner, "", { me });
-  if (!dropped) return false;
-  await sendReceipt(d, me, { owner, splitId: dropped.splitId, x: dropped.x, released: true });
-  return true;
+  if (!dropped) return { stopped: !(await guardians.listHeldBy(me)).some((e) => e.owner === owner), notice: "" };
+  return { stopped: true, notice: await sendReceipt(d, me, { owner, ...dropped, released: true }) };
 }

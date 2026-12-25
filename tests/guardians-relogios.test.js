@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import "./setup.js";
 import * as guardians from "../client/js/identity/guardians.js";
 import * as flow from "../client/js/app/guardians-flow.js";
+import { resetDevice } from "./guardians-harness.js";
 import {
   DAY, IDS, OWNER, T0, at, atGuardian, choose, deps, heldBy, removeCrowd, reset, settle,
 } from "./helpers/guardians-mundo.mjs";
@@ -147,4 +148,24 @@ test("aba antiga que regrava os pedaços não apaga a lembrança das revogaçõe
   localStorage.setItem(guardians.HELD_STORAGE, JSON.stringify(Object.fromEntries(known)));
   assert.equal((await guardians.openHeldShare(OWNER, "vx_b"))?.to, "vx_b");
   assert.equal(await guardians.storeHeldShare(share("vx_a", "s9", 9000), "vx_a"), false, "a revogação continua lembrada");
+});
+
+test("a última escolha foi feita na v7.181: quem sai depois da atualização perde o pedaço, e tirar todos também o alcança", async () => {
+  const others = ["vx_n1", "vx_n2", "vx_n3"];
+  for (const leave of ["trocar", "tirar todos"]) {
+    reset();
+    others.forEach(resetDevice);
+    const first = await choose(0, 0);
+    for (const env of first.sent) await atGuardian(env);
+    localStorage.clear();
+    const second = await choose(1, 0);
+    for (const env of second.sent) await atGuardian(env);
+    const key = `vox-guardians-v1:${OWNER}`;
+    const { splitId, m, n, guardians: rows } = JSON.parse(localStorage.getItem(key));
+    localStorage.setItem(key, JSON.stringify({ splitId, m, n, guardians: rows }));
+    const world = { day: 2, owner: 0, guardian: 0, old: [] };
+    if (leave === "trocar") await settle(world, (await choose(2, 0, others)).sent);
+    else await removeCrowd(leave, 2);
+    for (const id of IDS) assert.equal(await heldBy(id), null, `${leave}: ${id} ainda guarda`);
+  }
 });
