@@ -590,7 +590,7 @@ async function main() {
     await scenarioSwappedWords(env, acc);
     await scenarioReturns(env, acc);
     await scenarioOtherAccountStays(env, acc);
-    console.log(`LT-08 E2E do login: todos os cenários passaram em ${Math.round((Date.now() - started) / 1000)} s.`);
+    console.log(`LT-08 E2E do login: todos os cenários passaram em ${((Date.now() - started) / 1000).toFixed(1).replace(".", ",")} s.`);
   } finally {
     fs.rmSync(TMP, { recursive: true, force: true });
     await srv.close();

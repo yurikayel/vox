@@ -242,9 +242,9 @@ Medido em 28/11/2026, na máquina do mantenedor (Windows, Python 3.12.10 com Pla
 | `e2e/test_vox_e2e.py` | onboarding e recarga do IndexedDB, rotas cívicas e tema, telas de demonstração honestas, viewport móvel, malha WebRTC entre dois pares, assistentes e quadros abertos (6 testes) | 87,5 s (`python -m unittest e2e.test_vox_e2e -v`; 42,6 a 98,9 s) | estável (3 de 3 verdes, 6 testes OK). O `test_03` estava vermelho em 27/11 porque o [#679](https://github.com/yurikayel/vox/pull/679) pôs o botão `failover` atrás da flag `vox.lab.mesa-rede` e o E2E clicava sem ligá-la; o [#725](https://github.com/yurikayel/vox/pull/725) liga a flag antes do teste |
 | `e2e/touch_targets.py` | helper de medição de alvos de toque (usado pelo relatório e pelo teste acima) | NOT RUN: não é teste, é biblioteca | n/a |
 | `e2e/verify_mesa_guide_refs.py` | confere referências do guia da Mesa | NOT RUN: não é teste, é verificação de referências | n/a |
-| `scripts/login-e2e.mjs` | LT-08: login de ponta a ponta | 77 s (três medições em 25/12: 77, 77 e 78 s), com o `playwright-core` que vem no Playwright do Python | 3 de 3 verdes em 25/12, sem histórico longo |
-| `scripts/mesh-e2e.mjs` | PM-113: smokes da malha, mais rodadas P2P por WebSocket e Nostr | BLOCKED: mesmo motivo (`node scripts/mesh-e2e.mjs`); a §4.1 diz que roda no PR (`ci.yml`) | não medido aqui |
-| `scripts/offline-e2e.mjs` | S30: smoke do PWA offline | BLOCKED: mesmo motivo (`node scripts/offline-e2e.mjs`) | não medido |
+| `scripts/login-e2e.mjs` | LT-08: login de ponta a ponta | 112,1 s (`node scripts/login-e2e.mjs`; quatro medições em 25/12: 77, 77, 78 e 112,1 s), com o `playwright-core` que vem no Playwright do Python | 4 de 4 verdes em 25/12, sem histórico longo |
+| `scripts/mesh-e2e.mjs` | PM-113: smokes da malha, mais rodadas P2P por WebSocket e Nostr | BLOCKED: `playwright` não está instalado para o Node nesta máquina (`node scripts/mesh-e2e.mjs`); a §4.1 diz que roda no PR (`ci.yml`) | não medido aqui |
+| `scripts/offline-e2e.mjs` | S30: smoke do PWA offline | BLOCKED: `playwright` não está instalado para o Node nesta máquina (`node scripts/offline-e2e.mjs`) | não medido |
 
 ## 5. Complexidade
 
