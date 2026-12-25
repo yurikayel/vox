@@ -10,7 +10,8 @@
  * @see docs/specs/subversus-vtt-v0.md (seção 3.1: Acampamento com grupo e espólios; Escudo com salvaguardas em lote)
  */
 import { projectCharacterPools } from "../rpg-sheet-and-lore.js";
-import { abilityModifier } from "./dice-engine.js";
+import { getSystemPack } from "./system-pack.js";
+import { abilityModifier } from "./system-derive.js";
 import { listInventoryItems } from "./vtt-inventory.js";
 
 /** Texto mostrado no lugar de um dado que a ficha não tem. @type {string} */
@@ -113,8 +114,9 @@ function formatSave(mod) {
 export function buildSavesView(state) {
   const rows = listPartySheets(state).map((sheet, i) => {
     const scores = sheet.attributes_lww?.abilities || {};
+    const pack = getSystemPack(sheet.system?.id) || getSystemPack("5e");
     const saves = SAVE_ABILITIES.map(({ key }) => {
-      const mod = abilityModifier(scores[key] ?? 10);
+      const mod = abilityModifier(pack, scores[key] ?? 10);
       return { key, mod, text: formatSave(mod) };
     });
     return { id: sheetId(sheet, i), name: sheetName(sheet), saves };

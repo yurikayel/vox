@@ -11,7 +11,7 @@ import { markDeathSave, normalizeChoices } from "./system-derive.js";
 import { getSystemPack } from "./system-pack.js";
 import { validHitDie } from "./system-rest.js";
 import { liveTrainedSkills, migrateLegacySheet } from "./system-migrate.js";
-import { ensureSheetMeta } from "./vtt-schema.js";
+import { actionsForSystem, ensureSheetMeta } from "./vtt-schema.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 
 /** Motivo e primeiro passo, em português, para o erro da gravação. */
@@ -89,17 +89,21 @@ export function inventoryNotice(kind, payload, removedLabel) {
  */
 export function levelUpNotice(plan) {
   return {
-    saved: `Nível ${plan.toLevel} alcançado (+${plan.hpGain} de Vida máxima · proficiência +${plan.proficiencyBonus}).`,
+    saved: `Nível ${plan.toLevel} alcançado (+${plan.hpGain} de Vida máxima${plan.proficiencyBonus ? ` · proficiência +${plan.proficiencyBonus}` : ""}).`,
     asked: `o nível ${plan.toLevel} vale`,
   };
 }
 
 /**
- * Esquece o que ficou digitado no painel Editar da ficha na tela e os avisos dele: a ficha foi trocada por um arquivo ou a pessoa descartou.
+ * Esquece o que ficou digitado no painel Editar de uma ficha e, se ela está na tela, os avisos dele: a ficha foi trocada
+ * por um arquivo ou a pessoa descartou.
  * @param {object} state Estado da sessão.
+ * @param {string} [sheetId] Ficha do rascunho (padrão: a da tela).
  * @returns {object} O mesmo estado.
  */
-export function dropSheetDraft(state) {
+export function dropSheetDraft(state, sheetId = state.sheet?.character_id) {
+  state.sheetDrafts?.delete(sheetId);
+  if (sheetId !== state.sheet?.character_id) return state;
   return Object.assign(state, { sheetEditDraft: null, sheetEditIssues: [] });
 }
 
@@ -143,7 +147,7 @@ function abilityNumber(raw) {
 
 /**
  * Atributos da ficha com os valores editados no painel (FOR–CAR): valor inválido ou ausente mantém o atual,
- * e o resultado fica entre 1 e 30.
+ * e o resultado fica entre 1 e 30. Com `abilityShift` no patch (Tormenta20), o digitado é o valor do livro.
  * @param {object} [baseAbilities] Atributos vivos da ficha.
  * @param {object} patch Campos do painel Editar (`str`, `dex`, `con`, `int`, `wis`, `cha`).
  * @returns {object} Novo objeto de atributos.
@@ -153,7 +157,7 @@ export function mergePatchedAbilities(baseAbilities, patch) {
   for (const key of ABILITY_KEYS) {
     const num = abilityNumber(patch[key]);
     if (Number.isFinite(num)) {
-      ab[key] = Math.max(1, Math.min(30, Math.trunc(num)));
+      ab[key] = Math.max(1, Math.min(30, Math.trunc(num) + (patch.abilityShift || 0)));
     }
   }
   return ab;
@@ -183,7 +187,14 @@ export function systemFieldsForSave(base, patch, abilities) {
   const die = validHitDie(patch.hitDie);
   if (die !== null) next.hitDie = die;
   const choices = pack ? { ...next, ...pickNormalized(pack, next) } : next;
-  return { system: pack ? { id: pack.id, version: pack.version } : base.system, system_choices: choices };
+  return { system: pack ? { id: pack.id, version: pack.version } : base.system, system_choices: choices, ...metaForSystem(base, pack) };
+}
+
+/** Na troca de sistema, a proficiência guardada era a da regra antiga: sai, e vale a do pacote novo pelo nível. */
+function metaForSystem(base, pack) {
+  if (!pack || !base.system?.id || pack.id === base.system.id) return {};
+  const meta = base.sheet_meta || {};
+  return { sheet_meta: { ...meta, proficiency_bonus: undefined, clickable_actions: actionsForSystem(meta.clickable_actions || [], base.system.id, pack.id) } };
 }
 
 function pickNormalized(pack, choices) {
