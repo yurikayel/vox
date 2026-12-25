@@ -10,6 +10,7 @@ export {
   formatIsoTimestamp,
   postTimeParts,
   renderPostAuthorMetaLines,
+  renderAvatarHtml,
 } from "./render/util.js";
 
 export {

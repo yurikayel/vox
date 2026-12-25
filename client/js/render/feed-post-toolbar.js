@@ -11,7 +11,7 @@ import * as mod from "../moderation.js";
 import * as i18n from "../i18n-pt-br.js";
 import { escapeHtml } from "./util.js";
 import { renderRepostBtn } from "./repost-btn.js";
-import { commentsPanelId } from "./feed-comments.js";
+import { commentsPanelId, HEART_PATH } from "./feed-comments.js";
 
 /**
  * Atributos `disabled`/`title` quando o post está em quarentena local (compartilhar bloqueado).
@@ -61,7 +61,7 @@ export function renderPostOwnerMenu(t) {
 
 /** Traços (24×24) dos ícones da barra; o ícone é desenhado a 13 px, traço de 2. */
 const BAR_PATHS = {
-  heart: "M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z",
+  heart: HEART_PATH,
   comment: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
   share: "M22 3 9.2 10.1M22 3l-7 18-4.6-9.6L2 8.9z",
   save: "m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z",

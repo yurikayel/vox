@@ -3686,10 +3686,8 @@ body,
 .agora-thread-bar { max-width: var(--feed-max, 640px); margin: 1.5rem auto 0.75rem; gap: 1rem; }
 .agora-ui .agora-thread-bar .agora-thread-divider {
   display: flex; align-items: center; gap: 0.75rem; flex: 1; margin: 0;
-  font-size: 0.75rem; font-weight: 700; letter-spacing: 0.12em; color: var(--sa-secondary);
+  font-size: 0.8125rem; font-weight: 700; letter-spacing: 0.12em; color: var(--sa-secondary);
 }
-/* A doca já é o "Responder"; o botão da barra só fica quando não há doca (tópico encerrado mostra o selo). */
-.agora-ui main:has(.agora-reply-dock) .agora-thread-bar .btn-primary { display: none; }
 .agora-thread-divider::before, .agora-thread-divider::after { content: "◆"; font-size: 0.55rem; }
 .agora-thread-divider::after {
   flex: 1; height: 1px; font-size: 0; background: linear-gradient(90deg, var(--sa-secondary), transparent);
@@ -3712,12 +3710,11 @@ body,
   border: 1px solid var(--sa-hairline); border-radius: var(--radius);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); text-decoration: none; backdrop-filter: blur(8px);
 }
-.agora-reply-dock:hover { border-color: var(--sa-secondary); }
+.agora-reply-dock[hidden] { display: none; }
 .agora-reply-dock-field { flex: 1; color: var(--sa-on-surface-variant); font-size: 0.9375rem; }
 .agora-reply-dock-btn {
-  padding: 0.5rem 1rem; border-radius: var(--radius-sm);
-  background: var(--sa-primary-container); color: var(--on-gradient);
-  font-size: 0.75rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  min-height: 44px; padding: 0 1rem; border: 0; border-radius: var(--radius-sm); cursor: pointer;
+  background: var(--sa-primary-container); color: var(--on-gradient); font: inherit; font-size: 0.9375rem; font-weight: 600;
 }
 @media (max-width: 47.99em) {
   /* Acima da barra inferior, com folga. */

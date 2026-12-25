@@ -1,0 +1,5 @@
+- Comentários: a conversa aparece em fio, com um recuo só e quatro comentários à vista; "Ver os outros" mostra o resto. Cada comentário traz a hora em palavras curtas, igual à do cartão, e a data completa para leitor de tela.
+- Comentários: há um campo de escrita só por post. "Responder" usa esse mesmo campo e mostra a quem você responde, com "cancelar" ao lado. O botão é "Publicar".
+- Comentários: o texto que você está escrevendo não some mais quando chega comentário novo ou a tela se atualiza, e continua lá se a publicação falhar ou se você trocar de aba. Ele se perde ao fechar o app.
+- Tópico: o campo de resposta abre na própria tela. "Fechar" ou Esc guarda o texto e devolve o foco a quem abriu.
+- Comentários: um comentário recebido com dados malformados não derruba mais a lista; só ele deixa de aparecer.

@@ -7,7 +7,7 @@ import { honestMessage } from "../honest-errors.js";
 import { parseRoute } from "./route-parse.js";
 import { route } from "./navigation.js";
 import { showHome, showTagFeed } from "./screens-home.js";
-import { bumpReplyCount, appendInlineReply } from "./compose-inline-replies.js";
+import { bumpReplyCount, appendInlineReply, isWritingComment } from "./compose-inline-replies.js";
 import { syncIdentity } from "./screens-network.js";
 import { clearInFlight } from "../shared/async-dedupe.js";
 
@@ -71,12 +71,24 @@ function handleGossipReply(item, cur) {
 }
 
 /**
+ * Se o redesenho desta tela deve esperar porque alguém escreve um comentário nela. A do tópico não espera: ela troca só o
+ * que está em volta do campo.
+ *
+ * @param {{name: string}} cur Rota atual.
+ * @returns {boolean}
+ */
+function mustHoldRedraw(cur) {
+  return cur.name !== "topic" && isWritingComment();
+}
+
+/**
  * Redesenha a rota atual quando chega um post pela rede.
  *
  * @param {object} cur Rota atual.
  * @param {object} item Post recebido.
  */
 function refreshRouteForGossip(cur, item) {
+  if (mustHoldRedraw(cur)) return;
   if (cur.name === "home") {
     showHome(cur.feed);
   } else if (cur.name === "community" && cur.id === item.communityId) {
@@ -120,6 +132,7 @@ function showGossipToast(item) {
  * @param {object} cur Rota atual.
  */
 function handleGossipTombstone(tombstone, cur) {
+  if (mustHoldRedraw(cur)) return;
   if (cur.name === "home") {
     showHome(cur.feed);
   } else if (cur.name === "community") {
@@ -136,6 +149,7 @@ function handleGossipTombstone(tombstone, cur) {
  */
 function refreshAfterCentralMemorySync() {
   const cur = parseRoute();
+  if (mustHoldRedraw(cur)) return;
   if (cur.name === "home") {
     showHome(cur.feed);
   } else if (cur.name === "tag-feed" && cur.slug) {

@@ -273,22 +273,21 @@ test("reação a comentário: marca pressionado e mostra a contagem; desfazer es
   assert.equal(countEl.hidden, true);
 });
 
-test("responder comentário: abre o formulário aninhado e fecha o que estava aberto; cancelar fecha", async () => {
+test("responder comentário: aponta o campo do post para a pessoa e cancelar volta ao post", async () => {
   const doc = boot();
-  const formA = makeEl({ hidden: true, kids: { textarea: makeEl({ value: "" }) } });
-  const itemA = makeEl({ kids: { ".post-comment-nested-reply": formA } });
-  const formB = makeEl({ hidden: false });
-  const itemB = makeEl({ kids: { ".post-comment-nested-reply": formB } });
-  formB.up[".post-comment-item"] = itemB;
-  doc.querySelectorAll = (sel) => (sel === ".post-comment-nested-reply:not([hidden])" ? [formB] : []);
-  globalThis.document.querySelectorAll = doc.querySelectorAll;
-  const btn = makeEl({ up: { ".post-comment-item": itemA } });
+  const field = makeEl({ value: "" });
+  const alvo = makeEl({ hidden: true });
+  const nome = makeEl();
+  const form = makeEl({ dataset: { topic: "t" }, kids: {
+    ".post-comment-input": field, ".post-comment-target": alvo, ".post-comment-target-name": nome, ".post-comment-me": makeEl({ hidden: false }),
+    ".btn-inline-reply": makeEl(), ".post-comment-count": makeEl(), ".post-comment-limit": makeEl(),
+  } });
+  const painel = makeEl({ kids: { ".post-comment-composer": form } });
+  const btn = makeEl({ dataset: { commentId: "c9", name: "Zé" }, up: { ".post-comments, .topic-comments": painel } });
   await clickOn(doc, ".btn-comment-reply", btn);
-  assert.equal(formA.hidden, false, "abriu o formulário deste comentário");
-  assert.equal(formB.hidden, true, "fechou o outro");
-  const cancel = makeEl({ up: { ".post-comment-item": itemA } });
-  await clickOn(doc, ".btn-comment-reply-cancel", cancel);
-  assert.equal(formA.hidden, true);
+  assert.deepEqual([form.dataset.parent, alvo.hidden, nome.textContent], ["c9", false, "Zé"]);
+  await clickOn(doc, ".btn-comment-reply-cancel", makeEl({ up: { ".post-comment-composer": form } }));
+  assert.deepEqual([form.dataset.parent, alvo.hidden], ["", true]);
 });
 
 test("enviar comentário: submit sem formulário conhecido não é interceptado", async () => {
@@ -299,14 +298,12 @@ test("enviar comentário: submit sem formulário conhecido não é interceptado"
   assert.equal(ev.defaultPrevented, false);
 });
 
-test("enviar comentário: o formulário aninhado e o do compositor são interceptados (sem recarregar a página)", async () => {
+test("enviar comentário: o envio do campo é interceptado (sem recarregar a página)", async () => {
   const doc = boot();
-  for (const sel of [".post-comment-nested-reply", ".post-comment-composer"]) {
-    const form = makeEl({ kids: { textarea: makeEl({ value: "" }) } });
-    const ev = { target: makeEl({ up: { [sel]: form } }), defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
-    for (const fn of doc.docListeners.submit) await fn(ev);
-    assert.equal(ev.defaultPrevented, true, sel);
-  }
+  const form = makeEl({ kids: { ".post-comment-input": makeEl({ value: "" }) } });
+  const ev = { target: makeEl({ up: { ".post-comment-composer": form } }), defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+  for (const fn of doc.docListeners.submit) await fn(ev);
+  assert.equal(ev.defaultPrevented, true);
 });
 
 test("clique fora de qualquer botão conhecido não faz nada", async () => {

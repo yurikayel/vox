@@ -2546,205 +2546,275 @@ body.post-lightbox-open {
   font-size: 0.72rem;
 }
 
-.post-comments,
-.post-comments-surface {
+/* Comentários: em fio sob o post, sem caixa, com um campo só no fim (o mesmo campo abre na tela do tópico). */
+.post-comments {
   position: static;
-  margin: 0 12px 12px;
-  padding: 10px 12px;
-  background: var(--surface-2);
-  border: 1px solid var(--outline);
-  border-radius: var(--radius-sm);
-  box-shadow: var(--paper-highlight);
-  transition: opacity 0.2s ease, transform 0.2s ease;
-}
-
-.post-comments-surface.is-open,
-.post-comments.is-open {
-  /* Painel de comentários — nunca herda overlay/scrim do hero */
   z-index: auto;
-  animation: fadeInComment 0.2s ease-out;
+  padding: 4px 18px 0;
+  border-top: 1px solid var(--border);
 }
 
-@keyframes fadeInComment {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.post-comments[hidden] {
+.post-comments[hidden],
+.post-comment-item[hidden],
+.post-comment-composer[hidden],
+.post-comment-composer [hidden] {
   display: none;
 }
 
-.post-comments-feed {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.post-comment-list {
+.post-comment-list,
+.post-comment-nested-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
 }
 
 .post-comment-item {
   display: flex;
   gap: 10px;
   align-items: flex-start;
+  padding-top: 14px;
+}
+
+.post-comment-item .avatar-link {
+  flex: none;
 }
 
 .post-comment-body {
   flex: 1;
   min-width: 0;
-  padding: 0;
+}
+
+/* Um recuo só, com filete. */
+.post-comment-nested-list {
+  margin-top: 2px;
+  padding-left: 14px;
+  border-left: 1px solid var(--border);
 }
 
 .post-comment-meta {
   display: flex;
-  gap: 6px;
-  align-items: baseline;
   flex-wrap: wrap;
-  margin-bottom: 2px;
+  align-items: baseline;
+  gap: 0 5px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--post-muted, var(--muted));
+}
+
+.agora-ui .post-comment-meta .post-author {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.agora-ui .post-comment-meta .post-author:hover {
+  color: var(--post-hover, var(--accent));
+}
+
+/* No computador o link do nome tem 24 px: alvo de 44, avançando no respiro de cima e sem cobrir o texto. */
+@media (min-width: 48em) {
+  .agora-ui .post-comment-meta .post-author {
+    position: relative;
+  }
+
+  .agora-ui .post-comment-meta .post-author::after {
+    content: "";
+    position: absolute;
+    top: -16px;
+    left: 0;
+    width: max(100%, 44px);
+    height: 44px;
+  }
+}
+
+.post-comment-meta .badge-pill {
+  font-size: 13px;
+}
+
+.post-comment-time {
+  white-space: nowrap;
 }
 
 .post-comment-body .reply-body {
-  margin: 0;
-  font-size: 0.88rem;
-  line-height: 1.4;
+  margin: 2px 0 0;
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .post-comment-actions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
-  margin-top: 4px;
+  gap: 4px;
+  margin-left: -10px;
 }
 
-.post-comment-action {
+.post-comment-action,
+.post-comment-link,
+.btn-comments-more {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 36px;
-  padding: 4px 10px;
+  min-width: 44px;
+  min-height: 44px;
   margin: 0;
-  border: none;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--muted);
-  font-size: 0.78rem;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--post-muted, var(--muted));
+  font: inherit;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
-.post-comment-action:hover,
-.post-comment-action:focus-visible {
-  color: var(--accent);
-  background: var(--accent-soft);
+/* No tópico, Responder fica sozinho na linha: o texto alinha com o da resposta. */
+.btn-reply-to-reply {
+  margin-left: -10px;
 }
 
-.btn-comment-react.active {
+.btn-comment-reply,
+.post-comment-link,
+.btn-comments-more {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.post-comment-link,
+.btn-comments-more {
+  padding: 0;
+  color: var(--text);
+}
+
+.btn-comments-more {
+  margin-top: 4px;
+  font-size: 14px;
+}
+
+.post-comment-link:disabled {
+  color: var(--post-muted, var(--muted));
+  text-decoration: none;
+  cursor: not-allowed;
+}
+
+:is(.post-comment-action, .post-comment-link, .btn-comments-more):not(:disabled):hover {
+  color: var(--post-hover, var(--accent));
+}
+
+:is(.post-comment-action, .post-comment-link, .btn-comments-more):focus-visible {
+  outline: 2px solid var(--post-hover, var(--accent));
+  outline-offset: -4px;
+  border-radius: 2px;
+}
+
+.btn-comment-react.active .icon-heart {
   color: var(--danger, #e11d48);
-}
-
-.btn-comment-react.active .post-comment-action-icon {
-  color: var(--danger, #e11d48);
-}
-
-.post-comment-action-icon {
-  font-size: 0.95rem;
-  line-height: 1;
-}
-
-.count-comment-reacts {
-  font-size: 0.75rem;
-  font-weight: 700;
-  min-width: 0.75rem;
-}
-
-.post-comment-nested-list {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0 0 0 12px;
-  border-left: 2px solid var(--border-subtle);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.post-comment-nested-list .post-comment-item {
-  gap: 8px;
-}
-
-.post-comment-nested-reply {
-  margin-top: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.post-comment-nested-reply[hidden] {
-  display: none !important;
-}
-
-.post-comment-nested-actions {
-  justify-content: flex-end;
 }
 
 .post-comments-empty {
   margin: 0;
-  font-size: 0.85rem;
-  color: var(--muted);
+  padding-top: 14px;
+  font-size: 14px;
+  color: var(--post-muted, var(--muted));
 }
 
 .post-comment-composer {
-  margin-top: 8px;
+  padding: 12px 0 14px;
+  font-size: 13px;
+}
+
+.post-comment-composer p {
+  margin: 0;
+}
+
+.post-comment-target {
+  overflow-wrap: anywhere;
+  color: var(--post-muted, var(--muted));
+}
+
+.post-comment-write {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.post-comment-me {
+  flex: none;
+  height: 36px;
 }
 
 .post-comment-input {
-  resize: none;
-  min-height: 40px;
-  border-radius: var(--radius);
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 40dvh;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--post-muted, var(--muted));
+  border-radius: 0;
   background: transparent;
-  border-color: var(--border-subtle);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.5;
+  resize: none;
+  field-sizing: content;
 }
 
-.post-comment-composer-actions {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
+/* Sem `field-sizing`, o campo não cresce com o texto: nasce com duas linhas. */
+@supports not (field-sizing: content) {
+  .post-comment-input {
+    min-height: 68px;
+  }
 }
 
-.btn-inline-reply {
-  flex-shrink: 0;
+.post-comment-input::placeholder {
+  color: var(--post-muted, var(--muted));
+  opacity: 1;
+}
+
+.post-comment-input:focus-visible {
+  outline: 0;
+  border-bottom-color: var(--post-hover, var(--accent));
+  box-shadow: 0 1px 0 var(--post-hover, var(--accent));
+}
+
+.post-comment-link {
+  flex: none;
+  font-size: 15px;
+}
+
+.post-comment-target .post-comment-link {
+  font-size: 13px;
+}
+
+.post-comment-count {
+  color: var(--post-muted, var(--muted));
+  font-variant-numeric: tabular-nums;
+}
+
+.post-comment-count.is-full,
+.post-comment-error {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.topic-composer {
+  max-width: var(--feed-max, 640px);
+  margin: 0 auto;
+}
+
+.topic-composer .post-comment-composer {
+  padding-inline: 16px;
 }
 
 .btn-dismiss-welcome-topic:hover {
   opacity: 1 !important;
   transform: scale(1.15);
-}
-
-.post-comments-thread {
-  font-size: 0.78rem;
-  color: var(--muted);
-  text-decoration: none;
-}
-
-.post-comments-thread:hover {
-  color: var(--accent);
 }
 
 .action-btn.btn-share:hover {
@@ -6229,10 +6299,6 @@ body.photo-tagging .post-media-hero.photo-tag-mode {
     border-radius: 0;
     box-shadow: none;
     width: 100%;
-  }
-
-  .post-comment-nested-list {
-    padding-left: 8px;
   }
 
   /* Grade de comunidades e abas de navegação interna */

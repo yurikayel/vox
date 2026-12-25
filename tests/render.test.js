@@ -585,7 +585,6 @@ test("render - btn-comment expande post-comments no card (sem #/t)", () => {
   assert.ok(html.includes("post-comments"));
   assert.ok(html.includes(" hidden"));
   assert.ok(html.includes("post-comment-composer"));
-  assert.ok(html.includes("Abrir thread"));
   assert.equal(render.commentsPanelId("demo-post-mg"), "post-comments-demo-post-mg");
 });
 
@@ -613,16 +612,16 @@ test("render - renderPostComments lista replies mock no expander", (t) => {
   assert.ok(open.includes("inline-reply-demo-reply-sp-mg"));
   assert.ok(open.includes("inline-reply-demo-reply-pri-1"));
   assert.ok(open.includes("sem pedir licenca"));
-  assert.ok(open.includes(`@${demoSp.handle}`));
+  assert.ok(open.includes(demoSp.displayName));
   assert.ok(open.includes(demoMg.displayName));
   assert.ok(open.includes("post-comment-composer"));
   assert.ok(open.includes("btn-comment-react"));
   assert.ok(open.includes("btn-comment-reply"));
   assert.ok(open.includes('class="post-comment-action btn-comment-react'));
-  assert.ok(open.includes("post-comment-nested-reply"));
+  assert.equal(open.match(/<textarea/g).length, 1, "um campo só por post");
 
   const empty = render.renderCommentList([]);
-  assert.ok(empty.includes("Nenhuma resposta ainda."));
+  assert.ok(empty.includes("Nenhum comentário ainda."));
 });
 
 test("render - renderProfile com Pix e métricas honestas", () => {
@@ -1152,7 +1151,7 @@ test("render - renderTopic agrupa ações secundárias no menu overflow sem vaza
   assert.ok(main.innerHTML.includes("btn-quarantine-post"));
   assert.ok(main.innerHTML.includes("btn-copy-md"));
   assert.ok(main.innerHTML.includes("btn-share-topic"));
-  assert.ok(main.innerHTML.includes("💬 Responder"));
+  assert.ok(main.innerHTML.includes("btn-topic-reply"));
 });
 
 test("render - compositor inline inclui microcopy honesta de edit/apagar local", () => {
