@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { wireDungeonView } from "../client/js/dungeon/dungeon-controller.js";
 import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js";
 import { generateRoomKey } from "../client/js/dungeon/vtt-sync-codec.js";
-import { waitUntil } from "./helpers/wait-until.js";
+import { drainMicrotasks, waitUntil } from "./helpers/wait-until.js";
 
 function makeHost() {
   return { dataset: {}, innerHTML: "", listeners: {}, ownerDocument: { querySelector: () => null }, addEventListener(t, fn) { this.listeners[t] = fn; }, querySelector: () => null };
@@ -36,7 +36,7 @@ test("convite com a entrada por fazer: nada conecta e o aviso manda concluir a e
   const state = openInvite(() => "entrada");
   await waitUntil(() => state.campaignNotice, 1000);
   assert.match(state.campaignNotice, /conclua primeiro a sua entrada/);
-  await new Promise((r) => setTimeout(r, 150));
+  await drainMicrotasks();
   assert.equal(state.joinMode === "p2p_player", false);
   assert.equal(Channel.opened, 0, "nenhum canal aberto");
   assert.ok(!state.syncPeer, "nenhum par criado");
@@ -47,7 +47,7 @@ test("convite de conta que a idade não deixa entrar: nada conecta e o aviso é 
   await waitUntil(() => state.campaignNotice, 1000);
   assert.match(state.campaignNotice, /faixa de idade/);
   assert.equal(state.noticeError, true);
-  await new Promise((r) => setTimeout(r, 150));
+  await drainMicrotasks();
   assert.equal(Channel.opened, 0);
   assert.ok(!state.syncPeer);
 });
