@@ -239,6 +239,7 @@ export function renderInlineComposer({ userRouteId = "", displayName = "" } = {}
         </div>
         ${renderComposerAudience()}
         ${renderComposerPreviewWrap()}
+        <div data-advisory-slot hidden></div>
         ${renderComposerToolbar()}
         ${renderComposerMeta()}
       </form>

@@ -186,7 +186,7 @@ function buildAdvisoryText(draft) {
  * @param {HTMLElement|null} slotEl Elemento de slot do aviso.
  * @returns {void}
  */
-function clearAdvisorySlot(slotEl) {
+export function clearAdvisorySlot(slotEl) {
   if (!slotEl) return;
   slotEl.innerHTML = "";
   slotEl.hidden = true;
@@ -240,7 +240,7 @@ function wireAdvisoryBannerActions(slotEl, { onIgnore, onReview } = {}) {
  */
 export function checkComposerAdvisory(draft, slotEl = null, options = {}) {
   const result = analyzePrePublishAdvisory(buildAdvisoryText(draft));
-  if (!result.hasWarnings) {
+  if (!result.stops) {
     clearAdvisorySlot(slotEl);
     return { proceed: true, advisoryOnly: true, blocksPublish: false, result, dismissed: false };
   }
@@ -254,6 +254,7 @@ export function checkComposerAdvisory(draft, slotEl = null, options = {}) {
   slotEl.innerHTML = renderLocalAdvisoryBanner(result);
   slotEl.hidden = false;
   wireAdvisoryBannerActions(slotEl, options);
+  slotEl.querySelector?.('[data-advisory-action="review"]')?.focus?.();
   return { proceed: false, advisoryOnly: true, blocksPublish: false, result, dismissed: false };
 }
 
@@ -266,6 +267,19 @@ function resolveAdvisorySlot(form) {
   return document.getElementById?.("inline-composer-advisory")
     || form?.querySelector?.("[data-advisory-slot]")
     || null;
+}
+
+/**
+ * Envia o formulário de novo depois que a pessoa ignorou o aviso. Passa pelo envio de verdade, e não direto à publicação, para o
+ * rascunho guardado ser o do texto que sai. Navegador antigo sem `requestSubmit` recebe o toque no botão.
+ * @param {HTMLFormElement} form Formulário do compositor.
+ * @param {boolean} shouldEcho Se o envio veio de "Publicar & Ecoar".
+ * @returns {void}
+ */
+function resubmitForm(form, shouldEcho) {
+  const button = form.querySelector(shouldEcho ? "#btn-inline-echo" : "#btn-inline-submit");
+  if (typeof form.requestSubmit === "function") form.requestSubmit(button);
+  else button?.click();
 }
 
 /**
@@ -343,7 +357,7 @@ export async function executeInlinePublish(form, onPublished, state, shouldEcho 
   const { title, body } = postOwnership.deriveTopicTitleFromBody(bodyRaw);
   const slotEl = resolveAdvisorySlot(form);
   const advisory = checkComposerAdvisory({ title, body }, slotEl, {
-    onIgnore: () => { void executeInlinePublish(form, onPublished, state, shouldEcho); },
+    onIgnore: () => resubmitForm(form, shouldEcho),
   });
   if (!advisory.proceed) return;
 
@@ -393,7 +407,7 @@ export function bindFormSubmit(form, onPublished, state) {
   form?.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (state.submitting) return;
-    const isEcho = shouldEchoNext;
+    const isEcho = shouldEchoNext || e.submitter?.id === "btn-inline-echo";
     shouldEchoNext = false;
     state.submitting = true;
     updateSubmitButtonsState(true);
@@ -402,6 +416,7 @@ export function bindFormSubmit(form, onPublished, state) {
     } catch (err) {
       share.showToast(`Erro ao publicar: ${err.message}`, "error");
     } finally {
+      resolveAdvisorySlot(form)?.removeAttribute?.("data-advisory-dismissed"); // ignorar vale só para este envio
       state.submitting = false;
       if (composerIsLive(state)) updateSubmitButtonsState(false);
     }
