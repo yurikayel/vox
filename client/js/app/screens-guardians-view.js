@@ -53,7 +53,7 @@ async function loadCandidates() {
 function ownerStatus(me) {
   const split = guardians.getOwnerSplit(me);
   if (!split) return null;
-  return { ...guardians.countConfirmed(me), names: split.guardians.map((g) => labelFor(g.routeId)) };
+  return { ...guardians.countConfirmed(me), outdated: guardians.countOutdated(me), names: split.guardians.map((g) => labelFor(g.routeId)) };
 }
 
 /**
@@ -89,8 +89,20 @@ function syncHint() {
 const FAILURES = {
   "not-mutual": "Só dá para escolher quem tem laço mútuo com você.",
   "no-key": "Ainda não temos a chave de mensagem de alguém da lista. Peça para a pessoa abrir a Vox e tente de novo.",
+  partial: "Nem todos os pedaços saíram. Quem não recebeu continua com a escolha anterior, se tinha uma. Escolha de novo para enviar a todos.",
   "storage-full": "O navegador está sem espaço para anotar a divisão. Libere espaço do site e escolha os guardiões de novo.",
 };
+
+/**
+ * Diz por que o envio falhou. No envio pela metade a escolha já mudou, então a tela é redesenhada antes: o estado antigo não vale mais.
+ *
+ * @param {string} reason
+ * @returns {Promise<void>}
+ */
+async function showFailure(reason) {
+  if (reason === "partial") await showGuardians();
+  showError(FAILURES[reason] || "Não deu para enviar.");
+}
 
 /**
  * Valida a escolha e envia os pedaços aos guardiões.
@@ -105,7 +117,7 @@ async function submitGuardians() {
   if (btn) btn.disabled = true;
   try {
     const res = await sendGuardianShares({ guardians: chosen, m, passphrase: document.getElementById("guardian-pass")?.value || "" });
-    if (!res.ok) return showError(FAILURES[res.reason] || "Não deu para enviar.");
+    if (!res.ok) return await showFailure(res.reason);
     share.showToast("Pedaços enviados. A saída vale quando o mínimo confirmar.");
     await showGuardians();
   } catch (err) {

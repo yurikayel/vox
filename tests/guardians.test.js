@@ -91,13 +91,14 @@ test("guardiões - divisão nova revoga a antiga; recibo antigo não conta mais"
   const second = [];
   const res = await flow.sendGuardianShares({ guardians: ids.slice(0, 3), m: 3 }, makeDeps(owner, second));
   assert.equal(getAccountExits(owner).guardioes, undefined, "divisão nova começa sem saída");
-  const revokes = second.filter((env) => env.text.includes(guardians.REVOKE_TYPE));
-  assert.equal(revokes.length, 3);
+  assert.equal(second.some((env) => env.text.includes(guardians.REVOKE_TYPE)), false, "ninguém perde o antigo antes de ter o novo");
   await deliverToOwner(owner, oldReplies);
   assert.equal(guardians.countConfirmed(owner).confirmed, 0);
-  await deliverToGuardians(owner, revokes.slice(0, 1));
+  const revokes = await deliverToOwner(owner, await deliverToGuardians(owner, second.slice(0, 1)));
+  assert.deepEqual(revokes.map((env) => env.to), ids.slice(0, 1), "só quem confirmou o novo recebe a revogação do antigo");
+  await deliverToGuardians(owner, revokes);
   const held = await onDevice(ids[0], () => guardians.listHeld());
-  assert.deepEqual(held, [], "a revogação apaga o pedaço da divisão antiga");
+  assert.deepEqual(held.map((h) => h.splitId), [res.splitId]);
   assert.notEqual(res.splitId, guardians.parseGuardianDm(first[0].text).splitId);
 });
 

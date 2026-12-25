@@ -9,7 +9,7 @@ import { MAX_N, MIN_M } from "../shamir-gf256.js";
 const HOW =
   "Cada pessoa recebe um pedaço cifrado da volta da sua conta. Sozinho, um pedaço não abre nada; o mínimo que você escolher, juntos, devolve a conta se você perder o celular.";
 const SWAP_NOTE =
-  "Para trocar alguém ou mudar o mínimo, escolha de novo abaixo. A divisão anterior é revogada, e os pedaços antigos não se juntam com os novos.";
+  "Para trocar alguém ou mudar o mínimo, escolha de novo abaixo. Cada guardião fica com o pedaço antigo até receber o novo, e os antigos não se juntam com os novos.";
 const RETURN_NOTE =
   "Para devolver, cada guardião confere com você por voz ou pessoalmente. Sem servidor da comunidade, a devolução é com os aparelhos juntos.";
 
@@ -79,8 +79,21 @@ export function describeThreshold(m, n) {
 }
 
 /**
+ * Aviso de que a troca não valeu para alguns guardiões, com o que fazer.
+ *
+ * @param {number} [outdated]
+ * @returns {string}
+ */
+function outdatedHtml(outdated) {
+  if (!outdated) return "";
+  const who = outdated === 1 ? "1 guardião ainda guarda" : `${outdated} guardiões ainda guardam`;
+  return `<p class="guardian-outdated">${who} uma escolha anterior e não ${outdated === 1 ? "conta" : "contam"} nesta. Confira a data e a hora deste aparelho e escolha de novo.</p>`;
+}
+
+/**
  * Estado da divisão ativa da dona.
- * @param {{ confirmed: number, m: number, n: number, names: string[] }|null} status
+ * @param {{ confirmed: number, m: number, n: number, outdated?: number, names: string[] }|null} status `outdated`: quantos disseram
+ *   que ainda guardam uma escolha anterior
  * @returns {string}
  */
 export function renderGuardianStatusHtml(status) {
@@ -91,6 +104,7 @@ export function renderGuardianStatusHtml(status) {
     : `${status.confirmed} de ${status.n} confirmaram que guardam o pedaço; a saída vale quando ${status.m} confirmarem. Quem estiver offline confirma quando abrir a Vox.`;
   return `<div class="guardian-status${done ? " is-done" : ""}" role="status">
       <p>${text}</p>
+      ${outdatedHtml(status.outdated)}
       <p class="guardian-names">${status.names.map(escapeHtml).join(" · ")}</p>
       <p class="guardian-note">${SWAP_NOTE}</p>
       <button type="button" class="genesis-link" id="btn-guardians-remove">Tirar todos os guardiões</button>

@@ -21,8 +21,8 @@ async function splitAndConfirm(owner, chosen, m) {
   const sent = [];
   const res = await flow.sendGuardianShares({ guardians: chosen, m }, makeDeps(owner, sent));
   const receipts = await deliverToGuardians(owner, sent.filter((env) => !isRevoke(env)));
-  await deliverToOwner(owner, receipts);
-  return { res, sent, receipts };
+  const revokes = await deliverToOwner(owner, receipts);
+  return { res, sent, receipts, revokes };
 }
 
 test("guardiões 3d - trocar um guardião: quem saiu apaga, quem ficou guarda o novo, e o antigo não junta com o novo", async () => {
@@ -32,7 +32,8 @@ test("guardiões 3d - trocar um guardião: quem saiu apaga, quem ficou guarda o 
   const swapped = [ids[0], ids[1], ids[3]];
   const second = await splitAndConfirm(owner, swapped, 2);
   assert.ok(getAccountExits(owner).guardioes > 0, "a divisão nova vale com o mínimo de recibos");
-  const revokes = second.sent.filter(isRevoke);
+  const { revokes } = second;
+  assert.ok(revokes.every(isRevoke));
   assert.deepEqual(revokes.map((env) => env.to).sort(), ids.slice(0, 3).sort(), "revoga a anterior para quem a tinha");
   await deliverToGuardians(owner, revokes);
   assert.deepEqual(await onDevice(ids[2], () => guardians.listHeld()), [], "quem saiu apaga o pedaço");
@@ -48,10 +49,11 @@ test("guardiões 3d - trocar um guardião: quem saiu apaga, quem ficou guarda o 
 test("guardiões 3d - revogação que chega antes do pedaço novo não apaga o novo", async () => {
   const { owner, ids } = await setup(3);
   await splitAndConfirm(owner, ids, 2);
+  const old = guardians.getOwnerSplit(owner).splitId;
   const sent = [];
   const res = await flow.sendGuardianShares({ guardians: ids, m: 3 }, makeDeps(owner, sent));
-  const late = [...sent.filter(isRevoke), ...sent.filter((env) => !isRevoke(env))];
-  await deliverToGuardians(owner, late);
+  await onDevice(ids[1], () => guardians.dropHeldShare(owner, old, { me: ids[1] }));
+  await deliverToGuardians(owner, sent);
   const held = await onDevice(ids[1], () => guardians.listHeld());
   assert.deepEqual(held.map((h) => h.splitId), [res.splitId]);
 });

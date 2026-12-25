@@ -32,6 +32,9 @@ const ret = await import("../client/js/identity/guardian-return.js");
 const { setup: setupGuardians, makeDeps: makeGuardianDeps, deliverToGuardians, onDevice } = await import("./guardians-harness.js");
 const peers = await import("../client/js/peers.js");
 const localAccount = await import("../client/js/identity/index.js");
+const { addContact } = await import("../client/js/contacts.js");
+const { ADDED_BY_STORAGE_KEY } = await import("../client/js/contact-notify.js");
+const peerState = await import("../client/js/webrtc-peer-state.js");
 
 function reset() {
   localStorage.clear();
@@ -184,6 +187,40 @@ test("guardiões: três escolhidos sem laço mútuo são recusados com a razão 
   await waitFor(() => /laço mútuo|Não deu/.test(ids["guardian-error"].textContent));
   assert.match(ids["guardian-error"].textContent, /laço mútuo/);
   assert.equal(ids["btn-guardians-send"].disabled, false);
+});
+
+test("guardiões: envio que falha no meio redesenha a tela, que não promete mais a proteção anterior", async () => {
+  reset();
+  const me = (await localAccount.ensureLocalAccount()).routeId;
+  const chosen = ["vx_a", "vx_b", "vx_c"];
+  const { ids, all, doc, form } = guardiansDom();
+  all['#form-guardians input[name="guardian"]:checked'] = chosen.map((value) => makeEl({ value }));
+  chosen.forEach((id) => addContact(id));
+  localStorage.setItem(ADDED_BY_STORAGE_KEY, JSON.stringify(chosen.map((routeId) => ({ routeId }))));
+  localAccount.recordOwnerSplit(me, { splitId: "anterior", m: 2, guardians: chosen });
+  chosen.forEach((author, i) => localAccount.applyReceipt(me, { author, splitId: "anterior", x: i + 1, heldAt: Date.now() }));
+  chosen.forEach((id) => peerState.dmPubByAddress.set(id, { kty: "EC", crv: "P-256", x: "A".repeat(43), y: "B".repeat(43) }));
+  try {
+    await guardiansScreen.showGuardians();
+    assert.match(doc.main.innerHTML, /Pronto: 3 de 3/);
+    await form.fire("submit");
+    await waitFor(() => /Nem todos/.test(ids["guardian-error"].textContent));
+  } finally {
+    peerState.dmPubByAddress.clear();
+  }
+  assert.match(ids["guardian-error"].textContent, /Escolha de novo/);
+  assert.doesNotMatch(doc.main.innerHTML, /Pronto/);
+  assert.match(doc.main.innerHTML, /0 de 3 confirmaram/);
+});
+
+test("guardiões: quem recusou a troca aparece na tela, com o que fazer", async () => {
+  reset();
+  const me = (await localAccount.ensureLocalAccount()).routeId;
+  const { doc } = guardiansDom();
+  localAccount.recordOwnerSplit(me, { splitId: "nova", m: 2, guardians: ["vx_a", "vx_b", "vx_c"] });
+  localAccount.applyReceipt(me, { author: "vx_a", splitId: "anterior", x: 1, heldAt: Date.now() });
+  await guardiansScreen.showGuardians();
+  assert.match(doc.main.innerHTML, /1 guardião ainda guarda uma escolha anterior[^<]*Confira a data e a hora deste aparelho/);
 });
 
 test("guardiões: tirar todos pede confirmação; 'parar de guardar' redesenha a tela", async () => {

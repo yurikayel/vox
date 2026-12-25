@@ -13,7 +13,7 @@ import { sealJsonStrict } from "../client/js/identity/keystore.js";
 import { getAccountExits } from "../client/js/identity/account-exit.js";
 import { openRecoverySecret } from "../client/js/identity/account-phrase.js";
 import { sealDm } from "../client/js/app/dm-seal.js";
-import { deliverToGuardians, deliverToOwner, makeDeps, onDevice, setup } from "./guardians-harness.js";
+import { deliverToGuardians, deliverToOwner, makeDeps, onDevice, resetDevice, setup } from "./guardians-harness.js";
 
 const DAY = 86_400_000;
 const realNow = Date.now;
@@ -37,7 +37,7 @@ async function choose(owner, chosen, m = 2) {
   return { sent, splitId: res.splitId };
 }
 
-/** Entrega aos guardiões e leva os recibos à dona. */
+/** Entrega aos guardiões, leva os recibos à dona e devolve as revogações com que ela responde (ainda não entregues). */
 const exchange = async (owner, messages) => deliverToOwner(owner, await deliverToGuardians(owner, messages));
 
 /** Quantos guardiões têm de fato, no aparelho deles, o pedaço desta divisão. */
@@ -77,9 +77,10 @@ test("pedaço antigo atrasado depois da troca: os novos ficam, a tela diz a verd
   const next = [ids[0], ids[1], ids[3]];
   const first = await choose(owner, ids.slice(0, 3));
   const second = await choose(owner, next);
-  await exchange(owner, shares(second.sent));
-  await exchange(owner, shares(first.sent));
-  await exchange(owner, revokes(second.sent));
+  assert.deepEqual(revokes(second.sent), [], "a troca não revoga ninguém antes da confirmação");
+  const revoked = await exchange(owner, second.sent);
+  await exchange(owner, first.sent);
+  await exchange(owner, revoked);
   await assertProtected(owner, next, second.splitId);
   assert.equal(await onDevice(ids[2], () => guardians.openHeldShare(owner, ids[2])), null, "quem saiu não guarda nada");
   const back = await recover(owner, [ids[0], ids[3]]);
@@ -93,10 +94,11 @@ const orders = (list) => (list.length < 2 ? [list] : list.flatMap((item, i) => o
 test("qualquer ordem de chegada, com repetição, termina com o pedaço da escolha atual", async () => {
   const { owner, ids } = await setup(3);
   const rounds = [await choose(owner, ids), await choose(owner, ids), await choose(owner, ids)];
-  const mine = rounds.flatMap((r) => r.sent).filter((env) => env.to === ids[0]);
+  const revoke = async (r) => ({ from: owner, to: ids[0], text: guardians.serializeGuardianDm(await localAccount.signPayload(guardians.buildRevokeBody({ to: ids[0], splitId: r.splitId }))) });
+  const mine = [...rounds.map((r) => r.sent[0]), await revoke(rounds[0]), await revoke(rounds[1])];
   assert.equal(mine.length, 5, "três pedaços e duas revogações");
   for (const order of orders(mine)) {
-    await onDevice(ids[0], () => localStorage.removeItem(guardians.HELD_STORAGE));
+    resetDevice(ids[0]);
     await deliverToGuardians(owner, [...order, order[0], order[2]]);
     const held = await onDevice(ids[0], () => guardians.openHeldShare(owner, ids[0]));
     assert.equal(held?.splitId, rounds[2].splitId, order.map((env) => `${bodyOf(env).type}:${rounds.findIndex((r) => r.splitId === bodyOf(env).splitId)}`).join(" > "));
@@ -162,9 +164,10 @@ for (const [name, offset] of [["1 hora", 3_600_000], ["3 dias", 3 * DAY], ["70 a
     Date.now = realNow;
     await exchange(owner, first.sent);
     const second = await choose(owner, ids);
-    await exchange(owner, shares(second.sent));
+    const revoked = await exchange(owner, second.sent);
+    assert.equal(revoked.length, 3, "cada um que confirmou recebe a revogação da anterior");
+    await exchange(owner, revoked);
     await exchange(owner, first.sent);
-    await exchange(owner, revokes(second.sent));
     await assertProtected(owner, ids, second.splitId);
   });
 }
@@ -263,9 +266,10 @@ test("sem espaço para anotar a escolha nova, nenhum pedaço sai e a proteção 
   await assertProtected(owner, ids, first.splitId);
 });
 
-test("uma falha no meio do envio aparece como erro, e a escolha anterior é revogada mesmo assim", async () => {
+test("uma falha no meio do envio é dita, e quem não recebeu segue com o pedaço anterior", async () => {
   const { owner, ids } = await setup(3);
-  await exchange(owner, (await choose(owner, ids)).sent);
+  const first = await choose(owner, ids);
+  await exchange(owner, first.sent);
   const sent = [];
   const deps = makeDeps(owner, sent);
   const { dispatch } = deps;
@@ -273,9 +277,12 @@ test("uma falha no meio do envio aparece como erro, e a escolha anterior é revo
     if (to === ids[0] && !isRevoke(env)) throw new Error("sem rede");
     return dispatch(to, env);
   };
-  await assert.rejects(flow.sendGuardianShares({ guardians: ids, m: 2 }, deps), /sem rede/);
-  assert.deepEqual([shares(sent).length, revokes(sent).length], [2, 3]);
+  const res = await flow.sendGuardianShares({ guardians: ids, m: 2 }, deps);
+  assert.deepEqual([res.ok, res.reason, sent.length], [false, "partial", 2]);
   assert.equal(guardians.countConfirmed(owner).confirmed, 0, "nada da escolha anterior conta");
+  await exchange(owner, await exchange(owner, sent));
+  assert.equal(guardians.countConfirmed(owner).confirmed, 2);
+  assert.deepEqual([await reallyHeld(owner, ids, res.splitId), await reallyHeld(owner, ids, first.splitId)], [2, 1]);
 });
 
 /** Regrava a guarda como a v7.181 gravava: sem conta nem data fora da cifra. */
