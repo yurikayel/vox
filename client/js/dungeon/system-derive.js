@@ -40,6 +40,25 @@ export function abilityModifier(pack, score) {
 }
 
 /**
+ * Quanto somar ao valor que a pessoa lê e digita para ter o guardado: no sistema que escreve o atributo como modificador
+ * (`abilityView: "modifier"`; no Tormenta20, 2 é guardado como 12), a base do modificador; nos outros, zero.
+ * @param {object|null|undefined} pack Pacote de sistema.
+ * @returns {number} Diferença entre o guardado e o mostrado.
+ */
+export function abilityShift(pack) {
+  return pack?.abilityView === "modifier" ? pack.formulas.modifier.base : 0;
+}
+
+/**
+ * Se o sistema tem espaços de magia. Ficha sem sistema conhecido vale como 5e, igual à migração.
+ * @param {object|null|undefined} pack Pacote de sistema.
+ * @returns {boolean} `true` quando o pacote declara o recurso, ou sem pacote.
+ */
+export function hasSpellSlots(pack) {
+  return !pack || (pack.resources || []).some((r) => r.id === "spell-slots");
+}
+
+/**
  * Bônus de proficiência pelo nível: `base + floor((nível - 1) / every)`.
  * @param {object} pack Pacote de sistema.
  * @param {number} level Nível do personagem (limitado a 1–20).

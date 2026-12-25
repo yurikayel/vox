@@ -338,7 +338,7 @@ class MesaTTRPGPlaywrightE2ETests(PlaywrightE2EHarness):
             alert = page.locator(".dungeon-alert-warn")
             alert.wait_for(state="visible", timeout=8000)
             text = alert.inner_text()
-            self.assertIn("BroadcastChannel", text)
+            self.assertIn("precisa de duas abas abertas no mesmo navegador, e este navegador não deixa", text)
             self.assertEqual(errors, [])
         finally:
             _close_ctx(ctx)

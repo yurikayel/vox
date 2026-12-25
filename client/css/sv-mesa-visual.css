@@ -65,6 +65,13 @@
   .dungeon-card-actions > .dungeon-btn {
     min-height: 2.75rem;
   }
+
+  /* A pergunta (apagar, descartar o que foi digitado) e as respostas da troca de nota não cabem em meia coluna. */
+  .dungeon-card-actions > .dungeon-delete-warning,
+  .dungeon-card-actions > [data-dungeon="note-edit-keep"],
+  .dungeon-card-actions > [data-dungeon="note-edit-discard"] {
+    grid-column: 1 / -1;
+  }
 }
 
 /* "Excluir" começa como ação fantasma de perigo: a confirmação em duas etapas continua igual. */

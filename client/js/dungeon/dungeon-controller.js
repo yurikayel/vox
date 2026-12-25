@@ -31,7 +31,7 @@ import {
 } from "./dungeon-persistence.js";
 import { CANVAS_DETACHERS, DIORAMA_OVERLAYS, isDungeonUnmounted, mountSceneCanvas, unmountDungeonContainer, uploadSceneMapBlob } from "./dungeon-scene-actions.js";
 import { nudgeTokenAnnounced } from "./token-nudge-live.js";
-import { canReadCampaigns, followSheetAddress, holdInvite, releaseInviteNotice, listCampaignsForGuest, markPersistenceUnavailable, resetSessionForAccountChange, settleGuestJoin, storedInviteFor, tableRouteStatus } from "./dungeon-restore.js";
+import { canReadCampaigns, dropInheritedAddress, followSheetAddress, holdInvite, releaseInviteNotice, listCampaignsForGuest, markPersistenceUnavailable, resetSessionForAccountChange, settleGuestJoin, storedInviteFor, tableRouteStatus } from "./dungeon-restore.js";
 import { leaveGuestSeatFor, resumeHostAfter } from "./vtt-host-wire.js";
 import { getDungeonSession, updateFavoriteSlider } from "./dungeon-state.js";
 import {
@@ -75,6 +75,7 @@ export function renderDungeonView(opts = {}) {
   applyDungeonWirePrefs(state, opts);
   const missing = tableRouteStatus(state, opts.tableId) === "missing";
   if (opts.tableId && !missing) state.tableId = opts.tableId;
+  dropInheritedAddress(opts, state);
   if (opts.charId) openSheetAt(state, opts.charId);
   const renderer = SCREEN_RENDERERS[activeTab];
   return renderDungeonChrome({
