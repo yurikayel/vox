@@ -183,22 +183,42 @@ class RascunhoDoPostE2ETests(PlaywrightE2EHarness):
         page.keyboard.type(resto)
         self.assertEqual(campo.input_value(), inicio[:-1] + resto + inicio[-1])
 
+    def _acoes_com_o_segundo_item_em_escrita(self, page, voto, motivo):
+        """Assina o 1º item, marca presença e muda o andamento: o motivo do 2º fica; ao assinar o 2º, a tela que esperava se atualiza."""
+        segundo = voto.nth(1).locator("[name=blockReason]")
+        segundo.fill("feira sem licença")
+        voto.nth(0).locator("[name=choice]").select_option("block")
+        for acao, pronto in (
+            (voto.nth(0).locator("button[type=submit]"), "Voto assinado"),
+            (page.locator('[data-assembly-action="rsvp"][data-choice="vou"]'), "Presença (RSVP) assinada"),
+            (page.locator('[data-assembly-action="checkin"]'), "Check-in de presença"),
+            (page.locator('[data-assembly-action="status"][data-status="em_andamento"]'), "Status pós-decisão"),
+        ):
+            page.evaluate("() => { window.__cartao = document.querySelector('[data-assembly-card]'); }")
+            acao.click()
+            page.locator(".vox-toast", has_text=pronto).first.wait_for(state="visible", timeout=15000)
+            page.wait_for_function("() => !window.__cartao.isConnected", timeout=15000)
+            self.assertEqual(segundo.input_value(), "feira sem licença", pronto)
+        self.assertEqual(motivo.input_value(), "falta orçamento!", "o voto assinado volta com o motivo")
+        page.evaluate("() => { window.__painel = document.querySelector('[data-assembly-slot]'); }")
+        voto.nth(1).locator("[name=choice]").select_option("block")
+        voto.nth(1).locator("button[type=submit]").click()
+        page.wait_for_function(_PAINEL_NOVO, timeout=15000)
+
     def _percurso_da_assembleia(self, largura, tema):
         page, erros = self._assembleia(largura, tema)
         self._escrever_com_post_chegando(page, page.locator("#assembly-title"), "Assembleia de dezembr!", "o")
-        page.locator("#assembly-agenda").fill("1. Quadra")
+        page.locator("#assembly-agenda").fill("1. Quadra\n2. Feira")
         page.locator("#assembly-event-at").fill("2126-01-10T10:00")
         page.locator('[data-assembly-form="publish"] button[type=submit]').click()
-        motivo = page.locator('[data-assembly-form="vote"] [name=blockReason]')
+        voto = page.locator('[data-assembly-form="vote"]')
+        motivo = voto.nth(0).locator("[name=blockReason]")
         page.wait_for_function(_PAINEL_NOVO, timeout=15000)
         motivo.wait_for(state="visible", timeout=15000)
         espera_no_estavel(page, "[data-assembly-form=vote]", ms=1000)
         self._escrever_com_post_chegando(page, motivo, "falta orçament!", "o")
         self.assertTrue(page.evaluate(_CABE), "sem rolagem lateral")
-        page.locator('[data-assembly-form="vote"] [name=choice]').select_option("block")
-        page.locator('[data-assembly-form="vote"] button[type=submit]').click()
-        page.wait_for_function(_PAINEL_NOVO, timeout=15000)
-        self.assertEqual(motivo.input_value(), "falta orçamento!")
+        self._acoes_com_o_segundo_item_em_escrita(page, voto, motivo)
         self.assertEqual(erros, [])
 
     def test_10_assembleia_320_claro(self):
@@ -219,6 +239,18 @@ class RascunhoDoPostE2ETests(PlaywrightE2EHarness):
         self.assertTrue(page.evaluate(_CAMPO_FICOU))
         self.assertEqual(titulo.input_value(), "Assembleia")
 
+    def test_16_texto_sem_foco_durante_a_carga_fica_e_a_troca_de_aba_funciona(self):
+        page, _erros = self._assembleia(320, "light")
+        titulo = page.locator("#assembly-title")
+        titulo.wait_for(state="visible", timeout=15000)
+        titulo.evaluate(_MARCA)
+        page.evaluate(f"async (t) => {{ await ({_CHEGA_POST})(t); window.__campo.value = 'Assembleia'; }}", "Feira de troca")
+        espera_no_estavel(page, "[data-assembly-slot]", ms=1500)
+        self.assertTrue(page.evaluate("() => window.__campo.isConnected"))
+        self.assertEqual(titulo.input_value(), "Assembleia")
+        page.locator('.community-vox-page [role=tab]', has_text="Membros").click()
+        page.wait_for_function("() => !window.__campo.isConnected", timeout=15000)
+
     def _percurso_do_aviso(self, largura, tema):
         _ctx, page, erros = self._abrir(largura, tema)
         self._escrever(page, "me liga joao@exemplo.org")
@@ -228,7 +260,8 @@ class RascunhoDoPostE2ETests(PlaywrightE2EHarness):
         aviso.wait_for(state="visible", timeout=8000)
         self.assertTrue(page.locator('[data-advisory-action="review"]').evaluate("(e) => e === document.activeElement"), "o foco vai para o aviso")
         self.assertTrue(page.evaluate(_CABE), "sem rolagem lateral")
-        for alvo in (".vox-local-advisory-heading", ".vox-local-advisory-list", ".vox-advisory-review", ".vox-advisory-ignore"):
+        self.assertIn("Seu texto parece ter um e-mail. Quem ler vai poder ver.", aviso.inner_text())
+        for alvo in (".vox-local-advisory-heading", ".vox-advisory-review", ".vox-advisory-ignore"):
             self.assertGreaterEqual(page.evaluate(_CONTRASTE, alvo), 4.5, alvo)
         for botao in ("review", "publish-anyway"):
             self.assertGreaterEqual(page.locator(f'[data-advisory-action="{botao}"]').bounding_box()["height"], 43.5)

@@ -21,7 +21,7 @@ function cleanCpf(val) {
  * @param {string} cpf CPF só com dígitos
  * @returns {boolean} `true` se válido.
  */
-function validateCpfDigits(cpf) {
+export function validateCpfDigits(cpf) {
   if (cpf.length !== 11 || /^(\d)\1{10}$/.test(cpf)) return false;
   let sum = 0;
   for (let i = 0; i < 9; i++) sum += parseInt(cpf.charAt(i), 10) * (10 - i);

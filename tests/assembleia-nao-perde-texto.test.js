@@ -24,6 +24,7 @@ const doc = installFakeDom();
 const { renderAssemblyPanel } = await import("../client/js/render/assembly-panel.js");
 const actions = await import("../client/js/app/init-social-actions.js");
 const sync = await import("../client/js/app/init-network-sync.js");
+const navigation = await import("../client/js/app/navigation.js");
 const events = await import("../client/js/peers-events.js");
 const moderation = await import("../client/js/moderation.js");
 const cacheNode = await import("../client/js/cache-node.js");
@@ -99,6 +100,15 @@ for (const [nome, seletor] of [["o título da convocação", "#assembly-title"],
     assert.ok(await waitUntil(drawn));
   });
 }
+
+test("texto mudado e sem foco também segura o redesenho pedido pela própria tela", async () => {
+  const field = panel().querySelector("#assembly-title");
+  const ask = () => navigation.holdRedraw(() => {}, "[data-assembly-form]");
+  assert.equal(ask(), false, "nada escrito: pode desenhar");
+  field.value = "em escrita";
+  assert.equal(ask(), true);
+  assert.equal(navigation.holdRedraw(() => {}, "#form-inline-topic"), false, "o pedido que só cuida do post não muda");
+});
 
 test("caixa marcada na convocação também conta como escrita", async () => {
   panel().querySelector("[name=ritualRule]").checked = true;

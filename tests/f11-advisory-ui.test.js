@@ -87,7 +87,7 @@ test("checkComposerAdvisory — renderiza banner consultivo, permite revisar e i
   assert.equal(first.blocksPublish, false);
   assert.equal(slot.hidden, false);
   assert.ok(slot.innerHTML.includes('role="status"'));
-  assert.ok(slot.innerHTML.includes("Ignorar e publicar assim mesmo"));
+  assert.ok(slot.innerHTML.includes("Publicar assim mesmo"));
 
   click(slot.querySelector('[data-advisory-action="review"]'));
   assert.equal(reviewed, 1);
@@ -164,6 +164,16 @@ test("ignorar um aviso não vale para o texto seguinte", async () => {
   body.value = "outra@exemplo.org";
   form.requestSubmit();
   assert.ok(await waitUntil(() => !slot.hidden), "o aviso aparece de novo");
+});
+
+test("título em maiúsculas e link http:// não param o envio", async () => {
+  const { form, body, slot } = mountInlineComposer({ withSlot: true, slotByAttr: true });
+  const published = [];
+  bindSubmit(form, (s) => published.push(s));
+  body.value = "ASSEMBLEIA GERAL DO BAIRRO NESTE SÁBADO http://exemplo.org/pauta";
+  form.requestSubmit();
+  assert.ok(await waitUntil(() => published.length === 1));
+  assert.equal(slot.hidden, true);
 });
 
 test("executeInlinePublish — texto limpo e fluxo sem slot publicam direto sem aviso", async () => {

@@ -1,0 +1,1 @@
+- Testes: o roteiro de login voltou a rodar e agora prova, num navegador novo, que a conta volta com o mesmo endereço por link, código, `.txt`, `.voxid` e 12 palavras, e que palavras trocadas não abrem uma conta vazia sem aviso.
