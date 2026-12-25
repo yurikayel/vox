@@ -74,14 +74,17 @@ const INVITE_HELD_NOTICE = {
 };
 
 /**
- * Aviso do convite que espera a entrada completa: o que falta, ou que a faixa de idade não deixa a conta entrar.
+ * Convite que espera a entrada completa: grava o aviso (o que falta, ou que a faixa de idade não deixa a conta entrar) e redesenha.
  * @param {object} state Estado da sessão.
  * @param {"entrada"|"idade"} why Motivo da espera (`entryHold`).
- * @returns {void}
+ * @param {() => void} redraw Redesenho da tela.
+ * @returns {true} Sempre `true`: a entrada pelo convite foi tratada, sem conectar.
  */
-export function holdInviteNotice(state, why) {
+export function holdInvite(state, why, redraw) {
   state.campaignNotice = INVITE_HELD_NOTICE[why];
   state.noticeError = why === "idade";
+  redraw();
+  return true;
 }
 
 /**
