@@ -36,15 +36,15 @@ Todas são JSON **assinado pela conta de quem manda** (`signPayload`, formato `s
 | `t` | De → para | Campos (além de `t`, `v: 0`, assinatura) |
 |---|---|---|
 | `vox-guardiao-pedaco` | dona → guardião | `owner` (routeId), `ownerName`, `splitId`, `m`, `n`, `x`, `kind` (`semente`\|`chave`), `y` (b64url), `createdAt` |
-| `vox-guardiao-recibo` | guardião → dona | `owner`, `splitId`, `x`, `heldAt`, `released` (true quando o guardião para de guardar) |
-| `vox-guardiao-revoga` | dona → guardião | `owner`, `splitId`, `final` (só ao tirar a pessoa) |
+| `vox-guardiao-recibo` | guardião → dona | `owner`, `splitId`, `x`, `heldAt`, `others` (outras divisões vivas que ele conhece), `released` (true quando o guardião para de guardar) |
+| `vox-guardiao-revoga` | dona → guardião | `owner`, `splitId` |
 | `vox-guardiao-pedido` | aparelho novo → guardião | `owner`, `tempPub` (JWK pública), `createdAt`, `nonce` (16 bytes) — **não é assinado** (o aparelho novo ainda não tem a conta) |
 | `vox-guardiao-resposta` | guardião → aparelho novo | o `vox-guardiao-pedaco` original, intacto e assinado pela dona, mais `nonce` do pedido; selado para `tempPub` |
 
 Regras de recebimento (em `dm-wire.js`, antes de `saveDmMessage`, como já é feito com denúncia e papel):
 - `pedaco` só é aceito se a assinatura é da `owner`, o envelope veio da `owner` **e** o guardião segue a dona ou a tem nos contatos (metade do laço mútuo do §12.2, do lado de quem guarda). Não aparece no fio de conversa: vira um aviso curto para o guardião.
 - `pedaco` mais antigo que o guardado, repetido depois de solto ou de divisão revogada é recusado. Se o guardião tem outro pedaço, responde com o recibo do que guarda (§6.1).
-- `revoga` só vale assinado pela `owner`; a `splitId` fica lembrada, mesmo que o pedaço ainda não tenha chegado. O pedaço dela sai, salvo se o guardião conhece outra divisão viva que não pôde guardar; com `final`, sai sempre.
+- `revoga` só vale assinado pela `owner`; a `splitId` fica lembrada, mesmo que o pedaço ainda não tenha chegado. O pedaço dela sai, salvo se o guardião conhece outra divisão viva. Nos dois casos ele responde: soltou, ou ainda guarda e conhece estas outras.
 - `recibo` só conta se o guardião é um dos que receberam aquele `x` daquela `splitId`, a ativa. Recibo de outra divisão, mais novo que a confirmação, a desfaz; quem soltou não volta a contar na mesma divisão.
 - `resposta` é aberta só pelo aparelho que tem a chave temporária; o pedaço dentro dela tem que ter assinatura válida da `owner` pedida.
 
@@ -70,17 +70,26 @@ Regras de recebimento (em `dm-wire.js`, antes de `saveDmMessage`, como já é fe
 
 - **Ordem:** vale o maior `createdAt`, que a dona assina dentro do pedaço. A data do envelope não conta.
 - **Data absurda** (mais de 7 dias à frente do relógio do guardião): perde para data normal, então não trava trocas. Os 7 dias cobrem as 72 h em que uma mensagem espera na caixa postal. O pedaço guardado é julgado pelo relógio de quando entrou (`heldAt`); o tempo que passa não muda o resultado.
-- **Troca:** a dona não revoga nada ao enviar. Quem confirma o pedaço novo recebe a revogação do antigo. Quem saiu da lista só a recebe quando o mínimo da divisão nova confirmou. As revogações por mandar ficam em `past`, no mapa da dona (até 64).
-- **Dona ainda na v7.181** revoga na hora. Por isso o guardião lembra as divisões vivas que chegaram e não guardou (`others`) e não apaga o que tem enquanto houver uma.
-- **Tirar todos** revoga a divisão atual e todas as de `past`, com `final`.
-- **Recusa:** o guardião responde com o recibo do que guarda. A tela da dona diz quantos ainda guardam uma escolha anterior e pede para conferir a data do aparelho e escolher de novo.
+- **Troca:** a dona não revoga nada ao enviar. Quem confirma o pedaço novo recebe a revogação do antigo. Quem saiu da lista só a recebe quando o mínimo da divisão nova confirmou.
+- **Guardião ainda na v7.181** apaga às cegas: um pedaço antigo atrasado mais a revogação o deixariam sem nada. O recibo dele não traz `others`, e por isso a dona não lhe manda a revogação do antigo enquanto ele estiver na lista.
+- **Dona ainda na v7.181** revoga na hora. Por isso o guardião lembra as divisões vivas que chegaram e não guardou (`others`) e não apaga o que tem enquanto houver uma. A dona que recebe `others` revoga também essas.
+- **Revogações por mandar** ficam em `past`, no mapa da dona. A que falha é tentada de novo a cada recibo e ao abrir a tela, e nunca é cortada. A enviada fica marcada (`sent`, até 64) e só se repete em "tirar todos".
+- **Tirar todos** revoga a divisão atual e todas as de `past`. Se um guardião responder que ainda guarda por conhecer outra, a dona revoga essa outra.
+- **Recusa:** o guardião responde com o recibo do que guarda. A tela da dona diz o nome de quem não confirmou, de quem guarda uma escolha anterior, de quem guarda uma feita em outro aparelho e de quem saiu e ainda não foi revogado, com o que fazer em cada caso.
 - **Relógio da dona atrasado:** a divisão nova é datada depois da anterior (`nextSplitTime`), mesmo após tirar todos. Se a anterior parece absurda, os recibos decidem qual relógio está errado, e só quando o mínimo de guardiões concorda. Um recibo sozinho não empurra data nenhuma. Num aparelho novo da dona não há essa lembrança: com o relógio atrasado, os guardiões recusam e a tela avisa.
-- **Relógio do guardião:** cada recibo é datado depois do anterior (`nextReceiptTime`), então a dona sabe qual é o último mesmo que o relógio volte.
+- **Relógio do guardião:** cada recibo é datado depois do anterior (`nextReceipt`), então a dona sabe qual é o último mesmo que o relógio volte.
 - **Memória:** `vox-guardian-memory-v1`, por `<conta>|<dona>`: até 16 divisões revogadas e 16 vivas, a data do pedaço solto e a do último recibo. É uma chave separada porque uma aba na v7.181 descarta de `vox-guardian-shares-v1` o que não conhece. Só se anota revogação de quem a conta segue ou guarda. Sai na limpeza local.
 - **Duas contas no mesmo aparelho** guardam cada uma o seu pedaço da mesma dona. O segundo fica na chave de memória.
 - **Guardado até a v7.181:** continua valendo no mesmo lugar e formato; conta e data são lidas de dentro da cifra.
 
-**Para depois:** avisar quem já trocou de guardiões antes desta versão. O estado errado que a v7.181 deixou continua mostrando "3 de 3" até a pessoa escolher de novo.
+**Para depois:**
+
+- **Avisar na tela quem já trocou de guardiões na v7.181.** O estado errado que ela deixou continua mostrando "3 de 3" até a pessoa escolher de novo. A nota de versão já avisa.
+- **Troca que trava depois de acertar os relógios.** Se a dona e um guardião estavam adiantados, a divisão guardada tem data no futuro e recusa as próximas até lá. "Tirar todos" e escolher de novo resolve. Conserto: levar no recibo a data do pedaço guardado e o motivo da recusa.
+- **Confirmação desfeita sem necessidade.** Com o relógio do guardião minutos à frente, um recibo antigo que chega depois do novo tira a confirmação de quem guarda o pedaço certo. Erra para o lado seguro. Conserto: entre versões atuais, comparar só as datas do próprio guardião.
+- **Quem parou de guardar um pedaço com data no futuro** recusa em silêncio as escolhas seguintes até aquela data (`since`). Conserto: responder que soltou e limitar `since` ao relógio atual.
+- **Dona na v7.181, em aparelho novo, que tira todos:** ela só revoga a divisão atual, e o guardião atualizado mantém o pedaço por conhecer outra. Resolve quando a dona atualiza.
+- **Guardião na v7.181 que saiu e voltou à lista:** ainda obedece à revogação que já estava a caminho e pode ficar sem nada. Resolve quando ele atualiza.
 
 ## 7. Pedir de volta (aparelho novo)
 
@@ -102,7 +111,7 @@ Regras de recebimento (em `dm-wire.js`, antes de `saveDmMessage`, como já é fe
 
 - Trocar um guardião, mudar M ou N = **divisão nova** (novo `splitId`, polinômios novos) para todos. O `revoga` assinado da anterior vai a cada um depois que ele confirma o novo (§6.1).
 - Pedaços de divisões diferentes não se juntam (§3), então um guardião antigo que ignore o `revoga` não ajuda ninguém a juntar com os novos.
-- Remover todos os guardiões manda `revoga` com `final` e tira a saída `guardioes` do registro.
+- Remover todos os guardiões manda `revoga` de cada divisão conhecida e tira a saída `guardioes` do registro.
 - **Como ficou (3d, SW v7.123):** com divisão ativa, a tela `#/guardioes` mostra o estado, a nota de troca e "Tirar todos os guardiões" (com confirmação). O formulário de escolha vira "Trocar: dividir de novo e enviar" e abre no mínimo atual. Tirar todos esquece o mapa e a saída **antes** de mandar as revogações, para que guardião offline ou sem chave de DM não mantenha a conta marcada como protegida. Até a v7.181, um pedaço antigo atrasado substituía o novo e a revogação o apagava, com a tela ainda dizendo que todos confirmaram; ver §6.1.
 
 ## 9. Ameaças (no THREAT-MODEL como [T25](../THREAT-MODEL.md#3-ameaças--mitigações-o-que-existe-hoje), escrito antes da 3c)
