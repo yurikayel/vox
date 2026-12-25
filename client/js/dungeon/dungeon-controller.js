@@ -31,7 +31,7 @@ import {
 } from "./dungeon-persistence.js";
 import { CANVAS_DETACHERS, DIORAMA_OVERLAYS, isDungeonUnmounted, mountSceneCanvas, unmountDungeonContainer, uploadSceneMapBlob } from "./dungeon-scene-actions.js";
 import { nudgeTokenAnnounced } from "./token-nudge-live.js";
-import { canReadCampaigns, dropInheritedAddress, followSheetAddress, listCampaignsForGuest, markPersistenceUnavailable, resetSessionForAccountChange, settleGuestJoin, storedInviteFor, tableRouteStatus } from "./dungeon-restore.js";
+import { canReadCampaigns, dropInheritedAddress, dropPendingRestore, followSheetAddress, listCampaignsForGuest, markPersistenceUnavailable, resetSessionForAccountChange, settleGuestJoin, storedInviteFor, tableRouteStatus } from "./dungeon-restore.js";
 import { leaveGuestSeatFor, resumeHostAfter } from "./vtt-host-wire.js";
 import { getDungeonSession, updateFavoriteSlider } from "./dungeon-state.js";
 import {
@@ -412,7 +412,7 @@ export function wireDungeonView(container, opts = {}) {
   followSheetAddress(viewOpts, sessionState); // já aqui: recarregar antes de um redesenho abre a mesma campanha
   const onSync = () => redrawContainer(container, viewOpts, "", true);
   sessionState._onSyncUpdate = onSync;
-  sessionState.pendingRestore = null;
+  dropPendingRestore(sessionState);
   applyDungeonWirePrefs(sessionState, viewOpts);
   bindInventoryDrag(container, viewOpts, (job, extra) => settleAndRedraw(job, container, viewOpts, extra));
   container.addEventListener("click", (ev) => {
@@ -426,5 +426,5 @@ export function wireDungeonView(container, opts = {}) {
   container.addEventListener("keydown", (ev) => handleCanvasKeydown(container, viewOpts, ev));
   bindActiveCanvas(container, viewOpts);
   hydrateViewPersistence(container, viewOpts);
-  return () => unmountDungeonContainer(container, sessionState, onSync);
+  return () => { dropPendingRestore(sessionState); unmountDungeonContainer(container, sessionState, onSync); };
 }

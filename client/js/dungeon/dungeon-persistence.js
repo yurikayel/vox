@@ -26,7 +26,7 @@ import { buildLevelUpPlan } from "./vtt-levelup.js";
 import { createCampaign, ensureSheetMeta } from "./vtt-schema.js";
 import { dropPendingRestore, isExplicitTable, refreshStoreSummary, saveRestoredPackage, saveSheetFromFile } from "./dungeon-restore.js";
 import { boardReach, noteNotice, upsertNoteFromFile } from "./screen-notes.js";
-import { keptNotice } from "./dungeon-form-values.js";
+import { fileNotice } from "./dungeon-form-values.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { forgetGuestInvite } from "./vtt-sync-codec.js";
 import { tryStartFairplayRoll } from "./vtt-fairplay-roll-flow.js";
@@ -376,10 +376,11 @@ async function importMarkdownIntoCampaign(state, text, fileName, store) {
     const read = (asNew) => readSheetFile(text, { campaign_id: state.campaignId, name: fileName.replace(/\.md$/i, "") }, asNew ? {} : state.campaignDoc?.sheetsById);
     return saveSheetFromFile(state, read, store);
   }
-  const { note, moved, closed, kept: held } = readNoteFile(text, { title: fileName.replace(/\.md$/i, "") }, state.campaignDoc?.notesById);
+  const { note, moved, closed, ...said } = readNoteFile(text, { title: fileName.replace(/\.md$/i, "") }, state.campaignDoc?.notesById);
   const kept = await upsertNoteFromFile(state, note, store);
-  const reach = closed ? " Só você vê: parte dela não estava no arquivo. Confira antes de mostrar." : "";
-  state.campaignNotice = noteNotice(`Nota "${note.title}" importada do Markdown.${reach}${keptNotice(held, "Para apagar, use Editar.")}${kept}`, moved);
+  const shown = note.visibility === "shared" ? " A mesa toda vê." : "";
+  const reach = closed ? " Só você vê: a nota estava fechada aqui, e o arquivo não a abre." : shown;
+  state.campaignNotice = noteNotice(`Nota "${note.title}" importada do Markdown.${reach}${fileNotice(said, { seenBy: shown && "da mesa", howTo: "Para apagar, use Editar." })}${kept}`, moved);
   return { ok: true, kind: "note-md", campaignId: state.campaignId };
 }
 
@@ -570,7 +571,7 @@ export async function upsertCampaignNote(state, note, store = getDefaultVttStore
  */
 export async function updateNoteVisibility(state, noteId, visibility, store = getDefaultVttStore()) {
   const res = await dispatchCampaignOp(state, "NOTE_VISIBILITY", { noteId, visibility }, { store });
-  state.campaignNotice = visibility === "shared" ? "Handout compartilhado com a mesa." : "Nota recolhida para a Camada do Mestre.";
+  state.campaignNotice = visibility === "shared" ? "Nota mostrada. A mesa toda vê." : "Nota recolhida para a Camada do Mestre.";
   return res;
 }
 

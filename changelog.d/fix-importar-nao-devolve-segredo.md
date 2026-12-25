@@ -1,0 +1,4 @@
+- subVersus: importar um `.md` não devolve à mesa um trecho que já era segredo do Mestre, mesmo de um arquivo antigo ou com o bloco de segredo mexido no editor; o aviso diz quando isso acontece.
+- subVersus: uma nota fechada no app não reabre por um arquivo antigo, e o aviso da importação diz quando a mesa toda vê a nota ou o texto escrito depois do bloco de segredo.
+- subVersus: a pergunta ao importar por cima da ficha de quem joga ganhou "Não importar" e some junto com o aviso ao sair da tela.
+- subVersus: o `.md` da ficha leva o sistema, então a cópia de uma ficha do Tormenta20 mantém os números; o ataque de exemplo volta ao certo ao passar por GURPS.
