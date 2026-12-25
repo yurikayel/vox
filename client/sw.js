@@ -805,7 +805,9 @@ self.addEventListener("install", (event) => {
 
       .open(CACHE_NAME)
 
-      .then((cache) => cache.addAll(SHELL_ASSETS))
+      // `no-cache` confere cada arquivo com o servidor: a cópia do navegador ainda no prazo pode ser da versão anterior.
+      // O que não mudou não é baixado de novo, e a tentativa depois de uma queda aproveita o que já veio.
+      .then((cache) => cache.addAll(SHELL_ASSETS.map((asset) => new Request(asset, { cache: "no-cache" }))))
 
       .then(() => self.skipWaiting())
 

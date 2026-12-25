@@ -10,6 +10,7 @@ Como manter: cada PR com mudança visível cria `changelog.d/<slug>.md` (ver `ch
 
 *O segredo do Mestre fica com o Mestre, sair da busca funciona, o texto pela metade não se perde, o Perfil e a comunidade têm tela nova e o app avisa quando há versão nova.*
 
+- Atualização: ao instalar a versão nova, o app confere cada arquivo com o servidor. Antes ele podia aproveitar cópias da versão anterior guardadas pelo navegador e continuar mostrando o app antigo.
 - Atualização: quem está com a Vox aberta na versão anterior pode ver "Confira a internet" ao publicar, enviar ou criar comunidade logo depois desta atualização. Recarregar a página uma vez resolve; nada do que está guardado se perde.
 - Abertura do app: o painel da assembleia da comunidade deixou de ser carregado junto com a primeira tela (3 arquivos a menos na abertura)
 - Comunidade: se o painel da assembleia não carregar, o cartão avisa e oferece "Tentar de novo". Antes o botão "Abrir painel da assembleia" não fazia nada
