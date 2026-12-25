@@ -1,0 +1,10 @@
+- subVersus: importar uma ficha ou nota `.md` por cima da existente não apaga mais o que o arquivo não traz (mochila, sistema, quadro, alfinete, pasta, anexos e segredo), e o rascunho antigo não cobre o que entrou.
+- subVersus: importar um quadro `.canvas` com o nome de uma nota mantém o texto e o segredo dela; a nota fica só para o Mestre.
+- subVersus: "Editar" em outra nota pergunta antes de descartar a que está sendo escrita.
+- subVersus: a ficha do Tormenta20 mostra e edita os atributos como no livro (0, +2) e mostra PM em vez de espaços de magia. Subir de nível nela não dá mais espaço de magia nem proficiência.
+- subVersus: recarregar depois de atualizar da v7.181 abre a ficha que estava na tela, e não a Lyra de exemplo, e "-1 Vida" não cai mais na ficha errada.
+- subVersus: a sala que o Mestre deixou, ou a de uma aba duplicada, não decide mais qual campanha abre, e o endereço da Lyra não leva a outra campanha.
+- subVersus: o texto que o Mestre move para o bloco de segredo do arquivo sai da vista da mesa ao importar, na nota e na ficha; uma citação solta depois do bloco também fica no segredo.
+- subVersus: importar um `.md` diz o que ficou guardado por não estar no arquivo, e uma nota fechada não abre com título, etiqueta ou alfinete que o arquivo não mostrava.
+- subVersus: importar uma ficha com o id da ficha de quem joga pergunta antes: criar outra, só do Mestre, ou trocar a dela.
+- subVersus: exportar uma ficha GURPS não inventa atributos da 5e, e trocar o sistema de uma ficha do Tormenta20 acerta a proficiência e o ataque de exemplo.

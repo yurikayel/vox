@@ -186,7 +186,12 @@ function renderCalendarPanel(state) {
     </details>`;
 }
 
-function renderPendingRestore() {
+function renderPendingRestore({ whose }) {
+  if (whose) return `
+      <div class="dungeon-card-actions" role="group" aria-label="Onde pôr a ficha do arquivo">
+        <button type="button" class="dungeon-btn dungeon-btn-primary" data-dungeon="confirm-restore" data-as-new="1">Criar outra ficha, só do Mestre</button>
+        <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="confirm-restore">Trocar a ficha de ${escapeHtml(whose)}</button>
+      </div>`;
   return `
       <div class="dungeon-card-actions" role="group" aria-label="Confirmar restauração">
         <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="confirm-restore">Substituir pela cópia do arquivo</button>
@@ -209,7 +214,7 @@ function renderBackupControls(state) {
       <div class="dungeon-input-row dungeon-import-row">
         <label for="dungeon-import-file" class="dungeon-btn dungeon-btn-secondary dungeon-file-trigger">Importar .voxrpg.zip, .voxrpg.enc, .md ou .canvas</label>
         <input id="dungeon-import-file" class="sr-only" type="file" accept=".zip,.enc,.md,.canvas,application/zip,application/json,text/markdown" data-dungeon="import-file" />
-      </div>${state.pendingRestore ? renderPendingRestore() : ""}
+      </div>${state.pendingRestore ? renderPendingRestore(state.pendingRestore) : ""}
     </div>`;
 }
 
