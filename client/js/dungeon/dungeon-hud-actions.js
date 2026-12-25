@@ -8,6 +8,7 @@ import { toggleFavorite } from "./hud-favorites.js";
 import { closeHudPanel, toggleHudPanel } from "./hud-panels.js";
 import { dispatchCampaignOp } from "./dungeon-sync-bridge.js";
 import { mutateSheetInventory } from "./dungeon-persistence.js";
+import { dropSheetDraft, sheetNotice } from "./dungeon-persistence-sheet-system.js";
 import { CONSUMABLE_TAG } from "./hud-bar-model.js";
 import { listInventoryItems } from "./vtt-inventory.js";
 import { ensureSheetMeta } from "./vtt-schema.js";
@@ -24,7 +25,7 @@ export async function useBeltItem(state, itemId, opts = {}) {
   const item = listInventoryItems(state.sheet?.inventory_orset).find((it) => it.id === itemId);
   if (!item || !item.tags.includes(CONSUMABLE_TAG)) return undefined;
   const res = await mutateSheetInventory(state, "adjust_qty", { itemId, delta: -1 }, opts.store);
-  state.campaignNotice = `Usou 1 de ${item.label}.`;
+  state.campaignNotice = sheetNotice(state, { saved: `Usou 1 de ${item.label}.`, asked: `sai 1 de ${item.label} da mochila` });
   return res;
 }
 
@@ -51,7 +52,7 @@ export async function toggleHudFavorite(state, key, opts = {}) {
 const MESA_REDE_OPS = { "mesa-rede": "toggleMesaRedeConvite", "mesa-rede-retry": "retryMesaRede" };
 
 /**
- * Despacha uma ação do HUD pelo `data-hud-op` do botão (`belt-use`, `favorite`, `reserve-spend`, `reserve-max`, `panel-open`, `panel-close`, `voxchar-over`, `mesa-rede` ou `mesa-rede-retry`); op desconhecida não faz nada.
+ * Despacha uma ação do HUD pelo `data-hud-op` do botão (`belt-use`, `favorite`, `reserve-spend`, `reserve-max`, `panel-open`, `panel-close`, `sheet-edit-discard`, `voxchar-over`, `mesa-rede` ou `mesa-rede-retry`); op desconhecida não faz nada.
  * @param {object} state Estado da sessão.
  * @param {HTMLElement} el Botão clicado.
  * @param {{store?: object, onSyncUpdate?: Function}} [opts] Opções.
@@ -65,6 +66,7 @@ export async function runHudOp(state, el, opts = {}) {
   if (op === "reserve-max") return setReserveMaxFor(state, el.dataset.reserveId, el.closest("[data-reserve]")?.querySelector("input")?.value, opts);
   if (op === "panel-open") return toggleHudPanel(state, el.dataset.panelId);
   if (op === "panel-close") return closeHudPanel(state);
+  if (op === "sheet-edit-discard") return Object.assign(dropSheetDraft(state), { hudPanelFocus: "[data-edit-save]" });
   if (op === "voxchar-over") return (await import("./voxchar-over.js")).runVoxcharOver(state, el.dataset.step, { checked: el.checked, store: opts.store });
   if (Object.hasOwn(MESA_REDE_OPS, op)) return (await import("./mesa-convite-rede.js"))[MESA_REDE_OPS[op]](state, { store: opts.store, onSyncUpdate: opts.onSyncUpdate });
   return undefined;

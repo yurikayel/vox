@@ -30,6 +30,8 @@ const HOST_KEY_MISSING_NOTICE = "A chave do Mestre desta mesa não está neste a
 const HOST_INVITE_NOTICE = "Convite ativo: as mudanças da mesa aparecem nas abas convidadas.";
 const HOST_INVITE_REDE_NOTICE = "Convite ativo: cada jogador entra pelo link no próprio celular. A mesa liga pela internet.";
 const HOST_UNSAVED_NOTICE = "Convite ativo, mas este aparelho não conseguiu guardar a chave do Mestre: se você recarregar a página, vai precisar gerar um novo convite.";
+/** `gmRouteId` da campanha que nunca teve convite: não há chave do Mestre para faltar. */
+const NEVER_INVITED_ROUTE = "local";
 /** Espera pela trava: cobre a aba antiga ainda soltando a trava durante um recarregamento. */
 const HOST_LOCK_WAIT_MS = 1500;
 
@@ -240,10 +242,12 @@ async function keypairMatchesRoute(pair) {
 
 /**
  * Confere a sessão gravada contra o `gmRouteId` do documento aberto (lido antes de qualquer `await`).
- * @returns {Promise<string|null>} `""` quando a chave confere; o aviso do problema; `null` quando não há o que retomar.
+ * @returns {Promise<string|null>} `""` quando a chave confere; o aviso do problema; `null` quando não há o que retomar
+ *   (campanha sem Mestre gravado, ou que nunca teve convite).
  */
 async function savedKeyNotice(saved, gmRouteId) {
-  if (!saved?.privateKey || saved.routeId !== gmRouteId) return gmRouteId ? HOST_KEY_MISSING_NOTICE : null;
+  if (!gmRouteId || gmRouteId === NEVER_INVITED_ROUTE) return null;
+  if (!saved?.privateKey || saved.routeId !== gmRouteId) return HOST_KEY_MISSING_NOTICE;
   return (await keypairMatchesRoute(saved)) ? "" : HOST_KEY_MISMATCH_NOTICE;
 }
 

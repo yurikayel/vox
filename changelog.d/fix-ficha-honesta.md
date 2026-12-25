@@ -1,0 +1,4 @@
+- subVersus: a ficha só diz "Ficha salva" depois de gravar. Com o armazenamento cheio ou bloqueado, a tela diz que não salvou e o que fazer, e o que foi digitado continua no formulário. Sem campanha aberta, ou na mesa de outra pessoa, o aviso diz o que falta.
+- subVersus: abrir uma campanha que nunca teve convite não avisa mais que falta a chave do Mestre.
+- subVersus: mochila, ações, descansos e nível avisam quando a mudança vale só nesta tela ou ainda espera o Mestre. Importar uma ficha por cima não deixa mais o texto antigo no formulário, e há o botão "Descartar o que digitei".
+- subVersus: um item não entra mais duas vezes quando o aparelho grava a mudança mas falha ao arrumar o resto.
