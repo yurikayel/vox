@@ -137,7 +137,7 @@ async function onShare(d, me, p) {
   if (!(await guardians.storeHeldShare(p, me))) return;
   await sendSigned(d, me, p.author, guardians.buildReceiptBody({ owner: p.author, splitId: p.splitId, x: p.x })).catch(() => {});
   // Bloquear não desfaz a volta da conta de ninguém: o pedaço é guardado e confirmado, só o aviso com o nome dela não aparece.
-  if (isUserBlocked(p.author)) return;
+  if (isUserBlocked(p.author, me)) return;
   d.alert(`${p.ownerName || "Uma pessoa"} escolheu você para guardar a volta da conta. Sozinho, o seu pedaço não abre nada.`);
 }
 

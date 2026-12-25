@@ -33,7 +33,7 @@ Custo conhecido: no G1 sem relay completo, o arquivamento para todos acontece qu
 
 - a denúncia vai **assinada pela conta local** de quem denuncia, dentro da DM cifrada, porque o envelope da DM não autentica o remetente; "ser membro" é conferido contra essa conta. Quem usa carteira e entrou na comunidade só com o endereço da carteira cai no caso manual (sem arquivar);
 - a ação `review-hide` circula só na malha (não vai ao Arweave, ADR-019); "Mantém arquivado" publica o `hide` de sempre;
-- denúncia contra quem recebe as denúncias da comunidade **não é enviada**: fica no aparelho de quem denunciou, e a tela diz isso; motivo grave também não vai à moderação da comunidade, só aos canais oficiais;
+- denúncia contra quem recebe as denúncias da comunidade **não é enviada**: fica no aparelho de quem denunciou, e a tela diz isso; vale o mesmo quando uma das duas pessoas é carteira e a outra é conta local, porque não há prova de que sejam pessoas diferentes; motivo grave também não vai à moderação da comunidade, só aos canais oficiais;
 - denúncia contra outro moderador **não arquiva** e fica como caso manual: o encaminhamento automático a outro moderador ou ao operador ainda não existe;
 - a contestação do autor é pela conversa com a moderação, e o relatório de transparência das pendências vencidas ainda não existe;
 - a fila de casos fica no aparelho de quem recebeu a denúncia;

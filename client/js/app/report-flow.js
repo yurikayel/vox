@@ -72,10 +72,14 @@ function renderSentStatusHtml(sent) {
   return `<p class="desc report-sent-fail">Não deu para entregar a denúncia à moderação agora. Use o botão abaixo para mandar pela conversa.</p>`;
 }
 
-/** Por que a denúncia não foi à moderação da comunidade, quando isso é regra e não falta de moderador. */
+/** Por que a denúncia não foi à moderação da comunidade, quando há moderador conhecido ou o motivo é grave. */
 const WITHHELD_TEXT = Object.freeze({
   grave: "Caso grave não vai à moderação da comunidade: esta denúncia não foi enviada a ninguém. Use os canais acima.",
   accused: "A denúncia não foi enviada à moderação, porque quem modera esta comunidade é a pessoa denunciada.",
+  unconfirmed: "Não deu para confirmar que quem modera esta comunidade não é a pessoa denunciada. Por isso, a denúncia não foi enviada à moderação.",
+  unknown: "Este aparelho não sabe quem publicou. Por isso, a denúncia não foi enviada à moderação.",
+  entry: "A denúncia não foi enviada à moderação, porque sua entrada na Vox ainda não está completa.",
+  self: "Você modera esta comunidade: a denúncia ficou só neste aparelho.",
 });
 
 /** Botão da conversa com a moderação ou, sem destino, a frase que diz por quê. */
@@ -96,7 +100,7 @@ function renderModeratorActionHtml({ moderatorHash, sent, withheld }) {
  * @param {boolean} [options.grave=false] Se o motivo exige canais oficiais.
  * @param {string} [options.moderatorHash=""] Link para DM com moderador.
  * @param {string} [options.sent=""] Status do envio automático.
- * @param {string} [options.withheld=""] `"grave"` ou `"accused"` se a regra impediu o envio ({@link moderatorRecipient}).
+ * @param {string} [options.withheld=""] Motivo de não ter havido envio ({@link moderatorRecipient}).
  * @returns {string}
  */
 export function renderReportDoneHtml({ grave = false, moderatorHash = "", sent = "", withheld = "" } = {}) {
@@ -195,21 +199,24 @@ export async function resolveModeratorRoute(postId, communityIdHint = "", { getP
 }
 
 /**
- * Quem recebe a denúncia. Motivo grave não vai à moderação da comunidade, e a denúncia nunca vai a quem é denunciado: vale
- * qualquer autoria conhecida (a da tela e a do post guardado), e sem nenhuma o envio não acontece.
+ * Quem recebe a denúncia. Motivo grave não vai à moderação da comunidade, e a denúncia nunca vai a quem é denunciado. Vale a
+ * autoria do post guardado; só sem ele, a da tela.
  *
  * @param {string} moderator Rota de quem modera a comunidade.
  * @param {{reason: string, postId: string, authorRoute?: string}} rec Denúncia.
  * @param {string} self Rota de quem denuncia.
- * @returns {Promise<{to: string, withheld: string}>} `to` vazio se não há a quem enviar; `withheld` diz a regra que impediu.
+ * @param {boolean} entered Se a pessoa completou a entrada.
+ * @returns {Promise<{to: string, withheld: string}>} `to` vazio se não há a quem enviar; `withheld` diz por quê, e é vazio sem moderador.
  */
-async function moderatorRecipient(moderator, rec, self) {
-  if (report.isGraveReason(rec.reason)) return { to: "", withheld: "grave" };
-  if (!moderator || moderator === self) return { to: "", withheld: "" };
+async function moderatorRecipient(moderator, rec, self, entered) {
+  const withhold = (withheld) => ({ to: "", withheld });
+  if (report.isGraveReason(rec.reason)) return withhold("grave");
+  if (!moderator) return withhold("");
+  if (!entered) return withhold("entry");
+  if (moderator === self) return withhold("self");
   const post = await cacheNode.getLocalPost(rec.postId).catch(() => null);
-  const accused = [rec.authorRoute, post?.author, post?.owner].filter(Boolean);
-  if (accused.some((route) => mod.isModerator(route, moderator))) return { to: "", withheld: "accused" };
-  return { to: accused.length ? moderator : "", withheld: "" };
+  const conflict = report.moderatorConflict(moderator, report.authorOfPost(post) || rec.authorRoute);
+  return conflict ? withhold(conflict) : { to: moderator, withheld: "" };
 }
 
 /**
@@ -240,7 +247,7 @@ async function submitReport(ctx, form) {
   mod.quarantinePost(ctx.postId);
   const self = await getActiveUser().catch(() => "");
   const entered = (await import("./onboarding.js")).hasFullEntry();
-  const { to, withheld } = await moderatorRecipient(entered ? moderator : "", rec, self);
+  const { to, withheld } = await moderatorRecipient(moderator, rec, self, entered);
   const sent = to ? await sendReportToModerator(self, to, rec).catch(() => "failed") : "";
   if (entered && self) void notifyNaturalModerators(self, rec, ctx.authorRoute);
   const done = container();

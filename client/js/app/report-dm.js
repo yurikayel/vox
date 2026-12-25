@@ -5,6 +5,7 @@
 
 import * as review from "../report-review.js";
 import { isModerator } from "../moderation.js";
+import { authorOfPost } from "../report.js";
 import { normalizeContextCard } from "../dm-messenger.js";
 
 /**
@@ -74,7 +75,7 @@ async function defaultReceiveDeps() {
     getPost: (id) => cacheNode.getLocalPost(id),
     checkMembership: (id, who, meta) => community.checkCommunityMembership(id, who, meta),
     dispatchModAction: (id, action, target, opts) => community.dispatchCommunityModAction(id, action, target, opts),
-    notify: (kase) => share.showToast(describeReceivedCase(kase)),
+    notify: (kase, quiet) => share.showToast(describeReceivedCase(kase, quiet)),
     notifyNatural: (signed, ctx) => notifyNaturalTargetSide(signed, ctx),
     storage: globalThis.localStorage,
     now: () => Date.now(),
@@ -85,14 +86,15 @@ async function defaultReceiveDeps() {
  * Texto curto para quem modera, ao receber uma denúncia.
  *
  * @param {object} kase Caso de revisão com `status` e `why`.
+ * @param {boolean} [quiet=false] Veio de conta bloqueada: não há conversa para onde mandar.
  * @returns {string} Mensagem para toast.
  */
-export function describeReceivedCase(kase) {
+export function describeReceivedCase(kase, quiet = false) {
   if (kase.status === "pending" && kase.why === "ok") {
     return `Denúncia recebida: a publicação foi arquivada para todos até você revisar (${review.describeDeadline(kase.receivedAt, kase.receivedAt)}).`;
   }
   const why = review.describeSkip(kase.why);
-  return `Denúncia recebida e não arquivou sozinha${why ? `: ${why}` : ""}. Revise pela conversa.`;
+  return `Denúncia recebida e não arquivou sozinha${why ? `: ${why}` : ""}.${quiet ? "" : " Revise pela conversa."}`;
 }
 
 /**
@@ -108,7 +110,7 @@ async function loadReportContext(signed, d) {
   const self = selves.find((s) => isModerator(s, meta?.owner, meta?.moderators));
   if (!meta || !self) return null;
   const post = await d.getPost(signed.postId).catch(() => null);
-  const target = post?.owner || post?.author || "";
+  const target = authorOfPost(post);
   return {
     isMember: Boolean(await d.checkMembership(signed.communityId, signed.author, meta).catch(() => false)),
     targetIsModerator: Boolean(target) && isModerator(target, meta.owner, meta.moderators),
@@ -138,9 +140,10 @@ async function notifyNaturalTargetSide(signed, { self, target }) {
  * @param {object} env Metadados da DM recebida.
  * @param {object} signed Corpo assinado da denúncia.
  * @param {object|null} [deps=null] Dependências injetáveis; `null` usa as reais.
+ * @param {{quiet?: boolean}} [opts] `quiet`: veio de conta bloqueada; o caso vale, e o aviso não manda à conversa.
  * @returns {Promise<object|null>} Caso criado ou `null` quando ignorado.
  */
-export async function receiveReportDm(env, signed, deps = null) {
+export async function receiveReportDm(env, signed, deps = null, { quiet = false } = {}) {
   const d = deps || (await defaultReceiveDeps());
   if (!(await review.verifySignedReport(signed, { verify: d.verify, now: d.now() }))) return null;
   const cases = review.listCases(d.storage);
@@ -154,7 +157,7 @@ export async function receiveReportDm(env, signed, deps = null) {
   if (decision.archive) {
     await d.dispatchModAction(signed.communityId, review.REVIEW_HIDE_ACTION, signed.postId, { upload: false });
   }
-  d.notify(kase);
+  d.notify(kase, quiet);
   if (d.notifyNatural) void d.notifyNatural(signed, { self, target });
   return kase;
 }

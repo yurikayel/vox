@@ -23,6 +23,8 @@ const EXPLODE_COUNTS_KEY = "vox-explode-counts";
 export const CONTACTS_KEY = "vox-contacts-v1";
 /** Avisos de "quem adicionou você" (`contact-notify.js`). */
 export const ADDED_BY_KEY = "vox-added-by-v1";
+/** Contas bloqueadas (`moderation.js`). */
+export const BLOCKED_KEY = "vox-moderation-blocked-v1";
 /** Contas que podem ler os dados guardados sem conta: `dona|outras que já existiam`, ou `NO_OWNER` se todas saíram. */
 const UNOWNED_OWNER_KEY = "vox-unowned-data-owner-v1";
 const NO_OWNER = "-";
@@ -33,7 +35,7 @@ const NO_OWNER = "-";
 const LAST_ACCOUNTS_KEY = "vox-last-accounts-v1";
 const TEXT_KEYS = [README_KEY, GITHUB_KEY];
 const ACCOUNT_DATA_KEYS = [
-  CONTACTS_KEY, ADDED_BY_KEY, LIKES_KEY, SAVED_KEY, STARS_KEY, WATCHED_KEY, PINNED_KEY, COMMENT_REACT_KEY,
+  CONTACTS_KEY, ADDED_BY_KEY, BLOCKED_KEY, LIKES_KEY, SAVED_KEY, STARS_KEY, WATCHED_KEY, PINNED_KEY, COMMENT_REACT_KEY,
   EXPLODE_COUNTS_KEY, ...TEXT_KEYS,
 ];
 
@@ -99,7 +101,7 @@ function claimOwner() {
 }
 
 /**
- * Junta avisos de contato, um por autor; no empate de autor fica o mais novo.
+ * Junta avisos de contato ou bloqueios, um por conta; no empate fica o mais novo.
  * @param {object[]} mine Da conta que fica.
  * @param {object[]} other Da outra.
  * @returns {object[]}
@@ -122,7 +124,7 @@ function mergeData(base, mine, other) {
   const [a, b] = [parseJson(mine), parseJson(other)];
   if (!a || !b) return a ? mine : other;
   if (base === CONTACTS_KEY) return JSON.stringify(mergeContactLists(a, b));
-  if (base === ADDED_BY_KEY) return JSON.stringify(mergeNotices(a, b));
+  if (base === ADDED_BY_KEY || base === BLOCKED_KEY) return JSON.stringify(mergeNotices(a, b));
   return JSON.stringify(Array.isArray(a) ? [...new Set([...a, ...b])] : { ...b, ...a });
 }
 
@@ -306,6 +308,27 @@ export function writeAccountData(base, value, routeId = "") {
   } catch {
     return false;
   }
+}
+
+/**
+ * Lê um dado que era do aparelho inteiro e passou a ser de cada conta. Não se sabe qual conta gravou o antigo: toda conta
+ * que já existe fica com uma cópia, e só então a chave sem conta sai. Se não couber, ela segue valendo para quem falta.
+ * @param {string} base Chave sem conta.
+ * @param {string} [routeId] Conta; sem ela, a ativa.
+ * @returns {string|null} Texto guardado, ou `null`.
+ */
+export function readSharedAccountData(base, routeId = "") {
+  try {
+    const old = localStorage.getItem(base);
+    const ids = new Set([activeRouteId(), ...Object.keys(accountsOnDevice())].filter(Boolean));
+    if (old !== null && ids.size) {
+      for (const id of ids) if (localStorage.getItem(`${base}:${id}`) === null) localStorage.setItem(`${base}:${id}`, old);
+      localStorage.removeItem(base);
+    }
+  } catch {
+    /* armazenamento cheio: a próxima leitura tenta de novo */
+  }
+  return readAccountData(base, routeId) ?? localStorage.getItem(base);
 }
 
 /**

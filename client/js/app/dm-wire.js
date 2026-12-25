@@ -66,15 +66,18 @@ async function applyReadReceipt(peerAddress, upToTs) {
   return updated;
 }
 
-/** PM-69: a denúncia aparece no fio como mensagem e, no aparelho de quem modera, pode arquivar o post. */
-async function handleReportPayload(env, rawText) {
+/** PM-69: no aparelho de quem modera, a denúncia pode arquivar o post. `quiet`: ela não aparece no fio, por vir de conta bloqueada. */
+async function handleReportPayload(env, rawText, quiet = false) {
   const signed = parseReportDm(rawText);
   if (!signed) return;
   try {
     const { receiveReportDm } = await import("./report-dm.js");
-    await receiveReportDm(env, signed);
+    await receiveReportDm(env, signed, null, { quiet });
   } catch {}
 }
+
+/** Conta bloqueada: só a denúncia assinada é aproveitada, porque quem denunciou conta com ela. */
+const dropBlocked = (env, rawText) => handleReportPayload(env, rawText, true).then(() => false);
 
 /** Chamada de ação: a resposta com papel chega só ao aparelho de quem convocou. */
 async function handleRoleClaimPayload(rawText) {
@@ -191,8 +194,7 @@ async function ingestSelfSignedV1(env, rawText) {
  * Envelope cujo remetente não foi provado (v1 antigo). Texto vira mensagem no fio, marcada "não verificada".
  * Parte de guardião, cópia do cofre da malha e aviso de contato valem pela assinatura do próprio conteúdo
  * ({@link ingestSelfSigned}). Reação e leitura sem prova são descartadas. Denúncia, papel, caso e qualquer outro conteúdo que
- * mexe em estado exigem remetente provado: não são aplicados e o envelope fica retido (`"held"`), nunca apagado em silêncio.
- * De conta bloqueada, tudo isso é descartado.
+ * mexe em estado exigem remetente provado: não são aplicados e o envelope fica retido (`"held"`), nunca apagado em silêncio; de conta bloqueada, é descartado.
  *
  * @param {object} env Envelope recebido, com o `from` apenas declarado.
  * @param {string} rawText Texto decifrado.
@@ -201,7 +203,7 @@ async function ingestSelfSignedV1(env, rawText) {
 async function ingestUnverifiedEnvelope(env, rawText) {
   const selfSigned = await ingestSelfSignedV1(env, rawText);
   if (selfSigned) return selfSigned;
-  if (isUserBlocked(env.from)) return false;
+  if (isUserBlocked(env.from, env.to)) return false;
   const parsed = dmMsg.parseDmPayload(rawText);
   if (parsed.kind === "react" || parsed.kind === "read") return false;
   if (parsed.kind !== "message" || isOtherJsonPayload(rawText)) return "held";
@@ -222,7 +224,7 @@ async function ingestUnverifiedEnvelope(env, rawText) {
  * entra no fio, marcado "não verificada" ({@link ingestUnverifiedEnvelope}).
  * Conta 13-17 ou de responsável com vínculo (`dm-envelope-ledger.js`) só aplica remetente provado: o resto é descartado
  * aqui, antes de qualquer tratamento, sem gravar, reter nem avisar (um `from` declarado poderia ser o de um contato).
- * Conta bloqueada não entrega mensagem, reação nem leitura: o envelope é descartado sem avisar quem mandou.
+ * Conta bloqueada por quem recebe não entrega mensagem, reação nem leitura; só a denúncia assinada segue para o caso.
  * Mensagem sem conteúdo, ou com um `id` que já existe em qualquer fio, não é guardada (replay não reescreve nada).
  *
  * @param {{id: string, from?: string, to: string, ts?: number}} envelope Envelope.
@@ -235,12 +237,11 @@ export async function ingestDecryptedEnvelope(envelope, rawText, auth = null) {
   const env = { ...envelope, from: auth.from };
   const selfSigned = await ingestSelfSigned(env, rawText);
   if (selfSigned) return selfSigned;
-  if (isUserBlocked(env.from)) return false;
+  if (isUserBlocked(env.from, env.to)) return dropBlocked(env, rawText);
   const parsed = dmMsg.parseDmPayload(rawText);
   if (parsed.kind === "react") return ingestReaction(env, parsed);
   if (parsed.kind === "read") return ingestReadReceipt(env, parsed);
-  if (!hasContent(parsed)) return false;
-  if (isStrangerBlocked(env.from)) return false;
+  if (!hasContent(parsed) || isStrangerBlocked(env.from)) return false;
   if (await isKnownMessageId(env.id)) return "duplicate";
   await saveIncomingMessage(env, parsed);
   await handleReportPayload(env, rawText);

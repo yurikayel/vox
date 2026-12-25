@@ -45,7 +45,7 @@ export function initDmListeners() {
     try {
       const opened = await cryptoDm.openVerified(envelope, { expectedTo: user });
       const handled = await ingestDecryptedEnvelope(envelope, opened.text, opened);
-      if (isUserBlocked(opened.from)) return; // conta bloqueada não avisa nem abre conversa
+      if (isUserBlocked(opened.from, envelope.to)) return; // conta bloqueada não avisa nem abre conversa
       if (handled === "contact_added" || !opened.from || !shouldAnnounceIncoming(handled)) return;
       const cur = parseRoute();
       if (cur.name === "dm-thread" && cur.address === opened.from) {

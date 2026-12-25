@@ -26,7 +26,7 @@ async function defaultNotify(text) {
  * @param {string} user Conta dona da caixa.
  * @param {object} env Envelope selado.
  * @param {number} now Instante em ms.
- * @returns {Promise<"done"|"held"|"held-new">} `done`: tratado e apagado; `held`: retido na caixa; `held-new`: retido agora pela primeira vez.
+ * @returns {Promise<"done"|"dropped"|"held"|"held-new">} `done`: guardado ou aplicado, e apagado; `dropped`: descartado ou repetido, e apagado; `held`: retido na caixa; `held-new`: retido agora pela primeira vez.
  */
 async function handleSealed(user, env, now) {
   const opened = await cryptoDm.openVerified(env, { expectedTo: user });
@@ -34,22 +34,23 @@ async function handleSealed(user, env, now) {
   const hold = outcome === "held" ? holdDmEnvelope(env.id, { now }) : null;
   if (hold?.keep) return hold.isNew ? "held-new" : "held";
   await inbox.deleteSealed(user, env.id, await cryptoDm.openDeleteToken(env).catch(() => null));
-  return outcome === "held" ? "held" : "done";
+  if (outcome === "held") return "held";
+  return outcome === false || outcome === "duplicate" ? "dropped" : "done";
 }
 
 /**
- * Puxa a caixa de entrada do relay e conta os envelopes tratados.
+ * Puxa a caixa de entrada do relay e conta os envelopes que trouxeram algo novo.
  * Envelope que não abre (erro) não é apagado e volta na próxima consulta; envelope retido não entra na conta.
  *
  * @param {string} user Conta dona da caixa.
  * @param {{notify?: (text: string) => void, now?: () => number}} [deps] Aviso à pessoa e relógio (para teste).
- * @returns {Promise<number>} Quantos envelopes foram tratados nesta consulta.
+ * @returns {Promise<number>} Quantos envelopes foram guardados ou aplicados; o que foi descartado não conta.
  */
 export async function pollInboxMessages(user, deps = {}) {
   if (!user) return 0;
   try {
     const sealedList = await inbox.pullMine(user);
-    const tally = { done: 0, held: 0, "held-new": 0 };
+    const tally = { done: 0, dropped: 0, held: 0, "held-new": 0 };
     for (const env of sealedList) {
       if (env?.to && env.to !== user) continue; // selada para outra conta: não é minha
       try {

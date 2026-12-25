@@ -42,7 +42,11 @@ before(async () => {
   await post("d_grave", AUTOR);
 });
 
-beforeEach(() => { relay = installRelay(me); });
+let conversaAntes = 0;
+beforeEach(async () => {
+  relay = installRelay(me);
+  conversaAntes = (await cache.getDmMessages(DONO)).length;
+});
 
 const modal = () => doc.getElementById("report-modal-container");
 const link = () => doc.getElementById("btn-report-to-mod");
@@ -58,7 +62,7 @@ async function denuncia(ctx, reason) {
 /** Nada saiu do aparelho, nada ficou na conversa com quem modera e a tela não oferece nem afirma entrega. */
 async function assertNinguemRecebeu() {
   assert.deepEqual(relay.pushed.map((p) => p.to), [], "nenhum envelope saiu");
-  assert.deepEqual(await cache.getDmMessages(DONO), [], "nada na conversa com quem modera");
+  assert.equal((await cache.getDmMessages(DONO)).length, conversaAntes, "nada na conversa com quem modera");
   assert.equal(link(), null, "sem link manual");
   assert.doesNotMatch(modal().textContent, /enviada à moderação, assinada|caixa de saída|Enviar aos moderadores/);
 }
@@ -80,6 +84,44 @@ test("vale também quando a tela não informa o autor ou informa outro, e sem di
 test("sem saber quem é denunciado, não envia", async () => {
   await denuncia({ postId: "d_nao_guardado", authorRoute: "", communityId: COMM }, "assedio");
   await assertNinguemRecebeu();
+  assert.match(modal().textContent, /Este aparelho não sabe quem publicou/);
+  assert.doesNotMatch(modal().textContent, /não tem moderador conhecido/);
+});
+
+test("um `owner` escrito pelo autor no próprio post não segura a denúncia nem acusa a moderação", async () => {
+  await post("d_owner_falso", AUTOR, { owner: DONO, sig: "s", pubKey: {} });
+  for (const authorRoute of [AUTOR, "", DONO]) {
+    relay.pushed.length = 0;
+    await denuncia({ postId: "d_owner_falso", authorRoute, communityId: COMM }, "assedio");
+    assert.deepEqual(relay.pushed.map((p) => p.to), [DONO]);
+    assert.doesNotMatch(modal().textContent, /pessoa denunciada/);
+  }
+});
+
+test("item do índice remoto, sem `author`: vale o `owner` da transação", async () => {
+  await cache.saveLocalPost({ id: "d_remoto", type: "topic", communityId: COMM, title: "r", owner: DONO, ts: 1 });
+  await denuncia({ postId: "d_remoto", authorRoute: "", communityId: COMM }, "assedio");
+  assert.deepEqual(relay.pushed, []);
+  assert.match(modal().textContent, /é a pessoa denunciada/);
+});
+
+test("dono por carteira e autor por conta local: sem vínculo provado, a denúncia não sai e a tela explica", async () => {
+  const carteira = "CarteiraDoDono_0123456789abcdefghijklmnopqrs";
+  cacheUserDmPub(carteira, getCachedUserDmPub(DONO));
+  await cache.saveLocalPost({ id: canonicalCommunityPostId("c-carteira"), type: "community", communityId: "c-carteira", title: "Loja", owner: carteira, author: carteira, ts: 1 });
+  await cache.saveLocalPost({ id: "d_carteira", type: "topic", communityId: "c-carteira", title: "x", author: AUTOR, ts: 1 });
+  await denuncia({ postId: "d_carteira", authorRoute: AUTOR, communityId: "c-carteira" }, "assedio");
+  assert.deepEqual(relay.pushed, []);
+  assert.equal(link(), null);
+  assert.match(modal().textContent, /Não deu para confirmar/);
+});
+
+test("quem modera denuncia na própria comunidade: a tela não diz que falta moderador", async () => {
+  await cache.saveLocalPost({ id: canonicalCommunityPostId("c-minha"), type: "community", communityId: "c-minha", title: "Minha", author: me, ts: 1 });
+  await cache.saveLocalPost({ id: "d_minha", type: "topic", communityId: "c-minha", title: "x", author: AUTOR, ts: 1 });
+  await denuncia({ postId: "d_minha", authorRoute: AUTOR, communityId: "c-minha" }, "spam");
+  assert.match(modal().textContent, /Você modera esta comunidade/);
+  assert.doesNotMatch(modal().textContent, /não tem moderador conhecido/);
 });
 
 test("motivo grave não vai à moderação da comunidade; a tela manda aos canais oficiais", async () => {

@@ -189,7 +189,7 @@ test("Moderação: bloquear e silenciar alternam o estado; a própria conta é i
     await muteBtn.fire("click");
     assert.equal(mod.isUserMuted(ROUTE), false);
     assert.deepEqual(toasts.map((t) => t.text), [
-      "Autor bloqueado (posts ocultados e fofocas descartadas).", "Autor desbloqueado.",
+      "Autor bloqueado. Posts, mensagens e reações dessa conta não chegam mais; o que ela mandar durante o bloqueio não volta ao desbloquear.", "Autor desbloqueado.",
       "Autor silenciado no feed.", "Autor desilenciado.",
     ]);
     assert.equal(r.calls.length, 4);

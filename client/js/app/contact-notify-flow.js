@@ -136,7 +136,7 @@ export async function receiveContactAddedDm(env, rawText, deps = null, { silent 
   const selves = (await d.getSelves().catch(() => [])).filter(Boolean);
   if (!selves.includes(signed.to) || signed.author === signed.to) return true;
   if (!(await Promise.resolve(d.verify(signed)).catch(() => false))) return true;
-  showOrMarkNotice(signed, d, silent || isUserBlocked(signed.author));
+  showOrMarkNotice(signed, d, silent || isUserBlocked(signed.author, signed.to));
   return true;
 }
 

@@ -1,3 +1,7 @@
-- Denúncia: nunca é enviada à pessoa denunciada, nem quando ela modera a comunidade; motivo grave não vai à moderação da comunidade, e a tela final diz quando ninguém recebeu e mostra os canais oficiais.
-- Bloqueio: conta bloqueada não entrega mais mensagem, reação, confirmação de leitura nem aviso de "adicionou você". Ao desbloquear, o que chegar dali em diante volta a entrar.
+- Denúncia: não é enviada à moderação quando quem modera é, ou pode ser, a pessoa denunciada; motivo grave não vai à moderação da comunidade. A tela final diz por que a denúncia não foi enviada.
+- Bloqueio: conta bloqueada não entrega mais mensagem, reação, confirmação de leitura nem aviso de "adicionou você". O que ela mandar durante o bloqueio não volta ao desbloquear, e o app avisa isso ao bloquear.
+- Bloqueio: a lista agora é de cada conta. Quem usa mais de uma conta no aparelho fica com a lista atual em todas elas e, daqui em diante, bloquear numa não afeta a outra.
+- Moderação: a denúncia feita por alguém que você bloqueou continua valendo, sem mostrar a mensagem dessa pessoa.
+- Mensagens: "nova(s) mensagem(ns)" não conta mais o que foi descartado.
 - Pessoas: quando a conta não aceita desconhecidos, o aviso "adicionou você" de quem não é contato não aparece mais.
+- Cofre: conta bloqueada ou que não guarda o seu cofre não dispara mais o alerta de abertura em outro aparelho, quando o aparelho sabe quem guarda.

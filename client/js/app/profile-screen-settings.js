@@ -387,7 +387,7 @@ function bindBlockToggle(btnToggleBlock, address, activeTab, onReload) {
       share.showToast("Autor desbloqueado.");
     } else {
       mod.blockUser(route);
-      share.showToast("Autor bloqueado (posts ocultados e fofocas descartadas).");
+      share.showToast("Autor bloqueado. Posts, mensagens e reações dessa conta não chegam mais; o que ela mandar durante o bloqueio não volta ao desbloquear.");
     }
     if (onReload) onReload(address, activeTab);
   });
