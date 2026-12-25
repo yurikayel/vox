@@ -10,7 +10,7 @@ import { dispatchDungeonFormSubmit } from "../client/js/dungeon/dungeon-controll
 import { importCampaignFile } from "../client/js/dungeon/dungeon-persistence.js";
 import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js";
 import { hydrateStateFromCampaign } from "../client/js/dungeon/dungeon-sync-bridge.js";
-import { canvasToNote, markdownToNote, markdownToSheet, noteToMarkdown, sheetToMarkdown, splitGmSecrets } from "../client/js/dungeon/obsidian-bridge.js";
+import { markdownToNote, markdownToSheet, noteToMarkdown, readCanvasFile, sheetToMarkdown, splitGmSecrets } from "../client/js/dungeon/obsidian-bridge.js";
 import { renderNoteForm, renderNotesPanel } from "../client/js/dungeon/screen-notes.js";
 import { projectStateForPlayer, reduceCampaign } from "../client/js/dungeon/vtt-reducer.js";
 import { createCampaign, createNoteDoc } from "../client/js/dungeon/vtt-schema.js";
@@ -135,7 +135,7 @@ const PORTAS_DE_ENTRADA = {
     return { publicMarkdown: meta.notes_public, gmSecretMarkdown: meta.notes_gm };
   },
   quadro: (t) => {
-    const note = canvasToNote(JSON.stringify({ nodes: [{ id: "a", type: "text", text: t }] }), "Quadro");
+    const { note } = readCanvasFile(JSON.stringify({ nodes: [{ id: "a", type: "text", text: t }] }), "Quadro");
     return { publicMarkdown: note.canvasJson.nodes[0].text, gmSecretMarkdown: note.gmSecretMarkdown };
   },
 };
@@ -166,16 +166,34 @@ test("callout com recuo, em citação, em lista ou depois de qualquer quebra de 
   assert.equal(splitGmSecrets("> citação\n> [!nota] oi").hadSecrets, false, "outros callouts seguem públicos");
 });
 
+/** O corte de antes, copiado como era (`%%` primeiro, depois callouts por `\\r?\\n`): o que ele escondia não pode reaparecer. */
+function publicoDeAntes(texto) {
+  const semPares = texto.replace(/%%([\s\S]*?)%%/g, "");
+  const fica = [];
+  let dentro = false;
+  for (const linha of semPares.split(/\r?\n/)) {
+    dentro = dentro ? /^>\s?/.test(linha) : /^>\s*\[!gm\b[^\]]*\](.*)$/i.test(linha);
+    if (!dentro) fica.push(linha);
+  }
+  return fica.join("\n");
+}
+
+/** Linhas de verdade: `\\n` e `\\r\\n`, ou `\\r` quando o texto só tem ele. As outras quebras abrem um callout, mas não o fecham. */
+const linhasDe = (texto) => texto.split(texto.includes("\n") ? /\r?\n/ : /\r/);
+
 /** Palavras que alguma das leituras do texto marca como segredo; escrito à parte do código, letra a letra. */
 function marcadas(texto) {
-  const linhas = texto.split(/\r\n|[\r\n\u2028\u2029]/);
+  const linhas = linhasDe(texto);
   const foraDosCallouts = [];
   const secretas = [];
   let dentro = false;
   for (const linha of linhas) {
-    dentro = />.*\[!gm\]/.test(linha) || (dentro && linha.trim().startsWith(">"));
-    if (dentro) secretas.push(linha.replace(/^.*?(?=>[\s>-]*\[!gm\])/, "")); // o que vem antes do callout na linha não é dele
-    else foraDosCallouts.push(linha);
+    dentro = dentro && linha.trim().startsWith(">");
+    for (const pedaco of linha.split(/[\r\v\f\u0085\u2028\u2029]/)) {
+      dentro ||= />.*\[!gm\]/.test(pedaco);
+      if (dentro) secretas.push(pedaco.replace(/^.*?(?=>[\s>-]*\[!gm\])/, "")); // o que vem antes do callout na linha não é dele
+      else foraDosCallouts.push(pedaco);
+    }
   }
   const temCallout = secretas.length > 0;
   for (const leitura of [linhas.join("\n"), foraDosCallouts.join("\n")]) {
@@ -186,14 +204,16 @@ function marcadas(texto) {
       if (i % 2 === 1 && (!abertaNoFim || partes.length > 2 || temCallout)) secretas.push(parte);
     });
   }
-  return new Set(secretas.join(" ").match(/w\d+/g) || []);
+  const palavras = (t) => t.match(/w\d+/g) || [];
+  const jaEscondidas = texto.includes("\n") ? palavras(texto).filter((w) => !palavras(publicoDeAntes(texto)).includes(w)) : [];
+  return new Set([...palavras(secretas.join(" ")), ...jaEscondidas]);
 }
 
 test("casos gerados: nada que alguma leitura marca como segredo aparece no texto público, e nenhuma palavra se perde", () => {
   let semente = 20261224;
   const sorteio = (n) => { semente = (semente * 48271) % 2147483647; return semente % n; };
-  const pecas = ["w", "w", "%%", "%% w", "w %%", "%%w%%", "> [!gm] w", "> [!gm] w %%", "> [!gm] %% w", "> [!gm]", "> w", "> w %%", "  > [!gm] w", "> > [!gm] w", "- > [!gm] w %%", "- w", ""];
-  const quebras = ["\n", "\n", "\n\n", "\r\n", "\r", "\r\r\n", "\u2028", "\u2029", " "];
+  const pecas = ["w", "w", "%%", "%% w", "w %%", "%%w%%", "> [!gm] w", "> [!gm] w %%", "> [!gm] %% w", "> [!gm]", "> w", "> w %%", "> w\u2028w", "> w\rw", "> [!gm] w\u2029w", "> [!gm] w\vw", "%%w%%> w", "  > [!gm] w", "> > [!gm] w", "- > [!gm] w %%", "- w", ""];
+  const quebras = ["\n", "\n", "\n\n", "\r\n", "\r", "\r\r\n", "\u2028", "\u2029", "\v", "\f", "\u0085", " "];
   let comSegredo = 0;
   for (let caso = 0; caso < 6000; caso += 1) {
     let n = 0;
@@ -247,4 +267,45 @@ test("importar por cima de nota já mostrada: o aparelho do jogador é avisado a
     assert.doesNotMatch(JSON.stringify(enviadas), /Texto novo|Porta/);
     assert.equal(only(state).visibility, "gm_only");
   }
+});
+
+test("quebra que não é fim de linha, dentro de um callout: não o encerra, no cabeçalho nem na continuação", () => {
+  for (const br of ["\u2028", "\u2029", "\v", "\f", "\u0085", "\r"]) {
+    for (const bloco of [`> [!gm] Verdade${br}${S}`, `> [!gm] Verdade\n> A carta mente${br}${S}`, `> [!gm] Verdade${br}${S}\n> 5%% a %%b%%`]) {
+      for (const [nome, entrar] of Object.entries(PORTAS_DE_ENTRADA)) {
+        const out = entrar(`Carta.\n\n${bloco}\n\nFim.`);
+        assert.doesNotMatch(out.publicMarkdown, /conde|mente/, `${nome}: ${JSON.stringify(br)}`);
+        assert.match(out.gmSecretMarkdown, /conde/, nome);
+      }
+    }
+    assert.doesNotMatch(markdownToNote(`---\ntitulo: P\n---\n> [!gm] x${br}${S}`).publicMarkdown, /conde/, "corpo de uma linha só");
+  }
+  const soCr = splitGmSecrets(`Carta.\r\r> [!gm] x\r> ${S}\r\rFim.`);
+  assert.deepEqual([soCr.publicMarkdown, soCr.gmSecretMarkdown], ["Carta.\n\nFim.", `x\n${S}`], "arquivo que só usa CR: ali ele é a quebra de linha");
+});
+
+const AVISO = /Parte do texto foi para o Segredo do Mestre\. Confira em Editar\./;
+
+test("quando o corte leva parte do texto, o Mestre é avisado ao salvar e ao importar", async () => {
+  const importar = async (name, bytes) => {
+    const { state, store } = await gmSession();
+    await importCampaignFile(state, { name, bytes }, { store });
+    return state.campaignNotice;
+  };
+  assert.match(await importar("a.md", "# A\n50%% hoje\n\n> [!gm] x"), AVISO);
+  assert.match(await importar("a.canvas", canvas(["Porta", "100%% cheia"])), AVISO);
+  assert.doesNotMatch(await importar("a.md", "# A\n50%% hoje"), AVISO);
+  assert.doesNotMatch(await importar("a.canvas", canvas(["Porta"])), AVISO);
+  assert.doesNotMatch(await importar("a.md", noteToMarkdown(nota({ publicMarkdown: "50%% hoje", gmSecretMarkdown: S }))), AVISO, "o segredo já era segredo");
+
+  const salvar = async (texto, guardada) => {
+    const { state, store } = await gmSession(guardada ? [guardada] : []);
+    const fields = { "[name=noteTitle]": "Pista", "[name=noteText]": texto, "[name=noteSecret]": "", "[name=noteVisibility]:checked": "shared" };
+    const form = { dataset: { noteId: guardada?.id || "" }, querySelector: (sel) => (sel in fields ? { value: fields[sel] } : null) };
+    await dispatchDungeonFormSubmit("note-form", state, form, { viewOpts: { store }, settle: (p) => p });
+    return state.campaignNotice;
+  };
+  assert.match(await salvar("Loja: 50%% hoje\n\n> [!gm] x"), AVISO);
+  assert.match(await salvar("Loja", nota({ canvasJson: JSON.parse(canvas(["100%% cheia"])) })), AVISO);
+  assert.doesNotMatch(await salvar("Loja: 50%% hoje"), AVISO);
 });

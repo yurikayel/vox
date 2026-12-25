@@ -6,3 +6,4 @@
 - subVersus, notas do Mestre: quando há uma versão nova da Vox, a nota em escrita entra no aviso do que se perde ao atualizar, mesmo a partir de outra tela.
 - subVersus, segredo do Mestre: o corte reconhece o bloco `> [!gm]` com recuo, dentro de citação ou de lista, e um `%%` que abre ou fecha dentro dele. Quando não dá para saber onde o segredo termina, o trecho fica só com o Mestre.
 - subVersus, notas importadas: ao importar por cima de uma nota que a mesa via, ela também sai do aparelho do jogador.
+- subVersus, notas do Mestre: quando parte do texto vai para o Segredo do Mestre ao salvar ou importar, a Vox avisa e pede para conferir em Editar.
