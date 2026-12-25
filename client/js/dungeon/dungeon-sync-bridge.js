@@ -126,6 +126,17 @@ function showSheet(state, record) {
   state.sheet = buildUiSheetProjection(record, same ? state.sheet.inventory : undefined);
 }
 
+/** Id da ficha de exemplo: toda campanha nova tem uma, então ele não diz de qual campanha é. */
+export const STARTER_SHEET_ID = "lyra";
+
+/**
+ * Como esta página foi aberta. Duplicar a aba dá `back_forward`; seguir um link, `navigate`.
+ * @returns {string} `reload`, `navigate`, `back_forward`, `prerender`, ou vazio quando o navegador não diz.
+ */
+export function pageEntryType() {
+  return globalThis.performance?.getEntriesByType?.("navigation")?.[0]?.type || "";
+}
+
 /** Chave do `sessionStorage` com a campanha que esta aba conduz com a sala aberta. */
 const HOST_TAB_KEY = "vox.mesa.sala-aberta";
 
@@ -143,12 +154,14 @@ export function markHostTab(campaignId = "") {
 }
 
 /**
- * Campanha com a sala aberta nesta aba, para o recarregar voltar a ela.
+ * Campanha com a sala aberta nesta aba, para o recarregar voltar a ela. Na aba duplicada a marca é cópia da outra, e
+ * num link aberto o endereço é um pedido novo: nos dois casos ela não vale.
  * @param {object[]} [campaigns] Campanhas da conta neste aparelho; a marca de outra conta não vale.
  * @returns {string} Id da campanha, ou vazio.
  */
 export function hostTabCampaign(campaigns = []) {
   let id = "";
+  if (["navigate", "back_forward"].includes(pageEntryType())) return "";
   try { id = globalThis.sessionStorage.getItem(HOST_TAB_KEY) || ""; } catch { /* sem memória da aba */ }
   return campaigns.some((c) => c.id === id) ? id : "";
 }
@@ -171,22 +184,30 @@ export function openSheetAt(state, sheetId) {
   state.campaignNotice = `Essa ficha não está nesta campanha. A tela mostra a de ${state.sheet?.name || "outra pessoa"}.`;
 }
 
-/**
- * Campanha a abrir ao recarregar: a primeira escolha, ou a que tem a ficha do endereço quando a primeira não a tem. A
- * que está com a sala do Mestre aberta nesta aba não cede: há jogadores esperando nela.
- * @param {object} state Estado da sessão (`openSheetId`, `campaigns`).
- * @param {object} store `VttStore`.
- * @param {object|null} first Campanha que abriria sem olhar a ficha.
- * @returns {Promise<object|null>} Campanha a abrir.
- */
-export async function campaignOfOpenSheet(state, store, first) {
+/** A campanha que tem a ficha do endereço, se `first` pode ceder a vez; senão, `first`. */
+async function findOpenSheet(state, store, first) {
   const id = state.openSheetId;
-  if (!first || !id || first.sheetsById?.[id] || first.id === hostTabCampaign(state.campaigns)) return first;
+  if (!first || !id || id === STARTER_SHEET_ID || first.sheetsById?.[id] || first.id === hostTabCampaign(state.campaigns)) return first;
   for (const row of state.campaigns || []) {
     const doc = row.id === first.id ? null : await store.loadCampaign(row.id).catch(() => null);
     if (doc?.sheetsById?.[id]) return doc;
   }
   return first;
+}
+
+/**
+ * Campanha a abrir ao recarregar: a primeira escolha, ou a que tem a ficha do endereço quando a primeira não a tem. A
+ * que está com a sala do Mestre aberta nesta aba não cede: há jogadores esperando nela. Abrir outra apaga a marca da sala.
+ * @param {object} state Estado da sessão (`openSheetId`, `campaigns`).
+ * @param {object} store `VttStore`.
+ * @param {object|null} first Campanha que abriria sem olhar a ficha.
+ * @param {boolean} [routed=false] A rota pediu a mesa pelo id: é ela, qualquer que seja a ficha.
+ * @returns {Promise<object|null>} Campanha a abrir.
+ */
+export async function campaignOfOpenSheet(state, store, first, routed = false) {
+  const doc = routed ? first : await findOpenSheet(state, store, first);
+  if (doc?.id !== hostTabCampaign(state.campaigns)) markHostTab();
+  return doc;
 }
 
 /** Ainda lendo a campanha, com um endereço que não é o da ficha que a sessão tem agora. */
@@ -222,6 +243,7 @@ function resetOnCampaignSwitch(state, campaign) {
   state.noteDraft = null;
   state.noteFormError = "";
   state.notePendingDeleteId = "";
+  state.notePendingEditId = "";
 }
 
 /**
@@ -512,4 +534,24 @@ export function roomBoundStore(store, state) {
 export function roomLeftAsResult(err) {
   if (err?.code !== "sala_deixada") throw err;
   return { ok: false, error: err.message, roomLeft: true };
+}
+
+/** Rotas que respondem pela ficha: o dono declarado e os donos dos tokens ligados a ela. */
+function sheetOwnerRoutes(doc, sheetId) {
+  const tokens = Object.values(doc.scenesById || {}).flatMap((scene) => scene?.tokens || []);
+  const tokenOwners = tokens.filter((t) => t?.sheetId === sheetId).map((t) => t.ownerRouteId);
+  return [doc.sheetsById?.[sheetId]?.owner_pubkey_p256, ...tokenOwners];
+}
+
+/**
+ * Identidade de quem joga com a ficha: o primeiro dono, declarado ou por token, que não é o Mestre.
+ * @param {object} state Estado da sessão.
+ * @param {string} sheetId Id da ficha.
+ * @returns {string} `routeId` da pessoa, ou vazio quando a ficha é do Mestre ou não tem dono.
+ */
+export function playerRouteOf(state, sheetId) {
+  const doc = state.campaignDoc;
+  if (!doc || !sheetId) return "";
+  const gmId = String(doc.gmRouteId || state.gmRouteId || "");
+  return sheetOwnerRoutes(doc, sheetId).find((id) => id && id !== "local" && id !== gmId) || "";
 }
