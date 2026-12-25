@@ -154,12 +154,12 @@ export async function showGuardians() {
   const user = await getActiveUser();
   const me = await localAccount.getRouteId();
   const main = render.renderShell(makeShellProps(user, "profile", "Guardiões"));
-  const [candidates, needsPassphrase] = await Promise.all([loadCandidates(), phraseNeedsPassphrase()]);
+  const [candidates, needsPassphrase, held] = await Promise.all([loadCandidates(), phraseNeedsPassphrase(), guardians.listHeldBy(me)]);
   const status = ownerStatus(me);
   main.innerHTML = renderGuardiansScreenHtml({
     statusHtml: renderGuardianStatusHtml(status),
     chooserHtml: renderGuardianChooserHtml({ candidates, m: status?.m || guardians.DEFAULT_M, needsPassphrase, hasSplit: Boolean(status) }),
-    heldHtml: renderHeldListHtml(guardians.listHeld().map((h) => ({ owner: h.owner, name: labelFor(h.owner, h.ownerName) }))),
+    heldHtml: renderHeldListHtml(held.map((h) => ({ owner: h.owner, name: labelFor(h.owner, h.ownerName) }))),
   });
   bindScreen();
 }

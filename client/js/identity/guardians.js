@@ -5,7 +5,8 @@
  *
  * - Dona: guarda só o mapa `{splitId, m, n, guardians:[{routeId, x, sentAt, heldAt}]}`, nunca os pedaços.
  * - Guardião: guarda o pedaço assinado, cifrado pela chave do aparelho (`sealJson`), sem tela para ver ou
- *   exportar ("caixa preta"). No máximo 20 donas; uma divisão nova da mesma dona substitui a anterior.
+ *   exportar ("caixa preta"). No máximo 20 donas por conta. Vale o pedaço mais novo pela data que a dona assinou: mensagem
+ *   atrasada, repetida ou de divisão revogada não o substitui, em qualquer ordem de chegada.
  */
 
 import { isPlainRecord, openSealed, ownRecord, readStoredRecord, sealJsonStrict, writeStoredJson } from "./keystore.js";
@@ -25,6 +26,16 @@ export const DEFAULT_N = 5;
 export const MAX_HELD = 20;
 /** Chave do `localStorage` com os pedaços que este aparelho guarda (entra na limpeza local). */
 export const HELD_STORAGE = "vox-guardian-shares-v1";
+
+/**
+ * Quanto a data assinada pode passar do relógio daqui e ainda contar como normal. Cobre com folga o tempo que uma mensagem espera
+ * na caixa postal (72 h). Data além disso é absurda: perde para qualquer data normal, então nunca trava uma troca.
+ */
+export const FUTURE_LIMIT_MS = 7 * 24 * 60 * 60 * 1000;
+/** Quantas divisões revogadas se lembram por dona, além da data do último pedaço. */
+const MAX_REVOKED = 16;
+const MAX_SPLIT_ID = 64;
+const HELD_LOCK = "vox-guardian-shares-lock";
 
 const TYPES = [SHARE_TYPE, RECEIPT_TYPE, REVOKE_TYPE];
 /**
@@ -165,15 +176,38 @@ export function getOwnerSplit(owner) {
 }
 
 /**
+ * Data da próxima divisão: depois da anterior mesmo com o relógio da dona atrasado, porque quem guarda só aceita o mais novo. Se a
+ * anterior parece absurda (muito à frente do relógio daqui), os recibos decidem: guardião que confirmou perto daquela data prova
+ * que atrasado é o relógio daqui; sem essa prova, vale o relógio de agora.
+ * @param {string} owner
+ * @param {number} [now]
+ * @returns {number}
+ */
+export function nextSplitTime(owner, now = Date.now()) {
+  const { lastSentAt, seenAt } = splitHistory(owner);
+  const absurd = lastSentAt > now + FUTURE_LIMIT_MS && seenAt < lastSentAt - FUTURE_LIMIT_MS;
+  return absurd ? now : Math.max(now, lastSentAt + 1);
+}
+
+/** Datas da última divisão e do último recibo desta conta, inclusive de antes de trocar ou tirar todos os guardiões. */
+function splitHistory(owner) {
+  const map = readStoredRecord(ownerMapKey(owner));
+  const rows = Array.isArray(map.guardians) ? map.guardians : [];
+  const latest = (kept, field) => Math.max(dateOf(kept), ...rows.map((g) => dateOf(g?.[field])));
+  return { lastSentAt: latest(map.lastSentAt, "sentAt"), seenAt: latest(map.seenAt, "heldAt") };
+}
+
+/**
  * Grava a divisão nova (substitui a anterior). Só o que a dona escolheu: quem guarda cada `x`, nunca os pedaços.
  * @param {string} owner
  * @param {{ splitId: string, m: number, guardians: string[] }} choice o guardião `i` recebeu `x = i + 1`
- * @param {number} [now]
+ * @param {number} [now] a mesma data assinada nos pedaços
  * @returns {boolean} se gravou (sem espaço no navegador, a divisão anterior segue valendo)
  */
 export function recordOwnerSplit(owner, { splitId, m, guardians: chosen }, now = Date.now()) {
   const guardians = chosen.map((routeId, i) => ({ routeId, x: i + 1, sentAt: now, heldAt: null }));
-  return writeStoredJson(ownerMapKey(owner), { splitId, m, n: chosen.length, guardians });
+  const { seenAt } = splitHistory(owner);
+  return writeStoredJson(ownerMapKey(owner), { splitId, m, n: chosen.length, guardians, ...(seenAt ? { seenAt } : {}) });
 }
 
 /**
@@ -188,88 +222,216 @@ export function countConfirmed(owner) {
 }
 
 /**
- * Aplica um recibo já verificado; só conta se veio do guardião que recebeu aquele `x` daquela divisão.
+ * Aplica um recibo já verificado; só conta se veio do guardião que recebeu aquele `x` da divisão ativa. Recibo de outra divisão,
+ * mais novo que a confirmação, a desfaz: aquele aparelho passou a guardar o pedaço errado (acontece até a v7.181).
  * @param {string} owner
  * @param {object} receipt corpo assinado de `RECEIPT_TYPE`
- * @returns {boolean} se o recibo valeu (e ficou gravado)
+ * @returns {boolean} se o recibo mudou o estado (e ficou gravado)
  */
 export function applyReceipt(owner, receipt) {
   const split = getOwnerSplit(owner);
-  if (!split || receipt.splitId !== split.splitId) return false;
-  const guardian = split.guardians.find((g) => g.routeId === receipt.author && g.x === receipt.x);
+  const guardian = split?.guardians.find((g) => g.routeId === receipt.author);
   if (!guardian) return false;
-  guardian.heldAt = receipt.released ? null : Number(receipt.heldAt) || Date.now();
-  return writeStoredJson(ownerMapKey(owner), split);
+  const changed = receipt.splitId === split.splitId ? confirmHeld(guardian, receipt) : noteOtherSplit(guardian, receipt);
+  return changed && writeStoredJson(ownerMapKey(owner), split);
+}
+
+/** Recibo da divisão ativa. Quem soltou não volta a contar nela: o recibo de antes pode chegar depois. */
+function confirmHeld(guardian, { x, released, heldAt }) {
+  if (guardian.x !== x) return false;
+  const at = dateOf(heldAt) || Date.now();
+  if (!released && (guardian.released || at < dateOf(guardian.otherAt))) return false;
+  guardian.heldAt = released ? null : at;
+  if (released) guardian.released = true;
+  return true;
+}
+
+/** Recibo de outra divisão: só importa se for mais novo que o que já se sabe deste guardião. */
+function noteOtherSplit(guardian, { heldAt }) {
+  const at = dateOf(heldAt);
+  if (!at || at <= Math.max(dateOf(guardian.heldAt), dateOf(guardian.otherAt))) return false;
+  guardian.otherAt = at;
+  guardian.heldAt = null;
+  return true;
 }
 
 /**
- * Esquece a divisão ativa da dona (parte 3d, tirar todos os guardiões). Quem chama manda as revogações.
+ * Esquece a divisão ativa da dona (parte 3d, tirar todos os guardiões); ficam só as datas, para a próxima ser mais nova. Quem
+ * chama manda as revogações.
  * @param {string} owner
  */
 export function clearOwnerSplit(owner) {
+  const history = splitHistory(owner);
   localStorage.removeItem(ownerMapKey(owner));
+  if (history.lastSentAt) writeStoredJson(ownerMapKey(owner), history);
 }
 
 // ---- Guarda do guardião: caixa preta. ----
+// O mapa tem dois tipos de registro. Em `<dona>`, o pedaço, como a v7.181 já gravava. Em `<conta>|<dona>`, o que esta conta lembra
+// daquela dona: data do último pedaço que saiu daqui, divisões revogadas e, se `<dona>` já guarda o pedaço de outra conta deste
+// aparelho, o pedaço desta (`extra`).
 
-/** Pedaços guardados; ficam só as entradas bem formadas, cuja chave é a própria dona. */
+/** Data assinada utilizável, ou 0. */
+function dateOf(value) {
+  return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+/** A data `a` é mais nova que `b`? Data absurda no futuro perde para data normal; sem `b`, qualquer uma serve. */
+function isNewer(a, b, now) {
+  const absurd = (date) => date > now + FUTURE_LIMIT_MS;
+  if (!b) return true;
+  return absurd(a) === absurd(b) ? a > b : absurd(b);
+}
+
+const memoryKey = (me, owner) => `${me}|${owner}`;
+const isEntry = (entry, owner) => isPlainRecord(entry) && entry.owner === owner && isPlainRecord(entry.sealed);
+
+/** Registros bem formados da guarda; o resto conta como vazio. */
 function readHeld() {
   const held = readStoredRecord(HELD_STORAGE);
   return Object.fromEntries(
-    Object.entries(held).filter(([id, entry]) => isPlainRecord(entry) && entry.owner === id && isPlainRecord(entry.sealed)),
+    Object.entries(held).filter(([id, e]) => isEntry(e, id) || (isPlainRecord(e) && id === memoryKey(e.to, e.owner))),
   );
 }
 
+/** Pedaços guardados neste aparelho, de todas as contas. */
+function heldEntries(held) {
+  return Object.entries(held)
+    .map(([id, e]) => (isEntry(e, id) ? e : e.extra))
+    .filter((e) => isEntry(e, e?.owner));
+}
+
+/** Roda `work` sozinho, nesta aba e entre abas: ler, cifrar e gravar a guarda não pode se cruzar com outra mensagem. */
+let heldQueue = Promise.resolve();
+function withHeldLock(work) {
+  const locks = globalThis.navigator?.locks;
+  const turn = heldQueue.then(() => (locks?.request ? locks.request(HELD_LOCK, () => work()) : work()));
+  heldQueue = turn.catch(() => {});
+  return turn;
+}
+
+/** Pedaço guardado aberto, ou null se não há ou não abre neste aparelho. */
+async function openEntry(entry) {
+  return entry ? openSealed(entry.sealed).catch(() => null) : null;
+}
+
+/** Conta e data do pedaço; o guardado até a v7.181 só as tem dentro da cifra. */
+async function describeEntry(entry) {
+  if (!entry || entry.to) return entry;
+  const share = await openEntry(entry);
+  return { ...entry, to: share?.to || "", createdAt: dateOf(share?.createdAt) };
+}
+
+/** O pedaço que a conta `me` guarda da dona, onde ele fica (`extra`) e o que ela lembra. Sem `me`, qualquer conta. */
+async function findSlot(held, owner, me) {
+  const stored = ownRecord(held, memoryKey(me, owner)) || {};
+  const memory = { since: dateOf(stored.since), revoked: Array.isArray(stored.revoked) ? stored.revoked : [] };
+  const main = await describeEntry(isEntry(held[owner], owner) ? ownRecord(held, owner) : null);
+  if (main && (!me || !main.to || main.to === me)) return { entry: main, extra: false, memory };
+  const entry = isEntry(stored.extra, owner) ? stored.extra : null;
+  return { entry, extra: Boolean(main || entry), memory };
+}
+
+/** Grava o pedaço (ou a falta dele) e a memória de uma conta, numa escrita só. */
+function saveSlot(held, owner, me, { entry, extra, memory }) {
+  if (!extra && entry) held[owner] = entry;
+  else if (!extra) delete held[owner];
+  const kept = { owner, to: me, ...memory, ...(extra && entry ? { extra: entry } : {}) };
+  if (memory.since || memory.revoked.length || kept.extra) held[memoryKey(me, owner)] = kept;
+  else delete held[memoryKey(me, owner)];
+  return writeStoredJson(HELD_STORAGE, held);
+}
+
+const publicEntry = ({ owner, ownerName, splitId, heldAt }) => ({ owner, ownerName, splitId, heldAt });
+
 /**
- * Quem este aparelho guarda (sem os pedaços).
+ * Quem este aparelho guarda, em todas as contas (sem os pedaços).
  * @returns {{ owner: string, ownerName: string, splitId: string, heldAt: number }[]}
  */
 export function listHeld() {
-  return Object.values(readHeld())
-    .map(({ owner, ownerName, splitId, heldAt }) => ({ owner, ownerName, splitId, heldAt }))
-    .sort((a, b) => b.heldAt - a.heldAt);
+  return heldEntries(readHeld()).map(publicEntry).sort((a, b) => b.heldAt - a.heldAt);
 }
 
 /**
- * Guarda um pedaço já verificado, sempre cifrado pelo aparelho. Recusa o da própria conta, passar de 20 donas e
- * aparelho sem chave do aparelho (o pedaço é de outra pessoa e não fica em claro).
- * @param {object} share corpo assinado de `SHARE_TYPE`
- * @param {string} me conta deste aparelho
+ * Quem a conta `me` guarda (sem os pedaços).
+ * @param {string} me
+ * @returns {Promise<{ owner: string, ownerName: string, splitId: string, heldAt: number }[]>}
+ */
+export async function listHeldBy(me) {
+  const entries = await Promise.all(heldEntries(readHeld()).map(describeEntry));
+  return entries.filter((e) => !e.to || e.to === me).map(publicEntry).sort((a, b) => b.heldAt - a.heldAt);
+}
+
+/**
+ * Guarda um pedaço já verificado, sempre cifrado pelo aparelho. Recusa o da própria conta, o mais antigo que o guardado, o de
+ * divisão revogada, passar de 20 donas e aparelho sem chave do aparelho (o pedaço é de outra pessoa e não fica em claro).
+ * @param {object} share corpo assinado de `SHARE_TYPE`; a ordem vem de `createdAt`, assinado pela dona
+ * @param {string} me conta que recebeu
  * @param {number} [now]
- * @returns {Promise<boolean>} se guardou (sem espaço para gravar, não guardou)
+ * @returns {Promise<boolean>} se este pedaço está guardado (sem espaço para gravar, não está)
  */
 export async function storeHeldShare(share, me, now = Date.now()) {
-  const held = readHeld();
-  if (share.author === me || (!ownRecord(held, share.author) && Object.keys(held).length >= MAX_HELD)) return false;
-  const sealed = await sealJsonStrict(share).catch(() => null);
-  if (!sealed) return false;
-  held[share.author] = {
-    owner: share.author, ownerName: clip(share.ownerName, 80), splitId: share.splitId, x: share.x, heldAt: now, sealed,
-  };
-  return writeStoredJson(HELD_STORAGE, held);
+  if (share.author === me) return false;
+  return withHeldLock(async () => {
+    const held = readHeld();
+    const slot = await findSlot(held, share.author, me);
+    const current = await openEntry(slot.entry);
+    if (slot.memory.revoked.includes(share.splitId)) return false;
+    if (current?.splitId === share.splitId && current.x === share.x) return true;
+    const createdAt = dateOf(share.createdAt);
+    if (!isNewer(createdAt, slot.memory.since, now) || (current && !isNewer(createdAt, slot.entry.createdAt, now))) return false;
+    if (!slot.entry && heldEntries(held).filter((e) => !e.to || e.to === me).length >= MAX_HELD) return false;
+    const sealed = await sealJsonStrict(share).catch(() => null);
+    if (!sealed) return false;
+    const { author: owner, splitId, x } = share;
+    slot.entry = { owner, ownerName: clip(share.ownerName, 80), splitId, x, heldAt: now, sealed, to: me, createdAt };
+    return saveSlot(held, owner, me, slot);
+  });
 }
 
 /**
  * Pedaço guardado de uma dona (para a parte 3c devolver), ou null.
  * @param {string} owner
+ * @param {string} [me] conta que devolve; se ela não guarda, vale o de outra conta deste aparelho
  * @returns {Promise<object|null>}
  */
-export async function openHeldShare(owner) {
-  const entry = ownRecord(readHeld(), owner);
+export async function openHeldShare(owner, me = "") {
+  const held = readHeld();
+  const mine = (await findSlot(held, owner, me)).entry;
+  const entry = mine || heldEntries(held).find((e) => e.owner === owner);
   return entry ? openSealed(entry.sealed) : null;
 }
 
 /**
- * Apaga o pedaço de uma dona; com `splitId`, só se for daquela divisão (revogação).
+ * Apaga o pedaço de uma dona e lembra a divisão, para uma mensagem atrasada não a trazer de volta. Com `splitId` é revogação: só
+ * apaga o daquela divisão, e a lembra mesmo que o pedaço ainda não tenha chegado.
  * @param {string} owner
  * @param {string} [splitId]
- * @returns {{ splitId: string, x: number }|null} o que foi apagado; null também quando não deu para gravar (o pedaço continua)
+ * @param {{ me?: string, remember?: boolean }} [opts] `remember: false`: sem pedaço guardado, não anota nada
+ * @returns {Promise<{ splitId: string, x: number }|null>} o que foi apagado; null também quando não deu para gravar (o pedaço
+ *   continua)
  */
-export function dropHeldShare(owner, splitId = "") {
-  const held = readHeld();
-  const entry = ownRecord(held, owner);
-  if (!entry || (splitId && entry.splitId !== splitId)) return null;
-  delete held[owner];
-  if (!writeStoredJson(HELD_STORAGE, held)) return null;
-  return { splitId: entry.splitId, x: entry.x };
+export function dropHeldShare(owner, splitId = "", { me = "", remember = true } = {}) {
+  return withHeldLock(async () => {
+    const held = readHeld();
+    const slot = await findSlot(held, owner, me);
+    const dropped = slot.entry && (!splitId || slot.entry.splitId === splitId) ? slot.entry : null;
+    const early = isSplitId(splitId) && (remember || slot.entry);
+    if (!dropped && !early) return null;
+    slot.memory = withGone(slot.memory, dropped || { splitId });
+    if (dropped) slot.entry = null;
+    const saved = saveSlot(held, owner, me || dropped?.to || "", slot);
+    return saved && dropped ? { splitId: dropped.splitId, x: dropped.x } : null;
+  });
+}
+
+const isSplitId = (id) => typeof id === "string" && id !== "" && id.length <= MAX_SPLIT_ID;
+
+/** Memória com mais uma divisão que não volta, e a data dela quando o pedaço estava aqui. */
+function withGone({ since, revoked }, { splitId, createdAt }) {
+  const date = dateOf(createdAt);
+  return {
+    since: date && isNewer(date, since, Date.now()) ? date : since,
+    revoked: [...revoked.filter((id) => id !== splitId), splitId].slice(-MAX_REVOKED),
+  };
 }

@@ -85,8 +85,9 @@ export async function filterMutualTies(routeIds, deps = null) {
  * @param {{ guardians: string[], m: number, passphrase?: string }} opts
  * @param {object|null} [deps]
  * @returns {Promise<{ ok: boolean, reason?: string, missing?: string[], splitId?: string, results?: string[] }>}
- *   `reason: "storage-full"`: os pedaços já saíram, mas o navegador não tem espaço para anotar a divisão; a anterior
- *   não é revogada nem a saída muda, e escolher de novo (com espaço livre) refaz a divisão.
+ *   `reason: "storage-full"`: o navegador não tem espaço para anotar a divisão; nenhum pedaço sai e a anterior segue
+ *   valendo. A divisão é anotada antes do envio para que nenhum recibo rápido se perca.
+ * @throws {Error} se algum envio falhar; os outros saem e a anterior é revogada mesmo assim, e a tela mostra quem confirmou
  */
 export async function sendGuardianShares({ guardians: chosen, m, passphrase = "" }, deps = null) {
   const d = deps || (await defaultDeps());
@@ -96,14 +97,19 @@ export async function sendGuardianShares({ guardians: chosen, m, passphrase = ""
   const missing = chosen.filter((_, i) => !pubs[i]);
   if (missing.length) return { ok: false, reason: "no-key", missing };
   const { secret, kind } = await d.openSecret(passphrase);
-  const split = guardians.buildShareBodies({ secret, kind, ownerName: d.getOwnerName(), guardians: chosen, m });
+  const now = guardians.nextSplitTime(me);
+  const split = guardians.buildShareBodies({ secret, kind, ownerName: d.getOwnerName(), guardians: chosen, m, now });
   secret.fill(0);
   const previous = guardians.getOwnerSplit(me);
-  const results = [];
-  for (const [i, item] of split.bodies.entries()) results.push(await sendSigned(d, me, item.to, item.body, pubs[i]));
-  if (!guardians.recordOwnerSplit(me, split)) return { ok: false, reason: "storage-full", splitId: split.splitId };
+  if (!guardians.recordOwnerSplit(me, split, now)) return { ok: false, reason: "storage-full", splitId: split.splitId };
   clearAccountExit("guardioes", me);
+  const results = [];
+  let failure = null;
+  for (const [i, item] of split.bodies.entries()) {
+    results.push(await sendSigned(d, me, item.to, item.body, pubs[i]).catch((err) => { failure ||= err; return "failed"; }));
+  }
   await revokePrevious(d, me, previous);
+  if (failure) throw failure;
   return { ok: true, splitId: split.splitId, results };
 }
 
@@ -125,7 +131,7 @@ export async function removeAllGuardians(deps = null) {
 }
 
 /**
- * Trata um pedaço recebido: guarda, confirma ao dono e avisa a pessoa.
+ * Trata um pedaço recebido: guarda, confirma ao dono e avisa a pessoa. O recusado (antigo ou revogado) não gera recibo.
  *
  * @param {object} d Dependências.
  * @param {string} me Rota de quem recebe.
@@ -169,7 +175,7 @@ export async function receiveGuardianDm(env, rawText, deps = null) {
   if (!(await Promise.resolve(d.verify(p)).catch(() => false))) return true;
   if (p.type === guardians.SHARE_TYPE) await onShare(d, me, p);
   else if (p.type === guardians.RECEIPT_TYPE) onReceipt(me, p);
-  else guardians.dropHeldShare(p.author, p.splitId);
+  else await guardians.dropHeldShare(p.author, p.splitId, { me, remember: Boolean(d.follows(p.author)) });
   return true;
 }
 
@@ -180,10 +186,10 @@ export async function receiveGuardianDm(env, rawText, deps = null) {
  * @returns {Promise<boolean>} se havia pedaço
  */
 export async function stopGuarding(owner, deps = null) {
-  const dropped = guardians.dropHeldShare(owner);
-  if (!dropped) return false;
   const d = deps || (await defaultDeps());
   const me = await d.getMe();
+  const dropped = await guardians.dropHeldShare(owner, "", { me });
+  if (!dropped) return false;
   const body = guardians.buildReceiptBody({ owner, splitId: dropped.splitId, x: dropped.x, released: true });
   await sendSigned(d, me, owner, body).catch(() => {});
   return true;

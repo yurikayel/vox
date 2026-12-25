@@ -43,8 +43,9 @@ Todas são JSON **assinado pela conta de quem manda** (`signPayload`, formato `s
 
 Regras de recebimento (em `dm-wire.js`, antes de `saveDmMessage`, como já é feito com denúncia e papel):
 - `pedaco` só é aceito se a assinatura é da `owner`, o envelope veio da `owner` **e** o guardião segue a dona ou a tem nos contatos (metade do laço mútuo do §12.2, do lado de quem guarda). Não aparece no fio de conversa: vira um aviso curto para o guardião.
-- `revoga` só vale assinado pela `owner`; apaga o pedaço daquela `splitId`.
-- `recibo` só conta se o guardião é um dos que receberam aquele `x` daquela `splitId`.
+- `pedaco` mais antigo que o guardado, repetido depois de solto ou de divisão revogada é recusado, sem recibo (§6.1).
+- `revoga` só vale assinado pela `owner`; apaga o pedaço daquela `splitId` e a `splitId` fica lembrada, mesmo que o pedaço ainda não tenha chegado.
+- `recibo` só conta se o guardião é um dos que receberam aquele `x` daquela `splitId`, a ativa. Recibo de outra divisão, mais novo que a confirmação, a desfaz; quem soltou não volta a contar na mesma divisão.
 - `resposta` é aberta só pelo aparelho que tem a chave temporária; o pedaço dentro dela tem que ter assinatura válida da `owner` pedida.
 
 ## 5. Dividir e entregar (aparelho da dona)
@@ -52,7 +53,7 @@ Regras de recebimento (em `dm-wire.js`, antes de `saveDmMessage`, como já é fe
 1. **Escolher:** Perfil → Segurança → "Guardiões". Lista só contatos com chave de DM conhecida. A tela recomenda pessoas que **não se conhecem entre si** e mostra o efeito de M e N em palavras ("3 de 5: se você perder o celular, 3 delas juntas devolvem sua conta; 2 sozinhas não conseguem").
 2. **Abrir o segredo:** o mesmo caminho da frase (`openSeed` / `openAccountKeys`); conta travada pede a Senha Soberana.
 3. **Dividir** (§3) e **mandar** um `pedaco` por guardião. O segredo sai da memória ao fim da função; nada do segredo nem dos pedaços fica guardado na dona.
-4. **Guardar só o mapa:** `vox-guardians-v1:<routeId>` no `localStorage` com `{splitId, m, n, guardians: [{routeId, x, sentAt, heldAt|null}]}`. Sem `y`.
+4. **Guardar só o mapa** (antes de mandar, para nenhum recibo rápido se perder; sem espaço, nada sai): `vox-guardians-v1:<routeId>` no `localStorage` com `{splitId, m, n, guardians: [{routeId, x, sentAt, heldAt|null}]}`. Sem `y`.
 5. **Contar como saída** (`markAccountExit("guardioes")`) só quando **M recibos** chegaram. Antes disso, a tela diz "2 de 3 confirmaram" e a faixa de conta provisória continua.
 
 ## 6. Guardar (aparelho do guardião)
@@ -60,8 +61,17 @@ Regras de recebimento (em `dm-wire.js`, antes de `saveDmMessage`, como já é fe
 - O pedaço fica em `vox-guardian-shares-v1` (mapa `owner → registro`), **cifrado pela chave do aparelho** (`sealJsonStrict`), como as chaves. Diferente das chaves da própria conta, **não há volta em claro**: aparelho sem chave do aparelho (sem IndexedDB) recusa o pedaço, e a dona vê esse guardião sem recibo. Entra na limpeza local.
 - O mapa da dona (`vox-guardians-v1:<routeId>`) guarda só a escolha dela: `splitId`, M, N e quem recebeu cada `x`. Nunca os pedaços.
 - **Caixa preta** (ADR-030, ADR-032 §3.4.3): não há tela para ver, exportar nem usar o pedaço. O app mostra só "Você guarda a volta de Ana" e o botão "Parar de guardar" (que manda um aviso para a dona e apaga o pedaço). No navegador, caixa preta é ausência de manuseio, não segredo contra quem tem o aparelho destravado; o texto diz isso.
-- **Limites:** até 20 donas por guardião; um pedaço por dona (uma divisão nova substitui a anterior). Ninguém guarda pedaço da própria conta.
+- **Limites:** até 20 donas por conta guardiã; um pedaço por dona (uma divisão nova substitui a anterior). Ninguém guarda pedaço da própria conta.
 - **Recibo** automático ao guardar, e de novo quando a dona pergunta (v1, ver §10).
+
+### 6.1. Qual pedaço vale
+
+- **Ordem:** vale o maior `createdAt`, que a dona assina dentro do pedaço. A data do envelope não conta. O resultado é o mesmo em qualquer ordem de chegada, com repetição e depois de recarregar.
+- **Memória:** em `vox-guardian-shares-v1`, o registro `<conta>|<dona>` guarda a data do último pedaço que saiu daqui e as últimas 16 divisões revogadas ou soltas. Só se anota revogação de quem a conta segue ou guarda.
+- **Data absurda** (mais de 7 dias à frente do relógio do guardião): perde para qualquer data normal, então não trava trocas. Os 7 dias cobrem as 72 h em que uma mensagem espera na caixa postal.
+- **Relógio da dona atrasado:** a divisão nova é datada depois da anterior (`nextSplitTime`), pela data que o aparelho dela lembra, mesmo após tirar todos. Se a anterior parece absurda, os recibos dizem qual relógio está errado. Num aparelho novo da dona não há essa lembrança: se o relógio dele está atrasado, os guardiões recusam e a tela mostra que ninguém confirmou.
+- **Duas contas no mesmo aparelho** guardam cada uma o seu pedaço da mesma dona. O segundo fica no registro `<conta>|<dona>`.
+- **Guardado até a v7.181:** continua valendo no mesmo lugar e formato; conta e data são lidas de dentro da cifra.
 
 ## 7. Pedir de volta (aparelho novo)
 
@@ -84,7 +94,7 @@ Regras de recebimento (em `dm-wire.js`, antes de `saveDmMessage`, como já é fe
 - Trocar um guardião, mudar M ou N = **divisão nova** (novo `splitId`, polinômios novos) para todos, mais um `revoga` assinado da divisão anterior para quem a tinha.
 - Pedaços de divisões diferentes não se juntam (§3), então um guardião antigo que ignore o `revoga` não ajuda ninguém a juntar com os novos.
 - Remover todos os guardiões manda `revoga` e tira a saída `guardioes` do registro.
-- **Como ficou (3d, SW v7.123):** com divisão ativa, a tela `#/guardioes` mostra o estado, a nota de troca e "Tirar todos os guardiões" (com confirmação). O formulário de escolha vira "Trocar: dividir de novo e enviar" e abre no mínimo atual. Tirar todos esquece o mapa e a saída **antes** de mandar as revogações, para que guardião offline ou sem chave de DM não mantenha a conta marcada como protegida. A revogação só apaga o pedaço daquela `splitId`, então, se ela chegar depois do pedaço novo (ou antes), o novo fica.
+- **Como ficou (3d, SW v7.123):** com divisão ativa, a tela `#/guardioes` mostra o estado, a nota de troca e "Tirar todos os guardiões" (com confirmação). O formulário de escolha vira "Trocar: dividir de novo e enviar" e abre no mínimo atual. Tirar todos esquece o mapa e a saída **antes** de mandar as revogações, para que guardião offline ou sem chave de DM não mantenha a conta marcada como protegida. A revogação só apaga o pedaço daquela `splitId`, então, se ela chegar depois do pedaço novo (ou antes), o novo fica. Até a v7.181, um pedaço antigo atrasado substituía o novo e a revogação o apagava, com a tela ainda dizendo que todos confirmaram; ver §6.1.
 
 ## 9. Ameaças (no THREAT-MODEL como [T25](../THREAT-MODEL.md#3-ameaças--mitigações-o-que-existe-hoje), escrito antes da 3c)
 

@@ -125,7 +125,7 @@ test("guardiões - limites da guarda: nunca a própria conta, no máximo 20 dona
   for (let i = 0; i < guardians.MAX_HELD; i++) assert.equal(await guardians.storeHeldShare(share(`vx_${i}`), "vx_eu"), true);
   assert.equal(await guardians.storeHeldShare(share("vx_extra"), "vx_eu"), false);
   assert.equal(await guardians.storeHeldShare({ ...share("vx_3"), splitId: "s_nova" }, "vx_eu"), true, "divisão nova da mesma dona substitui");
-  assert.equal(guardians.dropHeldShare("vx_3", "s_vx_3"), null, "revogar a divisão antiga não apaga a nova");
+  assert.equal(await guardians.dropHeldShare("vx_3", "s_vx_3"), null, "revogar a divisão antiga não apaga a nova");
   assert.equal(guardians.listHeld().length, guardians.MAX_HELD);
   await localAccount.wipeLocalAccount();
   assert.equal(localStorage.getItem(guardians.HELD_STORAGE), null);
