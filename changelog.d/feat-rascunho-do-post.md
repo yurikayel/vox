@@ -1,0 +1,3 @@
+- Post: o texto que você está escrevendo fica guardado neste aparelho e volta se a aba fechar, a página recarregar ou você trocar de tela. Publicar ou tocar em "Descartar" apaga o rascunho; "Desfazer" devolve o texto. Foto, voz e vídeo não são guardados.
+- Contas no mesmo aparelho: cada conta tem os seus rascunhos de post, e cada comunidade tem o seu. Ao trocar de conta, o texto sai da tela; ao remover a conta, os rascunhos dela são apagados.
+- Post: se não houver espaço no navegador, a Vox avisa que o rascunho não foi guardado, e você continua escrevendo e publicando.

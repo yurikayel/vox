@@ -47,7 +47,7 @@ export function isOversizedItem(item) {
  */
 export async function handleProfileCardHello(card) {
   if (!card || typeof card !== "object" || !card.pubKey || !card.sig || !card.author) return;
-  if (moderation.shouldDropGossip(card.author)) return;
+  if (gossipProfile.dropsCardOf(card.author)) return;
   if (isOversizedItem(card)) return;
   const valid = await localAccount.verifyPayload(card);
   if (valid) {

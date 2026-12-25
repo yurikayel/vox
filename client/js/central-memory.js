@@ -16,6 +16,7 @@ import * as profileDirectory from "./profile-directory.js";
 import { captureMemoryUrlFromLocation, postToFirstAvailable, registerDiscoveredMemoryUrl } from "./central-memory-urls.js";
 import { buildLocalSyncBundle, syncCursor } from "./central-memory-bundle.js";
 import { applyRemoteBundle, isHydratingFromCentralMemory } from "./central-memory-apply.js";
+import { settleOwnCard } from "./peers-gossip-profile.js";
 import { isRehearsalMode, isRehearsalPayload } from "./rehearsal-mode.js";
 
 export {
@@ -23,7 +24,8 @@ export {
 } from "./central-memory-urls.js";
 export { isHydratingFromCentralMemory } from "./central-memory-apply.js";
 
-let syncInFlight = false;
+/** Sincronização em curso, ou `null`. */
+let syncInFlight = null;
 let syncTimerId = null;
 let autoPushEnabled = false;
 let lastHydratedCallback = null;
@@ -86,31 +88,71 @@ function recordRemoteSyncWatermark(remote, syncStartedMs) {
   syncCursor.lastLocalSyncMs = syncStartedMs;
 }
 
-/** Operação `syncWithCentralMemory` do módulo.
+/**
+ * Envia o pacote local, aplica a resposta e avisa quem redesenha a tela.
+ * @param {Function} [onHydrated] Chamado quando algo novo chegou; sem ele, vale o registrado no ciclo.
+ * @returns {Promise<{ ok: boolean, hydratedCount: number, revision?: number, counts?: object }>}
+ */
+async function runSync(onHydrated) {
+  const syncStartedMs = Date.now();
+  const bundle = await buildLocalSyncBundle();
+  const remote = await postToFirstAvailable("/memory/sync", bundle);
+  if (!remote || remote.status !== "ok") {
+    return { ok: false, hydratedCount: 0 };
+  }
+  recordRemoteSyncWatermark(remote, syncStartedMs);
+  const hydratedCount = remote.upToDate ? 0 : await applyRemoteBundle(remote);
+  const answeredAll = !bundle.clientRevision && !bundle.since && !remote.upToDate && Array.isArray(remote.profiles);
+  if (answeredAll) await settleOwnCard(remote.profiles);
+  const cb = typeof onHydrated === "function" ? onHydrated : lastHydratedCallback;
+  if (hydratedCount > 0 && typeof cb === "function") {
+    cb({ hydratedCount, revision: remote.revision });
+  }
+  return { ok: true, hydratedCount, revision: remote.revision, counts: remote.counts };
+}
+
+/**
+ * Sincroniza com o servidor de memória; com outra sincronização em curso, não faz nada (`skipped`).
  * @param {object} [options={}] Opções da operação.
- * @returns {*} Resultado da operação.
+ * @param {Function} [options.onHydrated] Chamado quando algo novo chegou.
+ * @returns {Promise<object>} Resultado da operação.
  */
 export async function syncWithCentralMemory({ onHydrated } = {}) {
   if (isRehearsalMode()) return { ok: false, skipped: true, rehearsal: true };
   if (syncInFlight) return { ok: false, skipped: true };
-  syncInFlight = true;
+  syncInFlight = runSync(onHydrated);
   try {
-    const syncStartedMs = Date.now();
-    const bundle = await buildLocalSyncBundle();
-    const remote = await postToFirstAvailable("/memory/sync", bundle);
-    if (!remote || remote.status !== "ok") {
-      return { ok: false, hydratedCount: 0 };
-    }
-    recordRemoteSyncWatermark(remote, syncStartedMs);
-    const hydratedCount = remote.upToDate ? 0 : await applyRemoteBundle(remote);
-    const cb = typeof onHydrated === "function" ? onHydrated : lastHydratedCallback;
-    if (hydratedCount > 0 && typeof cb === "function") {
-      cb({ hydratedCount, revision: remote.revision });
-    }
-    return { ok: true, hydratedCount, revision: remote.revision, counts: remote.counts };
+    return await syncInFlight;
   } finally {
-    syncInFlight = false;
+    syncInFlight = null;
   }
+}
+
+/**
+ * Resultado da sincronização em curso ou, se não há nenhuma, de uma nova.
+ * @returns {Promise<object>} Resultado da operação.
+ */
+export function joinOrStartSync() {
+  return syncInFlight || syncWithCentralMemory();
+}
+
+/** Teto (ms) de espera ao perguntar à rede por uma conta. */
+const TRACES_WAIT_MS = 8000;
+
+/**
+ * O que a rede e este aparelho conhecem de uma conta: nome do cartão público e publicações.
+ * @param {string} routeId Id de rota (`vx_...`).
+ * @param {{ waitMs?: number }} [opts] `waitMs`: quanto esperar pela rede (ms).
+ * @returns {Promise<{ name: string, found: boolean, checked: boolean }>} `checked`: a rede respondeu; sem isso, `found: false` não prova nada.
+ */
+export async function findAccountTraces(routeId, { waitMs = TRACES_WAIT_MS } = {}) {
+  let timer = 0;
+  const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve({ ok: false }), waitMs); });
+  const res = await Promise.race([joinOrStartSync().catch(() => ({ ok: false })), timeout]);
+  clearTimeout(timer);
+  const name = profileDirectory.getChosenCardName(routeId);
+  const found = Boolean(name) || (await cacheNode.getWirePosts()).some((p) => (p.author || p.owner) === routeId);
+  return { name, found, checked: Boolean(res.ok) };
 }
 
 /** Operação `startCentralMemoryLoop` do módulo.

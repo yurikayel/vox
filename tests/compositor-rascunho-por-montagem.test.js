@@ -53,6 +53,9 @@ function montar(onPublished) {
 /** A tela é trocada: a raiz do compositor sai do documento. */
 const sair = (m) => { m.el["feed-inline-composer"].isConnected = false; };
 
+/** O texto em escrita fica guardado no aparelho (post-rascunho-guardado.test.js): cada teste daqui começa sem nenhum. */
+const esqueceTextos = () => Object.keys(Object.fromEntries(localStorage.store)).filter((k) => k.startsWith("vox-post-drafts-v1")).forEach((k) => localStorage.removeItem(k));
+test.beforeEach(esqueceTextos);
 test.afterEach(() => { while (restores.length) restores.pop()(); });
 
 test("a) áudio anexado numa montagem, tela trocada e compositor novo: o post de texto não leva o áudio e o botão não habilita sem texto", async () => {

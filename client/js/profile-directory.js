@@ -14,6 +14,8 @@ import { dedupeAsync } from "./shared/async-dedupe.js";
 import { isAllowed } from "./age-gate.js";
 
 const CARDS_KEY = "vox-profile-cards-v1";
+/** Contas que voltaram a este aparelho e cujo cartão público ainda não chegou (lista de `routeId`; não sai do aparelho). */
+const HELD_KEY = "vox-own-card-held-v1";
 const FORBIDDEN_CARD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 let profileMemorySink = null;
 
@@ -215,15 +217,79 @@ export function hasChosenCardName(card) {
   return Boolean(name) && !id.startsWith(name) && !/^vx_/i.test(name);
 }
 
+/**
+ * Nome escolhido no cartão público de uma conta.
+ * @param {string} routeId Id de rota (`vx_...`).
+ * @returns {string} O nome, ou "" se não há cartão ou ele só traz o id.
+ */
+export function getChosenCardName(routeId) {
+  const card = getProfileCard(routeId);
+  return hasChosenCardName(card) ? String(card.name).trim() : "";
+}
+
+/**
+ * Lê a lista de contas com o cartão segurado.
+ * @returns {string[]}
+ */
+function readHeld() {
+  try {
+    const list = JSON.parse(localStorage.getItem(HELD_KEY) || "[]");
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Quem publica o cartão quando ele é solto, ou `null`. @type {(() => void)|null} */
+let releasedSink = null;
+
+/**
+ * Registra quem publica o cartão assim que ele deixa de estar segurado.
+ * @param {(() => void)|null} fn Chamado sem argumentos.
+ * @returns {void}
+ */
+export function registerOwnCardReleasedSink(fn) {
+  releasedSink = fn;
+}
+
+/**
+ * Segura ou solta o cartão de uma conta que voltou: enquanto o cartão público dela não chega, publicar um novo
+ * apagaria a bio, a foto e os outros campos que este aparelho não conhece.
+ * @param {string} routeId Id de rota (`vx_...`).
+ * @param {boolean} held `true` segura; `false` solta.
+ * @returns {void}
+ */
+export function setOwnCardHeld(routeId, held) {
+  const before = readHeld();
+  const rest = before.filter((id) => id !== routeId);
+  try {
+    localStorage.setItem(HELD_KEY, JSON.stringify(held ? [...rest, routeId] : rest));
+  } catch {
+    /* armazenamento indisponível */
+  }
+  if (!held && before.includes(routeId)) releasedSink?.();
+}
+
+/**
+ * Diz se o cartão da conta está segurado neste aparelho.
+ * @param {string} [routeId] Id de rota; sem ele, a conta ativa.
+ * @returns {boolean}
+ */
+export function isOwnCardHeld(routeId = localAccount.getCachedRouteIdSync()) {
+  return readHeld().includes(routeId);
+}
+
 // Só sai do aparelho cartão com nome escolhido: conta só com a chave é a descartável que suja a rede.
-// O próprio cartão também não sai quando a pessoa desligou "aparecer na malha".
+// O próprio cartão também não sai quando a pessoa desligou "aparecer na malha" nem enquanto está segurado.
+// Sem assinatura (nome visto num post, conta que acabou de voltar) não sai: quem recebe ignora, mas o servidor de memória
+// o guardaria no lugar do assinado, e a bio e a foto da pessoa sumiriam.
 /**
  * Diz se o cartão pode ser compartilhado com a malha.
  * @param {object} card Cartão
  * @returns {boolean} `true` se pode.
  */
 function isShareableCard(card) {
-  if (!hasChosenCardName(card)) return false;
+  if (!card.signedCard || !hasChosenCardName(card) || isOwnCardHeld(card.routeId)) return false;
   return card.routeId !== localAccount.getCachedRouteIdSync() || (localAccount.getMeshDiscoverable() && isAllowed("discoverable"));
 }
 
