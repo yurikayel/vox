@@ -195,3 +195,13 @@ test("o Perfil redesenhado mostra a escolha nova: visibilidade desmarcada e cart
   assert.ok(await waitFor(() => reloads > 0));
   assert.equal((await load()).meshDiscoverable, false);
 });
+
+test("o aviso do cartão segurado chega à aba Sobre do Perfil inteiro", async () => {
+  const { renderProfile } = await import("../client/js/render/profile-tabs.js");
+  const main = makeEl();
+  const opts = { posts: [], activeTab: "about", meshDiscoverable: true };
+  renderProfile(main, "vx_teste_cartao01", [], true, { ...opts, cardHeld: true });
+  assert.match(main.innerHTML, /id="btn-publish-held-card"/);
+  renderProfile(main, "vx_teste_cartao01", [], true, { ...opts, cardHeld: false });
+  assert.doesNotMatch(main.innerHTML, /id="btn-publish-held-card"/);
+});
