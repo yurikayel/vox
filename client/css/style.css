@@ -2722,6 +2722,13 @@ body.post-lightbox-open {
   color: var(--post-muted, var(--muted));
 }
 
+.post-comment-gone {
+  margin: 0;
+  padding: 16px 18px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
 .post-comment-composer {
   padding: 12px 0 14px;
   font-size: 13px;

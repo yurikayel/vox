@@ -56,6 +56,7 @@ const doc = installFakeDom();
 
 const render = await import("../client/js/render.js");
 const ir = await import("../client/js/app/compose-inline-replies.js");
+const { isWritingComment } = await import("../client/js/render/feed-comments.js");
 const actions = await import("../client/js/app/init-social-actions.js");
 const sync = await import("../client/js/app/init-network-sync.js");
 const topicScreen = await import("../client/js/app/community-topic-screen.js");
@@ -282,7 +283,7 @@ test("post novo da rede não redesenha a comunidade enquanto alguém escreve um 
   type(form, "escrevendo");
   const antes = main.innerHTML;
   events.dispatchGossipPost({ id: "t9", type: "topic", title: "Feira", body: "sábado", ts: Date.now(), communityId: "praca" });
-  await new Promise((r) => { setTimeout(r, 50); });
+  await cacheNode.getLocalPosts({ type: "topic" }); // uma ida ao armazenamento: o redesenho já teria começado
   assert.equal(main.innerHTML, antes);
-  assert.equal(ir.isWritingComment(), true);
+  assert.equal(isWritingComment(), true);
 });

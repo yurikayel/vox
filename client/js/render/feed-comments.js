@@ -312,7 +312,7 @@ export function fieldOf(form) {
 export function syncComposer(form) {
   const { value } = fieldOf(form);
   const btn = form.querySelector(".btn-inline-reply");
-  btn.disabled = form.dataset.busy === "1" || !value.trim();
+  btn.disabled = form.dataset.busy === "1" || form.dataset.gone === "1" || !value.trim();
   btn.textContent = form.dataset.busy === "1" ? "Publicando…" : "Publicar";
   const count = form.querySelector(".post-comment-count");
   count.hidden = value.length < COUNT_FROM;
@@ -354,4 +354,97 @@ export function setComposerError(form, message) {
   if (el.textContent !== message) el.textContent = message;
   if (message) fieldOf(form).setAttribute("aria-invalid", "true");
   else fieldOf(form).removeAttribute("aria-invalid");
+}
+
+/** Campos de comentário à vista: painel aberto num cartão ou campo aberto na tela do tópico. */
+const OPEN_FIELDS = ".post-comments.is-open .post-comment-input, .topic-composer .post-comment-composer:not([hidden]) .post-comment-input";
+
+/**
+ * Campo em que há alguém escrevendo: o que tem o foco ou o que está à vista com texto não enviado.
+ *
+ * @returns {HTMLFormElement|null}
+ */
+function writingForm() {
+  const focused = document.activeElement?.closest?.(".post-comment-composer");
+  if (focused) return focused;
+  const field = [...(document.querySelectorAll(OPEN_FIELDS) || [])].find((f) => String(f.value ?? "").trim());
+  return field?.closest(".post-comment-composer") || null;
+}
+
+/**
+ * Há alguém escrevendo um comentário. A tela que seria redesenhada por uma novidade da rede espera.
+ *
+ * @returns {boolean}
+ */
+export function isWritingComment() {
+  return Boolean(writingForm());
+}
+
+/** Quem espera a pessoa terminar de escrever. @type {() => void} */
+let writingListener = () => {};
+
+/**
+ * Registra quem quer saber que a pessoa pode ter terminado de escrever (saiu do campo, fechou o painel, publicou).
+ *
+ * @param {() => void} fn Confere {@link isWritingComment} por conta própria.
+ * @returns {void}
+ */
+export function onWritingMayEnd(fn) {
+  writingListener = fn;
+}
+
+/**
+ * Avisa que a pessoa pode ter terminado de escrever.
+ *
+ * @returns {void}
+ */
+export function writingMayEnd() {
+  writingListener();
+}
+
+/**
+ * Autor do cartão, pelo primeiro link de perfil do cabeçalho.
+ *
+ * @param {HTMLElement} card Cartão ou publicação do tópico.
+ * @returns {string} Rota, ou vazio se o cartão não tem link de perfil.
+ */
+function cardAuthor(card) {
+  const link = [...card.querySelectorAll("a")].find((a) => a.getAttribute("href")?.startsWith("#/u/"));
+  try {
+    return decodeURIComponent(link?.getAttribute("href").slice(4) || "");
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Publicações à vista, com o autor e o campo de quem escreve nelas (quando há).
+ *
+ * @returns {Array<{id: string, author: string, card: HTMLElement, form: HTMLFormElement|null}>}
+ */
+export function cardsOnScreen() {
+  const writing = writingForm();
+  const cards = [...document.querySelectorAll("article[data-id]")].map((card) => ({ id: card.dataset.id, author: cardAuthor(card), card, form: writing && card.contains(writing) ? writing : null }));
+  const root = document.querySelector("article.topic-root");
+  if (root && writing?.closest(".topic-composer")) cards.push({ id: writing.dataset.topic, author: cardAuthor(root), card: root, form: writing });
+  return cards;
+}
+
+/**
+ * Tira da tela uma publicação apagada ou bloqueada. Onde a pessoa escreve entra um aviso no lugar da publicação, e o campo
+ * fica intocado, com o texto dela.
+ *
+ * @param {{card: HTMLElement, form: HTMLFormElement|null}} item Item de {@link cardsOnScreen}.
+ * @returns {void}
+ */
+export function retractCard({ card, form }) {
+  if (!form) {
+    card.remove();
+    return;
+  }
+  if (form.dataset.gone === "1") return;
+  form.dataset.gone = "1";
+  for (const part of [...card.children]) if (!part.contains(form)) part.remove();
+  card.insertAdjacentHTML("afterbegin", `<p class="post-comment-gone" role="status">Este post não está mais disponível. Não dá para comentar nele, mas seu texto continua no campo para você copiar.</p>`);
+  syncComposer(form);
 }

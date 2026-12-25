@@ -9,7 +9,7 @@ import * as mock from "../mock.js";
 import * as share from "../share.js";
 import * as cacheNode from "../cache-node.js";
 import * as localAccount from "../identity/index.js";
-import { appendInlineReply, fieldOf, setComposerError, setReplyTarget, syncComposer, syncPanelCount } from "../render/feed-comments.js";
+import { appendInlineReply, fieldOf, setComposerError, setReplyTarget, syncComposer, syncPanelCount, writingMayEnd } from "../render/feed-comments.js";
 import { insertTopicReply } from "../render/topic.js";
 import { persistLocalReply } from "./compose-shared.js";
 
@@ -71,6 +71,7 @@ export function setCommentOpen(btn, panel, open) {
   panel.classList.toggle("is-open", open);
   btn.setAttribute("aria-expanded", open ? "true" : "false");
   btn.classList.toggle("active", open);
+  if (!open) writingMayEnd();
 }
 
 /**
@@ -216,6 +217,7 @@ export function closeTopicComposer(form) {
   box.querySelector(".agora-reply-dock").hidden = false;
   const opener = openers.get(form);
   (opener?.isConnected ? opener : box.querySelector(".btn-topic-reply")).focus();
+  writingMayEnd();
   return true;
 }
 
@@ -247,17 +249,6 @@ export function cancelReply(form) {
   saveDraft(form);
   fieldOf(form).focus();
   return true;
-}
-
-/**
- * Há alguém escrevendo um comentário: foco no campo, ou texto não enviado num painel aberto. A tela que seria redesenhada
- * por uma novidade da rede espera.
- *
- * @returns {boolean}
- */
-export function isWritingComment() {
-  if (document.activeElement?.closest?.(".post-comment-composer")) return true;
-  return [...(document.querySelectorAll(".post-comments.is-open .post-comment-input") || [])].some((f) => Boolean(String(f.value ?? "").trim()));
 }
 
 /**
@@ -326,7 +317,7 @@ function settleSentReply(form, sentText, key, signed) {
  */
 export async function onInlineReplySubmit(form) {
   const text = fieldOf(form).value;
-  if (!text.trim() || form.dataset.busy === "1") return;
+  if (!text.trim() || form.dataset.busy === "1" || form.dataset.gone === "1") return;
   const { topic, comm, parent } = form.dataset;
   const key = draftKey(topic);
   form.dataset.busy = "1";
@@ -340,10 +331,12 @@ export async function onInlineReplySubmit(form) {
     share.showToast("Comentário publicado.");
   } catch (err) {
     live = liveForm(form);
-    setComposerError(live, `Não foi publicado. Seu texto continua aqui. Motivo: ${err.message}`);
+    if (live.isConnected && !live.closest("[hidden]")) setComposerError(live, `Não foi publicado. Seu texto continua aqui. Motivo: ${err.message}`);
+    else share.showToast("Seu comentário não foi publicado. O texto está guardado no campo de comentário daquele post.", "error");
   }
   form.dataset.busy = "";
   syncComposer(live);
   // O botão desligado durante o envio solta o foco: devolve ao campo, sem tirar de quem já foi para outro lugar.
   if (!document.activeElement || document.activeElement === document.body) fieldOf(live).focus();
+  writingMayEnd();
 }

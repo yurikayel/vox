@@ -7,7 +7,10 @@ import { honestMessage } from "../honest-errors.js";
 import { parseRoute } from "./route-parse.js";
 import { route } from "./navigation.js";
 import { showHome, showTagFeed } from "./screens-home.js";
-import { bumpReplyCount, appendInlineReply, isWritingComment } from "./compose-inline-replies.js";
+import { bumpReplyCount, appendInlineReply } from "./compose-inline-replies.js";
+import { cardsOnScreen, isWritingComment, onWritingMayEnd, retractCard } from "../render/feed-comments.js";
+import { getTombstone } from "../cache-node.js";
+import { isUserBlocked } from "../moderation.js";
 import { syncIdentity } from "./screens-network.js";
 import { clearInFlight } from "../shared/async-dedupe.js";
 
@@ -65,20 +68,71 @@ function handleGossipReply(item, cur) {
     }
   }
   if (cur.name === "topic" && (cur.id === item.id || cur.id === item.replyTo)) {
-    void redrawOpenScreen(cur);
+    void redrawOrHold(cur, () => redrawOpenScreen(cur));
   }
   share.showToast(`Nova resposta na publicação: ${(item.body || "").slice(0, 24)}…`);
 }
 
+/** Espera depois do último sinal: o toque que tirou o foco do campo ainda precisa chegar ao botão tocado. */
+const HELD_DELAY_MS = 400;
+/** Redesenho à espera de quem escreve, com o endereço em que ele vale. @type {{hash: string, draw: () => unknown}|null} */
+let held = null;
+let heldTimer = null;
+
 /**
- * Se o redesenho desta tela deve esperar porque alguém escreve um comentário nela. A do tópico não espera: ela troca só o
- * que está em volta do campo.
+ * Executa o redesenho guardado, se a pessoa terminou de escrever. Em outra tela ele já não serve: a navegação a desenhou.
+ *
+ * @returns {void}
+ */
+function runHeldRedraw() {
+  if (!held) return;
+  clearTimeout(heldTimer);
+  heldTimer = setTimeout(() => {
+    if (!held || (held.hash === location.hash && isWritingComment())) return;
+    const { hash, draw } = held;
+    held = null;
+    if (hash === location.hash) void draw();
+  }, HELD_DELAY_MS);
+}
+
+/**
+ * Tira da tela, sem redesenhar, as publicações apagadas por quem as escreveu ou de conta bloqueada. Vale a lápide guardada
+ * em nome do autor do cartão: a rede entrega remoção assinada por qualquer conta.
+ *
+ * @returns {Promise<boolean>} `true` se saiu a publicação em que a pessoa escreve.
+ */
+async function dropRemovedCards() {
+  const gone = await Promise.all(cardsOnScreen().map(async (item) => {
+    if (!item.author) return item.form?.dataset.gone === "1";
+    if (!isUserBlocked(item.author) && (await getTombstone(item.id, item.author))?.author !== item.author) return false;
+    retractCard(item);
+    return Boolean(item.form);
+  }));
+  return gone.includes(true);
+}
+
+/**
+ * Redesenha a tela ou, se alguém escreve um comentário nela, guarda o redesenho para depois e só tira o que foi apagado ou
+ * bloqueado. A tela do tópico não espera, porque troca só o que está em volta do campo, a menos que o tópico tenha saído.
  *
  * @param {{name: string}} cur Rota atual.
- * @returns {boolean}
+ * @param {() => unknown} draw Redesenho.
+ * @returns {Promise<void>}
  */
-function mustHoldRedraw(cur) {
-  return cur.name !== "topic" && isWritingComment();
+async function redrawOrHold(cur, draw) {
+  if (!isWritingComment()) {
+    draw();
+    return;
+  }
+  const { hash } = location;
+  const gone = await dropRemovedCards();
+  if (location.hash !== hash) return;
+  if (cur.name === "topic" && !gone) {
+    draw();
+    return;
+  }
+  held = { hash, draw };
+  runHeldRedraw(); // a pessoa pode ter terminado durante a consulta
 }
 
 /**
@@ -88,17 +142,16 @@ function mustHoldRedraw(cur) {
  * @param {object} item Post recebido.
  */
 function refreshRouteForGossip(cur, item) {
-  if (mustHoldRedraw(cur)) return;
   if (cur.name === "home") {
-    showHome(cur.feed);
+    void redrawOrHold(cur, () => showHome(cur.feed));
   } else if (cur.name === "community" && cur.id === item.communityId) {
-    void redrawOpenScreen(cur);
+    void redrawOrHold(cur, () => redrawOpenScreen(cur));
   } else if (cur.name === "proposal" && (cur.proposalId === item.proposalId || cur.proposalId === item.id)) {
     void redrawOpenScreen(cur);
   } else if (cur.name === "topic" && (cur.id === item.id || cur.id === item.replyTo)) {
-    void redrawOpenScreen(cur);
+    void redrawOrHold(cur, () => redrawOpenScreen(cur));
   } else if (cur.name === "tag-feed" && cur.slug) {
-    showTagFeed(cur.slug);
+    void redrawOrHold(cur, () => showTagFeed(cur.slug));
   }
 }
 
@@ -132,16 +185,34 @@ function showGossipToast(item) {
  * @param {object} cur Rota atual.
  */
 function handleGossipTombstone(tombstone, cur) {
-  if (mustHoldRedraw(cur)) return;
   if (cur.name === "home") {
-    showHome(cur.feed);
+    void redrawOrHold(cur, () => showHome(cur.feed));
   } else if (cur.name === "community") {
-    void redrawOpenScreen(cur);
+    void redrawOrHold(cur, () => redrawOpenScreen(cur));
   } else if (cur.name === "topic" && cur.id === tombstone.id) {
-    location.hash = "#/";
+    void leaveRemovedTopic();
   } else if (cur.name === "tag-feed" && cur.slug) {
-    showTagFeed(cur.slug);
+    void redrawOrHold(cur, () => showTagFeed(cur.slug));
+  } else if (isWritingComment()) {
+    void dropRemovedCards();
   }
+}
+
+/**
+ * Volta para a Ágora quando o tópico aberto foi apagado. Se a pessoa escreve nele, só depois que ela terminar.
+ *
+ * @returns {Promise<void>}
+ */
+async function leaveRemovedTopic() {
+  const goHome = () => { location.hash = "#/"; };
+  if (!isWritingComment()) {
+    goHome();
+    return;
+  }
+  const { hash } = location;
+  if (!(await dropRemovedCards()) || location.hash !== hash) return;
+  held = { hash, draw: goHome };
+  runHeldRedraw();
 }
 
 /**
@@ -149,13 +220,12 @@ function handleGossipTombstone(tombstone, cur) {
  */
 function refreshAfterCentralMemorySync() {
   const cur = parseRoute();
-  if (mustHoldRedraw(cur)) return;
   if (cur.name === "home") {
-    showHome(cur.feed);
+    void redrawOrHold(cur, () => showHome(cur.feed));
   } else if (cur.name === "tag-feed" && cur.slug) {
-    showTagFeed(cur.slug);
+    void redrawOrHold(cur, () => showTagFeed(cur.slug));
   } else if (Object.hasOwn(SCREEN_REDRAWS, cur.name)) {
-    void redrawOpenScreen(cur);
+    void redrawOrHold(cur, () => redrawOpenScreen(cur));
   }
 }
 
@@ -197,6 +267,8 @@ export function bindGossipSubscriptions() {
   peers.onGossipTombstone((tombstone) => {
     handleGossipTombstone(tombstone, parseRoute());
   });
+
+  onWritingMayEnd(runHeldRedraw);
 
   peers.onSignalingHealth((down) => {
     share.showToast(honestMessage(down ? "signalingDown" : "signalingBack"), down ? "warning" : "info");

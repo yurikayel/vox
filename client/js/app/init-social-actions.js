@@ -17,6 +17,7 @@ import {
   onCommentInput,
   onInlineReplySubmit,
 } from "./compose-inline-replies.js"; // não a fachada screens-compose.js: ela traria as telas de compor para o boot (PM-01)
+import { writingMayEnd } from "../render/feed-comments.js";
 import { handleRepostClick } from "./repost-ui.js";
 import { runButtonAction } from "./action-runner.js";
 import { openPostEditModal, handleDeletePost } from "./init-post-mutation.js";
@@ -277,6 +278,10 @@ export function initSocialInteractions() {
   document.addEventListener("input", (e) => {
     const form = e.target.closest?.(".post-comment-composer");
     if (form) onCommentInput(form);
+  });
+
+  document.addEventListener("focusout", (e) => {
+    if (e.target.closest?.(".post-comment-composer")) writingMayEnd();
   });
 
   document.addEventListener("submit", (e) => {

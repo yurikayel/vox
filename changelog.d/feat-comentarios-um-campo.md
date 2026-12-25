@@ -3,3 +3,5 @@
 - Comentários: o texto que você está escrevendo não some mais quando chega comentário novo ou a tela se atualiza, e continua lá se a publicação falhar ou se você trocar de aba. Ele se perde ao fechar o app.
 - Tópico: o campo de resposta abre na própria tela. "Fechar" ou Esc guarda o texto e devolve o foco a quem abriu.
 - Comentários: um comentário recebido com dados malformados não derruba mais a lista; só ele deixa de aparecer.
+- Comentários: enquanto você escreve, um post apagado por quem publicou sai da tela na hora. Se for o post que você está comentando, aparece um aviso e o seu texto fica no campo para copiar. As outras novidades aparecem quando você termina.
+- Comentários: se a publicação falhar depois que você saiu da tela, um aviso diz onde o texto ficou guardado.
