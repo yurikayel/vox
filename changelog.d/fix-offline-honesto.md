@@ -1,6 +1,7 @@
-- Publicar: sem conexão, o aviso diz que o post ficou guardado neste aparelho e que vai para outros aparelhos quando a conexão voltar, com a Vox aberta; antes dizia "Post publicado na rede de seguidores!". Com a troca entre aparelhos desligada, não promete envio.
+- Publicar: sem conexão ou sem nenhum aparelho ligado, o aviso diz que o post ficou guardado neste aparelho e que vai para outros aparelhos quando a conexão voltar ou quando algum se conectar, com a Vox aberta; antes dizia "Post publicado na rede de seguidores!". Com a troca entre aparelhos desligada, não promete envio.
 - Sobre e avisos: sem internet na primeira vez, Sobre, avisos da comunidade e novo aviso mostram o cartão com "Tentar de novo" em vez de uma tela em branco.
 - subVersus: "Nova ficha" sem internet avisa em português que precisa de conexão na primeira vez; antes mostrava um erro técnico em inglês.
-- Comunidade: a página abre na hora com o que há no aparelho, mesmo com o servidor mudo; o que ele tiver de novo entra depois, sem tirar a pessoa do lugar.
-- Criar comunidade, proposta, oferta e resposta: sem conexão, o aviso diz que ficou guardado neste aparelho, em vez de "criada na rede", "publicada" ou "enviada".
-- Ajustes: o selo da rede mostra "Offline" quando não há conexão com outros aparelhos e acompanha a queda e a volta; antes seguia verde, com "Rede ativa".
+- Comunidade: a página abre na hora com o que há no aparelho, mesmo com o servidor mudo; o que ele tiver de novo entra depois, sem tirar a pessoa do lugar nem apagar o que ela escreve na busca, num comentário ou na assembleia. Se a consulta falhar, fica o que já estava na tela.
+- Comunidade: a moderação já recebida do servidor fica guardada no aparelho e vale desde a abertura; publicação e oferta de conta bloqueada não aparecem mais na página.
+- Criar comunidade, proposta, oferta, resposta e comentário: sem conexão ou sem nenhum aparelho ligado, o aviso diz que ficou guardado neste aparelho, em vez de "criada na rede", "publicada" ou "enviada".
+- Ajustes: o selo da rede mostra "Offline" sem conexão e "Sem aparelhos" quando nenhum está ligado, e acompanha a queda e a volta; antes seguia verde, com "Rede ativa".

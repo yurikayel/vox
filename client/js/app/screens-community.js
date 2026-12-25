@@ -23,7 +23,7 @@ import * as newKeyGuard from "../new-key-guard.js";
 import { markCommunitySeen } from "../community-unread.js";
 import { runButtonAction } from "./action-runner.js";
 import { getActiveUser, makeShellProps, attachPostShareHandlers, showLinkVisitorState } from "./context.js";
-import { getRouteScope, routeLeft } from "./navigation.js";
+import { getRouteScope, holdRedraw, routeLeft } from "./navigation.js";
 import { parseRoute } from "./route-parse.js";
 import { resolveCommunityMetadata, checkCommunityMembership, dispatchCommunityModAction, countCommunityMembers, isUnknownCommunity } from "./community-metadata.js";
 import { loadCommunityMetaAndTopics, loadCommunityTabSpecifics, buildCommunityRecentPeople, resolveCommunitySeedChecklist, findPendingVote } from "./community-data.js";
@@ -225,6 +225,18 @@ async function isEnteredMember(communityId, user, meta, options) {
 }
 
 /**
+ * Monta, na aba de publicações, o aviso e o termo da comunidade; se um módulo não carrega, a página segue sem ele.
+ *
+ * @param {HTMLElement} main Container da página.
+ * @param {{communityId: string, meta: object, isMember: boolean, isMod: boolean}} options Dados da comunidade.
+ * @returns {void}
+ */
+function mountPostsNotices(main, options) {
+  void import("./aviso-flow.js").then((m) => m.mountCommunityAvisoBanner(main, options.communityId)).catch(() => {});
+  void import("./community-termo-flow.js").then((m) => m.mountCommunityTermo(main, options)).catch(() => {});
+}
+
+/**
  * Monta a página completa da comunidade.
  *
  * @param {{communityId: string, tab: string, user: string, base: object, specifics: object, meta: object, isMember: boolean, recentPeople: object[], memberCount: number, routeScope?: {signal: AbortSignal}|null}} options Dados já carregados da comunidade.
@@ -254,11 +266,11 @@ async function mountFullCommunityPage({ communityId, tab, user, base, specifics,
   attachPostShareHandlers();
   bindCommunityHeaderEvents({ main, communityId, meta, user, peerSettings, filteredTopics: base.filteredTopics });
   const page = main.querySelector(".community-vox-page");
+  if (page) Object.assign(page, { voxTab: tab, voxAccount: user, voxCover: coverSignature({ meta, isMember, base }) }); // a conta é a de quem escreve aqui
   bindCommunityTabs(page, communityId);
   void showPendingVote(page, { communityId, proposals: specifics.proposals, user, isMember, meta });
   bindCommunityMembershipToggle(communityId, user, isMember);
-  if (tab === "posts") void import("./aviso-flow.js").then((m) => m.mountCommunityAvisoBanner(main, communityId)).catch(() => {});
-  if (tab === "posts") void import("./community-termo-flow.js").then((m) => m.mountCommunityTermo(main, { communityId, meta, isMember, isMod: base.isUserMod })).catch(() => {});
+  if (tab === "posts") mountPostsNotices(main, { communityId, meta, isMember, isMod: base.isUserMod });
 }
 
 /**
@@ -345,8 +357,11 @@ async function loadCommunityState({ communityId, tab, user }, options = {}) {
   return { communityId, tab, user, base, specifics, meta, isMember, recentPeople, memberCount };
 }
 
+/** Resumo do que a capa mostra: mudou, a página inteira é refeita. */
+const coverSignature = ({ meta, isMember, base }) => JSON.stringify([meta, isMember, base.isUserMod, base.heldCount]);
+
 /**
- * Desenha a comunidade: só o painel da aba, se a página dela já está na tela com o mesmo papel, ou a página inteira.
+ * Desenha a comunidade: só o painel da aba, se a página dela já está na tela com a mesma capa, ou a página inteira.
  *
  * @param {object} state Dados de {@link loadCommunityState}.
  * @param {{signal: AbortSignal}|null} routeScope Escopo da rota que pediu a tela.
@@ -355,16 +370,15 @@ async function loadCommunityState({ communityId, tab, user }, options = {}) {
 async function drawCommunity(state, routeScope) {
   const page = communityPage(state.communityId);
   const slot = page?.querySelector("#community-tab-content");
-  if (slot && [undefined, String(state.isMember)].includes(page.dataset.member)) {
+  const sameRole = [undefined, String(state.isMember)].includes(page?.dataset.member);
+  if (slot && sameRole && [undefined, coverSignature(state)].includes(page.voxCover)) {
+    page.voxTab = state.tab;
     swapCommunityPanel(page, slot, state.tab, buildCommunityTabProps(state));
     return false;
   }
   await mountFullCommunityPage({ ...state, routeScope });
   return true;
 }
-
-/** Resumo do que a capa mostra: mudou, a página inteira é refeita. */
-const coverSignature = ({ meta, isMember, base }) => JSON.stringify([meta, isMember, base.isUserMod, base.heldCount]);
 
 /** Resumo do que o painel da aba mostra, sem as mídias (pesadas para comparar em celular simples). */
 const panelSignature = ({ base, memberCount, recentPeople }) => JSON.stringify([memberCount, recentPeople.map((p) => p.routeId), base.filteredTopics.map((t) => [
@@ -390,19 +404,17 @@ function keepListChoices() {
 }
 
 /**
- * Redesenha com a resposta do servidor sem tirar a pessoa do lugar: rolagem, foco no título, busca e ordem da lista ficam.
+ * Redesenha a mesma aba sem tirar a pessoa do lugar: rolagem, foco no título, busca e ordem da lista ficam.
  *
- * @param {object} state Dados com a resposta do servidor.
- * @param {boolean} newCover A capa mudou: refaz a página inteira.
+ * @param {object} state Dados de {@link loadCommunityState}.
  * @param {{signal: AbortSignal}|null} routeScope Escopo da rota que pediu a tela.
- * @returns {Promise<void>}
+ * @returns {Promise<boolean>} `true` se desenhou a página inteira.
  */
-async function redrawInPlace(state, newCover, routeScope) {
+async function redrawInPlace(state, routeScope) {
   const top = globalThis.scrollY || 0;
   const onTitle = document.activeElement?.tagName === "H1";
   const restoreChoices = keepListChoices();
-  if (newCover) communityPage(state.communityId)?.remove();
-  await drawCommunity(state, routeScope);
+  const fullPage = await drawCommunity(state, routeScope);
   const page = communityPage(state.communityId);
   restoreChoices(page);
   const title = onTitle && page?.querySelector("h1");
@@ -411,6 +423,7 @@ async function redrawInPlace(state, newCover, routeScope) {
     title.focus({ preventScroll: true });
   }
   if (top) globalThis.scrollTo?.(0, top);
+  return fullPage;
 }
 
 /** Último pedido de tela: a resposta do servidor a um pedido anterior (outra aba, outra comunidade) não desenha nada. */
@@ -419,9 +432,38 @@ let lastRequest = null;
 /** Espera depois de a pessoa sair da busca: o toque que tirou o foco do campo ainda precisa chegar ao que foi tocado. */
 const AFTER_SEARCH_MS = 400;
 
+/** O pedido ficou para trás: há outro mais novo, ou a pessoa saiu da comunidade. */
+function isStale(request, routeScope) {
+  const here = parseRoute();
+  return lastRequest !== request || routeLeft(routeScope) || here.name !== "community" || here.id !== request.communityId;
+}
+
+/** A aba pedida já está na tela, desenhada para a mesma conta. */
+const isSameTab = ({ communityId, tab, user }) => {
+  const page = communityPage(communityId);
+  return Boolean(page) && page.voxTab === tab && page.voxAccount === user;
+};
+
 /**
- * Consulta o servidor com a tela já desenhada e a atualiza só se veio novidade e a pessoa continua nela. Quem digita na
- * busca não perde o campo: a novidade entra quando ela sair dele.
+ * Diz se o redesenho tem de esperar quem escreve na busca, num comentário ou na assembleia; a tela é refeita, com os dados
+ * de então, quando a pessoa termina. Vale só para a aba que já está na tela: o texto não prende a troca de aba, e o de outra
+ * conta não segura nada.
+ *
+ * @param {{communityId: string, tab: string, user: string}} request Pedido de tela.
+ * @param {{signal: AbortSignal}|null} routeScope Escopo da rota que pediu a tela.
+ * @returns {boolean} `true` se ficou para depois: não desenhe agora.
+ */
+function mustWait(request, routeScope) {
+  if (!isSameTab(request)) return false;
+  const redraw = () => (isStale(request, routeScope) ? undefined : showCommunity(request.communityId, request.tab));
+  const search = document.activeElement?.closest?.("#input-comm-topic-search");
+  if (!search) return holdRedraw(redraw, "[data-assembly-form], .post-comment-composer");
+  search.addEventListener("blur", () => setTimeout(redraw, AFTER_SEARCH_MS), { once: true });
+  return true;
+}
+
+/**
+ * Consulta o servidor com a tela já desenhada e a atualiza só se veio novidade e a pessoa continua nela.
  *
  * @param {{communityId: string, tab: string, user: string}} request Pedido que desenhou a tela.
  * @param {object|null} shown Dados que estão na tela; `null` se é o cartão de comunidade que ainda não chegou.
@@ -430,18 +472,10 @@ const AFTER_SEARCH_MS = 400;
  */
 async function refreshFromServer(request, shown, { routeScope, mirror }) {
   const fresh = await loadCommunityState(request);
-  const gone = () => {
-    const here = parseRoute();
-    return lastRequest !== request || routeLeft(routeScope) || here.name !== "community" || here.id !== request.communityId;
-  };
-  if (!fresh || gone()) return;
+  if (!fresh || isStale(request, routeScope)) return;
   if (mirror) void communityMirror.tryMirrorCommunityToRelay(fresh.meta, fresh.base.filteredTopics);
-  const newCover = !shown || coverSignature(fresh) !== coverSignature(shown);
-  if (!newCover && panelSignature(fresh) === panelSignature(shown)) return;
-  const draw = () => (gone() ? undefined : redrawInPlace(fresh, newCover, routeScope));
-  const typing = document.activeElement?.closest?.("#input-comm-topic-search");
-  if (typing) typing.addEventListener("blur", () => setTimeout(draw, AFTER_SEARCH_MS), { once: true });
-  else await draw();
+  const same = shown && coverSignature(fresh) === coverSignature(shown) && panelSignature(fresh) === panelSignature(shown);
+  if (!same && !mustWait(request, routeScope)) await redrawInPlace(fresh, routeScope);
 }
 
 /**
@@ -460,7 +494,9 @@ export async function showCommunity(communityId, tab = "posts") {
   lastRequest = request;
   const local = await loadCommunityState(request, { localOnly: true });
   if (routeLeft(routeScope) || lastRequest !== request) return; // a pessoa já foi para outra rota ou pediu outra aba
+  if (local && mustWait(request, routeScope)) return;
   if (!local) showMissingCommunity(request);
-  const fullPage = local ? await drawCommunity(local, routeScope) : false;
+  const draw = isSameTab(request) ? redrawInPlace : drawCommunity;
+  const fullPage = local ? await draw(local, routeScope) : false;
   void refreshFromServer(request, local, { routeScope, mirror: fullPage && tab === "posts" }).catch(() => {}); // sem servidor, fica o que há no aparelho
 }

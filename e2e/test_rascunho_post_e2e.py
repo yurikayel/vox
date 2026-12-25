@@ -1,7 +1,6 @@
 """E2E Playwright: o texto do post em escrita sobrevive a recarregar e a fechar a aba, por conta, em 320 e 375 px e nos dois temas.
 
-Só teclado para abrir, guardar (Esc), reabrir e descartar. Execução: `python -m unittest e2e.test_rascunho_post_e2e`.
-Com `VOX_CAPTURAS=<pasta>`, salva uma imagem de cada tamanho e tema.
+Só teclado para abrir, guardar (Esc), reabrir e descartar. Cobre também a assembleia e o aviso de dado pessoal. Execução: `python -m unittest e2e.test_rascunho_post_e2e`.
 """
 
 import os
@@ -30,6 +29,19 @@ _CONTRASTE = """(sel) => {
   for (; e; e = e.parentElement) { const f = cor(getComputedStyle(e).backgroundColor); if (f[3] === 255) { fundo = f.slice(0, 3); break; } }
   const [a, b] = [lum(texto), lum(fundo)].sort((x, y) => y - x); return (a + 0.05) / (b + 0.05);
 }"""
+
+_COMUNIDADE = """async () => {
+  const id = await import('/js/identity/index.js'); const c = await import('/js/cache-node.js');
+  await c.saveLocalPost(await id.signPayload({ id: 'c_teste', type: 'community', communityId: 'teste', title: 'Teste', category: 'bairro',
+    description: 'd', visibility: 'public', language: 'Português', createdAt: Date.now() }));
+  await c.saveLocalPost(await id.signPayload({ id: `mem_teste_${await id.getRouteId()}`, type: 'membership', communityId: 'teste', joinedAt: Date.now() }));
+  location.hash = '#/c/teste?tab=governance'; }"""
+_CHEGA_POST = """async (titulo) => { (await import('/js/peers-events.js')).dispatchGossipPost(
+  { id: 'topic_x', type: 'topic', communityId: 'teste', title: titulo, body: 'Oi', author: 'vx_outra', ts: Date.now() }); }"""
+_MARCA = "(e) => { window.__campo = e; window.__painel = e.closest('[data-assembly-slot]'); }"
+_CAMPO_FICOU = "() => window.__campo.isConnected && window.__campo === document.activeElement"
+_PAINEL_NOVO = "() => !window.__painel.isConnected && !!document.querySelector('.assembly-composer')"
+_CURSOR = "(e) => [e.selectionStart, e.selectionEnd]"
 
 
 class RascunhoDoPostE2ETests(PlaywrightE2EHarness):
@@ -149,3 +161,103 @@ class RascunhoDoPostE2ETests(PlaywrightE2EHarness):
         page.locator(".vox-toast", has_text="Rascunho guardado").wait_for(state="visible", timeout=5000)
         page.evaluate("() => { location.hash = '#/'; }")
         self._esperar_rascunho(page, "volto depois")
+
+    def _assembleia(self, largura, tema):
+        _ctx, page, erros = self._abrir(largura, tema)
+        page.evaluate(_COMUNIDADE)
+        page.locator(".assembly-composer summary").click()
+        return page, erros
+
+    def _escrever_com_post_chegando(self, page, campo, inicio, resto):
+        """Escreve com o cursor no meio do texto; no meio da frase chega um post de outra pessoa."""
+        campo.focus()
+        page.keyboard.type(inicio)
+        page.keyboard.press("ArrowLeft")
+        campo.evaluate(_MARCA)
+        antes = campo.evaluate(_CURSOR)
+        page.evaluate(_CHEGA_POST, "Feira de troca")
+        page.locator(".vox-toast", has_text="Feira de troca").first.wait_for(state="visible", timeout=5000)
+        espera_no_estavel(page, "[data-assembly-slot]")
+        self.assertTrue(page.evaluate(_CAMPO_FICOU), "o mesmo campo, com o foco")
+        self.assertEqual(campo.evaluate(_CURSOR), antes)
+        page.keyboard.type(resto)
+        self.assertEqual(campo.input_value(), inicio[:-1] + resto + inicio[-1])
+
+    def _percurso_da_assembleia(self, largura, tema):
+        page, erros = self._assembleia(largura, tema)
+        self._escrever_com_post_chegando(page, page.locator("#assembly-title"), "Assembleia de dezembr!", "o")
+        page.locator("#assembly-agenda").fill("1. Quadra")
+        page.locator("#assembly-event-at").fill("2126-01-10T10:00")
+        page.locator('[data-assembly-form="publish"] button[type=submit]').click()
+        motivo = page.locator('[data-assembly-form="vote"] [name=blockReason]')
+        page.wait_for_function(_PAINEL_NOVO, timeout=15000)
+        motivo.wait_for(state="visible", timeout=15000)
+        espera_no_estavel(page, "[data-assembly-form=vote]", ms=1000)
+        self._escrever_com_post_chegando(page, motivo, "falta orçament!", "o")
+        self.assertTrue(page.evaluate(_CABE), "sem rolagem lateral")
+        page.locator('[data-assembly-form="vote"] [name=choice]').select_option("block")
+        page.locator('[data-assembly-form="vote"] button[type=submit]').click()
+        page.wait_for_function(_PAINEL_NOVO, timeout=15000)
+        self.assertEqual(motivo.input_value(), "falta orçamento!")
+        self.assertEqual(erros, [])
+
+    def test_10_assembleia_320_claro(self):
+        self._percurso_da_assembleia(320, "light")
+
+    def test_11_assembleia_320_escuro(self):
+        self._percurso_da_assembleia(320, "dark")
+
+    def test_15_quem_comeca_a_escrever_durante_a_carga_nao_perde_o_campo(self):
+        page, _erros = self._assembleia(320, "light")
+        page.wait_for_function("() => !!document.querySelector('#assembly-title')")
+        titulo = page.locator("#assembly-title")
+        titulo.evaluate(_MARCA)
+        # No mesmo passo: o post chega, a tela começa a carregar os dados e a pessoa põe o foco no campo.
+        page.evaluate(f"async (t) => {{ await ({_CHEGA_POST})(t); window.__campo.focus(); }}", "Feira de troca")
+        page.keyboard.type("Assembleia")
+        espera_no_estavel(page, "[data-assembly-slot]", ms=1500)
+        self.assertTrue(page.evaluate(_CAMPO_FICOU))
+        self.assertEqual(titulo.input_value(), "Assembleia")
+
+    def _percurso_do_aviso(self, largura, tema):
+        _ctx, page, erros = self._abrir(largura, tema)
+        self._escrever(page, "me liga joao@exemplo.org")
+        page.locator("#btn-inline-submit").focus()
+        page.keyboard.press("Enter")
+        aviso = page.locator("#feed-inline-composer .vox-local-advisory")
+        aviso.wait_for(state="visible", timeout=8000)
+        self.assertTrue(page.locator('[data-advisory-action="review"]').evaluate("(e) => e === document.activeElement"), "o foco vai para o aviso")
+        self.assertTrue(page.evaluate(_CABE), "sem rolagem lateral")
+        for alvo in (".vox-local-advisory-heading", ".vox-local-advisory-list", ".vox-advisory-review", ".vox-advisory-ignore"):
+            self.assertGreaterEqual(page.evaluate(_CONTRASTE, alvo), 4.5, alvo)
+        for botao in ("review", "publish-anyway"):
+            self.assertGreaterEqual(page.locator(f'[data-advisory-action="{botao}"]').bounding_box()["height"], 43.5)
+        if os.environ.get("VOX_CAPTURAS"):
+            page.locator("#feed-inline-composer").screenshot(path=os.path.join(os.environ["VOX_CAPTURAS"], f"aviso-{largura}-{tema}.png"))
+        page.locator(_CAMPO).focus()
+        page.keyboard.press("Control+End")
+        page.keyboard.type(" depois das 18h")
+        page.wait_for_function(_GUARDADO, arg="depois das 18h", timeout=5000)
+        page.locator('[data-advisory-action="publish-anyway"]').click()
+        page.locator("article", has_text="joao@exemplo.org depois das 18h").wait_for(state="visible", timeout=15000)
+        page.wait_for_function(f"(t) => !({_GUARDADO})(t)", arg="joao@exemplo.org", timeout=5000)
+        page.reload(wait_until="domcontentloaded")
+        page.locator(_FAIXA).wait_for(state="visible", timeout=15000)
+        espera_no_estavel(page, "#feed-inline-composer")
+        self.assertEqual(page.locator(_CAMPO).input_value(), "", "o rascunho do post publicado não volta")
+        self.assertEqual(erros, [])
+
+    def test_12_aviso_de_dado_pessoal_320_claro(self):
+        self._percurso_do_aviso(320, "light")
+
+    def test_13_aviso_de_dado_pessoal_320_escuro(self):
+        self._percurso_do_aviso(320, "dark")
+
+    def test_14_descartar_o_rascunho_leva_o_aviso_junto(self):
+        _ctx, page, _erros = self._abrir(320)
+        self._escrever(page, "me liga joao@exemplo.org")
+        page.locator("#btn-inline-submit").click()
+        aviso = page.locator("#feed-inline-composer .vox-local-advisory")
+        aviso.wait_for(state="visible", timeout=8000)
+        page.locator(_DESCARTAR).click()
+        self.assertEqual(aviso.count(), 0)

@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { installFakeDom, mount } from "./helpers/cov-t6-dom.mjs";
 import { installFakeDocument, captureToasts } from "./helpers/cov-t4-dom.mjs";
+import { ligaAparelho } from "./helpers/aparelho-ligado.mjs";
 import { drainMicrotasks } from "./helpers/wait-until.js";
 
 const pub = await import("../client/js/app/inline-composer-publish.js");
@@ -60,8 +61,32 @@ test("publicar sem internet e com a troca entre aparelhos desligada: não promet
   assert.doesNotMatch(texto, /voltar|vai para/);
 });
 
-test("publicar com internet: o texto de sempre", (t) => {
+/** Liga um aparelho até o fim do teste. */
+function comAparelho(t) {
+  const { desliga } = ligaAparelho();
+  t.after(desliga);
+}
+
+test("publicar com internet e nenhum aparelho ligado: ficou no aparelho, e segue quando algum se conectar", (t) => {
   conexao(t, true);
+  const [post, comunidade] = avisos(t, () => {
+    pub.showPublishToast({ success: false, skipped: "arweave-disabled" });
+    compartilhado.leaveComposeAfterPublish("Comunidade criada na rede!", "A comunidade ficou guardada", "#/");
+  });
+  assert.equal(post, "O post ficou guardado neste aparelho e vai para outros aparelhos quando algum se conectar, com a Vox aberta.");
+  assert.equal(comunidade, "A comunidade ficou guardada neste aparelho e vai para outros aparelhos quando algum se conectar, com a Vox aberta.");
+});
+
+test("publicar com internet e a troca desligada: diz só que ficou guardado", (t) => {
+  conexao(t, true);
+  localStorage.setItem("vox-peer-settings", JSON.stringify({ webrtcEnabled: false }));
+  t.after(() => localStorage.removeItem("vox-peer-settings"));
+  assert.deepEqual(avisos(t, () => pub.showPublishToast(null)), ["O post ficou guardado neste aparelho."]);
+});
+
+test("publicar com outro aparelho ligado: o texto de publicado", (t) => {
+  conexao(t, true);
+  comAparelho(t);
   assert.deepEqual(avisos(t, () => pub.showPublishToast({ success: false, skipped: "arweave-disabled" })), ["Post publicado na rede de seguidores!"]);
 });
 
@@ -90,11 +115,17 @@ test("selo da rede: sinalização caída e nenhum aparelho ligado não é 'Rede 
   assert.match(shell.renderNetworkChip(null, { signalingDown: true, remotePeersConnected: 2 }, {}), /active[\s\S]*2 aparelhos/, "com aparelho ligado, a rede funciona");
 });
 
+test("selo da rede: com internet e nenhum aparelho ligado também não é 'Rede ativa'", () => {
+  const sozinho = shell.renderNetworkChip(null, { signalingDown: false, remotePeersConnected: 0 }, {});
+  assert.match(sozinho, /network-chip waiting[\s\S]*Sem aparelhos/);
+  assert.match(shell.renderMeshStatusChip(sozinho), /is-waiting[\s\S]*Sem aparelhos/);
+});
+
 test("selo da rede já na tela muda quando a conexão cai e quando volta, sem trocar o elemento", (t) => {
   const antes = globalThis.document;
   t.after(() => { globalThis.document = antes; });
   const doc = installFakeDom();
-  const ativa = shell.renderNetworkChip(null, {}, {});
+  const ativa = shell.renderNetworkChip(null, { remotePeersConnected: 1 }, {});
   mount(doc, ativa + shell.renderMeshStatusChip(ativa));
   const selo = doc.querySelector(".network-chip");
   shell.refreshNetworkChips(shell.renderNetworkChip(null, { signalingDown: true }, {}));
@@ -103,7 +134,7 @@ test("selo da rede já na tela muda quando a conexão cai e quando volta, sem tr
   assert.match(selo.textContent, /Offline/);
   assert.match(doc.querySelector(".agora-mesh-chip").getAttribute("class"), /is-offline/);
   shell.refreshNetworkChips(ativa);
-  assert.match(selo.textContent, /Rede ativa/);
+  assert.match(selo.textContent, /1 aparelho/);
 });
 
 const FALHAS_DE_MODULO = [

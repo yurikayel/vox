@@ -82,8 +82,21 @@ const HELD_DELAY_MS = 400;
 let held = null;
 let heldTimer = null;
 
-/** Há um comentário ou um post em escrita nesta tela. @returns {boolean} */
-const isWriting = () => isWritingComment() || isWritingPost();
+const ASSEMBLY_FIELDS = ["input", "textarea", "select"].map((tag) => `[data-assembly-form] ${tag}`).join(", ");
+
+/** O campo está diferente de como a tela o desenhou (um voto já assinado vem preenchido, e isso não é escrita). */
+function isEdited(field) {
+  if (field.options) return field.selectedIndex !== Math.max(0, [...field.options].findIndex((o) => o.defaultSelected));
+  return field.type === "checkbox" ? field.checked !== field.defaultChecked : field.value !== field.defaultValue;
+}
+
+/** Há convocação ou voto de assembleia em escrita: com o foco, ou com algo mudado e não enviado. */
+function isWritingAssembly() {
+  return Boolean(document.activeElement?.closest?.("[data-assembly-form]")) || [...(document.querySelectorAll?.(ASSEMBLY_FIELDS) || [])].some(isEdited);
+}
+
+/** Há um comentário, um post, uma convocação ou um voto em escrita nesta tela. @returns {boolean} */
+const isWriting = () => isWritingComment() || isWritingPost() || isWritingAssembly();
 
 /** Executa o redesenho guardado, se a pessoa terminou. Em outra tela ele já não serve: a navegação a desenhou. */
 function runHeldRedraw() {
@@ -135,14 +148,18 @@ async function redrawOrHold(cur, draw) {
 }
 
 /**
- * Guarda um redesenho pedido pelo app ou por outra aba, se o foco está num dos campos e a conta ainda é a que abriu a tela.
+ * Guarda um redesenho pedido pelo app ou por outra aba, se o foco está num dos campos, ou se há texto não enviado na
+ * assembleia ou num comentário, e a conta ainda é a que abriu a tela.
  * @param {() => unknown} draw Redesenho.
  * @param {string} fields Seletor dos campos.
  * @returns {boolean} `true` se guardou.
  */
 function holdWhileTyping(draw, fields) {
   const owner = document.getElementById?.("feed-inline-composer")?.dataset?.account;
-  if (!document.activeElement?.closest?.(fields) || (owner && owner !== getCachedRouteIdSync())) {
+  const writing = document.activeElement?.closest?.(fields)
+    || (fields.includes("[data-assembly-form]") && isWritingAssembly())
+    || (fields.includes(".post-comment-composer") && isWritingComment());
+  if (!writing || (owner && owner !== getCachedRouteIdSync())) {
     held = null; // quem pediu desenha agora
     return false;
   }
@@ -288,7 +305,7 @@ export function bindGossipSubscriptions() {
   onWritingMayEnd(runHeldRedraw);
   setRedrawHold(holdWhileTyping);
 
-  for (const event of ["online", "offline"]) globalThis.addEventListener?.(event, syncNetworkChips);
+  for (const event of ["online", "offline", "vox:aparelhos-mudou"]) globalThis.addEventListener?.(event, syncNetworkChips);
   peers.onSignalingHealth((down) => {
     syncNetworkChips();
     share.showToast(honestMessage(down ? "signalingDown" : "signalingBack"), down ? "warning" : "info");

@@ -35,29 +35,73 @@ const dataCache = new Map();
 /** Última resposta boa de cada consulta da comunidade nesta visita, para a tela abrir sem esperar o servidor. @type {Map<string, object>} */
 const lastAnswers = new Map();
 
+/** Chave das respostas guardadas entre visitas. Não vão para o cache de transações, que outros aparelhos consultam: diriam por onde a pessoa passou. */
+const KEPT_ANSWERS_KEY = "vox-community-answers-v1";
+/** Consultas guardadas entre visitas: a moderação e a lista de comunidades, que diz quem pode moderar. */
+const KEPT_QUERIES = new Set(["modActions", "communities"]);
+/** Quantas respostas ficam guardadas; saem as recebidas há mais tempo. */
+const MAX_KEPT_ANSWERS = 40;
+
+/** Respostas guardadas entre visitas, da mais antiga para a mais nova. @returns {[string, object][]} */
+function readKeptAnswers() {
+  try {
+    const list = JSON.parse(localStorage.getItem(KEPT_ANSWERS_KEY) || "[]");
+    return Array.isArray(list) ? list.filter((entry) => entry?.[1]?.data?.transactions) : [];
+  } catch {
+    return [];
+  }
+}
+
 /**
- * Consulta os gateways e lembra a resposta; com `localOnly`, só devolve a lembrada, sem rede.
+ * Lembra a resposta nesta visita e, se for de moderação ou da lista de comunidades, também nas próximas.
+ *
+ * @param {string} query Nome da consulta.
+ * @param {string} key Consulta com as variáveis.
+ * @param {{data: object, gateway: string}} answer Resposta do servidor.
+ */
+function rememberAnswer(query, key, answer) {
+  lastAnswers.set(key, answer);
+  if (!KEPT_QUERIES.has(query)) return;
+  try {
+    const kept = [...readKeptAnswers().filter(([k]) => k !== key), [key, answer]].slice(-MAX_KEPT_ANSWERS);
+    localStorage.setItem(KEPT_ANSWERS_KEY, JSON.stringify(kept));
+  } catch { /* sem espaço: vale só nesta visita */ }
+}
+
+/** Resposta lembrada: a desta visita ou a guardada. @returns {object|undefined} */
+const recallAnswer = (key) => lastAnswers.get(key) || readKeptAnswers().find(([k]) => k === key)?.[1];
+
+/**
+ * Consulta os gateways e lembra a resposta. Com `localOnly`, ou com todos os gateways fora, devolve a lembrada: uma consulta
+ * que falha não troca o que a pessoa já tinha por uma lista vazia.
  *
  * @param {string} query Nome da consulta em `QUERIES`.
  * @param {object} variables Variáveis da consulta.
  * @param {boolean} localOnly Não usar a rede.
  * @returns {Promise<{data: object, gateway: string}>}
- * @throws {Error} Sem resposta lembrada (`localOnly`) ou com todos os gateways fora.
+ * @throws {Error} Sem resposta do servidor nem resposta lembrada.
  */
 async function askOrRecall(query, variables, localOnly) {
   const key = `${query}:${JSON.stringify(variables)}`;
-  if (localOnly) {
-    if (!lastAnswers.has(key)) throw new Error("Nenhuma resposta do servidor nesta visita.");
-    return lastAnswers.get(key);
+  try {
+    if (localOnly) throw new Error("Nenhuma resposta do servidor guardada.");
+    const answer = await withGateways(async (url) => {
+      const data = await queryOne(url, QUERIES[query], variables);
+      if (!data?.transactions) throw new Error("Resposta sem a lista pedida.");
+      return data;
+    });
+    rememberAnswer(query, key, answer);
+    return answer;
+  } catch (err) {
+    const recalled = recallAnswer(key);
+    if (recalled) return recalled;
+    throw err;
   }
-  const answer = await withGateways((url) => queryOne(url, QUERIES[query], variables));
-  lastAnswers.set(key, answer);
-  return answer;
 }
 
 /**
  * Busca comunidades nos gateways configurados.
- * @param {{localOnly?: boolean}} [options] Com `localOnly`, só a última resposta desta visita, sem rede (rejeita se não há).
+ * @param {{localOnly?: boolean}} [options] Com `localOnly`, só a última resposta lembrada, sem rede (rejeita se não há).
  * @returns {*} Resultado da operação.
  */
 export async function fetchCommunities({ localOnly = false } = {}) {
@@ -88,7 +132,7 @@ export async function fetchTopicsByOwners(owners = [], { after } = {}) {
 /**
  * Busca tópicos de uma comunidade nos gateways configurados.
  * @param {string} communityId
- * @param {{localOnly?: boolean}} [options] Com `localOnly`, só a última resposta desta visita, sem rede (rejeita se não há).
+ * @param {{localOnly?: boolean}} [options] Com `localOnly`, só a última resposta lembrada, sem rede (rejeita se não há).
  * @returns {*} Resultado da operação.
  */
 export async function fetchTopics(communityId, { localOnly = false } = {}) {
@@ -167,7 +211,7 @@ export async function fetchReplies(topicId) {
 /**
  * Busca filiações de um endereço nos gateways configurados.
  * @param {string} address
- * @param {{localOnly?: boolean}} [options] Com `localOnly`, só a última resposta desta visita, sem rede.
+ * @param {{localOnly?: boolean}} [options] Com `localOnly`, só a última resposta lembrada, sem rede.
  * @returns {*} Resultado da operação.
  */
 export async function fetchUserMemberships(address, { localOnly = false } = {}) {
@@ -371,7 +415,7 @@ export async function fetchHandleForAddress(address) {
 /**
  * Busca ações de moderação nos gateways configurados.
  * @param {string} communityId
- * @param {{localOnly?: boolean}} [options] Com `localOnly`, só a última resposta desta visita, sem rede.
+ * @param {{localOnly?: boolean}} [options] Com `localOnly`, só a última resposta lembrada, sem rede.
  * @returns {*} Resultado da operação.
  */
 export async function fetchModActions(communityId, { localOnly = false } = {}) {

@@ -265,7 +265,7 @@ function renderRede() {
     ${layer("Camadas Passivo → Steward", `<p>Passivo: pausado. Ativo: padrão. Apoiador: nó com 512 MB a 1 GB de cache no Wi-Fi. Steward: relay desktop (<code>vox/relay/server.py</code>) ou sinalização customizada.</p>
       ${layer("Pacotes WANT / BLOB", `<p>Pares trocam pedidos <code>WANT</code> e respostas <code>BLOB</code> no canal <code>vox-peer-v0</code>, priorizando cache local e malha P2P antes de gateways.</p>`)}`)}
     ${layerSinalizacaoHibrida()}
-    ${layer("Chip “Rede ativa” na barra lateral", `<p>Indica nós WebRTC conectados e itens servidos, com atalho direto para os ajustes de rede.</p>`)}`;
+    ${layer("Selo da rede na barra lateral", `<p>Mostra quantos aparelhos estão ligados ao seu agora; fica cinza quando não há nenhum ou quando falta conexão, com atalho direto para os ajustes de rede.</p>`)}`;
   return section(
     "voxpedia-rede",
     "Rede cooperativa",

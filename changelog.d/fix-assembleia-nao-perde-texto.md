@@ -1,0 +1,3 @@
+- Assembleia: um post que chega não apaga mais a convocação nem o motivo do voto que você está escrevendo; a tela se atualiza quando você termina ou envia.
+- Assembleia: em celular estreito, a lista de escolha do voto cabe na tela.
+- Post: antes de publicar, a Vox avisa se o texto parece ter e-mail, CPF ou telefone, tem link encurtado ou sem HTTPS, ou está quase todo em maiúsculas. Você revisa ou publica assim mesmo.

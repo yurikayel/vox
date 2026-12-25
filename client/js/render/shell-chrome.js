@@ -49,7 +49,7 @@ function lostConnectionTitle(rtcStatus) {
 }
 
 /**
- * Chip de estado da rede no rodapé da sidebar (ativo, offline ou somente leitura).
+ * Chip de estado da rede no rodapé da sidebar (com aparelhos ligados, sem nenhum, offline ou somente leitura).
  * @param {object|null} metrics Métricas locais do nó (ex.: blobs entregues).
  * @param {object|null} rtcStatus Pares RTC, flag `isOnline` e `signalingDown` (sem par nenhum, conta como sem conexão).
  * @param {object|null} settings Preferências de participação (`enabled`).
@@ -65,12 +65,11 @@ export function renderNetworkChip(metrics, rtcStatus, settings) {
     return `<a class="network-chip offline" href="#/settings/network" title="${lost}" aria-label="Rede offline"><span class="chip-dot"></span><span>Offline</span></a>`;
   }
   const rtcCount = rtcStatus?.remotePeersConnected || 0;
-  let text = "Rede ativa";
-  if (rtcCount > 0) {
-    text = `${rtcCount} ${rtcCount === 1 ? "aparelho" : "aparelhos"}`;
-  } else if (metrics?.blobsServed > 0) {
-    text = `${metrics.blobsServed} entregues`;
+  if (!rtcCount) {
+    const idle = metrics?.blobsServed > 0 ? `${metrics.blobsServed} entregues` : "Sem aparelhos";
+    return `<a class="network-chip waiting" href="#/settings/network" title="Nenhum outro aparelho ligado a este agora" aria-label="Rede sem outros aparelhos ligados agora"><span class="chip-dot"></span><span>${escapeHtml(idle)}</span></a>`;
   }
+  const text = `${rtcCount} ${rtcCount === 1 ? "aparelho" : "aparelhos"}`;
   return `<a class="network-chip active" href="#/settings/network" title="Sua rede está ajudando outros aparelhos" aria-label="Status da rede: ${escapeHtml(text)}"><span class="chip-dot"></span><span>${escapeHtml(text)}</span></a>`;
 }
 
@@ -158,11 +157,12 @@ function renderIdentityChip(identity, chipText) {
 function meshChipState(chipHtml) {
   if (chipHtml.includes("network-chip offline")) return { cls: "is-offline", label: "Offline" };
   if (chipHtml.includes("network-chip paused")) return { cls: "is-paused", label: "Só leitura" };
+  if (chipHtml.includes("network-chip waiting")) return { cls: "is-waiting", label: "Sem aparelhos" };
   return { cls: "is-active", label: "Rede ligada" };
 }
 
 /**
- * Selo "Rede ligada / Offline / Só leitura" da tela de configurações da rede. Saiu da barra do topo
+ * Selo "Rede ligada / Sem aparelhos / Offline / Só leitura" da tela de configurações da rede. Saiu da barra do topo
  * (pedido do mantenedor): o estado da malha é assunto de configuração, não de toda tela.
  * @param {string} chipHtml Saída de {@link renderNetworkChip}; o selo segue o mesmo estado.
  * @returns {string} HTML do link para `#/status` (Saúde da rede), com o detalhe (ex.: "2 aparelhos") no `title`.

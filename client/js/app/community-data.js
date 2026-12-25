@@ -21,7 +21,7 @@ import { resolveCommunityMetadata } from "./community-metadata.js";
  * Busca os tópicos da comunidade nos gateways; sem rede, usa os de demonstração.
  *
  * @param {string} communityId
- * @param {{localOnly?: boolean}} options Com `localOnly`, só a última resposta desta visita.
+ * @param {{localOnly?: boolean}} options Com `localOnly`, só a última resposta lembrada.
  * @returns {Promise<{topics: object[], demo: boolean, gateway: string}>}
  */
 async function fetchRawCommunityTopics(communityId, options) {
@@ -32,6 +32,18 @@ async function fetchRawCommunityTopics(communityId, options) {
     const fb = mock.mockTopics(communityId);
     return { topics: fb.items, demo: true, gateway: "" };
   }
+}
+
+/**
+ * Tira o que foi publicado por conta bloqueada neste aparelho.
+ *
+ * @param {object[]} items Publicações ou ofertas.
+ * @returns {object[]}
+ */
+function withoutBlocked(items) {
+  const authors = new Set(items.flatMap((item) => [item.author, item.owner]).filter(Boolean));
+  const blocked = new Set([...authors].filter((id) => mod.isUserBlocked(id)));
+  return blocked.size ? items.filter((item) => !blocked.has(item.author) && !blocked.has(item.owner)) : items;
 }
 
 /** LAN-14: recolhe posts de chave nova sem PoW se a comunidade pediu; moderação vê tudo, marcado. */
@@ -65,7 +77,7 @@ export async function loadCommunityMetaAndTopics(communityId, user, options = {}
   }
   let modActions = [];
   try { modActions = await mod.fetchModActions(communityId, options); } catch {}
-  const filtered = filterChannelTopics(mod.applyFilters(merged, modActions, meta.owner, meta.moderators, user), meta, user);
+  const filtered = filterChannelTopics(mod.applyFilters(withoutBlocked(merged), modActions, meta.owner, meta.moderators, user), meta, user);
   const isUserMod = mod.isModerator(user, meta.owner, meta.moderators);
   const { visible, heldCount } = await applyNewKeyQuarantine(filtered, meta, communityId, user, isUserMod);
   return { meta, filteredTopics: orderCommunityTopics(visible, "active"), localTopics, demo, gateway, isUserMod, heldCount };
@@ -88,7 +100,7 @@ async function loadCommunityListings(communityId, user, demo) {
     const items = [];
     for (const l of local) { seen.add(l.id); items.push(l); }
     for (const l of demoItems) { if (!seen.has(l.id)) { seen.add(l.id); items.push(l); } }
-    const prepared = listingUi.prepareListingsForTab(items, user);
+    const prepared = listingUi.prepareListingsForTab(withoutBlocked(items), user);
     return await listingUi.filterListingsByStoredTombstones(prepared, cacheNode.getTombstone);
   } catch {
     return [];
