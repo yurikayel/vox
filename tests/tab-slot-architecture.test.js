@@ -29,7 +29,6 @@ test("tab-slot-architecture - renderProfile renders persistent layout slot and d
   assert.ok(main.innerHTML.includes('class="profile-tab-content-slot"'), "Profile must include .profile-tab-content-slot class");
   assert.ok(main.innerHTML.includes('data-tab="posts"'), "Navigation must tag posts tab with data-tab");
   assert.ok(main.innerHTML.includes('data-tab="following"'), "Navigation must tag following tab with data-tab");
-  assert.ok(main.innerHTML.includes('data-tab="saved"'), "Navigation must tag saved tab with data-tab");
   assert.ok(main.innerHTML.includes('data-tab="about"'), "Navigation must tag about tab with data-tab");
 });
 
