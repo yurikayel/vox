@@ -266,7 +266,7 @@ async function mountFullCommunityPage({ communityId, tab, user, base, specifics,
   attachPostShareHandlers();
   bindCommunityHeaderEvents({ main, communityId, meta, user, peerSettings, filteredTopics: base.filteredTopics });
   const page = main.querySelector(".community-vox-page");
-  if (page) page.voxAccount = user; // de quem é o que se escreve aqui
+  if (page) page.voxAccount = routeId; // de quem é o que se escreve aqui
   bindCommunityTabs(page, communityId);
   void showPendingVote(page, { communityId, proposals: specifics.proposals, user, isMember, meta });
   bindCommunityMembershipToggle(communityId, user, isMember);
@@ -346,12 +346,12 @@ function swapCommunityPanel(page, slot, tab, tabProps) {
  * @param {HTMLElement} page Raiz da comunidade.
  * @param {string} communityId Identificador da comunidade.
  * @param {string} tab Aba pedida.
- * @param {string} user Rota de quem vê.
+ * @param {string} routeId Rota da conta local ativa. O endereço da carteira não serve: é o mesmo para todas as contas do aparelho.
  * @returns {boolean}
  */
-function mayRedrawPanel(page, communityId, tab, user) {
+function mayRedrawPanel(page, communityId, tab, routeId) {
   if (page.dataset.tab !== tab) return false;
-  return tab !== "governance" || page.voxAccount !== user || !holdRedraw(() => showCommunity(communityId, tab), "[data-assembly-form]");
+  return tab !== "governance" || page.voxAccount !== routeId || !holdRedraw(() => showCommunity(communityId, tab), "[data-assembly-form]");
 }
 
 /**
@@ -378,11 +378,12 @@ export async function showCommunity(communityId, tab = "posts") {
   const memberCount = meta.memberCount != null ? Number(meta.memberCount)
     : (communityId === "vox" ? Math.max(1, recentPeople.length) : await countCommunityMembers(communityId, meta));
   const tabProps = buildCommunityTabProps({ communityId, meta, base, specifics, recentPeople, isMember, memberCount });
+  const routeId = await localAccount.getRouteId(); // última espera: a conta não muda entre a comparação e a troca do painel
   if (routeScope?.signal?.aborted) return; // a pessoa já foi para outra rota: não desenhar por cima dela
 
   if (existingComm) {
-    if (!mayRedrawPanel(existingComm, communityId, tab, user)) return false;
-    existingComm.voxAccount = user; // o que se escrever daqui em diante é desta conta
+    if (!mayRedrawPanel(existingComm, communityId, tab, routeId)) return false;
+    existingComm.voxAccount = routeId; // o que se escrever daqui em diante é desta conta
   }
   const sameRole = [undefined, String(isMember)].includes(existingComm?.dataset.member);
   if (slot && sameRole) return void swapCommunityPanel(existingComm, slot, tab, tabProps);
