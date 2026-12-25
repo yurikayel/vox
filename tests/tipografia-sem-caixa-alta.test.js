@@ -15,8 +15,8 @@ const ANTERIORES = ["style.css", "agora.css", "sv-tokens.css"];
 const SV = regrasAchatadas(css.readCss("sv-agora.css"));
 /** Classes que a camada nova tira da caixa alta. */
 const CLASSES = [
-  "agora-btn", "agora-label", "agora-stat-label", "agora-filter-btn", "agora-pill", "agora-stamp", "feed-tab-chip",
-  "post-pinned-ribbon", "profile-grid-stat-label", "profile-grid-tab", "compose-step-count", "dm-context-kicker", "genesis-brand-name"
+  "agora-btn", "agora-label", "agora-stat-label", "agora-filter-btn", "agora-pill", "agora-stamp",
+  "profile-grid-stat-label", "profile-grid-tab", "compose-step-count", "dm-context-kicker", "genesis-brand-name"
 ];
 const REM_PX = 16;
 

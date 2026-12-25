@@ -194,6 +194,14 @@ Spec: [`docs/specs/mirror-validate-v1.md`](../docs/specs/mirror-validate-v1.md).
    * O SW só intercepta **GET do mesmo domínio**: POST/PUT/DELETE/HEAD e pedidos a outros domínios vão direto à rede, e `config/flags.json` nunca sai do cache (LAN-08). `config/signaling.json` é rede primeiro; o resto do shell é cache primeiro com atualização em segundo plano. Teste: `tests/sw-fetch-methods.test.js`.
 3. Em `#/settings/network`, ative a opção **"Atuar em segundo plano via Service Worker"** e clique em **"Ativar Notificações de Status"**:
    * Ao autorizar permissão no navegador, o Service Worker sincroniza a configuração via mensagem `VOX_SETTINGS_UPDATED`.
+4. **Versão nova com o app aberto** (`js/boot-sw.js`, `js/update-notice.js` e `css/update-notice.css`): o SW novo assume as abas abertas; a página mostra "Há uma versão nova da Vox." com "Atualizar" e nunca recarrega sozinha.
+   * Na abertura fica só a detecção. O desenho e o estilo do aviso são buscados no `updatefound`, quando a versão nova começa a instalar e a antiga ainda está no comando; depois da troca, um arquivo buscado já seria o da outra. Se não vierem, a explicação do erro continua e a recarga pede confirmação pelo navegador. O contrato entre os dois arquivos não muda de forma: as pontas podem ser de versões diferentes.
+   * Para ver: abra o app, recarregue uma vez (a primeira instalação não conta como versão nova), mude o `CACHE_NAME` da cópia local do `sw.js` (sem commitar) e clique em **Update** na aba Service Workers.
+   * Com texto em edição, mídia anexada ou o assistente de ficha aberto, "Atualizar" pede confirmação. No celular o aviso entra no fluxo, abaixo da barra do topo; com folha ou janela aberta, fica atrás dela.
+   * Módulos que tratam falha de `import()` consultam `globalThis.voxUpdate` antes de culpar a internet. Teste: `tests/aviso-versao-nova.test.js`.
+   * `voxUpdate`: `ready` (já houve troca nesta aba), `blocked` (uma parte do app já falhou ao carregar depois dela), `request()` (pede para recarregar, com confirmação se há o que perder), `showBlocked()` (mostra o aviso de que a parte pedida só abre depois de atualizar), `explain(erro)` (se a falha é de carga depois da troca, mostra o aviso e devolve o texto; senão, devolve vazio) e `keepsDraft(chave, fn)`, em que `fn(aqui)` devolve `{ what, href }`, uma lista deles ou `null`, e `aqui` é a página já contada na pergunta.
+   * Quem guarda rascunho na memória ao trocar de página (ficha em criação, foto da conversa) registra `voxUpdate.keepsDraft(chave, fn)`; "Atualizar" pergunta antes, diz o que se perde e "Continuar escrevendo" volta à página do rascunho. O registro vale antes de o aviso existir, e a mesma chave troca o anterior.
+   * Campo com rascunho no aparelho diz em `data-draft-at` onde ele é gravado (`["chave", "lugar", "campo"]` em JSON; `inline-composer.js`). Na hora da pergunta o aviso compara o campo com o que está lá: a gravação pode estar esperando, ter falhado ou ter sido trocada por outra aba. Só o texto igual não pede confirmação. Um item de `keepsDraft` com `stored` e `text` passa pela mesma conferência. Foto, voz e vídeo não são gravados e sempre pedem.
 
 ---
 
@@ -410,7 +418,7 @@ O PWA traz engajamento visual com layouts distintos por tipo de publicação:
 - **Posts com Imagens:** Cards no feed e tópicos completos exibem fotografias de alta resolução (`client/images/posts/`), com cantos arredondados, enquadramento responsivo (`max-height: 440px`) e elevação sutil em hover.
 - **Ações Interativas:**
   - **❤️ Curtir:** Alternância imediata com animação de pulso cardíaco (`@keyframes heartPop`), atualização de contagem e persistência em `localStorage` (`social.js`).
-  - **💬 Comentar:** O botão expande um dropdown `.post-comments` **no próprio card** (`aria-expanded` / `aria-controls`); a thread `#/t/:id` permanece só como atalho "Abrir thread".
+  - **💬 Comentar:** O botão expande um dropdown `.post-comments` **no próprio card** (`aria-expanded` / `aria-controls`); os comentários vêm em fio, com um recuo, quatro à vista e "Ver os outros N". Há um campo de escrita só por post: "Responder" aponta o mesmo campo ("Respondendo a X · cancelar"), e o texto começado fica guardado em memória, por conta e post, até publicar ou fechar o app. No tópico (`#/t/:id`) o mesmo campo abre na própria tela. Resposta que chega entra sem tocar no campo (`insertTopicReply`), e o redesenho por novidade da rede espera quem está escrevendo e acontece quando a pessoa termina (`redrawOrHold`, em `app/init-network-sync.js`). Enquanto isso, post apagado por quem publicou ou de conta bloqueada sai na hora (`dropRemovedCards`); no post em que a pessoa escreve entra um aviso, e o campo fica com o texto. O mesmo vale para o compositor da Ágora (`isWritingPost`, em `render/compose-chrome.js`). Os redesenhos do próprio app passam por `holdRedraw` (`app/navigation.js`): `route()` pergunta antes de começar, e `showHome` pergunta logo antes de trocar a tela, porque a pessoa pode ter começado a digitar enquanto os dados chegavam. O texto é sempre da conta que abriu o campo (`data-account`): o envio por outra conta é recusado, e `signAs` (`app/compose-shared.js`) confere de novo quem assinou, no comentário e no post. O envio em andamento fica em `sending`, por conta e post, fora da tela: quem sai e volta vê "Publicando…". O comentário guardado se registra em `voxUpdate.keepsDraft`, quando existe, para "Atualizar" perguntar antes.
   - **↗ Compartilhar:** Disparo do `navigator.share` nativo ou cópia direta do link com toast de confirmação.
   - **🔖 Salvar:** Marcação de posts favoritos com feedback em toast.
 - **Cache Offline Completo:** Fotos do tour e da porta da cantina entram no shell do Service Worker (versão do cache em [release-metadata.json](../docs/release-metadata.json)). Copy dos 10 posts em 1ª pessoa falada; fotos de pessoas em contexto (não stock genérico).
@@ -506,7 +514,7 @@ A versão 5.10 consolida o feed multimodal e traz elementos de interação socia
 - **Empty State Construtivo:** Se o usuário ainda não acompanha nenhum autor, a aba *Seguindo* exibe orientações claras sobre como dar "Watch" nos perfis do tour educativo ou de amigos, com atalhos de exploração direta.
 
 ### 16.3 GitHub UX Social
-- **👁️ Watch / Acompanhar:** Armazenado localmente em `localStorage` (`vox-watched-profiles` via `social.js`). Permite seguir autores diretamente no card do perfil ou no feed, alimentando a aba *Seguindo*.
+- **👁️ Watch / Acompanhar:** Armazenado localmente em `localStorage` (`vox-watched-profiles:<conta>` via `social.js`; cada conta do aparelho tem a sua lista, veja IDENTITY.md). Permite seguir autores diretamente no card do perfil ou no feed, alimentando a aba *Seguindo*.
 - **⭐ Star (Estrelados):** Convive harmoniosamente com o ❤️ Curtir tradicional:
   - O ❤️ Curtir representa reação rápida e afeto no post.
   - A ⭐ Estrela expressa salvamento e afinidade com projetos ou debates relevantes.
@@ -670,14 +678,16 @@ A sprint v6.2 implementa a cooptagem da especificação **Open Frames** (`of:*` 
 Feed com fundo cinza extremo (`#fafafa` / `#000`), coluna `--feed-max: 500px`, posts **sem caixa** (só hairline entre itens) e layouts por tipo (`getPostFeedLayout`):
 
 ### 21.1 Layouts (`renderPostItem`)
-- **Texto (X):** header → caption → frame (se houver) → toolbar → comentários. Sem `.post-media-container` vazio.
-- **Foto (IG):** header → mídia 4:5 full-bleed → frame → toolbar → caption.
-- **GitHub (`.post-github-gist`):** bloco mono estilo README/diff fixado (ex.: tour Raj).
-
-Toolbar tripartida mantém Zap, estrela, copiar MD e bookmark.
+- **Esqueleto único** (24/12/2026): todo cartão é `article.post-card.post-layout-{text|photo|github}` com cabeçalho, texto, mídia, ações e comentários, nessa ordem. Cantos retos; respiro lateral de 18 px em tudo, menos na mídia, que vai de borda a borda.
+- **Cabeçalho** (`renderPostHeader`, `render/feed-post-media.js`; `renderCiteHeader` na citação): 44 px. Linha 1: nome, selo da conta oficial, tempo (link para a publicação, com `<time>`) e "Rede externa ↗". Linha 2, só se houver: fixado, comunidade e editado (`postOwnership.lastTextEditAt`: marcar pessoa na foto grava `tagsEditedAt` igual a `editedAt` e não conta como edição). À direita, o ⋯.
+- **Aro** (`isRecentPost`): só para quem tem post das últimas 24 h entre os visíveis do feed; em outras telas vale a data do próprio post. Post externo não ganha aro.
+- **Texto** (`renderPostTextHtml`): acima de cinco linhas sai cortado, com "mais"; o foco num link cortado também o abre. Tocar no texto abre a publicação, menos com texto ou anexo não enviado na tela. Endereço comprido aparece com o site inteiro e o caminho encurtado (`linkifyPostText`); só `http` e `https` viram link, e o `http://` fica à vista. Pontuação de fora do ASCII encerra o endereço, e o que passa de 2.000 letras fica como texto. O texto vem de outras pessoas: o custo de `linkifyPostText` cresce em linha reta com o tamanho (`tests/cartao-revisao.test.js` mede). Tela nova que use `renderPostItem` chama `dropUnusedTextClamps` depois de desenhar.
+- **Foto e vídeo:** quadro 4:5. A foto é cortada no feed e abre inteira ao toque; o vídeo não é cortado. A partir de 48em, a altura é limitada à tela e a mídia fica centrada. Foto que não carrega vira uma faixa de 96 px com aviso, sem tela cheia (`handleImageFallback`). As marcas de pessoas seguem a foto inteira (`fitPhotoTagLayer`).
+- **Borrado:** só `.post-content-body` borra e fica `inert`; cabeçalho e ações seguem utilizáveis. A faixa com "Mostrar conteúdo" entra e sai junto (`applyLocalBlurStateToCard`).
+- **Código (`.post-github-gist`):** bloco mono no estilo README/diff.
 
 ### 21.2 Composer inline (estilo X)
-- `renderInlineComposer`: repouso = uma linha; foco expande textarea, contador `0 / 2000`, **Postar** desabilitado até haver texto, **Esc** recolhe, anexo de imagem (`FileReader` → `post.image`), comunidade opcional (`attachInlineComposerHandlers` em `inline-composer.js`).
+- `renderInlineComposer`: repouso = uma linha; foco expande textarea, contador `0 / 2000`, **Postar** desabilitado até haver texto, **Esc** guarda o texto e recolhe, rascunho do texto por conta e por lugar (`vox-post-drafts-v1:<conta>`; volta ao recarregar, some ao publicar ou em **Descartar**, volta em **Desfazer**; foto, voz e vídeo não são guardados), anexo de imagem (`FileReader` → `post.image`), comunidade opcional (`attachInlineComposerHandlers` em `inline-composer.js`).
 - `#/compose/topic` permanece como deep-link / formulário completo.
 
 ### 21.3 Stories strip
@@ -685,8 +695,8 @@ Toolbar tripartida mantém Zap, estrela, copiar MD e bookmark.
 
 ### 21.4 Editar / apagar posts locais
 - **Escopo:** Somente posts gravados no aparelho via `cacheNode.saveLocalPost`, com `sig` ECDSA e `author` igual ao `routeId` ativo (`vx_…`). Posts do tour/demo (`mock.js`) não têm assinatura local — menu oculto; tentativa programática exibe toast *"Só é possível editar/apagar posts seus."*
-- **UI:** Botões **Editar** / **Apagar** no header do card (`renderPostOwnerMenu`) e na página `#/t/:id`. Edição abre modal (`renderPostEditModal`, campo único + contador); exclusão usa `confirm()` nativo. Microcopy pt-BR em `i18n-pt-br.js` (tooltip + linha sutil no menu, compositor inline e modal) — retratação gossip (`GOSSIP_UPDATE` / `GOSSIP_DELETE`) propaga na malha quando há pares online; local imediato neste aparelho.
-- **Exibição sem duplicata:** Compositor inline grava `title` = primeira linha e `body` = texto integral; `formatPostDisplay` + `renderPostTextHtml` mostram **uma** linha quando são iguais (modo caption), e título + resto em posts multilinha.
+- **UI:** **Editar** e **Apagar** na folha ⋯ do cartão e na página `#/t/:id` (`renderPostOwnerMenu`). Edição abre modal (`renderPostEditModal`, campo único + contador); exclusão usa `confirm()` nativo. Microcopy pt-BR em `i18n-pt-br.js` (tooltip + linha sutil no menu, compositor inline e modal) — retratação gossip (`GOSSIP_UPDATE` / `GOSSIP_DELETE`) propaga na malha quando há pares online; local imediato neste aparelho.
+- **Exibição sem duplicata:** Compositor inline grava `title` = primeira linha e `body` = texto integral; `formatPostDisplay` + `renderPostTextHtml` mostram **uma** linha quando são iguais (modo caption), e título + resto em posts multilinha. Título que é só o começo cortado de um parágrafo comprido não vira negrito: o texto sai inteiro.
 - **Persistência:** `deleteLocalPost(id)` remove do IndexedDB; edição reutiliza `saveLocalPost` (mesmo `id`, `ts` original, `editedAt` novo) após `localAccount.signPayload`.
 - **Gossip Retratação (v1):** Eventos `GOSSIP_UPDATE` e `GOSSIP_DELETE` propagam na malha `vox-local-v0`. Edições exigem assinatura válida do autor original e `editedAt` estritamente maior que a versão local (LWW). Exclusões gravam tombstone assinado (`post-tombstone`) no IndexedDB (`saveTombstone`), ocultando o post do feed e blindando contra ressurreição por creates atrasados.
 
@@ -927,7 +937,7 @@ Script: [`scripts/write-oauth-deploy-config.mjs`](../scripts/write-oauth-deploy-
 
 | Uso | Arquivo | Nota |
 |-----|---------|------|
-| **Aba do navegador** | `icons/icon.svg` (+ `favicon-16.png` / `favicon-32.png` / `favicon.png`) | **Logo do megafone** (`docs/branding/vox_logo_mark-transparent.png`, desde 08/11/2026, PR #20). A marca do topo usa `icons/logo-mark.png`. |
+| **Aba do navegador** | `icons/icon.svg` (+ `favicon-16.png` / `favicon-32.png` / `favicon.png`) | **Logo do megafone** (`docs/branding/vox_logo_mark-transparent.png`, desde 08/11/2026, PR #20). A marca do topo usa `icons/marca-vox-cores.png` (tema escuro) e `icons/marca-vox-preto.png` (tema claro), sempre em imagem. |
 | **PWA / “Adicionar à tela”** | `icon-192.png`, `icon-512.png`, `icon-white-192.png`, `icon-white-512.png` | O mesmo logo sobre squircle escuro. |
 | **Avatar oficial** | `profile-vox-official-512.png` | Mesmo logo; avatares da UI em squircle (`agora.css`). |
 | **Meta Dashboard** | `icon-1024.png` (PNG navy, legado) | Upload opcional; shell/PWA usam só tile branco. |
@@ -986,13 +996,13 @@ Três direções consideradas (Google Fonts, PT-BR em 14–16px na sidebar):
 | ⭐ Estrela | Menu **⋯** (overflow) | **Recolhe** — afinitude tipo GitHub; power user, não compete com curtida no mobile. |
 | 📋 Copiar Markdown | Menu **⋯** | **Recolhe** — jornalismo/dev; thread `#/t/:id` mantém ações completas. |
 | 🔖 Salvar | Barra secundária (direita) | **Mantém** — ícone único de salvamento. |
-| **Seguir** | **Header sobre a mídia** (`.btn-overlay-follow`, texto branco sem pill) | **Fora da barra** — `social.toggleWatch`; oculto em post próprio e conta **Vox** (`vx_voxbrasil_welcome`). Perfil segue com 👁️ Watch. |
+| **Seguir** | **Folha ⋯** (`.btn-watch-profile`) | **Fora da barra** — `social.toggleWatch`; oculto em post próprio e conta **Vox** (`vx_voxbrasil_welcome`). Perfil segue com 👁️ Watch. |
 
 Layout: `.toolbar-primary` (engajamento + Pix) · `.toolbar-secondary` (⋯ toolbar + bookmark). Tema celeste nos hovers (`var(--accent-soft)`). Comentários nunca usam `.post-overlay` / scrim — só o card foto tem overlay de legenda.
 
 ### 31.0 Barra única do cartão (atualização de 16/12/2026)
 
-`renderPostToolbar` (`render/feed-post-toolbar.js`) é a única barra do cartão de texto e de foto (`render/ig-toolbar.js` virou um atalho que a chama, com `{ withMore: false, photo: true }`, e sai com o esqueleto único do cartão). Markup: `div.post-actions.post-bar[role="toolbar"]` com os botões `.action-btn` na ordem Curtir, Comentar, Republicar, Enviar e, em `.post-bar-end`, o ⋯ (só no cartão de texto; a foto tem o seu no cabeçalho) e Salvar. O texto usa `.post-toolbar` (gancho de `sv-agora.css` e do tópico); a foto usa `.post-ig-toolbar`.
+`renderPostToolbar` (`render/feed-post-toolbar.js`) é a única barra do cartão. Markup: `div.post-actions.post-bar.post-toolbar[role="toolbar"]` com os botões `.action-btn` na ordem Curtir, Comentar, Republicar, Enviar e, em `.post-bar-end`, Salvar. O ⋯ fica no cabeçalho.
 
 - **Nome acessível** pelo conteúdo: `<span class="sr-only">Curtir</span>` mais o contador `.action-count` (o JS só troca o texto do contador). Ícones com `aria-hidden`. O Comentar ganha `aria-label` com o total quando uma resposta nova chega (`bumpReplyCount`).
 - **Estado ligado**: `aria-pressed` (Curtir, Salvar, Republicar), `aria-expanded` e `aria-controls` (Comentar). O CSS lê `aria-pressed="true"` para encher o desenho e traçar o filete de 2 px; Curtir ligado pinta só o ícone de `--post-like`.
@@ -1002,7 +1012,7 @@ Layout: `.toolbar-primary` (engajamento + Pix) · `.toolbar-secondary` (⋯ tool
 
 ### 31.1 Header sobre mídia (foto)
 
-**Addendum 2026-10-25:** posts `layout=photo` usam `.post-media-header` **dentro** de `.post-media-hero` (z-index 3), faixa compacta sobre a imagem:
+**Addendum 2026-10-25** (substituído em 24/12/2026 pelo esqueleto único, §21.1): posts `layout=photo` usam `.post-media-header` **dentro** de `.post-media-hero` (z-index 3), faixa compacta sobre a imagem:
 
 - **Esquerda:** avatar → perfil · **nome** branco bold · selo verificado só **Vox** · `·` · tempo (`formatTimeAgo`) · linha 2 opcional `Demo · UF` (perfis estereótipo).
 - **Direita:** **Seguir** / **Seguindo** (texto, sem pill) · **⋯** abre `#post-more-sheet` (`post-more-menu.js`, handlers em `screens-home.js` + delegação global idempotente).
@@ -1040,7 +1050,7 @@ OAuth e compartilhamento nativo citam provedores apenas onde exigido por integra
 
 **Entregue (UX):**
 
-- **Foto bleed:** posts com mídia usam `.post-photo-bleed` — hero flush no `--bg` (sem card externo); overlay/caption/ações na imagem; comentários borderless abaixo.
+- **Foto bleed:** a mídia do cartão vai de borda a borda no `--bg`, abaixo do texto (§21.1).
 - **Newsletter:** `.post-layout-text` tipografia mais larga (~1.02rem corpo) e coluna até ~540px.
 - **Sidebar cívica:** barra verde `inset` + superfícies pergaminho/carbono.
 - **Stories:** anel plano verde/outline (sem gradiente arco-íris); conta **Vox** ✓ com `.story-ring--official`.
@@ -1123,6 +1133,7 @@ OAuth e compartilhamento nativo citam provedores apenas onde exigido por integra
 - **Soberania do Usuário (Sair e Voltar Livremente):** `checkCommunityMembership` (`screens-community.js`) respeita a decisão cívica do usuário: se sair via `btn-leave-comm`, o sistema grava `membership_leave` e não força reinscrição compulsoriamente. Se decidir voltar via `btn-join-comm`, reativa status de membro pleno.
 - **Ágora de Debates e Issues Abertas:** O manifesto oficial e os tópicos de governança transparente passam a ser ancorados na comunidade `"vox"`, viabilizando feedback direto com a comunidade.
 - **Diretório Cívico de Membros:** Aba de membros (`#/c/vox?tab=members`) agrega todos os participantes conhecidos da malha.
+- **Capa e abas da página (`#/c/:id`):** `render/community-toolbar.js` desenha a capa e a folha "Mais" (`<dialog id="comm-mais">`); `render/community-page.js`, a faixa `role="tablist"` e os quatro painéis (só o ativo tem conteúdo). `bindCommunityTabs` troca a aba com `history.pushState` (clique) ou `replaceState` (setas), sem `hashchange`, para a rota não rolar a página nem tirar o foco. `showCommunity` troca só o painel quando a página já está montada; quem muda o papel da pessoa (entrar, sair) chama `remountCommunity`. "Falta você" e o losango entram depois de a página estar na tela (`showPendingVote`), só com dados do aparelho; `screens-vote.js` é pedido nessa hora, por `import()`, para ficar fora da abertura. Quem não concluiu a entrada (`hasFullEntry`) é visitante, mesmo na `"vox"`. A faixa usa `top: var(--agora-topbar-h)`. Testes: `tests/comunidade-capa-e-abas.test.js`.
 - **Testes dedicados:** `tests/community-vox-default.test.js`.
 
 ---

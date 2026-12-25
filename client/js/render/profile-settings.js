@@ -10,6 +10,7 @@ import * as localAccount from "../identity/index.js";
 import { LOCAL_WIPE_NOTICE } from "../identity/index.js";
 import { PIX_RECEIVER_NAME_NOTICE_PT } from "../pix-key.js";
 import { MINORS_ENABLED } from "../age-gate.js";
+import { meshDiscoverableHint } from "../i18n-pt-br.js";
 import { escapeHtml, shortId } from "./util.js";
 import { renderIdentityMetaForm } from "./profile-identity-meta.js";
 import { renderSovereigntyCard } from "./profile-sovereignty.js";
@@ -113,22 +114,31 @@ function renderProfileIdentitySettingsCard({ displayName, oauthProvider, current
 }
 
 /**
- * Cartão de ser descoberto na malha.
+ * Cartão de aparecer na busca.
  *
  * @param {boolean} meshDiscoverable
+ * @param {boolean} cardHeld A conta voltou e o cartão novo espera a resposta de um servidor.
  * @returns {string}
  */
-function renderProfileMeshDiscoverableCard(meshDiscoverable) {
+function renderProfileMeshDiscoverableCard(meshDiscoverable, cardHeld) {
+  const held = meshDiscoverable && cardHeld
+    ? `<div id="profile-card-held" style="margin-top:0.75rem;">
+        <p class="desc" role="status" style="margin:0;">Seu cartão público ainda não foi publicado. Antes, a Vox procura o que você já tinha, num servidor da comunidade ou num aparelho por perto. Se você publicar agora, a bio e a foto antigas podem ser trocadas pelas deste aparelho.</p>
+        <button type="button" class="btn btn-sm" id="btn-publish-held-card" style="margin-top:0.5rem;">Publicar assim mesmo</button>
+      </div>`
+    : "";
   return `
     <div class="card" style="margin-top:0.75rem;">
-      <h3>Descoberta na malha</h3>
+      <h3>Aparecer na busca</h3>
       <div class="form-group" style="display:flex; align-items:flex-start; gap:0.6rem; margin-top:0.5rem;">
         <input type="checkbox" id="profile-mesh-discoverable" ${meshDiscoverable ? "checked" : ""} style="width:1.1rem; height:1.1rem; margin-top:0.2rem;" />
         <div>
           <label for="profile-mesh-discoverable" style="margin:0; font-weight:600;">Aparecer na busca de outros aparelhos</label>
-          <p class="desc" style="font-size:0.82rem; margin:0.25rem 0 0;">Cartão assinado opt-in para pares conectados; sem ranking nem servidor central.</p>
+          <p class="desc" style="font-size:0.82rem; margin:0.25rem 0 0;">${escapeHtml(meshDiscoverableHint)}</p>
         </div>
       </div>
+      ${held}
+      <div id="profile-search-exit" role="status"></div>
     </div>`;
 }
 
@@ -263,14 +273,15 @@ function renderMultiAccountCard(currentAddress) {
  * @param {boolean} [options._isBlocked=false] Se está bloqueado.
  * @param {boolean} [options._isMuted=false] Se está silenciado.
  * @param {boolean} [options.meshDiscoverable=false] Se está visível na malha.
+ * @param {boolean} [options.cardHeld=false] Se o cartão público ainda espera a resposta de um servidor.
  * @returns {string} Fragmento HTML com os cartões de configuração.
  */
-export function renderProfileActions({ address, isCurrentWallet, handle, displayName, hasWallet, balance, currentPixKey = "", currentGithub = "", oauthProvider = "", identityMeta = {}, _isBlocked = false, _isMuted = false, meshDiscoverable = false }) {
+export function renderProfileActions({ address, isCurrentWallet, handle, displayName, hasWallet, balance, currentPixKey = "", currentGithub = "", oauthProvider = "", identityMeta = {}, _isBlocked = false, _isMuted = false, meshDiscoverable = false, cardHeld = false }) {
   if (!isCurrentWallet) return "";
   return `
     ${renderMultiAccountCard(address)}
     ${renderProfileIdentitySettingsCard({ displayName, oauthProvider, currentPixKey, currentGithub, identityMeta })}
-    ${renderProfileMeshDiscoverableCard(meshDiscoverable)}
+    ${renderProfileMeshDiscoverableCard(meshDiscoverable, cardHeld)}
     ${MINORS_ENABLED ? '<div id="guardian-mount"></div>' : ""}
     ${renderSovereigntyCard(address)}
     ${renderLocalWipeCard()}

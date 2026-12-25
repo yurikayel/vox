@@ -20,7 +20,7 @@ globalThis.document = {
   },
 };
 
-const render = await import("../client/js/render.js");
+const render = { ...(await import("../client/js/render.js")), ...(await import("../client/js/render/network.js")), ...(await import("../client/js/render/profile.js")), ...(await import("../client/js/render/profile-compose-wizards.js")) };
 const mock = await import("../client/js/mock.js");
 
 test("render - importar nome e foto (Perfil) usa botoes de marca Google/Meta", () => {
@@ -309,14 +309,13 @@ test("render - renderCommunity header compacto, Entrar e layout", (t) => {
   assert.ok(html.includes("community-vox-page"));
   assert.ok(html.includes("community-vox-header"));
   assert.ok(html.includes("Sustentada por vizinhos"));
-  assert.ok(html.includes("community-vox-chip-list"));
   assert.ok(html.includes("community-vox-toolbar"));
   assert.ok(html.includes("Entrar"));
   assert.ok(html.includes("Recado da comunidade"));
   assert.ok(html.includes("community-vox-posts-wrap"));
   assert.ok(html.includes("community-vox-feed"));
   assert.ok(html.includes("?tab=members"));
-  assert.ok(html.includes("Membros</a>"));
+  assert.match(html, /role="tab"[^>]*>Membros<\/a>/);
   // Design, tela 7: a lateral voltou (só ao lado em telas ≥ 1100px), com vizinhos e primeiros passos;
   // os membros online continuam na aba Membros (decisão de ce34833).
   assert.ok(html.includes('class="community-vox-aside"'));
@@ -329,8 +328,7 @@ test("render - renderCommunity header compacto, Entrar e layout", (t) => {
     isMember: true,
     activeTab: "posts",
   });
-  assert.ok(mainMember.innerHTML.includes("is-member"));
-  assert.ok(mainMember.innerHTML.includes("Membro"));
+  assert.ok(mainMember.innerHTML.includes("Você é membro"));
 });
 
 test("render - renderCommunity Posts tab usa lista de t�picos estilo f�rum (sem hero IG)", () => {
@@ -389,8 +387,7 @@ test("render - renderFeed renderiza timeline com posts", () => {
   assert.ok(main.innerHTML.includes("feed-chrome"));
   assert.ok(main.innerHTML.includes("Primeiro post"));
   assert.ok(main.innerHTML.includes("Conteudo do post"));
-  assert.ok(!main.innerHTML.includes("post-community-pill"));
-  assert.ok(!main.innerHTML.includes(">Geral<"));
+  assert.match(main.innerHTML, /class="post-head-ctx">em <a [^>]*>Geral<\/a>/);
 });
 
 test("render - renderNetworkChip status e rotulagem", () => {
@@ -533,7 +530,7 @@ test("render - inline composer e post-toolbar no feed", () => {
   assert.ok(main.innerHTML.includes("inline-composer"));
   assert.ok(main.innerHTML.includes("stories-strip"));
   assert.ok(main.innerHTML.includes("post-toolbar"));
-  assert.ok(main.innerHTML.includes("5m"));
+  assert.ok(main.innerHTML.includes("5 min"));
 });
 
 test("render - layout híbrido texto vs foto vs github", () => {
@@ -558,9 +555,8 @@ test("render - layout híbrido texto vs foto vs github", () => {
   assert.ok(photoHtml.includes('post-layout-photo'));
   assert.ok(photoHtml.includes("post-media-container"));
   assert.ok(photoHtml.includes("post-media-hero"));
-  assert.ok(photoHtml.includes("post-ig-header"));
-  assert.ok(photoHtml.includes("post-ig-toolbar"));
-  assert.ok(!photoHtml.includes("post-toolbar"));
+  assert.ok(photoHtml.includes('<header class="post-head">'));
+  assert.ok(photoHtml.includes("post-toolbar"));
 
   const ghHtml = render.renderPostItem({
     id: "t-gh",
@@ -589,7 +585,6 @@ test("render - btn-comment expande post-comments no card (sem #/t)", () => {
   assert.ok(html.includes("post-comments"));
   assert.ok(html.includes(" hidden"));
   assert.ok(html.includes("post-comment-composer"));
-  assert.ok(html.includes("Abrir thread"));
   assert.equal(render.commentsPanelId("demo-post-mg"), "post-comments-demo-post-mg");
 });
 
@@ -617,16 +612,16 @@ test("render - renderPostComments lista replies mock no expander", (t) => {
   assert.ok(open.includes("inline-reply-demo-reply-sp-mg"));
   assert.ok(open.includes("inline-reply-demo-reply-pri-1"));
   assert.ok(open.includes("sem pedir licenca"));
-  assert.ok(open.includes(`@${demoSp.handle}`));
+  assert.ok(open.includes(demoSp.displayName));
   assert.ok(open.includes(demoMg.displayName));
   assert.ok(open.includes("post-comment-composer"));
   assert.ok(open.includes("btn-comment-react"));
   assert.ok(open.includes("btn-comment-reply"));
   assert.ok(open.includes('class="post-comment-action btn-comment-react'));
-  assert.ok(open.includes("post-comment-nested-reply"));
+  assert.equal(open.match(/<textarea/g).length, 1, "um campo só por post");
 
   const empty = render.renderCommentList([]);
-  assert.ok(empty.includes("Nenhuma resposta ainda."));
+  assert.ok(empty.includes("Nenhum comentário ainda."));
 });
 
 test("render - renderProfile com Pix e métricas honestas", () => {
@@ -642,7 +637,7 @@ test("render - renderProfile com Pix e métricas honestas", () => {
   assert.ok(html.includes("profile-grid-layout"));
   assert.ok(html.includes("profile-grid-avatar-wrap"));
   assert.ok(html.includes("publica"));
-  assert.ok(html.includes("seguidores"));
+  assert.ok(!html.includes("tab=followers"));
   assert.ok(html.includes("seguindo"));
   assert.ok(html.includes("Chave Pix:"));
   assert.ok(html.includes("***.456.789-**"));
@@ -692,8 +687,7 @@ function assertFeiraAtivadaTab(pixKey) {
   });
 
   const htmlFeira = mainFeira.innerHTML;
-  assert.ok(htmlFeira.includes("community-tabs"));
-  assert.ok(htmlFeira.includes("Classificados"));
+  assert.match(htmlFeira, /aria-selected="true"[^>]*>Feira</);
   assert.ok(htmlFeira.includes("Nova oferta"));
   assert.ok(htmlFeira.includes("Pão artesanal &amp; geleia"));
   assert.ok(htmlFeira.includes("R$ 28"));
@@ -743,7 +737,7 @@ test("render - renderComposeListing gera formulário de oferta com disclaimer", 
   assert.ok(html.includes("A Vox não intermedia pagamento"));
 });
 
-test("render - post v3 híbrido (mídia antes do texto, star, copy-md e pinned)", () => {
+test("render - foto fixada: texto antes da mídia e fixado no cabeçalho", () => {
   const post = {
     id: "post_hibrido_1",
     title: "Foto do mutirão na praça",
@@ -755,24 +749,11 @@ test("render - post v3 híbrido (mídia antes do texto, star, copy-md e pinned)"
   };
 
   const html = render.renderPostItem(post, { isPinned: true });
-  assert.ok(!html.includes("post-header-tags"));
-  assert.ok(!html.includes("📌 Fixado"));
-  assert.ok(html.includes("post_hibrido_1"));
+  assert.match(html, /class="post-head-ctx">[\s\S]*?fixado/);
   assert.ok(html.includes("https://randomuser.me/api/portraits/med/women/12.jpg"));
-  assert.ok(html.includes("btn-like"));
-  assert.ok(html.includes("btn-overlay-follow"));
-  assert.ok(html.includes("btn-save"));
-  assert.ok(html.includes("post-ig-toolbar"));
-  assert.ok(!html.includes("post-toolbar"));
-
-  const imgIdx = html.indexOf("post-media-container");
-  const titleIdx = html.indexOf("post-ig-toolbar");
-  assert.ok(imgIdx !== -1, "Deve conter post-media-container");
-  assert.ok(titleIdx !== -1, "Deve conter post-photo-title");
-  assert.ok(imgIdx < titleIdx, "Mídia deve preceder o título");
-  assert.ok(!html.includes("post-caption-block"));
-  assert.ok(html.includes("post-photo-message"));
-  assert.ok(html.includes("soberania"));
+  assert.ok(html.includes("btn-like") && html.includes("btn-save"));
+  assert.ok(html.indexOf("soberania") < html.indexOf("post-media-container"), "o texto vem antes da mídia");
+  assert.ok(html.indexOf("post-media-container") < html.indexOf("post-toolbar"), "a mídia vem antes das ações");
 });
 
 test("render - feed nav na sidebar (Social, Cívico e Seguindo)", () => {
@@ -804,13 +785,12 @@ test("render - feed sem abas duplicadas no chrome", () => {
   // Aba 'Seguindo' vazia: cartão de estado compartilhado (o markup `.following-empty` e o termo "(Watch)" saíram)
   const mainFollowingEmpty = createContainer();
   render.renderFeed(mainFollowingEmpty, [], { activeFeed: "following" });
-  assert.ok(mainFollowingEmpty.innerHTML.includes('class="sv-state sv-state--empty" role="status"'));
+  assert.ok(mainFollowingEmpty.innerHTML.includes('class="sv-state sv-state--empty sv-state--page" role="status"'));
   assert.ok(!mainFollowingEmpty.innerHTML.includes("following-empty"), "o markup antigo não volta");
   assert.ok(mainFollowingEmpty.innerHTML.includes("Você ainda não acompanha ninguém"));
   assert.ok(mainFollowingEmpty.innerHTML.includes("Toque em Acompanhar no perfil de uma pessoa"));
   assert.ok(!mainFollowingEmpty.innerHTML.includes("(Watch)"), "sem o termo em inglês");
   assert.ok(mainFollowingEmpty.innerHTML.includes('data-feed-go="#/pessoas"'), "ação primária: encontrar pessoas");
-  assert.ok(mainFollowingEmpty.innerHTML.includes('href="#/"'), "ação secundária: voltar ao feed Social");
 });
 
 test("render - formatPostMarkdown formata citação padrão com link", (t) => {
@@ -884,7 +864,7 @@ test("render - renderCommunity tab Governança e renderProposalItem", () => {
   });
 
   const html = main.innerHTML;
-  assert.ok(html.includes("Governança (1)"));
+  assert.match(html, /aria-selected="true"[^>]*>Governança</);
   assert.ok(html.includes("Deliberações Comunitárias"));
   assert.ok(html.includes("Ativar feira comunitária popular"));
   assert.ok(html.includes("Em votação"));
@@ -920,11 +900,11 @@ function createProposalDetailTestData() {
   return { proposal, tally };
 }
 
-test("render - renderProposalDetail com diff, apuração e votos", () => {
+test("render - renderProposalDetail com diff, apuração e votos", async () => {
   const main = createContainer();
   const { proposal, tally } = createProposalDetailTestData();
 
-  render.renderProposalDetail(main, proposal, tally, {
+  (await import("../client/js/render/proposal.js")).renderProposalDetail(main, proposal, tally, {
     userVote: { choice: "yes" },
     isEligible: true,
     isMember: true,
@@ -1033,7 +1013,7 @@ test("render - renderStoriesStrip gera faixa horizontal com anéis de stories e 
   assert.ok(html.includes("vx_demo_sp"));
 });
 
-test("render - renderPostItem pilha vertical foto com header sobre m�dia, toolbar tripartida e caption block", () => {
+test("render - renderPostItem pilha vertical: cabeçalho, texto, foto, ações e comentários", () => {
   const post = {
     id: "post_meta_stack_1",
     title: "Título do Post Meta",
@@ -1047,36 +1027,14 @@ test("render - renderPostItem pilha vertical foto com header sobre m�dia, tool
   };
 
   const html = render.renderPostItem(post);
-  assert.ok(html.includes("post-media-header"));
-  assert.ok(!html.includes("post-overlay-author"));
-  assert.ok(html.includes("post-ig-toolbar"));
-  assert.ok(html.includes("btn-overlay-follow"));
-  assert.ok(!html.includes("post-caption-block"));
-  assert.ok(!html.includes("post-toolbar"));
-  assert.ok(html.includes("post-media-hero"));
-  assert.ok(html.includes("post-media-lightbox-trigger"));
-  assert.ok(html.includes("btn-like"));
-  assert.ok(html.includes("btn-comment"));
-  assert.ok(html.includes("btn-share-post"));
-  assert.ok(html.includes("btn-save"));
-  assert.ok(!html.includes("post-photo-title"));
-  assert.ok(!html.includes("btn-star") || html.indexOf("btn-star") > html.indexOf("post-comments"));
-
-  const mediaIdx = html.indexOf("post-media-container");
-  const actionsIdx = html.indexOf("post-ig-toolbar");
-  const commentsIdx = html.indexOf('class="post-comments');
-
-  assert.ok(html.indexOf("post-ig-header") < mediaIdx && mediaIdx < actionsIdx);
-  assert.ok(actionsIdx < commentsIdx);
-  const mediaSlice = html.slice(html.indexOf("post-media-container"), commentsIdx);
-  assert.ok(mediaSlice.includes("post-ig-toolbar"));
-  assert.ok(!mediaSlice.includes("post-comments-surface"), "Comentários não no hero");
-  assert.ok(html.includes("post-comments-surface"));
-  assert.ok(html.includes("post-photo-message"));
-  assert.ok(html.includes("#fotografia"));
+  const ordem = ['<header class="post-head">', "#fotografia", "post-media-container", "post-toolbar", 'class="post-comments'].map((p) => html.indexOf(p));
+  assert.ok(ordem.every((i) => i >= 0), ordem.join());
+  assert.deepEqual(ordem, [...ordem].sort((a, b) => a - b));
+  for (const c of ["post-media-lightbox-trigger", "btn-like", "btn-comment", "btn-share-post", "btn-save"]) assert.ok(html.includes(c), c);
+  assert.ok(!html.includes("btn-star"));
 });
 
-test("render - Seguir no hero oculto em post pr�prio e Vox oficial", () => {
+test("render - Seguir fora do cartão e selo só na conta oficial", () => {
   const own = render.renderPostItem({
     id: "own1",
     title: "Meu post",
@@ -1095,7 +1053,8 @@ test("render - Seguir no hero oculto em post pr�prio e Vox oficial", () => {
     ts: Date.now(),
   });
   assert.ok(!official.includes("btn-overlay-follow"));
-  assert.ok(official.includes("post-media-header-verified"));
+  assert.ok(official.includes("post-head-ok"));
+  assert.ok(!own.includes("post-head-ok"));
 });
 
 test("render - resolvePostAuthorLabels evita ID truncado duplicado", () => {
@@ -1112,7 +1071,7 @@ test("render - resolvePostAuthorLabels nome + handle distintos", () => {
   assert.equal(labels.secondaryHandle, demoMg.handle);
 });
 
-test("render - renderPostOwnerMenu só aparece em posts isOwnLocalPost", () => {
+test("render - só o post próprio abre a folha com Editar e Apagar", () => {
   const own = {
     id: "p_own",
     title: "Meu post",
@@ -1132,13 +1091,9 @@ test("render - renderPostOwnerMenu só aparece em posts isOwnLocalPost", () => {
   };
   const ownHtml = render.renderPostItem(own);
   const tourHtml = render.renderPostItem(tour);
-  assert.ok(ownHtml.includes("btn-post-edit"));
-  assert.ok(ownHtml.includes("btn-post-delete"));
-  assert.ok(ownHtml.includes("post-local-sync-hint"));
-  assert.ok(ownHtml.includes("btn-text-quiet"));
-  assert.ok(!ownHtml.includes("Local imediato; com pares online"));
-  assert.ok(!tourHtml.includes("btn-post-edit"));
-  assert.ok(!tourHtml.includes("btn-post-delete"));
+  assert.match(ownHtml, /btn-post-more-menu"[^>]*data-is-own="1" data-can-edit="1"/, "Editar e Apagar moram na folha ⋯");
+  assert.ok(!ownHtml.includes("btn-post-edit") && !ownHtml.includes("btn-post-delete"));
+  assert.doesNotMatch(tourHtml, /data-can-edit="1"/);
 });
 
 test("render - post header limpo sem chips e title no autor", () => {
@@ -1156,7 +1111,7 @@ test("render - post header limpo sem chips e title no autor", () => {
   });
   assert.ok(!html.includes("post-header-tags"));
   assert.ok(!html.includes("Na rede"));
-  assert.ok(!html.includes("Aprenda a Vox"));
+  assert.match(html, /class="post-head-ctx">em <a [^>]*>Aprenda a Vox<\/a>/);
   assert.ok(html.includes(`title="${route}"`));
   const handleMatches = html.match(/class="post-handle"/g) || [];
   assert.equal(handleMatches.length, 0, "sem @handle duplicado quando só há ID");
@@ -1195,7 +1150,7 @@ test("render - renderTopic agrupa ações secundárias no menu overflow sem vaza
   assert.ok(main.innerHTML.includes("btn-quarantine-post"));
   assert.ok(main.innerHTML.includes("btn-copy-md"));
   assert.ok(main.innerHTML.includes("btn-share-topic"));
-  assert.ok(main.innerHTML.includes("💬 Responder"));
+  assert.ok(main.innerHTML.includes("btn-topic-reply"));
 });
 
 test("render - compositor inline inclui microcopy honesta de edit/apagar local", () => {

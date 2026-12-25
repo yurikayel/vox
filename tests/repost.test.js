@@ -109,7 +109,7 @@ test("repost - toolbar foto e texto com ciclo, sem zap/avião no botão", () => 
     author: "vx_demo_ac",
     ts: Date.now(),
   });
-  const left = photo.slice(photo.indexOf("post-ig-toolbar"), photo.indexOf("btn-save"));
+  const left = photo.slice(photo.indexOf("post-toolbar"), photo.indexOf("btn-save"));
   assert.ok(left.indexOf("btn-like") < left.indexOf("btn-comment"));
   assert.ok(left.indexOf("btn-comment") < left.indexOf("btn-repost"));
   assert.ok(left.indexOf("btn-repost") < left.indexOf("btn-share"));

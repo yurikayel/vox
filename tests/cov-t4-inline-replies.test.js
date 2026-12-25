@@ -1,5 +1,6 @@
 /**
- * @file Cobertura de `app/compose-inline-replies.js` (lote T4): painéis de comentário, respostas inline e aninhadas.
+ * @file Cobertura de `app/compose-inline-replies.js` (lote T4): painéis de comentário, carga e contagem. O campo, o rascunho e o envio
+ * estão em `comentarios-um-campo.test.js`.
  *
  * Painéis e artigos são `FakeEl` com consultas programadas; cache, identidade e render são reais.
  */
@@ -105,58 +106,6 @@ test("inline-replies — togglePostComments ignora botão sem painel", async () 
   assert.equal(await ir.togglePostComments(new FakeEl()), undefined);
 });
 
-test("inline-replies — appendInlineReply cria a lista quando falta e insere o item renderizado", () => {
-  const { panel, slot } = makeArticle();
-  const list = new FakeEl();
-  const empty = new FakeEl();
-  panel.stub(".post-comments-empty", empty);
-  let created = false;
-  panel.querySelector = (sel) => {
-    if (sel === ".post-comment-list") return created ? list : null;
-    return FakeEl.prototype.querySelector.call(panel, sel);
-  };
-  Object.defineProperty(slot, "innerHTML", { set(v) { created = v.includes("post-comment-list"); }, get: () => "" });
-  ir.appendInlineReply(panel, { id: "r1", body: "oi", author: "vx_a" });
-  assert.equal(created, true);
-  assert.equal(empty.removed, true, "aviso de vazio removido");
-  assert.equal(list.inserted.length, 1);
-  assert.ok(list.inserted[0].includes("oi"));
-});
-
-test("inline-replies — resposta aninhada entra sob o pai; sem pai no DOM vira resposta de topo", () => {
-  const { panel } = makeArticle();
-  const nested = new FakeEl();
-  const body = new FakeEl();
-  const parent = new FakeEl().stub(":scope > .post-comment-body > .post-comment-nested-list", nested).stub(".post-comment-body", body);
-  panel.stub('[data-comment-id="p1"]', parent);
-  ir.appendInlineReply(panel, { id: "r2", parentId: "p1", body: "filha", author: "vx_a" });
-  assert.equal(nested.inserted.length, 1);
-  assert.ok(nested.inserted[0].includes("filha"));
-  const top = new FakeEl();
-  panel.stub(".post-comment-list", top);
-  ir.appendNestedInlineReply(panel, "sumiu", { id: "r3", parentId: "sumiu", body: "órfã", author: "vx_a" });
-  assert.equal(top.inserted.length, 1, "pai ausente: cai na lista de topo");
-  const fresh = new FakeEl();
-  const noList = new FakeEl().stub(".post-comment-body", fresh);
-  panel.stub('[data-comment-id="p2"]', noList);
-  ir.appendNestedInlineReply(panel, "p2", { id: "r4", body: "x", author: "vx_a" });
-  assert.deepEqual(fresh.inserted, ['<ul class="post-comment-nested-list"></ul>']);
-});
-
-test("inline-replies — toggleCommentReplyComposer mostra, foca com cursor no fim e esconde", () => {
-  const ta = new FakeEl("", { tag: "TEXTAREA", value: "rascunho" });
-  const form = new FakeEl().stub("textarea", ta);
-  const item = new FakeEl().stub(".post-comment-nested-reply", form);
-  ir.toggleCommentReplyComposer(item, true);
-  assert.equal(form.hidden, false);
-  assert.equal(ta.focusCalls, 1);
-  assert.deepEqual(ta.selection, [8, 8]);
-  ir.toggleCommentReplyComposer(item, false);
-  assert.equal(form.hidden, true);
-  assert.equal(ir.toggleCommentReplyComposer(null, true), undefined);
-  assert.equal(ir.toggleCommentReplyComposer(new FakeEl(), true), undefined);
-});
-
 test("inline-replies — bumpReplyCount soma 1 e ajusta o rótulo; sem artigo não faz nada", () => {
   const { article, btn, counts } = makeArticle();
   counts[0].textContent = "2";
@@ -165,76 +114,4 @@ test("inline-replies — bumpReplyCount soma 1 e ajusta o rótulo; sem artigo n�
   assert.deepEqual(counts.map((c) => c.textContent), ["3", "1"]);
   assert.equal(btn.getAttribute("aria-label"), "Comentar, 3 comentários");
   assert.equal(ir.bumpReplyCount(null), undefined);
-});
-
-/**
- * Monta formulário de resposta (topo ou aninhada) dentro de painel e artigo.
- * @param {string} inputSel Seletor do campo de texto.
- * @param {string} btnSel Seletor do botão de envio.
- * @param {string} [value] Texto digitado.
- * @returns {object} Peças do formulário.
- */
-function makeForm(inputSel, btnSel, value = "  oi  ") {
-  const base = makeArticle("top_f");
-  const input = new FakeEl("", { tag: "TEXTAREA", value });
-  const sendBtn = new FakeEl("", { tag: "BUTTON" });
-  const list = new FakeEl();
-  base.panel.stub(".post-comment-list", list);
-  const item = new FakeEl();
-  const form = new FakeEl("", { dataset: { topic: "top_f", comm: "geral", parent: "pai" } });
-  form.stub(inputSel, input).stub(btnSel, sendBtn)
-    .stubClosest(".post-comments", base.panel).stubClosest("article", base.article).stubClosest(".post-comment-item", item);
-  return { ...base, form, input, sendBtn, list, item };
-}
-
-test("inline-replies — onInlineReplySubmit grava, mostra no painel, soma contador e restaura o botão", async () => {
-  await cacheNode.clearLocalPosts();
-  const f = makeForm(".post-comment-input", ".btn-inline-reply");
-  await ir.onInlineReplySubmit(f.form);
-  const saved = await cacheNode.getLocalPosts({ type: "reply", replyTo: "top_f" });
-  assert.equal(saved.length, 1);
-  assert.equal(saved[0].body, "oi");
-  assert.equal(f.list.inserted.length, 1);
-  assert.equal(f.counts[1].textContent, "1");
-  assert.equal(f.form.resetCalls, 1);
-  assert.equal(f.panel.dataset.loaded, "1");
-  assert.deepEqual([f.sendBtn.disabled, f.sendBtn.textContent], [false, "Responder"]);
-  const blank = makeForm(".post-comment-input", ".btn-inline-reply", "   ");
-  await ir.onInlineReplySubmit(blank.form);
-  assert.equal((await cacheNode.getLocalPosts({ type: "reply", replyTo: "top_f" })).length, 1, "texto vazio não grava");
-});
-
-test("inline-replies — onNestedCommentReplySubmit grava com pai, fecha o compositor e restaura o botão", async () => {
-  await cacheNode.clearLocalPosts();
-  const f = makeForm(".post-comment-nested-input", ".btn-comment-nested-send");
-  const nestedForm = new FakeEl().stub("textarea", f.input);
-  f.item.stub(".post-comment-nested-reply", nestedForm);
-  await ir.onNestedCommentReplySubmit(f.form);
-  const saved = await cacheNode.getLocalPosts({ type: "reply", replyTo: "top_f" });
-  assert.equal(saved[0].parentId, "pai");
-  assert.equal(nestedForm.hidden, true, "compositor aninhado recolhido");
-  assert.equal(f.form.resetCalls, 1);
-  assert.deepEqual([f.sendBtn.disabled, f.sendBtn.textContent], [false, "Enviar"]);
-  const blank = makeForm(".post-comment-nested-input", ".btn-comment-nested-send", "");
-  assert.equal(await ir.onNestedCommentReplySubmit(blank.form), undefined);
-});
-
-test("inline-replies — falha ao assinar não insere nada e devolve o botão", async () => {
-  await cacheNode.clearLocalPosts();
-  const f = makeForm(".post-comment-input", ".btn-inline-reply");
-  const subtle = globalThis.crypto.subtle;
-  const realSign = subtle.sign;
-  subtle.sign = async () => { throw new Error("sem chave"); };
-  try {
-    await ir.onInlineReplySubmit(f.form);
-    const n = makeForm(".post-comment-nested-input", ".btn-comment-nested-send");
-    await ir.onNestedCommentReplySubmit(n.form);
-    assert.equal(n.list.inserted.length, 0);
-    assert.deepEqual([n.sendBtn.disabled, n.sendBtn.textContent], [false, "Enviar"]);
-  } finally {
-    subtle.sign = realSign;
-  }
-  assert.equal(f.list.inserted.length, 0);
-  assert.equal(f.form.resetCalls, 0);
-  assert.deepEqual([f.sendBtn.disabled, f.sendBtn.textContent], [false, "Responder"]);
 });

@@ -79,7 +79,7 @@ test("obsidian-bridge: roundtrip de ficha .md preserva atributos, ações clicá
   assert.ok(!pubMd.includes("cofre secreto"));
   assert.ok(pubMd.includes("[[Lyra]]"));
   const fullMd = sheetToMarkdown(sheet, { includeGmNotes: true });
-  assert.ok(fullMd.includes("%%Sabe onde está o cofre secreto%%"));
+  assert.ok(fullMd.includes("> [!gm] Segredo do Mestre\n> Sabe onde está o cofre secreto"));
   const again = markdownToSheet(fullMd);
   assert.equal(again.attributes_lww.abilities.dex, 18);
   assert.equal(again.sheet_meta.clickable_actions[0].roll, "1d20+@des+@prof");

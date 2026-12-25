@@ -3,15 +3,14 @@
 import { BSKY_DEFAULT_PDS } from "./linked-accounts-format.js";
 
 /**
- * Texto do post no Bluesky (título, corpo e link canônico, até 295 caracteres): o mesmo por App Password e por OAuth.
+ * Texto do post no Bluesky (título, corpo e link canônico, até 300 grafemas): o mesmo por App Password e por OAuth. O
+ * link nunca é cortado. O módulo do texto chega por `import()`, para não entrar na abertura do app.
  * @param {{title?: string, body?: string, canonicalUrl?: string}} post Post a formatar.
- * @returns {string} Texto formatado com no máximo 295 caracteres.
+ * @returns {Promise<string>} Texto formatado.
  */
-export function bskyPostText(post) {
-  const title = String(post?.title || "").trim();
-  const body = String(post?.body || "").trim();
-  const url = String(post?.canonicalUrl || "").trim();
-  return [title, body !== title ? body : "", url].filter(Boolean).join("\n\n").slice(0, 295);
+export async function bskyPostText(post) {
+  const { buildBlueskyPostText } = await import("./explode-intent.js");
+  return buildBlueskyPostText(post || {});
 }
 
 /**
@@ -22,7 +21,7 @@ export function bskyPostText(post) {
  * @returns {Promise<object>} Resposta da criação.
  */
 async function createBskyPostRecord(pdsUrl, session, post) {
-  const rawText = bskyPostText(post);
+  const rawText = await bskyPostText(post);
   const recRes = await fetch(`${pdsUrl}/xrpc/com.atproto.repo.createRecord`, {
     method: "POST",
     headers: {
@@ -39,8 +38,8 @@ async function createBskyPostRecord(pdsUrl, session, post) {
 }
 
 /**
- * Posta no Bluesky com App Password: abre sessão no PDS e cria o registro `app.bsky.feed.post` (texto cortado em 295
- * caracteres: título, corpo e link).
+ * Posta no Bluesky com App Password: abre sessão no PDS e cria o registro `app.bsky.feed.post` (título, corpo e
+ * link; ver `bskyPostText`).
  * @param {string} handle Usuário no Bluesky.
  * @param {string} appPassword App Password da conta.
  * @param {{title?: string, body?: string, canonicalUrl?: string}} post Post a replicar.

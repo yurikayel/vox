@@ -17,6 +17,11 @@
 :root {
   --sv-radius: var(--radius);
   --sv-radius-sm: var(--radius-sm);
+  /* Cartão de post: aro de 24 h (bronze a pátina) e o que fica sobre a mídia. Iguais nos dois temas. */
+  --post-ring: linear-gradient(135deg, #e7c26b, #4baca5);
+  --post-video-bg: #000000;
+  --post-badge-bg: rgb(0 0 0 / 75%);
+  --post-badge-text: #ffffff;
   --sv-on-primary: var(--sa-on-primary-fixed);
   --sv-on-civic: var(--sa-on-secondary);
   --sv-on-primary-container: var(--sa-on-primary-fixed);
@@ -40,18 +45,46 @@
      (o `#1877f2` de `style.css` dá 4,23:1). Igual nos dois temas; medido em `tests/oauth-meta-contraste.test.js`. */
   --sv-meta-fundo: #166fe5;
   --sv-meta-fundo-ativo: #135fc9;
+  /* Aviso: fundo a 22% da cor (teto: acima disso o ícone cai de 4,5:1 no claro) e contorno a 45%, sem `color-mix`. */
+  --sv-aviso-ok: #4baca5;
+  --sv-aviso-ok-fundo: #102624;
+  --sv-aviso-ok-traco: #224d4a;
+  --sv-aviso-atencao: #e7c26b;
+  --sv-aviso-atencao-fundo: #332b18;
+  --sv-aviso-atencao-traco: #685730;
+  --sv-aviso-erro: #ff7a7a;
+  --sv-aviso-erro-fundo: #381b1b;
+  --sv-aviso-erro-traco: #733737;
 }
 
 @media (prefers-color-scheme: light) {
   :root:not([data-color-mode="dark"]) {
     --sv-on-civic: #ffffff;
     --sv-on-error-container: #ffffff;
+    --sv-aviso-ok: #006a65;
+    --sv-aviso-ok-fundo: #c7dedd;
+    --sv-aviso-ok-traco: #8cbcba;
+    --sv-aviso-atencao: #7a5c00;
+    --sv-aviso-atencao-fundo: #e2dbc7;
+    --sv-aviso-atencao-traco: #c3b68c;
+    --sv-aviso-erro: #b3261e;
+    --sv-aviso-erro-fundo: #eed0cf;
+    --sv-aviso-erro-traco: #dd9d9a;
   }
 }
 
 :root[data-color-mode="light"] {
   --sv-on-civic: #ffffff;
   --sv-on-error-container: #ffffff;
+  --sv-aviso-ok: #006a65;
+  --sv-aviso-ok-fundo: #c7dedd;
+  --sv-aviso-ok-traco: #8cbcba;
+  --sv-aviso-atencao: #7a5c00;
+  --sv-aviso-atencao-fundo: #e2dbc7;
+  --sv-aviso-atencao-traco: #c3b68c;
+  --sv-aviso-erro: #b3261e;
+  --sv-aviso-erro-fundo: #eed0cf;
+  --sv-aviso-erro-traco: #dd9d9a;
 }
 
 /* Fundo `--sa-primary`: botão primário da mesa, célula do jogador e chip selecionado (agora.css fixa #00201e; no tema
@@ -149,11 +182,6 @@
   outline-color: var(--sv-strip-link);
 }
 
-/* Anel sobre a mídia: teal claro sobre halo escuro (a foto embaixo pode ser clara); no layout foto, o do tema.
-   `.btn-post-more-menu` no `:is` leva a regra a (0,3,0), para empatar com a de `style.css`: não tire. */
-.post-ig-header { --sv-anel-midia: #78d6cf; --sv-halo-midia: 0 0 0 6px rgb(6 10 18 / 88%); }
-.post-layout-photo > .post-ig-header { --sv-anel-midia: var(--focus-ring-color); --sv-halo-midia: none; }
-.post-ig-header :is(a, button, .btn-post-more-menu):focus-visible { outline-color: var(--sv-anel-midia); box-shadow: var(--sv-halo-midia); }
 .explode-grid-btn:focus-visible { outline-color: var(--focus-ring-color); }
 
 /* Base de UI: anel de foco, alvo de toque e modo de alto contraste do sistema. */
@@ -401,6 +429,15 @@
    por `tests/subversus-tema-escuro.test.js`. */
 [data-realm="subversus"] {
   color-scheme: dark;
+  --sv-aviso-ok: #4baca5;
+  --sv-aviso-ok-fundo: #102624;
+  --sv-aviso-ok-traco: #224d4a;
+  --sv-aviso-atencao: #e7c26b;
+  --sv-aviso-atencao-fundo: #332b18;
+  --sv-aviso-atencao-traco: #685730;
+  --sv-aviso-erro: #ff7a7a;
+  --sv-aviso-erro-fundo: #381b1b;
+  --sv-aviso-erro-traco: #733737;
   --post-hover: #78d6cf;
   --post-muted: #a8a8a8;
   --post-like: #ff3040;

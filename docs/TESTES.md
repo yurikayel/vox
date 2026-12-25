@@ -18,6 +18,8 @@ npm run test:e2e         # Chromium real, rede de fora bloqueada (fora do CI; ve
 
 Requisitos: Node 22+ (o CI roda 22 e 24) e Python 3.11+ (o CI roda 3.11 e 3.12). Não há dependência de runtime para testar; `npm install` só traz o ESLint.
 
+`npm run test:changed` roda só os testes afetados pelo que mudou em relação a `origin/develop`: os que têm o nome do módulo, os que o importam, os que importam uma fachada que o reexporta e os que leem a pasta inteira ou seguem os imports do app. Estes últimos não importam o módulo, por isso ficam numa lista (`SWEEPS`, em `scripts/test-changed.mjs`); um teste novo que lista `client/js` ou `tests/` entra nela, e `tests/test-changed.test.js` cobra. Serve para retorno rápido e não substitui `npm run validate`.
+
 ## 2. Cliente (`tests/*.test.js`, `node:test`)
 
 - **Um arquivo por módulo ou fluxo**, com o nome do módulo: `tests/<modulo>.test.js`.
@@ -50,6 +52,27 @@ Stdlib pura. `test_server.py` sobe o handler HTTP em memória e exercita as rota
 `python e2e/auditoria_a11y_rotas.py --out saida.json` (fora do `test:e2e` e do CI) mede a acessibilidade nas rotas principais (13) num Chromium real: nome dos controles na árvore de acessibilidade, rótulo dos campos, ordem de Tab, foco visível, contraste, alvo de 24 px e reflow a 320 px e a 200% de zoom. Resultado e limites em [a11y/auditoria-lan22-rotas.md](./a11y/auditoria-lan22-rotas.md).
 
 `python e2e/relatorio_alvos_de_toque.py --out saida/` (fora do `test:e2e` e do CI, **modo relatório**: sempre sai com 0) mede alvos de toque abaixo de 44 px (`boundingBox()`) e texto com `font-size` abaixo de 12 px no Acampamento, na Mesa, na Ficha e na tela do Mestre, como Mestre e como jogador, a 390×844 e a 1280×800, e grava `alvos-de-toque.json` e `alvos-de-toque.md`. `VOX_TOUCH_STRICT=1` faz o script sair com 1 se houver algum alvo abaixo do mínimo (uso futuro; nada o liga hoje). A medição é do helper `e2e/touch_targets.py`, coberto por `e2e/test_touch_targets_helper.py`. Mede só o estado inicial de cada tela: painéis que abrem por toque não entram.
+
+### 3.1.0 Nenhum roteiro fala com servidor real
+
+O app liga a sinalização sozinho ao abrir, mesmo sem conta. Um roteiro que o abre com o `client/config/signaling.json` publicado anuncia a conta de teste no servidor de verdade e em relays Nostr, e o post de teste pode ficar no aparelho de outra pessoa. Por isso, em `e2e/`, `scripts/` e `tests/`:
+
+- **Abra o navegador só pelo ajudante:** `abrir_navegador` (`e2e/navegador.py`) ou `launchIsolatedBrowser` (`scripts/e2e-lib.mjs`). Ele só resolve 127.0.0.1. Isso segura HTTP, WebSocket, STUN por nome e service worker. `ctx.route` sozinho não basta: não pega WebSocket e, com o service worker ligado, não vê os pedidos dele.
+- **Sirva o app pelo servidor comum:** `_start_static_server` ou `_QuietHandler` (`e2e/test_vox_e2e.py`), ou `startStaticClientServer` (`scripts/e2e-lib.mjs`). Ele responde `/config/signaling.json` com a sinalização vazia. Com `--base-url` de outro servidor, use `_new_isolated_page`, que entrega a mesma resposta.
+- **`nostrSignaling.enabled: false` é obrigatório.** Listas vazias não desligam o Nostr: com `nostrRelays: []` o app completa com os relays embutidos no código. `signaling_cfg` e `signalingConfig` só trocam o que citam; o resto continua vazio.
+- **Portas 3920 e 3921:** aberto em 127.0.0.1, o app procura ali um nó da Vox e manda a ele o que publica. O ajudante barra as duas. Um servidor do seu teste usa porta livre.
+
+A regra de nomes e a sinalização vazia ficam em `e2e/isolamento.json`, lido pelos dois ajudantes. `e2e/test_isolamento_e2e.py` prova o bloqueio no Chromium. Para provar um vazamento, use servidores seus em 127.0.0.1, nunca o serviço real.
+
+`tests/e2e-isolamento.test.js` (no `npm test`) lê o texto dos arquivos `.py`, `.js`, `.ts` (e variantes), `.sh`, `.ps1`, `.bat` e `.cmd` de `e2e/`, `scripts/` e `tests/`, e o dos arquivos de fora que eles importam ou citam pelo nome. Reprova:
+
+- quem importa ou chama o Playwright (ou Puppeteer, Selenium). A lista `IMPORTAM`, no teste, traz os oito que entregam `pw` ao ajudante ou conferem a instalação; `expect` é livre;
+- quem cita o motor `chromium`, `firefox` ou `webkit`, ou chama `launch`, fora dos dois ajudantes;
+- subprocesso ou arquivo de linha de comando que cite um navegador, e quem abra o navegador padrão do sistema;
+- quem passe `--host-resolver-rules` ou `--proxy-server` ao ajudante;
+- quem use o ajudante com servidor próprio, ou crie contexto sem o servidor comum.
+
+A guarda não executa nada. Ela não vê nome montado em pedaços (`"chro" + "mium"`), caminho de executável vindo de variável sem nome de navegador, pacote de `node_modules` que abra navegador por dentro, comandos do `package.json` nem dos workflows. Nesses casos, quem revisa confere.
 
 ### 3.1.1 Login no navegador (`scripts/login-e2e.mjs`, LT-08)
 
@@ -111,15 +134,18 @@ Hoje `scripts/mesh-e2e.mjs` roda em todo PR e, dos E2E Python, só `test_fairpla
 |---|---|
 | `e2e/auditoria_a11y_rotas.py` | manual (nenhum workflow) |
 | `e2e/capture_dungeon_ui.py` | manual (nenhum workflow) |
+| `e2e/navegador.py` | manual (nenhum workflow) |
 | `e2e/relatorio_alvos_de_toque.py` | manual (nenhum workflow) |
 | `e2e/sinais.py` | manual (nenhum workflow) |
 | `e2e/test_alvos_24px_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_conta_foco_erros_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_conta_local_banner_e2e.py` | nightly (nightly-audit.yml) |
+| `e2e/test_conversa_enviar_livre_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_diorama_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_fairplay_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_ficha_assistente_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_hud_painel_e2e.py` | nightly (nightly-audit.yml) |
+| `e2e/test_isolamento_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_mesa_alvos_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_mesa_dados_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_mesa_denunciar_e2e.py` | nightly (nightly-audit.yml) |
@@ -134,6 +160,7 @@ Hoje `scripts/mesh-e2e.mjs` roda em todo PR e, dos E2E Python, só `test_fairpla
 | `e2e/test_mesa_visao_a11y_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_offline_boot_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_perfil_abas_e2e.py` | nightly (nightly-audit.yml) |
+| `e2e/test_rascunho_post_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_rede_alvos_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_sinais_helper.py` | nightly (nightly-audit.yml) |
 | `e2e/test_subversus_entrada_e2e.py` | nightly (nightly-audit.yml) |
@@ -165,15 +192,18 @@ Medido em 28/11/2026, na máquina do mantenedor (Windows, Python 3.12.10 com Pla
 | --- | --- | --- | --- |
 | `e2e/auditoria_a11y_rotas.py` | auditoria de acessibilidade nas rotas principais (LAN-22) | NOT RUN: não é teste, mede e escreve um JSON | n/a |
 | `e2e/capture_dungeon_ui.py` | captura de telas da Dungeon | NOT RUN: não é teste, só gera imagens | n/a |
+| `e2e/navegador.py` | ajudante que abre o Chromium dos E2E sem saída para a rede (§3.1.0) | NOT RUN: não é teste, é biblioteca | n/a |
 | `e2e/relatorio_alvos_de_toque.py` | relatório de alvos de toque abaixo de 44 px e texto abaixo de 12 px no Acampamento, Mesa, Ficha e tela do Mestre, nos papéis Mestre e jogador, a 390×844 e 1280×800 | NOT RUN: não é teste, mede e escreve um JSON e uma tabela Markdown | n/a |
-| `e2e/sinais.py` | helper de sinais de estado dos E2E: mede o elemento depois das animações e transições finitas que o afetam, e espera o registro do `localStorage` ou o texto da tela chegar ao estado pedido, no lugar de espera fixa | NOT RUN: não é teste, é biblioteca | n/a |
+| `e2e/sinais.py` | helper de sinais de estado dos E2E: mede o elemento depois das animações e transições finitas que o afetam, e espera o registro do `localStorage` ou o texto da tela chegar ao estado pedido, ou o nó parar de ser trocado, no lugar de espera fixa | NOT RUN: não é teste, é biblioteca | n/a |
 | `e2e/test_alvos_24px_e2e.py` | Editar e Apagar do post, "Algo errado aqui?" do rodapé e Desfazer do toast com 24 px de altura e de largura no mínimo, a 390 e a 1280 px (2 testes) | 6,1 s (`python -m unittest e2e.test_alvos_24px_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_conta_foco_erros_e2e.py` | entrada de conta a 390 px: "Entrar" vazio não perde o foco, erro de nome marca o campo (aria-invalid e aria-describedby), "Mostrar senha" mantém o nome do botão, campo de nome com autocomplete (4 testes) | 9,1 s (`python -m unittest e2e.test_conta_foco_erros_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_conta_local_banner_e2e.py` | faixa de conta local a 390×844: nada do conteúdo fica atrás dela no fim de Acampamento, Mesa e Ficha, o campo focado rola para acima dela, "Agora não" devolve o espaço (5 testes) | 17,1 s (`python -m unittest e2e.test_conta_local_banner_e2e -v`) | estável (3 de 3 verdes) |
+| `e2e/test_conversa_enviar_livre_e2e.py` | conversa de DM no celular (320×640 e 375×820): depois de digitar, o centro de Enviar e do campo não cai na faixa de conta local (2 testes) | 14,6 s (`python -m unittest e2e.test_conversa_enviar_livre_e2e -v`) | estável (5 de 5 verdes) |
 | `e2e/test_diorama_e2e.py` | diorama: o mestre vê e clica tudo, o jogador não clica fora da área revelada, gestos, o estado não carrega nada dentro da névoa (5 testes) | 93,7 s (`python -m unittest e2e.test_diorama_e2e -v`; 83,1 a 201,0 s) | estável (3 de 3 verdes, 5 testes OK); o tempo varia muito com a carga |
 | `e2e/test_fairplay_e2e.py` | selo verificado em três abas, valor errado não verifica, flag desligada não cria ops, mestre aprova e recusa entrada, aba fechada antes do commit (6 testes) | 69,7 s (`python -m unittest e2e.test_fairplay_e2e -v`; 68,9 a 114,0 s) | estável (3 de 3 verdes, 6 testes OK) desde o [#698](https://github.com/yurikayel/vox/pull/698) |
 | `e2e/test_ficha_assistente_e2e.py` | F5 no meio do modo guiado descarta o rascunho; modo rápido cria ficha só com o nome; o nome do item tem largura mínima a 1280, 1024 e 390 px, com e sem o envoltório do erro (4 testes) | 28,7 s (`python -m unittest e2e.test_ficha_assistente_e2e -v`; execuções de 25,9 a 69,2 s, com outra rodada pesada ocupando a máquina) | estável (3 de 3 verdes), tempo varia |
 | `e2e/test_hud_painel_e2e.py` | painel alto em 1280×840 e em 390×844 (2 testes) | 17,7 s (`python -m unittest e2e.test_hud_painel_e2e -v`; 13,1 a 20,5 s) | intermitente: 6 de 6 vermelhos na medição e 5 de 6 verdes num reteste posterior; `test_31_painel_alto_em_390x844` é o teste que oscila (1 de 2 testes); também intermitente em commits anteriores, causa não confirmada (detalhe na §4.1) |
+| `e2e/test_isolamento_e2e.py` | o navegador dos E2E não alcança nome de fora por HTTP, WebSocket nem STUN, não alcança um nó da Vox nas portas 3920 e 3921 da máquina, e o servidor do teste entrega a sinalização vazia; os "servidores de fora" são sockets do próprio teste (4 testes) | 6,2 s (`python -m unittest e2e.test_isolamento_e2e`) | sem histórico longo |
 | `e2e/test_mesa_alvos_e2e.py` | Mesa em 375 px: barra de painéis do HUD sem botão cortado, chips com 44 px, campo de nome do tray legível e dock acima da faixa de conta (1 teste) | 4,0 s (`python -m unittest e2e.test_mesa_alvos_e2e -v`; uma medição em 05/12) | estável na medição de 05/12, sem histórico longo |
 | `e2e/test_mesa_dados_e2e.py` | Mesa, lote 5 (dados e crônica): bandeja compacta com modo de rolagem segmentado e crônica com avatar no autor, sem rolagem lateral em 390 px (2 testes) | 6,4 s (`python -m unittest e2e.test_mesa_dados_e2e -v`; uma medição em 04/12) | estável na medição de 04/12 (OK em 1 execução), sem histórico longo |
 | `e2e/test_mesa_denunciar_e2e.py` | Mesa em 375 e 390 px: atalhos fixos Carta X e Denunciar com 44 px, sem rolar, sem cobrir dock (fechado ou aberto), faixa de conta nem Carta X, e denúncia em 2 toques (3 testes) | 19,9 s (`python -m unittest e2e.test_mesa_denunciar_e2e -v`; uma medição em 05/12) | estável na medição de 05/12, sem histórico longo |
@@ -182,14 +212,15 @@ Medido em 28/11/2026, na máquina do mantenedor (Windows, Python 3.12.10 com Pla
 | `e2e/test_mesa_lote2_e2e.py` | Mesa, lote 2 de polimento: dock de ferramentas recolhível, menu de ações do token, iniciativa recolhível com PV na linha e dock como bottom sheet recolhido em 390 px (4 testes) | 10,4 s (`python -m unittest e2e.test_mesa_lote2_e2e -v`; uma medição em 04/12) | estável na medição de 04/12 (OK em 3 execuções), sem histórico longo |
 | `e2e/test_mesa_mapa_e2e.py` | Mesa, lote 3 (mapa primeiro): canvas com mais da metade da janela, dock em grupos com ferramenta ativa e alvos de 44 px no celular, roster com avatar e iniciativa com selo de turno (3 testes) | 6,5 s (`python -m unittest e2e.test_mesa_mapa_e2e -v`; uma medição em 04/12) | estável na medição de 04/12 (OK em 1 execução), sem histórico longo |
 | `e2e/test_mesa_mvp_atos_1_3_e2e.py` | MVP da mesa presencial, Atos 1 a 3 do roteiro de playtest, sem flag `vox.lab.*`: roteiro "Primeira mesa", convite e entrada do jogador, NPC da camada do Mestre fora da visão do jogador, mapa (névoa, porta, andares), iniciativa e condição sem vazar, chip "Só para o Mestre" nas rolagens, 390 px sem estouro (9 testes; o passo 1.3 injeta a op forjada do jogador, o 3.3 usa a tela "Pedir teste" do Mestre) | 68,4 s (`python -m unittest e2e.test_mesa_mvp_atos_1_3_e2e -v`; 59,4 a 80,4 s) | estável (5 de 5 verdes, `OK`, 9 de 9 rodam; os skips do passo 1.3 e do pedido de teste 3.3 saíram porque #895, #896 e #897 foram mesclados) |
-| `e2e/test_mesa_rede_e2e.py` | dois contextos conectam e o token chega ao jogador por RTC; rolagem verificada pela rede (2 testes) | 25,6 s (`python -m unittest e2e.test_mesa_rede_e2e -v`; 17,2 a 43,7 s) | estável (3 de 3 verdes, 2 testes OK) desde o [#698](https://github.com/yurikayel/vox/pull/698) |
+| `e2e/test_mesa_rede_e2e.py` | dois contextos conectam e o token chega ao jogador por RTC; rolagem verificada pela rede; o jogador lê a nota inteira e o segredo do Mestre não sai do aparelho dele (3 testes; tempo e estabilidade medidos com 2) | 25,6 s (`python -m unittest e2e.test_mesa_rede_e2e -v`; 17,2 a 43,7 s) | estável (3 de 3 verdes, 2 testes OK) desde o [#698](https://github.com/yurikayel/vox/pull/698) |
 | `e2e/test_mesa_sync_e2e.py` | criar campanha, entrar com snapshot, mover o próprio token, não mover o do mestre, camada do mestre nunca chega ao jogador, rolagem pública nas duas crônicas (6 testes) | 58,7 s (`python -m unittest e2e.test_mesa_sync_e2e -v`; 32,2 a 83,0 s) | estável (3 de 3 verdes, `OK (skipped=1)`): 5 dos 6 rodam; o cenário 3 é NOT RUN por `@unittest.skip` (a UI não deixa dar a um jogador um token próprio) |
 | `e2e/test_mesa_ttrpg_e2e.py` | fluxos da Mesa TTRPG, testes 07 a 15 (10 testes) | 56,5 s (`python -m unittest e2e.test_mesa_ttrpg_e2e -v`; 55,6 a 91,4 s) | em observação: verde em 3 de 3 (10 testes OK), tempo varia bastante com a carga |
 | `e2e/test_mesa_visao_a11y_e2e.py` | botão "Visão: Jogador/Mestre" da Mesa sem `aria-pressed` e com o nome acessível dizendo a troca (1 teste) | 4,5 s (`python -m unittest e2e.test_mesa_visao_a11y_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_offline_boot_e2e.py` | boot offline de verdade (F95): instala o SW, deixa no cache só o `SHELL_ASSETS`, derruba o servidor e recarrega; o app desenha sem erro e sem arquivo do shell falhando, `#/backup`, `#/guardioes`, `#/voltar`, `#/frase` e `#/status` (lista offline) abrem com o mesmo título de antes, e as telas sob demanda (`#/voxpedia`, `#/ajuda/teste`) mostram o aviso com "Tentar de novo" em vez de página vazia (3 testes) | 26,9 s (`python -m unittest e2e.test_offline_boot_e2e -v`; verde com o precache fechado; na `develop` atual fica vermelho, 3 falhas, 71,5 s) | vermelho com o precache da `develop` (SW v7.175): é a prova do F95; com o `SHELL_ASSETS` gerado por `scripts/sync-shell-assets.mjs`, as cinco telas offline como raízes e o F98 (telas sob demanda pelo `lazyModule`), os três passam |
 | `e2e/test_perfil_abas_e2e.py` | as 5 abas do Perfil cabem em 320 px com a fonte padrão em 20 px e em 16 px, sem a página rolar de lado (2 testes) | 3,8 s (`python -m unittest e2e.test_perfil_abas_e2e -v`) | estável (3 de 3 verdes) |
+| `e2e/test_rascunho_post_e2e.py` | rascunho do post: a 320 e 375 px, claro e escuro, só com teclado, o texto volta ao recarregar, Esc guarda e devolve o foco à faixa, Descartar apaga; aba morta sem `pagehide`; publicar apaga e Desfazer devolve; outra conta não vê; armazenamento cheio não promete; sair da tela avisa (9 testes) | 192,4 s (`python -m unittest e2e.test_rascunho_post_e2e -v`; uma medição em 24/12, com a CPU quase toda ocupada por outros processos) | 9 testes OK em 24/12, sem histórico longo |
 | `e2e/test_rede_alvos_e2e.py` | os links de participação e o rótulo do checkbox da Rede têm 24 px de lado clicável a 320, 390 e 1280 px, o rótulo mantém o alinhamento e a margem do desenho e o clique nele liga e desliga o campo (3 testes) | 13,5 s (`python -m unittest e2e.test_rede_alvos_e2e -v`) | instável (10 de 12 verdes; as 2 falhas foram erros únicos sob carga concorrente, sem causa reproduzida) |
-| `e2e/test_sinais_helper.py` | o helper de sinais de estado mede o botão só depois da animação de entrada (a leitura imediata dá menos de 43,5 px), espera transição, não trava em animação infinita e aguarda a gravação atrasada no `localStorage` e o texto na tela, numa página estática (3 testes) | 4,6 s (`python -m unittest e2e.test_sinais_helper -v`; uma medição em 06/12) | estável na medição de 06/12, sem histórico longo |
+| `e2e/test_sinais_helper.py` | o helper de sinais de estado mede o botão só depois da animação de entrada (a leitura imediata dá menos de 43,5 px), espera transição, não trava em animação infinita e aguarda a gravação atrasada no `localStorage` e o texto na tela, e recomeça a conta quando a tela troca ou tira o nó observado, numa página estática (4 testes) | 6,3 s (`python -m unittest e2e.test_sinais_helper`; uma medição em 24/12) | estável na medição de 24/12, sem histórico longo |
 | `e2e/test_subversus_entrada_e2e.py` | entrada do subVersus na navegação: em 375 px a barra de baixo mostra "subVersus", todos os itens têm alvo de 44 px e rótulo numa linha só, e o toque leva a `#/dungeon` sem faixa de laboratório; em 1280 px o menu lateral mostra a dica "jogar RPG" (2 testes) | 5,9 s (`python -m unittest e2e.test_subversus_entrada_e2e -v`; uma medição em 15/12) | sem histórico longo |
 | `e2e/test_titulos_h1_e2e.py` | Ágora e guia de backup: um h1 por tela e o foco vai para ele ao trocar de rota (2 testes) | 6,2 s (`python -m unittest e2e.test_titulos_h1_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_topico_reflow_e2e.py` | Tópico a 320 px sem rolagem lateral e com as 6 ações da barra visíveis; a 390 px a barra segue em uma linha (2 testes) | 5,7 s (`python -m unittest e2e.test_topico_reflow_e2e -v`) | estável (3 de 3 verdes) |

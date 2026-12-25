@@ -5,6 +5,8 @@ import { coerceImageAltString } from "../render/photo-chrome.js";
 export { coerceImageAltString };
 
 let keyHandler = null;
+/** Elemento que tinha o foco ao abrir (o botão da foto), para devolvê-lo ao fechar. */
+let returnFocusTo = null;
 
 /**
  * Acha o elemento do lightbox de mídia do post.
@@ -32,6 +34,9 @@ function closePostMediaLightbox() {
     document.removeEventListener("keydown", keyHandler);
     keyHandler = null;
   }
+  const back = returnFocusTo;
+  returnFocusTo = null;
+  if (back?.isConnected) back.focus?.();
 }
 
 /**
@@ -97,6 +102,14 @@ function navigateLightbox(direction) {
 }
 
 /**
+ * Guarda o elemento focado antes de abrir, para devolver o foco a ele ao fechar.
+ */
+function rememberFocus() {
+  const active = document.activeElement;
+  returnFocusTo = active && active !== document.body ? active : null;
+}
+
+/**
  * Abre a imagem do post em lightbox tela cheia com navegação por setas.
  *
  * @param {string} src URL da mídia.
@@ -110,6 +123,7 @@ export function openPostMediaLightbox(src, alt = "") {
   if (!img) return;
   img.src = src;
   img.alt = coerceImageAltString(alt);
+  if (lb.hidden) rememberFocus();
   lb.hidden = false;
   document.body.classList.add("post-lightbox-open");
   lb.querySelector(".post-lightbox-close")?.focus();
@@ -139,8 +153,6 @@ const IGNORED_LIGHTBOX_SELECTORS = [
   ".photo-tag-bar",
   ".btn-photo-tag",
   ".btn-photo-tag-vis",
-  ".post-media-header",
-  ".post-ig-toolbar",
   ".post-toolbar",
   ".btn-post-more-menu",
 ].join(", ");

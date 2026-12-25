@@ -61,7 +61,7 @@ function renderPlayerStatusStrip(state, pools, scene) {
       </div>
       <div class="dungeon-vital-meters">
         <div class="dungeon-hp-wrap">
-          <div class="dungeon-hp-label"><span>Vitalidade</span><strong>${vitals.text}</strong></div>
+          <div class="dungeon-hp-label"><span>Vida</span><strong>${vitals.text}</strong></div>
           <div class="dungeon-bar"><div class="dungeon-bar-fill" style="width:${vitals.pct}%"></div></div>
         </div>
         <span class="dungeon-coin-pill">${coins.text}</span>

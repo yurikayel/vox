@@ -13,7 +13,7 @@
 Na **Praça**, comunidades conversam por feeds, fóruns, enquetes e mensagens diretas cifradas de ponta a ponta. Com a mesma conta e a mesma arquitetura offline, a Vox também traz módulos integrados, entre eles **o subVersus**, a funcionalidade dedicada a roleplay e mesas virtuais.
 
 > [!IMPORTANT]
-> **Estado honesto (dez/2026, MVP/Alpha `v7.180`).** A rede pública da Vox segue em laboratório: o piloto com pessoas ainda não começou. A validação inicial presencial roda sobre **o subVersus**, e as proteções para menores de 18 anos ficam sob flag desligada (`MINORS_ENABLED`): hoje o app aceita só 18+. Quase tudo abaixo foi provado por teste automatizado, e pouca coisa por gente usando em aparelhos diferentes. Detalhes em [Estado e limitações](./docs/produto/estado-e-limitacoes.md).
+> **Estado honesto (dez/2026, MVP/Alpha `v7.181`).** A rede pública da Vox segue em laboratório: o piloto com pessoas ainda não começou. A validação inicial presencial roda sobre **o subVersus**, e as proteções para menores de 18 anos ficam sob flag desligada (`MINORS_ENABLED`): hoje o app aceita só 18+. Quase tudo abaixo foi provado por teste automatizado, e pouca coisa por gente usando em aparelhos diferentes. Detalhes em [Estado e limitações](./docs/produto/estado-e-limitacoes.md).
 
 ## O que já existe, sem enfeite
 

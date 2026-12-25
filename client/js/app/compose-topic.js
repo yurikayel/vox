@@ -5,6 +5,7 @@
  */
 
 import * as render from "../render.js";
+import { renderComposeTopic } from "../render/profile-compose-topic.js";
 import * as wallet from "../wallet.js";
 import * as upload from "../upload.js";
 import * as featureFlags from "../feature-flags.js";
@@ -243,7 +244,7 @@ async function handleComposeTopicSubmit(e, communityId) {
     showTopicPublishToast(permaResult);
     focusComposeAfterSteppedPublish("Post publicado.");
 
-    await triggerTopicReplicationAndPosse({ id: topicId, communityId: finalComm, title: inputs.title, civicTag: inputs.civicTag, body: inputs.body });
+    await triggerTopicReplicationAndPosse({ id: topicId, authorDisplay: localAccount.getDisplayName(), communityId: finalComm, title: inputs.title, civicTag: inputs.civicTag, body: inputs.body });
     location.hash = `#/t/${encodeURIComponent(topicId)}?c=${encodeURIComponent(finalComm)}`;
   } catch (err) {
     share.showToast(`Erro: ${err.message}`, "error");
@@ -283,7 +284,7 @@ function bindSphereChoice(communityId) {
     social.hidden = false;
     if (communityId) {
       const comm = document.getElementById("inline-topic-comm");
-      if (comm) comm.value = communityId;
+      if (comm) comm.value = comm.defaultValue = communityId;
     }
     if (!socialBound) {
       attachInlineComposerHandlers(() => { location.hash = communityId ? `#/c/${encodeURIComponent(communityId)}` : "#/"; });
@@ -314,7 +315,7 @@ export async function showComposeTopic(communityId) {
   const user = await getActiveUser();
   const main = render.renderShell(makeShellProps(user, "compose", "Novo Post"));
   const displayName = localAccount.getDisplayName() || "";
-  render.renderComposeTopic(main, communityId, { userRouteId: user || "", displayName });
+  renderComposeTopic(main, communityId, { userRouteId: user || "", displayName });
   bindChatTranscriptImportHandler(user);
   applyQuotePrefillToTopicComposer();
   bindCivicTagSelector();

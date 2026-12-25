@@ -27,6 +27,7 @@ export const READ_FIRST_ROUTES = new Set([
   "guardian-recover",
   "guardian-link",
   "urgent-help",
+  "status",
 ]);
 
 /** Cliques que escrevem algo em nome da pessoa. */
@@ -45,9 +46,9 @@ export const WRITE_CLICK_SELECTOR = [
 
 /**
  * Formulários que só leem (busca), ficam no aparelho (denúncia, apontamento, pedido de volta aos guardiões, que
- * fica nesta aba) ou restauram conta (#/sync) não pedem entrada.
+ * fica nesta aba, e o nome de quem voltou por eles) ou restauram conta (#/sync) não pedem entrada.
  */
-const SUBMIT_ALLOWED = new Set(["agora-search-form", "form-people-search", "form-report", "form-feedback", "form-sync-vault", "form-guardian-recover"]);
+const SUBMIT_ALLOWED = new Set(["agora-search-form", "form-people-search", "form-report", "form-feedback", "form-sync-vault", "form-guardian-recover", "form-guardian-recover-name"]);
 
 /** Denúncia da mesa (`data-dungeon`, sem id): fica no aparelho e tem de funcionar para quem está sem vínculo. */
 const MESA_REPORT_FORM = "safety-report-form";
@@ -140,6 +141,7 @@ export function installReadFirstGuards({ doc = globalThis.document, hasEntered, 
   const block = (e) => {
     e.preventDefault();
     e.stopImmediatePropagation();
+    e.target?.closest?.("dialog[open]")?.close?.(); // folha aberta cobriria a entrada
     openEntry();
   };
   doc.addEventListener(

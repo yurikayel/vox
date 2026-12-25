@@ -18,7 +18,8 @@ export {
   attachComposeProposalHandlers,
   publishProposal,
 } from "./compose-proposal.js";
-export { showComposeReply, persistLocalReply } from "./compose-reply.js";
+export { showComposeReply } from "./compose-reply.js";
+export { persistLocalReply } from "./compose-shared.js";
 export {
   loadInlineReplies,
   setCommentOpen,
@@ -26,9 +27,6 @@ export {
   fillCommentFeed,
   togglePostComments,
   appendInlineReply,
-  appendNestedInlineReply,
-  toggleCommentReplyComposer,
-  onNestedCommentReplySubmit,
   bumpReplyCount,
   onInlineReplySubmit,
 } from "./compose-inline-replies.js";

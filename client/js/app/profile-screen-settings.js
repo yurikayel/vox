@@ -12,6 +12,8 @@ import * as pixKeyHelper from "../pix-key.js";
 import { escapeHtml } from "../shared/html.js";
 import * as meshProfile from "../mesh-profile.js";
 import * as centralMemory from "../central-memory.js";
+import { setOwnCardHeld } from "../profile-directory.js";
+import { SEARCH_EXIT_EVENT, ownExitStatus } from "../central-memory-directory.js";
 import { openOAuthEnrichModal } from "./onboarding.js";
 import { syncIdentity } from "./screens-network.js";
 import * as voxels from "../voxels.js";
@@ -241,6 +243,96 @@ function bindDisplayNameForm(address, onReload) {
 }
 
 /**
+ * Aviso do cartão segurado: procura o cartão antigo ao abrir o Perfil e liga "Publicar assim mesmo".
+ *
+ * @param {string} address Rota do perfil.
+ */
+function bindHeldCardNote(address) {
+  const note = document.getElementById("profile-card-held");
+  if (!note) return;
+  void meshProfile.syncMeshProfileCard().then((card) => card && note.remove(), () => {});
+  document.getElementById("btn-publish-held-card")?.addEventListener("click", () => {
+    setOwnCardHeld(address, false); // soltar já publica
+    invalidateProfileCache();
+    note.remove();
+    share.showToast(localAccount.getDisplayName() ? "Cartão publicado." : "Salve um nome para o seu cartão aparecer.");
+  });
+}
+
+/**
+ * Grava a escolha de aparecer na busca e publica. A procura do cartão antigo pode trazer uma retirada anterior: vale a
+ * escolha feita agora.
+ *
+ * @param {boolean} on Aparecer na busca.
+ * @returns {Promise<object|null>} Cartão publicado, ou `null` se ele segue segurado.
+ */
+async function publishWithVisibility(on) {
+  invalidateProfileCache(); // sem isto o Perfil redesenha com a escolha antiga
+  localAccount.setMeshDiscoverable(on);
+  const card = await meshProfile.syncMeshProfileCard();
+  if (localAccount.getMeshDiscoverable() === on) return card;
+  localAccount.setMeshDiscoverable(on);
+  return meshProfile.syncMeshProfileCard();
+}
+
+/** O que o Perfil diz de quem desligou a busca, por situação (`ownExitStatus`). */
+const SEARCH_EXIT_TEXT = Object.freeze({
+  pending: "Sua saída da busca está pendente: ela ainda não chegou ao servidor da comunidade. Até chegar, outras pessoas podem ver seu nome, foto e bio. A Vox tenta de novo sozinha.",
+  left: "Você está fora da busca. Quem já tinha seu cartão deixa de vê-lo quando se conectar.",
+  elsewhere: "Outro aparelho seu publicou seu cartão, e você aparece na busca.",
+});
+
+/**
+ * Aviso de quem desligou a busca. Mora aqui, e não em `render/`, para não pesar na abertura do app.
+ *
+ * @param {string} status `pending`, `left`, `elsewhere` ou vazio (na busca).
+ * @returns {string} HTML, ou vazio.
+ */
+export function searchExitHtml(status) {
+  if (!SEARCH_EXIT_TEXT[status]) return "";
+  const again = `<button type="button" class="btn btn-sm" id="btn-leave-search-again" style="margin-top:0.5rem;">Sair da busca de novo</button>`;
+  return `<p class="desc" style="margin:0.75rem 0 0;">${SEARCH_EXIT_TEXT[status]}</p>${status === "elsewhere" ? again : ""}`;
+}
+
+/** Mostra no Perfil a situação de agora. */
+function paintSearchExit() {
+  const note = document.getElementById("profile-search-exit");
+  if (note) note.innerHTML = searchExitHtml(ownExitStatus());
+}
+
+/**
+ * Entrega a retirada da busca a um servidor agora. Até três idas: a sincronização em curso pode ter saído sem ela, e o
+ * servidor pode ter um cartão mais novo, que pede outra assinatura. Sem rede, o ciclo normal tenta de novo.
+ * @returns {Promise<boolean>} `true` se um servidor confirmou que a pessoa saiu.
+ */
+export async function deliverOwnExit() {
+  for (let i = 0; i < 3 && ownExitStatus() === "pending"; i += 1) {
+    const res = await centralMemory.joinOrStartSync().catch(() => null);
+    if (!res?.ok) break;
+  }
+  return ownExitStatus() === "left";
+}
+
+/**
+ * Aviso de quem saiu da busca: tenta entregar a retirada ao abrir o Perfil, muda sozinho quando um servidor confirma e
+ * liga "Sair da busca de novo".
+ *
+ * @param {string} address Rota do perfil.
+ * @param {string} activeTab Aba ativa.
+ * @param {Function} [onReload] Recarrega a tela.
+ */
+function bindSearchExitNote(address, activeTab, onReload) {
+  paintSearchExit();
+  if (ownExitStatus() === "pending") {
+    globalThis.addEventListener?.(SEARCH_EXIT_EVENT, paintSearchExit, { once: true });
+    void deliverOwnExit();
+  }
+  document.getElementById("btn-leave-search-again")?.addEventListener("click", () => {
+    void publishWithVisibility(false).then(() => onReload?.(address, activeTab));
+  });
+}
+
+/**
  * Associa formulário de nome de exibição, alternador de malha e modal de OAuth.
  *
  * @param {string} address Endereço alvo.
@@ -250,11 +342,15 @@ function bindDisplayNameForm(address, onReload) {
  */
 export function bindDisplayNameAndOAuthButtons(address, activeTab, onReload) {
   bindDisplayNameForm(address, onReload);
+  bindHeldCardNote(address);
+  bindSearchExitNote(address, activeTab, onReload);
   document.getElementById("profile-mesh-discoverable")?.addEventListener("change", (e) => {
-    localAccount.setMeshDiscoverable(Boolean(e.target.checked));
-    void meshProfile.syncMeshProfileCard().then(() => {
-      void centralMemory.syncWithCentralMemory();
-      share.showToast(e.target.checked ? "Cartão publicado na malha." : "Cartão revogado na malha.");
+    const on = Boolean(e.target.checked);
+    void publishWithVisibility(on).then((card) => {
+      if (on) {
+        void centralMemory.syncWithCentralMemory();
+        share.showToast(card ? "Cartão publicado." : "Seu cartão sai quando um servidor responder.");
+      }
       if (onReload) onReload(address, activeTab);
     });
   });

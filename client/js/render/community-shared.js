@@ -31,6 +31,17 @@ export function formatCommunityMembers(n) {
 }
 
 /**
+ * Quantas pessoas, para a capa; a partir de mil, uma casa ("12,4 mil"), sempre para baixo.
+ * @param {number|null} n Contagem.
+ * @returns {string} Texto ou `""` se desconhecida.
+ */
+export function formatCommunityPeople(n) {
+  if (n == null) return "";
+  if (n === 1) return "1 pessoa";
+  return `${n < 1000 ? n : `${(Math.floor(n / 100) / 10).toLocaleString("pt-BR")} mil`} pessoas`;
+}
+
+/**
  * Banner quando a comunidade espelha outra (`community-fork`).
  * @param {object} meta Metadados com `forkOf` / `communityForkOf`.
  * @returns {string} HTML do aviso ou `""`.
@@ -192,26 +203,6 @@ export function isSeedCompleteForRender(state, ctx) {
 }
 
 /**
- * Chips de meta no cabeçalho da comunidade (membros, visibilidade, demo).
- * @param {object} meta Metadados.
- * @param {string} communityId Slug.
- * @param {number|null} memberCount Contagem conhecida.
- * @returns {string} HTML da lista de chips.
- */
-export function renderCommunityMetaChips(meta, communityId, memberCount) {
-  const chips = [];
-  if (memberCount != null) {
-    chips.push(`<li class="community-vox-chip community-vox-chip-accent">${escapeHtml(formatCommunityMembers(memberCount))}</li>`);
-  }
-  const vis = meta.visibility === "closed" ? "Fechada" : "Aberta";
-  chips.push(`<li class="community-vox-chip">${escapeHtml(vis)}</li>`);
-  if (meta.communityForkOf || meta.forkOf) chips.push(`<li class="community-vox-chip">Espelho</li>`);
-  if (communityId === mock.MOCK_DEMO_COMMUNITY.id || meta.demo) chips.push(`<li class="community-vox-chip">Demo</li>`);
-  if (meta.category) chips.push(`<li class="community-vox-chip">${escapeHtml(meta.category)}</li>`);
-  return `<ul class="community-vox-chip-list" aria-label="Informações da comunidade">${chips.join("")}</ul>`;
-}
-
-/**
  * Célula de métrica na vitrine de comunidades.
  * @param {string} label Rótulo curto.
  * @param {string} value Valor exibido.
@@ -221,4 +212,23 @@ export function renderCommunityMetaChips(meta, communityId, memberCount) {
 export function renderCommunityMetric(label, value, tone = "") {
   const toneCls = tone ? ` agora-metric-value--${tone}` : "";
   return `<div class="agora-metric"><span class="agora-metric-label">${escapeHtml(label)}</span><span class="agora-metric-value${toneCls}">${escapeHtml(value)}</span></div>`;
+}
+
+/**
+ * Slot inicial inserido na aba Governança da comunidade para o Modo Assembleia (v0). Mora aqui, e não em
+ * `assembly-panel.js`, para a aba não trazer o painel inteiro ao boot (PM-01).
+ * @param {string} communityId Identificador da comunidade.
+ * @returns {string} HTML do slot.
+ */
+export function renderAssemblyEntrySlot(communityId) {
+  const id = escapeHtml(communityId);
+  return `<section class="card assembly-entry-slot" data-assembly-slot data-community-id="${id}" style="padding:1rem; margin-bottom:1rem;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+      <div>
+        <strong>🏛️ Modo Assembleia (v0)</strong>
+        <p class="desc" style="margin:0.25rem 0 0; font-size:0.875rem;">Pauta assinada, presença assinável, voto com prazo e ata exportável em Markdown/JSON.</p>
+      </div>
+      <button type="button" class="btn btn-outline btn-sm" data-assembly-action="open" data-community-id="${id}">Abrir painel da assembleia</button>
+    </div>
+  </section>`;
 }

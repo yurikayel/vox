@@ -6,7 +6,7 @@
  *
  * @module dungeon/voxchar-over
  */
-import { dispatchCampaignOp } from "./dungeon-sync-bridge.js";
+import { dispatchSheetOp, dropSheetDraft, sheetNotice } from "./dungeon-persistence-sheet-system.js";
 import { checkVoxchar } from "./voxchar-check.js";
 import { portableSheet } from "./voxchar.js";
 import { ensureSheetMeta } from "./vtt-schema.js";
@@ -65,14 +65,16 @@ export function cancelVoxcharOver(state) {
 
 /** Só afirma sucesso se a ficha devolvida pelo portão traz o que foi enviado; no par P2P o Mestre decide depois. */
 function reportOutcome(state, sent) {
+  const { name } = sent.attributes_lww;
+  const notice = sheetNotice(state, { saved: `Ficha "${name}" atualizada pelo arquivo .voxchar.`, asked: `a ficha "${name}" muda` });
   if (state.joinMode === "p2p_player") {
-    state.campaignNotice = "Pedido enviado; a ficha muda quando o Mestre aceitar.";
+    state.campaignNotice = notice;
     return { ok: true };
   }
   const now = state.sheet;
   const same = now?.attributes_lww?.name === sent.attributes_lww.name && now?.attributes_lww?.level === sent.attributes_lww.level
     && now?.sheet_meta?.notes_public === sent.sheet_meta.notes_public;
-  state.campaignNotice = same ? `Ficha "${sent.attributes_lww.name}" atualizada pelo arquivo .voxchar.` : "Não foi possível substituir a ficha: só o dono ou o Mestre podem.";
+  state.campaignNotice = same ? notice : "Não foi possível substituir a ficha: só o dono ou o Mestre podem.";
   return { ok: same };
 }
 
@@ -91,8 +93,10 @@ export async function confirmVoxcharOver(state, opts = {}) {
     return { ok: false };
   }
   const sheet = buildOverwrittenSheet(state.sheet, pending.doc, pending.pack);
-  await dispatchCampaignOp(state, "SHEET_UPSERT", { sheet }, { store: opts.store || getDefaultVttStore() });
-  return reportOutcome(state, sheet);
+  await dispatchSheetOp(state, "SHEET_UPSERT", { sheet }, { store: opts.store || getDefaultVttStore() });
+  const out = reportOutcome(state, sheet);
+  if (out.ok) dropSheetDraft(state); // senão o próximo Salvar poria o texto antigo por cima do arquivo
+  return out;
 }
 
 /**

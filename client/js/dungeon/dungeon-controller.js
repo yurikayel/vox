@@ -150,7 +150,7 @@ function settleAndRedraw(promise, container, viewOpts, extra = {}) {
   let settledVal = null;
   return promise
     .then((val) => { settledVal = val; return val; })
-    .catch((err) => { state.campaignNotice = err?.message || "Erro na operação local."; state.noticeError = true; })
+    .catch((err) => { state.campaignNotice = globalThis.voxUpdate?.explain(err) || err?.message || "Erro na operação local."; state.noticeError = true; })
     .finally(() => {
       extra.cancelFrame?.();
       redrawContainer(container, viewOpts, extra.focusSelector || "");

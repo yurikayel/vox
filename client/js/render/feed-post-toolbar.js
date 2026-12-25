@@ -6,11 +6,12 @@
 import * as mock from "../mock.js";
 import * as social from "../social.js";
 import { isAllowed } from "../age-gate.js";
+import { shareBody } from "../hashtags.js";
 import * as mod from "../moderation.js";
 import * as i18n from "../i18n-pt-br.js";
 import { escapeHtml } from "./util.js";
 import { renderRepostBtn } from "./repost-btn.js";
-import { commentsPanelId } from "./feed-comments.js";
+import { commentsPanelId, HEART_PATH } from "./feed-comments.js";
 
 /**
  * Atributos `disabled`/`title` quando o post está em quarentena local (compartilhar bloqueado).
@@ -60,7 +61,7 @@ export function renderPostOwnerMenu(t) {
 
 /** Traços (24×24) dos ícones da barra; o ícone é desenhado a 13 px, traço de 2. */
 const BAR_PATHS = {
-  heart: "M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z",
+  heart: HEART_PATH,
   comment: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
   share: "M22 3 9.2 10.1M22 3l-7 18-4.6-9.6L2 8.9z",
   save: "m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z",
@@ -104,32 +105,27 @@ function renderQuarantineNote(postId) {
 }
 
 /**
- * Barra de ações única do cartão (texto, foto e tópico): Curtir, Comentar, Republicar e Enviar em colunas fixas e, no
- * fim, o ⋯ (quando `withMore`) e Salvar. Citar, Pix, estrela e denúncia ficam na folha ⋯.
+ * Barra de ações única do cartão: Curtir, Comentar, Republicar e Enviar em colunas fixas e, no fim, Salvar. O ⋯ mora no
+ * cabeçalho; citar, Pix, estrela, seguir e denúncia ficam na folha dele.
  *
  * @param {object} t Post normalizado.
- * @param {string} author Rota do autor.
  * @param {string} authorDisplay Nome exibido.
- * @param {string} authorHandle Handle secundário.
- * @param {{withMore?: boolean, photo?: boolean}} [opts={}] `withMore`: inclui o gatilho ⋯ (o cabeçalho da foto já tem o seu); `photo`: mantém o gancho `post-ig-toolbar` do layout foto.
  * @returns {string} HTML da barra e, em quarentena, da linha de aviso.
  */
-export function renderPostToolbar(t, author, authorDisplay, authorHandle, { withMore = true, photo = false } = {}) {
+export function renderPostToolbar(t, authorDisplay) {
   const baseLikes = Number(t.likesCount) || 0;
   const liked = social.isLiked(t.id);
   const likes = isAllowed("likeCounts") ? social.getLikesCount(t.id, baseLikes) : 0;
   const saved = social.isSaved(t.id);
   const id = escapeHtml(t.id);
-  const more = withMore ? renderPostMoreMenuTrigger(t, author, authorDisplay, authorHandle) : "";
 
   return `
-    <div class="post-actions post-bar ${photo ? "post-ig-toolbar" : "post-toolbar"}" role="toolbar" aria-label="Ações da publicação">
+    <div class="post-actions post-bar post-toolbar" role="toolbar" aria-label="Ações da publicação">
       <button type="button" class="action-btn btn-like${liked ? " active" : ""}" data-id="${id}" data-count="${baseLikes}" aria-pressed="${liked}">${barInner(barIcon("heart", "icon-heart", liked), "Curtir", "count-likes", likes)}</button>
       ${renderCommentButton(t)}
       ${renderRepostBtn(t, { size: 13 })}
       ${renderToolbarShareBtn(t, authorDisplay)}
       <div class="post-bar-end">
-        ${more}
         <button type="button" class="action-btn btn-save${saved ? " active" : ""}" data-id="${id}" aria-pressed="${saved}">${barInner(barIcon("save", "icon-bookmark", saved), "Salvar")}</button>
       </div>
     </div>${renderQuarantineNote(t.id)}`;
@@ -199,7 +195,7 @@ export function renderPostMoreMenuTrigger(t, author, authorDisplay, authorHandle
   const attrs = { ...moreMenuTextData(t, author, authorDisplay, authorHandle), ...moreMenuFlagData(t) };
   const data = Object.entries(attrs).map(([k, v]) => ` data-${k}="${escapeHtml(String(v))}"`).join("");
   const label = escapeHtml(`Mais opções do post${authorDisplay ? ` de ${authorDisplay}` : ""}`);
-  return `<button type="button" class="btn-post-more-menu" aria-label="${label}" aria-haspopup="dialog"${data}><span aria-hidden="true">⋯</span></button>`;
+  return `<button type="button" class="btn-post-more-menu" aria-label="${label}" aria-haspopup="dialog"${data}><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><circle cx="3" cy="12" r="2.4"/><circle cx="12" cy="12" r="2.4"/><circle cx="21" cy="12" r="2.4"/></svg></button>`;
 }
 
 /**
@@ -213,7 +209,7 @@ function renderToolbarShareBtn(t, authorDisplay) {
   const baseExplodes = Number(t.explodesCount) || 0;
   const explodes = social.getExplodesCount(t.id, baseExplodes);
   const exploded = social.isExploded(t.id);
-  const bodySlice = escapeHtml((t.body || t.title || "").slice(0, 200));
+  const bodySlice = escapeHtml(shareBody(t.body));
 
   return `<button type="button" class="action-btn btn-share btn-share-post${exploded ? " exploded" : ""}" data-id="${escapeHtml(t.id)}" data-count="${baseExplodes}" data-title="${escapeHtml(t.title)}" data-author="${escapeHtml(authorDisplay || "")}" data-body="${bodySlice}" data-comm="${escapeHtml(t.communityId || "")}"${quarantineShareAttrs(t.id)}>${barInner(barIcon("share", "icon-share"), "Enviar", "count-explodes", explodes)}</button>`;
 }

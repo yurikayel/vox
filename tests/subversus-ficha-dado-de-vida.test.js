@@ -63,7 +63,7 @@ test("o dado definido vale na cura: d4 com CON 10 nunca passa de +4", async () =
   await updateSheetBasicInfo(state, { hitDie: "4", con: 10 });
   applySheetResourceDelta(state, "hp_current", -20, "dano");
   await spendSheetHitDie(state, { roll: 99 });
-  assert.match(state.campaignNotice, /\+4 PV/);
+  assert.match(state.campaignNotice, /\+4 de Vida/);
 });
 
 test("escape: valor sujo no dado não vira marcação no editor", () => {

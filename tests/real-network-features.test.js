@@ -105,14 +105,14 @@ test("profile - renderiza abas e links de amizades e alternador de contas", () =
     activeTab: "following",
   });
   assert.ok(netContainer.innerHTML.includes("profile-grid-network"));
-  assert.ok(netContainer.innerHTML.includes("Acompanhados / Amizades"));
+  assert.ok(netContainer.innerHTML.includes("Você ainda não segue ninguém."));
 });
 
 test("community - botão de exportar gênesis presente na barra de ferramentas", () => {
   const main = createContainer();
   renderCommunity.renderCommunity(main, "geral", [], { title: "Geral" });
   assert.ok(main.innerHTML.includes("btn-export-comm-genesis"));
-  assert.ok(main.innerHTML.includes("Baixar cópia"));
+  assert.ok(main.innerHTML.includes("Guardar uma cópia"));
 });
 
 test("profile-directory - resolve nomes e avatares de contas do cofre", async () => {

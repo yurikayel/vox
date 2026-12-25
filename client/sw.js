@@ -4,7 +4,7 @@
 
 // O Service Worker atua no cache offline do shell e notificações de status, sem abrir WebRTC.
 
-const CACHE_NAME = "vox-pwa-v7.180-mvp-alpha";
+const CACHE_NAME = "vox-pwa-v7.181-mvp-alpha";
 
 const SHELL_ASSETS = [
 
@@ -29,6 +29,8 @@ const SHELL_ASSETS = [
   "./icons/icon-white-192.png",
 
   "./icons/icon-mark-black-128.png",
+  "./icons/marca-vox-cores.png",
+  "./icons/marca-vox-preto.png",
 
 
   "./config/gateways.json",
@@ -409,7 +411,6 @@ const SHELL_ASSETS = [
 
   "./js/app/post-more-actions.js",
 
-  "./js/render/ig-toolbar.js",
 
   "./js/render/photo-chrome.js",
 
@@ -505,6 +506,7 @@ const SHELL_ASSETS = [
   "./js/ans104.js",
   "./js/render/welcome-pact.js",
   "./js/arweave-lib.js",
+  "./js/update-notice.js",
   "./js/upload.js",
 
   "./js/wallet.js",
@@ -514,6 +516,7 @@ const SHELL_ASSETS = [
   "./css/sv-agora.css",
   "./css/sv-estados.css",
   "./css/sv-tokens.css",
+  "./css/update-notice.css",
   "./dados-apagados.html",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
@@ -761,6 +764,9 @@ const SHELL_ASSETS = [
   "./js/vote-locked-rules.js",
 
   "./js/shared/mesa-tab-lock.js",
+
+  "./js/app/assembly-ui.js",
+  "./js/assembly-convocacao.js",
 ];
 
 /**
@@ -799,7 +805,9 @@ self.addEventListener("install", (event) => {
 
       .open(CACHE_NAME)
 
-      .then((cache) => cache.addAll(SHELL_ASSETS))
+      // `no-cache` confere cada arquivo com o servidor: a cópia do navegador ainda no prazo pode ser da versão anterior.
+      // O que não mudou não é baixado de novo, e a tentativa depois de uma queda aproveita o que já veio.
+      .then((cache) => cache.addAll(SHELL_ASSETS.map((asset) => new Request(asset, { cache: "no-cache" }))))
 
       .then(() => self.skipWaiting())
 

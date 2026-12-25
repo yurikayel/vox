@@ -84,6 +84,7 @@ test("share - buildTopicShareText e buildWhatsAppShareUrl formatam texto rico pa
   assert.ok(text.includes("(Helena)"));
   assert.ok(text.includes("Um texto de introdução relevante"));
   assert.ok(text.includes("#/t/tx_abc"));
+  assert.doesNotMatch(`${text}${share.buildTopicShareText({ topicId: "x" })}`, /📢|👉|Veja e debata|Publicação na Vox/);
 
   const waUrl = share.buildWhatsAppShareUrl({
     title: "Discussão Soberana",

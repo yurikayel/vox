@@ -10,6 +10,7 @@
 import { projectCharacterPools } from "../rpg-sheet-and-lore.js";
 import { rollDiceFormula } from "./dice-engine.js";
 import { applySheetResourceDelta } from "./dungeon-state.js";
+import { dispatchSheetOp, sheetNotice } from "./dungeon-persistence-sheet-system.js";
 import { dispatchCampaignOp } from "./dungeon-sync-bridge.js";
 import { migrateLegacySheet } from "./system-migrate.js";
 import { getSystemPack } from "./system-pack.js";
@@ -34,9 +35,12 @@ function withChoices(base, patch) {
   return { ...base, system_choices: { ...base.system_choices, ...patch } };
 }
 
-async function commit(state, sheet, opts) {
+/** Grava a ficha e só então avisa (`notice`: frases de `sheetNotice`). */
+async function commit(state, sheet, opts, notice) {
   const updated = ensureSheetMeta(sheet);
-  return dispatchCampaignOp(state, "SHEET_UPSERT", { sheet: updated, setActive: true }, { store: opts.store || getDefaultVttStore() });
+  const res = await dispatchSheetOp(state, "SHEET_UPSERT", { sheet: updated, setActive: true }, { store: opts.store || getDefaultVttStore() });
+  if (notice) state.campaignNotice = sheetNotice(state, notice);
+  return res;
 }
 
 /** Acrescenta os deltas ao `delta_ledger` da ficha dada, pelo mesmo caminho dos botões de PV. */
@@ -91,9 +95,9 @@ export async function spendSheetHitDie(state, opts = {}) {
   const out = spendHitDie(cur.pack, choices, roll);
   if (!out.ok) { state.rollError = out.error; return undefined; }
   state.rollError = "";
-  state.campaignNotice = `Dado de Vida: +${out.heal} PV.`;
   const sheet = out.heal > 0 ? withLedger(cur.base, [{ pool: "hp_current", delta: out.heal }], "Dado de Vida") : cur.base;
-  return commit(state, withChoices(sheet, { hitDiceSpent: out.hitDiceSpent }), opts);
+  const notice = { saved: `Dado de Vida: +${out.heal} de Vida.`, asked: `o Dado de Vida cura ${out.heal}` };
+  return commit(state, withChoices(sheet, { hitDiceSpent: out.hitDiceSpent }), opts, notice);
 }
 
 /**
@@ -107,9 +111,9 @@ export async function longRestSheet(state, opts = {}) {
   if (!cur) return undefined;
   const pools = projectCharacterPools(cur.base.pools_base, cur.base.delta_ledger).pools;
   const plan = longRestPlan(cur.pack, liveChoices(cur.base), { pools, base: cur.base.pools_base });
-  state.campaignNotice = "Descanso longo concluído.";
   const { hitDiceSpent, exhaustion, deathSaves } = plan.choices;
-  return commit(state, withChoices(withLedger(cur.base, plan.deltas, "Descanso longo"), { hitDiceSpent, exhaustion, deathSaves }), opts);
+  return commit(state, withChoices(withLedger(cur.base, plan.deltas, "Descanso longo"), { hitDiceSpent, exhaustion, deathSaves }), opts,
+    { saved: "Descanso longo concluído.", asked: "o descanso longo vale" });
 }
 
 /**
@@ -122,6 +126,6 @@ export async function shortRestSheet(state, opts = {}) {
   const cur = currentSheet(state);
   if (!cur) return undefined;
   const hp = projectCharacterPools(cur.base.pools_base, cur.base.delta_ledger).pools.hp_current;
-  state.campaignNotice = "Descanso curto concluído.";
-  return commit(state, withChoices(cur.base, { deathSaves: shortRestPlan(liveChoices(cur.base), hp).deathSaves }), opts);
+  return commit(state, withChoices(cur.base, { deathSaves: shortRestPlan(liveChoices(cur.base), hp).deathSaves }), opts,
+    { saved: "Descanso curto concluído.", asked: "o descanso curto vale" });
 }

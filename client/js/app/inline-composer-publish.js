@@ -20,6 +20,7 @@ import {
 import { route } from "./navigation.js";
 import * as permanence from "../permanence-notice.js";
 import { attachPowIfWanted } from "../new-key-guard.js";
+import { signAs } from "./compose-shared.js";
 import { assertCanPostTopic } from "./community-channel-flow.js";
 import { focusAfterComposePublish } from "../render/compose-chrome.js";
 import {
@@ -78,20 +79,22 @@ export function buildInlineTopicPayload({ title, body, commSlug, draft = current
 /**
  * Exibe notificação toast sobre o resultado da publicação entre aparelhos e na permaweb.
  * @param {object} [permawebResult] Resultado do upload para a permaweb.
- * @returns {void}
+ * @returns {HTMLElement|undefined} O aviso na tela, que recebe o Desfazer.
  */
 export function showPublishToast(permawebResult) {
   if (permawebResult?.success) {
-    share.showToast("Post publicado e guardado para sempre!");
-  } else if (permawebResult?.skipped === permanence.CHOICE_MESH) {
-    share.showToast("Post publicado entre aparelhos. Ele não fica guardado para sempre.");
-  } else if (permawebResult?.skipped === "arweave-disabled") {
-    share.showToast("Post publicado na rede de seguidores!");
-  } else if (wallet.hasWallet()) {
-    share.showToast("Post publicado neste aparelho. Não deu para guardar para sempre agora.", "warning");
-  } else {
-    share.showToast("Post publicado na rede!");
+    return share.showToast("Post publicado e guardado para sempre!");
   }
+  if (permawebResult?.skipped === permanence.CHOICE_MESH) {
+    return share.showToast("Post publicado entre aparelhos. Ele não fica guardado para sempre.");
+  }
+  if (permawebResult?.skipped === "arweave-disabled") {
+    return share.showToast("Post publicado na rede de seguidores!");
+  }
+  if (wallet.hasWallet()) {
+    return share.showToast("Post publicado neste aparelho. Não deu para guardar para sempre agora.", "warning");
+  }
+  return share.showToast("Post publicado na rede!");
 }
 
 /**
@@ -103,15 +106,16 @@ export function showPublishToast(permawebResult) {
  * @param {string} commSlug Slug/id da comunidade.
  * @param {object} [options={}] Opções de propagação.
  * @param {boolean} [options.deferBroadcast=false] Se `true`, deixa o broadcast P2P para o chamador.
+ * @param {string} [options.author=""] Conta que escreveu: só ela assina.
  * @returns {Promise<{ signed: object, permaResult: object|null, blob: object|null }>} Post assinado salvo e mídia destacada.
  */
-export async function broadcastAndPersistInlineTopic(payload, title, body, commSlug, { deferBroadcast = false } = {}) {
+export async function broadcastAndPersistInlineTopic(payload, title, body, commSlug, { deferBroadcast = false, author = "" } = {}) {
   // LAN-14: comunidade com quarentena de chave nova recebe o post com PoW leve.
   const community = (await cacheNode.getLocalCommunities()).find((c) => c.id === commSlug);
   await attachPowIfWanted(payload, community, await localAccount.getRouteId());
   // PM-87: a mídia sai antes da assinatura; o post assinado leva `mediaHash` e o blob viaja ao lado.
   const { detachedPost, mediaBlob: blob } = await mediaBlob.detachMedia(payload);
-  const signed = await localAccount.signPayload(detachedPost);
+  const signed = await signAs(author, detachedPost);
   if (blob) await mediaBlob.defaultBlobStorage.put(blob);
   await cacheNode.saveLocalPost(mediaBlob.withLocalMedia(signed, blob));
   if (payload.photoTags?.length) photoTags.setLocalTags(signed.id, payload.photoTags);
@@ -121,36 +125,38 @@ export async function broadcastAndPersistInlineTopic(payload, title, body, commS
 }
 
 /**
- * Anexa botão "Desfazer" ao toast visível atual sem alterar `share.js`.
+ * Anexa o botão "Desfazer" ao aviso da própria publicação: na tela pode haver outros, mais velhos ou mais novos.
+ * @param {HTMLElement|undefined} toast Aviso da publicação.
  * @param {() => void} onUndo Ação de cancelamento ao clicar em Desfazer.
- * @returns {void}
+ * @returns {HTMLElement|undefined} O botão, para quem agenda o envio tirá-lo quando não dá mais para desfazer.
  */
-function attachUndoButtonToToast(onUndo) {
-  const toast = document.querySelector?.(".vox-toast");
+function attachUndoButtonToToast(toast, onUndo) {
   if (!toast || typeof toast.appendChild !== "function") return;
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "vox-toast-undo";
   btn.textContent = "Desfazer";
   btn.style.marginLeft = "0.75rem";
-  toast.style.pointerEvents = "auto";
-  toast.removeAttribute?.("aria-hidden");
   btn.addEventListener("click", () => {
     onUndo();
     toast.remove?.();
   });
   toast.appendChild(btn);
+  return btn;
 }
 
 /**
- * Agenda o broadcast P2P com janela de 4 s para desfazer localmente antes de enviar aos pares.
- * @param {{ signed: object, blob: object|null, bodyRaw: string }} params Dados da publicação.
+ * Agenda o broadcast P2P com janela para desfazer (o mesmo tempo do aviso) antes de enviar aos pares.
+ * @param {{ signed: object, blob: object|null, bodyRaw: string, onSent: () => void }} params Dados da publicação e o que fazer quando já não dá para desfazer.
  * @returns {{ undo: () => void, flush: () => void, isPending: () => boolean }} Controles do agendamento.
  */
-function scheduleInlineBroadcast({ signed, blob, bodyRaw }) {
+function scheduleInlineBroadcast({ signed, blob, bodyRaw, onSent }) {
   return scheduleCommit({
-    delayMs: 4000,
-    onCommit: () => peers.broadcastGossip(signed, blob),
+    delayMs: share.TOAST_MIN_VISIBLE_MS,
+    onCommit: () => {
+      onSent();
+      peers.broadcastGossip(signed, blob);
+    },
     onUndo: async () => {
       await cacheNode.deleteLocalPost(signed.id);
       const bodyInput = document.getElementById("inline-topic-body");
@@ -284,7 +290,8 @@ function readInlineDraftInputs(draft) {
  * pessoa que sai DURANTE a parte assíncrona do callback, vale o endereço: lido depois da parte síncrona (o `onPublished` da
  * criação de tópico é a própria navegação, `location.hash = …`, e ela não é uma saída) e conferido de novo depois do `await`.
  * @param {{ state: object, draft: object, permaResult: object|null, signed: object, onPublished?: Function }} ctx Contexto da publicação.
- * @returns {Promise<boolean>} `true` se a pessoa continua na tela do compositor (a folha de ecoar pode abrir ali).
+ * @returns {Promise<{ onScreen: boolean, toast: HTMLElement|undefined }>} Se a pessoa continua na tela do compositor (a folha
+ * de ecoar pode abrir ali) e o aviso da publicação.
  */
 async function finishPublishOnScreen({ state, draft, permaResult, signed, onPublished }) {
   const live = composerIsLive(state);
@@ -292,17 +299,17 @@ async function finishPublishOnScreen({ state, draft, permaResult, signed, onPubl
     syncInlineComposerUi(draft);
     collapseInlineComposer();
   }
-  showPublishToast(permaResult);
-  if (!live) return false;
+  const toast = showPublishToast(permaResult);
+  if (!live) return { onScreen: false, toast };
   focusAfterComposePublish();
   const running = typeof onPublished === "function" ? onPublished(signed) : location.reload();
   const hashAfterSyncPart = globalThis.location?.hash;
   await running;
-  return globalThis.location?.hash === hashAfterSyncPart;
+  return { onScreen: globalThis.location?.hash === hashAfterSyncPart, toast };
 }
 
 /**
- * Abre a folha de ecoar do post que acabou de sair ("Postar & Ecoar"), se a pessoa ainda está na tela do compositor. A folha
+ * Abre a folha de ecoar do post que acabou de sair ("Publicar & Ecoar"), se a pessoa ainda está na tela do compositor. A folha
  * prende o foco e abre por cima da tela de agora: com a pessoa já em outra tela (a publicação demorou e ela saiu), abri-la ali
  * seria um diálogo que ela não pediu naquela tela. Nesse caso o post continua publicado e um aviso diz como ecoar depois (o
  * botão Compartilhar do post). O `onScreen` vem de `finishPublishOnScreen`, medido antes do callback.
@@ -330,6 +337,7 @@ export async function executeInlinePublish(form, onPublished, state, shouldEcho 
   const draft = state?.draft ?? currentDraft();
   const { bodyRaw, commSlug, hasMedia } = readInlineDraftInputs(draft);
   if (!bodyRaw && !hasMedia) return;
+  const author = localAccount.getCachedRouteIdSync();
   if (!(await assertCanPostTopic(commSlug))) return;
 
   const { title, body } = postOwnership.deriveTopicTitleFromBody(bodyRaw);
@@ -340,19 +348,19 @@ export async function executeInlinePublish(form, onPublished, state, shouldEcho 
   if (!advisory.proceed) return;
 
   const payload = buildInlineTopicPayload({ title, body, commSlug, draft });
-  const { signed, permaResult, blob } = await broadcastAndPersistInlineTopic(payload, title, body, commSlug, { deferBroadcast: true });
+  const { signed, permaResult, blob } = await broadcastAndPersistInlineTopic(payload, title, body, commSlug, { deferBroadcast: true, author });
 
   form.reset();
   clearMedia(state);
-  const onScreen = await finishPublishOnScreen({ state, draft, permaResult, signed, onPublished });
+  const { onScreen, toast } = await finishPublishOnScreen({ state, draft, permaResult, signed, onPublished });
 
-  const { undo } = scheduleInlineBroadcast({ signed, blob, bodyRaw });
-  // O aviso de "ecoar depois" troca o toast da publicação: o Desfazer vai para o toast que estiver na tela depois dele.
+  let undoBtn;
+  const { undo } = scheduleInlineBroadcast({ signed, blob, bodyRaw, onSent: () => undoBtn?.remove?.() });
   if (shouldEcho) await openEchoSheetIfOnScreen(onScreen, signed);
-  attachUndoButtonToToast(undo);
+  undoBtn = attachUndoButtonToToast(toast, undo);
 }
 
-const SUBMIT_BUTTON_LABELS = { "btn-inline-submit": "Postar", "btn-inline-echo": "🚀 Postar & Ecoar" };
+const SUBMIT_BUTTON_LABELS = { "btn-inline-submit": "Publicar", "btn-inline-echo": "🚀 Publicar & Ecoar" };
 
 /**
  * Atualiza o estado de habilitação e texto dos botões de envio.

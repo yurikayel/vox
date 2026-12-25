@@ -82,25 +82,12 @@ describe("vote-layout — apuração e elegibilidade", () => {
 });
 
 describe("vote-layout — perfis e navegação no shell", () => {
-  it("perfil próprio mostra catálogo real de selos (bloqueados sem recibos)", () => {
-    const dummyMain = { innerHTML: "" };
-    renderProfile(dummyMain, "vx_test_user_123", [], true, {
-      displayName: "Maria Cidadã",
-      handle: "maria_cidada",
-      posts: [],
-    });
-    assert.ok(dummyMain.innerHTML.includes("profile-civic-highlights"));
-    assert.ok(dummyMain.innerHTML.includes("Selos &amp; Insígnias Cívicas"));
-    assert.ok(dummyMain.innerHTML.includes("Farol de Entrada"));
-    assert.ok(dummyMain.innerHTML.includes("is-locked"));
-    assert.ok(!dummyMain.innerHTML.includes("Guardiã Nvl 4"));
-    assert.ok(dummyMain.innerHTML.includes("tab=voxels"));
-  });
-
-  it("perfil de terceiros não exibe selos que este aparelho não pode verificar", () => {
-    const dummyMain = { innerHTML: "" };
-    renderProfile(dummyMain, "vx_other_456", [], false, { displayName: "Outra Pessoa", posts: [] });
-    assert.ok(!dummyMain.innerHTML.includes("profile-civic-highlights"));
+  it("o perfil não mostra selos, nem na própria conta nem na de outra pessoa", () => {
+    for (const [address, own] of [["vx_test_user_123", true], ["vx_other_456", false]]) {
+      const dummyMain = { innerHTML: "" };
+      renderProfile(dummyMain, address, [], own, { displayName: "Maria Cidadã", posts: [] });
+      assert.ok(!/profile-civic-highlights|Farol de Entrada|tab=voxels/.test(dummyMain.innerHTML));
+    }
   });
 
   it("shell navigation includes Vote destination", () => {

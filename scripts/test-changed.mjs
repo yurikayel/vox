@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * @file Executa apenas os testes afetados pelos arquivos alterados no repositório.
- * Reutiliza a resolução por nome e grafo de imports de `scripts/mutate-tier-a-resolve.mjs`
+ * Reutiliza a resolução por nome e grafo de imports de `scripts/mutate-tier-a-resolve.mjs` e soma, sem teto, os testes
+ * que importam o módulo ou uma fachada dele e os que varrem a pasta inteira (`SWEEPS`),
  * para dar retorno rápido durante o desenvolvimento local; não substitui `npm run validate`.
  */
 import { execFileSync, spawnSync } from "node:child_process";
@@ -13,6 +14,31 @@ import { resolveTestsForFile, stripComments } from "./mutate-tier-a-resolve.mjs"
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DEFAULT_BASE = "origin/develop";
 const SCRIPT_IMPORT = /(?:from\s*|import\s*\(\s*|import\s+)["'](\.{1,2}\/[^"']+)["']/g;
+
+const REEXPORT_FROM = /export\s+(?:\*(?:\s+as\s+[\w$]+)?|\{[^}]*\})\s*from\s*["'](\.{1,2}\/[^"']+)["']/g;
+const STATIC_IMPORT = /import\s+([^"';]+?)\s+from\s*["'](\.{1,2}\/[^"']+)["']/g;
+const LOCAL_EXPORT = /export\s*\{([^}]*)\}(?!\s*from)/g;
+
+/**
+ * Testes que leem uma pasta inteira ou seguem o grafo de imports do app, por si ou por um script, em vez de importar o módulo: `[prefixo, testes ou ajudantes de tests/helpers/]`.
+ * Um ajudante vale pelos testes que o importam. `tests/test-changed.test.js` reprova varredor novo fora daqui.
+ */
+export const SWEEPS = [
+  ["tests/", ["sem-esperas-fixas", "sem-assercao-vazia", "test-hygiene", "e2e-isolamento", "higiene-caminhos-e-email", "internal-audit", "mutate-tier-a", "test-changed"]],
+  ["scripts/", ["e2e-inventory", "e2e-isolamento", "higiene-caminhos-e-email", "internal-audit"]],
+  ["e2e/", ["e2e-inventory", "e2e-isolamento", "higiene-caminhos-e-email", "internal-audit"]],
+  ["client/js/", [
+    "a11y-rotas-botoes", "a11y-rotulos-varredura", "age-protecoes-padrao", "boot-sem-assembleia", "boot-sem-compositor", "boot-sem-desenho-do-perfil", "boot-sem-perfil", "boot-sem-votacao",
+    "brand-gender-audit", "breakpoints-js-em", "cartao-post-sem-overlay-morto", "comunidade-sem-votacao", "csp",
+    "dependencias-inventory", "depurple-paper", "dm-v2-assinada", "explode-sob-demanda", "f95-telas-offline", "higiene-caminhos-e-email", "i18n-pt-br", "internal-audit",
+    "local-account-privacidade-menor", "local-wipe-bancos", "mesa-extras-sob-demanda", "mesa-nota-rascunho-sigilo",
+    "mesa-offline-precache", "mesa-offline-raizes", "modal-esc-guarda", "modulos-medida", "project-map", "random-id-guard", "seg04-inventario-frase",
+    "sem-nomes-de-terceiros", "shell-budget-grafo", "shell-offline-closure", "shell-reachability", "ui-jargao-telas", "helpers/offline-closure.mjs", "helpers/webrtc-peer-source.mjs",
+  ]],
+  ["client/js/render/", ["doc-04-honest-copy", "helpers/feed-render-source.mjs", "helpers/shell-render-source.mjs"]],
+  ["client/js/app/", ["html-atributo-sem-escape", "helpers/inline-composer-source.mjs"]],
+  ["client/js/dungeon/", ["diorama-orcamento", "subversus-seguranca-p0-mesa", "subversus-v4-camp-textos"]],
+];
 
 const toPosix = (p) => String(p || "").replace(/\\/g, "/");
 
@@ -53,22 +79,100 @@ export function listChangedFiles(root, base = DEFAULT_BASE) {
   return [...out].sort();
 }
 
+/** Caminho POSIX, relativo à raiz, de um import relativo escrito em `fromRel`. */
+const resolveImport = (fromRel, spec) => path.posix.normalize(path.posix.join(path.posix.dirname(fromRel), spec));
+
 /**
- * Resolve testes JS que importam ou correspondem pelo nome a um script `.mjs`.
- * @param {string} relFile Caminho POSIX relativo (ex.: `scripts/test-changed.mjs`).
+ * Lê os imports de cada teste de `tests/`.
  * @param {string} root Diretório raiz do repositório.
- * @returns {string[]} Testes correspondentes em `tests/`.
+ * @returns {Map<string, Set<string>>} Teste (`tests/x.test.js`) para os caminhos que ele importa.
  */
-function resolveTestsForScript(relFile, root) {
+function indexTestImports(root) {
   const testsDir = path.join(root, "tests");
-  if (!fs.existsSync(testsDir)) return [];
+  if (!fs.existsSync(testsDir)) return new Map();
+  const files = fs.readdirSync(testsDir).filter((f) => f.endsWith(".test.js")).sort().map((f) => `tests/${f}`);
+  return new Map(files.map((f) => {
+    const body = stripComments(fs.readFileSync(path.join(root, f), "utf8"));
+    return [f, new Set([...body.matchAll(SCRIPT_IMPORT)].map((m) => resolveImport(f, m[1])))];
+  }));
+}
+
+/** Testes do índice que importam `target`. */
+const testsImporting = (target, index) => [...index].filter(([, imports]) => imports.has(target)).map(([f]) => f);
+
+/** Testes que importam um script `.mjs` ou têm o nome dele. */
+function resolveTestsForScript(relFile, index) {
   const stem = path.basename(relFile, path.extname(relFile));
-  const files = fs.readdirSync(testsDir).filter((f) => f.endsWith(".test.js")).sort();
-  return files.filter((f) => {
-    if (f === `${stem}.test.js` || f.startsWith(`${stem}-`)) return true;
-    const body = stripComments(fs.readFileSync(path.join(testsDir, f), "utf8"));
-    return [...body.matchAll(SCRIPT_IMPORT)].some((m) => toPosix(path.posix.normalize(path.posix.join("tests", m[1]))) === relFile);
-  }).map((f) => `tests/${f}`);
+  const named = [...index.keys()].filter((f) => f === `tests/${stem}.test.js` || f.startsWith(`tests/${stem}-`));
+  return [...named, ...testsImporting(relFile, index)];
+}
+
+/** Nomes de uma cláusula `{ a, b as c }`, `* as n` ou `d`: o nome local (`side` 1, em import) ou o de origem (`side` 0, em export). */
+const clauseNames = (clause, side) => clause.replace(/[{}]/g, ",").split(",").map((part) => part.trim().split(/\s+as\s+/)).map((p) => p[side] ?? p[0]).filter(Boolean);
+
+/**
+ * Módulos que `body` reexporta: `export … from` e `import { x }` seguido de `export { x }`.
+ * @param {string} rel Caminho POSIX do arquivo.
+ * @param {string} body Texto sem comentários.
+ * @returns {Set<string>} Caminhos POSIX relativos à raiz.
+ */
+function reexportedModules(rel, body) {
+  const out = new Set([...body.matchAll(REEXPORT_FROM)].map((m) => resolveImport(rel, m[1])));
+  const exported = new Set([...body.matchAll(LOCAL_EXPORT)].flatMap((m) => clauseNames(m[1], 0)));
+  if (exported.size === 0) return out;
+  for (const m of body.matchAll(STATIC_IMPORT)) {
+    if (clauseNames(m[1], 1).some((name) => exported.has(name))) out.add(resolveImport(rel, m[2]));
+  }
+  return out;
+}
+
+/**
+ * Mapeia cada módulo de `client/js/` para as fachadas que o reexportam diretamente.
+ * @param {string} root Diretório raiz do repositório.
+ * @returns {Map<string, string[]>}
+ */
+function indexFacades(root) {
+  const facades = new Map();
+  const dir = path.join(root, "client", "js");
+  if (!fs.existsSync(dir)) return facades;
+  for (const name of fs.readdirSync(dir, { recursive: true })) {
+    if (!name.endsWith(".js")) continue;
+    const rel = `client/js/${toPosix(name)}`;
+    const body = stripComments(fs.readFileSync(path.join(root, rel), "utf8"));
+    for (const target of reexportedModules(rel, body)) facades.set(target, [...(facades.get(target) ?? []), rel]);
+  }
+  return facades;
+}
+
+/** Testes que importam o módulo ou uma fachada dele, em qualquer altura e sem teto. */
+function resolveTestsThroughFacades(relFile, index, facades) {
+  const seen = new Set([relFile]);
+  for (const mod of seen) (facades.get(mod) ?? []).forEach((f) => seen.add(f));
+  return [...seen].flatMap((mod) => testsImporting(mod, index));
+}
+
+/** Testes de `SWEEPS` que leem a pasta de `relFile` e existem no repositório. */
+function resolveSweepTests(relFile, index) {
+  const names = SWEEPS.filter(([prefix]) => relFile.startsWith(prefix)).flatMap(([, list]) => list);
+  return names.flatMap((name) => (name.startsWith("helpers/") ? testsImporting(`tests/${name}`, index) : [`tests/${name}.test.js`])).filter((t) => index.has(t));
+}
+
+/**
+ * Resolve os testes JS de um arquivo alterado.
+ * @param {string} rel Caminho POSIX alterado.
+ * @param {string} root Diretório raiz do repositório.
+ * @param {{tests: Map<string, Set<string>>, facades: () => Map<string, string[]>}} index Índices do repositório.
+ * @returns {string[]} Testes em `tests/`, com possíveis repetições.
+ */
+function resolveJsTests(rel, root, index) {
+  const sweeps = resolveSweepTests(rel, index.tests);
+  if (index.tests.has(rel)) return [rel, ...sweeps];
+  if (rel.startsWith("client/js/") && rel.endsWith(".js")) {
+    return [...resolveTestsForFile(rel, root), ...resolveTestsThroughFacades(rel, index.tests, index.facades()), ...sweeps];
+  }
+  if (rel.startsWith("scripts/") && rel.endsWith(".mjs")) return [...resolveTestsForScript(rel, index.tests), ...sweeps];
+  if (rel.startsWith("tests/")) return [...testsImporting(rel, index.tests), ...sweeps];
+  return sweeps;
 }
 
 /**
@@ -96,12 +200,12 @@ function resolveTestsForRelay(relFile, root) {
 export function resolveChangedTests(changedFiles, root = ROOT) {
   const js = new Set();
   const py = new Set();
+  let facades;
+  const index = { tests: indexTestImports(root), facades: () => (facades ??= indexFacades(root)) };
   for (const raw of changedFiles) {
     const rel = toPosix(raw);
-    if (rel.startsWith("tests/") && rel.endsWith(".test.js") && fs.existsSync(path.join(root, rel))) js.add(rel);
-    else if (rel.startsWith("client/js/") && rel.endsWith(".js")) resolveTestsForFile(rel, root).forEach((t) => js.add(t));
-    else if (rel.startsWith("scripts/") && rel.endsWith(".mjs")) resolveTestsForScript(rel, root).forEach((t) => js.add(t));
-    else if (rel.startsWith("relay/") && rel.endsWith(".py")) resolveTestsForRelay(rel, root).forEach((t) => py.add(t));
+    resolveJsTests(rel, root, index).forEach((t) => js.add(t));
+    if (rel.startsWith("relay/") && rel.endsWith(".py")) resolveTestsForRelay(rel, root).forEach((t) => py.add(t));
   }
   return { jsTests: [...js].sort(), pyTests: [...py].sort() };
 }

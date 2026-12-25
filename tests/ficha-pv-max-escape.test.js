@@ -34,5 +34,5 @@ test("hp_max com marcação vinda de outro aparelho não entra como HTML", () =>
 });
 
 test("hp_max numérico segue aparecendo como número", () => {
-  assert.match(telaComPvMax(40), /\/ 40 PV/);
+  assert.match(telaComPvMax(40), /Vida Total<\/span><strong>[^<]* \/ 40</);
 });

@@ -31,7 +31,7 @@ test("vtt-portable: roundtrip .voxrpg.zip preserva campanha, blobs e estrutura V
   assert.ok(out.markdownFiles.has("fichas/lyra.md"));
   assert.ok(out.markdownFiles.has("notas/ermitao.md"));
   assert.ok(out.markdownFiles.has("sessoes/cronica.md"));
-  assert.ok(out.markdownFiles.get("notas/ermitao.md").includes("%%Segredo oculto%%"));
+  assert.ok(out.markdownFiles.get("notas/ermitao.md").includes("> [!gm] Segredo do Mestre\n> Segredo oculto"));
 
   const pubZip = await packVoxRpg(camp, blobs, { includeGmSecrets: false });
   const pubOut = await unpackVoxRpg(pubZip);

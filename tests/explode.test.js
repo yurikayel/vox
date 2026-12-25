@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import * as explode from "../client/js/explode-dispatch.js";
-import * as igToolbar from "../client/js/render/ig-toolbar.js";
+import * as toolbar from "../client/js/render/feed-post-toolbar.js";
 import * as feed from "../client/js/render/feed.js";
 import * as topic from "../client/js/render/topic.js";
 
@@ -85,8 +85,8 @@ test("explode - sheet tops with WhatsApp + EXPLODE! side by side and collapses t
   assert.ok(!html.includes("post-more-sheet-cancel"));
 });
 
-test("explode - renderIgToolbar unifies share and explode in btn-share-post", () => {
-  const html = igToolbar.renderIgToolbar({
+test("explode - renderPostToolbar unifies share and explode in btn-share-post", () => {
+  const html = toolbar.renderPostToolbar({
     id: "post_ig_1",
     title: "Post de foto",
     likesCount: 3,
@@ -142,7 +142,7 @@ test("explode - UI copy, buttons and aria labels do not mention Janones", () => 
   });
   assert.ok(!feedHtml.includes("Janones"));
 
-  const igHtml = igToolbar.renderIgToolbar({ id: "post_ig_2", title: "Foto" }, "Autor");
+  const igHtml = toolbar.renderPostToolbar({ id: "post_ig_2", title: "Foto" }, "Autor");
   assert.ok(!igHtml.includes("Janones"));
 
   const main = { innerHTML: "" };
@@ -348,7 +348,7 @@ test("explode - renderers display explode counter and updateExplodeButtonsUi upd
   const feedHtml = feed.renderPostItem(mockPost, "0x123", "Helena", "@helena");
   assert.ok(feedHtml.includes("count-explodes") && feedHtml.includes("btn-share-post") && feedHtml.includes(">7<"));
 
-  const igHtml = igToolbar.renderIgToolbar(mockPost, "Helena");
+  const igHtml = toolbar.renderPostToolbar(mockPost, "Helena");
   assert.ok(igHtml.includes("count-explodes") && igHtml.includes(">7<"));
 
   const mainEl = { innerHTML: "" };
@@ -434,10 +434,10 @@ test("explode - tryAutoSubmitExplodeIntent clicks publish button when #vox-explo
   assert.equal(clicked, true);
 });
 
-test("explode - compositor do feed inclui botão Postar & Ecoar para disparo POSSE", () => {
+test("explode - compositor do feed inclui botão Publicar & Ecoar para disparo POSSE", () => {
   const composerHtml = feed.renderInlineComposer();
   assert.ok(composerHtml.includes("btn-inline-echo"));
-  assert.ok(composerHtml.includes("Postar & Ecoar") || composerHtml.includes("Postar &amp; Ecoar"));
+  assert.ok(composerHtml.includes("Publicar & Ecoar") || composerHtml.includes("Publicar &amp; Ecoar"));
   assert.ok(composerHtml.includes("btn-inline-submit"));
 });
 

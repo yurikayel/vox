@@ -10,6 +10,7 @@ export {
   formatIsoTimestamp,
   postTimeParts,
   renderPostAuthorMetaLines,
+  renderAvatarHtml,
 } from "./render/util.js";
 
 export {
@@ -63,6 +64,7 @@ export {
   renderComposeProposal,
   computeCommunityNeighborStats,
   renderCommunitySeedChecklist,
+  insertPendingVote, renderCommunityPanels,
   renderCommunityTabContent,
   renderCommunityTopicFeedInner,
   renderCommunityPostsTab,
@@ -71,26 +73,8 @@ export {
   extractTopicCivicTag,
   renderNewKeyHeldNoticeHtml,
 } from "./render/community.js";
-export {
-  renderProposalDetail,
-  renderProposalDiff,
-  renderProposalTally,
-  renderProposalVotingBox,
-  renderProposalVotesList,
-} from "./render/proposal.js";
-
-export {
-  renderProfile,
-  renderProfileTabContent,
-  renderProfileGridNotFound,
-  renderPixLookup,
-  renderHandleConflict,
-  renderWallet,
-  renderComposeCommunity,
-  renderComposeTopic,
-  renderComposeReply,
-  renderComposeListing,
-} from "./render/profile.js";
+// A proposta (`render/proposal.js`), o Perfil e as telas de compor (`render/profile*.js`) não passam por aqui: este agregador
+// está no boot e essas telas, não (PM-01). Cada tela importa o seu desenho direto.
 
 export {
   renderOAuthEnrich,
@@ -110,12 +94,6 @@ export {
   renderPostEditModal,
   closePostEditModal,
 } from "./render/oauth-modals.js";
-
-export {
-  inferParticipationLayer,
-  renderNetworkSettings,
-  renderStewardWizard,
-} from "./render/network.js";
 
 export { renderDmList, renderDmThread } from "./render/dm.js";
 

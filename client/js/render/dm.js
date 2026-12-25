@@ -18,6 +18,7 @@ import {
   sortAndFilterConversations,
 } from "../dm-messenger.js";
 import { escapeHtml, shortId, renderAvatarHtml } from "./util.js";
+import { renderStateCard } from "../shared/state-card.js";
 import { COMPOSER_IMAGE_ACCEPT_ATTR } from "../composer-media.js";
 import { MEDIA_DENIED_MESSAGE, mediaAllowed } from "../age-gate.js";
 
@@ -167,6 +168,21 @@ function renderDmHeroCard(contactList = []) {
 }
 
 /**
+ * Caixa sem conversas, ou busca sem resultado.
+ * @param {string} searchQuery Busca em uso; vazia quando a caixa é que está vazia.
+ * @returns {string} HTML do cartão de estado.
+ */
+function renderDmEmpty(searchQuery) {
+  if (searchQuery) return renderStateCard({ kind: "empty", title: "Nenhuma conversa encontrada", text: `Nada combina com “${searchQuery}”. Tente outro nome.` });
+  return renderStateCard({
+    kind: "empty",
+    title: "Nenhuma conversa ainda",
+    text: "Escolha uma pessoa para começar, ou mande seu link para alguém falar com você.",
+    action: { label: "Nova conversa", href: "#/people" },
+  });
+}
+
+/**
  * Renderiza a lista de conversas (inbox completa ou compacta na coluna DM).
  * @param {HTMLElement} main Container `#app-main` onde o HTML é injetado.
  * @param {object[]} [conversations=[]] Conversas do cache local, já ordenadas pelo chamador ou por {@link sortAndFilterConversations}.
@@ -180,8 +196,7 @@ function renderDmHeroCard(contactList = []) {
  */
 export function renderDmList(main, conversations = [], _myAddress = "", { contactList = [], searchQuery = "", compact = false, activePeer = "" } = {}) {
   const sorted = sortAndFilterConversations(conversations, { query: searchQuery, welcomeId: WELCOME_ROUTE_ID, resolveLabel: resolvePeerLabel });
-  const emptyText = searchQuery ? "Nenhuma conversa encontrada para esta busca." : "Nenhuma conversa ainda. Toque em <strong>Nova conversa</strong> ou peça para alguém te mandar mensagem.";
-  const listHtml = !sorted.length ? `<div class="empty dm-empty-state"><p>${emptyText}</p></div>` : `<div class="dm-inbox-list" id="dm-inbox-list">${sorted.map((c) => renderDmInboxItem(c, activePeer)).join("")}</div>`;
+  const listHtml = !sorted.length ? renderDmEmpty(searchQuery) : `<div class="dm-inbox-list" id="dm-inbox-list">${sorted.map((c) => renderDmInboxItem(c, activePeer)).join("")}</div>`;
 
   if (compact) {
     main.innerHTML = `

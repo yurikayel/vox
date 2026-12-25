@@ -213,8 +213,8 @@ export const ACTION_HANDLERS = gateTableHandlers({
   failover: (state) => simulatePillarFailover(state),
   "roll-d20": (state, el, _c, opts) => (state.rollSecret ? recordFormulaRoll(state, "1d20 # Rolar d20", clickOpts(el, opts)) : rollD20AndPersist(state, opts)),
   "grid-cell": (state, el) => openVaultIfTriggered(movePlayerOnGrid(state, el.dataset.x, el.dataset.y)),
-  "hp-minus": (state, _el, _c, opts) => deltaAndPersist(state, "hp_current", -1, "Ajuste manual (-1 PV)", opts),
-  "hp-plus": (state, _el, _c, opts) => deltaAndPersist(state, "hp_current", 1, "Ajuste manual (+1 PV)", opts),
+  "hp-minus": (state, _el, _c, opts) => deltaAndPersist(state, "hp_current", -1, "Ajuste manual (-1 de Vida)", opts),
+  "hp-plus": (state, _el, _c, opts) => deltaAndPersist(state, "hp_current", 1, "Ajuste manual (+1 de Vida)", opts),
   "spend-10": (state, _el, _c, opts) => deltaAndPersist(state, "coins", -10, "Poção de vigília", opts),
   "test-overdraft": (state, _el, _c, opts) => deltaAndPersist(state, "coins", -500, "Tentativa sem saldo", opts),
   "confirm-lore": (state, el) => attestLoreNodeInState(state, el.dataset.loreId, "CONFIRM"),
@@ -330,7 +330,7 @@ function submitEditSheet(state, form, ctx) {
   const sys = resolveSheetSystem(state.sheet);
   const { ok, issues } = validateSheetEdit(patch, { pack: sys?.pack, trainedSkills: sys?.choices.proficientSkills });
   state.sheetEditIssues = issues;
-  state.sheetEditDraft = ok ? null : patch;
+  state.sheetEditDraft = ok ? null : { ...patch, sheetId: state.sheet?.character_id };
   if (!ok) return ctx.settle(Promise.resolve(), { focusSelector: "[data-edit-focus]" });
   return ctx.settle(updateSheetBasicInfo(state, patch, { store: ctx.viewOpts.store }), { focusSelector: "[data-edit-save]" });
 }

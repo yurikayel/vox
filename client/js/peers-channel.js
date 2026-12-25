@@ -22,7 +22,7 @@ import {
   applyDirectoryProfileCard,
 } from "./peers-gossip-profile.js";
 import * as centralMemory from "./central-memory.js";
-import * as profileCard from "./profile-card.js";
+import { ownCardForPeers } from "./central-memory-directory.js";
 import * as webrtcPeer from "./webrtc-peer.js";
 import { createPeerSync, defaultPeerSyncDeps, SYNC_INV, SYNC_WANT } from "./peer-sync.js";
 
@@ -122,7 +122,8 @@ webrtcPeer.onPeerIdentity((address, dmPub) => {
 
 webrtcPeer.onPeerConnect(async (remotePeerId, sendFn) => {
   try {
-    sendFn({ type: "PROFILE_CARD_HELLO", card: await profileCard.buildSignedProfileCard() });
+    const card = await ownCardForPeers().catch(() => null); // conta trancada não impede o resto
+    if (card) sendFn({ type: "PROFILE_CARD_HELLO", card });
     const memoryUrl = centralMemory.getDiscoveredPublicMemoryUrl();
     if (memoryUrl) sendFn({ type: "MEMORY_BEACON", memoryUrl, fromPeer: myPeerId });
     await peerSync.onConnect(sendFn);

@@ -16,7 +16,8 @@ _E2E_DIR = pathlib.Path(__file__).resolve().parent
 if str(_E2E_DIR) not in sys.path:
     sys.path.insert(0, str(_E2E_DIR))
 
-from sinais import caixa_assentada, espera_registro, espera_texto
+from navegador import abrir_navegador
+from sinais import caixa_assentada, espera_no_estavel, espera_registro, espera_texto
 
 _HTML = """<!doctype html><meta charset="utf-8"><style>
 @keyframes entra { from { transform: scale(0.5) translateY(40px); } to { transform: scale(1) translateY(0); } }
@@ -28,6 +29,7 @@ _HTML = """<!doctype html><meta charset="utf-8"><style>
 </style><body style="margin:0">
 <button id="abre" style="width:60px;height:44px">abrir</button>
 <button id="grava" style="width:60px;height:44px">gravar</button>
+<button id="troca" style="width:60px;height:44px">trocar</button>
 <div id="desliza"></div>
 <div id="area"></div>
 <script>
@@ -36,6 +38,13 @@ document.getElementById("abre").onclick = () => {
 };
 document.getElementById("grava").onclick = () => {
   setTimeout(() => { localStorage.setItem("registro", JSON.stringify({ revoked: true })); document.getElementById("area").textContent = "Vínculo ENCERRADO"; }, 400);
+};
+document.getElementById("troca").onclick = () => {
+  const desenha = (n) => { document.getElementById("area").innerHTML = `<p id="campo" data-n="${n}">campo</p>`; };
+  desenha(1);
+  setTimeout(() => desenha(2), 250);
+  setTimeout(() => { document.getElementById("area").textContent = ""; }, 500);
+  setTimeout(() => desenha(3), 750);
 };
 </script></body>"""
 
@@ -46,7 +55,7 @@ class SinaisHelperTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls._pw = sync_playwright().start()
-        cls.browser = cls._pw.chromium.launch(headless=os.environ.get("VOX_E2E_HEADED") != "1")
+        cls.browser = abrir_navegador(cls._pw, headless=os.environ.get("VOX_E2E_HEADED") != "1")
 
     @classmethod
     def tearDownClass(cls):
@@ -82,6 +91,13 @@ class SinaisHelperTests(unittest.TestCase):
         espera_registro(self.page, "registro", "revoked", True)
         espera_texto(self.page, "vínculo encerrado")
         self.assertEqual(self.page.evaluate("() => JSON.parse(localStorage.getItem('registro')).revoked"), True)
+
+    def test_04_espera_no_estavel_recomeca_quando_a_tela_troca_ou_tira_o_no(self):
+        self.page.locator("#troca").click()
+        campo = self.page.locator("#campo")
+        self.assertNotEqual(campo.get_attribute("data-n"), "3", "a leitura imediata pega um nó que ainda vai ser trocado")
+        espera_no_estavel(self.page, "#campo")
+        self.assertEqual(campo.get_attribute("data-n"), "3")
 
 
 if __name__ == "__main__":

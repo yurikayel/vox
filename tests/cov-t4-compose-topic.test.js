@@ -189,6 +189,7 @@ test("compose-topic — esfera Cívico escolhe Pauta por padrão, vai à etapa 2
     assert.equal(el["form-compose-topic"].hidden, true);
     assert.equal(el["compose-social-panel"].hidden, false);
     assert.equal(el["inline-topic-comm"].value, "geral");
+    assert.equal(el["inline-topic-comm"].defaultValue, "geral", "veio da tela, não da pessoa: o aviso de versão nova não pergunta");
     assert.equal(el["inline-topic-body"].focusCalls >= 1, true, "foco no texto do composer");
     await back.fire("click");
     assert.equal(el["compose-social-panel"].hidden, true);
@@ -266,6 +267,8 @@ test("compose-topic — publicar assina, guarda, avisa, abre a folha de ecoar e 
     assert.equal(ctx.el["btn-submit-topic"].textContent, "Publicando…");
     assert.equal(ctx.toasts.list().at(-1).text, "Post publicado na rede de seguidores!");
     assert.equal(ctx.dom.doc.body.classList.contains("post-more-sheet-open"), true, "folha de ecoar aberta");
+    const { getActiveExplodePost } = await import("../client/js/explode-ui.js");
+    assert.equal(getActiveExplodePost().authorDisplay, "Gil", "a imagem e a folha sabem o nome");
   } finally {
     unmount(ctx);
     localAccount.wipeLocalAccount();

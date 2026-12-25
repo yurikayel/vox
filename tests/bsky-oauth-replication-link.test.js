@@ -57,3 +57,19 @@ test("OAuth e App Password publicam o mesmo texto", async () => {
   });
   assert.deepEqual(viaOauth, viaPassword);
 });
+
+test("publicação direta: texto longo não corta o endereço, as hashtags nem emoji, em grafemas", async () => {
+  const { bskyPostText } = await import("../client/js/linked-accounts-bsky.js");
+  const family = "👨‍👩‍👧‍👦";
+  const count = (text) => [...new Intl.Segmenter("pt-BR", { granularity: "grapheme" }).segment(text)].length;
+  const canonicalUrl = "https://yurikayel.github.io/vox/#/t/top_1?c=horta";
+  for (const body of [`${"Reunião na quadra. ".repeat(60)}#Horta #Bairro`, `${family.repeat(500)} #Horta #Bairro`]) {
+    const text = await bskyPostText({ title: "Aviso", body, canonicalUrl });
+    assert.ok(count(text) <= 300, String(count(text)));
+    assert.ok(text.endsWith(`\n\n${canonicalUrl}\n\n#Horta #Bairro`));
+    assert.doesNotMatch(text, /\s…/);
+    assert.doesNotMatch(text.replaceAll(family, ""), /\u200d/);
+  }
+  const once = await bskyPostText({ title: "Mutirão", body: "Mutirão\nTragam luvas.", canonicalUrl });
+  assert.equal(once, `Mutirão\n\nTragam luvas.\n\n${canonicalUrl}`);
+});

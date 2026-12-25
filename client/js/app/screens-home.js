@@ -16,12 +16,12 @@ import { splitFeedBySphere } from "../civic-post.js";
 import * as localAccount from "../identity/index.js";
 import { loadCivicVotes, attachCivicVoteHandlers } from "./civic-actions.js";
 import * as welcomeProfile from "../vox-welcome-profile.js";
-import { getActiveUser, makeShellProps, attachPostShareHandlers } from "./context.js";
+import { getActiveUser, makeShellProps, attachPostShareHandlers, dropUnusedTextClamps } from "./context.js";
 import { attachPostMoreMenuHandlers } from "./post-more-menu.js";
 import { ensureOnboardingSideEffects } from "./onboarding-side-effects.js";
 import { getCommunityLastSeenTs, computeCommunityUnreadCount } from "../community-unread.js";
 import { resolveCommunityMetadata, checkCommunityMembership } from "./screens-community.js";
-import { getRouteScope, routeLeft } from "./navigation.js";
+import { getRouteScope, holdRedraw, routeLeft } from "./navigation.js";
 
 export { attachBskyManagerHandlers };
 
@@ -413,13 +413,35 @@ function paintHomeFeed(main, topics, { gateway, vitrine, agora, ...feedOpts }) {
   render.renderFeed(main, topics, { ...feedOpts, vitrineHtml: vitrine?.html, agoraHtml: agora?.html });
 }
 
+/** Ágora à vista: endereço e miolo. @type {{hash: string, main: HTMLElement|null}} */
+let shown = { hash: "", main: null };
+
+/** Troca a tela pelo casco da Ágora; `null` se ela já está à vista com alguém digitando nela, e o redesenho ficou para depois. */
+function openHomeShell(user, activeFeed) {
+  const hash = globalThis.location?.hash;
+  if (shown.hash === hash && shown.main?.isConnected && holdRedraw(() => showHome(activeFeed), "#form-inline-topic, .post-comment-composer")) return null;
+  shown = { hash, main: render.renderShell({ ...makeShellProps(user, "home"), activeFeed, showFeedNav: true }) };
+  render.renderLoading(shown.main);
+  return shown.main;
+}
+
+/** Liga os botões da Ágora desenhada. Se outro desenho já trocou a tela, não liga: repetiria os do compositor dele. */
+function bindHome(main, { activeFeed, vitrine, user, topics }) {
+  if (main.isConnected === false) return;
+  wireHomeInteractiveHandlers(activeFeed);
+  vitrine?.bind();
+  attachCivicVoteHandlers((id) => topics.find((t) => t.id === id), user, () => showHome(activeFeed));
+}
+
 /**
  * Monta feed principal. Cada `await` abaixo pode durar mais que a permanência na rota: se a pessoa já foi para outra
  * (o escopo da rota foi descartado), a home não desenha mais nada, nem o casco, nem o feed, nem o cartão de erro, que
  * cobririam a tela nova ou o aviso dela (como o de uma tela que falhou ao carregar, que escreve no mesmo `#app-main`).
  *
+ * Redesenhar a Ágora à vista espera quem digita nela, mesmo quem começou enquanto os dados chegavam.
+ *
  * @param {string} feed [optional]
- * @returns {void}
+ * @returns {Promise<false|void>} `false` se o redesenho ficou para depois.
  */
 export async function showHome(feed = "for-you") {
   const routeScope = getRouteScope(); // antes do 1º await: depois dele já pode ser a rota seguinte
@@ -427,8 +449,8 @@ export async function showHome(feed = "for-you") {
   const user = await getActiveUser();
   if (user) await ensureOnboardingSideEffects(user);
   if (routeLeft(routeScope)) return;
-  const main = render.renderShell({ ...makeShellProps(user, "home"), activeFeed, showFeedNav: true });
-  render.renderLoading(main);
+  const main = openHomeShell(user, activeFeed);
+  if (!main) return false;
   const externalSubs = bskyFeed.loadBskySubscriptions();
   let finalTopics = [];
   let failure = offlineFailure(activeFeed);
@@ -449,10 +471,7 @@ export async function showHome(feed = "for-you") {
     if (!finalTopics) return;
   }
 
-  wireHomeInteractiveHandlers(activeFeed);
-  vitrine?.bind();
-  const byId = new Map(finalTopics.map((t) => [t.id, t]));
-  attachCivicVoteHandlers((id) => byId.get(id), user, () => showHome(activeFeed));
+  bindHome(main, { activeFeed, vitrine, user, topics: finalTopics });
 }
 
 /**
@@ -527,6 +546,7 @@ export async function showTagFeed(slug) {
       postOwnership.mapOwnLocalFlags(await cacheNode.getPostsByTag(cleanSlug), user),
     );
     render.renderTagFeed(main, cleanSlug, posts);
+    dropUnusedTextClamps();
   } catch {
     render.renderTagFeed(main, cleanSlug, []);
   }

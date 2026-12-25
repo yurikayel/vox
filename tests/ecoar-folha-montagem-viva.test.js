@@ -1,7 +1,7 @@
 /**
- * @file "Postar & Ecoar": a folha de ecoar (explode-dispatch-sheet, com o foco preso) abre por cima da tela em que a pessoa
+ * @file "Publicar & Ecoar": a folha de ecoar (explode-dispatch-sheet, com o foco preso) abre por cima da tela em que a pessoa
  * está. Se a publicação demorou e ela saiu da tela do compositor (por exemplo, foi para `#/vote`), a folha não abre ali: o
- * post já saiu, o toast avisa e diz como ecoar depois (o botão Compartilhar do post), e o Desfazer continua no toast. Com a
+ * post já saiu, o toast avisa e diz como ecoar depois (o botão Compartilhar do post), e o Desfazer continua no aviso da publicação. Com a
  * pessoa ainda na tela, a folha abre como sempre, MESMO que o `onPublished` redesenhe a própria tela e troque a raiz do
  * compositor (o `showHome` da Ágora faz isso): a vida da montagem é medida antes do callback.
  */
@@ -24,8 +24,7 @@ function tela() {
   el["feed-inline-composer"].stub(".inline-composer-collapsed", new FakeEl());
   dom.doc.body.classList = new FakeEl().classList;
   const toasts = captureToasts(dom);
-  // O botão Desfazer é anexado ao toast que está na tela (`document.querySelector(".vox-toast")`): o último dos anexados.
-  dom.doc.querySelector = (sel) => (sel === ".vox-toast" ? dom.doc.body.appended.filter((x) => String(x.className || "").startsWith("vox-toast")).at(-1) ?? null : null);
+  dom.doc.querySelector = () => null;
   FakeEl.prototype.appendChild ??= function appendChild(child) {
     (this.children ||= []).push(child);
     return child;
@@ -38,7 +37,7 @@ function tela() {
 
 const montagem = (viva) => ({ root: { isConnected: viva }, cleanupRecordingState() {} });
 const folhaAberta = (t) => t.dom.doc.body.classList.contains("post-more-sheet-open");
-const temDesfazer = (t) => Boolean(t.dom.doc.querySelector(".vox-toast")?.children?.some((c) => c.className === "vox-toast-undo"));
+const avisosComDesfazer = (t) => t.dom.doc.body.appended.filter((x) => String(x.className || "").startsWith("vox-toast") && x.children?.some((c) => c.className === "vox-toast-undo")).map((x) => x.textContent);
 
 test("a) montagem que saiu da tela: a folha de ecoar não abre por cima da tela de agora; o toast diz como ecoar depois", async () => {
   await cacheNode.clearLocalPosts();
@@ -123,13 +122,15 @@ test("d) a pessoa sai DURANTE a parte assíncrona do onPublished (o endereço mu
   }
 });
 
-test("e) o Desfazer continua no toast que está na tela: no da publicação e no aviso de ecoar depois", async () => {
+test("e) o Desfazer fica no aviso da publicação, mesmo quando o de ecoar depois entra na pilha", async () => {
   await cacheNode.clearLocalPosts();
   for (const [viva, eco] of [[true, false], [false, true], [true, true]]) {
     const t = tela();
     try {
       await pub.executeInlinePublish(new FakeEl("form"), () => {}, montagem(viva), eco);
-      assert.equal(temDesfazer(t), true, `viva=${viva}, eco=${eco}: o botão Desfazer está no toast atual`);
+      const avisos = avisosComDesfazer(t);
+      assert.equal(avisos.length, 1, `viva=${viva}, eco=${eco}: um Desfazer só`);
+      assert.match(avisos[0], /^Post publicado/, `viva=${viva}, eco=${eco}`);
     } finally {
       t.restaura();
     }

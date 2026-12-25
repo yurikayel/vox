@@ -37,13 +37,13 @@ export const GURPS4E_PACK = Object.freeze({
   testKind: "3d6_sob_nh",
   abilities: Object.freeze([ability("st", "Força", "ST"), ability("dx", "Destreza", "DX"), ability("iq", "Inteligência", "IQ"), ability("ht", "Vitalidade", "HT")]),
   skills: Object.freeze([]),
-  resources: Object.freeze([Object.freeze({ id: "hp", label: "PV", kind: "pool" }), Object.freeze({ id: "fp", label: "PF", kind: "pool" })]),
+  resources: Object.freeze([Object.freeze({ id: "hp", label: "Vida", kind: "pool" }), Object.freeze({ id: "fp", label: "PF", kind: "pool" })]),
   labels: Object.freeze({ armorClass: "DX", initiative: "Iniciativa", proficiency: "Proficiência", passivePerception: "Percepção passiva", speed: "Deslocamento", saves: "Salvaguardas", deathSaves: "Testes contra a morte", conditions: "Condições", exhaustion: "Exaustão", hitDice: "Dados de Vida", shortRest: "Descanso curto", longRest: "Descanso longo" }),
   display: Object.freeze({
     derived: Object.freeze([
-      Object.freeze({ id: "hp", label: "PV (ST)", source: Object.freeze({ computed: "gurps.hp" }) }),
+      Object.freeze({ id: "hp", label: "Vida (ST)", source: Object.freeze({ computed: "gurps.hp" }) }),
       Object.freeze({ id: "fp", label: "PF (HT)", source: Object.freeze({ computed: "gurps.fp" }) }),
-      Object.freeze({ id: "hpNow", label: "PV", source: Object.freeze({ resource: "hp" }) }),
+      Object.freeze({ id: "hpNow", label: "Vida", source: Object.freeze({ resource: "hp" }) }),
       Object.freeze({ id: "fpNow", label: "PF", source: Object.freeze({ resource: "fp" }) }),
       Object.freeze({ id: "dodge", label: "Esquiva", source: Object.freeze({ computed: "gurps.dodge" }) }),
       Object.freeze({ id: "move", label: "Deslocamento", source: Object.freeze({ computed: "gurps.move" }) }),

@@ -62,7 +62,7 @@ test("showProfile: com o layout já montado só troca o conteúdo da aba e o ind
 
     await screens.showProfile(me, "followers");
     assert.equal(tabPosts.classList.contains("active"), false);
-    assert.match(slot.innerHTML, /Seguidores/);
+    assert.match(slot.innerHTML, /profile-grid-network/);
     await screens.showProfile(me);
     assert.equal(tabPosts.classList.contains("active"), true);
     assert.equal(tabPosts.attrs["aria-current"], "page");

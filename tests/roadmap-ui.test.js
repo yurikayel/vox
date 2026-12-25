@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as render from "../client/js/render.js";
+import { renderNetworkSettings } from "../client/js/render/network.js";
+import * as desenhoPerfil from "../client/js/render/profile.js";
 import * as polis from "../client/js/labs/parado/polis.js";
 
 function createContainer() {
@@ -42,7 +44,7 @@ test("roadmap-ui: renderPolisReportHtml renderiza pontes de consenso e pontos di
 
 test("roadmap-ui: renderProfile exibe backup de identidade para conta própria", () => {
   const main = createContainer();
-  render.renderProfile(main, "vx_me", [], true, {
+  desenhoPerfil.renderProfile(main, "vx_me", [], true, {
     displayName: "Minha Conta",
     activeTab: "about",
   });
@@ -62,7 +64,7 @@ test("roadmap-ui: renderProfile exibe backup de identidade para conta própria",
 
 test("roadmap-ui: renderProfile não oferece wipe local para outro autor", () => {
   const main = createContainer();
-  render.renderProfile(main, "vx_outro_usuario", [], false, {
+  desenhoPerfil.renderProfile(main, "vx_outro_usuario", [], false, {
     displayName: "Outro Usuário",
     activeTab: "about",
   });
@@ -72,7 +74,7 @@ test("roadmap-ui: renderProfile não oferece wipe local para outro autor", () =>
 
 test("roadmap-ui: renderProfile exibe moderação local para outro autor", () => {
   const mainOther = createContainer();
-  render.renderProfile(mainOther, "vx_outro_usuario", [], false, {
+  desenhoPerfil.renderProfile(mainOther, "vx_outro_usuario", [], false, {
     displayName: "Outro Usuário",
     isBlocked: false,
     isMuted: false,
@@ -84,7 +86,7 @@ test("roadmap-ui: renderProfile exibe moderação local para outro autor", () =>
   assert.ok(htmlOther.includes("Silenciar"));
 
   const mainBlocked = createContainer();
-  render.renderProfile(mainBlocked, "vx_outro_usuario", [], false, {
+  desenhoPerfil.renderProfile(mainBlocked, "vx_outro_usuario", [], false, {
     displayName: "Outro Usuário",
     isBlocked: true,
     isMuted: true,
@@ -96,7 +98,7 @@ test("roadmap-ui: renderProfile exibe moderação local para outro autor", () =>
 
 test("roadmap-ui: renderNetworkSettings inclui seção de moderação local e regras", () => {
   const main = createContainer();
-  render.renderNetworkSettings(main, {
+  renderNetworkSettings(main, {
     settings: { enabled: true },
     metrics: {},
     cacheStats: { count: 0 },

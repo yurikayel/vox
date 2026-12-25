@@ -47,6 +47,7 @@ const screensHome = await import("../client/js/app/screens-home.js");
 const cacheNode = await import("../client/js/cache-node.js");
 const profileDirectory = await import("../client/js/profile-directory.js");
 const render = await import("../client/js/render.js");
+const desenhoTopico = await import("../client/js/render/profile-compose-topic.js");
 const welcomeProfile = await import("../client/js/vox-welcome-profile.js");
 
 test("community-forum-refinements - persistLocalReply rejeita envio para tópico encerrado/trancado", async () => {
@@ -101,7 +102,7 @@ test("community-forum-refinements - showComposeReply renderiza aviso de encerram
 
 test("community-forum-refinements - renderComposeReply exibe contexto do comentário pai quando parentId presente", () => {
   const main = createMockEl("div");
-  render.renderComposeReply(main, "top_1", "vox", {
+  desenhoTopico.renderComposeReply(main, "top_1", "vox", {
     parentId: "rep_456",
     parentAuthor: "lucia_democracia",
     parentExcerpt: "Texto do comentário pai sobre soberania",
@@ -115,7 +116,7 @@ test("community-forum-refinements - renderComposeReply exibe contexto do coment�
 
 test("community-forum-refinements - renderComposeTopic inclui campo de título opcional para novos debates", () => {
   const main = createMockEl("div");
-  render.renderComposeTopic(main, "vox");
+  desenhoTopico.renderComposeTopic(main, "vox");
 
   const html = main.innerHTML;
   assert.ok(html.includes('id="topic-title"'), "Deve incluir input topic-title");
@@ -339,7 +340,7 @@ test("community-forum-refinements - extractTopicCivicTag extrai tags cívicas e 
 
 test("community-forum-refinements - renderComposeTopic renderiza seletor de categorias cívicas", () => {
   const main = createMockEl("div");
-  render.renderComposeTopic(main, "vox");
+  desenhoTopico.renderComposeTopic(main, "vox");
 
   const html = main.innerHTML;
   assert.ok(html.includes("topic-tag-selector-group"), "Deve conter container topic-tag-selector-group");
@@ -371,7 +372,7 @@ test("screens-community mantém acoplamento abaixo de 25 imports e preserva fach
   }
 });
 
-test("screens-compose mantém módulos focados (<= 350 linhas) e preserva todos os 20 exports na fachada", () => {
+test("screens-compose mantém módulos focados (<= 350 linhas) e preserva todos os 17 exports na fachada", () => {
   const modules = [
     "screens-compose.js",
     "compose-shared.js",
@@ -403,9 +404,6 @@ test("screens-compose mantém módulos focados (<= 350 linhas) e preserva todos 
     "fillCommentFeed",
     "togglePostComments",
     "appendInlineReply",
-    "appendNestedInlineReply",
-    "toggleCommentReplyComposer",
-    "onNestedCommentReplySubmit",
     "bumpReplyCount",
     "onInlineReplySubmit",
   ];

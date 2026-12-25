@@ -147,7 +147,8 @@ async function signalingJsonUrl(opts) {
     const mod = await (opts.loadSignalingConfig || loadSignalingConfigModule)();
     const candidates = mod.getSignalingCandidates(await mod.loadSignalingConfig());
     return candidates.map(normalizeNodeUrl).find(Boolean) || "";
-  } catch {
+  } catch (err) {
+    globalThis.voxUpdate?.explain(err);
     return "";
   }
 }
@@ -226,6 +227,8 @@ const FALLBACK_TEXT = "Mesa pela rede indisponível neste aparelho; usando a mes
 const CONVITE_CONNECTING_TEXT = "Conectando à mesa pela rede… Na primeira vez do dia pode levar até 1 minuto.";
 /** Mesa aberta pelo convite em rede que não ligou: texto simples e com ação, sem jargão. */
 const CONVITE_ERROR_TEXT = "Não deu para ligar à mesa pela internet. Confira a conexão e toque em Tentar de novo.";
+/** Um arquivo da rede da mesa não carregou depois da troca de versão do app (`boot-sw.js`): a internet não tem culpa. */
+const NEW_VERSION_TEXT = "Há uma versão nova da Vox. Atualize para ligar a mesa pela internet.";
 const OFFLINE_TEXT = "Você está sem internet. A mesa em outros celulares precisa de internet para começar.";
 /** A mesa ligada caiu (troca de Wi-Fi para 4G, sinal fraco) e a volta automática está marcada. */
 const RECONNECTING_TEXT = "A conexão caiu. A mesa está tentando voltar sozinha; você não precisa fazer nada.";
@@ -251,6 +254,7 @@ function redeText(conn) {
   if (conn.reconnecting) return globalThis.navigator?.onLine === false ? RECONNECTING_OFFLINE_TEXT : RECONNECTING_TEXT;
   if (conn.status === "connecting") return CONVITE_CONNECTING_TEXT;
   if (RETRY_STATUSES.has(conn.status) && globalThis.navigator?.onLine === false) return OFFLINE_TEXT;
+  if (conn.status === "error" && globalThis.voxUpdate?.blocked) return NEW_VERSION_TEXT;
   return conn.status === "error" ? CONVITE_ERROR_TEXT : TEXTS[conn.status] || "";
 }
 
@@ -500,7 +504,8 @@ export async function chooseVttTransport(opts) {
   if (!url || !opts.keypair) return networkFallback(opts);
   try {
     return await buildNetwork({ ...opts, iceServers: opts.iceServers ?? readMesaRedeIce(storage) }, url);
-  } catch {
+  } catch (err) {
+    globalThis.voxUpdate?.explain(err);
     return networkFallback(opts);
   }
 }

@@ -155,9 +155,27 @@ test("hashtags - renderTagFeed gera cabeçalho limpo e empty state honesto", () 
   // Teste empty state honesto (sem trending ou contagem global)
   render.renderTagFeed(main, "inexistente", []);
   html = main.innerHTML;
-  assert.ok(html.includes("Nenhum post com #inexistente no seu índice ainda"));
-  assert.ok(html.includes("Na Vox, o índice vive no seu próprio dispositivo"));
-  assert.ok(html.includes("Criar post com #inexistente"));
+  assert.ok(html.includes("Nenhum post com #inexistente ainda"));
+  assert.ok(html.includes("Aqui aparece o que já chegou a este aparelho"));
+  assert.ok(html.includes('href="#/compose/topic"'));
   assert.ok(!html.includes("Em alta"));
   assert.ok(!html.includes("Trending"));
+});
+
+test("hashtags - shareBody corta em palavra inteira e guarda as hashtags do resto do texto", () => {
+  assert.equal(hashtags.shareBody("Curto #Horta"), "Curto #Horta");
+  const long = hashtags.shareBody(`${"palavra ".repeat(24)}#Cortada ${"mais ".repeat(40)}#Horta #Horta`);
+  assert.ok(long.length < 240, String(long.length));
+  assert.match(long, /palavra… #Cortada #Horta$|#Cortada… #Horta$/);
+  assert.deepEqual(hashtags.postTags("a #Um #Um https://x.y/a#b #12 #Dois"), ["#Um", "#Dois"]);
+});
+
+test("hashtags - shareBody não parte link", () => {
+  const link = "https://exemplo.org/horta/fotos-do-mutirao";
+  for (let pad = 0; pad < 220; pad += 7) {
+    const cut = hashtags.shareBody(`${"a ".repeat(pad / 2)}${link} e ${"texto ".repeat(60)}`);
+    assert.doesNotMatch(cut.replace(`${link} `, ""), /https?:|exemplo/, String(pad));
+  }
+  const huge = `https://exemplo.org/${"x".repeat(300)}`;
+  assert.equal(hashtags.shareBody(`${huge} oi #Horta`), `${huge} #Horta`);
 });

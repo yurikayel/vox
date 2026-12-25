@@ -18,11 +18,11 @@ import {
   renderPostAuthorMetaLines,
   renderAvatarHtml,
   formatTimeAgo,
-  postTimeParts,
   renderReportMenuItem,
   renderAgoraBreadcrumbHtml,
 } from "./util.js";
 import { renderPostOwnerMenu, renderQuarantineAction, quarantineShareAttrs } from "./feed.js";
+import { commentsPanelId, renderCommentComposer, renderCommentReplyBtn, renderCommentTime } from "./feed-comments.js";
 import { renderPhotoTagLayerHtml } from "./photo-tag-pins.js";
 import { renderRepostCiteHtml } from "./repost-cite.js";
 import { renderRepostBtn } from "./repost-btn.js";
@@ -55,12 +55,12 @@ function shareTopicAria(topicId) {
 export function renderTopicDetailText(topicId, title, bodyText, notaryRecord = null) {
   const disp = postOwnership.formatPostDisplay({ title, body: bodyText });
   if (disp.mode === "empty") return "";
-  const displayTitle = disp.mode === "title-body" ? disp.title : (disp.title || (disp.body ? "" : disp.text));
-  const titleHtml = displayTitle ? `<h1 class="topic-detail-title">${escapeHtml(displayTitle)}</h1>` : "";
-  const fullText = disp.mode === "title-body" ? (disp.body || "") : (disp.body || (displayTitle ? "" : disp.text) || "");
+  const plain = disp.mode === "caption" && (disp.text.length > 120 || disp.text.includes("\n")); // um parágrafo só: sem <h1> gigante
+  const heading = plain ? "" : disp.title || disp.text;
+  const titleHtml = heading ? `<h1 class="topic-detail-title">${escapeHtml(heading)}</h1>` : '<h1 class="sr-only">Publicação</h1>';
+  const fullText = plain ? disp.text : disp.body;
   const notaryHtml = notaryRecord ? renderNotaryBadgeHtml(notaryRecord) : "";
-  const bodyHtml = fullText ? renderPostBodyMarkdown(fullText) : "";
-  return `<div class="post-body post-body-md post-topic-detail">${titleHtml}${bodyHtml}${notaryHtml}</div>`;
+  return `<div class="post-body post-body-md post-topic-detail">${titleHtml}${fullText ? renderPostBodyMarkdown(fullText) : ""}${notaryHtml}</div>`;
 }
 
 /**
@@ -192,7 +192,8 @@ function renderTopicStarButton(topicId, topic) {
  */
 function renderTopicFeedbackActions(topicId, topic, author) {
   const likeBtn = renderTopicLikeButton(topicId, topic);
-  const commentBtn = `<button type="button" class="action-btn btn-comment" data-id="${escapeHtml(topicId)}" data-comm="${escapeHtml(topic?.communityId || "")}" aria-label="Comentar" data-focus-target="#compose-reply, .thread-reply-input, .post-comment-input" data-focus-fallback="#/compose/reply?t=${encodeURIComponent(topicId)}&amp;c=${encodeURIComponent(topic?.communityId || "")}">
+  const locked = topic?.isLocked ? ' disabled title="Discussão encerrada"' : "";
+  const commentBtn = `<button type="button" class="action-btn btn-comment" data-id="${escapeHtml(topicId)}" data-comm="${escapeHtml(topic?.communityId || "")}" aria-label="Comentar"${locked}>
     <svg class="action-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
   </button>`;
   const repostBtn = renderRepostBtn({ ...(topic || {}), id: topicId, title: topic?.title || "", author }, { size: 18 });
@@ -280,7 +281,7 @@ function renderTopicDistributeActions(topicId, topic, authorDisplay, commId) {
     ? `<span class="action-count count-explodes" title="${curExpl} disparos" aria-label="${curExpl} disparos"><span class="sr-only">${curExpl} disparos</span><span aria-hidden="true">${curExpl}</span></span>`
     : `<span class="action-count count-explodes"></span>`;
 
-  const shareBtn = `<button id="btn-share-topic" class="action-btn btn-share btn-share-post ${expl ? "exploded" : ""}" data-id="${escapeHtml(topicId)}" data-count="${baseExpl}" data-title="${escapeHtml(topic?.title || "")}" data-author="${escapeHtml(authorDisplay || "")}" data-body="${escapeHtml((topic?.body || "").slice(0, 200))}" data-comm="${escapeHtml(commId || "")}" aria-label="${escapeHtml(shareTopicAria(topicId))}" title="Compartilhar"${quarantineShareAttrs(topicId)}>
+  const shareBtn = `<button id="btn-share-topic" class="action-btn btn-share btn-share-post ${expl ? "exploded" : ""}" data-id="${escapeHtml(topicId)}" data-count="${baseExpl}" data-title="${escapeHtml(topic?.title || "")}" data-author="${escapeHtml(authorDisplay || "")}" data-body="${escapeHtml(hashtags.shareBody(topic?.body))}" data-comm="${escapeHtml(commId || "")}" aria-label="${escapeHtml(shareTopicAria(topicId))}" title="Compartilhar"${quarantineShareAttrs(topicId)}>
     <svg class="action-icon icon-share" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>${countSpan}
   </button>`;
   const saveBtn = `<button class="action-btn btn-save ${saved ? "active" : ""}" data-id="${escapeHtml(topicId)}" aria-label="Salvar post" aria-pressed="${saved}">
@@ -339,73 +340,110 @@ function renderTopicHeader(author, labels, topic, topicTs) {
 }
 
 /**
- * Linha de uma resposta, com recuo pela profundidade.
+ * Linha de uma resposta, com recuo pela profundidade. Dado de fora que não serve devolve vazio: a lista segue sem ela.
  *
  * @param {object} r
  * @param {boolean} isMod
  * @param {object} [options={}]
  * @returns {string}
  */
-function renderTopicReplyRow(r, isMod, { depth = 0, topicId = "", commId = "", isLocked = false } = {}) {
-  const rAuthor = r.author || r.owner || "";
-  const rLabels = resolvePostAuthorLabels(rAuthor, { authorDisplay: r.authorDisplay, isOwnLocalPost: r.isOwnLocalPost });
+function renderTopicReplyRow(r, isMod, options = {}) {
+  try {
+    return topicReplyRowHtml(r, isMod, options);
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * HTML da linha de uma resposta.
+ *
+ * @param {object} r
+ * @param {boolean} isMod
+ * @param {object} options
+ * @returns {string}
+ */
+function topicReplyRowHtml(r, isMod, { depth = 0, topicId = "", isLocked = false }) {
+  const text = (v) => (typeof v === "string" ? v : "");
+  const rAuthor = text(r.author) || text(r.owner);
+  const { authorDisplay: name } = resolvePostAuthorLabels(rAuthor, { authorDisplay: text(r.authorDisplay), isOwnLocalPost: r.isOwnLocalPost });
+  const time = renderCommentTime(r.ts);
   const rBadge = r.isLocalP2p
     ? `<span class="badge-pill p2p-pill">Entre aparelhos</span>`
     : `<span class="badge-pill permanent-pill" title="Leitura por espelho ou gateway — não implica gravação automática no Arweave">Via gateway</span>`;
-  const rTime = postTimeParts(r.ts);
   const modBtn = isMod ? `<button class="btn btn-sm btn-danger btn-mod-hide" data-id="${escapeHtml(r.id)}" data-type="reply" aria-label="Ocultar resposta da rede" title="Ocultar resposta da rede"><span aria-hidden="true">🛡️</span></button>` : "";
-  const replyHref = `#/compose/reply?t=${encodeURIComponent(topicId)}&c=${encodeURIComponent(commId)}&p=${encodeURIComponent(r.id)}`;
-  const replyBtn = (topicId && !isLocked) ? `<a class="post-comment-action btn-reply-to-reply" href="${replyHref}" aria-label="Responder a ${escapeHtml(rLabels.authorDisplay)}">Responder</a>` : "";
+  const replyBtn = topicId && !isLocked ? renderCommentReplyBtn(r.id, name, "btn-reply-to-reply") : "";
   // Até 4 níveis de recuo, cada um com a sua linha-guia (tela 6 do guia de design); daí para baixo fica no 4º.
   const level = Math.min(depth, 4);
 
   return `
     <div class="reply-item reply" id="reply-${escapeHtml(r.id)}" data-depth="${depth}" style="--reply-depth:${level};">
-      <a class="avatar-link" href="#/u/${encodeURIComponent(rAuthor)}">${renderAvatarHtml(rAuthor, rLabels.authorDisplay, "", r.authorAvatar)}</a>
+      <a class="avatar-link" href="#/u/${encodeURIComponent(rAuthor)}">${renderAvatarHtml(rAuthor, name, "", text(r.authorAvatar))}</a>
       <div class="post-content">
         <div class="reply-header" style="display:flex; justify-content:space-between; align-items:center;">
-          <div>
-            <a class="post-author" href="#/u/${encodeURIComponent(rAuthor)}">${escapeHtml(rLabels.authorDisplay)}</a>
-            <span class="post-time"${rTime.titleAttr} style="font-size:0.74rem; color:var(--muted); margin-left:6px;">${escapeHtml(rTime.display)}</span>
+          <div class="post-comment-meta">
+            <a class="post-author" href="#/u/${encodeURIComponent(rAuthor)}">${escapeHtml(name)}</a>
+            ${time ? `<span class="post-comment-sep" aria-hidden="true">·</span>${time}` : ""}
             ${rBadge}
           </div>
           ${modBtn}
         </div>
-        <p class="reply-body">${hashtags.linkifyHashtags(escapeHtml(r.body || "(carregando conteúdo...)"))}</p>
+        <p class="reply-body">${hashtags.linkifyHashtags(escapeHtml(text(r.body) || "(carregando conteúdo...)"))}</p>
         ${replyBtn}
       </div>
     </div>`;
 }
 
 /**
- * Bloco de respostas com o formulário de resposta.
+ * Põe a resposta publicada na tela do tópico, logo abaixo do fio de quem foi respondido, e acerta a contagem.
+ *
+ * @param {HTMLElement} root Bloco `.topic-comments`.
+ * @param {object} reply Resposta publicada.
+ * @returns {void}
+ */
+export function insertTopicReply(root, reply) {
+  const rows = [...root.querySelectorAll(".reply-item")];
+  if (rows.some((r) => r.id === `reply-${reply.id}`)) return;
+  let at = reply.parentId ? rows.findIndex((r) => r.id === `reply-${reply.parentId}`) : -1;
+  const parentDepth = at < 0 ? -1 : Number(rows[at].dataset.depth);
+  const html = renderTopicReplyRow({ ...reply, isLocalP2p: true }, false, { depth: Math.min(parentDepth + 1, 4), topicId: reply.replyTo });
+  if (at < 0) {
+    const empty = root.querySelector(".empty");
+    if (empty) empty.outerHTML = `<div class="thread-replies"></div>`;
+    root.querySelector(".thread-replies")?.insertAdjacentHTML("beforeend", html);
+  } else {
+    while (rows[at + 1] && Number(rows[at + 1].dataset.depth) > parentDepth) at += 1;
+    rows[at].insertAdjacentHTML("afterend", html);
+  }
+  const title = root.querySelector(".agora-thread-divider");
+  if (title) title.textContent = `Respostas (${rows.length + 1})`;
+}
+
+/**
+ * Bloco de respostas: título com a contagem, aviso de encerrado e a lista. O campo de escrever fica fora dele, para a lista
+ * poder ser trocada sem tocar no texto em escrita.
  *
  * @param {string} topicId
- * @param {string} commId
  * @param {object[]} replies
  * @param {boolean} isMod
  * @param {boolean} [isLocked=false]
  * @returns {string}
  */
-function renderTopicRepliesBlock(topicId, commId, replies, isMod, isLocked = false) {
-  const replyAction = isLocked
-    ? `<span class="badge-pill community-locked-pill" title="Discussão encerrada">🔒 Encerrado</span>`
-    : `<a class="btn btn-sm btn-primary" href="#/compose/reply?t=${encodeURIComponent(topicId)}&c=${encodeURIComponent(commId)}">💬 Responder</a>`;
+function renderTopicRepliesBlock(topicId, replies, isMod, isLocked = false) {
+  const lockPill = isLocked ? `<span class="badge-pill community-locked-pill" title="Discussão encerrada">🔒 Encerrado</span>` : "";
   const actionBar = `
     <div class="actions-bar agora-thread-bar">
       <h2 class="section-title agora-thread-divider">Respostas (${replies.length})</h2>
-      ${replyAction}
+      ${lockPill}
     </div>`;
   const lockNotice = isLocked
     ? `<div class="community-locked-notice" style="padding:0.75rem 1rem; margin-bottom:1rem; text-align:center;"><p class="meta" style="margin:0;">🔒 Esta discussão foi encerrada pela moderação. Não recebe novas respostas.</p></div>`
     : "";
-  if (!replies.length) {
-    return `${actionBar}${lockNotice}<div class="empty empty-seamless"><p>${isLocked ? "Nenhuma resposta antes do encerramento." : "Sem respostas ainda. Inicie o debate!"}</p></div>`;
-  }
   const rows = flattenReplyThread(replies)
-    .map(({ reply, depth }) => renderTopicReplyRow(reply, isMod, { depth, topicId, commId, isLocked }))
+    .map(({ reply, depth }) => renderTopicReplyRow(reply, isMod, { depth, topicId, isLocked }))
     .join("");
-  return `${actionBar}${lockNotice}<div class="thread-replies">${rows}</div>`;
+  const empty = `<div class="empty empty-seamless"><p>${isLocked ? "Nenhuma resposta antes do encerramento." : "Sem respostas ainda. Inicie o debate!"}</p></div>`;
+  return `<div class="topic-replies">${actionBar}${lockNotice}${rows ? `<div class="thread-replies">${rows}</div>` : empty}</div>`;
 }
 
 /**
@@ -425,20 +463,21 @@ function renderTopicBreadcrumbHtml(commId, commTitle) {
 }
 
 /**
- * Doca "Escreva sua resposta…" no pé do tópico (no celular fica presa acima da barra de abas).
- * Abre o compositor de resposta; some quando o tópico está encerrado.
+ * Faixa "Responder" no pé do tópico e o campo que ela abre no lugar, sem trocar de tela. Some quando o tópico está encerrado.
  * @param {string} topicId Id do tópico.
  * @param {string} commId Id da comunidade.
  * @param {boolean} isLocked Se a moderação encerrou a discussão.
- * @returns {string} HTML do link-doca, ou vazio.
+ * @returns {string} HTML da faixa e do campo fechado, ou vazio.
  */
 function renderTopicReplyDockHtml(topicId, commId, isLocked) {
   if (!topicId || isLocked) return "";
-  const href = `#/compose/reply?t=${encodeURIComponent(topicId)}&c=${encodeURIComponent(commId)}`;
-  return `<a class="agora-reply-dock" href="${href}" aria-label="Escrever uma resposta">
-      <span class="agora-reply-dock-field">Escreva sua resposta…</span>
-      <span class="agora-reply-dock-btn">Responder</span>
-    </a>`;
+  return `<div class="topic-composer">
+      <div class="agora-reply-dock">
+        <span class="agora-reply-dock-field">Responda sem sair desta tela.</span>
+        <button type="button" class="agora-reply-dock-btn btn-topic-reply" aria-expanded="false" aria-controls="${commentsPanelId(topicId)}-form">Responder</button>
+      </div>
+      ${renderCommentComposer(topicId, commId, { collapsed: true })}
+    </div>`;
 }
 
 /**
@@ -497,7 +536,7 @@ export function renderTopic(main, topicId, topic, replies, { topicData = null, i
   const detailHtml = renderTopicDetailText(topicId, topic?.title || "", ctx.bodyText, ctx.notary);
   const toolbarHtml = renderTopicToolbar({ topicId, topic, author: ctx.author, authorDisplay: ctx.labels.authorDisplay, authorHandle: ctx.labels.authorHandle, bodyText: ctx.bodyText, commId: ctx.commId, isMod });
   const isLocked = Boolean(topic?.isLocked);
-  const repliesHtml = renderTopicRepliesBlock(topicId, ctx.commId, replies, isMod, isLocked);
+  const repliesHtml = renderTopicRepliesBlock(topicId, replies, isMod, isLocked);
 
   main.innerHTML = `
     ${backLink}
@@ -509,6 +548,8 @@ export function renderTopic(main, topicId, topic, replies, { topicData = null, i
       ${toolbarHtml}
       ${citeHtml}
     </article>
-    ${repliesHtml}
-    ${renderTopicReplyDockHtml(topicId, ctx.commId, isLocked)}`;
+    <div class="topic-comments">
+      ${repliesHtml}
+      ${renderTopicReplyDockHtml(topicId, ctx.commId, isLocked)}
+    </div>`;
 }

@@ -55,7 +55,7 @@ const sem = (html) => html.replace(/<[^>]+>/g, " ");
 test("os 4 feeds vazios usam o cartão de estado, sem o markup antigo `.empty`", () => {
   for (const feed of ["for-you", "civic", "following", "external", "all"]) {
     const html = cartao(feed);
-    assert.match(html, /^<div class="sv-state sv-state--empty" role="status">/, feed);
+    assert.match(html, /^<div class="sv-state sv-state--empty sv-state--page" role="status">/, feed);
     assert.doesNotMatch(html, /class="empty|following-empty|civic-empty|external-empty/, feed);
     assert.doesNotMatch(html, /style=/, `${feed}: sem estilo inline`);
     assert.doesNotMatch(sem(html), /Watch|Para você|soberana|Lo-Fi/, `${feed}: sem jargão`);
@@ -63,27 +63,26 @@ test("os 4 feeds vazios usam o cartão de estado, sem o markup antigo `.empty`",
   }
 });
 
-test("Seguindo vazio: 1 botão primário (Encontrar pessoas) e 1 link secundário (feed Social)", () => {
+test("Seguindo vazio: uma ação só (Encontrar pessoas)", () => {
   const html = cartao("following");
-  assert.match(sem(html), /Você ainda não acompanha ninguém\. Toque em Acompanhar/);
+  assert.match(sem(html), /Você ainda não acompanha ninguém\s+Toque em Acompanhar/);
   assert.equal(contar(html, /<button/g), 1);
   assert.match(html, /<button type="button" class="sv-state-action" data-feed-go="#\/pessoas">Encontrar pessoas<\/button>/);
-  assert.equal(contar(html, /<a /g), 1);
-  assert.match(html, /<a class="sv-state-link" href="#\/">Ver o feed Social<\/a>/);
-  assert.ok(html.indexOf("<button") < html.indexOf("<a "), "o botão primário vem antes do link");
+  assert.equal(contar(html, /<a /g), 0);
 });
 
-test("feed geral vazio: primário Criar publicação (abre o compositor) e secundário Encontrar pessoas", () => {
+test("feed geral vazio: a ação é Criar publicação (abre o compositor)", () => {
   const html = cartao("for-you");
   assert.equal(contar(html, /<button/g), 1);
   assert.match(html, /<button type="button" class="sv-state-action" data-click-target="#feed-inline-composer \.inline-composer-collapsed">Criar publicação<\/button>/);
-  assert.match(html, /<a class="sv-state-link" href="#\/pessoas">Encontrar pessoas<\/a>/);
+  assert.equal(contar(html, /<a /g), 0);
 });
 
-test("Cívico e Redes externas vazios só explicam: sem botão e sem link morto", () => {
+test("Cívico e Redes externas vazios também levam ao próximo passo", () => {
   const civico = cartao("civic");
   const externo = cartao("external");
-  for (const html of [civico, externo]) assert.doesNotMatch(html, /<button|<a /);
+  assert.match(civico, /<a class="sv-state-action" href="#\/compose\/topic">Escrever post cívico<\/a>/);
+  assert.match(externo, /<button type="button" class="sv-state-action" data-focus-target="#input-bsky-handle">Adicionar perfil<\/button>/);
   assert.match(sem(civico), /Nenhum post cívico ainda/);
   assert.match(sem(externo), /Nenhum post de redes externas ainda/);
 });
@@ -91,13 +90,13 @@ test("Cívico e Redes externas vazios só explicam: sem botão e sem link morto"
 test("sem rede e erro: cartão próprio com Tentar de novo, e a falha vence o vazio em qualquer feed", () => {
   for (const feed of ["for-you", "following", "civic", "external"]) {
     const off = cartao(feed, { failure: "offline" });
-    assert.match(off, /^<div class="sv-state sv-state--offline" role="status">/, feed);
-    assert.match(sem(off), /Você está sem conexão\. O feed mostra só o que já está neste aparelho\./);
+    assert.match(off, /^<div class="sv-state sv-state--offline sv-state--page" role="status">/, feed);
+    assert.match(sem(off), /Sem internet agora\s+O feed mostra só o que já está neste aparelho/);
     assert.match(off, /<button type="button" class="sv-state-action" data-feed-retry="1">Tentar de novo<\/button>/);
     assert.equal(contar(off, /<button/g), 1);
     const err = cartao(feed, { failure: "error" });
-    assert.match(err, /^<div class="sv-state sv-state--error" role="status">/, feed);
-    assert.match(sem(err), /Não deu para carregar o feed agora\./);
+    assert.match(err, /^<div class="sv-state sv-state--error sv-state--page" role="alert">/, feed);
+    assert.match(sem(err), /Não deu para carregar o feed\s+Seus posts e votos continuam guardados/);
     assert.match(err, /data-feed-retry="1">Tentar de novo<\/button>/);
     assert.doesNotMatch(off + err, /Você ainda não acompanha|Ainda é cedo por aqui|data-feed-go/, "o vazio não aparece junto da falha");
   }
@@ -250,7 +249,7 @@ test("Seguindo com alguém acompanhado e o gateway fora do ar (aparelho online) 
   gateway(null);
   await acompanhando(async () => {
     await home.showHome("following");
-    assert.match(dom.main.innerHTML, /^[\s\S]*<div class="sv-state sv-state--error" role="status">/);
+    assert.match(dom.main.innerHTML, /<div class="sv-state sv-state--error sv-state--page" role="alert">/);
     assert.match(dom.main.innerHTML, /data-feed-retry="1">Tentar de novo<\/button>/);
     assert.doesNotMatch(dom.main.innerHTML, /Você ainda não acompanha|sv-state--empty/, "a busca falhou: o vazio seria falso");
   });
@@ -270,20 +269,19 @@ test("Seguindo sem ninguém acompanhado continua dizendo 'você ainda não acomp
   for (const posts of [null, []]) {
     gateway(posts);
     await home.showHome("following");
-    assert.match(sem(dom.main.innerHTML), /Você ainda não acompanha ninguém\. Toque em Acompanhar/);
+    assert.match(sem(dom.main.innerHTML), /Você ainda não acompanha ninguém\s+Toque em Acompanhar/);
     assert.doesNotMatch(dom.main.innerHTML, /sv-state--(error|offline)|ainda não publicaram/);
   }
 });
 
 test("o vazio de Seguindo troca o texto só quando há alguém acompanhado, e o resto do cartão fica igual", () => {
   const quieto = cartao("following", { watching: true });
-  assert.match(sem(quieto), /^\s*As pessoas que você acompanha ainda não publicaram nada por aqui\.\s*Encontrar pessoas/);
+  assert.match(sem(quieto), /^\s*Nada novo por enquanto\s+As pessoas que você acompanha ainda não publicaram nada por aqui\.\s*Encontrar pessoas/);
   assert.equal(contar(quieto, /<button/g), 1);
   assert.match(quieto, /data-feed-go="#\/pessoas">Encontrar pessoas<\/button>/);
-  assert.match(quieto, /<a class="sv-state-link" href="#\/">Ver o feed Social<\/a>/);
   assert.match(sem(cartao("following", { watching: false })), /Você ainda não acompanha ninguém/);
   assert.match(sem(cartao("for-you", { watching: true })), /Ainda é cedo por aqui/, "só o feed Seguindo troca o texto");
-  assert.match(sem(cartao("following", { watching: true, failure: "error" })), /Não deu para carregar o feed agora/, "a falha vence também aqui");
+  assert.match(sem(cartao("following", { watching: true, failure: "error" })), /Não deu para carregar o feed/, "a falha vence também aqui");
 });
 
 test("'Tentar de novo' em Seguindo com o gateway fora recarrega o MESMO feed e segue mostrando o erro", async () => {
@@ -344,8 +342,8 @@ test("Redes externas sem nenhum perfil: vazio que explica o próximo passo, com 
       preparar();
       await home.showHome("external");
       const html = dom.main.innerHTML;
-      assert.match(html, /<div class="sv-state sv-state--empty" role="status">/);
-      assert.match(sem(html), /Você ainda não acompanha nenhum perfil de outras redes\. Adicione um no campo acima\./);
+      assert.match(html, /<div class="sv-state sv-state--empty sv-state--page" role="status">/);
+      assert.match(sem(html), /Você ainda não acompanha nenhum perfil de outras redes\. Adicione o primeiro/);
       assert.doesNotMatch(html, /sv-state--(error|offline)/);
     }
   } finally {

@@ -13,11 +13,44 @@ import { listInventoryItems, totalCarriedWeight } from "./vtt-inventory.js";
 import { reduceCampaign } from "./vtt-reducer.js";
 import { ownSheetIdFor } from "./vtt-sheet-auth.js";
 import { createDefaultScene } from "./vtt-scene-schema.js";
-import { createCampaign, createVttOp, ensureSheetMeta } from "./vtt-schema.js";
+import { createCampaign, createVttOp, ensureSheetMeta, sanitizeVttId } from "./vtt-schema.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { assertTableWrite, ALWAYS_ALLOWED_OPS } from "./table-age-gate.js";
 import { createInitiativeState } from "./vtt-tactics-schema.js";
 import { forgetGuestInvite } from "./vtt-sync-codec.js";
+
+/** Chave do `localStorage` com as preferências da Mesa neste aparelho. */
+export const DUNGEON_PREFS_KEY = "vox-dungeon-prefs-v1";
+
+/**
+ * Lê só o que já está gravado no aparelho, sem completar com padrões (gravar um campo não grava os outros).
+ * @returns {object} Objeto gravado; vazio se não há nada ou se o JSON está corrompido.
+ */
+export function readStoredDungeonPrefs() {
+  try {
+    const parsed = JSON.parse(globalThis.localStorage?.getItem(DUNGEON_PREFS_KEY) || "{}");
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Papel de quem abre a própria campanha: Mestre, salvo a Prévia Jogador que a pessoa escolheu e está gravada.
+ * @returns {"gm"|"player"} Papel na tela.
+ */
+export function ownViewerRole() {
+  return readStoredDungeonPrefs().viewerRole === "player" ? "player" : "gm";
+}
+
+/**
+ * Id de uma campanha nova: o nome e um trecho aleatório, para duas mesas nunca nascerem com o mesmo id.
+ * @param {string} name Nome da campanha.
+ * @returns {string} Id novo.
+ */
+export function newCampaignId(name) {
+  return `${sanitizeVttId(name, "camp").slice(0, 39)}-${crypto.randomUUID().slice(0, 8)}`;
+}
 
 /**
  * Projeta um `VoxCRDTCharacterSheet` para o formato esperado pela UI da Mesa/Grimório.
@@ -105,7 +138,8 @@ export function hydrateStateFromCampaign(state, campaign) {
 }
 
 /**
- * Constrói um `CampaignDoc` a partir do estado efêmero da sessão quando ainda não há campanha salva.
+ * Constrói um `CampaignDoc` a partir do estado efêmero da sessão quando ainda não há campanha salva. A campanha que nasce
+ * aqui ganha id próprio: o id padrão da sessão (`vila-nova`) é igual em todos os aparelhos.
  * @param {object} state Estado da sessão.
  * @returns {object} Documento `CampaignDoc` completo (incluindo cena, iniciativa, calendário e notas).
  */
@@ -115,7 +149,7 @@ export function buildCampaignFromSession(state) {
   const scene = state.scene?.floors?.length ? state.scene : createDefaultScene(state.localActor || "local");
   const notesById = Object.fromEntries((state.notes || []).filter((n) => n?.id).map((n) => [n.id, n]));
   return createCampaign({
-    id: state.tableId || "mesa-local",
+    id: state.campaignId || newCampaignId(state.tableName || "Mesa Local"),
     name: state.tableName || "Mesa Local",
     gmRouteId: state.vttKeypair?.routeId || "local",
     activeSheetId: sheet.character_id,
@@ -231,6 +265,7 @@ function roomlessFields() {
     hostElsewhere: false,
     hostSessionUnsaved: false,
     joinMode: undefined,
+    viewerRole: ownViewerRole(), // o papel de jogador é da mesa visitada: não segue para a campanha própria
     syncStatus: undefined,
     tableAccess: undefined,
     _hostResumeTried: "", // voltar a uma campanha deixada tenta de novo retomar a sessão do anfitrião dela
@@ -238,6 +273,8 @@ function roomlessFields() {
     _hostSeat: "", // a aba anfitriã que abriu o próprio convite: só ela volta a ser Mestre pela rota da Mesa
     _heldOps: null, // fila de ações do jogador: fica gravada na sessão da aba e volta quando ele reabre o convite
     heldOpsCount: 0,
+    sheetEditIssues: [], // o que ficou digitado na ficha é desta campanha: não aparece na ficha da outra
+    sheetEditDraft: null,
   };
 }
 
