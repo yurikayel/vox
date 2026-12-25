@@ -1,0 +1,3 @@
+- Denúncia: nunca é enviada à pessoa denunciada, nem quando ela modera a comunidade; motivo grave não vai à moderação da comunidade, e a tela final diz quando ninguém recebeu e mostra os canais oficiais.
+- Bloqueio: conta bloqueada não entrega mais mensagem, reação, confirmação de leitura nem aviso de "adicionou você". Ao desbloquear, o que chegar dali em diante volta a entrar.
+- Pessoas: quando a conta não aceita desconhecidos, o aviso "adicionou você" de quem não é contato não aparece mais.

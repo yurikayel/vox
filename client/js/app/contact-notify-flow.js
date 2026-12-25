@@ -7,6 +7,7 @@
 
 import * as contacts from "../contacts.js";
 import * as contactNotify from "../contact-notify.js";
+import { isUserBlocked } from "../moderation.js";
 import { isWelcomeRouteId } from "../vox-welcome-profile.js";
 
 /** Aviso quando a agenda não coube no armazenamento deste navegador. */
@@ -117,14 +118,17 @@ async function defaultReceiveDeps() {
 }
 
 /**
- * Processa um aviso `contact_added` decifrado: confere assinatura, registra e notifica o usuário.
+ * Processa um aviso `contact_added` decifrado: confere assinatura, registra e notifica o usuário. De conta
+ * bloqueada, ou com `silent`, guarda só a marca de que a pessoa adicionou (o laço mútuo
+ * que os guardiões pedem), sem nome, foto, alerta nem linha em Pessoas.
  *
  * @param {{from?: string}} env Envelope recebido.
  * @param {string} rawText Texto decifrado.
  * @param {object|null} [deps=null] Dependências injetáveis para teste.
+ * @param {{silent?: boolean}} [opts] `silent`: a conta não aceita desconhecidos e quem mandou não é contato.
  * @returns {Promise<boolean>} `true` se o payload era um aviso válido (mesmo repetido).
  */
-export async function receiveContactAddedDm(env, rawText, deps = null) {
+export async function receiveContactAddedDm(env, rawText, deps = null, { silent = false } = {}) {
   const signed = contactNotify.parseContactAddedDm(rawText);
   if (!signed) return false;
   if (env?.from && env.from !== signed.author) return true;
@@ -132,19 +136,34 @@ export async function receiveContactAddedDm(env, rawText, deps = null) {
   const selves = (await d.getSelves().catch(() => [])).filter(Boolean);
   if (!selves.includes(signed.to) || signed.author === signed.to) return true;
   if (!(await Promise.resolve(d.verify(signed)).catch(() => false))) return true;
-  const { added, entry } = contactNotify.recordIncomingContactNotice(signed, d.storage);
-  if (!added || !entry) return true;
-  if (contactNotify.takeContactAlertSlot(d.storage, d.now?.() ?? Date.now())) d.alertUser(entry, d.resolveLabel(entry));
-  else notifyListChanged();
+  showOrMarkNotice(signed, d, silent || isUserBlocked(signed.author));
   return true;
 }
 
 /**
- * Lista os avisos pendentes filtrando quem já foi adicionado de volta aos contatos.
+ * Mostra o aviso já conferido ou, se quem mandou é recusado, guarda só a marca.
+ *
+ * @param {object} signed Payload assinado e verificado.
+ * @param {object} d Dependências do recebimento.
+ * @param {boolean} refused Conta bloqueada ou desconhecido recusado.
+ */
+function showOrMarkNotice(signed, d, refused) {
+  if (refused) {
+    contactNotify.markSilentContactNotice(signed, d.storage);
+    return;
+  }
+  const { added, entry } = contactNotify.recordIncomingContactNotice(signed, d.storage);
+  if (!added || !entry) return;
+  if (contactNotify.takeContactAlertSlot(d.storage, d.now?.() ?? Date.now())) d.alertUser(entry, d.resolveLabel(entry));
+  else notifyListChanged();
+}
+
+/**
+ * Lista os avisos pendentes, sem quem já foi adicionado de volta aos contatos nem quem está bloqueado.
  *
  * @param {Storage} [storage=globalThis.localStorage] Armazenamento.
  * @returns {Array<{routeId: string, name: string, avatarUrl: string, ts: number}>} Avisos para exibir em Pessoas.
  */
 export function listPendingAddedYouNotices(storage = globalThis.localStorage) {
-  return contactNotify.listIncomingContactNotices(storage).filter((n) => !contacts.hasContact(n.routeId));
+  return contactNotify.listIncomingContactNotices(storage).filter((n) => !contacts.hasContact(n.routeId) && !isUserBlocked(n.routeId));
 }

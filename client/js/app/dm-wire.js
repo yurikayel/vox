@@ -26,6 +26,7 @@ import { receiveMeshDm } from "./mesh-vault-flow.js";
 import { isSeenDmEnvelopeId, markSeenDmEnvelopeId, requiresSenderProof } from "../dm-envelope-ledger.js";
 import { isAllowed } from "../age-gate.js";
 import { listContacts } from "../contacts.js";
+import { isUserBlocked } from "../moderation.js";
 
 /**
  * Liga ou desliga a reação de alguém numa mensagem do fio.
@@ -162,6 +163,8 @@ function isOtherJsonPayload(rawText) {
 /**
  * Parte de guardião, cópia do cofre da malha e aviso de contato trazem assinatura própria no conteúdo (autor e
  * destinatário): quem prova o remetente é essa assinatura, conferida por cada fluxo, e não o envelope.
+ * Guardião e cofre da malha são a volta da conta de alguém e valem mesmo de conta bloqueada; não viram conversa. O aviso
+ * de contato de conta bloqueada ou de desconhecido recusado não alerta nem aparece ({@link receiveContactAddedDm}).
  *
  * @param {object} env Envelope, com o `from` provado ou só declarado.
  * @param {string} rawText Texto decifrado.
@@ -169,8 +172,9 @@ function isOtherJsonPayload(rawText) {
  */
 async function ingestSelfSigned(env, rawText) {
   if ((await receiveGuardianDm(env, rawText)) || (await receiveMeshDm(env, rawText))) return "guardian";
-  if (!parseContactAddedDm(rawText)) return false;
-  await receiveContactAddedDm(env, rawText);
+  const notice = parseContactAddedDm(rawText);
+  if (!notice) return false;
+  await receiveContactAddedDm(env, rawText, null, { silent: isStrangerBlocked(notice.author) });
   return "contact_added";
 }
 
@@ -188,14 +192,16 @@ async function ingestSelfSignedV1(env, rawText) {
  * Parte de guardião, cópia do cofre da malha e aviso de contato valem pela assinatura do próprio conteúdo
  * ({@link ingestSelfSigned}). Reação e leitura sem prova são descartadas. Denúncia, papel, caso e qualquer outro conteúdo que
  * mexe em estado exigem remetente provado: não são aplicados e o envelope fica retido (`"held"`), nunca apagado em silêncio.
+ * De conta bloqueada, tudo isso é descartado.
  *
  * @param {object} env Envelope recebido, com o `from` apenas declarado.
  * @param {string} rawText Texto decifrado.
- * @returns {Promise<boolean|string>} `"guardian"` ou `"contact_added"` se aplicou conteúdo com assinatura própria; `"held"` se não pôde aplicar e o envelope deve continuar na caixa do relay; `false` se descartou (sem remetente declarado, sem conteúdo, reação, leitura ou desconhecido bloqueado); `"duplicate"` se já tinha sido aplicado; `true` se guardou.
+ * @returns {Promise<boolean|string>} `"guardian"` ou `"contact_added"` se aplicou conteúdo com assinatura própria; `"held"` se não pôde aplicar e o envelope deve continuar na caixa do relay; `false` se descartou (sem remetente declarado, sem conteúdo, reação, leitura, conta bloqueada ou desconhecido recusado); `"duplicate"` se já tinha sido aplicado; `true` se guardou.
  */
 async function ingestUnverifiedEnvelope(env, rawText) {
   const selfSigned = await ingestSelfSignedV1(env, rawText);
   if (selfSigned) return selfSigned;
+  if (isUserBlocked(env.from)) return false;
   const parsed = dmMsg.parseDmPayload(rawText);
   if (parsed.kind === "react" || parsed.kind === "read") return false;
   if (parsed.kind !== "message" || isOtherJsonPayload(rawText)) return "held";
@@ -216,18 +222,20 @@ async function ingestUnverifiedEnvelope(env, rawText) {
  * entra no fio, marcado "não verificada" ({@link ingestUnverifiedEnvelope}).
  * Conta 13-17 ou de responsável com vínculo (`dm-envelope-ledger.js`) só aplica remetente provado: o resto é descartado
  * aqui, antes de qualquer tratamento, sem gravar, reter nem avisar (um `from` declarado poderia ser o de um contato).
+ * Conta bloqueada não entrega mensagem, reação nem leitura: o envelope é descartado sem avisar quem mandou.
  * Mensagem sem conteúdo, ou com um `id` que já existe em qualquer fio, não é guardada (replay não reescreve nada).
  *
  * @param {{id: string, from?: string, to: string, ts?: number}} envelope Envelope.
  * @param {string} rawText Texto decifrado.
  * @param {{level: string, from: string}|null} [auth=null] Resultado de `crypto-dm.openVerified`.
- * @returns {Promise<boolean|string>} `false` quando reação/leitura não acham mensagem, a mensagem vem vazia ou a conta exige remetente provado e ele não veio; `"contact_added"` para aviso de contato; `"guardian"` para mensagem de guardião (não vai para o fio); `"duplicate"` quando o `id` já estava guardado.
+ * @returns {Promise<boolean|string>} `false` quando reação/leitura não acham mensagem, a mensagem vem vazia, quem mandou está bloqueado ou a conta exige remetente provado e ele não veio; `"contact_added"` para aviso de contato; `"guardian"` para mensagem de guardião (não vai para o fio); `"duplicate"` quando o `id` já estava guardado.
  */
 export async function ingestDecryptedEnvelope(envelope, rawText, auth = null) {
   if (auth?.level !== "verified" || !auth.from) return requiresSenderProof() ? false : ingestUnverifiedEnvelope({ ...envelope, from: auth?.from || "" }, rawText);
   const env = { ...envelope, from: auth.from };
   const selfSigned = await ingestSelfSigned(env, rawText);
   if (selfSigned) return selfSigned;
+  if (isUserBlocked(env.from)) return false;
   const parsed = dmMsg.parseDmPayload(rawText);
   if (parsed.kind === "react") return ingestReaction(env, parsed);
   if (parsed.kind === "read") return ingestReadReceipt(env, parsed);

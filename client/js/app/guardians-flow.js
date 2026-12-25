@@ -9,6 +9,7 @@
 
 import * as guardians from "../identity/index.js";
 import { clearAccountExit, markAccountExit } from "../identity/index.js";
+import { isUserBlocked } from "../moderation.js";
 
 /**
  * Carrega as dependências reais do fluxo de guardiões.
@@ -135,6 +136,8 @@ async function onShare(d, me, p) {
   if (!guardians.isWellFormedShare(p) || !d.follows(p.author)) return;
   if (!(await guardians.storeHeldShare(p, me))) return;
   await sendSigned(d, me, p.author, guardians.buildReceiptBody({ owner: p.author, splitId: p.splitId, x: p.x })).catch(() => {});
+  // Bloquear não desfaz a volta da conta de ninguém: o pedaço é guardado e confirmado, só o aviso com o nome dela não aparece.
+  if (isUserBlocked(p.author)) return;
   d.alert(`${p.ownerName || "Uma pessoa"} escolheu você para guardar a volta da conta. Sozinho, o seu pedaço não abre nada.`);
 }
 
