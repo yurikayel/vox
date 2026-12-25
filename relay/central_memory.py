@@ -426,9 +426,23 @@ def _signed_loses(old: Dict[str, Any], new: Dict[str, Any], entry: Dict[str, Any
     return new_at == old_at or entry.get("editedAt") != new_at
 
 
+def _is_account_top(entry: Dict[str, Any], route_id: str) -> bool:
+    """True se o `routeId` do topo é o da conta: é por ele que o aparelho acha a própria entrada.
+
+    Entrada sem `signedCard` pode vir sem `routeId`; ela sempre cede à assinada.
+    """
+    top = entry.get("routeId")
+    return top == route_id or (not top and not entry.get("signedCard"))
+
+
 def _profile_loses(existing: Dict[str, Any], card: Dict[str, Any], route_id: str) -> bool:
-    """True se a entrada `card` não pode entrar no lugar de `existing`: sem assinatura nunca substitui assinada."""
+    """True se a entrada `card` não pode entrar no lugar de `existing`: sem assinatura nunca substitui assinada.
+
+    Uma guardada que hoje seria recusada (topo de outra conta ou data absurda, de um servidor antigo) não segura a nova.
+    """
     old, new = _signed_card(existing, route_id), _signed_card(card, route_id)
+    if old and (not _is_account_top(existing, route_id) or old["editedAt"] > int(time.time() * 1000) + CARD_FUTURE_MS):
+        old = None
     if old and new:
         return _signed_loses(old, new, card)
     if old or new:
@@ -461,6 +475,8 @@ def _apply_profile(state: Dict[str, Any], card: Dict[str, Any]) -> bool:
         return False
     route_id = str(card.get("author") or card.get("routeId") or card.get("id") or "").strip()
     if not _is_valid_id(route_id) or genesis_guard.refuses_profile(route_id):
+        return False
+    if not _is_account_top(card, route_id):
         return False
     now = int(time.time() * 1000)
     signed = _signed_card(card, route_id)
@@ -649,13 +665,17 @@ def sync_bundle(payload: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _profiles_since(profiles: Dict[str, Dict[str, Any]], since: int) -> List[Dict[str, Any]]:
-    """Perfis que chegaram ou mudaram desde `since` (hora de chegada ou data do cartão); sem `since`, todos."""
+    """Perfis que chegaram ou mudaram desde `since` (hora de chegada ou data do cartão); sem `since`, todos.
+
+    A guardada com o topo de outra conta não sai: enganaria o aparelho da conta citada nele.
+    """
 
     def exported_at(card: Dict[str, Any]) -> int:
         """Maior entre a hora de chegada e a data do cartão."""
         return max(genesis_guard.positive_ms(card.get("receivedAt")), _item_timestamp(card))
 
-    return sorted((c for c in profiles.values() if exported_at(c) >= since), key=exported_at)
+    kept = (c for route_id, c in profiles.items() if _is_account_top(c, route_id))
+    return sorted((c for c in kept if exported_at(c) >= since), key=exported_at)
 
 
 def _filter_since(mapping: Dict[str, Dict[str, Any]], since: int) -> List[Dict[str, Any]]:

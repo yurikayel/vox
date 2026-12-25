@@ -33,7 +33,7 @@ A entrada em `profiles` é `{ routeId, editedAt, signedCard, … }`, com `edited
 2. Entre assinadas, vale o `editedAt` de dentro do `signedCard`; o menor perde. Mesma `sig` não muda nada.
 3. Na mesma data, vale a retirada (`discoverable: false`).
 4. A retirada só cede a uma entrada cujo `editedAt` do topo é igual ao assinado. Aplicativos até a v7.180 não mandam a data no topo e por isso não repõem o cartão de quem saiu.
-5. `editedAt` mais de 366 dias à frente do servidor é recusado.
+5. `editedAt` mais de 366 dias à frente do servidor é recusado. Também é recusada a entrada cujo `routeId` do topo não é o da conta (`author`), porque o aparelho procura a própria entrada por ele. Uma entrada assim que já esteja guardada não segura a nova.
 6. O servidor grava `receivedAt` (hora de chegada) e usa o maior entre ele e a data para responder a `since`: retirada assinada sem conexão chega com data antiga.
 
 O servidor confere só a forma. Quem confere a assinatura é o aparelho que lê. Se a resposta traz para a própria conta uma entrada com assinatura inválida, o aparelho assina de novo com data maior (o cartão, ou a retirada de quem saiu) e a envia na sincronização seguinte.

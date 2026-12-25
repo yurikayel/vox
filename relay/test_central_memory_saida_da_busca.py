@@ -126,6 +126,37 @@ class TestSaidaDaBusca(unittest.TestCase):
         self.send(entry(signed(self.now + 800 * DAY, visible=False)))
         self.assertEqual(self.kept(), signed(self.now))
 
+    def store(self, item):
+        """Põe a entrada direto no estado, como ficou de um servidor antigo que a aceitou."""
+        central_memory.load_state()["profiles"][ANA] = item
+
+    def test_topo_com_conta_diferente_ou_sem_conta_e_recusado(self):
+        fake = signed(self.now + 100 * DAY)
+        for item in (
+            entry(fake, routeId="vx_outra", author=ANA),
+            {k: v for k, v in entry(fake, author=ANA).items() if k != "routeId"},
+            {"routeId": "vx_outra", "author": ANA, "name": "Falsa"},
+        ):
+            self.send(item)
+            self.assertEqual(central_memory.load_state()["profiles"], {})
+
+    def test_falsa_que_o_servidor_antigo_guardou_cede_a_assinada(self):
+        ahead = signed(self.now + 100 * DAY)
+        absurd = signed(self.now + 4000 * DAY)
+        for fake in (
+            entry(ahead, routeId="vx_outra", author=ANA),
+            entry(absurd),
+            entry(absurd, routeId="vx_outra", author=ANA),
+        ):
+            for real in (signed(self.now), signed(self.now, visible=False)):
+                self.store(dict(fake))
+                self.send(entry(real))
+                self.assertEqual(self.kept(), real)
+
+    def test_entrada_guardada_com_o_topo_de_outra_conta_nao_e_entregue(self):
+        self.store(entry(signed(self.now), routeId="vx_outra", author=ANA))
+        self.assertEqual(central_memory.sync_bundle({})["profiles"], [])
+
     def test_retirada_atrasada_chega_a_quem_ja_tinha_sincronizado(self):
         self.send(entry(signed(self.now - 9000)))
         reader = central_memory.sync_bundle({})
