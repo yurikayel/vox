@@ -17,8 +17,6 @@ const actions = await import("../client/js/app/post-more-actions.js");
 const menu = await import("../client/js/app/post-more-menu.js");
 const moderation = await import("../client/js/moderation.js");
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 25));
-
 /** Monta o formulário do compositor inline com ou sem slot de aviso consultivo. */
 function mountInlineComposer({ withSlot = true, slotByAttr = false } = {}) {
   doc.body.replaceChildren();
@@ -111,15 +109,16 @@ test("checkComposerAdvisory — renderiza banner consultivo, permite revisar e i
   assert.equal(slot.getAttribute("data-advisory-dismissed"), null);
 });
 
-/** Liga o envio como na tela; `sent` guarda por qual botão cada envio passou. */
+/** Liga o envio como na tela; `sent` guarda por qual botão cada envio passou, e `idle` espera o envio em curso terminar. */
 function bindSubmit(form, onPublished) {
   const sent = [];
   form.requestSubmit = (submitter) => {
     sent.push(submitter?.id);
     form.dispatchEvent({ type: "submit", target: form, submitter, preventDefault() {} });
   };
-  pub.bindFormSubmit(form, onPublished, { cleanupRecordingState() {} });
-  return sent;
+  const state = { cleanupRecordingState() {} };
+  pub.bindFormSubmit(form, onPublished, state);
+  return { sent, idle: () => waitUntil(() => state.submitting === false) };
 }
 
 test("o compositor da Ágora tem lugar para o aviso, dentro do formulário e escondido", async () => {
@@ -134,12 +133,12 @@ test("aviso com dado pessoal: publicar assim mesmo passa pelo envio do formulár
   await cacheNode.clearLocalPosts();
   const { form, body, slot } = mountInlineComposer({ withSlot: true, slotByAttr: true });
   const published = [];
-  const sent = bindSubmit(form, (s) => published.push(s));
+  const { sent, idle } = bindSubmit(form, (s) => published.push(s));
   body.value = "Fale comigo em pessoa@exemplo.org ou https://bit.ly/grupo";
 
   form.requestSubmit(form.querySelector("#btn-inline-submit"));
   assert.ok(await waitUntil(() => !slot.hidden));
-  await settle();
+  assert.ok(await idle());
   assert.equal(published.length, 0, "mostra o aviso antes de publicar");
   assert.equal(doc.activeElement, slot.querySelector('[data-advisory-action="review"]'), "o foco vai para o aviso");
 
@@ -154,14 +153,14 @@ test("aviso com dado pessoal: publicar assim mesmo passa pelo envio do formulár
 
 test("ignorar um aviso não vale para o texto seguinte", async () => {
   const { form, body, slot } = mountInlineComposer({ withSlot: true, slotByAttr: true });
-  bindSubmit(form, () => {});
+  const { idle } = bindSubmit(form, () => {});
   body.value = "pessoa@exemplo.org";
   form.requestSubmit();
   assert.ok(await waitUntil(() => !slot.hidden));
-  await settle();
+  assert.ok(await idle());
   body.value = "";
   click(slot.querySelector('[data-advisory-action="publish-anyway"]'));
-  await settle();
+  assert.ok(await idle());
   body.value = "outra@exemplo.org";
   form.requestSubmit();
   assert.ok(await waitUntil(() => !slot.hidden), "o aviso aparece de novo");
