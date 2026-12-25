@@ -76,18 +76,18 @@ export function renderCommunityOrkutMembersBox(meta, communityId, recentPeople =
 }
 
 /**
- * Selos do cartão da comunidade (fechada, derivação etc.).
+ * Selos do cartão da comunidade (oficial, categoria, derivação etc.). Toda comunidade é "Aberta": `closed` só tira os
+ * posts da Ágora de quem não participa, não impede entrar nem ler.
  *
  * @param {object} c
  * @returns {string}
  */
 function renderHomeCommunityPills(c) {
-  const isClosed = c.visibility === "closed" || c.type === "closed";
   const isFork = Boolean(c.communityForkOf || c.forkOf);
   const isDemo = c.id === mock.MOCK_DEMO_COMMUNITY.id || c.demo;
   return [
     c.isOfficial || c.id === "vox" ? `<span class="agora-pill agora-pill--emerald">Oficial</span>` : "",
-    `<span class="agora-pill">${isClosed ? "Fechada" : "Aberta"}</span>`,
+    `<span class="agora-pill">Aberta</span>`,
     c.category ? `<span class="agora-pill">${escapeHtml(c.category)}</span>` : "",
     isFork ? `<span class="agora-pill agora-pill--cobalt">Espelho</span>` : "",
     isDemo ? `<span class="agora-pill agora-pill--amber">Demo</span>` : "",
