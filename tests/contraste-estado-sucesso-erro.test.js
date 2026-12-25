@@ -30,9 +30,12 @@ function colorOf(tokens, raw) {
   return hexOf(tokens, short ? `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}` : raw);
 }
 
-/** Valor que vence na cascata para a família `props` do elemento descrito por `path` e `states`. */
+/** Valor que vence na cascata para a família `props` do elemento de `path` e `states`; segue a variável posta no próprio elemento. */
 function winner({ path, states }, props) {
-  return cascade(buildChain(path, states), props)?.value ?? null;
+  const chain = buildChain(path, states);
+  const value = cascade(chain, props)?.value ?? null;
+  const local = /^var\((--toast-[\w-]+)\)$/.exec(value ?? "");
+  return local ? cascade(chain, [local[1]])?.value ?? null : value;
 }
 
 /** Pares `[texto, fundo]` dos selos de estado da rede (estilo em linha) para os dois estados. */

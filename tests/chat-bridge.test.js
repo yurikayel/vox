@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import * as chatBridge from "../client/js/chat-bridge.js";
 import * as posse from "../client/js/posse-dispatch.js";
 import * as render from "../client/js/render.js";
+import * as desenhoTopico from "../client/js/render/profile-compose-topic.js";
 import { renderProposalDetail } from "../client/js/render/proposal.js";
 
 function createContainer() {
@@ -111,7 +112,7 @@ test("chat-bridge: parseChatTranscriptToMarkdown converts Discord and Slack logs
 
 test("chat-bridge: UI renders Slack/Discord import in compose topic and bridge bar in proposal detail", () => {
   const main = createContainer();
-  render.renderComposeTopic(main, "mutirao-sp");
+  desenhoTopico.renderComposeTopic(main, "mutirao-sp");
   assert.ok(main.innerHTML.includes('id="chat-transcript-input"'));
   assert.ok(main.innerHTML.includes('id="btn-convert-chat-transcript"'));
   assert.ok(main.innerHTML.includes('id="btn-convert-and-notarize"'));

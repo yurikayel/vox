@@ -17,7 +17,7 @@ function valor(selector, prop) {
 
 test("a barra de abas do perfil é flex com quebra de linha", () => {
   assert.equal(valor(".profile-grid-tabs", "display"), "flex");
-  assert.equal(valor(".profile-grid-tabs", "flex-wrap"), "wrap", "sem wrap as 5 abas alargam a página com a fonte maior");
+  assert.equal(valor(".profile-grid-tabs", "flex-wrap"), "wrap", "sem wrap as abas alargam a página com a fonte maior");
 });
 
 test("nenhuma aba trava a largura nem proíbe quebra, o que anularia o wrap", () => {

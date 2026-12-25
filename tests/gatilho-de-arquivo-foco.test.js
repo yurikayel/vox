@@ -10,6 +10,7 @@ import { renderInlineComposer } from "../client/js/render/feed-composer.js";
 import { renderOwnPostsSection } from "../client/js/app/own-posts-ui.js";
 import { renderModerationSettingsSection } from "../client/js/render/network-sections.js";
 import * as render from "../client/js/render.js";
+import * as desenhoEtapas from "../client/js/render/profile-compose-wizards.js";
 import { readCss, ruleBody } from "./helpers/css-contrato.js";
 
 /** Contêiner mínimo para as telas que escrevem em `main.innerHTML`. */
@@ -26,7 +27,7 @@ function communityHtml() {
 
 function composeCommunityHtml() {
   const main = container();
-  render.renderComposeCommunity(main);
+  desenhoEtapas.renderComposeCommunity(main);
   return main.innerHTML;
 }
 

@@ -22,6 +22,7 @@ import {
   hasPassedCantinaGate,
   shouldShowCantinaGate,
 } from "./cantina-gate.js";
+import { forgetDraftsInTab } from "./inline-composer-state.js";
 import { ensureOnboardingSideEffects } from "./onboarding-side-effects.js";
 import { showHome } from "./screens-home.js";
 import * as readFirst from "./read-first.js";
@@ -428,6 +429,7 @@ function acceptPact() {
  * @returns {Promise<{ complete: boolean, pending: string[] }>} `pending` lista os bancos que ficaram
  */
 export async function wipeLocalDevice() {
+  forgetDraftsInTab();
   localAccount.announceDeviceWipe(); // as outras abas saem do app antes de a conta sumir, em vez de regravá-la
   const accountGone = localAccount.wipeLocalAccount();
   forgetAllMesh();

@@ -4,7 +4,7 @@
  */
 
 import * as render from "../render.js";
-import { normalizeProfileTab } from "../render/profile-tabs.js";
+import { normalizeProfileTab, profileBarTab, renderProfile, renderProfileTabContent } from "../render/profile.js";
 import * as localAccount from "../identity/index.js";
 import { createViewEpoch } from "../shared/view-epoch.js";
 import { dropUnusedTextClamps, getActiveUser, makeShellProps } from "./context.js";
@@ -45,13 +45,13 @@ export function invalidateProfileCache() {
 }
 
 /**
- * Marca a aba ativa na navegação do perfil e diz qual aba vale: a pedida, ou Publicações quando a barra não tem a aba
- * pedida (aba desconhecida, Salvos em perfil alheio, Sobre ausente). O conteúdo usa a mesma aba que ficou marcada.
+ * Marca a aba ativa na navegação do perfil e diz qual aba vale: a pedida, ou Posts quando o perfil não a mostra (aba
+ * desconhecida, salvos em perfil alheio). O conteúdo usa a mesma aba que ficou marcada.
  *
  * @param {HTMLElement} existingLayout Raiz do perfil.
  * @param {string} activeTab Aba pedida.
  * @param {boolean} isSelf Se é o próprio perfil.
- * @returns {string} Aba que vale (`followers` fica, e marca Amizades).
+ * @returns {string} Aba que vale (`saved` fica, e marca Sobre).
  */
 function updateProfileTabIndicator(existingLayout, activeTab, isSelf) {
   const wanted = normalizeProfileTab(activeTab, isSelf);
@@ -59,8 +59,8 @@ function updateProfileTabIndicator(existingLayout, activeTab, isSelf) {
   if (!nav) return wanted;
   const tabEls = [...nav.querySelectorAll(".profile-grid-tab")];
   const inBar = (key) => tabEls.some((tabEl) => tabEl.dataset.tab === key);
-  const shown = inBar(wanted === "followers" ? "following" : wanted) ? wanted : "posts";
-  const target = shown === "followers" ? "following" : shown;
+  const shown = inBar(profileBarTab(wanted)) ? wanted : "posts";
+  const target = profileBarTab(shown);
   tabEls.forEach((tabEl) => {
     const on = tabEl.dataset.tab === target;
     tabEl.classList.toggle("active", on);
@@ -90,7 +90,7 @@ async function refreshProfileTab({ existingLayout, slot, targetAddress, isSelf, 
   const tab = updateProfileTabIndicator(existingLayout, activeTab, isSelf);
   const pData = await loadProfileData(targetAddress, isSelf, user, activeTab);
   if (stale()) return;
-  slot.innerHTML = render.renderProfileTabContent(tab, pData);
+  slot.innerHTML = renderProfileTabContent(tab, pData);
   bindProfileButtons(user, targetAddress, isSelf, pData.dmPub, tab);
 }
 
@@ -107,7 +107,7 @@ async function drawProfileScreen({ targetAddress, isSelf, user, activeTab, stale
   const pData = await loadProfileData(targetAddress, isSelf, user, activeTab);
   if (stale()) return;
   main.innerHTML = "";
-  render.renderProfile(main, targetAddress, pData.memberships, isSelf, pData);
+  renderProfile(main, targetAddress, pData.memberships, isSelf, pData);
   bindProfileButtons(user, targetAddress, isSelf, pData.dmPub, activeTab);
 }
 

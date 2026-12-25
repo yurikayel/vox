@@ -20,7 +20,7 @@ globalThis.document = {
   },
 };
 
-const render = await import("../client/js/render.js");
+const render = { ...(await import("../client/js/render.js")), ...(await import("../client/js/render/profile.js")), ...(await import("../client/js/render/profile-compose-wizards.js")) };
 const mock = await import("../client/js/mock.js");
 
 test("render - importar nome e foto (Perfil) usa botoes de marca Google/Meta", () => {
@@ -638,7 +638,7 @@ test("render - renderProfile com Pix e métricas honestas", () => {
   assert.ok(html.includes("profile-grid-layout"));
   assert.ok(html.includes("profile-grid-avatar-wrap"));
   assert.ok(html.includes("publica"));
-  assert.ok(html.includes("seguidores"));
+  assert.ok(!html.includes("tab=followers"));
   assert.ok(html.includes("seguindo"));
   assert.ok(html.includes("Chave Pix:"));
   assert.ok(html.includes("***.456.789-**"));
@@ -786,13 +786,12 @@ test("render - feed sem abas duplicadas no chrome", () => {
   // Aba 'Seguindo' vazia: cartão de estado compartilhado (o markup `.following-empty` e o termo "(Watch)" saíram)
   const mainFollowingEmpty = createContainer();
   render.renderFeed(mainFollowingEmpty, [], { activeFeed: "following" });
-  assert.ok(mainFollowingEmpty.innerHTML.includes('class="sv-state sv-state--empty" role="status"'));
+  assert.ok(mainFollowingEmpty.innerHTML.includes('class="sv-state sv-state--empty sv-state--page" role="status"'));
   assert.ok(!mainFollowingEmpty.innerHTML.includes("following-empty"), "o markup antigo não volta");
   assert.ok(mainFollowingEmpty.innerHTML.includes("Você ainda não acompanha ninguém"));
   assert.ok(mainFollowingEmpty.innerHTML.includes("Toque em Acompanhar no perfil de uma pessoa"));
   assert.ok(!mainFollowingEmpty.innerHTML.includes("(Watch)"), "sem o termo em inglês");
   assert.ok(mainFollowingEmpty.innerHTML.includes('data-feed-go="#/pessoas"'), "ação primária: encontrar pessoas");
-  assert.ok(mainFollowingEmpty.innerHTML.includes('href="#/"'), "ação secundária: voltar ao feed Social");
 });
 
 test("render - formatPostMarkdown formata citação padrão com link", (t) => {

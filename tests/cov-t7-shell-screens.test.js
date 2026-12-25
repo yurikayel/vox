@@ -203,7 +203,9 @@ test("updateTopBarSync, renderLoading, renderError, renderDemoBanner e renderGat
   assert.equal(hint.classes.has("is-active"), false);
   const el = new FakeElement();
   shell.renderLoading(el, "Aguarde <b>");
-  assert.match(el.innerHTML, /aria-busy="true" aria-label="Aguarde &lt;b&gt;"/);
+  assert.match(el.innerHTML, /^<div class="skeleton-container" role="status"><span class="sr-only">Aguarde &lt;b&gt;<\/span>/, "o texto é conteúdo de uma região viva, escapado");
+  assert.doesNotMatch(el.innerHTML, /aria-busy/, "aria-busy na própria região manda o leitor de tela adiar o anúncio");
+  assert.equal(el.innerHTML.match(/<div class="skeleton-item"/g).length, el.innerHTML.match(/<div class="skeleton-item" aria-hidden="true">/g).length, "a silhueta não é lida");
   shell.renderError(el, "<x>");
   assert.equal(el.innerHTML, '<div class="error">&lt;x&gt;</div>');
   shell.renderDemoBanner(el);

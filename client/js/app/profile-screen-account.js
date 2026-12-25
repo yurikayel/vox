@@ -10,6 +10,7 @@ import { isInboxBackupText, restoreInboxBackup } from "../identity/index.js";
 import * as profileDirectory from "../profile-directory.js";
 import { restoreKeepingData } from "../email-kit.js";
 import { dropAccountData } from "../social.js";
+import { dropDraftsOfGoneAccounts } from "./inline-composer-state.js";
 import { clearWalletOwner, registeredWalletOwnerRoute } from "../dm-owner.js";
 import { releaseWalletDms } from "../cache-node.js";
 import { describeWipeOutcome, wipeLocalDevice } from "./onboarding.js";
@@ -63,7 +64,7 @@ async function releaseWalletOwnerOf(routeId) {
 }
 
 const REMOVE_ACCOUNT_QUESTION =
-  "Remover esta conta deste aparelho? Os contatos, os posts salvos, as curtidas e a apresentação que ela guardou aqui saem junto.";
+  "Remover esta conta deste aparelho? Os contatos, os posts salvos, as curtidas, a apresentação e os rascunhos de post que ela guardou aqui saem junto.";
 
 /**
  * Liga os botões de remover conta do cofre.
@@ -79,7 +80,10 @@ function bindRemoveVaultAccount(address, onReload) {
       if (!targetRoute) return;
       if (confirm(REMOVE_ACCOUNT_QUESTION)) {
         if (!(await releaseWalletOwnerOf(targetRoute))) return;
-        if (localAccount.removeVaultAccount(targetRoute)) dropAccountData(targetRoute);
+        if (localAccount.removeVaultAccount(targetRoute)) {
+          dropAccountData(targetRoute);
+          dropDraftsOfGoneAccounts();
+        }
         share.showToast("Conta removida do cofre.");
         if (onReload) onReload(address, "about");
       }

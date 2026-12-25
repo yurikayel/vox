@@ -82,7 +82,7 @@ test("a partir da 2ª falha seguida o aviso pede para recarregar, com o botão, 
   try {
     lazy.attachExplodeLazyTrigger(d, (t, opcoes) => {
       avisos.push([t, opcoes?.recarregar === true]);
-      mount(d, '<div class="vox-toast error" aria-hidden="true">aviso</div>');
+      return mount(d, `<div class="vox-toast error">aviso ${avisos.length}</div>`);
     });
     const botao = mount(d, '<button class="btn-explode-post" data-id="p1">espalhar</button>');
     botao.dispatchEvent({ type: "click", target: botao });
@@ -95,6 +95,7 @@ test("a partir da 2ª falha seguida o aviso pede para recarregar, com o botão, 
     assert.match(avisos[1][0], /Recarregue a página/);
     const recarregar = d.querySelector(".vox-toast-reload");
     assert.ok(recarregar, "o aviso ganha o botão de recarregar");
+    assert.match(recarregar.parent.textContent, /^aviso 2/, "o botão vai para o aviso que pede para recarregar, não para o da 1ª falha, que segue aberto");
     assert.equal(recarregar.textContent, "Recarregar a página");
     recarregar.dispatchEvent({ type: "click", target: recarregar });
     assert.equal(recarregou, 1, "o botão recarrega a página");
