@@ -183,7 +183,7 @@ function deviceHtml(wz) {
   const list = wz.deviceSheets || [];
   const body = list.length
     ? `<p class="dungeon-muted">Vem uma cópia: a ficha original fica onde está.</p><ul class="dungeon-clean-list">${list.map(deviceItem).join("")}</ul>`
-    : `<p class="dungeon-muted">Nenhuma ficha guardada neste aparelho. Crie uma nova em Rápido ou Guiado.</p>`;
+    : `<p class="dungeon-muted">${wz.sheetsHere ? "Nenhuma ficha em outra campanha deste aparelho. As desta já estão no Grimório." : "Nenhuma ficha guardada neste aparelho."} Crie uma nova em Rápido ou Guiado.</p>`;
   return `<h3 tabindex="-1"${wz.issues.length ? "" : " data-wizard-focus"}>Trazer ficha deste aparelho</h3>${alertHtml(wz.issues)}${body}${btn("wizard-cancel", "Cancelar")}`;
 }
 

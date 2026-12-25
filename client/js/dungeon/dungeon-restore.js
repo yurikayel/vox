@@ -6,7 +6,7 @@
 import { clearNoticeLive } from "./notice-live.js";
 import { createDungeonSessionState } from "./dungeon-state.js";
 import { dropSheetDraft } from "./dungeon-persistence-sheet-system.js";
-import { hydrateStateFromCampaign, leaveRoomUnlessSame } from "./dungeon-sync-bridge.js";
+import { hydrateStateFromCampaign, leaveRoomUnlessSame, sheetPageOf } from "./dungeon-sync-bridge.js";
 import { currentVttAccount, getDefaultVttStore } from "./vtt-store.js";
 import { forgetTabPlayerKey, guestInviteFor } from "./vtt-sync-codec.js";
 
@@ -109,6 +109,21 @@ export function tableRouteStatus(state, routeTableId) {
 }
 
 /**
+ * Barra de endereço igual à ficha na tela (ficha recém-criada, ou a do endereço que não existe): recarregar abre a mesma.
+ * @param {{screen?: string, charId?: string}} opts Opções da tela montada; `charId` passa a ser o da ficha mostrada.
+ * @param {object} state Estado da sessão.
+ * @returns {void}
+ */
+export function followSheetAddress(opts, state) {
+  const { kind, sheetId } = sheetPageOf(state);
+  if (opts.screen !== "ficha" || kind !== "full" || !state.campaignDoc || sheetId === opts.charId) return;
+  opts.charId = sheetId;
+  const { location: loc, history: hist } = globalThis;
+  if (!loc?.hash?.startsWith?.("#/dungeon/ficha")) return;
+  hist?.replaceState?.(hist.state, "", `${loc.pathname || ""}${loc.search || ""}#/dungeon/ficha/${encodeURIComponent(sheetId)}`);
+}
+
+/**
  * Sem onde ler campanhas (navegador sem IndexedDB), a tela para de dizer "carregando": marca uma vez e redesenha.
  * @param {object} state Estado da sessão.
  * @param {() => void} redraw Redesenho da tela.
@@ -174,7 +189,7 @@ export async function saveRestoredPackage(state, unpacked, store, label, opts = 
   for (const bytes of unpacked.blobs.values()) await store.putBlob(bytes);
   const saved = await store.saveCampaign(unpacked.campaign);
   hydrateStateFromCampaign(leaveRoomUnlessSame(state, saved.id), saved);
-  dropSheetDraft(state); // a ficha agora é a do arquivo
+  dropSheetDraft(state).sheetDrafts = null; // as fichas agora são as do arquivo
   await refreshStoreSummary(state, store);
   state.campaignNotice = `Campanha "${saved.name}" restaurada (${label}).`;
   return { ok: true, kind: label, campaignId: saved.id };
@@ -216,7 +231,7 @@ export function resetSessionForAccountChange(state) {
   try { state.syncPeer?.close?.(); } catch { /* conexão já caída */ }
   forgetTabPlayerKey(); // a conta nova não herda o `routeId` de jogador (nem a admissão) de quem usava a aba
   clearNoticeLive();
-  const keep = { _onSyncUpdate: state._onSyncUpdate };
+  const keep = { _onSyncUpdate: state._onSyncUpdate, openSheetId: state.openSheetId }; // a ficha do endereço continua a mesma
   for (const k of Object.keys(state)) delete state[k];
   Object.assign(state, createDungeonSessionState(), keep, { accountRouteId: currentVttAccount() });
   return state;

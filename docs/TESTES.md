@@ -175,6 +175,7 @@ Hoje `scripts/mesh-e2e.mjs` roda em todo PR e, dos E2E Python, só `test_fairpla
 | `e2e/test_titulos_h1_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_topico_reflow_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_touch_targets_helper.py` | nightly (nightly-audit.yml) |
+| `e2e/test_trocar_de_ficha_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_ui_alvos_44_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_ui_feed_aviso_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_ui_inicio_praca_e2e.py` | nightly (nightly-audit.yml) |
@@ -233,6 +234,7 @@ Medido em 28/11/2026, na máquina do mantenedor (Windows, Python 3.12.10 com Pla
 | `e2e/test_titulos_h1_e2e.py` | Ágora e guia de backup: um h1 por tela e o foco vai para ele ao trocar de rota (2 testes) | 6,2 s (`python -m unittest e2e.test_titulos_h1_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_topico_reflow_e2e.py` | Tópico a 320 px sem rolagem lateral e com as 6 ações da barra visíveis; a 390 px a barra segue em uma linha (2 testes) | 5,7 s (`python -m unittest e2e.test_topico_reflow_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_touch_targets_helper.py` | o helper de alvos de toque aponta só o botão de 30 px (não o de 48 px), mede largura e altura, ignora oculto, desabilitado, `hidden`, canvas, `sr-only` e atalho fora da tela, vê texto de 10 px e não deixa marca na página, numa página estática (6 testes) | 1,2 s (`python -m unittest e2e.test_touch_targets_helper -v`; 1,1 a 1,3 s) | estável (3 de 3 verdes, 6 testes OK); também roda no `npm test` por `tests/e2e-touch-targets-helper.test.js` |
+| `e2e/test_trocar_de_ficha_e2e.py` | a 320 px, claro e escuro: três fichas, "-1 Vida" em cada uma, recarregar no endereço de cada uma e conferir os três históricos, e o Grupo abre a ficha; pela rede local, o jogador muda só as fichas dele e vê a do Mestre como resumo, sem botões (3 testes) | 129,6 s (`python -m unittest e2e.test_trocar_de_ficha_e2e -v`; uma medição em 25/12, com a máquina ocupada) | 3 testes OK em 25/12, sem histórico longo |
 | `e2e/test_ui_alvos_44_e2e.py` | UI geral, lote 2: em 390 px nenhum botão, campo de texto, resumo ou link do rodapé de Início, Mensagens, Rede, Backup e Perfil fica abaixo de 44 px de altura (1 teste) | 6,4 s (`python -m unittest e2e.test_ui_alvos_44_e2e -v`; uma medição em 04/12) | estável na medição de 04/12, sem histórico longo |
 | `e2e/test_ui_feed_aviso_e2e.py` | UI geral, lote 3: a falha da carga do feed é um aviso em linha (altura até 80 px em 390 px e 64 px em 1280 px) com "Tentar de novo" de 44 px (2 testes) | 5,3 s (`python -m unittest e2e.test_ui_feed_aviso_e2e -v`; uma medição em 04/12) | estável na medição de 04/12 (OK em 3 execuções), sem histórico longo |
 | `e2e/test_ui_inicio_praca_e2e.py` | Início na direção praça calma: abas sublinhadas na linha do Filtro, compositor e publicação sem moldura nem sombra, em 390 px e 1280 px (2 testes) | 4,4 s (`python -m unittest e2e.test_ui_inicio_praca_e2e -v`; uma medição em 05/12) | estável na medição de 05/12 (OK em 4 execuções), sem histórico longo |

@@ -49,7 +49,7 @@ function renderStatusChip(state, scene) {
 function renderPlayerStatusStrip(state, pools, scene) {
   const vitals = buildVitalsView(state.sheet, pools);
   const coins = buildCoinsView(pools);
-  const charHref = `#/dungeon/ficha/${encodeURIComponent(state.sheet.char_id)}`;
+  const charHref = state.campaignDoc ? `#/dungeon/ficha/${encodeURIComponent(state.sheet.char_id)}` : "#/dungeon/ficha";
   return `
     <section class="dungeon-status-strip" aria-label="Resumo do personagem na mesa">
       <div class="dungeon-player-id">
