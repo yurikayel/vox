@@ -203,7 +203,8 @@ function scenesAfterSheet(state, sheetId, adopts) {
 
 function applySheetUpsert(state, op) {
   const isGm = isGmActor(state, op.actor);
-  const sent = ensureSheetMeta({ ...op.payload?.sheet, campaign_id: state.id });
+  const { reduced: _mark, ...sheet } = op.payload?.sheet || {}; // a marca é só da projeção: ficha gravada é inteira
+  const sent = ensureSheetMeta({ ...sheet, campaign_id: state.id });
   const incoming = sheetAfterUpsert(state.sheetsById?.[sent.character_id], sent, { isGm });
   incoming.owner_pubkey_p256 = ownerForUpsert(state, incoming.character_id, op.actor, isGm, incoming.owner_pubkey_p256);
   const sheetsById = { ...state.sheetsById, [incoming.character_id]: incoming };

@@ -21,6 +21,7 @@ import { getDefaultVttStore } from "./vtt-store.js";
 import { createVttSyncPeer } from "./vtt-sync.js";
 import { buildRoomInviteHref, forgetGuestInvite, generateVttKeypair, signVttOp, verifyVttOpSignature } from "./vtt-sync-codec.js";
 import { chooseVttTransport, readMesaRedeConvite, saveMesaRedeConvite } from "./vtt-rede-escolha.js";
+import { sanitizeDisplayName } from "./vtt-fairplay-nome.js";
 import { wireFairplayDriver } from "./vtt-fairplay-wire.js";
 import { closeRoomLinks, leaveCampaignRoom, markHostTab, roomToken, stillInRoom } from "./dungeon-sync-bridge.js";
 
@@ -210,6 +211,32 @@ async function closeDoorForMinorsBand(state, opts, { pair, store, room }) {
   if (stillInRoom(state, room)) hydrateStateFromCampaign(state, saved.campaign); // a porta fecha em A mesmo depois da troca; só a tela não volta para A
 }
 
+/** Quantos nomes o Mestre lembra; passou disso, esquece o mais antigo. */
+const MAX_KNOWN_NAMES = 200;
+
+/**
+ * Transporte do Mestre que lembra o nome de cada pessoa. O aparelho de quem joga também manda `HELLO_SYNC` só para pedir
+ * o estado de novo, sem nome, e o par trocaria o nome dela por vazio: ela sumiria da lista de silenciar e expulsar.
+ */
+function rememberingNames(transport, roomKey) {
+  const names = new Map();
+  const named = (msg) => {
+    if (msg?.kind !== "HELLO_SYNC" || msg.roomKey !== roomKey || !msg.from) return msg;
+    const name = sanitizeDisplayName(msg.name) || names.get(msg.from);
+    if (!name) return msg;
+    names.delete(msg.from);
+    names.set(msg.from, name);
+    if (names.size > MAX_KNOWN_NAMES) names.delete(names.keys().next().value);
+    return { ...msg, name };
+  };
+  return {
+    peerId: transport.peerId,
+    send: (to, msg) => transport.send(to, msg),
+    onMessage: (fn) => transport.onMessage((msg) => fn(named(msg))),
+    close: () => transport.close?.(),
+  };
+}
+
 async function openHostPeer(state, opts, { pair, tableId, roomKey, store }) {
   const room = roomToken(state, tableId);
   const stop = afterHostLock(state, room, await acquireHostLock(state, room, opts));
@@ -218,7 +245,7 @@ async function openHostPeer(state, opts, { pair, tableId, roomKey, store }) {
   const transport = await chooseHostTransport(state, opts, { pair, tableId });
   if (transport && !stillInRoom(state, room)) transport.close?.(); // a sessão saiu da sala enquanto o transporte nascia
   if (!transport || !stillInRoom(state, room)) return "none";
-  state.syncPeer = createVttSyncPeer({ role: "gm", campaignId: tableId, keypair: pair, store, transport, roomKey, ...hostSyncCallbacks(state, opts, room) });
+  state.syncPeer = createVttSyncPeer({ role: "gm", campaignId: tableId, keypair: pair, store, transport: rememberingNames(transport, roomKey), roomKey, ...hostSyncCallbacks(state, opts, room) });
   wireFairplayDriver(state, { peer: state.syncPeer, peerId: pair.routeId, store, campaignId: tableId });
   announceHost(state, transport, roomKey);
   markHostTab(tableId);

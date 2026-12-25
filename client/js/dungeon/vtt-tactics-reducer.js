@@ -301,10 +301,20 @@ export function sheetPlayerIn(doc, sheetId) {
 }
 
 /**
+ * A ficha não está inteira neste documento: não veio, ou veio reduzida e sem dono, como a ficha alheia chega ao aparelho
+ * de quem joga. A marca `reduced` sozinha não basta: ficha gravada por quem joga sempre tem dono no aparelho do Mestre.
+ */
+function isSheetPartial(doc, sheetId) {
+  const sheet = doc.sheetsById?.[sheetId];
+  return !sheet || (sheet.reduced === true && !sheet.owner_pubkey_p256);
+}
+
+/**
  * A regra da posse da peça ligada a uma ficha: ou é do Mestre, ou é de quem joga com essa ficha. Como a dona da peça
  * ligada também lê e grava a ficha (`isSheetOwner`), uma peça em nome de outra pessoa abriria a ficha para ela; aqui ela
  * volta ao Mestre. Toda op que grava token ou troca o dono de uma ficha passa por esta função. Mesa sem convite não tem
- * jogador, e token sem ficha não abre nada.
+ * jogador, e token sem ficha não abre nada. Só decide onde a ficha está inteira: no aparelho das outras jogadoras vale o
+ * dono que o Mestre já conferiu. Peça de ficha que ainda não existe é conferida quando a ficha chega (`SHEET_UPSERT`).
  * @param {object} doc Campanha, já com a ficha como fica depois da op.
  * @param {object} tok Token normalizado.
  * @returns {object} O mesmo token, ou uma cópia em nome do Mestre.
@@ -312,7 +322,7 @@ export function sheetPlayerIn(doc, sheetId) {
 export function withHonestOwner(doc, tok) {
   const gm = String(doc.gmRouteId || "");
   if (!tok.sheetId || GM_SIDE_ROUTES.has(gm) || GM_SIDE_ROUTES.has(tok.ownerRouteId) || tok.ownerRouteId === gm) return tok;
-  return tok.ownerRouteId === sheetPlayerIn(doc, tok.sheetId) ? tok : { ...tok, ownerRouteId: gm };
+  return isSheetPartial(doc, tok.sheetId) || tok.ownerRouteId === sheetPlayerIn(doc, tok.sheetId) ? tok : { ...tok, ownerRouteId: gm };
 }
 
 /**

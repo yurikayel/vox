@@ -2,8 +2,8 @@
  * @file A peça da ficha de quem joga é dessa pessoa: o Mestre põe a ficha no mapa e quem criou a ficha move a peça; só ela
  * e o Mestre. A posse sai da ficha que o Mestre guarda (o autor assinado do `SHEET_UPSERT`), nunca do dono escrito por
  * quem joga; ter a peça não dá ficha a ninguém. Cobre a peça antiga (dada sem recriar), a op mandada à mão, a cena
- * fechada, a névoa na origem e no destino, a chave nova do Mestre, a faixa da vez e a mesa com dois pares (Mestre e
- * jogadora) por um canal em memória, sem rede.
+ * fechada, a névoa na origem e no destino, a chave nova do Mestre, a faixa da vez e a mesa com dois e com três
+ * pares (Mestre e uma ou duas jogadoras) por um canal em memória, sem rede.
  */
 import "./setup.js";
 import test from "node:test";
@@ -13,12 +13,13 @@ import { getActiveScene, moveTokenInScene } from "../client/js/dungeon/dungeon-s
 import { hydrateStateFromCampaign } from "../client/js/dungeon/dungeon-sync-bridge.js";
 import { ACTION_HANDLERS } from "../client/js/dungeon/dungeon-controller-actions.js";
 import { addTrayToken } from "../client/js/dungeon/token-tray-actions.js";
+import { renderSafetyGmPanel } from "../client/js/dungeon/screen-table-safety.js";
 import { renderTokenTray } from "../client/js/dungeon/screen-token-tray.js";
 import { renderTurnBanner } from "../client/js/dungeon/screen-table-tactics.js";
 import { createCampaign, createVttOp } from "../client/js/dungeon/vtt-schema.js";
 import { createSceneDoc } from "../client/js/dungeon/vtt-scene-schema.js";
 import { projectStateForPlayer, reduceCampaign } from "../client/js/dungeon/vtt-reducer.js";
-import { persistCampaignForHost } from "../client/js/dungeon/vtt-host-wire.js";
+import { persistCampaignForHost, wireHostSyncPeer } from "../client/js/dungeon/vtt-host-wire.js";
 import { roomToken } from "../client/js/dungeon/dungeon-sync-bridge.js";
 import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
 import { generateRoomKey, generateVttKeypair } from "../client/js/dungeon/vtt-sync-codec.js";
@@ -260,6 +261,40 @@ test("ter a peça não dá a ficha: o redutor não grava peça de ficha alheia e
   }
 });
 
+test("ficha que se diz reduzida não escapa da regra no aparelho do Mestre", async () => {
+  const token = (sheetId) => ({ token: { tokenId: "tok-x", sheetId, name: "X", layer: "player", x: 1, y: 1, ownerRouteId: BIA } });
+  const casos = [
+    ["jogadora manda a própria", apply(campanha(), ANA, "SHEET_UPSERT", { sheet: { ...sheet("tuca", "Tuca", ""), reduced: true } }), "tuca"],
+    ["Mestre importa sem dono", apply(campanha(), GM, "SHEET_UPSERT", { sheet: { ...sheet("lobo", "Lobo", ""), reduced: true } }), "lobo"],
+  ];
+  const antiga = campanha();
+  antiga.sheetsById.tuca.reduced = true;
+  for (const [caso, base, id] of [...casos, ["já gravada com a marca", antiga, "tuca"]]) {
+    const doc = apply(base, GM, "TOKEN_UPSERT", token(id));
+    assert.equal(doc.scenesById[doc.activeSceneId].tokens.find((t) => t.tokenId === "tok-x").ownerRouteId, GM, caso);
+    assert.equal(lido(doc, BIA, id), undefined, `${caso}: leitura`);
+    assert.ok(refused(doc, BIA, "SHEET_DELTA", dano(id)), `${caso}: gravação`);
+  }
+});
+
+test("peça gravada antes da ficha não abre a ficha que chega depois, seja de quem for", async () => {
+  const token = { tokenId: "tok-x", sheetId: "nova", name: "Nova", layer: "player", x: 1, y: 1, ownerRouteId: BIA };
+  for (const [quem, dona] of [[GM, ""], [ANA, ANA]]) {
+    const doc = apply(apply(campanha(), GM, "TOKEN_UPSERT", { token }), quem, "SHEET_UPSERT", { sheet: sheet("nova", "Nova", dona) });
+    assert.equal(lido(doc, BIA, "nova"), undefined, `${quem}: leitura`);
+    assert.ok(refused(doc, BIA, "SHEET_DELTA", dano("nova")), `${quem}: gravação`);
+  }
+});
+
+test("peça que o Mestre revela já em nome da Ana: a Bia, que ainda não tem a ficha, aceita o movimento seguinte", () => {
+  const token = { tokenId: "tok-x", sheetId: "tuca", name: "Tuca", x: 1, y: 1, ownerRouteId: ANA };
+  const escondida = apply(campanha(), GM, "TOKEN_UPSERT", { token: { ...token, layer: "gm" } });
+  const daBia = projectStateForPlayer(escondida, "player", BIA);
+  assert.equal(daBia.sheetsById.tuca, undefined);
+  const revelada = reduceCampaign(daBia, op(GM, "TOKEN_UPSERT", { token: { ...token, layer: "player" } }));
+  assert.equal(refused(revelada, ANA, "TOKEN_MOVE", { tokenId: "tok-x", x: 2, y: 1 }), false);
+});
+
 test("a ficha muda de dona pelo Mestre: a peça sai do nome da antiga, que perde leitura e gravação", async () => {
   const m = await mestre();
   await m.poe("tuca");
@@ -372,5 +407,63 @@ test("dois pares: a jogadora cria a ficha, o Mestre a põe no mapa, ela move a p
   } finally {
     gmPeer.close();
     anaPeer.close();
+  }
+});
+
+/** Mesa real do Mestre (com a tela dele) e duas jogadoras com nome; a Tuca, ficha da Ana, já está no mapa como peça antiga. */
+async function mesaDeTres() {
+  const [gm, ana, bia] = [await generateVttKeypair(), await generateVttKeypair(), await generateVttKeypair()];
+  const [roomKey, hub, id] = [generateRoomKey(), createInMemorySyncHub(), "mesa-tres"];
+  const recebidas = [];
+  const escuta = (t) => ({ ...t, onMessage: (fn) => t.onMessage((msg) => { recebidas.push(msg); fn(msg); }) });
+  const doc = createCampaign({ id, name: "Três", gmRouteId: gm.routeId, sheetsById: { tuca: sheet("tuca", "Tuca", ana.routeId) } });
+  doc.scenesById[doc.activeSceneId].tokens = [{ ...createSceneDoc({ tokens: [{ tokenId: "tok-tuca", sheetId: "tuca", name: "Tuca", layer: "player", x: 1, y: 1 }] }).tokens[0], ownerRouteId: gm.routeId }];
+  const m = await mestre(doc);
+  m.state.vttKeypair = gm;
+  await wireHostSyncPeer(m.state, { locks: null, minorsBand: false, network: { createBroadcast: (_sala, rota) => escuta(hub.connect(rota)) } }, { pair: gm, tableId: id, roomKey, store: m.store });
+  const jogadora = (keypair, displayName) => {
+    const store = createVttStore(createMemoryVttBackend());
+    const transport = hub.connect(keypair.routeId);
+    const peer = createVttSyncPeer({ role: "player", campaignId: id, roomKey, keypair, displayName, store, transport, gmRouteId: gm.routeId });
+    return { peer, store, transport, rota: keypair.routeId };
+  };
+  const [a, b] = [jogadora(ana, "Ana"), jogadora(bia, "Bia")];
+  const quieto = () => settlePeers(m.state.syncPeer, a.peer, b.peer);
+  for (const j of [a, b]) { j.peer.join(); await quieto(); }
+  const tuca = async (store) => { const c = await store.loadCampaign(id); return c.scenesById[c.activeSceneId].tokens.find((t) => t.tokenId === "tok-tuca"); };
+  return { m, a, b, quieto, tuca, roomKey, gm: gm.routeId, pedidos: () => recebidas.filter((x) => x.kind === "HELLO_SYNC").length, fecha: () => [m.state.syncPeer, a.peer, b.peer].forEach((p) => p.close()) };
+}
+
+test("três pares: o Mestre dá a peça, a Ana move, e a Bia segue com a dona certa, sem pedir o estado de novo, e na lista", async () => {
+  const t = await mesaDeTres();
+  try {
+    assert.equal(t.pedidos(), 2, "só as duas entradas");
+    await ACTION_HANDLERS["tray-add"](t.m.state, { dataset: { trayKind: "sheet", sheetId: "tuca", tokenId: "tok-tuca" } }, null, { store: t.m.store });
+    await t.quieto();
+    for (const [nome, store] of [["Mestre", t.m.store], ["Ana", t.a.store], ["Bia", t.b.store]]) assert.equal((await t.tuca(store)).ownerRouteId, t.a.rota, `dona no aparelho: ${nome}`);
+    await t.a.peer.dispatchOp({ type: "TOKEN_MOVE", payload: { tokenId: "tok-tuca", x: 4, y: 2 } });
+    await t.quieto();
+    for (const store of [t.m.store, t.a.store, t.b.store]) assert.deepEqual([(await t.tuca(store)).x, (await t.tuca(store)).ownerRouteId], [4, t.a.rota]);
+    assert.equal(t.pedidos(), 2, "nenhum pedido de estado a mais");
+    const lista = renderSafetyGmPanel(t.m.state);
+    for (const nome of ["Ana", "Bia"]) for (const acao of ["Silenciar", "Expulsar:"]) assert.ok(lista.includes(`aria-label="${acao} ${nome}"`), `${acao} ${nome}`);
+    assert.equal((await t.b.store.loadCampaign("mesa-tres")).sheetsById.tuca.pools_base, undefined, "a Bia segue sem a ficha da Ana");
+  } finally {
+    t.fecha();
+  }
+});
+
+test("pedido de estado sem nome não apaga o nome que a pessoa já deu; um nome novo troca", async () => {
+  const t = await mesaDeTres();
+  try {
+    const pede = async (extra) => { t.b.transport.send(t.gm, { kind: "HELLO_SYNC", roomKey: t.roomKey, ...extra }); await t.quieto(); return t.m.state.syncPeer.getPeerNames()[t.b.rota]; };
+    assert.equal(await pede({}), "Bia");
+    assert.ok(renderSafetyGmPanel(t.m.state).includes('aria-label="Expulsar: Bia"'));
+    assert.equal(await pede({ roomKey: "outra-sala", name: "Intrusa" }), "Bia");
+    assert.equal(await pede({}), "Bia", "nome de outra sala não entra");
+    assert.equal(await pede({ name: "Beatriz" }), "Beatriz");
+    assert.equal(await pede({}), "Beatriz");
+  } finally {
+    t.fecha();
   }
 });
