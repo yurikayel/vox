@@ -10,7 +10,7 @@ import { FakeEl, installFakeDocument } from "./helpers/cov-t4-dom.mjs";
 
 globalThis.fetch = async () => { throw new Error("offline"); };
 
-const reply = await import("../client/js/app/compose-reply.js");
+const reply = { ...(await import("../client/js/app/compose-reply.js")), ...(await import("../client/js/app/compose-shared.js")) };
 const cacheNode = await import("../client/js/cache-node.js");
 const localAccount = await import("../client/js/identity/local-account.js");
 
