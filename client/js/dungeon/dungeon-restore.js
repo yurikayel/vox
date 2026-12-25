@@ -6,7 +6,7 @@
 import { clearNoticeLive } from "./notice-live.js";
 import { createDungeonSessionState } from "./dungeon-state.js";
 import { dropSheetDraft } from "./dungeon-persistence-sheet-system.js";
-import { hydrateStateFromCampaign, leaveRoomUnlessSame, sheetPageOf } from "./dungeon-sync-bridge.js";
+import { hydrateStateFromCampaign, leaveRoomUnlessSame, pageEntryType, sheetPageOf, STARTER_SHEET_ID } from "./dungeon-sync-bridge.js";
 import { currentVttAccount, getDefaultVttStore } from "./vtt-store.js";
 import { forgetTabPlayerKey, guestInviteFor } from "./vtt-sync-codec.js";
 
@@ -106,6 +106,37 @@ export function tableRouteStatus(state, routeTableId) {
   if (state.joinMode === "p2p_player" || !state.persistenceReady || !isExplicitTable(routeTableId)) return "ok";
   if (routeTableId === state.campaignId) return "ok";
   return state.campaigns?.some((c) => c.id === routeTableId) ? "opening" : "missing";
+}
+
+/** Marca de que esta versão, em que o endereço decide a ficha, já rodou: na aba (`sessionStorage`) e no aparelho (`localStorage`). */
+const SHEET_ADDRESS_KEY = "vox.mesa.endereco-da-ficha";
+
+/** Lê e grava a marca; sem armazenamento, vale como já marcada, para o endereço seguir valendo. */
+function markOnce(storage) {
+  try {
+    const seen = storage().getItem(SHEET_ADDRESS_KEY) === "1";
+    if (!seen) storage().setItem(SHEET_ADDRESS_KEY, "1");
+    return seen;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Tira o id `lyra` do endereço que a v7.181 deixou na barra: ela mantinha ali a ficha de exemplo enquanto mostrava, e
+ * gravava, a ativa. É herdado quando esta versão ainda não rodou na aba e a página não veio de um link, ou quando ainda
+ * não rodou no aparelho; aí vale a ficha ativa guardada. Fora disso, o endereço é um pedido da Lyra.
+ * @param {{charId?: string}} opts Opções da tela a montar; `charId` fica vazio quando o endereço é herdado.
+ * @param {object} state Estado da sessão: só a primeira tela da página pode ter endereço herdado.
+ * @returns {void}
+ */
+export function dropInheritedAddress(opts, state) {
+  if (state._sheetAddressSeen) return;
+  state._sheetAddressSeen = true;
+  const inTab = markOnce(() => globalThis.sessionStorage);
+  const inDevice = markOnce(() => globalThis.localStorage);
+  const inherited = !inTab && (!inDevice || pageEntryType() !== "navigate");
+  if (inherited && opts.charId === STARTER_SHEET_ID) opts.charId = "";
 }
 
 /**

@@ -2,3 +2,5 @@
 - subVersus: importar um quadro `.canvas` com o nome de uma nota mantém o texto e o segredo dela; a nota fica só para o Mestre.
 - subVersus: "Editar" em outra nota pergunta antes de descartar a que está sendo escrita.
 - subVersus: a ficha do Tormenta20 mostra e edita os atributos como no livro (0, +2) e mostra PM em vez de espaços de magia. Subir de nível nela não dá mais espaço de magia nem proficiência.
+- subVersus: recarregar depois de atualizar da v7.181 abre a ficha que estava na tela, e não a Lyra de exemplo, e "-1 Vida" não cai mais na ficha errada.
+- subVersus: a sala que o Mestre deixou, ou a de uma aba duplicada, não decide mais qual campanha abre, e o endereço da Lyra não leva a outra campanha.

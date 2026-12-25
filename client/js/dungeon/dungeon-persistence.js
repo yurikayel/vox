@@ -55,7 +55,7 @@ export async function bootstrapDungeonPersistence(state, store = getDefaultVttSt
   const targetId = routed || (isExplicitTable(routeTableId) ? "" : state.campaignId || hostTabCampaign(state.campaigns) || state.campaigns[0]?.id || "");
   if (targetId) {
     const first = await store.loadCampaign(targetId);
-    const loaded = routed ? first : await campaignOfOpenSheet(state, store, first);
+    const loaded = await campaignOfOpenSheet(state, store, first, Boolean(routed));
     if (loaded && state.joinMode !== "p2p_player") { // quem entrou por convite durante a leitura segue na mesa do convite
       Object.assign(hydrateStateFromCampaign(state, loaded), { viewerRole: ownViewerRole() });
       if (state.openSheetId) openSheetAt(state, state.openSheetId);
