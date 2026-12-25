@@ -15,6 +15,7 @@ import { filterChannelTopics } from "../community-channel.js";
 import * as newKeyGuard from "../new-key-guard.js";
 import * as peopleIndex from "../people-index.js";
 import * as profileDirectory from "../profile-directory.js";
+import { openCasesForCommunity } from "../report-review.js";
 import { resolveCommunityMetadata } from "./community-metadata.js";
 
 /**
@@ -43,12 +44,23 @@ async function applyNewKeyQuarantine(topics, meta, communityId, user, isUserMod)
   return { visible: topics.filter((t) => !held.has(t.id)), heldCount: held.size };
 }
 
+/** Denúncias para quem modera decidir; sem nenhuma aberta, nada é baixado. */
+async function loadCasesToDecide(ctx, user) {
+  if (!openCasesForCommunity(ctx.communityId).length) return [];
+  try {
+    const { loadManualCases } = await import("./report-review-flow.js");
+    return await loadManualCases({ ...ctx, viewers: [user, await localAccount.getRouteId()] });
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Carrega metadados e tópicos filtrados/ordenados de uma comunidade.
  *
  * @param {string} communityId Identificador da comunidade.
  * @param {string} user Rota do usuário atual.
- * @returns {Promise<{ meta: object, filteredTopics: object[], localTopics: object[], demo: boolean, gateway: string, isUserMod: boolean, heldCount: number }>} Estado base da comunidade.
+ * @returns {Promise<{ meta: object, filteredTopics: object[], localTopics: object[], demo: boolean, gateway: string, isUserMod: boolean, heldCount: number, manualCases: object[] }>} Estado base da comunidade.
  */
 export async function loadCommunityMetaAndTopics(communityId, user) {
   const { topics, demo, gateway } = await fetchRawCommunityTopics(communityId);
@@ -66,7 +78,8 @@ export async function loadCommunityMetaAndTopics(communityId, user) {
   const filtered = filterChannelTopics(mod.applyFilters(merged, modActions, meta.owner, meta.moderators, user), meta, user);
   const isUserMod = mod.isModerator(user, meta.owner, meta.moderators);
   const { visible, heldCount } = await applyNewKeyQuarantine(filtered, meta, communityId, user, isUserMod);
-  return { meta, filteredTopics: orderCommunityTopics(visible, "active"), localTopics, demo, gateway, isUserMod, heldCount };
+  const manualCases = isUserMod ? await loadCasesToDecide({ communityId, topics: merged, actions: modActions, meta }, user) : [];
+  return { meta, filteredTopics: orderCommunityTopics(visible, "active"), localTopics, demo, gateway, isUserMod, heldCount, manualCases };
 }
 
 /**

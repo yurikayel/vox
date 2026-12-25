@@ -11,6 +11,7 @@ import * as featureFlags from "../feature-flags.js";
 import * as wallet from "../wallet.js";
 import * as upload from "../upload.js";
 import * as peers from "../peers.js";
+import { resolveCasesForPost } from "../report-review.js";
 
 /**
  * Resolve metadados da comunidade (cache local, atualizações assinadas e remoto). Comunidade que nenhuma fonte conhece
@@ -140,8 +141,12 @@ export async function countCommunityMembers(communityId, meta) {
   return active.size || null;
 }
 
+/** Como cada ação encerra as denúncias da publicação. */
+const CASE_OUTCOME = Object.freeze({ hide: "kept", unhide: "restored" });
+
 /**
- * Executa ação moderativa assinada na comunidade e propaga pela malha.
+ * Executa ação moderativa assinada na comunidade e propaga pela malha. Ocultar ou devolver uma publicação fecha as denúncias
+ * abertas sobre ela, por qualquer botão que tenha vindo.
  *
  * @param {string} communityId Identificador da comunidade.
  * @param {string} action Tipo da ação moderativa (`hide`, `pin`, `unpin`, `lock`, `unlock`).
@@ -165,6 +170,7 @@ export async function dispatchCommunityModAction(communityId, action, targetId, 
   } catch {
     await cacheNode.saveLocalPost(modActionPost).catch(() => {});
   }
+  if (CASE_OUTCOME[action]) resolveCasesForPost(communityId, targetId, CASE_OUTCOME[action]);
   if (toArweave && featureFlags.isFeatureEnabled("arweaveUpload") && wallet.hasWallet()) {
     try {
       const tags = upload.buildTags("mod-action", { "Community-Id": communityId, Action: action, Target: targetId });

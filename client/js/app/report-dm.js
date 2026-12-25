@@ -154,7 +154,8 @@ async function notifyNaturalTargetSide(signed, { self, target }) {
 
 /**
  * Confere assinatura e salvaguardas, abre o caso e, se passar, publica `review-hide` na malha (gossip) e na memória central,
- * sem gravar no Arweave (ADR-019). Outra denúncia da mesma pessoa sobre a mesma publicação só avisa de novo se arquivar.
+ * sem gravar no Arweave (ADR-019). Outra denúncia da mesma pessoa sobre a mesma publicação só avisa de novo se arquivar, e quem já
+ * tem casos manuais demais não abre outro.
  *
  * @param {object} signed Corpo assinado da denúncia.
  * @param {object} d Dependências.
@@ -168,8 +169,9 @@ async function openReportCase(signed, d, quiet) {
   if (cases.some((c) => c.reportId === signed.reportId)) return null;
   if (!ctx || ctx === "waiting") return ctx;
   const { self, target, own, ...safeguards } = ctx;
-  const decision = review.decideAutoArchive({ cases, reportId: signed.reportId, postId: signed.postId, reporter: signed.author, ...safeguards });
-  const kase = { ...review.buildCase(signed, decision, d.now()), ...(own ? { own } : {}) };
+  const decision = review.decideAutoArchive({ cases, reportId: signed.reportId, postId: signed.postId, reporter: signed.author, communityId: signed.communityId, ...safeguards });
+  const kase = { ...review.buildCase(signed, decision, d.now()), ...(own ? { own } : {}), ...(quiet || !ctx.isMember ? { weak: true } : {}) };
+  if (review.isOverManualLimit(cases, kase)) return null;
   review.addCase(kase, d.storage);
   if (decision.archive) {
     await d.dispatchModAction(signed.communityId, review.REVIEW_HIDE_ACTION, signed.postId, { upload: false });
@@ -210,7 +212,7 @@ export async function retryHeldReports(user) {
   try {
     const d = await defaultReceiveDeps();
     for (const held of review.heldReportsFor(user)) {
-      if ((await openReportCase(held.signed, d, held.quiet)) !== "waiting") review.dropHeldReport(held);
+      if ((await openReportCase(held.signed, d, held.quiet)) !== "waiting") review.dropHeldReports(user, held.signed.reportId);
     }
   } finally {
     retrying = false;

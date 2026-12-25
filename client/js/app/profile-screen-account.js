@@ -10,6 +10,7 @@ import { isInboxBackupText, restoreInboxBackup } from "../identity/index.js";
 import * as profileDirectory from "../profile-directory.js";
 import { restoreKeepingData } from "../email-kit.js";
 import { dropAccountData } from "../social.js";
+import { dropHeldReports } from "../report-review.js";
 import { dropDraftsOfGoneAccounts } from "./inline-composer-state.js";
 import { clearWalletOwner, registeredWalletOwnerRoute } from "../dm-owner.js";
 import { releaseWalletDms } from "../cache-node.js";
@@ -83,6 +84,7 @@ function bindRemoveVaultAccount(address, onReload) {
         if (!(await releaseWalletOwnerOf(targetRoute))) return;
         if (localAccount.removeVaultAccount(targetRoute)) {
           dropAccountData(targetRoute);
+          dropHeldReports(targetRoute);
           dropDraftsOfGoneAccounts();
         }
         share.showToast("Conta removida do cofre.");

@@ -212,7 +212,7 @@ export function applyFilters(items, actions = [], communityOwner = "", rawModera
 
 /**
  * Tópico aberto por link direto: quem não pode vê-lo recebe `archived: true` (a tela mostra "arquivado").
- * A moderação continua abrindo tópicos ocultos, como antes.
+ * A moderação continua abrindo tópicos ocultos, marcados com `hiddenForOthers`.
  * @param {object} topic Tópico aberto.
  * @param {object[]} [actions=[]] Ações de moderação da comunidade.
  * @param {string} [communityOwner=""] Dono da comunidade.
@@ -224,7 +224,7 @@ export function filterTopicForViewer(topic, actions = [], communityOwner = "", r
   if (!topic) return topic;
   const [visible] = applyFilters([topic], actions, communityOwner, rawModerators, viewer);
   if (visible) return visible;
-  if (isModerator(viewer, communityOwner, rawModerators)) return topic;
+  if (isModerator(viewer, communityOwner, rawModerators)) return { ...topic, hiddenForOthers: true };
   return { ...topic, archived: true };
 }
 

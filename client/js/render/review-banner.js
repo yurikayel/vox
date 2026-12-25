@@ -48,15 +48,14 @@ function renderModeratorReviewHtml(topicId, communityId, cases) {
 }
 
 /**
- * Denúncia que não arquivou sozinha: motivo, por que ficou para decisão e botões. Nunca diz quem denunciou.
+ * Faixa do tópico no ar com denúncia que não arquivou sozinha: motivo, por que ficou para decisão e botões. Nunca diz quem denunciou.
  *
  * @param {string} postId Publicação.
  * @param {string} communityId Comunidade.
  * @param {object[]} cases Casos manuais da publicação.
- * @param {string} [link=""] HTML do link para a publicação, quando a faixa está fora dela.
  * @returns {string}
  */
-function renderManualCaseHtml(postId, communityId, cases, link = "") {
+function renderManualCaseHtml(postId, communityId, cases) {
   const attrs = `data-id="${escapeHtml(postId)}" data-comm="${escapeHtml(communityId)}" data-requires-entry`;
   const why = [...new Set(cases.map((c) => describeSkip(c.why)).filter(Boolean))].join("; ");
   return `
@@ -64,25 +63,48 @@ function renderManualCaseHtml(postId, communityId, cases, link = "") {
       <strong>Denúncia para você decidir.</strong> A publicação continua no ar${why ? `: ${escapeHtml(why)}` : ""}.
       ${renderCaseSummaryHtml(cases)}
       <div class="review-actions" style="display:flex; gap:0.5rem; flex-wrap:wrap;">
-        ${link}
         <button type="button" class="btn btn-outline btn-sm btn-review-leave" ${attrs}>Deixar no ar</button>
-        ${link ? "" : `<button type="button" class="btn btn-outline btn-sm btn-review-keep" ${attrs}>Arquivar</button>`}
+        <button type="button" class="btn btn-outline btn-sm btn-review-keep" ${attrs}>Arquivar</button>
       </div>
     </div>`;
 }
 
+/** Quantas publicações denunciadas a página da comunidade mostra de uma vez. */
+const MANUAL_SHOWN = 3;
+
 /**
- * Denúncias da comunidade que esperam decisão de quem modera, uma faixa por publicação, com link para ela.
+ * Lista curta das publicações com denúncia para decidir, na página da comunidade. A decisão é tomada dentro da publicação.
  * @param {string} communityId Comunidade.
+ * @param {{postId: string, title: string, cases: object[]}[]} [entries=[]] Resultado de `loadManualCases`.
  * @returns {string} HTML ou `""` se não há nenhuma.
  */
-export function renderManualCasesHtml(communityId) {
-  const byPost = new Map();
-  for (const c of manualCasesForCommunity(communityId)) byPost.set(c.postId, [...(byPost.get(c.postId) || []), c]);
-  return [...byPost].map(([postId, cases]) => {
+export function renderManualCasesHtml(communityId, entries = []) {
+  if (!entries.length) return "";
+  const items = entries.slice(0, MANUAL_SHOWN).map(({ postId, title, cases }) => {
     const href = `#/t/${encodeURIComponent(postId)}?c=${encodeURIComponent(communityId)}`;
-    return renderManualCaseHtml(postId, communityId, cases, `<a class="btn btn-primary btn-sm" href="${escapeHtml(href)}">Ver publicação</a>`);
+    return `<li style="overflow-wrap:anywhere;"><a href="${escapeHtml(href)}">${escapeHtml(title.length > 80 ? `${title.slice(0, 79).trimEnd()}…` : title || "Ver publicação")}</a>${renderCaseSummaryHtml(cases)}</li>`;
   }).join("");
+  const more = entries.length - MANUAL_SHOWN;
+  return `
+    <div class="banner-info review-manual" role="status" style="margin:0 0 0.75rem;">
+      <strong>Denúncias para você decidir</strong>
+      <ul style="margin:0.5rem 0 0; padding-left:1.25rem;">${items}</ul>
+      ${more > 0 ? `<p class="meta" style="margin:0.5rem 0 0;">e mais ${more}, que aparecem conforme você decide estas.</p>` : ""}
+    </div>`;
+}
+
+/**
+ * Faixa de decisão de um tópico no ar. Vazia se ele está oculto para os outros ou é da própria pessoa.
+ *
+ * @param {object|null} topic Tópico aberto.
+ * @param {string} topicId Id do tópico.
+ * @param {string} communityId Comunidade.
+ * @returns {string}
+ */
+function renderLiveTopicCasesHtml(topic, topicId, communityId) {
+  if (!topic || topic.hiddenForOthers || topic.isOwnLocalPost) return "";
+  const cases = manualCasesForCommunity(communityId).filter((c) => c.postId === topicId);
+  return cases.length ? renderManualCaseHtml(topicId, communityId, cases) : "";
 }
 
 /**
@@ -97,13 +119,10 @@ export function renderManualCasesHtml(communityId) {
  * @returns {string} HTML ou `""` se não há o que revisar.
  */
 export function renderReviewBannerHtml(topic, { isMod = false, topicId = "", communityId = "", now = Date.now(), cases = null } = {}) {
-  if (!topic?.inReview) {
-    const manual = isMod ? manualCasesForCommunity(communityId).filter((c) => c.postId === topicId) : [];
-    return manual.length ? renderManualCaseHtml(topicId, communityId, manual) : "";
-  }
+  if (!topic?.inReview) return isMod ? renderLiveTopicCasesHtml(topic, topicId, communityId) : "";
   const deadline = topic.reviewSince ? ` Prazo de revisão: ${describeDeadline(topic.reviewSince, now)}.` : "";
   const who = isMod ? "Só o autor e a moderação a veem." : "Só você e a moderação a veem.";
-  const modHtml = isMod ? renderModeratorReviewHtml(topicId, communityId, cases || openCasesForPost(topicId)) : "";
+  const modHtml = isMod ? renderModeratorReviewHtml(topicId, communityId, cases || openCasesForPost(communityId, topicId)) : "";
   return `
     <div class="banner-info review-banner" role="status" style="margin:0 0 0.75rem;">
       <strong>⏳ Em revisão.</strong> Esta publicação foi arquivada depois de uma denúncia. ${who}${deadline}

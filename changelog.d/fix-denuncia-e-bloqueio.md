@@ -2,7 +2,7 @@
 - Bloqueio: conta bloqueada não entrega mais mensagem, reação, confirmação de leitura nem aviso de "adicionou você". O que ela mandar durante o bloqueio não volta ao desbloquear, e o app avisa isso ao bloquear.
 - Bloqueio: a lista agora é de cada conta. Quem usa mais de uma conta no aparelho fica com a lista atual em todas elas e, daqui em diante, bloquear numa não afeta a outra. Remover uma conta do aparelho apaga também a lista dela, e a pergunta diz isso.
 - Moderação: a denúncia feita por alguém que você bloqueou vira caso para revisão, sem mostrar a mensagem nem o nome dessa pessoa.
-- Moderação: a denúncia que não arquiva sozinha agora aparece para quem modera na página da comunidade e no post, com botões para deixar no ar ou arquivar. Várias denúncias da mesma pessoa sobre o mesmo post geram um aviso só, e a de uma comunidade que ainda não carregou no aparelho espera por ela.
+- Moderação: a denúncia que não arquiva sozinha agora aparece para quem modera numa lista curta na página da comunidade; dentro do post há botões para deixar no ar ou arquivar. Ocultar o post por qualquer caminho fecha a denúncia, e uma conta sozinha não enche a lista. Várias denúncias da mesma pessoa sobre o mesmo post geram um aviso só, e a de uma comunidade que ainda não carregou no aparelho espera por ela.
 - Regras de moderação: "Importar Regras" volta a aceitar o arquivo de "Exportar Regras", inclusive os já exportados.
 - Mensagens: "nova(s) mensagem(ns)" não conta mais o que foi descartado.
 - Pessoas: quando a conta não aceita desconhecidos, o aviso "adicionou você" de quem não é contato não aparece mais.

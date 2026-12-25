@@ -2,6 +2,9 @@
 
 import * as review from "../report-review.js";
 import * as share from "../share.js";
+import * as mod from "../moderation.js";
+import * as cacheNode from "../cache-node.js";
+import { authorOfPost } from "../report.js";
 
 /** "left" encerra o caso de um post que nunca saiu do ar, sem publicar nada; vale como denúncia rejeitada. "restored" publica `unhide` na malha (e memória central), sem Arweave; "kept" publica `hide`, como o botão "Ocultar da rede". */
 const DECISIONS = Object.freeze({
@@ -21,7 +24,40 @@ const DONE_TEXT = Object.freeze({
 const BUTTONS = Object.freeze({ "btn-review-restore": "restored", "btn-review-leave": "left", "btn-review-keep": "kept" });
 
 /**
- * Registra decisão de revisão moderativa e propaga hide/unhide na comunidade.
+ * Denúncias que esperam decisão manual, para a página da comunidade. Só entram as de publicação que este aparelho conhece ali e
+ * que está no ar; a de publicação que ainda vai chegar fica guardada. Caso de publicação já oculta é fechado.
+ *
+ * @param {{communityId: string, topics: object[], actions: object[], meta: object, viewers: string[]}} ctx Dados já carregados
+ * da comunidade; `viewers` são as contas de quem vê (a primeira é a que modera), que não recebem denúncia sobre a própria publicação.
+ * @returns {Promise<{postId: string, title: string, cases: object[]}[]>} Uma entrada por publicação; as de membro primeiro.
+ */
+export async function loadManualCases({ communityId, topics, actions, meta, viewers }) {
+  const byPost = new Map();
+  for (const c of review.openCasesForCommunity(communityId)) byPost.set(c.postId, [...(byPost.get(c.postId) || []), c]);
+  const found = [];
+  for (const [postId, open] of byPost) {
+    const post = topics.find((t) => t.id === postId) || (await cacheNode.getLocalPost(postId).catch(() => null));
+    const seen = mod.filterTopicForViewer(post || { id: postId }, actions, meta.owner, meta.moderators, viewers[0]);
+    if (seen.hiddenForOthers) review.resolveCasesForPost(communityId, postId, "kept");
+    if (seen.hiddenForOthers || seen.inReview || post?.communityId !== communityId || viewers.includes(authorOfPost(post))) continue;
+    const cases = open.filter((c) => c.status === "manual" && !c.own);
+    if (!cases.length) continue;
+    found.push({ postId, title: post.title || "", cases });
+  }
+  const fromMember = (e) => e.cases.some((c) => !c.weak && c.why !== "not-member");
+  return found.sort((x, y) => fromMember(y) - fromMember(x));
+}
+
+/** Diz se a publicação está escondida agora, pelas ações de moderação que este aparelho alcança. */
+async function isHiddenNow(communityId, postId) {
+  const { resolveCommunityMetadata } = await import("./community-metadata.js");
+  const [meta, actions, post] = await Promise.all([resolveCommunityMetadata(communityId), mod.fetchModActions(communityId), cacheNode.getLocalPost(postId).catch(() => null)]);
+  return Boolean(mod.filterTopicForViewer(post || { id: postId }, actions, meta.owner, meta.moderators).archived);
+}
+
+/**
+ * Registra decisão de revisão moderativa e propaga hide/unhide na comunidade. "left" é recusado se a publicação foi arquivada
+ * depois que a tela abriu: a decisão passa a ser sobre o arquivamento.
  *
  * @param {string} communityId Id da comunidade.
  * @param {string} postId Id da publicação.
@@ -35,11 +71,12 @@ const BUTTONS = Object.freeze({ "btn-review-restore": "restored", "btn-review-le
 export async function decideReview(communityId, postId, outcome, { dispatch, storage = globalThis.localStorage, now = Date.now() } = {}) {
   const decision = DECISIONS[outcome];
   if (!decision || !communityId || !postId) throw new Error("Revisão sem publicação ou comunidade.");
+  if (outcome === "left" && (await isHiddenNow(communityId, postId))) throw new Error("Esta publicação já foi arquivada. Abra-a de novo para decidir.");
   if (decision.action) {
     const send = dispatch || (await import("./screens-community.js")).dispatchCommunityModAction;
     await send(communityId, decision.action, postId, { upload: decision.upload });
   }
-  review.resolveCasesForPost(postId, decision.closes || outcome, { storage, now });
+  review.resolveCasesForPost(communityId, postId, decision.closes || outcome, { storage, now });
   return decision;
 }
 

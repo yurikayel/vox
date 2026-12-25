@@ -18,12 +18,12 @@ import { decideReview } from "../client/js/app/report-review-flow.js";
 import { canonicalCommunityPostId } from "../client/js/community-updates.js";
 import { ingestDecryptedEnvelope } from "../client/js/app/dm-wire.js";
 import { pollInboxMessages } from "../client/js/app/screens-dm-inbox.js";
-import * as banner from "../client/js/render/review-banner.js";
+import { renderReviewBannerHtml } from "../client/js/render/review-banner.js";
+import { loadCommunityMetaAndTopics } from "../client/js/app/community-data.js";
+import { dispatchCommunityModAction } from "../client/js/app/community-metadata.js";
 import { renderCommunityTabContent } from "../client/js/render/community-page.js";
 import { renderModerationSettingsSection } from "../client/js/render/network-sections.js";
 
-const { renderReviewBannerHtml } = banner;
-const renderManualCasesHtml = (id) => banner.renderManualCasesHtml(id);
 const ANTIGA = "vox-moderation-blocked-v1";
 const toasts = captureToasts(installFakeDom());
 globalThis.location ||= { hash: "", origin: "https://vox.test", pathname: "/app/", search: "" };
@@ -157,6 +157,24 @@ async function denunciaDeBloqueada(communityId, over = {}) {
   await ingestDecryptedEnvelope(env(b, a), review.serializeReportDm(signed, review.buildReportDmMessage(rec)), { level: "verified", from: b });
   return rec;
 }
+/** Aba Tópicos da comunidade como `a` a vê, com os dados que a tela carrega. */
+async function pagina(id) {
+  const base = await loadCommunityMetaAndTopics(id, a);
+  return renderCommunityTabContent("posts", { communityId: id, commTitle: "Bairro", meta: base.meta, topics: [], recentPeople: [], isMod: base.isUserMod, manualCases: base.manualCases });
+}
+/** O tópico como a tela de `a` o recebe. */
+async function faixaNoPost(id, postId) {
+  const topic = mod.filterTopicForViewer(await cacheNode.getLocalPost(postId), await mod.fetchModActions(id), a, "", a);
+  return renderReviewBannerHtml(topic, { isMod: true, topicId: postId, communityId: id });
+}
+const situacoes = (id) => review.listCases().filter((c) => c.communityId === id).map((c) => c.status);
+/** Denúncia de alguém que é membro e não está bloqueado, direto no aparelho de quem modera. */
+async function denunciaDeMembro(communityId, over = {}) {
+  await localAccount.switchActiveAccount(b);
+  const signed = await localAccount.signPayload(review.buildSignedReportBody({ id: `rep2_${++seq}`, postId: `${communityId}_p`, communityId, reason: "spam", ts: Date.now(), ...over }));
+  await localAccount.switchActiveAccount(a);
+  return reportDm.receiveReportDm({ to: a }, signed);
+}
 const recebidas = () => toasts.filter((t) => /Denúncia recebida/.test(t.text));
 
 test("denúncia de bloqueada que não arquiva: aviso sem conversa nem nome, com botão para a publicação", async () => {
@@ -182,39 +200,145 @@ test("describeReceivedCase: só manda à conversa quando ela existe", () => {
 test("caso manual aparece na comunidade e no post de quem modera, sem dizer quem denunciou", async () => {
   await comunidade("c-lista");
   await denunciaDeBloqueada("c-lista");
-  const ctx = { communityId: "c-lista", commTitle: "Bairro", meta: { id: "c-lista", title: "Bairro" }, topics: [], recentPeople: [] };
-  const pagina = renderCommunityTabContent("posts", { ...ctx, isMod: true });
-  assert.match(pagina, /href="#\/t\/c-lista_p\?c=c-lista"/);
-  assert.ok(!pagina.includes(b), "sem quem denunciou");
-  assert.doesNotMatch(renderCommunityTabContent("posts", { ...ctx, isMod: false }), /c-lista_p/);
-  const faixa = renderReviewBannerHtml({ id: "c-lista_p" }, { isMod: true, topicId: "c-lista_p", communityId: "c-lista" });
+  const html = await pagina("c-lista");
+  assert.match(html, /href="#\/t\/c-lista_p\?c=c-lista"/);
+  assert.ok(!html.includes(b), "sem quem denunciou");
+  const faixa = await faixaNoPost("c-lista", "c-lista_p");
+  assert.match(faixa, /continua no ar/);
   assert.match(faixa, /btn-review-keep/);
   assert.match(faixa, /btn-review-leave/);
   assert.ok(!faixa.includes(b));
-  assert.equal(renderReviewBannerHtml({ id: "c-lista_p" }, { isMod: false, topicId: "c-lista_p" }), "");
+  assert.equal(renderReviewBannerHtml({ id: "c-lista_p" }, { isMod: false, topicId: "c-lista_p", communityId: "c-lista" }), "");
   const enviados = [];
   await decideReview("c-lista", "c-lista_p", "left", { dispatch: async (...x) => enviados.push(x) });
   assert.deepEqual(enviados, [], "deixar no ar não publica nada");
-  assert.equal(renderManualCasesHtml("c-lista"), "");
+  assert.doesNotMatch(await pagina("c-lista"), /c-lista_p/);
 });
 
-test("caso sobre publicação da própria pessoa que modera não aparece para ela", async () => {
+test("manual e depois arquivada: a página não diz que está no ar, e 'Deixar no ar' numa tela antiga não rejeita ninguém", async () => {
+  await comunidade("c-ordem1");
+  await denunciaDeBloqueada("c-ordem1");
+  await dispatchCommunityModAction("c-ordem1", "review-hide", "c-ordem1_p", { upload: false });
+  assert.doesNotMatch(await pagina("c-ordem1"), /c-ordem1_p/);
+  const faixa = await faixaNoPost("c-ordem1", "c-ordem1_p");
+  assert.match(faixa, /Em revisão/);
+  assert.match(faixa, /1 denúncia/, "a denúncia manual entra na revisão");
+  await assert.rejects(decideReview("c-ordem1", "c-ordem1_p", "left"), /arquivada/);
+  assert.deepEqual(situacoes("c-ordem1"), ["manual"], "segue aberta");
+  await decideReview("c-ordem1", "c-ordem1_p", "restored");
+  assert.deepEqual(situacoes("c-ordem1"), ["restored"]);
+  const [visto] = mod.applyFilters([{ id: "c-ordem1_p", owner: "vx_terceiro" }], await mod.fetchModActions("c-ordem1"), a, "", "vx_outra");
+  assert.ok(visto, "voltou mesmo para todos");
+});
+
+test("arquivada e depois manual: a denúncia nova não abre faixa de 'no ar'", async () => {
+  await comunidade("c-ordem2", { membro: true });
+  mod.unblockUser(b);
+  assert.equal((await denunciaDeMembro("c-ordem2")).status, "pending");
+  review.addCase(review.buildCase({ reportId: "man_o2", postId: "c-ordem2_p", communityId: "c-ordem2", reason: "spam", author: "vx_naomembro", ts: Date.now() }, { archive: false, why: "not-member" }));
+  assert.doesNotMatch(await pagina("c-ordem2"), /c-ordem2_p/);
+  assert.match(await faixaNoPost("c-ordem2", "c-ordem2_p"), /2 denúncias/);
+  await decideReview("c-ordem2", "c-ordem2_p", "kept");
+  assert.deepEqual(situacoes("c-ordem2"), ["kept", "kept"]);
+});
+
+test("'Ocultar da rede' fecha o caso; ocultar por outra pessoa da moderação também, ao abrir a comunidade", async () => {
+  await comunidade("c-oculta");
+  await denunciaDeBloqueada("c-oculta");
+  await dispatchCommunityModAction("c-oculta", "hide", "c-oculta_p");
+  assert.deepEqual(situacoes("c-oculta"), ["kept"]);
+  assert.equal(await faixaNoPost("c-oculta", "c-oculta_p"), "");
+  await comunidade("c-oculta2");
+  await denunciaDeBloqueada("c-oculta2");
+  await cacheNode.saveLocalPost({ id: "mod_fora", type: "mod-action", action: "hide", target: "c-oculta2_p", communityId: "c-oculta2", author: a, ts: Date.now() });
+  assert.equal(await faixaNoPost("c-oculta2", "c-oculta2_p"), "");
+  assert.doesNotMatch(await pagina("c-oculta2"), /c-oculta2_p/);
+  assert.deepEqual(situacoes("c-oculta2"), ["kept"]);
+});
+
+test("decidir numa comunidade não fecha caso de outra que cita o mesmo post", async () => {
+  for (const c of ["c-um", "c-dois"]) review.addCase(review.buildCase({ reportId: `x_${c}`, postId: "p_x", communityId: c, reason: "spam", author: "vx_q", ts: 1 }, { archive: c === "c-um", why: c === "c-um" ? "ok" : "not-member" }));
+  await decideReview("c-dois", "p_x", "left");
+  assert.deepEqual(situacoes("c-um"), ["pending"]);
+  assert.deepEqual(situacoes("c-dois"), ["restored"]);
+});
+
+test("post que o aparelho não conhece naquela comunidade: sem faixa, e o caso aparece quando o post chega", async () => {
+  await comunidade("c-espera");
+  await denunciaDeBloqueada("c-espera", { postId: "c-espera_tarde" });
+  await denunciaDeBloqueada("c-espera", { postId: "c-lista_p" });
+  assert.doesNotMatch(await pagina("c-espera"), /para você decidir/);
+  await cacheNode.saveLocalPost({ id: "c-espera_tarde", type: "topic", communityId: "c-espera", title: "Chegou", author: "vx_terceiro", ts: 1 });
+  const html = await pagina("c-espera");
+  assert.match(html, /c-espera_tarde/);
+  assert.doesNotMatch(html, /c-lista_p/);
+});
+
+test("uma conta sozinha não enche a fila, os avisos nem a página, e não tira caso real", async () => {
+  await comunidade("c-cheia");
+  review.addCase(review.buildCase({ reportId: "real", postId: "c-cheia_p", communityId: "c-cheia", reason: "spam", author: "vx_membro", ts: 1 }, { archive: false, why: "rejected-streak" }));
+  for (let i = 0; i < 8; i++) await denunciaDeBloqueada("c-cheia", { postId: `inventado_${i}` });
+  assert.equal(situacoes("c-cheia").length, 1 + review.MAX_MANUAL_WEAK);
+  assert.equal(recebidas().length, review.MAX_MANUAL_WEAK);
+  assert.match(await pagina("c-cheia"), /c-cheia_p/);
+});
+
+test("página mostra poucos casos e 'mais N', com os de membro antes", async () => {
+  await comunidade("c-muitas");
+  for (let i = 0; i < 6; i++) {
+    await cacheNode.saveLocalPost({ id: `m_${i}`, type: "topic", communityId: "c-muitas", title: `Post ${i}`, author: "vx_terceiro", ts: 1 });
+    const membro = i === 0;
+    review.addCase(review.buildCase({ reportId: `mm_${i}`, postId: `m_${i}`, communityId: "c-muitas", reason: "spam", author: `vx_${i}`, ts: 1 }, { archive: false, why: membro ? "rejected-streak" : "not-member" }));
+  }
+  const html = await pagina("c-muitas");
+  assert.equal(html.match(/href="#\/t\/m_\d/g).length, 3);
+  assert.match(html, /#\/t\/m_0/);
+  assert.match(html, /mais 3/);
+});
+
+test("corte da fila: saem primeiro os resolvidos, depois os de não membro; caso real fica", () => {
+  const caso = (i, over) => ({ reportId: `c${i}`, postId: `p${i}`, communityId: "c", reporter: `r${i}`, reason: "spam", status: "manual", why: "rejected-streak", ...over });
+  const fila = [
+    ...Array.from({ length: 200 }, (_, i) => caso(i, { why: "not-member" })),
+    ...Array.from({ length: 99 }, (_, i) => caso(1000 + i, { status: "restored" })),
+    caso("real"), caso("real2", { status: "pending", why: "ok" }),
+  ];
+  const cortada = review.saveCases(fila);
+  assert.equal(cortada.length, 300);
+  assert.equal(cortada.filter((c) => c.status === "restored").length, 98);
+  const cheia = review.saveCases([...Array.from({ length: 310 }, (_, i) => caso(i, { why: "not-member" })), caso("real")]);
+  assert.ok(cheia.some((c) => c.reportId === "creal"));
+});
+
+test("caso sobre publicação da própria pessoa que modera não aparece para ela, nem se o post chega depois", async () => {
   await comunidade("c-propria");
   await cacheNode.saveLocalPost({ id: "c-propria_meu", type: "topic", communityId: "c-propria", title: "t", author: a, ts: 1 });
   await denunciaDeBloqueada("c-propria", { postId: "c-propria_meu" });
-  assert.equal(renderManualCasesHtml("c-propria"), "");
-  assert.equal(renderReviewBannerHtml({ id: "c-propria_meu" }, { isMod: true, topicId: "c-propria_meu", communityId: "c-propria" }), "");
-  assert.equal(recebidas().length, 0);
+  await denunciaDeBloqueada("c-propria", { postId: "c-propria_meu2" });
+  await cacheNode.saveLocalPost({ id: "c-propria_meu2", type: "topic", communityId: "c-propria", title: "t", author: a, ts: 1 });
+  assert.doesNotMatch(await pagina("c-propria"), /c-propria_meu/);
+  assert.equal(await faixaNoPost("c-propria", "c-propria_meu"), "");
+});
+
+test("remover a conta apaga as denúncias em espera dela, e só as dela", () => {
+  const s = (i) => ({ reportId: `r${i}`, postId: "p", communityId: "c", author: "vx_quem", authorDisplay: "Nome", ts: Date.now() });
+  review.holdReport({ signed: s(1), to: a });
+  review.holdReport({ signed: s(2), to: b });
+  review.dropHeldReports(b);
+  assert.equal(review.heldReportsFor(b).length, 0);
+  assert.equal(review.heldReportsFor(a).length, 1);
+  const src = readFileSync(new URL("../client/js/app/profile-screen-account.js", import.meta.url), "utf8");
+  assert.match(src, /dropAccountData\(targetRoute\);\s*dropHeldReports\(targetRoute\);/);
 });
 
 test("várias denúncias da mesma pessoa sobre a mesma publicação: um aviso e uma denúncia na conta", async () => {
   await comunidade("c-repete");
   for (let i = 0; i < 4; i++) await denunciaDeBloqueada("c-repete");
   assert.equal(recebidas().length, 1);
-  assert.match(renderManualCasesHtml("c-repete"), /1 denúncia:/);
+  assert.match(await pagina("c-repete"), /1 denúncia:/);
   await denunciaDeBloqueada("c-repete", { reason: "assedio" });
   assert.equal(recebidas().length, 1, "outro motivo entra no caso, sem outro aviso");
-  assert.match(renderManualCasesHtml("c-repete"), /1 denúncia: .*;/);
+  assert.match(await pagina("c-repete"), /1 denúncia: [^<]*;/);
 });
 
 test("comunidade ainda não carregada: a denúncia espera e vira caso quando a comunidade chega", async () => {
@@ -245,7 +369,7 @@ test("denúncia em espera: limite por pessoa, e a que venceu sai", async () => {
   for (let i = 0; i < 9; i++) review.holdReport({ signed: s(i), to: "vx_m", quiet: true }, storage, agora);
   assert.equal(review.heldReportsFor("vx_outra", storage).length, 0);
   assert.equal(review.heldReportsFor("vx_m", storage).length, review.MAX_HELD_PER_REPORTER);
-  review.dropHeldReport({ signed: s(0), to: "vx_m" }, storage);
+  review.dropHeldReports("vx_m", "r0", storage);
   assert.equal(review.heldReportsFor("vx_m", storage).length, review.MAX_HELD_PER_REPORTER - 1);
   store.clear();
   review.holdReport({ signed: s(1, "vx_v", agora - review.REPORT_MAX_AGE_MS - 1), to: "vx_m" }, storage, agora);

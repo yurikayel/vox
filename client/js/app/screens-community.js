@@ -245,7 +245,7 @@ async function mountFullCommunityPage({ communityId, tab, user, base, specifics,
   const seedChecklist = resolveCommunitySeedChecklist(communityId, user, meta, base.filteredTopics.length, peerSettings);
 
   render.renderCommunity(main, communityId, base.filteredTopics, meta, {
-    isMember, isMod: base.isUserMod, walletAddress: user, routeId, activeTab: tab, listings: specifics.listings,
+    isMember, isMod: base.isUserMod, manualCases: base.manualCases, walletAddress: user, routeId, activeTab: tab, listings: specifics.listings,
     proposals: specifics.proposals, recentPeople, neighborStats, commOnly: peerSettings.commOnly,
     seedChecklist, mirrorStatus: communityMirror.getMirrorStatusForCommunity(communityId),
   });
@@ -270,7 +270,7 @@ async function mountFullCommunityPage({ communityId, tab, user, base, specifics,
 function buildCommunityTabProps({ communityId, meta, base, specifics, recentPeople, isMember, memberCount }) {
   return {
     communityId, commTitle: meta.title || communityId, meta, topics: base.filteredTopics,
-    listings: specifics.listings, proposals: specifics.proposals, recentPeople, isMember, memberCount, isMod: base.isUserMod,
+    listings: specifics.listings, proposals: specifics.proposals, recentPeople, isMember, memberCount, isMod: base.isUserMod, manualCases: base.manualCases,
   };
 }
 
