@@ -13,6 +13,7 @@ import { renderStateCard } from "../shared/state-card.js";
 import { dispatchCampaignOp } from "./dungeon-sync-bridge.js";
 import { valOf } from "./dungeon-form-values.js";
 import { dungeonIcon } from "./rpg-illustrations.js";
+import { splitCanvasSecrets, splitGmSecrets } from "./vtt-schema.js";
 
 const FOLDERS = ["NPCs", "Locais", "Pistas", "Notas"];
 
@@ -114,10 +115,7 @@ export function boardReach(note) {
 }
 
 /** Quadro guardado antes do corte na importação, com segredo ainda dentro de um cartão. */
-function hasBoardSecrets(note) {
-  const nodes = Array.isArray(note.canvasJson?.nodes) ? note.canvasJson.nodes : [];
-  return nodes.some((n) => /%%[\s\S]*%%|^>\s*\[!gm\b/im.test(String(n?.text || "")));
-}
+const hasBoardSecrets = (note) => Boolean(splitCanvasSecrets(note.canvasJson).gmSecretMarkdown);
 
 /** Por que a nota ainda não pode ser mostrada pela lista, ou vazio. */
 function whyNotShown(note) {
@@ -360,15 +358,13 @@ function mergeSecrets(saved, fresh) {
  * uma nota importada; nota nova ganha um id próprio (o id pelo nome juntaria notas homônimas). O campo do segredo
  * substitui o guardado (vazio apaga); sem o campo, o guardado fica. O trecho entre `%%...%%` escrito no texto da mesa
  * ainda sai dele e se junta ao segredo, como na importação de `.md`, e o mesmo vale para o segredo que um quadro antigo
- * ainda tenha dentro dos cartões. O corte vem da ponte Markdown/Canvas (`obsidian-bridge.js`),
- * carregada por `import()` só ao salvar: ela está no precache, então salva sem rede, e abrir a Mesa não a baixa.
+ * ainda tenha dentro dos cartões. O corte é o mesmo da importação (`splitGmSecrets`).
  * @param {{ title: string, text: string, secret?: string, visibility: "shared"|"gm_only" }} fields Campos lidos do formulário.
  * @param {object|null|undefined} existing Nota em edição, ou nada para nota nova.
  * @returns {Promise<object>} Nota parcial para o redutor.
  */
 export async function buildNoteFromFields(fields, existing) {
   const base = existing || { id: `nota-${crypto.randomUUID().slice(0, 12)}` };
-  const { splitCanvasSecrets, splitGmSecrets } = await import("./obsidian-bridge.js");
   const { publicMarkdown, gmSecretMarkdown } = splitGmSecrets(fields.text);
   const board = base.canvasJson ? splitCanvasSecrets(base.canvasJson) : { canvasJson: null, gmSecretMarkdown: "" };
   const fresh = [gmSecretMarkdown, board.gmSecretMarkdown].filter(Boolean).join("\n\n");
@@ -391,11 +387,16 @@ function clearNoteForm(state) {
 }
 
 /**
- * Nota que o jogador via e que passa a ser só do Mestre: primeiro sai `NOTE_VISIBILITY`, que pede ao aparelho do jogador
+ * Antes de gravar por cima, no formulário e na importação: nota que o jogador via e que passa a ser só do Mestre. Primeiro sai `NOTE_VISIBILITY`, que pede ao aparelho do jogador
  * a cópia nova da campanha (sem a nota). Só o `NOTE_UPSERT` não basta: ele não segue para o jogador quando a nota já é
  * só do Mestre, e o jogador ficaria com a cópia antiga.
+ * @param {object} state Sessão da Mesa.
+ * @param {object|null|undefined} existing Nota guardada com o mesmo id, se houver.
+ * @param {string} visibility Visibilidade com que ela vai ser gravada.
+ * @param {object} [store] Store da campanha.
+ * @returns {Promise<void>} Concluído depois de avisar, ou na hora quando não há o que recolher.
  */
-async function hideBeforeUpsert(state, existing, visibility, store) {
+export async function hideBeforeUpsert(state, existing, visibility, store) {
   if (!existing || visibility !== "gm_only" || existing.visibility === "gm_only") return;
   await dispatchCampaignOp(state, "NOTE_VISIBILITY", { noteId: existing.id, visibility: "gm_only" }, { store });
 }

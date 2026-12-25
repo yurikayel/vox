@@ -1,6 +1,6 @@
 /**
  * @file D8, segunda volta: o formulário de nota do Mestre funciona sem rede (as ações moram em `screen-notes.js`, que já
- * está no precache da Mesa, e a ponte do segredo `%%...%%` chega por `import()`, também do precache), não perde o que o Mestre digitou quando a tela é redesenhada por uma jogada que chega (nome, texto e a chave "Mostrar para a mesa"
+ * está no precache da Mesa, com o corte do segredo `%%...%%`), não perde o que o Mestre digitou quando a tela é redesenhada por uma jogada que chega (nome, texto e a chave "Mostrar para a mesa"
  * ficam como estavam), avisa o aparelho do jogador quando uma nota da mesa toda passa a ser só do Mestre, e aparece no
  * Escudo do Mestre mesmo antes da primeira nota.
  */
@@ -63,12 +63,14 @@ function typeInto(listeners, name, form) {
   listeners.input({ target });
 }
 
-test("sem rede: as ações de nota moram num módulo do precache da Mesa, e a ponte do segredo também está no precache", () => {
+test("sem rede: as ações de nota moram num módulo do precache da Mesa, e o corte do segredo também está no precache", () => {
   const { modules } = requiredAssets(clientRoot);
   const shell = new Set(readSwList(fs.readFileSync(path.join(clientRoot, "sw.js"), "utf8"), "SHELL_ASSETS"));
   assert.ok(modules.includes("./js/dungeon/screen-notes.js"), "o módulo das ações está no fechamento estático da Mesa");
   assert.ok(shell.has("./js/dungeon/screen-notes.js"), "salvar, editar, apagar e cancelar não podem depender da rede");
-  assert.ok(shell.has("./js/dungeon/obsidian-bridge.js"), "o corte de %%...%% chega por import() e também está no precache");
+  assert.ok(modules.includes("./js/dungeon/vtt-schema.js"), "o corte de %%...%% está no fechamento estático");
+  assert.ok(shell.has("./js/dungeon/vtt-schema.js"), "e também no precache");
+  assert.ok(shell.has("./js/dungeon/obsidian-bridge.js"), "importar e exportar também funcionam sem rede");
 });
 
 test("nota nova: uma jogada que redesenha a tela no meio da escrita não apaga nome nem muda quem vê", async () => {
