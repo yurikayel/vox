@@ -12,6 +12,7 @@ import { renderEntrySeal, renderFairplayStatus, isFairplayLabEnabled } from "./v
 import { renderFairplayAccess, renderFairplayPlayerAccess } from "./vtt-fairplay-acesso.js";
 import { renderPlayerConnection } from "./dungeon-vtt-join.js";
 import { visibleChatForViewer } from "./mesa-e1-menor.js";
+import { playerRouteOf } from "./dungeon-sync-bridge.js";
 import { GM_SPEAKER, GM_BADGE } from "./dungeon-state.js";
 
 /** Atalhos de ação sugeridos na crônica da Mesa. */
@@ -159,13 +160,6 @@ function renderFormulaTray(state) {
     ${renderLastFormulaSummary(state)}`;
 }
 
-/** Rotas que respondem pela ficha: o dono declarado e os donos dos tokens ligados a ela. */
-function sheetOwnerRoutes(doc, sheetId) {
-  const tokens = Object.values(doc.scenesById || {}).flatMap((scene) => scene?.tokens || []);
-  const tokenOwners = tokens.filter((t) => t?.sheetId === sheetId).map((t) => t.ownerRouteId);
-  return [doc.sheetsById?.[sheetId]?.owner_pubkey_p256, ...tokenOwners];
-}
-
 /**
  * Diz se a ficha ativa é de outra pessoa da mesa: tem dono (declarado ou por token) que não é o Mestre. Ficha sem
  * dono, ou gravada como "local" antes do convite, é do Mestre que a criou.
@@ -173,11 +167,7 @@ function sheetOwnerRoutes(doc, sheetId) {
  * @returns {boolean} `true` quando a ficha ativa é de um jogador.
  */
 export function isOtherPersonSheet(state) {
-  const doc = state.campaignDoc;
-  const sheetId = state.sheet?.character_id;
-  if (!doc || !sheetId) return false;
-  const gmId = String(doc.gmRouteId || state.gmRouteId || "");
-  return sheetOwnerRoutes(doc, sheetId).some((id) => id && id !== "local" && id !== gmId);
+  return Boolean(playerRouteOf(state, state.sheet?.character_id));
 }
 
 /**
