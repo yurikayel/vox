@@ -59,7 +59,7 @@ test("c) T20 com Des 14: o teste de Destreza soma +4 e o cabeçalho mostra +4", 
   const state = stateFor("t20");
   const roll = await click(state, "roll-ability", { ability: "dex" });
   assert.equal(bonusOf(roll), 4);
-  assert.match(renderSheetHero(state.sheet), /data-ability="dex"[^>]*><strong>14 \(\+4\)</);
+  assert.match(renderSheetHero(state.sheet), /data-ability="dex"[^>]*><strong>\+4</);
 });
 
 test("d) 5e com Des 14 (controle): Furtividade e teste de Destreza somam +2", async () => {

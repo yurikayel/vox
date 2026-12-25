@@ -24,8 +24,9 @@ import {
 import { formatInWorldDate } from "./vtt-calendar.js";
 import { buildLevelUpPlan } from "./vtt-levelup.js";
 import { createCampaign, ensureSheetMeta } from "./vtt-schema.js";
-import { dropPendingRestore, isExplicitTable, refreshStoreSummary, saveRestoredPackage } from "./dungeon-restore.js";
-import { boardReach, hideBeforeUpsert, noteNotice } from "./screen-notes.js";
+import { dropPendingRestore, isExplicitTable, refreshStoreSummary, saveRestoredPackage, saveSheetFromFile } from "./dungeon-restore.js";
+import { boardReach, noteNotice, upsertNoteFromFile } from "./screen-notes.js";
+import { keptNotice } from "./dungeon-form-values.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { forgetGuestInvite } from "./vtt-sync-codec.js";
 import { tryStartFairplayRoll } from "./vtt-fairplay-roll-flow.js";
@@ -55,7 +56,7 @@ export async function bootstrapDungeonPersistence(state, store = getDefaultVttSt
   const targetId = routed || (isExplicitTable(routeTableId) ? "" : state.campaignId || hostTabCampaign(state.campaigns) || state.campaigns[0]?.id || "");
   if (targetId) {
     const first = await store.loadCampaign(targetId);
-    const loaded = routed ? first : await campaignOfOpenSheet(state, store, first);
+    const loaded = await campaignOfOpenSheet(state, store, first, Boolean(routed));
     if (loaded && state.joinMode !== "p2p_player") { // quem entrou por convite durante a leitura segue na mesa do convite
       Object.assign(hydrateStateFromCampaign(state, loaded), { viewerRole: ownViewerRole() });
       if (state.openSheetId) openSheetAt(state, state.openSheetId);
@@ -366,27 +367,31 @@ export async function exportCampaignBackup(state, opts = {}) {
   return { filename: `${doc.id}.voxrpg.zip`, bytes: zipBytes, mime: "application/zip" };
 }
 
-/** Nota de arquivo: por cima de uma que a mesa via, o aparelho do jogador é avisado antes. */
-async function upsertImportedNote(state, note, store) {
-  await hideBeforeUpsert(state, state.campaignDoc?.notesById?.[note.id], note.visibility, store);
-  await upsertCampaignNote(state, note, store);
-}
-
 async function importMarkdownIntoCampaign(state, text, fileName, store) {
   if (!state.campaignId) await createAndSelectCampaign(state, state.tableName || "Campanha Importada", { store });
-  const { markdownToSheet, readNoteFile, splitFrontmatter } = await loadBridge();
+  const { readNoteFile, readSheetFile, splitFrontmatter } = await loadBridge();
   const { data } = splitFrontmatter(text);
   const isSheet = data.tipo === "ficha" || data.tipo === "npc" || data.vox_tipo === "ficha" || Boolean(data.atributos) || Boolean(data.abilities);
   if (isSheet) {
-    const sheet = markdownToSheet(text, { campaign_id: state.campaignId, name: fileName.replace(/\.md$/i, "") });
-    await dispatchCampaignOp(state, "SHEET_UPSERT", { sheet, setActive: true }, { store });
-    state.campaignNotice = `Ficha "${sheet.attributes_lww.name}" importada do Markdown.`;
-    return { ok: true, kind: "sheet-md", campaignId: state.campaignId };
+    const read = (asNew) => readSheetFile(text, { campaign_id: state.campaignId, name: fileName.replace(/\.md$/i, "") }, asNew ? {} : state.campaignDoc?.sheetsById);
+    return saveSheetFromFile(state, read, store);
   }
-  const { note, moved } = readNoteFile(text, { title: fileName.replace(/\.md$/i, "") });
-  await upsertImportedNote(state, note, store);
-  state.campaignNotice = noteNotice(`Nota "${note.title}" importada do Markdown.`, moved);
+  const { note, moved, closed, kept: held } = readNoteFile(text, { title: fileName.replace(/\.md$/i, "") }, state.campaignDoc?.notesById);
+  const kept = await upsertNoteFromFile(state, note, store);
+  const reach = closed ? " Só você vê: parte dela não estava no arquivo. Confira antes de mostrar." : "";
+  state.campaignNotice = noteNotice(`Nota "${note.title}" importada do Markdown.${reach}${keptNotice(held, "Para apagar, use Editar.")}${kept}`, moved);
   return { ok: true, kind: "note-md", campaignId: state.campaignId };
+}
+
+async function importCanvasIntoCampaign(state, json, title, store) {
+  const { readCanvasFile } = await loadBridge();
+  const read = (notesById) => readCanvasFile(json, title, notesById);
+  read(); // arquivo inválido para aqui, antes de criar campanha
+  if (!state.campaignId) await createAndSelectCampaign(state, state.tableName || "Campanha Importada", { store });
+  const { note, moved } = read(state.campaignDoc?.notesById);
+  const kept = await upsertNoteFromFile(state, note, store);
+  state.campaignNotice = noteNotice(`Quadro Obsidian "${note.title}" importado. Só você vê. ${boardReach(note)}${kept}`, moved);
+  return { ok: true, kind: "canvas", campaignId: state.campaignId };
 }
 
 /**
@@ -401,13 +406,7 @@ export async function importCampaignFile(state, fileSpec, opts = {}) {
   const store = opts.store || getDefaultVttStore();
   const name = String(fileSpec?.name || "").trim();
   const rawBytes = fileSpec?.bytes instanceof Uint8Array ? fileSpec.bytes : ENC.encode(String(fileSpec?.bytes ?? ""));
-  if (/\.canvas$/i.test(name)) {
-    const { note, moved } = (await loadBridge()).readCanvasFile(DEC.decode(rawBytes), name.replace(/\.canvas$/i, ""));
-    if (!state.campaignId) await createAndSelectCampaign(state, state.tableName || "Campanha Importada", { store });
-    await upsertImportedNote(state, note, store);
-    state.campaignNotice = noteNotice(`Quadro Obsidian "${note.title}" importado. Só você vê. ${boardReach(note)}`, moved);
-    return { ok: true, kind: "canvas", campaignId: state.campaignId };
-  }
+  if (/\.canvas$/i.test(name)) return importCanvasIntoCampaign(state, DEC.decode(rawBytes), name.replace(/\.canvas$/i, ""), store);
   if (/\.md$/i.test(name)) return importMarkdownIntoCampaign(state, DEC.decode(rawBytes), name, store);
   const { unpackEncryptedVoxRpg, unpackVoxRpg } = await loadPortable();
   if (/\.enc$/i.test(name) || rawBytes[0] === 0x7b) {
