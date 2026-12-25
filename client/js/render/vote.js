@@ -7,6 +7,7 @@
  */
 import { escapeHtml, shortId, formatTimeAgo } from "./util.js";
 import { renderPageHead } from "./shell.js";
+import { renderStateCard } from "../shared/state-card.js";
 
 /** Filtros da tela Vote. @type {ReadonlyArray<{key: string, label: string}>} */
 export const VOTE_FILTERS = Object.freeze([
@@ -274,14 +275,19 @@ export function renderDeliberation(item) {
  */
 function renderEmpty(activeFilter, hasAny) {
   if (hasAny) {
-    return `<div class="agora-empty"><h2>Nada neste filtro</h2><p>Não há pautas com esse status agora.</p></div>`;
+    return renderStateCard({
+      kind: "empty",
+      title: "Nada neste filtro",
+      text: "Não há pautas com esse status agora.",
+      action: { label: "Ver todas as pautas", data: { "vote-filter": "all" } },
+    });
   }
-  return `
-    <div class="agora-empty">
-      <h2>Nenhuma pauta por aqui ainda</h2>
-      <p>Pautas são propostas que uma comunidade decide em votação. Abra a primeira no fórum Vox ou na comunidade do seu bairro.</p>
-      <a class="agora-btn agora-btn--primary" href="#/compose/proposal?c=vox">+ Propor votação</a>
-    </div>`;
+  return renderStateCard({
+    kind: "empty",
+    title: "Nenhuma pauta por aqui ainda",
+    text: "Pautas são propostas que uma comunidade decide em votação. Abra a primeira no fórum Vox ou na comunidade do seu bairro.",
+    action: { label: "Propor votação", href: "#/compose/proposal?c=vox" },
+  });
 }
 
 /**

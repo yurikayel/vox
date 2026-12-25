@@ -63,6 +63,7 @@ export {
   renderComposeProposal,
   computeCommunityNeighborStats,
   renderCommunitySeedChecklist,
+  insertPendingVote, renderCommunityPanels,
   renderCommunityTabContent,
   renderCommunityTopicFeedInner,
   renderCommunityPostsTab,
@@ -71,20 +72,8 @@ export {
   extractTopicCivicTag,
   renderNewKeyHeldNoticeHtml,
 } from "./render/community.js";
-// O desenho da proposta (`render/proposal.js`) não passa por aqui: este agregador está no boot e a votação, não (PM-01).
-
-export {
-  renderProfile,
-  renderProfileTabContent,
-  renderProfileGridNotFound,
-  renderPixLookup,
-  renderHandleConflict,
-  renderWallet,
-  renderComposeCommunity,
-  renderComposeTopic,
-  renderComposeReply,
-  renderComposeListing,
-} from "./render/profile.js";
+// A proposta (`render/proposal.js`), o Perfil e as telas de compor (`render/profile*.js`) não passam por aqui: este agregador
+// está no boot e essas telas, não (PM-01). Cada tela importa o seu desenho direto.
 
 export {
   renderOAuthEnrich,

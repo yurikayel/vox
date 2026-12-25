@@ -5,6 +5,7 @@
  */
 
 import * as render from "../render.js";
+import { renderComposeTopic } from "../render/profile-compose-topic.js";
 import * as wallet from "../wallet.js";
 import * as upload from "../upload.js";
 import * as featureFlags from "../feature-flags.js";
@@ -314,7 +315,7 @@ export async function showComposeTopic(communityId) {
   const user = await getActiveUser();
   const main = render.renderShell(makeShellProps(user, "compose", "Novo Post"));
   const displayName = localAccount.getDisplayName() || "";
-  render.renderComposeTopic(main, communityId, { userRouteId: user || "", displayName });
+  renderComposeTopic(main, communityId, { userRouteId: user || "", displayName });
   bindChatTranscriptImportHandler(user);
   applyQuotePrefillToTopicComposer();
   bindCivicTagSelector();

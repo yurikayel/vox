@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as render from "../client/js/render.js";
+import * as desenhoPerfil from "../client/js/render/profile.js";
 
 function createContainer() {
   return {
@@ -17,7 +18,7 @@ function createContainer() {
 
 test("tab-slot-architecture - renderProfile renders persistent layout slot and data attributes", () => {
   const main = createContainer();
-  render.renderProfile(main, "vx_alice_123", [], true, {
+  desenhoPerfil.renderProfile(main, "vx_alice_123", [], true, {
     displayName: "Alice Soares",
     handle: "alices",
     activeTab: "posts",
@@ -33,7 +34,7 @@ test("tab-slot-architecture - renderProfile renders persistent layout slot and d
 });
 
 test("tab-slot-architecture - renderProfileTabContent returns only tabbed content without header", () => {
-  const postsHtml = render.renderProfileTabContent("posts", {
+  const postsHtml = desenhoPerfil.renderProfileTabContent("posts", {
     address: "vx_alice_123",
     authorPostList: [{ id: "p1", title: "Post 1" }],
   });
@@ -41,14 +42,14 @@ test("tab-slot-architecture - renderProfileTabContent returns only tabbed conten
   assert.ok(!postsHtml.includes("profile-grid-tabs"), "Tab content must not repeat profile-grid-tabs");
   assert.ok(postsHtml.includes("profile-grid"), "Posts tab must render post grid");
 
-  const networkHtml = render.renderProfileTabContent("following", {
+  const networkHtml = desenhoPerfil.renderProfileTabContent("following", {
     address: "vx_alice_123",
     isCurrentWallet: true,
   });
   assert.ok(!networkHtml.includes("profile-grid-header"));
   assert.ok(networkHtml.includes("profile-grid-network"));
 
-  const aboutHtml = render.renderProfileTabContent("about", {
+  const aboutHtml = desenhoPerfil.renderProfileTabContent("about", {
     address: "vx_alice_123",
     displayName: "Alice",
     finalReadme: "Meu perfil na Vox",

@@ -929,7 +929,7 @@ Script: [`scripts/write-oauth-deploy-config.mjs`](../scripts/write-oauth-deploy-
 
 | Uso | Arquivo | Nota |
 |-----|---------|------|
-| **Aba do navegador** | `icons/icon.svg` (+ `favicon-16.png` / `favicon-32.png` / `favicon.png`) | **Logo do megafone** (`docs/branding/vox_logo_mark-transparent.png`, desde 08/11/2026, PR #20). A marca do topo usa `icons/logo-mark.png`. |
+| **Aba do navegador** | `icons/icon.svg` (+ `favicon-16.png` / `favicon-32.png` / `favicon.png`) | **Logo do megafone** (`docs/branding/vox_logo_mark-transparent.png`, desde 08/11/2026, PR #20). A marca do topo usa `icons/marca-vox-cores.png` (tema escuro) e `icons/marca-vox-preto.png` (tema claro), sempre em imagem. |
 | **PWA / “Adicionar à tela”** | `icon-192.png`, `icon-512.png`, `icon-white-192.png`, `icon-white-512.png` | O mesmo logo sobre squircle escuro. |
 | **Avatar oficial** | `profile-vox-official-512.png` | Mesmo logo; avatares da UI em squircle (`agora.css`). |
 | **Meta Dashboard** | `icon-1024.png` (PNG navy, legado) | Upload opcional; shell/PWA usam só tile branco. |
@@ -1125,6 +1125,7 @@ OAuth e compartilhamento nativo citam provedores apenas onde exigido por integra
 - **Soberania do Usuário (Sair e Voltar Livremente):** `checkCommunityMembership` (`screens-community.js`) respeita a decisão cívica do usuário: se sair via `btn-leave-comm`, o sistema grava `membership_leave` e não força reinscrição compulsoriamente. Se decidir voltar via `btn-join-comm`, reativa status de membro pleno.
 - **Ágora de Debates e Issues Abertas:** O manifesto oficial e os tópicos de governança transparente passam a ser ancorados na comunidade `"vox"`, viabilizando feedback direto com a comunidade.
 - **Diretório Cívico de Membros:** Aba de membros (`#/c/vox?tab=members`) agrega todos os participantes conhecidos da malha.
+- **Capa e abas da página (`#/c/:id`):** `render/community-toolbar.js` desenha a capa e a folha "Mais" (`<dialog id="comm-mais">`); `render/community-page.js`, a faixa `role="tablist"` e os quatro painéis (só o ativo tem conteúdo). `bindCommunityTabs` troca a aba com `history.pushState` (clique) ou `replaceState` (setas), sem `hashchange`, para a rota não rolar a página nem tirar o foco. `showCommunity` troca só o painel quando a página já está montada; quem muda o papel da pessoa (entrar, sair) chama `remountCommunity`. "Falta você" e o losango entram depois de a página estar na tela (`showPendingVote`), só com dados do aparelho; `screens-vote.js` é pedido nessa hora, por `import()`, para ficar fora da abertura. Quem não concluiu a entrada (`hasFullEntry`) é visitante, mesmo na `"vox"`. A faixa usa `top: var(--agora-topbar-h)`. Testes: `tests/comunidade-capa-e-abas.test.js`.
 - **Testes dedicados:** `tests/community-vox-default.test.js`.
 
 ---

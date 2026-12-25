@@ -51,7 +51,9 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // 366 → 356: a tela de Perfil (`app/screens-profile.js` e o que só ela puxa, 10 módulos) saiu do boot; o medido é 353, já com `shared/mesa-tab-lock.js` (v7.180).
   // 356 → 351: a votação (`app/screens-vote.js`, `render/proposal.js` e o que só elas puxam, 5 módulos) saiu do boot; o medido é 348. O teto já conta com a
   // saída de `render/ig-toolbar.js` no próximo corte (347), quando a folga chega aos 4 que `tests/explode-sob-demanda.test.js` aceita.
-  maxGraphModules: 351,
+  // 351 → 340: o desenho do Perfil, da carteira e das telas de compor (`render/profile*.js`, 10 módulos) e a tela de responder
+  // (`app/compose-reply.js`) saíram do boot; o medido é 337, e 336 depois do corte.
+  maxGraphModules: 340,
   // Cascata do grafo estático (PM-01): profundidade máxima de `import` a partir de `js/app.js` (a entrada é 0). Cada nível é uma ida e
   // volta a mais em Slow 3G, porque o navegador só descobre o módulo filho depois de baixar e ler o pai. Catraca "não piora", calibrada
   // no valor medido (6, nas pontas `assembly-minutes.js`, `assembly-presence.js`, `bsky-oauth.js`, `linked-accounts-secrets.js`,
@@ -61,7 +63,9 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // Boot a frio estimado em Slow 3G (PM-01): `coldBoot` = (RTTs do boot crítico + profundidade do grafo) * RTT + transferência gzip do
   // boot crítico somado ao grafo estático. É um modelo (sem DNS, TLS nem CPU). Medido em 14/12/2026: 13.858 ms (eram 14.736 ms antes de a convocação da assembleia sair do boot: 2 níveis de cascata e 7 KiB gzip a menos); catraca "não piora" com folga de cerca de 1,4% (192 ms, ~17 KiB gzip) para a variação do zlib entre versões do Node e o crescimento de um PR de texto ou CSS.
   // 14.175 → 13.830: com o Perfil fora do boot o medido é 13.635 ms (24/12/2026); a folga segue em cerca de 1,4%.
-  maxColdBootMs: 13_830,
+  // 13.830 → 13.570: com o desenho do Perfil também fora, o medido é 13.183 ms. A folga (387 ms) é quase a máxima que o teste aceita (3%),
+  // para as frentes já prontas caberem.
+  maxColdBootMs: 13_570,
 });
 
 /** Parâmetros do perfil simulado Slow 3G (LAN-23). */

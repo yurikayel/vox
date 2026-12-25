@@ -1,0 +1,3 @@
+- Conversa: no celular, o aviso "Esta conta só existe neste navegador" não cobre mais o botão Enviar enquanto você digita.
+- Fotos: ao fechar a foto aberta pelo teclado (Esc ou fechar), o foco volta ao botão da foto, não ao início da página.
+- Mensagens: o aviso de mensagem nova mostra o nome de quem escreveu, quando a pessoa está nos contatos ou tem perfil conhecido.
