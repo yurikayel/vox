@@ -23,6 +23,7 @@ const MESSAGES = Object.freeze({
 
 /** Erros crus do navegador que o usuário comum não entende → texto claro. */
 const RAW_ERROR_RULES = [
+  [/dynamically imported module|importing a module script/i, "Esta parte precisa de conexão na primeira vez. Confira a internet e tente de novo; se repetir, recarregue a página."],
   [/failed to fetch|networkerror|load failed|network request failed/i, "offline"],
   [/quotaexceeded|storage.*(full|quota)/i, "Sem espaço neste aparelho. Libere espaço (apague arquivos ou mídias antigas) e tente de novo."],
   [/notallowederror|permission denied|permissão negada/i, "O navegador não deu permissão. Libere o acesso nas configurações do site e tente de novo."],

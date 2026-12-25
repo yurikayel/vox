@@ -18,7 +18,7 @@ import { attachIdentityDrawerBehavior, attachSidebarBehavior, renderIdentityDraw
 import { mountDemoModeBanner, mountOpsNotice, pointSkipLink } from "./shell-layout.js";
 
 export { renderFeedNav, sumUnreadDms, formatDmBadge, renderCirclesList } from "./shell-nav.js";
-export { BRAND_MARK_SRC, brandMarkSrcForColorScheme, renderNetworkChip, renderMeshStatusChip } from "./shell-chrome.js";
+export { BRAND_MARK_SRC, brandMarkSrcForColorScheme, refreshNetworkChips, renderNetworkChip, renderMeshStatusChip } from "./shell-chrome.js";
 export { updateTopBarSync } from "./shell-drawer.js";
 export {
   renderOpsNotice, renderDemoModeBanner, renderPageHead, renderLoading, renderError, renderDemoBanner, renderGatewayBanner, pointSkipLink,

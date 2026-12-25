@@ -284,7 +284,7 @@ export function initSocialInteractions() {
   });
 
   document.addEventListener("focusout", (e) => {
-    if (e.target.closest?.(".post-comment-composer, #form-inline-topic")) writingMayEnd();
+    if (e.target.closest?.(".post-comment-composer, #form-inline-topic, [data-assembly-form]")) writingMayEnd();
   });
 
   document.addEventListener("submit", (e) => {

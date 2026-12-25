@@ -31,7 +31,7 @@ import {
 } from "./dungeon-persistence.js";
 import { CANVAS_DETACHERS, DIORAMA_OVERLAYS, isDungeonUnmounted, mountSceneCanvas, unmountDungeonContainer, uploadSceneMapBlob } from "./dungeon-scene-actions.js";
 import { nudgeTokenAnnounced } from "./token-nudge-live.js";
-import { canReadCampaigns, followSheetAddress, listCampaignsForGuest, markPersistenceUnavailable, resetSessionForAccountChange, settleGuestJoin, storedInviteFor, tableRouteStatus } from "./dungeon-restore.js";
+import { canReadCampaigns, dropInheritedAddress, followSheetAddress, listCampaignsForGuest, markPersistenceUnavailable, resetSessionForAccountChange, settleGuestJoin, storedInviteFor, tableRouteStatus } from "./dungeon-restore.js";
 import { leaveGuestSeatFor, resumeHostAfter } from "./vtt-host-wire.js";
 import { getDungeonSession, updateFavoriteSlider } from "./dungeon-state.js";
 import {
@@ -52,6 +52,7 @@ import { announceNotice, closeNotice, rememberNoticeFocus } from "./notice-live.
 import { activeFloor, dioramaScene } from "./diorama-scene.js";
 import { clearActionFormIssue, revealActionFormIssue } from "./action-form-issue.js";
 import { captureNoteDraft } from "./screen-notes.js";
+import { friendlyErrorText } from "../honest-errors.js";
 
 const SCREEN_RENDERERS = {
   acampamento: renderCampScreen,
@@ -75,6 +76,7 @@ export function renderDungeonView(opts = {}) {
   applyDungeonWirePrefs(state, opts);
   const missing = tableRouteStatus(state, opts.tableId) === "missing";
   if (opts.tableId && !missing) state.tableId = opts.tableId;
+  dropInheritedAddress(opts, state);
   if (opts.charId) openSheetAt(state, opts.charId);
   const renderer = SCREEN_RENDERERS[activeTab];
   return renderDungeonChrome({
@@ -152,7 +154,7 @@ function settleAndRedraw(promise, container, viewOpts, extra = {}) {
   let settledVal = null;
   return promise
     .then((val) => { settledVal = val; return val; })
-    .catch((err) => { state.campaignNotice = globalThis.voxUpdate?.explain(err) || err?.message || "Erro na operação local."; state.noticeError = true; })
+    .catch((err) => { state.campaignNotice = globalThis.voxUpdate?.explain(err) || friendlyErrorText(err?.message) || "Erro na operação local."; state.noticeError = true; })
     .finally(() => {
       extra.cancelFrame?.();
       redrawContainer(container, viewOpts, extra.focusSelector || "");

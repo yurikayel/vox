@@ -11,6 +11,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { installFakeDom, withToasts, settle } from "./helpers/cov-t2-dom.mjs";
+import { ligaAparelho } from "./helpers/aparelho-ligado.mjs";
+
+ligaAparelho(); // com outro aparelho ligado, o aviso é o de publicado
 
 const chamadasDeRede = [];
 globalThis.fetch = async (url) => {

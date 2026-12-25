@@ -2,6 +2,7 @@
  * @file Modelo da base do HUD (spec hud-jogo-v0): cinto 4×1, indicador de magia e favoritos. Só da ficha própria; lógica pura.
  * @module dungeon/hud-bar-model
  */
+import { hasSpellSlots } from "./system-derive.js";
 import { projectCharacterPools } from "../rpg-sheet-and-lore.js";
 import { normalizeFavorites } from "./hud-favorites.js";
 import { projectReserves } from "./sheet-reserves.js";
@@ -44,11 +45,12 @@ function reserveMagic(sheet) {
  */
 export function buildHudMagic(sheet) {
   const maxes = sheet?.pools_base?.spell_slots_max || {};
-  const max = SLOT_POOLS.reduce((sum, l) => sum + (Number(maxes[l]) > 0 ? Number(maxes[l]) : 0), 0);
+  const pack = getSystemPack(sheet?.system?.id);
+  const max = !hasSpellSlots(pack) ? 0 : SLOT_POOLS.reduce((sum, l) => sum + (Number(maxes[l]) > 0 ? Number(maxes[l]) : 0), 0);
   if (max <= 0) return reserveMagic(sheet);
   const pools = projectCharacterPools(sheet.pools_base, sheet.delta_ledger || []).pools;
   const cur = SLOT_POOLS.reduce((sum, l) => sum + (Number(pools[`spell_slot_${l}`]) || 0), 0);
-  const label = getSystemPack(sheet.system?.id)?.resources?.find((r) => r.id === "spell-slots")?.label || DEFAULT_MAGIC_LABEL;
+  const label = pack?.resources?.find((r) => r.id === "spell-slots")?.label || DEFAULT_MAGIC_LABEL;
   return { label, text: `${cur}/${max}` };
 }
 
