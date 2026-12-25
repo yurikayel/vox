@@ -3,3 +3,4 @@
 - subVersus, notas do Mestre: a chave "Mostrar para a mesa" nasce desligada, e uma nota sem nada para a mesa ler não é publicada. Texto acima do limite avisa em vez de ser cortado.
 - subVersus, notas em `.md`: exportar e importar de volta não mistura mais o segredo do Mestre com o texto da mesa, mesmo com o sinal `%%` solto. O arquivo leva quem vê a nota; sem essa informação, ela entra só para o Mestre.
 - subVersus, quadro `.canvas`: entra só para o Mestre, com o segredo dos cartões separado, e avisa quantos cartões a mesa recebe ao mostrar.
+- subVersus, notas do Mestre: quando há uma versão nova da Vox, a nota em escrita entra no aviso do que se perde ao atualizar, mesmo a partir de outra tela.

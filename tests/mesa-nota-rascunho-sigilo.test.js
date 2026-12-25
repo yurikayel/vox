@@ -130,3 +130,60 @@ test("Escudo do Mestre sem nenhuma nota: o formulário de nota nova já aparece"
   assert.match(renderDungeonView({ screen: "mestre", state }), /data-dungeon="note-form"/);
   assert.doesNotMatch(renderDungeonView({ screen: "mestre", state: { ...state, campaignId: "" } }), /data-dungeon="note-form"/);
 });
+
+/** Aviso de versão nova de mentira: guarda quem se registrou e responde o que se perde, visto de uma página. */
+function fakeUpdate(t, hash) {
+  const keepers = new Map();
+  const before = { location: Object.getOwnPropertyDescriptor(globalThis, "location"), voxUpdate: globalThis.voxUpdate };
+  Object.defineProperty(globalThis, "location", { value: { hash }, configurable: true, writable: true });
+  globalThis.voxUpdate = { keepsDraft: (key, find) => keepers.set(key, find) };
+  t.after(() => {
+    if (before.location) Object.defineProperty(globalThis, "location", before.location);
+    else delete globalThis.location;
+    globalThis.voxUpdate = before.voxUpdate;
+  });
+  return { keepers, lostFrom: (here) => keepers.get("nota")?.(here) ?? null };
+}
+
+const NOTE_PAGE = "#/dungeon/mestre/camp-d8b";
+const LOST_NOTE = { what: "a nota que estava escrevendo", href: NOTE_PAGE };
+
+test("versão nova: a nota em escrita é avisada a partir de outra tela, e deixa de ser ao cancelar ou salvar", async (t) => {
+  const { state, store } = await gmSession();
+  const { listeners } = await wiredDm(state, store);
+  const { lostFrom } = fakeUpdate(t, NOTE_PAGE);
+  const draft = noteForm({ title: "Traidor", text: "O ferreiro trabalha" });
+  assert.equal(lostFrom("#/feed"), null, "sem escrever, nada se perde");
+
+  typeInto(listeners, "noteText", draft);
+  globalThis.location.hash = "#/feed";
+  assert.deepEqual(lostFrom("#/feed"), LOST_NOTE, "de outra tela, avisa e aponta a página da nota");
+  assert.equal(lostFrom(NOTE_PAGE), null, "na própria página o campo à mostra já conta");
+  assert.doesNotMatch(JSON.stringify(lostFrom("#/feed")), /Traidor|ferreiro/, "o aviso não leva o texto da nota");
+  await ACTION_HANDLERS["note-cancel"]?.(state, { dataset: {} }, null, { store });
+  assert.equal(lostFrom("#/feed"), null, "cancelada, não há o que perder");
+
+  globalThis.location.hash = NOTE_PAGE;
+  typeInto(listeners, "noteText", draft);
+  await dispatchDungeonFormSubmit("note-form", state, draft, ctx(store));
+  assert.equal(lostFrom("#/feed"), null, "salva, não há o que perder");
+});
+
+test("versão nova: a nota recusada no envio continua avisada", async (t) => {
+  const { state, store } = await gmSession();
+  const { lostFrom } = fakeUpdate(t, NOTE_PAGE);
+  await dispatchDungeonFormSubmit("note-form", state, noteForm({ text: "Sem nome ainda" }), ctx(store));
+  assert.ok(state.noteDraft, "o envio sem nome guarda o rascunho");
+  assert.deepEqual(lostFrom("#/feed"), LOST_NOTE);
+});
+
+test("sem o aviso de versão nova, escrever a nota segue igual", async (t) => {
+  const { state, store } = await gmSession();
+  const { listeners } = await wiredDm(state, store);
+  fakeUpdate(t, NOTE_PAGE);
+  for (const voxUpdate of [undefined, {}]) {
+    globalThis.voxUpdate = voxUpdate;
+    typeInto(listeners, "noteText", noteForm({ title: "Traidor" }));
+    assert.equal(state.noteDraft.title, "Traidor");
+  }
+});

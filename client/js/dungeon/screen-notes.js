@@ -325,6 +325,16 @@ function readNoteFields(form, read = valOf) {
 const rawOf = (form, sel) => String(form?.querySelector?.(sel)?.value ?? "");
 
 /**
+ * Guarda o rascunho e o registra no aviso de versão nova: ele mora na memória e volta com a página, mas se perde se o app
+ * recarregar. Na própria página o aviso já vê os campos; de outra tela, só por aqui.
+ */
+function keepNoteDraft(state, fields) {
+  state.noteDraft = fields;
+  const href = globalThis.location?.hash || "";
+  globalThis.voxUpdate?.keepsDraft?.("nota", (here) => (here !== href && state.noteDraft ? { what: "a nota que estava escrevendo", href } : null));
+}
+
+/**
  * Guarda na sessão o que o Mestre está digitando no formulário de nota (nome, texto, segredo e a chave), para o redesenho da tela
  * (uma jogada que chega de outro aparelho) trazer o formulário como estava. Campo fora do formulário de nota não conta.
  * @param {object} state Sessão da Mesa.
@@ -334,7 +344,7 @@ const rawOf = (form, sel) => String(form?.querySelector?.(sel)?.value ?? "");
 export function captureNoteDraft(state, target) {
   const form = target?.closest?.('[data-dungeon="note-form"]');
   if (!form) return false;
-  state.noteDraft = readNoteFields(form, rawOf);
+  keepNoteDraft(state, readNoteFields(form, rawOf));
   return true;
 }
 
@@ -411,7 +421,7 @@ export async function submitNoteForm(state, form, store) {
   state.noteFormError = noteFormProblem(fields, note, existing);
   if (state.noteFormError) {
     state.campaignNotice = "";
-    state.noteDraft = fields;
+    keepNoteDraft(state, fields);
     return;
   }
   await hideBeforeUpsert(state, existing, fields.visibility, store);
