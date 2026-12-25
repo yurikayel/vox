@@ -28,8 +28,7 @@ export const SWEEPS = [
   ["scripts/", ["e2e-inventory", "e2e-isolamento", "higiene-caminhos-e-email", "internal-audit"]],
   ["e2e/", ["e2e-inventory", "e2e-isolamento", "higiene-caminhos-e-email", "internal-audit"]],
   ["client/js/", [
-    "a11y-rotas-botoes", "a11y-rotulos-varredura", "age-protecoes-padrao", "boot-sem-compositor", "boot-sem-assembleia", "boot-sem-perfil", "boot-sem-votacao",
-    "a11y-rotas-botoes", "a11y-rotulos-varredura", "age-protecoes-padrao", "boot-sem-compositor", "boot-sem-desenho-do-perfil", "boot-sem-perfil", "boot-sem-votacao",
+    "a11y-rotas-botoes", "a11y-rotulos-varredura", "age-protecoes-padrao", "boot-sem-assembleia", "boot-sem-compositor", "boot-sem-desenho-do-perfil", "boot-sem-perfil", "boot-sem-votacao",
     "brand-gender-audit", "breakpoints-js-em", "cartao-post-sem-overlay-morto", "comunidade-sem-votacao", "csp",
     "dependencias-inventory", "depurple-paper", "dm-v2-assinada", "explode-sob-demanda", "f95-telas-offline", "higiene-caminhos-e-email", "i18n-pt-br", "internal-audit",
     "local-account-privacidade-menor", "local-wipe-bancos", "mesa-extras-sob-demanda", "mesa-nota-rascunho-sigilo",
