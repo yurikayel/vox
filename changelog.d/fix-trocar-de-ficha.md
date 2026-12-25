@@ -1,0 +1,4 @@
+- subVersus: o endereço decide a ficha aberta, também depois de recarregar, e "-1 Vida", itens e ações gravam na ficha mostrada. Antes a tela mostrava, e mudava, a última ficha criada.
+- subVersus: o Grupo e o Grimório têm um link para cada ficha da campanha. O que ficou pela metade numa ficha não aparece em outra.
+- subVersus: na mesa de outra pessoa, a ficha alheia abre como resumo, com o nome e a CA certos e sem botões. Antes aparecia como "Aventureiro", com números de exemplo.
+- subVersus: "Nenhuma ficha guardada neste aparelho" não aparece mais quando há fichas, e o alto da ficha só diz "guardada neste aparelho" quando ela está.

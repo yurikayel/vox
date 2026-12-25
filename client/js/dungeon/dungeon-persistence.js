@@ -9,8 +9,10 @@ import {
   DUNGEON_PREFS_KEY,
   buildCampaignFromSession,
   dispatchCampaignOp,
+  campaignOfOpenSheet,
   hydrateStateFromCampaign,
   leaveCampaignRoom,
+  openSheetAt,
   leaveRoomUnlessSame,
   newCampaignId,
   ownViewerRole,
@@ -51,9 +53,11 @@ export async function bootstrapDungeonPersistence(state, store = getDefaultVttSt
   // Rota que pede uma mesa abre essa mesa ou nenhuma; só a rota sem id (ou com o id padrão) cai na mais recente.
   const targetId = routed || (isExplicitTable(routeTableId) ? "" : state.campaignId || state.campaigns[0]?.id || "");
   if (targetId) {
-    const loaded = await store.loadCampaign(targetId);
+    const first = await store.loadCampaign(targetId);
+    const loaded = routed ? first : await campaignOfOpenSheet(state, store, first);
     if (loaded && state.joinMode !== "p2p_player") { // quem entrou por convite durante a leitura segue na mesa do convite
       Object.assign(hydrateStateFromCampaign(state, loaded), { viewerRole: ownViewerRole() });
+      if (state.openSheetId) openSheetAt(state, state.openSheetId);
       forgetGuestInvite(); // a campanha própria está aberta: a aba não volta mais à mesa alheia
     }
   }

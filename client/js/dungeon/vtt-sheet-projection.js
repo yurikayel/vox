@@ -54,13 +54,14 @@ export function playerVisibleSheetIds(state) {
 }
 
 /**
- * Lista de permissão da ficha alheia: identificação, nome e CA. O resto (inventário, metadados, escolhas, recursos, atributos) fica fora.
+ * Lista de permissão da ficha alheia: identificação, versão do formato (sem ela, quem recebe refaz a ficha com valores
+ * padrão e perde o nome), nome e CA. O resto (inventário, metadados, escolhas, recursos, atributos) fica fora.
  * @param {object} sheet Ficha completa.
  * @returns {object} Ficha reduzida.
  */
 function foreignSheetView(sheet) {
   const attrs = sheet.attributes_lww || {};
-  const out = { character_id: sheet.character_id, campaign_id: sheet.campaign_id, attributes_lww: { name: attrs.name, armor_class: attrs.armor_class } };
+  const out = { schema_version: sheet.schema_version, character_id: sheet.character_id, campaign_id: sheet.campaign_id, attributes_lww: { name: attrs.name, armor_class: attrs.armor_class } };
   if (sheet.name !== undefined) out.name = sheet.name;
   return out;
 }

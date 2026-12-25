@@ -12,6 +12,9 @@ import { renderDerivedStrip, resolveSheetSystem } from "./screen-sheet-derived.j
 import { renderPlayTab, renderSheetTabs, splitSheetActions } from "./screen-sheet-tabs.js";
 import { renderInventoryPanel } from "./screen-sheet-inventory.js";
 import { ACTION_ERROR_ID } from "./action-form-issue.js";
+import { sheetPageOf } from "./dungeon-sync-bridge.js";
+import { buildPartyView } from "./party-view-model.js";
+import { renderSheetSwitcher } from "./screen-party-panels.js";
 
 const ABILITY_META = [
   { key: "str", short: "FOR", label: "Força" },
@@ -64,9 +67,10 @@ function renderAbilityButtons(sheet) {
 /**
  * Cabeçalho da ficha: retrato, nome, classe e nível.
  * @param {object} sheet Ficha ativa.
+ * @param {string} [where] Onde a ficha está guardada (`sheetPlace`).
  * @returns {string} HTML.
  */
-export function renderSheetHero(sheet) {
+export function renderSheetHero(sheet, where = "Ficha") {
   const attrs = sheet.attributes_lww || {};
   const level = Number(attrs.level) || 1;
   const sys = resolveSheetSystem(sheet);
@@ -78,7 +82,7 @@ export function renderSheetHero(sheet) {
     <section class="dungeon-sheet-hero">
       <div class="dungeon-portrait-box">${renderHeroPortraitSvg(derivePortraitCode(sheet))}</div>
       <div class="dungeon-hero-copy">
-        <span class="dungeon-eyebrow">Ficha guardada neste aparelho, funciona sem internet · Nível ${level} · CA ${ac}</span>
+        <span class="dungeon-eyebrow">${where} · Nível ${level} · CA ${ac}</span>
         <h1>${escapeHtml(sheet.name)}</h1>
         <p class="dungeon-muted">${escapeHtml(subtitle)}${hint}</p>
         <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="level-up-open">Subir de Nível</button>
@@ -251,6 +255,25 @@ function renderSheetNotice(state) {
   return `<p class="${cls}">${text}</p>`;
 }
 
+/** Onde a ficha está: só afirma que está guardada no aparelho quando há campanha dele aberta. */
+function sheetPlace(state) {
+  if (state.joinMode === "p2p_player") return "Ficha guardada na mesa do Mestre";
+  return state.campaignId ? "Ficha guardada neste aparelho, funciona sem internet" : "Ficha só nesta tela";
+}
+
+/** Resumo da ficha de outra pessoa da mesa: só o que o Mestre deixa ver, sem nada que grave. */
+function renderForeignSheet(state, sheetId) {
+  const row = buildPartyView(state).find((m) => m.id === sheetId);
+  const ac = Number(state.campaignDoc.sheetsById[sheetId].attributes_lww?.armor_class);
+  return `
+    <section class="dungeon-panel" aria-label="Resumo da ficha">
+      <span class="dungeon-eyebrow">Ficha de outra pessoa da mesa</span>
+      <h1>${escapeHtml(row?.name || "Sem nome")}</h1>
+      <p>${Number.isFinite(ac) ? `CA ${ac} · ` : ""}${escapeHtml(row?.hp || "")}</p>
+      <p class="dungeon-muted">Você vê só o resumo. Quem muda esta ficha é o dono dela ou o Mestre.</p>
+    </section>`;
+}
+
 /**
  * Renderiza a Tela 3 (Grimório da Ficha) com saldo protegido, mochila unificada e Assistente de Nível.
  *
@@ -258,6 +281,13 @@ function renderSheetNotice(state) {
  * @returns {string} HTML interno para a moldura `.dungeon-sanctum`.
  */
 export function renderSheetScreen(state) {
+  const page = sheetPageOf(state);
+  if (page.kind === "opening") return renderStateCard({ kind: "loading", text: "Abrindo a ficha…" });
+  const top = `${renderSheetSwitcher(state, page.sheetId)}${renderNewSheetSlot(state)}`;
+  return page.kind === "foreign" ? `${top}${renderForeignSheet(state, page.sheetId)}${renderSheetNotice(state)}` : renderFullSheet(state, top);
+}
+
+function renderFullSheet(state, top) {
   const projected = projectCharacterPools(state.sheet.pools_base, state.sheet.delta_ledger);
   const noticeHtml = renderSheetNotice(state);
   const actions = state.sheet?.sheet_meta?.clickable_actions || [];
@@ -269,11 +299,11 @@ export function renderSheetScreen(state) {
     about: `${renderSheetEditPanel(state.sheet, { issues: state.sheetEditIssues, draft: state.sheetEditDraft, link: state.voxcharLink, over: state.voxcharOver })}${renderLedgerPanel(state.sheet)}${renderPublicNotesSection(state)}`,
   };
   return `
-    ${renderNewSheetSlot(state)}
+    ${top}
     ${renderLevelUpWizard(state)}
     <section class="dungeon-sheet-roll-controls" aria-label="Modo e resultado das rolagens">${renderRollModes(state)}</section>
     <div class="dungeon-sheet-layout">
-      <div class="dungeon-sheet-aside">${renderSheetHero(state.sheet)}${renderResourceMeters(state.sheet, projected)}</div>
+      <div class="dungeon-sheet-aside">${renderSheetHero(state.sheet, sheetPlace(state))}${renderResourceMeters(state.sheet, projected)}</div>
       <div class="dungeon-sheet-main">${renderSheetTabs(panels)}</div>
     </div>
     ${noticeHtml}`;
