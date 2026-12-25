@@ -340,7 +340,8 @@ function swapCommunityPanel(page, slot, tab, tabProps) {
 
 /**
  * Diz se o painel pode ser trocado agora: não, se já pediram outra aba ou se a pessoa começou a escrever na assembleia enquanto os
- * dados chegavam (o redesenho fica para quando ela terminar). Se a conta mudou, troca: o texto era da outra.
+ * dados chegavam (o redesenho fica para quando ela terminar). Se a conta mudou, troca: o texto era da outra. Se a aba pedida não é a da
+ * assembleia, a pessoa está saindo dela, e a troca acontece.
  *
  * @param {HTMLElement} page Raiz da comunidade.
  * @param {string} communityId Identificador da comunidade.
@@ -350,7 +351,7 @@ function swapCommunityPanel(page, slot, tab, tabProps) {
  */
 function mayRedrawPanel(page, communityId, tab, user) {
   if (page.dataset.tab !== tab) return false;
-  return page.voxAccount !== user || !holdRedraw(() => showCommunity(communityId, tab), "[data-assembly-form]");
+  return tab !== "governance" || page.voxAccount !== user || !holdRedraw(() => showCommunity(communityId, tab), "[data-assembly-form]");
 }
 
 /**

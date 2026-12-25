@@ -240,7 +240,7 @@ function wireAdvisoryBannerActions(slotEl, { onIgnore, onReview } = {}) {
  */
 export function checkComposerAdvisory(draft, slotEl = null, options = {}) {
   const result = analyzePrePublishAdvisory(buildAdvisoryText(draft));
-  if (!result.hasWarnings) {
+  if (!result.stops) {
     clearAdvisorySlot(slotEl);
     return { proceed: true, advisoryOnly: true, blocksPublish: false, result, dismissed: false };
   }

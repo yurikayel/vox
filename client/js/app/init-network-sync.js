@@ -9,7 +9,7 @@ import { route, setRedrawHold } from "./navigation.js";
 import { showHome, showTagFeed } from "./screens-home.js";
 import { bumpReplyCount, appendInlineReply } from "./compose-inline-replies.js";
 import { cardsOnScreen, isWritingComment, onWritingMayEnd, retractCard } from "../render/feed-comments.js";
-import { isWritingPost } from "../render/compose-chrome.js";
+import { isWritingPost, writtenAssemblyForms } from "../render/compose-chrome.js";
 import { getCachedRouteIdSync } from "../identity/index.js";
 import { getTombstone } from "../cache-node.js";
 import { isUserBlocked } from "../moderation.js";
@@ -81,18 +81,8 @@ const HELD_DELAY_MS = 400;
 let held = null;
 let heldTimer = null;
 
-const ASSEMBLY_FIELDS = ["input", "textarea", "select"].map((tag) => `[data-assembly-form] ${tag}`).join(", ");
-
-/** O campo está diferente de como a tela o desenhou (um voto já assinado vem preenchido, e isso não é escrita). */
-function isEdited(field) {
-  if (field.options) return field.selectedIndex !== Math.max(0, [...field.options].findIndex((o) => o.defaultSelected));
-  return field.type === "checkbox" ? field.checked !== field.defaultChecked : field.value !== field.defaultValue;
-}
-
-/** Há convocação ou voto de assembleia em escrita: com o foco, ou com algo mudado e não enviado. */
-function isWritingAssembly() {
-  return Boolean(document.activeElement?.closest?.("[data-assembly-form]")) || [...(document.querySelectorAll?.(ASSEMBLY_FIELDS) || [])].some(isEdited);
-}
+/** Há convocação ou voto de assembleia em escrita: com o foco, ou com algo mudado e não enviado. @returns {boolean} */
+const isWritingAssembly = () => writtenAssemblyForms().length > 0;
 
 /** Há um comentário, um post, uma convocação ou um voto em escrita nesta tela. @returns {boolean} */
 const isWriting = () => isWritingComment() || isWritingPost() || isWritingAssembly();
@@ -147,14 +137,16 @@ async function redrawOrHold(cur, draw) {
 }
 
 /**
- * Guarda um redesenho pedido pelo app ou por outra aba, se o foco está num dos campos e a conta ainda é a que abriu a tela.
+ * Guarda um redesenho pedido pelo app ou por outra aba, se o foco está num dos campos e a conta ainda é a que abriu a tela. Na
+ * assembleia, texto mudado e sem foco também conta: ele não tem rascunho guardado que o traga de volta.
  * @param {() => unknown} draw Redesenho.
  * @param {string} fields Seletor dos campos.
  * @returns {boolean} `true` se guardou.
  */
 function holdWhileTyping(draw, fields) {
   const owner = document.getElementById?.("feed-inline-composer")?.dataset?.account;
-  if (!document.activeElement?.closest?.(fields) || (owner && owner !== getCachedRouteIdSync())) {
+  const typing = document.activeElement?.closest?.(fields) || (fields.includes("[data-assembly-form]") && isWritingAssembly());
+  if (!typing || (owner && owner !== getCachedRouteIdSync())) {
     held = null; // quem pediu desenha agora
     return false;
   }

@@ -10,11 +10,20 @@
  * @module shared/local-advisory
  */
 
+import { validateCpfDigits } from "../pix-key.js";
 import { escapeHtml } from "./html.js";
 
-const CPF_RE = /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/;
+const CPF_RE = /(?:^|\D)(\d{3})([.\s]?)(\d{3})[.\s]?(\d{3})(-?)\s?(\d{2})(?!\d)/g;
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/;
-const BR_PHONE_RE = /(?:\+55\s*)?(?:\(\d{2}\)\s*|\b\d{2}[\s-])(?:9?\d{4})[\s-]?\d{4}\b/;
+/** Com `+55` ou parênteses no DDD: celular (9 dígitos) ou fixo. */
+const PHONE_MARKED_RE = /(?:\+55[\s.-]*\(?|\()0?(\d{2})\)?[\s.-]*(?:9\d{4}|[2-5]\d{3})[\s.-]?\d{4}(?![.-]?\d)/g;
+/** Sem marca nenhuma, só celular: datas, atas e processos têm a forma de um fixo. */
+const PHONE_BARE_RE = /(?:^|\D)0?(\d{2})[\s.-]*9\d{4}[\s.-]?\d{4}(?![.-]?\d)/g;
+/** DDDs em uso no Brasil. */
+const DDDS = new Set((
+  "11 12 13 14 15 16 17 18 19 21 22 24 27 28 31 32 33 34 35 37 38 41 42 43 44 45 46 47 48 49 51 53 54 55 61 62 63 64 65 66 67 68 69 " +
+  "71 73 74 75 77 79 81 82 83 84 85 86 87 88 89 91 92 93 94 95 96 97 98 99"
+).split(" "));
 
 const URL_RE = /\bhttps?:\/\/[^\s<>"')]+/gi;
 const BARE_SHORTENER_RE =
@@ -49,22 +58,27 @@ function isLoopbackHost(hostname) {
 }
 
 /**
+ * Procura um CPF: com pontos e traço basta a forma; sem eles, só se os dígitos verificadores conferem.
+ * @param {string} text Rascunho do usuário.
+ * @returns {boolean}
+ */
+function hasCpf(text) {
+  return [...text.matchAll(CPF_RE)].some(([, a, dot, b, c, dash, d]) => (dot === "." && dash === "-") || validateCpfDigits(a + b + c + d));
+}
+
+/**
  * Detecta sinais locais de exposição acidental de dados pessoais (CPF, e-mail ou telefone BR).
  * @param {string} text Rascunho do usuário.
- * @returns {object|null} Aviso consultivo ou `null` quando nada foi detectado.
+ * @returns {object|null} Aviso ou `null` quando nada foi detectado.
  */
 function detectPiiExposure(text) {
   const kinds = [];
-  if (CPF_RE.test(text)) kinds.push("CPF");
+  if (hasCpf(text)) kinds.push("CPF");
   if (EMAIL_RE.test(text)) kinds.push("e-mail");
-  if (BR_PHONE_RE.test(text)) kinds.push("telefone");
+  if ([PHONE_MARKED_RE, PHONE_BARE_RE].some((re) => [...text.matchAll(re)].some((m) => DDDS.has(m[1])))) kinds.push("telefone");
   if (!kinds.length) return null;
-  return {
-    code: "pii-exposure",
-    title: "Possível dado pessoal no texto",
-    detail: `Encontramos sinal de ${kinds.join(", ")} no rascunho. Em publicação pública, qualquer pessoa da rede pode ver esse dado.`,
-    kinds,
-  };
+  const found = kinds.map((kind) => `um ${kind}`).join(", ").replace(/, ([^,]*)$/, " e $1");
+  return { code: "pii-exposure", stops: true, text: `Seu texto parece ter ${found}. Quem ler vai poder ver.`, kinds };
 }
 
 /**
@@ -90,33 +104,20 @@ function scanExplicitUrls(text) {
 }
 
 /**
- * Detecta links encurtadores opacos (com ou sem protocolo) ou URLs `http://` não-loopback.
+ * Detecta links encurtadores (com ou sem protocolo), que param o envio, ou URLs `http://` não-loopback, que só viram nota.
  * @param {string} text Rascunho do usuário.
- * @returns {object|null} Aviso consultivo ou `null` quando nenhum link suspeito aparece.
+ * @returns {object[]} Avisos encontrados.
  */
 function detectOpaqueOrInsecureLinks(text) {
-  const { hasShortener: explicitShortener, hasInsecureHttp } = scanExplicitUrls(text);
-  const hasBareShortener = BARE_SHORTENER_RE.test(text);
-  BARE_SHORTENER_RE.lastIndex = 0;
-  const hasShortener = explicitShortener || hasBareShortener;
-  if (!hasShortener && !hasInsecureHttp) return null;
-
-  const reasons = [];
-  const parts = [];
-  if (hasShortener) {
-    reasons.push("shortener");
-    parts.push("link encurtador opaco");
+  const { hasShortener, hasInsecureHttp } = scanExplicitUrls(text);
+  const found = [];
+  if (hasShortener || text.search(BARE_SHORTENER_RE) >= 0) {
+    found.push({ code: "shortened-link", stops: true, text: "Seu texto tem um link encurtado. Quem ler não sabe para onde ele leva: se puder, use o link completo." });
   }
   if (hasInsecureHttp) {
-    reasons.push("insecure-http");
-    parts.push("endereço http:// sem criptografia");
+    found.push({ code: "insecure-link", stops: false, text: "Um link do seu texto começa com http://, e não com https://. Quem abrir fica menos protegido." });
   }
-  return {
-    code: "opaque-or-insecure-link",
-    title: "Link opaco ou sem HTTPS",
-    detail: `Detectamos ${parts.join(" e ")}. Prefira links diretos em https:// para que quem lê saiba o destino.`,
-    reasons,
-  };
+  return found;
 }
 
 /**
@@ -135,8 +136,8 @@ function detectAggressiveCaps(text) {
   if (ratio < CAPS_MIN_RATIO) return null;
   return {
     code: "aggressive-caps",
-    title: "Texto quase todo em CAIXA ALTA",
-    detail: "Mais de 80% das letras estão em maiúsculas, o que costuma soar agressivo na leitura.",
+    stops: false,
+    text: "Seu texto está quase todo em letras maiúsculas. Muita gente lê isso como grito.",
     ratio: Number(ratio.toFixed(2)),
   };
 }
@@ -145,14 +146,14 @@ function detectAggressiveCaps(text) {
  * Analisa localmente um rascunho antes de assinar ou publicar, retornando apenas avisos consultivos.
  * Nunca bloqueia a publicação (`advisoryOnly: true`, `blocksPublish: false`) nem faz chamadas remotas.
  * @param {string} text Texto do rascunho a inspecionar localmente.
- * @returns {{ advisoryOnly: true, blocksPublish: false, hasWarnings: boolean, warnings: object[] }}
- * Resultado consultivo da inspeção local.
+ * @returns {{ advisoryOnly: true, blocksPublish: false, hasWarnings: boolean, stops: boolean, warnings: object[] }}
+ * Resultado da inspeção; `stops` diz se algum aviso merece um toque a mais antes de publicar.
  */
 export function analyzePrePublishAdvisory(text) {
   const normalized = typeof text === "string" ? text : "";
   const warnings = [
     detectPiiExposure(normalized),
-    detectOpaqueOrInsecureLinks(normalized),
+    ...detectOpaqueOrInsecureLinks(normalized),
     detectAggressiveCaps(normalized),
   ].filter(Boolean);
 
@@ -160,37 +161,27 @@ export function analyzePrePublishAdvisory(text) {
     advisoryOnly: true,
     blocksPublish: false,
     hasWarnings: warnings.length > 0,
+    stops: warnings.some((w) => w.stops),
     warnings,
   };
 }
 
 /**
- * Renderiza o banner HTML consultivo do aviso local preventivo com todos os campos escapados via `escapeHtml`.
- * Inclui ação explícita para revisar o texto ou ignorar o aviso e publicar assim mesmo.
- * @param {{ hasWarnings?: boolean, warnings?: Array<{ code?: string, title?: string, detail?: string }> }|null} result
- * Resultado retornado por `analyzePrePublishAdvisory`.
- * @returns {string} Marcação HTML segura (`role="status"`) ou texto vazio quando não houver avisos.
+ * Desenha o aviso: a primeira frase em destaque, as outras como notas, e os botões para revisar ou publicar assim mesmo.
+ * @param {{ warnings?: Array<{ code?: string, text?: string }> }|null} result Resultado de `analyzePrePublishAdvisory`.
+ * @returns {string} HTML com os textos escapados (`role="status"`), ou vazio quando não há avisos.
  */
 export function renderLocalAdvisoryBanner(result) {
-  if (!result || !Array.isArray(result.warnings) || result.warnings.length === 0) {
-    return "";
-  }
-  const items = result.warnings
-    .map((w) => {
-      const code = escapeHtml(w?.code || "advisory");
-      const title = escapeHtml(w?.title || "Aviso consultivo");
-      const detail = escapeHtml(w?.detail || "");
-      return `<li data-advisory-code="${code}"><strong>${title}:</strong> ${detail}</li>`;
-    })
-    .join("");
-
+  if (!Array.isArray(result?.warnings) || result.warnings.length === 0) return "";
+  const [first, ...notes] = result.warnings.map((w) => ({ code: escapeHtml(w?.code || "advisory"), text: escapeHtml(w?.text || "") }));
+  const items = notes.map((n) => `<li data-advisory-code="${n.code}">${n.text}</li>`).join("");
   return [
     `<aside class="vox-local-advisory" role="status" aria-live="polite" data-advisory-only="true">`,
-    `<p class="vox-local-advisory-heading">Aviso local consultivo (nunca bloqueia sua publicação):</p>`,
-    `<ul class="vox-local-advisory-list">${items}</ul>`,
+    `<p class="vox-local-advisory-heading" data-advisory-code="${first.code}">${first.text}</p>`,
+    items && `<ul class="vox-local-advisory-list">${items}</ul>`,
     `<div class="vox-local-advisory-actions">`,
     `<button type="button" class="vox-advisory-review" data-advisory-action="review">Revisar texto</button>`,
-    `<button type="button" class="vox-advisory-ignore" data-advisory-action="publish-anyway">Ignorar e publicar assim mesmo</button>`,
+    `<button type="button" class="vox-advisory-ignore" data-advisory-action="publish-anyway">Publicar assim mesmo</button>`,
     `</div>`,
     `</aside>`,
   ].join("");
