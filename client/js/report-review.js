@@ -24,6 +24,11 @@ export const REJECTED_STREAK_LIMIT = 3;
 export const REPORT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 /** Tipo do corpo assinado da denúncia. */
 export const SIGNED_REPORT_TYPE = "vox-report";
+/** Chave do `localStorage` com as denúncias que esperam a comunidade carregar neste aparelho. */
+export const HELD_REPORTS_KEY = "vox-report-waiting-v1";
+/** Quantas denúncias em espera uma mesma pessoa pode ter. */
+export const MAX_HELD_PER_REPORTER = 5;
+const MAX_HELD_REPORTS = 50;
 const CLOCK_SKEW_MS = 10 * 60 * 1000;
 const MAX_CASES = 300;
 const OPEN_STATUSES = new Set(["pending", "manual"]);
@@ -223,13 +228,91 @@ export function buildCase(signed, decision, now = Date.now()) {
 }
 
 /**
- * Põe o caso no topo da fila (substitui o de mesmo `reportId`).
+ * O caso aberto já conta esta denúncia: mesma pessoa e mesma publicação.
+ * @param {object} c Caso da fila.
+ * @param {{postId: string, reporter: string}} kase Caso novo.
+ * @returns {boolean}
+ */
+const samePlea = (c, kase) => c.reporter === kase.reporter && c.postId === kase.postId && OPEN_STATUSES.has(c.status);
+
+/**
+ * Diz se a mesma pessoa já tem caso aberto sobre a mesma publicação.
+ * @param {object[]} cases Casos da fila.
+ * @param {{postId: string, reporter: string}} kase Caso novo.
+ * @returns {boolean}
+ */
+export function isRepeatedPlea(cases, kase) {
+  return cases.some((c) => samePlea(c, kase));
+}
+
+/**
+ * Denúncias em espera guardadas neste aparelho.
+ * @param {Storage} storage Armazenamento.
+ * @returns {{signed: object, to: string, quiet: boolean}[]}
+ */
+function heldReports(storage) {
+  try {
+    const raw = JSON.parse(storage?.getItem(HELD_REPORTS_KEY) || "[]");
+    return Array.isArray(raw) ? raw.filter((h) => h?.signed && h.to) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Guarda uma denúncia conferida que ainda não dá para avaliar, porque a comunidade não carregou neste aparelho. Com a fila ou a
+ * cota da pessoa cheias, a nova não entra. As que passaram do prazo de aceite saem.
+ * @param {{signed: object, to: string, quiet?: boolean}} held Denúncia, conta que a recebeu e se veio de conta bloqueada.
+ * @param {Storage} [storage] Armazenamento (padrão: `localStorage`).
+ * @param {number} [now] Hora atual.
+ * @returns {boolean} `true` se está guardada.
+ */
+export function holdReport({ signed, to, quiet = false }, storage = globalThis.localStorage, now = Date.now()) {
+  const list = [...heldReports(storage), { signed, to, quiet }].filter((h) => now - Number(h.signed.ts) <= REPORT_MAX_AGE_MS);
+  const known = list.slice(0, -1).some((h) => h.signed.reportId === signed.reportId && h.to === to);
+  if (known) return true;
+  const mine = list.filter((h) => h.signed.author === signed.author).length;
+  if (!to || list.length > MAX_HELD_REPORTS || mine > MAX_HELD_PER_REPORTER) return false;
+  try {
+    storage?.setItem(HELD_REPORTS_KEY, JSON.stringify(list));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Denúncias em espera de uma conta.
+ * @param {string} to Conta que recebeu.
+ * @param {Storage} [storage] Armazenamento (padrão: `localStorage`).
+ * @returns {{signed: object, to: string, quiet: boolean}[]}
+ */
+export function heldReportsFor(to, storage = globalThis.localStorage) {
+  return heldReports(storage).filter((h) => h.to === to);
+}
+
+/**
+ * Tira da espera uma denúncia já avaliada.
+ * @param {{signed: object, to: string}} held Denúncia em espera.
+ * @param {Storage} [storage] Armazenamento (padrão: `localStorage`).
+ * @returns {void}
+ */
+export function dropHeldReport({ signed, to }, storage = globalThis.localStorage) {
+  try {
+    storage.setItem(HELD_REPORTS_KEY, JSON.stringify(heldReports(storage).filter((h) => h.to !== to || h.signed.reportId !== signed.reportId)));
+  } catch {
+    /* armazenamento indisponível: será avaliada de novo, e caso repetido não se abre */
+  }
+}
+
+/**
+ * Põe o caso no topo da fila. Substitui o de mesmo `reportId` e o que a mesma pessoa abriu pelo mesmo motivo sobre a mesma publicação.
  * @param {object} kase Caso de `buildCase`.
  * @param {Storage} [storage] Armazenamento (padrão: `localStorage`).
  * @returns {object[]} A fila gravada.
  */
 export function addCase(kase, storage = globalThis.localStorage) {
-  return saveCases([kase, ...listCases(storage).filter((c) => c.reportId !== kase.reportId)], storage);
+  return saveCases([kase, ...listCases(storage).filter((c) => c.reportId !== kase.reportId && !(c.reason === kase.reason && samePlea(c, kase)))], storage);
 }
 
 /**
@@ -259,6 +342,16 @@ export function resolveCasesForPost(postId, outcome, { storage = globalThis.loca
  */
 export function openCasesForPost(postId, storage = globalThis.localStorage) {
   return listCases(storage).filter((c) => c.postId === postId && OPEN_STATUSES.has(c.status));
+}
+
+/**
+ * Casos que esperam decisão manual e podem ser mostrados a quem modera: fora os que são sobre publicação da própria pessoa.
+ * @param {string} communityId Id da comunidade.
+ * @param {Storage} [storage] Armazenamento (padrão: `localStorage`).
+ * @returns {object[]} Casos `manual`.
+ */
+export function manualCasesForCommunity(communityId, storage = globalThis.localStorage) {
+  return openCasesForCommunity(communityId, storage).filter((c) => c.status === "manual" && !c.own);
 }
 
 /**

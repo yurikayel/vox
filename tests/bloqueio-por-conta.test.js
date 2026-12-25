@@ -51,7 +51,7 @@ const antiga = (...ids) => localStorage.setItem(ANTIGA, JSON.stringify(ids.map((
 
 /** Volta o aparelho ao formato anterior: uma lista só, sem dono. */
 function voltaAoFormatoAntigo(...ids) {
-  for (const id of [a, b]) localStorage.removeItem(`${ANTIGA}:${id}`);
+  for (const id of [a, b, "contas"]) localStorage.removeItem(`${ANTIGA}:${id}`);
   antiga(...ids);
 }
 

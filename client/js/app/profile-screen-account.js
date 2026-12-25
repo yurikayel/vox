@@ -65,7 +65,7 @@ async function releaseWalletOwnerOf(routeId) {
 }
 
 const REMOVE_ACCOUNT_QUESTION =
-  "Remover esta conta deste aparelho? Os contatos, os posts salvos, as curtidas, a apresentação e os rascunhos de post que ela guardou aqui saem junto.";
+  "Remover esta conta deste aparelho? Os contatos, as contas bloqueadas, os posts salvos, as curtidas, a apresentação e os rascunhos de post que ela guardou aqui saem junto.";
 
 /**
  * Liga os botões de remover conta do cofre.

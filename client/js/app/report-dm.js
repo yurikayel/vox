@@ -58,6 +58,23 @@ export async function sendReportToModerator(user, moderator, rec, deps = null) {
 }
 
 /**
+ * Põe no aviso o botão que abre a publicação denunciada.
+ *
+ * @param {HTMLElement|undefined} toast Aviso na tela; nada quando não há tela.
+ * @param {object} kase Caso de revisão.
+ */
+function addPostLink(toast, kase) {
+  if (!toast?.appendChild) return;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.textContent = "Ver publicação";
+  btn.addEventListener("click", () => {
+    location.hash = `#/t/${encodeURIComponent(kase.postId)}?c=${encodeURIComponent(kase.communityId)}`;
+  });
+  toast.appendChild(btn);
+}
+
+/**
  * Carrega as dependências reais do recebimento da denúncia.
  *
  * @returns {Promise<object>}
@@ -75,7 +92,7 @@ async function defaultReceiveDeps() {
     getPost: (id) => cacheNode.getLocalPost(id),
     checkMembership: (id, who, meta) => community.checkCommunityMembership(id, who, meta),
     dispatchModAction: (id, action, target, opts) => community.dispatchCommunityModAction(id, action, target, opts),
-    notify: (kase, quiet) => share.showToast(describeReceivedCase(kase, quiet)),
+    notify: (kase, quiet) => addPostLink(share.showToast(describeReceivedCase(kase, quiet)), kase),
     notifyNatural: (signed, ctx) => notifyNaturalTargetSide(signed, ctx),
     storage: globalThis.localStorage,
     now: () => Date.now(),
@@ -98,17 +115,18 @@ export function describeReceivedCase(kase, quiet = false) {
 }
 
 /**
- * Monta o contexto da denúncia para quem modera; sem moderação ou sem comunidade devolve null.
+ * Monta o contexto da denúncia para quem modera; sem moderação devolve null, e com a comunidade ainda não carregada, `"waiting"`.
  *
  * @param {object} signed Denúncia assinada.
  * @param {object} d Dependências.
- * @returns {Promise<object|null>}
+ * @returns {Promise<object|"waiting"|null>}
  */
 async function loadReportContext(signed, d) {
   const meta = await d.getCommunity(signed.communityId).catch(() => null);
+  if (!meta || meta.unknown) return "waiting";
   const selves = await d.getSelves().catch(() => []);
   const self = selves.find((s) => isModerator(s, meta?.owner, meta?.moderators));
-  if (!meta || !self) return null;
+  if (!self) return null;
   const post = await d.getPost(signed.postId).catch(() => null);
   const target = authorOfPost(post);
   return {
@@ -116,6 +134,7 @@ async function loadReportContext(signed, d) {
     targetIsModerator: Boolean(target) && isModerator(target, meta.owner, meta.moderators),
     self,
     target,
+    own: Boolean(target) && selves.some((s) => isModerator(s, target)),
   };
 }
 
@@ -134,30 +153,66 @@ async function notifyNaturalTargetSide(signed, { self, target }) {
 }
 
 /**
- * Aparelho de quem modera: confere assinatura, salvaguardas e, se passar, publica `review-hide`
- * na malha (gossip) e na memória central, sem gravar no Arweave (ADR-019).
+ * Confere assinatura e salvaguardas, abre o caso e, se passar, publica `review-hide` na malha (gossip) e na memória central,
+ * sem gravar no Arweave (ADR-019). Outra denúncia da mesma pessoa sobre a mesma publicação só avisa de novo se arquivar.
+ *
+ * @param {object} signed Corpo assinado da denúncia.
+ * @param {object} d Dependências.
+ * @param {boolean} quiet Veio de conta bloqueada.
+ * @returns {Promise<object|"waiting"|null>} Caso criado, `"waiting"` se a comunidade não carregou, `null` quando ignorado.
+ */
+async function openReportCase(signed, d, quiet) {
+  if (!(await review.verifySignedReport(signed, { verify: d.verify, now: d.now() }))) return null;
+  const ctx = await loadReportContext(signed, d);
+  const cases = review.listCases(d.storage);
+  if (cases.some((c) => c.reportId === signed.reportId)) return null;
+  if (!ctx || ctx === "waiting") return ctx;
+  const { self, target, own, ...safeguards } = ctx;
+  const decision = review.decideAutoArchive({ cases, reportId: signed.reportId, postId: signed.postId, reporter: signed.author, ...safeguards });
+  const kase = { ...review.buildCase(signed, decision, d.now()), ...(own ? { own } : {}) };
+  review.addCase(kase, d.storage);
+  if (decision.archive) {
+    await d.dispatchModAction(signed.communityId, review.REVIEW_HIDE_ACTION, signed.postId, { upload: false });
+  }
+  if (!own && (decision.archive || !review.isRepeatedPlea(cases, kase))) d.notify(kase, quiet);
+  if (d.notifyNatural) void d.notifyNatural(signed, { self, target });
+  return kase;
+}
+
+/**
+ * Aparelho de quem modera: recebe a denúncia. Se a comunidade ainda não carregou aqui, ela espera ({@link retryHeldReports}).
  *
  * @param {object} env Metadados da DM recebida.
  * @param {object} signed Corpo assinado da denúncia.
  * @param {object|null} [deps=null] Dependências injetáveis; `null` usa as reais.
  * @param {{quiet?: boolean}} [opts] `quiet`: veio de conta bloqueada; o caso vale, e o aviso não manda à conversa.
- * @returns {Promise<object|null>} Caso criado ou `null` quando ignorado.
+ * @returns {Promise<object|null>} Caso criado ou `null` quando ignorado ou em espera.
  */
 export async function receiveReportDm(env, signed, deps = null, { quiet = false } = {}) {
   const d = deps || (await defaultReceiveDeps());
-  if (!(await review.verifySignedReport(signed, { verify: d.verify, now: d.now() }))) return null;
-  const cases = review.listCases(d.storage);
-  if (cases.some((c) => c.reportId === signed.reportId)) return null;
-  const ctx = await loadReportContext(signed, d);
-  if (!ctx) return null;
-  const { self, target, ...safeguards } = ctx;
-  const decision = review.decideAutoArchive({ cases, reportId: signed.reportId, postId: signed.postId, reporter: signed.author, ...safeguards });
-  const kase = review.buildCase(signed, decision, d.now());
-  review.addCase(kase, d.storage);
-  if (decision.archive) {
-    await d.dispatchModAction(signed.communityId, review.REVIEW_HIDE_ACTION, signed.postId, { upload: false });
+  const kase = await openReportCase(signed, d, quiet);
+  if (kase !== "waiting") return kase;
+  review.holdReport({ signed, to: env.to, quiet }, d.storage, d.now());
+  return null;
+}
+
+let retrying = false;
+
+/**
+ * Avalia de novo as denúncias que esperavam a comunidade carregar. Só sai da espera a que foi avaliada.
+ *
+ * @param {string} user Conta que as recebeu, agora ativa.
+ * @returns {Promise<void>}
+ */
+export async function retryHeldReports(user) {
+  if (retrying) return;
+  retrying = true;
+  try {
+    const d = await defaultReceiveDeps();
+    for (const held of review.heldReportsFor(user)) {
+      if ((await openReportCase(held.signed, d, held.quiet)) !== "waiting") review.dropHeldReport(held);
+    }
+  } finally {
+    retrying = false;
   }
-  d.notify(kase, quiet);
-  if (d.notifyNatural) void d.notifyNatural(signed, { self, target });
-  return kase;
 }

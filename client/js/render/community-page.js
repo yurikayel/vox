@@ -7,6 +7,7 @@ import { showsComposeButton } from "./channel-bar.js";
 import { resolveCommunityMemberCount, renderCommunityForkBanner, renderCommunityWelcomeRecado } from "./community-shared.js";
 import { renderCommunityNeighborPanel, renderCommunitySeedChecklist } from "./community-neighbors.js";
 import { renderCommunityMembersTab, renderCommunityPostsTab } from "./community-topics.js";
+import { renderManualCasesHtml } from "./review-banner.js";
 import { renderCommunityOrkutMembersBox } from "./community-home.js";
 import { renderCommunityGovernanceTab, renderCommunityListingsTab } from "./community-governance.js";
 
@@ -136,6 +137,7 @@ export function renderCommunityTabContent(tab = "posts", ctx = {}) {
   const renderer = Object.hasOwn(TAB_RENDERERS, activeTab) ? TAB_RENDERERS[activeTab] : null;
   if (renderer) return renderer(ctx);
   return `<div class="community-vox-posts-wrap">
+    ${ctx.isMod ? renderManualCasesHtml(ctx.communityId) : ""}
     ${renderCommunityWelcomeRecado(ctx.meta?.welcomeRecado)}
     ${renderCommunityOrkutMembersBox(ctx.meta, ctx.communityId, ctx.recentPeople, ctx.memberCount)}
     ${renderCommunityPostsTab(ctx.communityId, ctx.commTitle, ctx.topics || [], { sortMode: ctx.sortMode || "active", canCompose: showsComposeButton(ctx.meta, ctx.isMod) })}

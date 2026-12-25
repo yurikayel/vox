@@ -59,7 +59,7 @@ function parseJson(text) {
  * Conta ativa. Lida direto do armazenamento: importar `identity/` aqui fecharia um ciclo.
  * @returns {string} `routeId` (público: hash da chave pública), ou "" sem conta.
  */
-function activeRouteId() {
+export function activeRouteId() {
   const id = parseJson(localStorage.getItem("vox-local-account-v1"))?.routeId;
   return typeof id === "string" ? id : "";
 }
@@ -68,7 +68,7 @@ function activeRouteId() {
  * Contas guardadas neste aparelho, por `routeId`.
  * @returns {Record<string, {displayName?: string}>}
  */
-function accountsOnDevice() {
+export function accountsOnDevice() {
   return parseJson(localStorage.getItem("vox-accounts-vault-v1")) || {};
 }
 
@@ -119,7 +119,7 @@ function mergeNotices(mine, other) {
  * @param {string} other Dado da outra.
  * @returns {string} Dado a guardar.
  */
-function mergeData(base, mine, other) {
+export function mergeData(base, mine, other) {
   if (TEXT_KEYS.includes(base)) return mine ?? other;
   const [a, b] = [parseJson(mine), parseJson(other)];
   if (!a || !b) return a ? mine : other;
@@ -311,24 +311,17 @@ export function writeAccountData(base, value, routeId = "") {
 }
 
 /**
- * Lê um dado que era do aparelho inteiro e passou a ser de cada conta. Não se sabe qual conta gravou o antigo: toda conta
- * que já existe fica com uma cópia, e só então a chave sem conta sai. Se não couber, ela segue valendo para quem falta.
- * @param {string} base Chave sem conta.
- * @param {string} [routeId] Conta; sem ela, a ativa.
- * @returns {string|null} Texto guardado, ou `null`.
+ * Contas que ficam com o que está na chave sem conta. Na primeira vez, todas: não se sabe qual gravou. Depois, só uma aba
+ * ainda na versão anterior grava ali: vale para a última conta ativa vista e a ativa agora, menos conta criada desde então.
+ * @param {{last: string, known: string[]}|null} seen Contas da última leitura, ou `null` antes da primeira passagem.
+ * @param {string} active Conta ativa.
+ * @param {string[]} ids Contas do aparelho.
+ * @returns {string[]}
  */
-export function readSharedAccountData(base, routeId = "") {
-  try {
-    const old = localStorage.getItem(base);
-    const ids = new Set([activeRouteId(), ...Object.keys(accountsOnDevice())].filter(Boolean));
-    if (old !== null && ids.size) {
-      for (const id of ids) if (localStorage.getItem(`${base}:${id}`) === null) localStorage.setItem(`${base}:${id}`, old);
-      localStorage.removeItem(base);
-    }
-  } catch {
-    /* armazenamento cheio: a próxima leitura tenta de novo */
-  }
-  return readAccountData(base, routeId) ?? localStorage.getItem(base);
+export function sharedDataHeirs(seen, active, ids) {
+  if (!seen) return ids;
+  const heirs = ids.filter((id) => (id === seen.last || id === active) && seen.known?.includes(id));
+  return heirs.length ? heirs : [active];
 }
 
 /**

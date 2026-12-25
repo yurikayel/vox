@@ -36,7 +36,8 @@ Custo conhecido: no G1 sem relay completo, o arquivamento para todos acontece qu
 - denúncia contra quem recebe as denúncias da comunidade **não é enviada**: fica no aparelho de quem denunciou, e a tela diz isso; vale o mesmo quando uma das duas pessoas é carteira e a outra é conta local, porque não há prova de que sejam pessoas diferentes; motivo grave também não vai à moderação da comunidade, só aos canais oficiais;
 - denúncia contra outro moderador **não arquiva** e fica como caso manual: o encaminhamento automático a outro moderador ou ao operador ainda não existe;
 - a contestação do autor é pela conversa com a moderação, e o relatório de transparência das pendências vencidas ainda não existe;
-- a fila de casos fica no aparelho de quem recebeu a denúncia;
+- a fila de casos fica no aparelho de quem recebeu a denúncia. O caso manual aparece para quem modera na página da comunidade e no topo da publicação, com o motivo e sem dizer quem denunciou, menos quando a publicação é da própria pessoa;
+- se a comunidade ainda não carregou no aparelho de quem modera, a denúncia espera nele por até 7 dias (5 por pessoa, 50 no total) e é avaliada de novo a cada consulta à caixa de mensagens;
 - sem rota na hora do envio, a denúncia espera na caixa de saída de quem denunciou e é reenviada com o app aberto por até 7 dias (PM-78); o repasse por outros aparelhos é o PM-79 ([mochila de DMs](../specs/mochila-dm-v0.md)).
 
 ### 2.2 Depois do piloto (não decidido para o G1)

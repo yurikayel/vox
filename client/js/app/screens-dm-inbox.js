@@ -20,6 +20,12 @@ async function defaultNotify(text) {
   } catch {}
 }
 
+/** Denúncias que esperavam a comunidade carregar são avaliadas de novo a cada consulta, sem atrasar as mensagens; sem nenhuma, nada é baixado. */
+async function retryReports(user) {
+  if (!(globalThis.localStorage?.getItem("vox-report-waiting-v1")?.length > 2)) return;
+  await import("./report-dm.js").then((m) => m.retryHeldReports(user)).catch(() => {});
+}
+
 /**
  * Abre e trata um envelope; apaga a cópia do relay só se ele foi tratado.
  *
@@ -48,6 +54,7 @@ async function handleSealed(user, env, now) {
  */
 export async function pollInboxMessages(user, deps = {}) {
   if (!user) return 0;
+  void retryReports(user);
   try {
     const sealedList = await inbox.pullMine(user);
     const tally = { done: 0, dropped: 0, held: 0, "held-new": 0 };
