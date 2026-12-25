@@ -4,7 +4,7 @@
  */
 
 import * as review from "../report-review.js";
-import { isModerator } from "../moderation.js";
+import { fetchModActions, isModerator } from "../moderation.js";
 import { authorOfPost } from "../report.js";
 import { normalizeContextCard } from "../dm-messenger.js";
 
@@ -90,6 +90,7 @@ async function defaultReceiveDeps() {
     getSelves: async () => [await context.getActiveUser().catch(() => ""), await localAccount.getRouteId().catch(() => "")],
     getCommunity: (id) => community.resolveCommunityMetadata(id),
     getPost: (id) => cacheNode.getLocalPost(id),
+    getModActions: (id) => fetchModActions(id),
     checkMembership: (id, who, meta) => community.checkCommunityMembership(id, who, meta),
     dispatchModAction: (id, action, target, opts) => community.dispatchCommunityModAction(id, action, target, opts),
     notify: (kase, quiet) => addPostLink(share.showToast(describeReceivedCase(kase, quiet)), kase),
@@ -129,13 +130,29 @@ async function loadReportContext(signed, d) {
   if (!self) return null;
   const post = await d.getPost(signed.postId).catch(() => null);
   const target = authorOfPost(post);
-  return {
+  const { settleCases } = await import("./report-review-flow.js");
+  const actions = await d.getModActions?.(signed.communityId).catch(() => null);
+  const context = {
     isMember: Boolean(await d.checkMembership(signed.communityId, signed.author, meta).catch(() => false)),
     targetIsModerator: Boolean(target) && isModerator(target, meta.owner, meta.moderators),
     self,
     target,
     own: Boolean(target) && selves.some((s) => isModerator(s, target)),
   };
+  const now = settleOpenCases(signed, { settleCases, actions, meta, post, viewer: self }, d);
+  return { ...context, ...now };
+}
+
+/**
+ * Acerta os casos abertos da comunidade com as ações de moderação, antes de decidir a denúncia nova: um caso já devolvido em
+ * outro aparelho não pode contar como pendente. Sem as ações, nada muda.
+ */
+function settleOpenCases({ communityId, postId }, { settleCases, actions, meta, post, viewer }, d) {
+  if (!actions) return {};
+  const settle = (p) => settleCases({ communityId, post: p, actions, meta, viewer }, { storage: d.storage, now: d.now() });
+  for (const id of new Set(review.openCasesForCommunity(communityId, d.storage).map((c) => c.postId))) settle({ id });
+  const { hidden, inReview } = settle(post || { id: postId });
+  return { hidden, inReview };
 }
 
 /**
@@ -155,7 +172,7 @@ async function notifyNaturalTargetSide(signed, { self, target }) {
 /**
  * Confere assinatura e salvaguardas, abre o caso e, se passar, publica `review-hide` na malha (gossip) e na memória central,
  * sem gravar no Arweave (ADR-019). Outra denúncia da mesma pessoa sobre a mesma publicação só avisa de novo se arquivar, e quem já
- * tem casos manuais demais não abre outro.
+ * tem casos manuais demais não abre outro. Publicação que a moderação já ocultou não volta à revisão.
  *
  * @param {object} signed Corpo assinado da denúncia.
  * @param {object} d Dependências.
@@ -168,7 +185,8 @@ async function openReportCase(signed, d, quiet) {
   const cases = review.listCases(d.storage);
   if (cases.some((c) => c.reportId === signed.reportId)) return null;
   if (!ctx || ctx === "waiting") return ctx;
-  const { self, target, own, ...safeguards } = ctx;
+  const { self, target, own, hidden, ...safeguards } = ctx;
+  if (hidden) return null;
   const decision = review.decideAutoArchive({ cases, reportId: signed.reportId, postId: signed.postId, reporter: signed.author, communityId: signed.communityId, ...safeguards });
   const kase = { ...review.buildCase(signed, decision, d.now()), ...(own ? { own } : {}), ...(quiet || !ctx.isMember ? { weak: true } : {}) };
   if (review.isOverManualLimit(cases, kase)) return null;

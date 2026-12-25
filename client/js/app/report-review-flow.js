@@ -24,25 +24,37 @@ const DONE_TEXT = Object.freeze({
 const BUTTONS = Object.freeze({ "btn-review-restore": "restored", "btn-review-leave": "left", "btn-review-keep": "kept" });
 
 /**
+ * Lê nas ações de moderação como a publicação está agora e acerta os casos abertos dela ({@link review.settleCasesForPost}).
+ * @param {{communityId: string, post: object, actions: object[], meta: object, viewer: string}} ctx Dados da comunidade; `post`
+ * precisa ao menos do `id`, e `viewer` é a conta que modera.
+ * @param {{storage?: Storage, now?: number}} [opts] Armazenamento e hora.
+ * @returns {{hidden: boolean, inReview: boolean, returnedAt: number}} `hidden`: oculta de vez; `returnedAt`: última devolução.
+ */
+export function settleCases({ communityId, post, actions, meta, viewer }, opts) {
+  const seen = mod.filterTopicForViewer(post, actions, meta.owner, meta.moderators, viewer);
+  const returns = actions.filter((a) => a.action === "unhide" && a.target === post.id && mod.isModerator(a.owner || a.author, meta.owner, meta.moderators));
+  const state = { hidden: Boolean(seen.hiddenForOthers), inReview: Boolean(seen.inReview), returnedAt: Math.max(0, ...returns.map((a) => Number(a.ts) || 0)) };
+  review.settleCasesForPost(communityId, post.id, state, opts);
+  return state;
+}
+
+/**
  * Denúncias que esperam decisão manual, para a página da comunidade. Só entram as de publicação que este aparelho conhece ali e
- * que está no ar; a de publicação que ainda vai chegar fica guardada. Caso de publicação já oculta é fechado.
+ * que está no ar; a de publicação que ainda vai chegar fica guardada. Caso já decidido em outro aparelho é fechado.
  *
  * @param {{communityId: string, topics: object[], actions: object[], meta: object, viewers: string[]}} ctx Dados já carregados
  * da comunidade; `viewers` são as contas de quem vê (a primeira é a que modera), que não recebem denúncia sobre a própria publicação.
  * @returns {Promise<{postId: string, title: string, cases: object[]}[]>} Uma entrada por publicação; as de membro primeiro.
  */
 export async function loadManualCases({ communityId, topics, actions, meta, viewers }) {
-  const byPost = new Map();
-  for (const c of review.openCasesForCommunity(communityId)) byPost.set(c.postId, [...(byPost.get(c.postId) || []), c]);
   const found = [];
-  for (const [postId, open] of byPost) {
+  for (const postId of new Set(review.openCasesForCommunity(communityId).map((c) => c.postId))) {
     const post = topics.find((t) => t.id === postId) || (await cacheNode.getLocalPost(postId).catch(() => null));
-    const seen = mod.filterTopicForViewer(post || { id: postId }, actions, meta.owner, meta.moderators, viewers[0]);
-    if (seen.hiddenForOthers) review.resolveCasesForPost(communityId, postId, "kept");
-    if (seen.hiddenForOthers || seen.inReview || post?.communityId !== communityId || viewers.includes(authorOfPost(post))) continue;
-    const cases = open.filter((c) => c.status === "manual" && !c.own);
+    const state = settleCases({ communityId, post: post || { id: postId }, actions, meta, viewer: viewers[0] });
+    if (state.hidden || state.inReview || post?.communityId !== communityId || viewers.includes(authorOfPost(post))) continue;
+    const cases = review.openCasesForPost(communityId, postId).filter((c) => c.status === "manual" && !c.own);
     if (!cases.length) continue;
-    found.push({ postId, title: post.title || "", cases });
+    found.push({ postId, title: typeof post.title === "string" ? post.title : "", cases });
   }
   const fromMember = (e) => e.cases.some((c) => !c.weak && c.why !== "not-member");
   return found.sort((x, y) => fromMember(y) - fromMember(x));
@@ -74,7 +86,8 @@ export async function decideReview(communityId, postId, outcome, { dispatch, sto
   if (outcome === "left" && (await isHiddenNow(communityId, postId))) throw new Error("Esta publicação já foi arquivada. Abra-a de novo para decidir.");
   if (decision.action) {
     const send = dispatch || (await import("./screens-community.js")).dispatchCommunityModAction;
-    await send(communityId, decision.action, postId, { upload: decision.upload });
+    const sent = await send(communityId, decision.action, postId, { upload: decision.upload });
+    if (sent?.unsigned) throw new Error("Não foi possível assinar a decisão. Tente de novo.");
   }
   review.resolveCasesForPost(communityId, postId, decision.closes || outcome, { storage, now });
   return decision;

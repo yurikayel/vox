@@ -9,19 +9,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { installFakeDom, captureToasts } from "./helpers/cov-t6-dom.mjs";
 import { installRelay, settle } from "./helpers/cov-t1-dm-env.mjs";
+import { denunciasNaComunidade } from "./helpers/denuncia-na-comunidade.mjs";
 import * as localAccount from "../client/js/identity/local-account.js";
 import * as cacheNode from "../client/js/cache-node.js";
 import * as mod from "../client/js/moderation.js";
 import * as review from "../client/js/report-review.js";
 import * as reportDm from "../client/js/app/report-dm.js";
 import { decideReview } from "../client/js/app/report-review-flow.js";
-import { canonicalCommunityPostId } from "../client/js/community-updates.js";
-import { ingestDecryptedEnvelope } from "../client/js/app/dm-wire.js";
 import { pollInboxMessages } from "../client/js/app/screens-dm-inbox.js";
 import { renderReviewBannerHtml } from "../client/js/render/review-banner.js";
-import { loadCommunityMetaAndTopics } from "../client/js/app/community-data.js";
 import { dispatchCommunityModAction } from "../client/js/app/community-metadata.js";
-import { renderCommunityTabContent } from "../client/js/render/community-page.js";
 import { renderModerationSettingsSection } from "../client/js/render/network-sections.js";
 
 const ANTIGA = "vox-moderation-blocked-v1";
@@ -29,12 +26,13 @@ const toasts = captureToasts(installFakeDom());
 globalThis.location ||= { hash: "", origin: "https://vox.test", pathname: "/app/", search: "" };
 let a = "";
 let b = "";
-let seq = 0;
+let comunidade, denunciaDeBloqueada, denunciaDeMembro, pagina, faixaNoPost, situacoes;
 
 before(async () => {
   localStorage.clear();
   a = (await localAccount.ensureLocalAccount()).routeId;
   b = (await localAccount.createAdditionalAccount({ displayName: "Outra conta" })).routeId;
+  ({ comunidade, denunciaDeBloqueada, denunciaDeMembro, pagina, faixaNoPost, situacoes } = denunciasNaComunidade(a, b));
 });
 
 beforeEach(async () => {
@@ -138,43 +136,6 @@ test("a pergunta de remover conta cita as contas bloqueadas", () => {
 
 // ---- Denúncia no aparelho de quem modera ----
 
-const env = (from, to) => ({ id: `leva2_${++seq}`, from, to, ts: Date.now() });
-
-/** Comunidade moderada por `a`, com um post de terceiro; `b` só é membro se pedido. */
-async function comunidade(id, { membro = false } = {}) {
-  await cacheNode.saveLocalPost({ id: canonicalCommunityPostId(id), type: "community", communityId: id, title: "Bairro", author: a, ts: 1 });
-  await cacheNode.saveLocalPost({ id: `${id}_p`, type: "topic", communityId: id, title: "t", author: "vx_terceiro", ts: 1 });
-  if (membro) await cacheNode.saveLocalPost({ id: `${id}_m`, type: "membership", communityId: id, author: b, joinedAt: 1, ts: 1 });
-}
-
-/** `b`, bloqueada por `a`, manda uma denúncia assinada. */
-async function denunciaDeBloqueada(communityId, over = {}) {
-  const rec = { id: `rep2_${++seq}`, postId: `${communityId}_p`, communityId, reason: "spam", detail: "", ts: Date.now(), ...over };
-  await localAccount.switchActiveAccount(b);
-  const signed = await localAccount.signPayload(review.buildSignedReportBody(rec));
-  await localAccount.switchActiveAccount(a);
-  mod.blockUser(b);
-  await ingestDecryptedEnvelope(env(b, a), review.serializeReportDm(signed, review.buildReportDmMessage(rec)), { level: "verified", from: b });
-  return rec;
-}
-/** Aba Tópicos da comunidade como `a` a vê, com os dados que a tela carrega. */
-async function pagina(id) {
-  const base = await loadCommunityMetaAndTopics(id, a);
-  return renderCommunityTabContent("posts", { communityId: id, commTitle: "Bairro", meta: base.meta, topics: [], recentPeople: [], isMod: base.isUserMod, manualCases: base.manualCases });
-}
-/** O tópico como a tela de `a` o recebe. */
-async function faixaNoPost(id, postId) {
-  const topic = mod.filterTopicForViewer(await cacheNode.getLocalPost(postId), await mod.fetchModActions(id), a, "", a);
-  return renderReviewBannerHtml(topic, { isMod: true, topicId: postId, communityId: id });
-}
-const situacoes = (id) => review.listCases().filter((c) => c.communityId === id).map((c) => c.status);
-/** Denúncia de alguém que é membro e não está bloqueado, direto no aparelho de quem modera. */
-async function denunciaDeMembro(communityId, over = {}) {
-  await localAccount.switchActiveAccount(b);
-  const signed = await localAccount.signPayload(review.buildSignedReportBody({ id: `rep2_${++seq}`, postId: `${communityId}_p`, communityId, reason: "spam", ts: Date.now(), ...over }));
-  await localAccount.switchActiveAccount(a);
-  return reportDm.receiveReportDm({ to: a }, signed);
-}
 const recebidas = () => toasts.filter((t) => /Denúncia recebida/.test(t.text));
 
 test("denúncia de bloqueada que não arquiva: aviso sem conversa nem nome, com botão para a publicação", async () => {
