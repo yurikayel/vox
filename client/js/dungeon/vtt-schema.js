@@ -141,14 +141,15 @@ export function dropLegacyLevelHpOps(base, milestones) {
 
 /**
  * Garante o bloco opcional `sheet_meta` (ações clicáveis, perícias e notas) sobre um `VoxCRDTCharacterSheet`, e tira
- * do livro-razão o PV de nível dobrado da subida antiga (`dropLegacyLevelHpOps`).
+ * do livro-razão o PV de nível dobrado da subida antiga (`dropLegacyLevelHpOps`). A ficha alheia reduzida (`reduced`) fica
+ * como veio, sem valores padrão no que falta.
  * @param {object} [sheet={}] Documento de ficha CRDT existente ou parcial.
  * @returns {object} Cópia da ficha com `sheet_meta` normalizado.
  */
 export function ensureSheetMeta(sheet = {}) {
   const meta = sheet?.sheet_meta || {};
   const milestones = Array.isArray(meta.level_milestones) ? [...meta.level_milestones] : [];
-  const base = dropLegacyLevelHpOps(sheet?.schema_version ? { ...sheet } : createCharacterSheetDoc(sheet), milestones);
+  const base = dropLegacyLevelHpOps(sheet?.schema_version || sheet?.reduced ? { ...sheet } : createCharacterSheetDoc(sheet), milestones);
   const rawActions = Array.isArray(meta.clickable_actions) ? meta.clickable_actions : packOf(base.system?.id).seedActions;
   const actions = rawActions.map(normalizeAction).filter(Boolean);
   const skills = Array.isArray(meta.skill_refs) ? meta.skill_refs.map((s) => String(s).trim()).filter(Boolean) : [];

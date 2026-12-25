@@ -80,7 +80,7 @@ export function renderDungeonView(opts = {}) {
   return renderDungeonChrome({
     activeTab,
     tableId: state.tableId,
-    charId: state.sheet.char_id,
+    charId: state.campaignDoc ? state.sheet.char_id : "", // sem campanha, a ficha é a de exemplo: o id dela não é pedido de ninguém
     guardiansOnline: state.leases.length,
     viewerRole: state.viewerRole || "player",
     networked: state.vttConnection?.transport === "rede",
@@ -408,6 +408,7 @@ export function wireDungeonView(container, opts = {}) {
   const viewOpts = { ...opts };
   const sessionState = viewOpts.state || getDungeonSession();
   if (viewOpts.charId) openSheetAt(sessionState, viewOpts.charId);
+  followSheetAddress(viewOpts, sessionState); // já aqui: recarregar antes de um redesenho abre a mesma campanha
   const onSync = () => redrawContainer(container, viewOpts, "", true);
   sessionState._onSyncUpdate = onSync;
   sessionState.pendingRestore = null;

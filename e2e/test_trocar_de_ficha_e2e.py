@@ -97,6 +97,11 @@ class TrocarDeFichaE2ETests(PlaywrightE2EHarness):
             _shot(page, f"grupo-{scheme}")
             row.click()
             _title(page, "Nina das Sombras")
+            page.goto(f"{self.base_url}/#/dungeon")
+            page.locator(".sv-party-row").first.wait_for()
+            page.evaluate("location.hash = '#/dungeon/ficha'")  # sem id: a ficha em uso, não a de exemplo
+            _title(page, "Nina das Sombras")
+            self.assertEqual(page.evaluate("location.hash"), hrefs["Nina das Sombras"])
             self.assertEqual(errors, [])
         finally:
             _close_ctx(ctx)
