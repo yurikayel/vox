@@ -16,9 +16,12 @@ import {
   dropDraftsOfGoneAccounts,
   forgetDraftsInTab,
   forgetTabDraft,
+  listTabDrafts,
   onForgetDrafts,
   onPublishUndone,
+  POST_DRAFTS_KEY,
   readPostDrafts,
+  setPreviewVisible,
   writePostDraft,
 } from "./inline-composer-state.js";
 import {
@@ -44,21 +47,8 @@ export {
   expandInlineComposer,
   createVoiceRecordMachine,
   broadcastAndPersistInlineTopic,
+  setPreviewVisible,
 };
-
-/**
- * A prévia usa o atributo `hidden` **e** a classe `.hidden` na marcação; alternar só a classe
- * deixava a miniatura do anexo invisível. Este helper mantém os dois em sincronia.
- *
- * @param {HTMLElement|null} el Elemento alvo.
- * @param {boolean} visible Se deve ficar visível.
- * @returns {void}
- */
-export function setPreviewVisible(el, visible) {
-  if (!el) return;
-  el.classList.toggle("hidden", !visible);
-  el.hidden = !visible;
-}
 
 const DRAFT_SAVE_DELAY_MS = 400;
 const POST_TEXT_MAX = 2000;
@@ -77,6 +67,27 @@ let sentTexts = [];
 let kept = null;
 let draftEventsBound = false;
 
+/** Endereço da tela de cada lugar, para voltar a ele. @type {Map<string, string>} */
+const hrefs = new Map();
+
+/** Onde o aviso de versão nova confere se o aparelho tem o texto. */
+const storedAt = (account, place, name = "text") => JSON.stringify([`${POST_DRAFTS_KEY}:${account}`, place, name]);
+
+/** Diz em `data-draft-at` onde cada campo é gravado; se já foi, o aviso confere na hora. */
+function markPlace({ field, comm, account, place }) {
+  field.dataset.draftAt = storedAt(account, place);
+  if (place === "c:" && comm) comm.dataset.draftAt = storedAt(account, place, "comm");
+}
+
+/** Textos da aba para o aviso de versão nova, menos o que está à vista. O de outra conta não diz qual é. */
+function unsentPosts() {
+  const seen = kept && composerIsLive(kept.state) ? kept : {};
+  return listTabDrafts().filter((d) => d.account !== seen.account || d.place !== seen.place).map(({ account, place, text }) => {
+    const mine = account === getCachedRouteIdSync();
+    return { what: mine ? "o post que estava escrevendo" : "um post de outra conta deste aparelho", href: mine ? hrefs.get(place) : undefined, stored: storedAt(account, place), text };
+  });
+}
+
 /**
  * Mostra no compositor se o texto ficou guardado, o botão Descartar e, na faixa recolhida, o começo do rascunho.
  * @param {object} k Texto da montagem.
@@ -84,6 +95,7 @@ let draftEventsBound = false;
  */
 function showDraftStatus(k) {
   const text = k.field.value.trim();
+  markPlace(k);
   if (k.status) {
     const message = !text || k.saved === null ? "" : k.saved ? `${DRAFT_SAVED} Só o texto.` : DRAFT_NOT_SAVED;
     if (k.status.textContent !== message) k.status.textContent = message;
@@ -121,6 +133,7 @@ function noteTyping(k) {
   clearTimeout(k.timer);
   k.timer = setTimeout(() => saveKeptText(k), DRAFT_SAVE_DELAY_MS);
   k.timer?.unref?.();
+  showDraftStatus(k);
 }
 
 /**
@@ -273,6 +286,7 @@ function bindDraftEvents() {
   globalThis.document?.addEventListener?.("visibilitychange", saveNow);
   globalThis.addEventListener?.("hashchange", () => announceDraft(kept));
   onActiveAccountChange(followActiveAccount);
+  globalThis.voxUpdate?.keepsDraft?.("post", unsentPosts);
   listenToDeviceWipe();
 }
 
@@ -311,7 +325,8 @@ function keepDraftText(state) {
     discard: document.getElementById("btn-inline-draft-discard"), saved: null, dirty: false, touched: false, sent: null, timer: null,
   };
   kept = k;
-  field.addEventListener("input", () => { noteTyping(k); showDraftStatus(k); });
+  hrefs.set(k.place, globalThis.location?.hash);
+  field.addEventListener("input", () => noteTyping(k));
   comm?.addEventListener("input", () => noteTyping(k));
   k.discard?.addEventListener("click", () => discardDraft(k));
   // Na captura da raiz: roda antes de o formulário marcar "publicando".

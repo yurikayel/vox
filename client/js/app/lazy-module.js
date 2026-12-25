@@ -1,7 +1,6 @@
 /**
- * @file Carga sob demanda de telas raras (PM-01): `import()` que lembra só o sucesso. Uma falha (sem rede, arquivo
- * ainda fora do cache) não fica guardada; a tela mostra um aviso com "Tentar de novo" e a próxima tentativa importa de
- * novo; se falhar outra vez, o aviso passa a oferecer também "Recarregar a página". Antes, `x ??= import(...)` guardava a promessa rejeitada e a tela nunca mais abria até recarregar a página.
+ * @file Carga sob demanda de telas raras (PM-01): `import()` que lembra só o sucesso. Depois de uma falha (sem rede, arquivo
+ * ainda fora do cache), a próxima tentativa importa de novo.
  * @module app/lazy-module
  */
 import { renderStateCard } from "../shared/state-card.js";
@@ -10,7 +9,7 @@ import { getRouteScope, routeLeft } from "./navigation.js";
 
 const FAILURE_TEXT = "Esta tela precisa de conexão na primeira vez. Confira a internet e tente de novo.";
 const RELOAD_TEXT = " Se continuar falhando, recarregue a página.";
-/** A partir da 2ª falha seguida o aviso também oferece recarregar: o Chromium guarda a falha de rede no mapa de módulos e a mesma URL não é pedida de novo. */
+/** A partir da 2ª falha seguida o aviso também oferece recarregar: o navegador guarda a falha de rede no mapa de módulos e não pede a mesma URL de novo. */
 const RELOAD_AFTER_FAILURES = 2;
 
 /** @type {(left: () => boolean) => Promise<HTMLElement|null>} */
@@ -37,10 +36,16 @@ function leftSinceNow() {
   return () => routeLeft(scope);
 }
 
+/** Falha depois da troca de versão (`boot-sw.js`); sem miolo nem casca, usa o aviso da página. */
+function showNewVersion(update, main) {
+  if (!main) return update.showBlocked();
+  main.innerHTML = renderStateCard({ kind: "error", text: "Há uma versão nova da Vox. Atualize para abrir esta tela.", action: { label: "Atualizar", data: { "lazy-update": "1" } } });
+  main.querySelector("[data-lazy-update]")?.addEventListener("click", () => update.request());
+}
+
 /**
- * Troca o conteúdo da tela por um aviso de falha com "Tentar de novo" e, a partir da 2ª falha seguida, também "Recarregar
- * a página" (`location.reload`, sem mexer na URL do módulo, que quebraria o precache offline). A tela anterior continua no
- * shell; só o miolo muda. Sem miolo, desenha a casca antes. Quem já saiu da rota não vê nada disso.
+ * Troca o miolo da tela por um aviso de falha com "Tentar de novo" e, da 2ª em diante, "Recarregar a página" (sem mexer na URL
+ * do módulo, que quebraria o precache offline). Sem miolo, desenha a casca antes. Quem já saiu da rota não vê nada disso.
  *
  * @param {() => unknown} retry Refaz a abertura da tela quando a pessoa toca no botão.
  * @param {number} failures Quantas falhas seguidas já houve (esta inclusa).
@@ -52,6 +57,7 @@ async function showLoadFailure(retry, failures, left) {
   if (left()) return;
   const main = document.getElementById("app-main") ?? (await mountFailureShell(left));
   if (left()) return;
+  if (globalThis.voxUpdate?.ready) return showNewVersion(globalThis.voxUpdate, main);
   if (!main) throw new Error("Tela rara sem conexão e sem lugar para mostrar o aviso.");
   const offerReload = failures >= RELOAD_AFTER_FAILURES;
   main.innerHTML = renderStateCard({
@@ -152,8 +158,7 @@ export const explodeDispatch = lazyModule(async () => {
 const EXPLODE_TRIGGERS = ".btn-share-post, #btn-share-topic, .btn-explode-post";
 
 /**
- * Acrescenta ao aviso da falha o botão "Recarregar a página" (`location.reload`, sem mexer na URL do módulo, que quebraria o
- * precache offline). Mesmo padrão do botão "Desfazer" do aviso de publicação.
+ * Acrescenta ao aviso da falha o botão "Recarregar a página", no padrão do "Desfazer" do aviso de publicação.
  * @param {Document} doc Documento do aviso.
  * @param {HTMLElement|undefined} toast Aviso que recebe o botão.
  * @returns {void}
@@ -174,14 +179,12 @@ function addReloadButtonToToast(doc, toast) {
 /** Cliques repetidos por rodada do navegador: o normal é 1; passar disso é laço. */
 const MAX_REPETICOES = 3;
 
-/** Texto do aviso quando a falha de carga se repete: o navegador guarda a falha de rede e só recarregar resolve (mesmo caso do F73). */
+/** Texto do aviso quando a falha de carga se repete (`RELOAD_AFTER_FAILURES`). */
 const EXPLODE_RELOAD_TEXT = "Ainda não deu para carregar. Recarregue a página.";
 
 /**
  * Liga o ouvinte que carrega a folha no primeiro clique num gatilho e repete o clique, uma vez, para o ouvinte de verdade,
- * já ligado, tratá-lo (inclusive Shift e Alt, que pedem o disparo rápido). Sem rede e fora do cache, avisa e deixa tentar de
- * novo; a partir da 2ª falha seguida o aviso pede para recarregar a página, porque o navegador guarda a falha de rede no mapa
- * de módulos e a mesma URL não é pedida de novo.
+ * já ligado, tratá-lo (inclusive Shift e Alt, que pedem o disparo rápido). Sem rede e fora do cache, avisa e deixa tentar de novo.
  * @param {Document} [doc=globalThis.document] Documento que recebe o ouvinte.
  * @param {(texto: string, opcoes?: { recarregar?: boolean }) => HTMLElement|void} [avisar] Mostra o aviso de falha de carga e o devolve;
  *   `recarregar` pede o botão "Recarregar a página" no aviso.
@@ -205,6 +208,7 @@ export function attachExplodeLazyTrigger(doc = globalThis.document, avisar = () 
         gatilho.dispatchEvent(repetido);
       },
       () => {
+        if (globalThis.voxUpdate?.ready) return globalThis.voxUpdate.showBlocked();
         falhas += 1;
         if (falhas >= 2) {
           addReloadButtonToToast(doc, avisar(EXPLODE_RELOAD_TEXT, { recarregar: true }));
