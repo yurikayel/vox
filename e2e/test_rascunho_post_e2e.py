@@ -38,6 +38,14 @@ _COMUNIDADE = """async () => {
   location.hash = '#/c/teste?tab=governance'; }"""
 _CHEGA_POST = """async (titulo) => { (await import('/js/peers-events.js')).dispatchGossipPost(
   { id: 'topic_x', type: 'topic', communityId: 'teste', title: titulo, body: 'Oi', author: 'vx_outra', ts: Date.now() }); }"""
+_DUAS_CONTAS = """async () => {
+  const id = await import('/js/identity/index.js'); const c = await import('/js/cache-node.js'); const a = await import('/js/app/assembly-ui.js');
+  const ana = await id.getRouteId();
+  await a.publishAssemblyConvocacao({ communityId: 'teste', title: 'Assembleia de dezembro', assemblyAgenda: '1. Quadra', eventAt: Date.now() + 1e9 });
+  const { routeId: bia } = await id.createAdditionalAccount({ displayName: 'Bia' });
+  await c.saveLocalPost(await id.signPayload({ id: `mem_teste_${bia}`, type: 'membership', communityId: 'teste', joinedAt: Date.now() }));
+  await id.switchActiveAccount(ana);
+  window.__contas = [ana, bia]; }"""
 _MARCA = "(e) => { window.__campo = e; window.__painel = e.closest('[data-assembly-slot]'); }"
 _CAMPO_FICOU = "() => window.__campo.isConnected && window.__campo === document.activeElement"
 _PAINEL_NOVO = "() => !window.__painel.isConnected && !!document.querySelector('.assembly-composer')"
@@ -250,6 +258,41 @@ class RascunhoDoPostE2ETests(PlaywrightE2EHarness):
         self.assertEqual(titulo.input_value(), "Assembleia")
         page.locator('.community-vox-page [role=tab]', has_text="Membros").click()
         page.wait_for_function("() => !window.__campo.isConnected", timeout=15000)
+
+    def test_17_outra_aba_muda_a_conta_ou_o_nome(self):
+        """O nome muda em outra aba: texto, foco e rolagem ficam. A conta vai de A a B e volta: o texto de uma não aparece na outra."""
+        ctx, page, _erros = self._abrir(320)
+        page.evaluate(_COMUNIDADE)
+        page.evaluate(_DUAS_CONTAS)
+        motivo = page.locator('[data-assembly-form="vote"] [name=blockReason]')
+        outra = ctx.new_page()
+        _goto_ready(outra, f"{self.base_url}/#/")
+        ana, bia = page.evaluate("() => window.__contas")
+        page.reload(wait_until="domcontentloaded")
+        motivo.wait_for(state="visible", timeout=15000)
+
+        def trocar(conta):
+            motivo.evaluate("(e) => { window.__campo = e; }")
+            outra.evaluate("async (id) => { await (await import('/js/identity/index.js')).switchActiveAccount(id); }", conta)
+            page.wait_for_function("() => !window.__campo.isConnected", timeout=15000)
+            motivo.wait_for(state="visible", timeout=15000)
+            espera_no_estavel(page, "[data-assembly-form=vote]")
+            self.assertEqual(motivo.input_value(), "")
+
+        for conta, texto in ((bia, "texto de B"), (ana, "texto de A")):
+            trocar(conta)
+            motivo.focus()
+            page.keyboard.type(texto)
+            motivo.evaluate(_MARCA)
+            antes = page.evaluate("() => scrollY")
+            self.assertGreater(antes, 0, "o campo fica abaixo da dobra")
+            outra.evaluate("async (n) => { (await import('/js/identity/index.js')).setDisplayName(n); }", f"Nome {texto[-1]}")
+            page.wait_for_function("async (n) => (await import('/js/identity/index.js')).getDisplayName() === n", arg=f"Nome {texto[-1]}", timeout=15000)
+            espera_no_estavel(page, "[data-assembly-slot]", ms=1500)
+            self.assertTrue(page.evaluate(_CAMPO_FICOU), f"{texto}: o mesmo campo, com o foco")
+            self.assertEqual(motivo.input_value(), texto)
+            self.assertEqual(page.evaluate("() => scrollY"), antes, f"{texto}: a rolagem fica")
+        trocar(bia)
 
     def _percurso_do_aviso(self, largura, tema):
         _ctx, page, erros = self._abrir(largura, tema)

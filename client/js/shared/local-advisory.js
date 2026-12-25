@@ -15,10 +15,22 @@ import { escapeHtml } from "./html.js";
 
 const CPF_RE = /(?:^|\D)(\d{3})([.\s]?)(\d{3})[.\s]?(\d{3})(-?)\s?(\d{2})(?!\d)/g;
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/;
-/** Com `+55` ou parênteses no DDD: celular (9 dígitos) ou fixo. */
-const PHONE_MARKED_RE = /(?:\+55[\s.-]*\(?|\()0?(\d{2})\)?[\s.-]*(?:9\d{4}|[2-5]\d{3})[\s.-]?\d{4}(?![.-]?\d)/g;
-/** Sem marca nenhuma, só celular: datas, atas e processos têm a forma de um fixo. */
-const PHONE_BARE_RE = /(?:^|\D)0?(\d{2})[\s.-]*9\d{4}[\s.-]?\d{4}(?![.-]?\d)/g;
+/** Miolo do número: celular, com o 9 junto ou separado, e fixo. O traço pode ter espaço em volta ou ser o travessão curto. */
+const SPLIT = String.raw`\s?[.–-]?\s?\d{4}(?![.–-]?\d)`;
+const MOBILE = String.raw`9[\s.-]?\d{4}${SPLIT}`;
+const LANDLINE = String.raw`[2-5]\d{3}${SPLIT}`;
+/** "2025-2026" depois de "(21)" é período, não fixo. */
+const NOT_YEARS = String.raw`(?!(?:19|20)\d{2}\s?[.–-]\s?(?:19|20)\d{2})`;
+/** Formas de telefone; o DDD é o primeiro grupo. Sem marca nenhuma, só celular: datas, atas e processos têm a forma de um fixo. */
+const PHONE_RES = [
+  String.raw`\+55[\s.-]*\(?0?(\d{2})\)?[\s.-]*(?:${MOBILE}|${LANDLINE})`,
+  String.raw`\(0?(\d{2})\)?[\s.-]*(?:${MOBILE}|${NOT_YEARS}${LANDLINE})`,
+  String.raw`(?:^|\D)(?:55\s?|0)?(\d{2})[\s.-]*${MOBILE}`,
+].map((source) => new RegExp(source, "g"));
+/** Link de conversa: traz o telefone de quem recebe. */
+const CHAT_LINK_RE = /(?:wa\.me\/|whatsapp\.com\/send\/?\?(?:\S*&)?phone=)(?:\+|%2B)?55(\d{2})(?:9\d{8}|[2-5]\d{7})(?!\d)/gi;
+/** Endereço, com ou sem `https://`: número dentro dele é código, não telefone nem CPF. */
+const ADDRESS_RE = /https?:\/\/\S+|\b(?:[\w-]+\.)+[a-z]{2,}[/?]\S*/gi;
 /** DDDs em uso no Brasil. */
 const DDDS = new Set((
   "11 12 13 14 15 16 17 18 19 21 22 24 27 28 31 32 33 34 35 37 38 41 42 43 44 45 46 47 48 49 51 53 54 55 61 62 63 64 65 66 67 68 69 " +
@@ -67,15 +79,27 @@ function hasCpf(text) {
 }
 
 /**
+ * Procura um telefone com DDD em uso: em link de conversa, ou escrito fora de qualquer endereço.
+ * @param {string} text Rascunho do usuário.
+ * @param {string} prose O mesmo texto, sem os endereços.
+ * @returns {boolean}
+ */
+function hasPhone(text, prose) {
+  const hasDdd = (where, re) => [...where.matchAll(re)].some((m) => DDDS.has(m[1]));
+  return hasDdd(text, CHAT_LINK_RE) || PHONE_RES.some((re) => hasDdd(prose, re));
+}
+
+/**
  * Detecta sinais locais de exposição acidental de dados pessoais (CPF, e-mail ou telefone BR).
  * @param {string} text Rascunho do usuário.
  * @returns {object|null} Aviso ou `null` quando nada foi detectado.
  */
 function detectPiiExposure(text) {
   const kinds = [];
-  if (hasCpf(text)) kinds.push("CPF");
+  const prose = text.replace(ADDRESS_RE, " ");
+  if (hasCpf(prose)) kinds.push("CPF");
   if (EMAIL_RE.test(text)) kinds.push("e-mail");
-  if ([PHONE_MARKED_RE, PHONE_BARE_RE].some((re) => [...text.matchAll(re)].some((m) => DDDS.has(m[1])))) kinds.push("telefone");
+  if (hasPhone(text, prose)) kinds.push("telefone");
   if (!kinds.length) return null;
   const found = kinds.map((kind) => `um ${kind}`).join(", ").replace(/, ([^,]*)$/, " e $1");
   return { code: "pii-exposure", stops: true, text: `Seu texto parece ter ${found}. Quem ler vai poder ver.`, kinds };

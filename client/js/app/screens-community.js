@@ -359,7 +359,7 @@ function mayRedrawPanel(page, communityId, tab, user) {
  *
  * @param {string} communityId Identificador da comunidade.
  * @param {string} [tab="posts"] Aba ativa.
- * @returns {Promise<void>}
+ * @returns {Promise<void|false>} `false` se a tela ficou como estava: o roteador não mexe em título, foco nem rolagem.
  */
 export async function showCommunity(communityId, tab = "posts") {
   const routeScope = getRouteScope(); // antes do 1º await: depois dele já pode ser a rota seguinte
@@ -380,7 +380,10 @@ export async function showCommunity(communityId, tab = "posts") {
   const tabProps = buildCommunityTabProps({ communityId, meta, base, specifics, recentPeople, isMember, memberCount });
   if (routeScope?.signal?.aborted) return; // a pessoa já foi para outra rota: não desenhar por cima dela
 
-  if (existingComm && !mayRedrawPanel(existingComm, communityId, tab, user)) return;
+  if (existingComm) {
+    if (!mayRedrawPanel(existingComm, communityId, tab, user)) return false;
+    existingComm.voxAccount = user; // o que se escrever daqui em diante é desta conta
+  }
   const sameRole = [undefined, String(isMember)].includes(existingComm?.dataset.member);
   if (slot && sameRole) return void swapCommunityPanel(existingComm, slot, tab, tabProps);
   await mountFullCommunityPage({ communityId, tab, user, base, specifics, meta, isMember, recentPeople, memberCount, routeScope });

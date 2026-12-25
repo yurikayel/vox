@@ -1,4 +1,5 @@
 - Assembleia: um post que chega não apaga mais a convocação nem o motivo do voto que você está escrevendo; a tela se atualiza quando você termina ou envia.
 - Assembleia: assinar um voto, marcar presença ou mudar o andamento não apaga mais o que você estava escrevendo nos outros campos.
+- Assembleia: com duas contas no mesmo aparelho, o que uma escreve não aparece na outra nem é assinado por ela.
 - Assembleia: em celular estreito, a lista de escolha do voto cabe na tela.
 - Post: antes de publicar, a Vox avisa se o texto parece ter e-mail, CPF ou telefone, ou se tem link encurtado. Você revisa ou publica assim mesmo.

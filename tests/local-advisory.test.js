@@ -44,9 +44,14 @@ test("local-advisory - telefone: DDD que existe e, sem parênteses nem +55, celu
   for (const text of [
     "Encontro 10 2025-2026 na praça", "Plano 21 2025-2026", "ata 25-1234-5678", "processo 12 3456 7890", "gestão 2025-2026",
     "(25) 98765-4321", "+55 20 98765-4321", "protocolo 1198765432100", "código 11 98765-4321-00", "sala 11 8765-4321",
+    "Reunião (21) 2025-2026", "https://loja.com/p/11987654321", "loja.com.br/item?id=11987654321", "https://loja.com/p/52998224725",
+    "https://wa.me/message/ABC123", "pedido 5511987654", "wa.me/5520987654321",
   ]) assert.equal(kinds(text), undefined, `não é telefone: ${text}`);
   for (const text of [
     "11 98765-4321", "11-98765-4321", "011 98765 4321", "11987654321", "(11) 3456-7890", "(11)98765-4321", "+5511987654321", "+55 21 3456-7890",
+    "(11) 9 8765-4321", "11 9 8765-4321", "+55 11 9 8765-4321", "(11) 98765 - 4321", "11 98765–4321", "5511987654321",
+    "wa.me/5511987654321", "https://wa.me/5511987654321?text=oi", "https://wa.me/+5511987654321", "wa.me/552134567890",
+    "https://api.whatsapp.com/send?phone=5511987654321", "veja https://loja.com/p/1 e ligue 11 98765-4321",
   ]) assert.deepEqual(kinds(text), ["telefone"], `é telefone: ${text}`);
 });
 
