@@ -4,7 +4,8 @@
  * @module dungeon/obsidian-bridge
  */
 import { appendPoolDeltaOp, projectCharacterPools } from "../rpg-sheet-and-lore.js";
-import { createNoteDoc, ensureSheetMeta, sanitizeVttId, splitCanvasSecrets, splitGmSecrets, splitLines } from "./vtt-schema.js";
+import { normalizeBreaks, splitCanvasSecrets, splitGmSecrets } from "./dungeon-form-values.js";
+import { createNoteDoc, ensureSheetMeta, sanitizeVttId } from "./vtt-schema.js";
 import { formatInWorldDate } from "./vtt-calendar.js";
 import { listInventoryItems } from "./vtt-inventory.js";
 
@@ -97,10 +98,10 @@ export function parseSimpleYaml(yamlText) {
 /**
  * Extrai frontmatter YAML opcional do topo de um documento Markdown.
  * @param {string} markdown Texto `.md` bruto.
- * @returns {{ data: Record<string, unknown>, body: string }} Metadados e corpo sem frontmatter.
+ * @returns {{ data: Record<string, unknown>, body: string }} Metadados e corpo sem frontmatter, os dois só com `\n` como fim de linha.
  */
 export function splitFrontmatter(markdown) {
-  const text = String(markdown || "").replace(/^\uFEFF/, "");
+  const text = normalizeBreaks(String(markdown || "").replace(/^\uFEFF/, ""));
   const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
   if (!match) return { data: {}, body: text };
   return { data: parseSimpleYaml(match[1]), body: text.slice(match[0].length) };
@@ -108,22 +109,24 @@ export function splitFrontmatter(markdown) {
 
 /** Segredo como bloco de citação no fim do arquivo: cada linha leva `> `, então nenhum sinal dentro dele o fecha antes. */
 function secretBlock(secret) {
-  return [SECRET_BLOCK_HEAD, ...splitLines(secret.trim()).map((line) => `> ${line}`)].join("\n");
+  return [SECRET_BLOCK_HEAD, ...normalizeBreaks(secret.trim()).split("\n").map((line) => `> ${line}`)].join("\n");
 }
 
 /**
  * Texto e segredo de um arquivo com o bloco no fim. O bloco vai até a linha em branco, para uma linha mexida em outro editor
- * (com recuo ou sem o `>`) continuar segredo. O que a pessoa escreveu fora dele ainda passa pelo corte.
+ * (com recuo ou sem o `>`) continuar segredo. O que a pessoa escreveu fora dele ainda passa pelo corte, e só isso conta em
+ * `hadSecrets`: o bloco já era segredo.
  */
 function splitSecretBlock(body) {
-  const lines = splitLines(body);
+  const lines = body.split("\n");
   const head = lines.findLastIndex((line) => line.trim() === SECRET_BLOCK_HEAD);
   if (head < 0) return splitGmSecrets(body);
   const rest = lines.slice(head + 1);
   const size = rest.findIndex((line) => !line.trim());
   const end = size < 0 ? rest.length : size;
   const secret = rest.slice(0, end).map((line) => line.replace(/^\s*> ?/, "")).join("\n").trim();
-  return addSecret(splitGmSecrets([...lines.slice(0, head), ...rest.slice(end)].join("\n")), secret);
+  const outside = splitGmSecrets([...lines.slice(0, head), ...rest.slice(end)].join("\n"));
+  return { ...addSecret(outside, secret), hadSecrets: outside.hadSecrets };
 }
 
 const addSecret = (split, secret) => ({ ...split, gmSecretMarkdown: [secret, split.gmSecretMarkdown].filter(Boolean).join("\n\n"), hadSecrets: true });
@@ -289,16 +292,16 @@ export function markdownToSheet(markdown, fallback = {}) {
  * A nota só volta para a mesa quando o arquivo diz `visibilidade: shared`; sem isso, só o Mestre vê.
  * @param {string} markdown Conteúdo `.md`.
  * @param {object} [fallback={}] Metadados de fallback (`id`, `title`).
- * @returns {object} `NoteDoc` normalizado.
+ * @returns {{ note: object, moved: boolean }} `NoteDoc` normalizado, e se parte do texto foi para o segredo.
  */
-export function markdownToNote(markdown, fallback = {}) {
+export function readNoteFile(markdown, fallback = {}) {
   const { data, body } = splitFrontmatter(markdown);
-  const { publicMarkdown, gmSecretMarkdown } = splitFileSecrets(data, body);
+  const { publicMarkdown, gmSecretMarkdown, hadSecrets } = splitFileSecrets(data, body);
   const heading = publicMarkdown.match(/^#\s+(.+)$/m)?.[1]?.trim();
   const title = String(data.titulo || data.title || heading || fallback.title || "Nota").trim();
   const links = extractWikilinks(publicMarkdown).map((l) => l.target);
   const tags = Array.isArray(data.tags) ? data.tags : [];
-  return createNoteDoc({
+  const note = createNoteDoc({
     id: data.id || fallback.id || sanitizeVttId(title, "nota"),
     title,
     visibility: data.visibilidade === "shared" ? "shared" : "gm_only",
@@ -307,7 +310,16 @@ export function markdownToNote(markdown, fallback = {}) {
     tags,
     links,
   });
+  return { note, moved: hadSecrets };
 }
+
+/**
+ * Só a nota de `readNoteFile`.
+ * @param {string} markdown Conteúdo `.md`.
+ * @param {object} [fallback={}] Metadados de fallback (`id`, `title`).
+ * @returns {object} `NoteDoc` normalizado.
+ */
+export const markdownToNote = (markdown, fallback = {}) => readNoteFile(markdown, fallback).note;
 
 /**
  * Serializa um `NoteDoc` para Markdown compatível com Obsidian (omitindo segredos GM quando `includeGmSecrets=false`).
@@ -362,13 +374,14 @@ export function parseObsidianCanvas(json) {
  * do corte de tamanho de cada cartão, que poderia levar embora o `%%` que o fecha.
  * @param {string} json Conteúdo do `.canvas`.
  * @param {string} title Nome da nota.
- * @returns {object} `NoteDoc` normalizado.
+ * @returns {{ note: object, moved: boolean }} `NoteDoc` normalizado, e se parte do texto foi para o segredo.
  */
-export function canvasToNote(json, title) {
+export function readCanvasFile(json, title) {
   const raw = JSON.parse(json);
   parseObsidianCanvas(raw);
   const { canvasJson, gmSecretMarkdown } = splitCanvasSecrets(raw);
-  return createNoteDoc({ title, folder: "Pistas", canvasJson: parseObsidianCanvas(canvasJson), gmSecretMarkdown, visibility: "gm_only" });
+  const note = createNoteDoc({ title, folder: "Pistas", canvasJson: parseObsidianCanvas(canvasJson), gmSecretMarkdown, visibility: "gm_only" });
+  return { note, moved: Boolean(gmSecretMarkdown) };
 }
 
 /**

@@ -68,8 +68,8 @@ test("sem rede: as ações de nota moram num módulo do precache da Mesa, e o co
   const shell = new Set(readSwList(fs.readFileSync(path.join(clientRoot, "sw.js"), "utf8"), "SHELL_ASSETS"));
   assert.ok(modules.includes("./js/dungeon/screen-notes.js"), "o módulo das ações está no fechamento estático da Mesa");
   assert.ok(shell.has("./js/dungeon/screen-notes.js"), "salvar, editar, apagar e cancelar não podem depender da rede");
-  assert.ok(modules.includes("./js/dungeon/vtt-schema.js"), "o corte de %%...%% está no fechamento estático");
-  assert.ok(shell.has("./js/dungeon/vtt-schema.js"), "e também no precache");
+  assert.ok(modules.includes("./js/dungeon/dungeon-form-values.js"), "o corte de %%...%% está no fechamento estático");
+  assert.ok(shell.has("./js/dungeon/dungeon-form-values.js"), "e também no precache");
   assert.ok(shell.has("./js/dungeon/obsidian-bridge.js"), "importar e exportar também funcionam sem rede");
 });
 

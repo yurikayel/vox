@@ -11,9 +11,8 @@
 import { escapeHtml } from "../shared/html.js";
 import { renderStateCard } from "../shared/state-card.js";
 import { dispatchCampaignOp } from "./dungeon-sync-bridge.js";
-import { valOf } from "./dungeon-form-values.js";
+import { splitCanvasSecrets, splitGmSecrets, valOf } from "./dungeon-form-values.js";
 import { dungeonIcon } from "./rpg-illustrations.js";
-import { splitCanvasSecrets, splitGmSecrets } from "./vtt-schema.js";
 
 const FOLDERS = ["NPCs", "Locais", "Pistas", "Notas"];
 
@@ -113,6 +112,14 @@ export function boardReach(note) {
   const cards = count === 1 ? "o único cartão do quadro, inteiro" : `os ${count} cartões do quadro, inteiros`;
   return isSharedNote(note) ? `A mesa recebe ${cards}.` : `Ao mostrar, a mesa recebe ${cards}.`;
 }
+
+/**
+ * Aviso de nota salva ou importada; quando o corte levou parte do texto para o segredo, diz isso no fim.
+ * @param {string} said O que aconteceu com a nota.
+ * @param {boolean} moved Se parte do texto foi para o segredo.
+ * @returns {string} Aviso para o Mestre.
+ */
+export const noteNotice = (said, moved) => [said.trim(), moved ? "Parte do texto foi para o Segredo do Mestre. Confira em Editar." : ""].filter(Boolean).join(" ");
 
 /** Quadro guardado antes do corte na importação, com segredo ainda dentro de um cartão. */
 const hasBoardSecrets = (note) => Boolean(splitCanvasSecrets(note.canvasJson).gmSecretMarkdown);
@@ -428,7 +435,8 @@ export async function submitNoteForm(state, form, store) {
   await hideBeforeUpsert(state, existing, fields.visibility, store);
   await dispatchCampaignOp(state, "NOTE_UPSERT", { note }, { store });
   clearNoteForm(state);
-  state.campaignNotice = `Nota "${fields.title}" salva. ${fields.visibility === "shared" ? "A mesa toda vê." : "Só o Mestre vê."}`;
+  const moved = splitGmSecrets(fields.text).hadSecrets || Boolean(existing && hasBoardSecrets(existing));
+  state.campaignNotice = noteNotice(`Nota "${fields.title}" salva. ${fields.visibility === "shared" ? "A mesa toda vê." : "Só o Mestre vê."}`, moved);
 }
 
 async function deleteNote(state, noteId, store) {
