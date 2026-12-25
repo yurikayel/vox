@@ -1,5 +1,5 @@
 /**
- * @file Abas do perfil (publicações, amizades, salvos, sobre) e orquestração da grade.
+ * @file Abas do perfil (posts, amizades e sobre, com os posts salvos dentro de sobre) e orquestração da grade.
  *
  * Resolve metadados de identidade e campos personalizados antes da montagem no DOM.
  *
@@ -16,7 +16,6 @@ import {
 import { renderPostItem } from "./feed.js";
 import { isWelcomeRouteId } from "../vox-welcome-profile.js";
 import { getLocalIdentityMeta } from "../profile-identity-meta.js";
-import { renderProfileVoxelsTab } from "./profile-voxels.js";
 import { renderProfileGridHeader, renderProfileGridTabs } from "./profile-header.js";
 import { renderProfileActions } from "./profile-settings.js";
 
@@ -149,41 +148,22 @@ function prepareAuthorPostList(posts, finalPinned) {
   return list;
 }
 
-/**
- * Diz se a aba Sobre aparece.
- *
- * @param {string} address
- * @param {boolean} isCurrentWallet
- * @param {string} finalReadme
- * @param {object[]} starredList
- * @param {object[]} memberships
- * @returns {boolean}
- */
-function shouldShowProfileAboutTab(address, isCurrentWallet, finalReadme, starredList, memberships) {
-  const mockProf = mock.getMockProfile(address);
-  const hasStereotype = Boolean(mockProf?.isStereotypeDemo || mockProf?.stereotypeTitle);
-  return isCurrentWallet || finalReadme || hasStereotype || isWelcomeRouteId(address) || starredList.length || memberships.length;
-}
-
-/** Abas que o perfil conhece (`followers` é o ramo "Seguidores" da aba Amizades). */
-const KNOWN_PROFILE_TABS = new Set(["posts", "following", "followers", "voxels", "saved", "about"]);
+/** Abas que o perfil conhece (`saved` abre a partir de Sobre). */
+const KNOWN_PROFILE_TABS = new Set(["posts", "following", "saved", "about"]);
+/** Endereços antigos que ainda abrem a aba equivalente. */
+const LEGACY_PROFILE_TABS = { starred: "about", communities: "about", followers: "following" };
 
 /**
- * Normaliza query `?tab=` do perfil (legado `starred`/`communities` → `about`). O que o perfil não mostra cai em
- * Publicações, para a aba marcada e o conteúdo serem sempre os mesmos: aba desconhecida, Salvos em perfil alheio e Sobre
- * quando a barra não tem a aba Sobre.
+ * Normaliza a query `?tab=` do perfil. O que o perfil não mostra cai em Posts, para a aba marcada e o conteúdo serem
+ * sempre os mesmos: aba desconhecida (inclusive a antiga de conquistas) e salvos em perfil alheio.
  * @param {string} tab Valor da URL.
- * @param {boolean} isCurrentWallet Se é o próprio perfil (permite aba Salvos).
- * @param {boolean} [showAbout=true] Se a barra tem a aba Sobre neste perfil.
+ * @param {boolean} isCurrentWallet Se é o próprio perfil (permite os posts salvos).
  * @returns {string} Chave canônica da aba.
  */
-export function normalizeProfileTab(tab, isCurrentWallet, showAbout = true) {
-  let t = tab || "posts";
-  if (t === "starred" || t === "communities") t = "about";
+export function normalizeProfileTab(tab, isCurrentWallet) {
+  const t = Object.hasOwn(LEGACY_PROFILE_TABS, tab) ? LEGACY_PROFILE_TABS[tab] : tab;
   if (!KNOWN_PROFILE_TABS.has(t)) return "posts";
-  if (t === "saved" && !isCurrentWallet) return "posts";
-  if (t === "about" && !showAbout) return "posts";
-  return t;
+  return t === "saved" && !isCurrentWallet ? "posts" : t;
 }
 
 /**
@@ -226,6 +206,21 @@ function renderProfileAboutCommunitiesSection(memberships, activeTab) {
 }
 
 /**
+ * Partes da aba Sobre que só a dona vê: posts salvos, ajustes e posts com estrela, que são do aparelho dela.
+ *
+ * @param {object} p
+ * @returns {{savedLink: string, actions: string, starred: string}}
+ */
+function renderProfileAboutOwnParts(p) {
+  if (!p.isCurrentWallet) return { savedLink: "", actions: "", starred: "" };
+  return {
+    savedLink: `<p><a class="btn btn-sm btn-outline" href="#/u/${encodeURIComponent(p.address)}?tab=saved">Posts salvos neste aparelho</a></p>`,
+    actions: renderProfileActions({ address: p.address, isCurrentWallet: p.isCurrentWallet, handle: p.handle, displayName: p.displayName, hasWallet: p.hasWallet, balance: p.balance, currentPixKey: p.pixKey, currentGithub: p.finalGithub, oauthProvider: p.oauthProvider, identityMeta: p.identityMeta, _isBlocked: p.isBlocked, _isMuted: p.isMuted, meshDiscoverable: p.meshDiscoverable }),
+    starred: renderProfileAboutStarredSection(p.starredList || [], p.activeTab),
+  };
+}
+
+/**
  * Aba Sobre do perfil.
  *
  * @param {object} p
@@ -235,26 +230,25 @@ function renderProfileAboutTab(p) {
   const blurb = renderOfficialPlatformAboutBlurb(p.address);
   const routeIdLine = `<p class="meta profile-route-id">ID de rede: <code>${escapeHtml(p.address)}</code></p>`;
   const readmeHtml = renderProfileReadme(p.address, p.displayName, p.finalReadme, p.isCurrentWallet);
-  const actionsHtml = p.isCurrentWallet
-    ? renderProfileActions({ address: p.address, isCurrentWallet: p.isCurrentWallet, handle: p.handle, displayName: p.displayName, hasWallet: p.hasWallet, balance: p.balance, currentPixKey: p.pixKey, currentGithub: p.finalGithub, oauthProvider: p.oauthProvider, identityMeta: p.identityMeta, _isBlocked: p.isBlocked, _isMuted: p.isMuted, meshDiscoverable: p.meshDiscoverable })
-    : "";
-  const starredHtml = renderProfileAboutStarredSection(p.starredList || [], p.activeTab);
+  const own = renderProfileAboutOwnParts(p);
   const commHtml = renderProfileAboutCommunitiesSection(p.memberships || [], p.activeTab);
+  const content = `${readmeHtml}${own.actions}${own.starred}${commHtml}`;
+  const empty = blurb || content ? "" : `<div class="empty"><p>Nada por aqui ainda.</p></div>`;
 
-  return `<div class="profile-grid-about">${blurb}${routeIdLine}${readmeHtml}${actionsHtml}${starredHtml}${commHtml}</div>`;
+  return `<div class="profile-grid-about">${blurb}${own.savedLink}${empty}${routeIdLine}${content}</div>`;
 }
 
 /**
- * Aba de posts salvos.
+ * Posts salvos, abertos a partir de Sobre na própria conta.
  *
  * @param {object[]} savedList
  * @returns {string}
  */
 function renderProfileSavedTab(savedList) {
-  if (savedList && savedList.length) {
-    return renderProfilePostGrid(savedList);
-  }
-  return `<div class="profile-grid-empty empty"><p>Nenhum post salvo neste aparelho.</p></div>`;
+  const body = savedList?.length
+    ? renderProfilePostGrid(savedList)
+    : `<div class="profile-grid-empty empty"><p>Nenhum post salvo neste aparelho.</p></div>`;
+  return `<h3 class="profile-grid-about-heading">Posts salvos neste aparelho</h3>${body}`;
 }
 
 /**
@@ -282,39 +276,35 @@ function renderNetworkUserRow(routeId) {
 }
 
 /**
- * Abas de seguidores e seguindo.
+ * Aba Amizades. A lista é a de quem este aparelho segue; a de outra pessoa não existe aqui, e a aba diz isso em vez de
+ * mostrar uma lista vazia.
  *
- * @param {string} address
  * @param {boolean} isCurrentWallet
- * @param {string} currentTab
  * @returns {string}
  */
-function renderProfileNetworkTab(address, isCurrentWallet, currentTab) {
-  const isFollowing = currentTab !== "followers";
-  const list = isCurrentWallet ? social.getWatchedProfiles() : [];
-  const title = isFollowing ? "Acompanhados / Amizades" : "Seguidores";
-
+function renderProfileNetworkTab(isCurrentWallet) {
+  if (!isCurrentWallet) {
+    return `<div class="profile-grid-network"><div class="empty"><p>As amizades de cada conta aparecem só para ela.</p></div></div>`;
+  }
+  const list = social.getWatchedProfiles();
   if (!list.length) {
     return `
       <div class="profile-grid-network">
-        <h3 class="profile-grid-about-heading">${title}</h3>
         <div class="empty">
-          <p>Nenhuma conta acompanhada ainda neste perfil.</p>
+          <p>Você ainda não segue ninguém.</p>
           <a class="btn btn-primary btn-sm" href="#/pessoas" style="margin-top:0.5rem;">Encontrar pessoas na rede</a>
         </div>
       </div>`;
   }
-
-  const items = list.map(renderNetworkUserRow).join("");
   return `
     <div class="profile-grid-network">
-      <h3 class="profile-grid-about-heading">${title} (${list.length})</h3>
-      <div class="card-list">${items}</div>
+      <h3 class="profile-grid-about-heading">Pessoas que você segue (${list.length})</h3>
+      <div class="card-list">${list.map(renderNetworkUserRow).join("")}</div>
     </div>`;
 }
 
 /**
- * HTML interno de uma aba do perfil (posts, amizades, voxels, sobre, salvos).
+ * HTML interno de uma aba do perfil (posts, amizades, sobre, salvos).
  * @param {string} [currentTab="posts"] Aba solicitada.
  * @param {object} [params={}] Dados passados por {@link renderProfile}.
  * @returns {string} HTML do slot da aba.
@@ -322,9 +312,8 @@ function renderProfileNetworkTab(address, isCurrentWallet, currentTab) {
 export function renderProfileTabContent(currentTab = "posts", params = {}) {
   const norm = normalizeProfileTab(currentTab, params.isCurrentWallet);
   if (norm === "posts") return renderProfilePostGrid(params.authorPostList, params.finalPinned);
-  if (norm === "following" || norm === "followers") return renderProfileNetworkTab(params.address, params.isCurrentWallet, norm);
+  if (norm === "following") return renderProfileNetworkTab(params.isCurrentWallet);
   if (norm === "saved") return renderProfileSavedTab(params.savedList);
-  if (norm === "voxels") return renderProfileVoxelsTab(params);
   return renderProfileAboutTab(params);
 }
 
@@ -344,11 +333,10 @@ export function renderProfile(main, address, memberships = [], isCurrentWallet =
   const starredList = opts.starredPosts || [];
   const savedList = opts.savedPosts || [];
   const postsCount = authorPostList.length || opts.stats?.posts || 0;
-  const showAboutTab = shouldShowProfileAboutTab(address, isCurrentWallet, finalReadme, starredList, memberships);
-  const currentTab = normalizeProfileTab(opts.activeTab, isCurrentWallet, Boolean(showAboutTab));
+  const currentTab = normalizeProfileTab(opts.activeTab, isCurrentWallet);
 
-  const headerHtml = renderProfileGridHeader({ address, isCurrentWallet, handle: opts.handle || "", isConflict: opts.isConflict, claimants: opts.claimants, displayName: opts.displayName, profileBio: opts.profileBio, identityMeta, stats: opts.stats, postsCount, pixKeyMasked: opts.pixKeyMasked, pixKeyRaw: opts.pixKey, githubHandle: finalGithub, isBlocked: opts.isBlocked, isMuted: opts.isMuted });
-  const tabsHtml = renderProfileGridTabs(address, currentTab, showAboutTab, isCurrentWallet);
+  const headerHtml = renderProfileGridHeader({ address, isCurrentWallet, handle: opts.handle || "", isConflict: opts.isConflict, claimants: opts.claimants, displayName: opts.displayName, profileBio: opts.profileBio, identityMeta, postsCount, pixKeyMasked: opts.pixKeyMasked, pixKeyRaw: opts.pixKey, githubHandle: finalGithub, isBlocked: opts.isBlocked, isMuted: opts.isMuted });
+  const tabsHtml = renderProfileGridTabs(address, currentTab);
   const contentHtml = renderProfileTabContent(currentTab, {
     address, isCurrentWallet, handle: opts.handle, authorPostList, finalPinned, savedList, displayName: opts.displayName,
     finalReadme, hasWallet: opts.hasWallet, balance: opts.balance, pixKey: opts.pixKey, finalGithub, identityMeta,

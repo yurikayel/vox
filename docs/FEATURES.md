@@ -26,7 +26,7 @@
 | Foto, áudio e vídeo lo-fi | composer | `media-lofi.js`, `media-blob.js`, `upload.js`, `ans104.js` | no ar na malha/P2P e memória local; uploader Arweave/Turbo (`upload.js`) **bloqueado por padrão** (`arweaveUpload: false`) | `media-*`, `upload`, `verify-data-item` |
 | Republicar com citação | post ⋯ | `repost.js`, `repost-draft.js`, `render/repost-cite.js` | no ar | `repost` |
 | Marcação manual em fotos | foto | `photo-tags.js`, `app/photo-tag-*.js`, `render/photo-tag-pins.js` | no ar | `photo-tags`, `photo-aspect-lightbox-tagging` |
-| Notas de perfil 24h | perfil | `profile-note.js` | no ar | `profile-note` |
+| Notas de perfil 24h | — | `profile-note.js` | fora da tela desde o perfil de três abas; o que foi guardado continua no aparelho | `profile-note` |
 | Hashtags e feed por tag (+ Pol.is-lite) | `#/tag/:slug` | `hashtags.js`, `render/tag-polis.js` | no ar. O agrupamento de opiniões de `polis.js` **não está plugado** (só o `bridging-rank.js`, também órfão, o importa) | `hashtags`, `polis` |
 | Feed do Bluesky (leitura) | feed | `bsky-feed.js` | no ar | `bsky-feed` |
 | Modo eleitoral (aviso em "Redes externas"; a Vox não sugere perfis em época nenhuma) | feed | `electoral-period.js`, `render/feed.js` | no ar: automático de 16/08 a 31/10 de ano par, ou forçado por `electoralMode` em `flags.json` (REV-24) | `electoral-period` |
@@ -78,7 +78,7 @@
 | Credencial cívica / vínculo de identidade | — | `labs/parado/civic-credential.js`, `labs/parado/identity-link.js` | **escrito, não plugado** | `civic-credential`, `identity-link` |
 | Handles `@` | `#/h/:slug`, `#/u/@x` | `handles.js` | no ar | `handles` |
 | Diretório de pessoas | `#/people` | `people-index.js`, `profile-directory.js`, `contacts.js` | no ar; pares só com a chave `vx_…` (sem nome escolhido) ficam fora da lista, mas a busca pela chave os acha | `people-index`, `contacts` |
-| Perfil, Voxels, passaporte | `#/perfil`, `#/u/:addr` | `app/screens-profile.js`, `voxels.js` | no ar (Voxels só locais) | `voxels`, `profile-*` |
+| Perfil (Posts, Amizades, Sobre) | `#/perfil`, `#/u/:addr` | `app/screens-profile.js`, `voxels.js` | no ar; Voxels e passaporte fora da tela, com os recibos guardados no aparelho | `voxels`, `profile-*` |
 | Importar nome/foto (Google, Meta, Bluesky, X, TikTok, GitHub) | Perfil (fora da entrada desde o ADR-032) | `social-login.js`, `oauth-profile.js`, `bsky-oauth.js` | depende de config (Kwai: "em breve") | `social-login`, `oauth-profile` |
 | DMs E2E | `#/dm`, `#/dm/:addr` | `crypto-dm.js`, `dm-messenger.js`, `inbox.js`, `dm-outbox.js` | no ar; entrega offline **depende de relay** (inbox padrão `127.0.0.1:3920`). Caixa de saída (PM-78): o que não saiu é reenviado enquanto o app está aberto, por até 7 dias ("⏳ Aguardando" → "⚠ Não entregue") | `crypto-dm`, `dm-*`, `inbox`, `dm-outbox` |
 | Mochila de DMs (repasse cego entre aparelhos) | — | `dm-outbox.js` (só o passo 0, PM-78); `dm-mochila.js` ainda não existe | **parcial**: caixa de saída no ar; envelope v2 e repasse (PM-79, passos 1 e 2) não implementados; [spec](./specs/mochila-dm-v0.md) | `dm-outbox` |
