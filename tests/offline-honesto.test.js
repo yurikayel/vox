@@ -98,7 +98,7 @@ test("selo da rede já na tela muda quando a conexão cai e quando volta, sem tr
   mount(doc, ativa + shell.renderMeshStatusChip(ativa));
   const selo = doc.querySelector(".network-chip");
   shell.refreshNetworkChips(shell.renderNetworkChip(null, { signalingDown: true }, {}));
-  assert.equal(doc.querySelector(".network-chip"), selo);
+  assert.ok(doc.querySelector(".network-chip") === selo, "o selo não é trocado");
   assert.equal(selo.getAttribute("class"), "network-chip offline");
   assert.match(selo.textContent, /Offline/);
   assert.match(doc.querySelector(".agora-mesh-chip").getAttribute("class"), /is-offline/);

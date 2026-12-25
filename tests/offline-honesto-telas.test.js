@@ -36,6 +36,7 @@ function emudece() {
 
 const rotas = await import("../client/js/app/route.js");
 const comunidade = await import("../client/js/app/screens-community.js");
+const dados = await import("../client/js/app/community-data.js");
 const cache = await import("../client/js/cache-node.js");
 rotas.wireRoute();
 const main = () => doc.getElementById("app-main");
@@ -53,9 +54,9 @@ const semEsperar = async (promessa) => {
   return waitUntil(() => pronta, 3000);
 };
 
-/** Deixa terminar a leitura do aparelho (o banco falso usa a fila de `setImmediate`), para provar que nada mais mudou. */
+/** Repete a leitura que a resposta do servidor dispara: quando estas terminam, a que já estava em curso terminou. */
 async function assenta() {
-  for (let volta = 0; volta < 200; volta += 1) await new Promise((r) => setImmediate(r));
+  for (let volta = 0; volta < 5; volta += 1) await dados.loadCommunityMetaAndTopics("horta", "vx_eu");
 }
 
 /** Espera o texto aparecer no miolo da tela; falha se não aparecer. */
@@ -111,8 +112,8 @@ test("resposta do servidor sem novidade: não redesenha o que a pessoa lê", asy
   const cartao = main().querySelector("#community-tab-content").children[0];
   libera([edge("delonge", { Title: "Mutirão de longe", "Community-Id": "horta" })]);
   await assenta();
-  assert.equal(main().querySelector(".community-vox-page"), pagina);
-  assert.equal(main().querySelector("#community-tab-content").children[0], cartao);
+  assert.ok(main().querySelector(".community-vox-page") === pagina, "o elemento na tela é o mesmo");
+  assert.ok(main().querySelector("#community-tab-content").children[0] === cartao, "o elemento na tela é o mesmo");
 });
 
 test("resposta do servidor com a pessoa digitando na busca: o campo fica, e a novidade entra depois que ela sai dele", async () => {
@@ -122,10 +123,10 @@ test("resposta do servidor com a pessoa digitando na busca: o campo fica, e a no
   const busca = main().querySelector("#input-comm-topic-search");
   busca.value = "novo";
   busca.focus();
-  assert.equal(doc.activeElement, busca);
+  assert.ok(doc.activeElement === busca);
   libera([edge("delonge", { Title: "Mutirão de longe", "Community-Id": "horta" }), edge("novo", { Title: "Aviso novo", "Community-Id": "horta" })]);
   assert.ok(await waitUntil(() => busca.listeners.some((l) => l.type === "blur")), "a novidade espera a pessoa sair do campo");
-  assert.equal(main().querySelector("#input-comm-topic-search"), busca, "o campo em uso não é trocado");
+  assert.ok(main().querySelector("#input-comm-topic-search") === busca, "o campo em uso não é trocado");
   assert.doesNotMatch(main().textContent, /Aviso novo/);
   main().focus();
   busca.dispatchEvent({ type: "blur" });
