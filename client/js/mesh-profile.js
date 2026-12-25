@@ -7,9 +7,8 @@ import { markProfileCardSeen, seenStamp } from "./peers-gossip-profile.js";
 import * as profileNote from "./profile-note.js";
 import * as peers from "./peers.js";
 import * as centralMemory from "./central-memory.js";
-import { ensureOwnExit } from "./central-memory-directory.js";
+import { ensureOwnExit, publishesOwnCard } from "./central-memory-directory.js";
 import * as featureFlags from "./feature-flags.js";
-import { isAllowed } from "./age-gate.js";
 
 /**
  * Aplica ao diretório local o cartão de um perfil assinado.
@@ -60,7 +59,7 @@ async function publishHeldCard() {
  * @returns {Promise<object|null>} Cartão assinado, registro de revogação emitido ou `null` se está segurado.
  */
 export async function syncMeshProfileCard() {
-  if ((localAccount.getMeshDiscoverable() && isAllowed("discoverable"))) {
+  if (publishesOwnCard()) {
     if (profileDirectory.isOwnCardHeld()) return publishHeldCard();
     const signed = await profileCard.buildSignedProfileCard();
     applyLocalCardFromSigned(signed);

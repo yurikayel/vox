@@ -5,7 +5,8 @@
  * @module central-memory-directory
  */
 import * as localAccount from "./identity/index.js";
-import { buildRevokeProfileCard } from "./profile-card.js";
+import { applyVerifiedProfileCardItem } from "./peers-gossip-profile.js";
+import { buildRevokeProfileCard, buildSignedProfileCard, validateProfileCardItem } from "./profile-card.js";
 import * as profileDirectory from "./profile-directory.js";
 import { isAllowed } from "./age-gate.js";
 
@@ -108,6 +109,38 @@ export function ownExitStatus() {
 }
 
 /**
+ * A conta ativa saiu da busca em outro aparelho enquanto outra conta estava aberta neste: desliga a opção aqui também,
+ * uma vez só, para a pessoa poder ligá-la de novo. Conta que ainda procura o próprio cartão espera a resposta da rede.
+ */
+export function honorNotedExit() {
+  const me = localAccount.getCachedRouteIdSync();
+  const exit = profileDirectory.getSearchExit(me);
+  if (!exit || exit.honored || exit.elsewhere || (exit.card && !exit.remote) || profileDirectory.isOwnCardHeld(me)) return;
+  localAccount.setMeshDiscoverable(false);
+  profileDirectory.saveExits({ ...profileDirectory.readExits(), [me]: { ...exit, honored: true } });
+}
+
+/**
+ * O cartão visível da conta ativa pode sair deste aparelho? Toda publicação pergunta aqui, para a saída feita em outro
+ * aparelho valer antes.
+ * @returns {boolean}
+ */
+export function publishesOwnCard() {
+  honorNotedExit();
+  return localAccount.getMeshDiscoverable() && isAllowed("discoverable");
+}
+
+/**
+ * O que a conta ativa manda a um par que acabou de se conectar: o cartão, ou a retirada de quem saiu da busca.
+ * @returns {Promise<object|null>} Item assinado, ou `null` se nada pode sair (cartão segurado ou idade).
+ */
+export async function ownCardForPeers() {
+  if (profileDirectory.isOwnCardHeld()) return null;
+  if (publishesOwnCard()) return buildSignedProfileCard();
+  return localAccount.getMeshDiscoverable() ? null : ensureOwnExit();
+}
+
+/**
  * Retirada assinada da conta ativa, que está fora da busca: a que já existe ou uma nova.
  * @param {{ after?: number }} [opts] `after`: data que a retirada precisa vencer (o servidor tem um cartão desta data).
  * @returns {Promise<object>} Retirada assinada.
@@ -121,14 +154,48 @@ export async function ensureOwnExit({ after = 0 } = {}) {
 }
 
 /**
- * Quem saiu da busca antes de a retirada ir ao servidor não tem nenhuma anotada: assina agora, sem pedir nada à pessoa.
+ * Quem saiu da busca sem ter aqui a retirada assinada (app antigo, ou anotada antes de a conta estar neste aparelho):
+ * assina agora, sem pedir nada à pessoa.
  * @returns {Promise<void>}
  */
 export async function prepareOwnExit() {
   const me = localAccount.getCachedRouteIdSync();
   if (!me || localAccount.getMeshDiscoverable() || profileDirectory.isOwnCardHeld(me)) return;
-  if (profileDirectory.getSearchExit(me) || !localAccount.getDisplayName()) return;
+  const exit = profileDirectory.getSearchExit(me);
+  if (exit?.card || exit?.elsewhere || !localAccount.getDisplayName()) return;
   await ensureOwnExit().catch(() => null); // conta trancada: tenta na próxima sincronização
+}
+
+/** Maior data futura que o servidor aceita (`CARD_FUTURE_MS` em `relay/central_memory.py`). */
+const CARD_FUTURE_MS = 366 * 864e5;
+
+/**
+ * O cartão foi mesmo assinado pela conta? Vencido ainda conta.
+ * @param {object} card Cartão ou retirada.
+ * @param {string} me Conta.
+ * @returns {Promise<boolean>}
+ */
+async function isSignedBy(card, me) {
+  const { ok, reason } = validateProfileCardItem(card);
+  return card.routeId === me && (ok || reason === "expired") && localAccount.verifyPayload(card);
+}
+
+/**
+ * O servidor não confere assinatura: alguém pode ter posto uma entrada falsa, de data futura, no lugar da desta conta,
+ * e quem chega depois não a acharia, ou veria quem saiu. Assina de novo, com data maior; vai na próxima sincronização.
+ * @param {object[]} profiles Entradas do diretório que o servidor mandou.
+ * @returns {Promise<void>}
+ */
+export async function replaceForgedOwnEntry(profiles) {
+  const me = localAccount.getCachedRouteIdSync();
+  const kept = profiles.find((p) => p?.routeId === me)?.signedCard;
+  const after = Number(kept?.editedAt || 0);
+  if (!after || after > Date.now() + CARD_FUTURE_MS || profileDirectory.isOwnCardHeld(me) || ownExitStatus() === "elsewhere") return;
+  if ((await isSignedBy(kept, me)) || localAccount.getCachedRouteIdSync() !== me) return;
+  if (!localAccount.getMeshDiscoverable()) await ensureOwnExit({ after });
+  else if (publishesOwnCard() && !(Number(profileDirectory.getProfileCard(me)?.gossipCardAt) > after)) {
+    await applyVerifiedProfileCardItem(await buildSignedProfileCard({ after }));
+  }
 }
 
 /**
@@ -143,7 +210,7 @@ export async function confirmOwnExit(profiles) {
   const exit = profileDirectory.getSearchExit(me);
   const kept = profiles.find((p) => p?.routeId === me)?.signedCard;
   const keptAt = Number(kept?.editedAt || 0);
-  if (!exit?.card || keptAt < exit.at) return;
+  if (!exit?.card || !kept || keptAt < exit.at || !(await isSignedBy(kept, me)) || localAccount.getCachedRouteIdSync() !== me) return;
   if (kept.discoverable === false) {
     profileDirectory.recordSearchExit(kept, false);
     if (typeof dispatchEvent === "function") dispatchEvent(new Event(SEARCH_EXIT_EVENT));

@@ -9,12 +9,13 @@ import { person } from "./signer.js";
 import { installDom, makeEl, settle } from "./helpers/cov-t5-dom.mjs";
 import * as cacheNode from "../client/js/cache-node.js";
 import * as centralMemory from "../client/js/central-memory.js";
-import { ownExitStatus, upsertAuthorCard } from "../client/js/central-memory-directory.js";
+import { honorNotedExit, ownCardForPeers, ownExitStatus, upsertAuthorCard } from "../client/js/central-memory-directory.js";
 import * as localAccount from "../client/js/identity/index.js";
 import * as meshProfile from "../client/js/mesh-profile.js";
 import * as people from "../client/js/people-index.js";
 import * as profileCard from "../client/js/profile-card.js";
 import * as profileDirectory from "../client/js/profile-directory.js";
+import { getPeerConnectHandler } from "../client/js/webrtc-peer-state.js";
 import { applyDirectoryProfileCard } from "../client/js/peers-gossip-profile.js";
 import { renderGeneralPreferencesHtml } from "../client/js/render/network-participation.js";
 import { renderProfileActions } from "../client/js/render/profile-settings.js";
@@ -234,4 +235,142 @@ test("Perfil aberto com a saída pendente: o aviso muda sozinho quando o servido
   await sync();
   await settle();
   assert.match(note.innerHTML, /Você está fora da busca/);
+});
+
+/** Entrada com a data que quem ataca quiser e uma assinatura que não confere. */
+const forged = (card, over = {}) => entry({ ...card, editedAt: Date.now() + 100 * DAY_MS, ...over });
+
+/** Servidor que só olha a data, como o de verdade: guarda a falsa até chegar uma mais nova. */
+function serverWithForged(fake) {
+  const server = memoryServer({ refuses: (p) => p.routeId === fake.routeId && p.editedAt <= fake.editedAt });
+  server.profiles.set(fake.routeId, fake);
+  return server;
+}
+
+test("retirada falsa no servidor não confirma a saída: assina outra, mais nova, que passa à frente", async () => {
+  memoryServer();
+  const fake = forged(await profileCard.buildRevokeProfileCard());
+  const server = serverWithForged(fake);
+  localAccount.setMeshDiscoverable(false);
+  await meshProfile.syncMeshProfileCard();
+  await centralMemory.joinOrStartSync();
+  assert.equal(ownExitStatus(), "pending");
+  assert.equal(await localAccount.verifyPayload(profileDirectory.getSearchExit(mine()).card), true, "a guardada é a verdadeira");
+  assert.equal(await deliverOwnExit(), true);
+  assert.equal(await localAccount.verifyPayload(server.profiles.get(mine()).signedCard), true);
+});
+
+test("data absurda numa entrada falsa não contamina a data da conta", async () => {
+  const fake = forged(await profileCard.buildRevokeProfileCard(), { editedAt: Date.now() + 4000 * DAY_MS });
+  serverWithForged(fake);
+  localAccount.setMeshDiscoverable(false);
+  await meshProfile.syncMeshProfileCard();
+  await sync();
+  assert.equal(ownExitStatus(), "pending");
+  assert.ok(profileDirectory.getSearchExit(mine()).at < Date.now() + DAY_MS);
+});
+
+for (const discoverable of [false, true]) {
+  test(`quem está na busca repõe o próprio cartão quando o servidor traz um falso (discoverable: ${discoverable})`, async () => {
+    const card = await meshProfile.syncMeshProfileCard();
+    const server = serverWithForged(forged(card, { discoverable, displayName: "Falsa" }));
+    await sync();
+    const kept = server.profiles.get(mine()).signedCard;
+    assert.equal(await localAccount.verifyPayload(kept), true);
+    assert.equal(kept.displayName, "Ana Teste");
+    assert.equal(kept.discoverable, true);
+  });
+}
+
+test("falsa que chega depois de confirmada a saída é vencida por outra retirada", async () => {
+  const server = memoryServer();
+  const { signed } = await leave();
+  const fake = forged(signed, { discoverable: true, displayName: "Falsa" });
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, opts) => {
+    if (JSON.parse(opts.body).profiles.every((p) => p.routeId !== mine() || p.editedAt <= fake.editedAt)) {
+      return { ok: true, status: 200, json: async () => ({ status: "ok", revision: 2, posts: [], tombstones: [], profiles: [fake] }) };
+    }
+    return real(url, opts);
+  };
+  await sync();
+  await sync();
+  assert.equal(server.profiles.get(mine()).signedCard.discoverable, false);
+  assert.ok(server.profiles.get(mine()).editedAt > fake.editedAt);
+  assert.equal(ownExitStatus(), "left");
+});
+
+/** Ana sai da busca em outro aparelho e a retirada chega a este com outra conta ativa. */
+async function leftWhileOtherActive() {
+  const a = mine();
+  const card = await meshProfile.syncMeshProfileCard();
+  const exit = await profileCard.buildRevokeProfileCard({ after: card.editedAt });
+  const back = await profileCard.buildSignedProfileCard({ after: exit.editedAt });
+  await localAccount.createAdditionalAccount({ displayName: "Bruno Teste" });
+  assert.equal(await applyDirectoryProfileCard(entry(exit)), true);
+  return { a, exit, back };
+}
+
+for (const [how, publish] of [["publicar o cartão", () => meshProfile.syncMeshProfileCard()], ["sincronizar", sync], ["conectar com um par", () => ownCardForPeers()]]) {
+  test(`saída feita em outro aparelho com outra conta ativa vale ao voltar para a conta: ${how}`, async () => {
+    const server = memoryServer();
+    const { a } = await leftWhileOtherActive();
+    await localAccount.switchActiveAccount(a);
+    await publish();
+    assert.equal(localAccount.getMeshDiscoverable(), false);
+    await sync();
+    assert.equal(server.got.some((p) => p.routeId === a && p.signedCard?.discoverable), false);
+    assert.equal(server.profiles.get(a).signedCard.discoverable, false);
+    assert.equal(ownExitStatus(), "left");
+  });
+}
+
+test("depois disso a pessoa consegue ligar a busca de novo", async () => {
+  const server = memoryServer();
+  const { a } = await leftWhileOtherActive();
+  await localAccount.switchActiveAccount(a);
+  honorNotedExit();
+  assert.equal(localAccount.getMeshDiscoverable(), false);
+  localAccount.setMeshDiscoverable(true);
+  await meshProfile.syncMeshProfileCard();
+  await sync();
+  assert.equal(localAccount.getMeshDiscoverable(), true);
+  assert.equal(server.profiles.get(a).signedCard.discoverable, true);
+});
+
+test("se a conta já tinha voltado à busca em outro aparelho, trocar para ela aqui não a tira de novo", async () => {
+  const server = memoryServer();
+  const { a, back } = await leftWhileOtherActive();
+  server.profiles.set(a, entry(back));
+  const real = globalThis.fetch;
+  await localAccount.switchActiveAccount(a);
+  honorNotedExit();
+  globalThis.fetch = async (url, opts) => { // o servidor fica com o mais novo
+    const res = await real(url, opts);
+    server.profiles.set(a, entry(back));
+    return { ...res, json: async () => ({ ...(await res.json()), profiles: [entry(back)] }) };
+  };
+  await sync();
+  assert.equal(ownExitStatus(), "elsewhere");
+  assert.equal(profileDirectory.getSearchExit(a).card, undefined, "nenhuma retirada nova assinada");
+});
+
+test("opção já desligada e retirada anotada sem o cartão assinado: assina uma e chega ao servidor", async () => {
+  const server = memoryServer();
+  localAccount.setMeshDiscoverable(false);
+  localStorage.setItem("vox-search-exits-v1", JSON.stringify({ [mine()]: { at: Date.now() - 1000 } }));
+  await sync();
+  assert.equal(server.profiles.get(mine())?.signedCard.discoverable, false);
+  assert.equal(ownExitStatus(), "left");
+});
+
+test("ao conectar com um par, quem saiu manda a retirada, nunca um cartão visível", async () => {
+  assert.equal((await ownCardForPeers()).discoverable, true);
+  const { signed } = await leave();
+  assert.equal((await ownCardForPeers()).sig, signed.sig);
+  const sent = [];
+  await getPeerConnectHandler()("par", (msg) => sent.push(msg));
+  assert.equal(sent.find((m) => m.type === "PROFILE_CARD_HELLO").card.sig, signed.sig, "pelo caminho real da conexão");
+  profileDirectory.setOwnCardHeld(mine(), true);
+  assert.equal(await ownCardForPeers(), null);
 });

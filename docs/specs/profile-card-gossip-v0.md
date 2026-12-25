@@ -36,9 +36,9 @@ A entrada em `profiles` é `{ routeId, editedAt, signedCard, … }`, com `edited
 5. `editedAt` mais de 366 dias à frente do servidor é recusado.
 6. O servidor grava `receivedAt` (hora de chegada) e usa o maior entre ele e a data para responder a `since`: retirada assinada sem conexão chega com data antiga.
 
-O servidor confere só a forma. Quem confere a assinatura é o aparelho que lê.
+O servidor confere só a forma. Quem confere a assinatura é o aparelho que lê. Se a resposta traz para a própria conta uma entrada com assinatura inválida, o aparelho assina de novo com data maior (o cartão, ou a retirada de quem saiu) e a envia na sincronização seguinte.
 
-O aparelho guarda as retiradas que conhece (`vox-search-exits-v1`) e manda a da conta ativa em toda sincronização enquanto a conta está fora da busca. Ela conta como entregue quando uma resposta completa do servidor a traz de volta.
+O aparelho guarda as retiradas que conhece (`vox-search-exits-v1`) e manda a da conta ativa em toda sincronização enquanto a conta está fora da busca. Ela conta como entregue quando uma resposta completa do servidor a traz de volta com assinatura válida. A retirada recebida para uma conta do aparelho que não está ativa desliga a opção quando a conta é ativada, antes de qualquer publicação. Ao conectar com um par, quem saiu manda a retirada, e não o cartão.
 
 ## Wire
 

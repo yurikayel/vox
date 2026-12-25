@@ -1,3 +1,5 @@
 - Sair da busca: ao desligar "Aparecer na busca", seu cartão sai também do servidor da comunidade, e não só dos aparelhos conectados na hora. Sem internet, a saída fica pendente, a Vox tenta de novo sozinha e o Perfil só diz que você saiu depois de confirmar.
 - Sair da busca: quem saiu some da busca mesmo que tenha publicações, que continuam no feed. Um aparelho com versão antiga não põe o cartão de volta.
 - Aparecer na busca: o texto agora diz que a opção vem ligada e que o cartão fica guardado no servidor da comunidade.
+- Sair da busca: quem saiu não manda mais o cartão a cada aparelho que se conecta, e a saída feita em outro aparelho vale também quando há mais de uma conta neste.
+- Aparecer na busca: se alguém puser no servidor um cartão falso no lugar do seu, a Vox repõe o verdadeiro ao sincronizar.

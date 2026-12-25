@@ -17,7 +17,7 @@ import { captureMemoryUrlFromLocation, postToFirstAvailable, registerDiscoveredM
 import { buildLocalSyncBundle, syncCursor } from "./central-memory-bundle.js";
 import { applyRemoteBundle, isHydratingFromCentralMemory } from "./central-memory-apply.js";
 import { settleOwnCard } from "./peers-gossip-profile.js";
-import { confirmOwnExit } from "./central-memory-directory.js";
+import { confirmOwnExit, replaceForgedOwnEntry } from "./central-memory-directory.js";
 import { isRehearsalMode, isRehearsalPayload } from "./rehearsal-mode.js";
 
 export {
@@ -103,6 +103,8 @@ async function runSync(onHydrated) {
   }
   recordRemoteSyncWatermark(remote, syncStartedMs);
   const hydratedCount = remote.upToDate ? 0 : await applyRemoteBundle(remote);
+  // Conta trancada não assina agora: tenta na próxima resposta completa.
+  if (!remote.upToDate && Array.isArray(remote.profiles)) await replaceForgedOwnEntry(remote.profiles).catch(() => null);
   const answeredAll = !bundle.clientRevision && !bundle.since && !remote.upToDate && Array.isArray(remote.profiles);
   if (answeredAll) {
     await settleOwnCard(remote.profiles);

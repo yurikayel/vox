@@ -11,7 +11,7 @@ import * as hydrate from "./central-memory-hydrate.js";
 import * as mediaBlob from "./media-blob.js";
 import * as manifestMesh from "./peers-cache-manifest.js";
 import * as profileDirectory from "./profile-directory.js";
-import { ownExitStatus, prepareOwnExit, syncLocalAccountsToProfileDirectory } from "./central-memory-directory.js";
+import { honorNotedExit, ownExitStatus, prepareOwnExit, syncLocalAccountsToProfileDirectory } from "./central-memory-directory.js";
 
 /**
  * Cursor da sincronização: revisão e data do servidor e início da última sincronização local (ms).
@@ -99,6 +99,7 @@ export async function buildLocalSyncBundle() {
     cacheNode.getWirePosts(),
     cacheNode.getAllTombstones(),
   ]);
+  honorNotedExit();
   syncLocalAccountsToProfileDirectory(allPosts);
   await prepareOwnExit();
   const posts = filterDeltaItems(allPosts, syncCursor.lastLocalSyncMs);

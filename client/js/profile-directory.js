@@ -285,9 +285,11 @@ export function isOwnCardHeld(routeId = localAccount.getCachedRouteIdSync()) {
 
 /**
  * Lê as retiradas da busca que este aparelho conhece.
- * @returns {Record<string, {at: number, card?: object, pending?: boolean, elsewhere?: boolean}>} Retiradas por conta.
+ * `card`: só das contas deste aparelho; `remote`: chegou de outro aparelho com a conta inativa aqui; `honored`: a opção já
+ * foi desligada por causa dela.
+ * @returns {Record<string, {at: number, card?: object, pending?: boolean, elsewhere?: boolean, remote?: boolean, honored?: boolean}>} Retiradas por conta.
  */
-function readExits() {
+export function readExits() {
   try {
     const exits = JSON.parse(localStorage.getItem(EXITS_KEY) || "{}");
     return exits && typeof exits === "object" && !Array.isArray(exits) ? exits : {};
@@ -300,7 +302,7 @@ function readExits() {
  * Grava as retiradas, tirando as de outras pessoas anotadas há mais tempo quando passam do teto.
  * @param {object} exits Retiradas por conta.
  */
-function saveExits(exits) {
+export function saveExits(exits) {
   const extra = Object.keys(exits).length - EXITS_MAX;
   if (extra > 0) for (const id of Object.keys(exits).filter((k) => !exits[k].card).slice(0, extra)) delete exits[id];
   try {
@@ -313,7 +315,7 @@ function saveExits(exits) {
 /**
  * Retirada da busca conhecida de uma conta.
  * @param {string} routeId Id de rota (`vx_...`).
- * @returns {{at: number, card?: object, pending?: boolean, elsewhere?: boolean}|null}
+ * @returns {{at: number, card?: object, pending?: boolean, elsewhere?: boolean, remote?: boolean, honored?: boolean}|null}
  */
 export function getSearchExit(routeId) {
   const exits = readExits();
@@ -326,8 +328,7 @@ export function getSearchExit(routeId) {
  * @returns {boolean}
  */
 export function hasLeftSearch(routeId) {
-  const exit = getSearchExit(routeId);
-  return Boolean(exit) && !exit.elsewhere;
+  return (getSearchExit(routeId) || { elsewhere: true }).elsewhere !== true;
 }
 
 /**
@@ -340,8 +341,9 @@ export function recordSearchExit(signed, pending = true) {
   if (!isSafeCardKey(id)) return;
   removeProfileCard(id);
   const { [id]: _old, ...exits } = readExits();
-  exits[id] = { at: Number(signed.editedAt), ...(id === localAccount.getCachedRouteIdSync() ? { card: signed, pending } : {}) };
-  saveExits(exits);
+  const active = id === localAccount.getCachedRouteIdSync();
+  const own = active || localAccount.listVaultAccountsSync().some((a) => a.routeId === id);
+  saveExits({ ...exits, [id]: { at: Number(signed.editedAt), ...(own && { card: signed, pending }), ...(own && !active && { remote: true }) } });
 }
 
 /**

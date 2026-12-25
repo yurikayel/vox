@@ -48,8 +48,8 @@ function isCovered(seen, item) {
 export function isProfileCardSeen(item) {
   if (isCovered(seenCards.get(item.id), item)) return true;
   const exit = profileDirectory.getSearchExit(item.routeId);
-  // Retirada da própria conta ainda pendente: nenhum cartão a desfaz antes de um servidor responder.
-  if (exit && (exit.pending || cardTime(item) <= exit.at)) return true;
+  // Retirada feita neste aparelho e ainda pendente: nenhum cartão a desfaz antes de um servidor responder.
+  if (exit && ((exit.pending && !exit.remote) || cardTime(item) <= exit.at)) return true;
   const stored = profileDirectory.getProfileCard(item.routeId);
   if (stored?.gossipCardId !== item.id) return false;
   return isCovered({ at: Number(stored.gossipCardAt || 0), sig: stored.gossipCardSig }, item);
