@@ -638,7 +638,7 @@ test("render - renderProfile com Pix e métricas honestas", () => {
   assert.ok(html.includes("profile-grid-layout"));
   assert.ok(html.includes("profile-grid-avatar-wrap"));
   assert.ok(html.includes("publica"));
-  assert.ok(html.includes("seguidores"));
+  assert.ok(!html.includes("tab=followers"));
   assert.ok(html.includes("seguindo"));
   assert.ok(html.includes("Chave Pix:"));
   assert.ok(html.includes("***.456.789-**"));

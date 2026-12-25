@@ -10,6 +10,11 @@ export {
   renderProfileGridNotFound,
 } from "./profile-header.js";
 
+export { profileBarTab } from "./profile-header.js";
+
+/* As conquistas estão fora da tela até contarem ajuda feita no celular; o módulo segue no precache e volta por aqui. */
+export { renderProfileVoxelsTab } from "./profile-voxels.js";
+
 export {
   normalizeProfileTab,
   renderProfile,

@@ -204,7 +204,7 @@ describe("WCAG 2.2 AA — Contraste e foco calculados (F82, F83)", () => {
   it("texto terciário (var(--text-tertiary, reserva)) passa de 4,5:1 nos dois temas, contando a reserva quando o tema não define o token", () => {
     const themes = buildThemeMaps();
     const usos = [...(STYLE_CSS + AGORA_CSS).matchAll(/color\s*:\s*var\(\s*--text-tertiary\s*,\s*((?:[^()]|\([^()]*\))+)\)/g)].map((m) => m[1].trim());
-    assert.ok(usos.length > 0, "há texto terciário com cor de reserva");
+    usos.push("var(--muted)"); // o token é medido mesmo quando nenhuma folha o usa com reserva
     for (const [tema, tokens] of [["Agora claro", themes.agoraLight], ["Agora escuro", themes.agoraDark]]) {
       for (const reserva of usos) {
         const efetiva = resolveColor(tokens, "--text-tertiary") ?? resolveColor(new Map([...tokens, ["--reserva", reserva]]), "--reserva");

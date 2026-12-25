@@ -17,21 +17,21 @@ function abas(html) {
   }));
 }
 
-test("cada aba ativa tem aria-current e só ela, em todas as abas do dono", () => {
-  for (const tab of ["posts", "following", "voxels", "saved", "about"]) {
-    const lista = abas(renderProfileGridTabs("vx_dono", tab, true, true));
-    assert.equal(lista.length, 5);
+test("cada aba ativa tem aria-current e só ela, nas três abas", () => {
+  for (const tab of ["posts", "following", "about"]) {
+    const lista = abas(renderProfileGridTabs("vx_dono", tab));
+    assert.equal(lista.length, 3);
     assert.deepEqual(lista.filter((a) => a.current).map((a) => a.tab), [tab], `aria-current só em ${tab}`);
     assert.ok(lista.every((a) => a.current === a.active), "aria-current acompanha a classe active");
   }
 });
 
-test("seguidores acende a aba Amizades, também com aria-current", () => {
-  const lista = abas(renderProfileGridTabs("vx_dono", "followers", true, false));
-  assert.deepEqual(lista.filter((a) => a.current).map((a) => a.tab), ["following"]);
+test("posts salvos acendem a aba Sobre, também com aria-current", () => {
+  const lista = abas(renderProfileGridTabs("vx_dono", "saved"));
+  assert.deepEqual(lista.filter((a) => a.current).map((a) => a.tab), ["about"]);
 });
 
 test("sem aba ativa na barra (aba fora da lista) nenhuma anuncia aria-current", () => {
-  const lista = abas(renderProfileGridTabs("vx_dono", "starred", false, false));
+  const lista = abas(renderProfileGridTabs("vx_dono", "starred"));
   assert.equal(lista.some((a) => a.current), false);
 });
