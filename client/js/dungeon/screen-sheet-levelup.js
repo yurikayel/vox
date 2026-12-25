@@ -81,6 +81,11 @@ function draftOr(draft, key, fallback) {
   return draft[key] ?? fallback;
 }
 
+/** Saída do rascunho: volta aos valores da ficha. Só existe enquanto há algo digitado que não foi gravado. */
+function renderDiscardDraft(kept) {
+  return kept ? `<button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="hud-op" data-hud-op="sheet-edit-discard">Descartar o que digitei</button>` : "";
+}
+
 const EDIT_ISSUE_PREFIX = "sheet-edit-issue";
 
 /**
@@ -173,6 +178,7 @@ export function renderSheetEditPanel(sheet, edit = {}) {
         <label class="dungeon-field-mini"><span>CA</span><input class="dungeon-input" name="armorClass" type="number" min="1" max="40" value="${escapeHtml(String(draftOr(draft, "armor_class", Number(attrs.armor_class) || 10)))}"${fieldErrorAttrs(issues, "armorClass", EDIT_ISSUE_PREFIX)} /></label>
         ${abInputs}
         <button type="submit" class="dungeon-btn dungeon-btn-secondary" data-edit-save>Salvar Ficha</button>
+        ${renderDiscardDraft(kept)}
       </form>
       ${renderSheetShareRow(edit.link, edit.over)}
     </details>`;

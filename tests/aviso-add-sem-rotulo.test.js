@@ -9,7 +9,9 @@ import assert from "node:assert/strict";
 import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js";
 import { mutateSheetInventory } from "../client/js/dungeon/dungeon-persistence.js";
 
-const GENERICO = "Mochila atualizada.";
+/** Estes testes rodam sem campanha: o aviso diz também que a mudança vale só nesta tela. */
+const SO_NA_TELA = " Vale só nesta tela: para guardar, crie uma campanha no Acampamento.";
+const GENERICO = `Mochila atualizada.${SO_NA_TELA}`;
 
 /** Inclui `payload` na mochila e devolve o aviso e quantos itens a mochila tem depois. */
 async function incluir(payload) {
@@ -38,7 +40,7 @@ test("rótulo só de espaços também cai no aviso genérico", async () => {
 test("com rótulo o aviso cita o nome que entrou, sem os espaços das pontas", async () => {
   const { aviso, novos } = await incluir({ label: "  Arco Curto " });
   assert.equal(novos, 1);
-  assert.equal(aviso, 'Item "Arco Curto" adicionado à mochila.');
+  assert.equal(aviso, `Item "Arco Curto" adicionado à mochila.${SO_NA_TELA}`);
 });
 
 test("os outros avisos não mudam: remover diz o que saiu, equipar fica genérico", async () => {
@@ -49,5 +51,5 @@ test("os outros avisos não mudam: remover diz o que saiu, equipar fica genéric
   await mutateSheetInventory(state, "set_qty", { itemId: id, qty: 2, label: "Não é inclusão" });
   assert.equal(state.campaignNotice, GENERICO, "só a inclusão cita o rótulo do payload");
   await mutateSheetInventory(state, "remove", { itemId: id });
-  assert.equal(state.campaignNotice, `Item "${label}" removido.`);
+  assert.equal(state.campaignNotice, `Item "${label}" removido.${SO_NA_TELA}`);
 });

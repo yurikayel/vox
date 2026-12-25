@@ -26,7 +26,7 @@ import { getDefaultVttStore } from "./vtt-store.js";
 import { forgetGuestInvite } from "./vtt-sync-codec.js";
 import { tryStartFairplayRoll } from "./vtt-fairplay-roll-flow.js";
 import { migrateLegacySheet } from "./system-migrate.js";
-import { dispatchSheetOp, mergePatchedAbilities, saveSheetEdit, systemFieldsForSave, withSpeed } from "./dungeon-persistence-sheet-system.js";
+import { dispatchSheetOp, mergePatchedAbilities, saveSheetEdit, sheetNotice, systemFieldsForSave, withSpeed } from "./dungeon-persistence-sheet-system.js";
 
 export { buildCampaignFromSession, hydrateStateFromCampaign };
 
@@ -220,7 +220,8 @@ export async function addCustomSheetAction(state, action, opts = {}) {
   state.actionFormIssue = null;
   state.rollError = "";
   await dispatchSheetOp(state, "SHEET_ACTION_UPSERT", { sheetId: state.sheet?.character_id, action: check.action }, { store });
-  state.campaignNotice = `Ação "${check.action.label}" adicionada à ficha.`;
+  const { label } = check.action;
+  state.campaignNotice = sheetNotice(state, { saved: `Ação "${label}" adicionada à ficha.`, asked: `a ação "${label}" entra na ficha` });
   return { ok: true };
 }
 
@@ -235,7 +236,7 @@ export async function removeCustomSheetAction(state, actionId, opts = {}) {
   const store = opts.store || getDefaultVttStore();
   const label = (state.sheet?.sheet_meta?.clickable_actions || []).find((a) => a.id === actionId)?.label;
   const res = await dispatchSheetOp(state, "SHEET_ACTION_REMOVE", { sheetId: state.sheet?.character_id, actionId }, { store });
-  if (label) state.campaignNotice = `Ação "${label}" removida.`;
+  if (label) state.campaignNotice = sheetNotice(state, { saved: `Ação "${label}" removida.`, asked: `a ação "${label}" sai da ficha` });
   return res;
 }
 
@@ -510,7 +511,7 @@ export async function advanceCampaignCalendar(state, delta, store = getDefaultVt
 export async function mutateSheetInventory(state, kind, payload, store = getDefaultVttStore()) {
   const removed = kind === "remove" ? (state.sheet?.inventoryItems || []).find((it) => it.id === payload.itemId)?.label : "";
   const res = await dispatchSheetOp(state, "INVENTORY_MUTATE", { sheetId: state.sheet?.character_id, kind, ...payload }, { store });
-  state.campaignNotice = inventoryNotice(kind, payload, removed);
+  state.campaignNotice = sheetNotice(state, inventoryNotice(kind, payload, removed));
   return res;
 }
 
@@ -521,19 +522,21 @@ export async function mutateSheetInventory(state, kind, payload, store = getDefa
  * @param {string} kind Tipo da mutação (`add`, `remove`, `toggle_equip`, ...).
  * @param {{label?: string}} payload Dados do item (o rótulo vale só no `add`).
  * @param {string|undefined} removedLabel Rótulo do item removido, lido antes da mutação (só no `remove`).
- * @returns {string} Aviso para `state.campaignNotice`.
+ * @returns {{saved: string, asked: string}} Frases para `sheetNotice`.
  */
 function inventoryNotice(kind, payload, removedLabel) {
   const added = String(payload?.label ?? "").trim();
-  if (kind === "add" && added) return `Item "${added}" adicionado à mochila.`;
-  if (kind === "remove" && removedLabel) return `Item "${removedLabel}" removido.`;
-  return "Mochila atualizada.";
+  if (kind === "add" && added) return { saved: `Item "${added}" adicionado à mochila.`, asked: `o item "${added}" entra na mochila` };
+  if (kind === "remove" && removedLabel) return { saved: `Item "${removedLabel}" removido.`, asked: `o item "${removedLabel}" sai da mochila` };
+  return { saved: "Mochila atualizada.", asked: "a mochila muda" };
 }
 
-/** Aviso do nível confirmado: na mesa de outra pessoa ele ainda depende do Mestre. */
-function levelUpNotice(state, plan) {
-  if (state.joinMode === "p2p_player") return `O nível ${plan.toLevel} vale quando o Mestre aceitar.`;
-  return `Nível ${plan.toLevel} alcançado (+${plan.hpGain} de Vida máxima · proficiência +${plan.proficiencyBonus}).`;
+/** Frases do nível confirmado, para `sheetNotice`. */
+function levelUpNotice(plan) {
+  return {
+    saved: `Nível ${plan.toLevel} alcançado (+${plan.hpGain} de Vida máxima · proficiência +${plan.proficiencyBonus}).`,
+    asked: `o nível ${plan.toLevel} vale`,
+  };
 }
 
 /**
@@ -554,7 +557,7 @@ export async function applySheetLevelUp(state, store = getDefaultVttStore(), pre
   state.rollError = "";
   await dispatchSheetOp(state, "LEVEL_UP_APPLY", { sheetId: state.sheet?.character_id, plan: plan.plan }, { store });
   state.levelUpOpen = false;
-  state.campaignNotice = levelUpNotice(state, plan.plan);
+  state.campaignNotice = sheetNotice(state, levelUpNotice(plan.plan));
   return { ok: true };
 }
 

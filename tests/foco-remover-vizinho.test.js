@@ -135,9 +135,9 @@ test("o foco não vai a um botão de outro tipo: só × com ×, Remover com Remo
 
 test("o aviso diz o que saiu, no aviso da Ficha, escapado", async () => {
   const acao = await remover(await fichaCom({ acoes: ["Arco", HOSTIL] }), "remove-action", 1);
-  assert.match(acao.tela.innerHTML, new RegExp(`<p class="dungeon-inline-status dungeon-notice-float">Ação &quot;${HOSTIL_ESC.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}&quot; removida\\.</p>`));
+  assert.match(acao.tela.innerHTML, new RegExp(`<p class="dungeon-inline-status dungeon-notice-float">Ação &quot;${HOSTIL_ESC.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}&quot; removida\\. Vale só nesta tela: para guardar, crie uma campanha no Acampamento\\.</p>`));
   const item = await remover(await fichaCom({ itens: ["Corda", HOSTIL] }), "inv-remove", 1);
-  assert.match(item.tela.innerHTML, new RegExp(`<p class="dungeon-inline-status dungeon-notice-float">Item &quot;${HOSTIL_ESC.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}&quot; removido\\.</p>`));
+  assert.match(item.tela.innerHTML, new RegExp(`<p class="dungeon-inline-status dungeon-notice-float">Item &quot;${HOSTIL_ESC.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}&quot; removido\\. Vale só nesta tela: para guardar, crie uma campanha no Acampamento\\.</p>`));
 });
 
 test("a tela não ganha região viva nova: o aviso desenhado não é região viva (quem anuncia é a região fixa do F54)", async () => {
@@ -171,9 +171,9 @@ test("só remover diz o que saiu: equipar e trocar quantidade ficam no aviso gen
   const state = await fichaCom({ itens: ["Corda"] });
   const itemId = state.sheet.inventoryItems[0].id;
   await mutateSheetInventory(state, "toggle_equip", { itemId });
-  assert.equal(state.campaignNotice, "Mochila atualizada.");
+  assert.equal(state.campaignNotice, "Mochila atualizada. Vale só nesta tela: para guardar, crie uma campanha no Acampamento.");
   await mutateSheetInventory(state, "set_qty", { itemId, qty: 3 });
-  assert.equal(state.campaignNotice, "Mochila atualizada.");
+  assert.equal(state.campaignNotice, "Mochila atualizada. Vale só nesta tela: para guardar, crie uma campanha no Acampamento.");
 });
 
 test("sem rótulo para citar, o aviso não escreve undefined", async () => {
@@ -181,6 +181,6 @@ test("sem rótulo para citar, o aviso não escreve undefined", async () => {
   await removeCustomSheetAction(state, "nao-existe");
   assert.equal(state.campaignNotice, "", "ação que não existe: nenhum aviso com nome");
   await mutateSheetInventory(state, "remove", { itemId: "nao-existe" });
-  assert.equal(state.campaignNotice, "Mochila atualizada.");
+  assert.equal(state.campaignNotice, "Mochila atualizada. Vale só nesta tela: para guardar, crie uma campanha no Acampamento.");
   assert.doesNotMatch(state.campaignNotice, /undefined/);
 });

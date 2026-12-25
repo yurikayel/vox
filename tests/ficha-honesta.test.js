@@ -16,10 +16,16 @@ import {
   createAndSelectCampaign,
   mutateSheetInventory,
   openSavedCampaign,
+  removeCustomSheetAction,
   updateSheetBasicInfo,
 } from "../client/js/dungeon/dungeon-persistence.js";
 import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js";
 import { renderSheetScreen } from "../client/js/dungeon/screen-sheet.js";
+import { runHudOp } from "../client/js/dungeon/dungeon-hud-actions.js";
+import { longRestSheet, shortRestSheet } from "../client/js/dungeon/dungeon-persistence-sheet-rest.js";
+import { saveRestoredPackage } from "../client/js/dungeon/dungeon-restore.js";
+import { importVoxchar } from "../client/js/dungeon/voxchar.js";
+import { confirmVoxcharOver } from "../client/js/dungeon/voxchar-over.js";
 import { resumeHostSession } from "../client/js/dungeon/vtt-host-wire.js";
 import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
 import { installFakeDom } from "./helpers/cov-t6-dom.mjs";
@@ -31,16 +37,19 @@ const BLOQUEADO = () => new DOMException("The operation is insecure.", "Security
 const ABORTADO = () => new Error("Transação IndexedDB abortada.");
 
 /** Store sobre um disco em memória que passa a recusar gravações quando `disco.erro` está definido. */
-function aparelho() {
-  const disco = { erro: null };
+function aparelho(opts = {}) {
+  const disco = { erro: null, lojas: null }; // `lojas`: só estas recusam (sem lista, todas)
   const backend = createMemoryVttBackend();
   const put = backend.put;
-  backend.put = async (...args) => { if (disco.erro) throw disco.erro(); return put(...args); };
-  return { disco, store: createVttStore(backend) };
+  backend.put = async (loja, ...args) => {
+    if (disco.erro && (!disco.lojas || disco.lojas.includes(loja))) throw disco.erro();
+    return put(loja, ...args);
+  };
+  return { disco, store: createVttStore(backend, opts) };
 }
 
-async function mesaAberta() {
-  const { disco, store } = aparelho();
+async function mesaAberta(opts) {
+  const { disco, store } = aparelho(opts);
   const state = createDungeonSessionState({ viewerRole: "gm", campaignId: "", syncPeer: null });
   await createAndSelectCampaign(state, "Mesa", { store });
   return { disco, store, state };
@@ -151,9 +160,9 @@ test("jogador na mesa do Mestre: o aviso diz que falta o Mestre aceitar", async 
   const state = createDungeonSessionState({ viewerRole: "player", campaignId: "camp-x", joinMode: "p2p_player" });
   state.syncPeer = { dispatchOp: async (op) => op };
   await updateSheetBasicInfo(state, { name: "Kael" }, { store: aparelho().store });
-  assert.equal(state.campaignNotice, 'A ficha "Kael" muda quando o Mestre aceitar.');
+  assert.equal(state.campaignNotice, 'Quando o Mestre aceitar, a ficha "Kael" muda.');
   await applySheetLevelUp(state, aparelho().store, "libre");
-  assert.equal(state.campaignNotice, "O nível 2 vale quando o Mestre aceitar.".replace("2", String((Number(state.sheet.attributes_lww.level) || 1) + 1)));
+  assert.equal(state.campaignNotice, `Quando o Mestre aceitar, o nível ${(Number(state.sheet.attributes_lww.level) || 1) + 1} vale.`);
 });
 
 test("subir de nível, mochila e ação com o disco cheio: dizem que não salvou", async () => {
@@ -194,4 +203,113 @@ test("campanha com convite gravado e sem a chave: o aviso continua", async () =>
 test("o aviso de erro cresce com o texto: o botão Fechar nunca fica cortado", () => {
   const css = readFileSync(new URL("../client/css/sv-ficha.css", import.meta.url), "utf8");
   assert.match(css, /\.dungeon-notice-erro \{[^}]*max-height: none;/);
+});
+
+const arquivoLyra = () => ({ bytes: new TextEncoder().encode(JSON.stringify({
+  kind: "voxchar", format: 1, system: { id: "5e", version: 1 },
+  sheet: { attributes_lww: { name: "Lyra", class_name: "Ladina", level: 3, armor_class: 14, abilities: { str: 10 } }, inventory_orset: {}, sheet_meta: { notes_public: "" } },
+})) });
+
+/** Ficha com um rascunho guardado por uma gravação que falhou. */
+async function comRascunho() {
+  const tela = await fichaNaTela();
+  tela.disco.erro = CHEIO;
+  await tela.salva(CAMPOS);
+  tela.disco.erro = null;
+  assert.equal(tela.state.sheetEditDraft.name, "Kael", "há rascunho");
+  return tela;
+}
+
+test("importar por cima descarta o rascunho: o formulário mostra o que veio do arquivo", async () => {
+  const { state, store } = await comRascunho();
+  state.voxcharOver = { armed: true, pending: null };
+  assert.equal((await importVoxchar(state, arquivoLyra(), { store })).ok, true);
+  assert.equal(state.sheetEditDraft.name, "Kael", "só escolher o arquivo ainda não descarta");
+  state.sheetEditIssues = [{ field: "sheetName", message: "antigo" }];
+  assert.equal((await confirmVoxcharOver(state, { store })).ok, true);
+  assert.equal(state.sheetEditDraft, null);
+  assert.deepEqual(state.sheetEditIssues, []);
+  assert.match(renderSheetScreen(state), /name="sheetName"[^>]*value="Lyra"/);
+});
+
+test("importar por cima que não gravou guarda o rascunho e diz que não salvou", async () => {
+  const { state, store, disco } = await comRascunho();
+  state.voxcharOver = { armed: true, pending: null };
+  await importVoxchar(state, arquivoLyra(), { store });
+  disco.erro = CHEIO;
+  await assert.rejects(confirmVoxcharOver(state, { store }), /A ficha não foi salva\. O armazenamento/);
+  assert.equal(state.sheetEditDraft.name, "Kael");
+});
+
+test("restaurar a cópia da mesma campanha descarta o rascunho", async () => {
+  const { state, store } = await comRascunho();
+  const campaign = await store.loadCampaign(state.campaignId);
+  await saveRestoredPackage(state, { campaign, blobs: new Map() }, store, "voxrpg-zip", { overwrite: true });
+  assert.equal(state.sheetEditDraft, null);
+});
+
+test("'Descartar o que digitei' aparece só com rascunho, volta aos valores da ficha e leva o foco ao Salvar", async () => {
+  const { state } = await comRascunho();
+  assert.match(renderSheetScreen(state), /data-hud-op="sheet-edit-discard"[^>]*>Descartar o que digitei</);
+  await runHudOp(state, { dataset: { hudOp: "sheet-edit-discard" } });
+  const html = renderSheetScreen(state);
+  assert.equal(html.includes("sheet-edit-discard"), false);
+  assert.equal(html.includes('value="Kael"'), false);
+  assert.equal(state.hudPanelFocus, "[data-edit-save]");
+});
+
+for (const [caso, lojas] of [["snapshot", ["snapshots"]], ["linha da campanha", ["campaigns"]]]) {
+  test(`op gravada e só a gravação de ${caso} falha: é sucesso, e o item entra uma vez`, async () => {
+    const { state, store, disco } = await mesaAberta({ snapshotInterval: 1 });
+    const cordas = (s) => s.inventoryItems.filter((i) => i.label === "Corda").length;
+    Object.assign(disco, { erro: CHEIO, lojas });
+    await mutateSheetInventory(state, "add", { label: "Corda" }, store);
+    assert.equal(state.campaignNotice, 'Item "Corda" adicionado à mochila.');
+    assert.equal(cordas(state.sheet), 1);
+    disco.erro = null;
+    await openSavedCampaign(state, state.campaignId, store);
+    assert.equal(cordas(state.sheet), 1, "está no aparelho, uma vez só");
+    await mutateSheetInventory(state, "add", { label: "Tocha" }, store);
+    await openSavedCampaign(state, state.campaignId, store);
+    assert.equal(cordas(state.sheet), 1, "o snapshot seguinte não repete a op");
+  });
+}
+
+/** As ações da ficha que avisam, com o texto de quando gravou. */
+const ACOES = [
+  ["incluir na mochila", (s, store) => mutateSheetInventory(s, "add", { label: "Corda" }, store), 'Item "Corda" adicionado à mochila.', 'o item "Corda" entra na mochila.'],
+  ["mudar a mochila", (s, store) => mutateSheetInventory(s, "set_qty", { itemId: s.sheet.inventoryItems[0]?.id, qty: 3 }, store), "Mochila atualizada.", "a mochila muda."],
+  ["incluir ação", (s, store) => addCustomSheetAction(s, { label: "Arco", roll: "1d20" }, { store }), 'Ação "Arco" adicionada à ficha.', 'a ação "Arco" entra na ficha.'],
+  ["descanso longo", (s, store) => longRestSheet(s, { store }), "Descanso longo concluído.", "o descanso longo vale."],
+  ["descanso curto", (s, store) => shortRestSheet(s, { store }), "Descanso curto concluído.", "o descanso curto vale."],
+];
+const SO_NA_TELA = " Vale só nesta tela: para guardar, crie uma campanha no Acampamento.";
+
+for (const [nome, faz, gravou, espera] of ACOES) {
+  test(`${nome}: o aviso separa gravado, esperando o Mestre e só nesta tela`, async () => {
+    const { state, store } = await mesaAberta();
+    await mutateSheetInventory(state, "add", { label: "Odre" }, store);
+    await faz(state, store);
+    assert.equal(state.campaignNotice, gravou);
+
+    const solta = createDungeonSessionState({ viewerRole: "gm", campaignId: "", syncPeer: null });
+    await faz(solta, store);
+    assert.equal(solta.campaignNotice, gravou + SO_NA_TELA);
+
+    const jogador = createDungeonSessionState({ viewerRole: "player", campaignId: "camp-x", joinMode: "p2p_player" });
+    jogador.syncPeer = { dispatchOp: async (op) => op };
+    await faz(jogador, store);
+    assert.equal(jogador.campaignNotice, `Quando o Mestre aceitar, ${espera}`);
+  });
+}
+
+test("remover ação e subir de nível sem campanha: valem só nesta tela", async () => {
+  const state = createDungeonSessionState({ viewerRole: "gm", campaignId: "", syncPeer: null });
+  const { store } = aparelho();
+  await addCustomSheetAction(state, { label: "Arco", roll: "1d20" }, { store });
+  const { id } = state.sheet.sheet_meta.clickable_actions.find((a) => a.label === "Arco");
+  await removeCustomSheetAction(state, id, { store });
+  assert.equal(state.campaignNotice, `Ação "Arco" removida.${SO_NA_TELA}`);
+  await applySheetLevelUp(state, store, "libre");
+  assert.match(state.campaignNotice, /^Nível \d+ alcançado .*Vale só nesta tela/);
 });

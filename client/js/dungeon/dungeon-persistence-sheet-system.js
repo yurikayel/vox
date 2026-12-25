@@ -52,11 +52,27 @@ export async function dispatchSheetOp(state, type, payload, { store, retry = "te
   }
 }
 
-/** Aviso do Salvar que deu certo: "salva" só para a ficha gravada neste aparelho. */
-function sheetSavedNotice(state, name) {
-  if (state.joinMode === "p2p_player") return `A ficha "${name}" muda quando o Mestre aceitar.`;
-  if (!state.campaignId && !state.syncPeer) return `A ficha "${name}" mudou só nesta tela. Para guardar, crie uma campanha no Acampamento.`;
-  return `Ficha salva: "${name}".`;
+/**
+ * Aviso de uma mudança da ficha que deu certo, nos três casos: gravada neste aparelho, à espera do Mestre (jogador na
+ * mesa de outra pessoa) ou só nesta tela (sem campanha aberta). Só o primeiro afirma que gravou.
+ * @param {object} state Estado da sessão.
+ * @param {{saved: string, asked: string, local?: string}} text `saved`: frase de quando gravou; `asked`: o que acontece
+ *   quando o Mestre aceitar; `local`: frase sem campanha, se `saved` não servir.
+ * @returns {string} Texto para `state.campaignNotice`.
+ */
+export function sheetNotice(state, { saved, asked, local = saved }) {
+  if (state.joinMode === "p2p_player") return `Quando o Mestre aceitar, ${asked}.`;
+  if (!state.campaignId && !state.syncPeer) return `${local} Vale só nesta tela: para guardar, crie uma campanha no Acampamento.`;
+  return saved;
+}
+
+/**
+ * Esquece o que ficou digitado no painel Editar e os avisos dele: a ficha foi trocada por um arquivo ou a pessoa descartou.
+ * @param {object} state Estado da sessão.
+ * @returns {object} O mesmo estado.
+ */
+export function dropSheetDraft(state) {
+  return Object.assign(state, { sheetEditDraft: null, sheetEditIssues: [] });
 }
 
 /**
@@ -74,7 +90,8 @@ export async function saveSheetEdit(state, sheet, patch, store) {
   try {
     const retry = "toque em Salvar Ficha de novo: o que você digitou continua aqui.";
     const res = await dispatchSheetOp(state, "SHEET_UPSERT", { sheet, setActive: true }, { store, retry });
-    state.campaignNotice = sheetSavedNotice(state, sheet.attributes_lww.name);
+    const { name } = sheet.attributes_lww;
+    state.campaignNotice = sheetNotice(state, { saved: `Ficha salva: "${name}".`, asked: `a ficha "${name}" muda`, local: `A ficha "${name}" mudou.` });
     return res;
   } catch (err) {
     if (state.campaignId === campaignId) state.sheetEditDraft = { ...patch, sheetId: sheet.character_id };
