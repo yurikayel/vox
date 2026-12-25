@@ -155,9 +155,9 @@ test("hashtags - renderTagFeed gera cabeçalho limpo e empty state honesto", () 
   // Teste empty state honesto (sem trending ou contagem global)
   render.renderTagFeed(main, "inexistente", []);
   html = main.innerHTML;
-  assert.ok(html.includes("Nenhum post com #inexistente no seu índice ainda"));
-  assert.ok(html.includes("Na Vox, o índice vive no seu próprio dispositivo"));
-  assert.ok(html.includes("Criar post com #inexistente"));
+  assert.ok(html.includes("Nenhum post com #inexistente ainda"));
+  assert.ok(html.includes("Aqui aparece o que já chegou a este aparelho"));
+  assert.ok(html.includes('href="#/compose/topic"'));
   assert.ok(!html.includes("Em alta"));
   assert.ok(!html.includes("Trending"));
 });
