@@ -1,0 +1,1 @@
+- Mesa: o convite só conecta depois que você conclui a entrada (nome e confirmação de idade). Antes disso, nada é contatado: nem o Mestre, nem o servidor de encontro, e a tela não mostra dado da mesa. Ao terminar a entrada, a mesa conecta sozinha, sem reabrir o link. Se você desistir da entrada, nada conecta e um aviso diz que o convite continua valendo.

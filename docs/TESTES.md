@@ -140,6 +140,7 @@ Hoje `scripts/mesh-e2e.mjs` roda em todo PR e, dos E2E Python, só `test_fairpla
 | `e2e/test_alvos_24px_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_conta_foco_erros_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_conta_local_banner_e2e.py` | nightly (nightly-audit.yml) |
+| `e2e/test_convite_depois_da_entrada_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_conversa_enviar_livre_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_diorama_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_fairplay_e2e.py` | nightly (nightly-audit.yml) |
@@ -198,6 +199,7 @@ Medido em 28/11/2026, na máquina do mantenedor (Windows, Python 3.12.10 com Pla
 | `e2e/test_alvos_24px_e2e.py` | Editar e Apagar do post, "Algo errado aqui?" do rodapé e Desfazer do toast com 24 px de altura e de largura no mínimo, a 390 e a 1280 px (2 testes) | 6,1 s (`python -m unittest e2e.test_alvos_24px_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_conta_foco_erros_e2e.py` | entrada de conta a 390 px: "Entrar" vazio não perde o foco, erro de nome marca o campo (aria-invalid e aria-describedby), "Mostrar senha" mantém o nome do botão, campo de nome com autocomplete (4 testes) | 9,1 s (`python -m unittest e2e.test_conta_foco_erros_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_conta_local_banner_e2e.py` | faixa de conta local a 390×844: nada do conteúdo fica atrás dela no fim de Acampamento, Mesa e Ficha, o campo focado rola para acima dela, "Agora não" devolve o espaço (5 testes) | 17,1 s (`python -m unittest e2e.test_conta_local_banner_e2e -v`) | estável (3 de 3 verdes) |
+| `e2e/test_convite_depois_da_entrada_e2e.py` | convite da mesa em dois navegadores com o relay local: com a entrada aberta (e ao recarregar, voltar ou cancelar) nada conecta, o Mestre conta zero e a tela não mostra a mesa; concluída a entrada, conecta sozinha e uma rolagem verificada chega (2 testes) | 36 s (`python -m unittest e2e.test_convite_depois_da_entrada_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_conversa_enviar_livre_e2e.py` | conversa de DM no celular (320×640 e 375×820): depois de digitar, o centro de Enviar e do campo não cai na faixa de conta local (2 testes) | 14,6 s (`python -m unittest e2e.test_conversa_enviar_livre_e2e -v`) | estável (5 de 5 verdes) |
 | `e2e/test_diorama_e2e.py` | diorama: o mestre vê e clica tudo, o jogador não clica fora da área revelada, gestos, o estado não carrega nada dentro da névoa (5 testes) | 93,7 s (`python -m unittest e2e.test_diorama_e2e -v`; 83,1 a 201,0 s) | estável (3 de 3 verdes, 5 testes OK); o tempo varia muito com a carga |
 | `e2e/test_fairplay_e2e.py` | selo verificado em três abas, valor errado não verifica, flag desligada não cria ops, mestre aprova e recusa entrada, aba fechada antes do commit (6 testes) | 69,7 s (`python -m unittest e2e.test_fairplay_e2e -v`; 68,9 a 114,0 s) | estável (3 de 3 verdes, 6 testes OK) desde o [#698](https://github.com/yurikayel/vox/pull/698) |

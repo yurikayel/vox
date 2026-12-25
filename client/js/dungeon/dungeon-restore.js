@@ -68,6 +68,22 @@ export function storedInviteFor(state, route) {
   return guestInviteFor(route, currentVttAccount());
 }
 
+const INVITE_HELD_NOTICE = {
+  entrada: "Para entrar na mesa, conclua primeiro a sua entrada: nome e confirmação de idade. Ao terminar, a mesa conecta sozinha.",
+  idade: "Esta conta não pode entrar numa mesa pela faixa de idade. Nada foi conectado.",
+};
+
+/**
+ * Aviso do convite que espera a entrada completa: o que falta, ou que a faixa de idade não deixa a conta entrar.
+ * @param {object} state Estado da sessão.
+ * @param {"entrada"|"idade"} why Motivo da espera (`entryHold`).
+ * @returns {void}
+ */
+export function holdInviteNotice(state, why) {
+  state.campaignNotice = INVITE_HELD_NOTICE[why];
+  state.noticeError = why === "idade";
+}
+
 /**
  * Fecha a tentativa de entrada: espera a lista de campanhas do aparelho e, na falha, guarda o motivo. No convite guardado
  * que falhou, marca o aparelho como lido, para a tela não ficar em "Carregando…"; quem criou ou abriu uma campanha no

@@ -360,6 +360,16 @@ export function hasFullEntry() {
   return hasPassedCantinaGate() && isPactComplete() && ageGate.ageRestrictions().canWrite;
 }
 
+/**
+ * Por que a entrada ainda não libera quem chegou por um convite de mesa: `""` (pode conectar), `"entrada"` (falta nome ou
+ * o pacto com a confirmação de idade) ou `"idade"` (entrou, mas a faixa de idade não deixa escrever).
+ *
+ * @returns {"" | "entrada" | "idade"}
+ */
+export function entryHold() {
+  return hasFullEntry() ? "" : hasPassedCantinaGate() && isPactComplete() ? "idade" : "entrada";
+}
+
 /** Guardas de escrita desde o boot: valem antes de a 1ª rota rodar e para quem ainda não confirmou 18+. */
 export function installEntryGuards() {
   readFirst.installReadFirstGuards({ doc: document, hasEntered: hasFullEntry, openEntry });
@@ -395,7 +405,9 @@ function leaveEntryWithoutAccount(modalContainer) {
   if (!isPactComplete()) localStorage.removeItem(CANTINA_STORAGE_KEY);
   restoredAwaitingRedraw = false; // saiu sem aceitar o 18+: o pedido de redesenho não vale para a próxima entrada
   render.closeOAuthEnrich(modalContainer);
-  if (readFirst.isReadFirstRoute(parseRoute().name)) checkCantinaGate();
+  const route = parseRoute();
+  if (route.joinP2p) share.showToast("Você não entrou na mesa. O convite continua valendo: abra o link de novo quando quiser entrar."); // o convite não foi usado: o aviso diz como voltar
+  if (readFirst.isReadFirstRoute(route.name)) checkCantinaGate();
   else location.hash = "#/";
 }
 
@@ -481,9 +493,9 @@ async function finishPactAcceptance(modalContainer) {
   else redrawCommunity();
 }
 
-/** Quem entrou a partir de uma comunidade deixa de ser visitante: a capa precisa mostrar isso. */
+/** Quem entrou a partir de uma comunidade deixa de ser visitante (a capa muda) e quem chegou por um convite de mesa conecta agora. */
 function redrawCommunity() {
-  if (parseRoute().name === "community") void redrawRoute();
+  if (["community", "dungeon"].includes(parseRoute().name)) void redrawRoute();
 }
 
 /** Chegou por convite: quem chamou vira contato e a pessoa cai na tela dele, com o cartão do vínculo. */
