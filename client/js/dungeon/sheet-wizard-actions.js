@@ -79,7 +79,9 @@ export async function chooseMode(state, el, values = {}, opts = {}) {
   wz.issues = [];
   const systemId = pickWizardSystem(values.sheetSystem);
   if (wz.draft.systemId !== systemId) wz.draft = createDraft(systemId);
-  if (wz.mode === "device") wz.deviceSheets = await deviceSheets(state, opts.store || getDefaultVttStore());
+  if (wz.mode !== "device") return;
+  wz.sheetsHere = Object.keys(state.campaignDoc?.sheetsById || {}).length;
+  wz.deviceSheets = await deviceSheets(state, opts.store || getDefaultVttStore());
 }
 
 /** Ficha guardada com nome e sistema que o arquivo `.voxchar` aceita: as demais não dão para trazer. */

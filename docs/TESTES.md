@@ -76,7 +76,15 @@ A guarda não executa nada. Ela não vê nome montado em pedaços (`"chro" + "mi
 
 ### 3.1.1 Login no navegador (`scripts/login-e2e.mjs`, LT-08)
 
-Chromium real contra um servidor estático em loopback, com toda rede de fora abortada e toda tentativa anotada. Cria só com nome e apaga; cria com e-mail + senha + frase, confere o kit (link, código `VOX1:`, arquivo `.txt`), apaga e volta **num aparelho novo** por link, código, arquivo e frase; recusa senha errada, texto sem kit, frase com palavra trocada e e-mail + senha sem cofre (cai na malha: aviso, sem conta). A senha não pode aparecer em nenhuma tentativa de rede nem no storage. Manual do mantenedor (não roda no CI): `npm install --no-save playwright-core` e depois `node scripts/login-e2e.mjs` (`CHROMIUM_EXECUTABLE_PATH` aponta para um Chrome já instalado). Guardiões, QR e malha com dois aparelhos ficam nos testes de fluxo; ver [plano-testes-login.md](./process/plano-testes-login.md) §5.
+Chromium real contra um servidor estático em loopback, com HTTP e WebSocket de fora recusados e toda tentativa anotada. Cada aparelho é um navegador próprio, com perfil vazio.
+
+- **Prepara:** cria uma conta só com nome e apaga; cria outra com e-mail e senha, lê as 12 palavras em `#/frase`, baixa o kit e o `.voxid` e apaga o aparelho.
+- **Volta** por link, código `VOX1:`, `.txt`, `.voxid` e 12 palavras. Em todas, o endereço público é o mesmo (também depois de recarregar), a idade é perguntada e um post novo sai assinado pela conta. Pelas palavras, a conta só abre depois de "É esta mesmo".
+- **Palavras trocadas que formam outra conta:** a tela avisa que pode ser outra, vazia, e nada é gravado antes do sim. "Voltar e corrigir" deixa digitar as certas.
+- **Recusa** senha errada, texto sem kit, `.voxid` cortado, palavra inexistente, palavra faltando e e-mail e senha sem cofre. Num aparelho que já tem outra conta, a recusa do `.voxid` no Perfil não mexe na conta nem nas chaves dela.
+- **Vazamento:** senha e palavras não podem aparecer em pedido, console, endereço da página, `localStorage`, `sessionStorage` nem no terminal (`scripts/e2e-secrets.mjs`). O IndexedDB não é examinado.
+
+Manual, fora do CI. Precisa do `playwright-core` para Node: na raiz (`npm install --no-save playwright-core`) ou em `PLAYWRIGHT_CORE_PATH`. Quem já tem o Playwright do Python não instala nada: aponte para `<site-packages>/playwright/driver/package/index.mjs`. `CHROMIUM_EXECUTABLE_PATH` escolhe um Chrome já instalado. Guardiões, QR, cópia num servidor e malha com dois aparelhos não entram aqui; ver [plano-testes-login.md](./process/plano-testes-login.md) §5.
 
 ### 3.2 Cobertura: métrica com catraca
 
@@ -168,6 +176,7 @@ Hoje `scripts/mesh-e2e.mjs` roda em todo PR e, dos E2E Python, só `test_fairpla
 | `e2e/test_titulos_h1_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_topico_reflow_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_touch_targets_helper.py` | nightly (nightly-audit.yml) |
+| `e2e/test_trocar_de_ficha_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_ui_alvos_44_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_ui_feed_aviso_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_ui_inicio_praca_e2e.py` | nightly (nightly-audit.yml) |
@@ -227,6 +236,7 @@ Medido em 28/11/2026, na máquina do mantenedor (Windows, Python 3.12.10 com Pla
 | `e2e/test_titulos_h1_e2e.py` | Ágora e guia de backup: um h1 por tela e o foco vai para ele ao trocar de rota (2 testes) | 6,2 s (`python -m unittest e2e.test_titulos_h1_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_topico_reflow_e2e.py` | Tópico a 320 px sem rolagem lateral e com as 6 ações da barra visíveis; a 390 px a barra segue em uma linha (2 testes) | 5,7 s (`python -m unittest e2e.test_topico_reflow_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_touch_targets_helper.py` | o helper de alvos de toque aponta só o botão de 30 px (não o de 48 px), mede largura e altura, ignora oculto, desabilitado, `hidden`, canvas, `sr-only` e atalho fora da tela, vê texto de 10 px e não deixa marca na página, numa página estática (6 testes) | 1,2 s (`python -m unittest e2e.test_touch_targets_helper -v`; 1,1 a 1,3 s) | estável (3 de 3 verdes, 6 testes OK); também roda no `npm test` por `tests/e2e-touch-targets-helper.test.js` |
+| `e2e/test_trocar_de_ficha_e2e.py` | a 320 px, claro e escuro: três fichas, "-1 Vida" em cada uma, recarregar no endereço de cada uma e conferir os três históricos, e o Grupo abre a ficha; pela rede local, o jogador muda só as fichas dele e vê a do Mestre como resumo, sem botões (3 testes) | 129,6 s (`python -m unittest e2e.test_trocar_de_ficha_e2e -v`; uma medição em 25/12, com a máquina ocupada) | 3 testes OK em 25/12, sem histórico longo |
 | `e2e/test_ui_alvos_44_e2e.py` | UI geral, lote 2: em 390 px nenhum botão, campo de texto, resumo ou link do rodapé de Início, Mensagens, Rede, Backup e Perfil fica abaixo de 44 px de altura (1 teste) | 6,4 s (`python -m unittest e2e.test_ui_alvos_44_e2e -v`; uma medição em 04/12) | estável na medição de 04/12, sem histórico longo |
 | `e2e/test_ui_feed_aviso_e2e.py` | UI geral, lote 3: a falha da carga do feed é um aviso em linha (altura até 80 px em 390 px e 64 px em 1280 px) com "Tentar de novo" de 44 px (2 testes) | 5,3 s (`python -m unittest e2e.test_ui_feed_aviso_e2e -v`; uma medição em 04/12) | estável na medição de 04/12 (OK em 3 execuções), sem histórico longo |
 | `e2e/test_ui_inicio_praca_e2e.py` | Início na direção praça calma: abas sublinhadas na linha do Filtro, compositor e publicação sem moldura nem sombra, em 390 px e 1280 px (2 testes) | 4,4 s (`python -m unittest e2e.test_ui_inicio_praca_e2e -v`; uma medição em 05/12) | estável na medição de 05/12 (OK em 4 execuções), sem histórico longo |
@@ -236,9 +246,9 @@ Medido em 28/11/2026, na máquina do mantenedor (Windows, Python 3.12.10 com Pla
 | `e2e/test_vox_e2e.py` | onboarding e recarga do IndexedDB, rotas cívicas e tema, telas de demonstração honestas, viewport móvel, malha WebRTC entre dois pares, assistentes e quadros abertos (6 testes) | 87,5 s (`python -m unittest e2e.test_vox_e2e -v`; 42,6 a 98,9 s) | estável (3 de 3 verdes, 6 testes OK). O `test_03` estava vermelho em 27/11 porque o [#679](https://github.com/yurikayel/vox/pull/679) pôs o botão `failover` atrás da flag `vox.lab.mesa-rede` e o E2E clicava sem ligá-la; o [#725](https://github.com/yurikayel/vox/pull/725) liga a flag antes do teste |
 | `e2e/touch_targets.py` | helper de medição de alvos de toque (usado pelo relatório e pelo teste acima) | NOT RUN: não é teste, é biblioteca | n/a |
 | `e2e/verify_mesa_guide_refs.py` | confere referências do guia da Mesa | NOT RUN: não é teste, é verificação de referências | n/a |
-| `scripts/login-e2e.mjs` | LT-08: login de ponta a ponta | BLOCKED: `playwright` não está instalado para o Node nesta máquina (`node scripts/login-e2e.mjs` sai com código 1 em 0,1 s) | não medido |
-| `scripts/mesh-e2e.mjs` | PM-113: smokes da malha, mais rodadas P2P por WebSocket e Nostr | BLOCKED: mesmo motivo (`node scripts/mesh-e2e.mjs`); a §4.1 diz que roda no PR (`ci.yml`) | não medido aqui |
-| `scripts/offline-e2e.mjs` | S30: smoke do PWA offline | BLOCKED: mesmo motivo (`node scripts/offline-e2e.mjs`) | não medido |
+| `scripts/login-e2e.mjs` | LT-08: login de ponta a ponta | 112,1 s (`node scripts/login-e2e.mjs`; quatro medições em 25/12: 77, 77, 78 e 112,1 s), com o `playwright-core` que vem no Playwright do Python | 4 de 4 verdes em 25/12, sem histórico longo |
+| `scripts/mesh-e2e.mjs` | PM-113: smokes da malha, mais rodadas P2P por WebSocket e Nostr | BLOCKED: `playwright` não está instalado para o Node nesta máquina (`node scripts/mesh-e2e.mjs`); a §4.1 diz que roda no PR (`ci.yml`) | não medido aqui |
+| `scripts/offline-e2e.mjs` | S30: smoke do PWA offline | BLOCKED: `playwright` não está instalado para o Node nesta máquina (`node scripts/offline-e2e.mjs`) | não medido |
 
 ## 5. Complexidade
 

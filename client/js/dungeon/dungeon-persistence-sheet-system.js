@@ -95,12 +95,18 @@ export function levelUpNotice(plan) {
 }
 
 /**
- * Esquece o que ficou digitado no painel Editar e os avisos dele: a ficha foi trocada por um arquivo ou a pessoa descartou.
+ * Esquece o que ficou digitado no painel Editar da ficha na tela e os avisos dele: a ficha foi trocada por um arquivo ou a pessoa descartou.
  * @param {object} state Estado da sessão.
  * @returns {object} O mesmo estado.
  */
 export function dropSheetDraft(state) {
   return Object.assign(state, { sheetEditDraft: null, sheetEditIssues: [] });
+}
+
+/** Guarda o que foi digitado para a ficha dele, que pode já não ser a da tela. */
+function keepSheetDraft(state, draft) {
+  if (state.sheet?.character_id === draft.sheetId) state.sheetEditDraft = draft;
+  else (state.sheetDrafts ||= new Map()).set(draft.sheetId, draft);
 }
 
 /**
@@ -122,7 +128,7 @@ export async function saveSheetEdit(state, sheet, patch, store) {
     state.campaignNotice = sheetNotice(state, { saved: `Ficha salva: "${name}".`, asked: `a ficha "${name}" muda`, local: `A ficha "${name}" mudou.` });
     return res;
   } catch (err) {
-    if (state.campaignId === campaignId) state.sheetEditDraft = { ...patch, sheetId: sheet.character_id };
+    if (state.campaignId === campaignId) keepSheetDraft(state, { ...patch, sheetId: sheet.character_id });
     throw err;
   }
 }

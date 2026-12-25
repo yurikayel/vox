@@ -20,7 +20,7 @@ test("linguagem leiga: a ficha, com gasto além do saldo e mochila, não usa sig
   const html = renderSheetScreen(state);
   assertPlain(html, "ficha");
   assert.match(html, /Proteção contra gasto além do saldo/);
-  assert.match(html, /Ficha guardada neste aparelho/);
+  assert.match(html, /Ficha só nesta tela/);
   assert.match(html, /Inventário compartilhado/);
 });
 

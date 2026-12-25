@@ -44,7 +44,7 @@ function parseDungeonRoute(parts) {
   const target = parts[2] ? decodeURIComponent(parts[2]) : "";
   if (sub === "entrar") return { name: "dungeon", screen: "mesa", tableId: target, joinP2p: true };
   if (sub === "mesa") return { name: "dungeon", screen: "mesa", tableId: target || "vila-nova" };
-  if (sub === "ficha") return { name: "dungeon", screen: "ficha", charId: target || "lyra" };
+  if (sub === "ficha") return { name: "dungeon", screen: "ficha", charId: target };
   if (sub === "mestre") return { name: "dungeon", screen: "mestre", tableId: target || "vila-nova" };
   return { name: "dungeon", screen: "acampamento" };
 }
