@@ -17,13 +17,14 @@ import * as peers from "../peers.js";
  * volta com `unknown: true` (e só o código no título), para a tela poder dizer isso em vez de mostrar uma página vazia.
  *
  * @param {string} communityId Identificador da comunidade.
+ * @param {{localOnly?: boolean}} [options] Com `localOnly`, só o que há no aparelho e a última resposta desta visita, sem rede.
  * @returns {Promise<object>} Metadados consolidados da comunidade.
  */
-export async function resolveCommunityMetadata(communityId) {
+export async function resolveCommunityMetadata(communityId, options = {}) {
   let meta = { id: communityId, title: communityId, owner: "" };
   let known = false;
   try {
-    const comms = await gql.fetchCommunities().catch(() => mock.mockCommunities());
+    const comms = await gql.fetchCommunities(options).catch(() => mock.mockCommunities());
     const found = comms?.items?.find((c) => c.id === communityId);
     if (found) { meta = found; known = true; }
   } catch {}
@@ -65,9 +66,10 @@ export async function isUnknownCommunity(communityId, base) {
  * @param {string} communityId Identificador da comunidade.
  * @param {string} user Rota do usuário.
  * @param {object|null} [meta=null] Metadados da comunidade, quando já carregados.
+ * @param {{localOnly?: boolean}} [options] Com `localOnly`, não consulta a rede.
  * @returns {Promise<boolean>} `true` se o usuário participa da comunidade.
  */
-export async function checkCommunityMembership(communityId, user, meta = null) {
+export async function checkCommunityMembership(communityId, user, meta = null, options = {}) {
   if (!user) return false;
   if (meta?.owner && meta.owner.toLowerCase() === user.toLowerCase()) return true;
   try {
@@ -82,7 +84,7 @@ export async function checkCommunityMembership(communityId, user, meta = null) {
     if (lastLeaveTs > 0 && lastLeaveTs >= lastJoinTs) return false;
     if (lastJoinTs > 0 && lastJoinTs > lastLeaveTs) return true;
     if (communityId === "vox") return lastLeaveTs === 0;
-    const mems = await gql.fetchUserMemberships(user);
+    const mems = await gql.fetchUserMemberships(user, options);
     return mems.some((m) => m.communityId === communityId);
   } catch {
     return communityId === "vox";

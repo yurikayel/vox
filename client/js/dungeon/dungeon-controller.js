@@ -51,6 +51,7 @@ import { announceNotice, closeNotice, rememberNoticeFocus } from "./notice-live.
 import { activeFloor, dioramaScene } from "./diorama-scene.js";
 import { clearActionFormIssue, revealActionFormIssue } from "./action-form-issue.js";
 import { captureNoteDraft } from "./screen-notes.js";
+import { friendlyErrorText } from "../honest-errors.js";
 
 const SCREEN_RENDERERS = {
   acampamento: renderCampScreen,
@@ -150,7 +151,7 @@ function settleAndRedraw(promise, container, viewOpts, extra = {}) {
   let settledVal = null;
   return promise
     .then((val) => { settledVal = val; return val; })
-    .catch((err) => { state.campaignNotice = globalThis.voxUpdate?.explain(err) || err?.message || "Erro na operação local."; state.noticeError = true; })
+    .catch((err) => { state.campaignNotice = globalThis.voxUpdate?.explain(err) || friendlyErrorText(err?.message) || "Erro na operação local."; state.noticeError = true; })
     .finally(() => {
       extra.cancelFrame?.();
       redrawContainer(container, viewOpts, extra.focusSelector || "");

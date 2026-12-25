@@ -21,11 +21,12 @@ import { resolveCommunityMetadata } from "./community-metadata.js";
  * Busca os tópicos da comunidade nos gateways; sem rede, usa os de demonstração.
  *
  * @param {string} communityId
+ * @param {{localOnly?: boolean}} options Com `localOnly`, só a última resposta desta visita.
  * @returns {Promise<{topics: object[], demo: boolean, gateway: string}>}
  */
-async function fetchRawCommunityTopics(communityId) {
+async function fetchRawCommunityTopics(communityId, options) {
   try {
-    const res = await gql.fetchTopics(communityId).catch(() => mock.mockTopics(communityId));
+    const res = await gql.fetchTopics(communityId, options).catch(() => mock.mockTopics(communityId));
     return { topics: res.items, demo: res.demo, gateway: res.gateway };
   } catch {
     const fb = mock.mockTopics(communityId);
@@ -48,11 +49,12 @@ async function applyNewKeyQuarantine(topics, meta, communityId, user, isUserMod)
  *
  * @param {string} communityId Identificador da comunidade.
  * @param {string} user Rota do usuário atual.
+ * @param {{localOnly?: boolean}} [options] Com `localOnly`, só o que há no aparelho e o que o servidor já mandou nesta visita, sem rede.
  * @returns {Promise<{ meta: object, filteredTopics: object[], localTopics: object[], demo: boolean, gateway: string, isUserMod: boolean, heldCount: number }>} Estado base da comunidade.
  */
-export async function loadCommunityMetaAndTopics(communityId, user) {
-  const { topics, demo, gateway } = await fetchRawCommunityTopics(communityId);
-  const meta = await resolveCommunityMetadata(communityId);
+export async function loadCommunityMetaAndTopics(communityId, user, options = {}) {
+  const { topics, demo, gateway } = await fetchRawCommunityTopics(communityId, options);
+  const meta = await resolveCommunityMetadata(communityId, options);
   const localTopics = await cacheNode.getLocalPosts({ type: "topic", communityId });
   const replyCounts = await cacheNode.getReplyCountsMap().catch(() => ({}));
   const replyActivity = await cacheNode.getReplyActivityMap().catch(() => ({}));
@@ -62,7 +64,7 @@ export async function loadCommunityMetaAndTopics(communityId, user) {
     if (!merged.some((t) => t.id === welcome.id)) merged.unshift(welcome);
   }
   let modActions = [];
-  try { modActions = await mod.fetchModActions(communityId); } catch {}
+  try { modActions = await mod.fetchModActions(communityId, options); } catch {}
   const filtered = filterChannelTopics(mod.applyFilters(merged, modActions, meta.owner, meta.moderators, user), meta, user);
   const isUserMod = mod.isModerator(user, meta.owner, meta.moderators);
   const { visible, heldCount } = await applyNewKeyQuarantine(filtered, meta, communityId, user, isUserMod);

@@ -32,14 +32,36 @@ export {
 
 const dataCache = new Map();
 
+/** Última resposta boa de cada consulta da comunidade nesta visita, para a tela abrir sem esperar o servidor. @type {Map<string, object>} */
+const lastAnswers = new Map();
+
+/**
+ * Consulta os gateways e lembra a resposta; com `localOnly`, só devolve a lembrada, sem rede.
+ *
+ * @param {string} query Nome da consulta em `QUERIES`.
+ * @param {object} variables Variáveis da consulta.
+ * @param {boolean} localOnly Não usar a rede.
+ * @returns {Promise<{data: object, gateway: string}>}
+ * @throws {Error} Sem resposta lembrada (`localOnly`) ou com todos os gateways fora.
+ */
+async function askOrRecall(query, variables, localOnly) {
+  const key = `${query}:${JSON.stringify(variables)}`;
+  if (localOnly) {
+    if (!lastAnswers.has(key)) throw new Error("Nenhuma resposta do servidor nesta visita.");
+    return lastAnswers.get(key);
+  }
+  const answer = await withGateways((url) => queryOne(url, QUERIES[query], variables));
+  lastAnswers.set(key, answer);
+  return answer;
+}
+
 /**
  * Busca comunidades nos gateways configurados.
+ * @param {{localOnly?: boolean}} [options] Com `localOnly`, só a última resposta desta visita, sem rede (rejeita se não há).
  * @returns {*} Resultado da operação.
  */
-export async function fetchCommunities() {
-  const { data, gateway } = await withGateways((url) =>
-    queryOne(url, QUERIES.communities, {})
-  );
+export async function fetchCommunities({ localOnly = false } = {}) {
+  const { data, gateway } = await askOrRecall("communities", {}, localOnly);
   const edges = data.transactions?.edges || [];
   const items = edges.map((e) => mapCommunity(e.node));
   return { items, gateway, demo: false };
@@ -66,12 +88,11 @@ export async function fetchTopicsByOwners(owners = [], { after } = {}) {
 /**
  * Busca tópicos de uma comunidade nos gateways configurados.
  * @param {string} communityId
+ * @param {{localOnly?: boolean}} [options] Com `localOnly`, só a última resposta desta visita, sem rede (rejeita se não há).
  * @returns {*} Resultado da operação.
  */
-export async function fetchTopics(communityId) {
-  const { data, gateway } = await withGateways((url) =>
-    queryOne(url, QUERIES.topics, { communityId })
-  );
+export async function fetchTopics(communityId, { localOnly = false } = {}) {
+  const { data, gateway } = await askOrRecall("topics", { communityId }, localOnly);
   const edges = data.transactions?.edges || [];
   const items = edges.map((e) => mapTopic(e.node, communityId));
   return { items, gateway, demo: false };
@@ -146,13 +167,12 @@ export async function fetchReplies(topicId) {
 /**
  * Busca filiações de um endereço nos gateways configurados.
  * @param {string} address
+ * @param {{localOnly?: boolean}} [options] Com `localOnly`, só a última resposta desta visita, sem rede.
  * @returns {*} Resultado da operação.
  */
-export async function fetchUserMemberships(address) {
+export async function fetchUserMemberships(address, { localOnly = false } = {}) {
   try {
-    const { data } = await withGateways((url) =>
-      queryOne(url, QUERIES.memberships, { address })
-    );
+    const { data } = await askOrRecall("memberships", { address }, localOnly);
     const edges = data.transactions?.edges || [];
     return edges.map((e) => {
       const tags = e.node?.tags || [];
@@ -351,13 +371,12 @@ export async function fetchHandleForAddress(address) {
 /**
  * Busca ações de moderação nos gateways configurados.
  * @param {string} communityId
+ * @param {{localOnly?: boolean}} [options] Com `localOnly`, só a última resposta desta visita, sem rede.
  * @returns {*} Resultado da operação.
  */
-export async function fetchModActions(communityId) {
+export async function fetchModActions(communityId, { localOnly = false } = {}) {
   try {
-    const { data } = await withGateways((url) =>
-      queryOne(url, QUERIES.modActions, { communityId })
-    );
+    const { data } = await askOrRecall("modActions", { communityId }, localOnly);
     const edges = data.transactions?.edges || [];
     return edges.map((e) => {
       const tags = e.node?.tags || [];
