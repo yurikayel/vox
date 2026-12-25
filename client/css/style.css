@@ -1064,6 +1064,29 @@ main#app-main,
   flex-shrink: 0;
 }
 
+/* Rascunho guardado: aviso e Descartar abaixo do texto; o começo dele na faixa recolhida. */
+.inline-draft-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.inline-draft-bar > span {
+  flex: 1 1 12rem;
+}
+
+.inline-composer-placeholder.is-draft {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .inline-composer-textarea {
   flex: 1;
   min-width: 0;

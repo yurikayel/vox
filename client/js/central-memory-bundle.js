@@ -105,6 +105,8 @@ export async function buildLocalSyncBundle() {
   const profiles = profileDirectory.listShareableProfileCards();
   const manifests = filterDeltaItems(manifestMesh.listKnownManifests(), syncCursor.lastLocalSyncMs);
   const blobs = await collectLocalBlobs(posts);
+  // Conta que voltou e procura o próprio cartão: pede tudo, senão a resposta não prova que o servidor não o tem.
+  const askAll = profileDirectory.isOwnCardHeld();
   return {
     posts,
     tombstones,
@@ -112,8 +114,8 @@ export async function buildLocalSyncBundle() {
     manifests,
     blobs,
     includeBlobs: true,
-    clientRevision: syncCursor.lastServerRevision,
-    since: syncCursor.lastServerTimestamp,
+    clientRevision: askAll ? 0 : syncCursor.lastServerRevision,
+    since: askAll ? 0 : syncCursor.lastServerTimestamp,
     knownBlobs: listKnownBlobHashes(allPosts),
   };
 }

@@ -12,6 +12,7 @@ import * as pixKeyHelper from "../pix-key.js";
 import { escapeHtml } from "../shared/html.js";
 import * as meshProfile from "../mesh-profile.js";
 import * as centralMemory from "../central-memory.js";
+import { setOwnCardHeld } from "../profile-directory.js";
 import { openOAuthEnrichModal } from "./onboarding.js";
 import { syncIdentity } from "./screens-network.js";
 import * as voxels from "../voxels.js";
@@ -241,6 +242,39 @@ function bindDisplayNameForm(address, onReload) {
 }
 
 /**
+ * Aviso do cartão segurado: procura o cartão antigo ao abrir o Perfil e liga "Publicar assim mesmo".
+ *
+ * @param {string} address Rota do perfil.
+ */
+function bindHeldCardNote(address) {
+  const note = document.getElementById("profile-card-held");
+  if (!note) return;
+  void meshProfile.syncMeshProfileCard().then((card) => card && note.remove(), () => {});
+  document.getElementById("btn-publish-held-card")?.addEventListener("click", () => {
+    setOwnCardHeld(address, false); // soltar já publica
+    invalidateProfileCache();
+    note.remove();
+    share.showToast(localAccount.getDisplayName() ? "Cartão publicado." : "Salve um nome para o seu cartão aparecer.");
+  });
+}
+
+/**
+ * Grava a escolha de aparecer na busca e publica. A procura do cartão antigo pode trazer uma retirada anterior: vale a
+ * escolha feita agora.
+ *
+ * @param {boolean} on Aparecer na busca.
+ * @returns {Promise<object|null>} Cartão publicado, ou `null` se ele segue segurado.
+ */
+async function publishWithVisibility(on) {
+  invalidateProfileCache(); // sem isto o Perfil redesenha com a escolha antiga
+  localAccount.setMeshDiscoverable(on);
+  const card = await meshProfile.syncMeshProfileCard();
+  if (localAccount.getMeshDiscoverable() === on) return card;
+  localAccount.setMeshDiscoverable(on);
+  return meshProfile.syncMeshProfileCard();
+}
+
+/**
  * Associa formulário de nome de exibição, alternador de malha e modal de OAuth.
  *
  * @param {string} address Endereço alvo.
@@ -250,11 +284,12 @@ function bindDisplayNameForm(address, onReload) {
  */
 export function bindDisplayNameAndOAuthButtons(address, activeTab, onReload) {
   bindDisplayNameForm(address, onReload);
+  bindHeldCardNote(address);
   document.getElementById("profile-mesh-discoverable")?.addEventListener("change", (e) => {
-    localAccount.setMeshDiscoverable(Boolean(e.target.checked));
-    void meshProfile.syncMeshProfileCard().then(() => {
+    void publishWithVisibility(Boolean(e.target.checked)).then((card) => {
       void centralMemory.syncWithCentralMemory();
-      share.showToast(e.target.checked ? "Cartão publicado na malha." : "Cartão revogado na malha.");
+      const shown = card ? "Cartão publicado na malha." : "Seu cartão sai quando um servidor responder.";
+      share.showToast(e.target.checked ? shown : "Cartão revogado na malha.");
       if (onReload) onReload(address, activeTab);
     });
   });

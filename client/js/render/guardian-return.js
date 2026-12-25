@@ -106,6 +106,20 @@ export function renderRecoverStartHtml() {
 }
 
 /**
+ * Pergunta do nome, quando a conta voltou e ninguém conhece o nome dela.
+ * @returns {string}
+ */
+export function renderRecoverNameHtml() {
+  return `
+      <h2>Sua conta voltou</h2>
+      <p>Não achamos seu nome. Como você quer aparecer?</p>
+      <form id="form-guardian-recover-name" class="genesis-inline-form genesis-inline-form--stack">
+        <input type="text" id="guardian-recover-name" class="genesis-input" maxlength="30" autocomplete="nickname" placeholder="Seu nome ou apelido (opcional)" aria-label="Seu nome ou apelido (opcional)" />
+        <button type="submit" class="agora-btn agora-btn--primary">Continuar</button>
+      </form>`;
+}
+
+/**
  * Tela do aparelho novo com o pedido aberto: link, código, respostas e entrar.
  * @param {{ link: string, code: string[], received: number }} view
  * @returns {string}

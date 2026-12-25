@@ -215,7 +215,7 @@ function renderProfileAboutOwnParts(p) {
   if (!p.isCurrentWallet) return { savedLink: "", actions: "", starred: "" };
   return {
     savedLink: `<p><a class="btn btn-sm btn-outline" href="#/u/${encodeURIComponent(p.address)}?tab=saved">Posts salvos neste aparelho</a></p>`,
-    actions: renderProfileActions({ address: p.address, isCurrentWallet: p.isCurrentWallet, handle: p.handle, displayName: p.displayName, hasWallet: p.hasWallet, balance: p.balance, currentPixKey: p.pixKey, currentGithub: p.finalGithub, oauthProvider: p.oauthProvider, identityMeta: p.identityMeta, _isBlocked: p.isBlocked, _isMuted: p.isMuted, meshDiscoverable: p.meshDiscoverable }),
+    actions: renderProfileActions({ address: p.address, isCurrentWallet: p.isCurrentWallet, handle: p.handle, displayName: p.displayName, hasWallet: p.hasWallet, balance: p.balance, currentPixKey: p.pixKey, currentGithub: p.finalGithub, oauthProvider: p.oauthProvider, identityMeta: p.identityMeta, _isBlocked: p.isBlocked, _isMuted: p.isMuted, meshDiscoverable: p.meshDiscoverable, cardHeld: p.cardHeld }),
     starred: renderProfileAboutStarredSection(p.starredList || [], p.activeTab),
   };
 }
@@ -341,7 +341,7 @@ export function renderProfile(main, address, memberships = [], isCurrentWallet =
     address, isCurrentWallet, handle: opts.handle, authorPostList, finalPinned, savedList, displayName: opts.displayName,
     finalReadme, hasWallet: opts.hasWallet, balance: opts.balance, pixKey: opts.pixKey, finalGithub, identityMeta,
     oauthProvider: opts.oauthProvider, isBlocked: opts.isBlocked, isMuted: opts.isMuted,
-    meshDiscoverable: opts.meshDiscoverable, starredList, memberships, activeTab: opts.activeTab,
+    meshDiscoverable: opts.meshDiscoverable, cardHeld: opts.cardHeld, starredList, memberships, activeTab: opts.activeTab,
   });
 
   main.innerHTML = `<div class="profile-grid-layout" data-profile-address="${escapeHtml(address)}">${headerHtml}${tabsHtml}<div class="profile-tab-content-slot" id="profile-tab-content">${contentHtml}</div></div>`;

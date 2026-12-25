@@ -70,11 +70,7 @@ function fillInput(routeId) {
 async function persistAndClose(routeId, text) {
   profileNote.setNote(routeId, text);
   if ((localAccount.getMeshDiscoverable() && isAllowed("discoverable"))) {
-    try {
-      await meshProfile.syncMeshProfileCard();
-    } catch {
-      /* offline */
-    }
+    void meshProfile.syncMeshProfileCard().catch(() => {}); // sem esperar a rede: a folha fecha já
   }
   setOpen(document.getElementById(SHEET_ID), false);
   share.showToast(text ? "Nota guardada neste aparelho." : "Nota limpa.");
