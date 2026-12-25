@@ -92,7 +92,7 @@ test("checkComposerAdvisory — renderiza banner consultivo, permite revisar e i
   click(slot.querySelector('[data-advisory-action="review"]'));
   assert.equal(reviewed, 1);
   assert.equal(slot.hidden, true);
-  assert.equal(doc.activeElement, body);
+  assert.ok(doc.activeElement === body, "o foco volta ao texto");
 
   pub.checkComposerAdvisory(
     { title: "Link", body: "Confira https://bit.ly/reuniao-hoje" },
@@ -140,7 +140,7 @@ test("aviso com dado pessoal: publicar assim mesmo passa pelo envio do formulár
   assert.ok(await waitUntil(() => !slot.hidden));
   assert.ok(await idle());
   assert.equal(published.length, 0, "mostra o aviso antes de publicar");
-  assert.equal(doc.activeElement, slot.querySelector('[data-advisory-action="review"]'), "o foco vai para o aviso");
+  assert.ok(doc.activeElement === slot.querySelector('[data-advisory-action="review"]'), "o foco vai para o aviso");
 
   body.value += " depois das 18h";
   click(slot.querySelector('[data-advisory-action="publish-anyway"]'));

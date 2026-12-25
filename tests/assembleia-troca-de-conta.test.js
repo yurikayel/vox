@@ -54,6 +54,7 @@ sync.bindGossipSubscriptions();
 const saveWallet = () => wallet.saveJwk({ kty: "RSA", e: "AQAB", n: "carteira-do-aparelho", d: "d", p: "p", q: "q", dp: "dp", dq: "dq", qi: "qi" });
 test.afterEach(() => wallet.removeWallet());
 
+// Nós se comparam com `===`: se `assert.equal` falha com eles, o Node descreve a página inteira e estoura a memória.
 const reasons = () => doc.querySelectorAll("[data-assembly-form=vote] [name=blockReason]");
 const votes = () => cacheNode.getLocalPosts({ type: "vote", communityId: "praca" });
 const redraw = () => showCommunity("praca", "governance");
@@ -87,7 +88,7 @@ test("quem escreve segura o redesenho do painel: a tela responde que esperou e o
   const [field] = reasons();
   field.value = "texto de A";
   assert.equal(await redraw(), false, "`false` diz ao roteador para não mexer em foco nem em rolagem");
-  assert.equal(reasons()[0], field);
+  assert.ok(reasons()[0] === field, "o campo é o mesmo");
   assert.equal(field.value, "texto de A");
 });
 
@@ -145,7 +146,7 @@ test("criar uma carteira no meio da escrita não apaga o texto: a conta é a mes
   field.value = "texto de A";
   await saveWallet();
   assert.equal(await redraw(), false);
-  assert.equal(reasons()[0], field);
+  assert.ok(reasons()[0] === field, "o campo é o mesmo");
   assert.equal(field.value, "texto de A");
 });
 
@@ -155,8 +156,8 @@ test("refazer o painel devolve o formulário em escrita, menos o que foi enviado
   for (const form of [sent, other]) form.querySelector("[name=blockReason]").value = "em escrita";
   await assembly.mountAssemblyPanel(sent.closest("[data-assembly-slot]"), { communityId: "praca", meta: { owner: a }, sent });
   const [first, second] = doc.querySelectorAll("[data-assembly-form=vote]");
-  assert.notEqual(first, sent);
+  assert.ok(first !== sent, "o formulário enviado é outro");
   assert.equal(first.querySelector("[name=blockReason]").value, "");
-  assert.equal(second, other);
+  assert.ok(second === other, "o formulário em escrita é o mesmo");
   assert.equal(second.querySelector("[name=blockReason]").value, "em escrita");
 });
