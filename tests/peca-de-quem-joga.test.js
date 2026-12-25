@@ -2,56 +2,23 @@
  * @file A peça da ficha de quem joga é dessa pessoa: o Mestre põe a ficha no mapa e quem criou a ficha move a peça; só ela
  * e o Mestre. A posse sai da ficha que o Mestre guarda (o autor assinado do `SHEET_UPSERT`), nunca do dono escrito por
  * quem joga; ter a peça não dá ficha a ninguém. Cobre a peça antiga (dada sem recriar), a op mandada à mão, a cena
- * fechada, a névoa na origem e no destino, a chave nova do Mestre, a faixa da vez e a mesa com dois e com três
- * pares (Mestre e uma ou duas jogadoras) por um canal em memória, sem rede.
+ * fechada, a névoa na origem e no destino, a chave nova do Mestre e a faixa da vez.
+ * A mesa com vários aparelhos fica em `peca-varios-aparelhos.test.js`.
  */
 import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js";
 import { getActiveScene, moveTokenInScene } from "../client/js/dungeon/dungeon-scene-actions.js";
-import { hydrateStateFromCampaign } from "../client/js/dungeon/dungeon-sync-bridge.js";
 import { ACTION_HANDLERS } from "../client/js/dungeon/dungeon-controller-actions.js";
 import { addTrayToken } from "../client/js/dungeon/token-tray-actions.js";
-import { renderSafetyGmPanel } from "../client/js/dungeon/screen-table-safety.js";
 import { renderTokenTray } from "../client/js/dungeon/screen-token-tray.js";
 import { renderTurnBanner } from "../client/js/dungeon/screen-table-tactics.js";
-import { createCampaign, createVttOp } from "../client/js/dungeon/vtt-schema.js";
+import { createCampaign } from "../client/js/dungeon/vtt-schema.js";
 import { createSceneDoc } from "../client/js/dungeon/vtt-scene-schema.js";
 import { projectStateForPlayer, reduceCampaign } from "../client/js/dungeon/vtt-reducer.js";
-import { persistCampaignForHost, wireHostSyncPeer } from "../client/js/dungeon/vtt-host-wire.js";
+import { persistCampaignForHost } from "../client/js/dungeon/vtt-host-wire.js";
 import { roomToken } from "../client/js/dungeon/dungeon-sync-bridge.js";
-import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
-import { generateRoomKey, generateVttKeypair } from "../client/js/dungeon/vtt-sync-codec.js";
-import { createInMemorySyncHub, createVttSyncPeer } from "../client/js/dungeon/vtt-sync.js";
-import { settlePeers } from "./helpers/wait-until.js";
-
-const GM = "vx_gm";
-const ANA = "vx_ana";
-const BIA = "vx_bia";
-const sheet = (id, name, owner) => ({ schema_version: "1.0.0", character_id: id, attributes_lww: { name }, pools_base: { hp_max: 20 }, owner_pubkey_p256: owner });
-let seq = 0;
-const op = (actor, type, payload) => createVttOp({ opId: `op-${(seq += 1)}`, type, actor, payload, lamport: seq });
-const apply = (doc, actor, type, payload) => reduceCampaign(doc, op(actor, type, payload));
-const refused = (doc, actor, type, payload) => apply(doc, actor, type, payload) === doc;
-
-/** Campanha do Mestre: Tuca (ficha enviada pela Ana), Rui (pela Bia) e Ogro, ficha do Mestre sem dono. */
-function campanha() {
-  const doc = createCampaign({ id: "mesa-peca", name: "Mesa", gmRouteId: GM, sheetsById: { ogro: sheet("ogro", "Ogro", "") } });
-  const comAna = apply(doc, ANA, "SHEET_UPSERT", { sheet: sheet("tuca", "Tuca", ANA) });
-  return apply(comAna, BIA, "SHEET_UPSERT", { sheet: sheet("rui", "Rui", BIA) });
-}
-
-async function mestre(doc = campanha()) {
-  const store = createVttStore(createMemoryVttBackend());
-  const state = createDungeonSessionState({ viewerRole: "gm", campaignId: "", syncPeer: null });
-  hydrateStateFromCampaign(state, await store.saveCampaign(doc));
-  state.vttKeypair = { routeId: GM };
-  const poe = (sheetId) => addTrayToken(state, { kind: "sheet", sheetId }, { store });
-  return { state, store, poe, peca: (sheetId) => getActiveScene(state).tokens.find((t) => t.sheetId === sheetId) };
-}
-
-const move = (tok, x = 1, y = 1) => ({ tokenId: tok.tokenId, x, y });
+import { GM, ANA, BIA, sheet, op, apply, refused, campanha, mestre, move } from "./helpers/mesa-peca.js";
 
 test("a ficha de quem joga vai ao mapa com a peça dela: ela move, outra pessoa não, o Mestre sim", async () => {
   const m = await mestre();
@@ -369,101 +336,4 @@ test("a peça não abre a ficha de ninguém: a outra jogadora segue sem ler nem 
   assert.equal(projectStateForPlayer(doc, "player", BIA).sheetsById.tuca.pools_base, undefined);
   assert.ok(refused(doc, BIA, "SHEET_DELTA", { sheetId: "tuca", target_pool: "hp_current", delta: -5 }));
   assert.equal(refused(doc, ANA, "SHEET_DELTA", { sheetId: "tuca", target_pool: "hp_current", delta: -5 }), false);
-});
-
-test("dois pares: a jogadora cria a ficha, o Mestre a põe no mapa, ela move a própria peça e a alheia é recusada", async () => {
-  const [gmKeys, anaKeys] = [await generateVttKeypair(), await generateVttKeypair()];
-  const roomKey = generateRoomKey();
-  const hub = createInMemorySyncHub();
-  const [gmStore, anaStore] = [0, 1].map(() => createVttStore(createMemoryVttBackend()));
-  const base = createCampaign({ id: "mesa-pares", name: "Pares", gmRouteId: gmKeys.routeId, sheetsById: { ogro: sheet("ogro", "Ogro", "") } });
-  const m = await mestre(base);
-  await gmStore.saveCampaign(base);
-  const rejected = [];
-  const comum = { campaignId: "mesa-pares", roomKey };
-  const gmPeer = createVttSyncPeer({ ...comum, role: "gm", keypair: gmKeys, store: gmStore, transport: hub.connect(gmKeys.routeId) });
-  const anaPeer = createVttSyncPeer({ ...comum, role: "player", keypair: anaKeys, store: anaStore, transport: hub.connect(anaKeys.routeId), gmRouteId: gmKeys.routeId, onRejected: (r) => rejected.push(r.reason) });
-  const quieto = () => settlePeers(gmPeer, anaPeer);
-  try {
-    anaPeer.join();
-    await quieto();
-    await anaPeer.dispatchOp({ type: "SHEET_UPSERT", payload: { sheet: sheet("tuca", "Tuca", "vx_outra") } });
-    await quieto();
-    Object.assign(m.state, { vttKeypair: gmKeys, syncPeer: gmPeer });
-    hydrateStateFromCampaign(m.state, await gmStore.loadCampaign("mesa-pares"));
-    for (const id of ["tuca", "ogro"]) await m.poe(id);
-    await quieto();
-    const naMesa = async (store, id) => { const c = await store.loadCampaign("mesa-pares"); return c.scenesById[c.activeSceneId].tokens.find((t) => t.sheetId === id); };
-    const [tuca, ogro] = [await naMesa(anaStore, "tuca"), await naMesa(anaStore, "ogro")];
-    assert.equal(tuca.ownerRouteId, anaKeys.routeId);
-    await anaPeer.dispatchOp({ type: "TOKEN_MOVE", payload: move(tuca, 2, 5) });
-    await anaPeer.dispatchOp({ type: "TOKEN_MOVE", payload: move(ogro, 2, 5) });
-    await quieto();
-    for (const store of [gmStore, anaStore]) {
-      const [t, o] = [await naMesa(store, "tuca"), await naMesa(store, "ogro")];
-      assert.deepEqual([t.x, t.y, o.x, o.y], [2, 5, ogro.x, ogro.y]);
-    }
-    assert.deepEqual(rejected, ["unauthorized"]);
-  } finally {
-    gmPeer.close();
-    anaPeer.close();
-  }
-});
-
-/** Mesa real do Mestre (com a tela dele) e duas jogadoras com nome; a Tuca, ficha da Ana, já está no mapa como peça antiga. */
-async function mesaDeTres() {
-  const [gm, ana, bia] = [await generateVttKeypair(), await generateVttKeypair(), await generateVttKeypair()];
-  const [roomKey, hub, id] = [generateRoomKey(), createInMemorySyncHub(), "mesa-tres"];
-  const recebidas = [];
-  const escuta = (t) => ({ ...t, onMessage: (fn) => t.onMessage((msg) => { recebidas.push(msg); fn(msg); }) });
-  const doc = createCampaign({ id, name: "Três", gmRouteId: gm.routeId, sheetsById: { tuca: sheet("tuca", "Tuca", ana.routeId) } });
-  doc.scenesById[doc.activeSceneId].tokens = [{ ...createSceneDoc({ tokens: [{ tokenId: "tok-tuca", sheetId: "tuca", name: "Tuca", layer: "player", x: 1, y: 1 }] }).tokens[0], ownerRouteId: gm.routeId }];
-  const m = await mestre(doc);
-  m.state.vttKeypair = gm;
-  await wireHostSyncPeer(m.state, { locks: null, minorsBand: false, network: { createBroadcast: (_sala, rota) => escuta(hub.connect(rota)) } }, { pair: gm, tableId: id, roomKey, store: m.store });
-  const jogadora = (keypair, displayName) => {
-    const store = createVttStore(createMemoryVttBackend());
-    const transport = hub.connect(keypair.routeId);
-    const peer = createVttSyncPeer({ role: "player", campaignId: id, roomKey, keypair, displayName, store, transport, gmRouteId: gm.routeId });
-    return { peer, store, transport, rota: keypair.routeId };
-  };
-  const [a, b] = [jogadora(ana, "Ana"), jogadora(bia, "Bia")];
-  const quieto = () => settlePeers(m.state.syncPeer, a.peer, b.peer);
-  for (const j of [a, b]) { j.peer.join(); await quieto(); }
-  const tuca = async (store) => { const c = await store.loadCampaign(id); return c.scenesById[c.activeSceneId].tokens.find((t) => t.tokenId === "tok-tuca"); };
-  return { m, a, b, quieto, tuca, roomKey, gm: gm.routeId, pedidos: () => recebidas.filter((x) => x.kind === "HELLO_SYNC").length, fecha: () => [m.state.syncPeer, a.peer, b.peer].forEach((p) => p.close()) };
-}
-
-test("três pares: o Mestre dá a peça, a Ana move, e a Bia segue com a dona certa, sem pedir o estado de novo, e na lista", async () => {
-  const t = await mesaDeTres();
-  try {
-    assert.equal(t.pedidos(), 2, "só as duas entradas");
-    await ACTION_HANDLERS["tray-add"](t.m.state, { dataset: { trayKind: "sheet", sheetId: "tuca", tokenId: "tok-tuca" } }, null, { store: t.m.store });
-    await t.quieto();
-    for (const [nome, store] of [["Mestre", t.m.store], ["Ana", t.a.store], ["Bia", t.b.store]]) assert.equal((await t.tuca(store)).ownerRouteId, t.a.rota, `dona no aparelho: ${nome}`);
-    await t.a.peer.dispatchOp({ type: "TOKEN_MOVE", payload: { tokenId: "tok-tuca", x: 4, y: 2 } });
-    await t.quieto();
-    for (const store of [t.m.store, t.a.store, t.b.store]) assert.deepEqual([(await t.tuca(store)).x, (await t.tuca(store)).ownerRouteId], [4, t.a.rota]);
-    assert.equal(t.pedidos(), 2, "nenhum pedido de estado a mais");
-    const lista = renderSafetyGmPanel(t.m.state);
-    for (const nome of ["Ana", "Bia"]) for (const acao of ["Silenciar", "Expulsar:"]) assert.ok(lista.includes(`aria-label="${acao} ${nome}"`), `${acao} ${nome}`);
-    assert.equal((await t.b.store.loadCampaign("mesa-tres")).sheetsById.tuca.pools_base, undefined, "a Bia segue sem a ficha da Ana");
-  } finally {
-    t.fecha();
-  }
-});
-
-test("pedido de estado sem nome não apaga o nome que a pessoa já deu; um nome novo troca", async () => {
-  const t = await mesaDeTres();
-  try {
-    const pede = async (extra) => { t.b.transport.send(t.gm, { kind: "HELLO_SYNC", roomKey: t.roomKey, ...extra }); await t.quieto(); return t.m.state.syncPeer.getPeerNames()[t.b.rota]; };
-    assert.equal(await pede({}), "Bia");
-    assert.ok(renderSafetyGmPanel(t.m.state).includes('aria-label="Expulsar: Bia"'));
-    assert.equal(await pede({ roomKey: "outra-sala", name: "Intrusa" }), "Bia");
-    assert.equal(await pede({}), "Bia", "nome de outra sala não entra");
-    assert.equal(await pede({ name: "Beatriz" }), "Beatriz");
-    assert.equal(await pede({}), "Beatriz");
-  } finally {
-    t.fecha();
-  }
 });
