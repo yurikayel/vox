@@ -23,7 +23,7 @@ import * as newKeyGuard from "../new-key-guard.js";
 import { markCommunitySeen } from "../community-unread.js";
 import { runButtonAction } from "./action-runner.js";
 import { getActiveUser, makeShellProps, attachPostShareHandlers, showLinkVisitorState } from "./context.js";
-import { getRouteScope } from "./navigation.js";
+import { getRouteScope, holdRedraw } from "./navigation.js";
 import { parseRoute } from "./route-parse.js";
 import { resolveCommunityMetadata, checkCommunityMembership, dispatchCommunityModAction, countCommunityMembers, isUnknownCommunity } from "./community-metadata.js";
 import { loadCommunityMetaAndTopics, loadCommunityTabSpecifics, buildCommunityRecentPeople, resolveCommunitySeedChecklist, findPendingVote } from "./community-data.js";
@@ -224,6 +224,18 @@ async function isEnteredMember(communityId, user, meta) {
 }
 
 /**
+ * Monta, na aba de publicações, o aviso e o termo da comunidade; se um módulo não carrega, a página segue sem ele.
+ *
+ * @param {HTMLElement} main Container da página.
+ * @param {{communityId: string, meta: object, isMember: boolean, isMod: boolean}} options Dados da comunidade.
+ * @returns {void}
+ */
+function mountPostsNotices(main, options) {
+  void import("./aviso-flow.js").then((m) => m.mountCommunityAvisoBanner(main, options.communityId)).catch(() => {});
+  void import("./community-termo-flow.js").then((m) => m.mountCommunityTermo(main, options)).catch(() => {});
+}
+
+/**
  * Monta a página completa da comunidade.
  *
  * @param {{communityId: string, tab: string, user: string, base: object, specifics: object, meta: object, isMember: boolean, recentPeople: object[], memberCount: number, routeScope?: {signal: AbortSignal}|null}} options Dados já carregados da comunidade.
@@ -254,11 +266,11 @@ async function mountFullCommunityPage({ communityId, tab, user, base, specifics,
   attachPostShareHandlers();
   bindCommunityHeaderEvents({ main, communityId, meta, user, peerSettings, filteredTopics: base.filteredTopics });
   const page = main.querySelector(".community-vox-page");
+  if (page) page.voxAccount = routeId; // de quem é o que se escreve aqui
   bindCommunityTabs(page, communityId);
   void showPendingVote(page, { communityId, proposals: specifics.proposals, user, isMember, meta });
   bindCommunityMembershipToggle(communityId, user, isMember);
-  if (tab === "posts") void import("./aviso-flow.js").then((m) => m.mountCommunityAvisoBanner(main, communityId)).catch(() => {});
-  if (tab === "posts") void import("./community-termo-flow.js").then((m) => m.mountCommunityTermo(main, { communityId, meta, isMember, isMod: base.isUserMod })).catch(() => {});
+  if (tab === "posts") mountPostsNotices(main, { communityId, meta, isMember, isMod: base.isUserMod });
 }
 
 /**
@@ -327,11 +339,27 @@ function swapCommunityPanel(page, slot, tab, tabProps) {
 }
 
 /**
+ * Diz se o painel pode ser trocado agora: não, se já pediram outra aba ou se a pessoa começou a escrever na assembleia enquanto os
+ * dados chegavam (o redesenho fica para quando ela terminar). Se a conta mudou, troca: o texto era da outra. Se a aba pedida não é a da
+ * assembleia, a pessoa está saindo dela, e a troca acontece.
+ *
+ * @param {HTMLElement} page Raiz da comunidade.
+ * @param {string} communityId Identificador da comunidade.
+ * @param {string} tab Aba pedida.
+ * @param {string} routeId Rota da conta local ativa. O endereço da carteira não serve: é o mesmo para todas as contas do aparelho.
+ * @returns {boolean}
+ */
+function mayRedrawPanel(page, communityId, tab, routeId) {
+  if (page.dataset.tab !== tab) return false;
+  return tab !== "governance" || page.voxAccount !== routeId || !holdRedraw(() => showCommunity(communityId, tab), "[data-assembly-form]");
+}
+
+/**
  * Monta página da comunidade e suas abas (`posts`, `listings`, `governance`, `members`).
  *
  * @param {string} communityId Identificador da comunidade.
  * @param {string} [tab="posts"] Aba ativa.
- * @returns {Promise<void>}
+ * @returns {Promise<void|false>} `false` se a tela ficou como estava: o roteador não mexe em título, foco nem rolagem.
  */
 export async function showCommunity(communityId, tab = "posts") {
   const routeScope = getRouteScope(); // antes do 1º await: depois dele já pode ser a rota seguinte
@@ -350,9 +378,13 @@ export async function showCommunity(communityId, tab = "posts") {
   const memberCount = meta.memberCount != null ? Number(meta.memberCount)
     : (communityId === "vox" ? Math.max(1, recentPeople.length) : await countCommunityMembers(communityId, meta));
   const tabProps = buildCommunityTabProps({ communityId, meta, base, specifics, recentPeople, isMember, memberCount });
+  const routeId = await localAccount.getRouteId(); // última espera: a conta não muda entre a comparação e a troca do painel
   if (routeScope?.signal?.aborted) return; // a pessoa já foi para outra rota: não desenhar por cima dela
 
-  if (existingComm && existingComm.dataset.tab !== tab) return; // já pediram outra aba
+  if (existingComm) {
+    if (!mayRedrawPanel(existingComm, communityId, tab, routeId)) return false;
+    existingComm.voxAccount = routeId; // o que se escrever daqui em diante é desta conta
+  }
   const sameRole = [undefined, String(isMember)].includes(existingComm?.dataset.member);
   if (slot && sameRole) return void swapCommunityPanel(existingComm, slot, tab, tabProps);
   await mountFullCommunityPage({ communityId, tab, user, base, specifics, meta, isMember, recentPeople, memberCount, routeScope });
