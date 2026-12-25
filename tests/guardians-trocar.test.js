@@ -94,3 +94,17 @@ test("guardiões 3d - a tela oferece trocar e tirar todos quando há divisão", 
   assert.match(screen.renderGuardianChooserHtml({ candidates, m: 3, needsPassphrase: false }), />Dividir e enviar</);
   assert.equal(screen.renderGuardianStatusHtml(null), "");
 });
+
+test("guardiões 3d - a tela diz pelo nome o que falta em cada pessoa, e o que fazer", () => {
+  const base = { confirmed: 1, m: 2, n: 3, names: ["Ana", "Bia", "Caio"] };
+  const html = screen.renderGuardianStatusHtml({ ...base, waiting: ["Bia"], outdated: ["<Caio>"], leaving: ["Davi"] });
+  assert.match(html, /Sem confirmar: <strong>Bia<\/strong>/);
+  assert.match(html, /Ainda com uma escolha anterior: <strong>&lt;Caio&gt;<\/strong>[^<]*Tirar todos os guardiões/);
+  assert.match(html, /Davi<\/strong>[^<]*O pedaço sai quando 2 guardiões confirmarem/);
+  const done = screen.renderGuardianStatusHtml({ ...base, confirmed: 2, elsewhere: ["Caio"], leaving: ["Davi"] });
+  assert.match(done, /Com outra escolha sua: <strong>Caio<\/strong>[^<]*em outro aparelho/);
+  assert.match(done, /Davi<\/strong>[^<]*ainda não saiu/);
+  const removed = screen.renderGuardianStatusHtml({ confirmed: 0, m: 0, n: 0, names: [], leaving: ["Davi"] });
+  assert.match(removed, /Davi/);
+  assert.doesNotMatch(removed, /btn-guardians-remove|confirmaram/);
+});

@@ -55,29 +55,41 @@ async function sendSigned(d, me, to, body, pub = null) {
 }
 
 /**
- * Manda à dona o recibo do que esta conta guarda (ou soltou); falha de envio é ignorada.
+ * Manda à dona o recibo do que esta conta guarda (ou soltou), com as outras divisões que conhece; falha de envio é ignorada.
  *
  * @param {object} d Dependências.
  * @param {string} me Rota de quem guarda.
  * @param {{ owner: string, splitId: string, x: number, released?: boolean }} what Pedaço do recibo.
+ * @param {{ now: number, others: string[] }} [facts] De `nextReceipt`, se já foi pedido.
  */
-async function sendReceipt(d, me, what) {
-  const now = await guardians.nextReceiptTime(what.owner, me);
-  await sendSigned(d, me, what.owner, guardians.buildReceiptBody({ ...what, now })).catch(() => {});
+async function sendReceipt(d, me, what, facts = null) {
+  const { now, others } = facts || (await guardians.nextReceipt(what.owner, me));
+  await sendSigned(d, me, what.owner, guardians.buildReceiptBody({ ...what, now, others })).catch(() => {});
 }
 
 /**
- * Manda a cada guardião a revogação das divisões anteriores; falhas de envio são ignoradas.
+ * Manda as revogações que já podem sair. A que falhar fica na lista e volta a ser tentada a cada recibo e ao abrir a tela.
  *
  * @param {object} d Dependências.
  * @param {string} me Rota de quem envia.
- * @param {{ to: string, splitId: string }[]} past O que revogar, e de quem.
- * @param {(to: string) => boolean} isOut Diz se a pessoa deixou de ser guardiã (o pedaço sai de qualquer jeito).
  */
-async function revokeShares(d, me, past, isOut) {
-  for (const { to, splitId } of past) {
-    await sendSigned(d, me, to, guardians.buildRevokeBody({ to, splitId, final: isOut(to) })).catch(() => {});
+async function sendDueRevocations(d, me) {
+  for (const pair of guardians.dueRevocations(me)) {
+    const stillDue = guardians.dueRevocations(me).some((p) => p.to === pair.to && p.splitId === pair.splitId);
+    if (!stillDue) continue;
+    const status = await sendSigned(d, me, pair.to, guardians.buildRevokeBody(pair)).catch(() => "failed");
+    if (status !== "failed" && status !== "no-key") guardians.markRevocationSent(me, pair);
   }
+}
+
+/**
+ * Tenta de novo as revogações que ainda não saíram.
+ * @param {object|null} [deps]
+ * @returns {Promise<void>}
+ */
+export async function retryRevocations(deps = null) {
+  const d = deps || (await defaultDeps());
+  await sendDueRevocations(d, await d.getMe());
 }
 
 /**
@@ -125,19 +137,18 @@ export async function sendGuardianShares({ guardians: chosen, m, passphrase = ""
 
 /**
  * Tira todos os guardiões (spec §8): esquece a divisão, tira a saída `guardioes` e manda a revogação assinada para
- * cada guardião, também das divisões anteriores que algum ainda possa guardar. A saída cai antes do envio, então guardião offline não mantém a conta marcada como protegida.
+ * cada guardião, também das divisões anteriores que algum ainda possa guardar. A saída cai antes do envio, então guardião offline não
+ * mantém a conta marcada como protegida.
  * @param {object|null} [deps]
  * @returns {Promise<boolean>} se havia divisão
  */
 export async function removeAllGuardians(deps = null) {
   const d = deps || (await defaultDeps());
   const me = await d.getMe();
-  const current = guardians.getOwnerSplit(me);
-  if (!current) return false;
-  const shares = [...guardians.listPastShares(me), ...current.guardians.map((g) => ({ to: g.routeId, splitId: current.splitId }))];
+  if (!guardians.getOwnerSplit(me)) return false;
   guardians.clearOwnerSplit(me);
   clearAccountExit("guardioes", me);
-  await revokeShares(d, me, shares, () => true);
+  await sendDueRevocations(d, me);
   return true;
 }
 
@@ -160,24 +171,37 @@ async function onShare(d, me, p) {
 }
 
 /**
- * Trata o recibo de um guardião: marca ou limpa a saída soberana conforme o quórum e revoga o que já pode sair. De quem confirmou o
- * pedaço novo, sai o antigo; de quem saiu da lista, só quando a divisão nova já vale.
+ * Trata a revogação de uma divisão. Se ela esvaziou o guardião, ele avisa que soltou; se o pedaço ficou porque ele conhece outra divisão
+ * viva, diz qual: sem isso a dona mostraria um estado que não existe.
+ *
+ * @param {object} d Dependências.
+ * @param {string} me Rota de quem guarda.
+ * @param {object} p Revogação recebida.
+ */
+async function onRevoke(d, me, p) {
+  const owner = p.author;
+  const dropped = await guardians.dropHeldShare(owner, p.splitId, { me, remember: Boolean(d.follows(owner)) });
+  if (dropped) return sendReceipt(d, me, { owner, ...dropped, released: true });
+  const kept = (await guardians.listHeldBy(me)).find((e) => e.owner === owner && e.splitId === p.splitId);
+  if (!kept) return;
+  const facts = await guardians.nextReceipt(owner, me);
+  if (facts.revoked.includes(p.splitId)) await sendReceipt(d, me, { owner, splitId: kept.splitId, x: kept.x }, facts);
+}
+
+/**
+ * Trata o recibo de um guardião: marca ou limpa a saída soberana conforme o quórum e manda as revogações que já podem sair.
  *
  * @param {object} d Dependências.
  * @param {string} me Rota do dono.
  * @param {object} p Recibo recebido.
  */
 async function onReceipt(d, me, p) {
-  const before = guardians.countConfirmed(me).confirmed;
-  if (!guardians.applyReceipt(me, p)) return;
-  const { confirmed, m } = guardians.countConfirmed(me);
-  if (confirmed >= m) markAccountExit("guardioes", me);
-  else clearAccountExit("guardioes", me);
-  if (confirmed <= before) return;
-  const current = new Set(guardians.getOwnerSplit(me).guardians.map((g) => g.routeId));
-  const reached = before < m && confirmed >= m;
-  const due = guardians.listPastShares(me).filter(({ to }) => to === p.author || (reached && !current.has(to)));
-  await revokeShares(d, me, due, (to) => !current.has(to));
+  if (guardians.applyReceipt(me, p)) {
+    const { confirmed, m } = guardians.countConfirmed(me);
+    if (confirmed >= m) markAccountExit("guardioes", me);
+    else clearAccountExit("guardioes", me);
+  }
+  await sendDueRevocations(d, me);
 }
 
 /**
@@ -198,7 +222,7 @@ export async function receiveGuardianDm(env, rawText, deps = null) {
   if (!(await Promise.resolve(d.verify(p)).catch(() => false))) return true;
   if (p.type === guardians.SHARE_TYPE) await onShare(d, me, p);
   else if (p.type === guardians.RECEIPT_TYPE) await onReceipt(d, me, p);
-  else await guardians.dropHeldShare(p.author, p.splitId, { me, remember: Boolean(d.follows(p.author)), final: p.final === true });
+  else await onRevoke(d, me, p);
   return true;
 }
 

@@ -220,7 +220,7 @@ test("guardiões: quem recusou a troca aparece na tela, com o que fazer", async 
   localAccount.recordOwnerSplit(me, { splitId: "nova", m: 2, guardians: ["vx_a", "vx_b", "vx_c"] });
   localAccount.applyReceipt(me, { author: "vx_a", splitId: "anterior", x: 1, heldAt: Date.now() });
   await guardiansScreen.showGuardians();
-  assert.match(doc.main.innerHTML, /1 guardião ainda guarda uma escolha anterior[^<]*Confira a data e a hora deste aparelho/);
+  assert.match(doc.main.innerHTML, /Com outra escolha sua: <strong>[^<]+<\/strong>[^<]*outro aparelho/);
 });
 
 test("guardiões: tirar todos pede confirmação; 'parar de guardar' redesenha a tela", async () => {

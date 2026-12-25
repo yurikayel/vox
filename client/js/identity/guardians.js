@@ -7,7 +7,7 @@
  * - Guardião: guarda o pedaço assinado, cifrado pela chave do aparelho (`sealJson`), sem tela para ver ou
  *   exportar ("caixa preta"). No máximo 20 donas por conta. Vale o pedaço mais novo pela data que a dona assinou: mensagem
  *   atrasada, repetida ou de divisão revogada não o substitui, em qualquer ordem de chegada.
- * - Trocar nunca deixa um guardião sem nada: ele fica com o pedaço novo ou com o antigo. Só "tirar todos" (ou parar de guardar) esvazia.
+ * - Trocar nunca deixa um guardião sem nada: ele fica com o pedaço novo ou com o antigo. Só "tirar todos", sair da lista ou parar de guardar esvazia.
  */
 
 import { isPlainRecord, openSealed, ownRecord, readStoredRecord, sealJsonStrict, writeStoredJson } from "./keystore.js";
@@ -41,8 +41,8 @@ const MEMORY_STORAGE = "vox-guardian-memory-v1";
 export const FUTURE_LIMIT_MS = 7 * 24 * 60 * 60 * 1000;
 /** Quantas divisões revogadas, e quantas vivas mas não guardadas, se lembram por dona. */
 const MAX_REMEMBERED = 16;
-/** Quantas revogações por mandar a dona lembra (pares guardião e divisão). */
-const MAX_PAST = 64;
+/** Quantas divisões feitas neste aparelho a dona lembra, quantas revogações já enviadas, e quantas um guardião pode acrescentar. */
+const MAX_LISTED = 64;
 const MAX_SPLIT_ID = 64;
 const HELD_LOCK = "vox-guardian-shares-lock";
 
@@ -96,22 +96,22 @@ export function buildShareBodies({ secret, kind, ownerName = "", guardians, m, n
 }
 
 /**
- * Recibo (a assinar) do guardião para a dona.
- * @param {{ owner: string, splitId: string, x: number, released?: boolean, now?: number }} opts
+ * Recibo (a assinar) do guardião para a dona. `others`: as outras divisões vivas que ele conhece, para a dona poder revogá-las; a
+ * v7.181 não manda o campo, e é assim que a dona sabe com qual versão fala.
+ * @param {{ owner: string, splitId: string, x: number, released?: boolean, others?: string[], now?: number }} opts
  * @returns {object}
  */
-export function buildReceiptBody({ owner, splitId, x, released = false, now = Date.now() }) {
-  return { type: RECEIPT_TYPE, v: 0, to: owner, splitId, x, released: Boolean(released), heldAt: now };
+export function buildReceiptBody({ owner, splitId, x, released = false, others = [], now = Date.now() }) {
+  return { type: RECEIPT_TYPE, v: 0, to: owner, splitId, x, released: Boolean(released), heldAt: now, others };
 }
 
 /**
- * Revogação (a assinar) de uma divisão antiga. `final` diz que a pessoa deixou de ser guardiã: o pedaço sai mesmo que ela conheça
- * outra divisão; a v7.181 ignora o campo e apaga sempre.
- * @param {{ to: string, splitId: string, final?: boolean, now?: number }} opts
+ * Revogação (a assinar) de uma divisão antiga.
+ * @param {{ to: string, splitId: string, now?: number }} opts
  * @returns {object}
  */
-export function buildRevokeBody({ to, splitId, final = false, now = Date.now() }) {
-  return { type: REVOKE_TYPE, v: 0, to, splitId, ts: now, ...(final ? { final: true } : {}) };
+export function buildRevokeBody({ to, splitId, now = Date.now() }) {
+  return { type: REVOKE_TYPE, v: 0, to, splitId, ts: now };
 }
 
 /**
@@ -211,28 +211,77 @@ function splitHistory(owner) {
   };
 }
 
+const samePair = (a, b) => a.to === b.to && a.splitId === b.splitId;
+/** Junta pares à lista. O que volta a ser citado conta como ainda por enviar. */
+const addPairs = (past, pairs) => [...past.filter((p) => !pairs.some((q) => samePair(p, q))), ...pairs];
+const pastOf = (map) => (Array.isArray(map.past) ? map.past : []).filter((p) => isPlainRecord(p) && p.to && isSplitId(p.splitId));
+
+/** Pares guardião e divisão por revogar, contando os da divisão ativa: é o que resta quando ela deixa de valer. */
+function pastWithCurrent(owner) {
+  const past = pastOf(readStoredRecord(ownerMapKey(owner)));
+  const split = getOwnerSplit(owner);
+  if (!split) return past;
+  const rows = split.guardians.filter((g) => !(g.released && g.modern));
+  const told = rows.filter((g) => isSplitId(g.other)).map((g) => ({ to: g.routeId, splitId: g.other }));
+  return addPairs(past, [...told, ...rows.map((g) => ({ to: g.routeId, splitId: split.splitId }))]);
+}
+
 /**
- * Pares guardião e divisão que a dona ainda precisa revogar quando puder: as anteriores à atual e a que um guardião disse guardar no
- * lugar dela. A dona só revoga de quem já tem o pedaço novo, ou de quem saiu depois que a divisão nova vale.
+ * Revogações que já podem sair. De quem está na lista, só depois que confirmou o pedaço novo, e só se a versão dele não apaga às
+ * cegas (na v7.181, um pedaço antigo atrasado mais a revogação o deixariam sem nada). De quem saiu, quando a divisão nova já vale.
+ * Sem divisão ativa (tirar todos), todas.
  * @param {string} owner
  * @returns {{ to: string, splitId: string }[]}
  */
-export function listPastShares(owner) {
+export function dueRevocations(owner) {
+  const past = pastOf(readStoredRecord(ownerMapKey(owner))).filter((p) => !p.sent);
   const split = getOwnerSplit(owner);
-  if (!split) return [];
-  const kept = (Array.isArray(split.past) ? split.past : []).filter((p) => isPlainRecord(p) && isSplitId(p.splitId) && p.to);
-  const told = split.guardians.filter((g) => isSplitId(g.other)).map((g) => ({ to: g.routeId, splitId: g.other }));
-  const all = new Map([...kept, ...told].map((p) => [`${p.to}|${p.splitId}`, { to: p.to, splitId: p.splitId }]));
-  return [...all.values()];
+  if (!split) return past;
+  const { confirmed, m } = countConfirmed(owner);
+  return past.filter(({ to }) => {
+    const guardian = split.guardians.find((g) => g.routeId === to);
+    return guardian ? Boolean(guardian.heldAt && guardian.modern) : confirmed >= m;
+  });
 }
 
-/** O que passa a ser anterior quando uma divisão nova é anotada. */
-function pastWithCurrent(owner) {
-  const split = getOwnerSplit(owner);
-  if (!split) return [];
-  const current = split.guardians.map((g) => ({ to: g.routeId, splitId: split.splitId }));
-  return [...listPastShares(owner), ...current].slice(-MAX_PAST);
+/**
+ * Marca uma revogação que já saiu, para não a repetir a cada recibo. Ela segue na lista porque pode se perder no caminho: tirar todos
+ * manda tudo de novo. Só as já enviadas têm teto; a que não saiu fica, por mais trocas que venham depois.
+ * @param {string} owner
+ * @param {{ to: string, splitId: string }} pair
+ * @returns {boolean} se gravou
+ */
+export function markRevocationSent(owner, pair) {
+  const map = readStoredRecord(ownerMapKey(owner));
+  const past = pastOf(map).map((p) => (samePair(p, pair) ? { ...p, sent: true } : p));
+  const excess = past.filter((p) => p.sent).length - MAX_LISTED;
+  let skipped = 0;
+  return writeStoredJson(ownerMapKey(owner), { ...map, past: past.filter((p) => !p.sent || ++skipped > excess) });
 }
+
+/**
+ * O que a tela diz de cada pessoa que não confirmou a divisão ativa, e de quem saiu e ainda pode ter o pedaço antigo.
+ * @param {string} owner
+ * @returns {{ waiting: string[], outdated: string[], elsewhere: string[], leaving: string[] }} `outdated`: guarda uma divisão
+ *   anterior; `elsewhere`: guarda uma que este aparelho não conhece (feita em outro); `leaving`: falta mandar a revogação
+ */
+export function describeOwnerSplit(owner) {
+  const map = readStoredRecord(ownerMapKey(owner));
+  const rows = getOwnerSplit(owner)?.guardians || [];
+  const past = pastOf(map);
+  const known = new Set([...listOf(map.mine), ...past.map((p) => p.splitId)]);
+  const pending = rows.filter((g) => !g.heldAt && !g.released);
+  const ids = (list) => list.map((g) => g.routeId);
+  return {
+    waiting: ids(pending.filter((g) => !g.other)),
+    outdated: ids(pending.filter((g) => g.other && known.has(g.other))),
+    elsewhere: ids(pending.filter((g) => g.other && !known.has(g.other))),
+    leaving: [...new Set(past.filter((p) => !p.sent).map((p) => p.to))].filter((to) => !ids(rows).includes(to)),
+  };
+}
+
+/** Ids das divisões feitas neste aparelho. */
+const minedBy = (owner) => listOf(readStoredRecord(ownerMapKey(owner)).mine);
 
 /**
  * Grava a divisão nova; a anterior vai para `past`, à espera da revogação. Só o que a dona escolheu: quem guarda cada `x`, nunca os pedaços.
@@ -244,8 +293,8 @@ function pastWithCurrent(owner) {
 export function recordOwnerSplit(owner, { splitId, m, guardians: chosen }, now = Date.now()) {
   const guardians = chosen.map((routeId, i) => ({ routeId, x: i + 1, sentAt: now, heldAt: null }));
   const { seenAt } = splitHistory(owner);
-  const past = pastWithCurrent(owner);
-  const history = { ...(seenAt ? { seenAt } : {}), ...(past.length ? { past } : {}) };
+  const mine = withId(minedBy(owner), splitId, MAX_LISTED);
+  const history = { ...(seenAt ? { seenAt } : {}), mine, past: pastWithCurrent(owner) };
   return writeStoredJson(ownerMapKey(owner), { splitId, m, n: chosen.length, guardians, ...history });
 }
 
@@ -261,27 +310,36 @@ export function countConfirmed(owner) {
 }
 
 /**
- * Quantos guardiões da divisão ativa disseram que guardam outra: a troca não valeu para eles.
- * @param {string} owner
- * @returns {number}
- */
-export function countOutdated(owner) {
-  return (getOwnerSplit(owner)?.guardians || []).filter((g) => g.other && !g.heldAt).length;
-}
-
-/**
  * Aplica um recibo já verificado; só conta se veio do guardião que recebeu aquele `x` da divisão ativa. Recibo de outra divisão,
  * mais novo que a confirmação, a desfaz: aquele aparelho guarda outro pedaço (recusou o novo pela data, ou é da v7.181).
  * @param {string} owner
  * @param {object} receipt corpo assinado de `RECEIPT_TYPE`
- * @returns {boolean} se o recibo mudou o estado (e ficou gravado)
+ * @returns {boolean} se o recibo mudou quem conta (e ficou gravado)
  */
 export function applyReceipt(owner, receipt) {
-  const split = getOwnerSplit(owner);
+  const map = readStoredRecord(ownerMapKey(owner));
+  const split = isValidSplit(map) ? map : null;
   const guardian = split?.guardians.find((g) => g.routeId === receipt.author);
-  if (!guardian) return false;
-  const changed = receipt.splitId === split.splitId ? confirmHeld(guardian, receipt) : noteOtherSplit(guardian, receipt);
-  return changed && writeStoredJson(ownerMapKey(owner), split);
+  const past = pastAfter(map, guardian, receipt);
+  const applies = receipt.splitId === split?.splitId ? confirmHeld : noteOtherSplit;
+  const changed = Boolean(guardian) && applies(guardian, receipt);
+  if (changed) guardian.modern = Array.isArray(receipt.others);
+  if (!changed && !past) return false;
+  return writeStoredJson(ownerMapKey(owner), past ? { ...map, past } : map) && changed;
+}
+
+/**
+ * A lista de revogações depois deste recibo, ou null se não muda. Quem confirma a divisão ativa, ou saiu e ainda guarda uma feita aqui,
+ * conta que outras divisões conhece, e elas também passam a ser revogadas. Quem saiu e soltou não precisa mais da revogação.
+ */
+function pastAfter(map, guardian, { author, splitId, released, others }) {
+  const past = pastOf(map);
+  const pair = { to: author, splitId };
+  if (released) return !guardian && past.some((p) => samePair(p, pair)) ? past.filter((p) => !samePair(p, pair)) : null;
+  if (guardian ? splitId !== map.splitId : !listOf(map.mine).includes(splitId)) return null;
+  if (!Array.isArray(others) || past.filter((p) => p.to === author).length >= MAX_LISTED) return null;
+  const told = [...listOf(others).slice(-MAX_REMEMBERED), splitId].filter((id) => id !== map.splitId);
+  return told.length ? addPairs(past, told.map((id) => ({ to: author, splitId: id }))) : null;
 }
 
 /** Recibo da divisão ativa. Quem soltou não volta a contar nela: o recibo de antes pode chegar depois. */
@@ -311,12 +369,13 @@ function noteOtherSplit(guardian, { heldAt, splitId, released }) {
 }
 
 /**
- * Esquece a divisão ativa da dona (parte 3d, tirar todos os guardiões); ficam só as datas, para a próxima ser mais nova. Quem
- * chama manda as revogações.
+ * Esquece a divisão ativa da dona (parte 3d, tirar todos os guardiões); ficam as datas, para a próxima ser mais nova, e as
+ * revogações por mandar, inclusive as da divisão esquecida.
  * @param {string} owner
  */
 export function clearOwnerSplit(owner) {
-  const history = splitHistory(owner);
+  const history = { ...splitHistory(owner), mine: minedBy(owner), past: pastWithCurrent(owner).map(({ to, splitId }) => ({ to, splitId })) };
+  if (getOwnerSplit(owner)) history.mine = withId(history.mine, getOwnerSplit(owner).splitId, MAX_LISTED);
   localStorage.removeItem(ownerMapKey(owner));
   if (history.lastSentAt) writeStoredJson(ownerMapKey(owner), history);
 }
@@ -411,7 +470,7 @@ function saveSlot(held, owner, me, { entry, extra, memory }) {
 }
 
 const without = (ids, id) => ids.filter((known) => known !== id);
-const withId = (ids, id) => [...without(ids, id), id].slice(-MAX_REMEMBERED);
+const withId = (ids, id, max = MAX_REMEMBERED) => [...without(ids, id), id].slice(-max);
 /** O pedaço guardado é de divisão já revogada; só continua aqui porque o que o substitui ainda não entrou. */
 const isDoomed = ({ entry, memory }) => Boolean(entry) && memory.revoked.includes(entry.splitId);
 
@@ -436,21 +495,21 @@ export async function listHeldBy(me) {
 }
 
 /**
- * Data do próximo recibo para a dona, sempre depois do anterior. Se o relógio daqui voltar para trás, ela ainda sabe qual recibo é o
- * último e não conta um pedaço que já não está aqui.
+ * O que vai no próximo recibo para a dona além do pedaço: a data, sempre depois da anterior (se o relógio daqui voltar para trás, ela
+ * ainda sabe qual recibo é o último), e as outras divisões vivas.
  * @param {string} owner
  * @param {string} me conta que confirma
  * @param {number} [now]
- * @returns {Promise<number>}
+ * @returns {Promise<{ now: number, others: string[], revoked: string[] }>} `revoked`: o que ficou gravado como revogado
  */
-export function nextReceiptTime(owner, me, now = Date.now()) {
+export function nextReceipt(owner, me, now = Date.now()) {
   return withHeldLock(async () => {
     const { memory } = readHeld();
     const key = memoryKey(me, owner);
     const kept = ownRecord(memory, key) || { owner, to: me };
     const receiptAt = Math.max(now, dateOf(kept.receiptAt) + 1);
     writeStoredJson(MEMORY_STORAGE, { ...memory, [key]: { ...kept, receiptAt } });
-    return receiptAt;
+    return { now: receiptAt, others: listOf(kept.others), revoked: listOf(kept.revoked) };
   });
 }
 
@@ -524,21 +583,21 @@ export async function openHeldShare(owner, me = "") {
 /**
  * Apaga o pedaço de uma dona e lembra a divisão, para uma mensagem atrasada não a trazer de volta. Com `splitId` é revogação: marca só
  * aquela divisão, mesmo que o pedaço ainda não tenha chegado, e o pedaço guardado só sai se for dela e não se conhecer outra divisão
- * viva (a troca que ele recusou). Sem `splitId`, ou com `final`, sai de qualquer jeito.
+ * viva (a troca que ele recusou). Sem `splitId`, sai de qualquer jeito.
  * @param {string} owner
  * @param {string} [splitId]
- * @param {{ me?: string, remember?: boolean, final?: boolean }} [opts] `remember: false`: sem pedaço guardado, não anota nada
+ * @param {{ me?: string, remember?: boolean }} [opts] `remember: false`: sem pedaço guardado, não anota nada
  * @returns {Promise<{ splitId: string, x: number }|null>} o que foi apagado; null também quando não deu para gravar (o pedaço
  *   continua)
  */
-export function dropHeldShare(owner, splitId = "", { me = "", remember = true, final = false } = {}) {
+export function dropHeldShare(owner, splitId = "", { me = "", remember = true } = {}) {
   return withHeldLock(async () => {
     const held = readHeld();
     const slot = await findSlot(held, owner, me);
     const { entry } = slot;
     if (!entry && (!isSplitId(splitId) || !remember)) return null;
     slot.memory = splitId ? withRevoked(slot.memory, splitId) : withReleased(slot);
-    const dropped = isDoomed(slot) && (final || !slot.memory.others.length) ? entry : null;
+    const dropped = isDoomed(slot) && !slot.memory.others.length ? entry : null;
     if (dropped) slot.entry = null;
     const saved = saveSlot(held, owner, me || dropped?.to || "", slot);
     return saved && dropped ? { splitId: dropped.splitId, x: dropped.x } : null;
@@ -555,6 +614,6 @@ function withRevoked(memory, splitId) {
 
 /** Memória de quem parou de guardar: nada do que já chegou volta, só uma escolha mais nova. */
 function withReleased({ entry, memory }) {
-  const revoked = [...memory.others, entry.splitId].reduce(withId, memory.revoked);
+  const revoked = [...memory.others, entry.splitId].reduce((ids, id) => withId(ids, id), memory.revoked);
   return { ...memory, since: isAbsurd(entry.createdAt, entry.heldAt) ? 0 : entry.createdAt, revoked, others: [] };
 }

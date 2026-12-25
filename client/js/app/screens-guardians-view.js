@@ -19,7 +19,7 @@ import {
   renderGuardiansScreenHtml,
   renderHeldListHtml,
 } from "../render/guardians.js";
-import { filterMutualTies, removeAllGuardians, sendGuardianShares, stopGuarding } from "./guardians-flow.js";
+import { filterMutualTies, removeAllGuardians, retryRevocations, sendGuardianShares, stopGuarding } from "./guardians-flow.js";
 import { getActiveUser, makeShellProps } from "./context.js";
 
 /**
@@ -45,15 +45,17 @@ async function loadCandidates() {
 }
 
 /**
- * Estado da divisão da conta: confirmações e nomes dos guardiões.
+ * Estado da divisão da conta: confirmações, nomes dos guardiões e o que falta em cada um.
  *
  * @param {string} me Rota da dona.
  * @returns {object|null}
  */
 function ownerStatus(me) {
   const split = guardians.getOwnerSplit(me);
-  if (!split) return null;
-  return { ...guardians.countConfirmed(me), outdated: guardians.countOutdated(me), names: split.guardians.map((g) => labelFor(g.routeId)) };
+  const people = guardians.describeOwnerSplit(me);
+  if (!split && !people.leaving.length) return null;
+  const named = Object.fromEntries(Object.entries(people).map(([key, ids]) => [key, ids.map((id) => labelFor(id))]));
+  return { ...guardians.countConfirmed(me), ...named, names: (split?.guardians || []).map((g) => labelFor(g.routeId)) };
 }
 
 /**
@@ -170,8 +172,9 @@ export async function showGuardians() {
   const status = ownerStatus(me);
   main.innerHTML = renderGuardiansScreenHtml({
     statusHtml: renderGuardianStatusHtml(status),
-    chooserHtml: renderGuardianChooserHtml({ candidates, m: status?.m || guardians.DEFAULT_M, needsPassphrase, hasSplit: Boolean(status) }),
+    chooserHtml: renderGuardianChooserHtml({ candidates, m: status?.m || guardians.DEFAULT_M, needsPassphrase, hasSplit: Boolean(status?.n) }),
     heldHtml: renderHeldListHtml(held.map((h) => ({ owner: h.owner, name: labelFor(h.owner, h.ownerName) }))),
   });
   bindScreen();
+  retryRevocations().catch(() => {});
 }

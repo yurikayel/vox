@@ -9,7 +9,7 @@ import { MAX_N, MIN_M } from "../shamir-gf256.js";
 const HOW =
   "Cada pessoa recebe um pedaço cifrado da volta da sua conta. Sozinho, um pedaço não abre nada; o mínimo que você escolher, juntos, devolve a conta se você perder o celular.";
 const SWAP_NOTE =
-  "Para trocar alguém ou mudar o mínimo, escolha de novo abaixo. Cada guardião fica com o pedaço antigo até receber o novo, e os antigos não se juntam com os novos.";
+  "Para trocar alguém ou mudar o mínimo, escolha de novo abaixo. Cada guardião fica com o pedaço antigo até receber o novo, e os antigos não se juntam com os novos. Quem você tirar da lista só perde o pedaço antigo quando o mínimo da nova escolha confirmar.";
 const RETURN_NOTE =
   "Para devolver, cada guardião confere com você por voz ou pessoalmente. Sem servidor da comunidade, a devolução é com os aparelhos juntos.";
 
@@ -79,32 +79,43 @@ export function describeThreshold(m, n) {
 }
 
 /**
- * Aviso de que a troca não valeu para alguns guardiões, com o que fazer.
+ * O que falta em cada pessoa, pelo nome, com o que fazer.
  *
- * @param {number} [outdated]
+ * @param {object} status O mesmo de `renderGuardianStatusHtml`.
  * @returns {string}
  */
-function outdatedHtml(outdated) {
-  if (!outdated) return "";
-  const who = outdated === 1 ? "1 guardião ainda guarda" : `${outdated} guardiões ainda guardam`;
-  return `<p class="guardian-outdated">${who} uma escolha anterior e não ${outdated === 1 ? "conta" : "contam"} nesta. Confira a data e a hora deste aparelho e escolha de novo.</p>`;
+function pendingHtml({ confirmed, m, n, waiting = [], outdated = [], elsewhere = [], leaving = [] }) {
+  const leaves = n && confirmed < m
+    ? `O pedaço sai quando ${m} guardiões confirmarem a nova escolha. Para não esperar, tire todos os guardiões e escolha de novo.`
+    : "O pedido para apagar ainda não saiu. A Vox tenta de novo quando você abre esta tela.";
+  const notes = [
+    [waiting, "Sem confirmar", "Quem estiver offline confirma quando abrir a Vox. Se já guardava um pedaço antigo, continua com ele até lá."],
+    [outdated, "Ainda com uma escolha anterior", "Pode ser a data deste aparelho ou do aparelho da pessoa, ou falta de espaço lá. Confira com ela e escolha de novo. Se não resolver, use “Tirar todos os guardiões” e depois escolha outra vez."],
+    [elsewhere, "Com outra escolha sua", "Se você escolheu guardiões em outro aparelho, confira lá antes de escolher de novo."],
+    [leaving, "Fora da lista, mas talvez ainda com o pedaço antigo", leaves],
+  ];
+  return notes
+    .filter(([names]) => names.length)
+    .map(([names, label, what]) => `<p class="guardian-pending">${label}: <strong>${names.map(escapeHtml).join(", ")}</strong>. ${what}</p>`)
+    .join("");
 }
 
 /**
  * Estado da divisão ativa da dona.
- * @param {{ confirmed: number, m: number, n: number, outdated?: number, names: string[] }|null} status `outdated`: quantos disseram
- *   que ainda guardam uma escolha anterior
+ * @param {{ confirmed: number, m: number, n: number, names: string[], waiting?: string[], outdated?: string[], elsewhere?: string[],
+ *   leaving?: string[] }|null} status nomes por situação, como em `describeOwnerSplit`; `n` é 0 quando só resta quem saiu
  * @returns {string}
  */
 export function renderGuardianStatusHtml(status) {
-  if (!status?.n) return "";
+  if (!status) return "";
+  if (!status.n) return `<div class="guardian-status" role="status">${pendingHtml(status)}</div>`;
   const done = status.confirmed >= status.m;
   const text = done
     ? `Pronto: ${status.confirmed} de ${status.n} guardiões confirmaram. Esta conta tem saída pelos guardiões.`
-    : `${status.confirmed} de ${status.n} confirmaram que guardam o pedaço; a saída vale quando ${status.m} confirmarem. Quem estiver offline confirma quando abrir a Vox.`;
+    : `${status.confirmed} de ${status.n} confirmaram que guardam o pedaço; a saída vale quando ${status.m} confirmarem.`;
   return `<div class="guardian-status${done ? " is-done" : ""}" role="status">
       <p>${text}</p>
-      ${outdatedHtml(status.outdated)}
+      ${pendingHtml(status)}
       <p class="guardian-names">${status.names.map(escapeHtml).join(" · ")}</p>
       <p class="guardian-note">${SWAP_NOTE}</p>
       <button type="button" class="genesis-link" id="btn-guardians-remove">Tirar todos os guardiões</button>

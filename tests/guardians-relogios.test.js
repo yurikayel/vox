@@ -9,6 +9,7 @@ import "./setup.js";
 import * as guardians from "../client/js/identity/guardians.js";
 import * as flow from "../client/js/app/guardians-flow.js";
 import { makeDeps, onDevice, resetDevice } from "./guardians-harness.js";
+import { receiveAsV7181 } from "./helpers/guardians-v7181.mjs";
 
 const DAY = 86_400_000;
 const T0 = 1_800_000_000_000;
@@ -16,6 +17,7 @@ const CLOCKS = [-10, -3, 0, 3, 6, 8, 10];
 const WAITS = [0, 1, 4, 11];
 const OWNER = "vx_dona";
 const IDS = ["vx_g1", "vx_g2", "vx_g3"];
+const CROWD = [...IDS, "vx_g4"];
 const realNow = Date.now;
 afterEach(() => {
   Date.now = realNow;
@@ -37,14 +39,27 @@ const deps = (me, outbox) =>
 
 function reset() {
   localStorage.clear();
-  IDS.forEach(resetDevice);
+  CROWD.forEach(resetDevice);
 }
 
-async function choose(day, clock) {
+async function choose(day, clock, chosen = IDS) {
   at(day, clock);
   const sent = [];
-  const res = await flow.sendGuardianShares({ guardians: IDS, m: 2 }, deps(OWNER, sent));
+  const res = await flow.sendGuardianShares({ guardians: chosen, m: 2 }, deps(OWNER, sent));
   return { splitId: res.splitId, sent };
+}
+
+const sign = (author, body) => ({ from: author, to: body.to, text: guardians.serializeGuardianDm({ ...body, author, sig: "s", pubKey: "p" }) });
+
+/** Entrega uma mensagem no aparelho do guardião, na versão dele, e devolve o que ele responde. */
+async function atGuardian(env, old = []) {
+  const replies = [];
+  await onDevice(env.to, async () => {
+    if (!old.includes(env.to)) return flow.receiveGuardianDm({ from: OWNER }, env.text, deps(env.to, replies));
+    const receipt = await receiveAsV7181(bodyOf(env), env.to);
+    if (receipt) replies.push(sign(env.to, receipt));
+  });
+  return replies;
 }
 
 /** Leva ao guardião, e os recibos à dona, e o que ela responder ao guardião, até ninguém ter mais o que dizer. */
@@ -54,7 +69,7 @@ async function settle(world, messages) {
     const replies = [];
     for (const env of pending) {
       at(world.day, world.guardian);
-      await onDevice(env.to, () => flow.receiveGuardianDm({ from: OWNER }, env.text, deps(env.to, replies)));
+      replies.push(...(await atGuardian(env, world.old)));
     }
     at(world.day, world.owner);
     pending = [];
@@ -122,35 +137,166 @@ function randomFrom(seed) {
   };
 }
 
+/** Três pessoas sorteadas entre quatro: a cada troca alguém pode sair, e depois voltar. */
+const pickThree = (pick) => CROWD.toSpliced(pick(CROWD.length), 1);
+
 /** Uma troca com relógio qualquer, ou a entrega fora de ordem, repetida ou perdida de algo que já saiu. */
-async function randomStep({ pick, day, traffic, splits }) {
-  const world = { day, owner: CLOCKS[pick(7)], guardian: CLOCKS[pick(7)] };
-  if (pick(3) === 0) {
-    const round = await choose(day, world.owner);
-    splits.push(round.splitId);
+async function randomStep({ pick, day, traffic, rounds, got, clocks = CLOCKS, old = [] }) {
+  const [ownerClock, guardianClock] = [clocks[pick(clocks.length)], clocks[pick(clocks.length)]];
+  if (pick(4) === 0) {
+    const chosen = pickThree(pick);
+    const round = await choose(day, ownerClock, chosen);
+    rounds.push({ splitId: round.splitId, chosen });
     traffic.push(...round.sent);
     return;
   }
   const env = traffic[pick(traffic.length)];
-  const replies = [];
-  at(day, world.guardian);
-  await onDevice(env.to, () => flow.receiveGuardianDm({ from: OWNER }, env.text, deps(env.to, replies)));
-  at(day, world.owner);
+  at(day, guardianClock);
+  const replies = await atGuardian(env, old);
+  if (bodyOf(env).type === guardians.SHARE_TYPE) got.add(`${env.to}|${bodyOf(env).splitId}`);
+  at(day, ownerClock);
   for (const reply of replies) await flow.receiveGuardianDm({ from: reply.from }, reply.text, deps(OWNER, traffic));
 }
 
-test("várias trocas seguidas, com relógios mudando e mensagens repetidas ou perdidas: ninguém que guardava fica sem nada", async () => {
-  for (let seed = 1; seed <= 400; seed++) {
-    reset();
-    const first = await choose(0, 0);
-    const run = { pick: randomFrom(seed), traffic: [...first.sent], splits: [first.splitId] };
-    await settle({ day: 0, owner: 0, guardian: 0 }, first.sent);
-    for (let day = 1; day <= 25; day++) {
-      await randomStep({ ...run, day });
-      await check(`sorteio ${seed}, dia ${day}`, run.splits);
-    }
-    await removeAll({ day: 26, owner: 0, guardian: 0 }, `sorteio ${seed}`);
+/** Desde qual troca a pessoa está na lista sem interrupção, ou infinito se está fora. */
+function memberSince(rounds, id) {
+  const lastOut = rounds.findLastIndex((r) => !r.chosen.includes(id));
+  return lastOut === rounds.length - 1 ? Infinity : lastOut + 1;
+}
+
+/**
+ * Quem está na lista e já teve um pedaço desde que entrou continua com algum (quem saiu e voltou só conta quando recebe o da volta), e a
+ * tela não conta mais gente do que guarda o atual. Limite conhecido: na v7.181, quem saiu e voltou ainda obedece à revogação que já
+ * estava a caminho; por isso, naquela versão, só se cobra de quem nunca saiu.
+ */
+async function checkCrowd(run, label) {
+  let real = 0;
+  for (const id of CROWD) {
+    const held = await heldBy(id);
+    const since = memberSince(run.rounds, id);
+    if (held === run.rounds.at(-1).splitId) real++;
+    const got = run.rounds.slice(since).some((r) => run.got.has(`${id}|${r.splitId}`));
+    const oldAndBack = since > 0 && run.old?.includes(id);
+    assert.ok(held || since === Infinity || !got || oldAndBack, `${label}: ${id} está na lista e ficou sem nada`);
   }
+  assert.ok(guardians.countConfirmed(OWNER).confirmed <= real, `${label}: a tela conta mais do que há`);
+}
+
+async function randomRun(seed, steps, opts = {}) {
+  reset();
+  const first = await choose(0, 0);
+  const run = { ...opts, pick: randomFrom(seed), traffic: [...first.sent], rounds: [{ splitId: first.splitId, chosen: IDS }], got: new Set(IDS.map((id) => `${id}|${first.splitId}`)) };
+  await settle({ day: 0, owner: 0, guardian: 0, old: opts.old }, first.sent);
+  for (let day = 1; day <= steps; day++) {
+    await randomStep({ ...run, day });
+    await checkCrowd(run, `sorteio ${seed}, dia ${day}`);
+  }
+  return run;
+}
+
+/** Tira todos e entrega o que saiu (também o que ainda estava na caixa); no fim ninguém guarda nada. */
+async function removeCrowd(seed, day, old = []) {
+  at(day, 0);
+  const out = [];
+  await flow.removeAllGuardians(deps(OWNER, out));
+  await settle({ day, owner: 0, guardian: 0, old }, out);
+  for (const id of CROWD) assert.equal(await heldBy(id), null, `sorteio ${seed}: tirar todos esvazia ${id}`);
+}
+
+test("trocas seguidas, gente que sai e volta, relógios mudando, mensagens repetidas, atrasadas ou perdidas: ninguém da lista fica sem nada", async () => {
+  for (let seed = 1; seed <= 150; seed++) {
+    await randomRun(seed, 25);
+    await removeCrowd(seed, 26);
+  }
+});
+
+test("trocas seguidas com guardiões novos e da v7.181 misturados, com os relógios certos: ninguém da lista fica sem nada", async () => {
+  const old = [CROWD[0], CROWD[3]];
+  for (let seed = 1; seed <= 100; seed++) {
+    await randomRun(seed, 25, { clocks: [0], old });
+    await removeCrowd(seed, 26, old);
+  }
+});
+
+test("guardiões na v7.181 com os relógios certos: quem está na lista não fica sem nada, e tirar todos esvazia", async () => {
+  for (let seed = 1; seed <= 100; seed++) {
+    reset();
+    const pick = randomFrom(seed);
+    const [first, second] = [await choose(0, 0), await choose(1, 0)];
+    const waiting = [...first.sent, ...second.sent];
+    while (waiting.length) {
+      const [env] = waiting.splice(pick(waiting.length), 1);
+      at(2 - waiting.length / 1000, 0);
+      const back = await atGuardian(env, CROWD);
+      for (const reply of back) await flow.receiveGuardianDm({ from: reply.from }, reply.text, deps(OWNER, waiting));
+    }
+    await check(`sorteio ${seed}`, [first.splitId, second.splitId]);
+    await removeCrowd(seed, 3, CROWD);
+  }
+});
+
+test("saiu, voltou e recusou o pedaço novo: a revogação atrasada não a deixa sem nada", async () => {
+  for (const ownerAhead of [0, 9]) {
+    reset();
+    const world = { day: 0, owner: 0, guardian: 0 };
+    const back = IDS[2];
+    const first = await choose(0, 0);
+    await settle(world, first.sent);
+    const second = await choose(1, 0, [IDS[0], IDS[1], "vx_g4"]);
+    const late = [];
+    at(1, 0);
+    for (const env of second.sent) for (const reply of await atGuardian(env)) await flow.receiveGuardianDm({ from: reply.from }, reply.text, deps(OWNER, late));
+    const revoke = late.filter((env) => env.to === back);
+    assert.equal(revoke.length, 1, "quem saiu recebe a revogação quando o mínimo confirma");
+    const third = await choose(2, ownerAhead);
+    at(2, ownerAhead ? 0 : -9);
+    const replies = [];
+    for (const env of [...third.sent.filter((e) => e.to === back), ...revoke]) replies.push(...(await atGuardian(env)));
+    assert.equal(await heldBy(back), first.splitId);
+    assert.equal(replies.length, 2, "responde à recusa e à revogação que não pôde cumprir");
+  }
+});
+
+test("tirar todos num aparelho novo da dona também leva a divisão que só o guardião conhece", async () => {
+  for (const settled of [true, false]) {
+    reset();
+    const world = { day: 0, owner: 0, guardian: 0 };
+    await settle(world, (await choose(0, 0)).sent);
+    localStorage.removeItem(`vox-guardians-v1:${OWNER}`);
+    const second = await choose(1, 0);
+    if (settled) await settle({ ...world, day: 1 }, second.sent);
+    at(2, 0);
+    const out = settled ? [] : [...second.sent];
+    await flow.removeAllGuardians(deps(OWNER, out));
+    await settle({ ...world, day: 2 }, out);
+    for (const id of IDS) assert.equal(await heldBy(id), null);
+  }
+});
+
+test("revogação que não saiu fica pendente e é tentada de novo, sem repetir a que saiu", async () => {
+  reset();
+  const world = { day: 0, owner: 0, guardian: 0 };
+  await settle(world, (await choose(0, 0)).sent);
+  const second = await choose(1, 0, [IDS[0], IDS[1], "vx_g4"]);
+  const noKey = (outbox) => ({ ...deps(OWNER, outbox), getDmPub: async (id) => (id === IDS[2] ? null : { kty: "EC" }) });
+  const sent = [];
+  at(1, 0);
+  for (const env of second.sent) for (const reply of await atGuardian(env)) await flow.receiveGuardianDm({ from: reply.from }, reply.text, noKey(sent));
+  assert.deepEqual(sent.map((env) => env.to).sort(), IDS.slice(0, 2));
+  assert.deepEqual(guardians.describeOwnerSplit(OWNER).leaving, [IDS[2]], "a tela sabe que falta uma pessoa");
+  const retry = [];
+  await flow.retryRevocations(deps(OWNER, retry));
+  await flow.retryRevocations(deps(OWNER, retry));
+  assert.deepEqual(retry.map((env) => env.to), [IDS[2]]);
+  assert.deepEqual(guardians.describeOwnerSplit(OWNER).leaving, []);
+});
+
+test("vinte trocas sem confirmação não fazem a dona esquecer quem ainda guarda a primeira", async () => {
+  reset();
+  const world = { day: 0, owner: 0, guardian: 0 };
+  await settle(world, (await choose(0, 0)).sent);
+  for (let day = 1; day <= 25; day++) await choose(day, 0, [IDS[0], IDS[1], "vx_g4"]);
+  await removeCrowd("sem confirmação", 26);
 });
 
 test("dona ainda na v7.181, que revoga na hora: em nenhuma ordem o guardião fica sem nada", async () => {
@@ -193,7 +339,7 @@ test("limite da data absurda: 6 dias à frente vale, 8 dias não toma o lugar de
     await settle(world, second.sent);
     assert.equal(await heldBy(IDS[0]), wins ? second.splitId : first.splitId);
     assert.equal(guardians.countConfirmed(OWNER).confirmed, wins ? 3 : 0);
-    assert.equal(guardians.countOutdated(OWNER), wins ? 0 : 3, "a dona fica sabendo que eles seguem com a escolha anterior");
+    assert.equal(guardians.describeOwnerSplit(OWNER).outdated.length, wins ? 0 : 3, "a dona fica sabendo que eles seguem com a escolha anterior");
   }
 });
 
