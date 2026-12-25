@@ -1002,7 +1002,7 @@ Layout: `.toolbar-primary` (engajamento + Pix) · `.toolbar-secondary` (⋯ tool
 
 ### 31.0 Barra única do cartão (atualização de 16/12/2026)
 
-`renderPostToolbar` (`render/feed-post-toolbar.js`) é a única barra do cartão (`render/ig-toolbar.js` só a reexporta). Markup: `div.post-actions.post-bar.post-toolbar[role="toolbar"]` com os botões `.action-btn` na ordem Curtir, Comentar, Republicar, Enviar e, em `.post-bar-end`, Salvar. O ⋯ fica no cabeçalho.
+`renderPostToolbar` (`render/feed-post-toolbar.js`) é a única barra do cartão. Markup: `div.post-actions.post-bar.post-toolbar[role="toolbar"]` com os botões `.action-btn` na ordem Curtir, Comentar, Republicar, Enviar e, em `.post-bar-end`, Salvar. O ⋯ fica no cabeçalho.
 
 - **Nome acessível** pelo conteúdo: `<span class="sr-only">Curtir</span>` mais o contador `.action-count` (o JS só troca o texto do contador). Ícones com `aria-hidden`. O Comentar ganha `aria-label` com o total quando uma resposta nova chega (`bumpReplyCount`).
 - **Estado ligado**: `aria-pressed` (Curtir, Salvar, Republicar), `aria-expanded` e `aria-controls` (Comentar). O CSS lê `aria-pressed="true"` para encher o desenho e traçar o filete de 2 px; Curtir ligado pinta só o ícone de `--post-like`.
