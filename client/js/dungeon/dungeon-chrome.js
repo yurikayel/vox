@@ -14,16 +14,16 @@ import {
  * Gera os links e rótulos das 4 telas dedicadas do AI Social Dungeon.
  *
  * @param {string} [tableId="vila-nova"] Identificador da mesa atual.
- * @param {string} [charId="lyra"] Identificador da ficha atual.
+ * @param {string} [charId=""] Identificador da ficha atual; vazio leva à ficha em uso.
  * @returns {Array<{id: string, label: string, shortLabel: string, href: string, icon: string}>} Lista de abas.
  */
-export function buildDungeonTabs(tableId = "vila-nova", charId = "lyra") {
+export function buildDungeonTabs(tableId = "vila-nova", charId = "") {
   const safeTable = encodeURIComponent(tableId || "vila-nova");
-  const safeChar = encodeURIComponent(charId || "lyra");
+  const sheetPath = charId ? `/${encodeURIComponent(charId)}` : "";
   return [
     { id: "acampamento", label: "Acampamento", shortLabel: "Acampamento", href: "#/dungeon", icon: "flame" },
     { id: "mesa", label: "Mapa", shortLabel: "Mapa", href: `#/dungeon/mesa/${safeTable}`, icon: "sword" },
-    { id: "ficha", label: "Grimório", shortLabel: "Grimório", href: `#/dungeon/ficha/${safeChar}`, icon: "scroll" },
+    { id: "ficha", label: "Grimório", shortLabel: "Grimório", href: `#/dungeon/ficha${sheetPath}`, icon: "scroll" },
     { id: "mestre", label: "Escudo", shortLabel: "Escudo", href: `#/dungeon/mestre/${safeTable}`, icon: "eye" },
   ];
 }
@@ -103,7 +103,7 @@ export function renderTableMissing() {
  * @param {object} opts Opções da moldura.
  * @param {string} opts.activeTab Identificador da aba ativa (`acampamento`|`mesa`|`ficha`|`mestre`).
  * @param {string} [opts.tableId="vila-nova"] Identificador da mesa em foco.
- * @param {string} [opts.charId="lyra"] Identificador da ficha em foco.
+ * @param {string} [opts.charId=""] Identificador da ficha em foco.
  * @param {number} [opts.guardiansOnline=5] Quantidade de guardiões de exemplo mostrados.
  * @param {string} [opts.viewerRole="player"] Papel local (`player`|`gm`) para cromo de sessão.
  * @param {boolean} [opts.networked=false] `true` quando a Mesa está ligada pela rede (os avisos de limite deixam de dizer "só nesta aba").
@@ -113,7 +113,7 @@ export function renderTableMissing() {
 export function renderDungeonChrome({
   activeTab,
   tableId = "vila-nova",
-  charId = "lyra",
+  charId = "",
   guardiansOnline = 5,
   viewerRole = "player",
   networked = false,

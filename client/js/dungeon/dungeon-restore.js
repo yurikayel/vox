@@ -189,7 +189,7 @@ export async function saveRestoredPackage(state, unpacked, store, label, opts = 
   for (const bytes of unpacked.blobs.values()) await store.putBlob(bytes);
   const saved = await store.saveCampaign(unpacked.campaign);
   hydrateStateFromCampaign(leaveRoomUnlessSame(state, saved.id), saved);
-  dropSheetDraft(state); // a ficha agora é a do arquivo
+  dropSheetDraft(state).sheetDrafts = null; // as fichas agora são as do arquivo
   await refreshStoreSummary(state, store);
   state.campaignNotice = `Campanha "${saved.name}" restaurada (${label}).`;
   return { ok: true, kind: label, campaignId: saved.id };

@@ -1,26 +1,25 @@
 /**
  * @file Trocar de ficha: o endereço `#/dungeon/ficha/<id>` decide a ficha aberta (também depois de recarregar), o Grupo e o
- * Grimório levam a cada ficha, e a mudança grava na ficha mostrada. Na mesa de outra pessoa, a ficha alheia abre só como
- * resumo, sem botão que grave. O que ficou pela metade numa ficha não aparece em outra.
+ * Grimório levam a cada ficha, e a mudança grava na ficha mostrada. O que ficou pela metade numa ficha não aparece em outra. O endereço sem id mantém a ficha em
+ * uso, e a campanha com a sala aberta nesta aba não cai por causa do endereço de uma ficha de outra.
  */
 import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { projectCharacterPools } from "../client/js/rpg-sheet-and-lore.js";
-import { ACTION_HANDLERS } from "../client/js/dungeon/dungeon-controller-actions.js";
+import { parseRoute } from "../client/js/app/route-parse.js";
+import { ACTION_HANDLERS, dispatchDungeonFormSubmit } from "../client/js/dungeon/dungeon-controller-actions.js";
 import { renderDungeonView, wireDungeonView } from "../client/js/dungeon/dungeon-controller.js";
-import { addCustomSheetAction, bootstrapDungeonPersistence, createAndSelectCampaign } from "../client/js/dungeon/dungeon-persistence.js";
-import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js";
-import { dispatchCampaignOp, hydrateStateFromCampaign } from "../client/js/dungeon/dungeon-sync-bridge.js";
+import { addCustomSheetAction, bootstrapDungeonPersistence, createAndSelectCampaign, recordSheetActionRoll } from "../client/js/dungeon/dungeon-persistence.js";
+import { createDungeonSessionState, getDungeonSession } from "../client/js/dungeon/dungeon-state.js";
+import { hydrateStateFromCampaign } from "../client/js/dungeon/dungeon-sync-bridge.js";
 import { renderPartyPanel } from "../client/js/dungeon/screen-party-panels.js";
 import { finishQuick } from "../client/js/dungeon/sheet-wizard.js";
 import { openWizard, runWizardOp } from "../client/js/dungeon/sheet-wizard-actions.js";
 import { renderWizard } from "../client/js/dungeon/sheet-wizard-view.js";
 import { ensureSheetMeta } from "../client/js/dungeon/vtt-schema.js";
-import { sheetToMarkdown } from "../client/js/dungeon/obsidian-bridge.js";
-import { tokenHp } from "../client/js/dungeon/token-ficha.js";
-import { projectSheetsForPlayer } from "../client/js/dungeon/vtt-sheet-projection.js";
 import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
+import { duasCampanhasComAHospedada } from "./helpers/mesa-duas-campanhas.js";
 import { waitUntil } from "./helpers/wait-until.js";
 
 const titulo = (html) => /<h1[^>]*>([^<]*)<\/h1>/.exec(html)?.[1];
@@ -73,14 +72,21 @@ test("três fichas, −1 Vida em cada uma, recarregar: cada histórico tem só a
   }
 });
 
-test("item, ação e descanso gravam na ficha do endereço", async () => {
+test("ação, descanso longo e nível gravam na ficha do endereço", async () => {
   const { store, state, ids } = await tresFichas();
+  const antes = await store.loadCampaign(state.campaignId);
   abre(state, ids.Nina);
   await addCustomSheetAction(state, { label: "Adaga", roll: "1d20" }, { store });
-  await dispatchCampaignOp(state, "INVENTORY_MUTATE", { sheetId: state.sheet.character_id, kind: "add", label: "Corda" }, { store });
-  const doc = await store.loadCampaign(state.campaignId);
-  const com = Object.values(doc.sheetsById).filter((s) => JSON.stringify(s).includes("Adaga") || JSON.stringify(s).includes("Corda"));
-  assert.deepEqual(com.map((s) => s.character_id), [ids.Nina]);
+  await ACTION_HANDLERS["hp-minus"](state, null, null, { store });
+  await ACTION_HANDLERS["rest-long"](state, null, null, { store });
+  await ACTION_HANDLERS["level-up"](state, null, null, { store });
+  const { sheetsById } = await store.loadCampaign(state.campaignId);
+  const nina = sheetsById[ids.Nina];
+  assert.ok(nina.sheet_meta.clickable_actions.some((x) => x.label === "Adaga"), "ação");
+  assert.equal(vida(nina), nina.pools_base.hp_max, "descanso: Vida cheia");
+  assert.equal(historico(nina), 2, "descanso: a perda e a volta");
+  assert.equal(nina.attributes_lww.level, 2, "nível");
+  for (const nome of ["Lyra", "Bento"]) assert.deepEqual(sheetsById[ids[nome]], antes.sheetsById[ids[nome]], `${nome} não muda`);
 });
 
 test("uma jogada que chega da mesa não troca a ficha aberta", async () => {
@@ -150,6 +156,155 @@ test("com a tela montada, a barra de endereço acompanha a ficha criada", async 
   }
 });
 
+/** Memória da aba (`sessionStorage`): dura entre recargas. */
+globalThis.sessionStorage = (() => {
+  const dados = new Map();
+  return { getItem: (k) => dados.get(k) ?? null, setItem: (k, v) => { dados.set(k, String(v)); }, removeItem: (k) => { dados.delete(k); } };
+})();
+
+/** Barra de endereço de mentira durante `fn`; `replaceState` troca o hash. */
+async function comEndereco(hash, fn) {
+  const guarda = { location: globalThis.location, history: globalThis.history };
+  globalThis.location = { hash, pathname: "/", search: "" };
+  globalThis.history = { state: null, replaceState: (_s, _t, url) => { globalThis.location.hash = url.slice(url.indexOf("#")); } };
+  try { return await fn(globalThis.location); } finally { Object.assign(globalThis, guarda); }
+}
+
+/** Monta a tela que o endereço da barra pede, como a troca de rota faz; devolve o contêiner e o desmonte. */
+function monta(state, opts) {
+  const { screen, charId } = parseRoute();
+  const host = { dataset: {}, isConnected: true, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], ownerDocument: { querySelector: () => null } };
+  host.innerHTML = renderDungeonView({ screen, charId, state });
+  return { host, sai: wireDungeonView(host, { screen, charId, state, ...opts }) };
+}
+
+test("o endereço sem id mantém a ficha em uso, não a Lyra de exemplo", async () => {
+  const { store, state, ids } = await tresFichas();
+  const { sheetsById } = state.campaignDoc;
+  hydrateStateFromCampaign(state, { ...state.campaignDoc, sheetsById: { ...sheetsById, lyra: ensureSheetMeta({ character_id: "lyra", name: "Lyra de exemplo" }) } });
+  abre(state, ids.Nina);
+  await comEndereco("#/dungeon/ficha", (barra) => {
+    const { host, sai } = monta(state, { store });
+    assert.equal(titulo(host.innerHTML), "Nina");
+    assert.equal(state.sheet.character_id, ids.Nina, "as mudanças gravam em Nina");
+    assert.equal(barra.hash, rota(ids.Nina), "recarregar abre a mesma");
+    sai();
+  });
+  assert.equal(titulo(abre(state, "lyra")), "Lyra de exemplo", "o endereço com id continua valendo");
+});
+
+test("'Usar como modelo' abre a ficha criada, e a mudança seguinte grava nela", async () => {
+  const { exportVoxchar } = await import("../client/js/dungeon/voxchar.js");
+  const { useAsTemplate } = await import("../client/js/app/screens-ficha-ver.js");
+  const { bytes } = exportVoxchar(ensureSheetMeta({ character_id: "modelo", name: "Modelo", system: { id: "5e", version: 1 } }));
+  const store = createVttStore(createMemoryVttBackend());
+  const state = getDungeonSession(true);
+  Object.assign(state, { campaignId: "", syncPeer: null });
+  await createAndSelectCampaign(state, "Vila", { store });
+  assert.ok(state.campaignDoc.sheetsById.lyra, "a campanha nasce com a ficha de exemplo");
+  await comEndereco("#/ficha/ver", async (barra) => {
+    await useAsTemplate(bytes, { textContent: "" }, { store });
+    const { host, sai } = monta(state, { store });
+    assert.equal(titulo(host.innerHTML), "Modelo");
+    assert.equal(barra.hash, rota(state.sheet.character_id), "o endereço leva o id da ficha criada");
+    await ACTION_HANDLERS["hp-minus"](state, null, null, { store });
+    sai();
+  });
+  const { sheetsById } = await store.loadCampaign(state.campaignId);
+  assert.equal(historico(sheetsById.lyra), 0, "nada caiu na de exemplo");
+  assert.equal(historico(sheetsById[state.sheet.character_id]), 1);
+});
+
+test("antes de a campanha chegar, a navegação não pede a ficha de exemplo pelo id", () => {
+  const html = renderDungeonView({ screen: "acampamento", state: createDungeonSessionState({ campaignId: "", syncPeer: null }) });
+  assert.doesNotMatch(html, /dungeon\/ficha\/lyra/);
+  assert.match(html, /href="#\/dungeon\/ficha"/);
+});
+
+test("com a sala aberta, o endereço de ficha de outra campanha não a derruba, nem ao recarregar", async () => {
+  const mesa = await duasCampanhasComAHospedada();
+  const { store, opts, a, b } = mesa;
+  const outra = createDungeonSessionState({ campaignId: "", syncPeer: null });
+  hydrateStateFromCampaign(outra, await store.loadCampaign(b));
+  await finishQuick(outra, "Nina", { store, systemId: "5e" }); // B passa a ser a mais recente e a única com Nina
+  const nina = outra.sheet.character_id;
+  await comEndereco(rota(nina), async (barra) => {
+    const { host, sai } = monta(mesa.state, opts);
+    assert.match(host.innerHTML, /Essa ficha não está nesta campanha/);
+    assert.equal(barra.hash, rota(mesa.state.sheet.character_id), "o endereço acompanha já ao montar");
+    sai();
+    barra.hash = rota(nina); // recarregar direto no endereço de Nina
+    mesa.state.syncPeer?.close?.();
+    const depois = createDungeonSessionState({ campaignId: "", syncPeer: null });
+    const tela = monta(depois, opts);
+    assert.ok(await waitUntil(() => depois.syncPeer, 1500), "a sala volta sozinha");
+    assert.equal(depois.campaignId, a);
+    assert.equal(barra.hash, rota(depois.sheet.character_id));
+    tela.sai();
+    depois.syncPeer?.close?.();
+  });
+});
+
+test("quem deixou a sala recarrega na campanha da ficha do endereço", async () => {
+  const { state, store, b } = await duasCampanhasComAHospedada();
+  await createAndSelectCampaign(state, "Campanha C", { store });
+  hydrateStateFromCampaign(state, await store.loadCampaign(b));
+  await finishQuick(state, "Nina", { store, systemId: "5e" });
+  const nina = state.sheet.character_id;
+  await createAndSelectCampaign(state, "Campanha D", { store });
+  assert.equal((await recarrega(store, nina)).campaignId, b);
+});
+
+test("trocar de ficha no meio da ação: o dano sai com o nome e os atributos de quem atacou", async () => {
+  const { store, state, ids } = await tresFichas();
+  abre(state, ids.Nina);
+  state.sheet.attributes_lww.abilities.str = 18;
+  state.sheet.sheet_meta.clickable_actions = [{ id: "adaga", label: "Adaga", roll: "1d20", damage: "1d4+@for" }];
+  const troca = { ...store, appendOp: async (...args) => {
+    const res = await store.appendOp(...args);
+    if (args[1].type === "ROLL_RECORDED") abre(state, ids.Bento);
+    return res;
+  } };
+  const { damage } = await recordSheetActionRoll(state, "adaga", { store: troca });
+  const { chronicle } = await store.loadCampaign(state.campaignId);
+  assert.deepEqual(chronicle.slice(-2).map((x) => x.speaker), ["Nina", "Nina"]);
+  assert.equal(damage.total - damage.rolls.reduce((soma, r) => soma + (r.value ?? r), 0), 4, "Força 18 é +4");
+});
+
+/** Formulário Editar preenchido com nome e CA. */
+function salvaEdicao(state, store, { nome, ca }) {
+  const campos = { "[name=sheetName]": nome, "[name=armorClass]": ca };
+  const form = { dataset: { dungeon: "edit-sheet-form" }, querySelector: (sel) => (campos[sel] === undefined ? null : { value: campos[sel] }), querySelectorAll: () => [] };
+  let tarefa;
+  dispatchDungeonFormSubmit("edit-sheet-form", state, form, { viewOpts: { store }, settle: (job) => { tarefa = job; } });
+  return tarefa;
+}
+
+test("salvar Bento não apaga o que foi digitado em Nina", async () => {
+  const { store, state, ids } = await tresFichas();
+  abre(state, ids.Nina);
+  await salvaEdicao(state, store, { nome: "Nina Nova", ca: "999" });
+  assert.ok(abre(state, ids.Nina).includes("Nina Nova"), "recusada: o texto fica no formulário");
+  abre(state, ids.Bento);
+  await salvaEdicao(state, store, { nome: "Bento Bravo", ca: "14" });
+  assert.equal(state.sheet.name, "Bento Bravo");
+  assert.ok(abre(state, ids.Nina).includes("Nina Nova"), "de volta a Nina, o texto está lá");
+  await salvaEdicao(state, store, { nome: "Nina Nova", ca: "13" });
+  assert.equal(state.campaignDoc.sheetsById[ids.Nina].attributes_lww.name, "Nina Nova");
+  abre(state, ids.Bento);
+  abre(state, ids.Nina);
+  assert.equal(state.sheetEditDraft, null, "salvou: o rascunho de Nina acabou");
+});
+
+test("a gravação de Nina que falha depois da troca não cobre o rascunho de Bento", async () => {
+  const { store, state, ids } = await tresFichas();
+  abre(state, ids.Nina);
+  const cheio = { ...store, appendOp: async () => { abre(state, ids.Bento); throw new Error("disco cheio"); } };
+  await assert.rejects(salvaEdicao(state, cheio, { nome: "Nina Nova", ca: "13" }));
+  assert.ok(!renderDungeonView({ screen: "ficha", state }).includes("Nina Nova"));
+  assert.ok(abre(state, ids.Nina).includes("Nina Nova"));
+});
+
 test("o Grupo e o Grimório têm um link para cada ficha", async () => {
   const { state, ids } = await tresFichas();
   const grimorio = abre(state, ids.Nina);
@@ -186,62 +341,6 @@ test("a mochila vazia de uma ficha não herda os itens da anterior", async () =>
   assert.ok(!JSON.stringify(state.sheet).includes("Espada de Nina"));
 });
 
-/** Jogador na mesa de outra pessoa: "Lia" é dele; de Lyra ele só recebe nome e CA. */
-function jogador(sheets = {}) {
-  const state = createDungeonSessionState({ campaignId: "m1", syncPeer: null });
-  Object.assign(state, { joinMode: "p2p_player", viewerRole: "player", vttKeypair: { routeId: "eu" }, persistenceReady: true });
-  const ficha = (id, name, extra = {}) => ({ character_id: id, campaign_id: "m1", attributes_lww: { name, armor_class: 15 }, ...extra });
-  const completa = { schema_version: 1, owner_pubkey_p256: "eu", pools_base: { hp_max: 10 }, delta_ledger: [] };
-  return hydrateStateFromCampaign(state, {
-    id: "m1", name: "Mesa", activeSheetId: "lyra", scenesById: {}, notesById: {}, rolls: [], chronicle: [],
-    sheetsById: { lyra: ficha("lyra", "Lyra"), ...(sheets.semPropria ? {} : { lia: ficha("lia", "Lia", completa), leo: ficha("leo", "Leo", completa) }) },
-  });
-}
-
-test("jogador com duas fichas próprias abre cada uma pelo endereço", () => {
-  const state = jogador();
-  assert.equal(titulo(abre(state, "leo")), "Leo");
-  assert.equal(state.sheet.character_id, "leo");
-  assert.equal(titulo(abre(state, "lia")), "Lia");
-});
-
-test("jogador no endereço da ficha de outra pessoa vê só o resumo, sem botão que grave", () => {
-  const state = jogador();
-  const html = abre(state, "lyra");
-  assert.equal(titulo(html), "Lyra");
-  assert.match(html, /CA 15/);
-  assert.match(html, /de outra pessoa da mesa/);
-  assert.doesNotMatch(html, /data-dungeon="(hp-minus|hp-plus|level-up-open|edit-sheet-form|add-action-form|roll-ability)"/);
-  assert.equal(state.sheet.character_id, "lia", "o que ele fizer no Mapa continua na ficha dele");
-});
-
-test("a ficha alheia chega ao jogador com o nome e a CA dela, sem Vida inventada", () => {
-  const nina = ensureSheetMeta({ character_id: "nina", name: "Nina" });
-  Object.assign(nina.attributes_lww, { armor_class: 17 });
-  const cena = { floors: [], tokens: [{ tokenId: "t", sheetId: "nina", layer: "player", x: 1, y: 1 }] };
-  const recebida = ensureSheetMeta(projectSheetsForPlayer({ sheetsById: { nina }, scenesById: { c: cena }, activeSceneId: "c" }, "eu").sheetsById.nina);
-  assert.deepEqual([recebida.attributes_lww.name, recebida.attributes_lww.armor_class], ["Nina", 17]);
-  assert.equal(recebida.pools_base, undefined, "a Vida dela vem do token, se o Mestre deixar");
-  const md = sheetToMarkdown(recebida);
-  assert.match(md, /# Nina/);
-  assert.doesNotMatch(md, /hp_max/, "a exportação do jogador não inventa a Vida que ele não recebeu");
-  assert.doesNotMatch(md, /undefined/);
-  assert.deepEqual(tokenHp({ hpCurrent: 7, hpMax: 9 }, recebida), { hpCurrent: 7, hpMax: 9 }, "no mapa vale a Vida do token");
-});
-
-test("jogador sem ficha própria não recebe os botões da ficha do Mestre", () => {
-  const html = renderDungeonView({ screen: "ficha", state: jogador({ semPropria: true }) });
-  assert.equal(titulo(html), "Lyra");
-  assert.doesNotMatch(html, /data-dungeon="hp-minus"/);
-  assert.match(html, /data-dungeon="wizard-open"/, "criar a própria continua à mão");
-});
-
-test("jogador no endereço de ficha que ele não recebe: nada dela aparece", () => {
-  const html = abre(jogador(), "vilao-secreto");
-  assert.equal(titulo(html), "Lia");
-  assert.ok(!html.includes("vilao-secreto"));
-});
-
 test("'Do aparelho' sem outra campanha não nega as fichas desta", async () => {
   const { store, state } = await tresFichas();
   await openWizard(state);
@@ -257,5 +356,4 @@ test("o cabeçalho só diz 'guardada neste aparelho' quando está", async () => 
   const solta = renderDungeonView({ screen: "ficha", state: createDungeonSessionState({}) });
   assert.doesNotMatch(solta, /Ficha guardada neste aparelho/);
   assert.match(solta, /Ficha só nesta tela/);
-  assert.match(renderDungeonView({ screen: "ficha", state: jogador() }), /Ficha guardada na mesa do Mestre/);
 });

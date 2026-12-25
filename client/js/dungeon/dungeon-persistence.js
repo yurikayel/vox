@@ -10,6 +10,7 @@ import {
   buildCampaignFromSession,
   dispatchCampaignOp,
   campaignOfOpenSheet,
+  hostTabCampaign,
   hydrateStateFromCampaign,
   leaveCampaignRoom,
   openSheetAt,
@@ -51,7 +52,7 @@ export async function bootstrapDungeonPersistence(state, store = getDefaultVttSt
   await refreshStoreSummary(state, store);
   const routed = state.campaigns.some((c) => c.id === routeTableId) ? routeTableId : "";
   // Rota que pede uma mesa abre essa mesa ou nenhuma; só a rota sem id (ou com o id padrão) cai na mais recente.
-  const targetId = routed || (isExplicitTable(routeTableId) ? "" : state.campaignId || state.campaigns[0]?.id || "");
+  const targetId = routed || (isExplicitTable(routeTableId) ? "" : state.campaignId || hostTabCampaign(state.campaigns) || state.campaigns[0]?.id || "");
   if (targetId) {
     const first = await store.loadCampaign(targetId);
     const loaded = routed ? first : await campaignOfOpenSheet(state, store, first);
@@ -124,11 +125,12 @@ export async function openSavedCampaign(state, campaignId, store = getDefaultVtt
  * painel do HUD, onde ele não aparece).
  * @param {object} state Estado da sessão.
  * @param {string} rawInput Comando ou fórmula de dados.
- * @param {object} [opts={}] Opções (`mode`, `randomBytesFn`, `store`, `requestId` do pedido de teste, `secret`).
+ * @param {object} [opts={}] Opções (`mode`, `randomBytesFn`, `store`, `requestId` do pedido de teste, `secret`, `sheet` de quem rola).
  * @returns {Promise<object>} Resultado de `rollDiceFormula`; `{ok: false, roomLeft: true}` quando a sessão trocou de
  * campanha antes de a rolagem pela mesa abrir (nada é gravado na campanha aberta agora).
  */
 export async function recordFormulaRoll(state, rawInput, opts = {}) {
+  const { sheet = state.sheet } = opts; // a pessoa pode trocar de ficha enquanto a rolagem espera
   const chip = Boolean(state.rollSecret);
   const secret = opts.secret ?? chip;
   state.rollSecret = false;
@@ -137,7 +139,7 @@ export async function recordFormulaRoll(state, rawInput, opts = {}) {
   const mode = opts.mode || state.rollMode || "normal";
   const viaTable = await tryStartFairplayRoll(state, input, { ...opts, store: roomBoundStore(store, state), mode }).catch(roomLeftAsResult); // a rolagem pela mesa só grava na sala em que foi pedida
   if (viaTable) return viaTable;
-  const result = rollDiceFormula(input, { sheet: state.sheet, mode, randomBytesFn: opts.randomBytesFn });
+  const result = rollDiceFormula(input, { sheet, mode, randomBytesFn: opts.randomBytesFn });
   if (!result.ok) {
     state.rollSecret = chip; // fórmula inválida não é rolagem: o chip continua armado para a próxima
     state.rollError = result.error;
@@ -145,7 +147,7 @@ export async function recordFormulaRoll(state, rawInput, opts = {}) {
   }
   state.rollError = "";
   state.lastFormulaRoll = result;
-  await dispatchCampaignOp(state, "ROLL_RECORDED", { speaker: state.sheet?.name || "Aventureiro", rollResult: opts.requestId ? { ...result, requestId: opts.requestId } : result }, { store, refreshCampaignsList: true });
+  await dispatchCampaignOp(state, "ROLL_RECORDED", { speaker: sheet?.name || "Aventureiro", rollResult: opts.requestId ? { ...result, requestId: opts.requestId } : result }, { store, refreshCampaignsList: true });
   return result;
 }
 
@@ -157,17 +159,17 @@ export async function recordFormulaRoll(state, rawInput, opts = {}) {
  * @returns {Promise<{ ok: boolean, attack?: object, damage?: object|null, error?: string }>} Resultado completo.
  */
 export async function recordSheetActionRoll(state, actionId, opts = {}) {
-  const actions = state.sheet?.sheet_meta?.clickable_actions || [];
-  const action = actions.find((a) => a.id === actionId);
+  const { sheet } = state; // o dano é de quem atacou, mesmo com outra ficha aberta no meio
+  const action = (sheet?.sheet_meta?.clickable_actions || []).find((a) => a.id === actionId);
   if (!action) {
     state.rollError = "Ação clicável não encontrada na ficha.";
     return { ok: false, error: state.rollError };
   }
   const secret = opts.secret ?? Boolean(state.rollSecret); // o chip vale para o ataque e para o dano, que é a segunda rolagem
-  const attack = await recordFormulaRoll(state, `${action.roll} # ${action.label}`, { ...opts, secret });
+  const attack = await recordFormulaRoll(state, `${action.roll} # ${action.label}`, { ...opts, sheet, secret });
   if (!attack.ok) return { ok: false, attack, error: attack.error };
   const damage = action.damage
-    ? await recordFormulaRoll(state, `${action.damage} # Dano: ${action.label}`, { ...opts, mode: "normal", secret })
+    ? await recordFormulaRoll(state, `${action.damage} # Dano: ${action.label}`, { ...opts, sheet, mode: "normal", secret })
     : null;
   return { ok: true, attack, damage };
 }
