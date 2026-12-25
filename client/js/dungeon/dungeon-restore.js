@@ -5,6 +5,7 @@
  */
 import { clearNoticeLive } from "./notice-live.js";
 import { createDungeonSessionState, trackNoticePending } from "./dungeon-state.js";
+import { dropSheetDraft } from "./dungeon-persistence-sheet-system.js";
 import { hydrateStateFromCampaign, leaveRoomUnlessSame } from "./dungeon-sync-bridge.js";
 import { currentVttAccount, getDefaultVttStore } from "./vtt-store.js";
 import { forgetTabPlayerKey, guestInviteFor } from "./vtt-sync-codec.js";
@@ -173,6 +174,7 @@ export async function saveRestoredPackage(state, unpacked, store, label, opts = 
   for (const bytes of unpacked.blobs.values()) await store.putBlob(bytes);
   const saved = await store.saveCampaign(unpacked.campaign);
   hydrateStateFromCampaign(leaveRoomUnlessSame(state, saved.id), saved);
+  dropSheetDraft(state); // a ficha agora é a do arquivo
   await refreshStoreSummary(state, store);
   state.campaignNotice = `Campanha "${saved.name}" restaurada (${label}).`;
   return { ok: true, kind: label, campaignId: saved.id };

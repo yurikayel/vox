@@ -249,6 +249,15 @@ async function countPendingWithBackend(backend, cfg, campaignId) {
   return (await backend.getOpsByCampaign(campaignId)).length;
 }
 
+/** Troca as ops pendentes por um snapshot quando já são muitas. Se falha, as ops ficam e a próxima op tenta de novo. */
+async function snapshotIfDue(backend, cfg, doc) {
+  const pendingOps = await backend.getOpsByCampaign(doc.id);
+  if (pendingOps.length < cfg.snapshotInterval) return false;
+  await backend.put(STORES.snapshots, { campaignId: doc.id, doc, lamport: doc.lamport, updatedAt: doc.updatedAt });
+  await backend.deleteOpsByCampaign(doc.id);
+  return true;
+}
+
 async function appendOpWithBackend(backend, cfg, campaignId, op) {
   const meta = await guardCampaign(backend, cfg, campaignId);
   const current = meta ? await replayStored(backend, campaignId) : null;
@@ -256,14 +265,9 @@ async function appendOpWithBackend(backend, cfg, campaignId, op) {
   const next = reduceCampaign(current, op);
   if (next === current) return { campaign: current, snapshotted: false, duplicate: true };
   await backend.put(STORES.ops, { campaignId, opId: op.opId, lamport: op.lamport, ts: op.ts, op });
-  const pendingOps = await backend.getOpsByCampaign(campaignId);
-  let snapshotted = false;
-  if (pendingOps.length >= cfg.snapshotInterval) {
-    await backend.put(STORES.snapshots, { campaignId, doc: next, lamport: next.lamport, updatedAt: next.updatedAt });
-    await backend.deleteOpsByCampaign(campaignId);
-    snapshotted = true;
-  }
-  await backend.put(STORES.campaigns, toCampaignMeta(next, meta.holderRouteId || "", meta.hostSession));
+  // A op está no aparelho: daqui em diante nada é fatal. Dizer "não salvou" faria a pessoa repetir, e o item entraria duas vezes.
+  const snapshotted = await snapshotIfDue(backend, cfg, next).catch(() => false);
+  await backend.put(STORES.campaigns, toCampaignMeta(next, meta.holderRouteId || "", meta.hostSession)).catch(() => {});
   return { campaign: next, snapshotted, duplicate: false };
 }
 
