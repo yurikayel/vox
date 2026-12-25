@@ -4,6 +4,7 @@
  */
 
 import * as render from "../render.js";
+import { renderWallet } from "../render/profile.js";
 import * as wallet from "../wallet.js";
 import * as upload from "../upload.js";
 import * as share from "../share.js";
@@ -411,7 +412,7 @@ export async function showWallet() {
     if (routeLeft(scope)) return;
   }
 
-  render.renderWallet(main, { address: user, balance, hasWallet: wallet.hasWallet() });
+  renderWallet(main, { address: user, balance, hasWallet: wallet.hasWallet() });
   // Gerar a chave (RSA-4096) e sincronizar a identidade levam segundos. O recarregamento confere a rota de AGORA, não a que
   // esta tela capturou: quem ficou na carteira recarrega; quem saiu não tem a tela coberta; e quem saiu e voltou (a carteira
   // nova, montada na volta, nasceu sem a chave) recarrega a tela nova, que passa a mostrá-la.

@@ -7,6 +7,8 @@ import { renderNetworkWizard, renderBackupWizard, renderWalletWizard } from "../
 import { parseRoute } from "../client/js/app/route-parse.js";
 
 const render = await import("../client/js/render.js");
+const desenhoTopico = await import("../client/js/render/profile-compose-topic.js");
+const desenhoEtapas = await import("../client/js/render/profile-compose-wizards.js");
 const steps = (html) => (html.match(/class="compose-step"/g) || []).length;
 
 function routeFor(hash) {
@@ -24,11 +26,11 @@ test("etapas — proposta, comunidade e feira preservam campos e declaram obriga
   assert.equal(steps(m.innerHTML), 5);
   assert.ok(m.innerHTML.includes('id="prop-days"') && m.innerHTML.includes('id="prop-quorum"') && m.innerHTML.includes("Quantas pessoas precisam votar"));
   assert.ok(m.innerHTML.includes('data-step-required="prop-title"') && m.innerHTML.includes('id="btn-submit-proposal"'));
-  render.renderComposeCommunity(m);
+  desenhoEtapas.renderComposeCommunity(m);
   assert.equal(steps(m.innerHTML), 5);
   assert.ok(m.innerHTML.includes('data-step-required="comm-title,comm-id"'));
   for (const id of ["comm-photo-file", "comm-type", "comm-category", "comm-desc", "btn-submit-comm"]) assert.ok(m.innerHTML.includes(`id="${id}"`), id);
-  render.renderComposeListing(m, "feira", "Feira", { defaultPix: "a@b.org" });
+  desenhoEtapas.renderComposeListing(m, "feira", "Feira", { defaultPix: "a@b.org" });
   assert.equal(steps(m.innerHTML), 5);
   assert.ok(m.innerHTML.includes("a@b.org") && m.innerHTML.includes('data-review-from="listing-body"'));
 });
@@ -38,7 +40,7 @@ test("enquete — opções do construtor viram linhas lidas pelo classificador",
   assert.deepEqual(parsePollOptions(body), ["Praça A", "Praça B"]);
   assert.equal(appendPollOptionsToBody("Texto", []), "Texto");
   const m = { innerHTML: "" };
-  render.renderComposeTopic(m, "");
+  desenhoTopico.renderComposeTopic(m, "");
   assert.ok(m.innerHTML.includes('id="civic-poll-builder"') && m.innerHTML.includes('id="btn-civic-poll-add"'));
 });
 

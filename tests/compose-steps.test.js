@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { renderStep, renderStepHeader, renderComposeBlocked, renderFeiraDisabled, COMPOSE_TOPIC_STEPS } from "../client/js/render/compose-steps.js";
 
-const render = await import("../client/js/render.js");
+const desenhoTopico = await import("../client/js/render/profile-compose-topic.js");
 
 test("compose-steps — cabeçalho mostra etapa N de M e progresso", () => {
   const html = renderStepHeader(2);
@@ -24,7 +24,7 @@ test("compose-steps — só a primeira etapa começa visível; a última publica
 
 test("compose-steps — compositor de post tem 5 etapas e preserva os campos", () => {
   const main = { innerHTML: "" };
-  render.renderComposeTopic(main, "");
+  desenhoTopico.renderComposeTopic(main, "");
   const html = main.innerHTML;
   assert.equal((html.match(/class="compose-step"/g) || []).length, 5);
   for (const id of ["topic-comm-id", "topic-title", "topic-body", "topic-civic-tag", "chat-transcript-input", "btn-submit-topic"]) {

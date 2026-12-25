@@ -1,47 +1,16 @@
 /**
- * @file Tela de composição de resposta a tópico e persistência/assinatura local de respostas.
+ * @file Tela de composição de resposta a tópico. Assinar e guardar a resposta fica em `compose-shared.js`, que o comentário da Praça também usa.
  *
  * @module app/compose-reply
  */
 
 import * as gql from "../graphql.js";
 import * as render from "../render.js";
-import * as wallet from "../wallet.js";
-import * as upload from "../upload.js";
-import * as featureFlags from "../feature-flags.js";
-import * as permanence from "../permanence-notice.js";
+import { renderComposeReply } from "../render/profile-compose-topic.js";
 import * as share from "../share.js";
 import * as cacheNode from "../cache-node.js";
-import * as peers from "../peers.js";
-import * as localAccount from "../identity/index.js";
-import * as mod from "../moderation.js";
-import { randomBase36 } from "../shared/html.js";
 import { getActiveUser, makeShellProps } from "./context.js";
-import { resolveCommunityMetadata } from "./community-metadata.js";
-import { resolveTopicContent } from "./community-topic-screen.js";
-import { leaveComposeAfterPublish } from "./compose-shared.js";
-
-/**
- * Diz se o tópico está trancado pela moderação.
- *
- * @param {string} topicId Tópico.
- * @param {string} communityId Comunidade.
- * @param {string} user Rota de quem vê.
- * @returns {Promise<boolean>}
- */
-async function resolveTopicLockState(topicId, communityId, user) {
-  if (!topicId) return false;
-  try {
-    const { topic } = await resolveTopicContent(topicId, communityId, user);
-    if (!topic) return false;
-    const meta = await resolveCommunityMetadata(communityId).catch(() => null);
-    const modActions = await mod.fetchModActions(communityId).catch(() => []);
-    const filtered = mod.applyFilters([topic], modActions, meta?.owner, meta?.moderators);
-    return Boolean(filtered[0]?.isLocked);
-  } catch {
-    return false;
-  }
-}
+import { leaveComposeAfterPublish, persistLocalReply, resolveTopicLockState } from "./compose-shared.js";
 
 /**
  * Acha autor e trecho da resposta pai para citar.
@@ -111,28 +80,6 @@ function renderLockedTopicNotice(main, topicId, communityId) {
 }
 
 /**
- * Envia a resposta para a Permaweb se houver carteira e a pessoa confirmar.
- *
- * @param {string} topicId Tópico.
- * @param {string} communityId Comunidade.
- * @param {string} body Texto da resposta.
- * @param {string} replyId Identificador da resposta.
- * @param {string} authorDisplay Nome exibido do autor.
- */
-async function tryUploadReplyToPermaweb(topicId, communityId, body, replyId, authorDisplay) {
-  if (!featureFlags.isFeatureEnabled("arweaveUpload") || !wallet.hasWallet()) return;
-  if (!(await permanence.confirmPermanentPublish())) return;
-  try {
-    const tags = upload.buildTags("reply", {
-      "Reply-To": topicId,
-      "Community-Id": communityId,
-      "Local-Origin-Id": replyId,
-    });
-    await upload.postData({ replyTo: topicId, body, communityId, authorDisplay }, tags);
-  } catch {}
-}
-
-/**
  * Compositor de resposta a tópico.
  *
  * @param {string} topicId ID do tópico alvo.
@@ -151,42 +98,8 @@ export async function showComposeReply(topicId, communityId, parentId = "") {
   }
 
   const { parentAuthor, parentExcerpt } = await resolveParentReplyContext(parentId, communityId);
-  render.renderComposeReply(main, topicId, communityId, { parentId, parentAuthor, parentExcerpt });
+  renderComposeReply(main, topicId, communityId, { parentId, parentAuthor, parentExcerpt });
 
   const form = document.getElementById("form-compose-reply");
   if (form) bindComposeReplySubmit(form, topicId, communityId, parentId);
-}
-
-/**
- * Salva resposta local assinada, propaga no gossip P2P e envia à Permaweb se habilitado.
- *
- * @param {string} topicId ID do tópico respondido.
- * @param {string} communityId ID da comunidade.
- * @param {string} body Corpo textual da resposta.
- * @param {object} [arg3] Opções adicionais (`parentId`).
- * @returns {Promise<object>} Resposta assinada persistida.
- */
-export async function persistLocalReply(topicId, communityId, body, { parentId = "" } = {}) {
-  const isLocked = await resolveTopicLockState(topicId, communityId, null);
-  if (isLocked) {
-    throw new Error("Este debate foi encerrado pela moderação e não aceita novas respostas.");
-  }
-
-  const replyId = "rep_" + randomBase36(8);
-  const myDisplayName = localAccount.getDisplayName() || localAccount.getProfileEnrichment()?.displayName || "";
-  const myAvatar = localAccount.getProfileEnrichment()?.avatarUrl || "";
-  const signed = await localAccount.signPayload({
-    id: replyId,
-    type: "reply",
-    replyTo: topicId,
-    communityId,
-    body,
-    parentId: parentId || "",
-    authorDisplay: myDisplayName,
-    authorAvatar: myAvatar,
-  });
-  await cacheNode.saveLocalPost(signed);
-  peers.broadcastGossip(signed);
-  await tryUploadReplyToPermaweb(topicId, communityId, body, replyId, myDisplayName);
-  return signed;
 }

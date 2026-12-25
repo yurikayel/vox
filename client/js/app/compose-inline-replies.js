@@ -11,7 +11,7 @@ import * as cacheNode from "../cache-node.js";
 import * as localAccount from "../identity/index.js";
 import { appendInlineReply, fieldOf, setComposerError, setReplyTarget, syncComposer, syncPanelCount } from "../render/feed-comments.js";
 import { insertTopicReply } from "../render/topic.js";
-import { persistLocalReply } from "./compose-reply.js";
+import { persistLocalReply } from "./compose-shared.js";
 
 export { appendInlineReply, showMoreComments } from "../render/feed-comments.js";
 
