@@ -10,6 +10,7 @@ import * as localAccount from "../identity/index.js";
 import { LOCAL_WIPE_NOTICE } from "../identity/index.js";
 import { PIX_RECEIVER_NAME_NOTICE_PT } from "../pix-key.js";
 import { MINORS_ENABLED } from "../age-gate.js";
+import { meshDiscoverableHint } from "../i18n-pt-br.js";
 import { escapeHtml, shortId } from "./util.js";
 import { renderIdentityMetaForm } from "./profile-identity-meta.js";
 import { renderSovereigntyCard } from "./profile-sovereignty.js";
@@ -113,7 +114,7 @@ function renderProfileIdentitySettingsCard({ displayName, oauthProvider, current
 }
 
 /**
- * Cartão de ser descoberto na malha.
+ * Cartão de aparecer na busca.
  *
  * @param {boolean} meshDiscoverable
  * @param {boolean} cardHeld A conta voltou e o cartão novo espera a resposta de um servidor.
@@ -128,15 +129,16 @@ function renderProfileMeshDiscoverableCard(meshDiscoverable, cardHeld) {
     : "";
   return `
     <div class="card" style="margin-top:0.75rem;">
-      <h3>Descoberta na malha</h3>
+      <h3>Aparecer na busca</h3>
       <div class="form-group" style="display:flex; align-items:flex-start; gap:0.6rem; margin-top:0.5rem;">
         <input type="checkbox" id="profile-mesh-discoverable" ${meshDiscoverable ? "checked" : ""} style="width:1.1rem; height:1.1rem; margin-top:0.2rem;" />
         <div>
           <label for="profile-mesh-discoverable" style="margin:0; font-weight:600;">Aparecer na busca de outros aparelhos</label>
-          <p class="desc" style="font-size:0.82rem; margin:0.25rem 0 0;">Cartão assinado opt-in para pares conectados; sem ranking nem servidor central.</p>
+          <p class="desc" style="font-size:0.82rem; margin:0.25rem 0 0;">${escapeHtml(meshDiscoverableHint)}</p>
         </div>
       </div>
       ${held}
+      <div id="profile-search-exit" role="status"></div>
     </div>`;
 }
 

@@ -18,6 +18,7 @@ import { bindProfileVaultSync } from "./profile-vault-sync.js";
 import { invalidateProfileCache } from "./profile-screen-data.js";
 import { broadcastActiveIdentityChanges } from "./profile-screen-settings.js";
 import { holdRestoredCard } from "../peers-gossip-profile.js";
+import { honorNotedExit } from "../central-memory-directory.js";
 
 /**
  * Liga o formulário de criar nova conta no cofre.
@@ -106,6 +107,7 @@ function bindSwitchAndRemoveVaultAccounts(address, onReload) {
       try {
         const ok = await localAccount.switchActiveAccount(targetRoute);
         if (ok) {
+          honorNotedExit();
           invalidateProfileCache();
           broadcastActiveIdentityChanges();
           share.showToast("Identidade alternada com sucesso!");

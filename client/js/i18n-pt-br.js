@@ -53,7 +53,7 @@ export const meshDiscoverableLabel = "Aparecer na busca de outros aparelhos";
 
 /** Export `meshDiscoverableHint` do módulo. @type {string} */
 export const meshDiscoverableHint =
-  "Se você quiser, publica nome, foto e bio para aparelhos conectados — sem lista central.";
+  "Vem ligado. Seu nome, foto e bio ficam num cartão público, guardado no servidor da comunidade e nos aparelhos que se conectam a ele. Se você desligar, o cartão sai da busca e suas publicações continuam no feed.";
 
 /** Export `peopleSectionMesh` do módulo. @type {string} */
 export const peopleSectionMesh = "🔗🟢";

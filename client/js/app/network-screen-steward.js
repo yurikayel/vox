@@ -1,6 +1,7 @@
 /** @file Steward wizard and network identity synchronization handlers. */
 
 import * as render from "../render.js";
+import { renderStewardWizard } from "../render/network-steward.js";
 import * as share from "../share.js";
 import * as inbox from "../inbox.js";
 import * as communityMirror from "../community-mirror.js";
@@ -78,6 +79,6 @@ export async function showStewardWizard() {
   const mirrorLast =
     communityMirror.getMirrorStatusForCommunity(draft.communityId) ||
     communityMirror.loadMirrorTelemetry().lastError;
-  render.renderStewardWizard(main, { draft, step, mirrorLast });
+  renderStewardWizard(main, { draft, step, mirrorLast });
   bindStewardWizardForm();
 }
