@@ -1,8 +1,13 @@
 /**
- * @file Estado e controles de visualização/DOM do compositor inline.
+ * @file Estado e controles de visualização/DOM do compositor inline, e o texto do post em escrita guardado no aparelho.
+ *
+ * O texto fica em `<POST_DRAFTS_KEY>:<conta>`, um por lugar (a comunidade que a tela preencheu, ou a Ágora). Quem guarda é sempre a
+ * conta que abriu o compositor, não a ativa na hora de gravar: em aparelho dividido, uma pessoa não vê o texto da outra.
  */
 import * as cacheNode from "../cache-node.js";
 import { escapeHtml } from "../shared/html.js";
+import { readAccountData, writeAccountData } from "../social.js";
+import { getCachedRouteIdSync, listVaultAccountsSync } from "../identity/index.js";
 
 /** Formato aceito para o id de uma comunidade vinda de fora (mesmo de `COMMUNITY_ID_PATTERN` do espelho). @type {RegExp} */
 const COMMUNITY_SLUG_RE = /^[a-zA-Z0-9._-]{1,128}$/;
@@ -227,13 +232,29 @@ export function hideComposerImageOptionBars() {
   if (tb) tb.style.display = "none";
 }
 
+let undoneListener = () => {};
+
+/**
+ * Registra quem devolve o texto quando a pessoa desfaz a publicação.
+ * @param {() => void} fn Chamada com o post já apagado.
+ * @returns {void}
+ */
+export function onPublishUndone(fn) {
+  undoneListener = fn;
+}
+
 /**
  * Atualiza contadores e estado do botão publicar do compositor inline. O botão só habilita com texto ou com anexo do rascunho
- * da montagem que está na tela.
+ * da montagem que está na tela. Sem argumento, é o Desfazer da publicação que chama, com o post já apagado: o texto volta ao rascunho.
+ * Qualquer outro chamador passa o `draft`.
  * @param {ComposerDraft} [draft] Rascunho da montagem (padrão: o do compositor que está no documento).
  * @returns {void}
  */
-export function syncInlineComposerUi(draft = currentDraft()) {
+export function syncInlineComposerUi(draft) {
+  if (!draft) {
+    undoneListener();
+    draft = currentDraft();
+  }
   const root = document.getElementById("feed-inline-composer");
   if (!root) return;
   const textarea = document.getElementById("inline-topic-body");
@@ -323,5 +344,119 @@ export function expandInlineComposer() {
   const textarea = document.getElementById("inline-topic-body");
   textarea?.focus();
   populateCommunityDatalist();
-  syncInlineComposerUi();
+  syncInlineComposerUi(currentDraft());
+}
+
+/** Textos de post por terminar: `{ "c:<comunidade>": { text, comm } }` por conta; não sai do aparelho. @type {string} */
+export const POST_DRAFTS_KEY = "vox-post-drafts-v1";
+
+/** O que não coube no armazenamento, por conta: vale só nesta aba. @type {Map<string, object>} */
+const draftsInTab = new Map();
+
+let forgetListener = () => {};
+
+/**
+ * Registra quem esvazia o texto que está na tela quando os dados do aparelho vão ser apagados.
+ * @param {() => void} fn Chamada sem argumentos.
+ * @returns {void}
+ */
+export function onForgetDrafts(fn) {
+  forgetListener = fn;
+}
+
+/**
+ * Esquece todo texto em escrita que esta aba ainda tem de memória. Roda no começo de "Apagar conta local", antes de as chaves
+ * saírem: a página grava o que está pendente ao fechar, e isso traria de volta o texto de quem acabou de se apagar.
+ * @returns {void}
+ */
+export function forgetDraftsInTab() {
+  draftsInTab.clear();
+  forgetListener();
+}
+
+/**
+ * Diz se a conta ainda está neste aparelho: é a ativa ou está na lista.
+ * @param {string} account Conta.
+ * @returns {boolean}
+ */
+export function accountOnDevice(account) {
+  return Boolean(account) && (account === getCachedRouteIdSync() || listVaultAccountsSync().some((a) => a.routeId === account));
+}
+
+/**
+ * Lê os rascunhos de uma conta.
+ * @param {string} account Conta, ou "" sem conta.
+ * @returns {Record<string, { text: string, comm: string }>}
+ */
+export function readPostDrafts(account) {
+  if (draftsInTab.has(account)) return draftsInTab.get(account);
+  if (!account) return {};
+  try {
+    return JSON.parse(readAccountData(POST_DRAFTS_KEY, account)) || {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Guarda o texto de um lugar; vazio apaga. O que não couber fica na memória da aba. De uma conta que já saiu do aparelho, não guarda
+ * nada, nem na memória.
+ * @param {{ account: string, place: string, text: string, comm: string }} entry Texto, de quem e de onde.
+ * @returns {boolean} `true` se o aparelho guardou.
+ */
+export function writePostDraft({ account, place, text, comm }) {
+  if (account && !accountOnDevice(account)) {
+    draftsInTab.delete(account);
+    return false;
+  }
+  const drafts = { ...readPostDrafts(account) };
+  if (text.trim()) drafts[place] = { text, comm };
+  else delete drafts[place];
+  let saved = false;
+  try {
+    if (Object.keys(drafts).length) saved = Boolean(account) && writeAccountData(POST_DRAFTS_KEY, JSON.stringify(drafts), account);
+    else {
+      localStorage.removeItem(`${POST_DRAFTS_KEY}:${account}`);
+      saved = true;
+    }
+  } catch {
+    /* armazenamento bloqueado: fica na aba */
+  }
+  if (saved) draftsInTab.delete(account);
+  else draftsInTab.set(account, drafts);
+  return saved;
+}
+
+/**
+ * Apaga os rascunhos das contas que já saíram deste aparelho.
+ * @returns {void}
+ */
+export function dropDraftsOfGoneAccounts() {
+  try {
+    const here = listVaultAccountsSync().map((a) => a.routeId);
+    if (!here.length) return;
+    const keep = new Set([...here, getCachedRouteIdSync()].map((id) => `${POST_DRAFTS_KEY}:${id}`));
+    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+    keys.filter((key) => key.startsWith(`${POST_DRAFTS_KEY}:`) && !keep.has(key)).forEach((key) => localStorage.removeItem(key));
+  } catch {
+    /* armazenamento bloqueado: nada a apagar */
+  }
+}
+
+/**
+ * Diz se o rascunho da conta só existe na memória desta aba, porque o armazenamento recusou.
+ * @param {string} account Conta.
+ * @returns {boolean}
+ */
+export function draftOnlyInTab(account) {
+  return draftsInTab.has(account);
+}
+
+/**
+ * Esquece o que a aba guardava de memória para uma conta.
+ * @param {string} account Conta, ou "" sem conta.
+ * @returns {void}
+ */
+export function forgetTabDraft(account) {
+  draftsInTab.delete(account);
 }

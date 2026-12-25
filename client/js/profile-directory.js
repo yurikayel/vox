@@ -14,6 +14,11 @@ import { dedupeAsync } from "./shared/async-dedupe.js";
 import { isAllowed } from "./age-gate.js";
 
 const CARDS_KEY = "vox-profile-cards-v1";
+/** Contas que voltaram a este aparelho e cujo cartão público ainda não chegou (lista de `routeId`; não sai do aparelho). */
+const HELD_KEY = "vox-own-card-held-v1";
+/** Quem saiu da busca: `routeId` → `{ at }`; a própria conta guarda também a retirada assinada (`card`) e se ela espera o servidor (`pending`). */
+const EXITS_KEY = "vox-search-exits-v1";
+const EXITS_MAX = 3000;
 const FORBIDDEN_CARD_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 let profileMemorySink = null;
 
@@ -165,7 +170,8 @@ export function setProfileCard(routeId, partial, { fromNetwork = false } = {}) {
 
   cards.set(id, nextCard);
   saveCardsMap(cards);
-  if (profileMemorySink && isShareableCard(nextCard)) profileMemorySink({ type: "PROFILE_CARD", card: nextCard });
+  if (partial?.signedCard) clearSearchExit(id, Number(nextCard.gossipCardAt || 0));
+  if (profileMemorySink && isShareableCard(nextCard)) profileMemorySink({ type: "PROFILE_CARD", card: toSharedEntry(nextCard) });
 }
 
 /** Obtém ProfileCard.
@@ -215,24 +221,176 @@ export function hasChosenCardName(card) {
   return Boolean(name) && !id.startsWith(name) && !/^vx_/i.test(name);
 }
 
+/**
+ * Nome escolhido no cartão público de uma conta.
+ * @param {string} routeId Id de rota (`vx_...`).
+ * @returns {string} O nome, ou "" se não há cartão ou ele só traz o id.
+ */
+export function getChosenCardName(routeId) {
+  const card = getProfileCard(routeId);
+  return hasChosenCardName(card) ? String(card.name).trim() : "";
+}
+
+/**
+ * Lê a lista de contas com o cartão segurado.
+ * @returns {string[]}
+ */
+function readHeld() {
+  try {
+    const list = JSON.parse(localStorage.getItem(HELD_KEY) || "[]");
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Quem publica o cartão quando ele é solto, ou `null`. @type {(() => void)|null} */
+let releasedSink = null;
+
+/**
+ * Registra quem publica o cartão assim que ele deixa de estar segurado.
+ * @param {(() => void)|null} fn Chamado sem argumentos.
+ * @returns {void}
+ */
+export function registerOwnCardReleasedSink(fn) {
+  releasedSink = fn;
+}
+
+/**
+ * Segura ou solta o cartão de uma conta que voltou: enquanto o cartão público dela não chega, publicar um novo
+ * apagaria a bio, a foto e os outros campos que este aparelho não conhece.
+ * @param {string} routeId Id de rota (`vx_...`).
+ * @param {boolean} held `true` segura; `false` solta.
+ * @returns {void}
+ */
+export function setOwnCardHeld(routeId, held) {
+  const before = readHeld();
+  const rest = before.filter((id) => id !== routeId);
+  try {
+    localStorage.setItem(HELD_KEY, JSON.stringify(held ? [...rest, routeId] : rest));
+  } catch {
+    /* armazenamento indisponível */
+  }
+  if (!held && before.includes(routeId)) releasedSink?.();
+}
+
+/**
+ * Diz se o cartão da conta está segurado neste aparelho.
+ * @param {string} [routeId] Id de rota; sem ele, a conta ativa.
+ * @returns {boolean}
+ */
+export function isOwnCardHeld(routeId = localAccount.getCachedRouteIdSync()) {
+  return readHeld().includes(routeId);
+}
+
+/**
+ * Lê as retiradas da busca que este aparelho conhece.
+ * `card`: só das contas deste aparelho; `remote`: chegou de outro aparelho com a conta inativa aqui; `honored`: a opção já
+ * foi desligada por causa dela.
+ * @returns {Record<string, {at: number, card?: object, pending?: boolean, elsewhere?: boolean, remote?: boolean, honored?: boolean}>} Retiradas por conta.
+ */
+export function readExits() {
+  try {
+    const exits = JSON.parse(localStorage.getItem(EXITS_KEY) || "{}");
+    return exits && typeof exits === "object" && !Array.isArray(exits) ? exits : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Grava as retiradas, tirando as de outras pessoas anotadas há mais tempo quando passam do teto.
+ * @param {object} exits Retiradas por conta.
+ */
+export function saveExits(exits) {
+  const extra = Object.keys(exits).length - EXITS_MAX;
+  if (extra > 0) for (const id of Object.keys(exits).filter((k) => !exits[k].card).slice(0, extra)) delete exits[id];
+  try {
+    localStorage.setItem(EXITS_KEY, JSON.stringify(exits));
+  } catch {
+    /* armazenamento indisponível */
+  }
+}
+
+/**
+ * Retirada da busca conhecida de uma conta.
+ * @param {string} routeId Id de rota (`vx_...`).
+ * @returns {{at: number, card?: object, pending?: boolean, elsewhere?: boolean, remote?: boolean, honored?: boolean}|null}
+ */
+export function getSearchExit(routeId) {
+  const exits = readExits();
+  return Object.hasOwn(exits, routeId) ? exits[routeId] : null;
+}
+
+/**
+ * A pessoa saiu da busca? Os posts dela continuam no feed.
+ * @param {string} routeId Id de rota (`vx_...`).
+ * @returns {boolean}
+ */
+export function hasLeftSearch(routeId) {
+  return (getSearchExit(routeId) || { elsewhere: true }).elsewhere !== true;
+}
+
+/**
+ * Anota a retirada assinada e apaga o cartão. A da própria conta fica pendente até um servidor a guardar.
+ * @param {object} signed Retirada assinada, já conferida.
+ * @param {boolean} [pending=true] `false`: um servidor já a guardou.
+ */
+export function recordSearchExit(signed, pending = true) {
+  const id = String(signed?.routeId || "");
+  if (!isSafeCardKey(id)) return;
+  removeProfileCard(id);
+  const { [id]: _old, ...exits } = readExits();
+  const active = id === localAccount.getCachedRouteIdSync();
+  const own = active || localAccount.listVaultAccountsSync().some((a) => a.routeId === id);
+  saveExits({ ...exits, [id]: { at: Number(signed.editedAt), ...(own && { card: signed, pending }), ...(own && !active && { remote: true }) } });
+}
+
+/**
+ * Chegou um cartão visível mais novo: a retirada deixa de valer. Se este aparelho segue com a busca desligada, foi outro
+ * aparelho da conta que publicou, e isso fica anotado (`elsewhere`) em vez de ser desfeito sozinho.
+ * @param {string} id Conta.
+ * @param {number} at Data do cartão novo.
+ */
+function clearSearchExit(id, at) {
+  const exits = readExits();
+  if (!Object.hasOwn(exits, id)) return;
+  if (id === localAccount.getCachedRouteIdSync() && !localAccount.getMeshDiscoverable()) exits[id] = { at, elsewhere: true };
+  else delete exits[id];
+  saveExits(exits);
+}
+
 // Só sai do aparelho cartão com nome escolhido: conta só com a chave é a descartável que suja a rede.
-// O próprio cartão também não sai quando a pessoa desligou "aparecer na malha".
+// O próprio cartão também não sai quando a pessoa desligou "aparecer na malha" nem enquanto está segurado.
+// Sem assinatura (nome visto num post, conta que acabou de voltar) não sai: quem recebe ignora, mas o servidor de memória
+// o guardaria no lugar do assinado, e a bio e a foto da pessoa sumiriam.
 /**
  * Diz se o cartão pode ser compartilhado com a malha.
  * @param {object} card Cartão
  * @returns {boolean} `true` se pode.
  */
 function isShareableCard(card) {
-  if (!hasChosenCardName(card)) return false;
+  if (!card.signedCard || !hasChosenCardName(card) || isOwnCardHeld(card.routeId)) return false;
   return card.routeId !== localAccount.getCachedRouteIdSync() || (localAccount.getMeshDiscoverable() && isAllowed("discoverable"));
 }
 
 /**
- * Cartões que este aparelho manda para a memória central e para a malha.
- * @returns {Array<object>} Cartões descobríveis que podem sair do aparelho.
+ * Entrada que viaja: a data assinada vai também no topo, onde o servidor a lê para não trocar o novo pelo velho.
+ * @param {object} card Cartão do diretório.
+ * @returns {object} Entrada.
+ */
+const toSharedEntry = (card) => ({ ...card, editedAt: Number(card.signedCard.editedAt) });
+
+/**
+ * Cartões que este aparelho manda para a memória central e para a malha, e a retirada da conta ativa, se ela saiu da
+ * busca. Conta que voltou e ainda procura o próprio cartão espera: a retirada apagaria a bio e a foto que ela busca.
+ * @returns {Array<object>} Entradas que podem sair do aparelho.
  */
 export function listShareableProfileCards() {
-  return listDiscoverableProfileCards().filter(isShareableCard);
+  const me = localAccount.getCachedRouteIdSync();
+  const exit = localAccount.getMeshDiscoverable() || isOwnCardHeld(me) ? null : getSearchExit(me)?.card;
+  const cards = listDiscoverableProfileCards().filter(isShareableCard).map(toSharedEntry);
+  return exit ? [...cards, { routeId: me, discoverable: false, editedAt: exit.editedAt, signedCard: exit }] : cards;
 }
 
 /** Operação `listDiscoverableProfileCards` do módulo.
@@ -240,8 +398,10 @@ export function listShareableProfileCards() {
  */
 export function listDiscoverableProfileCards() {
   const cards = loadCardsMap();
+  const exits = readExits();
   const all = Array.from(cards.values()).filter((c) => {
     if (!c || c.discoverable === false || !c.routeId) return false;
+    if (Object.hasOwn(exits, c.routeId) && !exits[c.routeId].elsewhere) return false;
     const ts = c.updatedAt || c.timestamp || c.ts || 0;
     return !isBeforeGenesisMs(ts) && c.routeId !== "vx_WAqxgW" && !isTestRouteId(c.routeId);
   });

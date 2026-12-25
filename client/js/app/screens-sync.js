@@ -11,6 +11,7 @@ import * as oauthProfile from "../oauth-profile.js";
 import { CANTINA_STORAGE_KEY } from "./cantina-gate.js";
 import { removeReadFirstBanner } from "./read-first.js";
 import { getActiveUser, makeShellProps } from "./context.js";
+import { holdRestoredCard } from "../peers-gossip-profile.js";
 
 /** Tira o cofre (e a senha de links antigos) da barra de endereço e do histórico. */
 function scrubSyncHash() {
@@ -63,6 +64,7 @@ async function restoreWith(pass, bundle, email = "") {
     oauthProfile.skipOAuthEnrichment();
     removeReadFirstBanner();
     accountExit.markAccountExit(bundle ? "email" : "cofre", res.routeId);
+    await holdRestoredCard(res.routeId); // o QR só traz o nome: sem isto, sairia um cartão sem a bio e a foto públicas
   }
   return res;
 }

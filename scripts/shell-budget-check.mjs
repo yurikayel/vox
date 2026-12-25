@@ -53,7 +53,8 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // saída de `render/ig-toolbar.js` no próximo corte (347), quando a folga chega aos 4 que `tests/explode-sob-demanda.test.js` aceita.
   // 351 → 340: o desenho do Perfil, da carteira e das telas de compor (`render/profile*.js`, 10 módulos) e a tela de responder
   // (`app/compose-reply.js`) saíram do boot; o medido é 337, e 336 depois do corte.
-  maxGraphModules: 340,
+  // 340 → 336: o desenho da tela Rede (`render/network*.js`, 5 módulos) saiu do boot; o medido é 332.
+  maxGraphModules: 336,
   // Cascata do grafo estático (PM-01): profundidade máxima de `import` a partir de `js/app.js` (a entrada é 0). Cada nível é uma ida e
   // volta a mais em Slow 3G, porque o navegador só descobre o módulo filho depois de baixar e ler o pai. Catraca "não piora", calibrada
   // no valor medido (6, nas pontas `assembly-minutes.js`, `assembly-presence.js`, `bsky-oauth.js`, `linked-accounts-secrets.js`,
