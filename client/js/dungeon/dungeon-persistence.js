@@ -20,8 +20,9 @@ import {
 } from "./dungeon-sync-bridge.js";
 import { formatInWorldDate } from "./vtt-calendar.js";
 import { buildLevelUpPlan } from "./vtt-levelup.js";
-import { createCampaign, createNoteDoc, ensureSheetMeta } from "./vtt-schema.js";
+import { createCampaign, ensureSheetMeta } from "./vtt-schema.js";
 import { dropPendingRestore, isExplicitTable, refreshStoreSummary, saveRestoredPackage } from "./dungeon-restore.js";
+import { boardReach, hideBeforeUpsert } from "./screen-notes.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { forgetGuestInvite } from "./vtt-sync-codec.js";
 import { tryStartFairplayRoll } from "./vtt-fairplay-roll-flow.js";
@@ -359,6 +360,12 @@ export async function exportCampaignBackup(state, opts = {}) {
   return { filename: `${doc.id}.voxrpg.zip`, bytes: zipBytes, mime: "application/zip" };
 }
 
+/** Nota de arquivo: por cima de uma que a mesa via, o aparelho do jogador é avisado antes. */
+async function upsertImportedNote(state, note, store) {
+  await hideBeforeUpsert(state, state.campaignDoc?.notesById?.[note.id], note.visibility, store);
+  await upsertCampaignNote(state, note, store);
+}
+
 async function importMarkdownIntoCampaign(state, text, fileName, store) {
   if (!state.campaignId) await createAndSelectCampaign(state, state.tableName || "Campanha Importada", { store });
   const { markdownToNote, markdownToSheet, splitFrontmatter } = await loadBridge();
@@ -371,7 +378,7 @@ async function importMarkdownIntoCampaign(state, text, fileName, store) {
     return { ok: true, kind: "sheet-md", campaignId: state.campaignId };
   }
   const note = markdownToNote(text, { title: fileName.replace(/\.md$/i, "") });
-  await dispatchCampaignOp(state, "NOTE_UPSERT", { note }, { store });
+  await upsertImportedNote(state, note, store);
   state.campaignNotice = `Nota "${note.title}" importada do Markdown.`;
   return { ok: true, kind: "note-md", campaignId: state.campaignId };
 }
@@ -389,11 +396,10 @@ export async function importCampaignFile(state, fileSpec, opts = {}) {
   const name = String(fileSpec?.name || "").trim();
   const rawBytes = fileSpec?.bytes instanceof Uint8Array ? fileSpec.bytes : ENC.encode(String(fileSpec?.bytes ?? ""));
   if (/\.canvas$/i.test(name)) {
-    const canvasJson = (await loadBridge()).parseObsidianCanvas(JSON.parse(DEC.decode(rawBytes)));
-    const note = createNoteDoc({ title: name.replace(/\.canvas$/i, ""), folder: "Pistas", canvasJson, visibility: "shared" });
+    const note = (await loadBridge()).canvasToNote(DEC.decode(rawBytes), name.replace(/\.canvas$/i, ""));
     if (!state.campaignId) await createAndSelectCampaign(state, state.tableName || "Campanha Importada", { store });
-    await upsertCampaignNote(state, note, store);
-    state.campaignNotice = `Quadro Obsidian "${note.title}" importado.`;
+    await upsertImportedNote(state, note, store);
+    state.campaignNotice = `Quadro Obsidian "${note.title}" importado. Só você vê. ${boardReach(note)}`.trim();
     return { ok: true, kind: "canvas", campaignId: state.campaignId };
   }
   if (/\.md$/i.test(name)) return importMarkdownIntoCampaign(state, DEC.decode(rawBytes), name, store);
