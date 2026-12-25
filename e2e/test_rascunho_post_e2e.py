@@ -12,6 +12,7 @@ _E2E_DIR = pathlib.Path(__file__).resolve().parent
 if str(_E2E_DIR) not in sys.path:
     sys.path.insert(0, str(_E2E_DIR))
 
+from sinais import espera_no_estavel, espera_texto
 from test_vox_e2e import PlaywrightE2EHarness, _close_ctx, _complete_onboarding, _goto_ready, _new_isolated_page
 
 _FAIXA = "#feed-inline-composer .inline-composer-collapsed"
@@ -40,6 +41,9 @@ class RascunhoDoPostE2ETests(PlaywrightE2EHarness):
         self.addCleanup(_close_ctx, ctx)
         _goto_ready(page, f"{self.base_url}/#/")
         _complete_onboarding(page, "Ana Rascunho")
+        # Aceitar o pacto redesenha a Ágora com o compositor já à vista: o aviso sai logo antes, e o nó novo fica.
+        espera_texto(page, "Bem-vindo à Vox!")
+        espera_no_estavel(page, "#feed-inline-composer")
         return ctx, page, erros
 
     def _escrever(self, page, texto):
