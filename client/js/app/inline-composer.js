@@ -2,7 +2,7 @@
  * @file Fachada do compositor inline do feed: expansão, mídia leve para a malha, comunidade, rascunho do texto e publicação.
  */
 import * as share from "../share.js";
-import { getCachedRouteIdSync, onActiveAccountChange } from "../identity/index.js";
+import { TAB_SYNC_CHANNEL, getCachedRouteIdSync, onActiveAccountChange } from "../identity/index.js";
 import {
   syncInlineComposerUi,
   collapseInlineComposer,
@@ -10,10 +10,13 @@ import {
   expandInlineComposer,
   clearMedia,
   bindComposerDraft,
+  accountOnDevice,
   composerIsLive,
   draftOnlyInTab,
   dropDraftsOfGoneAccounts,
+  forgetDraftsInTab,
   forgetTabDraft,
+  onForgetDrafts,
   onPublishUndone,
   readPostDrafts,
   writePostDraft,
@@ -231,6 +234,33 @@ function announceDraft(k) {
 }
 
 /**
+ * Os dados do aparelho vão ser apagados: o texto sai da tela, da espera e da lista do Desfazer.
+ * @returns {void}
+ */
+function forgetKeptText() {
+  sentTexts = [];
+  if (!kept) return;
+  kept.sent = null;
+  emptyField(kept);
+  showDraftStatus(kept);
+}
+
+/**
+ * Escuta outra aba apagar os dados do aparelho. O aviso chega antes de a conta sumir, e esta aba ainda gravaria ao fechar; sem canal
+ * entre abas, o aviso é a conta sumir do armazenamento.
+ * @returns {void}
+ */
+function listenToDeviceWipe() {
+  globalThis.addEventListener?.("storage", () => {
+    if (kept?.account && !accountOnDevice(kept.account)) forgetDraftsInTab();
+  });
+  if (!globalThis.BroadcastChannel) return;
+  const channel = new BroadcastChannel(TAB_SYNC_CHANNEL);
+  channel.onmessage = (e) => { if (e.data?.kind === "wipe") forgetDraftsInTab(); };
+  channel.unref?.();
+}
+
+/**
  * Liga, uma vez, os avisos do navegador que antecedem o fim da aba ou da tela. Celular costuma fechar a aba já escondida sem
  * `pagehide`: por isso grava também ao esconder.
  * @returns {void}
@@ -243,6 +273,7 @@ function bindDraftEvents() {
   globalThis.document?.addEventListener?.("visibilitychange", saveNow);
   globalThis.addEventListener?.("hashchange", () => announceDraft(kept));
   onActiveAccountChange(followActiveAccount);
+  listenToDeviceWipe();
 }
 
 /**
@@ -306,6 +337,7 @@ function leaveOnEscape(e, state) {
 }
 
 onPublishUndone(bringBackUndoneText);
+onForgetDrafts(forgetKeptText);
 
 /**
  * Liga formulário, mídia e publicação do compositor inline no feed.

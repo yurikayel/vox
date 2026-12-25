@@ -16,7 +16,7 @@ const st = await import("../client/js/app/inline-composer-state.js");
 const composer = await import("../client/js/app/inline-composer.js");
 const cacheNode = await import("../client/js/cache-node.js");
 const account = await import("../client/js/identity/index.js");
-const { removeByProfile } = await import("./helpers/contas-no-aparelho.mjs");
+const { onboarding, removeByProfile } = await import("./helpers/contas-no-aparelho.mjs");
 
 const IDS = ["feed-inline-composer", "form-inline-topic", "inline-topic-body", "inline-topic-comm", "inline-topic-char",
   "btn-inline-submit", "btn-inline-echo", "inline-draft-status", "btn-inline-draft-discard"];
@@ -245,11 +245,13 @@ test("armazenamento cheio: escreve, publica e nunca diz que guardou", async () =
 async function publishWithUndo(m) {
   const { createElement } = m.dom.doc;
   const made = [];
-  m.dom.doc.createElement = (tag) => { const e = createElement(tag); made.push(e); return e; };
-  const toast = new FakeEl();
-  toast.appendChild = () => {};
-  m.dom.doc.stub(".vox-toast", toast);
-  await submit(m);
+  m.dom.doc.createElement = (tag) => { const e = createElement(tag); e.appendChild = () => {}; made.push(e); return e; };
+  const toasts = captureToasts(m.dom);
+  try {
+    await submit(m);
+  } finally {
+    toasts.stop();
+  }
   return made.find((e) => e.className === "vox-toast-undo");
 }
 
@@ -316,5 +318,58 @@ test("a conta nasce com o texto na tela: ele fica com ela, e publicar em seguida
   assert.equal(m.body.value, "primeiro post");
   assert.match(stored(), /primeiro post/);
   await submit(m);
+  assert.equal(stored(), "");
+});
+
+test("apagar conta local: o texto que não coube no armazenamento não é gravado depois, ao sair da página", async () => {
+  const m = mount();
+  const original = localStorage.setItem;
+  localStorage.setItem = () => { throw Object.assign(new Error("cheio"), { name: "QuotaExceededError" }); };
+  await write(m, "segredo sem espaço");
+  closeTab();
+  localStorage.setItem = original;
+  await account.wipeLocalAccount();
+  account.dropAllPersonalStorage();
+  closeTab();
+  assert.equal(stored(), "");
+});
+
+test("apagar conta local: o que se acabou de digitar é esquecido no começo e não volta para a conta nova", async () => {
+  const m = mount();
+  await write(m, "segredo recente");
+  const wiping = onboarding.wipeLocalDevice();
+  assert.equal(m.body.value, "");
+  closeTab();
+  await wiping;
+  closeTab();
+  assert.equal(stored(), "");
+  await account.ensureLocalAccount();
+  assert.equal(mount().body.value, "");
+  assert.equal(stored(), "");
+});
+
+test("outra aba avisa que vai apagar o aparelho: o texto pendente é esquecido antes mesmo de a conta sumir", async () => {
+  const other = new BroadcastChannel(account.TAB_SYNC_CHANNEL);
+  const control = new BroadcastChannel(account.TAB_SYNC_CHANNEL);
+  const m = mount();
+  await write(m, "segredo na outra aba");
+  const heard = new Promise((resolve) => { control.onmessage = resolve; });
+  other.postMessage({ v: 1, kind: "wipe", tabId: "outra" });
+  await heard;
+  await tick();
+  closeTab();
+  other.close();
+  control.close();
+  assert.equal(stored(), "");
+  assert.equal(m.body.value, "");
+});
+
+test("sem canal entre abas, a conta que some do armazenamento faz o mesmo aviso", async () => {
+  const m = mount();
+  await write(m, "segredo sem canal");
+  localStorage.clear();
+  emit("storage");
+  assert.equal(m.body.value, "");
+  closeTab();
   assert.equal(stored(), "");
 });

@@ -353,6 +353,36 @@ export const POST_DRAFTS_KEY = "vox-post-drafts-v1";
 /** O que não coube no armazenamento, por conta: vale só nesta aba. @type {Map<string, object>} */
 const draftsInTab = new Map();
 
+let forgetListener = () => {};
+
+/**
+ * Registra quem esvazia o texto que está na tela quando os dados do aparelho vão ser apagados.
+ * @param {() => void} fn Chamada sem argumentos.
+ * @returns {void}
+ */
+export function onForgetDrafts(fn) {
+  forgetListener = fn;
+}
+
+/**
+ * Esquece todo texto em escrita que esta aba ainda tem de memória. Roda no começo de "Apagar conta local", antes de as chaves
+ * saírem: a página grava o que está pendente ao fechar, e isso traria de volta o texto de quem acabou de se apagar.
+ * @returns {void}
+ */
+export function forgetDraftsInTab() {
+  draftsInTab.clear();
+  forgetListener();
+}
+
+/**
+ * Diz se a conta ainda está neste aparelho: é a ativa ou está na lista.
+ * @param {string} account Conta.
+ * @returns {boolean}
+ */
+export function accountOnDevice(account) {
+  return Boolean(account) && (account === getCachedRouteIdSync() || listVaultAccountsSync().some((a) => a.routeId === account));
+}
+
 /**
  * Lê os rascunhos de uma conta.
  * @param {string} account Conta, ou "" sem conta.
@@ -369,11 +399,16 @@ export function readPostDrafts(account) {
 }
 
 /**
- * Guarda o texto de um lugar; vazio apaga. O que não couber fica na memória da aba.
+ * Guarda o texto de um lugar; vazio apaga. O que não couber fica na memória da aba. De uma conta que já saiu do aparelho, não guarda
+ * nada, nem na memória.
  * @param {{ account: string, place: string, text: string, comm: string }} entry Texto, de quem e de onde.
  * @returns {boolean} `true` se o aparelho guardou.
  */
 export function writePostDraft({ account, place, text, comm }) {
+  if (account && !accountOnDevice(account)) {
+    draftsInTab.delete(account);
+    return false;
+  }
   const drafts = { ...readPostDrafts(account) };
   if (text.trim()) drafts[place] = { text, comm };
   else delete drafts[place];
