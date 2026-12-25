@@ -9,16 +9,19 @@ import {
   createDiceRollEntry,
   createNoteDoc,
   ensureSheetMeta,
+  isValidVttId,
   sanitizeVttId,
 } from "./vtt-schema.js";
 import { createFloorDoc, createSceneDoc, createTokenDoc, hpStatusLabel, normalizeSceneGrid } from "./vtt-scene-schema.js";
-import { clampTokenToFloor } from "./vtt-geometry.js";
 import { isTokenRevealedByFog } from "./vtt-tactics-geometry.js";
 import {
   isPlayerAuthorizedForTacticsOp,
   projectInitiativeForPlayer,
+  judgePlayerMove,
   projectTacticsFloorForPlayer,
   TACTICS_OP_HANDLERS,
+  tokenAt,
+  withHonestOwner,
 } from "./vtt-tactics-reducer.js";
 import { CAMPAIGN_OP_HANDLERS, isPlayerAuthorizedForCampaignOp, isPlayerAuthorizedForNoteUpsert } from "./vtt-campaign-reducer.js";
 import { projectSheetsForPlayer, withForeignSheetOnToken } from "./vtt-sheet-projection.js";
@@ -84,12 +87,6 @@ function isGmActor(state, actor) {
   return Boolean(actor && actor === gmId);
 }
 
-function canPlayerMoveToken(state, op) {
-  const scene = state.scenesById?.[op.payload?.sceneId || state.activeSceneId];
-  const tok = scene?.tokens?.find((t) => t.tokenId === op.payload?.tokenId);
-  return Boolean(tok && tok.layer === "player" && tok.ownerRouteId && tok.ownerRouteId === op.actor);
-}
-
 /**
  * Maior salto de relógio lógico aceito numa op de jogador. O jogador numera a op com o relógio que conhece mais um;
  * um salto enorme (ou número fora da faixa inteira segura) igualava os relógios das ops seguintes do Mestre por perda de
@@ -110,6 +107,15 @@ function isPlayerLamportSane(state, op) {
 }
 
 /**
+ * Ficha nova de jogador só entra com id no formato da mesa. Um id quase igual ao de outra ficha (espaço no fim, caractere
+ * invisível) seria outra chave no mapa de fichas e a mesma ficha para quem o apara. A ficha que já existe não é barrada.
+ */
+function hasPlainSheetId(state, op) {
+  const id = op.payload?.sheet?.character_id;
+  return op.type !== "SHEET_UPSERT" || isValidVttId(id) || (typeof id === "string" && Boolean(state.sheetsById?.[id]));
+}
+
+/**
  * Verifica se o autor de uma operação `VttOp` tem permissão para aplicá-la no estado atual (INV-7).
  * @param {object} state Estado atual da campanha.
  * @param {object} op Operação `VttOp` candidata.
@@ -122,8 +128,8 @@ export function isAuthorizedVttOp(state, op) {
   if (GM_ONLY_OPS.has(op.type) || !safetyAllowsOp(state, op)) return false;
   if (op.type in TACTICS_OP_HANDLERS) return isPlayerAuthorizedForTacticsOp(state, op);
   if (op.type in CAMPAIGN_OP_HANDLERS) return isPlayerAuthorizedForCampaignOp(state, op, false);
-  if (op.type === "TOKEN_MOVE") return canPlayerMoveToken(state, op);
-  if (isSheetOp(op.type)) return isPlayerAuthorizedForSheetOp(state, op);
+  if (op.type === "TOKEN_MOVE") return judgePlayerMove(state, op) === "ok";
+  if (isSheetOp(op.type)) return hasPlainSheetId(state, op) && isPlayerAuthorizedForSheetOp(state, op);
   if (op.type === "NOTE_UPSERT") return isPlayerAuthorizedForNoteUpsert(state, op);
   return PLAYER_FREE_OPS.has(op.type);
 }
@@ -186,14 +192,25 @@ function applyRollRecorded(state, op) {
   return { ...state, rolls: [...state.rolls, roll], chronicle: [...state.chronicle, entry] };
 }
 
+/**
+ * Cenas depois de gravar uma ficha: a peça ligada a ela segue a regra da posse com o dono de agora. Ficha nova de jogador
+ * não alcança peça que já citava aquele id sem a ficha existir: a peça vira token simples do Mestre.
+ */
+function scenesAfterSheet(state, sheetId, adopts) {
+  const settle = (t) => (t.sheetId !== sheetId ? t : adopts ? withHonestOwner(state, t) : { ...t, sheetId: "", ownerRouteId: state.gmRouteId });
+  return Object.fromEntries(Object.entries(state.scenesById || {}).map(([id, sc]) => [id, (sc.tokens || []).some((t) => t.sheetId === sheetId) ? { ...sc, tokens: sc.tokens.map(settle) } : sc]));
+}
+
 function applySheetUpsert(state, op) {
   const isGm = isGmActor(state, op.actor);
-  const sent = ensureSheetMeta({ ...op.payload?.sheet, campaign_id: state.id });
+  const { reduced: _mark, ...sheet } = op.payload?.sheet || {}; // a marca é só da projeção: ficha gravada é inteira
+  const sent = ensureSheetMeta({ ...sheet, campaign_id: state.id });
   const incoming = sheetAfterUpsert(state.sheetsById?.[sent.character_id], sent, { isGm });
   incoming.owner_pubkey_p256 = ownerForUpsert(state, incoming.character_id, op.actor, isGm, incoming.owner_pubkey_p256);
   const sheetsById = { ...state.sheetsById, [incoming.character_id]: incoming };
   const activeSheetId = activeSheetAfterUpsert(state, { isGm, setActive: Boolean(op.payload?.setActive), sheetId: incoming.character_id });
-  return { ...state, sheetsById, activeSheetId };
+  const next = { ...state, sheetsById, activeSheetId };
+  return { ...next, scenesById: scenesAfterSheet(next, incoming.character_id, isGm || Boolean(state.sheetsById?.[incoming.character_id])) };
 }
 
 function applySheetDelta(state, op) {
@@ -263,7 +280,8 @@ function withUpdatedScene(state, sceneId, updater) {
 }
 
 function applySceneUpsert(state, op) {
-  const sc = createSceneDoc(op.payload?.scene || {});
+  const raw = createSceneDoc(op.payload?.scene || {});
+  const sc = { ...raw, tokens: raw.tokens.map((t) => withHonestOwner(state, t)) };
   const scenesById = { ...(state.scenesById || {}), [sc.sceneId]: sc };
   const activeSceneId = op.payload?.setActive ? sc.sceneId : state.activeSceneId || sc.sceneId;
   return { ...state, scenesById, activeSceneId };
@@ -294,7 +312,7 @@ function applySceneMapSet(state, op) {
 function applyTokenUpsert(state, op) {
   return withUpdatedScene(state, op.payload?.sceneId, (scene) => {
     const raw = op.payload?.token || {};
-    const tok = createTokenDoc({ floorZ: scene.activeFloorZ, ...raw, tokenId: raw.tokenId || `tok-${op.opId}` });
+    const tok = withHonestOwner(state, createTokenDoc({ floorZ: scene.activeFloorZ, ...raw, tokenId: raw.tokenId || `tok-${op.opId}` }));
     const rest = scene.tokens.filter((t) => t.tokenId !== tok.tokenId);
     return { ...scene, tokens: [...rest, tok] };
   });
@@ -302,12 +320,8 @@ function applyTokenUpsert(state, op) {
 
 function applyTokenMove(state, op) {
   return withUpdatedScene(state, op.payload?.sceneId, (scene) => {
-    const floor = scene.floors.find((f) => f.z === scene.activeFloorZ) || scene.floors[0];
-    const tokens = scene.tokens.map((t) => {
-      if (t.tokenId !== op.payload?.tokenId) return t;
-      const pos = clampTokenToFloor(op.payload.x, op.payload.y, t.sizeCells, floor);
-      return { ...t, x: pos.x, y: pos.y };
-    });
+    const { tokenId, x, y } = op.payload || {};
+    const tokens = scene.tokens.map((t) => (t.tokenId === tokenId ? tokenAt(scene, t, { x, y }) : t));
     return { ...scene, tokens };
   });
 }

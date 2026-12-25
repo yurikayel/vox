@@ -3,5 +3,5 @@
 - subVersus: "Nova ficha" sem internet avisa em português que precisa de conexão na primeira vez; antes mostrava um erro técnico em inglês.
 - Comunidade: a página abre na hora com o que há no aparelho, mesmo com o servidor mudo; o que ele tiver de novo entra depois, sem fechar as linhas que a pessoa abriu na lista nem apagar o que ela escreve na busca, num comentário ou na assembleia. Se a consulta falhar, fica o que já estava na tela.
 - Comunidade: a moderação já recebida do servidor fica guardada no aparelho e vale desde a abertura; se ainda não se sabe quem modera, o post com ação de ocultar espera o servidor decidir; publicação e oferta de conta bloqueada não aparecem mais na página.
-- Criar comunidade, proposta, oferta, resposta, comentário e convocação de assembleia: sem conexão ou sem nenhum aparelho ligado, o aviso diz que ficou guardado neste aparelho, em vez de "criada na rede", "publicada" ou "enviada".
+- Outras publicações: ao criar comunidade, proposta, oferta, resposta, comentário ou convocação de assembleia sem conexão ou sem nenhum aparelho ligado, o aviso diz que ficou guardado neste aparelho, em vez de "criada na rede", "publicada" ou "enviada".
 - Ajustes: o selo da rede mostra "Offline" sem conexão e "Sem aparelhos" quando nenhum está ligado, e acompanha a queda e a volta; antes seguia verde, com "Rede ativa".
