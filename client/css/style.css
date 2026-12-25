@@ -2823,29 +2823,15 @@ body.post-lightbox-open {
 
 .profile-grid-stats {
   flex: 1;
-  display: flex;
-  justify-content: space-around;
-  gap: 0.5rem;
-  min-width: 0;
-}
-
-.profile-grid-stat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
   min-width: 0;
 }
 
 .profile-grid-stat-value {
   font-weight: 700;
-  font-size: 1.15rem;
   line-height: 1.2;
 }
 
 .profile-grid-stat-label {
-  font-size: 0.72rem;
-  color: var(--muted);
   line-height: 1.25;
 }
 
@@ -3075,6 +3061,7 @@ p.profile-grid-handle {
 
 .profile-grid-tab {
   flex: 1;
+  min-height: var(--ui-target-min);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3091,10 +3078,6 @@ p.profile-grid-handle {
 .profile-grid-tab.active {
   color: var(--text);
   border-bottom-color: var(--text);
-}
-
-.profile-grid-tab-icon {
-  display: block;
 }
 
 .profile-grid {
@@ -5955,11 +5938,6 @@ p.profile-grid-handle {
   margin: 0 0 0.9rem;
 }
 
-.profile-grid-avatar-stage {
-  position: relative;
-  flex-shrink: 0;
-}
-
 .profile-note-bubble {
   text-align: left;
 }
@@ -6289,17 +6267,16 @@ body.photo-tagging .post-media-hero.photo-tag-mode {
     gap: 0.5rem !important;
     width: 100% !important;
     overflow-x: visible !important;
+    align-items: stretch;
   }
-  /* Ação principal ("Editar perfil") ocupa a linha inteira; as outras quatro ficam em 2x2 sem botão órfão. */
+  /* A ação principal ("Editar perfil" ou "Seguir") ocupa a linha inteira; as outras ficam em duas colunas. */
   .profile-grid-actions > .profile-grid-btn-main { grid-column: 1 / -1; }
 
   .profile-grid-btn {
     width: 100% !important;
     justify-content: center !important;
     text-align: center !important;
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
+    white-space: normal !important; /* rótulo comprido quebra a linha, nunca é cortado */
     padding: 0.55rem 0.45rem !important;
   }
 
@@ -6386,18 +6363,6 @@ body.photo-tagging .post-media-hero.photo-tag-mode {
   .profile-grid-item {
     border-radius: 0;
     border: none;
-  }
-
-  .profile-grid-stats {
-    gap: 0.25rem;
-  }
-
-  .profile-grid-stat-value {
-    font-size: 1.05rem;
-  }
-
-  .profile-grid-stat-label {
-    font-size: 0.7rem;
   }
 
   /* Compositores sleek sem card rígido no mobile */
@@ -8118,118 +8083,6 @@ blockquote.repost-cite {
 }
 
 /* Vote (Democracia Direta): estilos em css/agora.css (ADR-016). */
-
-/* Selos & Insígnias Cívicas (Carrossel Estilo Highlights / Stories) */
-.profile-civic-highlights {
-  margin: 1rem 0 1.5rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--entablature-hairline, #232830);
-}
-
-.profile-civic-highlights-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 0.75rem;
-  padding: 0 4px;
-}
-
-.profile-civic-highlights-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--travertine-linen, #f4eedd);
-}
-
-.profile-civic-highlights-meta {
-  font-size: 0.74rem;
-  color: var(--text-tertiary, var(--muted));
-  font-feature-settings: "tnum" 1, "zero" 1;
-}
-
-.profile-civic-highlights-scroll {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  overflow-x: auto;
-  padding: 4px 2px 8px;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-
-.profile-civic-highlights-scroll::-webkit-scrollbar {
-  display: none;
-}
-
-.civic-highlight-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  text-decoration: none;
-  flex-shrink: 0;
-  width: 76px;
-  cursor: pointer;
-}
-
-.civic-highlight-ring {
-  width: 60px;
-  height: 60px;
-  border-radius: 50%;
-  padding: 2px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.civic-highlight-ring:hover {
-  transform: scale(1.08);
-}
-
-.civic-highlight-ring.ring-emerald {
-  background: linear-gradient(135deg, #10b981, #34d399);
-  box-shadow: 0 0 14px rgba(16, 185, 129, 0.3);
-}
-
-.civic-highlight-ring.ring-amber {
-  background: linear-gradient(135deg, #f59e0b, #fbbf24);
-  box-shadow: 0 0 14px rgba(245, 158, 11, 0.3);
-}
-
-.civic-highlight-ring.ring-cobalt {
-  background: linear-gradient(135deg, #3b82f6, #60a5fa);
-  box-shadow: 0 0 14px rgba(59, 130, 246, 0.3);
-}
-
-.civic-highlight-inner {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  background: var(--obsidian-oled, #0d0f12);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.35rem;
-}
-
-.civic-highlight-name {
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--travertine-linen, #f4eedd);
-  text-align: center;
-  line-height: 1.2;
-  max-width: 76px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
 
 /* LAN-10 — faixa fixa do modo demonstração (perfis fictícios nunca parecem reais) */
 .demo-mode-banner {

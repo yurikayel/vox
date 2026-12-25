@@ -1,6 +1,6 @@
 /**
- * @file Aba do perfil que o perfil não mostra (`?tab=lixo`, Salvos em perfil alheio, Sobre quando a barra não tem Sobre):
- * cai em Publicações, e a barra marca essa aba (classe `active` e `aria-current="page"`, só ela) com o mesmo conteúdo.
+ * @file Aba do perfil que o perfil não mostra (`?tab=lixo`, salvos em perfil alheio):
+ * cai em Posts, e a barra marca essa aba (classe `active` e `aria-current="page"`, só ela) com o mesmo conteúdo.
  * Antes, o `?tab=lixo` deixava a barra sem aba marcada e mostrava o conteúdo de Sobre. Cobre a primeira montagem
  * (`renderProfile`) e a troca de aba com o layout já montado (`showProfile`).
  */
@@ -52,24 +52,20 @@ test("aba desconhecida em perfil alheio também cai em Publicações", () => {
   assert.doesNotMatch(html, /profile-grid-about/);
 });
 
-test("Salvos em perfil alheio cai em Publicações, e no próprio perfil marca Salvos", () => {
+test("Salvos em perfil alheio cai em Publicações, e no próprio perfil marca Sobre", () => {
   soEstaMarcada(montar(ALHEIO, false, "saved"), "posts");
-  soEstaMarcada(montar("vx_dono_aba", true, "saved"), "saved");
+  soEstaMarcada(montar("vx_dono_aba", true, "saved"), "about");
 });
 
-test("Sobre em perfil alheio sem a aba Sobre cai em Publicações; com a aba, marca Sobre", () => {
-  const sem = montar(ALHEIO, false, "about");
-  assert.equal(abas(sem).some((a) => a.tab === "about"), false, "a barra não tem a aba Sobre");
-  soEstaMarcada(sem, "posts");
-  assert.doesNotMatch(sem, /profile-grid-about/);
-  const com = montar(ALHEIO, false, "about", { readme: "# oi" });
-  soEstaMarcada(com, "about");
+test("Sobre em perfil alheio marca Sobre, com ou sem apresentação", () => {
+  soEstaMarcada(montar(ALHEIO, false, "about"), "about");
+  soEstaMarcada(montar(ALHEIO, false, "about", { readme: "# oi" }), "about");
 });
 
-test("as abas que existem continuam marcando a si mesmas: Amizades (também por Seguidores), Voxels, Sobre legado", () => {
+test("as abas que existem continuam marcando a si mesmas: Amizades (também pelo link antigo de seguidores), Sobre legado; a de conquistas cai em Posts", () => {
   soEstaMarcada(montar("vx_dono_aba", true, "following"), "following");
   soEstaMarcada(montar("vx_dono_aba", true, "followers"), "following");
-  soEstaMarcada(montar("vx_dono_aba", true, "voxels"), "voxels");
+  soEstaMarcada(montar("vx_dono_aba", true, "voxels"), "posts");
   soEstaMarcada(montar("vx_dono_aba", true, "communities"), "about");
   soEstaMarcada(montar("vx_dono_aba", true, undefined), "posts");
 });
@@ -77,10 +73,9 @@ test("as abas que existem continuam marcando a si mesmas: Amizades (também por 
 test("normalizeProfileTab: o que o perfil não mostra vira posts", () => {
   assert.equal(normalizeProfileTab("lixo", true), "posts");
   assert.equal(normalizeProfileTab("", true), "posts");
-  assert.equal(normalizeProfileTab("about", false, false), "posts");
-  assert.equal(normalizeProfileTab("about", false, true), "about");
-  assert.equal(normalizeProfileTab("starred", true, false), "posts", "o legado starred também respeita a barra");
-  assert.equal(normalizeProfileTab("followers", false), "followers");
+  assert.equal(normalizeProfileTab("constructor", true), "posts", "nome herdado de objeto não é aba");
+  assert.equal(normalizeProfileTab("about", false), "about");
+  assert.equal(normalizeProfileTab("followers", false), "following");
 });
 
 /** Perfil já montado com a barra de `tabs` (a ativa inicial é Publicações); devolve as abas, o conteúdo e `trocar`. */
@@ -113,7 +108,7 @@ function soEstaAtiva(els, tab) {
 
 test("troca de aba para uma aba desconhecida marca Publicações e mostra as publicações", async () => {
   try {
-    const { els, slot, trocar } = await perfilMontado(["posts", "following", "voxels", "saved", "about"], true);
+    const { els, slot, trocar } = await perfilMontado(["posts", "following", "about"], true);
     await trocar("about");
     soEstaAtiva(els, "about");
     await trocar("lixo");
@@ -125,38 +120,40 @@ test("troca de aba para uma aba desconhecida marca Publicações e mostra as pub
   }
 });
 
-test("troca em perfil alheio: saved e about, que a barra não tem, caem em Publicações", async () => {
+test("troca em perfil alheio: saved cai em Publicações e about marca Sobre", async () => {
   try {
-    const { els, slot, trocar } = await perfilMontado(["posts", "following", "voxels"], false);
+    const { els, slot, trocar } = await perfilMontado(["posts", "following", "about"], false);
     await trocar("following");
     soEstaAtiva(els, "following");
     await trocar("saved");
     soEstaAtiva(els, "posts");
     await trocar("following");
-    await trocar("about");
-    soEstaAtiva(els, "posts");
     assert.doesNotMatch(slot.innerHTML, /profile-grid-about/);
+    await trocar("about");
+    soEstaAtiva(els, "about");
+    assert.match(slot.innerHTML, /profile-grid-about/);
   } finally {
     globalThis.fetch = realFetch;
     screens.invalidateProfileCache();
   }
 });
 
-test("troca para Seguidores marca Amizades e mantém o conteúdo de Seguidores", async () => {
+test("troca pelo link antigo de seguidores marca Amizades e mostra quem a conta segue", async () => {
   try {
-    const { els, slot, trocar } = await perfilMontado(["posts", "following", "voxels"], true);
+    const { els, slot, trocar } = await perfilMontado(["posts", "following", "about"], true);
     await trocar("followers");
     soEstaAtiva(els, "following");
-    assert.match(slot.innerHTML, /Seguidores/);
+    assert.match(slot.innerHTML, /profile-grid-network/);
+    assert.doesNotMatch(slot.innerHTML, /Seguidores/);
   } finally {
     globalThis.fetch = realFetch;
     screens.invalidateProfileCache();
   }
 });
 
-test("a permissão não depende da barra: Salvos em perfil alheio cai em Publicações mesmo que a barra tenha a aba", async () => {
+test("a permissão não depende da barra: Salvos em perfil alheio cai em Publicações mesmo que a barra tenha Sobre", async () => {
   try {
-    const { els, slot, trocar } = await perfilMontado(["posts", "following", "saved"], false);
+    const { els, slot, trocar } = await perfilMontado(["posts", "following", "about"], false);
     await trocar("saved");
     soEstaAtiva(els, "posts");
     assert.doesNotMatch(slot.innerHTML, /profile-grid-saved|Salvos/);
@@ -173,7 +170,7 @@ test("sem a barra de abas no layout, a troca mostra o conteúdo da aba pedida", 
     const original = layoutSemBarra.querySelector;
     layoutSemBarra.querySelector = (sel) => (sel === ".profile-grid-tabs" ? null : original(sel));
     await trocar("followers");
-    assert.match(slot.innerHTML, /Seguidores/);
+    assert.match(slot.innerHTML, /profile-grid-network/);
   } finally {
     globalThis.fetch = realFetch;
     screens.invalidateProfileCache();
@@ -182,7 +179,7 @@ test("sem a barra de abas no layout, a troca mostra o conteúdo da aba pedida", 
 
 test("troca para starred com a lista vazia: Sobre mantém o aviso de nenhum post favoritado", async () => {
   try {
-    const { els, slot, trocar } = await perfilMontado(["posts", "following", "voxels", "saved", "about"], true);
+    const { els, slot, trocar } = await perfilMontado(["posts", "following", "about"], true);
     await trocar("starred");
     soEstaAtiva(els, "about");
     assert.match(slot.innerHTML, /profile-grid-about/);
@@ -196,7 +193,7 @@ test("troca para starred com a lista vazia: Sobre mantém o aviso de nenhum post
 
 test("troca para communities com a lista vazia: Sobre mantém o aviso de nenhuma comunidade", async () => {
   try {
-    const { els, slot, trocar } = await perfilMontado(["posts", "following", "voxels", "saved", "about"], true);
+    const { els, slot, trocar } = await perfilMontado(["posts", "following", "about"], true);
     await trocar("communities");
     soEstaAtiva(els, "about");
     assert.match(slot.innerHTML, /Nenhuma comunidade/);

@@ -105,7 +105,7 @@ test("profile - renderiza abas e links de amizades e alternador de contas", () =
     activeTab: "following",
   });
   assert.ok(netContainer.innerHTML.includes("profile-grid-network"));
-  assert.ok(netContainer.innerHTML.includes("Acompanhados / Amizades"));
+  assert.ok(netContainer.innerHTML.includes("Você ainda não segue ninguém."));
 });
 
 test("community - botão de exportar gênesis presente na barra de ferramentas", () => {

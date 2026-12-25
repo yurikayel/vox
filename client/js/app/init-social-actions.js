@@ -168,9 +168,12 @@ function handleCopyMdClick(btn) {
 function handleWatchClick(btn) {
   const routeId = btn.dataset.route;
   const watching = social.toggleWatch(routeId);
-  btn.classList.toggle("btn-primary", !watching);
-  btn.classList.toggle("btn-outline", watching);
-  btn.textContent = watching ? "✓ Acompanhando" : "👁️ Acompanhar (Watch)";
+  const kind = btn.classList.contains("profile-grid-btn") ? "profile-grid-btn" : "btn";
+  btn.classList.toggle(`${kind}-primary`, !watching);
+  btn.classList.toggle(`${kind}-outline`, watching);
+  btn.classList.toggle("is-following", watching);
+  btn.setAttribute("aria-pressed", String(watching));
+  btn.textContent = watching ? "Seguindo" : "Seguir";
   share.showToast(watching ? "Agora você acompanha este autor no feed Seguindo!" : "Deixou de acompanhar este autor.");
 }
 
