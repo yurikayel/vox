@@ -27,7 +27,7 @@ import { getDefaultVttStore } from "./vtt-store.js";
 import { forgetGuestInvite } from "./vtt-sync-codec.js";
 import { tryStartFairplayRoll } from "./vtt-fairplay-roll-flow.js";
 import { migrateLegacySheet } from "./system-migrate.js";
-import { dispatchSheetOp, mergePatchedAbilities, saveSheetEdit, sheetNotice, systemFieldsForSave, withSpeed } from "./dungeon-persistence-sheet-system.js";
+import { dispatchSheetOp, inventoryNotice, levelUpNotice, mergePatchedAbilities, saveSheetEdit, sheetNotice, systemFieldsForSave, withSpeed } from "./dungeon-persistence-sheet-system.js";
 
 export { buildCampaignFromSession, hydrateStateFromCampaign };
 
@@ -519,30 +519,6 @@ export async function mutateSheetInventory(state, kind, payload, store = getDefa
   const res = await dispatchSheetOp(state, "INVENTORY_MUTATE", { sheetId: state.sheet?.character_id, kind, ...payload }, { store });
   state.campaignNotice = sheetNotice(state, inventoryNotice(kind, payload, removed));
   return res;
-}
-
-/**
- * Texto do aviso depois de mexer na mochila: diz qual item entrou ou saiu; as demais mudanças (equipar, quantidade,
- * posição), uma remoção cujo item não foi achado e uma inclusão sem rótulo (o item sem nome não entra na mochila)
- * ficam no aviso genérico, nunca com um nome vazio ou inventado.
- * @param {string} kind Tipo da mutação (`add`, `remove`, `toggle_equip`, ...).
- * @param {{label?: string}} payload Dados do item (o rótulo vale só no `add`).
- * @param {string|undefined} removedLabel Rótulo do item removido, lido antes da mutação (só no `remove`).
- * @returns {{saved: string, asked: string}} Frases para `sheetNotice`.
- */
-function inventoryNotice(kind, payload, removedLabel) {
-  const added = String(payload?.label ?? "").trim();
-  if (kind === "add" && added) return { saved: `Item "${added}" adicionado à mochila.`, asked: `o item "${added}" entra na mochila` };
-  if (kind === "remove" && removedLabel) return { saved: `Item "${removedLabel}" removido.`, asked: `o item "${removedLabel}" sai da mochila` };
-  return { saved: "Mochila atualizada.", asked: "a mochila muda" };
-}
-
-/** Frases do nível confirmado, para `sheetNotice`. */
-function levelUpNotice(plan) {
-  return {
-    saved: `Nível ${plan.toLevel} alcançado (+${plan.hpGain} de Vida máxima · proficiência +${plan.proficiencyBonus}).`,
-    asked: `o nível ${plan.toLevel} vale`,
-  };
 }
 
 /**
