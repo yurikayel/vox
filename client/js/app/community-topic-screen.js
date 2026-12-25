@@ -164,11 +164,12 @@ function bindTopicModToggleActions(finalCommId, topicId) {
 }
 
 /**
- * Liga os botões de ocultar item da moderação.
+ * Liga os botões de ocultar item da moderação. Ocultar o próprio tópico redesenha a tela, para a faixa de denúncia sair.
  *
  * @param {string} finalCommId Comunidade do tópico.
+ * @param {string} topicId Tópico.
  */
-function bindTopicModHideActions(finalCommId) {
+function bindTopicModHideActions(finalCommId, topicId) {
   document.querySelectorAll(".btn-mod-hide").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const targetId = btn.dataset.id;
@@ -177,7 +178,8 @@ function bindTopicModHideActions(finalCommId) {
       try {
         await dispatchCommunityModAction(finalCommId, "hide", targetId);
         share.showToast("Item ocultado.");
-        btn.closest(".reply-item, .card")?.remove();
+        if (targetId === topicId) route(parseRoute(location.hash.slice(1) || `/t/${topicId}`));
+        else btn.closest(".reply-item, .card")?.remove();
       } catch (err) {
         share.showToast(`Erro: ${err.message}`, "error");
         btn.disabled = false;
@@ -200,7 +202,7 @@ function bindTopicScreenEvents(topicId, topic, finalCommId) {
     shareTopicUnlessQuarantined({ title: topic.title, author, body, topicId, communityId: finalCommId });
   });
   bindTopicModToggleActions(finalCommId, topicId);
-  bindTopicModHideActions(finalCommId);
+  bindTopicModHideActions(finalCommId, topicId);
 }
 
 /**

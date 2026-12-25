@@ -196,14 +196,14 @@ export function rejectedStreak(cases, reporter) {
 /**
  * Decide se a denúncia arquiva para todos. Ordem: repetida, membro, conflito de interesse,
  * já em revisão, limite de pendentes, sequência de rejeitadas.
- * @param {{cases?: object[], reportId: string, postId: string, reporter: string, isMember: boolean, targetIsModerator: boolean, communityId?: string}} input Fila e dados da denúncia.
+ * @param {{cases?: object[], reportId: string, postId: string, reporter: string, isMember: boolean, targetIsModerator: boolean, communityId?: string, inReview?: boolean}} input Fila e dados da denúncia.
  * @returns {{archive: boolean, why: string}} Se arquiva e o motivo (`ok` ou o código da primeira salvaguarda que barrou).
  */
-export function decideAutoArchive({ cases = [], reportId, postId, reporter, isMember, targetIsModerator, communityId = "" }) {
+export function decideAutoArchive({ cases = [], reportId, postId, reporter, isMember, targetIsModerator, communityId = "", inReview = false }) {
   if (cases.some((c) => c.reportId === reportId)) return { archive: false, why: "duplicate" };
   if (!isMember) return { archive: false, why: "not-member" };
   if (targetIsModerator) return { archive: false, why: "moderator-target" };
-  if (cases.some((c) => c.postId === postId && c.status === "pending" && (!communityId || c.communityId === communityId))) return { archive: false, why: "already-in-review" };
+  if (inReview || cases.some((c) => c.postId === postId && c.status === "pending" && (!communityId || c.communityId === communityId))) return { archive: false, why: "already-in-review" };
   if (pendingCountFor(cases, reporter) >= MAX_PENDING_PER_REPORTER) return { archive: false, why: "too-many-pending" };
   if (rejectedStreak(cases, reporter) >= REJECTED_STREAK_LIMIT) return { archive: false, why: "rejected-streak" };
   return { archive: true, why: "ok" };
@@ -356,19 +356,44 @@ export function addCase(kase, storage = globalThis.localStorage) {
  * @param {string} communityId Id da comunidade.
  * @param {string} postId Id da publicação.
  * @param {"restored"|"kept"} outcome Decisão da revisão; outro valor lança erro.
- * @param {{storage?: Storage, now?: number}} [options] Armazenamento e hora da decisão.
+ * @param {{storage?: Storage, now?: number, until?: number}} [options] Armazenamento, hora da decisão e `until`: só fecha o que
+ * chegou até essa hora.
  * @returns {number} Quantos casos foram fechados.
  */
-export function resolveCasesForPost(communityId, postId, outcome, { storage = globalThis.localStorage, now = Date.now() } = {}) {
+export function resolveCasesForPost(communityId, postId, outcome, { storage = globalThis.localStorage, now = Date.now(), until = Infinity } = {}) {
   if (!["restored", "kept"].includes(outcome)) throw new Error("Decisão de revisão inválida.");
   let changed = 0;
   const next = listCases(storage).map((c) => {
-    if (c.communityId !== communityId || c.postId !== postId || !OPEN_STATUSES.has(c.status)) return c;
+    if (c.communityId !== communityId || c.postId !== postId || !OPEN_STATUSES.has(c.status) || c.receivedAt > until) return c;
     changed++;
     return { ...c, status: outcome, resolvedAt: now };
   });
   if (changed) saveCases(next, storage);
   return changed;
+}
+
+/** Tempo para o arquivamento de um caso recém-aberto ser gravado antes de o caso ser dado como preso. */
+const PENDING_GRACE_MS = 60_000;
+
+/**
+ * Acerta os casos abertos de uma publicação com o que a moderação fez de fato, em qualquer aparelho. Oculta de vez fecha como
+ * `kept`. No ar, fecha como `restored` o que chegou até a última devolução; o pendente que sobra não está arquivado e vira manual.
+ * @param {string} communityId Id da comunidade.
+ * @param {string} postId Id da publicação.
+ * @param {{hidden: boolean, inReview: boolean, returnedAt: number}} state Estado da publicação pelas ações de moderação.
+ * @param {{storage?: Storage, now?: number}} [opts] Armazenamento e hora.
+ * @returns {void}
+ */
+export function settleCasesForPost(communityId, postId, state, { storage = globalThis.localStorage, now = Date.now() } = {}) {
+  if (state.inReview) return;
+  if (state.hidden) {
+    resolveCasesForPost(communityId, postId, "kept", { storage, now });
+    return;
+  }
+  if (state.returnedAt) resolveCasesForPost(communityId, postId, "restored", { storage, now, until: state.returnedAt });
+  const isStuck = (c) => c.communityId === communityId && c.postId === postId && c.status === "pending" && now - c.receivedAt > PENDING_GRACE_MS;
+  const cases = listCases(storage);
+  if (cases.some(isStuck)) saveCases(cases.map((c) => (isStuck(c) ? { ...c, status: "manual", why: "ok" } : c)), storage);
 }
 
 /**

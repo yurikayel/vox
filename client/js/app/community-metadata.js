@@ -146,13 +146,13 @@ const CASE_OUTCOME = Object.freeze({ hide: "kept", unhide: "restored" });
 
 /**
  * Executa ação moderativa assinada na comunidade e propaga pela malha. Ocultar ou devolver uma publicação fecha as denúncias
- * abertas sobre ela, por qualquer botão que tenha vindo.
+ * abertas sobre ela, por qualquer botão que tenha vindo, desde que a ação tenha sido assinada: sem assinatura ninguém a aplica.
  *
  * @param {string} communityId Identificador da comunidade.
  * @param {string} action Tipo da ação moderativa (`hide`, `pin`, `unpin`, `lock`, `unlock`).
  * @param {string} targetId ID do post/tópico alvo.
  * @param {{ upload?: boolean }} [options] Opções de publicação opcional na Permaweb.
- * @returns {Promise<object>} Registro da ação moderativa criada.
+ * @returns {Promise<object>} Registro da ação moderativa criada, com `unsigned: true` se não foi possível assinar.
  */
 export async function dispatchCommunityModAction(communityId, action, targetId, { upload: toArweave = true } = {}) {
   const modActionPost = {
@@ -163,19 +163,21 @@ export async function dispatchCommunityModAction(communityId, action, targetId, 
     communityId,
     ts: Date.now(),
   };
+  let unsigned = false;
   try {
     const signed = await localAccount.signPayload(modActionPost);
     await cacheNode.saveLocalPost(signed);
     peers.broadcastGossip(signed);
+    if (CASE_OUTCOME[action]) resolveCasesForPost(communityId, targetId, CASE_OUTCOME[action]);
   } catch {
     await cacheNode.saveLocalPost(modActionPost).catch(() => {});
+    unsigned = true;
   }
-  if (CASE_OUTCOME[action]) resolveCasesForPost(communityId, targetId, CASE_OUTCOME[action]);
   if (toArweave && featureFlags.isFeatureEnabled("arweaveUpload") && wallet.hasWallet()) {
     try {
       const tags = upload.buildTags("mod-action", { "Community-Id": communityId, Action: action, Target: targetId });
       await upload.postData({ action, target: targetId, communityId }, tags);
     } catch {}
   }
-  return modActionPost;
+  return unsigned ? { ...modActionPost, unsigned } : modActionPost;
 }

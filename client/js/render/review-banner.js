@@ -73,6 +73,21 @@ function renderManualCaseHtml(postId, communityId, cases) {
 const MANUAL_SHOWN = 3;
 
 /**
+ * Publicações visíveis na lista: cada conta que denunciou garante no máximo um lugar, para uma sozinha não esconder as outras.
+ * @param {{cases: object[]}[]} entries Todas, já em ordem.
+ * @returns {object[]} Até três.
+ */
+function pickShown(entries) {
+  const used = new Set();
+  return entries.filter(({ cases }) => {
+    const who = cases.find((c) => !used.has(c.reporter));
+    if (!who || used.size >= MANUAL_SHOWN) return false;
+    used.add(who.reporter);
+    return true;
+  });
+}
+
+/**
  * Lista curta das publicações com denúncia para decidir, na página da comunidade. A decisão é tomada dentro da publicação.
  * @param {string} communityId Comunidade.
  * @param {{postId: string, title: string, cases: object[]}[]} [entries=[]] Resultado de `loadManualCases`.
@@ -80,11 +95,12 @@ const MANUAL_SHOWN = 3;
  */
 export function renderManualCasesHtml(communityId, entries = []) {
   if (!entries.length) return "";
-  const items = entries.slice(0, MANUAL_SHOWN).map(({ postId, title, cases }) => {
+  const shown = pickShown(entries);
+  const items = shown.map(({ postId, title, cases }) => {
     const href = `#/t/${encodeURIComponent(postId)}?c=${encodeURIComponent(communityId)}`;
     return `<li style="overflow-wrap:anywhere;"><a href="${escapeHtml(href)}">${escapeHtml(title.length > 80 ? `${title.slice(0, 79).trimEnd()}…` : title || "Ver publicação")}</a>${renderCaseSummaryHtml(cases)}</li>`;
   }).join("");
-  const more = entries.length - MANUAL_SHOWN;
+  const more = entries.length - shown.length;
   return `
     <div class="banner-info review-manual" role="status" style="margin:0 0 0.75rem;">
       <strong>Denúncias para você decidir</strong>
