@@ -9,9 +9,9 @@ test("onboarding curto — entrada visível, depois só o pacto; \"Já tenho con
   render.renderOAuthEnrich(c);
   const html = c.innerHTML;
   const steps = [...html.matchAll(/data-genesis-step="([a-z]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(steps, ["entry", "have", "pact"], "quem é novo vê duas telas: entrada e pacto");
+  assert.deepEqual(steps, ["entry", "have", "confirm", "pact"], "quem é novo vê duas telas: entrada e pacto; have e confirm são da volta");
   assert.ok(html.includes('data-genesis-step="entry">'), "a entrada começa visível");
-  assert.equal((html.match(/data-genesis-step="[a-z]+" hidden/g) || []).length, 2);
+  assert.equal((html.match(/data-genesis-step="[a-z]+" hidden/g) || []).length, 3);
   assert.ok(html.includes('id="btn-pact-accept"') && html.includes('id="btn-pact-settings"'), "pacto é a etapa final");
   for (const id of ["form-oauth-custom-name", "form-oauth-restore-passphrase", "oauth-restore-files", "btn-oauth-skip", "oauth-enrich-error"]) {
     assert.ok(html.includes(`id="${id}"`), `falta #${id}`);

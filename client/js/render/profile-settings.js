@@ -116,9 +116,16 @@ function renderProfileIdentitySettingsCard({ displayName, oauthProvider, current
  * Cartão de ser descoberto na malha.
  *
  * @param {boolean} meshDiscoverable
+ * @param {boolean} cardHeld A conta voltou e o cartão novo espera a resposta de um servidor.
  * @returns {string}
  */
-function renderProfileMeshDiscoverableCard(meshDiscoverable) {
+function renderProfileMeshDiscoverableCard(meshDiscoverable, cardHeld) {
+  const held = meshDiscoverable && cardHeld
+    ? `<div id="profile-card-held" style="margin-top:0.75rem;">
+        <p class="desc" role="status" style="margin:0;">Seu cartão público ainda não foi publicado. Antes, a Vox procura o que você já tinha, num servidor da comunidade ou num aparelho por perto. Se você publicar agora, a bio e a foto antigas podem ser trocadas pelas deste aparelho.</p>
+        <button type="button" class="btn btn-sm" id="btn-publish-held-card" style="margin-top:0.5rem;">Publicar assim mesmo</button>
+      </div>`
+    : "";
   return `
     <div class="card" style="margin-top:0.75rem;">
       <h3>Descoberta na malha</h3>
@@ -129,6 +136,7 @@ function renderProfileMeshDiscoverableCard(meshDiscoverable) {
           <p class="desc" style="font-size:0.82rem; margin:0.25rem 0 0;">Cartão assinado opt-in para pares conectados; sem ranking nem servidor central.</p>
         </div>
       </div>
+      ${held}
     </div>`;
 }
 
@@ -263,14 +271,15 @@ function renderMultiAccountCard(currentAddress) {
  * @param {boolean} [options._isBlocked=false] Se está bloqueado.
  * @param {boolean} [options._isMuted=false] Se está silenciado.
  * @param {boolean} [options.meshDiscoverable=false] Se está visível na malha.
+ * @param {boolean} [options.cardHeld=false] Se o cartão público ainda espera a resposta de um servidor.
  * @returns {string} Fragmento HTML com os cartões de configuração.
  */
-export function renderProfileActions({ address, isCurrentWallet, handle, displayName, hasWallet, balance, currentPixKey = "", currentGithub = "", oauthProvider = "", identityMeta = {}, _isBlocked = false, _isMuted = false, meshDiscoverable = false }) {
+export function renderProfileActions({ address, isCurrentWallet, handle, displayName, hasWallet, balance, currentPixKey = "", currentGithub = "", oauthProvider = "", identityMeta = {}, _isBlocked = false, _isMuted = false, meshDiscoverable = false, cardHeld = false }) {
   if (!isCurrentWallet) return "";
   return `
     ${renderMultiAccountCard(address)}
     ${renderProfileIdentitySettingsCard({ displayName, oauthProvider, currentPixKey, currentGithub, identityMeta })}
-    ${renderProfileMeshDiscoverableCard(meshDiscoverable)}
+    ${renderProfileMeshDiscoverableCard(meshDiscoverable, cardHeld)}
     ${MINORS_ENABLED ? '<div id="guardian-mount"></div>' : ""}
     ${renderSovereigntyCard(address)}
     ${renderLocalWipeCard()}

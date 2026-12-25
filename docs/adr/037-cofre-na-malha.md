@@ -46,7 +46,7 @@ O relay vê só endereços de caixa que são hashes e envelopes selados; não sa
 - O caminho instantâneo continua sendo o link do próprio e-mail ou a frase.
 
 ### 3.4 Tela única de volta
-"Já tenho conta" passa a ter um caminho principal, **e-mail e senha**, que procura em ordem: neste aparelho, nos servidores de memória escolhidos e na malha. Se a busca for para a malha, a tela diz "Pedimos seu cofre à sua rede. Chega em até 24 h, ou na hora se você aprovar em outro aparelho seu" e continua olhando sozinha. Frase, guardiões, QR, link e arquivo ficam em "Outras formas de voltar".
+"Já tenho conta" passa a ter um caminho principal, **e-mail e senha**, que procura em ordem: neste aparelho, nos servidores de memória escolhidos e na malha. Se a busca for para a malha, a tela diz que não achou a cópia com aquele e-mail e aquela senha, que a pediu à rede (até 24 h, ou na hora com a aprovação em outro aparelho) e continua olhando sozinha. Senha errada e cópia ausente dão o mesmo resultado, porque o endereço sai de e-mail + senha; por isso o texto manda conferir os dois. Se o pedido não saiu do aparelho, a tela diz isso, descarta o pedido, e o próximo toque em Entrar envia outro. Frase, guardiões, QR, link e arquivo ficam em "Outras formas de voltar".
 
 ### 3.5 O que fica para depois
 - **Recibo de quem guarda** (`vox-cofre-recibo`) e contar a malha como saída soberana com 2 recibos. No v0 a malha é atalho: a faixa do ADR-032 §3.5 não muda.

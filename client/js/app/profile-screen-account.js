@@ -17,6 +17,7 @@ import { describeWipeOutcome, wipeLocalDevice } from "./onboarding.js";
 import { bindProfileVaultSync } from "./profile-vault-sync.js";
 import { invalidateProfileCache } from "./profile-screen-data.js";
 import { broadcastActiveIdentityChanges } from "./profile-screen-settings.js";
+import { holdRestoredCard } from "../peers-gossip-profile.js";
 
 /**
  * Liga o formulário de criar nova conta no cofre.
@@ -167,14 +168,20 @@ async function resolveImportPassphrase(text, fieldValue) {
 }
 
 /**
- * Liga o botão de exportar a conta soberana.
+ * Liga o botão de exportar a conta soberana. Só exporta com senha: sem ela o arquivo sairia com as chaves em claro.
  */
 function bindSovereigntyExport() {
   const btn = document.getElementById("btn-export-account");
   if (!btn) return;
   btn.addEventListener("click", async () => {
+    const pass = readSovereigntyPassphrase();
+    if (!pass.trim()) {
+      share.showToast("Digite uma senha no campo Senha Soberana antes de exportar. Sem ela, quem achasse o arquivo entraria na sua conta.", "error");
+      document.getElementById("input-sovereignty-passphrase")?.focus();
+      return;
+    }
     try {
-      const jsonStr = await exportAccountBundle(readSovereigntyPassphrase(), { asFile: true });
+      const jsonStr = await exportAccountBundle(pass, { asFile: true });
       downloadSovereigntyFile(jsonStr, JSON.parse(jsonStr).routeId);
       share.showToast("Arquivo de soberania exportado — guarde offline.");
     } catch (err) {
@@ -198,6 +205,7 @@ async function restoreSovereigntyFile(file, activeTab, onReload) {
     share.showToast("Falha ao validar chaves do backup.", "error");
     return;
   }
+  await holdRestoredCard(ok.routeId);
   share.showToast("Identidade restaurada com sucesso!");
   if (onReload) onReload(null, activeTab);
 }
@@ -221,6 +229,7 @@ async function restoreBackupFiles(files, activeTab, onReload) {
     for (const text of ordered) await restoreInboxBackup(text, secret);
   });
   share.showToast(`Conta restaurada de ${ordered.length} backup(s) do e-mail.`);
+  await holdRestoredCard(localAccount.getCachedRouteIdSync());
   if (onReload) onReload(null, activeTab);
 }
 
