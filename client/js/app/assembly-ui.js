@@ -38,6 +38,7 @@ import {
   tallyAssemblyAgendaVotes,
 } from "../assembly-presence.js";
 import { renderAssemblyPanel } from "../render/assembly-panel.js";
+import { writingMayEnd } from "../render/feed-comments.js";
 
 /**
  * Gera um identificador local com prefixo usando `randomBase36`.
@@ -428,6 +429,7 @@ async function runPublishSubmit(form, slot, { communityId, meta }) {
     await publishAssemblyConvocacao(readPublishForm(form, communityId));
     share.showToast("Convocação e pauta assinadas e publicadas.");
     await mountAssemblyPanel(slot, { communityId, meta });
+    writingMayEnd();
   } catch (err) {
     if (errorEl) {
       errorEl.textContent = err.message;
@@ -461,6 +463,7 @@ async function runVoteSubmit(form, slot, { communityId, meta }) {
     });
     share.showToast("Voto assinado e registrado.");
     await mountAssemblyPanel(slot, { communityId, meta });
+    writingMayEnd();
   } catch (err) {
     if (errorEl) {
       errorEl.textContent = err.message;

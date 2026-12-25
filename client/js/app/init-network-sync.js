@@ -81,8 +81,21 @@ const HELD_DELAY_MS = 400;
 let held = null;
 let heldTimer = null;
 
-/** Há um comentário ou um post em escrita nesta tela. @returns {boolean} */
-const isWriting = () => isWritingComment() || isWritingPost();
+const ASSEMBLY_FIELDS = ["input", "textarea", "select"].map((tag) => `[data-assembly-form] ${tag}`).join(", ");
+
+/** O campo está diferente de como a tela o desenhou (um voto já assinado vem preenchido, e isso não é escrita). */
+function isEdited(field) {
+  if (field.options) return field.selectedIndex !== Math.max(0, [...field.options].findIndex((o) => o.defaultSelected));
+  return field.type === "checkbox" ? field.checked !== field.defaultChecked : field.value !== field.defaultValue;
+}
+
+/** Há convocação ou voto de assembleia em escrita: com o foco, ou com algo mudado e não enviado. */
+function isWritingAssembly() {
+  return Boolean(document.activeElement?.closest?.("[data-assembly-form]")) || [...(document.querySelectorAll?.(ASSEMBLY_FIELDS) || [])].some(isEdited);
+}
+
+/** Há um comentário, um post, uma convocação ou um voto em escrita nesta tela. @returns {boolean} */
+const isWriting = () => isWritingComment() || isWritingPost() || isWritingAssembly();
 
 /** Executa o redesenho guardado, se a pessoa terminou. Em outra tela ele já não serve: a navegação a desenhou. */
 function runHeldRedraw() {
