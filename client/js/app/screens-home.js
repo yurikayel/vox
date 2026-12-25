@@ -80,7 +80,7 @@ export function attachQuoteExternalHandlers() {
  * @returns {Promise<Map<string, string>>}
  */
 async function buildCommunityTitleMap() {
-  const commMap = new Map();
+  const commMap = new Map([["vox", mock.MOCK_OFFICIAL_COMMUNITY_VOX.title]]);
   try {
     const commsRes = await gql.fetchCommunities().catch(() => mock.mockCommunities());
     for (const c of commsRes?.items || []) {

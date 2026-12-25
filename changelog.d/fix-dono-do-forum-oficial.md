@@ -1,0 +1,4 @@
+- Fórum oficial: o cadastro de outra conta com o mesmo identificador não muda mais o nome, o dono nem quem modera o fórum oficial e as comunidades de demonstração. Ele é recusado ao chegar, e o aparelho que já o recebeu o apaga ao abrir o app. As publicações continuam.
+- Denúncia: no fórum oficial, o app volta a dizer que não há moderador conhecido, em vez de oferecer mensagem a uma conta do sistema que ninguém lê.
+- Comunidades: na lista do servidor, quando duas carteiras cadastram o mesmo identificador, vale o cadastro mais antigo; e o cadastro de outra carteira não acrescenta moderadores a uma comunidade que o aparelho já conhece.
+- Nova comunidade: o app avisa quando o identificador já é de outra comunidade conhecida no aparelho.

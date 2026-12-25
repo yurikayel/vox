@@ -4,6 +4,7 @@
 
 import * as communityUpdates from "./community-updates.js";
 import { getLocalPost, getLocalPosts } from "./cache-node-posts.js";
+import { claimsBundledCommunity } from "./mock.js";
 
 /**
  * Monta o registro local de uma comunidade.
@@ -32,6 +33,7 @@ function buildLocalCommunityRecord(c) {
 
 /**
  * Comunidades criadas neste aparelho ou recebidas da malha, com as atualizações aceitas já aplicadas.
+ * Cadastro com o identificador de uma comunidade que o app traz fica de fora.
  * @returns {Promise<object[]>} Registros de comunidade (só os posts canônicos de criação).
  */
 export async function getLocalCommunities() {
@@ -39,7 +41,7 @@ export async function getLocalCommunities() {
   const updates = await getLocalPosts({ type: communityUpdates.COMMUNITY_UPDATE_TYPE });
   const communities = [];
   for (const c of posts) {
-    if (!communityUpdates.isCanonicalCommunityPost(c)) continue;
+    if (!communityUpdates.isCanonicalCommunityPost(c) || claimsBundledCommunity(c)) continue;
     communities.push(communityUpdates.applyCommunityUpdates(buildLocalCommunityRecord(c), updates));
   }
   return communities;
