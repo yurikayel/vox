@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as render from "../client/js/render.js";
+import * as desenhoEtapas from "../client/js/render/profile-compose-wizards.js";
 
 function createContainer() {
   return {
@@ -37,7 +38,7 @@ test("community-orkut - renderCommunityAvatarHtml renders image when provided an
   assert.ok(!fallback.includes("<img"));
 });
 
-test("community-orkut - renderCommunity header renders Orkut photo, owner display name and Ficha Técnica", () => {
+test("community-orkut - renderCommunity cover renders photo, owner display name and the Sobre sheet", () => {
   const main = createContainer();
   const meta = {
     id: "cinema-nacional",
@@ -52,15 +53,14 @@ test("community-orkut - renderCommunity header renders Orkut photo, owner displa
   };
 
   render.renderCommunity(main, "cinema-nacional", [], meta, {
-    isMember: false,
+    isMember: true,
     walletAddress: "vx_9kN6qN",
     activeTab: "posts",
   });
 
   const html = main.innerHTML;
 
-  // Foto da comunidade estilo Orkut
-  assert.ok(html.includes("community-vox-avatar-wrap"), "Must have community-vox-avatar-wrap");
+  assert.ok(html.includes("community-avatar-lg"), "Must have the emblem");
   assert.ok(html.includes("https://example.com/cinema.png"), "Must render community photo");
   assert.ok(html.includes("input-comm-photo-file"), "Owner can change community photo");
   assert.ok(
@@ -68,14 +68,11 @@ test("community-orkut - renderCommunity header renders Orkut photo, owner displa
     "community photo input restringe MIME raster"
   );
 
-  // Ficha Técnica Orkut
-  assert.ok(html.includes("community-orkut-ficha"), "Must have community-orkut-ficha");
-  assert.ok(html.includes("community-orkut-details-grid"), "Must have details grid");
+  assert.ok(html.includes("community-vox-sobre"), "Must have the Sobre sheet");
   assert.ok(html.includes("Cultura &amp; Cinema") || html.includes("Cultura & Cinema"));
   assert.ok(html.includes("Português"));
-  assert.ok(html.includes("42 membros"));
-  assert.ok(html.includes("Dono:"));
-  assert.ok(html.includes("community-orkut-owner-link"));
+  assert.ok(html.includes("42 pessoas"));
+  assert.ok(html.includes("<dt>Dono</dt>"));
   assert.ok(html.includes("#/u/vx_9kN6qN"));
 
   // Layout Orkut
@@ -147,7 +144,7 @@ test("community-orkut - renderHome displays community photo thumbnail in card li
 
 test("community-orkut - renderComposeCommunity includes photo upload field and live preview", () => {
   const main = createContainer();
-  render.renderComposeCommunity(main);
+  desenhoEtapas.renderComposeCommunity(main);
   const html = main.innerHTML;
 
   assert.ok(html.includes("comm-photo-file"));

@@ -63,13 +63,11 @@ test("LD-02: o aviso da Ficha (mochila) fica no canto superior, limitado a 22 re
   assert.match(readFileSync(new URL("../client/js/dungeon/dungeon-controller.js", import.meta.url), "utf8"), /contains\?\.\("dungeon-notice-float"\)/);
 });
 
-test("LD-02: o toast sai do centro de baixo, tem largura máxima, corta o excesso e tem ×", () => {
+test("LD-02: o toast fica na coluna do conteúdo, mostra o texto inteiro e tem ×", () => {
   const css = readCss("style.css");
-  const body = /\.vox-toast \{([^}]*)\}/.exec(css)[1]; // regra base (desktop); o celular sobe para a base em `--toast-bottom`
-  assert.match(body, /top: 4\.5rem;/);
-  assert.doesNotMatch(body, /bottom:/);
-  assert.match(body, /max-width: min\(24rem/);
-  assert.match(body, /max-height:/);
+  const body = /\.vox-toast \{([^}]*)\}/.exec(css)[1];
+  assert.match(body, /max-width: calc\(var\(--feed-max/);
+  assert.doesNotMatch(body, /max-height:|overflow: hidden/);
   assert.match(css, /\.vox-toast-close \{/);
   assert.ok(css.includes('.vox-toast-close::before { content: "\\00d7"; }'), "o × do toast é o caractere U+00D7, sem byte nulo");
   assert.ok(!css.includes(String.fromCharCode(0)), "style.css sem byte nulo");

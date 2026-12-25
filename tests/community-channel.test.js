@@ -47,14 +47,14 @@ test("canal - o modo vem de community_update assinado por dono ou moderação; d
 });
 
 test("canal - telas: faixa, botão de modo, selo e Novo post só para quem pode", () => {
-  assert.match(bar.renderChannelBarHtml(META, { isMod: true }), /Abrir para todos publicarem/);
-  const member = bar.renderChannelBarHtml(META, { isMod: false });
+  assert.match(bar.renderChannelModeButtonHtml(META, "bairro"), /data-mode="open"[^>]*>Abrir para todos publicarem/);
+  const member = bar.renderChannelBarHtml(META);
   assert.match(member, /só a moderação publica/);
   assert.ok(!member.includes("btn-channel-mode"));
-  assert.match(bar.renderChannelBarHtml({ id: "x" }, { isMod: true }), /data-mode="mods"/);
-  assert.equal(bar.renderChannelBarHtml({ id: "x" }, { isMod: false }), "");
-  assert.ok(!toolbar.renderCommunityHeaderToolbar("bairro", "Bairro", true, bar.showsComposeButton(META, false)).includes("Novo post"));
-  assert.ok(toolbar.renderCommunityHeaderToolbar("bairro", "Bairro", true, bar.showsComposeButton(META, true)).includes("Novo post"));
+  assert.match(bar.renderChannelModeButtonHtml({ id: "x" }, "x"), /data-comm="x" data-mode="mods"/);
+  assert.equal(bar.renderChannelBarHtml({ id: "x" }), "");
+  assert.ok(!toolbar.renderCommunityCover(META, "bairro", { isMember: true }).includes("Novo post"));
+  assert.ok(toolbar.renderCommunityCover(META, "bairro", { isMember: true, isMod: true }).includes("Novo post"));
   assert.match(badges.resolveTopicBadgesHtml({ channelHeld: true }), /Fora do canal/);
 });
 

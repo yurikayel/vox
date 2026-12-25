@@ -185,7 +185,7 @@ export function bindGossipSubscriptions() {
   });
 
   peers.onSignalingHealth((down) => {
-    share.showToast(honestMessage(down ? "signalingDown" : "signalingBack"), down ? "error" : "info");
+    share.showToast(honestMessage(down ? "signalingDown" : "signalingBack"), down ? "warning" : "info");
   });
 
   centralMemory.startCentralMemoryLoop({

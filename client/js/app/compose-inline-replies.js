@@ -9,7 +9,7 @@ import * as mock from "../mock.js";
 import * as share from "../share.js";
 import * as cacheNode from "../cache-node.js";
 import * as localAccount from "../identity/index.js";
-import { persistLocalReply } from "./compose-reply.js";
+import { persistLocalReply } from "./compose-shared.js";
 
 /**
  * Lê do painel de comentários o tópico e a comunidade.
