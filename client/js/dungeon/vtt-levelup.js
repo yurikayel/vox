@@ -2,6 +2,8 @@
  * @file Evolução de nível guiada (E4): marcos imutáveis e ajuste de PV/slots.
  * @module dungeon/vtt-levelup
  */
+import { abilityModifier, hasSpellSlots, proficiencyBonus } from "./system-derive.js";
+import { getSystemPack } from "./system-pack.js";
 import { ensureSheetMeta } from "./vtt-schema.js";
 
 const PRESET_TABLE = Object.freeze({
@@ -10,10 +12,6 @@ const PRESET_TABLE = Object.freeze({
   tormenta20: { hpGain: 6, slots: { l1: 1, l2: 0 }, profStep: 1 },
   investigacao: { hpGain: 3, slots: {}, profStep: 0 },
 });
-
-function abilityMod(score) {
-  return Math.floor((Math.trunc(Number(score) || 10) - 10) / 2);
-}
 
 /**
  * Bônus de proficiência por nível (d20 simplificado).
@@ -25,7 +23,7 @@ export function proficiencyForLevel(level) {
 }
 
 /**
- * Monta plano de subida de nível sem aplicar.
+ * Monta plano de subida de nível sem aplicar. Espaços de magia e proficiência só entram no sistema que os tem.
  * @param {object} sheet Ficha CRDT.
  * @param {number} targetLevel Nível alvo.
  * @param {string} [preset="libre"] Preset de campanha.
@@ -38,7 +36,8 @@ export function buildLevelUpPlan(sheet, targetLevel, preset = "libre") {
   if (target <= current) return { ok: false, error: "O nível alvo deve ser maior que o atual." };
   if (target - current > 1) return { ok: false, error: "Suba um nível por vez no assistente." };
   const table = PRESET_TABLE[preset] || PRESET_TABLE.libre;
-  const conMod = abilityMod(normalized.attributes_lww?.abilities?.con);
+  const pack = getSystemPack(normalized.system?.id) || getSystemPack("5e");
+  const conMod = abilityModifier(pack, normalized.attributes_lww?.abilities?.con);
   const hpGain = table.hpGain + (preset === "d20_fantasy" ? conMod : 0);
   return {
     ok: true,
@@ -46,8 +45,8 @@ export function buildLevelUpPlan(sheet, targetLevel, preset = "libre") {
       fromLevel: current,
       toLevel: target,
       hpGain: Math.max(1, hpGain),
-      slotsDelta: { ...table.slots },
-      proficiencyBonus: proficiencyForLevel(target),
+      slotsDelta: hasSpellSlots(pack) ? { ...table.slots } : {},
+      proficiencyBonus: proficiencyBonus(pack, target),
       preset,
       milestoneId: `lvl-${target}-${crypto.randomUUID().slice(0, 8)}`,
     },

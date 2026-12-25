@@ -10,4 +10,8 @@ Sistemas suportados: **Tormenta20**, **GURPS** e **5e**. A criação é **Rápid
 
 O endereço decide a ficha aberta, também depois de recarregar, e a mudança grava nela. O Grupo, no Acampamento, e a lista "Fichas da campanha", no Grimório, levam a cada ficha. Na mesa de outra pessoa, o jogador abre inteiras só as fichas dele; a de outra pessoa abre como resumo (nome, CA e a Vida que o Mestre deixa ver), sem botão que grave.
 
+Importar um `.md` por cima de uma ficha ou nota que já existe troca só o que o arquivo traz. Na ficha ficam a mochila, o sistema, o dono, as reservas e o histórico; na nota, o quadro, o alfinete, a pasta e os anexos. Um `.canvas` com o nome de uma nota troca só o quadro dela e a deixa só para o Mestre. O segredo guardado fica, a não ser que o arquivo traga o bloco "Segredo do Mestre" editado. Uma nota fechada não abre pelo arquivo se tiver algo que o arquivo não mostra.
+
+No Tormenta20 o atributo aparece e é editado como no livro (0, +2), e a ficha mostra PM em vez de espaços de magia. No arquivo `.md` ele segue como valor guardado (12 para +2).
+
 O pacote `5e` usa só nomes e matemática do SRD 5.2, sob CC-BY-4.0; a atribuição completa está na [licença do README](../../README.md#licença). Os pacotes `t20` e `gurps4e` trazem apenas estrutura e matemática; textos e catálogos ficam com o jogador ([spec](../specs/ficha-personagem-brainstorm-v0.md), §9).

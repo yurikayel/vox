@@ -43,6 +43,8 @@ export function isCoveredSeed(act, skills) {
   return Boolean(m) && skill.ability !== undefined && ABILITY_ALIASES[m[1]] === skill.ability;
 }
 
+const withoutProficiency = (act) => ({ ...act, roll: String(act?.roll || "").replace("+@prof", "") });
+
 /** A ação é a semente inteira: `id`, `label`, `roll`, `damage` e `tag`, com os padrões que a ficha grava (dano vazio, tag "acao"). */
 function isSeed(act, seed) {
   return act?.id === seed.id && act.label === seed.label && act.roll === seed.roll
@@ -52,14 +54,14 @@ function isSeed(act, seed) {
 /**
  * Semente da 5e, intacta, numa ficha cujo pacote não a semeia (a ficha foi criada antes de cada sistema ter as suas):
  * a fórmula `@atributo` dela é da regra errada. Ação editada (em qualquer campo: rótulo, fórmula, dano ou etiqueta) ou
- * cadastrada à mão nunca é semente alheia.
+ * cadastrada à mão nunca é semente alheia. O ataque que o Tormenta20 semeava com `+@prof` segue sendo dele.
  * @param {object} act Ação clicável.
  * @param {string} [systemId] Id do pacote da ficha.
  * @returns {boolean} `true` se é uma semente da 5e que o pacote da ficha não tem.
  */
 export function isForeignSeed(act, systemId) {
   const own = packOf(systemId).seedActions || [];
-  return DEFAULT_CLICKABLE_ACTIONS.some((s) => isSeed(act, s)) && !own.some((s) => isSeed(act, s));
+  return DEFAULT_CLICKABLE_ACTIONS.some((s) => isSeed(act, s)) && !own.some((s) => isSeed(withoutProficiency(act), withoutProficiency(s)));
 }
 
 /**

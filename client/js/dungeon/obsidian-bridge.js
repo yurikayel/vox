@@ -4,7 +4,7 @@
  * @module dungeon/obsidian-bridge
  */
 import { appendPoolDeltaOp, projectCharacterPools } from "../rpg-sheet-and-lore.js";
-import { normalizeBreaks, splitCanvasSecrets, splitGmSecrets } from "./dungeon-form-values.js";
+import { actionsOverSaved, mergeSecrets, normalizeBreaks, noteOverSaved, savedBoard, splitCanvasSecrets, splitGmSecrets, textOverSaved } from "./dungeon-form-values.js";
 import { createNoteDoc, ensureSheetMeta, sanitizeVttId } from "./vtt-schema.js";
 import { formatInWorldDate } from "./vtt-calendar.js";
 import { listInventoryItems } from "./vtt-inventory.js";
@@ -218,16 +218,11 @@ function parseActionItem(line, idx) {
   return { id: sanitizeVttId(label, `act${idx + 1}`), label, roll: parts[1] || "1d20", damage: parts[2] || "", tag: "acao" };
 }
 
+/** Só os atributos que o arquivo traz com valor. */
 function mapYamlAbilities(raw) {
   const ab = raw && typeof raw === "object" ? raw : {};
-  return {
-    str: Number(ab.for ?? ab.str) || 10,
-    dex: Number(ab.des ?? ab.dex) || 10,
-    con: Number(ab.con) || 10,
-    int: Number(ab.int) || 10,
-    wis: Number(ab.sab ?? ab.wis) || 10,
-    cha: Number(ab.car ?? ab.cha) || 10,
-  };
+  const read = { str: ab.for ?? ab.str, dex: ab.des ?? ab.dex, con: ab.con, int: ab.int, wis: ab.sab ?? ab.wis, cha: ab.car ?? ab.cha };
+  return Object.fromEntries(Object.entries(read).map(([key, val]) => [key, Number(val)]).filter(([, val]) => val));
 }
 
 function firstFilled(values, fallback) {
@@ -245,10 +240,10 @@ function firstPositiveInt(values, fallback) {
   return fallback;
 }
 
+const headingOf = (markdown) => markdown.match(/^#\s+(.+)$/m)?.[1]?.trim() || "";
+
 function extractSheetIdentity(data, publicMarkdown, fallback) {
-  const match = publicMarkdown.match(/^#\s+(.+)$/m);
-  const heading = match ? match[1] : "";
-  const name = firstFilled([data.nome, data.name, heading, fallback.name], "Aventureiro");
+  const name = firstFilled([data.nome, data.name, headingOf(publicMarkdown), fallback.name], "Aventureiro");
   return {
     character_id: sanitizeVttId(firstFilled([data.id, fallback.character_id, name], "char"), "char"),
     campaign_id: firstFilled([fallback.campaign_id], "camp_0000000000000001"),
@@ -284,18 +279,84 @@ export function markdownToSheet(markdown, fallback = {}) {
   return sheet;
 }
 
+/** O que já está guardado com este id, sem alcançar o protótipo do mapa. */
+const savedOf = (byId, id) => (byId && Object.hasOwn(byId, id) ? byId[id] : null);
+
+const hasSecretBlock = (data, body) => data.segredo === "bloco" && body.split("\n").some((line) => line.trim() === SECRET_BLOCK_HEAD);
+
+/** Número do arquivo; campo vazio ou ausente não é zero. */
+const fileNumber = (raw) => (raw === undefined || raw === null || raw === "" ? Number.NaN : Number(raw));
+
+/** Vida e ouro do arquivo entram como um ajuste no histórico, que fica; sem mudança, nada é registrado. */
+function withFilePools(sheet, data) {
+  const hpMax = fileNumber(data.hp_max ?? data.pv_max);
+  const base = hpMax > 0 ? { ...sheet, pools_base: { ...sheet.pools_base, hp_max: hpMax } } : sheet;
+  const wanted = { hp_current: fileNumber(data.hp_atual ?? data.pv_atual), currency_gp: fileNumber(data.ouro ?? data.gold) };
+  return Object.entries(wanted).filter(([, value]) => value >= 0).reduce((next, [pool, value]) => {
+    const { pools, raw } = projectCharacterPools(next.pools_base, next.delta_ledger);
+    const target = pool === "hp_current" ? Math.min(value, next.pools_base?.hp_max ?? value) : value;
+    if (pools[pool] === target) return next;
+    return appendPoolDeltaOp(next, { op_id: `md-${pool}-${crypto.randomUUID().slice(0, 12)}`, actor_pubkey: "obsidian-import", target_pool: pool, delta: target - raw[pool], reason: "Importação Obsidian" });
+  }, base);
+}
+
+function attributesOverSaved(saved, fresh, data, name) {
+  const read = {
+    name,
+    class_name: firstFilled([data.classe, data.class_name], ""),
+    level: firstPositiveInt([data.nivel, data.level], 0),
+    armor_class: firstPositiveInt([data.ca, data.armor_class], 0),
+  };
+  const brought = Object.keys(read).filter((key) => read[key]).map((key) => [key, fresh[key]]);
+  return { ...saved, ...Object.fromEntries(brought), abilities: { ...saved.abilities, ...mapYamlAbilities(data.atributos || data.abilities) } };
+}
+
+/** Lista da mochila que `sheetToMarkdown` escreve no corpo, logo depois do nome: é cópia do inventário, não nota. */
+const EXPORTED_BAG_RE = /^\s*## Inventário\n(?:- .*(?:\n|$))+/;
+
+function sheetOverSaved(saved, fresh, { data, body }) {
+  const split = splitFileSecrets(data, body);
+  const own = split.publicMarkdown.replace(/^#\s+.+\n?/, "");
+  const publicMarkdown = (Object.keys(saved.inventory_orset || {}).length ? own.replace(EXPORTED_BAG_RE, "") : own).trim();
+  const meta = saved.sheet_meta || {};
+  const { text, secret } = textOverSaved({ ...split, publicMarkdown }, hasSecretBlock(data, body), { text: meta.notes_public, secret: meta.notes_gm });
+  const name = firstFilled([data.nome, data.name, headingOf(split.publicMarkdown)], "");
+  const attrs = attributesOverSaved(saved.attributes_lww || {}, fresh.attributes_lww, data, name);
+  const actions = Array.isArray(data.acoes) ? actionsOverSaved(meta.clickable_actions || [], fresh.sheet_meta.clickable_actions) : meta.clickable_actions;
+  const choices = saved.system_choices ? { system_choices: { ...saved.system_choices, level: attrs.level, abilities: attrs.abilities } } : {};
+  return withFilePools({ ...saved, ...choices, attributes_lww: attrs, sheet_meta: { ...meta, clickable_actions: actions, notes_public: text, notes_gm: secret } }, data);
+}
+
+/**
+ * Lê uma ficha `.md`. Por cima de uma ficha guardada (mesmo id), troca só o que o arquivo traz: a mochila, o sistema, as
+ * escolhas, o dono, as reservas e o histórico, que o `.md` não leva, ficam.
+ * @param {string} markdown Conteúdo `.md` com frontmatter YAML.
+ * @param {object} [fallback={}] Valores de fallback (`character_id`, `campaign_id`, `name`).
+ * @param {Record<string, object>} [sheetsById={}] Fichas guardadas na campanha.
+ * @returns {{ sheet: object, over: boolean }} Ficha pronta para `SHEET_UPSERT`, e se entrou por cima de outra.
+ */
+export function readSheetFile(markdown, fallback = {}, sheetsById = {}) {
+  const fresh = markdownToSheet(markdown, fallback);
+  const saved = savedOf(sheetsById, fresh.character_id);
+  if (!saved) return { sheet: fresh, over: false };
+  return { sheet: ensureSheetMeta(sheetOverSaved(saved, fresh, splitFrontmatter(markdown))), over: true };
+}
+
 /**
  * Converte uma nota `.md` do Obsidian em `NoteDoc` separando segredos `%%...%%` e coletando `[[wikilinks]]`.
- * A nota só volta para a mesa quando o arquivo diz `visibilidade: shared`; sem isso, só o Mestre vê.
+ * A nota só volta para a mesa quando o arquivo diz `visibilidade: shared`; sem isso, só o Mestre vê. Por cima de uma nota
+ * guardada, troca só o que o arquivo traz (`noteOverSaved`).
  * @param {string} markdown Conteúdo `.md`.
  * @param {object} [fallback={}] Metadados de fallback (`id`, `title`).
- * @returns {{ note: object, moved: boolean }} `NoteDoc` normalizado, e se parte do texto foi para o segredo.
+ * @param {Record<string, object>} [notesById={}] Notas guardadas na campanha.
+ * @returns {{ note: object, moved: boolean, closed: boolean }} `NoteDoc` normalizado, se parte do texto foi para o segredo, e se a nota ficou fechada apesar do arquivo.
  */
-export function readNoteFile(markdown, fallback = {}) {
+export function readNoteFile(markdown, fallback = {}, notesById = {}) {
   const { data, body } = splitFrontmatter(markdown);
-  const { publicMarkdown, gmSecretMarkdown, hadSecrets } = splitFileSecrets(data, body);
-  const heading = publicMarkdown.match(/^#\s+(.+)$/m)?.[1]?.trim();
-  const title = String(data.titulo || data.title || heading || fallback.title || "Nota").trim();
+  const split = splitFileSecrets(data, body);
+  const { publicMarkdown, gmSecretMarkdown, hadSecrets } = split;
+  const ownTitle = String(data.titulo || data.title || headingOf(publicMarkdown)).trim();
+  const title = ownTitle || String(fallback.title || "Nota").trim();
   const links = extractWikilinks(publicMarkdown).map((l) => l.target);
   const tags = Array.isArray(data.tags) ? data.tags : [];
   const note = createNoteDoc({
@@ -307,7 +368,12 @@ export function readNoteFile(markdown, fallback = {}) {
     tags,
     links,
   });
-  return { note, moved: hadSecrets };
+  const saved = savedOf(notesById, note.id);
+  if (!saved) return { note, moved: hadSecrets, closed: false };
+  const file = { split, title: ownTitle, tags: data.tags, says: data.visibilidade, hasBlock: hasSecretBlock(data, body) };
+  const { fields, ...notice } = noteOverSaved(file, saved);
+  const kept = createNoteDoc({ ...saved, ...fields });
+  return { note: { ...kept, links: [...new Set([...extractWikilinks(kept.publicMarkdown).map((l) => l.target), ...fields.links])] }, ...notice };
 }
 
 /**
@@ -371,14 +437,18 @@ export function parseObsidianCanvas(json) {
  * do corte de tamanho de cada cartão, que poderia levar embora o `%%` que o fecha.
  * @param {string} json Conteúdo do `.canvas`.
  * @param {string} title Nome da nota.
+ * @param {Record<string, object>} [notesById={}] Notas guardadas: a do mesmo nome troca só o quadro e fica com o texto, o segredo, o alfinete e a pasta.
  * @returns {{ note: object, moved: boolean }} `NoteDoc` normalizado, e se parte do texto foi para o segredo.
  */
-export function readCanvasFile(json, title) {
+export function readCanvasFile(json, title, notesById = {}) {
   const raw = JSON.parse(json);
   parseObsidianCanvas(raw);
   const { canvasJson, gmSecretMarkdown } = splitCanvasSecrets(raw);
   const note = createNoteDoc({ title, folder: "Pistas", canvasJson: parseObsidianCanvas(canvasJson), gmSecretMarkdown, visibility: "gm_only" });
-  return { note, moved: Boolean(gmSecretMarkdown) };
+  const saved = savedOf(notesById, note.id);
+  if (!saved) return { note, moved: Boolean(gmSecretMarkdown) };
+  const secret = mergeSecrets(mergeSecrets(saved.gmSecretMarkdown, savedBoard(saved).gmSecretMarkdown), gmSecretMarkdown);
+  return { note: createNoteDoc({ ...saved, canvasJson: note.canvasJson, gmSecretMarkdown: secret, visibility: "gm_only" }), moved: Boolean(gmSecretMarkdown) };
 }
 
 /**

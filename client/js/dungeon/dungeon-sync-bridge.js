@@ -188,6 +188,7 @@ function resetOnCampaignSwitch(state, campaign) {
   state.noteDraft = null;
   state.noteFormError = "";
   state.notePendingDeleteId = "";
+  state.notePendingEditId = "";
 }
 
 /**

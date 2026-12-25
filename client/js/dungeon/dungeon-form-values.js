@@ -134,3 +134,86 @@ export function splitCanvasSecrets(canvas) {
   });
   return { canvasJson: { ...canvas, nodes }, gmSecretMarkdown: secrets.join("\n\n") };
 }
+
+/**
+ * Junta ao segredo guardado um segredo novo (o que veio entre `%%...%%`), sem repetir um trecho que ele já tem.
+ * @param {string} saved Segredo guardado.
+ * @param {string} fresh Segredo novo.
+ * @returns {string} Os dois, separados por linha em branco.
+ */
+export function mergeSecrets(saved, fresh) {
+  const kept = String(saved || "").trim();
+  const parts = String(fresh || "").split("\n\n").filter((part) => part && !kept.split("\n\n").includes(part));
+  return [kept, ...parts].filter(Boolean).join("\n\n");
+}
+
+/**
+ * Texto e segredo de um arquivo por cima dos guardados. O bloco de segredo do arquivo é o segredo inteiro e vale; sem ele, o
+ * guardado fica e o novo se junta. Arquivo sem texto mantém o guardado, a não ser que o texto dele tenha virado segredo:
+ * aí o guardado também vai para o segredo, para não seguir à vista.
+ * @param {{ publicMarkdown: string, gmSecretMarkdown: string, hadSecrets: boolean }} split Partes do arquivo.
+ * @param {boolean} hasBlock O arquivo traz o bloco de segredo da exportação.
+ * @param {{ text: string, secret: string }} saved O que está guardado.
+ * @returns {{ text: string, secret: string }} O que gravar.
+ */
+export function textOverSaved({ publicMarkdown, gmSecretMarkdown, hadSecrets }, hasBlock, saved) {
+  const secret = hasBlock ? gmSecretMarkdown : mergeSecrets(saved.secret, gmSecretMarkdown);
+  if (publicMarkdown) return { text: publicMarkdown, secret };
+  return hadSecrets ? { text: "", secret: mergeSecrets(secret, saved.text) } : { text: saved.text, secret };
+}
+
+/**
+ * Quadro guardado de uma nota, sem o segredo que um cartão antigo ainda tenha.
+ * @param {{ canvasJson?: object|null }} saved Nota guardada.
+ * @returns {{ canvasJson: object|null, gmSecretMarkdown: string }} Quadro só com o texto público, e o segredo dos cartões.
+ */
+export function savedBoard(saved) {
+  return saved.canvasJson ? splitCanvasSecrets(saved.canvasJson) : { canvasJson: null, gmSecretMarkdown: "" };
+}
+
+/** Quem vê a nota importada por cima. A que estava fechada não abre com algo que o arquivo não mostra (`unseen`). */
+function visibilityOver(says, saved, unseen) {
+  if (saved.visibility === "player_private" && says === "player_private") return "player_private";
+  const wasClosed = ["gm_only", "player_private"].includes(saved.visibility);
+  return says === "shared" && !(wasClosed && unseen) ? "shared" : "gm_only";
+}
+
+/**
+ * Nota de um `.md` por cima da guardada: só os campos que mudam. O quadro, o alfinete, a pasta, os anexos e o dono, que o
+ * arquivo não leva, ficam.
+ * @param {{ split: object, title: string, tags: unknown, says: unknown, hasBlock: boolean }} file Partes do arquivo (`says`: a visibilidade escrita nele).
+ * @param {object} saved Nota guardada.
+ * @returns {{ fields: object, moved: boolean, closed: boolean }} Campos a trocar, se houve texto que virou segredo, e se a nota ficou fechada apesar do arquivo.
+ */
+export function noteOverSaved({ split, title, tags, says, hasBlock }, saved) {
+  const { text, secret } = textOverSaved(split, hasBlock, { text: saved.publicMarkdown, secret: saved.gmSecretMarkdown });
+  const board = savedBoard(saved);
+  const links = (saved.links || []).filter((link) => /^https?:/i.test(link));
+  const visibility = visibilityOver(says, saved, Boolean(board.canvasJson || links.length || (text && !split.publicMarkdown)));
+  const fields = {
+    title: title || saved.title,
+    visibility,
+    publicMarkdown: text,
+    gmSecretMarkdown: mergeSecrets(secret, board.gmSecretMarkdown),
+    canvasJson: board.canvasJson,
+    tags: Array.isArray(tags) ? tags : saved.tags,
+    links,
+  };
+  return { fields, moved: split.hadSecrets || Boolean(board.gmSecretMarkdown), closed: says === "shared" && visibility !== "shared" };
+}
+
+/**
+ * Ações de um arquivo por cima das da ficha; a de mesmo nome mantém o id e a etiqueta, para o favorito dela seguir valendo.
+ * @param {object[]} saved Ações guardadas.
+ * @param {object[]} fromFile Ações lidas do arquivo.
+ * @returns {object[]} Ações a gravar, na ordem do arquivo.
+ */
+export function actionsOverSaved(saved, fromFile) {
+  const left = [...saved];
+  return fromFile.map((act) => {
+    const at = left.findIndex((old) => String(old.label).replace(/"/g, "'").trim() === act.label);
+    if (at < 0) return act;
+    const [old] = left.splice(at, 1);
+    return { ...old, roll: act.roll, damage: act.damage };
+  });
+}

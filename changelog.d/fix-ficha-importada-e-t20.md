@@ -1,0 +1,4 @@
+- subVersus: importar uma ficha ou nota `.md` por cima da existente não apaga mais o que o arquivo não traz (mochila, sistema, quadro, alfinete, pasta, anexos e segredo), e o rascunho antigo não cobre o que entrou.
+- subVersus: importar um quadro `.canvas` com o nome de uma nota mantém o texto e o segredo dela; a nota fica só para o Mestre.
+- subVersus: "Editar" em outra nota pergunta antes de descartar a que está sendo escrita.
+- subVersus: a ficha do Tormenta20 mostra e edita os atributos como no livro (0, +2) e mostra PM em vez de espaços de magia. Subir de nível nela não dá mais espaço de magia nem proficiência.

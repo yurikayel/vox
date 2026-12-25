@@ -23,9 +23,11 @@ function armorClassIssue(raw) {
 }
 
 function abilityIssues(patch) {
+  const shift = patch.abilityShift || 0;
+  const limits = { min: EDIT_LIMITS.ability.min - shift, max: EDIT_LIMITS.ability.max - shift };
   return Object.entries(ABILITY_NAMES)
     .filter(([key]) => patch[key] !== undefined)
-    .map(([key, label]) => rangeIssue(key, label, Number(patch[key]), EDIT_LIMITS.ability));
+    .map(([key, label]) => rangeIssue(key, label, Number(patch[key]), limits));
 }
 
 function speedIssue(raw, pack) {
@@ -54,7 +56,7 @@ function systemIssues(patch, ctx) {
 
 /**
  * Confere os campos do painel Editar e explica cada problema em português.
- * @param {object} patch Campos do formulário (`name`, `armor_class`, `system`, `str`…`cha`, `speedFt`, `proficientSaves`, `expertSkills`).
+ * @param {object} patch Campos do formulário (`name`, `armor_class`, `system`, `str`…`cha`, `speedFt`, `proficientSaves`, `expertSkills`, `abilityShift`).
  * @param {{pack?: object, trainedSkills?: string[]}} [ctx] Pacote da ficha e perícias treinadas, para validar Deslocamento, salvaguardas e especialização.
  * @returns {{ok: boolean, issues: Array<{field: string, message: string}>}} `ok` só sem avisos.
  */

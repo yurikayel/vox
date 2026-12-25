@@ -5,7 +5,9 @@
 import { escapeHtml } from "../shared/html.js";
 import { renderStateCard } from "../shared/state-card.js";
 import { projectCharacterPools } from "../rpg-sheet-and-lore.js";
+import { projectReserves } from "./sheet-reserves.js";
 import { abilityModifier } from "./dice-engine.js";
+import { abilityShift, hasSpellSlots } from "./system-derive.js";
 import { renderHeroPortraitSvg } from "./rpg-illustrations.js";
 import { renderLevelUpWizard, renderSheetEditPanel } from "./screen-sheet-levelup.js";
 import { renderDerivedStrip, resolveSheetSystem } from "./screen-sheet-derived.js";
@@ -31,9 +33,12 @@ const SHEET_ROLL_MODES = [
   { id: "disadvantage", label: "Desvantagem" },
 ];
 
-function formatMod(score) {
-  const mod = abilityModifier(score);
-  return mod >= 0 ? `+${mod}` : String(mod);
+const signed = (mod) => (mod >= 0 ? `+${mod}` : String(mod));
+
+/** Atributo do jeito do sistema: "12 (+1)" na 5e; no Tormenta20 só o valor do livro ("+2", "0"). */
+function abilityText(score, mod, pack) {
+  if (abilityShift(pack)) return mod === 0 ? "0" : signed(mod);
+  return `${score} (${signed(mod)})`;
 }
 
 function derivePortraitCode(sheet) {
@@ -54,13 +59,13 @@ export function hasAbilityButtons(sys) {
 
 function renderAbilityButtons(sheet) {
   const ab = sheet.attributes_lww?.abilities || {};
-  const derived = resolveSheetSystem(sheet)?.derived.abilities || [];
+  const sys = resolveSheetSystem(sheet);
+  const derived = sys?.derived.abilities || [];
   const own = ABILITY_META.filter((item) => derived.some((a) => a.id === item.key));
   return own.map((item) => {
     const score = Number(ab[item.key]) || 10;
-    const mod = derived.find((a) => a.id === item.key)?.modifier;
-    const shown = mod === undefined ? formatMod(score) : mod >= 0 ? `+${mod}` : String(mod);
-    return `<button type="button" class="dungeon-choice-card dungeon-attr-box" data-dungeon="roll-ability" data-ability="${item.key}" aria-label="Rolar teste de ${item.label}"><strong>${score} (${shown})</strong><span>${item.short} · Rolar</span></button>`;
+    const mod = derived.find((a) => a.id === item.key)?.modifier ?? abilityModifier(score);
+    return `<button type="button" class="dungeon-choice-card dungeon-attr-box" data-dungeon="roll-ability" data-ability="${item.key}" aria-label="Rolar teste de ${item.label}"><strong>${abilityText(score, mod, sys?.pack)}</strong><span>${item.short} · Rolar</span></button>`;
   }).join("");
 }
 
@@ -166,11 +171,22 @@ export function renderAbilitiesPanel(state) {
     </section>`;
 }
 
+const meterCard = (label, value) => `<div class="dungeon-meter-card"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`;
+
+/** Magia só do sistema da ficha: os espaços de quem os tem, e as reservas com máximo definido (PM do Tormenta20). */
+function renderMagicMeters(sheet, pools) {
+  const pack = resolveSheetSystem(sheet)?.pack;
+  const { hp: _hp, ...reserves } = projectReserves(sheet, pack);
+  const cards = Object.entries(reserves).map(([id, r]) => meterCard(pack.resources.find((x) => x.id === id).label, `${r.cur} / ${r.max}`));
+  const slots = hasSpellSlots(pack) ? [meterCard("Espaços de Magia (1º)", `${pools.spell_slot_l1} / ${Number(sheet.pools_base?.spell_slots_max?.l1) || 0}`)] : [];
+  return [...slots, ...cards].join("");
+}
+
 function renderResourceMeters(sheet, projected) {
   const pools = projected.pools;
   const hpMaxRaw = Number(sheet.pools_base?.hp_max);
   const hpMax = Number.isFinite(hpMaxRaw) && hpMaxRaw > 0 ? hpMaxRaw : 24;
-  const slotMax = Number(sheet.pools_base?.spell_slots_max?.l1) || 3;
+  const magic = renderMagicMeters(sheet, pools);
   const conflictHtml = projected.overdraftConflicts.length
     ? `<p class="dungeon-alert-warn" role="status"><strong>Proteção contra gasto além do saldo:</strong> ${projected.overdraftConflicts.length} tentativa(s) de gastar mais do que havia foram travadas em 0.</p>`
     : "";
@@ -179,7 +195,7 @@ function renderResourceMeters(sheet, projected) {
       <div class="dungeon-section-head">
         <div>
           <span class="dungeon-eyebrow">Recursos da Expedição</span>
-          <h2>Vida, Moedas e Magia</h2>
+          <h2>${magic ? "Vida, Moedas e Magia" : "Vida e Moedas"}</h2>
         </div>
         <div class="dungeon-card-actions">
           <button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="hp-minus">-1 Vida</button>
@@ -190,7 +206,7 @@ function renderResourceMeters(sheet, projected) {
       <div class="dungeon-meters-grid">
         <div class="dungeon-meter-card"><span>Vida Total</span><strong>${escapeHtml(String(pools.hp_current ?? hpMax))} / ${hpMax}</strong></div>
         <div class="dungeon-meter-card"><span>Moedas de Ouro</span><strong>${pools.currency_gp ?? 0}</strong></div>
-        <div class="dungeon-meter-card"><span>Espaços de Magia (1º)</span><strong>${pools.spell_slot_l1 ?? slotMax} / ${slotMax}</strong></div>
+        ${magic}
       </div>
       ${conflictHtml}
     </section>`;

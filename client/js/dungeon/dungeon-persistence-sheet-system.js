@@ -89,7 +89,7 @@ export function inventoryNotice(kind, payload, removedLabel) {
  */
 export function levelUpNotice(plan) {
   return {
-    saved: `Nível ${plan.toLevel} alcançado (+${plan.hpGain} de Vida máxima · proficiência +${plan.proficiencyBonus}).`,
+    saved: `Nível ${plan.toLevel} alcançado (+${plan.hpGain} de Vida máxima${plan.proficiencyBonus ? ` · proficiência +${plan.proficiencyBonus}` : ""}).`,
     asked: `o nível ${plan.toLevel} vale`,
   };
 }
@@ -137,7 +137,7 @@ function abilityNumber(raw) {
 
 /**
  * Atributos da ficha com os valores editados no painel (FOR–CAR): valor inválido ou ausente mantém o atual,
- * e o resultado fica entre 1 e 30.
+ * e o resultado fica entre 1 e 30. Com `abilityShift` no patch (Tormenta20), o digitado é o valor do livro.
  * @param {object} [baseAbilities] Atributos vivos da ficha.
  * @param {object} patch Campos do painel Editar (`str`, `dex`, `con`, `int`, `wis`, `cha`).
  * @returns {object} Novo objeto de atributos.
@@ -147,7 +147,7 @@ export function mergePatchedAbilities(baseAbilities, patch) {
   for (const key of ABILITY_KEYS) {
     const num = abilityNumber(patch[key]);
     if (Number.isFinite(num)) {
-      ab[key] = Math.max(1, Math.min(30, Math.trunc(num)));
+      ab[key] = Math.max(1, Math.min(30, Math.trunc(num) + (patch.abilityShift || 0)));
     }
   }
   return ab;
