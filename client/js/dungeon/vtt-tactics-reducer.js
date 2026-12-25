@@ -292,6 +292,23 @@ function canPlayerToggleDoor(state, op) {
 }
 
 /**
+ * Diz se a op mexe na peça do próprio autor, e numa peça que ele vê: dele, na camada do jogador, na cena que o Mestre
+ * abriu e fora da névoa. Vale para mover e trocar de andar; sem isto, a op montada à mão mexeria na peça dele numa cena
+ * preparada ou escondida pelo Mestre.
+ * @param {object} state Estado da campanha.
+ * @param {{actor?: string, payload?: {sceneId?: string, tokenId?: string}}} op Operação de token.
+ * @returns {boolean} `true` quando o jogador pode mexer na peça.
+ */
+export function isOwnVisibleToken(state, op) {
+  const sceneId = op.payload?.sceneId || state.activeSceneId;
+  if (!op.actor || sceneId !== state.activeSceneId) return false;
+  const scene = state.scenesById?.[sceneId];
+  const tok = scene?.tokens?.find((t) => t.tokenId === op.payload?.tokenId);
+  if (!tok || tok.layer !== "player" || tok.ownerRouteId !== op.actor) return false;
+  return isTokenRevealedByFog(tok, scene.floors?.find((f) => f.z === tok.floorZ));
+}
+
+/**
  * Avalia permissões de um não-Mestre para operações táticas da Entrega 3 (fail-closed).
  * @param {object} state Estado da campanha.
  * @param {object} op Operação `VttOp`.
@@ -301,10 +318,7 @@ export function isPlayerAuthorizedForTacticsOp(state, op) {
   if (op.type === "DRAWING_ADD") return op.payload?.drawing?.layer !== "gm";
   if (op.type === "AOE_UPSERT") return op.payload?.aoe?.layer !== "gm";
   if (op.type === "DOOR_STATE_SET") return canPlayerToggleDoor(state, op);
-  if (op.type === "TOKEN_CHANGE_FLOOR") {
-    const tok = findTokenById(state, op.payload?.tokenId);
-    return Boolean(tok && tok.layer === "player" && tok.ownerRouteId && tok.ownerRouteId === op.actor);
-  }
+  if (op.type === "TOKEN_CHANGE_FLOOR") return isOwnVisibleToken(state, op);
   return false;
 }
 

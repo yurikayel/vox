@@ -1,0 +1,2 @@
+- subVersus: quem entra pelo convite move a peça da própria ficha. Antes, toda peça posta no mapa ficava em nome do Mestre, e a jogadora via "Ação recusada pelo Mestre". Só ela e o Mestre movem a peça.
+- subVersus: em mesa que já tinha peças no mapa, o Mestre abre "Tokens" e toca em "Dar a quem joga". A peça é a mesma, com lugar, Vida e condições.

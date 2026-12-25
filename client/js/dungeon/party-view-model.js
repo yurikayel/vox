@@ -37,6 +37,32 @@ export function listPartySheets(state) {
   return state?.sheet && typeof state.sheet === "object" ? [state.sheet] : [];
 }
 
+/**
+ * Rota de quem joga com a ficha, como a campanha do Mestre a guarda. O redutor grava ali quem assinou o envio da ficha,
+ * não o dono escrito nela por quem joga. Ficha do Mestre, sem dono ou gravada como "local" antes do convite não tem.
+ * @param {{campaignDoc?: {gmRouteId?: string, sheetsById?: object}|null}} state Estado da sessão do Mestre.
+ * @param {string} id Id da ficha.
+ * @returns {string} Rota da pessoa, ou vazio quando a ficha é do Mestre.
+ */
+export function sheetPlayerRoute(state, id) {
+  const doc = state?.campaignDoc;
+  const owner = String(doc?.sheetsById?.[id]?.owner_pubkey_p256 || "");
+  return owner && owner !== "local" && owner !== String(doc.gmRouteId || "") ? owner : "";
+}
+
+/**
+ * Peças da cena ligadas à ficha de quem joga que ainda estão em nome de outra pessoa: as que o Mestre pode dar a ela.
+ * É o caso das mesas em que toda peça posta no mapa ficava em nome do Mestre.
+ * @param {object} state Estado da sessão do Mestre.
+ * @param {{tokens?: object[]}} scene Cena ativa.
+ * @param {string} id Id da ficha.
+ * @returns {object[]} Tokens a dar; vazio quando a ficha é do Mestre ou a peça já é de quem joga.
+ */
+export function piecesToGive(state, scene, id) {
+  const route = sheetPlayerRoute(state, id);
+  return route ? (scene?.tokens || []).filter((t) => t.sheetId === id && t.ownerRouteId !== route) : [];
+}
+
 function sheetId(sheet, index) {
   return String(sheet.character_id || sheet.char_id || `ficha-${index}`);
 }

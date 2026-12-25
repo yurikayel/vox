@@ -15,6 +15,7 @@ import { createFloorDoc, createSceneDoc, createTokenDoc, hpStatusLabel, normaliz
 import { clampTokenToFloor } from "./vtt-geometry.js";
 import { isTokenRevealedByFog } from "./vtt-tactics-geometry.js";
 import {
+  isOwnVisibleToken,
   isPlayerAuthorizedForTacticsOp,
   projectInitiativeForPlayer,
   projectTacticsFloorForPlayer,
@@ -84,12 +85,6 @@ function isGmActor(state, actor) {
   return Boolean(actor && actor === gmId);
 }
 
-function canPlayerMoveToken(state, op) {
-  const scene = state.scenesById?.[op.payload?.sceneId || state.activeSceneId];
-  const tok = scene?.tokens?.find((t) => t.tokenId === op.payload?.tokenId);
-  return Boolean(tok && tok.layer === "player" && tok.ownerRouteId && tok.ownerRouteId === op.actor);
-}
-
 /**
  * Maior salto de relógio lógico aceito numa op de jogador. O jogador numera a op com o relógio que conhece mais um;
  * um salto enorme (ou número fora da faixa inteira segura) igualava os relógios das ops seguintes do Mestre por perda de
@@ -122,7 +117,7 @@ export function isAuthorizedVttOp(state, op) {
   if (GM_ONLY_OPS.has(op.type) || !safetyAllowsOp(state, op)) return false;
   if (op.type in TACTICS_OP_HANDLERS) return isPlayerAuthorizedForTacticsOp(state, op);
   if (op.type in CAMPAIGN_OP_HANDLERS) return isPlayerAuthorizedForCampaignOp(state, op, false);
-  if (op.type === "TOKEN_MOVE") return canPlayerMoveToken(state, op);
+  if (op.type === "TOKEN_MOVE") return isOwnVisibleToken(state, op);
   if (isSheetOp(op.type)) return isPlayerAuthorizedForSheetOp(state, op);
   if (op.type === "NOTE_UPSERT") return isPlayerAuthorizedForNoteUpsert(state, op);
   return PLAYER_FREE_OPS.has(op.type);
