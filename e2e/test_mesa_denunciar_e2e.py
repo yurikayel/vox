@@ -70,6 +70,22 @@ class MesaDenunciarE2ETests(PlaywrightE2EHarness):
             finally:
                 _close_ctx(ctx)
 
+    def test_06_aviso_de_erro_fica_no_alto_e_nao_cobre_carta_x_nem_denunciar(self):
+        """O erro só sai quando a pessoa fecha: ele não pode parar em cima das duas ações de segurança."""
+        for width, height in ((320, 640), (375, 667)):
+            ctx, page, errors = self._mesa(width, height)
+            try:
+                page.evaluate("async () => { const m = await import('/js/share.js'); m.showToast('Não deu para guardar neste aparelho. Libere espaço e tente de novo.', 'error'); m.showToast('Não deu para abrir a mensagem.', 'error'); }")
+                page.wait_for_timeout(500)
+                avisos = [b for b in (a.bounding_box() for a in page.locator(".vox-toast").all()) if b]
+                self.assertEqual(len(avisos), 1, "no celular, um aviso por vez na Mesa")
+                self.assertGreaterEqual(avisos[0]["y"], page.locator(".dungeon-topbar").bounding_box()["y"], "abaixo do cabeçalho")
+                for sel in (".sv-xcard-fab", ".sv-report-fab:not(.sv-xcard-fab)"):
+                    self.assertFalse(_sobrepoe(avisos[0], page.locator(sel).bounding_box()), f"{sel} coberto a {width}x{height}")
+                self.assertEqual(errors, [])
+            finally:
+                _close_ctx(ctx)
+
     def test_04_dock_nao_cobre_carta_x_denunciar_nem_guardar(self):
         """Dock fechada e aberta, no celular (folha) e no computador (pílula): o centro de cada botão responde ao toque."""
         fabs = (".sv-xcard-fab", ".sv-report-fab:not(.sv-xcard-fab)")
