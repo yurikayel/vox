@@ -60,6 +60,13 @@ test("saindo da Mesa depois da troca, a tela que falha desenha a casca e põe ne
   }
 });
 
+test("na Mesa no celular, o toast desce a altura do aviso, que empurra o cabeçalho; fora da Mesa, ele mora embaixo", () => {
+  const css = readCss("update-notice.css");
+  assert.match(css, /@media \(max-width: 47\.99em\) \{[^@]*body:has\(\.update-notice\):has\(\.dungeon-sanctum\) \.vox-toast \{ top: calc\(8\.875rem \+ var\(--update-notice-h, 62px\)\); \}/);
+  assert.match(readCss("sv-mesa-visual.css"), /body:has\(\.dungeon-sanctum\) \.vox-toast \{[^}]*top: 8\.875rem;/, "a mesma base do toast da Mesa");
+  assert.doesNotMatch(css, /:not\(:has\(\.dungeon-sanctum\)\) \.vox-toast/);
+});
+
 test("na Mesa em tela larga, com o aviso de versão aberto, o toast desce para baixo dele sem esticar até a base", () => {
   const regra = readCss("update-notice.css").match(/@media \(min-width: 48em\) \{[^@]*body:has\(\.update-notice\):has\(\.dungeon-sanctum\) \.vox-toast \{([^}]*)\}/)?.[1] ?? "";
   assert.match(regra, /top: calc\(7\.75rem \+ var\(--update-notice-h, 62px\) \+ 0\.5rem\);/);
