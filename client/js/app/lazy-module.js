@@ -152,13 +152,13 @@ export const explodeDispatch = lazyModule(async () => {
 const EXPLODE_TRIGGERS = ".btn-share-post, #btn-share-topic, .btn-explode-post";
 
 /**
- * Acrescenta ao aviso visível o botão "Recarregar a página" (`location.reload`, sem mexer na URL do módulo, que quebraria o
+ * Acrescenta ao aviso da falha o botão "Recarregar a página" (`location.reload`, sem mexer na URL do módulo, que quebraria o
  * precache offline). Mesmo padrão do botão "Desfazer" do aviso de publicação.
  * @param {Document} doc Documento do aviso.
+ * @param {HTMLElement|undefined} toast Aviso que recebe o botão.
  * @returns {void}
  */
-function addReloadButtonToToast(doc) {
-  const toast = doc.querySelector?.(".vox-toast");
+function addReloadButtonToToast(doc, toast) {
   if (!toast || typeof toast.appendChild !== "function") return;
   const btn = doc.createElement("button");
   btn.type = "button";
@@ -183,7 +183,7 @@ const EXPLODE_RELOAD_TEXT = "Ainda não deu para carregar. Recarregue a página.
  * novo; a partir da 2ª falha seguida o aviso pede para recarregar a página, porque o navegador guarda a falha de rede no mapa
  * de módulos e a mesma URL não é pedida de novo.
  * @param {Document} [doc=globalThis.document] Documento que recebe o ouvinte.
- * @param {(texto: string, opcoes?: { recarregar?: boolean }) => void} [avisar] Mostra o aviso de falha de carga;
+ * @param {(texto: string, opcoes?: { recarregar?: boolean }) => HTMLElement|void} [avisar] Mostra o aviso de falha de carga e o devolve;
  *   `recarregar` pede o botão "Recarregar a página" no aviso.
  * @returns {void}
  */
@@ -207,8 +207,7 @@ export function attachExplodeLazyTrigger(doc = globalThis.document, avisar = () 
       () => {
         falhas += 1;
         if (falhas >= 2) {
-          avisar(EXPLODE_RELOAD_TEXT, { recarregar: true });
-          addReloadButtonToToast(doc);
+          addReloadButtonToToast(doc, avisar(EXPLODE_RELOAD_TEXT, { recarregar: true }));
         } else avisar(FAILURE_TEXT);
       },
     );

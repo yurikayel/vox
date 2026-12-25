@@ -3,6 +3,7 @@
  */
 import * as hashtags from "../hashtags.js";
 import { escapeHtml } from "./util.js";
+import { renderStateCard } from "../shared/state-card.js";
 import { renderPostItem } from "./feed.js";
 
 /**
@@ -37,16 +38,12 @@ function renderTagFeedHeader(cleanSlug, countLabel) {
  * @returns {string}
  */
 function renderTagFeedEmptyState(cleanSlug) {
-  return `
-      <div class="empty-state card" style="text-align:center; padding:2.5rem 1.5rem; margin-top:1rem;">
-        <div style="font-size:2rem; margin-bottom:0.5rem;">🔍</div>
-        <h3 style="margin:0 0 0.5rem; font-size:1.1rem;">Nenhum post com #${escapeHtml(cleanSlug)} no seu índice ainda</h3>
-        <p style="color:var(--muted); font-size:0.88rem; max-width:400px; margin:0 auto 1.25rem;">
-          Na Vox, o índice vive no seu próprio dispositivo. Quando você ou alguém conectado na rede compartilhar posts com esta tag, eles aparecerão aqui.
-        </p>
-        <a class="btn btn-primary btn-sm" href="#/compose/topic">Criar post com #${escapeHtml(cleanSlug)}</a>
-      </div>
-  `;
+  return renderStateCard({
+    kind: "empty",
+    title: `Nenhum post com #${cleanSlug} ainda`,
+    text: "Aqui aparece o que já chegou a este aparelho. Quando você ou alguém conectado a você publicar com esta hashtag, o post entra na lista.",
+    action: { label: "Criar post", href: "#/compose/topic" },
+  });
 }
 
 /**
