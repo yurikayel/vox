@@ -207,3 +207,30 @@ test("envio que falha depois que a pessoa saiu da tela avisa e diz onde está o 
     process.env.NODE_ENV = saved.env;
   }
 });
+
+test("versão nova: atualizar pergunta pelo comentário guardado em outra tela, só da conta ativa", async (t) => {
+  const keepers = new Map();
+  globalThis.voxUpdate = { keepsDraft: (key, find) => keepers.set(key, find) };
+  t.after(() => { delete globalThis.voxUpdate; });
+  const kept = (here) => keepers.get("comentario")(here);
+  await localAccount.ensureLocalAccount();
+  await localAccount.createAdditionalAccount({ displayName: "Ana" });
+  const ana = localAccount.getCachedRouteIdSync();
+  globalThis.location.hash = "";
+  const agora = writeIn("v1", "vx_a", "na Ágora");
+  const what = "o comentário que estava escrevendo";
+  assert.deepEqual(kept(""), { what, href: "#/" }, "Ágora sem endereço: o aviso passa vazio quando não há texto à vista");
+  assert.equal(kept("#/"), null, "o texto à vista já entra na pergunta");
+  globalThis.location.hash = "#/t/v2";
+  const topico = writeIn("v2", "vx_a", "no tópico");
+  assert.deepEqual(kept("#/t/v2"), { what, href: "#/" }, "o rascunho mais novo não esconde o da outra tela");
+  await localAccount.createAdditionalAccount({ displayName: "Bia" });
+  assert.notEqual(localAccount.getCachedRouteIdSync(), ana);
+  assert.equal(kept("#/config"), null, "o da outra conta não conta");
+  await localAccount.switchActiveAccount(ana);
+  for (const { form, field } of [agora, topico]) {
+    field.value = "";
+    ir.onCommentInput(form);
+  }
+  assert.equal(kept("#/config"), null, "campo limpo não pergunta");
+});

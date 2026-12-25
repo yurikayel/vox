@@ -5,3 +5,4 @@
 - Comentários: um comentário recebido com dados malformados não derruba mais a lista; só ele deixa de aparecer.
 - Comentários: enquanto você escreve, um post apagado por quem publicou sai da tela na hora. Se for o post que você está comentando, aparece um aviso e o seu texto fica no campo para copiar. As outras novidades aparecem quando você termina.
 - Comentários: se a publicação falhar depois que você saiu da tela, um aviso diz onde o texto ficou guardado.
+- Comentários: ao atualizar para uma versão nova, o app pergunta antes se houver um comentário começado em outra tela.

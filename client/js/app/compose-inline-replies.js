@@ -15,7 +15,7 @@ import { persistLocalReply } from "./compose-shared.js";
 
 export { appendInlineReply, showMoreComments } from "../render/feed-comments.js";
 
-/** Comentário começado e não enviado, por conta e post. Vive na memória: sobrevive a trocar de tela, não a fechar o app. @type {Map<string, {text: string, parentId: string, name: string}>} */
+/** Comentário começado e não enviado, por conta e post. Vive na memória: sobrevive a trocar de tela, não a fechar o app. @type {Map<string, {text: string, parentId: string, name: string, href: string}>} */
 const drafts = new Map();
 /** Botão que abriu o campo do tópico, para devolver o foco. @type {WeakMap<object, HTMLElement>} */
 const openers = new WeakMap();
@@ -25,7 +25,6 @@ const formNear = (el) => el?.closest(".post-comments, .topic-comments")?.querySe
 
 /**
  * Carrega respostas inline de um post (cache local P2P + mock deduplicado).
- *
  * @param {string} topicId ID do tópico.
  * @returns {Promise<object[]>} Lista consolidada de respostas.
  */
@@ -60,7 +59,6 @@ export async function loadInlineReplies(topicId) {
 
 /**
  * Abre ou fecha painel de comentários de um post.
- *
  * @param {HTMLElement} btn Botão acionador.
  * @param {HTMLElement} panel Painel de comentários.
  * @param {boolean} open Estado desejado.
@@ -76,7 +74,6 @@ export function setCommentOpen(btn, panel, open) {
 
 /**
  * Fecha outros painéis de comentário abertos na página.
- *
  * @param {HTMLElement} keep Painel que deve permanecer aberto.
  * @returns {void}
  */
@@ -91,7 +88,6 @@ export function closeOtherCommentPanels(keep) {
 
 /**
  * Preenche feed de comentários no painel.
- *
  * @param {HTMLElement} panel Painel de comentários.
  * @param {object[]} replies Respostas a renderizar.
  * @returns {void}
@@ -109,7 +105,6 @@ export function fillCommentFeed(panel, replies) {
 
 /**
  * Alterna painel de comentários e carrega respostas sob demanda.
- *
  * @param {HTMLElement} btn Botão de comentários do artigo.
  * @returns {Promise<void>}
  */
@@ -142,20 +137,29 @@ export async function togglePostComments(btn) {
 
 /**
  * Guarda o que a pessoa escreveu, com quem ela responde. Campo vazio apaga o guardado.
- *
  * @param {HTMLFormElement} form Campo de comentário.
  * @returns {void}
  */
 function saveDraft(form) {
   const text = fieldOf(form).value;
   const key = draftKey(form.dataset.topic);
-  if (text.trim()) drafts.set(key, { text, parentId: form.dataset.parent || "", name: form.dataset.parentName || "" });
+  if (text.trim()) drafts.set(key, { text, parentId: form.dataset.parent || "", name: form.dataset.parentName || "", href: globalThis.location?.hash || "#/" });
   else drafts.delete(key);
+  globalThis.voxUpdate?.keepsDraft?.("comentario", findKeptComment);
+}
+
+/**
+ * Comentário não enviado da conta ativa, começado em outra tela: "Atualizar" pergunta antes de perdê-lo.
+ * @param {string} here Endereço da tela cujo texto à vista já entra na pergunta; vazio se não há texto à vista.
+ * @returns {{what: string, href: string}|null}
+ */
+function findKeptComment(here) {
+  const mine = [...drafts].find(([key, draft]) => key.startsWith(draftKey("")) && draft.href !== here);
+  return mine ? { what: "o comentário que estava escrevendo", href: mine[1].href } : null;
 }
 
 /**
  * Reage a cada letra: guarda o texto e atualiza o contador e o botão.
- *
  * @param {HTMLFormElement} form Campo de comentário.
  * @returns {void}
  */
@@ -167,7 +171,6 @@ export function onCommentInput(form) {
 
 /**
  * Prepara o campo ao abrir: a foto de quem escreve e, se o campo está vazio, o texto guardado deste post.
- *
  * @param {HTMLFormElement|null} form Campo de comentário.
  * @returns {void}
  */
@@ -189,7 +192,6 @@ function prepareComposer(form) {
 
 /**
  * Abre o campo da tela do tópico no lugar da faixa "Responder" e leva o foco a ele.
- *
  * @param {HTMLElement} opener Botão tocado; recebe o foco de volta ao fechar.
  * @returns {void}
  */
@@ -206,7 +208,6 @@ export function openTopicComposer(opener) {
 
 /**
  * Fecha o campo da tela do tópico. O texto fica guardado e o foco volta a quem abriu.
- *
  * @param {HTMLFormElement} form Campo de comentário.
  * @returns {boolean} `false` se o campo não é o do tópico.
  */
@@ -223,7 +224,6 @@ export function closeTopicComposer(form) {
 
 /**
  * "Responder" de um comentário: usa o campo do post, mantendo o que já estava escrito.
- *
  * @param {HTMLElement} btn Botão "Responder".
  * @returns {void}
  */
