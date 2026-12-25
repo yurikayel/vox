@@ -261,15 +261,10 @@ test("voxels-ui: renderProfileVoxelsTab oculta botão de exportação para terce
   assert.ok(html.includes("0"), "Saldo zerado exibido com clareza");
 });
 
-test("voxels-ui: renderProfileTabContent integra aba voxels no perfil", () => {
-  const html = profileRender.renderProfileTabContent("voxels", {
-    address: "vx_cidadao_1",
-    isCurrentWallet: true,
-  });
-
-  assert.ok(!html.includes("profile-grid-header"), "Aba voxels não deve repetir header do perfil");
-  assert.ok(html.includes("profile-grid-voxels"), "Deve incluir container da aba voxels");
-  assert.ok(html.includes("Passaporte Cívico"));
+test("voxels-ui: a aba antiga de conquistas não desenha mais nada no perfil e cai nos posts", () => {
+  const html = profileRender.renderProfileTabContent("voxels", { address: "vx_cidadao_1", isCurrentWallet: true });
+  assert.ok(!html.includes("Passaporte Cívico"));
+  assert.ok(html.includes("Nenhuma publicação ainda."));
 });
 
 function createMockStorage() {

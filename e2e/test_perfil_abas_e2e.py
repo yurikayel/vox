@@ -1,7 +1,7 @@
 """E2E Playwright — as abas do Perfil cabem na tela com a fonte padrão do navegador maior (F47, WCAG 1.4.4 e 1.4.10).
 
 Mede no navegador, a 320 px de largura com a fonte padrão em 20 px (CDP `Page.setFontSizes`, o mesmo que o ajuste do
-navegador), que a barra de abas do Perfil não alarga a página e que as 5 abas ficam dentro da tela. O teste de folha
+navegador), que a barra de abas do Perfil não alarga a página e que as 3 abas ficam dentro da tela. O teste de folha
 `tests/perfil-abas-quebram.test.js` só lê a regra; este mede o resultado, então pega também uma regra posterior ou mais
 específica que desfaça o `flex-wrap` e um texto de aba com largura mínima. Servidor estático local, sem tráfego externo.
 Execução: `python -m unittest e2e.test_perfil_abas_e2e`.
@@ -16,7 +16,7 @@ if str(_E2E_DIR) not in sys.path:
 
 from test_vox_e2e import PlaywrightE2EHarness, _close_ctx, _complete_onboarding, _goto_ready, _new_isolated_page
 
-_ABAS_ESPERADAS = 5
+_ABAS_ESPERADAS = 3
 _MEDIDA = """() => {
   const bar = document.querySelector('.profile-grid-tabs');
   const abas = [...document.querySelectorAll('.profile-grid-tab')].map((a) => {
@@ -51,7 +51,7 @@ class PerfilAbasE2ETests(PlaywrightE2EHarness):
             _close_ctx(ctx)
 
     def _afirmar_cabe(self, medida):
-        self.assertEqual(len(medida["abas"]), _ABAS_ESPERADAS, "as 5 abas estão na barra")
+        self.assertEqual(len(medida["abas"]), _ABAS_ESPERADAS, "as 3 abas estão na barra")
         self.assertLessEqual(medida["pagina"], medida["iw"], "a página não rola de lado")
         self.assertFalse(medida["barraRola"], "a barra de abas não passa da própria largura")
         for i, aba in enumerate(medida["abas"]):

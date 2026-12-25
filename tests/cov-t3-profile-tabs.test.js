@@ -19,7 +19,7 @@ test("normalizeProfileTab: legados viram sobre e salvos só vale no próprio per
   assert.equal(tabs.normalizeProfileTab("saved", false), "posts");
   assert.equal(tabs.normalizeProfileTab("saved", true), "saved");
   assert.equal(tabs.normalizeProfileTab("", true), "posts");
-  assert.equal(tabs.normalizeProfileTab("voxels", false), "voxels");
+  assert.equal(tabs.normalizeProfileTab("voxels", false), "posts");
 });
 
 test("aba posts: grade com imagem, inicial do título, fixado e vazio", () => {
@@ -40,15 +40,14 @@ test("aba salvos: grade quando há itens e aviso quando não há", () => {
   assert.match(tabs.renderProfileTabContent("saved", { isCurrentWallet: true, savedList: [] }), /Nenhum post salvo neste aparelho\./);
 });
 
-test("aba amizades: perfil alheio fica vazio; o próprio lista os acompanhados com DM", () => {
+test("aba amizades: perfil alheio diz que a lista é só da pessoa; o próprio lista quem segue, com DM", () => {
   const other = tabs.renderProfileTabContent("following", { address: "vx_x", isCurrentWallet: false });
-  assert.match(other, /Acompanhados \/ Amizades/);
-  assert.match(other, /Nenhuma conta acompanhada ainda/);
-  assert.match(tabs.renderProfileTabContent("followers", { address: "vx_x", isCurrentWallet: false }), /<h3[^>]*>Seguidores<\/h3>/);
+  assert.match(other, /aparecem só para ela/);
+  assert.match(tabs.renderProfileTabContent("following", { address: "vx_me", isCurrentWallet: true }), /Você ainda não segue ninguém/);
 
   social.toggleWatch("vx_amigo_t3");
   const own = tabs.renderProfileTabContent("following", { address: "vx_me", isCurrentWallet: true });
-  assert.match(own, /Acompanhados \/ Amizades \(1\)/);
+  assert.match(own, /Pessoas que você segue \(1\)/);
   assert.match(own, /href="#\/dm\/vx_amigo_t3"/);
   assert.match(own, /data-route="vx_amigo_t3"/);
   social.toggleWatch("vx_amigo_t3");
@@ -71,8 +70,8 @@ test("aba sobre: alheio com README mostra markdown sem botão de editar; estados
   });
   assert.match(html, /<strong>oi<\/strong>/);
   assert.doesNotMatch(html, /btn-toggle-edit-readme/);
-  assert.match(html, /Estrelados \(1\)/);
-  const starredEmpty = tabs.renderProfileTabContent("starred", { address: "vx_o", starredList: [], memberships: [], activeTab: "starred" });
+  assert.doesNotMatch(html, /Estrelados/, "os favoritos são de quem está vendo, não da pessoa");
+  const starredEmpty = tabs.renderProfileTabContent("starred", { address: "vx_o", isCurrentWallet: true, starredList: [], memberships: [], activeTab: "starred" });
   assert.match(starredEmpty, /Nenhum post favoritado com estrela/);
   const commEmpty = tabs.renderProfileTabContent("communities", { address: "vx_o", starredList: [], memberships: [], activeTab: "communities" });
   assert.match(commEmpty, /Nenhuma comunidade registrada neste perfil/);
@@ -97,7 +96,7 @@ test("renderProfile: monta cabeçalho, abas e conteúdo; o fixado vai para o in�
   assert.match(main.innerHTML, /ela\/dela/);
   const order = [...main.innerHTML.matchAll(/href="#\/t\/(p\d)"/g)].map((m) => m[1]);
   assert.deepEqual(order, ["p3", "p1", "p2"]);
-  assert.match(main.innerHTML, /data-tab="about"/, "README dá direito à aba Sobre");
+  assert.match(main.innerHTML, /data-tab="about"/);
 });
 
 test("renderProfile: dono usa dados locais (GitHub, README) e abre a aba salvos", () => {
