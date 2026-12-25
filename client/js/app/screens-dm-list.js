@@ -9,6 +9,7 @@ import * as cacheNode from "../cache-node.js";
 import * as contacts from "../contacts.js";
 import * as peopleIndex from "../people-index.js";
 import * as dmMsg from "../dm-messenger.js";
+import { renderStateCard } from "../shared/state-card.js";
 import { getActiveUser, makeShellProps } from "./context.js";
 import { ensureOnboardingSideEffects } from "./onboarding-side-effects.js";
 import { pollInboxMessages } from "./screens-dm-inbox.js";
@@ -94,6 +95,23 @@ function bindDmListSearchAndPins(main, convs, user) {
 }
 
 /**
+ * Mostra que a conta deste aparelho não abriu, com "Tentar de novo".
+ *
+ * @param {HTMLElement} main Miolo da tela.
+ * @param {() => unknown} retry Refaz a tela.
+ * @returns {void}
+ */
+export function showDmAccountError(main, retry) {
+  main.innerHTML = renderStateCard({
+    kind: "error",
+    title: "Não deu para abrir suas mensagens",
+    text: "O aparelho não conseguiu ler sua conta. Tente de novo; se continuar, recarregue a página.",
+    action: { label: "Tentar de novo", data: { "dm-retry": "1" } },
+  });
+  main.querySelector("[data-dm-retry]")?.addEventListener("click", () => retry());
+}
+
+/**
  * Monta lista de conversas DM.
  *
  * @returns {void}
@@ -102,8 +120,7 @@ export async function showDmList() {
   const user = await getActiveUser();
   const main = render.renderShell(makeShellProps(user, "dm", "Mensagens"));
   if (!user) {
-    main.innerHTML = `<div class="card"><h2>Mensagens Diretas</h2><div class="error">Não foi possível carregar sua conta local.</div></div>`;
-    return;
+    return showDmAccountError(main, showDmList);
   }
   await ensureOnboardingSideEffects(user);
   await pollInboxMessages(user);

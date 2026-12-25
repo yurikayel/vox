@@ -4464,60 +4464,19 @@ p.profile-grid-handle {
 }
 
 /* Skeleton Loaders */
-.skeleton-container {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
+.skeleton-container { display: flex; flex-direction: column; }
+.skeleton-item { padding: 20px 18px; }
+.skeleton-item i { display: block; height: 14px; margin-top: 14px; border-radius: 3px; background: var(--sa-surface-high); }
+.skeleton-header { display: flex; align-items: center; gap: 10px; height: 44px; }
+.skeleton-header .skeleton-avatar { width: 36px; height: 36px; margin: 0; }
+.skeleton-header .skeleton-name { width: 120px; height: 13px; margin: 0; }
+.skeleton-line + .skeleton-line { width: 72%; }
+.skeleton-bar { display: grid; grid-template-columns: repeat(4, minmax(0, 72px)) 1fr; margin-top: 22px; }
+.skeleton-bar i { width: 30px; height: 13px; margin: 0; }
+.skeleton-bar i:last-child { width: 13px; justify-self: end; }
 
-.skeleton-item {
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.skeleton-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.skeleton-avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: linear-gradient(90deg, var(--surface-soft) 25%, var(--border) 50%, var(--surface-soft) 75%);
-  background-size: 200% 100%;
-  animation: skeleton-shimmer 1.6s ease-in-out infinite;
-}
-
-.skeleton-line {
-  height: 14px;
-  border-radius: 6px;
-  background: linear-gradient(90deg, var(--surface-soft) 25%, var(--border) 50%, var(--surface-soft) 75%);
-  background-size: 200% 100%;
-  animation: skeleton-shimmer 1.6s ease-in-out infinite;
-  width: 100%;
-}
-
-.skeleton-line-sm {
-  width: 35%;
-  height: 12px;
-}
-
-.skeleton-line-lg {
-  width: 80%;
-  height: 16px;
-}
-
-@keyframes skeleton-shimmer {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-item i { animation: sv-state-pulse 1.4s ease-in-out infinite; }
 }
 
 /* OAuth enrich — botões estilo GIS / Meta (ADR-002) */
@@ -4870,33 +4829,44 @@ p.profile-grid-handle {
   border: 1px solid var(--border);
 }
 
-/* Toast */
+/* Toast: a pilha (`--toast-shift`, de `share.js`) usa `translate` para não disputar com o `transform` da entrada. */
 .vox-toast {
+  --toast-cor: var(--sv-aviso-ok);
+  --toast-fundo: var(--sv-aviso-ok-fundo);
+  --toast-traco: var(--sv-aviso-ok-traco);
+  --toast-icone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='m8 12.5 2.8 2.8L16 9.5'/%3E%3C/svg%3E");
   position: fixed;
-  /* Canto superior direito, abaixo da barra do topo: não cobre formulário, ficha nem a faixa fixa de baixo. */
-  top: 4.5rem;
-  right: 1rem;
-  left: auto;
-  max-width: min(24rem, calc(100vw - 2rem));
-  transform: translateY(-20px);
-  background: var(--surface);
-  color: var(--text);
-  border: 1px solid var(--border);
-  padding: 0.5rem 0.5rem 0.5rem 1rem;
-  border-radius: var(--radius-sm, 8px);
-  font-size: 0.84rem;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
+  bottom: max(var(--toast-bottom), var(--toast-piso, 0px));
+  left: 12px;
+  right: 12px;
+  max-width: calc(var(--feed-max, 640px) - 24px);
+  height: fit-content;
+  margin-inline: auto;
+  padding: 13px 44px 13px 40px;
+  border-radius: 8px;
+  background: var(--toast-fundo);
+  box-shadow: inset 0 0 0 1px var(--toast-traco);
+  color: var(--sa-on-surface);
+  font-size: 0.90625rem;
+  line-height: 1.45;
   overflow-wrap: anywhere;
-  max-height: 6rem;
-  overflow: hidden;
   opacity: 0;
   pointer-events: none;
-  transition: all 0.2s ease;
+  translate: 0 calc(var(--toast-sentido, -1) * var(--toast-shift, 0px));
+  transform: translateY(20px);
   /* Above .modal-overlay (10000) so errors show during onboarding modals */
   z-index: var(--z-toast, 10050);
+}
+.vox-toast::before {
+  content: "";
+  position: absolute;
+  top: 15.5px;
+  left: 14px;
+  width: 16px;
+  height: 16px;
+  background: var(--toast-cor);
+  -webkit-mask: var(--toast-icone) center / contain no-repeat;
+  mask: var(--toast-icone) center / contain no-repeat;
 }
 
 .vox-toast.visible {
@@ -4905,41 +4875,62 @@ p.profile-grid-handle {
   pointer-events: auto;
 }
 
-/* Texto longo (nome de item) corta em 3 linhas; o × dispensa o aviso. */
+@media (prefers-reduced-motion: no-preference) {
+  .vox-toast { transition: opacity 0.2s ease, transform 0.2s ease, translate 0.2s ease; }
+}
+
+@media (min-width: 48em) {
+  .vox-toast { left: calc(var(--sidebar-width, 0px) + 12px); }
+  body:has(.sidebar-collapsed) .vox-toast { left: calc(var(--sidebar-width-collapsed, 0px) + 12px); }
+}
+
 .vox-toast-close {
-  flex: none;
-  min-width: 28px;
-  min-height: 28px;
-  margin-left: auto;
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   border: 0;
-  border-radius: var(--radius-sm, 8px);
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 1.1rem;
+  font-size: 1.25rem;
   line-height: 1;
   cursor: pointer;
 }
 .vox-toast-close::before { content: "\00d7"; }
 
-.vox-toast.error {
-  background: var(--danger);
-  color: var(--on-accent);
-  border: none;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+/* Alvo de 44 px que não aumenta a linha. */
+.vox-toast > button:not(.vox-toast-close) {
+  height: 44px;
+  margin-block: -12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-/* Celular: o toast pousa acima da barra e da faixa fixa (`--toast-bottom`), nunca sobre o cabeçalho do Perfil nem sobre a navegação. */
-@media (max-width: 47.99em) {
-  .vox-toast {
-    top: auto;
-    bottom: var(--toast-bottom);
-    left: var(--ui-space-4, 16px);
-    right: var(--ui-space-4, 16px);
-    margin-inline: auto;
-    transform: translateY(20px);
-  }
+.vox-toast.warning {
+  --toast-cor: var(--sv-aviso-atencao);
+  --toast-fundo: var(--sv-aviso-atencao-fundo);
+  --toast-traco: var(--sv-aviso-atencao-traco);
+  --toast-icone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3 2.5 20h19zM12 10v4.5M12 17.2v.01'/%3E%3C/svg%3E");
+}
+
+.vox-toast.error {
+  border: 0;
+  margin-bottom: 0;
+  --toast-cor: var(--sv-aviso-erro);
+  --toast-fundo: var(--sv-aviso-erro-fundo);
+  --toast-traco: var(--sv-aviso-erro-traco);
+  --toast-icone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7.5v5.5M12 16.3v.01'/%3E%3C/svg%3E");
 }
 
 /* Alto contraste do sistema: o erro perde o fundo e a barra e as faixas perdem a cor da borda; o contorno vira CanvasText. */
@@ -4947,6 +4938,7 @@ p.profile-grid-handle {
   .vox-toast,
   .vox-toast.error { border: 1px solid CanvasText; }
   .account-exit-banner { border-top: 1px solid CanvasText; }
+  .vox-toast::before { background: CanvasText; forced-color-adjust: none; }
 }
 @media (forced-colors: active) and (max-width: 47.99em) {
   .app-sidebar.tab-bar { border-top: 1px solid CanvasText; }
@@ -8428,7 +8420,7 @@ body { padding-bottom: var(--exit-banner-h, 0px); }
 /* No `body` (não no `:root`) para `--toast-bottom` recalcular com a faixa "ler antes de entrar", que não é medida. */
 body {
   --faixa-h: var(--exit-banner-h, 0px);
-  --toast-bottom: calc(var(--nav-bottom) + var(--faixa-h) + var(--ui-space-4, 16px));
+  --toast-bottom: calc(var(--nav-bottom) + var(--faixa-h) + 12px);
 }
 @media (max-width: 47.99em) {
   body:has(.read-first-banner) { --faixa-h: 3.75rem; }
@@ -8485,8 +8477,7 @@ body {
   details > summary {
     min-height: var(--ui-target-min);
   }
-  body .btn-dismiss-welcome-topic,
-  .vox-toast-close {
+  body .btn-dismiss-welcome-topic {
     min-width: var(--ui-target-min);
     min-height: var(--ui-target-min);
   }
