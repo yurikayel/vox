@@ -16,8 +16,10 @@ import {
   dropDraftsOfGoneAccounts,
   forgetDraftsInTab,
   forgetTabDraft,
+  listTabDrafts,
   onForgetDrafts,
   onPublishUndone,
+  POST_DRAFTS_KEY,
   readPostDrafts,
   setPreviewVisible,
   writePostDraft,
@@ -65,10 +67,25 @@ let sentTexts = [];
 let kept = null;
 let draftEventsBound = false;
 
-/** Campo gravado leva `data-draft-saved`: o aviso de versão nova não o conta como perda. */
-function markSaved({ field, comm, place, saved, dirty }) {
-  field.dataset.draftSaved = field.value.trim() && saved && !dirty ? "1" : "";
-  if (place === "c:" && comm) comm.dataset.draftSaved = field.dataset.draftSaved;
+/** Endereço da tela de cada lugar, para voltar a ele. @type {Map<string, string>} */
+const hrefs = new Map();
+
+/** Onde o aviso de versão nova confere se o aparelho tem o texto. */
+const storedAt = (account, place, name = "text") => JSON.stringify([`${POST_DRAFTS_KEY}:${account}`, place, name]);
+
+/** Diz em `data-draft-at` onde cada campo é gravado; se já foi, o aviso confere na hora. */
+function markPlace({ field, comm, account, place }) {
+  field.dataset.draftAt = storedAt(account, place);
+  if (place === "c:" && comm) comm.dataset.draftAt = storedAt(account, place, "comm");
+}
+
+/** Textos da aba para o aviso de versão nova, menos o que está à vista. O de outra conta não diz qual é. */
+function unsentPosts() {
+  const seen = kept && composerIsLive(kept.state) ? kept : {};
+  return listTabDrafts().filter((d) => d.account !== seen.account || d.place !== seen.place).map(({ account, place, text }) => {
+    const mine = account === getCachedRouteIdSync();
+    return { what: mine ? "o post que estava escrevendo" : "um post de outra conta deste aparelho", href: mine ? hrefs.get(place) : undefined, stored: storedAt(account, place), text };
+  });
 }
 
 /**
@@ -78,7 +95,7 @@ function markSaved({ field, comm, place, saved, dirty }) {
  */
 function showDraftStatus(k) {
   const text = k.field.value.trim();
-  markSaved(k);
+  markPlace(k);
   if (k.status) {
     const message = !text || k.saved === null ? "" : k.saved ? `${DRAFT_SAVED} Só o texto.` : DRAFT_NOT_SAVED;
     if (k.status.textContent !== message) k.status.textContent = message;
@@ -269,7 +286,7 @@ function bindDraftEvents() {
   globalThis.document?.addEventListener?.("visibilitychange", saveNow);
   globalThis.addEventListener?.("hashchange", () => announceDraft(kept));
   onActiveAccountChange(followActiveAccount);
-  globalThis.voxUpdate?.keepsDraft?.("post", () => kept && draftOnlyInTab(kept.account) && !composerIsLive(kept.state) ? { what: "o post que estava escrevendo", href: kept.href } : null);
+  globalThis.voxUpdate?.keepsDraft?.("post", unsentPosts);
   listenToDeviceWipe();
 }
 
@@ -303,11 +320,12 @@ function keepDraftText(state) {
   form.querySelector(".inline-composer-form-head")?.insertAdjacentHTML("afterend", DRAFT_BAR_HTML);
   const comm = document.getElementById("inline-topic-comm");
   const k = {
-    state, field, comm, href: globalThis.location?.hash, account: getCachedRouteIdSync(), place: `c:${(comm?.value || "").trim().toLowerCase()}`,
+    state, field, comm, account: getCachedRouteIdSync(), place: `c:${(comm?.value || "").trim().toLowerCase()}`,
     strip: state.root.querySelector(".inline-composer-collapsed"), status: document.getElementById("inline-draft-status"),
     discard: document.getElementById("btn-inline-draft-discard"), saved: null, dirty: false, touched: false, sent: null, timer: null,
   };
   kept = k;
+  hrefs.set(k.place, globalThis.location?.hash);
   field.addEventListener("input", () => noteTyping(k));
   comm?.addEventListener("input", () => noteTyping(k));
   k.discard?.addEventListener("click", () => discardDraft(k));

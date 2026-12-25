@@ -1,6 +1,6 @@
 /**
- * @file O compositor diz ao aviso de versão nova o que a recarga perde: marca o campo só quando o texto está gravado no aparelho
- * (`data-draft-saved`) e registra o que, sem espaço, existe só na aba.
+ * @file O compositor diz ao aviso de versão nova o que a recarga perde: diz onde cada campo é gravado (`data-draft-at`),
+ * para conferir na hora, e registra o que, sem espaço, existe só na aba.
  */
 import "./setup.js";
 import test, { mock } from "node:test";
@@ -16,6 +16,15 @@ const account = await import("../client/js/identity/index.js");
 const IDS = ["feed-inline-composer", "form-inline-topic", "inline-topic-body", "inline-topic-comm", "btn-inline-draft-discard"];
 const FULL = () => { throw Object.assign(new Error("cheio"), { name: "QuotaExceededError" }); };
 let dom = null;
+/** Onde o texto da Ágora é gravado. */
+const textAt = (id) => JSON.stringify([`vox-post-drafts-v1:${id}`, "c:", "text"]);
+
+/** A conferência que o aviso faz: o aparelho tem agora o texto deste campo? */
+function isOnDevice(field) {
+  if (!field.dataset.draftAt) return false;
+  const [key, place, name] = JSON.parse(field.dataset.draftAt);
+  return JSON.parse(localStorage.getItem(key) || "{}")[place]?.[name] === field.value;
+}
 
 /** Monta um compositor novo; `comm` é a comunidade que a tela já preencheu. */
 function mount(comm = "") {
@@ -26,7 +35,7 @@ function mount(comm = "") {
   root.isConnected = true;
   commField.value = comm;
   composer.attachInlineComposerHandlers(() => {});
-  return { root, body, comm: commField, discard, marks: () => [body.dataset.draftSaved, commField.dataset.draftSaved] };
+  return { root, body, comm: commField, discard, onDevice: () => [body, commField].map(isOnDevice) };
 }
 /** Escreve e espera a gravação. */
 async function write(m, text) {
@@ -40,52 +49,61 @@ test.beforeEach(() => mock.timers.enable({ apis: ["setTimeout"] }));
 test.afterEach(() => mock.timers.reset());
 test.after(() => dom?.restore());
 
-test("o campo só leva a marca de gravado quando o texto está de fato no aparelho", async () => {
+test("o campo diz onde é gravado, e só confere com o aparelho o que foi gravado de fato", async () => {
   const original = localStorage.setItem;
   try {
     const m = mount();
     m.comm.value = "horta";
     m.body.value = "mudas";
     await m.body.fire("input");
-    assert.deepEqual(m.marks(), ["", ""], "ainda na espera");
+    assert.deepEqual(m.onDevice(), [false, false], "ainda na espera");
     mock.timers.tick(500);
-    assert.deepEqual(m.marks(), ["1", "1"]);
+    assert.deepEqual(m.onDevice(), [true, true]);
     m.comm.value = "teatro";
     await m.comm.fire("input");
-    assert.deepEqual(m.marks(), ["", ""], "mudar só a comunidade também espera gravação");
+    assert.deepEqual(m.onDevice(), [true, false], "a comunidade nova espera gravação");
     mock.timers.tick(500);
     localStorage.setItem = FULL;
     await write(m, "mudas de couve");
-    assert.deepEqual(m.marks(), ["", ""], "armazenamento cheio: a marca sai");
+    assert.deepEqual(m.onDevice(), [false, true], "armazenamento cheio: o texto novo não está lá");
+    await write(m, "mudas");
+    assert.deepEqual(m.onDevice(), [true, true], "voltou ao que está gravado");
     localStorage.setItem = original;
     await write(m, "mudas de couve e salsa");
-    assert.deepEqual(m.marks(), ["1", "1"], "voltou a caber");
     const back = mount();
-    assert.equal(back.body.dataset.draftSaved, "1", "o rascunho que volta já está gravado");
+    assert.deepEqual([back.body.value, back.onDevice()[0]], ["mudas de couve e salsa", true]);
     await back.discard.fire("click");
-    assert.equal(back.body.dataset.draftSaved, "");
     const c = mount("teatro");
     await write(c, "ensaio");
-    assert.deepEqual([c.body.dataset.draftSaved, c.comm.dataset.draftSaved], ["1", undefined], "a comunidade trocada ali não é gravada");
+    assert.deepEqual([c.onDevice()[0], c.comm.dataset.draftAt], [true, undefined], "a comunidade trocada ali não é gravada");
   } finally {
     localStorage.setItem = original;
   }
 });
 
-test("armazenamento cheio e a pessoa em outra tela: o aviso de versão nova sabe do texto que só existe na aba", async () => {
+test("armazenamento cheio: cada texto que só existe na aba entra na conta, menos o que está à vista", async () => {
   const original = localStorage.setItem;
-  localStorage.setItem = FULL;
+  const ana = account.getCachedRouteIdSync();
+  localStorage.removeItem(`vox-post-drafts-v1:${ana}`);
   try {
-    const m = mount();
-    await write(m, "só na aba");
-    assert.equal(keptPost(), null, "na tela, quem conta é o campo");
+    localStorage.setItem = (key, value) => (key.startsWith("vox-post-drafts") ? FULL() : original.call(localStorage, key, value));
+    globalThis.location = { hash: "#/" };
+    await write(mount(), "da Ágora");
+    assert.deepEqual(keptPost(), [], "na tela, quem conta é o campo");
+    globalThis.location.hash = "#/create/teatro";
+    const m = mount("teatro");
+    await write(m, "do teatro");
+    const [agora, ...rest] = keptPost();
+    assert.deepEqual(rest, [], "o do teatro está à vista");
+    assert.deepEqual(agora, { what: "o post que estava escrevendo", href: "#/", stored: textAt(ana), text: "da Ágora" });
     m.root.isConnected = false;
-    assert.equal(keptPost().what, "o post que estava escrevendo");
+    assert.deepEqual(keptPost().map((d) => d.href), ["#/", "#/create/teatro"]);
+
+    await account.createAdditionalAccount({ displayName: "Bia" });
+    const deOutra = keptPost();
+    assert.deepEqual(deOutra.map((d) => [d.what, d.href]), Array(2).fill(["um post de outra conta deste aparelho", undefined]));
+    assert.doesNotMatch(deOutra.map((d) => d.what).join(), /Ágora|teatro/, "sem mostrar o texto");
   } finally {
     localStorage.setItem = original;
   }
-  const m = mount();
-  await write(m, "agora coube");
-  m.root.isConnected = false;
-  assert.equal(keptPost(), null, "gravado, volta sozinho");
 });

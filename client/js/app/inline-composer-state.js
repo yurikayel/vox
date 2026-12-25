@@ -453,6 +453,14 @@ export function draftOnlyInTab(account) {
 }
 
 /**
+ * Textos na memória da aba, de toda conta e lugar. Quando uma gravação falha, os já gravados da mesma conta vêm junto.
+ * @returns {Array<{ account: string, place: string, text: string }>}
+ */
+export function listTabDrafts() {
+  return [...draftsInTab].flatMap(([account, drafts]) => Object.entries(drafts).map(([place, { text }]) => ({ account, place, text })));
+}
+
+/**
  * Esquece o que a aba guardava de memória para uma conta.
  * @param {string} account Conta, ou "" sem conta.
  * @returns {void}

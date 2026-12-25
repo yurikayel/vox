@@ -7,15 +7,15 @@
  */
 const TEXT_READY = "Há uma versão nova da Vox.";
 const TEXT_ON_SCREEN = "o que escreveu ou anexou nesta tela";
-const MEDIA_ON_SCREEN = "o que anexou nesta tela";
+const MEDIA_ON_SCREEN = "o que anexou ou gravou nesta tela";
 /** Mídia sozinha: o texto ao lado dela está vazio ou gravado, e a pergunta não fala dele. */
-const MEDIA = "#inline-topic-preview-wrap, #dm-media-draft-bar, #comm-photo-preview img";
+const MEDIA = "#btn-inline-mic, #inline-topic-preview-wrap, #dm-media-draft-bar, #comm-photo-preview img";
 const NOT_TEXT = new Set(["hidden", "search", "checkbox", "radio", "range", "color", "file", "button", "submit", "reset", "image"]);
 /**
  * O que se perde fora dos campos de texto: o assistente de criar ficha aberto, em qualquer passo e também na pergunta de
- * descarte, e a mídia anexada no post, na conversa e na comunidade nova.
+ * descarte, a gravação de voz em andamento e a mídia anexada no post, na conversa e na comunidade nova.
  */
-const OPEN_WORK = "[data-dungeon-wizard], #inline-topic-preview-wrap:not([hidden]), #dm-media-draft-bar:not([hidden]), #comm-photo-preview img";
+const OPEN_WORK = "[data-dungeon-wizard], #btn-inline-mic[aria-pressed=\"true\"], #inline-topic-preview-wrap:not([hidden]), #dm-media-draft-bar:not([hidden]), #comm-photo-preview img";
 
 /** O digitado nesta tela, por campo (de `boot-sw.js`): a tela redesenhada o repõe como valor inicial do campo novo. */
 let typed = new Map();
@@ -27,30 +27,46 @@ let asking = false;
 /** Cada troca de tela redesenha o app e leva o aviso junto: este observador o repõe. */
 let redraws = null;
 
-/** Campo com texto que a pessoa pôs e a tela ainda mostra; o que já foi gravado no aparelho (`data-draft-saved`) volta sozinho. */
+/**
+ * O aparelho tem este texto agora? `where` diz onde (`[chave, lugar, campo]` em JSON). Confere na hora da pergunta, porque outra
+ * aba pode ter gravado por cima; na dúvida, não tem.
+ */
+function isStored(where, text) {
+  try {
+    const [key, place, name] = JSON.parse(where);
+    return JSON.parse(localStorage.getItem(key))[place][name] === text;
+  } catch {
+    return false;
+  }
+}
+
+/** Campo com texto que a pessoa pôs e a tela ainda mostra; o que está gravado no aparelho (`data-draft-at`) volta sozinho. */
 function hasUnsentText(el) {
-  if (el.disabled || el.readOnly || el.dataset?.draftSaved || NOT_TEXT.has(el.type)) return false;
+  if (el.disabled || el.readOnly || NOT_TEXT.has(el.type)) return false;
   const value = el.value.trim();
-  return value !== "" && (el.value !== el.defaultValue || typed.get(el.id || el.name) === el.value);
+  const written = value !== "" && (el.value !== el.defaultValue || typed.get(el.id || el.name) === el.value);
+  return written && !isStored(el.dataset?.draftAt, el.value);
 }
 
 function findUnsent() {
   return [...document.querySelectorAll("textarea, input")].find(hasUnsentText) || document.querySelector(OPEN_WORK);
 }
 
-/** Sem o da página de agora, quando ele já está à mostra. */
+/** Sem o da página de agora, quando ele já está à mostra, nem o que o aparelho tem. Cada fonte devolve um, vários ou `null`. */
 function findKept(unsent) {
   const here = unsent ? window.location.hash : "";
-  return [...keepers.values()].map((find) => find(here)).filter(Boolean);
+  return [...keepers.values()].flatMap((find) => find(here) ?? []).filter((k) => !isStored(k.stored, k.text));
 }
 
-function lossText(items) {
+function lossText(all) {
+  const items = [...new Set(all)];
   const list = items.length > 1 ? `${items.slice(0, -1).join(", ")} e ${items.at(-1)}` : items[0];
   return `Ao atualizar, você perde ${list}. Isso ainda não foi enviado nem salvo.`;
 }
 
 /** Volta à página do rascunho e espera ela desenhar para pôr o foco. */
 function returnTo(href, tries = 30) {
+  if (!href) return;
   if (tries === 30) window.location.hash = href;
   if (window.location.hash !== href || tries === 0) return;
   if (document.querySelector(OPEN_WORK)) focusUnsent();
@@ -130,7 +146,7 @@ function confirmReload(unsent, kept) {
   const keep = button("Continuar escrevendo", "agora-btn agora-btn--primary", () => {
     showNotice(TEXT_READY);
     if (unsent || !kept.length) focusUnsent();
-    else returnTo(kept[0].href);
+    else returnTo(kept.find((k) => k.href)?.href);
   });
   drawNotice(lossText([...(unsent ? [unsent.matches(MEDIA) ? MEDIA_ON_SCREEN : TEXT_ON_SCREEN] : []), ...kept.map((k) => k.what)]), [keep, button("Atualizar mesmo assim", "update-notice-plain", () => window.location.reload())]);
   keep.focus();
@@ -157,7 +173,7 @@ function loadStyle() {
 
 /**
  * Prepara o aviso: guarda as fontes de rascunho, carrega o estilo e desfaz a pergunta quando a pessoa troca de página.
- * @param {{typed: Map<string, string>, keepers: Map<string, (here: string) => ({what: string, href: string}|null)>}} sources Mapas vivos de `boot-sw.js`.
+ * @param {{typed: Map<string, string>, keepers: Map<string, (here: string) => (object|object[]|null)>}} sources Mapas vivos de `boot-sw.js`.
  * @returns {Promise<{show: (text?: string) => void, request: () => void}>} `show` desenha o aviso; `request` recarrega, com pergunta antes se há o que perder.
  */
 export async function createUpdateNotice(sources) {

@@ -284,7 +284,7 @@ function bindSphereChoice(communityId) {
     social.hidden = false;
     if (communityId) {
       const comm = document.getElementById("inline-topic-comm");
-      if (comm) comm.value = communityId;
+      if (comm) comm.value = comm.defaultValue = communityId;
     }
     if (!socialBound) {
       attachInlineComposerHandlers(() => { location.hash = communityId ? `#/c/${encodeURIComponent(communityId)}` : "#/"; });

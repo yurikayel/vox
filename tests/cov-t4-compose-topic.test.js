@@ -189,6 +189,7 @@ test("compose-topic — esfera Cívico escolhe Pauta por padrão, vai à etapa 2
     assert.equal(el["form-compose-topic"].hidden, true);
     assert.equal(el["compose-social-panel"].hidden, false);
     assert.equal(el["inline-topic-comm"].value, "geral");
+    assert.equal(el["inline-topic-comm"].defaultValue, "geral", "veio da tela, não da pessoa: o aviso de versão nova não pergunta");
     assert.equal(el["inline-topic-body"].focusCalls >= 1, true, "foco no texto do composer");
     await back.fire("click");
     assert.equal(el["compose-social-panel"].hidden, true);
