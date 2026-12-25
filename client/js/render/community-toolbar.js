@@ -44,7 +44,7 @@ function coverMetaText(meta, communityId, opts) {
   const role = opts.isMod ? "Você modera" : opts.isMember ? "Você é membro" : "";
   return [
     formatCommunityPeople(resolveCommunityMemberCount(meta, communityId)),
-    meta.visibility === "closed" ? "Fechada" : "Aberta",
+    "Aberta", // vale também para `closed`: ninguém é impedido de entrar nem de ler
     meta.demo ? "Demonstração" : "",
     role,
   ].filter(Boolean).join(" · ");

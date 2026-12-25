@@ -1,0 +1,1 @@
+- Comunidades: a tela de criar não promete mais aprovação, a lista e a capa não dizem mais "Fechada", e o app avisa que qualquer pessoa na Vox pode entrar e ler os tópicos.
