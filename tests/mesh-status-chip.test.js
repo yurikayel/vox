@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { renderMeshStatusChip, renderNetworkChip } from "../client/js/render/shell.js";
 
-const render = await import("../client/js/render.js");
+const render = await import("../client/js/render/network.js");
 
 test("selo de malha — segue o estado do chip de rede (ativa, offline, só leitura)", () => {
   const ativa = renderMeshStatusChip(renderNetworkChip({}, { remotePeersConnected: 2 }, { enabled: true }));

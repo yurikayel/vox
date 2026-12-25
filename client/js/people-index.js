@@ -191,7 +191,7 @@ function upsert(map, entry, preferSources = DEFAULT_PREFER_SOURCES) {
 function resolveMeshAuthorEntry(post) {
   if (!post) return null;
   const author = post.author ? post.author : post.owner;
-  if (!author) return null;
+  if (!author || profileDirectory.hasLeftSearch(author)) return null;
   const dirName = profileDirectory.getAuthorDisplaySync(author);
   const name = dirName || post.authorDisplay || author.slice(0, 14);
   const handle = post.authorHandle || mock.getAuthorHandle(author) || handles.getCachedAddressHandle(author) || "";
@@ -206,6 +206,7 @@ function resolveMeshAuthorEntry(post) {
 function indexSignalingPeers(map) {
   if (typeof webrtcPeer.listKnownPeerAddresses !== "function") return;
   for (const addr of webrtcPeer.listKnownPeerAddresses()) {
+    if (profileDirectory.hasLeftSearch(addr)) continue;
     upsert(map, {
       routeId: addr,
       name: profileDirectory.getAuthorDisplaySync(addr) || addr.slice(0, 14),
@@ -409,7 +410,7 @@ function resolveDirectRouteQuery(cleanQ, all) {
   if (cleanQl.startsWith("vx_") && cleanQl.length >= 6) {
     const already = all.some((p) => (p.routeId || "").toLowerCase().includes(cleanQl));
     if (!already) {
-      const disp = profileDirectory.getAuthorDisplaySync(cleanQ);
+      const disp = profileDirectory.hasLeftSearch(cleanQ) ? "" : profileDirectory.getAuthorDisplaySync(cleanQ);
       all.push({
         routeId: cleanQ,
         name: disp || cleanQ.slice(0, 14),
@@ -481,7 +482,7 @@ export async function searchPeople(query) {
     const mapped = handles.getCachedHandleMapping(q.startsWith("@") ? q : `@${cleanQ}`);
     if (mapped) handleRoute = mapped;
   }
-  if (handleRoute && !all.some((p) => p.routeId === handleRoute)) {
+  if (handleRoute && !profileDirectory.hasLeftSearch(handleRoute) && !all.some((p) => p.routeId === handleRoute)) {
     all.push({
       routeId: handleRoute,
       name: profileDirectory.getAuthorDisplaySync(handleRoute) || handleRoute.slice(0, 14),

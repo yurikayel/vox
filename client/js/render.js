@@ -94,12 +94,6 @@ export {
   closePostEditModal,
 } from "./render/oauth-modals.js";
 
-export {
-  inferParticipationLayer,
-  renderNetworkSettings,
-  renderStewardWizard,
-} from "./render/network.js";
-
 export { renderDmList, renderDmThread } from "./render/dm.js";
 
 export { renderTagFeed, renderPolisReportHtml } from "./render/tag-polis.js";
