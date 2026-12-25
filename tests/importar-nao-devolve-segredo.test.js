@@ -56,7 +56,7 @@ test("o parágrafo que já era segredo continua segredo sem o '>' depois da linh
     assert.doesNotMatch(visto(), SEGREDO);
     assert.match(visto(), /Carta rasgada/);
     assert.match(nota().gmSecretMarkdown, /vampiro[\s\S]*poço/, "nada se perde");
-    assert.match(state.campaignNotice, /já era segredo e continua só com você/);
+    assert.match(state.campaignNotice, /Já era segredo e continua só com você: "/);
   }
 });
 
@@ -66,11 +66,11 @@ test("arquivo exportado antes de o trecho virar segredo não o devolve, inteiro 
     await importa(`---\ntipo: nota\nid: pista\ntitulo: Pista\nvisibilidade: shared\n---\n${corpo}\n`);
     assert.doesNotMatch(visto(), SEGREDO, corpo);
     assert.match(nota().gmSecretMarkdown, /vampiro/);
-    assert.match(state.campaignNotice, /já era segredo e continua só com você/);
+    assert.match(state.campaignNotice, /Já era segredo e continua só com você: "/);
     await importa(`---\ntipo: ficha\nid: nina\nnome: Nina\n---\n${corpo}\n`);
     assert.doesNotMatch(visto(), SEGREDO, `ficha: ${corpo}`);
     assert.match(ficha().sheet_meta.notes_gm, /vampiro/);
-    assert.match(state.campaignNotice, /já era segredo e continua só com você/);
+    assert.match(state.campaignNotice, /Já era segredo e continua só com você: "/);
   }
 });
 
@@ -78,7 +78,7 @@ test("o que a mesa já via segue à vista, mesmo citado no segredo", async () =>
   const { state, importa, nota } = await mesa({ note: pista({ gmSecretMarkdown: "Carta rasgada.\n\nÉ falsa." }) });
   await importa(noteToMarkdown(nota()).replace("Carta rasgada.\n\n>", "Carta rasgada.\n\nHá um selo.\n\n>"));
   assert.equal(nota().publicMarkdown, "Carta rasgada.\n\nHá um selo.");
-  assert.doesNotMatch(state.campaignNotice, /já era segredo/);
+  assert.doesNotMatch(state.campaignNotice, /Já era segredo/);
 });
 
 test("título do bloco recolhido, com outra caixa, sem a linha 'segredo: bloco' ou em dois blocos: tudo é segredo", async () => {
@@ -172,6 +172,115 @@ test("o arquivo da ficha leva o sistema, e a cópia nasce com ele", async () => 
   assert.equal(markdownToSheet("---\ntipo: ficha\nnome: X\nsistema: inventado\n---\n").system, undefined, "sistema desconhecido não entra");
 });
 
+const arquivo = (corpo, extra = "visibilidade: shared\n") => `---\ntipo: nota\nid: pista\ntitulo: Pista\n${extra}---\n${corpo}\n`;
+
+test("um %% sem par esconde dali em diante, com ou sem a linha 'segredo: bloco', em nota nova, guardada e ficha", async () => {
+  const bloco = `${BLOCO}\n> ${DOIS}`;
+  const corpos = [
+    `Carta rasgada.\n\n%%\n${UM}\n\n${bloco}\n%%`,
+    `Carta rasgada.\n\n%%\n${UM}\n\n${bloco}`,
+    `Carta rasgada.\n\n%%\n${UM}\n\n${bloco}\n> fim %%`,
+    `Carta rasgada.\n\n%%\n${UM}\n\n${bloco}\n\n%%`,
+    `Carta rasgada.\n\n${bloco}\n> abre %%\n\n${UM}\n%%`,
+  ];
+  // A linha só vale para a exportação intacta: com dois blocos, "50%%" volta a esconder na dúvida.
+  const { importa: traz, visto: ve } = await mesa();
+  await traz(arquivo(`Custa 50%% ${UM}\n\n${bloco}\n> %%\n\n${bloco}`, "visibilidade: shared\nsegredo: bloco\n"));
+  assert.doesNotMatch(ve(), SEGREDO);
+  for (const [i, corpo] of corpos.entries()) {
+    for (const extra of ["visibilidade: shared\n", ...(i < 4 ? ["visibilidade: shared\nsegredo: bloco\n"] : [])]) {
+      for (const id of ["pista", "nova"]) {
+        const { state, importa, visto } = await mesa({ note: pista({ gmSecretMarkdown: "" }) });
+        await importa(arquivo(corpo, extra).replace("id: pista", `id: ${id}`));
+        assert.doesNotMatch(visto(), SEGREDO, `caso ${i} ${id} ${extra}`);
+        assert.match(JSON.stringify(state.campaignDoc.notesById[id].gmSecretMarkdown), /vampiro/, "nada se perde");
+        assert.doesNotMatch(state.campaignNotice, /depois do bloco/, `caso ${i}: nada ficou à vista depois dele`);
+      }
+      const { importa, visto } = await mesa();
+      await importa(`---\ntipo: ficha\nid: nina\nnome: Nina\n${extra}---\n${corpo}\n`);
+      assert.doesNotMatch(visto(), SEGREDO, `ficha, caso ${i} ${extra}`);
+    }
+  }
+});
+
+test("um %% que a mesa já via no texto não esconde nada ao exportar e importar", async () => {
+  const { importa, nota } = await mesa({ note: pista({ publicMarkdown: "Chance de 50%% hoje.\n\nFim." }) });
+  const antes = structuredClone(nota());
+  await importa(noteToMarkdown(nota()));
+  assert.equal(nota().publicMarkdown, antes.publicMarkdown);
+  assert.equal(nota().gmSecretMarkdown, antes.gmSecretMarkdown);
+});
+
+test("só a linha ou a frase que já é segredo sai: a lista, o parágrafo e o subtítulo comum não levam o resto", async () => {
+  const casos = [
+    { segredo: UM, texto: `- Taverna\n- Mercado\n- ${UM}`, fica: "- Taverna\n- Mercado" },
+    { segredo: UM, texto: `- Taverna do Javali\n- ${UM} Ele paga bem.\n- Porto`, fica: "- Taverna do Javali\n- Ele paga bem.\n- Porto" },
+    { segredo: `## Pistas\n- ${UM}`, texto: "Carta rasgada.\n\n## Pistas\n- Selo de cera\n- Tinta azul", fica: "Carta rasgada.\n\n- Selo de cera\n- Tinta azul" },
+    { segredo: "Marta mente. Sim.\n- Marta", texto: "Vai chover? Sim. Leve capa.\n\nPresente para Marta e Davi.", fica: "Vai chover? Sim. Leve capa.\n\nPresente para Marta e Davi." },
+    { segredo: "O Dr. Vlad mente.", texto: "O Dr. Silva chegou.", fica: "O Dr. Silva chegou." },
+    { segredo: "A cripta fica sob a torre de marfim.", texto: "Lugares:\n- Torre de marfim\n- Porto velho", fica: "Lugares:\n- Torre de marfim\n- Porto velho" },
+  ];
+  for (const { segredo, texto, fica } of casos) {
+    const { importa, nota, ficha } = await mesa({ note: pista({ gmSecretMarkdown: segredo }), sheet: nina("Canta bem.", segredo) });
+    await importa(arquivo(texto));
+    assert.equal(nota().publicMarkdown, fica);
+    assert.equal(nota().gmSecretMarkdown, segredo, "o segredo guardado não ganha texto público");
+    await importa(`---\ntipo: ficha\nid: nina\nnome: Nina\n---\n${texto}\n`);
+    assert.equal(ficha().sheet_meta.notes_public, fica);
+  }
+});
+
+test("a frase do segredo é reconhecida quebrada em linhas, ou como pedaço de uma frase maior", async () => {
+  const casos = [
+    ["O conde é\nvampiro. A chave dele\nestá no poço.", `Carta rasgada. ${UM}`],
+    ["O conde Vlad é um vampiro antigo, e a chave está no poço.", "Carta rasgada. O conde Vlad é um vampiro antigo."],
+    [UM, "Carta rasgada. O conde é\nvampiro."],
+  ];
+  for (const [segredo, texto] of casos) {
+    const { importa, visto, nota } = await mesa({ note: pista({ gmSecretMarkdown: segredo }) });
+    await importa(arquivo(texto));
+    assert.doesNotMatch(visto(), SEGREDO, texto);
+    assert.equal(nota().publicMarkdown, "Carta rasgada.");
+    assert.equal(nota().gmSecretMarkdown, segredo);
+  }
+});
+
+test("o aviso cita o que já era segredo, e diz quando era o texto todo ou o título", async () => {
+  const { state, importa, nota } = await mesa();
+  await importa(arquivo(`Carta rasgada. ${UM}`));
+  assert.match(state.campaignNotice, /Já era segredo e continua só com você: "O conde é vampiro\."/);
+  assert.match(state.campaignNotice, /O segredo guardado ficou\. Para apagar, use Editar\./);
+  assert.doesNotMatch(state.campaignNotice, /porque o arquivo não o traz/, "não se contradiz");
+  await importa(arquivo(UM));
+  assert.equal(nota().publicMarkdown, "Carta rasgada.");
+  assert.match(state.campaignNotice, /Todo o texto do arquivo já era segredo, então o texto guardado ficou\./);
+  assert.doesNotMatch(state.campaignNotice, /não os traz|não o traz/);
+  await importa(arquivo("Carta rasgada.").replace("titulo: Pista", `titulo: "${UM}"`));
+  assert.equal(nota().title, "Pista");
+  assert.match(state.campaignNotice, /O título do arquivo já era segredo, então ficou o antigo\./);
+});
+
+test("o aviso diz quem vê a nota no fim, e a particular continua particular com um arquivo que diz shared", async () => {
+  const fim = async (visibility, extra) => {
+    const m = await mesa({ note: pista({ visibility, ownerRouteId: BIA }) });
+    await m.importa(arquivo("Carta rasgada.\n\nSelo azul.", extra));
+    return { quem: m.nota().visibility, aviso: m.state.campaignNotice, visto: m.visto() };
+  };
+  const particular = await fim("player_private", "visibilidade: shared\n");
+  assert.equal(particular.quem, "player_private");
+  assert.match(particular.aviso, /Só você e quem recebeu a nota veem: o arquivo não a abre para a mesa\./);
+  assert.match(particular.visto.split("\n")[1], /Selo azul/, "a dona continua a ver");
+  assert.doesNotMatch(particular.visto.split("\n")[0], /Selo azul/, "a mesa não");
+  const fechada = await fim("shared", "");
+  assert.equal(fechada.quem, "gm_only");
+  assert.match(fechada.aviso, /Só você vê: o arquivo fechou a nota\./);
+  assert.match((await fim("gm_only", "")).aviso, /Só você vê\./);
+  assert.match((await fim("shared", "visibilidade: shared\n")).aviso, /A mesa toda vê\./);
+  const { state, importa } = await mesa({ note: pista({ visibility: "player_private", ownerRouteId: BIA }) });
+  await importa(`${noteToMarkdown(state.campaignDoc.notesById.pista)}\nDepois.\n`);
+  assert.match(state.campaignNotice, /ficou à vista de quem recebeu a nota\./);
+});
+
 /** Sorteio repetível (mulberry32). */
 function dado(semente) {
   let a = semente;
@@ -196,6 +305,9 @@ const MEXIDAS = [
   (md) => md.replace(/^> (?!\[)/gm, ""),
   (md) => md.replaceAll("\n", "\r\n"),
   (md) => md.replace(BLOCO, `---\n\n${BLOCO}`),
+  (md) => md.replace(BLOCO, `%%\n${BLOCO}`),
+  (md) => md.replace("segredo: bloco\n", "").replace(BLOCO, `%%\n${BLOCO}`),
+  (md) => `${md.replace(BLOCO, `%%\n${BLOCO}`)}\n%%\n`,
 ];
 
 test("sorteio: nenhuma importação mostra a quem joga um segredo guardado que ele não via", async () => {
@@ -207,7 +319,7 @@ test("sorteio: nenhuma importação mostra a quem joga um segredo guardado que e
     const segredo = alguns();
     const publico = FRASES.filter((f) => !segredo.includes(f) && sorte() < 0.4);
     const eraPublico = [...publico, ...segredo.filter(() => sorte() < 0.5)]; // antes de o trecho virar segredo no app
-    const junta = um(["\n\n", "\n", " "]);
+    const junta = um(["\n\n", "\n", "\n- "]);
     const agora = { text: publico.join("\n\n"), secret: segredo.join(um(["\n\n", "\n"])) };
     const antigo = sorte() < 0.5 ? agora : { text: eraPublico.join(junta), secret: um([agora.secret, ""]) };
     const visibility = um(["shared", "gm_only", "player_private"]);
@@ -223,5 +335,45 @@ test("sorteio: nenhuma importação mostra a quem joga um segredo guardado que e
     assert.deepEqual(vazou, [], `caso ${n}\nguardado: ${JSON.stringify(agora)}\nnota:\n${nota}\nficha:\n${ficha}`);
     const guardado = JSON.stringify(m.state.campaignDoc);
     for (const x of secretas) assert.ok(guardado.includes(x) || !antigo.secret.includes(x), `caso ${n}: ${x} se perdeu`);
+  }
+});
+
+/** Partes sorteadas de um arquivo: cada palavra marcada é única, e a parte diz se ela é pública ou segredo. */
+function sorteiaCorpo(um, sorte, segredos) {
+  let n = 0;
+  const publica = () => { n += 1; return um([`Aberta${n}.`, `- Aberta${n} no porto\n- Vela${n}`, `## Pistas\n- Aberta${n}`, `Aberta${n} e Vela${n}\nna praça. Vela${n}b.`]); };
+  const oculta = () => { n += 1; return `Oculta${n}.`; };
+  const PARTES = {
+    publica: () => publica(),
+    repetida: () => { const f = um(segredos); return um([`${publica()}\n- ${f}`, `${publica()}\n${f}`, `${f} ${publica().split("\n")[0].replace(/^[-#] ?#? ?/, "")}`]); },
+    par: () => `${publica()}\n%%${um([" ", "\n", "\n\n"])}${oculta()}\n%%\n\n${publica()}`,
+    bloco: () => `${um([BLOCO, "> [!GM]- segredo do mestre"])}\n> ${oculta()}\n> ${oculta()}`,
+    envolto: () => `%%\n${oculta()}\n\n${BLOCO}\n> ${oculta()}\n\n%%`,
+  };
+  return Array.from({ length: 1 + Math.floor(sorte() * 5) }, () => PARTES[um(Object.keys(PARTES))]()).join("\n\n");
+}
+
+test("sorteio com %%, subtítulos e listas: o que era segredo não aparece, e o texto público não some", async () => {
+  const sorte = dado(1188);
+  const um = (lista) => lista[Math.floor(sorte() * lista.length)];
+  const segredos = [UM, DOIS, "Há um dragão na torre."];
+  for (let n = 0; n < 600; n += 1) {
+    const inteiro = sorteiaCorpo(um, sorte, segredos);
+    const fim = um(["", "", `\n\n%%\nOcultaFim.\n\n${BLOCO}\n> OcultaBloco.`, `\n\n%%\nOcultaFim.\n\n${BLOCO}\n> OcultaBloco.\n%%`]);
+    const corpo = inteiro + fim;
+    const segredo = `## Pistas\n- ${segredos.join("\n- ")}`;
+    const m = await mesa({ note: pista({ gmSecretMarkdown: segredo }), sheet: nina("Canta bem.", segredo) });
+    const flag = sorte() < 0.5 ? "segredo: bloco\n" : "";
+    await m.importa(arquivo(corpo, `visibilidade: shared\n${flag}`));
+    await m.importa(`---\ntipo: ficha\nid: nina\nnome: Nina\n${flag}---\n${corpo}\n`);
+    for (const [onde, texto] of [["nota", m.nota().publicMarkdown], ["ficha", m.ficha().sheet_meta.notes_public]]) {
+      const diz = `caso ${n}, ${onde}\n${flag}${corpo}\n---- ficou:\n${texto}`;
+      assert.doesNotMatch(texto, /Oculta|vampiro|poço|dragão/, diz);
+      // Com um %% solto no fim, um par anterior deixa a dúvida, e o corte pode começar nele.
+      // A ficha sem bloco e com vários %% segue a regra do arquivo antigo: do primeiro ao fim, segredo.
+      if (onde === "ficha" && !flag && !/segredo do mestre/i.test(corpo) && corpo.split("%%").length > 3) continue;
+      const abertas = fim && inteiro.includes("%%") ? [] : inteiro.match(/(?:Aberta|Vela)\w+/g) || [];
+      for (const palavra of abertas) assert.ok(texto.includes(palavra), `${palavra} sumiu: ${diz}`);
+    }
   }
 });

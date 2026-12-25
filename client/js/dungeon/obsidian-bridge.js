@@ -4,7 +4,7 @@
  * @module dungeon/obsidian-bridge
  */
 import { appendPoolDeltaOp, createCharacterSheetDoc, projectCharacterPools } from "../rpg-sheet-and-lore.js";
-import { abilitiesToYaml, actionsOverSaved, hasSecretHead, mapYamlAbilities, mergeSecrets, normalizeBreaks, noteOverSaved, savedBoard, splitCanvasSecrets, splitFileSecrets, splitGmSecrets, textOverSaved } from "./dungeon-form-values.js";
+import { SECRET_BLOCK_HEAD, abilitiesToYaml, actionsOverSaved, hasSecretHead, mapYamlAbilities, mergeSecrets, normalizeBreaks, noteOverSaved, savedBoard, splitCanvasSecrets, splitFileSecrets, splitGmSecrets, textOverSaved } from "./dungeon-form-values.js";
 import { createNoteDoc, ensureSheetMeta, sanitizeVttId } from "./vtt-schema.js";
 import { formatInWorldDate } from "./vtt-calendar.js";
 import { listInventoryItems } from "./vtt-inventory.js";
@@ -18,8 +18,6 @@ export { splitGmSecrets };
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor"]);
 const UNSAFE_YAML_VALUE_RE = /^(?:!!|[&*][a-z0-9_-])/i;
 const WIKILINK_RE = /(!?)\[\[([^\]|#]+?)(?:#[^\]|]+)?(?:\|([^\]]+))?\]\]/g;
-/** Primeira linha do bloco em que a exportação guarda o segredo; o cabeçalho do arquivo avisa que ele existe (`segredo: bloco`). */
-const SECRET_BLOCK_HEAD = "> [!gm] Segredo do Mestre";
 
 function isQuotedScalar(val) {
   return (val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"));
@@ -305,7 +303,7 @@ function sheetOverSaved(saved, fresh, { data, body }) {
  * @param {string} markdown Conteúdo `.md` com frontmatter YAML.
  * @param {object} [fallback={}] Valores de fallback (`character_id`, `campaign_id`, `name`).
  * @param {Record<string, object>} [sheetsById={}] Fichas guardadas na campanha.
- * @returns {{ sheet: object, over: boolean, moved: boolean, kept?: string[], back?: boolean, after: boolean }} Ficha pronta para `SHEET_UPSERT`, se entrou por cima de outra, se texto à vista foi para o segredo, e o que `textOverSaved` diz.
+ * @returns {{ sheet: object, over: boolean, moved: boolean, kept?: string[], back?: string[], after: boolean }} Ficha pronta para `SHEET_UPSERT`, se entrou por cima de outra, se texto à vista foi para o segredo, e o que `textOverSaved` diz.
  */
 export function readSheetFile(markdown, fallback = {}, sheetsById = {}) {
   const fresh = markdownToSheet(markdown, fallback);
@@ -322,7 +320,7 @@ export function readSheetFile(markdown, fallback = {}, sheetsById = {}) {
  * @param {string} markdown Conteúdo `.md`.
  * @param {object} [fallback={}] Metadados de fallback (`id`, `title`).
  * @param {Record<string, object>} [notesById={}] Notas guardadas na campanha.
- * @returns {{ note: object, moved: boolean, closed: boolean, kept?: string[], back?: boolean, after: boolean }} `NoteDoc` normalizado, se parte do texto foi para o segredo, se a nota ficou fechada apesar do arquivo, e o que `textOverSaved` diz.
+ * @returns {{ note: object, moved: boolean, closed: boolean, shut?: boolean, kept?: string[], back?: string[], after: boolean }} `NoteDoc` normalizado, se parte do texto foi para o segredo, se a nota ficou fechada apesar do arquivo, se ele a fechou, e o que `textOverSaved` diz.
  */
 export function readNoteFile(markdown, fallback = {}, notesById = {}) {
   const { data, body } = splitFrontmatter(markdown);
