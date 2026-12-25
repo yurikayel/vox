@@ -1,6 +1,7 @@
 /** @file Network settings, form bindings, supporter mode toggle, and node telemetry display. */
 
 import * as render from "../render.js";
+import { renderNetworkSettings } from "../render/network.js";
 import * as share from "../share.js";
 import * as mod from "../moderation.js";
 import * as cacheNode from "../cache-node.js";
@@ -258,7 +259,7 @@ export async function showNetworkSettings() {
   const user = await getActiveUser();
   const main = render.renderShell(makeShellProps(user, "network", "Sua rede"));
 
-  render.renderNetworkSettings(main, await buildNetworkSettingsProps(user));
+  renderNetworkSettings(main, await buildNetworkSettingsProps(user));
   main.querySelector(".network-card")?.insertAdjacentHTML("afterend", renderInboxBackupSection() + renderOwnPostsSection());
   bindInboxBackupSection(() => void showNetworkSettings());
   bindOwnPostsSection();
