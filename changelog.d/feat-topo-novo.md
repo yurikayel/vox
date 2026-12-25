@@ -1,3 +1,0 @@
-- interface: barra do topo nova. No celular ficam a lupa à esquerda (abre Pessoas), o símbolo da Vox ou o nome da aba no centro, e Mensagens com o número de não lidas e + à direita; no Perfil, a engrenagem ocupa o lugar do +. O + escreve um post, propõe votação ou cria comunidade, conforme a aba. No computador ficam a busca, o símbolo ou o nome da aba e a sua conta.
-- interface: a barra de baixo do celular passa a ter cinco abas, com o subVersus no centro, e perde o botão de publicar, que agora está no topo. O símbolo da Vox é em cores no tema escuro e preto no claro.
-- interface: sem conta, o rodapé do celular leva à Voxpedia e à Saúde da rede, e as duas abrem sem pedir a entrada. A Ajuda e a Voxpedia dizem onde publicar no celular e no computador.

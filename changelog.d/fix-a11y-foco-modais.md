@@ -1,2 +1,0 @@
-- Acessibilidade: a denúncia da mesa, a confirmação de voto, o aviso de permanência e a folha do QR prendem o foco do teclado dentro do diálogo, levam o foco para dentro ao abrir e o devolvem a quem abriu ao fechar.
-- Acessibilidade: a confirmação de voto quebra palavra ou link longo do título e do texto da pauta, que não passam mais da borda a 320 px; as janelas de voto, denúncia e QR fecham ao trocar de tela, sem votar e sem tirar o foco da tela nova.
