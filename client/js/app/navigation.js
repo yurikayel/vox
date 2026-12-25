@@ -12,12 +12,10 @@ let _route = async () => {};
 export function setRoute(fn) {
   _route = fn;
 }
-/** @type {(draw: () => unknown, fields: string) => boolean} */
 let _hold = () => false;
 /**
- * Registra quem guarda um redesenho enquanto a pessoa digita (`init-network-sync.js`).
- *
- * @param {(draw: () => unknown, fields: string) => boolean} fn Devolve `true` se guardou `draw` para depois.
+ * Registra quem atende {@link holdRedraw} (`init-network-sync.js`).
+ * @param {(draw: () => unknown, fields: string) => boolean} fn
  * @returns {void}
  */
 export function setRedrawHold(fn) {
@@ -25,17 +23,15 @@ export function setRedrawHold(fn) {
 }
 /**
  * Pede para guardar o redesenho da tela atual, se o foco está num dos campos.
- *
  * @param {() => unknown} draw Redesenho.
- * @param {string} fields Seletor dos campos que ele não pode interromper.
+ * @param {string} fields Seletor dos campos.
  * @returns {boolean} `true` se ficou para depois: não desenhe agora.
  */
 export function holdRedraw(draw, fields) {
   return _hold(draw, fields);
 }
 /**
- * Redesenha a rota atual pelo roteamento registrado por {@link setRoute}. Com um post em digitação, fica para depois; trocar de
- * endereço não passa por aqui.
+ * Redesenha a rota atual pelo roteamento registrado por {@link setRoute}. Com um post em digitação, fica para depois.
  *
  * @returns {Promise<void>}
  */

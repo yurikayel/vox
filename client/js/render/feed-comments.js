@@ -49,11 +49,7 @@ export function commentsPanelId(topicId) {
   return `post-comments-${String(topicId || "").replace(/[^a-zA-Z0-9_-]/g, "")}`;
 }
 
-/**
- * Só texto passa: campo de outro tipo, vindo de fora, vira vazio.
- * @param {unknown} v Valor recebido.
- * @returns {string}
- */
+/** Só texto passa: campo de outro tipo, vindo de fora, vira vazio. */
 function asText(v) {
   return typeof v === "string" ? v : "";
 }
@@ -94,13 +90,7 @@ function renderCommentReactBtn(r) {
   return `<button type="button" class="post-comment-action btn-comment-react${reacted ? " active" : ""}" data-id="${escapeHtml(r.id)}" data-count="${base}" aria-pressed="${reacted}"><svg class="icon-heart" width="13" height="13" viewBox="0 0 24 24" fill="${reacted ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${HEART_PATH}"/></svg><span class="sr-only">Curtir comentário</span> <span class="action-count count-comment-reacts"${count > 0 ? "" : " hidden"}>${count > 0 ? count : ""}</span></button>`;
 }
 
-/**
- * HTML de um comentário, com as respostas dele num recuo só.
- * @param {object} r Comentário ou resposta.
- * @param {string} topicId Tópico; sem ele não há "Responder".
- * @param {string} nestedHtml Respostas já desenhadas.
- * @returns {string}
- */
+/** HTML de um comentário, com as respostas dele (`nestedHtml`) num recuo só. */
 function inlineReplyHtml(r, topicId, nestedHtml) {
   const author = asText(r.author) || asText(r.owner);
   const { authorDisplay: name } = resolvePostAuthorLabels(author, {
@@ -139,11 +129,7 @@ export function renderInlineReplyItem(r, { topicId = "", nestedHtml = "" } = {})
   }
 }
 
-/**
- * Texto do link que mostra mais comentários.
- * @param {number} hiddenCount Quantos ainda estão ocultos.
- * @returns {string}
- */
+/** Texto do link que mostra mais comentários. */
 function moreCommentsLabel(hiddenCount) {
   return hiddenCount === 1 ? "Ver mais 1 comentário" : `Ver os outros ${hiddenCount} comentários`;
 }
@@ -222,7 +208,6 @@ export function renderPostComments(topicId, commId = "", { replies = [], expande
 
 /**
  * Acerta o nome da região ("Comentários, 12") e o link "Ver os outros" com o que está na lista.
- *
  * @param {HTMLElement} panel Painel de comentários.
  * @returns {void}
  */
@@ -237,7 +222,6 @@ export function syncPanelCount(panel) {
 
 /**
  * Mostra mais comentários. Se o link some, o foco vai para o primeiro que apareceu.
- *
  * @param {HTMLElement} btn Link "Ver os outros".
  * @returns {void}
  */
@@ -254,7 +238,6 @@ export function showMoreComments(btn) {
 /**
  * Insere uma resposta na lista do painel, sem tocar no campo de escrever. A que já está na lista não entra de novo; sem o
  * pai à mão, entra no fim.
- *
  * @param {HTMLElement} panel Painel de comentários.
  * @param {object} reply Resposta a inserir.
  * @returns {void}
@@ -275,13 +258,7 @@ export function appendInlineReply(panel, reply) {
   syncPanelCount(panel);
 }
 
-/**
- * Põe a resposta no fim do fio do comentário (um recuo só).
- *
- * @param {HTMLElement} parent Comentário respondido.
- * @param {string} html Resposta desenhada.
- * @returns {void}
- */
+/** Põe a resposta no fim do fio do comentário (um recuo só). */
 function appendUnderThread(parent, html) {
   const own = parent.closest(".post-comment-nested-list");
   if (own) {
@@ -293,19 +270,13 @@ function appendUnderThread(parent, html) {
   else parent.querySelector(".post-comment-body")?.insertAdjacentHTML("beforeend", `<ul class="post-comment-nested-list" role="list">${html}</ul>`);
 }
 
-/**
- * Campo de texto do formulário de comentário.
- *
- * @param {HTMLFormElement} form Formulário.
- * @returns {HTMLTextAreaElement}
- */
+/** Campo de texto do formulário. @param {HTMLFormElement} form @returns {HTMLTextAreaElement} */
 export function fieldOf(form) {
   return form.querySelector(".post-comment-input");
 }
 
 /**
  * Atualiza em volta do campo (contador, aviso do limite e botão), sem escrever nele: cursor e acento em composição ficam.
- *
  * @param {HTMLFormElement} form Campo de comentário.
  * @returns {void}
  */
@@ -327,7 +298,6 @@ export function syncComposer(form) {
 
 /**
  * Aponta o campo para um comentário, ou para o post quando `parentId` é vazio.
- *
  * @param {HTMLFormElement} form Campo de comentário.
  * @param {string} parentId Comentário respondido.
  * @param {string} name Nome de quem escreveu.
@@ -343,7 +313,6 @@ export function setReplyTarget(form, parentId, name) {
 
 /**
  * Mostra ou limpa o erro junto do campo.
- *
  * @param {HTMLFormElement} form Campo de comentário.
  * @param {string} message Texto; vazio esconde.
  * @returns {void}
@@ -359,11 +328,7 @@ export function setComposerError(form, message) {
 /** Campos de comentário à vista: painel aberto num cartão ou campo aberto na tela do tópico. */
 const OPEN_FIELDS = ".post-comments.is-open .post-comment-input, .topic-composer .post-comment-composer:not([hidden]) .post-comment-input";
 
-/**
- * Campo em que há alguém escrevendo: o que tem o foco ou o que está à vista com texto não enviado.
- *
- * @returns {HTMLFormElement|null}
- */
+/** Campo em que há alguém escrevendo: com o foco, ou à vista com texto não enviado. */
 function writingForm() {
   const focused = document.activeElement?.closest?.(".post-comment-composer");
   if (focused) return focused;
@@ -371,11 +336,7 @@ function writingForm() {
   return field?.closest(".post-comment-composer") || null;
 }
 
-/**
- * Há alguém escrevendo um comentário. A tela que seria redesenhada por uma novidade da rede espera.
- *
- * @returns {boolean}
- */
+/** Há alguém escrevendo um comentário. @returns {boolean} */
 export function isWritingComment() {
   return Boolean(writingForm());
 }
@@ -384,8 +345,7 @@ export function isWritingComment() {
 let writingListener = () => {};
 
 /**
- * Registra quem quer saber que a pessoa pode ter terminado de escrever (saiu do campo, fechou o painel, publicou).
- *
+ * Registra quem quer saber que a pessoa pode ter terminado de escrever.
  * @param {() => void} fn Confere {@link isWritingComment} por conta própria.
  * @returns {void}
  */
@@ -393,21 +353,12 @@ export function onWritingMayEnd(fn) {
   writingListener = fn;
 }
 
-/**
- * Avisa que a pessoa pode ter terminado de escrever.
- *
- * @returns {void}
- */
+/** Avisa que a pessoa pode ter terminado de escrever. @returns {void} */
 export function writingMayEnd() {
   writingListener();
 }
 
-/**
- * Autor do cartão, pelo primeiro link de perfil do cabeçalho.
- *
- * @param {HTMLElement} card Cartão ou publicação do tópico.
- * @returns {string} Rota, ou vazio se o cartão não tem link de perfil.
- */
+/** Rota do autor do cartão, pelo primeiro link de perfil; vazio se não há. */
 function cardAuthor(card) {
   const link = [...card.querySelectorAll("a")].find((a) => a.getAttribute("href")?.startsWith("#/u/"));
   try {
@@ -419,7 +370,6 @@ function cardAuthor(card) {
 
 /**
  * Publicações à vista, com o autor e o campo de quem escreve nelas (quando há).
- *
  * @returns {Array<{id: string, author: string, card: HTMLElement, form: HTMLFormElement|null}>}
  */
 export function cardsOnScreen() {
@@ -433,7 +383,6 @@ export function cardsOnScreen() {
 /**
  * Tira da tela uma publicação apagada ou bloqueada. Onde a pessoa escreve entra um aviso no lugar da publicação, e o campo
  * fica intocado, com o texto dela.
- *
  * @param {{card: HTMLElement, form: HTMLFormElement|null}} item Item de {@link cardsOnScreen}.
  * @returns {void}
  */

@@ -311,6 +311,7 @@ function keepDraftText(state) {
     discard: document.getElementById("btn-inline-draft-discard"), saved: null, dirty: false, touched: false, sent: null, timer: null,
   };
   kept = k;
+  state.root.dataset.account = k.account || "";
   field.addEventListener("input", () => { noteTyping(k); showDraftStatus(k); });
   comm?.addEventListener("input", () => noteTyping(k));
   k.discard?.addEventListener("click", () => discardDraft(k));

@@ -81,18 +81,10 @@ const HELD_DELAY_MS = 400;
 let held = null;
 let heldTimer = null;
 
-/**
- * Há um comentário ou um post em escrita nesta tela.
- *
- * @returns {boolean}
- */
+/** Há um comentário ou um post em escrita nesta tela. @returns {boolean} */
 const isWriting = () => isWritingComment() || isWritingPost();
 
-/**
- * Executa o redesenho guardado, se a pessoa terminou de escrever. Em outra tela ele já não serve: a navegação a desenhou.
- *
- * @returns {void}
- */
+/** Executa o redesenho guardado, se a pessoa terminou. Em outra tela ele já não serve: a navegação a desenhou. */
 function runHeldRedraw() {
   if (!held) return;
   clearTimeout(heldTimer);
@@ -105,9 +97,7 @@ function runHeldRedraw() {
 }
 
 /**
- * Tira da tela, sem redesenhar, as publicações apagadas por quem as escreveu ou de conta bloqueada. Vale a lápide guardada
- * em nome do autor do cartão: a rede entrega remoção assinada por qualquer conta.
- *
+ * Tira da tela, sem redesenhar, as publicações de conta bloqueada ou apagadas pelo autor: a rede entrega remoção de qualquer um.
  * @returns {Promise<boolean>} `true` se saiu a publicação em que a pessoa escreve.
  */
 async function dropRemovedCards() {
@@ -121,9 +111,8 @@ async function dropRemovedCards() {
 }
 
 /**
- * Redesenha a tela ou, se alguém escreve um comentário ou um post nela, guarda o redesenho para depois e só tira o que foi apagado ou
- * bloqueado. A tela do tópico não espera, porque troca só o que está em volta do campo, a menos que o tópico tenha saído.
- *
+ * Redesenha a tela ou, se alguém escreve nela, guarda o redesenho e só tira o que foi apagado ou bloqueado. O tópico não espera,
+ * porque troca só o que está em volta do campo, a menos que ele mesmo tenha saído.
  * @param {{name: string}} cur Rota atual.
  * @param {() => unknown} draw Redesenho.
  * @returns {Promise<void>}
@@ -145,15 +134,13 @@ async function redrawOrHold(cur, draw) {
 }
 
 /**
- * Guarda um redesenho pedido pelo próprio app ou por outra aba, se o foco está num dos campos. Com a conta trocada não espera:
- * a tela ainda é a da conta que saiu.
- *
+ * Guarda um redesenho pedido pelo app ou por outra aba, se o foco está num dos campos e a conta ainda é a que abriu a tela.
  * @param {() => unknown} draw Redesenho.
  * @param {string} fields Seletor dos campos.
  * @returns {boolean} `true` se guardou.
  */
 function holdWhileTyping(draw, fields) {
-  const owner = document.getElementById?.("feed-inline-composer")?.dataset?.userRoute;
+  const owner = document.getElementById?.("feed-inline-composer")?.dataset?.account;
   if (!document.activeElement?.closest?.(fields) || (owner && owner !== getCachedRouteIdSync())) {
     held = null; // quem pediu desenha agora
     return false;
@@ -226,11 +213,7 @@ function handleGossipTombstone(tombstone, cur) {
   }
 }
 
-/**
- * Volta para a Ágora quando o tópico aberto foi apagado. Se a pessoa escreve nele, só depois que ela terminar.
- *
- * @returns {Promise<void>}
- */
+/** Volta para a Ágora quando o tópico aberto foi apagado; se a pessoa escreve nele, só depois que ela terminar. */
 async function leaveRemovedTopic() {
   const goHome = () => { location.hash = "#/"; };
   if (!isWritingComment()) {

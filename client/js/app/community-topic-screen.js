@@ -11,6 +11,7 @@ import * as share from "../share.js";
 import * as mod from "../moderation.js";
 import * as cacheNode from "../cache-node.js";
 import * as peers from "../peers.js";
+import { getCachedRouteIdSync } from "../identity/index.js";
 import * as postOwnership from "../post-ownership.js";
 import { filterChannelTopic } from "../community-channel.js";
 import * as profileDirectory from "../profile-directory.js";
@@ -285,25 +286,14 @@ export function swapTopicAroundComposer(draw) {
   return true;
 }
 
-/**
- * Casco da tela do tópico com o "carregando".
- *
- * @param {string} user Rota de quem vê.
- * @returns {HTMLElement} Miolo da tela.
- */
+/** Casco da tela do tópico com o "carregando". */
 function openTopicShell(user) {
   const main = render.renderShell(makeShellProps(user, "home", "Tópico"));
   render.renderLoading(main);
   return main;
 }
 
-/**
- * Desenha a tela inteira do tópico, com a faixa de origem quando cabe.
- *
- * @param {HTMLElement} main Miolo da tela.
- * @param {object} data Dados de {@link loadTopicScreenData}.
- * @param {(box: HTMLElement) => void} draw Desenha o tópico.
- */
+/** Desenha a tela inteira do tópico, com a faixa de origem quando cabe. */
 function paintTopicScreen(main, { demo, isLocal, hasLocalReplies, gateway }, draw) {
   main.innerHTML = "";
   if (demo && !isLocal && !hasLocalReplies) render.renderDemoBanner(main);
@@ -318,28 +308,26 @@ function paintTopicScreen(main, { demo, isLocal, hasLocalReplies, gateway }, dra
  *
  * @param {string} topicId Identificador do tópico.
  * @param {string} [commIdParam=""] Identificador opcional da comunidade.
- * @returns {Promise<void>}
+ * @returns {Promise<false|void>} `false` se o campo ficou: título, foco e rolagem ficam com quem digita.
  */
 export async function showTopic(topicId, commIdParam = "") {
   const scope = getRouteScope();
   const user = await getActiveUser();
   if (routeLeft(scope)) return;
-  const key = `${user || ""}|${topicId}`;
+  const key = `${getCachedRouteIdSync()}|${topicId}`; // `user` pode ser a carteira, que não muda com a conta
   const writing = drawnTopic === key && Boolean(document.querySelector(".topic-composer .post-comment-composer:not([hidden])"));
   const main = writing ? null : openTopicShell(user);
   const data = await loadTopicScreenData(topicId, commIdParam, user, scope);
   if (!data) return;
   const { topic, topicData, finalCommId, filteredReplies, filteredTopic, isUserMod, communityTitle } = data;
   const currentTopic = filteredTopic || topic;
-  /**
-   * Desenha o tópico numa caixa.
-   * @param {HTMLElement} box Onde desenhar.
-   * @returns {void}
-   */
+  /** Desenha o tópico numa caixa. */
   const draw = (box) => render.renderTopic(box, topicId, currentTopic, filteredReplies, { topicData, isMod: isUserMod, communityId: finalCommId, communityTitle });
-  if (!writing || !swapTopicAroundComposer(draw)) paintTopicScreen(main || openTopicShell(user), data, draw);
+  const kept = writing && swapTopicAroundComposer(draw);
+  if (!kept) paintTopicScreen(main || openTopicShell(user), data, draw);
   drawnTopic = key;
   hydrateMissingReplyBodies(filteredReplies, finalCommId);
   bindLiveProfileSync(currentTopic.author || currentTopic.owner, filteredReplies);
   bindTopicScreenEvents(topicId, currentTopic, finalCommId);
+  return kept ? false : undefined;
 }

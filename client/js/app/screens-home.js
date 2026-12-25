@@ -416,13 +416,7 @@ function paintHomeFeed(main, topics, { gateway, vitrine, agora, ...feedOpts }) {
 /** Ágora à vista: endereço e miolo. @type {{hash: string, main: HTMLElement|null}} */
 let shown = { hash: "", main: null };
 
-/**
- * Troca a tela pelo casco da Ágora com o "carregando", a menos que ela já esteja à vista com alguém digitando nela.
- *
- * @param {string} user Conta que vê.
- * @param {string} activeFeed Feed ativo.
- * @returns {HTMLElement|null} Miolo da tela, ou `null` se o redesenho ficou para depois.
- */
+/** Troca a tela pelo casco da Ágora; `null` se ela já está à vista com alguém digitando nela, e o redesenho ficou para depois. */
 function openHomeShell(user, activeFeed) {
   const hash = globalThis.location?.hash;
   if (shown.hash === hash && shown.main?.isConnected && holdRedraw(() => showHome(activeFeed), "#form-inline-topic, .post-comment-composer")) return null;
@@ -431,13 +425,7 @@ function openHomeShell(user, activeFeed) {
   return shown.main;
 }
 
-/**
- * Liga os botões da Ágora desenhada. Se outro desenho já trocou a tela, não liga: repetiria os do compositor dele.
- *
- * @param {HTMLElement} main Miolo desenhado.
- * @param {{activeFeed: string, vitrine: object|null, user: string, topics: object[]}} view O que foi desenhado.
- * @returns {void}
- */
+/** Liga os botões da Ágora desenhada. Se outro desenho já trocou a tela, não liga: repetiria os do compositor dele. */
 function bindHome(main, { activeFeed, vitrine, user, topics }) {
   if (main.isConnected === false) return;
   wireHomeInteractiveHandlers(activeFeed);
@@ -450,8 +438,7 @@ function bindHome(main, { activeFeed, vitrine, user, topics }) {
  * (o escopo da rota foi descartado), a home não desenha mais nada, nem o casco, nem o feed, nem o cartão de erro, que
  * cobririam a tela nova ou o aviso dela (como o de uma tela que falhou ao carregar, que escreve no mesmo `#app-main`).
  *
- * Redesenhar a Ágora que já está à vista espera quem digita nela. A pergunta vem depois dos dados, porque a pessoa pode ter
- * começado a digitar enquanto eles chegavam.
+ * Redesenhar a Ágora à vista espera quem digita nela, mesmo quem começou enquanto os dados chegavam.
  *
  * @param {string} feed [optional]
  * @returns {Promise<false|void>} `false` se o redesenho ficou para depois.

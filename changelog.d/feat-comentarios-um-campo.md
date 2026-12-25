@@ -7,3 +7,5 @@
 - Comentários: se a publicação falhar depois que você saiu da tela, um aviso diz onde o texto ficou guardado.
 - Comentários: ao atualizar para uma versão nova, o app pergunta antes se houver um comentário começado em outra tela.
 - Publicar: o campo não fecha mais no meio da digitação quando chega um post de outra pessoa ou a tela se atualiza. As novidades aparecem quando você publica, recolhe o campo ou sai dele sem texto.
+- Contas: ao trocar de conta com um texto aberto, ele fica com quem escreveu e não sai publicado pela outra conta.
+- Comentários: sair e voltar durante um envio lento mostra "Publicando…" e não publica o comentário duas vezes.

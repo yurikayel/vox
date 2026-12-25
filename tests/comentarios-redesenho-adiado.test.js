@@ -37,6 +37,7 @@ const sync = await import("../client/js/app/init-network-sync.js");
 const home = await import("../client/js/app/screens-home.js");
 const navigation = await import("../client/js/app/navigation.js");
 const composer = await import("../client/js/app/inline-composer.js");
+const wallet = await import("../client/js/wallet.js");
 const events = await import("../client/js/peers-events.js");
 const cacheNode = await import("../client/js/cache-node.js");
 const moderation = await import("../client/js/moderation.js");
@@ -211,11 +212,12 @@ test("envio que falha depois que a pessoa saiu da tela avisa e diz onde está o 
   }
 });
 
-test("versão nova: atualizar pergunta pelo comentário guardado em outra tela, só da conta ativa", async (t) => {
+test("versão nova: atualizar pergunta pelo comentário guardado em outra tela, e, sem mostrar nada, pelo de outra conta", async (t) => {
   const keepers = new Map();
   globalThis.voxUpdate = { keepsDraft: (key, find) => keepers.set(key, find) };
   t.after(() => { delete globalThis.voxUpdate; });
   const kept = (here) => keepers.get("comentario")(here);
+  await localAccount.wipeLocalAccount(); // os textos dos testes anteriores são de contas que já não estão no aparelho
   await localAccount.ensureLocalAccount();
   await localAccount.createAdditionalAccount({ displayName: "Ana" });
   const ana = localAccount.getCachedRouteIdSync();
@@ -229,13 +231,19 @@ test("versão nova: atualizar pergunta pelo comentário guardado em outra tela, 
   assert.deepEqual(kept("#/t/v2"), { what, href: "#/" }, "o rascunho mais novo não esconde o da outra tela");
   await localAccount.createAdditionalAccount({ displayName: "Bia" });
   assert.notEqual(localAccount.getCachedRouteIdSync(), ana);
-  assert.equal(kept("#/config"), null, "o da outra conta não conta");
+  globalThis.location.hash = "#/config";
+  const alheio = kept("#/config");
+  assert.equal(alheio.what, "um comentário de outra conta deste aparelho", "atualizar apagaria o texto dela");
+  assert.doesNotMatch(JSON.stringify(alheio), /Ana|Ágora|tópico|v1|v2/, "sem dizer de quem, o que nem onde");
+  globalThis.location.hash = "#/t/v3";
+  writeIn("v3", "vx_a", "da Bia");
+  assert.equal(kept("#/config").what, `${what} e um comentário de outra conta deste aparelho`);
   await localAccount.switchActiveAccount(ana);
   for (const { form, field } of [agora, topico]) {
     field.value = "";
     ir.onCommentInput(form);
   }
-  assert.equal(kept("#/config"), null, "campo limpo não pergunta");
+  assert.equal(kept("#/config").what, "um comentário de outra conta deste aparelho", "campo limpo não pergunta; sobra o da Bia");
 });
 
 /** Abre o compositor da Ágora que está na tela e deixa a pessoa escrevendo nele. */
@@ -288,7 +296,9 @@ test("redesenho do próprio app que já tinha começado não leva o que a pessoa
   assertStillWriting(field, "começou a escrever");
 });
 
-test("aviso de outra aba espera quem escreve um post; se a conta mudou, a tela é redesenhada", async () => {
+test("com carteira, aviso de outra aba espera quem escreve um post; se a conta mudou, a tela é redesenhada", async (t) => {
+  await wallet.saveJwk({ kty: "RSA", e: "AQAB", n: "carteira" });
+  t.after(() => wallet.removeWallet());
   await openHome();
   let routed = 0;
   navigation.setRoute(async () => { routed += 1; });
@@ -296,7 +306,7 @@ test("aviso de outra aba espera quem escreve um post; se a conta mudou, a tela �
   await navigation.route();
   assert.equal(routed, 0);
   assertStillWriting(field, "em outra janela");
-  doc.getElementById("feed-inline-composer").setAttribute("data-user-route", "vx_conta_que_saiu");
+  await localAccount.createAdditionalAccount({ displayName: "Outra" });
   await navigation.route();
   assert.equal(routed, 1);
 });

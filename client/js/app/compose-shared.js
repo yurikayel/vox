@@ -102,15 +102,28 @@ async function tryUploadReplyToPermaweb(topicId, communityId, body, replyId, aut
 }
 
 /**
+ * Assina pela conta que escreveu. Se a ativa mudou enquanto o envio corria, recusa: o texto de uma conta não sai por outra.
+ *
+ * @param {string} author Conta que escreveu; vazio se ainda não havia conta.
+ * @param {object} payload Conteúdo a assinar.
+ * @returns {Promise<object>} Conteúdo assinado.
+ */
+export async function signAs(author, payload) {
+  const signed = await localAccount.signPayload(payload);
+  if (author && signed.author !== author) throw new Error("a conta ativa mudou durante o envio.");
+  return signed;
+}
+
+/**
  * Salva resposta local assinada, propaga no gossip P2P e envia à Permaweb se habilitado.
  *
  * @param {string} topicId ID do tópico respondido.
  * @param {string} communityId ID da comunidade.
  * @param {string} body Corpo textual da resposta.
- * @param {object} [arg3] Opções adicionais (`parentId`).
+ * @param {object} [arg3] Opções adicionais (`parentId`; `author`, a conta que escreveu).
  * @returns {Promise<object>} Resposta assinada persistida.
  */
-export async function persistLocalReply(topicId, communityId, body, { parentId = "" } = {}) {
+export async function persistLocalReply(topicId, communityId, body, { parentId = "", author = "" } = {}) {
   const isLocked = await resolveTopicLockState(topicId, communityId, null);
   if (isLocked) {
     throw new Error("Este debate foi encerrado pela moderação e não aceita novas respostas.");
@@ -119,7 +132,7 @@ export async function persistLocalReply(topicId, communityId, body, { parentId =
   const replyId = "rep_" + randomBase36(8);
   const myDisplayName = localAccount.getDisplayName() || localAccount.getProfileEnrichment()?.displayName || "";
   const myAvatar = localAccount.getProfileEnrichment()?.avatarUrl || "";
-  const signed = await localAccount.signPayload({
+  const signed = await signAs(author, {
     id: replyId,
     type: "reply",
     replyTo: topicId,
