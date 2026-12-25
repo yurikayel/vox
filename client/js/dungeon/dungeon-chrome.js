@@ -63,7 +63,7 @@ function renderSanctumFrame({ activeTab, mode, variantClass, onlineCount, deskto
   return `
     <div class="dungeon-sanctum${variantClass}" data-realm="subversus" data-dungeon-screen="${escapeHtml(activeTab)}" data-dungeon-ui-mode="${escapeHtml(mode)}">
       <div class="dungeon-segregation-strip" role="note">
-        <a class="dungeon-exit-link" href="#/">${dungeonIcon("arrowLeft", 15)}<span>Sair do subVersus · Voltar à Vox</span></a>
+        <a class="dungeon-exit-link" href="#/">${dungeonIcon("arrowLeft", 15)}<span>Sair do subVersus<span class="sv-so-largo"> · Voltar à Vox</span></span></a>
         <span class="dungeon-fiction-badge">${t.badge}</span>
         <span class="sr-only">subVersus: mesa de RPG</span>
       </div>

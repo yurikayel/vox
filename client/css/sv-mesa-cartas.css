@@ -1,7 +1,8 @@
 /* @file Mesa, direção "cartas": o mapa é o palco; a dock de ferramentas e o rastreador de iniciativa flutuam sobre ele.
  * Só tokens do tema, sem declarações de prioridade forçada. No celular (abaixo de 40em) nada daqui muda a dock: ela segue como
  * folha inferior fixa de sv-mesa-visual e sv-mesa-alvos (acima da faixa de conta e da navegação), e os alvos de toque
- * de 44 px não encolhem. O trilho de iniciativa fica sobre o canto do mapa em qualquer largura.
+ * de 44 px não encolhem. O trilho de iniciativa fica sobre o canto do mapa em tela larga; no celular, a primeira tela
+ * (`.sv-primeira`, no fim da folha) deixa só o mapa e as ferramentas no palco.
  */
 
 .sv-stage {
@@ -130,5 +131,205 @@
 @media (max-width: 40em) {
   .dungeon-sanctum[data-dungeon-ui-mode="player_session"] .sv-stage .dungeon-vtt-canvas {
     height: clamp(220px, 40vh, 420px);
+  }
+}
+
+/* Primeira tela do celular: vez, mapa, última fala, campo de fala e Rolar cabem na janela sem rolar; o mapa fica com o que
+ * sobra. A Carta X e Denunciar, que são fixas (sv-mesa-denunciar), pousam nos dois lados da linha de Rolar. */
+.sv-primeira {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+  min-height: 20rem;
+  height: calc(100dvh - var(--exit-banner-h, 0px) - 3.5625rem - 2.8125rem); /* faixa de conta, barra de baixo e faixa do alto */
+  padding-bottom: 0.375rem;
+}
+
+.sv-primeira > * {
+  flex: none;
+  min-width: 0;
+  margin: 0;
+}
+
+.sv-primeira .sv-vez--linha {
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.875rem;
+  padding: 0 0 0 0.75rem;
+}
+
+.sv-vez--linha > p {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sv-primeira .sv-vez--linha .dungeon-btn {
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+}
+
+.sv-primeira .sv-vez-rodada {
+  font-size: 0.8125rem;
+}
+
+.sv-primeira > .dungeon-table-notice {
+  max-height: 4.5rem;
+  overflow-y: auto;
+}
+
+.sv-primeira > .sv-stage {
+  flex: 1 1 0;
+  min-height: 7.5rem;
+}
+
+.dungeon-sanctum .sv-primeira .sv-stage .dungeon-vtt-canvas {
+  height: 100%;
+}
+
+.sv-ultima-fala {
+  overflow: hidden;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Quem fala (só o Mestre), campo e Falar numa linha só. */
+.sv-primeira .sv-fala {
+  display: flex;
+  gap: 0.375rem;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.sv-primeira .sv-fala .dungeon-input-row {
+  flex: 1 1 0;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 0.375rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.sv-primeira .sv-fala .dungeon-input-row:has(select) {
+  flex: 0 0 5.75rem;
+}
+
+.sv-primeira .sv-fala .dungeon-input {
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  padding-inline: 0.5rem;
+  font-size: 1rem;
+}
+
+.sv-primeira .sv-fala .dungeon-btn {
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+}
+
+.sv-linha-acoes {
+  display: flex;
+  justify-content: center;
+}
+
+.sv-primeira .sv-linha-acoes .dungeon-btn {
+  width: calc((100% - 1rem) / 3);
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+}
+
+@media (max-width: 40em) {
+  .dungeon-sanctum:has(.sv-primeira) .dungeon-main {
+    padding: 0 0.5rem 0.75rem;
+  }
+
+  /* Uma faixa só no alto: a saída e o aviso de roteiro fixo. A marca repete a barra de baixo; a nota da demonstração desce. */
+  .dungeon-sanctum:has(.sv-primeira) .dungeon-segregation-strip {
+    flex-wrap: nowrap;
+    min-height: 2.8125rem;
+    padding: 0 0.5rem;
+  }
+
+  .dungeon-sanctum:has(.sv-primeira) .dungeon-exit-link {
+    min-height: 2.75rem;
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+
+  .dungeon-sanctum:has(.sv-primeira) .dungeon-fiction-badge {
+    font-family: inherit;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+
+  .dungeon-sanctum:has(.sv-primeira) :is(.dungeon-topbar, .sv-so-largo) {
+    display: none;
+  }
+
+  .dungeon-sanctum:has(.sv-primeira) .dungeon-demo-note {
+    order: 1;
+    font-size: 0.8125rem;
+  }
+
+  /* Ferramentas: fechada, só o puxador no canto do mapa; aberta, a folha de baixo de sempre. */
+  .sv-primeira .sv-dock:not([open]) {
+    position: absolute;
+    top: 0.375rem;
+    right: 0.375rem;
+    bottom: auto;
+    left: auto;
+    z-index: 3;
+    border: 1px solid var(--sa-outline-variant);
+    border-radius: var(--sv-radius);
+  }
+
+  .sv-primeira .sv-dock-handle .dungeon-toolbar-title {
+    font-size: 0.8125rem;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  /* No celular o rastreador sai de cima do mapa: a vez já está na linha do alto. */
+  .dungeon-panel > .sv-init-rail {
+    margin-top: 0.75rem;
+  }
+
+  .dungeon-sanctum:has(.sv-primeira) .sv-report-fab {
+    right: 0.5rem;
+    bottom: calc(var(--exit-banner-h, 0px) + 3.5625rem + 0.375rem);
+    width: calc((100% - 2rem) / 3);
+    padding: 0 0.25rem;
+  }
+
+  .dungeon-sanctum:has(.sv-primeira) .sv-report-fab.sv-xcard-fab {
+    right: auto;
+    left: 0.5rem;
+  }
+
+  /* Ferramentas aberta: a folha é mais baixa, para a Carta X e Denunciar subirem acima dela sem cobrir a linha da vez. */
+  .sv-primeira .sv-dock .sv-dock-body {
+    max-height: min(45vh, 13.5rem, max(3rem, calc(100dvh - var(--exit-banner-h, 0px) - 3.75rem - 3.5rem - 2.75rem - 0.5rem)));
+  }
+
+  body:has(.sv-dock[open]) .dungeon-sanctum:has(.sv-primeira) .sv-report-fab {
+    bottom: calc(var(--exit-banner-h, 0px) + 3.75rem + min(45vh, 13.5rem, max(3rem, calc(100dvh - var(--exit-banner-h, 0px) - 3.75rem - 3.5rem - 2.75rem - 0.5rem))) + 3.5rem);
+  }
+}
+
+@media (max-width: 40em) and (min-height: 40em) {
+  .sv-primeira .sv-ultima-fala {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
   }
 }

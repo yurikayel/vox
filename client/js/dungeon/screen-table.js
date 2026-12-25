@@ -7,10 +7,10 @@ import { projectCharacterPools } from "../rpg-sheet-and-lore.js";
 import { resolveSessionMode, SESSION_MODES } from "./dungeon-ui-contract.js";
 import { dungeonIcon, renderCavernArchSvg } from "./rpg-illustrations.js";
 import { renderMapHud } from "./screen-map-hud.js";
-import { renderTableGaveta, renderZ3SessionBlock } from "./screen-table-layout.js";
+import { renderTableGaveta, renderTalkBar, renderZ3SessionBlock } from "./screen-table-layout.js";
 import { renderCheckRequestForm } from "./check-request-ui.js";
 import { renderAddDoorForm, renderCompactWorldClock, renderSelectedTokenEditor } from "./screen-table-panels.js";
-import { renderInitiativePanel, renderTacticalToolbar, renderTurnBanner } from "./screen-table-tactics.js";
+import { isNarrowTable, renderInitiativePanel, renderTacticalToolbar, renderTurnBanner, renderTurnLine } from "./screen-table-tactics.js";
 import { buildCoinsView, buildVitalsView } from "./sheet-view-model.js";
 import { createDefaultScene } from "./vtt-scene-schema.js";
 import { isDioramaFlagEnabled, renderDioramaModePill } from "./diorama-lens.js";
@@ -148,8 +148,35 @@ function shouldShowInitiative(state, scene, isGm) {
   return projected.entries.length > 0;
 }
 
-function renderInteractiveMapSection(state, scene) {
-  const floor = scene.floors.find((f) => f.z === scene.activeFloorZ) || scene.floors[0];
+const activeFloorOf = (scene) => scene.floors.find((f) => f.z === scene.activeFloorZ) || scene.floors[0];
+
+/** Mapa com as ferramentas flutuando sobre ele; `initHtml` é o trilho de iniciativa (vazio na primeira tela do celular). */
+function renderMapStage(state, scene, initHtml) {
+  return `
+      <div class="sv-stage" data-sv-stage>
+        <canvas id="dungeon-vtt-canvas" class="dungeon-vtt-canvas" width="768" height="480" tabindex="0" aria-label="Tabuleiro 2D da cena" aria-describedby="sv-map-hint"></canvas>
+        ${renderTacticalToolbar(state, scene, activeFloorOf(scene), state.viewerRole === "gm")}
+        ${initHtml}
+      </div>`;
+}
+
+/**
+ * Primeira tela do celular: vez, mapa, última fala, campo de fala e Rolar, na ordem do Tab. O mapa ocupa o que sobra da
+ * altura (`sv-mesa-cartas.css`); o resto da Mesa segue abaixo.
+ */
+function renderFirstScreen(state, scene, title, noticeBanner) {
+  return `
+    <section class="dungeon-map-hero sv-primeira" aria-label="Mesa: vez, mapa e fala" data-dungeon-zone="mapHero" data-sv-primeira>
+      <h1 class="sr-only">${escapeHtml(title)}</h1>
+      ${renderTurnLine(state, scene, state.viewerRole === "gm")}
+      ${noticeBanner}
+      ${renderMapStage(state, scene, "")}
+      ${renderTalkBar(state)}
+    </section><!-- data-sv-primeira-fim -->`;
+}
+
+function renderInteractiveMapSection(state, scene, narrow) {
+  const floor = activeFloorOf(scene);
   const isGm = state.viewerRole === "gm";
   const visibleTokens = (scene.tokens || []).filter((t) => t.floorZ === floor.z && (isGm || t.layer === "player"));
   const rosterHtml = visibleTokens.map((t) => renderTokenRosterRow(t, isGm, state.selectedTokenId)).join("");
@@ -158,15 +185,11 @@ function renderInteractiveMapSection(state, scene) {
   const notice = isGm && state.mapNotice ? `<p class="dungeon-inline-status" role="status">${escapeHtml(state.mapNotice)}</p>` : "";
   const initHtml = shouldShowInitiative(state, scene, isGm) ? renderInitiativePanel(state, scene, isGm) : "";
   return `
-    <section class="dungeon-panel dungeon-map-hero" aria-label="Mapa tático 2D" data-dungeon-zone="mapHero">
+    <section class="dungeon-panel${narrow ? "" : " dungeon-map-hero"}" ${narrow ? 'aria-label="Controles do mapa"' : 'aria-label="Mapa tático 2D" data-dungeon-zone="mapHero"'}>
       ${renderMapControlsBar(scene, floor, state, isGm)}
-      ${isGm ? "" : renderTurnBanner(state, scene)}
+      ${isGm || narrow ? "" : renderTurnBanner(state, scene)}
       ${emptyHtml}
-      <div class="sv-stage" data-sv-stage>
-        <canvas id="dungeon-vtt-canvas" class="dungeon-vtt-canvas" width="768" height="480" tabindex="0" aria-label="Tabuleiro 2D da cena" aria-describedby="sv-map-hint"></canvas>
-        ${renderTacticalToolbar(state, scene, floor, isGm)}
-        ${initHtml}
-      </div>
+      ${narrow ? initHtml : renderMapStage(state, scene, initHtml)}
       <p id="sv-map-hint" class="sv-map-hint">Arraste tokens para mover · Ctrl+roda ou pinça para zoom</p>
       ${renderMapHud(state, scene)}
       ${notice}
@@ -183,13 +206,14 @@ function resolveCoords(state, scene) {
   return tok ? { x: tok.x, y: tok.y } : state.playerPos;
 }
 
-function renderSceneVignette(sceneTitle, pos) {
+function renderSceneVignette(sceneTitle, pos, narrow) {
+  const tag = narrow ? "p" : "h1"; // no celular o título principal já abre a primeira tela
   return `
     <section class="dungeon-scene-vignette dungeon-scene-vignette--compact">
       ${renderCavernArchSvg()}
       <div class="dungeon-scene-caption">
         <span class="dungeon-eyebrow">Local Atual · Posição [${pos.x}, ${pos.y}]</span>
-        <h1>${escapeHtml(sceneTitle)}</h1>
+        <${tag}>${escapeHtml(sceneTitle)}</${tag}>
       </div>
     </section>`;
 }
@@ -222,16 +246,17 @@ export function renderTableScreen(state) {
   const noticeBanner = state.campaignNotice
     ? `<p class="dungeon-inline-status dungeon-table-notice">${escapeHtml(state.campaignNotice)}</p>`
     : "";
+  const narrow = isNarrowTable();
   const clockHtml = state.campaignId || isGm ? renderCompactWorldClock(state, isGm) : "";
   return `
-    ${noticeBanner}
+    ${narrow ? renderFirstScreen(state, scene, sceneTitle, noticeBanner) : noticeBanner}
     ${renderPlayerStatusStrip(state, projected.pools, scene)}
-    ${renderSceneVignette(sceneTitle, resolveCoords(state, scene))}
+    ${renderSceneVignette(sceneTitle, resolveCoords(state, scene), narrow)}
     ${renderUnlockedVaultBanner(state.vaultSecret)}
-    ${renderInteractiveMapSection(state, scene)}
+    ${renderInteractiveMapSection(state, scene, narrow)}
     ${clockHtml}
     ${renderSafetyBar(state, { adolescente: viewerIsMinor() })}
     ${renderSafetyGmPanel(state)}
-    ${renderZ3SessionBlock(state, playerLayout, { diceNearMap: true })}
+    ${renderZ3SessionBlock(state, playerLayout, { diceNearMap: true, withoutForm: narrow })}
     ${renderDiceAuditBlock()}`
 }

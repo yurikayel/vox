@@ -80,10 +80,17 @@ export function renderTacticalToolbar(state, scene, floor, isGm) {
     </details>`;
 }
 
+/**
+ * Diz se a janela é de celular (até 40em), a mesma fronteira das folhas da Mesa. Sem `matchMedia`, vale a tela larga.
+ * @returns {boolean} `true` em janela estreita.
+ */
+export function isNarrowTable() {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 40em)").matches;
+}
+
 /** Dock aberto por padrão; no celular começa recolhido para não cobrir o mapa. */
 function dockOpenAttr() {
-  const narrow = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 40em)").matches;
-  return narrow ? "" : " open";
+  return isNarrowTable() ? "" : " open";
 }
 
 /**
@@ -146,6 +153,31 @@ function playerInitiative(state, scene) {
   return projectInitiativeForPlayer(createInitiativeState(state.initiative), { [scene.sceneId]: scene });
 }
 
+/** De quem é a vez, em palavras, e se é a de quem olha. `init` já vem projetada para o papel. */
+function turnText(state, scene, init) {
+  const entry = init.entries[init.turnIndex];
+  const mine = state.viewerRole !== "gm" && Boolean(entry) && isViewerTurn(state, (scene.tokens || []).find((t) => t.tokenId === entry.tokenId));
+  return { mine, text: mine ? "Sua vez!" : (entry ? `Vez de ${escapeHtml(entry.name)}` : "Vez do Mestre") };
+}
+
+/**
+ * Linha da vez da primeira tela do celular, sempre no mesmo lugar: de quem é a vez e, só para o Mestre, "Passar a vez"
+ * (ou "Rolar iniciativa", sem combate; é o mesmo botão, com `id`, para o foco ficar nele quando a ação troca). A jogadora vê a iniciativa projetada, sem o combatente oculto.
+ * @param {object} state Estado da sessão.
+ * @param {object} scene Cena ativa.
+ * @param {boolean} isGm `true` na visão do Mestre.
+ * @returns {string} HTML da linha.
+ */
+export function renderTurnLine(state, scene, isGm) {
+  const init = isGm ? createInitiativeState(state.initiative) : playerInitiative(state, scene);
+  const on = init.active && init.entries.length > 0;
+  const { mine, text } = on ? turnText(state, scene, init) : { mine: false, text: "Sem combate" };
+  const [action, label] = on ? ["next-turn", "Passar a vez"] : ["roll-initiative", "Rolar iniciativa"];
+  const button = isGm ? `<button type="button" id="dungeon-turn-action" class="dungeon-btn dungeon-btn-secondary" data-dungeon="${action}" data-focus-zone="vez">${label}</button>` : "";
+  const round = on ? ` <span class="sv-vez-rodada">Rodada ${init.round}</span>` : "";
+  return `<div class="sv-vez sv-vez--linha${mine ? " is-minha-vez" : ""}" data-dungeon-zone="mesaVez"${mine ? ' data-minha-vez="true"' : ""}><p role="status" aria-live="polite"><strong>${text}</strong>${round}</p>${button}</div>`;
+}
+
 /**
  * Faixa "de quem é a vez" para o jogador, fora do mapa: lê a mesma iniciativa projetada do rastreador (sem o
  * combatente oculto do Mestre) e destaca quando a vez é de quem olha. Na vez de um combatente oculto, mostra "Vez do
@@ -157,9 +189,7 @@ function playerInitiative(state, scene) {
 export function renderTurnBanner(state, scene) {
   const init = playerInitiative(state, scene);
   if (!init.active || !init.entries.length) return "";
-  const entry = init.entries[init.turnIndex];
-  const mine = Boolean(entry) && isViewerTurn(state, (scene.tokens || []).find((t) => t.tokenId === entry.tokenId));
-  const text = mine ? "Sua vez!" : (entry ? `Vez de ${escapeHtml(entry.name)}` : "Vez do Mestre");
+  const { mine, text } = turnText(state, scene, init);
   return `<p class="sv-vez${mine ? " is-minha-vez" : ""}" role="status" aria-live="polite" data-dungeon-zone="mesaVez"${mine ? ' data-minha-vez="true"' : ""}><strong>${text}</strong> <span class="sv-vez-rodada">Rodada ${init.round}</span></p>`;
 }
 
@@ -175,8 +205,8 @@ export function renderInitiativePanel(state, scene, isGm) {
   const rows = renderInitiativeRows(init, scene, isGm);
   const gmControls = isGm
     ? `<div class="dungeon-card-actions">
-        <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="roll-initiative">Rolar Iniciativa</button>
-        <button type="button" class="dungeon-btn dungeon-btn-primary" data-dungeon="next-turn">Próximo Turno →</button>
+        <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="roll-initiative" data-focus-zone="rastreador">Rolar Iniciativa</button>
+        <button type="button" class="dungeon-btn dungeon-btn-primary" data-dungeon="next-turn" data-focus-zone="rastreador">Próximo Turno →</button>
         <button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="reset-initiative">Limpar</button>
       </div>`
     : "";
