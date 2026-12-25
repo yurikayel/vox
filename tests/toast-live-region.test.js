@@ -96,7 +96,7 @@ test("toast live regions — showToast anuncia na região e o balão não rouba 
     share.showToast("Link copiado", "info");
     const visual = children.find((c) => c.className === "vox-toast info");
     assert.ok(visual, "toast visual");
-    assert.equal(visual.getAttribute("aria-hidden"), "true", "balão decorativo não anuncia de novo");
+    assert.ok(!visual.hasAttribute("role") && !visual.hasAttribute("aria-live"), "quem anuncia é a região; o balão não anuncia de novo");
     assert.ok(!visual.hasAttribute("tabindex"));
     assert.equal(doc.activeElement, focusEl, "foco não vai para o toast");
 
@@ -136,9 +136,10 @@ test("toast - o balão fica na tela por 5 s ou mais (tempo de ler)", () => {
   }
 });
 
-test("toast - o tempo cresce com texto longo e erro, com teto", () => {
+test("toast - o tempo cresce com texto longo e atenção, com teto; erro fica até fechar", () => {
   assert.ok(share.toastDurationMs("Link copiado") >= 5000);
   assert.ok(share.toastDurationMs("x".repeat(200)) > share.toastDurationMs("curto"));
-  assert.ok(share.toastDurationMs("Falhou", "error") >= 7000);
-  assert.ok(share.toastDurationMs("x".repeat(5000), "error") <= 12_000);
+  assert.equal(share.toastDurationMs("Cuidado", "warning"), 8000);
+  assert.equal(share.toastDurationMs("x".repeat(5000)), 12_000);
+  assert.equal(share.toastDurationMs("Falhou", "error"), Infinity);
 });

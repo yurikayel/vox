@@ -18,6 +18,8 @@ npm run test:e2e         # Chromium real, rede de fora bloqueada (fora do CI; ve
 
 Requisitos: Node 22+ (o CI roda 22 e 24) e Python 3.11+ (o CI roda 3.11 e 3.12). Não há dependência de runtime para testar; `npm install` só traz o ESLint.
 
+`npm run test:changed` roda só os testes afetados pelo que mudou em relação a `origin/develop`: os que têm o nome do módulo, os que o importam, os que importam uma fachada que o reexporta e os que leem a pasta inteira ou seguem os imports do app. Estes últimos não importam o módulo, por isso ficam numa lista (`SWEEPS`, em `scripts/test-changed.mjs`); um teste novo que lista `client/js` ou `tests/` entra nela, e `tests/test-changed.test.js` cobra. Serve para retorno rápido e não substitui `npm run validate`.
+
 ## 2. Cliente (`tests/*.test.js`, `node:test`)
 
 - **Um arquivo por módulo ou fluxo**, com o nome do módulo: `tests/<modulo>.test.js`.
@@ -60,7 +62,17 @@ O app liga a sinalização sozinho ao abrir, mesmo sem conta. Um roteiro que o a
 - **`nostrSignaling.enabled: false` é obrigatório.** Listas vazias não desligam o Nostr: com `nostrRelays: []` o app completa com os relays embutidos no código. `signaling_cfg` e `signalingConfig` só trocam o que citam; o resto continua vazio.
 - **Portas 3920 e 3921:** aberto em 127.0.0.1, o app procura ali um nó da Vox e manda a ele o que publica. O ajudante barra as duas. Um servidor do seu teste usa porta livre.
 
-A regra de nomes e a sinalização vazia ficam em `e2e/isolamento.json`, lido pelos dois ajudantes. `tests/e2e-isolamento.test.js` (no `npm test`) reprova roteiro novo que escape disso, e `e2e/test_isolamento_e2e.py` prova o bloqueio no Chromium. Para provar um vazamento, use servidores seus em 127.0.0.1, nunca o serviço real.
+A regra de nomes e a sinalização vazia ficam em `e2e/isolamento.json`, lido pelos dois ajudantes. `e2e/test_isolamento_e2e.py` prova o bloqueio no Chromium. Para provar um vazamento, use servidores seus em 127.0.0.1, nunca o serviço real.
+
+`tests/e2e-isolamento.test.js` (no `npm test`) lê o texto dos arquivos `.py`, `.js`, `.ts` (e variantes), `.sh`, `.ps1`, `.bat` e `.cmd` de `e2e/`, `scripts/` e `tests/`, e o dos arquivos de fora que eles importam ou citam pelo nome. Reprova:
+
+- quem importa ou chama o Playwright (ou Puppeteer, Selenium). A lista `IMPORTAM`, no teste, traz os oito que entregam `pw` ao ajudante ou conferem a instalação; `expect` é livre;
+- quem cita o motor `chromium`, `firefox` ou `webkit`, ou chama `launch`, fora dos dois ajudantes;
+- subprocesso ou arquivo de linha de comando que cite um navegador, e quem abra o navegador padrão do sistema;
+- quem passe `--host-resolver-rules` ou `--proxy-server` ao ajudante;
+- quem use o ajudante com servidor próprio, ou crie contexto sem o servidor comum.
+
+A guarda não executa nada. Ela não vê nome montado em pedaços (`"chro" + "mium"`), caminho de executável vindo de variável sem nome de navegador, pacote de `node_modules` que abra navegador por dentro, comandos do `package.json` nem dos workflows. Nesses casos, quem revisa confere.
 
 ### 3.1.1 Login no navegador (`scripts/login-e2e.mjs`, LT-08)
 
@@ -128,6 +140,7 @@ Hoje `scripts/mesh-e2e.mjs` roda em todo PR e, dos E2E Python, só `test_fairpla
 | `e2e/test_alvos_24px_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_conta_foco_erros_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_conta_local_banner_e2e.py` | nightly (nightly-audit.yml) |
+| `e2e/test_conversa_enviar_livre_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_diorama_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_fairplay_e2e.py` | nightly (nightly-audit.yml) |
 | `e2e/test_ficha_assistente_e2e.py` | nightly (nightly-audit.yml) |
@@ -184,6 +197,7 @@ Medido em 28/11/2026, na máquina do mantenedor (Windows, Python 3.12.10 com Pla
 | `e2e/test_alvos_24px_e2e.py` | Editar e Apagar do post, "Algo errado aqui?" do rodapé e Desfazer do toast com 24 px de altura e de largura no mínimo, a 390 e a 1280 px (2 testes) | 6,1 s (`python -m unittest e2e.test_alvos_24px_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_conta_foco_erros_e2e.py` | entrada de conta a 390 px: "Entrar" vazio não perde o foco, erro de nome marca o campo (aria-invalid e aria-describedby), "Mostrar senha" mantém o nome do botão, campo de nome com autocomplete (4 testes) | 9,1 s (`python -m unittest e2e.test_conta_foco_erros_e2e -v`) | estável (3 de 3 verdes) |
 | `e2e/test_conta_local_banner_e2e.py` | faixa de conta local a 390×844: nada do conteúdo fica atrás dela no fim de Acampamento, Mesa e Ficha, o campo focado rola para acima dela, "Agora não" devolve o espaço (5 testes) | 17,1 s (`python -m unittest e2e.test_conta_local_banner_e2e -v`) | estável (3 de 3 verdes) |
+| `e2e/test_conversa_enviar_livre_e2e.py` | conversa de DM no celular (320×640 e 375×820): depois de digitar, o centro de Enviar e do campo não cai na faixa de conta local (2 testes) | 14,6 s (`python -m unittest e2e.test_conversa_enviar_livre_e2e -v`) | estável (5 de 5 verdes) |
 | `e2e/test_diorama_e2e.py` | diorama: o mestre vê e clica tudo, o jogador não clica fora da área revelada, gestos, o estado não carrega nada dentro da névoa (5 testes) | 93,7 s (`python -m unittest e2e.test_diorama_e2e -v`; 83,1 a 201,0 s) | estável (3 de 3 verdes, 5 testes OK); o tempo varia muito com a carga |
 | `e2e/test_fairplay_e2e.py` | selo verificado em três abas, valor errado não verifica, flag desligada não cria ops, mestre aprova e recusa entrada, aba fechada antes do commit (6 testes) | 69,7 s (`python -m unittest e2e.test_fairplay_e2e -v`; 68,9 a 114,0 s) | estável (3 de 3 verdes, 6 testes OK) desde o [#698](https://github.com/yurikayel/vox/pull/698) |
 | `e2e/test_ficha_assistente_e2e.py` | F5 no meio do modo guiado descarta o rascunho; modo rápido cria ficha só com o nome; o nome do item tem largura mínima a 1280, 1024 e 390 px, com e sem o envoltório do erro (4 testes) | 28,7 s (`python -m unittest e2e.test_ficha_assistente_e2e -v`; execuções de 25,9 a 69,2 s, com outra rodada pesada ocupando a máquina) | estável (3 de 3 verdes), tempo varia |

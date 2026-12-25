@@ -1,11 +1,13 @@
 /**
  * @file Notificações de "adicionou você aos contatos" (envelope E2E e lista local no aparelho).
  *
- * Lógica pura e armazenamento local em `vox-added-by-v1`, sem DOM nem rede.
+ * Lógica pura e armazenamento local em `vox-added-by-v1`, por conta (regra em `social.js`), sem DOM nem rede.
  * O transporte criptografado fica em `app/contact-notify-flow.js`.
  *
  * @module contact-notify
  */
+
+import { ADDED_BY_KEY, readAccountData, writeAccountData } from "./social.js";
 
 /**
  * Tipo do payload assinado enviado por DM cifrada quando alguém adiciona você aos contatos.
@@ -19,7 +21,7 @@ export const CONTACT_ADDED_TYPE = "vox-contact-added";
  *
  * @type {string}
  */
-export const ADDED_BY_STORAGE_KEY = "vox-added-by-v1";
+export const ADDED_BY_STORAGE_KEY = ADDED_BY_KEY;
 
 const ADDED_BY_MAX = 100;
 
@@ -34,13 +36,14 @@ function clip(str, max) {
 }
 
 /**
- * Lê a lista de quem adicionou a pessoa; se falhar, devolve lista vazia.
- * @param {Storage|null} storage Armazenamento
+ * Lê a lista de quem adicionou a conta; se falhar, devolve lista vazia.
+ * @param {Storage|null} storage Armazenamento; um que não seja o do aparelho não tem contas
+ * @param {string} [to] Conta que recebeu; sem ela, a ativa
  * @returns {object[]} Lista lida.
  */
-function readStoredList(storage) {
+function readStoredList(storage, to = "") {
   try {
-    const raw = storage?.getItem(ADDED_BY_STORAGE_KEY);
+    const raw = storage === globalThis.localStorage ? readAccountData(ADDED_BY_KEY, to) : storage?.getItem(ADDED_BY_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed : [];
   } catch {
@@ -49,13 +52,18 @@ function readStoredList(storage) {
 }
 
 /**
- * Grava a lista de quem adicionou a pessoa; se falhar, segue sem gravar.
+ * Grava a lista de quem adicionou a conta; se falhar, segue sem gravar.
  * @param {Storage|null} storage Armazenamento
  * @param {object[]} list Lista
+ * @param {string} [to] Conta que recebeu; sem ela, a ativa
  */
-function writeStoredList(storage, list) {
+function writeStoredList(storage, list, to = "") {
+  if (storage === globalThis.localStorage) {
+    writeAccountData(ADDED_BY_KEY, JSON.stringify(list), to);
+    return;
+  }
   try {
-    storage?.setItem(ADDED_BY_STORAGE_KEY, JSON.stringify(list));
+    storage?.setItem(ADDED_BY_KEY, JSON.stringify(list));
   } catch {}
 }
 
@@ -133,7 +141,18 @@ export function hasAddedYou(routeId, storage = globalThis.localStorage) {
 }
 
 /**
- * Registra um aviso verificado de quem adicionou você; ignora cópia repetida ou mais antiga.
+ * Conta a que o aviso foi endereçado.
+ * @param {object} signed Payload assinado.
+ * @returns {string} `vx_…`, ou "" se foi à carteira ou veio sem destinatário (vale a conta ativa).
+ */
+function recipientOf(signed) {
+  const to = String(signed.to || "");
+  return to.startsWith("vx_") ? to : "";
+}
+
+/**
+ * Registra um aviso verificado de quem adicionou você; ignora cópia repetida ou mais antiga. Fica com a conta a que foi
+ * endereçado, mesmo que a pessoa tenha trocado de conta enquanto ele era conferido; endereçado à carteira, com a ativa.
  *
  * @param {object} signed Payload assinado já verificado.
  * @param {Storage} [storage=globalThis.localStorage] Armazenamento.
@@ -143,7 +162,8 @@ export function recordIncomingContactNotice(signed, storage = globalThis.localSt
   const routeId = clip(signed?.author, 128);
   if (!routeId) return { added: false, entry: null };
   const ts = Number(signed?.ts) || Date.now();
-  const list = readStoredList(storage);
+  const to = recipientOf(signed);
+  const list = readStoredList(storage, to);
   const prev = list.find((item) => item?.routeId === routeId);
   if (prev && ts <= (Number(prev.ts) || 0)) return { added: false, entry: null };
 
@@ -155,7 +175,7 @@ export function recordIncomingContactNotice(signed, storage = globalThis.localSt
     dismissed: false,
   };
   const next = [entry, ...list.filter((item) => item?.routeId !== routeId)].slice(0, ADDED_BY_MAX);
-  writeStoredList(storage, next);
+  writeStoredList(storage, next, to);
   return { added: true, entry };
 }
 

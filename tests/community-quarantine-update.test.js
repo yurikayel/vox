@@ -128,7 +128,7 @@ test("PM-30: controle na UI é visível para dono/moderador e oculto para tercei
 
   render.renderCommunity(container, "bairro-seguro", [], comm, { routeId: OWNER, activeTab: "posts" });
   assert.ok(container.innerHTML.includes("community-quarantine-control"));
-  assert.ok(container.innerHTML.includes("Ligada"));
+  assert.ok(container.innerHTML.includes(">ligado<"));
   assert.ok(container.innerHTML.includes("btn-toggle-comm-quarantine"));
 
   const strangerContainer = { innerHTML: "", querySelector: () => null, querySelectorAll: () => [] };

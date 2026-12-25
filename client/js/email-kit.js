@@ -12,6 +12,7 @@ import { formatPtBrDateOnly } from "./shared/date-format.js";
 import * as localAccount from "./identity/index.js";
 import * as oauthVault from "./vault/index.js";
 import * as share from "./share.js";
+import { bringProvisionalData, takeLeftBehind } from "./social.js";
 import { decodeVaultBundleFromUrl, encodeVaultBundleForUrl, normalizeVaultEmail } from "./vault/index.js";
 
 /** Prefixo do código cifrado colável em "Já tenho conta". */
@@ -349,11 +350,70 @@ export function validateEmailEntry(values) {
 
 /**
  * Tenta restaurar uma conta existente a partir de link/código do kit, frase (ADR-032),
- * arquivos `.txt`/`.voxid` ou busca de cofre por e-mail/senha (§6.3.8).
+ * arquivos `.txt`/`.voxid` ou busca de cofre por e-mail/senha (§6.3.8). Quem usava uma conta sem nome leva os dados dela.
  * @param {{ email?: string, pass?: string, kitText?: string, phraseText?: string, files?: File[] }} opts Dados informados na volta.
  * @returns {Promise<{ ok: boolean, reason?: string, routeId?: string, displayName?: string, noServer?: boolean }>} Resultado.
  */
-export async function restoreAccountFromInputs({ email = "", pass = "", kitText = "", phraseText = "", files = [] } = {}) {
+export function restoreAccountFromInputs(opts = {}) {
+  return restoreKeepingData(() => restoreFromInputs(opts));
+}
+
+/**
+ * A conta tem post ou conversa neste aparelho? Na dúvida, sim: os dados dela não se juntam aos de outra.
+ * @param {string} routeId Conta (`vx_…`).
+ * @returns {Promise<boolean>}
+ */
+async function hasOwnContent(routeId) {
+  try {
+    if ((await localAccount.countOwnPosts(routeId)) > 0) return true;
+    const [{ getAllDmMessagesOnDevice }, { DM_OWNER_UNKNOWN }] = await Promise.all([import("./cache-node.js"), import("./cache-node-dm.js")]);
+    return (await getAllDmMessagesOnDevice({ strict: true })).some((m) => m.owner === routeId || m.owner === DM_OWNER_UNKNOWN);
+  } catch {
+    return true;
+  }
+}
+
+/** Espera antes do aviso, para não cobrir o de boas-vindas. */
+const LEFT_BEHIND_DELAY_MS = 6000;
+
+/**
+ * Toda volta a uma conta passa por aqui: traz os dados de quem só usava sem nome ou avisa que eles ficaram (se a tela
+ * recarregar antes, o aviso sai na abertura).
+ * @template T
+ * @param {() => Promise<T>} restore Restauração.
+ * @returns {Promise<T>} O que a restauração devolveu.
+ */
+export async function restoreKeepingData(restore) {
+  const result = await bringProvisionalData(restore, hasOwnContent);
+  warnDataLeftBehindSoon();
+  return result;
+}
+
+/**
+ * Agenda o aviso de que os dados ficaram na conta sem nome.
+ * @returns {void}
+ */
+export function warnDataLeftBehindSoon() {
+  setTimeout(warnDataLeftBehind, LEFT_BEHIND_DELAY_MS)?.unref?.();
+}
+
+/**
+ * Diz, uma vez, que os contatos e salvos da conta sem nome não vieram e onde estão.
+ * @returns {void}
+ */
+export function warnDataLeftBehind() {
+  const left = takeLeftBehind();
+  if (!left) return;
+  const where = left === "listed" ? "Continuam nela: abra o Perfil, em Sobre, para trocar de conta." : "Continuam guardados neste aparelho e aparecem se você entrar de novo nela.";
+  share.showToast(`Os contatos e salvos da conta sem nome que estava aberta não vieram, porque ela pode ser de outra pessoa. ${where}`);
+}
+
+/**
+ * Escolhe o caminho da volta pelo que a pessoa informou.
+ * @param {{ email?: string, pass?: string, kitText?: string, phraseText?: string, files?: File[] }} opts Dados informados na volta.
+ * @returns {Promise<object>} Resultado.
+ */
+async function restoreFromInputs({ email = "", pass = "", kitText = "", phraseText = "", files = [] }) {
   const directRecord = extractVaultRecordFromEmailKit(kitText || phraseText);
   if (directRecord) {
     if (!pass) return { ok: false, reason: "Digite a Senha Soberana para abrir o link ou código do e-mail." };
