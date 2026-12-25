@@ -61,7 +61,8 @@ export function playerVisibleSheetIds(state) {
  */
 function foreignSheetView(sheet) {
   const attrs = sheet.attributes_lww || {};
-  const out = { schema_version: sheet.schema_version, character_id: sheet.character_id, campaign_id: sheet.campaign_id, attributes_lww: { name: attrs.name, armor_class: attrs.armor_class } };
+  const out = { character_id: sheet.character_id, campaign_id: sheet.campaign_id, attributes_lww: { name: attrs.name, armor_class: attrs.armor_class } };
+  if (sheet.schema_version !== undefined) out.schema_version = sheet.schema_version;
   if (sheet.name !== undefined) out.name = sheet.name;
   return out;
 }

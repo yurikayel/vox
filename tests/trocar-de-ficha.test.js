@@ -17,6 +17,8 @@ import { finishQuick } from "../client/js/dungeon/sheet-wizard.js";
 import { openWizard, runWizardOp } from "../client/js/dungeon/sheet-wizard-actions.js";
 import { renderWizard } from "../client/js/dungeon/sheet-wizard-view.js";
 import { ensureSheetMeta } from "../client/js/dungeon/vtt-schema.js";
+import { sheetToMarkdown } from "../client/js/dungeon/obsidian-bridge.js";
+import { tokenHp } from "../client/js/dungeon/token-ficha.js";
 import { projectSheetsForPlayer } from "../client/js/dungeon/vtt-sheet-projection.js";
 import { createMemoryVttBackend, createVttStore } from "../client/js/dungeon/vtt-store.js";
 import { waitUntil } from "./helpers/wait-until.js";
@@ -220,6 +222,11 @@ test("a ficha alheia chega ao jogador com o nome e a CA dela, sem Vida inventada
   const recebida = ensureSheetMeta(projectSheetsForPlayer({ sheetsById: { nina }, scenesById: { c: cena }, activeSceneId: "c" }, "eu").sheetsById.nina);
   assert.deepEqual([recebida.attributes_lww.name, recebida.attributes_lww.armor_class], ["Nina", 17]);
   assert.equal(recebida.pools_base, undefined, "a Vida dela vem do token, se o Mestre deixar");
+  const md = sheetToMarkdown(recebida);
+  assert.match(md, /# Nina/);
+  assert.doesNotMatch(md, /hp_max/, "a exportação do jogador não inventa a Vida que ele não recebeu");
+  assert.doesNotMatch(md, /undefined/);
+  assert.deepEqual(tokenHp({ hpCurrent: 7, hpMax: 9 }, recebida), { hpCurrent: 7, hpMax: 9 }, "no mapa vale a Vida do token");
 });
 
 test("jogador sem ficha própria não recebe os botões da ficha do Mestre", () => {
