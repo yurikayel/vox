@@ -1,0 +1,3 @@
+- perfil: três abas (Posts, Amizades e Sobre), iguais no seu perfil e no de outra pessoa. Nota e conquistas saem da tela, e o que você já tinha guardado continua no aparelho. Os posts salvos agora abrem em Sobre
+- perfil: sai o número de seguidores, que o app não tem como saber. No perfil de outra pessoa a ação principal é Seguir, e as amizades dela não aparecem
+- perfil: em telas de 320 px, "Copiar link de conexão" aparece inteiro e os números não encostam mais um no outro

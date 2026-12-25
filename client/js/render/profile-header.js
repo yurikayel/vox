@@ -1,7 +1,5 @@
 /**
- * @file Cabeçalho do perfil, avatar com nota efêmera, insígnias cívicas e estado não encontrado.
- *
- * Gera o topo em grade estilo Instagram/PWA, estatísticas de seguidores e barras de ações de amizade.
+ * @file Cabeçalho do perfil: avatar, nome, números, ações, as três abas e o estado não encontrado.
  *
  * @module render/profile-header
  */
@@ -10,13 +8,7 @@ import * as social from "../social.js";
 import * as profileDirectory from "../profile-directory.js";
 import { escapeHtml, shortId } from "./util.js";
 import { isWelcomeRouteId } from "../vox-welcome-profile.js";
-import { renderProfileNoteBubbleHtml } from "./profile-note-bubble.js";
 import { renderIdentityMetaPills } from "./profile-identity-meta.js";
-import { ACHIEVEMENT_CATALOG, evaluateAchievements, loadVoxelReceipts } from "../voxels.js";
-
-const PROFILE_GRID_TAB_ICON = `<svg class="profile-grid-tab-icon" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>`;
-const PROFILE_SAVED_TAB_ICON = `<svg class="profile-grid-tab-icon" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/></svg>`;
-const CATEGORY_RING = { forja: "ring-cobalt", agora: "ring-emerald", cuidado: "ring-amber" };
 
 /**
  * Selo do GitHub do perfil, vazio se não há.
@@ -37,72 +29,66 @@ function renderProfileGithubBadge(githubHandle) {
     </div>`;
 }
 
+/** Abas da barra, iguais para a dona da conta e para quem visita. */
+const PROFILE_TABS = [["posts", "Posts"], ["following", "Amizades"], ["about", "Sobre"]];
+
 /**
- * Renderiza as abas de navegação do perfil em grade (posts, amizades, voxels, salvos, sobre).
- * @param {string} address Rota do perfil.
- * @param {string} currentTab Aba atualmente ativa.
- * @param {boolean} showAbout Se exibe a aba Sobre.
- * @param {boolean} showSaved Se exibe a aba Salvos.
- * @returns {string} Fragmento HTML da barra de abas.
+ * Aba da barra que uma aba pedida acende: os posts salvos abrem a partir de Sobre e não têm aba própria.
+ *
+ * @param {string} tab Aba já normalizada.
+ * @returns {string} Chave da aba na barra.
  */
-export function renderProfileGridTabs(address, currentTab, showAbout, showSaved) {
-  const href = (tab) => `#/u/${encodeURIComponent(address)}?tab=${tab}`;
-  /**
-   * Classe `active` e `aria-current="page"` da aba ativa, para o leitor de tela saber em que seção está.
-   *
-   * @param {boolean} on Se a aba é a ativa.
-   * @returns {string}
-   */
-  const current = (on) => (on ? ' aria-current="page"' : "");
-  const saved = showSaved
-    ? `<a href="${href("saved")}" class="profile-grid-tab ${currentTab === "saved" ? "active" : ""}" data-tab="saved"${current(currentTab === "saved")} aria-label="Salvos">${PROFILE_SAVED_TAB_ICON}</a>`
-    : "";
-  const followingOn = currentTab === "following" || currentTab === "followers";
-  const following = `<a href="${href("following")}" class="profile-grid-tab profile-grid-tab-text ${followingOn ? "active" : ""}" data-tab="following"${current(followingOn)}>Amizades</a>`;
-  const voxelsTab = `<a href="${href("voxels")}" class="profile-grid-tab profile-grid-tab-text ${currentTab === "voxels" ? "active" : ""}" data-tab="voxels"${current(currentTab === "voxels")}>Voxels</a>`;
-  const about = showAbout
-    ? `<a href="${href("about")}" class="profile-grid-tab profile-grid-tab-text ${currentTab === "about" ? "active" : ""}" data-tab="about"${current(currentTab === "about")}>Sobre</a>`
-    : "";
-  return `<nav class="profile-grid-tabs" aria-label="Seções do perfil">
-      <a href="${href("posts")}" class="profile-grid-tab ${currentTab === "posts" ? "active" : ""}" data-tab="posts"${current(currentTab === "posts")} aria-label="Publicações">${PROFILE_GRID_TAB_ICON}</a>
-      ${following}
-      ${voxelsTab}
-      ${saved}
-      ${about}
-    </nav>`;
+export function profileBarTab(tab) {
+  return tab === "saved" ? "about" : tab;
 }
 
 /**
- * Estatísticas do perfil (posts, seguidores, seguindo).
+ * Renderiza as três abas do perfil: Posts, Amizades e Sobre.
+ *
+ * @param {string} address Rota do perfil.
+ * @param {string} currentTab Aba ativa, que também recebe `aria-current="page"` para o leitor de tela.
+ * @returns {string} Fragmento HTML da barra de abas.
+ */
+export function renderProfileGridTabs(address, currentTab) {
+  const shown = profileBarTab(currentTab);
+  const items = PROFILE_TABS.map(([tab, label]) => {
+    const on = tab === shown;
+    return `<a href="#/u/${encodeURIComponent(address)}?tab=${tab}" class="profile-grid-tab${on ? " active" : ""}" data-tab="${tab}"${on ? ' aria-current="page"' : ""}>${label}</a>`;
+  });
+  return `<nav class="profile-grid-tabs" aria-label="Seções do perfil">${items.join("")}</nav>`;
+}
+
+/**
+ * Um número do cabeçalho, que leva à aba correspondente.
+ *
+ * @param {string} address Rota do perfil.
+ * @param {string} tab Aba de destino.
+ * @param {number} value Quantidade.
+ * @param {string} label O que está sendo contado.
+ * @returns {string}
+ */
+function renderProfileGridStat(address, tab, value, label) {
+  return `
+      <a class="profile-grid-stat" href="#/u/${encodeURIComponent(address)}?tab=${tab}">
+        <span class="profile-grid-stat-value">${value}</span>
+        <span class="profile-grid-stat-label">${label}</span>
+      </a>`;
+}
+
+/**
+ * Números do perfil. Só entra o que este aparelho sabe: não existe contagem de seguidores na rede, e quem a outra pessoa
+ * segue fica no aparelho dela.
  *
  * @param {number} postsCount
- * @param {object} statsData
  * @param {string} address
  * @param {boolean} isCurrentWallet
  * @returns {string}
  */
-function renderProfileGridStats(postsCount, statsData, address, isCurrentWallet) {
-  const baseFollowers = statsData?.followers || 0;
-  const followersCount = social.getFollowersCount(address, baseFollowers);
-  const followingCount = isCurrentWallet
-    ? social.getWatchedProfiles().length
-    : (statsData?.following ?? 0);
+function renderProfileGridStats(postsCount, address, isCurrentWallet) {
   const pub = Number(postsCount) || 0;
-  return `
-    <div class="profile-grid-stats" role="list">
-      <a class="profile-grid-stat" href="#/u/${encodeURIComponent(address)}?tab=posts" role="listitem">
-        <span class="profile-grid-stat-value">${pub}</span>
-        <span class="profile-grid-stat-label">${pub === 1 ? "publicação" : "publicações"}</span>
-      </a>
-      <a class="profile-grid-stat" href="#/u/${encodeURIComponent(address)}?tab=followers" role="listitem" title="Ver seguidores">
-        <span class="profile-grid-stat-value">${followersCount}</span>
-        <span class="profile-grid-stat-label">${followersCount === 1 ? "seguidor" : "seguidores"}</span>
-      </a>
-      <a class="profile-grid-stat" href="#/u/${encodeURIComponent(address)}?tab=following" role="listitem" title="Ver seguidos">
-        <span class="profile-grid-stat-value">${followingCount}</span>
-        <span class="profile-grid-stat-label">seguindo</span>
-      </a>
-    </div>`;
+  const posts = renderProfileGridStat(address, "posts", pub, pub === 1 ? "publicação" : "publicações");
+  const following = isCurrentWallet ? renderProfileGridStat(address, "following", social.getWatchedProfiles().length, "seguindo") : "";
+  return `<div class="profile-grid-stats">${posts}${following}</div>`;
 }
 
 /**
@@ -187,21 +173,6 @@ function renderProfileGridAvatarInner(address, displayName, handle) {
 }
 
 /**
- * Avatar do perfil, com troca de foto para a própria conta.
- *
- * @param {string} address
- * @param {string} displayName
- * @param {string} handle
- * @param {boolean} isOwn
- * @returns {string}
- */
-function renderProfileGridAvatar(address, displayName, handle, isOwn) {
-  const inner = renderProfileGridAvatarInner(address, displayName, handle);
-  const bubble = renderProfileNoteBubbleHtml(address, { isOwn });
-  return `<div class="profile-grid-avatar-stage">${inner}${bubble}</div>`;
-}
-
-/**
  * Ações do perfil da própria conta.
  *
  * @param {string} address
@@ -251,12 +222,12 @@ function renderOtherUserActionRow(address, isBlocked, isMuted, pixKeyRaw = "", d
 
   return `
     <div class="profile-grid-actions">
-      <button type="button" class="profile-grid-btn ${followClass} btn-watch-profile" data-route="${escapeHtml(address)}" aria-pressed="${isWatchingAuthor ? "true" : "false"}">
+      <button type="button" class="profile-grid-btn ${followClass} profile-grid-btn-main btn-watch-profile" data-route="${escapeHtml(address)}" aria-pressed="${isWatchingAuthor ? "true" : "false"}">
         ${isWatchingAuthor ? "Seguindo" : "Seguir"}
       </button>
       ${zapBtn}
       <a class="profile-grid-btn profile-grid-btn-outline" href="#/dm/${encodeURIComponent(address)}">Mensagem</a>
-      <button type="button" class="profile-grid-btn profile-grid-btn-outline" id="btn-qr-connect-link" data-qr-share="connect" data-qr-id="${escapeHtml(address)}" title="Cartão de Amizade / QR Code">📇 Conectar</button>
+      <button type="button" class="profile-grid-btn profile-grid-btn-outline" id="btn-qr-connect-link" data-qr-share="connect" data-qr-id="${escapeHtml(address)}" >Código QR</button>
       <button type="button" class="profile-grid-btn profile-grid-btn-outline" id="btn-copy-author-route" data-route="${escapeHtml(address)}">Copiar ID</button>
     </div>
     <details class="profile-grid-mod-actions">
@@ -328,59 +299,7 @@ function renderProfileIdentityBlock({ address, displayName, handleLabel, profile
 }
 
 /**
- * Ids das conquistas já desbloqueadas pela conta; vazio se a leitura falha.
- *
- * @param {string} address
- * @returns {string[]}
- */
-function readOwnUnlockedAchievementIds(address) {
-  try {
-    const receipts = loadVoxelReceipts(address);
-    return new Set(evaluateAchievements(receipts).unlocked.map((a) => a.id));
-  } catch {
-    return new Set();
-  }
-}
-
-/**
- * Destaques cívicos do perfil, só na própria conta.
- *
- * @param {string} address
- * @param {boolean} isCurrentWallet
- * @returns {string}
- */
-function renderProfileCivicHighlights(address, isCurrentWallet) {
-  if (!isCurrentWallet || !address) return "";
-  const unlockedIds = readOwnUnlockedAchievementIds(address);
-  const voxelsHref = `#/u/${encodeURIComponent(address)}?tab=voxels`;
-  const items = ACHIEVEMENT_CATALOG.map((item) => {
-    const unlocked = unlockedIds.has(item.id);
-    const state = unlocked ? "Conquistado" : "Ainda não conquistado";
-    return `
-    <a class="civic-highlight-item${unlocked ? "" : " is-locked"}" href="${voxelsHref}" title="${escapeHtml(item.title)} — ${escapeHtml(item.description)} (${state})">
-      <div class="civic-highlight-ring ${CATEGORY_RING[item.category] || "ring-emerald"}">
-        <div class="civic-highlight-inner" aria-hidden="true">${item.icon}</div>
-      </div>
-      <span class="civic-highlight-name">${escapeHtml(item.title)}</span>
-    </a>`;
-  }).join("");
-
-  return `
-    <div class="profile-civic-highlights" aria-label="Selos e Insígnias Cívicas">
-      <div class="profile-civic-highlights-header">
-        <div class="profile-civic-highlights-title">
-          <span>Selos &amp; Insígnias Cívicas</span>
-        </div>
-        <span class="profile-civic-highlights-meta">${unlockedIds.size}/${ACHIEVEMENT_CATALOG.length} conquistados</span>
-      </div>
-      <div class="profile-civic-highlights-scroll">
-        ${items}
-      </div>
-    </div>`;
-}
-
-/**
- * Renderiza o cabeçalho completo do perfil em grade (avatar, bio, métricas, ações e selos).
+ * Renderiza o cabeçalho completo do perfil em grade (avatar, bio, números e ações).
  * @param {object} options Opções de montagem do cabeçalho.
  * @param {string} options.address Rota do autor.
  * @param {boolean} options.isCurrentWallet Se é a conta ativa local.
@@ -390,7 +309,6 @@ function renderProfileCivicHighlights(address, isCurrentWallet) {
  * @param {string} [options.displayName=""] Nome de exibição.
  * @param {string} [options.profileBio=""] Biografia do autor.
  * @param {object} [options.identityMeta={}] Metadados de identidade.
- * @param {object} [options.stats=null] Estatísticas sociais.
  * @param {number} [options.postsCount=0] Contagem de posts.
  * @param {string} [options.pixKeyMasked=""] Chave Pix mascarada.
  * @param {string} [options.pixKeyRaw=""] Chave Pix bruta.
@@ -399,18 +317,16 @@ function renderProfileCivicHighlights(address, isCurrentWallet) {
  * @param {boolean} [options.isMuted=false] Se o autor está silenciado.
  * @returns {string} Fragmento HTML do cabeçalho do perfil.
  */
-export function renderProfileGridHeader({ address, isCurrentWallet, handle, isConflict, claimants, displayName, profileBio, identityMeta, stats, postsCount, pixKeyMasked, pixKeyRaw, githubHandle, isBlocked, isMuted }) {
+export function renderProfileGridHeader({ address, isCurrentWallet, handle, isConflict, claimants, displayName, profileBio, identityMeta, postsCount, pixKeyMasked, pixKeyRaw, githubHandle, isBlocked, isMuted }) {
   const handleLabel = handle ? `@${handle}` : (isWelcomeRouteId(address) ? "@vox" : `@${shortId(address)}`);
-  const statsData = stats || mock.getMockProfile(address)?.stats;
   const pixBadge = renderProfilePixBadge(pixKeyMasked, pixKeyRaw);
   const githubBadge = renderProfileGithubBadge(githubHandle);
   const conflictBanner = renderProfileConflictBanner(isConflict, claimants, handle);
-  const topDiv = `<div class="profile-grid-top">${renderProfileGridAvatar(address, displayName, handle, isCurrentWallet)}${renderProfileGridStats(postsCount, statsData, address, isCurrentWallet)}</div>`;
+  const topDiv = `<div class="profile-grid-top">${renderProfileGridAvatarInner(address, displayName, handle)}${renderProfileGridStats(postsCount, address, isCurrentWallet)}</div>`;
   const identity = renderProfileIdentityBlock({ address, displayName, handleLabel, profileBio, identityMeta, isCurrentWallet, pixBadge, githubBadge });
   const actions = renderProfileGridActionRow({ address, isCurrentWallet, isBlocked, isMuted, pixKeyRaw, displayName });
-  const highlights = renderProfileCivicHighlights(address, isCurrentWallet);
 
-  return `<header class="profile-grid-header">${topDiv}${identity}${actions}${highlights}${renderStereotypeDemoBanner(address)}${conflictBanner}</header>`;
+  return `<header class="profile-grid-header">${topDiv}${identity}${actions}${renderStereotypeDemoBanner(address)}${conflictBanner}</header>`;
 }
 
 /**

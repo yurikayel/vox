@@ -239,11 +239,11 @@ test("acompanhar autor: botão de perfil troca de estilo", async () => {
   localStorage.clear();
   const doc = boot();
   const profile = makeEl({ dataset: { route: "vx_outro" } });
-  await clickOn(doc, ".btn-watch-profile", profile);
-  assert.equal(profile.textContent, "✓ Acompanhando");
-  assert.equal(profile.classList.contains("btn-outline"), true);
-  await clickOn(doc, ".btn-watch-profile", profile);
-  assert.match(profile.textContent, /Acompanhar/);
+  profile.classList.add("profile-grid-btn");
+  for (const esperado of [["Seguindo", "true", true, false], ["Seguir", "false", false, true]]) {
+    await clickOn(doc, ".btn-watch-profile", profile);
+    assert.deepEqual([profile.textContent, profile.getAttribute("aria-pressed"), profile.classList.contains("profile-grid-btn-outline"), profile.classList.contains("profile-grid-btn-primary")], esperado);
+  }
 });
 
 test("copiar em Markdown: escreve o post formatado na área de transferência", async () => {
