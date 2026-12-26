@@ -216,7 +216,7 @@ function withoutSaved(text, secret, open) {
     return rest ? lead + rest : null;
   };
   const stripAll = (parts) => parts.map(strip).filter((part) => part !== null).join("\n");
-  const left = stripAll(proseOf(stripAll(text.split("\n")))); // depois das linhas, a frase quebrada em várias
+  const left = stripAll(stripAll(proseOf(text)).split("\n")); // primeiro a frase quebrada em várias linhas, depois cada linha
   return back.length ? { text: left.replace(/\n{3,}/g, "\n\n").trim(), back } : { text, back };
 }
 
@@ -440,7 +440,7 @@ function splitSecretBlock(body, saysBlock) {
   const { blocks, after } = takeSecretBlocks(lines.slice(first));
   const sealed = saysBlock && lines.filter(isSecretHead).length === 1 && lines[first].trim() === SECRET_BLOCK_HEAD;
   const around = [...lines.slice(0, first), ...after].join("\n");
-  const lone = isOdd(around) && (!sealed || /^\s*%%\s*\S/m.test(around));
+  const lone = isOdd(around) && (!sealed || /(?:^|[\s>\]])%%\s*\S/m.test(around));
   if (!sealed && (lone || blocks.some((block) => block.join("\n").includes("%%")))) {
     const at = body.indexOf("%%");
     return addSecret(splitSecretBlock(body.slice(0, at), sealed), withoutQuotes(body.slice(at).replaceAll("%%", "").split("\n")));
