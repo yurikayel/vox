@@ -55,13 +55,15 @@ function parseJson(text) {
   }
 }
 
+/** Extrai apenas o identificador público de rota, evitando repassar qualquer dado inesperado do cofre. */
+const safeRouteId = (value) => /^[\w-]{1,64}$/.exec(String(value || ""))?.[0] || "";
+
 /**
  * Conta ativa. Lida direto do armazenamento: importar `identity/` aqui fecharia um ciclo.
  * @returns {string} `routeId` (público: hash da chave pública), ou "" sem conta.
  */
 export function activeRouteId() {
-  const id = parseJson(localStorage.getItem("vox-local-account-v1"))?.routeId;
-  return typeof id === "string" ? id : "";
+  return safeRouteId(parseJson(localStorage.getItem("vox-local-account-v1"))?.routeId);
 }
 
 /**
@@ -70,6 +72,14 @@ export function activeRouteId() {
  */
 export function accountsOnDevice() {
   return parseJson(localStorage.getItem("vox-accounts-vault-v1")) || {};
+}
+
+/**
+ * Identificadores públicos (`routeId`) das contas guardadas neste aparelho, validados.
+ * @returns {string[]}
+ */
+export function knownDeviceRouteIds() {
+  return Object.keys(accountsOnDevice()).map(safeRouteId).filter(Boolean);
 }
 
 /**

@@ -5,7 +5,7 @@
  */
 
 import { REVIEW_HIDE_ACTION } from "./report-review.js";
-import { accountsOnDevice, activeRouteId, BLOCKED_KEY, mergeData, readAccountData, sharedDataHeirs, writeAccountData } from "./social.js";
+import { activeRouteId, BLOCKED_KEY, knownDeviceRouteIds, mergeData, readAccountData, sharedDataHeirs, writeAccountData } from "./social.js";
 export { analyzePrePublishAdvisory, renderLocalAdvisoryBanner } from "./shared/local-advisory.js";
 
 /**
@@ -290,7 +290,7 @@ const joinEntries = (current, added) => [...new Map([...current, ...added].map((
 function splitOldBlocks() {
   const active = activeRouteId();
   if (!active) return;
-  const ids = [...new Set([active, ...Object.keys(accountsOnDevice())])].sort();
+  const ids = [...new Set([active, ...knownDeviceRouteIds()])].sort();
   const old = localStorage.getItem(BLOCKED_KEY);
   const before = localStorage.getItem(`${BLOCKED_KEY}:contas`);
   const seen = JSON.parse(before || "null");
