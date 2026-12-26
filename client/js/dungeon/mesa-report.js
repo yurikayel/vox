@@ -12,10 +12,19 @@ const TITLE_ID = "mesa-report-title";
 const DONE_ID = "mesa-report-done";
 
 /** Motivos que não são `grave` em `report.js` (seguem no fluxo comunitário), mas na mesa pedem a mesma acolhida. */
-const CARE_REASONS = new Set(["assedio", "odio"]);
+const CARE_REASONS = new Set(["assedio", "odio", "falso"]);
 
-/** Canais mostrados na mesa: os oficiais e o apoio emocional que a tela de ajuda urgente (`render/guardian-link.js`) já usa. */
-const HELP_CHANNELS = [...report.OFFICIAL_CHANNELS_PT, { label: "CVV 188 — apoio emocional, 24 horas, gratuito", href: "tel:188" }];
+/** Põe o 190 (emergência imediata) no topo da lista exibida na mesa, mantendo a ordem dos demais canais. */
+const orderEmergencyFirst = (list) => [...list.filter((c) => c.href === "tel:190"), ...list.filter((c) => c.href !== "tel:190")];
+
+/** Canais mostrados na mesa: 190 no topo, demais canais oficiais e o apoio emocional de `render/guardian-link.js`. */
+const HELP_CHANNELS = orderEmergencyFirst([...report.OFFICIAL_CHANNELS_PT, { label: "CVV 188 — apoio emocional, 24 horas, gratuito", href: "tel:188" }]);
+
+/** Junta os canais recebidos aos da mesa (com CVV 188), sem duplicar `href` e mantendo o 190 no topo. */
+const mergeHelpChannels = (channels = []) => {
+  const seen = new Set(channels.map((c) => c.href));
+  return orderEmergencyFirst([...channels, ...HELP_CHANNELS.filter((c) => !seen.has(c.href))]);
+};
 
 /** Fábrica do preso de foco, injetada pela camada de aplicação (esta camada não importa a de renderização). @type {Function|null} */
 let focusTrapFactory = null;
@@ -97,11 +106,17 @@ function saveOrThrow(rec) {
   if (!report.listReports().some((r) => r.id === rec.id)) throw new Error("Não deu para guardar neste aparelho. O que você escreveu continua aqui.");
 }
 
+/** Atributos de abertura externa só para links `http(s):` (omitidos em `tel:` para não abrir aba vazia). */
+const externalAttrs = (href) => (/^https?:/i.test(href) ? ' target="_blank" rel="noopener noreferrer"' : "");
+
 /** Lista de canais de ajuda. @param {Array<{label: string, href: string}>} channels Canais. @returns {string} HTML. */
 function channelsHtml(channels) {
-  const item = (c) => `<li><a href="${escapeHtml(c.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(c.label)}</a></li>`;
+  const item = (c) => `<li><a href="${escapeHtml(c.href)}"${externalAttrs(c.href)}>${escapeHtml(c.label)}</a></li>`;
   return `<ul class="sv-report-help">${channels.map(item).join("")}</ul>`;
 }
+
+/** Aviso curto de aparelho compartilhado com atalho para a tela de ajuda urgente. @returns {string} HTML. */
+const sharedDeviceNoteHtml = () => `<p class="desc">Quem usa este aparelho pode ver o que você guardar. <a class="sv-report-link" href="#/ajuda-urgente">Mais ajuda</a></p>`;
 
 /** Canais recolhidos, a um toque, para motivo que não abre a acolhida. @returns {string} HTML. */
 const foldedChannelsHtml = () => `<details class="sv-report-more"><summary>Ver canais de ajuda</summary>${channelsHtml(HELP_CHANNELS)}</details>`;
@@ -118,7 +133,7 @@ function dialogHtml({ tag = "form", titleId = TITLE_ID, title, lead, body }) {
   return `
     <div class="modal-overlay modal-sheet" role="dialog" aria-modal="true" aria-labelledby="${titleId}" aria-describedby="mesa-report-lead">
       <${tag} class="modal-dialog modal-card report-modal"${tag === "form" ? ' data-dungeon="safety-report-form"' : ""}>
-        <h2 id="${titleId}" tabindex="-1">${title}</h2>
+        <h2 id="${titleId}" tabindex="-1">${escapeHtml(title)}</h2>
         <p id="mesa-report-lead">${lead}</p>
         ${body}
       </${tag}>
@@ -131,7 +146,7 @@ function dialogHtml({ tag = "form", titleId = TITLE_ID, title, lead, body }) {
  * @returns {string} HTML.
  */
 export function renderMesaReportFormHtml({ reason = "outro", canLeave = false } = {}) {
-  const options = report.REPORT_REASONS.map((r) => `<label class="report-reason sv-report-reason"><input type="radio" name="mesa-report-reason" value="${r.id}"${r.id === reason ? " checked" : ""} /> <span>${escapeHtml(r.label)}</span></label>`).join("");
+  const options = report.REPORT_REASONS.map((r) => `<label class="report-reason sv-report-reason"><input type="radio" name="mesa-report-reason" value="${escapeHtml(r.id)}"${r.id === reason ? " checked" : ""} /> <span>${escapeHtml(r.label)}</span></label>`).join("");
   return dialogHtml({
     title: "O que aconteceu na mesa?",
     lead: canLeave ? "Você pode sair agora, sem explicar nada." : "Você não precisa dar detalhes.",
@@ -151,7 +166,7 @@ export function renderMesaReportFormHtml({ reason = "outro", canLeave = false } 
 export function renderMesaReportCareHtml({ reason, detail = "", canLeave = false }) {
   const care = report.isGraveReason(reason) || CARE_REASONS.has(reason);
   const lead = care
-    ? "<strong>Isto é sério e você não tem culpa.</strong> Conte a um adulto de confiança ou use um canal abaixo."
+    ? "<strong>Isto é sério e você não tem culpa.</strong> Conte a alguém de confiança ou use um canal abaixo."
     : "Você não fez nada de errado. Escrever é opcional.";
   return dialogHtml({
     title: care ? "Peça ajuda agora" : "Quer contar mais?",
@@ -160,6 +175,7 @@ export function renderMesaReportCareHtml({ reason, detail = "", canLeave = false
         ${care ? channelsHtml(HELP_CHANNELS) : foldedChannelsHtml()}
         <label for="mesa-report-detail" class="desc">Anotar só neste aparelho (opcional)${canLeave ? ". Sair da mesa não guarda a anotação." : ""}</label>
         <textarea id="mesa-report-detail" class="form-control" rows="3" maxlength="${report.MAX_DETAIL_LEN}">${escapeHtml(detail)}</textarea>
+        ${sharedDeviceNoteHtml()}
         <div class="sv-safety-actions"><button type="submit" class="dungeon-btn dungeon-btn-primary sv-safety-btn">Guardar denúncia</button><button type="button" class="dungeon-btn dungeon-btn-ghost sv-safety-btn" data-dungeon="safety-report-back">Trocar motivo</button><button type="button" class="dungeon-btn dungeon-btn-ghost sv-safety-btn" data-dungeon="safety-report-close">Cancelar</button></div>`,
   });
 }
@@ -176,20 +192,22 @@ export function renderMesaReportErrorHtml(message) {
 /**
  * Passo 3, depois de gravar. Diz a verdade: a denúncia fica só neste aparelho e ninguém a recebeu. Caso grave mostra os canais.
  * Texto proposto pela revisão psicológica; **pendente de revisão por profissional habilitado** (ver spec).
- * @param {{grave: boolean, channels: Array<{label: string, href: string}>, canLeave?: boolean}} out Resultado de {@link fileMesaReport} e se há como sair da mesa.
+ * @param {{grave: boolean, reason?: string, channels: Array<{label: string, href: string}>, canLeave?: boolean}} out Resultado de {@link fileMesaReport}, motivo e se há como sair da mesa.
  * @returns {string}
  */
-export function renderMesaReportDoneHtml({ grave, channels, canLeave = false }) {
-  const extra = grave
-    ? `<p><strong>Isto é sério e você não tem culpa.</strong> Peça ajuda agora: conte a um adulto de confiança ou use um canal abaixo.</p>${channelsHtml(channels)}`
+export function renderMesaReportDoneHtml({ grave, reason = "", channels = [], canLeave = false }) {
+  const care = Boolean(grave) || CARE_REASONS.has(reason);
+  const extra = care
+    ? `<p><strong>Isto é sério e você não tem culpa.</strong> Peça ajuda agora: conte a alguém de confiança ou use um canal abaixo.</p>${channelsHtml(mergeHelpChannels(channels))}`
     : foldedChannelsHtml();
   return dialogHtml({
     tag: "div",
     titleId: DONE_ID,
     title: "Guardamos esta denúncia só no seu aparelho",
-    lead: "Por enquanto ninguém a recebeu. Se alguém te pressiona, ameaça ou pede algo estranho, fale com um adulto de confiança. Você não fez nada de errado.",
+    lead: "Por enquanto ninguém a recebeu. Se alguém te pressiona, ameaça ou pede algo estranho, fale com alguém de confiança. Você não fez nada de errado.",
     body: `${leaveHtml(canLeave)}
         ${extra}
+        ${sharedDeviceNoteHtml()}
         <div class="sv-safety-actions"><button type="button" class="dungeon-btn dungeon-btn-ghost sv-safety-btn" data-dungeon="safety-report-close">${canLeave ? "Voltar à mesa" : "Fechar"}</button></div>`,
   });
 }
@@ -242,7 +260,7 @@ function runReportSteps(host, ctx, nav) {
     readDetail();
     try {
       const out = fileMesaReport({ tableId: ctx.tableId, targetRoute: ctx.targetRoute, ...draft });
-      showStep(host, renderMesaReportDoneHtml({ ...out, canLeave }), nav);
+      showStep(host, renderMesaReportDoneHtml({ ...out, reason: draft.reason, canLeave }), nav);
     } catch (err) {
       host.querySelector('[role="alert"]')?.remove();
       host.querySelector("#mesa-report-detail")?.insertAdjacentHTML("afterend", renderMesaReportErrorHtml(err.message));

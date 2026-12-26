@@ -45,6 +45,7 @@
 .sv-report-help { margin: 0.5rem 0; padding: 0; list-style: none; }
 .sv-report-help a,
 .sv-report-more summary { display: flex; align-items: center; min-height: 2.75rem; padding: 0.35rem 0; }
+.sv-report-link { display: inline-flex; align-items: center; min-height: 2.75rem; }
 .sv-report-more summary { cursor: pointer; }
 
 /* Folha da denúncia: no passo do motivo, "Continuar" fica colado no rodapé da folha, visível sem rolar (375x667). */

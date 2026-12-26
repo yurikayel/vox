@@ -78,8 +78,11 @@ export function safetyExpel(state, routeId) {
   return dispatchCampaignOp(state, "SAFETY_EXPEL", { routeId });
 }
 
+/** Chave da fila de ações do jogador na sessão da aba (mesma de `dungeon-vtt-join.js` e `vtt-sync-codec.js`). */
+const HELD_OPS_KEY = "vox-vtt-fila";
+
 /**
- * Sai da mesa na hora, sem mandar op nem texto: fecha a conexão, esquece o convite guardado na aba e volta ao Acampamento.
+ * Sai da mesa na hora, sem mandar op nem texto: fecha a conexão, esquece o convite e a fila guardados na aba e volta ao Acampamento.
  * O jogador começa uma sessão limpa (a crônica e a cena eram da mesa deixada); a campanha do Mestre continua no aparelho.
  * A rota troca de lugar no histórico: Voltar não reabre o convite.
  * @param {object} state Estado da sessão (mudado no lugar: as telas guardam este objeto).
@@ -90,6 +93,7 @@ export function safetyLeaveTable(state, go = (hash) => globalThis.location?.repl
   const guest = state.joinMode === "p2p_player";
   const kept = !guest && Boolean(state.campaignId);
   leaveCampaignRoom(state);
+  try { globalThis.sessionStorage?.removeItem?.(HELD_OPS_KEY); } catch { /* armazenamento indisponível: não há fila a tirar */ }
   if (guest) {
     const { _onSyncUpdate, _roomEpoch, _guestPanelWatch, accountRouteId } = state;
     resetSessionInPlace(state, { _onSyncUpdate, _roomEpoch, _guestPanelWatch, accountRouteId });

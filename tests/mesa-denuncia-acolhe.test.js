@@ -75,7 +75,7 @@ describe("sair vem antes de explicar", () => {
 });
 
 describe("acolher antes de pedir detalhes", () => {
-  for (const id of ["assedio", "odio", "intimo", "crianca", "violencia"]) {
+  for (const id of ["assedio", "odio", "falso", "intimo", "crianca", "violencia"]) {
     it(`${id}: ajuda, saída e canais vêm antes do campo de texto, e nada foi guardado ainda`, () => {
       goTo(id);
       const h = html();
