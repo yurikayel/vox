@@ -69,6 +69,58 @@ export function storedInviteFor(state, route) {
   return guestInviteFor(route, currentVttAccount());
 }
 
+const INVITE_HELD_NOTICE = {
+  entrada: "Para entrar na mesa, conclua primeiro a sua entrada: nome e confirmação de idade. Ao terminar, a mesa conecta sozinha.",
+  nome: "Para entrar na mesa, escolha primeiro o seu nome. Ao salvar, a mesa conecta sozinha.",
+  idade: "Esta conta não pode entrar numa mesa pela faixa de idade. Nada foi conectado.",
+};
+
+/**
+ * Convite que espera a entrada completa: grava o aviso (o que falta, ou que a faixa de idade não deixa a conta entrar) e
+ * redesenha. Com a entrada completa (`why` vazio) tira o aviso de espera e deixa o convite conectar.
+ * @param {object} state Estado da sessão.
+ * @param {""|"entrada"|"nome"|"idade"|undefined} why Motivo da espera (`entryHold`).
+ * @param {() => void} redraw Redesenho da tela.
+ * @param {() => void} [askName] Abre o pedido do nome quando é ele que falta.
+ * @returns {boolean} `true` se o convite ficou em espera (nada conecta); `false` se pode conectar.
+ */
+export function holdInvite(state, why, redraw, askName) {
+  if (!why) return releaseInviteNotice(state);
+  state.campaignNotice = INVITE_HELD_NOTICE[why];
+  state.noticeError = why === "idade";
+  if (why === "nome") askName?.();
+  redraw();
+  return true;
+}
+
+/**
+ * Tira da tela o aviso de espera quando ele já não vale (entrada completa, ou nenhum convite pendente). Só mexe no
+ * texto da espera: qualquer outro aviso da mesa fica.
+ * @param {object} state Estado da sessão.
+ * @returns {false} Sempre `false`: não há entrada pelo convite a tratar.
+ */
+export function releaseInviteNotice(state) {
+  if (Object.values(INVITE_HELD_NOTICE).includes(state.campaignNotice)) {
+    state.campaignNotice = "";
+    state.noticeError = false;
+  }
+  return false;
+}
+
+/**
+ * Decide se a rota deve conectar pelo convite de mesa, ficar em espera pela entrada completa ou seguir como tela local.
+ * @param {object} state Estado da sessão.
+ * @param {{joinP2p?: boolean, tableId?: string, entryHold?: () => string, askName?: () => void}} viewOpts Opções da tela.
+ * @param {() => void} redraw Redesenho da tela.
+ * @returns {{connect: boolean, handled: boolean, hash: string}} Decisão e hash do convite quando `connect` é `true`.
+ */
+export function resolveInviteJoin(state, viewOpts, redraw) {
+  const hash = viewOpts.joinP2p ? (typeof location !== "undefined" ? location.hash : "") : storedInviteFor(state, viewOpts);
+  if (!hash && !viewOpts.joinP2p) return { connect: false, handled: releaseInviteNotice(state), hash: "" };
+  if (holdInvite(state, viewOpts.entryHold?.(), redraw, viewOpts.askName)) return { connect: false, handled: true, hash: "" };
+  return { connect: true, handled: true, hash };
+}
+
 /**
  * Fecha a tentativa de entrada: espera a lista de campanhas do aparelho e, na falha, guarda o motivo. No convite guardado
  * que falhou, marca o aparelho como lido, para a tela não ficar em "Carregando…"; quem criou ou abriu uma campanha no
