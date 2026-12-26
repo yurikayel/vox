@@ -145,7 +145,7 @@ export async function publishProposal({ communityId, title, body, diffText, user
     });
     await cacheNode.saveLocalPost(signedProposal);
     peers.broadcastGossip(signedProposal);
-    leaveComposeAfterPublish("Proposta publicada na governança!", `#/c/${encodeURIComponent(communityId)}/proposal/${encodeURIComponent(signedProposal.id)}`);
+    leaveComposeAfterPublish("Proposta publicada na governança!", "A proposta ficou guardada", `#/c/${encodeURIComponent(communityId)}/proposal/${encodeURIComponent(signedProposal.id)}`);
   } catch (err) {
     share.showToast(`Erro ao publicar proposta: ${err.message}`, "error");
     if (btn) {

@@ -1889,7 +1889,9 @@ body,
 .agora-mesh-chip:hover { text-decoration: none; box-shadow: inset 0 0 0 1px rgba(105, 219, 169, 0.4); }
 .agora-mesh-chip.is-offline { background: rgba(232, 144, 126, 0.12); color: var(--sa-terracotta); }
 .agora-mesh-chip.is-offline .agora-presence-dot { background: var(--sa-terracotta); box-shadow: none; }
+.agora-mesh-chip.is-waiting,
 .agora-mesh-chip.is-paused { background: rgba(231, 194, 107, 0.1); color: var(--sa-secondary); }
+.agora-mesh-chip.is-waiting .agora-presence-dot,
 .agora-mesh-chip.is-paused .agora-presence-dot { background: var(--sa-secondary); box-shadow: none; }
 
 .agora-topbar-icon {

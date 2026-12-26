@@ -13,9 +13,10 @@ export { analyzePrePublishAdvisory, renderLocalAdvisoryBanner } from "./shared/l
  * repetir id, mais os arquivamentos do moderador natural quando o carregador estiver ligado. Toda ação que vem de
  * fora perde a marca `naturalVerified`; só o carregador do aparelho a constrói.
  * @param {string} communityId Identificador da comunidade.
+ * @param {{localOnly?: boolean}} [options] Com `localOnly`, o índice remoto vale pela última resposta desta visita, sem rede.
  * @returns {Promise<object[]>} Ações de moderação; falha de leitura local ou remota vira lista vazia daquela fonte.
  */
-export async function fetchModActions(communityId) {
+export async function fetchModActions(communityId, options = {}) {
   let localActions = [];
   try {
     const { getLocalPosts } = await import("./cache-node.js");
@@ -25,7 +26,7 @@ export async function fetchModActions(communityId) {
   let remoteActions = [];
   try {
     const { fetchModActions: gqlFetchModActions } = await import("./graphql.js");
-    remoteActions = await gqlFetchModActions(communityId);
+    remoteActions = await gqlFetchModActions(communityId, options);
   } catch {}
 
   const seen = new Set();
@@ -40,7 +41,7 @@ export async function fetchModActions(communityId) {
       merged.push({ ...a, naturalVerified: false });
     }
   }
-  return [...merged, ...(await naturalHideActions(communityId, merged))];
+  return [...merged, ...(await naturalHideActions(communityId, merged, options))];
 }
 
 /** PM-83: quem constrói os arquivamentos firmes conferidos; a camada `app` liga na partida (ADR-035). */
@@ -49,7 +50,7 @@ let naturalHideLoader = null;
 /**
  * Liga o carregador de arquivamentos de moderadores naturais (PM-83). A camada `app` chama na partida, para que
  * esta camada de base não importe fluxos de `app/` (ADR-035).
- * @param {((communityId: string, modActions: object[]) => Promise<object[]>)|null} fn Carregador, ou `null` para desligar.
+ * @param {((communityId: string, modActions: object[], options: {localOnly?: boolean}) => Promise<object[]>)|null} fn Carregador, ou `null` para desligar.
  * @returns {void}
  */
 export function setNaturalHideLoader(fn) {
@@ -57,10 +58,10 @@ export function setNaturalHideLoader(fn) {
 }
 
 /** PM-83: arquivamentos firmes de moderadores naturais, já conferidos (só com a flag de laboratório). */
-async function naturalHideActions(communityId, modActions) {
+async function naturalHideActions(communityId, modActions, options) {
   if (!naturalHideLoader) return [];
   try {
-    return await naturalHideLoader(communityId, modActions);
+    return await naturalHideLoader(communityId, modActions, options);
   } catch {
     return [];
   }

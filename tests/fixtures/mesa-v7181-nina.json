@@ -1,0 +1,439 @@
+{
+ "endereco": "#/dungeon/ficha/lyra",
+ "tabelas": {
+  "campaigns": [
+   {
+    "id": "mesa-01e5074e",
+    "holderRouteId": "",
+    "name": "Mesa",
+    "system": "d20_fantasy",
+    "activeSheetId": "char_4bc4af8cedf34522",
+    "sheetCount": 2,
+    "chronicleCount": 1,
+    "lamport": 1,
+    "createdAt": 1798203128459,
+    "updatedAt": 1798203128468
+   }
+  ],
+  "snapshots": [
+   {
+    "campaignId": "mesa-01e5074e",
+    "doc": {
+     "schemaVersion": "1.0.0",
+     "id": "mesa-01e5074e",
+     "name": "Mesa",
+     "system": "d20_fantasy",
+     "ownerRouteId": "",
+     "gmRouteId": "local",
+     "activeSheetId": "lyra",
+     "activeSceneId": "sc-cripta",
+     "sheetsById": {
+      "lyra": {
+       "schema_version": "1.0.0",
+       "character_id": "lyra",
+       "campaign_id": "mesa-01e5074e",
+       "owner_pubkey_p256": "",
+       "attributes_lww": {
+        "name": "Lyra, A Espada da Vila",
+        "ancestry": "Humano",
+        "class_name": "Paladina de Vigília",
+        "level": 1,
+        "armor_class": 10,
+        "speed_ft": 30,
+        "abilities": {
+         "str": 16,
+         "dex": 12,
+         "con": 14,
+         "int": 11,
+         "wis": 14,
+         "cha": 15
+        },
+        "conditions": []
+       },
+       "pools_base": {
+        "hp_max": 24,
+        "hp_temp_max": 20,
+        "gold_initial": 50,
+        "spell_slots_max": {
+         "l1": 3,
+         "l2": 1,
+         "l3": 0
+        }
+       },
+       "delta_ledger": [],
+       "inventory_orset": {},
+       "spatial_state": {
+        "map_id": "taverna_01",
+        "grid_x": 0,
+        "grid_y": 0,
+        "elevation_z": 0
+       },
+       "sheet_meta": {
+        "clickable_actions": [
+         {
+          "id": "act-ataque",
+          "label": "Espada Longa",
+          "roll": "1d20+@for+@prof",
+          "damage": "1d8+@for",
+          "tag": "ataque"
+         },
+         {
+          "id": "act-investigacao",
+          "label": "Investigação",
+          "roll": "1d20+@int+@prof",
+          "damage": "",
+          "tag": "pericia"
+         },
+         {
+          "id": "act-percepcao",
+          "label": "Percepção",
+          "roll": "1d20+@sab+@prof",
+          "damage": "",
+          "tag": "pericia"
+         },
+         {
+          "id": "act-furtividade",
+          "label": "Furtividade",
+          "roll": "1d20+@des",
+          "damage": "",
+          "tag": "pericia"
+         }
+        ],
+        "skill_refs": [],
+        "notes_public": "",
+        "notes_gm": "",
+        "level_milestones": [],
+        "favorites": []
+       }
+      }
+     },
+     "scenesById": {
+      "sc-cripta": {
+       "sceneId": "sc-cripta",
+       "name": "Cripta das Águas Sussurrantes",
+       "activeFloorZ": 0,
+       "floors": [
+        {
+         "z": 0,
+         "name": "Câmara Principal",
+         "mapBlobHash": "",
+         "widthPx": 768,
+         "heightPx": 576,
+         "grid": {
+          "type": "square",
+          "cellPx": 64,
+          "offsetX": 0,
+          "offsetY": 0,
+          "unitMeters": 1.5,
+          "visible": true
+         },
+         "fog": {
+          "enabled": false,
+          "revealedRects": []
+         },
+         "doors": [
+          {
+           "doorId": "door-cripta",
+           "x1": 4,
+           "y1": 2,
+           "x2": 4,
+           "y2": 3,
+           "state": "closed"
+          },
+          {
+           "doorId": "door-secreta",
+           "x1": 6,
+           "y1": 1,
+           "x2": 7,
+           "y2": 1,
+           "state": "secret"
+          }
+         ],
+         "drawings": [],
+         "aoes": [],
+         "diorama": {
+          "ambient": "dungeon",
+          "wallDefaultHeight": 2.4,
+          "wallCutaway": true
+         },
+         "walls": [],
+         "volumes": [],
+         "portals": []
+        }
+       ],
+       "tokens": [
+        {
+         "tokenId": "tok-lyra",
+         "sheetId": "lyra",
+         "ownerRouteId": "local",
+         "name": "Lyra",
+         "initials": "LY",
+         "color": "#78d6cf",
+         "avatarBlobHash": "",
+         "floorZ": 0,
+         "x": 2,
+         "y": 3,
+         "elevation": 0,
+         "display": "standee",
+         "sizeCells": 1,
+         "layer": "player",
+         "hpVisible": "exact",
+         "hpCurrent": 24,
+         "hpMax": 24,
+         "conditions": []
+        },
+        {
+         "tokenId": "tok-sentinela",
+         "sheetId": "",
+         "ownerRouteId": "gm",
+         "name": "Sentinela da Cripta",
+         "initials": "SC",
+         "color": "#e7c26b",
+         "avatarBlobHash": "",
+         "floorZ": 0,
+         "x": 7,
+         "y": 4,
+         "elevation": 0,
+         "display": "standee",
+         "sizeCells": 1,
+         "layer": "gm",
+         "hpVisible": "status",
+         "hpCurrent": 30,
+         "hpMax": 30,
+         "conditions": []
+        }
+       ]
+      }
+     },
+     "initiative": {
+      "active": false,
+      "round": 1,
+      "turnIndex": 0,
+      "entries": []
+     },
+     "calendar": {
+      "year": 1,
+      "monthIndex": 0,
+      "day": 1,
+      "minuteOfDay": 480,
+      "secondInMinute": 0,
+      "moonPhase": "crescente",
+      "months": [
+       {
+        "id": "m1",
+        "name": "Veredas",
+        "daysInMonth": 30
+       },
+       {
+        "id": "m2",
+        "name": "Brumas",
+        "daysInMonth": 30
+       },
+       {
+        "id": "m3",
+        "name": "Colheita",
+        "daysInMonth": 31
+       },
+       {
+        "id": "m4",
+        "name": "Geada",
+        "daysInMonth": 30
+       },
+       {
+        "id": "m5",
+        "name": "Estrelas",
+        "daysInMonth": 31
+       },
+       {
+        "id": "m6",
+        "name": "Marés",
+        "daysInMonth": 30
+       },
+       {
+        "id": "m7",
+        "name": "Brasa",
+        "daysInMonth": 31
+       },
+       {
+        "id": "m8",
+        "name": "Silêncio",
+        "daysInMonth": 30
+       },
+       {
+        "id": "m9",
+        "name": "Espinho",
+        "daysInMonth": 30
+       },
+       {
+        "id": "m10",
+        "name": "Vidro",
+        "daysInMonth": 31
+       },
+       {
+        "id": "m11",
+        "name": "Vigília",
+        "daysInMonth": 30
+       },
+       {
+        "id": "m12",
+        "name": "Renascença",
+        "daysInMonth": 31
+       }
+      ],
+      "roundSeconds": 6,
+      "totalRounds": 0
+     },
+     "checkRequestsById": {},
+     "safety": {
+      "xCard": {
+       "count": 0
+      },
+      "lines": [],
+      "paused": false,
+      "muted": [],
+      "expelled": [],
+      "admission": "auto",
+      "admitted": [],
+      "refused": []
+     },
+     "dungeonPrefs": {
+      "dice3d": true,
+      "preset": "d20_fantasy"
+     },
+     "notesById": {},
+     "chronicle": [
+      {
+       "id": "turn-inicio",
+       "speaker": "Mesa Soberana",
+       "badge": "Início",
+       "text": "Campanha \"Mesa\" criada neste aparelho. Dados, ficha e crônica são salvos localmente.",
+       "rollNote": "Local-first",
+       "visibility": "public",
+       "author": "",
+       "ts": 1798203128461
+      }
+     ],
+     "rolls": [],
+     "fairplay": {
+      "keys": {},
+      "rolls": {},
+      "admitted": {},
+      "revoked": {},
+      "ops": {
+       "seq": 0,
+       "admit": {},
+       "keys": {},
+       "rolls": {}
+      }
+     },
+     "appliedOpIds": [],
+     "lamport": 0,
+     "createdAt": 1798203128459,
+     "updatedAt": 1798203128459
+    },
+    "lamport": 0,
+    "updatedAt": 1798203128459
+   }
+  ],
+  "ops": [
+   {
+    "campaignId": "mesa-01e5074e",
+    "opId": "op-413a5150-c9b",
+    "lamport": 1,
+    "ts": 1798203128468,
+    "op": {
+     "opId": "op-413a5150-c9b",
+     "type": "SHEET_UPSERT",
+     "payload": {
+      "sheet": {
+       "schema_version": "1.0.0",
+       "character_id": "char_4bc4af8cedf34522",
+       "campaign_id": "mesa-01e5074e",
+       "owner_pubkey_p256": "local",
+       "attributes_lww": {
+        "name": "Nina",
+        "ancestry": "Humano",
+        "class_name": "Guerreiro",
+        "level": 1,
+        "armor_class": 10,
+        "speed_ft": 30,
+        "abilities": {
+         "str": 10,
+         "dex": 10,
+         "con": 10,
+         "int": 10,
+         "wis": 10,
+         "cha": 10
+        },
+        "conditions": []
+       },
+       "pools_base": {
+        "hp_max": 20,
+        "hp_temp_max": 20,
+        "gold_initial": 0,
+        "spell_slots_max": {
+         "l1": 0,
+         "l2": 0,
+         "l3": 0
+        }
+       },
+       "delta_ledger": [],
+       "inventory_orset": {},
+       "spatial_state": {
+        "map_id": "taverna_01",
+        "grid_x": 0,
+        "grid_y": 0,
+        "elevation_z": 0
+       },
+       "system": {
+        "id": "5e",
+        "version": 1
+       },
+       "sheet_meta": {
+        "clickable_actions": [
+         {
+          "id": "act-ataque",
+          "label": "Espada Longa",
+          "roll": "1d20+@for+@prof",
+          "damage": "1d8+@for",
+          "tag": "ataque"
+         },
+         {
+          "id": "act-investigacao",
+          "label": "Investigação",
+          "roll": "1d20+@int+@prof",
+          "damage": "",
+          "tag": "pericia"
+         },
+         {
+          "id": "act-percepcao",
+          "label": "Percepção",
+          "roll": "1d20+@sab+@prof",
+          "damage": "",
+          "tag": "pericia"
+         },
+         {
+          "id": "act-furtividade",
+          "label": "Furtividade",
+          "roll": "1d20+@des",
+          "damage": "",
+          "tag": "pericia"
+         }
+        ],
+        "skill_refs": [],
+        "notes_public": "",
+        "notes_gm": "",
+        "level_milestones": [],
+        "favorites": []
+       }
+      },
+      "setActive": true
+     },
+     "actor": "local",
+     "lamport": 1,
+     "ts": 1798203128468
+    }
+   }
+  ]
+ }
+}

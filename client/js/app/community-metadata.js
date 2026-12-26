@@ -13,18 +13,28 @@ import * as upload from "../upload.js";
 import * as peers from "../peers.js";
 import { resolveCasesForPost } from "../report-review.js";
 
+/** Junta os metadados à comunidade que o app já traz. O dono fixo só dá lugar a outro dono, nunca a um campo vazio. @returns {object} */
+const withFixedOwner = (fixed, meta) => ({ ...fixed, ...meta, owner: meta.owner || fixed.owner });
+
+/** Marca a comunidade de que não se sabe quem modera, enquanto o servidor não responde. @returns {{ownerPending?: true}} */
+const pendingMark = (meta, answered) => (answered || meta.owner || meta.moderators?.length ? {} : { ownerPending: true });
+
 /**
  * Resolve metadados da comunidade (cache local, atualizações assinadas e remoto). Comunidade que nenhuma fonte conhece
  * volta com `unknown: true` (e só o código no título), para a tela poder dizer isso em vez de mostrar uma página vazia.
+ * Com `ownerPending: true`, não se sabe quem modera e o servidor ainda não respondeu.
  *
  * @param {string} communityId Identificador da comunidade.
+ * @param {{localOnly?: boolean}} [options] Com `localOnly`, só o que há no aparelho e a última resposta desta visita, sem rede.
  * @returns {Promise<object>} Metadados consolidados da comunidade.
  */
-export async function resolveCommunityMetadata(communityId) {
+export async function resolveCommunityMetadata(communityId, options = {}) {
   let meta = { id: communityId, title: communityId, owner: "" };
   let known = false;
+  let answered = false;
   try {
-    const comms = await gql.fetchCommunities().catch(() => mock.mockCommunities());
+    const comms = await gql.fetchCommunities(options).catch(() => ({ ...mock.mockCommunities(), recalled: true }));
+    answered = !comms.recalled;
     const found = comms?.items?.find((c) => c.id === communityId);
     if (found) { meta = found; known = true; }
   } catch {}
@@ -36,13 +46,14 @@ export async function resolveCommunityMetadata(communityId) {
     known = known || localUpdates.length > 0;
   } catch {}
   if (!meta.commercialEnabled && communityId === mock.MOCK_DEMO_COMMUNITY_FEIRA.id) {
-    meta = { ...mock.MOCK_DEMO_COMMUNITY_FEIRA, ...meta, commercialEnabled: true };
+    meta = { ...withFixedOwner(mock.MOCK_DEMO_COMMUNITY_FEIRA, meta), commercialEnabled: true };
     known = true;
   }
   if (communityId === "vox" || communityId === mock.MOCK_OFFICIAL_COMMUNITY_VOX?.id) {
-    meta = { ...mock.MOCK_OFFICIAL_COMMUNITY_VOX, ...meta };
+    meta = withFixedOwner(mock.MOCK_OFFICIAL_COMMUNITY_VOX, meta);
     known = true;
   }
+  meta = { ...meta, ...pendingMark(meta, answered) };
   return known ? meta : { ...meta, unknown: true };
 }
 
@@ -66,9 +77,10 @@ export async function isUnknownCommunity(communityId, base) {
  * @param {string} communityId Identificador da comunidade.
  * @param {string} user Rota do usuário.
  * @param {object|null} [meta=null] Metadados da comunidade, quando já carregados.
+ * @param {{localOnly?: boolean}} [options] Com `localOnly`, não consulta a rede.
  * @returns {Promise<boolean>} `true` se o usuário participa da comunidade.
  */
-export async function checkCommunityMembership(communityId, user, meta = null) {
+export async function checkCommunityMembership(communityId, user, meta = null, options = {}) {
   if (!user) return false;
   if (meta?.owner && meta.owner.toLowerCase() === user.toLowerCase()) return true;
   try {
@@ -83,7 +95,7 @@ export async function checkCommunityMembership(communityId, user, meta = null) {
     if (lastLeaveTs > 0 && lastLeaveTs >= lastJoinTs) return false;
     if (lastJoinTs > 0 && lastJoinTs > lastLeaveTs) return true;
     if (communityId === "vox") return lastLeaveTs === 0;
-    const mems = await gql.fetchUserMemberships(user);
+    const mems = await gql.fetchUserMemberships(user, options);
     return mems.some((m) => m.communityId === communityId);
   } catch {
     return communityId === "vox";
