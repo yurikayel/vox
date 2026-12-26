@@ -148,14 +148,14 @@ test("nota só do Mestre com quadro ou anexo: um arquivo antigo aberto não a mo
   const { state, importa, nota } = await mesa([pista({ visibility: "gm_only" })]);
   await importa("pista.md", noteToMarkdown(pista()));
   assert.equal(nota().visibility, "gm_only");
-  assert.match(state.campaignNotice, /Só você vê: parte dela não estava no arquivo/);
+  assert.match(state.campaignNotice, /Só você vê: a nota estava fechada aqui/);
   assert.doesNotMatch(naMesa(state), /Porta norte|mapa\.pdf/);
 });
 
-test("nota só do Mestre e só de texto: o arquivo aberto a mostra, como antes", async () => {
+test("nota só do Mestre e só de texto: o arquivo aberto também não a mostra", async () => {
   const { importa, nota } = await mesa([pista({ visibility: "gm_only", canvasJson: null, links: [], pin: null })]);
   await importa("pista.md", noteToMarkdown(pista()));
-  assert.equal(nota().visibility, "shared");
+  assert.equal(nota().visibility, "gm_only");
 });
 
 test(".canvas com o nome de uma nota: troca o quadro e mantém texto, segredo, alfinete e pasta, fechada para a mesa", async () => {

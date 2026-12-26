@@ -3,8 +3,8 @@
  * do Mestre (`%%...%%` e `> [!gm]`), extração de `[[wikilinks]]` e conversão de fichas/notas/crônica em `.md`.
  * @module dungeon/obsidian-bridge
  */
-import { appendPoolDeltaOp, projectCharacterPools } from "../rpg-sheet-and-lore.js";
-import { abilitiesToYaml, actionsOverSaved, mapYamlAbilities, mergeSecrets, normalizeBreaks, noteOverSaved, savedBoard, secretEnd, splitCanvasSecrets, splitGmSecrets, textOverSaved } from "./dungeon-form-values.js";
+import { appendPoolDeltaOp, createCharacterSheetDoc, projectCharacterPools } from "../rpg-sheet-and-lore.js";
+import { SECRET_BLOCK_HEAD, abilitiesToYaml, actionsOverSaved, hasSecretHead, mapYamlAbilities, mergeSecrets, normalizeBreaks, noteOverSaved, savedBoard, splitCanvasSecrets, splitFileSecrets, splitGmSecrets, textOverSaved } from "./dungeon-form-values.js";
 import { createNoteDoc, ensureSheetMeta, sanitizeVttId } from "./vtt-schema.js";
 import { formatInWorldDate } from "./vtt-calendar.js";
 import { listInventoryItems } from "./vtt-inventory.js";
@@ -18,8 +18,6 @@ export { splitGmSecrets };
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor"]);
 const UNSAFE_YAML_VALUE_RE = /^(?:!!|[&*][a-z0-9_-])/i;
 const WIKILINK_RE = /(!?)\[\[([^\]|#]+?)(?:#[^\]|]+)?(?:\|([^\]]+))?\]\]/g;
-/** Primeira linha do bloco em que a exportação guarda o segredo; o cabeçalho do arquivo avisa que ele existe (`segredo: bloco`). */
-const SECRET_BLOCK_HEAD = "> [!gm] Segredo do Mestre";
 
 function isQuotedScalar(val) {
   return (val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"));
@@ -114,36 +112,6 @@ function secretBlock(secret) {
 }
 
 /**
- * Texto e segredo de um arquivo com o bloco no fim. O bloco vai até a linha em branco, para uma linha mexida em outro editor
- * (com recuo ou sem o `>`) continuar segredo, e segue nas citações depois dela. O que a pessoa escreveu fora dele ainda
- * passa pelo corte. `hadSecrets` não conta o bloco, que já era segredo, só o de fora e a citação solta.
- */
-function splitSecretBlock(body) {
-  const lines = body.split("\n");
-  const head = lines.findLastIndex((line) => line.trim() === SECRET_BLOCK_HEAD);
-  if (head < 0) return splitGmSecrets(body);
-  const rest = lines.slice(head + 1);
-  const end = secretEnd(rest);
-  const secret = rest.slice(0, end).map((line) => line.replace(/^\s*> ?/, "")).join("\n").trim();
-  const outside = splitGmSecrets([...lines.slice(0, head), ...rest.slice(end)].join("\n"));
-  return { ...addSecret(outside, secret), hadSecrets: outside.hadSecrets || rest.slice(0, end).some((line) => !line.trim()) };
-}
-
-const addSecret = (split, secret) => ({ ...split, gmSecretMarkdown: [secret, split.gmSecretMarkdown].filter(Boolean).join("\n\n"), hadSecrets: true });
-
-/**
- * Texto e segredo do corpo de um `.md`. O arquivo exportado antes do bloco trazia o segredo num só `%%...%%`: com mais de
- * dois sinais, algum estava solto no texto ou no segredo, e do primeiro ao fim tudo fica com o Mestre.
- */
-function splitFileSecrets(data, body) {
-  if (data.segredo === "bloco") return splitSecretBlock(body);
-  const oldExport = ["nota", "ficha"].includes(data.tipo) && data.id && !("visibilidade" in data);
-  if (!oldExport || body.split("%%").length <= 3) return splitGmSecrets(body);
-  const at = body.indexOf("%%");
-  return addSecret(splitGmSecrets(body.slice(0, at)), body.slice(at).replaceAll("%%", "").trim());
-}
-
-/**
  * Extrai referências `[[Wikilink]]`, `[[Alvo|Rótulo]]` e `![[asset]]` de um Markdown Obsidian.
  * @param {string} markdown Texto Markdown.
  * @returns {Array<{ target: string, label: string, embed: boolean }>} Lista de vínculos encontrados.
@@ -176,6 +144,7 @@ function buildSheetFrontmatter(sheet, pools, hasSecret) {
     "tipo: ficha",
     `id: ${yamlStr(sheet.character_id)}`,
     `nome: ${yamlStr(attrs.name)}`,
+    ...(getSystemPack(sheet.system?.id) ? [`sistema: ${sheet.system.id}`] : []),
     ...(attrs.class_name === undefined ? [] : [`classe: ${yamlStr(attrs.class_name)}`, `nivel: ${attrs.level}`]),
     `ca: ${attrs.armor_class}`,
     ...(sheet.pools_base ? [`hp_max: ${sheet.pools_base.hp_max}`, `hp_atual: ${pools.hp_current}`, `ouro: ${pools.currency_gp}`] : []),
@@ -254,10 +223,14 @@ export function markdownToSheet(markdown, fallback = {}) {
   const cleanBody = publicMarkdown.replace(/^#\s+.+\r?\n?/, "").trim();
   const actions = Array.isArray(data.acoes) ? data.acoes.map(parseActionItem).filter(Boolean) : undefined;
   const hpMax = Number(data.hp_max ?? data.pv_max) || 20;
+  const pack = getSystemPack(data.sistema);
   let sheet = ensureSheetMeta({
-    ...extractSheetIdentity(data, publicMarkdown, fallback),
-    abilities: mapYamlAbilities(data.atributos || data.abilities),
-    pools_base: { hp_max: hpMax, gold_initial: Number(data.ouro ?? data.gold) || 0 },
+    ...createCharacterSheetDoc({
+      ...extractSheetIdentity(data, publicMarkdown, fallback),
+      abilities: mapYamlAbilities(data.atributos || data.abilities),
+      pools_base: { hp_max: hpMax, gold_initial: Number(data.ouro ?? data.gold) || 0 },
+    }),
+    ...(pack ? { system: { id: pack.id, version: pack.version } } : {}),
     sheet_meta: { ...(actions ? { clickable_actions: actions } : {}), notes_public: cleanBody, notes_gm: gmSecretMarkdown },
   });
   const hpAtual = Number(data.hp_atual ?? data.pv_atual);
@@ -270,7 +243,7 @@ export function markdownToSheet(markdown, fallback = {}) {
 /** O que já está guardado com este id, sem alcançar o protótipo do mapa. */
 const savedOf = (byId, id) => (byId && Object.hasOwn(byId, id) ? byId[id] : null);
 
-const hasSecretBlock = (data, body) => data.segredo === "bloco" && body.split("\n").some((line) => line.trim() === SECRET_BLOCK_HEAD);
+const hasSecretBlock = (data, body) => data.segredo === "bloco" && hasSecretHead(body);
 
 /** Número do arquivo; campo vazio ou ausente não é zero. */
 const fileNumber = (raw) => (raw === undefined || raw === null || raw === "" ? Number.NaN : Number(raw));
@@ -315,13 +288,13 @@ function sheetOverSaved(saved, fresh, { data, body }) {
   const own = split.publicMarkdown.replace(/^#\s+.+\n?/, "");
   const publicMarkdown = (Object.keys(saved.inventory_orset || {}).length ? own.replace(EXPORTED_BAG_RE, "") : own).trim();
   const meta = saved.sheet_meta || {};
-  const { text, secret, kept, hid } = textOverSaved({ ...split, publicMarkdown }, hasSecretBlock(data, body), { text: meta.notes_public, secret: meta.notes_gm });
+  const { text, secret, hid, ...said } = textOverSaved({ ...split, publicMarkdown }, hasSecretBlock(data, body), { text: meta.notes_public, secret: meta.notes_gm });
   const name = firstFilled([data.nome, data.name, headingOf(split.publicMarkdown)], "");
   const attrs = attributesOverSaved(saved, fresh.attributes_lww, data, name);
   const actions = Array.isArray(data.acoes) ? actionsOverSaved(meta.clickable_actions || [], fresh.sheet_meta.clickable_actions) : meta.clickable_actions;
   const choices = saved.system_choices ? { system_choices: { ...saved.system_choices, level: attrs.level, abilities: attrs.abilities } } : {};
   const sheet = { ...saved, ...choices, attributes_lww: attrs, sheet_meta: { ...meta, clickable_actions: actions, notes_public: text, notes_gm: secret } };
-  return { sheet: ensureSheetMeta(withFilePools(sheet, data)), over: true, moved: split.hadSecrets || hid, kept };
+  return { sheet: ensureSheetMeta(withFilePools(sheet, data)), over: true, moved: split.hadSecrets || hid, ...said };
 }
 
 /**
@@ -330,13 +303,14 @@ function sheetOverSaved(saved, fresh, { data, body }) {
  * @param {string} markdown Conteúdo `.md` com frontmatter YAML.
  * @param {object} [fallback={}] Valores de fallback (`character_id`, `campaign_id`, `name`).
  * @param {Record<string, object>} [sheetsById={}] Fichas guardadas na campanha.
- * @returns {{ sheet: object, over: boolean, moved: boolean, kept: string[] }} Ficha pronta para `SHEET_UPSERT`, se entrou por cima de outra, se texto à vista foi para o segredo, e o que ficou por não estar no arquivo.
+ * @returns {{ sheet: object, over: boolean, moved: boolean, kept?: string[], back?: string[], after: boolean }} Ficha pronta para `SHEET_UPSERT`, se entrou por cima de outra, se texto à vista foi para o segredo, e o que `textOverSaved` diz.
  */
 export function readSheetFile(markdown, fallback = {}, sheetsById = {}) {
   const fresh = markdownToSheet(markdown, fallback);
   const saved = savedOf(sheetsById, fresh.character_id);
-  if (!saved) return { sheet: fresh, over: false, moved: false, kept: [] };
-  return sheetOverSaved(saved, fresh, splitFrontmatter(markdown));
+  const { data, body } = splitFrontmatter(markdown);
+  if (!saved) return { sheet: fresh, over: false, moved: false, after: Boolean(splitFileSecrets(data, body).after) };
+  return sheetOverSaved(saved, fresh, { data, body });
 }
 
 /**
@@ -346,7 +320,7 @@ export function readSheetFile(markdown, fallback = {}, sheetsById = {}) {
  * @param {string} markdown Conteúdo `.md`.
  * @param {object} [fallback={}] Metadados de fallback (`id`, `title`).
  * @param {Record<string, object>} [notesById={}] Notas guardadas na campanha.
- * @returns {{ note: object, moved: boolean, closed: boolean, kept: string[] }} `NoteDoc` normalizado, se parte do texto foi para o segredo, se a nota ficou fechada apesar do arquivo, e o que ficou por não estar nele.
+ * @returns {{ note: object, moved: boolean, closed: boolean, shut?: boolean, kept?: string[], back?: string[], after: boolean }} `NoteDoc` normalizado, se parte do texto foi para o segredo, se a nota ficou fechada apesar do arquivo, se ele a fechou, e o que `textOverSaved` diz.
  */
 export function readNoteFile(markdown, fallback = {}, notesById = {}) {
   const { data, body } = splitFrontmatter(markdown);
@@ -366,7 +340,7 @@ export function readNoteFile(markdown, fallback = {}, notesById = {}) {
     links,
   });
   const saved = savedOf(notesById, note.id);
-  if (!saved) return { note, moved: hadSecrets, closed: false, kept: [] };
+  if (!saved) return { note, moved: hadSecrets, closed: false, after: Boolean(split.after) };
   const file = { split, title: ownTitle, tags: data.tags, says: data.visibilidade, hasBlock: hasSecretBlock(data, body) };
   const { fields, ...notice } = noteOverSaved(file, saved);
   const kept = createNoteDoc({ ...saved, ...fields });
