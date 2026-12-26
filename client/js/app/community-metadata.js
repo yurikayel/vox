@@ -12,8 +12,8 @@ import * as wallet from "../wallet.js";
 import * as upload from "../upload.js";
 import * as peers from "../peers.js";
 
-/** Junta os metadados à comunidade que o app já traz. O dono fixo só dá lugar a outro dono, nunca a um campo vazio. @returns {object} */
-const withFixedOwner = (fixed, meta) => ({ ...fixed, ...meta, owner: meta.owner || fixed.owner });
+/** Junta o cadastro do aparelho ao do servidor. Os moderadores do servidor só valem se o dono é o mesmo. @returns {object} */
+const withLocalRecord = (meta, local) => ({ ...meta, ...local, moderators: meta.owner === local.owner ? meta.moderators : "" });
 
 /** Marca a comunidade de que não se sabe quem modera, enquanto o servidor não responde. @returns {{ownerPending?: true}} */
 const pendingMark = (meta, answered) => (answered || meta.owner || meta.moderators?.length ? {} : { ownerPending: true });
@@ -21,13 +21,16 @@ const pendingMark = (meta, answered) => (answered || meta.owner || meta.moderato
 /**
  * Resolve metadados da comunidade (cache local, atualizações assinadas e remoto). Comunidade que nenhuma fonte conhece
  * volta com `unknown: true` (e só o código no título), para a tela poder dizer isso em vez de mostrar uma página vazia.
- * Com `ownerPending: true`, não se sabe quem modera e o servidor ainda não respondeu.
+ * Com `ownerPending: true`, não se sabe quem modera e o servidor ainda não respondeu. A comunidade que o app traz tem registro
+ * fixo e não consulta nada: nenhum cadastro de fora muda o dono, o título ou quem modera.
  *
  * @param {string} communityId Identificador da comunidade.
  * @param {{localOnly?: boolean}} [options] Com `localOnly`, só o que há no aparelho e a última resposta desta visita, sem rede.
  * @returns {Promise<object>} Metadados consolidados da comunidade.
  */
 export async function resolveCommunityMetadata(communityId, options = {}) {
+  const bundled = mock.bundledCommunity(communityId);
+  if (bundled) return { ...bundled };
   let meta = { id: communityId, title: communityId, owner: "" };
   let known = false;
   let answered = false;
@@ -38,20 +41,12 @@ export async function resolveCommunityMetadata(communityId, options = {}) {
     if (found) { meta = found; known = true; }
   } catch {}
   const localFound = (await cacheNode.getLocalCommunities()).find((c) => c.id === communityId);
-  if (localFound) { meta = { ...meta, ...localFound }; known = true; }
+  if (localFound) { meta = withLocalRecord(meta, localFound); known = true; }
   try {
     const localUpdates = await cacheNode.getLocalPosts({ type: communityUpdates.COMMUNITY_UPDATE_TYPE, communityId });
     meta = communityUpdates.applyCommunityUpdates(meta, localUpdates);
     known = known || localUpdates.length > 0;
   } catch {}
-  if (!meta.commercialEnabled && communityId === mock.MOCK_DEMO_COMMUNITY_FEIRA.id) {
-    meta = { ...withFixedOwner(mock.MOCK_DEMO_COMMUNITY_FEIRA, meta), commercialEnabled: true };
-    known = true;
-  }
-  if (communityId === "vox" || communityId === mock.MOCK_OFFICIAL_COMMUNITY_VOX?.id) {
-    meta = withFixedOwner(mock.MOCK_OFFICIAL_COMMUNITY_VOX, meta);
-    known = true;
-  }
   meta = { ...meta, ...pendingMark(meta, answered) };
   return known ? meta : { ...meta, unknown: true };
 }

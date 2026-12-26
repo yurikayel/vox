@@ -6,6 +6,7 @@
 
 import * as cacheNode from "./cache-node.js";
 import { tombstoneAppliesTo } from "./cache-node-tombstones.js";
+import { claimsBundledCommunity } from "./mock.js";
 
 /** @param {object|null} tombstone Lápide. @param {object} item Item. @param {number} incomingTime Horário. @returns {boolean} A lápide vale e é igual ou mais nova? */
 function tombstoneWins(tombstone, item, incomingTime) {
@@ -42,7 +43,7 @@ async function lockedRules() {
 
 /** @param {object} item Item que chega. @returns {Promise<boolean>} Recusado sem olhar o guardado? Sem o módulo das regras, recusa. */
 export async function isRefusedOnArrival(item) {
-  if (isIdBoundToOtherAuthor(item) || reusesDeletedLockedId(item)) return true;
+  if (claimsBundledCommunity(item) || isIdBoundToOtherAuthor(item) || reusesDeletedLockedId(item)) return true;
   if (!hasLockedRules(item)) return false;
   const rules = await lockedRules();
   return !rules || rules.lacksLockedAnchor(item) || rules.hasMalformedLockedRules(item);
