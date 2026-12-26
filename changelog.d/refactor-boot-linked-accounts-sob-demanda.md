@@ -1,0 +1,1 @@
+- Abertura do app: o desenho das Redes Vinculadas (`render/linked-accounts-ui.js`) e os módulos de contas vinculadas e OAuth Bluesky que só ele puxava (10 módulos, −22,5 KiB gzip) deixaram de carregar junto com a primeira tela; continuam no precache offline e carregam sob demanda ao abrir `#/settings/linked-accounts`.

@@ -31,7 +31,7 @@ export const SWEEPS = [
     "a11y-rotas-botoes", "a11y-rotulos-varredura", "age-protecoes-padrao", "boot-sem-assembleia", "boot-sem-compositor", "boot-sem-desenho-do-perfil", "boot-sem-perfil", "boot-sem-votacao",
     "brand-gender-audit", "breakpoints-js-em", "cartao-post-sem-overlay-morto", "comunidade-sem-votacao", "csp",
     "dependencias-inventory", "depurple-paper", "dm-v2-assinada", "explode-sob-demanda", "f95-telas-offline", "higiene-caminhos-e-email", "i18n-pt-br", "internal-audit",
-    "local-account-privacidade-menor", "local-wipe-bancos", "mesa-extras-sob-demanda", "mesa-nota-rascunho-sigilo",
+    "linked-accounts", "local-account-privacidade-menor", "local-wipe-bancos", "mesa-extras-sob-demanda", "mesa-nota-rascunho-sigilo",
     "mesa-offline-precache", "mesa-offline-raizes", "modal-esc-guarda", "modulos-medida", "project-map", "random-id-guard", "seg04-inventario-frase",
     "sem-nomes-de-terceiros", "shell-budget-grafo", "shell-offline-closure", "shell-reachability", "ui-jargao-telas", "helpers/offline-closure.mjs", "helpers/webrtc-peer-source.mjs",
   ]],

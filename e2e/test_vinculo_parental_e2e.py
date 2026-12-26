@@ -192,7 +192,9 @@ class VinculoParentalE2ETests(PlaywrightE2EHarness):
             minor.locator("#mesa-seguranca [data-dungeon='safety-report']").click()
             form = minor.locator("form[data-dungeon='safety-report-form']")
             form.wait_for(state="visible", timeout=15000)
-            form.locator("button[type='submit']").click()
+            form.locator("button[type='submit']").click()  # motivo
+            minor.locator("#mesa-report-detail").wait_for(state="visible", timeout=15000)
+            form.locator("button[type='submit']").click()  # guardar, sem escrever nada
             minor.locator("#mesa-report-done").wait_for(state="visible", timeout=15000)
             self.assertEqual(0, minor.locator("#guardian-wait-overlay").count(), "denunciar não abre a tela de espera")
             self.assertEqual([], merr)

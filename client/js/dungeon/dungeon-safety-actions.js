@@ -2,7 +2,8 @@
  * @file Ações do kit de segurança da mesa (MVP-29): despacham as ops `SAFETY_*` e abrem a denúncia.
  * @module dungeon/dungeon-safety-actions
  */
-import { dispatchCampaignOp } from "./dungeon-sync-bridge.js";
+import { resetSessionInPlace } from "./dungeon-restore.js";
+import { dispatchCampaignOp, leaveCampaignRoom } from "./dungeon-sync-bridge.js";
 import { normalizeSafetyLines } from "./vtt-safety-reducer.js";
 import { openMesaReport } from "./mesa-report.js";
 
@@ -77,13 +78,38 @@ export function safetyExpel(state, routeId) {
   return dispatchCampaignOp(state, "SAFETY_EXPEL", { routeId });
 }
 
+/** Chave da fila de ações do jogador na sessão da aba (mesma de `dungeon-vtt-join.js` e `vtt-sync-codec.js`). */
+const HELD_OPS_KEY = "vox-vtt-fila";
+
 /**
- * Abre a denúncia da mesa.
+ * Sai da mesa na hora, sem mandar op nem texto: fecha a conexão, esquece o convite e a fila guardados na aba e volta ao Acampamento.
+ * O jogador começa uma sessão limpa (a crônica e a cena eram da mesa deixada); a campanha do Mestre continua no aparelho.
+ * A rota troca de lugar no histórico: Voltar não reabre o convite.
+ * @param {object} state Estado da sessão (mudado no lugar: as telas guardam este objeto).
+ * @param {(hash: string) => void} [go] Troca a rota (trocável nos testes).
+ * @returns {void}
+ */
+export function safetyLeaveTable(state, go = (hash) => globalThis.location?.replace?.(hash)) {
+  const guest = state.joinMode === "p2p_player";
+  const kept = !guest && Boolean(state.campaignId);
+  leaveCampaignRoom(state);
+  try { globalThis.sessionStorage?.removeItem?.(HELD_OPS_KEY); } catch { /* armazenamento indisponível: não há fila a tirar */ }
+  if (guest) {
+    const { _onSyncUpdate, _roomEpoch, _guestPanelWatch, accountRouteId } = state;
+    resetSessionInPlace(state, { _onSyncUpdate, _roomEpoch, _guestPanelWatch, accountRouteId });
+  }
+  Object.assign(state, { campaignId: "", campaignDoc: null, noticeError: false });
+  state.campaignNotice = kept ? "Você saiu da mesa. A campanha continua guardada neste aparelho." : "Você saiu da mesa.";
+  go("#/dungeon");
+}
+
+/**
+ * Abre a denúncia da mesa, com a saída a um toque.
  * @param {object} state Estado da sessão.
  * @returns {void}
  */
 export function safetyReport(state) {
-  openMesaReport({ tableId: state.tableId });
+  openMesaReport({ tableId: state.tableId, onLeave: () => safetyLeaveTable(state) });
 }
 
 /**

@@ -30,10 +30,11 @@ A tela mostra só "Alguém pediu uma pausa", sem número e sem pedir que o grupo
 - Falas de desconhecido não aparecem para a faixa 13–17 (só Mestre, a própria pessoa e contatos conhecidos). É só exibição: a fala ainda chega ao aparelho, porque o remetente não conhece a faixa do destinatário. A mesa não tem voz; não há regra de voz.
 - A mesa mostra o aviso ao adolescente (denunciar, desvincular, canais oficiais).
 - A denúncia da mesa (`mesa-report.js`) grava o registro de `report.js` sem faixa etária e não avisa o denunciado. Motivo grave (inclui "criança") mostra os canais oficiais e não vai ao fluxo comunitário. Limite: a denúncia fica salva só no aparelho de quem denuncia; ninguém da mesa a recebe (`deliver` ainda é vazio).
+- **A denúncia acolhe antes de pedir detalhes.** São três passos: motivo (sem campo de texto), acolhida (ajuda e saída antes do texto, que é opcional) e guardado. Motivo grave, assédio e ódio abrem os canais de ajuda; nos demais eles ficam a um toque. "Sair da mesa" está nos três passos e não pede nada: `safetyLeaveTable` fecha a sala, esquece o convite da aba e volta ao Acampamento, sem mandar op nem texto. Sair não guarda a anotação. A tela só diz "guardamos" depois de conferir que o registro ficou no aparelho. Teste: `tests/mesa-denuncia-acolhe.test.js`.
 
 ## 4. Textos pendentes de revisão profissional
 
-Os textos de `renderMesaReportDoneHtml` (inclusive o caso grave) e de `renderTeenNoticeHtml` seguem a proposta da revisão psicológica e **precisam ser revistos por psicólogo ou assistente social habilitado** antes do piloto. A orientação sobre guardar ou não o conteúdo recebido ficou de fora (pede revisão jurídica). Ficam para depois: sugestão de linhas pelos jogadores, chat "fora de cena" durante a pausa e o botão sempre visível na mesa (âncora: `#mesa-seguranca`, `data-dungeon="safety-report"`).
+Os textos de `renderMesaReportFormHtml`, `renderMesaReportCareHtml`, `renderMesaReportDoneHtml` (inclusive o caso grave) e de `renderTeenNoticeHtml` seguem a proposta da revisão psicológica e **precisam ser revistos por psicólogo ou assistente social habilitado** antes do piloto. A orientação sobre guardar ou não o conteúdo recebido ficou de fora (pede revisão jurídica). Ficam para depois: sugestão de linhas pelos jogadores, chat "fora de cena" durante a pausa e o botão sempre visível na mesa (âncora: `#mesa-seguranca`, `data-dungeon="safety-report"`).
 
 ## 5. Ação recusada aparece na tela
 
