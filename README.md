@@ -6,6 +6,15 @@
 
 **[Entrar na Vox](https://yurikayel.github.io/vox/)** · **[Ver a documentação](./docs/README.md)** · **[Contribuir](./CONTRIBUTING.md)**
 
+## English Overview
+
+- **Vox** is a local-first, offline-capable PWA social and community platform (feeds, forums, polls, signed proposals, E2EE direct messages, and **subVersus** for tabletop RPGs) with no mandatory central login server.
+- **Local-first & E2EE:** accounts, cryptographic keys, and data live on-device (IndexedDB + Service Worker), with peer-to-peer WebRTC networking and optional self-hosted relays; DMs use sender-authenticated v2 E2EE envelopes (offline delivery requires a relay, and no full public relay exists yet).
+- **Status (Dec 2026, MVP/Alpha `v7.181`):** the public network remains in lab stage — the human pilot has not started, initial in-person validation focuses on subVersus, the app is currently 18+ only (`MINORS_ENABLED = false`), and most features are backed by automated tests rather than multi-device field use (no TURN server, bus factor 1).
+- **Tech stack:** zero-build Vanilla ES Modules PWA (`client/`), optional Python 3.11+ stdlib relay/signaling (`relay/`), Rust workspace node (`rust/` — `vox-core`, `vox-node`, edition 2021), Node.js ≥ 22 tooling and tests (`tests/`, `e2e/`), licensed under GNU AGPL-3.0-or-later (`LICENSE`).
+- **Live demo:** [https://yurikayel.github.io/vox/](https://yurikayel.github.io/vox/) · **Limitations:** [Estado e limitações](./docs/produto/estado-e-limitacoes.md) · **Release metadata:** [release-metadata.json](./docs/release-metadata.json).
+- *Note: The full README and repository documentation below are written in Portuguese (PT-BR).*
+
 ## Boas-vindas
 
 **A Vox** é um lugar para pessoas reais conversarem e se organizarem sem depender de uma empresa no meio. É um aplicativo web que você instala como qualquer app (um PWA), e tudo nasce no seu aparelho: sua conta, suas chaves e seus dados. Não há servidor central de login, ninguém compra alcance e não há etapa de build para rodar o código.
