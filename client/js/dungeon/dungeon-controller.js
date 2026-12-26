@@ -31,7 +31,7 @@ import {
 } from "./dungeon-persistence.js";
 import { CANVAS_DETACHERS, DIORAMA_OVERLAYS, isDungeonUnmounted, mountSceneCanvas, unmountDungeonContainer, uploadSceneMapBlob } from "./dungeon-scene-actions.js";
 import { nudgeTokenAnnounced } from "./token-nudge-live.js";
-import { canReadCampaigns, dropInheritedAddress, dropPendingRestore, followSheetAddress, listCampaignsForGuest, markPersistenceUnavailable, resetSessionForAccountChange, settleGuestJoin, storedInviteFor, tableRouteStatus } from "./dungeon-restore.js";
+import { canReadCampaigns, dropInheritedAddress, dropPendingRestore, followSheetAddress, listCampaignsForGuest, markPersistenceUnavailable, resetSessionForAccountChange, resolveInviteJoin, settleGuestJoin, tableRouteStatus } from "./dungeon-restore.js";
 import { leaveGuestSeatFor, resumeHostAfter } from "./vtt-host-wire.js";
 import { getDungeonSession, updateFavoriteSlider } from "./dungeon-state.js";
 import {
@@ -341,10 +341,10 @@ export function handleCanvasKeydown(container, viewOpts, ev, settle = settleAndR
 /** Entrada pelo convite (`#/dungeon/entrar/...`) ou, recarregada numa tela interna, pelo convite guardado na aba; as campanhas do aparelho são listadas junto. */
 function hydrateP2pJoin(container, viewOpts) {
   const state = viewOpts.state || getDungeonSession();
-  const hash = viewOpts.joinP2p ? (typeof location !== "undefined" ? location.hash : "") : storedInviteFor(state, viewOpts);
-  if (!hash && !viewOpts.joinP2p) return false;
+  const invite = resolveInviteJoin(state, viewOpts, () => redrawContainer(container, viewOpts, "", true));
+  if (!invite.connect) return invite.handled;
   const listed = listCampaignsForGuest(state, viewOpts.store);
-  const job = attachVttPlayerJoin(state, hash, {
+  const job = attachVttPlayerJoin(state, invite.hash, {
     store: viewOpts.store,
     displayName: viewOpts.displayName,
     onCampaign: () => (state._onSyncUpdate ? state._onSyncUpdate() : redrawContainer(container, viewOpts, "", true)),

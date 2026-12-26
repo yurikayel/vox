@@ -19,9 +19,22 @@ if str(_E2E_DIR) not in sys.path:
 from test_vox_e2e import PlaywrightE2EHarness, _close_ctx, _complete_onboarding, _goto_ready, _new_isolated_page
 
 
+def _finish_entry_if_asked(page, display_name="Jogador"):
+    """Quem abre o convite sem ter entrado na Vox vê a entrada (nome e 18+) e só conecta depois dela: conclui, se aberta."""
+    if page.evaluate("() => localStorage.getItem('vox-pact-accepted') === 'true'"):
+        return
+    page.locator("#oauth-custom-name-input").wait_for(state="visible", timeout=15000)
+    page.locator("#oauth-custom-name-input").fill(display_name)
+    page.locator("#btn-oauth-save-name").click()
+    page.locator("#pact-age-18").wait_for(state="visible", timeout=15000)
+    page.locator("#pact-age-18").check()
+    page.locator("#btn-pact-accept").click()
+
+
 def _join_as_player(page, invite):
-    """Abre o convite e espera o app ter subido (a Mesa montada) antes da etapa de entrada na mesa; sem prazo maior."""
+    """Abre o convite, conclui a entrada se ela abrir e espera o app ter subido (a Mesa montada); sem prazo maior."""
     _goto_ready(page, invite)
+    _finish_entry_if_asked(page)
     page.locator(".dungeon-sanctum").wait_for(state="attached", timeout=15000)
     page.locator("#dungeon-vtt-canvas").wait_for(state="visible", timeout=15000)
 
