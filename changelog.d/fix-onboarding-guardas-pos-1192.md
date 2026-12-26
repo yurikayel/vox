@@ -1,0 +1,1 @@
+- Entrada: reforça o bloqueio de "Pular" em convite de mesa, mantém o link oculto enquanto o cartão do kit de e-mail estiver aberto, filtra a foto anunciada na rede pela regra de mídia da faixa etária, publica o cartão pós-recarga quando só o nome do perfil enriquecido existe e evita erro solto ao falhar a leitura da conta em "Ajustar rede depois".

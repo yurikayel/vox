@@ -114,8 +114,8 @@ test("contrato: só módulos revisados importam age-gate (módulo novo precisa e
     "age-link-notice.js", "app/guardian-link-flow.js", "app/screens-guardian-link.js", "dungeon/mesa-e1-menor.js", "dungeon/table-age-gate.js", "dungeon/vtt-host-wire.js", "dungeon/dungeon-scene-actions.js", "identity/local-account.js", "identity/local-wipe.js",
     // remetente provado na DM: só pergunta o estado de acesso (`accessState`, `minorsFlag`) para descartar envelope sem prova; nada sai do aparelho
     "dm-envelope-ledger.js",
-    // mídia só para adulto (política única `mediaAllowed`): compositor, DM, comunidade, importação, mesa
-    "dm-messenger.js", "own-posts.js", "app/compose-community.js", "app/inline-composer-media.js", "app/inline-composer-voice.js", "app/screens-dm-draft.js", "render/dm.js", "render/feed-composer.js"]);
+    // mídia só para adulto (política única `mediaAllowed`): compositor, DM, comunidade, importação, mesa, anúncio de rede
+    "dm-messenger.js", "own-posts.js", "app/compose-community.js", "app/inline-composer-media.js", "app/inline-composer-voice.js", "app/screens-dm-draft.js", "app/screens-network.js", "render/dm.js", "render/feed-composer.js"]);
   const base = path.join(ROOT, "client/js");
   const users = walk(base, ".js").filter((f) => /from "(\.\.?\/)+age-gate\.js"/.test(fs.readFileSync(f, "utf8"))).map((f) => path.relative(base, f).replaceAll("\\", "/"));
   for (const u of users) assert.ok(allowed.has(u), `importador novo de age-gate: ${u}`);

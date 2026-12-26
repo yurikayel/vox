@@ -16,6 +16,7 @@ import * as peers from "../peers.js";
 import { myPeerId } from "../peers-base.js";
 import { buildDmPubProof } from "../dm-pub-proof.js";
 import { pactComplete } from "../central-memory-directory.js";
+import { isAllowed } from "../age-gate.js";
 import { lazyModule } from "./lazy-module.js";
 
 /**
@@ -30,7 +31,7 @@ export async function syncIdentity() {
   const proof = await buildDmPubProof(localAccount.signPayload, dmPub, myPeerId);
   const enrich = pactComplete() ? localAccount.getProfileEnrichment() || {} : {}; // sem a idade confirmada o anúncio não leva nome nem foto
   const displayName = pactComplete() ? localAccount.getDisplayName() || enrich.displayName || "" : "";
-  const avatarUrl = enrich.avatarUrl && enrich.avatarUrl.length <= 512 ? enrich.avatarUrl : "";
+  const avatarUrl = isAllowed("media") && enrich.avatarUrl && enrich.avatarUrl.length <= 512 ? enrich.avatarUrl : "";
   peers.announceIdentity(routeId, { ...dmPub, displayName, avatarUrl, proof });
 }
 
