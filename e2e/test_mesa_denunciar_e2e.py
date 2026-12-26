@@ -1,4 +1,5 @@
-"""E2E Playwright — Mesa: atalho fixo "Denunciar" em 375 e 390 px, sem cobrir dock nem faixa de conta, em até 2 toques.
+"""E2E Playwright — Mesa: atalho fixo "Denunciar" em 375 e 390 px, sem cobrir dock nem faixa de conta; guardar em 3 toques sem
+escrever; e o percurso a 320 px pelo teclado, com o que sai pela rede anotado.
 
 Execução: `python -m unittest e2e.test_mesa_denunciar_e2e`.
 """
@@ -13,7 +14,8 @@ if str(_E2E_DIR) not in sys.path:
     sys.path.insert(0, str(_E2E_DIR))
 
 from sinais import caixa_assentada
-from test_mesa_ttrpg_e2e import _goto_mesa, _set_viewer_gm
+from test_mesa_sync_e2e import _generate_invite
+from test_mesa_ttrpg_e2e import _goto_mesa, _join_as_player, _onboard_and_campaign, _set_viewer_gm
 from test_vox_e2e import PlaywrightE2EHarness, _close_ctx, _complete_onboarding, _goto_ready, _new_isolated_page
 
 
@@ -105,7 +107,7 @@ class MesaDenunciarE2ETests(PlaywrightE2EHarness):
                 page.locator(".sv-report-fab:not(.sv-xcard-fab)").click()
                 guardar = "form[data-dungeon='safety-report-form'] button[type='submit']"
                 expect(page.locator(guardar)).to_be_visible()
-                self.assertTrue(page.evaluate(topo, guardar), f"Guardar denúncia coberto a {width}x{height}")
+                self.assertTrue(page.evaluate(topo, guardar), f"Continuar coberto a {width}x{height}")
                 self.assertEqual(errors, [])
             finally:
                 _close_ctx(ctx)
@@ -128,10 +130,12 @@ class MesaDenunciarE2ETests(PlaywrightE2EHarness):
         finally:
             _close_ctx(ctx)
 
-    def test_02_denuncia_em_dois_toques(self):
+    def test_02_denuncia_em_tres_toques_sem_escrever(self):
         ctx, page, errors = self._mesa(390)
         try:
             page.locator(".sv-report-fab:not(.sv-xcard-fab)").click()
+            page.locator("form[data-dungeon='safety-report-form'] button[type='submit']").click()
+            expect(page.locator("#mesa-report-detail")).to_be_visible()
             page.locator("form[data-dungeon='safety-report-form'] button[type='submit']").click()
             expect(page.locator("#mesa-report-done")).to_be_visible()
             self.assertEqual(errors, [])
@@ -140,7 +144,7 @@ class MesaDenunciarE2ETests(PlaywrightE2EHarness):
 
 
 class MesaDenunciaGuardarVisivelTests(PlaywrightE2EHarness):
-    """O botão Guardar denúncia aparece sem rolar a 375x667."""
+    """O botão principal da denúncia aparece sem rolar a 375x667."""
 
     def test_guardar_visivel_sem_rolar_375x667(self):
         ctx, page, errors, _ = _new_isolated_page(self.browser, self.base_url, viewport={"width": 375, "height": 667})
@@ -153,5 +157,123 @@ class MesaDenunciaGuardarVisivelTests(PlaywrightE2EHarness):
             box = caixa_assentada(page.locator("form[data-dungeon='safety-report-form'] button[type='submit']"))
             self.assertTrue(box["y"] >= 0 and box["y"] + box["height"] <= 667, f"Guardar fora da tela: {box}")
             self.assertGreaterEqual(box["height"], 43.5)
+        finally:
+            _close_ctx(ctx)
+
+
+# Anota tudo que a aba manda para fora dela (outra aba, WebSocket, WebRTC, HTTP), em texto.
+_ESPIAO_JS = """() => {
+  window.__saidas = [];
+  const txt = (v) => { try { return typeof v === 'string' ? v : JSON.stringify(v) ?? String(v); } catch { return String(v); } };
+  const espia = (proto, nome) => { const f = proto?.[nome]; if (f) proto[nome] = function (...a) { window.__saidas.push(a.map(txt).join(' ')); return f.apply(this, a); }; };
+  espia(window.BroadcastChannel?.prototype, 'postMessage');
+  espia(window.WebSocket?.prototype, 'send');
+  espia(window.RTCDataChannel?.prototype, 'send');
+  espia(window.Navigator?.prototype, 'sendBeacon');
+  espia(window.XMLHttpRequest?.prototype, 'send');
+  espia(window, 'fetch');
+}"""
+_SESSAO_JS = """async () => {
+  const s = (await import('/js/dungeon/dungeon-state.js')).getDungeonSession();
+  return { par: Boolean(s.syncPeer), mesa: s.campaignId || '', modo: s.joinMode || '' };
+}"""
+_CABE_JS = """() => {
+  const d = document.querySelector('#mesa-report-container .modal-dialog');
+  const alvos = [...d.querySelectorAll('button, a[href], summary, label.report-reason')].filter((e) => e.getClientRects().length);
+  return {
+    sobra: Math.max(d.scrollWidth - d.clientWidth, document.documentElement.scrollWidth - innerWidth),
+    baixos: alvos.filter((e) => e.getBoundingClientRect().height < 43.5).map((e) => e.textContent.trim()),
+  };
+}"""
+_TEXTO = "TEXTO-SECRETO-DA-DENUNCIA"
+
+
+class MesaDenunciaAcolheTests(PlaywrightE2EHarness):
+    """Jogador a 320 px, só com o teclado: guarda um caso grave, sai da mesa e nada do que escreveu sai do aparelho."""
+
+    def _confere_folha(self, page):
+        caixa_assentada(page.locator("#mesa-report-container .modal-dialog"))
+        medida = page.evaluate(_CABE_JS)
+        self.assertLessEqual(medida["sobra"], 0, "rolagem lateral na folha")
+        self.assertEqual(medida["baixos"], [], "alvo abaixo de 44 px")
+
+    def _tab_ate(self, page, seletor, limite=20):
+        for _ in range(limite):
+            if page.evaluate("(s) => document.activeElement?.matches(s)", seletor):
+                return
+            page.keyboard.press("Tab")
+            self.assertTrue(page.evaluate("() => document.querySelector('#mesa-report-container').contains(document.activeElement)"), "o foco saiu da folha")
+        self.fail(f"o Tab não chegou a {seletor}")
+
+    def _abre(self, page):
+        page.locator(".sv-report-fab:not(.sv-xcard-fab)").focus()
+        page.keyboard.press("Enter")
+        expect(page.locator("#mesa-report-title")).to_be_focused()
+
+    def _caso_grave(self, page):
+        self._abre(page)
+        sair = page.locator("[data-dungeon='safety-report-leave']")
+        self.assertTrue(0 <= caixa_assentada(sair)["y"] <= 568 - 44, "Sair da mesa aparece sem rolar")
+        self._confere_folha(page)
+        page.keyboard.press("Shift+Tab")
+        expect(page.locator("[data-dungeon='safety-report-close']")).to_be_focused()
+        self._tab_ate(page, "input[name='mesa-report-reason']")
+        page.keyboard.press("ArrowUp")
+        page.keyboard.press("ArrowUp")  # de "Outro motivo" para "Abuso ou exploração sexual"
+        self.assertTrue(page.locator("input[value='crianca']").is_checked())
+        self._tab_ate(page, "button[type='submit']")
+        page.keyboard.press("Enter")
+
+    def _guarda(self, page):
+        expect(page.locator("#mesa-report-title")).to_have_text("Peça ajuda agora")
+        self.assertTrue(caixa_assentada(page.locator("[data-dungeon='safety-report-leave']"))["y"] < caixa_assentada(page.locator("#mesa-report-detail"))["y"])
+        self._confere_folha(page)
+        self._tab_ate(page, "#mesa-report-detail")
+        page.keyboard.type(_TEXTO)
+        self._tab_ate(page, "button[type='submit']")
+        page.keyboard.press("Enter")
+        expect(page.locator("#mesa-report-done")).to_be_focused()
+        self._confere_folha(page)
+
+    def test_jogador_a_320_pelo_teclado_guarda_sai_e_nada_vaza(self):
+        ctx, gm, errors, _ = _new_isolated_page(self.browser, self.base_url)
+        try:
+            ctx.add_init_script(f"({_ESPIAO_JS})()")
+            pedidos = []
+            ctx.on("request", lambda r: pedidos.append(f"{r.url} {r.post_data or ''}"))
+            table_id = _onboard_and_campaign(gm, self.base_url, "Denuncia acolhe")
+            invite = _generate_invite(gm, self.base_url, table_id)
+            page = ctx.new_page()
+            page.on("pageerror", lambda err: errors.append(str(err)))
+            page.set_viewport_size({"width": 320, "height": 568})
+            _join_as_player(page, invite)
+            page.wait_for_function("async () => { const s = (await import('/js/dungeon/dungeon-state.js')).getDungeonSession(); return s.joinMode === 'p2p_player' && Boolean(s.campaignDoc); }", timeout=15000)
+            self.assertTrue(page.evaluate("() => window.__saidas.length > 0"), "o espião vê a entrada na mesa")
+            self._caso_grave(page)
+            self._guarda(page)
+            page.keyboard.press("Escape")
+            self.assertEqual("safety-report", page.evaluate("() => document.activeElement?.dataset?.dungeon || document.activeElement?.outerHTML.slice(0, 80)"), "o foco volta a um botão Denunciar")
+            self.assertIn(_TEXTO, page.evaluate("() => localStorage.getItem('vox-reports-v1')"))
+            for aba in (page, gm):
+                saidas = " ".join(aba.evaluate("() => window.__saidas"))
+                self.assertNotIn(_TEXTO, saidas)
+                self.assertNotIn("crianca", saidas)
+                self.assertNotIn("rep_", saidas)
+            self._abre(page)
+            page.keyboard.press("Tab")
+            expect(page.locator("[data-dungeon='safety-report-leave']")).to_be_focused()
+            page.keyboard.press("Enter")
+            page.wait_for_url("**/#/dungeon")
+            expect(page.locator(".dungeon-sanctum[data-dungeon-screen='acampamento']")).to_be_visible()
+            expect(page.get_by_text("Você saiu da mesa.").first).to_be_visible()
+            self.assertEqual("", page.locator("#mesa-report-container").inner_html())
+            self.assertNotEqual("p2p_player", page.evaluate(_SESSAO_JS)["modo"])
+            page.reload(wait_until="domcontentloaded")
+            page.locator(".dungeon-sanctum[data-dungeon-screen='acampamento']").wait_for(state="visible", timeout=15000)
+            self.assertNotEqual("p2p_player", page.evaluate(_SESSAO_JS)["modo"], "recarregar não volta à mesa")
+            self.assertEqual([], errors)
+            # O app tenta rotinas de fundo (nó local, gateways); o ajudante as barra. Nenhuma pode levar a denúncia.
+            for trecho in (_TEXTO, "crianca", "rep_"):
+                self.assertNotIn(trecho, " ".join(p for p in pedidos if not p.startswith(self.base_url)))
         finally:
             _close_ctx(ctx)

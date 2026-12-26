@@ -125,6 +125,14 @@ export class FakeNode {
     return child;
   }
 
+  /** @param {string} _pos Só `afterend`. @param {string} html Marcação que entra logo depois deste nó. */
+  insertAdjacentHTML(_pos, html) {
+    const box = new FakeNode(this.doc);
+    box.innerHTML = html;
+    box.children.forEach((c) => { c.parent = this.parent; });
+    this.parent.children.splice(this.parent.children.indexOf(this) + 1, 0, ...box.children);
+  }
+
   /** @returns {FakeNode|null} Primeiro filho. */
   get firstElementChild() { return this.children[0] || null; }
 

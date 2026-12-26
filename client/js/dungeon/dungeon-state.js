@@ -209,7 +209,7 @@ function createPersistenceDefaults() {
  * @param {object} state Estado da sessão.
  * @returns {object} O mesmo estado, com o acessador.
  */
-function trackNoticePending(state) {
+export function trackNoticePending(state) {
   let shown = state.campaignNotice ?? "";
   state.noticePending = shown;
   Object.defineProperty(state, "campaignNotice", {
