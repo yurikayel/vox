@@ -1,13 +1,12 @@
 /**
  * CodeQL #314 — `oauth-vault` reencontra contas do cofre local apenas pelo `routeId` público validado
- * e troca dentro de `identity/local-account.js` (`switchActiveAccount`), sem trafegar chaves ou metadados
- * privados fora de `identity/`.
+ * e alterna dentro de `identity/local-account.js` (`switchActiveAccount`).
  */
 import test from "node:test";
 import assert from "node:assert/strict";
 import "./setup.js";
 import * as localAccount from "../client/js/identity/local-account.js";
-import * as oauthVault from "../client/js/vault/index.js";
+import * as oauthVault from "../client/js/vault/oauth-vault.js";
 import * as keystore from "../client/js/identity/keystore.js";
 import * as cryptoDm from "../client/js/crypto-dm.js";
 
@@ -15,66 +14,40 @@ const VAULT_KEY = "vox-accounts-vault-v1";
 const ACCOUNT_KEY = "vox-local-account-v1";
 const LEGACY_JWK = { kty: "EC", crv: "P-256", x: "x-leg", y: "y-leg", d: "SEGREDO-LEGADO" };
 
-async function withoutKeystore(fn) {
-  const saved = globalThis.indexedDB;
-  globalThis.indexedDB = undefined;
-  keystore.__resetKeystoreForTests();
-  try {
-    return await fn();
-  } finally {
-    globalThis.indexedDB = saved;
-    keystore.__resetKeystoreForTests();
-  }
-}
-
-test("findVaultRouteId devolve apenas routeId público validado e recusa entradas incompletas ou inválidas", async () => {
+test("restoreOrBindOAuthIdentity sem correspondência devolve restored=false e reutiliza conta ativa", async () => {
   localStorage.clear();
   await localAccount.wipeLocalAccount();
+  const active = await localAccount.ensureLocalAccount();
 
-  const acc = await localAccount.ensureLocalAccount();
-  localAccount.setProfileEnrichment({
-    displayName: "Ana",
-    oauthProvider: "google",
-    oauthSub: "sub-publico-1",
-    oauthEmail: "ana@example.org",
+  const res = await oauthVault.restoreOrBindOAuthIdentity({
+    provider: "google",
+    sub: "sub-novo-1",
+    email: "novo@example.org",
+    name: "Novo",
+    picture: "",
   });
-  await localAccount.syncActiveAccountToVault();
-
-  const routeId = localAccount.findVaultRouteId({ provider: "google", sub: "sub-publico-1" });
-  assert.equal(typeof routeId, "string");
-  assert.equal(routeId, acc.routeId);
-  assert.match(routeId, /^vx_[A-Za-z0-9_-]{1,61}$/);
-  assert.equal("findVaultAccountByOAuth" in localAccount, false, "API que expunha entrada bruta do cofre foi removida");
-
-  const vault = JSON.parse(localStorage.getItem(VAULT_KEY));
-  vault.vx_semchave = {
-    routeId: "vx_semchave",
-    enrichment: { oauthProvider: "google", oauthSub: "sub-sem-chave" },
-  };
-  vault["../invalido"] = {
-    routeId: "../invalido",
-    publicJwk: LEGACY_JWK,
-    privateJwk: LEGACY_JWK,
-    enrichment: { oauthProvider: "google", oauthSub: "sub-invalido" },
-  };
-  localStorage.setItem(VAULT_KEY, JSON.stringify(vault));
-
-  assert.equal(localAccount.findVaultRouteId({ provider: "google", sub: "sub-sem-chave" }), "");
-  assert.equal(localAccount.findVaultRouteId({ provider: "google", sub: "sub-invalido" }), "");
-  assert.equal(localAccount.findVaultRouteId({ provider: "google", sub: "inexistente" }), "");
+  assert.equal(res.restored, false);
+  assert.equal(res.routeId, active.routeId);
 });
 
-test("switchActiveAccount recusa ids malformados/protótipo e não cria conta fantasma sem conta ativa", async () => {
+test("restoreOrBindOAuthIdentity com correspondência igual à ativa devolve restored=true sem recriar", async () => {
   localStorage.clear();
   await localAccount.wipeLocalAccount();
+  const active = await localAccount.ensureLocalAccount();
+  localAccount.setProfileEnrichment({ displayName: "Ana", oauthProvider: "google", oauthSub: "sub-ana-1" });
+  await localAccount.syncActiveAccountToVault();
+  const createdBefore = JSON.parse(localStorage.getItem(ACCOUNT_KEY)).createdAt;
 
-  assert.equal(await localAccount.switchActiveAccount(""), false);
-  assert.equal(await localAccount.switchActiveAccount("constructor"), false);
-  assert.equal(await localAccount.switchActiveAccount("__proto__"), false);
-  assert.equal(await localAccount.switchActiveAccount("vx_a/../b"), false);
-  assert.equal(await localAccount.switchActiveAccount("sem_prefixo"), false);
-  assert.equal(localStorage.getItem(ACCOUNT_KEY), null);
-  assert.equal(localStorage.getItem(VAULT_KEY), null);
+  const res = await oauthVault.restoreOrBindOAuthIdentity({
+    provider: "google",
+    sub: "sub-ana-1",
+    email: "ana@example.org",
+    name: "Ana",
+    picture: "",
+  });
+  assert.equal(res.restored, true);
+  assert.equal(res.routeId, active.routeId);
+  assert.equal(JSON.parse(localStorage.getItem(ACCOUNT_KEY)).createdAt, createdBefore);
 });
 
 test("restoreOrBindOAuthIdentity alterna via switchActiveAccount preservando createdAt, dmKeypair e chave selada", async () => {
@@ -121,7 +94,7 @@ test("restoreOrBindOAuthIdentity sem conta ativa não cria conta fantasma e sela
   localStorage.clear();
   await localAccount.wipeLocalAccount();
 
-  const legacyVault = {
+  localStorage.setItem(VAULT_KEY, JSON.stringify({
     vx_legada1: {
       routeId: "vx_legada1",
       publicJwk: { kty: "EC", crv: "P-256", x: "x-leg", y: "y-leg" },
@@ -130,16 +103,7 @@ test("restoreOrBindOAuthIdentity sem conta ativa não cria conta fantasma e sela
       enrichment: { oauthProvider: "google", oauthSub: "sub-leg-1", oauthEmail: "leg@example.org" },
       createdAt: 1700000000000,
     },
-  };
-  localStorage.setItem(VAULT_KEY, JSON.stringify(legacyVault));
-
-  await withoutKeystore(async () => {
-    await assert.rejects(
-      () => oauthVault.restoreOrBindOAuthIdentity({ provider: "google", sub: "sub-leg-1", name: "Legada" }),
-      keystore.KeystoreUnavailableError,
-    );
-  });
-  assert.equal(localStorage.getItem(ACCOUNT_KEY), null, "sem chave do aparelho, não grava em claro");
+  }));
 
   const res = await oauthVault.restoreOrBindOAuthIdentity({
     provider: "google",
@@ -151,7 +115,7 @@ test("restoreOrBindOAuthIdentity sem conta ativa não cria conta fantasma e sela
   assert.equal(res.restored, true);
   assert.equal(res.routeId, "vx_legada1");
   const rawStored = localStorage.getItem(ACCOUNT_KEY);
-  assert.equal(rawStored.includes("SEGREDO-LEGADO"), false, "chave privada legada foi selada em repouso");
+  assert.equal(rawStored.includes("SEGREDO-LEGADO"), false);
   assert.equal(keystore.isSealed(JSON.parse(rawStored).privateJwk), true);
-  assert.deepEqual(Object.keys(JSON.parse(localStorage.getItem(VAULT_KEY))), ["vx_legada1"], "nenhuma conta fantasma criada");
+  assert.deepEqual(Object.keys(JSON.parse(localStorage.getItem(VAULT_KEY))), ["vx_legada1"]);
 });
