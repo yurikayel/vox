@@ -73,12 +73,16 @@ class MesaLote2E2ETests(PlaywrightE2EHarness):
             _goto_mesa(page, self.base_url)
             dock = page.locator("details.sv-dock")
             expect(dock).not_to_have_attribute("open", "")
+            # Fechada, só o puxador, no canto do mapa; aberta, folha fixa acima da navegação.
+            alca, mapa = dock.bounding_box(), page.locator("#dungeon-vtt-canvas").bounding_box()
+            self.assertGreaterEqual(alca["y"], mapa["y"])
+            self.assertLessEqual(alca["y"] + alca["height"], mapa["y"] + mapa["height"] / 2)
+            dock.locator("summary").click()
+            expect(dock.locator(".dungeon-tactics-tools")).to_be_visible()
             self.assertEqual(dock.evaluate("e => getComputedStyle(e).position"), "fixed")
             box = dock.bounding_box()
             nav_top = page.locator(".dungeon-mobile-dock").bounding_box()["y"]
             self.assertLessEqual(box["y"] + box["height"], nav_top + 2)
-            dock.locator("summary").click()
-            expect(dock.locator(".dungeon-tactics-tools")).to_be_visible()
             self.assertEqual(errors, [])
         finally:
             _close_ctx(ctx)

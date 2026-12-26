@@ -12,7 +12,7 @@ _E2E_DIR = pathlib.Path(__file__).resolve().parent
 if str(_E2E_DIR) not in sys.path:
     sys.path.insert(0, str(_E2E_DIR))
 
-from test_mesa_ttrpg_e2e import _goto_mesa, _set_viewer_gm
+from test_mesa_ttrpg_e2e import _goto_mesa, _set_viewer_gm, _set_viewer_player
 from test_vox_e2e import PlaywrightE2EHarness, _close_ctx, _complete_onboarding, _goto_ready, _new_isolated_page
 
 
@@ -71,3 +71,48 @@ class MesaMapaE2ETests(PlaywrightE2EHarness):
             self.assertEqual(errors, [])
         finally:
             _close_ctx(ctx)
+
+    def _assert_primeira_tela(self, page, quem):
+        """Vez, mapa, campo de fala e Rolar inteiros acima da faixa de conta e da barra de baixo, sem rolar e sem nada por cima."""
+        page.evaluate("() => scrollTo(0, 0)")
+        found = page.evaluate(
+            """() => {
+              const tops = ['.account-exit-banner', '.dungeon-mobile-dock'].map(s => document.querySelector(s))
+                .filter(e => e && e.checkVisibility()).map(e => e.getBoundingClientRect().top);
+              const limit = Math.min(innerHeight, ...tops);
+              const parts = {vez: '.sv-vez--linha', mapa: '#dungeon-vtt-canvas', fala: '#dungeon-action-input',
+                falar: '.sv-fala [type=submit]', rolar: '.sv-primeira [data-dungeon="roll-d20"]'};
+              const bad = [];
+              for (const [name, sel] of Object.entries(parts)) {
+                const el = document.querySelector(sel), r = el.getBoundingClientRect();
+                const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                const min = name === 'mapa' ? 120 : 44;
+                if (r.top < 0 || r.bottom > limit || r.left < 0 || r.right > innerWidth || r.height < min || r.width < 44
+                  || !(el === hit || el.contains(hit)) || parseFloat(getComputedStyle(el).fontSize) < 13) bad.push([name, r.top, r.bottom, limit, hit && (hit.id || hit.className || hit.tagName)]);
+              }
+              if (document.documentElement.scrollWidth > innerWidth) bad.push('estouro lateral');
+              return bad;
+            }"""
+        )
+        self.assertEqual(found, [], quem)
+
+    def test_04_primeira_tela_do_celular_tem_vez_mapa_fala_e_rolar(self):
+        for width, height in ((320, 568), (360, 640)):
+            ctx, page, errors = self._page("Primeira Tela", {"width": width, "height": height})
+            try:
+                page.add_style_tag(content=".vox-toast { display: none; }")  # aviso passageiro: pousa no mapa e some
+                self._assert_primeira_tela(page, f"{width} mestre sem combate")
+                page.locator("#dungeon-turn-action").click()
+                expect(page.locator("#dungeon-turn-action")).to_have_text("Passar a vez")
+                expect(page.locator("#dungeon-turn-action")).to_be_focused()
+                self._assert_primeira_tela(page, f"{width} mestre")
+                page.locator("details.sv-dock > summary").click()
+                vez, carta = (page.locator(sel).bounding_box() for sel in (".sv-vez--linha", ".sv-xcard-fab"))
+                self.assertGreaterEqual(carta["y"], vez["y"] + vez["height"], "Ferramentas aberta: a Carta X não cobre a vez")
+                page.locator("details.sv-dock > summary").click()
+                _set_viewer_player(page)
+                expect(page.locator("#dungeon-turn-action")).to_have_count(0)
+                self._assert_primeira_tela(page, f"{width} jogadora")
+                self.assertEqual(errors, [])
+            finally:
+                _close_ctx(ctx)
