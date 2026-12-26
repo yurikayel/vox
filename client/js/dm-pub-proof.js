@@ -32,6 +32,8 @@ export function buildDmPubProof(signPayload, dmPub, peerId) {
     dmY: dmPub.y,
     peerId,
     ts: Date.now(),
+    authorDisplay: "", // sem isto a assinatura levaria o nome (e a foto) ao servidor de encontro antes da idade
+    authorAvatar: "",
   });
 }
 
