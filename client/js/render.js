@@ -73,8 +73,9 @@ export {
   extractTopicCivicTag,
   renderNewKeyHeldNoticeHtml,
 } from "./render/community.js";
-// A proposta (`render/proposal.js`), o Perfil e as telas de compor (`render/profile*.js`) não passam por aqui: este agregador
-// está no boot e essas telas, não (PM-01). Cada tela importa o seu desenho direto.
+// A proposta (`render/proposal.js`), o Perfil, as telas de compor (`render/profile*.js`) e as Redes Vinculadas
+// (`render/linked-accounts-ui.js`) não passam por aqui: este agregador está no boot e essas telas, não (PM-01). Cada
+// tela importa o seu desenho direto.
 
 export {
   renderOAuthEnrich,
@@ -101,5 +102,4 @@ export { renderTagFeed, renderPolisReportHtml } from "./render/tag-polis.js";
 
 
 export { renderStatusPage, hydrateStatusStorage } from "./render/status.js";
-export { renderLinkedAccountsPage, renderLinkedAccountsHtml } from "./render/linked-accounts-ui.js";
 export { renderVoteDashboard } from "./render/vote.js";

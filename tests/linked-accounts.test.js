@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import * as linked from "../client/js/linked-accounts.js";
 import * as linkedUi from "../client/js/render/linked-accounts-ui.js";
 import * as bskyFeed from "../client/js/bsky-feed.js";
+import { measureStaticGraph } from "../scripts/shell-graph.mjs";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "client");
 
@@ -247,5 +248,22 @@ test("linked-accounts - dispatchAutoReplication with force:true fires even when 
   } finally {
     globalThis.fetch = origFetch;
   }
+});
+
+test("linked-accounts - desenho e cadeia de contas vinculadas ficam fora do boot estático", () => {
+  const { modules } = measureStaticGraph(root);
+  const forbiddenInBoot = [
+    "js/render/linked-accounts-ui.js",
+    "js/linked-accounts.js",
+    "js/linked-accounts-bsky.js",
+    "js/linked-accounts-dispatch.js",
+    "js/linked-accounts-format.js",
+    "js/linked-accounts-scope.js",
+    "js/linked-accounts-secrets.js",
+    "js/linked-accounts-store.js",
+    "js/linked-accounts-verify.js",
+    "js/bsky-oauth.js",
+  ];
+  for (const mod of forbiddenInBoot) assert.ok(!modules.includes(mod), `${mod} voltou ao boot estático`);
 });
 
