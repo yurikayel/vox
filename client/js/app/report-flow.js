@@ -4,6 +4,7 @@ import * as report from "../report.js";
 import * as mod from "../moderation.js";
 import * as share from "../share.js";
 import * as cacheNode from "../cache-node.js";
+import { bundledCommunity } from "../mock.js";
 import { escapeHtml } from "../render/util.js";
 import { getActiveUser } from "./context.js";
 import { modalHost, clearModalHost, engageModalHost } from "../render/modal-host.js";
@@ -180,7 +181,8 @@ function onReportEscape(e) {
 }
 
 /**
- * Dono da comunidade (moderador conhecido) do post, se houver.
+ * Dono da comunidade (moderador conhecido) do post, se houver. O dono das comunidades que o app traz é uma conta do sistema,
+ * que ninguém lê: nelas não há moderador conhecido.
  *
  * @param {string} postId Id da publicação denunciada.
  * @param {string} [communityIdHint=""] Dica de comunidade quando o post não tem o campo.
@@ -192,7 +194,7 @@ function onReportEscape(e) {
 export async function resolveModeratorRoute(postId, communityIdHint = "", { getPost = cacheNode.getLocalPost, getCommunity } = {}) {
   const post = await getPost(postId).catch(() => null);
   const communityId = post?.communityId || communityIdHint;
-  if (!communityId) return { communityId: "", moderator: "" };
+  if (!communityId || bundledCommunity(communityId)) return { communityId: communityId || "", moderator: "" };
   const resolver = getCommunity || (async (id) => (await import("./screens-community.js")).resolveCommunityMetadata(id));
   const meta = await resolver(communityId).catch(() => null);
   return { communityId, moderator: meta?.owner || "" };
