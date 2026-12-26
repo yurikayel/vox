@@ -1,0 +1,5 @@
+- Guardiões: depois de trocar os guardiões, uma mensagem antiga atrasada não apaga mais o pedaço novo, e a tela só conta quem guarda o pedaço da escolha atual.
+- Guardiões: na troca, cada pessoa fica com o pedaço antigo até receber o novo, mesmo com o relógio de alguém errado. A tela diz o nome de quem ainda não confirmou, ou saiu da lista e ainda tem o pedaço antigo, e o que fazer.
+- Guardiões: duas contas no mesmo aparelho podem guardar a volta da mesma pessoa sem que uma apague o pedaço da outra.
+- Guardiões: se você já trocou de guardiões alguma vez antes desta versão, escolha de novo uma vez. A versão anterior podia mostrar "3 de 3" sem que os guardiões tivessem o pedaço certo.
+- Guardiões: "Parar de guardar" funciona mesmo com o aparelho sem espaço, e só diz que a pessoa foi avisada quando o aviso saiu.
