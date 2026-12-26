@@ -1,6 +1,7 @@
 /** @file Linked social accounts, OAuth logins, and replication setup handlers. */
 
 import * as render from "../render.js";
+import { renderLinkedAccountsPage } from "../render/linked-accounts-ui.js";
 import * as share from "../share.js";
 import * as socialLogin from "../social-login.js";
 import * as linkedAccounts from "../linked-accounts.js";
@@ -306,7 +307,7 @@ export async function showLinkedAccounts() {
   await linkedAccounts.hydrateLinkedAccounts();
   const user = await getActiveUser();
   const main = render.renderShell(makeShellProps(user, "network", "Redes Vinculadas"));
-  render.renderLinkedAccountsPage(main);
+  renderLinkedAccountsPage(main);
   bindLinkedAccountsUi(() => showLinkedAccounts());
   void revealSocialLoginButtons();
   const cb = socialLogin.takePendingCallback();
