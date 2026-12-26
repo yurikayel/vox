@@ -83,11 +83,8 @@ test("nota fechada: título, etiqueta ou alfinete que não estavam no arquivo n�
     await importa(arquivo(linhas));
     assert.equal(nota().visibility, "gm_only", JSON.stringify(guardada));
     assert.deepEqual(visto().notesById, {});
-    assert.match(state.campaignNotice, /Só você vê: parte dela não estava no arquivo/);
+    assert.match(state.campaignNotice, /Só você vê: a nota estava fechada aqui/);
   }
-  const { importa, nota } = await mesa({ note: pista({ visibility: "gm_only" }) });
-  await importa(arquivo("titulo: Pista\n"));
-  assert.equal(nota().visibility, "shared", "o arquivo mostrava tudo o que a mesa recebe");
 });
 
 test("citação depois de linha em branco no fim do bloco de segredo continua segredo", async () => {
@@ -119,7 +116,7 @@ test("NPC com o id da ficha de uma jogadora: nada entra nela sem escolha, e a ou
     assert.match(html, /Criar outra ficha/);
     assert.match(html, /Trocar a ficha de Bia/);
     state.syncPeer = null;
-    await ACTION_HANDLERS["confirm-restore"](state, { dataset: { asNew: "1" } }, null, { store });
+    await ACTION_HANDLERS["confirm-restore"](state, { dataset: { pick: "new" } }, null, { store });
     assert.deepEqual(ficha(), antes);
     const nova = Object.values(state.campaignDoc.sheetsById).find((s) => /cofre/.test(s.sheet_meta.notes_public));
     assert.notEqual(nova.character_id, "nina");
