@@ -180,6 +180,22 @@ export function recordIncomingContactNotice(signed, storage = globalThis.localSt
 }
 
 /**
+ * Guarda só a marca de que a pessoa adicionou você, para {@link hasAddedYou}: sem nome nem foto e já dispensada, então não
+ * aparece. Quem já está na lista fica como estava; a marca vai ao fim e nunca tira um aviso visível da lista cheia.
+ *
+ * @param {object} signed Payload assinado já verificado.
+ * @param {Storage} [storage=globalThis.localStorage] Armazenamento.
+ */
+export function markSilentContactNotice(signed, storage = globalThis.localStorage) {
+  const routeId = clip(signed?.author, 128);
+  const to = recipientOf(signed);
+  const list = readStoredList(storage, to);
+  if (!routeId || list.some((item) => item?.routeId === routeId)) return;
+  const mark = { routeId, name: "", avatarUrl: "", ts: Number(signed.ts) || Date.now(), dismissed: true };
+  writeStoredList(storage, [...list, mark].slice(0, ADDED_BY_MAX), to);
+}
+
+/**
  * Dispensa um aviso da lista (mantém marca para cópia atrasada do relay não voltar).
  *
  * @param {string} routeId Rota do contato.

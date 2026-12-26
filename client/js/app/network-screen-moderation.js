@@ -63,8 +63,7 @@ async function handleExportModLog() {
  */
 export function bindModerationExportImport(onRefresh) {
   document.getElementById("btn-export-moderation")?.addEventListener("click", () => {
-    const bundle = mod.exportModerationBundle();
-    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+    const blob = new Blob([mod.exportModerationBundle()], { type: "application/json" });
     share.downloadBlob(blob, "vox-moderacao.json");
     share.showToast("Regras de moderação exportadas!");
   });

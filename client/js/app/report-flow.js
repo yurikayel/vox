@@ -73,6 +73,27 @@ function renderSentStatusHtml(sent) {
   return `<p class="desc report-sent-fail">Não deu para entregar a denúncia à moderação agora. Use o botão abaixo para mandar pela conversa.</p>`;
 }
 
+/** Por que a denúncia não foi à moderação da comunidade, quando há moderador conhecido ou o motivo é grave. */
+const WITHHELD_TEXT = Object.freeze({
+  grave: "Caso grave não vai à moderação da comunidade: esta denúncia não foi enviada a ninguém. Use os canais acima.",
+  accused: "A denúncia não foi enviada à moderação, porque quem modera esta comunidade é a pessoa denunciada.",
+  unconfirmed: "Não deu para confirmar que quem modera esta comunidade não é a pessoa denunciada. Por isso, a denúncia não foi enviada à moderação.",
+  unknown: "Este aparelho não sabe quem publicou. Por isso, a denúncia não foi enviada à moderação.",
+  entry: "A denúncia não foi enviada à moderação, porque sua entrada na Vox ainda não está completa.",
+  self: "Você modera esta comunidade: a denúncia ficou só neste aparelho.",
+});
+
+/** Botão da conversa com a moderação ou, sem destino, a frase que diz por quê. */
+function renderModeratorActionHtml({ moderatorHash, sent, withheld }) {
+  if (!moderatorHash) {
+    const why = WITHHELD_TEXT[withheld] || "Esta publicação não tem moderador conhecido no seu aparelho.";
+    return `<p class="desc">${why} Ela continua oculta para você.</p>`;
+  }
+  const ok = SENT_OK.has(sent);
+  const label = ok ? "Acrescentar detalhes na conversa" : "Enviar aos moderadores (mensagem cifrada)";
+  return `<a class="btn ${ok ? "btn-outline" : "btn-primary"}" href="${escapeHtml(moderatorHash)}" id="btn-report-to-mod">${label}</a>`;
+}
+
 /**
  * HTML da etapa 2 após registrar denúncia local.
  *
@@ -80,13 +101,10 @@ function renderSentStatusHtml(sent) {
  * @param {boolean} [options.grave=false] Se o motivo exige canais oficiais.
  * @param {string} [options.moderatorHash=""] Link para DM com moderador.
  * @param {string} [options.sent=""] Status do envio automático.
+ * @param {string} [options.withheld=""] Motivo de não ter havido envio ({@link moderatorRecipient}).
  * @returns {string}
  */
-export function renderReportDoneHtml({ grave = false, moderatorHash = "", sent = "" } = {}) {
-  const modLabel = SENT_OK.has(sent) ? "Acrescentar detalhes na conversa" : "Enviar aos moderadores (mensagem cifrada)";
-  const modBtn = moderatorHash
-    ? `<a class="btn ${SENT_OK.has(sent) ? "btn-outline" : "btn-primary"}" href="${escapeHtml(moderatorHash)}" id="btn-report-to-mod">${modLabel}</a>`
-    : `<p class="desc">Esta publicação não tem moderador conhecido no seu aparelho. Ela continua oculta para você.</p>`;
+export function renderReportDoneHtml({ grave = false, moderatorHash = "", sent = "", withheld = "" } = {}) {
   return `
     <div class="modal-overlay modal-sheet" id="report-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="report-done-title">
       <div class="modal-dialog modal-card report-modal">
@@ -95,7 +113,7 @@ export function renderReportDoneHtml({ grave = false, moderatorHash = "", sent =
         ${renderSentStatusHtml(sent)}
         ${grave ? renderOfficialChannelsHtml() : ""}
         <div style="display:flex; flex-direction:column; gap:0.5rem; margin-top:0.5rem;">
-          ${modBtn}
+          ${renderModeratorActionHtml({ moderatorHash, sent, withheld })}
           <button type="button" class="btn btn-outline" id="btn-report-close">Fechar</button>
         </div>
       </div>
@@ -183,6 +201,27 @@ export async function resolveModeratorRoute(postId, communityIdHint = "", { getP
 }
 
 /**
+ * Quem recebe a denúncia. Motivo grave não vai à moderação da comunidade, e a denúncia nunca vai a quem é denunciado. Vale a
+ * autoria do post guardado; só sem ele, a da tela.
+ *
+ * @param {string} moderator Rota de quem modera a comunidade.
+ * @param {{reason: string, postId: string, authorRoute?: string}} rec Denúncia.
+ * @param {string} self Rota de quem denuncia.
+ * @param {boolean} entered Se a pessoa completou a entrada.
+ * @returns {Promise<{to: string, withheld: string}>} `to` vazio se não há a quem enviar; `withheld` diz por quê, e é vazio sem moderador.
+ */
+async function moderatorRecipient(moderator, rec, self, entered) {
+  const withhold = (withheld) => ({ to: "", withheld });
+  if (report.isGraveReason(rec.reason)) return withhold("grave");
+  if (!moderator) return withhold("");
+  if (!entered) return withhold("entry");
+  if (moderator === self) return withhold("self");
+  const post = await cacheNode.getLocalPost(rec.postId).catch(() => null);
+  const conflict = report.moderatorConflict(moderator, report.authorOfPost(post) || rec.authorRoute);
+  return conflict ? withhold(conflict) : { to: moderator, withheld: "" };
+}
+
+/**
  * PM-83 lote B: com a flag, quem denunciou avisa só N2 (o próprio padrinho ou próximo). N1 é avisado pelo
  * aparelho da moderação, para não saber quem denunciou. Motivo grave não vai a moderador natural.
  */
@@ -196,7 +235,7 @@ async function notifyNaturalModerators(self, rec, target) {
 }
 
 /**
- * Registra a denúncia do formulário e a envia a quem modera.
+ * Registra a denúncia do formulário e a envia a quem modera, se puder ({@link moderatorRecipient}).
  *
  * @param {{postId: string, authorRoute: string, communityId: string}} ctx Contexto do post denunciado.
  * @param {HTMLFormElement} form Formulário preenchido.
@@ -210,14 +249,15 @@ async function submitReport(ctx, form) {
   mod.quarantinePost(ctx.postId);
   const self = await getActiveUser().catch(() => "");
   const entered = (await import("./onboarding.js")).hasFullEntry();
-  const toModerator = entered && Boolean(moderator) && moderator !== self;
-  const sent = toModerator ? await sendReportToModerator(self, moderator, rec).catch(() => "pending-retry") : "";
+  const { to, withheld } = await moderatorRecipient(moderator, rec, self, entered);
+  const sent = to ? await sendReportToModerator(self, to, rec).catch(() => "failed") : "";
   if (entered && self) void notifyNaturalModerators(self, rec, ctx.authorRoute);
   const done = container();
   done.innerHTML = renderReportDoneHtml({
     grave: report.isGraveReason(reason),
-    moderatorHash: toModerator ? report.buildModeratorDmHash(moderator, rec) : "",
+    moderatorHash: report.buildModeratorDmHash(to, rec),
     sent,
+    withheld,
   });
   engageModalHost(done, { onEscape: onReportEscape });
   document.getElementById("btn-report-close")?.addEventListener("click", closeReportModal);
