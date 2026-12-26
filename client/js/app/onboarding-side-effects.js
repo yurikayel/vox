@@ -41,9 +41,13 @@ export function isTypingSomewhere() {
  * @returns {void}
  */
 export function hideSkipForInvite(hidden = true) {
-  for (const el of [document.getElementById("btn-oauth-skip")?.closest(".genesis-links"), document.getElementById("oauth-skip-note")]) {
+  const skipLinks = document.getElementById("btn-oauth-skip")?.closest(".genesis-links");
+  const skipNote = document.getElementById("oauth-skip-note");
+  const emailKitSlot = document.getElementById("oauth-email-kit-slot");
+  const emailKitOpen = Boolean(emailKitSlot && !emailKitSlot.hidden);
+  for (const el of [skipLinks, skipNote]) {
     if (hidden) el?.setAttribute("hidden", "");
-    else el?.removeAttribute("hidden");
+    else if (el !== skipLinks || !emailKitOpen) el?.removeAttribute("hidden");
   }
 }
 
