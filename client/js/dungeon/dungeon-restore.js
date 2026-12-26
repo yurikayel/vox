@@ -4,7 +4,7 @@
  * @module dungeon/dungeon-restore
  */
 import { clearNoticeLive } from "./notice-live.js";
-import { keptNotice } from "./dungeon-form-values.js";
+import { fileNotice } from "./dungeon-form-values.js";
 import { createDungeonSessionState } from "./dungeon-state.js";
 import { dropSheetDraft } from "./dungeon-persistence-sheet-system.js";
 import { dispatchCampaignOp, hydrateStateFromCampaign, leaveRoomUnlessSame, pageEntryType, playerRouteOf, sheetPageOf, STARTER_SHEET_ID } from "./dungeon-sync-bridge.js";
@@ -52,7 +52,7 @@ export async function listCampaignsForGuest(state, store) {
  * @returns {Promise<void>} Conclui com o estado atualizado.
  */
 export async function refreshStoreSummary(state, store) {
-  state.pendingRestore = null;
+  dropPendingRestore(state);
   await readStoreSummary(state, store);
   state.persistenceReady = true;
   state.accountRouteId = currentVttAccount();
@@ -207,8 +207,9 @@ const REFUSE_NOTICE = {
 
 /** Recusa a troca: guarda o pacote com o `lamport` local visto agora (para reconferir no confirmar) e avisa. */
 function refuseRestore(state, { unpacked, label }, { local, reason }) {
-  state.pendingRestore = { unpacked, label, seenLamport: local.lamport };
-  state.campaignNotice = REFUSE_NOTICE[reason](local.name);
+  const asked = REFUSE_NOTICE[reason](local.name);
+  state.pendingRestore = { unpacked, label, seenLamport: local.lamport, asked };
+  state.campaignNotice = asked;
   return { ok: false, error: "local_mais_nova", campaignId: local.id };
 }
 
@@ -247,21 +248,22 @@ function freeSheetId(state, id) {
  * Grava a ficha lida de um `.md`. Se o id é o da ficha de quem joga, nada muda: quem é dono lê e edita tudo o que entrar
  * nela, e o arquivo pode ser um NPC de mesmo nome. A escolha fica em `state.pendingRestore`, para os botões do Acampamento.
  * @param {object} state Estado da sessão.
- * @param {(asNew?: boolean) => { sheet: object, over: boolean, moved: boolean, kept: string[] }} read Lê o arquivo por cima do que está guardado agora, ou sozinho com `asNew`.
+ * @param {(asNew?: boolean) => { sheet: object, over: boolean, moved: boolean }} read Lê o arquivo por cima do que está guardado agora, ou sozinho com `asNew`.
  * @param {object} store `VttStore`.
  * @param {{ chosen?: boolean, asNew?: boolean }} [choice={}] `chosen`: a pessoa já escolheu; `asNew`: criar outra ficha, só do Mestre.
  * @returns {Promise<{ ok: boolean, kind?: string, campaignId: string, error?: string }>} Resultado da importação.
  */
 export async function saveSheetFromFile(state, read, store, { chosen = false, asNew = false } = {}) {
-  const { sheet, over, moved, kept } = read(asNew);
+  const { sheet, over, moved, ...said } = read(asNew);
   const player = state.joinMode === "p2p_player" ? "" : playerRouteOf(state, sheet.character_id);
   if (player && !chosen) return askWhoseSheet(state, { read, store, player, id: sheet.character_id });
   if (asNew) sheet.character_id = freeSheetId(state, sheet.character_id);
   await dispatchCampaignOp(state, "SHEET_UPSERT", { sheet, setActive: true }, { store });
   dropSheetDraft(state, sheet.character_id); // o texto antigo não cobre o do arquivo
-  const rest = over ? ` A mochila e o que não estava no arquivo ficaram como estavam.${keptNotice(kept, "Para trocar, escreva outro no arquivo e importe de novo.")}` : "";
+  const rest = over ? ` A mochila e o que não estava no arquivo ficaram como estavam.` : "";
+  const text = fileNotice(said, { seenBy: playerRouteOf(state, sheet.character_id) && "de quem joga com a ficha", howTo: "Para trocar, escreva outro no arquivo e importe de novo." });
   const hid = moved ? " O que virou segredo no arquivo saiu da vista de quem joga." : "";
-  state.campaignNotice = `Ficha "${sheet.attributes_lww.name}" importada do Markdown.${rest}${hid}`;
+  state.campaignNotice = `Ficha "${sheet.attributes_lww.name}" importada do Markdown.${rest}${text}${hid}`;
   return { ok: true, kind: "sheet-md", campaignId: state.campaignId };
 }
 
@@ -271,17 +273,23 @@ function askWhoseSheet(state, { read, store, player, id }) {
   const whose = state.syncPeer?.getPeerNames?.()?.[player] || "outra pessoa da mesa";
   const name = state.campaignDoc.sheetsById?.[id]?.attributes_lww?.name || id;
   const resume = (asNew) => (state.campaignId === campaignId ? saveSheetFromFile(state, read, store, { chosen: true, asNew }) : undefined);
-  state.pendingRestore = { resume, whose };
-  state.campaignNotice = `A ficha "${name}" é de ${whose}, que lê e edita o que entrar nela, e o arquivo tem o mesmo id. Nada foi trocado: escolha criar outra ficha ou trocar a dela.`;
+  const asked = `A ficha "${name}" é de ${whose}, que lê e edita o que entrar nela, e o arquivo tem o mesmo id. Nada foi trocado: escolha criar outra ficha, trocar a dela ou não importar.`;
+  state.pendingRestore = { resume, whose, name, asked };
+  state.campaignNotice = asked;
   return { ok: false, error: "ficha_de_quem_joga", campaignId };
 }
 
 /**
- * Descarta a restauração pendente e o pacote aberto que ela guarda (sair da tela, importar arquivo inválido).
+ * Descarta a restauração pendente e o pacote aberto que ela guarda (sair da tela, importar arquivo inválido, "Não
+ * importar"), com o aviso que pedia a escolha: sem os botões ele não teria o que responder.
  * @param {object} state Estado da sessão.
  * @returns {void}
  */
 export function dropPendingRestore(state) {
+  if (state.pendingRestore && state.campaignNotice === state.pendingRestore.asked) {
+    state.campaignNotice = "";
+    clearNoticeLive(); // o leitor de tela também não fica com a pergunta sem os botões
+  }
   state.pendingRestore = null;
 }
 
@@ -290,15 +298,20 @@ export function dropPendingRestore(state) {
  * aparelho: se a campanha local avançou depois da recusa, recusa de novo (o mestre confirmou trocar a versão que viu,
  * não uma mais nova).
  * @param {object} state Estado da sessão.
- * @param {{ store?: object, asNew?: boolean }} opts Opções do controlador (sem `store`, vale o armazenamento padrão do aparelho); `asNew` cria outra ficha em vez de trocar a de quem joga.
+ * @param {{ store?: object, pick?: string }} opts Opções do controlador (sem `store`, vale o armazenamento padrão do aparelho); `pick`: `new` cria outra ficha em vez de trocar a de quem joga, `skip` não importa.
  * @returns {Promise<object|undefined>} Resultado da gravação, ou `undefined` sem restauração pendente.
  */
 export async function confirmPendingRestore(state, opts) {
   const pending = state.pendingRestore;
   if (!pending) return undefined;
+  if (opts?.pick === "skip") {
+    dropPendingRestore(state);
+    state.campaignNotice = "Arquivo não importado. Nada mudou.";
+    return undefined;
+  }
   if (pending.resume) {
     state.pendingRestore = null;
-    return pending.resume(Boolean(opts?.asNew));
+    return pending.resume(opts?.pick === "new");
   }
   const store = opts?.store || getDefaultVttStore();
   const conflict = await restoreConflict(store, pending.unpacked.campaign);

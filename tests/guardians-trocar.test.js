@@ -21,8 +21,8 @@ async function splitAndConfirm(owner, chosen, m) {
   const sent = [];
   const res = await flow.sendGuardianShares({ guardians: chosen, m }, makeDeps(owner, sent));
   const receipts = await deliverToGuardians(owner, sent.filter((env) => !isRevoke(env)));
-  await deliverToOwner(owner, receipts);
-  return { res, sent, receipts };
+  const revokes = await deliverToOwner(owner, receipts);
+  return { res, sent, receipts, revokes };
 }
 
 test("guardiões 3d - trocar um guardião: quem saiu apaga, quem ficou guarda o novo, e o antigo não junta com o novo", async () => {
@@ -32,7 +32,8 @@ test("guardiões 3d - trocar um guardião: quem saiu apaga, quem ficou guarda o 
   const swapped = [ids[0], ids[1], ids[3]];
   const second = await splitAndConfirm(owner, swapped, 2);
   assert.ok(getAccountExits(owner).guardioes > 0, "a divisão nova vale com o mínimo de recibos");
-  const revokes = second.sent.filter(isRevoke);
+  const { revokes } = second;
+  assert.ok(revokes.every(isRevoke));
   assert.deepEqual(revokes.map((env) => env.to).sort(), ids.slice(0, 3).sort(), "revoga a anterior para quem a tinha");
   await deliverToGuardians(owner, revokes);
   assert.deepEqual(await onDevice(ids[2], () => guardians.listHeld()), [], "quem saiu apaga o pedaço");
@@ -48,10 +49,11 @@ test("guardiões 3d - trocar um guardião: quem saiu apaga, quem ficou guarda o 
 test("guardiões 3d - revogação que chega antes do pedaço novo não apaga o novo", async () => {
   const { owner, ids } = await setup(3);
   await splitAndConfirm(owner, ids, 2);
+  const old = guardians.getOwnerSplit(owner).splitId;
   const sent = [];
   const res = await flow.sendGuardianShares({ guardians: ids, m: 3 }, makeDeps(owner, sent));
-  const late = [...sent.filter(isRevoke), ...sent.filter((env) => !isRevoke(env))];
-  await deliverToGuardians(owner, late);
+  await onDevice(ids[1], () => guardians.dropHeldShare(owner, old, { me: ids[1] }));
+  await deliverToGuardians(owner, sent);
   const held = await onDevice(ids[1], () => guardians.listHeld());
   assert.deepEqual(held.map((h) => h.splitId), [res.splitId]);
 });
@@ -91,4 +93,26 @@ test("guardiões 3d - a tela oferece trocar e tirar todos quando há divisão", 
   assert.match(screen.renderGuardianChooserHtml({ candidates, m: 2, needsPassphrase: false, hasSplit: true }), /Trocar: dividir de novo/);
   assert.match(screen.renderGuardianChooserHtml({ candidates, m: 3, needsPassphrase: false }), />Dividir e enviar</);
   assert.equal(screen.renderGuardianStatusHtml(null), "");
+});
+
+test("guardiões 3d - a tela diz pelo nome o que falta em cada pessoa, e o que fazer", () => {
+  const base = { confirmed: 1, m: 2, n: 3, names: ["Ana", "Bia", "Caio"] };
+  const html = screen.renderGuardianStatusHtml({ ...base, waiting: ["Bia"], outdated: ["<Caio>"], leaving: ["Davi"] });
+  assert.match(html, /Sem confirmar: <strong>Bia<\/strong>/);
+  assert.match(html, /Ainda com uma escolha anterior: <strong>&lt;Caio&gt;<\/strong>[^<]*Tirar todos os guardiões/);
+  assert.match(html, /Davi<\/strong>[^<]*O pedaço sai quando 2 guardiões confirmarem/);
+  const done = screen.renderGuardianStatusHtml({ ...base, confirmed: 2, elsewhere: ["Caio"], leaving: ["Davi"] });
+  assert.match(done, /Com outra escolha sua: <strong>Caio<\/strong>[^<]*em outro aparelho/);
+  assert.match(done, /Davi<\/strong>[^<]*ainda não saiu/);
+  const removed = screen.renderGuardianStatusHtml({ confirmed: 0, m: 0, n: 0, names: [], leaving: ["Davi"] });
+  assert.match(removed, /Davi/);
+  assert.doesNotMatch(removed, /btn-guardians-remove|confirmaram/);
+});
+
+test("parar de guardar: cada resultado do envio tem o texto do que aconteceu", () => {
+  const said = (notice) => screen.describeStop({ stopped: true, notice });
+  assert.match(said("delivered"), /foi avisada/);
+  for (const notice of ["queued-relay", "pending-retry"]) assert.match(said(notice), /recebe o aviso quando abrir/);
+  for (const notice of ["failed", "no-key", ""]) assert.match(said(notice), /o aviso não saiu/);
+  assert.match(screen.describeStop({ stopped: false, notice: "" }), /continua neste aparelho/);
 });

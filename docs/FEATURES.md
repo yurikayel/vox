@@ -141,7 +141,7 @@
 | "Algo errado aqui?": apontamento sobre o app (trabalho voluntário 3; `app-feedback.js`, `app/feedback-flow.js`) | rodapé de todas as telas | no ar; fica no aparelho e a pessoa compartilha com o grupo do piloto (sem envio automático) |
 | Downloads | `#/download`, `client/download/` | no ar |
 | Canal Revolução | `#/revolucao` | no ar |
-| Comunidade oficial `vox` + demos | — | no ar + demo (`mock.js`, 27 perfis por UF) |
+| Comunidade oficial `vox` + demos | — | no ar + demo (`mock.js`, 27 perfis por UF); registro e dono fixos no app (`bundledCommunity`): cadastro de fora com o mesmo identificador é recusado e apagado. O dono é conta do sistema, sem chave: hoje ninguém modera o fórum oficial |
 
 ## 7. Lacunas que bloqueiam funcionar sem o mantenedor
 
