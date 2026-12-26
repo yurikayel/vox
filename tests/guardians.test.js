@@ -91,13 +91,14 @@ test("guardiões - divisão nova revoga a antiga; recibo antigo não conta mais"
   const second = [];
   const res = await flow.sendGuardianShares({ guardians: ids.slice(0, 3), m: 3 }, makeDeps(owner, second));
   assert.equal(getAccountExits(owner).guardioes, undefined, "divisão nova começa sem saída");
-  const revokes = second.filter((env) => env.text.includes(guardians.REVOKE_TYPE));
-  assert.equal(revokes.length, 3);
+  assert.equal(second.some((env) => env.text.includes(guardians.REVOKE_TYPE)), false, "ninguém perde o antigo antes de ter o novo");
   await deliverToOwner(owner, oldReplies);
   assert.equal(guardians.countConfirmed(owner).confirmed, 0);
-  await deliverToGuardians(owner, revokes.slice(0, 1));
+  const revokes = await deliverToOwner(owner, await deliverToGuardians(owner, second.slice(0, 1)));
+  assert.deepEqual(revokes.map((env) => env.to), ids.slice(0, 1), "só quem confirmou o novo recebe a revogação do antigo");
+  await deliverToGuardians(owner, revokes);
   const held = await onDevice(ids[0], () => guardians.listHeld());
-  assert.deepEqual(held, [], "a revogação apaga o pedaço da divisão antiga");
+  assert.deepEqual(held.map((h) => h.splitId), [res.splitId]);
   assert.notEqual(res.splitId, guardians.parseGuardianDm(first[0].text).splitId);
 });
 
@@ -111,7 +112,7 @@ test("guardiões - parar de guardar avisa a dona e derruba a saída abaixo do m�
   await localAccount.switchActiveAccount(ids[1]);
   const stopped = await onDevice(ids[1], () => flow.stopGuarding(owner, makeDeps(ids[1], released)));
   await localAccount.switchActiveAccount(owner);
-  assert.equal(stopped, true);
+  assert.deepEqual(stopped, { stopped: true, notice: "delivered" });
   await deliverToOwner(owner, released);
   assert.deepEqual(guardians.countConfirmed(owner), { confirmed: 2, m: 3, n: 3 });
   assert.equal(getAccountExits(owner).guardioes, undefined);
@@ -125,7 +126,7 @@ test("guardiões - limites da guarda: nunca a própria conta, no máximo 20 dona
   for (let i = 0; i < guardians.MAX_HELD; i++) assert.equal(await guardians.storeHeldShare(share(`vx_${i}`), "vx_eu"), true);
   assert.equal(await guardians.storeHeldShare(share("vx_extra"), "vx_eu"), false);
   assert.equal(await guardians.storeHeldShare({ ...share("vx_3"), splitId: "s_nova" }, "vx_eu"), true, "divisão nova da mesma dona substitui");
-  assert.equal(guardians.dropHeldShare("vx_3", "s_vx_3"), null, "revogar a divisão antiga não apaga a nova");
+  assert.equal(await guardians.dropHeldShare("vx_3", "s_vx_3"), null, "revogar a divisão antiga não apaga a nova");
   assert.equal(guardians.listHeld().length, guardians.MAX_HELD);
   await localAccount.wipeLocalAccount();
   assert.equal(localStorage.getItem(guardians.HELD_STORAGE), null);
