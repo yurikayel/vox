@@ -56,12 +56,15 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // 340 → 336: o desenho da tela Rede (`render/network*.js`, 5 módulos) saiu do boot; o medido é 332.
   // 336 → 332: o painel da assembleia (`render/assembly-panel.js`, `assembly-minutes.js`, `assembly-presence.js`) saiu do boot, e
   // `render/ig-toolbar.js` deixou de existir (v7.181); o medido é 328.
-  maxGraphModules: 332,
+  // 332 → 322: o desenho das Redes Vinculadas (`render/linked-accounts-ui.js`) saiu do agregador `render.js`, levando
+  // `linked-accounts*.js` e `bsky-oauth.js` (10 módulos) para fora do boot; o medido é 318 (4 de folga, o máximo de `explode-sob-demanda.test.js`).
+  maxGraphModules: 322,
   // Cascata do grafo estático (PM-01): profundidade máxima de `import` a partir de `js/app.js` (a entrada é 0). Cada nível é uma ida e
   // volta a mais em Slow 3G, porque o navegador só descobre o módulo filho depois de baixar e ler o pai. Catraca "não piora", calibrada
-  // no valor medido (6, nas pontas `bsky-oauth.js`, `governance.js`, `linked-accounts-scope.js`, `linked-accounts-secrets.js`,
-  // `nostr-event.js` e `data/frases-dominio-publico.js`; era 8 até a convocação da assembleia sair do boot). Para baixar: troque um import
-  // estático da ponta por `import()` ou achate a cadeia, rode o gate e aperte o teto para o novo valor medido, no mesmo PR.
+  // no valor medido (6, nas pontas `governance.js`, `nostr-event.js` e `data/frases-dominio-publico.js`; `bsky-oauth.js`,
+  // `linked-accounts-scope.js` e `linked-accounts-secrets.js` saíram com `render/linked-accounts-ui.js`, e era 8 até a convocação da
+  // assembleia sair do boot). Para baixar: troque um import estático da ponta por `import()` ou achate a cadeia, rode o gate e aperte o
+  // teto para o novo valor medido, no mesmo PR.
   maxGraphDepth: 6,
   // Boot a frio estimado em Slow 3G (PM-01): `coldBoot` = (RTTs do boot crítico + profundidade do grafo) * RTT + transferência gzip do
   // boot crítico somado ao grafo estático. É um modelo (sem DNS, TLS nem CPU). Medido em 14/12/2026: 13.858 ms (eram 14.736 ms antes de a convocação da assembleia sair do boot: 2 níveis de cascata e 7 KiB gzip a menos); catraca "não piora" com folga de cerca de 1,4% (192 ms, ~17 KiB gzip) para a variação do zlib entre versões do Node e o crescimento de um PR de texto ou CSS.
@@ -72,7 +75,8 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // 13.540 → 13.560: correções de denúncia/bloqueio levaram o boot a frio + 8 KiB a 13.543 ms (3 ms acima da folga).
   // 13.560 → 13.630: após mesclar #1183 e #1190 em develop, o boot a frio medido é 13.537 ms (+ 8 KiB = 13.625 ms).
   // 13.630 → 13.680: entrada e convite de mesa (#1192) levaram o boot a frio medido a 13.561 ms (+ 8 KiB = 13.649 ms); folga de ~31 ms para variação de zlib.
-  maxColdBootMs: 13_680,
+  // 13.680 → 13.530: sem `render/linked-accounts-ui.js` no agregador `render.js` (−22,5 KiB gzip), o medido é 13.337 ms (+ 8 KiB = 13.424 ms); folga ~1,4%.
+  maxColdBootMs: 13_530,
 });
 
 /** Parâmetros do perfil simulado Slow 3G (LAN-23). */

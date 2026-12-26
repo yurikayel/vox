@@ -111,7 +111,7 @@ test("MVP-27 A2.9: só os módulos de política tocam a faixa; relay e sinaliza�
     "client/js/dm-envelope-ledger.js",
     // mídia só para adulto (política única `mediaAllowed`): só perguntam se pode anexar e recusam; nada da faixa vai a post, cartão ou mensagem
     "client/js/dm-messenger.js", "client/js/own-posts.js", "client/js/app/compose-community.js", "client/js/app/inline-composer-media.js",
-    "client/js/app/inline-composer-voice.js", "client/js/app/screens-dm-draft.js", "client/js/render/dm.js", "client/js/render/feed-composer.js",
+    "client/js/app/inline-composer-voice.js", "client/js/app/screens-dm-draft.js", "client/js/app/screens-network.js", "client/js/render/dm.js", "client/js/render/feed-composer.js",
   ]);
   /** Lista arquivos de código sem entrar em node_modules. */
   const walk = (dir) => readdirSync(dir).flatMap((n) => {
