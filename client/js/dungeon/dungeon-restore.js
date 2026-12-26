@@ -5,7 +5,7 @@
  */
 import { clearNoticeLive } from "./notice-live.js";
 import { fileNotice } from "./dungeon-form-values.js";
-import { createDungeonSessionState } from "./dungeon-state.js";
+import { createDungeonSessionState, trackNoticePending } from "./dungeon-state.js";
 import { dropSheetDraft } from "./dungeon-persistence-sheet-system.js";
 import { dispatchCampaignOp, hydrateStateFromCampaign, leaveRoomUnlessSame, pageEntryType, playerRouteOf, sheetPageOf, STARTER_SHEET_ID } from "./dungeon-sync-bridge.js";
 import { currentVttAccount, getDefaultVttStore } from "./vtt-store.js";
@@ -372,6 +372,19 @@ export async function confirmPendingRestore(state, opts) {
 }
 
 /**
+ * Troca a sessão por uma nova no mesmo objeto, para quem segura a referência (as telas montadas). O acessador de
+ * `campaignNotice` é instalado de novo neste objeto: o do estado recém-criado grava no estado descartado, e sem ele o
+ * aviso não chega ao leitor de tela nem limpa o erro anterior.
+ * @param {object} state Estado da sessão a trocar.
+ * @param {object} [keep={}] Campos que valem depois da troca.
+ * @returns {object} O mesmo objeto, com a sessão nova.
+ */
+export function resetSessionInPlace(state, keep = {}) {
+  for (const key of Object.keys(state)) delete state[key];
+  return trackNoticePending(Object.assign(state, createDungeonSessionState(), keep));
+}
+
+/**
  * Esvazia o estado da sessão no lugar (campanhas, campanha aberta, fichas, restauração pendente) e fecha a conexão P2P
  * aberta. Usado quando a conta ativa muda e quem segura o objeto de estado não pode trocá-lo por outro.
  * @param {object} state Estado da sessão.
@@ -381,8 +394,5 @@ export function resetSessionForAccountChange(state) {
   try { state.syncPeer?.close?.(); } catch { /* conexão já caída */ }
   forgetTabPlayerKey(); // a conta nova não herda o `routeId` de jogador (nem a admissão) de quem usava a aba
   clearNoticeLive();
-  const keep = { _onSyncUpdate: state._onSyncUpdate, openSheetId: state.openSheetId }; // a ficha do endereço continua a mesma
-  for (const k of Object.keys(state)) delete state[k];
-  Object.assign(state, createDungeonSessionState(), keep, { accountRouteId: currentVttAccount() });
-  return state;
+  return resetSessionInPlace(state, { _onSyncUpdate: state._onSyncUpdate, openSheetId: state.openSheetId, accountRouteId: currentVttAccount() });
 }

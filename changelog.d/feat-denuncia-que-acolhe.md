@@ -1,0 +1,3 @@
+- Mesa: a denúncia acolhe antes de pedir detalhes. "Sair da mesa" fica a um toque em todos os passos e fecha a conexão com a mesa; em caso grave, os canais de ajuda aparecem antes do campo de texto, que é opcional.
+- Mesa: se o aparelho não conseguir guardar a denúncia, a tela avisa e mantém o que foi escrito, em vez de dizer que guardou.
+- Mesa: depois de trocar de conta sem recarregar, os avisos voltam a ser anunciados ao leitor de tela, e um aviso de sucesso não aparece mais como erro.
