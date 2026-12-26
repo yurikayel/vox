@@ -194,7 +194,7 @@ export function systemFieldsForSave(base, patch, abilities) {
 function metaForSystem(base, pack) {
   if (!pack || !base.system?.id || pack.id === base.system.id) return {};
   const meta = base.sheet_meta || {};
-  return { sheet_meta: { ...meta, proficiency_bonus: undefined, clickable_actions: actionsForSystem(meta.clickable_actions || [], base.system.id, pack.id) } };
+  return { sheet_meta: { ...meta, proficiency_bonus: undefined, clickable_actions: actionsForSystem(meta.clickable_actions || [], pack.id) } };
 }
 
 function pickNormalized(pack, choices) {

@@ -51,20 +51,21 @@ function isSeed(act, seed) {
     && String(act.damage || "") === String(seed.damage || "") && String(act.tag || "acao") === String(seed.tag || "acao");
 }
 
+const allSeeds = () => listSystemPackIds().flatMap((id) => packOf(id).seedActions || []);
+
 /** A mesma semente, com ou sem `+@prof`: o Tormenta20 já semeou o ataque com ele. */
 const isSeedOf = (act, seed) => isSeed(withoutProficiency(act), withoutProficiency(seed));
 
 /**
- * Ações da ficha que muda de sistema: a semente intacta do pacote antigo passa a ser a de mesmo id do novo. As outras
+ * Ações da ficha que muda de sistema: a semente intacta de qualquer outro pacote passa a ser a de mesmo id do novo. As outras
  * ficam; a que o novo não tem só some da tela (`isForeignSeed`) e volta se a pessoa desfizer a troca.
  * @param {object[]} actions Ações guardadas.
- * @param {string} [fromId] Id do pacote antigo.
  * @param {string} toId Id do pacote novo.
  * @returns {object[]} Ações a gravar.
  */
-export function actionsForSystem(actions, fromId, toId) {
-  const old = packOf(fromId).seedActions;
-  return actions.map((act) => (old.some((s) => isSeedOf(act, s)) && packOf(toId).seedActions.find((s) => s.id === act.id)) || act);
+export function actionsForSystem(actions, toId) {
+  const seeds = allSeeds();
+  return actions.map((act) => (seeds.some((s) => isSeedOf(act, s)) && packOf(toId).seedActions.find((s) => s.id === act.id)) || act);
 }
 
 /**
@@ -77,8 +78,7 @@ export function actionsForSystem(actions, fromId, toId) {
  */
 export function isForeignSeed(act, systemId) {
   const own = packOf(systemId).seedActions || [];
-  const seeds = listSystemPackIds().flatMap((id) => packOf(id).seedActions || []);
-  return seeds.some((s) => isSeed(act, s)) && !own.some((s) => isSeedOf(act, s));
+  return allSeeds().some((s) => isSeed(act, s)) && !own.some((s) => isSeedOf(act, s));
 }
 
 /**
