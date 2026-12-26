@@ -56,28 +56,6 @@ export async function startVaultMigration(toast = share.showToast) {
 }
 
 /**
- * Monta o pacote canônico da conta local a partir da entrada do cofre, ou `null`.
- *
- * @param {object} matched
- * @returns {object|null}
- */
-function resolveCanonicalLocalBundle(matched) {
-  if (matched?.routeId && matched?.publicJwk && matched?.privateJwk) {
-    return {
-      type: "vox-local-account-bundle",
-      schemaVersion: 1,
-      routeId: matched.routeId,
-      publicJwk: matched.publicJwk,
-      privateJwk: matched.privateJwk,
-      displayName: matched.displayName || "",
-      enrichment: matched.enrichment || null,
-      pix: matched.pixKey || null,
-    };
-  }
-  return null;
-}
-
-/**
  * Grava no perfil local os dados do provedor de login (exceto frase-senha).
  *
  * @param {string} provider
@@ -119,21 +97,21 @@ async function tryLegacyOAuthRestore(profile, provider) {
 /** Login social sem cofre: vincula o login à conta deste aparelho (ou à conta já vinculada a ele aqui). */
 async function bindLocalAccountToLogin(profile, provider) {
   const { sub, email, name, picture } = profile;
-  const matched = localAccount.findVaultAccountByOAuth({
-    oauthProvider: provider,
-    oauthSub: sub,
-    oauthEmail: email,
+  const matchedId = localAccount.findVaultRouteId({
+    provider,
+    sub,
+    email,
     avatarUrl: picture,
   });
-  const localBundle = resolveCanonicalLocalBundle(matched);
   const prevId = localAccount.getCachedRouteIdSync();
-  if (localBundle && localBundle.routeId !== prevId) {
-    await localAccount.importLocalAccountBundle(localBundle);
-  }
-  const routeId = localBundle?.routeId || (await localAccount.ensureLocalAccount()).routeId;
+  const switched = matchedId && matchedId !== prevId
+    ? await localAccount.switchActiveAccount(matchedId)
+    : false;
+  const restored = Boolean(matchedId && (matchedId === prevId || switched));
+  const routeId = restored ? matchedId : (await localAccount.ensureLocalAccount()).routeId;
   enrichAccountFromProfile(provider, profile);
   await cleanupSupersededIdentity(prevId, routeId, name, picture);
-  return { restored: Boolean(localBundle), routeId, displayName: name };
+  return { restored, routeId, displayName: name };
 }
 
 /**
