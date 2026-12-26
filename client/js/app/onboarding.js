@@ -263,6 +263,7 @@ export function openOAuthEnrichModal({ onComplete, withPact = false, mode = "ent
   bindSovereignPassphraseForm(modalContainer, onComplete);
 
   document.getElementById("btn-oauth-skip")?.addEventListener("click", () => {
+    if (parseRoute().joinP2p) return;
     setOAuthEnrichError("");
     oauthProfile.skipOAuthEnrichment();
     syncIdentityAndDirectoryAfterOnboarding();
@@ -449,7 +450,9 @@ export function describeWipeOutcome(outcome) {
 
 /** Conta acabou de nascer: pede ao navegador para não apagar e avisa que ela ainda não tem saída (ADR-032). */
 function protectNewAccount() {
-  if (syncAfterEntry || localAccount.getDisplayName()) syncIdentityAndDirectoryAfterOnboarding(syncAfterEntry?.restored); // o que esperou a idade segue agora (conta recuperada sem nome inclusive), também depois de uma recarga
+  if (syncAfterEntry || localAccount.getDisplayName() || localAccount.getProfileEnrichment()?.displayName) {
+    syncIdentityAndDirectoryAfterOnboarding(syncAfterEntry?.restored); // o que esperou a idade segue agora (conta recuperada sem nome inclusive), também depois de uma recarga
+  }
   void startStorageDurability({ hasAccount: hasFullEntry }).catch(() => {});
   void startAccountExitBanner({ hasAccount: hasFullEntry }).catch(() => {});
 }
@@ -526,7 +529,7 @@ function bindPactActions(modalContainer) {
     if (!confirmed() || !acceptPact()) return;
     render.closePactModal(modalContainer);
     protectNewAccount();
-    void localAccount.getRouteId().then((u) => { saveInviterContact(u); return ensureOnboardingSideEffects(u); });
+    void localAccount.getRouteId().then((u) => { saveInviterContact(u); return ensureOnboardingSideEffects(u); }).catch(() => {});
     if (parseRoute().joinP2p) share.showToast("O convite da mesa continua valendo: use Voltar do navegador para conectar."); // o convite vive no endereço anterior do histórico
     location.hash = "#/settings/network";
   });
