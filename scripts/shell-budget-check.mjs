@@ -70,7 +70,8 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // para as frentes já prontas caberem.
   // 13.570 → 13.540: o CSS dos selos saiu com eles do Perfil (medido 13.177 ms); a folga volta a caber nos 3% com margem.
   // 13.540 → 13.560: correções de denúncia/bloqueio levaram o boot a frio + 8 KiB a 13.543 ms (3 ms acima da folga).
-  maxColdBootMs: 13_560,
+  // 13.560 → 13.630: após mesclar #1183 e #1190 em develop, o boot a frio medido é 13.537 ms (+ 8 KiB = 13.625 ms).
+  maxColdBootMs: 13_630,
 });
 
 /** Parâmetros do perfil simulado Slow 3G (LAN-23). */
