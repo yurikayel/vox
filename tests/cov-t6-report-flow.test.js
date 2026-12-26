@@ -43,7 +43,7 @@ test("abrir sem postId não faz nada; com postId mostra o formulário e Cancelar
   assert.equal(modal().innerHTML, "");
 });
 
-test("sem entrada completa: registra local, põe em quarentena e diz que não há moderador acionável", async () => {
+test("sem entrada completa: registra local, põe em quarentena e diz que a entrada falta", async () => {
   await submit({ postId: "r1", authorRoute: "vx_autor", communityId: "" }, "spam", "venda de pix");
   const [rec] = report.listReports().filter((r) => r.postId === "r1");
   assert.equal(rec.reason, "spam");
@@ -51,7 +51,7 @@ test("sem entrada completa: registra local, põe em quarentena e diz que não h�
   assert.equal(rec.detail, "venda de pix");
   assert.equal(moderation.isPostQuarantined("r1"), true);
   assert.match(modal().textContent, /Denúncia registrada/);
-  assert.match(modal().textContent, /não tem moderador conhecido/);
+  assert.match(modal().textContent, /sua entrada na Vox ainda não está completa/);
   assert.equal(doc.getElementById("btn-report-to-mod"), null);
   click(doc.getElementById("btn-report-close"));
   assert.equal(modal().innerHTML, "");

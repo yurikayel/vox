@@ -8,6 +8,7 @@ import * as contacts from "./contacts.js";
 import * as profileDirectory from "./profile-directory.js";
 import { UF_ROUTE_IDS } from "./data/profiles-brazil-uf.js";
 import { isBeforeGenesisMs, isTestRouteId } from "./genesis.js";
+import { claimsBundledCommunity } from "./mock.js";
 
 const SEED_KEY = "vox-demo-seeded-v12-uf27-common-names";
 const PURGE_KEY = "vox-mock-purged-v1";
@@ -65,7 +66,7 @@ function purgeTestContacts() {
 }
 
 /**
- * Apaga do cache local os posts de demonstração.
+ * Apaga do cache local os posts de demonstração e os cadastros de fora para uma comunidade que o app traz.
  * @returns {Promise<number>} Quantidade apagada.
  */
 async function purgeMockPosts() {
@@ -73,7 +74,7 @@ async function purgeMockPosts() {
   try {
     const allPosts = await cacheNode.getLocalPosts({});
     for (const p of allPosts) {
-      if (isOldOrMockPost(p)) {
+      if (claimsBundledCommunity(p) || isOldOrMockPost(p)) {
         await cacheNode.deleteLocalPost(p.id);
         count++;
       }

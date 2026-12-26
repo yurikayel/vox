@@ -368,8 +368,8 @@ export async function generateTableInvite(state, opts = {}) {
  * @returns {{ panX: number, panY: number, zoom: number }} Câmera centralizada.
  */
 export function computeFitCamera(canvas, floor) {
-  const cssW = Math.max(240, Number(canvas?.clientWidth || canvas?.width) || 768);
-  const cssH = Math.max(180, Number(canvas?.clientHeight || canvas?.height) || 420);
+  const cssW = Number(canvas?.clientWidth || canvas?.width) || 768;
+  const cssH = Number(canvas?.clientHeight || canvas?.height) || 420;
   const fw = Math.max(256, Number(floor?.widthPx) || 768);
   const fh = Math.max(256, Number(floor?.heightPx) || 576);
   const zoom = clampZoom(Math.min((cssW - 16) / fw, (cssH - 16) / fh, 1));
@@ -490,7 +490,7 @@ export function mountSceneCanvas(container, state, opts = {}) {
   const stop = new AbortController();
   loadTokenAvatars(scene, store, ov.avatars, stop.signal).then((n) => { if (n) frames.schedule(); }).catch(() => {});
   const detachInput = attachCanvasInput(canvas, buildCanvasCallbacks(container, state, ov, frames.schedule, opts));
-  const detachResize = observeCanvasResize(canvas, frames.schedule);
+  const detachResize = observeCanvasResize(canvas, () => { maybeApplyInitialFitCamera(container, canvas, state, getActiveScene(state)); frames.schedule(); });
   return () => {
     stop.abort();
     frames.cancel();

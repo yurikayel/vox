@@ -15,7 +15,7 @@ function renderShortcut(item) {
     return `<a class="dungeon-chip-btn" data-hud-shortcut="${escapeHtml(item.id)}" href="${escapeHtml(item.href)}">${escapeHtml(item.label)}</a>`;
   }
   const attrs = Object.entries(item.attrs || {}).map(([k, v]) => ` ${k}="${escapeHtml(v)}"`).join("");
-  return `<button type="button" class="dungeon-chip-btn" data-hud-shortcut="${escapeHtml(item.id)}" data-dungeon="${escapeHtml(item.action)}"${attrs}>${escapeHtml(item.label)}</button>`;
+  return `<button type="button" class="dungeon-chip-btn" data-hud-shortcut="${escapeHtml(item.id)}" data-dungeon="${escapeHtml(item.action)}" data-focus-zone="atalhos"${attrs}>${escapeHtml(item.label)}</button>`;
 }
 
 /**

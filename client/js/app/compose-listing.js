@@ -93,11 +93,12 @@ export async function showComposeListing(communityId) {
 
   let meta = { id: targetComm, title: targetComm, commercialEnabled: false };
   try {
-    const localC = await cacheNode.getLocalPost(targetComm);
+    const bundled = mock.bundledCommunity(targetComm);
+    const localC = bundled ? null : await cacheNode.getLocalPost(targetComm);
     if (localC) {
       meta = { ...localC, commercialEnabled: Boolean(localC.commercialEnabled) };
-    } else if (targetComm === mock.MOCK_DEMO_COMMUNITY_FEIRA.id) {
-      meta = mock.MOCK_DEMO_COMMUNITY_FEIRA;
+    } else if (bundled) {
+      meta = bundled;
     } else {
       const commRes = await gql.fetchCommunity(targetComm).catch(() => null);
       if (commRes) meta = commRes;

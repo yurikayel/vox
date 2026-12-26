@@ -2,19 +2,66 @@
 
 import * as review from "../report-review.js";
 import * as share from "../share.js";
+import * as mod from "../moderation.js";
+import * as cacheNode from "../cache-node.js";
+import { authorOfPost } from "../report.js";
 
-/** "restored" publica `unhide` na malha (e memória central), sem Arweave; "kept" publica `hide`, como o botão "Ocultar da rede". */
+/** "left" encerra o caso de um post que nunca saiu do ar, sem publicar nada; vale como denúncia rejeitada. "restored" publica `unhide` na malha (e memória central), sem Arweave; "kept" publica `hide`, como o botão "Ocultar da rede". */
 const DECISIONS = Object.freeze({
   restored: { action: "unhide", upload: false, toast: "A publicação voltou para todos." },
-  kept: { action: "hide", upload: true, toast: "A publicação continua arquivada." },
+  left: { action: "", upload: false, toast: "A publicação continua no ar.", closes: "restored" },
+  kept: { action: "hide", upload: true, toast: "A publicação fica arquivada." },
 });
 
+/** O que a faixa diz depois da decisão. */
+const DONE_TEXT = Object.freeze({
+  restored: "Revisada: voltou para todos.",
+  left: "Revisada: continua no ar.",
+  kept: "Revisada: fica arquivada.",
+});
+
+/** Botão da faixa e decisão que ele registra. */
+const BUTTONS = Object.freeze({ "btn-review-restore": "restored", "btn-review-leave": "left", "btn-review-keep": "kept" });
+
 /**
- * Registra decisão de revisão moderativa e propaga hide/unhide na comunidade.
+ * Denúncias que esperam decisão manual, para a página da comunidade. Só entram as de publicação que este aparelho conhece ali e
+ * que está no ar; a de publicação que ainda vai chegar fica guardada. Caso de publicação já oculta é fechado.
+ *
+ * @param {{communityId: string, topics: object[], actions: object[], meta: object, viewers: string[]}} ctx Dados já carregados
+ * da comunidade; `viewers` são as contas de quem vê (a primeira é a que modera), que não recebem denúncia sobre a própria publicação.
+ * @returns {Promise<{postId: string, title: string, cases: object[]}[]>} Uma entrada por publicação; as de membro primeiro.
+ */
+export async function loadManualCases({ communityId, topics, actions, meta, viewers }) {
+  const byPost = new Map();
+  for (const c of review.openCasesForCommunity(communityId)) byPost.set(c.postId, [...(byPost.get(c.postId) || []), c]);
+  const found = [];
+  for (const [postId, open] of byPost) {
+    const post = topics.find((t) => t.id === postId) || (await cacheNode.getLocalPost(postId).catch(() => null));
+    const seen = mod.filterTopicForViewer(post || { id: postId }, actions, meta.owner, meta.moderators, viewers[0]);
+    if (seen.hiddenForOthers) review.resolveCasesForPost(communityId, postId, "kept");
+    if (seen.hiddenForOthers || seen.inReview || post?.communityId !== communityId || viewers.includes(authorOfPost(post))) continue;
+    const cases = open.filter((c) => c.status === "manual" && !c.own);
+    if (!cases.length) continue;
+    found.push({ postId, title: post.title || "", cases });
+  }
+  const fromMember = (e) => e.cases.some((c) => !c.weak && c.why !== "not-member");
+  return found.sort((x, y) => fromMember(y) - fromMember(x));
+}
+
+/** Diz se a publicação está escondida agora, pelas ações de moderação que este aparelho alcança. */
+async function isHiddenNow(communityId, postId) {
+  const { resolveCommunityMetadata } = await import("./community-metadata.js");
+  const [meta, actions, post] = await Promise.all([resolveCommunityMetadata(communityId), mod.fetchModActions(communityId), cacheNode.getLocalPost(postId).catch(() => null)]);
+  return Boolean(mod.filterTopicForViewer(post || { id: postId }, actions, meta.owner, meta.moderators).archived);
+}
+
+/**
+ * Registra decisão de revisão moderativa e propaga hide/unhide na comunidade. "left" é recusado se a publicação foi arquivada
+ * depois que a tela abriu: a decisão passa a ser sobre o arquivamento.
  *
  * @param {string} communityId Id da comunidade.
  * @param {string} postId Id da publicação.
- * @param {"restored"|"kept"} outcome Resultado da revisão.
+ * @param {"restored"|"kept"|"left"} outcome Resultado da revisão.
  * @param {object} [options={}]
  * @param {Function} [options.dispatch] Envio de ação mod; padrão usa tela da comunidade.
  * @param {Storage} [options.storage=globalThis.localStorage] Onde marcar casos resolvidos.
@@ -24,9 +71,12 @@ const DECISIONS = Object.freeze({
 export async function decideReview(communityId, postId, outcome, { dispatch, storage = globalThis.localStorage, now = Date.now() } = {}) {
   const decision = DECISIONS[outcome];
   if (!decision || !communityId || !postId) throw new Error("Revisão sem publicação ou comunidade.");
-  const send = dispatch || (await import("./screens-community.js")).dispatchCommunityModAction;
-  await send(communityId, decision.action, postId, { upload: decision.upload });
-  review.resolveCasesForPost(postId, outcome, { storage, now });
+  if (outcome === "left" && (await isHiddenNow(communityId, postId))) throw new Error("Esta publicação já foi arquivada. Abra-a de novo para decidir.");
+  if (decision.action) {
+    const send = dispatch || (await import("./screens-community.js")).dispatchCommunityModAction;
+    await send(communityId, decision.action, postId, { upload: decision.upload });
+  }
+  review.resolveCasesForPost(communityId, postId, decision.closes || outcome, { storage, now });
   return decision;
 }
 
@@ -42,7 +92,7 @@ async function onReviewClick(btn, outcome) {
     const decision = await decideReview(btn.dataset.comm || "", btn.dataset.id || "", outcome);
     share.showToast(decision.toast);
     const banner = btn.closest(".review-banner");
-    if (banner) banner.innerHTML = `<strong>${outcome === "restored" ? "Revisada: voltou para todos." : "Revisada: mantida arquivada."}</strong>`;
+    if (banner) banner.innerHTML = `<strong>${DONE_TEXT[outcome]}</strong>`;
   } catch (err) {
     btn.disabled = false;
     share.showToast(err.message || "Não foi possível registrar a revisão.", "error");
@@ -52,7 +102,7 @@ async function onReviewClick(btn, outcome) {
 let reviewHandlersWired = false;
 
 /**
- * Liga botões restaurar/manter na faixa de revisão (delegação no documento).
+ * Liga os botões de decisão na faixa de revisão (delegação no documento).
  *
  * @param {Document} [doc=globalThis.document] Documento que recebe o listener.
  * @returns {void}
@@ -61,9 +111,9 @@ export function attachReviewHandlers(doc = globalThis.document) {
   if (reviewHandlersWired || !doc?.addEventListener) return;
   reviewHandlersWired = true;
   doc.addEventListener("click", (e) => {
-    const btn = e.target?.closest?.(".btn-review-restore, .btn-review-keep");
+    const btn = e.target?.closest?.(".btn-review-restore, .btn-review-keep, .btn-review-leave");
     if (!btn) return;
     e.preventDefault();
-    void onReviewClick(btn, btn.classList.contains("btn-review-restore") ? "restored" : "kept");
+    void onReviewClick(btn, BUTTONS[Object.keys(BUTTONS).find((c) => btn.classList.contains(c))]);
   });
 }
