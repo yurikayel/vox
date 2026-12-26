@@ -207,7 +207,11 @@ test("moderação: exportar regras baixa JSON com bloqueados; relatório baixa M
   const a = doc.created.at(-1);
   assert.equal(a.download, "vox-moderacao.json");
   assert.equal(a.clicks, 1);
-  assert.match(await blobs.at(-1).text(), /vx_a/);
+  const arquivo = await blobs.at(-1).text();
+  assert.equal(JSON.parse(arquivo).blocked[0].routeId, "vx_a", "gravado uma vez só");
+  mod.unblockUser("vx_a");
+  assert.equal(mod.importModerationBundle(arquivo), true, "o app aceita o arquivo que ele mesmo gera");
+  assert.equal(mod.isUserBlocked("vx_a"), true);
   await log.fire("click");
   await settle();
   const md = doc.created.at(-1);

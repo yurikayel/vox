@@ -7,6 +7,7 @@ import { dungeonIcon, renderD20DieSvg } from "./rpg-illustrations.js";
 import { checkEntryText } from "./vtt-check-request.js";
 import { renderCheckRollButton } from "./check-roll-ui.js";
 import { renderAvatar } from "./sv-avatar.js";
+import { renderTacticalGridCells } from "./screen-table-panels.js";
 import { renderHandoutViewer } from "./screen-notes.js";
 import { renderEntrySeal, renderFairplayStatus, isFairplayLabEnabled } from "./vtt-fairplay-selo.js";
 import { renderFairplayAccess, renderFairplayPlayerAccess } from "./vtt-fairplay-acesso.js";
@@ -34,21 +35,6 @@ const QUICK_FORMULAS = [
   { label: "2d6+3", formula: "2d6+3 # Dano" },
   { label: "/gmroll 1d20", formula: "/gmroll 1d20 # Teste Secreto" },
 ];
-
-function renderTacticalGridCells(playerPos) {
-  const rows = [];
-  for (let y = 0; y < 5; y += 1) {
-    for (let x = 0; x < 5; x += 1) {
-      const isPlayer = playerPos.x === x && playerPos.y === y;
-      const isAltar = x === 3 && y === 1;
-      const isExit = x === 0 && y === 4;
-      const token = isPlayer ? "LY" : isAltar ? "AL" : isExit ? "SA" : "·";
-      const cls = isPlayer ? " is-player" : isAltar ? " is-altar" : isExit ? " is-exit" : "";
-      rows.push(`<button type="button" class="dungeon-grid-cell${cls}" data-dungeon="grid-cell" data-x="${x}" data-y="${y}" aria-label="Célula ${x},${y}">${token}</button>`);
-    }
-  }
-  return rows.join("");
-}
 
 /**
  * Diz se a entrada da crônica pode ser vista por quem olha (Mestre vê tudo; jogador só o público e o que é seu).
@@ -188,19 +174,40 @@ export function chosenActionAuthor(state) {
  * Na visão de Mestre com ficha ativa, escolhe quem assina a frase: a ficha ou o Mestre (padrão em `chosenActionAuthor`);
  * a escolha fica até o Mestre trocar. Ficha de jogador aparece marcada, para o Mestre ver que assina pelo personagem dele.
  */
-function renderActionAuthorPicker(state) {
+function renderActionAuthorPicker(state, compact) {
   const sheetName = String(state.sheet?.name || "").trim();
   if (state.viewerRole !== "gm" || state.joinMode === "p2p_player" || !sheetName) return "";
   const asGm = chosenActionAuthor(state) === "gm";
   const sheetLabel = isOtherPersonSheet(state) ? `${sheetName} (ficha de jogador)` : sheetName;
   return `
         <div class="dungeon-input-row">
-          <label for="dungeon-action-author">Quem fala</label>
+          <label${compact ? ' class="sr-only"' : ""} for="dungeon-action-author">Quem fala</label>
           <select id="dungeon-action-author" class="dungeon-input" name="actionAuthor">
             <option value="sheet"${asGm ? "" : " selected"}>${escapeHtml(sheetLabel)}</option>
             <option value="gm"${asGm ? " selected" : ""}>${GM_SPEAKER}</option>
           </select>
         </div>`;
+}
+
+/**
+ * Campo de fala da Mesa (um por tela: os ids são únicos). Na primeira tela do celular vai compacto, sem os atalhos de frase.
+ * @param {object} state Estado da sessão.
+ * @param {{ compact?: boolean, chips?: string }} [opts] `chips`: HTML posto antes do campo.
+ * @returns {string} HTML do formulário.
+ */
+export function renderActionForm(state, { compact = false, chips = "" } = {}) {
+  const actorFirst = String(state.sheet?.name || "seu personagem").split(/[,\s]+/)[0] || "seu personagem";
+  const hint = state.viewerRole === "gm" ? "O que acontece?" : "O que você diz ou faz?";
+  return `
+      <form class="dungeon-action-form${compact ? " sv-fala" : ""}" data-dungeon="action-form">
+        ${chips}
+        ${renderActionAuthorPicker(state, compact)}
+        <label class="sr-only" for="dungeon-action-input">O que você faz neste turno?</label>
+        <div class="dungeon-input-row">
+          <input id="dungeon-action-input" class="dungeon-input" type="text" name="actionText" placeholder="${compact ? hint : `Descreva o que ${escapeHtml(actorFirst)} faz agora (ou /roll 1d20)...`}" autocomplete="off" />
+          <button type="submit" class="dungeon-btn dungeon-btn-primary" data-dungeon="submit-action">${compact ? "Falar" : "Declarar Ação →"}</button>
+        </div>
+      </form>`;
 }
 
 /** E1: a faixa 13–17 não vê a fala de desconhecido (adulto vê tudo). */
@@ -222,27 +229,19 @@ export function visibleChronicle(state) {
  * Coluna de crônica + entrada de ação do turno (com filtro Zero-Spoiler em visão Jogador).
  *
  * @param {object} state Estado da sessão dungeon.
+ * @param {{ withoutForm?: boolean }} [opts] `withoutForm`: o campo de fala já está na primeira tela do celular.
  * @returns {string} HTML interno.
  */
-export function renderChronicleColumn(state) {
+export function renderChronicleColumn(state, opts = {}) {
   const turnsHtml = visibleChronicle(state).map((e) => renderChronicleEntry(e, state)).join("");
   const fairplayOn = state.fairplayLabEnabled || isFairplayLabEnabled();
   const unclosedHtml = `${renderPlayerConnection(state)}${fairplayOn ? `${renderFairplayAccess(state)}${renderFairplayStatus(state)}` : renderFairplayPlayerAccess(state)}`;
-  const chipsHtml = QUICK_CHIPS.map((txt) => `<button type="button" class="dungeon-chip-btn" data-dungeon="chip" data-text="${escapeHtml(txt)}">${escapeHtml(txt)}</button>`).join("");
-  const actorFirst = String(state.sheet?.name || "seu personagem").split(/[,\s]+/)[0] || "seu personagem";
+  const chips = `<div class="dungeon-chips-row">${QUICK_CHIPS.map((txt) => `<button type="button" class="dungeon-chip-btn" data-dungeon="chip" data-text="${escapeHtml(txt)}">${escapeHtml(txt)}</button>`).join("")}</div>`;
   return `
     <section class="dungeon-chronicle-col" aria-label="Crônica da Mesa">
       ${unclosedHtml}
       <div class="dungeon-chronicle-list">${turnsHtml}</div>
-      <form class="dungeon-action-form" data-dungeon="action-form">
-        <div class="dungeon-chips-row">${chipsHtml}</div>
-        ${renderActionAuthorPicker(state)}
-        <label class="sr-only" for="dungeon-action-input">O que você faz neste turno?</label>
-        <div class="dungeon-input-row">
-          <input id="dungeon-action-input" class="dungeon-input" type="text" name="actionText" placeholder="Descreva o que ${escapeHtml(actorFirst)} faz agora (ou /roll 1d20)..." autocomplete="off" />
-          <button type="submit" class="dungeon-btn dungeon-btn-primary" data-dungeon="submit-action">Declarar Ação →</button>
-        </div>
-      </form>
+      ${opts.withoutForm ? chips : renderActionForm(state, { chips })}
     </section>`;
 }
 
@@ -272,7 +271,7 @@ export function renderDiceTray(state, between = "") {
           </div>
         </div>
         <div class="dungeon-card-actions sv-dice-actions">
-          <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="roll-d20">${dungeonIcon("casino", 16)}<span>Rolar d20</span></button>
+          <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="roll-d20" data-focus-zone="bandeja">${dungeonIcon("casino", 16)}<span>Rolar d20</span></button>
           ${renderSecretToggle(state)}
         </div>
         ${between}
@@ -307,10 +306,37 @@ export function renderDiceAside(state, opts = {}) {
 /** Quantas linhas recentes da crônica a gaveta perto do mapa mostra. */
 export const GAVETA_LINES = 3;
 
+/**
+ * Barra da primeira tela do celular: a última fala visível (com o erro do dado, se houver, em linha própria), o campo de fala e "Rolar d20". A
+ * Carta X e Denunciar, fixas, ocupam os lados da linha de Rolar (`sv-mesa-cartas.css`).
+ * @param {object} state Estado da sessão dungeon.
+ * @returns {string} HTML da barra.
+ */
+export function renderTalkBar(state) {
+  const secret = state.rollSecret ? `${dungeonIcon("lock", 13)}<span class="sr-only">, só para o Mestre</span>` : "";
+  return `
+      ${state.rollError ? `<p class="sv-ultima-fala sv-aviso-dado">${escapeHtml(state.rollError)}</p>` : ""}
+      <p class="sv-ultima-fala">${renderLastLine(state)}</p>
+      <div class="sv-barra-fala">${renderActionForm(state, { compact: true })}
+      <div class="sv-linha-acoes"><button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="roll-d20" data-focus-zone="barra"><span>Rolar d20</span>${secret}</button></div></div>`;
+}
+
+const isSecretEntry = (entry) => entry.visibility === "gm" || entry.visibility === "blind";
+const secretMark = (entry) => (isSecretEntry(entry) ? `${dungeonIcon("lock", 13)}<span class="sr-only">Só para o Mestre:</span> ` : "");
+
+/** A última fala numa linha: o nome até a vírgula e, na rolagem, o total num elemento próprio, que as reticências não cortam. */
+function renderLastLine(state) {
+  const last = visibleChronicle(state).at(-1);
+  if (!last) return "A crônica ainda está vazia.";
+  const text = checkEntryText(last, state.campaignDoc || state);
+  const [, before, total, tag] = (String(last.badge).startsWith("Rolagem") && /^(.*) = (-?\d+)(\D*)$/s.exec(text)) || [null, text, "", ""];
+  const totalHtml = total ? `<strong class="sv-fala-total">= ${total}</strong>` : "";
+  return `${secretMark(last)}<span class="sv-fala-texto"><strong>${escapeHtml(String(last.speaker).split(",")[0])}</strong> ${escapeHtml(before + tag)}</span>${totalHtml}`;
+}
+
 function renderGavetaLine(entry, state) {
-  const secret = entry.visibility === "gm" || entry.visibility === "blind";
-  const lock = secret ? `${dungeonIcon("lock", 13)}<span class="sr-only">Só para o Mestre:</span> ` : "";
-  return `<li${secret ? ' class="is-secret-roll"' : ""}>${lock}<strong>${escapeHtml(entry.speaker)}</strong> ${escapeHtml(checkEntryText(entry, state.campaignDoc || state))}</li>`;
+  const secret = isSecretEntry(entry);
+  return `<li${secret ? ' class="is-secret-roll"' : ""}>${secretMark(entry)}<strong>${escapeHtml(entry.speaker)}</strong> ${escapeHtml(checkEntryText(entry, state.campaignDoc || state))}</li>`;
 }
 
 /**
@@ -344,11 +370,12 @@ function renderDiceSegment(dice) {
  *
  * @param {object} state Estado da sessão.
  * @param {boolean} [playerSession=false] Se true, usa layout drawer; se false, grade 2 colunas.
- * @param {{ diceNearMap?: boolean }} [opts] `diceNearMap`: a bandeja já está na gaveta perto do mapa e sai daqui.
+ * @param {{ diceNearMap?: boolean, withoutForm?: boolean }} [opts] `diceNearMap`: a bandeja já está na gaveta perto do mapa e
+ *   sai daqui; `withoutForm`: o campo de fala já está na primeira tela.
  * @returns {string} HTML do bloco Z3.
  */
 export function renderZ3SessionBlock(state, playerSession = false, opts = {}) {
-  const chronicle = renderChronicleColumn(state);
+  const chronicle = renderChronicleColumn(state, opts);
   const dice = renderDiceAside(state, { hideTacticalDemo: playerSession, withoutTray: opts.diceNearMap });
   const handouts = renderHandoutViewer(state);
   const hasShared = (state.notes || []).some((n) => n.visibility === "shared" || n.visibility === "public");

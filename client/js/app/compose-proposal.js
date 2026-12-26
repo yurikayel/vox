@@ -29,9 +29,7 @@ export async function showComposeProposal(communityId) {
 
   let commMeta = { id: targetComm, title: targetComm };
   try {
-    const localC = await cacheNode.getLocalPost(targetComm);
-    if (localC) commMeta = localC;
-    else if (targetComm === mock.MOCK_DEMO_COMMUNITY.id) commMeta = mock.MOCK_DEMO_COMMUNITY;
+    commMeta = mock.bundledCommunity(targetComm) || (await cacheNode.getLocalPost(targetComm)) || commMeta;
   } catch {}
 
   const members = await countMembers(targetComm);

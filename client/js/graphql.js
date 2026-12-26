@@ -17,7 +17,7 @@ import {
   mergeTopicEdgesWithConsensus,
   fetchRawFromGateways,
 } from "./graphql-gateway.js";
-import { tagValue, mapCommunity, mapTopic, mapReply, mapProfileCard } from "./graphql-mappers.js";
+import { tagValue, mapCommunity, rightfulCommunities, mapTopic, mapReply, mapProfileCard } from "./graphql-mappers.js";
 import { isSafeKey, withEntry } from "./shared/safe-key.js";
 import { getProvenDmPub, rememberProvenDmPub, verifyDmPubProof } from "./dm-pub-proof.js";
 
@@ -107,7 +107,7 @@ async function askOrRecall(query, variables, localOnly) {
 export async function fetchCommunities({ localOnly = false } = {}) {
   const { data, gateway, recalled = false } = await askOrRecall("communities", {}, localOnly);
   const edges = data.transactions?.edges || [];
-  const items = edges.map((e) => mapCommunity(e.node));
+  const items = rightfulCommunities(edges.map((e) => mapCommunity(e.node)));
   return { items, gateway, demo: false, recalled };
 }
 

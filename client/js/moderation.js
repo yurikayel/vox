@@ -1,10 +1,11 @@
 /**
  * @file Moderação no aparelho: ações de moderação da comunidade (ocultar, banir, fixar, travar, arquivar por denúncia
- * ou pelo moderador natural) aplicadas ao feed, e as listas pessoais deste aparelho (bloqueados, silenciados e posts
- * em quarentena local). Nada aqui apaga conteúdo da malha ou do permaweb: só decide o que este aparelho mostra e ecoa.
+ * ou pelo moderador natural) aplicadas ao feed, e as listas pessoais: bloqueados (por conta), silenciados e posts
+ * em quarentena local (deste aparelho). Nada aqui apaga conteúdo da malha ou do permaweb: só decide o que este aparelho mostra e ecoa.
  */
 
 import { REVIEW_HIDE_ACTION } from "./report-review.js";
+import { activeRouteId, BLOCKED_KEY, knownDeviceRouteIds, mergeData, readAccountData, sharedDataHeirs, writeAccountData } from "./social.js";
 export { analyzePrePublishAdvisory, renderLocalAdvisoryBanner } from "./shared/local-advisory.js";
 
 /**
@@ -212,7 +213,7 @@ export function applyFilters(items, actions = [], communityOwner = "", rawModera
 
 /**
  * Tópico aberto por link direto: quem não pode vê-lo recebe `archived: true` (a tela mostra "arquivado").
- * A moderação continua abrindo tópicos ocultos, como antes.
+ * A moderação continua abrindo tópicos ocultos, marcados com `hiddenForOthers`.
  * @param {object} topic Tópico aberto.
  * @param {object[]} [actions=[]] Ações de moderação da comunidade.
  * @param {string} [communityOwner=""] Dono da comunidade.
@@ -224,12 +225,10 @@ export function filterTopicForViewer(topic, actions = [], communityOwner = "", r
   if (!topic) return topic;
   const [visible] = applyFilters([topic], actions, communityOwner, rawModerators, viewer);
   if (visible) return visible;
-  if (isModerator(viewer, communityOwner, rawModerators)) return topic;
+  if (isModerator(viewer, communityOwner, rawModerators)) return { ...topic, hiddenForOthers: true };
   return { ...topic, archived: true };
 }
 
-
-const BLOCKED_STORAGE = "vox-moderation-blocked-v1";
 const MUTED_STORAGE = "vox-moderation-muted-v1";
 /** Chave do `localStorage` com os ids de posts em quarentena local. */
 export const QUARANTINE_STORAGE_KEY = "vox-quarantine-posts-v1";
@@ -267,27 +266,107 @@ function saveStorage(key, list) {
 }
 
 /**
- * Contas bloqueadas neste aparelho.
+ * Entradas aproveitáveis de uma lista de contas; o que veio com erro sai. Conta solta em texto vira entrada.
+ * @param {*} list Lista guardada ou importada.
+ * @returns {object[]} Entradas com `routeId` em texto; vazia se não for lista.
+ */
+function validEntries(list) {
+  if (!Array.isArray(list)) return [];
+  return list.map((e) => (typeof e === "string" ? { routeId: e } : e)).filter((e) => e?.routeId && typeof e.routeId === "string");
+}
+
+/**
+ * Junta duas listas de contas; a entrada nova substitui a da mesma conta.
+ * @param {object[]} current Lista guardada.
+ * @param {object[]} added Entradas novas.
+ * @returns {object[]}
+ */
+const joinEntries = (current, added) => [...new Map([...current, ...added].map((e) => [e.routeId, e])).values()];
+
+/**
+ * Passa a cada conta o que está na chave sem conta e só então a apaga. Lança se não couber: nada se perde e a próxima leitura
+ * tenta de novo. Quem já copiou na primeira passagem não recebe outra vez, para um desbloqueio não ser desfeito.
+ */
+function splitOldBlocks() {
+  const active = activeRouteId();
+  if (!active) return;
+  const ids = [...new Set([active, ...knownDeviceRouteIds()])].sort();
+  const old = localStorage.getItem(BLOCKED_KEY);
+  const before = localStorage.getItem(`${BLOCKED_KEY}:contas`);
+  const seen = JSON.parse(before || "null");
+  for (const id of old === null ? [] : sharedDataHeirs(seen, active, ids)) {
+    const mine = localStorage.getItem(`${BLOCKED_KEY}:${id}`);
+    if (mine === null || seen) localStorage.setItem(`${BLOCKED_KEY}:${id}`, mergeData(BLOCKED_KEY, mine, old));
+  }
+  const now = JSON.stringify({ last: active, known: ids });
+  if (now !== before) localStorage.setItem(`${BLOCKED_KEY}:contas`, now);
+  if (old !== null) localStorage.removeItem(BLOCKED_KEY);
+}
+
+/**
+ * Lê a lista de bloqueados, que era do aparelho inteiro e passou a ser de cada conta. Sem espaço para separar, o que está na chave sem conta
+ * segue valendo.
+ * @param {string} routeId Conta, ou "" para a ativa.
+ * @returns {string|null} Texto guardado, ou `null`.
+ */
+function readBlocked(routeId) {
+  try {
+    splitOldBlocks();
+  } catch {
+    /* armazenamento cheio: a próxima leitura tenta de novo */
+  }
+  const mine = readAccountData(BLOCKED_KEY, routeId);
+  const old = localStorage.getItem(BLOCKED_KEY);
+  const pending = old !== null && localStorage.getItem(`${BLOCKED_KEY}:contas`) !== null && (!routeId || routeId === activeRouteId());
+  return pending ? mergeData(BLOCKED_KEY, mine, old) : (mine ?? old);
+}
+
+/**
+ * Grava a lista de bloqueados da conta ativa. O que ainda estava na chave sem conta já veio na
+ * leitura; ela sai, para não trazer de volta o que a pessoa acabou de tirar.
+ * @param {string} value Texto a guardar.
+ * @returns {boolean} `true` se gravou.
+ */
+function writeBlocked(value) {
+  if (!writeAccountData(BLOCKED_KEY, value)) return false;
+  if (activeRouteId() && localStorage.getItem(`${BLOCKED_KEY}:contas`) !== null) localStorage.removeItem(BLOCKED_KEY);
+  return true;
+}
+
+/**
+ * Conta cuja lista vale: endereço de carteira não tem lista própria e usa a da conta ativa.
+ * @param {string} owner Rota pedida, ou "".
+ * @returns {string} `vx_…`, ou "" para a conta ativa.
+ */
+const blockListOwner = (owner) => (String(owner || "").startsWith("vx_") ? owner : "");
+
+/**
+ * Contas que uma conta bloqueou. Outra conta do mesmo aparelho tem a lista dela.
+ * @param {string} [owner=""] Conta dona da lista; sem ela, a ativa.
  * @returns {{routeId: string, reason: string, blockedAt: number}[]} Lista guardada; vazia se não houver ou falhar a leitura.
  */
-export function getBlockedUsers() {
-  return loadStorage(BLOCKED_STORAGE);
+export function getBlockedUsers(owner = "") {
+  try {
+    return validEntries(JSON.parse(readBlocked(blockListOwner(owner)) || "[]"));
+  } catch {
+    return [];
+  }
 }
 
 /**
- * Indica se a conta está bloqueada neste aparelho.
+ * Indica se a conta está bloqueada.
  * @param {string} routeId Conta a conferir.
+ * @param {string} [owner=""] De quem é a lista: numa mensagem, a conta destinatária; sem ela, a ativa.
  * @returns {boolean} Verdadeiro se estiver na lista de bloqueados.
  */
-export function isUserBlocked(routeId) {
+export function isUserBlocked(routeId, owner = "") {
   if (!routeId) return false;
-  const list = getBlockedUsers();
-  return list.some((b) => b.routeId === routeId);
+  return getBlockedUsers(owner).some((b) => b?.routeId === routeId);
 }
 
 /**
- * Bloqueia a conta neste aparelho (substitui um bloqueio anterior da mesma conta). O que ela assina deixa de ser
- * mostrado e repassado por aqui.
+ * Bloqueia a conta para a conta ativa (substitui um bloqueio anterior da mesma conta). O que ela assina deixa de ser
+ * mostrado e repassado por aqui, e as mensagens dela são descartadas.
  * @param {string} routeId Conta a bloquear.
  * @param {string} [reason=""] Motivo, guardado com até 100 caracteres.
  * @returns {boolean} Falso só sem conta.
@@ -296,19 +375,19 @@ export function blockUser(routeId, reason = "") {
   if (!routeId) return false;
   const list = getBlockedUsers().filter((b) => b.routeId !== routeId);
   list.push({ routeId, reason: String(reason || "").slice(0, 100), blockedAt: Date.now() });
-  saveStorage(BLOCKED_STORAGE, list);
+  writeBlocked(JSON.stringify(list));
   return true;
 }
 
 /**
- * Tira a conta da lista de bloqueados deste aparelho.
+ * Tira a conta da lista de bloqueados da conta ativa.
  * @param {string} routeId Conta a desbloquear.
  * @returns {boolean} Falso só sem conta.
  */
 export function unblockUser(routeId) {
   if (!routeId) return false;
   const list = getBlockedUsers().filter((b) => b.routeId !== routeId);
-  saveStorage(BLOCKED_STORAGE, list);
+  writeBlocked(JSON.stringify(list));
   return true;
 }
 
@@ -317,7 +396,7 @@ export function unblockUser(routeId) {
  * @returns {{routeId: string, mutedAt: number}[]} Lista guardada; vazia se não houver ou falhar a leitura.
  */
 export function getMutedUsers() {
-  return loadStorage(MUTED_STORAGE);
+  return validEntries(loadStorage(MUTED_STORAGE));
 }
 
 /**
@@ -551,35 +630,20 @@ export function exportModerationBundle() {
 
 /**
  * Junta às listas deste aparelho as de um pacote exportado; a entrada do pacote substitui a da mesma conta.
- * @param {string|object} bundleInput Pacote `vox-moderation-list`, em texto JSON ou objeto.
+ * @param {string|object} bundleInput Pacote `vox-moderation-list`, em texto JSON ou objeto. Versões anteriores gravavam o texto
+ * codificado duas vezes; esse arquivo também vale.
  * @returns {boolean} Falso se o pacote não puder ser lido ou não for desse tipo.
  */
 export function importModerationBundle(bundleInput) {
-  let parsed = null;
-  if (typeof bundleInput === "string") {
-    try { parsed = JSON.parse(bundleInput); } catch { return false; }
-  } else if (bundleInput && typeof bundleInput === "object") {
-    parsed = bundleInput;
+  let parsed = bundleInput;
+  try {
+    for (let i = 0; i < 2 && typeof parsed === "string"; i++) parsed = JSON.parse(parsed);
+  } catch {
+    return false;
   }
-  if (!parsed || parsed.kind !== "vox-moderation-list") return false;
-
-  if (Array.isArray(parsed.blocked)) {
-    const current = getBlockedUsers();
-    const map = new Map(current.map((b) => [b.routeId, b]));
-    for (const b of parsed.blocked) {
-      if (b?.routeId) map.set(b.routeId, b);
-    }
-    saveStorage(BLOCKED_STORAGE, Array.from(map.values()));
-  }
-
-  if (Array.isArray(parsed.muted)) {
-    const current = getMutedUsers();
-    const map = new Map(current.map((m) => [m.routeId, m]));
-    for (const m of parsed.muted) {
-      if (m?.routeId) map.set(m.routeId, m);
-    }
-    saveStorage(MUTED_STORAGE, Array.from(map.values()));
-  }
-
+  if (parsed?.kind !== "vox-moderation-list") return false;
+  const [blocked, muted] = [validEntries(parsed.blocked), validEntries(parsed.muted)];
+  if (blocked.length) writeBlocked(JSON.stringify(joinEntries(getBlockedUsers(), blocked)));
+  if (muted.length) saveStorage(MUTED_STORAGE, joinEntries(getMutedUsers(), muted));
   return true;
 }

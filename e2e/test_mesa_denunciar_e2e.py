@@ -77,7 +77,7 @@ class MesaDenunciarE2ETests(PlaywrightE2EHarness):
                 page.wait_for_timeout(500)
                 avisos = [b for b in (a.bounding_box() for a in page.locator(".vox-toast").all()) if b]
                 self.assertEqual(len(avisos), 1, "no celular, um aviso por vez na Mesa")
-                self.assertGreaterEqual(avisos[0]["y"], page.locator(".dungeon-topbar").bounding_box()["y"], "abaixo do cabeçalho")
+                self.assertGreaterEqual(avisos[0]["y"], page.locator(".dungeon-segregation-strip").bounding_box()["y"], "abaixo do cabeçalho")
                 for sel in (".sv-xcard-fab", ".sv-report-fab:not(.sv-xcard-fab)"):
                     self.assertFalse(_sobrepoe(avisos[0], page.locator(sel).bounding_box()), f"{sel} coberto a {width}x{height}")
                 self.assertEqual(errors, [])
