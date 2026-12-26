@@ -307,25 +307,36 @@ export function renderDiceAside(state, opts = {}) {
 export const GAVETA_LINES = 3;
 
 /**
- * Barra da primeira tela do celular: a última fala visível (ou o erro do dado digitado), o campo de fala e "Rolar d20". A
+ * Barra da primeira tela do celular: a última fala visível (com o erro do dado, se houver, em linha própria), o campo de fala e "Rolar d20". A
  * Carta X e Denunciar, fixas, ocupam os lados da linha de Rolar (`sv-mesa-cartas.css`).
  * @param {object} state Estado da sessão dungeon.
  * @returns {string} HTML da barra.
  */
 export function renderTalkBar(state) {
-  const last = visibleChronicle(state).at(-1);
-  const line = last ? `<strong>${escapeHtml(last.speaker)}</strong> ${escapeHtml(checkEntryText(last, state.campaignDoc || state))}` : "A crônica ainda está vazia.";
   const secret = state.rollSecret ? `${dungeonIcon("lock", 13)}<span class="sr-only">, só para o Mestre</span>` : "";
   return `
-      <p class="sv-ultima-fala">${state.rollError ? escapeHtml(state.rollError) : line}</p>
-      ${renderActionForm(state, { compact: true })}
-      <div class="sv-linha-acoes"><button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="roll-d20" data-focus-zone="barra"><span>Rolar d20</span>${secret}</button></div>`;
+      ${state.rollError ? `<p class="sv-ultima-fala sv-aviso-dado">${escapeHtml(state.rollError)}</p>` : ""}
+      <p class="sv-ultima-fala">${renderLastLine(state)}</p>
+      <div class="sv-barra-fala">${renderActionForm(state, { compact: true })}
+      <div class="sv-linha-acoes"><button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="roll-d20" data-focus-zone="barra"><span>Rolar d20</span>${secret}</button></div></div>`;
+}
+
+const isSecretEntry = (entry) => entry.visibility === "gm" || entry.visibility === "blind";
+const secretMark = (entry) => (isSecretEntry(entry) ? `${dungeonIcon("lock", 13)}<span class="sr-only">Só para o Mestre:</span> ` : "");
+
+/** A última fala numa linha: o nome até a vírgula e, na rolagem, o total num elemento próprio, que as reticências não cortam. */
+function renderLastLine(state) {
+  const last = visibleChronicle(state).at(-1);
+  if (!last) return "A crônica ainda está vazia.";
+  const text = checkEntryText(last, state.campaignDoc || state);
+  const [, before, total, tag] = (String(last.badge).startsWith("Rolagem") && /^(.*) = (-?\d+)(\D*)$/s.exec(text)) || [null, text, "", ""];
+  const totalHtml = total ? `<strong class="sv-fala-total">= ${total}</strong>` : "";
+  return `${secretMark(last)}<span class="sv-fala-texto"><strong>${escapeHtml(String(last.speaker).split(",")[0])}</strong> ${escapeHtml(before + tag)}</span>${totalHtml}`;
 }
 
 function renderGavetaLine(entry, state) {
-  const secret = entry.visibility === "gm" || entry.visibility === "blind";
-  const lock = secret ? `${dungeonIcon("lock", 13)}<span class="sr-only">Só para o Mestre:</span> ` : "";
-  return `<li${secret ? ' class="is-secret-roll"' : ""}>${lock}<strong>${escapeHtml(entry.speaker)}</strong> ${escapeHtml(checkEntryText(entry, state.campaignDoc || state))}</li>`;
+  const secret = isSecretEntry(entry);
+  return `<li${secret ? ' class="is-secret-roll"' : ""}>${secretMark(entry)}<strong>${escapeHtml(entry.speaker)}</strong> ${escapeHtml(checkEntryText(entry, state.campaignDoc || state))}</li>`;
 }
 
 /**

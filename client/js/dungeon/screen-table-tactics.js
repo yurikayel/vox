@@ -6,6 +6,7 @@
  */
 import { escapeHtml } from "../shared/html.js";
 import { renderAvatar } from "./sv-avatar.js";
+import { dungeonIcon } from "./rpg-illustrations.js";
 import { projectInitiativeForPlayer } from "./vtt-tactics-reducer.js";
 import { conditionChoices, linkedSheet } from "./token-ficha.js";
 import { createInitiativeState } from "./vtt-tactics-schema.js";
@@ -69,9 +70,10 @@ export function renderTacticalToolbar(state, scene, floor, isGm) {
         <button type="button" class="dungeon-chip-btn" data-dungeon="clear-aoes">Limpar AoE</button>
       </div>`
     : "";
+  const icon = isNarrowTable() ? dungeonIcon("tools", 20) : "";
   return `
     <details class="sv-dock" data-dungeon-details="sv-dock" data-sv-dock${dockOpenAttr()}>
-      <summary class="sv-dock-handle"><span class="dungeon-eyebrow dungeon-toolbar-title">Ferramentas</span></summary>
+      <summary class="sv-dock-handle">${icon}<span class="dungeon-eyebrow dungeon-toolbar-title">Ferramentas</span></summary>
       <div class="sv-dock-body">
         <div class="dungeon-chips-row dungeon-tactics-tools" role="group" aria-label="Ferramentas do mapa">${toolBtns}</div>
         ${gmActionRow}

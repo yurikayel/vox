@@ -332,6 +332,7 @@ export function simulatePillarFailover(state) {
 export function performFairD20Roll(state, randomBytes = crypto.getRandomValues(new Uint8Array(32))) {
   const hex = Array.from(randomBytes, (b) => b.toString(16).padStart(2, "0")).join("");
   state.lastRoll = { dieSides: 20, value: sampleUnbiasedDieFromDigest(hex, 20), committed: false };
+  state.rollError = "";
   markVaultTrigger(state);
   return state;
 }
@@ -378,6 +379,7 @@ export function resolveTableActionAuthor(state, as) {
 export function submitTableAction(state, actionText, opts = {}) {
   const clean = String(actionText || "").trim();
   if (!clean) return state;
+  state.rollError = ""; // o erro de dado ou o aviso de névoa já foi lido
   const { speaker, isGm } = resolveTableActionAuthor(state, opts.as);
   state.chronicle.push({ id: `turn-${state.chronicle.length + 1}`, speaker, badge: isGm ? GM_BADGE : "Ação", text: clean, rollNote: "" });
   // Sugestão de teste só para o Escudo do Mestre: não entra na crônica nem mexe na ficha.

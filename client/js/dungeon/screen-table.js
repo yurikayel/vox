@@ -96,7 +96,20 @@ function renderDioramaLensStrip(state) {
   return renderDioramaModePill(state?.dioramaMode || "2d");
 }
 
-function renderMapControlsBar(scene, floor, state, isGm) {
+const ZOOM_OUT = `<button type="button" class="dungeon-chip-btn" data-dungeon="canvas-zoom-out" aria-label="Diminuir zoom">−</button>`;
+const ZOOM_IN = `<button type="button" class="dungeon-chip-btn" data-dungeon="canvas-zoom-in" aria-label="Aumentar zoom">+</button>`;
+
+/** Coluna ao lado do mapa no celular: Ferramentas, Ajustar e zoom, fora do mapa para não cobrir peça. */
+function renderMapRail(toolbarHtml) {
+  return `<div class="sv-trilho-mapa">${toolbarHtml}
+        <button type="button" class="dungeon-chip-btn" data-dungeon="canvas-fit" aria-label="Ajustar: enquadrar mapa inteiro">${dungeonIcon("fit", 20)}</button>
+        ${ZOOM_IN}
+        ${ZOOM_OUT}</div>`;
+}
+
+function renderMapControlsBar(scene, state, narrow) {
+  const floor = activeFloorOf(scene);
+  const isGm = state.viewerRole === "gm";
   const gridLabel = floor?.grid?.type === "hex" ? "Hex" : "Quadrada";
   const zoomPct = Math.round((state.camera?.zoom || 1) * 100);
   const gridBtn = isGm
@@ -109,10 +122,10 @@ function renderMapControlsBar(scene, floor, state, isGm) {
       </div>
       <div class="dungeon-chips-row">
         ${renderDioramaLensStrip(state)}
-        <button type="button" class="dungeon-chip-btn" data-dungeon="canvas-zoom-out" aria-label="Diminuir zoom">−</button>
-        <button type="button" class="dungeon-chip-btn" data-dungeon="canvas-fit" aria-label="Enquadrar mapa inteiro">Ajustar</button>
+        ${narrow ? "" : `${ZOOM_OUT}
+        <button type="button" class="dungeon-chip-btn" data-dungeon="canvas-fit" aria-label="Enquadrar mapa inteiro">Ajustar</button>`}
         <button type="button" class="dungeon-chip-btn" data-dungeon="canvas-reset">100%</button>
-        <button type="button" class="dungeon-chip-btn" data-dungeon="canvas-zoom-in" aria-label="Aumentar zoom">+</button>
+        ${narrow ? "" : ZOOM_IN}
         ${gridBtn}
         ${renderRoleToggleOrBadge(state, isGm)}
       </div>
@@ -150,12 +163,24 @@ function shouldShowInitiative(state, scene, isGm) {
 
 const activeFloorOf = (scene) => scene.floors.find((f) => f.z === scene.activeFloorZ) || scene.floors[0];
 
-/** Mapa com as ferramentas flutuando sobre ele; `initHtml` é o trilho de iniciativa (vazio na primeira tela do celular). */
-function renderMapStage(state, scene, initHtml) {
+const tokensInView = (state, scene) => (scene.tokens || []).filter((t) => t.floorZ === activeFloorOf(scene).z && (state.viewerRole === "gm" || t.layer === "player"));
+
+function renderEmptyMap(state, scene) {
+  if (tokensInView(state, scene).length) return "";
+  const hint = state.viewerRole === "gm" ? "Use Adicionar Token abaixo do mapa." : "O Mestre ainda não colocou ninguém aqui.";
+  return `<p class="dungeon-map-empty" role="status">Nenhum token neste andar. ${hint}</p>`;
+}
+
+/**
+ * Palco do mapa. Em tela larga as ferramentas e o trilho de iniciativa (`initHtml`) flutuam sobre ele; no celular
+ * (`rail`) as ferramentas vão para a coluna ao lado, e o aviso de mapa vazio, para cima do mapa.
+ */
+function renderMapStage(state, scene, initHtml, rail = false) {
+  const place = rail ? renderMapRail : String;
   return `
       <div class="sv-stage" data-sv-stage>
         <canvas id="dungeon-vtt-canvas" class="dungeon-vtt-canvas" width="768" height="480" tabindex="0" aria-label="Tabuleiro 2D da cena" aria-describedby="sv-map-hint"></canvas>
-        ${renderTacticalToolbar(state, scene, activeFloorOf(scene), state.viewerRole === "gm")}
+        ${place(renderTacticalToolbar(state, scene, activeFloorOf(scene), state.viewerRole === "gm"))}
         ${initHtml}
       </div>`;
 }
@@ -170,25 +195,21 @@ function renderFirstScreen(state, scene, title, noticeBanner) {
       <h1 class="sr-only">${escapeHtml(title)}</h1>
       ${renderTurnLine(state, scene, state.viewerRole === "gm")}
       ${noticeBanner}
-      ${renderMapStage(state, scene, "")}
+      ${renderMapStage(state, scene, renderEmptyMap(state, scene), true)}
       ${renderTalkBar(state)}
     </section><!-- data-sv-primeira-fim -->`;
 }
 
 function renderInteractiveMapSection(state, scene, narrow) {
-  const floor = activeFloorOf(scene);
   const isGm = state.viewerRole === "gm";
-  const visibleTokens = (scene.tokens || []).filter((t) => t.floorZ === floor.z && (isGm || t.layer === "player"));
-  const rosterHtml = visibleTokens.map((t) => renderTokenRosterRow(t, isGm, state.selectedTokenId)).join("");
-  const emptyHint = isGm ? "Use Adicionar Token abaixo do mapa." : "O Mestre ainda não colocou ninguém aqui.";
-  const emptyHtml = visibleTokens.length ? "" : `<p class="dungeon-map-empty" role="status">Nenhum token neste andar. ${emptyHint}</p>`;
+  const rosterHtml = tokensInView(state, scene).map((t) => renderTokenRosterRow(t, isGm, state.selectedTokenId)).join("");
   const notice = isGm && state.mapNotice ? `<p class="dungeon-inline-status" role="status">${escapeHtml(state.mapNotice)}</p>` : "";
   const initHtml = shouldShowInitiative(state, scene, isGm) ? renderInitiativePanel(state, scene, isGm) : "";
   return `
     <section class="dungeon-panel${narrow ? "" : " dungeon-map-hero"}" ${narrow ? 'aria-label="Controles do mapa"' : 'aria-label="Mapa tático 2D" data-dungeon-zone="mapHero"'}>
-      ${renderMapControlsBar(scene, floor, state, isGm)}
+      ${renderMapControlsBar(scene, state, narrow)}
       ${isGm || narrow ? "" : renderTurnBanner(state, scene)}
-      ${emptyHtml}
+      ${narrow ? "" : renderEmptyMap(state, scene)}
       ${narrow ? initHtml : renderMapStage(state, scene, initHtml)}
       <p id="sv-map-hint" class="sv-map-hint">Arraste tokens para mover · Ctrl+roda ou pinça para zoom</p>
       ${renderMapHud(state, scene)}

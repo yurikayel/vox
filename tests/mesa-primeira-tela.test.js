@@ -6,7 +6,7 @@ import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { assertNoImportant, readCss, ruleBody } from "./helpers/css-contrato.js";
-import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js";
+import { createDungeonSessionState, performFairD20Roll, submitTableAction } from "../client/js/dungeon/dungeon-state.js";
 import { buildFocusSelector } from "../client/js/dungeon/dungeon-dom-focus.js";
 import { renderTableScreen } from "../client/js/dungeon/screen-table.js";
 
@@ -131,6 +131,76 @@ test("foco: o botão da linha da vez é o mesmo com e sem combate; ao rolar a in
   const id = (state) => /<button[^>]*\sid="([^"]+)"[^>]*data-focus-zone="vez"/.exec(primeira(mesa(state)))?.[1];
   assert.ok(id(fresh("gm")), "o botão tem id");
   assert.equal(id(fresh("gm")), id(emCombate("gm")));
+});
+
+test("erro de dado e aviso de névoa ficam em linha própria: a última fala continua à vista", () => {
+  const tela = primeira(mesa(fresh("player", { rollError: "A névoa cobre esse lugar.", chronicle: [fala("Bia", "abriu a porta")] })));
+  assert.match(tela, /class="[^"]*sv-aviso-dado[^"]*"[^>]*>A névoa cobre esse lugar\./);
+  assert.match(tela, /sv-ultima-fala[^>]*>[\s\S]*abriu a porta/);
+  assert.doesNotMatch(primeira(mesa(fresh("player"))), /sv-aviso-dado/);
+});
+
+test("o erro de dado sai quando a pessoa fala ou rola de novo", () => {
+  const falou = fresh("player", { rollError: "Termo de dado inválido" });
+  submitTableAction(falou, "Abro a porta");
+  assert.equal(falou.rollError, "");
+  const rolou = fresh("player", { rollError: "Termo de dado inválido" });
+  performFairD20Roll(rolou);
+  assert.equal(rolou.rollError, "");
+});
+
+const rolagem = (text, visibility = "public") => ({ id: `r-${text}`, speaker: "Lyra, A Espada da Vila", badge: visibility === "public" ? "Rolagem" : "Rolagem GM", text, visibility });
+
+test("última fala: o total da rolagem vai num elemento próprio, depois do nome curto", () => {
+  const tela = primeira(mesa(fresh("player", { chronicle: [rolagem("Dano da espada longa: 2d6+3 → [4, 2] = 9")] })));
+  assert.match(tela, /<strong>Lyra<\/strong> Dano da espada longa: 2d6\+3 → \[4, 2\]<\/span><strong class="sv-fala-total">= 9<\/strong>/);
+  const critico = primeira(mesa(fresh("player", { chronicle: [rolagem("1d20 → [1] = 1 · FALHA CRÍTICA!")] })));
+  assert.match(critico, /sv-fala-total">= 1<\/strong>/);
+  assert.match(critico, /FALHA CRÍTICA!/);
+  assert.doesNotMatch(primeira(mesa(fresh("player", { chronicle: [fala("Ana", "a conta dá 2 = 2")] }))), /sv-fala-total/);
+});
+
+test("última fala: a rolagem só para o Mestre leva o cadeado e o texto para leitor de tela", () => {
+  const tela = primeira(mesa(fresh("gm", { chronicle: [rolagem("Emboscada: 1d20 → [7] = 7", "gm")] })));
+  assert.match(tela, /sv-ultima-fala[^>]*>\s*<svg[\s\S]*?<span class="sr-only">Só para o Mestre:<\/span>/);
+  assert.doesNotMatch(primeira(mesa(fresh("gm", { chronicle: [fala("Ana", "oi")] }))), /Só para o Mestre:/);
+});
+
+test("linha da vez: só o nome encolhe; a rodada fica fora do trecho que corta", () => {
+  assert.match(primeira(mesa(emCombate("gm", 1))), /<strong>Vez de Bia<\/strong> <span class="sv-vez-rodada">Rodada 2<\/span>/);
+  const css = readCss("sv-mesa-cartas.css");
+  assert.match(ruleBody(css, ".sv-vez--linha strong"), /text-overflow:\s*ellipsis/);
+  assert.match(ruleBody(css, ".sv-primeira .sv-vez-rodada"), /flex:\s*none/);
+});
+
+test("mapa: Ferramentas, Ajustar e zoom ficam ao lado do mapa, fora dele, e não se repetem embaixo", () => {
+  for (const role of ["gm", "player"]) {
+    const html = mesa(fresh(role));
+    const tela = primeira(html);
+    const trilho = tela.slice(tela.indexOf("sv-trilho-mapa"), tela.indexOf("sv-ultima-fala"));
+    for (const parte of ["sv-dock-handle", 'data-dungeon="canvas-fit"', 'data-dungeon="canvas-zoom-in"', 'data-dungeon="canvas-zoom-out"']) {
+      assert.ok(trilho.includes(parte), `${role}: ${parte}`);
+      assert.equal(html.split(parte).length - 1, 1, `${role}: ${parte} uma vez só`);
+    }
+  }
+  assert.doesNotMatch(mesa(fresh("gm"), false), /sv-trilho-mapa/);
+});
+
+test("mapa vazio: o aviso fica sobre o mapa, uma vez só", () => {
+  const state = fresh("player");
+  state.scene = { ...state.scene, tokens: [] };
+  const html = mesa(state);
+  assert.match(primeira(html), /dungeon-map-empty/);
+  assert.equal(html.split("dungeon-map-empty").length - 1, 1);
+});
+
+test("folha: a altura da primeira tela desconta a faixa de conta e o aviso de versão nova", () => {
+  const altura = (folha, seletor) => /(?:^|;\s*)height:\s*calc\(([^;]+)\)/.exec(ruleBody(readCss(folha), seletor))?.[1] || "";
+  const base = altura("sv-mesa-cartas.css", ".sv-primeira");
+  assert.match(base, /--exit-banner-h/);
+  const comAviso = altura("update-notice.css", "body:has(.update-notice) .sv-primeira");
+  assert.equal(comAviso.replace(" - var(--update-notice-h, 62px)", ""), base, "a mesma conta, menos o aviso");
+  assert.notEqual(comAviso, base);
 });
 
 test("folha: mapa flexível, texto de 13 px ou mais, alvo de 44 px e sem !important", () => {

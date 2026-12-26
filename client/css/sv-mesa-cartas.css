@@ -141,8 +141,9 @@
   flex-direction: column;
   gap: 0.375rem;
   min-width: 0;
-  min-height: 20rem;
-  height: calc(100dvh - var(--exit-banner-h, 0px) - 3.5625rem - 2.8125rem); /* faixa de conta, barra de baixo e faixa do alto */
+  min-height: min-content;
+  /* Faixa de conta, barra de baixo e faixa do alto. Com o aviso de versão nova, a conta fica em update-notice.css. */
+  height: calc(100dvh - var(--exit-banner-h, 0px) - 3.5625rem - 2.8125rem);
   padding-bottom: 0.375rem;
 }
 
@@ -153,16 +154,27 @@
 }
 
 .sv-primeira .sv-vez--linha {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  gap: 0;
   align-items: center;
   justify-content: space-between;
   min-height: 2.875rem;
   padding: 0 0 0 0.75rem;
 }
 
+/* Só o nome encolhe; a rodada fica inteira. Com texto grande o botão passa para a linha de baixo. */
 .sv-vez--linha > p {
+  display: flex;
+  flex: 1 1 8rem;
+  gap: 0.375rem;
+  align-items: baseline;
   min-width: 0;
   margin: 0;
+  padding-right: 0.375rem;
+}
+
+.sv-vez--linha strong {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -175,6 +187,7 @@
 }
 
 .sv-primeira .sv-vez-rodada {
+  flex: none;
   font-size: 0.8125rem;
 }
 
@@ -184,8 +197,43 @@
 }
 
 .sv-primeira > .sv-stage {
+  display: flex;
   flex: 1 1 0;
-  min-height: 7.5rem;
+  gap: 0.25rem;
+  min-height: 5rem;
+  contain: size; /* o desenho e a coluna de botões não empurram a altura: senão o mapa cresce sozinho e a câmera muda no meio do arraste */
+}
+
+.sv-stage > .dungeon-vtt-canvas {
+  min-width: 0;
+}
+
+/* Coluna ao lado do mapa: não cobre peça. Se o mapa ficar baixo, ela rola por dentro. */
+.sv-trilho-mapa {
+  display: flex;
+  flex: 0 0 2.75rem;
+  flex-direction: column;
+  gap: 0.25rem;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.sv-trilho-mapa > .dungeon-chip-btn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 100%;
+  padding: 0;
+  font-size: 1.125rem;
+}
+
+.sv-primeira .dungeon-map-empty {
+  position: absolute;
+  right: 3.5rem;
+  bottom: 0.5rem;
+  left: 0.5rem;
+  background: var(--sa-surface-high);
+  pointer-events: none;
 }
 
 .dungeon-sanctum .sv-primeira .sv-stage .dungeon-vtt-canvas {
@@ -193,16 +241,46 @@
 }
 
 .sv-ultima-fala {
-  overflow: hidden;
+  display: flex;
+  gap: 0.25rem;
+  align-items: baseline;
   font-size: 0.8125rem;
   line-height: 1.4;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-/* Quem fala (só o Mestre), campo e Falar numa linha só. */
+.sv-ultima-fala > svg,
+.sv-fala-total {
+  flex: none;
+}
+
+/* Duas linhas; em janela baixa, uma (fim da folha). O total da rolagem fica fora do corte. */
+.sv-fala-texto {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.sv-aviso-dado {
+  color: var(--sa-secondary);
+}
+
+/* Presa logo acima da barra de baixo, alinhada com a Carta X e Denunciar, mesmo quando a coluna passa da janela. */
+.sv-barra-fala {
+  position: sticky;
+  bottom: calc(var(--exit-banner-h, 0px) + 3.5625rem + 0.375rem);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  background: var(--sa-surface-lowest);
+}
+
+/* Quem fala (só o Mestre), campo e Falar numa linha só; com texto grande, "Quem fala" ganha a própria. */
 .sv-primeira .sv-fala {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.375rem;
   padding: 0;
   border: 0;
@@ -210,7 +288,7 @@
 }
 
 .sv-primeira .sv-fala .dungeon-input-row {
-  flex: 1 1 0;
+  flex: 1 1 11rem;
   flex-direction: row;
   flex-wrap: nowrap;
   gap: 0.375rem;
@@ -219,7 +297,7 @@
 }
 
 .sv-primeira .sv-fala .dungeon-input-row:has(select) {
-  flex: 0 0 5.75rem;
+  flex: 0 1 5.75rem;
 }
 
 .sv-primeira .sv-fala .dungeon-input {
@@ -236,13 +314,25 @@
   padding: 0 0.75rem;
 }
 
+/* As pontas reservam o lugar da Carta X e de Denunciar. Com texto grande as três não cabem lado a lado: Rolar sobe uma linha. */
 .sv-linha-acoes {
   display: flex;
-  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+}
+
+.sv-linha-acoes::before,
+.sv-linha-acoes::after {
+  content: "";
+  flex: 1 1 5.75rem;
+}
+
+.sv-linha-acoes::after {
+  min-height: 2.75rem;
 }
 
 .sv-primeira .sv-linha-acoes .dungeon-btn {
-  width: calc((100% - 1rem) / 3);
+  flex: 1 1 5.75rem;
   min-height: 2.75rem;
   padding: 0 0.25rem;
 }
@@ -254,7 +344,7 @@
 
   /* Uma faixa só no alto: a saída e o aviso de roteiro fixo. A marca repete a barra de baixo; a nota da demonstração desce. */
   .dungeon-sanctum:has(.sv-primeira) .dungeon-segregation-strip {
-    flex-wrap: nowrap;
+    gap: 0 0.5rem;
     min-height: 2.8125rem;
     padding: 0 0.5rem;
   }
@@ -268,7 +358,6 @@
   .dungeon-sanctum:has(.sv-primeira) .dungeon-fiction-badge {
     font-family: inherit;
     font-size: 0.8125rem;
-    white-space: nowrap;
   }
 
   .dungeon-sanctum:has(.sv-primeira) :is(.dungeon-topbar, .sv-so-largo) {
@@ -280,16 +369,35 @@
     font-size: 0.8125rem;
   }
 
-  /* Ferramentas: fechada, só o puxador no canto do mapa; aberta, a folha de baixo de sempre. */
+  /* Ferramentas: fechada, um botão com ícone na coluna ao lado do mapa; aberta, a folha de baixo de sempre. */
   .sv-primeira .sv-dock:not([open]) {
-    position: absolute;
-    top: 0.375rem;
-    right: 0.375rem;
-    bottom: auto;
-    left: auto;
-    z-index: 3;
+    position: static;
+    flex: none;
     border: 1px solid var(--sa-outline-variant);
     border-radius: var(--sv-radius);
+  }
+
+  .sv-primeira .sv-dock:not([open]) > .sv-dock-handle {
+    justify-content: center;
+    padding: 0;
+    list-style: none;
+  }
+
+  .sv-primeira .sv-dock:not([open]) .dungeon-toolbar-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .sv-primeira .sv-dock-handle {
+    gap: 0.5rem;
+  }
+
+  /* Com a folha aberta o botão sai da coluna; o lugar dele fica, para os outros não pularem. */
+  .sv-trilho-mapa:has(.sv-dock[open]) {
+    padding-top: 3.125rem;
   }
 
   .sv-primeira .sv-dock-handle .dungeon-toolbar-title {
@@ -306,7 +414,7 @@
   .dungeon-sanctum:has(.sv-primeira) .sv-report-fab {
     right: 0.5rem;
     bottom: calc(var(--exit-banner-h, 0px) + 3.5625rem + 0.375rem);
-    width: calc((100% - 2rem) / 3);
+    min-width: calc((100% - 2rem) / 3);
     padding: 0 0.25rem;
   }
 
@@ -325,11 +433,18 @@
   }
 }
 
-@media (max-width: 40em) and (min-height: 40em) {
-  .sv-primeira .sv-ultima-fala {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    white-space: normal;
+/* Janela baixa: uma linha para a última fala. */
+@media (max-height: 39.99em) {
+  .sv-primeira .sv-ultima-fala:not(.sv-aviso-dado) .sv-fala-texto {
+    display: block;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* Texto muito ampliado ou teclado que encolhe a janela: a barra de fala rola com a página, para não tapar o mapa. */
+@media (max-height: 29.99em) {
+  .sv-barra-fala {
+    position: static;
   }
 }
