@@ -219,6 +219,9 @@ test("computeFitCamera - encaixa o piso no canvas com mínimos e zoom limitado a
   assert.deepEqual([cam.panX, cam.panY], [250, 200]);
   const small = scene.computeFitCamera({ clientWidth: 100, clientHeight: 100 }, { widthPx: 1000, heightPx: 1000 });
   assert.ok(small.zoom < 0.5);
+  const baixo = scene.computeFitCamera({ clientWidth: 304, clientHeight: 150 }, { widthPx: 400, heightPx: 400 });
+  assert.equal(baixo.panY, Math.round((150 - 400 * baixo.zoom) / 2), "centro pela altura real, sem piso de 180 px");
+  assert.ok(baixo.zoom < 0.34, "cabe na altura real");
   const dflt = scene.computeFitCamera(null, null);
   assert.ok(dflt.zoom > 0 && dflt.zoom <= 1);
 });
@@ -242,4 +245,32 @@ test("mountSceneCanvas - sem canvas devolve função vazia; com canvas desenha e
   assert.ok(Object.keys(listeners).length > 0);
   detach();
   assert.equal(Object.keys(listeners).length, 0);
+});
+
+test("mountSceneCanvas - o mapa que muda de altura se enquadra de novo, até a pessoa mexer na câmera", () => {
+  const state = createDungeonSessionState({ viewerRole: "gm", campaignId: "", syncPeer: null });
+  const ctx = new Proxy({}, { get: () => () => {} });
+  const canvas = {
+    width: 304, height: 200, clientWidth: 304, clientHeight: 200, style: {}, getContext: () => ctx,
+    getBoundingClientRect: () => ({ left: 0, top: 0 }), addEventListener() {}, removeEventListener() {},
+  };
+  const antes = globalThis.ResizeObserver;
+  let mudou = () => {};
+  globalThis.ResizeObserver = class { constructor(fn) { mudou = fn; } observe() {} disconnect() {} };
+  try {
+    const container = { querySelector: (sel) => (sel === "#dungeon-vtt-canvas" ? canvas : null) };
+    const detach = scene.mountSceneCanvas(container, state, { store: createVttStore(createMemoryVttBackend()) });
+    canvas.clientHeight = 140;
+    mudou();
+    const floor = scene.getActiveScene(state).floors[0];
+    assert.deepEqual({ ...state.camera }, { ...state.camera, ...scene.computeFitCamera(canvas, floor) });
+    state._cameraTouched = true;
+    const dela = { ...state.camera };
+    canvas.clientHeight = 200;
+    mudou();
+    assert.deepEqual({ ...state.camera }, dela, "a câmera de quem mexeu não muda");
+    detach();
+  } finally {
+    globalThis.ResizeObserver = antes;
+  }
 });

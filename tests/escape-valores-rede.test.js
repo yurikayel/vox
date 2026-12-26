@@ -2,7 +2,7 @@ import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const render = await import("../client/js/render.js");
+const render = { ...(await import("../client/js/render.js")), ...(await import("../client/js/render/network.js")) };
 const { normalizePostAspect } = await import("../client/js/render/util.js");
 const { sanitizeMediaUrl } = await import("../client/js/shared/html.js");
 const profileDirectory = await import("../client/js/profile-directory.js");

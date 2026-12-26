@@ -21,8 +21,9 @@ import { getDefaultVttStore } from "./vtt-store.js";
 import { createVttSyncPeer } from "./vtt-sync.js";
 import { buildRoomInviteHref, forgetGuestInvite, generateVttKeypair, signVttOp, verifyVttOpSignature } from "./vtt-sync-codec.js";
 import { chooseVttTransport, readMesaRedeConvite, saveMesaRedeConvite } from "./vtt-rede-escolha.js";
+import { sanitizeDisplayName } from "./vtt-fairplay-nome.js";
 import { wireFairplayDriver } from "./vtt-fairplay-wire.js";
-import { closeRoomLinks, leaveCampaignRoom, roomToken, stillInRoom } from "./dungeon-sync-bridge.js";
+import { closeRoomLinks, leaveCampaignRoom, markHostTab, roomToken, stillInRoom } from "./dungeon-sync-bridge.js";
 
 const HOST_ELSEWHERE_NOTICE = "Esta mesa já está aberta como Mestre em outra aba deste aparelho. Use aquela aba, ou feche-a e recarregue esta.";
 const HOST_KEY_MISMATCH_NOTICE = "A chave do Mestre guardada neste aparelho não confere com esta mesa. Gere um novo convite para voltar a conduzir; os convites antigos deixam de valer.";
@@ -210,6 +211,32 @@ async function closeDoorForMinorsBand(state, opts, { pair, store, room }) {
   if (stillInRoom(state, room)) hydrateStateFromCampaign(state, saved.campaign); // a porta fecha em A mesmo depois da troca; só a tela não volta para A
 }
 
+/** Quantos nomes o Mestre lembra; passou disso, esquece o mais antigo. */
+const MAX_KNOWN_NAMES = 200;
+
+/**
+ * Transporte do Mestre que lembra o nome de cada pessoa. O aparelho de quem joga também manda `HELLO_SYNC` só para pedir
+ * o estado de novo, sem nome, e o par trocaria o nome dela por vazio: ela sumiria da lista de silenciar e expulsar.
+ */
+function rememberingNames(transport, roomKey) {
+  const names = new Map();
+  const named = (msg) => {
+    if (msg?.kind !== "HELLO_SYNC" || msg.roomKey !== roomKey || !msg.from) return msg;
+    const name = sanitizeDisplayName(msg.name) || names.get(msg.from);
+    if (!name) return msg;
+    names.delete(msg.from);
+    names.set(msg.from, name);
+    if (names.size > MAX_KNOWN_NAMES) names.delete(names.keys().next().value);
+    return { ...msg, name };
+  };
+  return {
+    peerId: transport.peerId,
+    send: (to, msg) => transport.send(to, msg),
+    onMessage: (fn) => transport.onMessage((msg) => fn(named(msg))),
+    close: () => transport.close?.(),
+  };
+}
+
 async function openHostPeer(state, opts, { pair, tableId, roomKey, store }) {
   const room = roomToken(state, tableId);
   const stop = afterHostLock(state, room, await acquireHostLock(state, room, opts));
@@ -218,9 +245,10 @@ async function openHostPeer(state, opts, { pair, tableId, roomKey, store }) {
   const transport = await chooseHostTransport(state, opts, { pair, tableId });
   if (transport && !stillInRoom(state, room)) transport.close?.(); // a sessão saiu da sala enquanto o transporte nascia
   if (!transport || !stillInRoom(state, room)) return "none";
-  state.syncPeer = createVttSyncPeer({ role: "gm", campaignId: tableId, keypair: pair, store, transport, roomKey, ...hostSyncCallbacks(state, opts, room) });
+  state.syncPeer = createVttSyncPeer({ role: "gm", campaignId: tableId, keypair: pair, store, transport: rememberingNames(transport, roomKey), roomKey, ...hostSyncCallbacks(state, opts, room) });
   wireFairplayDriver(state, { peer: state.syncPeer, peerId: pair.routeId, store, campaignId: tableId });
   announceHost(state, transport, roomKey);
+  markHostTab(tableId);
   forgetGuestInvite(); // quem conduz uma mesa não volta à mesa do convite guardado na aba
   return "resumed";
 }
@@ -282,6 +310,23 @@ export async function wireHostSyncPeer(state, opts, ctx) {
 }
 
 /**
+ * Campanha com o Mestre na rota nova. O que estava em nome da rota antiga dele (fichas e tokens) passa junto: sem isso, a
+ * rota que ficou para trás pareceria a de alguém que joga.
+ */
+function withGmRoute(doc, gmRouteId) {
+  const old = doc.gmRouteId;
+  if (!old || old === NEVER_INVITED_ROUTE) return { ...doc, gmRouteId };
+  const mapValues = (map, fn) => Object.fromEntries(Object.entries(map || {}).map(([k, v]) => [k, fn(v)]));
+  const token = (t) => (t.ownerRouteId === old ? { ...t, ownerRouteId: gmRouteId } : t);
+  return {
+    ...doc,
+    gmRouteId,
+    sheetsById: mapValues(doc.sheetsById, (s) => (s?.owner_pubkey_p256 === old ? { ...s, owner_pubkey_p256: gmRouteId } : s)),
+    scenesById: mapValues(doc.scenesById, (sc) => ({ ...sc, tokens: (sc.tokens || []).map(token) })),
+  };
+}
+
+/**
  * Garante a campanha do convite gravada com `gmRouteId` apontando para o par do Mestre (ou cria uma a partir da sessão,
  * quando não há campanha aberta). Confere a sala depois de cada `await`: se a sessão trocou de campanha, desiste sem
  * regravar a campanha aberta agora e sem hidratar a anterior por cima dela.
@@ -295,7 +340,7 @@ export async function persistCampaignForHost(state, pair, store, room) {
   const cur = room.tableId ? await store.loadCampaign(room.tableId) : null;
   if (!stillInRoom(state, room)) return "";
   if (cur?.gmRouteId === pair.routeId) return room.tableId;
-  const saved = await store.saveCampaign({ ...(cur || buildCampaignFromSession(state)), gmRouteId: pair.routeId });
+  const saved = await store.saveCampaign(withGmRoute(cur || buildCampaignFromSession(state), pair.routeId));
   if (!stillInRoom(state, room)) return "";
   hydrateStateFromCampaign(state, saved);
   return saved.id;

@@ -5,9 +5,15 @@ import * as peers from "../peers.js";
 import * as voxels from "../voxels.js";
 import { honestMessage } from "../honest-errors.js";
 import { parseRoute } from "./route-parse.js";
-import { route } from "./navigation.js";
+import { route, setRedrawHold } from "./navigation.js";
 import { showHome, showTagFeed } from "./screens-home.js";
 import { bumpReplyCount, appendInlineReply } from "./compose-inline-replies.js";
+import { cardsOnScreen, isWritingComment, onWritingMayEnd, retractCard } from "../render/feed-comments.js";
+import { isWritingPost, writtenAssemblyForms } from "../render/compose-chrome.js";
+import { refreshNetworkChips, renderNetworkChip } from "../render/shell.js";
+import { getCachedRouteIdSync } from "../identity/index.js";
+import { getTombstone } from "../cache-node.js";
+import { isUserBlocked } from "../moderation.js";
 import { syncIdentity } from "./screens-network.js";
 import { clearInFlight } from "../shared/async-dedupe.js";
 
@@ -65,9 +71,91 @@ function handleGossipReply(item, cur) {
     }
   }
   if (cur.name === "topic" && (cur.id === item.id || cur.id === item.replyTo)) {
-    void redrawOpenScreen(cur);
+    void redrawOrHold(cur, () => redrawOpenScreen(cur));
   }
   share.showToast(`Nova resposta na publicação: ${(item.body || "").slice(0, 24)}…`);
+}
+
+/** Espera depois do último sinal: o toque que tirou o foco do campo ainda precisa chegar ao botão tocado. */
+const HELD_DELAY_MS = 400;
+/** Redesenho à espera de quem escreve, com o endereço em que ele vale. @type {{hash: string, draw: () => unknown}|null} */
+let held = null;
+let heldTimer = null;
+
+/** Há convocação ou voto de assembleia em escrita: com o foco, ou com algo mudado e não enviado. @returns {boolean} */
+const isWritingAssembly = () => writtenAssemblyForms().length > 0;
+
+/** Há um comentário, um post, uma convocação ou um voto em escrita nesta tela. @returns {boolean} */
+const isWriting = () => isWritingComment() || isWritingPost() || isWritingAssembly();
+
+/** Executa o redesenho guardado, se a pessoa terminou. Em outra tela ele já não serve: a navegação a desenhou. */
+function runHeldRedraw() {
+  if (!held) return;
+  clearTimeout(heldTimer);
+  heldTimer = setTimeout(() => {
+    if (!held || (held.hash === location.hash && isWriting())) return;
+    const { hash, draw } = held;
+    held = null;
+    if (hash === location.hash) void draw();
+  }, HELD_DELAY_MS);
+}
+
+/**
+ * Tira da tela, sem redesenhar, as publicações de conta bloqueada ou apagadas pelo autor: a rede entrega remoção de qualquer um.
+ * @returns {Promise<boolean>} `true` se saiu a publicação em que a pessoa escreve.
+ */
+async function dropRemovedCards() {
+  const gone = await Promise.all(cardsOnScreen().map(async (item) => {
+    if (!item.author) return item.form?.dataset.gone === "1";
+    if (!isUserBlocked(item.author) && (await getTombstone(item.id, item.author))?.author !== item.author) return false;
+    retractCard(item);
+    return Boolean(item.form);
+  }));
+  return gone.includes(true);
+}
+
+/**
+ * Redesenha a tela ou, se alguém escreve nela, guarda o redesenho e só tira o que foi apagado ou bloqueado. O tópico não espera,
+ * porque troca só o que está em volta do campo, a menos que ele mesmo tenha saído.
+ * @param {{name: string}} cur Rota atual.
+ * @param {() => unknown} draw Redesenho.
+ * @returns {Promise<void>}
+ */
+async function redrawOrHold(cur, draw) {
+  if (!isWriting()) {
+    draw();
+    return;
+  }
+  const { hash } = location;
+  const gone = await dropRemovedCards();
+  if (location.hash !== hash) return;
+  if (cur.name === "topic" && !gone) {
+    draw();
+    return;
+  }
+  held = { hash, draw };
+  runHeldRedraw(); // a pessoa pode ter terminado durante a consulta
+}
+
+/**
+ * Guarda um redesenho pedido pelo app ou por outra aba, se o foco está num dos campos, ou se há texto não enviado na
+ * assembleia ou num comentário, e a conta ainda é a que abriu a tela.
+ * @param {() => unknown} draw Redesenho.
+ * @param {string} fields Seletor dos campos.
+ * @returns {boolean} `true` se guardou.
+ */
+function holdWhileTyping(draw, fields) {
+  const owner = document.getElementById?.("feed-inline-composer")?.dataset?.account;
+  const writing = document.activeElement?.closest?.(fields)
+    || (fields.includes("[data-assembly-form]") && isWritingAssembly())
+    || (fields.includes(".post-comment-composer") && isWritingComment());
+  if (!writing || (owner && owner !== getCachedRouteIdSync())) {
+    held = null; // quem pediu desenha agora
+    return false;
+  }
+  held = { hash: location.hash, draw };
+  void dropRemovedCards();
+  return true;
 }
 
 /**
@@ -78,15 +166,15 @@ function handleGossipReply(item, cur) {
  */
 function refreshRouteForGossip(cur, item) {
   if (cur.name === "home") {
-    showHome(cur.feed);
+    void redrawOrHold(cur, () => showHome(cur.feed));
   } else if (cur.name === "community" && cur.id === item.communityId) {
-    void redrawOpenScreen(cur);
+    void redrawOrHold(cur, () => redrawOpenScreen(cur));
   } else if (cur.name === "proposal" && (cur.proposalId === item.proposalId || cur.proposalId === item.id)) {
     void redrawOpenScreen(cur);
   } else if (cur.name === "topic" && (cur.id === item.id || cur.id === item.replyTo)) {
-    void redrawOpenScreen(cur);
+    void redrawOrHold(cur, () => redrawOpenScreen(cur));
   } else if (cur.name === "tag-feed" && cur.slug) {
-    showTagFeed(cur.slug);
+    void redrawOrHold(cur, () => showTagFeed(cur.slug));
   }
 }
 
@@ -121,14 +209,29 @@ function showGossipToast(item) {
  */
 function handleGossipTombstone(tombstone, cur) {
   if (cur.name === "home") {
-    showHome(cur.feed);
+    void redrawOrHold(cur, () => showHome(cur.feed));
   } else if (cur.name === "community") {
-    void redrawOpenScreen(cur);
+    void redrawOrHold(cur, () => redrawOpenScreen(cur));
   } else if (cur.name === "topic" && cur.id === tombstone.id) {
-    location.hash = "#/";
+    void leaveRemovedTopic();
   } else if (cur.name === "tag-feed" && cur.slug) {
-    showTagFeed(cur.slug);
+    void redrawOrHold(cur, () => showTagFeed(cur.slug));
+  } else if (isWriting()) {
+    void dropRemovedCards();
   }
+}
+
+/** Volta para a Ágora quando o tópico aberto foi apagado; se a pessoa escreve nele, só depois que ela terminar. */
+async function leaveRemovedTopic() {
+  const goHome = () => { location.hash = "#/"; };
+  if (!isWritingComment()) {
+    goHome();
+    return;
+  }
+  const { hash } = location;
+  if (!(await dropRemovedCards()) || location.hash !== hash) return;
+  held = { hash, draw: goHome };
+  runHeldRedraw();
 }
 
 /**
@@ -137,11 +240,11 @@ function handleGossipTombstone(tombstone, cur) {
 function refreshAfterCentralMemorySync() {
   const cur = parseRoute();
   if (cur.name === "home") {
-    showHome(cur.feed);
+    void redrawOrHold(cur, () => showHome(cur.feed));
   } else if (cur.name === "tag-feed" && cur.slug) {
-    showTagFeed(cur.slug);
+    void redrawOrHold(cur, () => showTagFeed(cur.slug));
   } else if (Object.hasOwn(SCREEN_REDRAWS, cur.name)) {
-    void redrawOpenScreen(cur);
+    void redrawOrHold(cur, () => redrawOpenScreen(cur));
   }
 }
 
@@ -164,6 +267,11 @@ export function wireTabSyncAtBoot() {
   });
 }
 
+/** Acerta os selos de rede da tela com a conexão de agora. */
+function syncNetworkChips() {
+  refreshNetworkChips(renderNetworkChip(peers.getPeerMetrics(), peers.getRtcStatus(), peers.getPeerSettings()));
+}
+
 /**
  * Registra ouvintes de gossip, sinalização e recompensa de voxel local.
  *
@@ -184,7 +292,12 @@ export function bindGossipSubscriptions() {
     handleGossipTombstone(tombstone, parseRoute());
   });
 
+  onWritingMayEnd(runHeldRedraw);
+  setRedrawHold(holdWhileTyping);
+
+  for (const event of ["online", "offline", "vox:aparelhos-mudou"]) globalThis.addEventListener?.(event, syncNetworkChips);
   peers.onSignalingHealth((down) => {
+    syncNetworkChips();
     share.showToast(honestMessage(down ? "signalingDown" : "signalingBack"), down ? "warning" : "info");
   });
 

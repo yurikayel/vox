@@ -1,6 +1,5 @@
 /**
- * @file Painéis e envios de comentários inline e respostas aninhadas nos cartões do feed.
- *
+ * @file Comentários nos cartões e na tela do tópico: painel, campo único, rascunho por post e envio.
  * @module app/compose-inline-replies
  */
 
@@ -9,34 +8,32 @@ import * as mock from "../mock.js";
 import * as share from "../share.js";
 import * as cacheNode from "../cache-node.js";
 import * as localAccount from "../identity/index.js";
-import { persistLocalReply } from "./compose-shared.js";
+import { appendInlineReply, fieldOf, setComposerError, setReplyTarget, syncComposer, syncPanelCount, writingMayEnd } from "../render/feed-comments.js";
+import { insertTopicReply } from "../render/topic.js";
+import { persistLocalReply, publishStaysLocal, showKeptLocalToast } from "./compose-shared.js";
 
-/**
- * Lê do painel de comentários o tópico e a comunidade.
- *
- * @param {HTMLElement|null} panel Painel de comentários.
- * @returns {{topicId: string, commId: string}}
- */
-function commentListContext(panel) {
-  return {
-    topicId: panel?.dataset.topic || "",
-    commId: panel?.dataset.comm || "",
-  };
-}
+export { appendInlineReply, showMoreComments } from "../render/feed-comments.js";
+
+/** Comentário começado e não enviado, por conta e post. Vive na memória: sobrevive a trocar de tela, não a fechar o app. @type {Map<string, {text: string, parentId: string, name: string, href: string}>} */
+const drafts = new Map();
+/** Botão que abriu o campo do tópico, para devolver o foco. @type {WeakMap<object, HTMLElement>} */
+const openers = new WeakMap();
+
+/** Rascunhos em envio. Fora do campo, porque quem sai e volta encontra outro campo com o mesmo texto. @type {Set<string>} */
+const sending = new Set();
+
+const activeAccount = () => localAccount.getCachedRouteIdSync() || "";
+/** O texto é da conta que abriu o campo, mesmo que a ativa mude com ele na tela. */
+const draftKey = (form) => `${(form.dataset.account ||= activeAccount())}|${form.dataset.topic}`;
+const formNear = (el) => el?.closest(".post-comments, .topic-comments")?.querySelector(".post-comment-composer") || null;
 
 /**
  * Carrega respostas inline de um post (cache local P2P + mock deduplicado).
- *
  * @param {string} topicId ID do tópico.
  * @returns {Promise<object[]>} Lista consolidada de respostas.
  */
 export async function loadInlineReplies(topicId) {
-  let local = [];
-  try {
-    local = await cacheNode.getLocalPosts({ type: "reply", replyTo: topicId });
-  } catch {
-    local = [];
-  }
+  const local = await cacheNode.getLocalPosts({ type: "reply", replyTo: topicId }).catch(() => []);
   const myId = localAccount.getCachedRouteIdSync();
   const myName = localAccount.getDisplayName() || localAccount.getProfileEnrichment()?.displayName || "";
   const seen = new Set();
@@ -61,7 +58,6 @@ export async function loadInlineReplies(topicId) {
 
 /**
  * Abre ou fecha painel de comentários de um post.
- *
  * @param {HTMLElement} btn Botão acionador.
  * @param {HTMLElement} panel Painel de comentários.
  * @param {boolean} open Estado desejado.
@@ -72,11 +68,11 @@ export function setCommentOpen(btn, panel, open) {
   panel.classList.toggle("is-open", open);
   btn.setAttribute("aria-expanded", open ? "true" : "false");
   btn.classList.toggle("active", open);
+  if (!open) writingMayEnd();
 }
 
 /**
  * Fecha outros painéis de comentário abertos na página.
- *
  * @param {HTMLElement} keep Painel que deve permanecer aberto.
  * @returns {void}
  */
@@ -91,7 +87,6 @@ export function closeOtherCommentPanels(keep) {
 
 /**
  * Preenche feed de comentários no painel.
- *
  * @param {HTMLElement} panel Painel de comentários.
  * @param {object[]} replies Respostas a renderizar.
  * @returns {void}
@@ -101,22 +96,24 @@ export function fillCommentFeed(panel, replies) {
   if (slot) {
     slot.outerHTML = render.renderCommentList(replies, {
       topicId: panel.dataset.topic || "",
-      commId: panel.dataset.comm || "",
     });
   }
   panel.dataset.loaded = "1";
+  syncPanelCount(panel);
 }
 
 /**
  * Alterna painel de comentários e carrega respostas sob demanda.
- *
  * @param {HTMLElement} btn Botão de comentários do artigo.
  * @returns {Promise<void>}
  */
 export async function togglePostComments(btn) {
   const article = btn.closest("article");
   const panel = article?.querySelector(".post-comments");
-  if (!panel) return;
+  if (!panel) {
+    openTopicComposer(btn);
+    return;
+  }
   const opening = panel.hasAttribute("hidden");
   if (!opening) {
     setCommentOpen(btn, panel, false);
@@ -124,200 +121,203 @@ export async function togglePostComments(btn) {
   }
   closeOtherCommentPanels(panel);
   setCommentOpen(btn, panel, true);
-  if (panel.dataset.loaded === "1") {
-    panel.querySelector(".post-comment-input")?.focus();
-    return;
-  }
+  prepareComposer(panel.querySelector(".post-comment-composer"));
+  panel.querySelector(".post-comment-input")?.focus(); // antes da lista: quando ela chega, a pessoa já pode estar escrevendo
+  if (panel.dataset.loaded === "1") return;
   const slot = panel.querySelector(".post-comments-feed");
-  if (slot) slot.innerHTML = `<p class="post-comments-empty">Carregando respostas…</p>`;
+  if (slot) slot.innerHTML = `<p class="post-comments-empty">Carregando comentários…</p>`;
   const replies = await loadInlineReplies(panel.dataset.topic);
   fillCommentFeed(panel, replies);
   const countEls = article.querySelectorAll(".count-replies");
   for (const el of countEls) {
     el.textContent = replies.length > 0 ? String(replies.length) : "";
   }
-  panel.querySelector(".post-comment-input")?.focus();
+}
+
+/** Guarda o que a pessoa escreveu, com quem ela responde. Campo vazio apaga o guardado. */
+function saveDraft(form) {
+  const text = fieldOf(form).value;
+  const key = draftKey(form);
+  if (text.trim()) drafts.set(key, { text, parentId: form.dataset.parent || "", name: form.dataset.parentName || "", href: globalThis.location?.hash || "#/" });
+  else drafts.delete(key);
+  globalThis.voxUpdate?.keepsDraft?.("comentario", findKeptComment);
+}
+
+/** Comentários não enviados que "Atualizar" apagaria, fora os da tela `here`. O de outra conta só é contado: nem texto, nem nome, nem lugar. */
+function findKeptComment(here) {
+  const of = (account) => [...drafts].filter(([key]) => key.startsWith(`${account}|`)).map(([, draft]) => draft);
+  const me = activeAccount();
+  const mine = of(me).find((draft) => draft.href !== here);
+  const other = localAccount.listVaultAccountsSync().some(({ routeId }) => routeId !== me && of(routeId).length);
+  const what = [mine && "o comentário que estava escrevendo", other && "um comentário de outra conta deste aparelho"].filter(Boolean).join(" e ");
+  return what ? { what, href: mine?.href || globalThis.location?.hash || "#/" } : null;
 }
 
 /**
- * Insere resposta inline no DOM do painel de comentários.
- *
- * @param {HTMLElement} panel Painel de comentários.
- * @param {object} reply Resposta a inserir.
+ * Reage a cada letra: guarda o texto e atualiza o contador e o botão.
+ * @param {HTMLFormElement} form Campo de comentário.
  * @returns {void}
  */
-export function appendInlineReply(panel, reply) {
-  const parentId = reply.parentId || "";
-  if (parentId) {
-    appendNestedInlineReply(panel, parentId, reply);
-    return;
-  }
-  let list = panel?.querySelector(".post-comment-list");
-  if (!list) {
-    const feed = panel?.querySelector(".post-comments-feed");
-    if (feed) feed.innerHTML = `<ul class="post-comment-list"></ul>`;
-    list = panel?.querySelector(".post-comment-list");
-  }
-  panel?.querySelector(".post-comments-empty")?.remove();
-  if (list) {
-    list.insertAdjacentHTML(
-      "beforeend",
-      render.renderInlineReplyItem(reply, commentListContext(panel)),
-    );
-  }
+export function onCommentInput(form) {
+  saveDraft(form);
+  setComposerError(form, "");
+  syncComposer(form);
 }
 
-/**
- * Insere resposta aninhada sob o comentário pai no DOM.
- *
- * @param {HTMLElement} panel Painel de comentários.
- * @param {string} parentId ID do comentário pai.
- * @param {object} reply Resposta aninhada a inserir.
- * @returns {void}
- */
-export function appendNestedInlineReply(panel, parentId, reply) {
-  const parentItem = panel?.querySelector(`[data-comment-id="${parentId}"]`);
-  if (!parentItem) {
-    appendInlineReply(panel, { ...reply, parentId: "" });
-    return;
-  }
-  let nested = parentItem.querySelector(":scope > .post-comment-body > .post-comment-nested-list");
-  if (!nested) {
-    parentItem
-      .querySelector(".post-comment-body")
-      ?.insertAdjacentHTML("beforeend", `<ul class="post-comment-nested-list"></ul>`);
-    nested = parentItem.querySelector(":scope > .post-comment-body > .post-comment-nested-list");
-  }
-  if (nested) {
-    nested.insertAdjacentHTML(
-      "beforeend",
-      render.renderInlineReplyItem(reply, commentListContext(panel)),
-    );
-  }
-}
-
-/**
- * Alterna compositor de resposta aninhada de um comentário.
- *
- * @param {HTMLElement} item Item de comentário pai.
- * @param {boolean} open Estado desejado.
- * @returns {void}
- */
-export function toggleCommentReplyComposer(item, open) {
-  const form = item?.querySelector(".post-comment-nested-reply");
+/** Prepara o campo ao abrir: tira o que outra conta deixou nele e põe a foto de quem escreve e o texto guardado deste post. */
+function prepareComposer(form) {
   if (!form) return;
-  form.hidden = !open;
-  if (open) {
-    const ta = form.querySelector("textarea");
-    ta?.focus();
-    if (ta && typeof ta.setSelectionRange === "function") {
-      const len = ta.value.length;
-      ta.setSelectionRange(len, len);
-    }
+  const me = activeAccount();
+  const slot = form.querySelector(".post-comment-me");
+  if (form.dataset.account && form.dataset.account !== me) {
+    fieldOf(form).value = form.dataset.account = "";
+    setReplyTarget(form, "", "");
+    setComposerError(form, "");
+    slot.hidden = true;
   }
+  if (me && slot.hidden) {
+    slot.innerHTML = render.renderAvatarHtml(me, localAccount.getDisplayName() || "", "sm", localAccount.getProfileEnrichment()?.avatarUrl || "");
+    slot.hidden = false;
+  }
+  const key = draftKey(form);
+  const draft = drafts.get(key);
+  if (draft && !fieldOf(form).value) {
+    fieldOf(form).value = draft.text;
+    setReplyTarget(form, draft.parentId, draft.name);
+  }
+  form.dataset.busy = sending.has(key) ? "1" : "";
+  syncComposer(form);
 }
 
 /**
- * Limpa o formulário e acrescenta a resposta enviada à lista.
- *
- * @param {HTMLFormElement} form Formulário de resposta.
- * @param {object} signed Resposta assinada.
+ * Abre o campo da tela do tópico no lugar da faixa "Responder" e leva o foco a ele.
+ * @param {HTMLElement} opener Botão tocado; recebe o foco de volta ao fechar.
+ * @returns {void}
  */
-function updateFormAfterReplySent(form, signed) {
-  const myName = localAccount.getDisplayName() || localAccount.getProfileEnrichment()?.displayName || "";
-  appendInlineReply(form.closest(".post-comments"), {
-    ...signed,
-    isOwnLocalPost: true,
-    authorDisplay: signed.authorDisplay || myName,
-  });
-  bumpReplyCount(form.closest("article"));
-  form.reset();
-  toggleCommentReplyComposer(form.closest(".post-comment-item"), false);
-  const panel = form.closest(".post-comments");
-  if (panel) panel.dataset.loaded = "1";
+export function openTopicComposer(opener) {
+  const box = globalThis.document?.querySelector(".topic-composer");
+  const form = box?.querySelector(".post-comment-composer");
+  if (!form) return;
+  openers.set(form, opener);
+  form.hidden = false;
+  box.querySelector(".agora-reply-dock").hidden = true;
+  prepareComposer(form);
+  fieldOf(form).focus();
 }
 
 /**
- * Envia resposta aninhada inline a partir do formulário do comentário.
- *
- * @param {HTMLFormElement} form Formulário de resposta aninhada.
- * @returns {Promise<void>}
+ * Fecha o campo da tela do tópico. O texto fica guardado e o foco volta a quem abriu.
+ * @param {HTMLFormElement} form Campo de comentário.
+ * @returns {boolean} `false` se o campo não é o do tópico.
  */
-export async function onNestedCommentReplySubmit(form) {
-  const body = form.querySelector(".post-comment-nested-input")?.value.trim();
-  if (!body) return;
-  const btn = form.querySelector(".btn-comment-nested-send");
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = "Enviando…";
-  }
-  try {
-    const signed = await persistLocalReply(form.dataset.topic, form.dataset.comm || "", body, {
-      parentId: form.dataset.parent || "",
-    });
-    updateFormAfterReplySent(form, signed);
-    share.showToast("Resposta enviada!");
-  } catch (err) {
-    share.showToast(`Erro: ${err.message}`, "error");
-  }
-  if (btn) {
-    btn.disabled = false;
-    btn.textContent = "Enviar";
-  }
+export function closeTopicComposer(form) {
+  const box = form.closest(".topic-composer");
+  if (!box) return false;
+  form.hidden = true;
+  box.querySelector(".agora-reply-dock").hidden = false;
+  const opener = openers.get(form);
+  (opener?.isConnected ? opener : box.querySelector(".btn-topic-reply")).focus();
+  writingMayEnd();
+  return true;
+}
+
+/**
+ * "Responder" de um comentário: usa o campo do post, mantendo o que já estava escrito.
+ * @param {HTMLElement} btn Botão "Responder".
+ * @returns {void}
+ */
+export function startReply(btn) {
+  const form = formNear(btn);
+  if (!form) return;
+  if (form.closest(".topic-composer")) openTopicComposer(btn);
+  else prepareComposer(form);
+  setReplyTarget(form, btn.dataset.commentId, btn.dataset.name);
+  saveDraft(form);
+  fieldOf(form).focus();
+}
+
+/**
+ * Deixa de responder a um comentário: o texto fica e passa a valer para o post.
+ * @param {HTMLFormElement} form Campo de comentário.
+ * @returns {boolean} `false` se não havia ninguém sendo respondido.
+ */
+export function cancelReply(form) {
+  if (!form.dataset.parent) return false;
+  setReplyTarget(form, "", "");
+  saveDraft(form);
+  fieldOf(form).focus();
+  return true;
 }
 
 /**
  * Atualiza contador de respostas na UI do artigo.
- *
  * @param {HTMLElement} article Elemento `<article>` do post.
  * @returns {void}
  */
 export function bumpReplyCount(article) {
   if (!article) return;
-  const countEls = article.querySelectorAll(".count-replies");
-  for (const el of countEls) {
-    const next = (Number(el.textContent) || 0) + 1;
-    el.textContent = String(next);
-  }
-  const btns = article.querySelectorAll(".btn-comment");
-  for (const btn of btns) {
+  for (const el of article.querySelectorAll(".count-replies")) el.textContent = String((Number(el.textContent) || 0) + 1);
+  for (const btn of article.querySelectorAll(".btn-comment")) {
     const n = Number(btn.querySelector(".count-replies")?.textContent) || 0;
     btn.setAttribute("aria-label", `Comentar${n > 0 ? `, ${n} comentários` : ""}`);
   }
 }
 
+/** Campo deste rascunho que está na tela agora: a lista pode ter sido redesenhada durante o envio. */
+const liveForm = (key, form) => [...document.querySelectorAll(".post-comment-composer")].find((f) => draftKey(f) === key) || form;
+
+/** Põe a resposta publicada na lista e limpa o campo, menos o que a pessoa escreveu durante o envio. */
+function settleSentReply(form, sentText, key, signed) {
+  if (drafts.get(key)?.text === sentText) drafts.delete(key);
+  if (fieldOf(form).value === sentText) {
+    fieldOf(form).value = "";
+    setReplyTarget(form, "", "");
+  }
+  const myName = localAccount.getDisplayName() || localAccount.getProfileEnrichment()?.displayName || "";
+  const reply = { ...signed, isOwnLocalPost: true, authorDisplay: signed.authorDisplay || myName };
+  const panel = form.closest(".post-comments");
+  if (panel) {
+    appendInlineReply(panel, reply);
+    bumpReplyCount(form.closest("article"));
+  } else {
+    const root = form.closest(".topic-comments");
+    if (root) insertTopicReply(root, reply);
+  }
+}
+
 /**
- * Envia resposta inline no feed.
- *
- * @param {HTMLFormElement} form Formulário de resposta inline.
+ * Publica o comentário do campo, sempre pela conta que o abriu. Se falhar, o texto fica e o motivo aparece junto dele.
+ * @param {HTMLFormElement} form Campo de comentário.
  * @returns {Promise<void>}
  */
 export async function onInlineReplySubmit(form) {
-  const body = form.querySelector(".post-comment-input")?.value.trim();
-  if (!body) return;
-  const btn = form.querySelector(".btn-inline-reply");
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = "Enviando…";
+  const text = fieldOf(form).value;
+  const key = draftKey(form);
+  if (!text.trim() || sending.has(key) || form.dataset.gone === "1") return;
+  const { topic, comm, parent, account } = form.dataset;
+  if (account !== activeAccount()) {
+    setComposerError(form, "Não foi publicado: este texto é de outra conta deste aparelho. Ele volta quando você entrar nela.");
+    return;
   }
+  sending.add(key);
+  form.dataset.busy = "1";
+  setComposerError(form, "");
+  syncComposer(form);
   try {
-    const signed = await persistLocalReply(form.dataset.topic, form.dataset.comm || "", body);
-    const myName = localAccount.getDisplayName() || localAccount.getProfileEnrichment()?.displayName || "";
-    appendInlineReply(form.closest(".post-comments"), {
-      ...signed,
-      isOwnLocalPost: true,
-      authorDisplay: signed.authorDisplay || myName,
-    });
-    bumpReplyCount(form.closest("article"));
-    form.reset();
-    const panel = form.closest(".post-comments");
-    if (panel) panel.dataset.loaded = "1";
-    share.showToast("Resposta enviada!");
+    const signed = await persistLocalReply(topic, comm || "", text.trim(), { parentId: parent || "", author: account });
+    settleSentReply(liveForm(key, form), text, key, signed);
+    if (publishStaysLocal()) showKeptLocalToast("O comentário ficou guardado");
+    else share.showToast("Comentário publicado.");
   } catch (err) {
-    share.showToast(`Erro: ${err.message}`, "error");
+    const live = liveForm(key, form);
+    if (live.isConnected && !live.closest("[hidden]")) setComposerError(live, `Não foi publicado. Seu texto continua aqui. Motivo: ${err.message}`);
+    else share.showToast("Seu comentário não foi publicado. O texto está guardado no campo de comentário daquele post.", "error");
   }
-  if (btn) {
-    btn.disabled = false;
-    btn.textContent = "Responder";
-  }
+  sending.delete(key);
+  const live = liveForm(key, form);
+  live.dataset.busy = "";
+  syncComposer(live);
+  // O botão desligado durante o envio solta o foco: devolve ao campo, sem tirar de quem já foi para outro lugar.
+  if (!document.activeElement || document.activeElement === document.body) fieldOf(live).focus();
+  writingMayEnd();
 }

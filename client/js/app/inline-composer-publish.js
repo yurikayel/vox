@@ -20,6 +20,7 @@ import {
 import { route } from "./navigation.js";
 import * as permanence from "../permanence-notice.js";
 import { attachPowIfWanted } from "../new-key-guard.js";
+import { publishStaysLocal, showKeptLocalToast, signAs } from "./compose-shared.js";
 import { assertCanPostTopic } from "./community-channel-flow.js";
 import { focusAfterComposePublish } from "../render/compose-chrome.js";
 import {
@@ -84,6 +85,7 @@ export function showPublishToast(permawebResult) {
   if (permawebResult?.success) {
     return share.showToast("Post publicado e guardado para sempre!");
   }
+  if (publishStaysLocal()) return showKeptLocalToast("O post ficou guardado");
   if (permawebResult?.skipped === permanence.CHOICE_MESH) {
     return share.showToast("Post publicado entre aparelhos. Ele não fica guardado para sempre.");
   }
@@ -105,15 +107,16 @@ export function showPublishToast(permawebResult) {
  * @param {string} commSlug Slug/id da comunidade.
  * @param {object} [options={}] Opções de propagação.
  * @param {boolean} [options.deferBroadcast=false] Se `true`, deixa o broadcast P2P para o chamador.
+ * @param {string} [options.author=""] Conta que escreveu: só ela assina.
  * @returns {Promise<{ signed: object, permaResult: object|null, blob: object|null }>} Post assinado salvo e mídia destacada.
  */
-export async function broadcastAndPersistInlineTopic(payload, title, body, commSlug, { deferBroadcast = false } = {}) {
+export async function broadcastAndPersistInlineTopic(payload, title, body, commSlug, { deferBroadcast = false, author = "" } = {}) {
   // LAN-14: comunidade com quarentena de chave nova recebe o post com PoW leve.
   const community = (await cacheNode.getLocalCommunities()).find((c) => c.id === commSlug);
   await attachPowIfWanted(payload, community, await localAccount.getRouteId());
   // PM-87: a mídia sai antes da assinatura; o post assinado leva `mediaHash` e o blob viaja ao lado.
   const { detachedPost, mediaBlob: blob } = await mediaBlob.detachMedia(payload);
-  const signed = await localAccount.signPayload(detachedPost);
+  const signed = await signAs(author, detachedPost);
   if (blob) await mediaBlob.defaultBlobStorage.put(blob);
   await cacheNode.saveLocalPost(mediaBlob.withLocalMedia(signed, blob));
   if (payload.photoTags?.length) photoTags.setLocalTags(signed.id, payload.photoTags);
@@ -184,7 +187,7 @@ function buildAdvisoryText(draft) {
  * @param {HTMLElement|null} slotEl Elemento de slot do aviso.
  * @returns {void}
  */
-function clearAdvisorySlot(slotEl) {
+export function clearAdvisorySlot(slotEl) {
   if (!slotEl) return;
   slotEl.innerHTML = "";
   slotEl.hidden = true;
@@ -238,7 +241,7 @@ function wireAdvisoryBannerActions(slotEl, { onIgnore, onReview } = {}) {
  */
 export function checkComposerAdvisory(draft, slotEl = null, options = {}) {
   const result = analyzePrePublishAdvisory(buildAdvisoryText(draft));
-  if (!result.hasWarnings) {
+  if (!result.stops) {
     clearAdvisorySlot(slotEl);
     return { proceed: true, advisoryOnly: true, blocksPublish: false, result, dismissed: false };
   }
@@ -252,6 +255,7 @@ export function checkComposerAdvisory(draft, slotEl = null, options = {}) {
   slotEl.innerHTML = renderLocalAdvisoryBanner(result);
   slotEl.hidden = false;
   wireAdvisoryBannerActions(slotEl, options);
+  slotEl.querySelector?.('[data-advisory-action="review"]')?.focus?.();
   return { proceed: false, advisoryOnly: true, blocksPublish: false, result, dismissed: false };
 }
 
@@ -264,6 +268,19 @@ function resolveAdvisorySlot(form) {
   return document.getElementById?.("inline-composer-advisory")
     || form?.querySelector?.("[data-advisory-slot]")
     || null;
+}
+
+/**
+ * Envia o formulário de novo depois que a pessoa ignorou o aviso. Passa pelo envio de verdade, e não direto à publicação, para o
+ * rascunho guardado ser o do texto que sai. Navegador antigo sem `requestSubmit` recebe o toque no botão.
+ * @param {HTMLFormElement} form Formulário do compositor.
+ * @param {boolean} shouldEcho Se o envio veio de "Publicar & Ecoar".
+ * @returns {void}
+ */
+function resubmitForm(form, shouldEcho) {
+  const button = form.querySelector(shouldEcho ? "#btn-inline-echo" : "#btn-inline-submit");
+  if (typeof form.requestSubmit === "function") form.requestSubmit(button);
+  else button?.click();
 }
 
 /**
@@ -335,17 +352,18 @@ export async function executeInlinePublish(form, onPublished, state, shouldEcho 
   const draft = state?.draft ?? currentDraft();
   const { bodyRaw, commSlug, hasMedia } = readInlineDraftInputs(draft);
   if (!bodyRaw && !hasMedia) return;
+  const author = localAccount.getCachedRouteIdSync();
   if (!(await assertCanPostTopic(commSlug))) return;
 
   const { title, body } = postOwnership.deriveTopicTitleFromBody(bodyRaw);
   const slotEl = resolveAdvisorySlot(form);
   const advisory = checkComposerAdvisory({ title, body }, slotEl, {
-    onIgnore: () => { void executeInlinePublish(form, onPublished, state, shouldEcho); },
+    onIgnore: () => resubmitForm(form, shouldEcho),
   });
   if (!advisory.proceed) return;
 
   const payload = buildInlineTopicPayload({ title, body, commSlug, draft });
-  const { signed, permaResult, blob } = await broadcastAndPersistInlineTopic(payload, title, body, commSlug, { deferBroadcast: true });
+  const { signed, permaResult, blob } = await broadcastAndPersistInlineTopic(payload, title, body, commSlug, { deferBroadcast: true, author });
 
   form.reset();
   clearMedia(state);
@@ -390,7 +408,7 @@ export function bindFormSubmit(form, onPublished, state) {
   form?.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (state.submitting) return;
-    const isEcho = shouldEchoNext;
+    const isEcho = shouldEchoNext || e.submitter?.id === "btn-inline-echo";
     shouldEchoNext = false;
     state.submitting = true;
     updateSubmitButtonsState(true);
@@ -399,6 +417,7 @@ export function bindFormSubmit(form, onPublished, state) {
     } catch (err) {
       share.showToast(`Erro ao publicar: ${err.message}`, "error");
     } finally {
+      resolveAdvisorySlot(form)?.removeAttribute?.("data-advisory-dismissed"); // ignorar vale só para este envio
       state.submitting = false;
       if (composerIsLive(state)) updateSubmitButtonsState(false);
     }

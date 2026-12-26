@@ -38,6 +38,21 @@ function collect(values, wz) {
   READERS[stepKey(wz.draft.systemId, wz.step)]?.(values, wz.draft);
 }
 
+/** Se o rascunho tem algo além dos valores com que nasce. */
+const touched = (draft) => JSON.stringify(draft) !== JSON.stringify(createDraft(draft.systemId));
+
+/**
+ * Registra a ficha em criação no aviso de versão nova (`boot-sw.js`): ela mora na memória e volta com a página, mas se
+ * perde se o app recarregar. A página é a de quem abriu o assistente.
+ */
+function announceDraft(state) {
+  const href = globalThis.location?.hash || "";
+  globalThis.voxUpdate?.keepsDraft?.("ficha", (here) => {
+    if (href === here || !state.sheetWizard || !touched(state.sheetWizard.draft)) return null;
+    return { what: "a ficha que estava criando", href };
+  });
+}
+
 /**
  * Abre o assistente (sem escolher modo ainda); a tela é montada pelo módulo de visão carregado sob demanda.
  * @param {object} state Estado da sessão.
@@ -46,6 +61,7 @@ function collect(values, wz) {
 export async function openWizard(state) {
   state.sheetWizard = createWizard();
   state.sheetWizardView = renderWizard;
+  announceDraft(state);
 }
 
 /**
@@ -63,7 +79,9 @@ export async function chooseMode(state, el, values = {}, opts = {}) {
   wz.issues = [];
   const systemId = pickWizardSystem(values.sheetSystem);
   if (wz.draft.systemId !== systemId) wz.draft = createDraft(systemId);
-  if (wz.mode === "device") wz.deviceSheets = await deviceSheets(state, opts.store || getDefaultVttStore());
+  if (wz.mode !== "device") return;
+  wz.sheetsHere = Object.keys(state.campaignDoc?.sheetsById || {}).length;
+  wz.deviceSheets = await deviceSheets(state, opts.store || getDefaultVttStore());
 }
 
 /** Ficha guardada com nome e sistema que o arquivo `.voxchar` aceita: as demais não dão para trazer. */

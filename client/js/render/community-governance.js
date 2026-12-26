@@ -8,7 +8,7 @@ import * as listingUi from "../listing-ui.js";
 import * as gossipRetract from "../gossip-retract-ui.js";
 import { renderComposeSignaturePanel } from "./compose-chrome.js";
 import { renderSteps, renderReviewList, renderFeiraDisabled } from "./compose-steps.js";
-import { renderAssemblyEntrySlot } from "./assembly-panel.js";
+import { renderAssemblyEntrySlot } from "./community-shared.js";
 import { encodeRouteParam, renderStateCard } from "../shared/state-card.js";
 import { buildListingDmHref } from "../dm-messenger.js";
 import {

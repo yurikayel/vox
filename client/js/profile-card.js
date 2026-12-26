@@ -1,6 +1,7 @@
 /** PROFILE_CARD gossip v0 — validate, TTL, assinatura (V-MESH). */
 
 import * as localAccount from "./identity/index.js";
+import { getProfileCard, getSearchExit } from "./profile-directory.js";
 import * as profileNote from "./profile-note.js";
 import { getLocalIdentityMeta, pickIdentityMeta } from "./profile-identity-meta.js";
 import * as upload from "./upload.js";
@@ -52,6 +53,18 @@ export function validateProfileCardItem(item) {
 }
 
 /**
+ * Data para o próximo cartão ou retirada da conta: sempre depois do último, mesmo que o relógio do aparelho tenha sido
+ * atrasado, porque quem recebe só aceita data maior.
+ * @param {string} routeId Conta que assina.
+ * @param {number} [after=0] Outra data que precisa ser vencida.
+ * @returns {number} Data em ms.
+ */
+function nextCardDate(routeId, after = 0) {
+  const last = Math.max(after, getSearchExit(routeId)?.at || 0, Number(getProfileCard(routeId)?.gossipCardAt || 0));
+  return Math.max(Date.now(), last + 1);
+}
+
+/**
  * Resolve o nome do cartão (informado, da conta ou do enriquecimento).
  * @param {string} displayName Nome informado
  * @param {object} enrich Enriquecimento do perfil
@@ -98,10 +111,10 @@ function resolveCardIdentityMeta(metaOverride, routeId) {
 
 /**
  * Monta e assina o cartão de perfil da conta ativa para divulgação na malha.
- * @param {{ displayName?: string, avatarUrl?: string, bio?: string, pronouns?: string, gender?: string, orientation?: string }} [opts] Sobrescritas de campos.
+ * @param {{ displayName?: string, avatarUrl?: string, bio?: string, pronouns?: string, gender?: string, orientation?: string, after?: number }} [opts] Sobrescritas de campos; `after`: data que o cartão precisa vencer.
  * @returns {Promise<object>} Cartão assinado.
  */
-export async function buildSignedProfileCard({ displayName = "", avatarUrl = "", bio = "", pronouns = "", gender = "", orientation = "" } = {}) {
+export async function buildSignedProfileCard({ displayName = "", avatarUrl = "", bio = "", pronouns = "", gender = "", orientation = "", after } = {}) {
   const routeId = await localAccount.getRouteId();
   const enrich = localAccount.getProfileEnrichment();
   const note = profileNote.getNote(routeId);
@@ -123,26 +136,30 @@ export async function buildSignedProfileCard({ displayName = "", avatarUrl = "",
     note: (note && note.text) ? note.text : "",
     noteAt: (note && note.updatedAt) ? note.updatedAt : 0,
     discoverable: true,
-    editedAt: Date.now(),
+    editedAt: nextCardDate(routeId, after),
   };
   return localAccount.signPayload(payload);
 }
 
 /**
- * Monta e assina um cartão de revogação (`discoverable: false`) para a conta ativa.
+ * Monta e assina a retirada da busca (`discoverable: false`) da conta ativa. Vai sem nome, foto nem bio: ela fica
+ * guardada no servidor de quem saiu.
+ * @param {{ after?: number }} [opts] `after`: data que a retirada precisa vencer.
  * @returns {Promise<object>} Cartão assinado de revogação.
  */
-export async function buildRevokeProfileCard() {
+export async function buildRevokeProfileCard({ after = 0 } = {}) {
   const routeId = await localAccount.getRouteId();
   const payload = {
     id: canonicalProfileCardId(routeId),
     type: PROFILE_CARD_TYPE,
     routeId,
-    displayName: localAccount.getDisplayName() || "",
+    displayName: "",
     avatarUrl: "",
     bio: "",
+    authorDisplay: "", // vazios de propósito: sem eles, a assinatura põe o nome e a foto da conta
+    authorAvatar: "",
     discoverable: false,
-    editedAt: Date.now(),
+    editedAt: nextCardDate(routeId, after),
   };
   return localAccount.signPayload(payload);
 }

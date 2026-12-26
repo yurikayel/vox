@@ -3,6 +3,7 @@
  * bloqueio local não vale para a própria conta e há saída manual sem servidor. Módulos reais; só o DOM e a rede são falsos.
  */
 import "./setup.js";
+import { entradaCompleta } from "./helpers/entrada-completa.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { makeEl, installDom, settle, waitFor } from "./helpers/cov-t5-dom.mjs";
@@ -30,6 +31,7 @@ async function wipe() {
   globalThis.fetch = async () => { throw new TypeError("sem rede no teste"); };
   await localAccount.wipeLocalAccount();
   localStorage.clear();
+  entradaCompleta();
   localStorage.setItem("vox-central-memory-chosen-v2", "http://memoria.teste");
 }
 

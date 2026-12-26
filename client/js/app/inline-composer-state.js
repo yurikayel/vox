@@ -15,8 +15,8 @@ const COMMUNITY_SLUG_RE = /^[a-zA-Z0-9._-]{1,128}$/;
 /**
  * Rascunho de anexos de UMA montagem do compositor inline: foto (data URL), mídia ativa (tipo, dataUrl e tamanho), proporção
  * da foto e marcações de pessoas. O compositor é desenhado de novo a cada montagem de tela (Ágora, criação de tópico, perfil)
- * e o DOM novo nasce sem prévia nem chips; o rascunho nasce vazio junto com ele. Antes eram variáveis de módulo que
- * sobreviviam à troca de tela, e a foto e a marcação anexadas numa tela saíam, invisíveis, no post publicado em outra.
+ * e o DOM novo nasce sem prévia nem chips; o rascunho nasce vazio junto com ele. Fora dele, um anexo
+ * de uma tela sairia, invisível, no post publicado em outra.
  * @typedef {{ imageDataUrl: string, media: { type: string, dataUrl: string, byteLength: number }, aspectRatio: string, photoTags: Array<object> }} ComposerDraft
  */
 
@@ -62,7 +62,7 @@ export function composerIsLive(state) {
 }
 
 /**
- * Mantém a visibilidade e o atributo hidden de elementos de prévia em sincronia.
+ * Mantém a classe `.hidden` e o atributo `hidden` da prévia em sincronia: a marcação usa os dois.
  * @param {HTMLElement|null} el Elemento alvo.
  * @param {boolean} visible Se deve ficar visível.
  * @returns {void}
@@ -450,6 +450,14 @@ export function dropDraftsOfGoneAccounts() {
  */
 export function draftOnlyInTab(account) {
   return draftsInTab.has(account);
+}
+
+/**
+ * Textos na memória da aba, de toda conta e lugar. Quando uma gravação falha, os já gravados da mesma conta vêm junto.
+ * @returns {Array<{ account: string, place: string, text: string }>}
+ */
+export function listTabDrafts() {
+  return [...draftsInTab].flatMap(([account, drafts]) => Object.entries(drafts).map(([place, { text }]) => ({ account, place, text })));
 }
 
 /**

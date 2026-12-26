@@ -132,6 +132,7 @@ function closeToastLater(toast, ms, close) {
  * @returns {HTMLElement|undefined} O aviso criado, para quem precisa pôr uma ação nele; nada quando não há tela.
  */
 export function showToast(rawMessage, type = "info") {
+  if (type === "error" && globalThis.voxUpdate?.explain(rawMessage)) return;
   const message = type === "error" ? friendlyErrorText(rawMessage) : rawMessage;
   if (typeof process !== "undefined" && process.env?.NODE_ENV === "test") return;
   if (typeof document === "undefined") return;

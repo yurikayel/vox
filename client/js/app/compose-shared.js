@@ -10,6 +10,7 @@ import * as render from "../render.js";
 import * as share from "../share.js";
 import * as cacheNode from "../cache-node.js";
 import * as localAccount from "../identity/index.js";
+import { getChosenMemoryServer } from "../memory-server-choice.js";
 import * as mod from "../moderation.js";
 import * as peers from "../peers.js";
 import * as permanence from "../permanence-notice.js";
@@ -44,16 +45,59 @@ export function renderIfPaused(main, flag) {
   return true;
 }
 
+/** Sem internet, ou com a sinalização fora do ar e nenhum aparelho ligado a este. */
+function isDisconnected() {
+  const { signalingDown, remotePeersConnected } = peers.getRtcStatus();
+  return globalThis.navigator?.onLine === false || (signalingDown && !remotePeersConnected);
+}
+
+/** A troca entre aparelhos está ligada nos ajustes. */
+function isExchangeOn() {
+  const { enabled, webrtcEnabled } = peers.getPeerSettings();
+  return Boolean(enabled && webrtcEnabled);
+}
+
+/**
+ * O que foi publicado não saiu deste aparelho: sem conexão, sem nenhum aparelho ligado a este, ou com a troca desligada.
+ * @returns {boolean}
+ */
+export function publishStaysLocal() {
+  return isDisconnected() || !isExchangeOn() || !peers.getRtcStatus().remotePeersConnected;
+}
+
+/**
+ * Mostra o aviso de que a publicação ficou neste aparelho. O envio depois só é prometido com a troca entre aparelhos ligada: ao conectar, cada
+ * aparelho conta ao outro o que tem e manda o que falta (`peer-sync.js`), e isso só roda com a Vox aberta.
+ * @param {string} kept O que ficou no aparelho, com artigo e concordância ("A comunidade ficou guardada").
+ * @returns {HTMLElement|undefined} O aviso na tela.
+ */
+export function showKeptLocalToast(kept) {
+  return share.showToast(keptLocalText(kept), isDisconnected() ? "warning" : "info");
+}
+
+/** Texto do aviso: o que ficou guardado, quando segue (se a troca está ligada) e a cópia para o servidor de memória, se há um escolhido. */
+function keptLocalText(kept) {
+  const offline = isDisconnected();
+  const when = offline ? "quando a conexão voltar" : "quando algum se conectar";
+  const later = isExchangeOn() ? ` e vai para outros aparelhos ${when}, com a Vox aberta` : "";
+  const sendsCopy = globalThis.navigator?.onLine !== false && getChosenMemoryServer();
+  const copy = sendsCopy ? " O app também tenta mandar uma cópia ao servidor de memória que você escolheu." : "";
+  return `${offline ? "Sem conexão agora. " : ""}${kept} neste aparelho${later}.${copy}`;
+}
+
 /**
  * Mostra toast, reposiciona foco acessível do compositor em etapas e navega para a rota destino.
  *
- * @param {string} message Mensagem de confirmação exibida ao usuário.
+ * @param {string} done Mensagem de confirmação, com outro aparelho ligado a este.
+ * @param {string} kept Se nada saiu do aparelho, o que ficou guardado (ver {@link showKeptLocalToast}).
  * @param {string} hash Rota hash de destino.
  * @returns {void}
  */
-export function leaveComposeAfterPublish(message, hash) {
-  share.showToast(message);
-  focusComposeAfterSteppedPublish(message);
+export function leaveComposeAfterPublish(done, kept, hash) {
+  const local = publishStaysLocal();
+  if (local) showKeptLocalToast(kept);
+  else share.showToast(done);
+  focusComposeAfterSteppedPublish(local ? keptLocalText(kept) : done);
   location.hash = hash;
 }
 
@@ -102,15 +146,28 @@ async function tryUploadReplyToPermaweb(topicId, communityId, body, replyId, aut
 }
 
 /**
+ * Assina pela conta que escreveu. Se a ativa mudou enquanto o envio corria, recusa: o texto de uma conta não sai por outra.
+ *
+ * @param {string} author Conta que escreveu; vazio se ainda não havia conta.
+ * @param {object} payload Conteúdo a assinar.
+ * @returns {Promise<object>} Conteúdo assinado.
+ */
+export async function signAs(author, payload) {
+  const signed = await localAccount.signPayload(payload);
+  if (author && signed.author !== author) throw new Error("a conta ativa mudou durante o envio.");
+  return signed;
+}
+
+/**
  * Salva resposta local assinada, propaga no gossip P2P e envia à Permaweb se habilitado.
  *
  * @param {string} topicId ID do tópico respondido.
  * @param {string} communityId ID da comunidade.
  * @param {string} body Corpo textual da resposta.
- * @param {object} [arg3] Opções adicionais (`parentId`).
+ * @param {object} [arg3] Opções adicionais (`parentId`; `author`, a conta que escreveu).
  * @returns {Promise<object>} Resposta assinada persistida.
  */
-export async function persistLocalReply(topicId, communityId, body, { parentId = "" } = {}) {
+export async function persistLocalReply(topicId, communityId, body, { parentId = "", author = "" } = {}) {
   const isLocked = await resolveTopicLockState(topicId, communityId, null);
   if (isLocked) {
     throw new Error("Este debate foi encerrado pela moderação e não aceita novas respostas.");
@@ -119,7 +176,7 @@ export async function persistLocalReply(topicId, communityId, body, { parentId =
   const replyId = "rep_" + randomBase36(8);
   const myDisplayName = localAccount.getDisplayName() || localAccount.getProfileEnrichment()?.displayName || "";
   const myAvatar = localAccount.getProfileEnrichment()?.avatarUrl || "";
-  const signed = await localAccount.signPayload({
+  const signed = await signAs(author, {
     id: replyId,
     type: "reply",
     replyTo: topicId,

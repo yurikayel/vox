@@ -8,7 +8,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 const pix = await import("../client/js/pix-key.js");
-const render = await import("../client/js/render.js");
+const render = { ...(await import("../client/js/render.js")), ...(await import("../client/js/render/network.js")) };
 const frames = await import("../client/js/frames.js");
 const cacheNode = await import("../client/js/cache-node.js");
 const localAccount = await import("../client/js/identity/local-account.js");

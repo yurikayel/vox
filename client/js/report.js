@@ -84,6 +84,31 @@ export function isGraveReason(reasonId) {
 }
 
 /**
+ * Quem publicou. `author` é o de quem assinou; `owner` só vale sem ele, no item do índice remoto, onde vem da transação:
+ * dentro de um post assinado é texto livre de quem escreveu.
+ *
+ * @param {{author?: string, owner?: string}|null} post Publicação guardada.
+ * @returns {string} Rota, ou `""` sem publicação ou sem autoria.
+ */
+export function authorOfPost(post) {
+  return String(post?.author || post?.owner || "");
+}
+
+/**
+ * Por que quem modera não pode receber uma denúncia contra esta pessoa. Carteira e conta local (`vx_`) podem ser da mesma
+ * pessoa e o app não tem prova de vínculo entre elas: na dúvida, não recebe.
+ *
+ * @param {string} moderator Rota de quem modera.
+ * @param {string} accused Rota de quem é denunciado.
+ * @returns {""|"accused"|"unknown"|"unconfirmed"} `""` se pode receber.
+ */
+export function moderatorConflict(moderator, accused) {
+  if (!accused) return "unknown";
+  if (accused.toLowerCase() === moderator.toLowerCase()) return "accused";
+  return accused.startsWith("vx_") === moderator.startsWith("vx_") ? "" : "unconfirmed";
+}
+
+/**
  * Valida e normaliza uma denúncia.
  *
  * @param {object} [fields={}]

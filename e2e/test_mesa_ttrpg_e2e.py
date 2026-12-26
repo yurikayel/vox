@@ -19,9 +19,22 @@ if str(_E2E_DIR) not in sys.path:
 from test_vox_e2e import PlaywrightE2EHarness, _close_ctx, _complete_onboarding, _goto_ready, _new_isolated_page
 
 
+def _finish_entry_if_asked(page, display_name="Jogador"):
+    """Quem abre o convite sem ter entrado na Vox vê a entrada (nome e 18+) e só conecta depois dela: conclui, se aberta."""
+    if page.evaluate("() => localStorage.getItem('vox-pact-accepted') === 'true'"):
+        return
+    page.locator("#oauth-custom-name-input").wait_for(state="visible", timeout=15000)
+    page.locator("#oauth-custom-name-input").fill(display_name)
+    page.locator("#btn-oauth-save-name").click()
+    page.locator("#pact-age-18").wait_for(state="visible", timeout=15000)
+    page.locator("#pact-age-18").check()
+    page.locator("#btn-pact-accept").click()
+
+
 def _join_as_player(page, invite):
-    """Abre o convite e espera o app ter subido (a Mesa montada) antes da etapa de entrada na mesa; sem prazo maior."""
+    """Abre o convite, conclui a entrada se ela abrir e espera o app ter subido (a Mesa montada); sem prazo maior."""
     _goto_ready(page, invite)
+    _finish_entry_if_asked(page)
     page.locator(".dungeon-sanctum").wait_for(state="attached", timeout=15000)
     page.locator("#dungeon-vtt-canvas").wait_for(state="visible", timeout=15000)
 
@@ -68,8 +81,8 @@ def _onboard_and_campaign(page, base_url, display_name, campaign_name="E2E Mesa 
 
 
 def _import_shared_handout_md(page, title="E2E Handout"):
-    """Importa nota .md na campanha ativa (visibilidade compartilhada por padrão do reducer)."""
-    body = f"# {title}\n\nTexto público do handout E2E.\n"
+    """Importa nota .md na campanha ativa (com `visibilidade: shared`; sem isso a nota entra só para o Mestre)."""
+    body = f"---\nvisibilidade: shared\n---\n# {title}\n\nTexto público do handout E2E.\n"
     page.locator("#dungeon-import-file").set_input_files(
         {"name": f"{title}.md", "mimeType": "text/markdown", "buffer": body.encode("utf-8")}
     )
@@ -172,7 +185,7 @@ class MesaTTRPGPlaywrightE2ETests(PlaywrightE2EHarness):
             for tab_sel in [
                 ".dungeon-topnav a[href='#/dungeon']",
                 ".dungeon-topnav a[href^='#/dungeon/mesa/']",
-                ".dungeon-topnav a[href^='#/dungeon/ficha/']",
+                ".dungeon-topnav a[href^='#/dungeon/ficha']",
                 ".dungeon-topnav a[href^='#/dungeon/mestre/']",
             ]:
                 page.locator(tab_sel).click()
@@ -325,7 +338,7 @@ class MesaTTRPGPlaywrightE2ETests(PlaywrightE2EHarness):
             alert = page.locator(".dungeon-alert-warn")
             alert.wait_for(state="visible", timeout=8000)
             text = alert.inner_text()
-            self.assertIn("BroadcastChannel", text)
+            self.assertIn("precisa de duas abas abertas no mesmo navegador, e este navegador não deixa", text)
             self.assertEqual(errors, [])
         finally:
             _close_ctx(ctx)

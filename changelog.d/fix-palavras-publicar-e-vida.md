@@ -1,2 +1,0 @@
-- Textos: o botão e o menu dizem "Publicar" em vez de "Postar", também na ajuda e nas contas vinculadas.
-- Mesa: os pontos do personagem se chamam "Vida" em vez de "PV" na ficha, no grupo, no mapa, na iniciativa e nos avisos; fichas e campanhas já salvas abrem como antes.

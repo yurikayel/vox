@@ -21,10 +21,11 @@ import { appendPollOptionsToBody } from "../civic-post.js";
 import { randomBase36 } from "../shared/html.js";
 import { bindComposeStepper, focusComposeAfterSteppedPublish, goToComposeStep } from "./compose-stepper.js";
 import { attachInlineComposerHandlers, expandInlineComposer } from "./inline-composer.js";
+import { showPublishToast } from "./inline-composer-publish.js";
 import { getActiveUser, makeShellProps } from "./context.js";
 import { bindPollBuilder, readPollOptions } from "./compose-poll.js";
 import { assertCanPostTopic } from "./community-channel-flow.js";
-import { getInputValue } from "./compose-shared.js";
+import { getInputValue, publishStaysLocal } from "./compose-shared.js";
 import { explodeDispatch } from "./lazy-module.js";
 
 /**
@@ -180,25 +181,6 @@ async function signAndBroadcastTopic(topicId, finalComm, title, body, civicTag =
 }
 
 /**
- * Avisa onde o tópico foi publicado (malha, Permaweb ou falha).
- *
- * @param {object|null} permawebResult Resultado do envio à Permaweb.
- */
-function showTopicPublishToast(permawebResult) {
-  if (permawebResult?.success) {
-    share.showToast("Post publicado e guardado para sempre!");
-  } else if (permawebResult?.skipped === permanence.CHOICE_MESH) {
-    share.showToast("Post publicado entre aparelhos. Ele não fica guardado para sempre.");
-  } else if (permawebResult?.skipped === "arweave-disabled") {
-    share.showToast("Post publicado na rede de seguidores!");
-  } else if (wallet.hasWallet()) {
-    share.showToast("Post publicado neste aparelho. Não deu para guardar para sempre agora.", "warning");
-  } else {
-    share.showToast("Post publicado na rede!");
-  }
-}
-
-/**
  * Dispara a réplica automática e o registro de posse do tópico, se estiverem ligados.
  *
  * @param {object} topicPayload Tópico assinado.
@@ -241,8 +223,8 @@ async function handleComposeTopicSubmit(e, communityId) {
     const topicId = "top_" + randomBase36(8);
     await signAndBroadcastTopic(topicId, finalComm, inputs.title, inputs.body, inputs.civicTag);
     const permaResult = await tryUploadTopicToPermaweb(topicId, finalComm, inputs.title, inputs.body);
-    showTopicPublishToast(permaResult);
-    focusComposeAfterSteppedPublish("Post publicado.");
+    showPublishToast(permaResult);
+    focusComposeAfterSteppedPublish(publishStaysLocal() ? "Post guardado neste aparelho." : "Post publicado.");
 
     await triggerTopicReplicationAndPosse({ id: topicId, authorDisplay: localAccount.getDisplayName(), communityId: finalComm, title: inputs.title, civicTag: inputs.civicTag, body: inputs.body });
     location.hash = `#/t/${encodeURIComponent(topicId)}?c=${encodeURIComponent(finalComm)}`;
@@ -284,7 +266,7 @@ function bindSphereChoice(communityId) {
     social.hidden = false;
     if (communityId) {
       const comm = document.getElementById("inline-topic-comm");
-      if (comm) comm.value = communityId;
+      if (comm) comm.value = comm.defaultValue = communityId;
     }
     if (!socialBound) {
       attachInlineComposerHandlers(() => { location.hash = communityId ? `#/c/${encodeURIComponent(communityId)}` : "#/"; });

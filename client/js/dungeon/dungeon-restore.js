@@ -4,9 +4,10 @@
  * @module dungeon/dungeon-restore
  */
 import { clearNoticeLive } from "./notice-live.js";
+import { fileNotice } from "./dungeon-form-values.js";
 import { createDungeonSessionState, trackNoticePending } from "./dungeon-state.js";
 import { dropSheetDraft } from "./dungeon-persistence-sheet-system.js";
-import { hydrateStateFromCampaign, leaveRoomUnlessSame } from "./dungeon-sync-bridge.js";
+import { dispatchCampaignOp, hydrateStateFromCampaign, leaveRoomUnlessSame, pageEntryType, playerRouteOf, sheetPageOf, STARTER_SHEET_ID } from "./dungeon-sync-bridge.js";
 import { currentVttAccount, getDefaultVttStore } from "./vtt-store.js";
 import { forgetTabPlayerKey, guestInviteFor } from "./vtt-sync-codec.js";
 
@@ -51,7 +52,7 @@ export async function listCampaignsForGuest(state, store) {
  * @returns {Promise<void>} Conclui com o estado atualizado.
  */
 export async function refreshStoreSummary(state, store) {
-  state.pendingRestore = null;
+  dropPendingRestore(state);
   await readStoreSummary(state, store);
   state.persistenceReady = true;
   state.accountRouteId = currentVttAccount();
@@ -66,6 +67,58 @@ export async function refreshStoreSummary(state, store) {
 export function storedInviteFor(state, route) {
   if (state.campaignId && state.joinMode !== "p2p_player") return "";
   return guestInviteFor(route, currentVttAccount());
+}
+
+const INVITE_HELD_NOTICE = {
+  entrada: "Para entrar na mesa, conclua primeiro a sua entrada: nome e confirmação de idade. Ao terminar, a mesa conecta sozinha.",
+  nome: "Para entrar na mesa, escolha primeiro o seu nome. Ao salvar, a mesa conecta sozinha.",
+  idade: "Esta conta não pode entrar numa mesa pela faixa de idade. Nada foi conectado.",
+};
+
+/**
+ * Convite que espera a entrada completa: grava o aviso (o que falta, ou que a faixa de idade não deixa a conta entrar) e
+ * redesenha. Com a entrada completa (`why` vazio) tira o aviso de espera e deixa o convite conectar.
+ * @param {object} state Estado da sessão.
+ * @param {""|"entrada"|"nome"|"idade"|undefined} why Motivo da espera (`entryHold`).
+ * @param {() => void} redraw Redesenho da tela.
+ * @param {() => void} [askName] Abre o pedido do nome quando é ele que falta.
+ * @returns {boolean} `true` se o convite ficou em espera (nada conecta); `false` se pode conectar.
+ */
+export function holdInvite(state, why, redraw, askName) {
+  if (!why) return releaseInviteNotice(state);
+  state.campaignNotice = INVITE_HELD_NOTICE[why];
+  state.noticeError = why === "idade";
+  if (why === "nome") askName?.();
+  redraw();
+  return true;
+}
+
+/**
+ * Tira da tela o aviso de espera quando ele já não vale (entrada completa, ou nenhum convite pendente). Só mexe no
+ * texto da espera: qualquer outro aviso da mesa fica.
+ * @param {object} state Estado da sessão.
+ * @returns {false} Sempre `false`: não há entrada pelo convite a tratar.
+ */
+export function releaseInviteNotice(state) {
+  if (Object.values(INVITE_HELD_NOTICE).includes(state.campaignNotice)) {
+    state.campaignNotice = "";
+    state.noticeError = false;
+  }
+  return false;
+}
+
+/**
+ * Decide se a rota deve conectar pelo convite de mesa, ficar em espera pela entrada completa ou seguir como tela local.
+ * @param {object} state Estado da sessão.
+ * @param {{joinP2p?: boolean, tableId?: string, entryHold?: () => string, askName?: () => void}} viewOpts Opções da tela.
+ * @param {() => void} redraw Redesenho da tela.
+ * @returns {{connect: boolean, handled: boolean, hash: string}} Decisão e hash do convite quando `connect` é `true`.
+ */
+export function resolveInviteJoin(state, viewOpts, redraw) {
+  const hash = viewOpts.joinP2p ? (typeof location !== "undefined" ? location.hash : "") : storedInviteFor(state, viewOpts);
+  if (!hash && !viewOpts.joinP2p) return { connect: false, handled: releaseInviteNotice(state), hash: "" };
+  if (holdInvite(state, viewOpts.entryHold?.(), redraw, viewOpts.askName)) return { connect: false, handled: true, hash: "" };
+  return { connect: true, handled: true, hash };
 }
 
 /**
@@ -106,6 +159,60 @@ export function tableRouteStatus(state, routeTableId) {
   if (state.joinMode === "p2p_player" || !state.persistenceReady || !isExplicitTable(routeTableId)) return "ok";
   if (routeTableId === state.campaignId) return "ok";
   return state.campaigns?.some((c) => c.id === routeTableId) ? "opening" : "missing";
+}
+
+/** Marca de que esta versão, em que o endereço decide a ficha, já rodou: na aba (`sessionStorage`) e no aparelho (`localStorage`). */
+const SHEET_ADDRESS_KEY = "vox.mesa.endereco-da-ficha";
+
+/** Lê a marca; sem armazenamento, vale como já marcada, para o endereço seguir valendo. */
+function hasMark(storage) {
+  try { return storage().getItem(SHEET_ADDRESS_KEY) === "1"; } catch { return true; }
+}
+
+function setMark(storage) {
+  try { storage().setItem(SHEET_ADDRESS_KEY, "1"); } catch { /* sem armazenamento, a marca já vale como posta */ }
+}
+
+/** Troca o endereço da ficha na barra, sem criar passo no histórico. */
+function showSheetAddress(hash) {
+  const { location: loc, history: hist } = globalThis;
+  if (!loc?.hash?.startsWith?.("#/dungeon/ficha")) return;
+  hist?.replaceState?.(hist.state, "", `${loc.pathname || ""}${loc.search || ""}${hash}`);
+}
+
+/**
+ * Tira o id `lyra` do endereço que a v7.181 deixou na barra: ela mantinha ali a ficha de exemplo enquanto mostrava, e
+ * gravava, a ativa. É herdado quando esta versão ainda não rodou na aba e a página não veio de um link, ou quando ainda
+ * não rodou no aparelho; aí vale a ficha ativa guardada. Fora disso, o endereço é um pedido da Lyra. A barra muda antes de
+ * a marca ser gravada: recarregar no meio não deixa o endereço antigo valendo como pedido.
+ * @param {{charId?: string}} opts Opções da tela a montar; `charId` fica vazio quando o endereço é herdado.
+ * @param {object} state Estado da sessão: só a primeira tela da página pode ter endereço herdado.
+ * @returns {void}
+ */
+export function dropInheritedAddress(opts, state) {
+  if (state._sheetAddressSeen) return;
+  state._sheetAddressSeen = true;
+  const stores = [() => globalThis.sessionStorage, () => globalThis.localStorage];
+  const [inTab, inDevice] = stores.map(hasMark);
+  const inherited = !inTab && (!inDevice || pageEntryType() !== "navigate");
+  if (inherited && opts.charId === STARTER_SHEET_ID) {
+    opts.charId = "";
+    showSheetAddress("#/dungeon/ficha");
+  }
+  stores.forEach(setMark);
+}
+
+/**
+ * Barra de endereço igual à ficha na tela (ficha recém-criada, ou a do endereço que não existe): recarregar abre a mesma.
+ * @param {{screen?: string, charId?: string}} opts Opções da tela montada; `charId` passa a ser o da ficha mostrada.
+ * @param {object} state Estado da sessão.
+ * @returns {void}
+ */
+export function followSheetAddress(opts, state) {
+  const { kind, sheetId } = sheetPageOf(state);
+  if (opts.screen !== "ficha" || kind !== "full" || !state.campaignDoc || sheetId === opts.charId) return;
+  opts.charId = sheetId;
+  showSheetAddress(`#/dungeon/ficha/${encodeURIComponent(sheetId)}`);
 }
 
 /**
@@ -152,8 +259,9 @@ const REFUSE_NOTICE = {
 
 /** Recusa a troca: guarda o pacote com o `lamport` local visto agora (para reconferir no confirmar) e avisa. */
 function refuseRestore(state, { unpacked, label }, { local, reason }) {
-  state.pendingRestore = { unpacked, label, seenLamport: local.lamport };
-  state.campaignNotice = REFUSE_NOTICE[reason](local.name);
+  const asked = REFUSE_NOTICE[reason](local.name);
+  state.pendingRestore = { unpacked, label, seenLamport: local.lamport, asked };
+  state.campaignNotice = asked;
   return { ok: false, error: "local_mais_nova", campaignId: local.id };
 }
 
@@ -174,18 +282,66 @@ export async function saveRestoredPackage(state, unpacked, store, label, opts = 
   for (const bytes of unpacked.blobs.values()) await store.putBlob(bytes);
   const saved = await store.saveCampaign(unpacked.campaign);
   hydrateStateFromCampaign(leaveRoomUnlessSame(state, saved.id), saved);
-  dropSheetDraft(state); // a ficha agora é a do arquivo
+  dropSheetDraft(state).sheetDrafts = null; // as fichas agora são as do arquivo
   await refreshStoreSummary(state, store);
   state.campaignNotice = `Campanha "${saved.name}" restaurada (${label}).`;
   return { ok: true, kind: label, campaignId: saved.id };
 }
 
+/** Id livre para a ficha do arquivo: nem de outra ficha, nem de uma peça que já tem dono. */
+function freeSheetId(state, id) {
+  const taken = (candidate) => Object.hasOwn(state.campaignDoc?.sheetsById || {}, candidate) || playerRouteOf(state, candidate);
+  let n = 2;
+  while (taken(`${id.slice(0, 56)}-${n}`)) n += 1;
+  return `${id.slice(0, 56)}-${n}`;
+}
+
 /**
- * Descarta a restauração pendente e o pacote aberto que ela guarda (sair da tela, importar arquivo inválido).
+ * Grava a ficha lida de um `.md`. Se o id é o da ficha de quem joga, nada muda: quem é dono lê e edita tudo o que entrar
+ * nela, e o arquivo pode ser um NPC de mesmo nome. A escolha fica em `state.pendingRestore`, para os botões do Acampamento.
+ * @param {object} state Estado da sessão.
+ * @param {(asNew?: boolean) => { sheet: object, over: boolean, moved: boolean }} read Lê o arquivo por cima do que está guardado agora, ou sozinho com `asNew`.
+ * @param {object} store `VttStore`.
+ * @param {{ chosen?: boolean, asNew?: boolean }} [choice={}] `chosen`: a pessoa já escolheu; `asNew`: criar outra ficha, só do Mestre.
+ * @returns {Promise<{ ok: boolean, kind?: string, campaignId: string, error?: string }>} Resultado da importação.
+ */
+export async function saveSheetFromFile(state, read, store, { chosen = false, asNew = false } = {}) {
+  const { sheet, over, moved, ...said } = read(asNew);
+  const player = state.joinMode === "p2p_player" ? "" : playerRouteOf(state, sheet.character_id);
+  if (player && !chosen) return askWhoseSheet(state, { read, store, player, id: sheet.character_id });
+  if (asNew) sheet.character_id = freeSheetId(state, sheet.character_id);
+  await dispatchCampaignOp(state, "SHEET_UPSERT", { sheet, setActive: true }, { store });
+  dropSheetDraft(state, sheet.character_id); // o texto antigo não cobre o do arquivo
+  const rest = over ? ` A mochila e o que não estava no arquivo ficaram como estavam.` : "";
+  const text = fileNotice(said, { seenBy: playerRouteOf(state, sheet.character_id) && "de quem joga com a ficha", howTo: "Para trocar, escreva outro no arquivo e importe de novo." });
+  const hid = moved ? " O que virou segredo no arquivo saiu da vista de quem joga." : "";
+  state.campaignNotice = `Ficha "${sheet.attributes_lww.name}" importada do Markdown.${rest}${text}${hid}`;
+  return { ok: true, kind: "sheet-md", campaignId: state.campaignId };
+}
+
+/** Pergunta antes de o arquivo entrar na ficha de quem joga, dizendo de quem ela é. */
+function askWhoseSheet(state, { read, store, player, id }) {
+  const { campaignId } = state;
+  const whose = state.syncPeer?.getPeerNames?.()?.[player] || "outra pessoa da mesa";
+  const name = state.campaignDoc.sheetsById?.[id]?.attributes_lww?.name || id;
+  const resume = (asNew) => (state.campaignId === campaignId ? saveSheetFromFile(state, read, store, { chosen: true, asNew }) : undefined);
+  const asked = `A ficha "${name}" é de ${whose}, que lê e edita o que entrar nela, e o arquivo tem o mesmo id. Nada foi trocado: escolha criar outra ficha, trocar a dela ou não importar.`;
+  state.pendingRestore = { resume, whose, name, asked };
+  state.campaignNotice = asked;
+  return { ok: false, error: "ficha_de_quem_joga", campaignId };
+}
+
+/**
+ * Descarta a restauração pendente e o pacote aberto que ela guarda (sair da tela, importar arquivo inválido, "Não
+ * importar"), com o aviso que pedia a escolha: sem os botões ele não teria o que responder.
  * @param {object} state Estado da sessão.
  * @returns {void}
  */
 export function dropPendingRestore(state) {
+  if (state.pendingRestore && state.campaignNotice === state.pendingRestore.asked) {
+    state.campaignNotice = "";
+    clearNoticeLive(); // o leitor de tela também não fica com a pergunta sem os botões
+  }
   state.pendingRestore = null;
 }
 
@@ -194,12 +350,21 @@ export function dropPendingRestore(state) {
  * aparelho: se a campanha local avançou depois da recusa, recusa de novo (o mestre confirmou trocar a versão que viu,
  * não uma mais nova).
  * @param {object} state Estado da sessão.
- * @param {{ store?: object }} opts Opções do controlador (sem `store`, vale o armazenamento padrão do aparelho).
+ * @param {{ store?: object, pick?: string }} opts Opções do controlador (sem `store`, vale o armazenamento padrão do aparelho); `pick`: `new` cria outra ficha em vez de trocar a de quem joga, `skip` não importa.
  * @returns {Promise<object|undefined>} Resultado da gravação, ou `undefined` sem restauração pendente.
  */
 export async function confirmPendingRestore(state, opts) {
   const pending = state.pendingRestore;
   if (!pending) return undefined;
+  if (opts?.pick === "skip") {
+    dropPendingRestore(state);
+    state.campaignNotice = "Arquivo não importado. Nada mudou.";
+    return undefined;
+  }
+  if (pending.resume) {
+    state.pendingRestore = null;
+    return pending.resume(opts?.pick === "new");
+  }
   const store = opts?.store || getDefaultVttStore();
   const conflict = await restoreConflict(store, pending.unpacked.campaign);
   if (conflict && conflict.local.lamport > pending.seenLamport) return refuseRestore(state, pending, conflict);
@@ -229,5 +394,5 @@ export function resetSessionForAccountChange(state) {
   try { state.syncPeer?.close?.(); } catch { /* conexão já caída */ }
   forgetTabPlayerKey(); // a conta nova não herda o `routeId` de jogador (nem a admissão) de quem usava a aba
   clearNoticeLive();
-  return resetSessionInPlace(state, { _onSyncUpdate: state._onSyncUpdate, accountRouteId: currentVttAccount() });
+  return resetSessionInPlace(state, { _onSyncUpdate: state._onSyncUpdate, openSheetId: state.openSheetId, accountRouteId: currentVttAccount() });
 }

@@ -12,7 +12,7 @@ export const MAX_THREAD_DEPTH = 4;
 export function groupRepliesForThread(replies = []) {
   if (!Array.isArray(replies)) return { tops: [], byParent: {} };
   const ids = new Set(replies.map((r) => r?.id).filter(Boolean));
-  const byParent = {};
+  const byParent = Object.create(null); // sem protótipo: id de fora como `constructor` ou `__proto__` é só uma chave
   const tops = [];
   for (const r of replies) {
     if (!r) continue;

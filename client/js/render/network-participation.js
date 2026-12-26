@@ -1,5 +1,6 @@
 /** @file Participation layers, supporter mode, quotas and limit preferences. */
 import { escapeHtml } from "./util.js";
+import { meshDiscoverableHint } from "../i18n-pt-br.js";
 
 const PARTICIPATION_LAYERS = [
   {
@@ -95,7 +96,7 @@ function renderPauseAndDiscoverableHtml(isEnabled, meshDiscoverable) {
       <input type="checkbox" id="net-mesh-discoverable" ${meshDiscoverable ? "checked" : ""} style="width:1.1rem; height:1.1rem; margin-top:0.2rem;" />
       <div>
         <label for="net-mesh-discoverable" style="margin:0; font-weight:600;">Aparecer na busca de outros aparelhos</label>
-        <p class="desc" style="font-size:0.78rem; margin:0.25rem 0 0;">Cartão de perfil assinado (opt-in) propagado via gossip — ver COMPLIANCE-BR.md.</p>
+        <p class="desc" style="font-size:0.78rem; margin:0.25rem 0 0;">${escapeHtml(meshDiscoverableHint)}</p>
       </div>
     </div>`;
 }
@@ -185,7 +186,7 @@ export function renderTurnOnlyHtml(settings = {}) {
 /**
  * Renderiza bloco com preferências gerais de ajuda, camadas e limites.
  * @param {object} settings Preferências salvas.
- * @param {boolean} meshDiscoverable Opt-in na busca da malha.
+ * @param {boolean} meshDiscoverable A conta aparece na busca.
  * @param {string} customSignalingUrl URL WSS configurada.
  * @returns {string}
  */

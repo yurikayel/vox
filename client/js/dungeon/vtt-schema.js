@@ -11,7 +11,7 @@ import { normalizeFairplayState } from "./vtt-fairplay-log.js";
 import { normalizeSafetyState } from "./vtt-safety-reducer.js";
 import { normalizeFavorites } from "./hud-favorites.js";
 import { ABILITY_ALIASES } from "./dice-engine.js";
-import { getSystemPack } from "./system-pack.js";
+import { getSystemPack, listSystemPackIds } from "./system-pack.js";
 
 /** Versão canônica do schema de campanha da Mesa Soberana. */
 export const VTT_SCHEMA_VERSION = "1.0.0";
@@ -43,23 +43,42 @@ export function isCoveredSeed(act, skills) {
   return Boolean(m) && skill.ability !== undefined && ABILITY_ALIASES[m[1]] === skill.ability;
 }
 
+const withoutProficiency = (act) => ({ ...act, roll: String(act?.roll || "").replace("+@prof", "") });
+
 /** A ação é a semente inteira: `id`, `label`, `roll`, `damage` e `tag`, com os padrões que a ficha grava (dano vazio, tag "acao"). */
 function isSeed(act, seed) {
   return act?.id === seed.id && act.label === seed.label && act.roll === seed.roll
     && String(act.damage || "") === String(seed.damage || "") && String(act.tag || "acao") === String(seed.tag || "acao");
 }
 
+const allSeeds = () => listSystemPackIds().flatMap((id) => packOf(id).seedActions || []);
+
+/** A mesma semente, com ou sem `+@prof`: o Tormenta20 já semeou o ataque com ele. */
+const isSeedOf = (act, seed) => isSeed(withoutProficiency(act), withoutProficiency(seed));
+
 /**
- * Semente da 5e, intacta, numa ficha cujo pacote não a semeia (a ficha foi criada antes de cada sistema ter as suas):
+ * Ações da ficha que muda de sistema: a semente intacta de qualquer outro pacote passa a ser a de mesmo id do novo. As outras
+ * ficam; a que o novo não tem só some da tela (`isForeignSeed`) e volta se a pessoa desfizer a troca.
+ * @param {object[]} actions Ações guardadas.
+ * @param {string} toId Id do pacote novo.
+ * @returns {object[]} Ações a gravar.
+ */
+export function actionsForSystem(actions, toId) {
+  const seeds = allSeeds();
+  return actions.map((act) => (seeds.some((s) => isSeedOf(act, s)) && packOf(toId).seedActions.find((s) => s.id === act.id)) || act);
+}
+
+/**
+ * Semente intacta de outro sistema, numa ficha cujo pacote não a semeia (a ficha trocou de sistema, ou nasceu antes de cada um ter as suas):
  * a fórmula `@atributo` dela é da regra errada. Ação editada (em qualquer campo: rótulo, fórmula, dano ou etiqueta) ou
- * cadastrada à mão nunca é semente alheia.
+ * cadastrada à mão nunca é semente alheia. O ataque que o Tormenta20 semeava com `+@prof` segue sendo dele.
  * @param {object} act Ação clicável.
  * @param {string} [systemId] Id do pacote da ficha.
- * @returns {boolean} `true` se é uma semente da 5e que o pacote da ficha não tem.
+ * @returns {boolean} `true` se é uma semente de outro sistema que o pacote da ficha não tem.
  */
 export function isForeignSeed(act, systemId) {
   const own = packOf(systemId).seedActions || [];
-  return DEFAULT_CLICKABLE_ACTIONS.some((s) => isSeed(act, s)) && !own.some((s) => isSeed(act, s));
+  return allSeeds().some((s) => isSeed(act, s)) && !own.some((s) => isSeedOf(act, s));
 }
 
 /**
@@ -141,14 +160,15 @@ export function dropLegacyLevelHpOps(base, milestones) {
 
 /**
  * Garante o bloco opcional `sheet_meta` (ações clicáveis, perícias e notas) sobre um `VoxCRDTCharacterSheet`, e tira
- * do livro-razão o PV de nível dobrado da subida antiga (`dropLegacyLevelHpOps`).
+ * do livro-razão o PV de nível dobrado da subida antiga (`dropLegacyLevelHpOps`). A ficha alheia reduzida (`reduced`) fica
+ * como veio, sem valores padrão no que falta.
  * @param {object} [sheet={}] Documento de ficha CRDT existente ou parcial.
  * @returns {object} Cópia da ficha com `sheet_meta` normalizado.
  */
 export function ensureSheetMeta(sheet = {}) {
   const meta = sheet?.sheet_meta || {};
   const milestones = Array.isArray(meta.level_milestones) ? [...meta.level_milestones] : [];
-  const base = dropLegacyLevelHpOps(sheet?.schema_version ? { ...sheet } : createCharacterSheetDoc(sheet), milestones);
+  const base = dropLegacyLevelHpOps(sheet?.schema_version || sheet?.reduced ? { ...sheet } : createCharacterSheetDoc(sheet), milestones);
   const rawActions = Array.isArray(meta.clickable_actions) ? meta.clickable_actions : packOf(base.system?.id).seedActions;
   const actions = rawActions.map(normalizeAction).filter(Boolean);
   const skills = Array.isArray(meta.skill_refs) ? meta.skill_refs.map((s) => String(s).trim()).filter(Boolean) : [];

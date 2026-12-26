@@ -10,6 +10,7 @@ export {
   formatIsoTimestamp,
   postTimeParts,
   renderPostAuthorMetaLines,
+  renderAvatarHtml,
 } from "./render/util.js";
 
 export {
@@ -93,12 +94,6 @@ export {
   renderPostEditModal,
   closePostEditModal,
 } from "./render/oauth-modals.js";
-
-export {
-  inferParticipationLayer,
-  renderNetworkSettings,
-  renderStewardWizard,
-} from "./render/network.js";
 
 export { renderDmList, renderDmThread } from "./render/dm.js";
 

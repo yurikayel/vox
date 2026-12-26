@@ -95,6 +95,30 @@ export const MOCK_DEMO_COMMUNITY_FORK = {
   },
 };
 
+const BUNDLED_COMMUNITIES = new Map(
+  [MOCK_OFFICIAL_COMMUNITY_VOX, MOCK_DEMO_COMMUNITY, MOCK_DEMO_COMMUNITY_FEIRA, MOCK_DEMO_COMMUNITY_FORK].map((c) => [c.id, c])
+);
+
+/**
+ * Comunidade que o app traz (fórum oficial e demonstrações). O registro dela é fixo: nenhum cadastro de fora o substitui.
+ * @param {string} communityId Identificador.
+ * @returns {object|null} Registro fixo, ou `null` se é uma comunidade comum.
+ */
+export function bundledCommunity(communityId) {
+  return BUNDLED_COMMUNITIES.get(communityId) || null;
+}
+
+/**
+ * Diz se o item é cadastro ou atualização de uma comunidade que o app traz. O dono dela é uma conta do sistema, que não assina:
+ * todo item assim vem de outra conta. É recusado na entrada, ignorado na leitura e apagado na limpeza da abertura.
+ * @param {object|null} item Item recebido ou guardado.
+ * @returns {boolean}
+ */
+export function claimsBundledCommunity(item) {
+  if (item?.type !== "community" && item?.type !== "community_update") return false;
+  return BUNDLED_COMMUNITIES.has(item.communityId);
+}
+
 export const MOCK_DEMO_PROFILES = {};
 export const MOCK_DEMO_TOPICS = [];
 export const MOCK_DEMO_PROPOSALS = [];

@@ -45,24 +45,6 @@ const OUTCOME_LABELS = {
 };
 
 /**
- * Slot inicial inserido na aba Governança da comunidade para o Modo Assembleia (v0).
- * @param {string} communityId Identificador da comunidade.
- * @returns {string} HTML do slot.
- */
-export function renderAssemblyEntrySlot(communityId) {
-  const id = escapeHtml(communityId);
-  return `<section class="card assembly-entry-slot" data-assembly-slot data-community-id="${id}" style="padding:1rem; margin-bottom:1rem;">
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; flex-wrap:wrap;">
-      <div>
-        <strong>🏛️ Modo Assembleia (v0)</strong>
-        <p class="desc" style="margin:0.25rem 0 0; font-size:0.875rem;">Pauta assinada, presença assinável, voto com prazo e ata exportável em Markdown/JSON.</p>
-      </div>
-      <button type="button" class="btn btn-outline btn-sm" data-assembly-action="open" data-community-id="${id}">Abrir painel da assembleia</button>
-    </div>
-  </section>`;
-}
-
-/**
  * Formulário recolhível para moderação publicar convocação + pauta de assembleia.
  * @param {string} communityId Identificador da comunidade.
  * @returns {string} HTML do formulário.
@@ -132,7 +114,7 @@ function renderAgendaVoteForm(assemblyId, agendaItem) {
     return `<option value="${val}"${selected}>${lbl}</option>`;
   }).join("");
   return `<form class="assembly-vote-form" data-assembly-form="vote" data-assembly-id="${aId}" data-agenda-id="${pId}" style="margin:0.35rem 0; display:flex; gap:0.35rem; flex-wrap:wrap; align-items:center;">
-    <select name="choice" aria-label="Escolha de voto">${options}</select>
+    <select name="choice" aria-label="Escolha de voto" style="max-width:100%;">${options}</select>
     <input name="blockReason" aria-label="Motivo do bloqueio" type="text" maxlength="${MAX_BLOCK_REASON_LEN}" value="${escapeHtml(myReason)}" placeholder="Motivo obrigatório se Bloqueio (até 280 chars)" style="flex:1; min-width:12rem;" />
     <button type="submit" class="btn btn-outline btn-sm">Assinar voto</button>
     <p class="error" data-vote-error hidden style="width:100%; margin:0.15rem 0 0;"></p>

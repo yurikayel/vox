@@ -36,6 +36,10 @@ export const composeView = lazyModule(() => import("./screens-compose.js"));
 export const profileView = lazyModule(() => import("./screens-profile.js"));
 /** Votação (painel e página da proposta): fora do boot; no precache, então votar sem rede segue funcionando. */
 export const voteView = lazyModule(() => import("./screens-vote.js"));
+/** Avisos da comunidade e novo aviso: fora do precache; sem rede na 1ª vez, o aviso com "Tentar de novo". */
+export const avisoView = lazyModule(() => import("./aviso-flow.js"));
+/** Sobre & DPO: igual aos avisos. */
+export const aboutView = lazyModule(() => import("../render/about.js"));
 
 /**
  * Entrada da tabela de rotas para uma tela sob demanda. `prepare` carrega o módulo antes de a transição de tela começar
@@ -87,22 +91,9 @@ function loadGuardianLinkRoute() {
   return guardianLinkRoute;
 }
 
-/** @type {Promise<typeof import("./aviso-flow.js")>|null} */
-let avisoRoute = null;
-
 /** A tela de espera do menor sem vínculo não pode cobrir a rota que leva ao vínculo nem a de ajuda. */
 function dropGuardianWait() {
   document.getElementById("guardian-wait-overlay")?.remove();
-}
-
-/**
- * Carrega sob demanda o fluxo de avisos.
- *
- * @returns {Promise<object>}
- */
-function loadAvisoRoute() {
-  avisoRoute ??= import("./aviso-flow.js");
-  return avisoRoute;
 }
 
 /** @type {Promise<typeof import("./screens-posse-return.js")>|null} */
@@ -118,28 +109,15 @@ function loadPosseReturnRoute() {
   return posseReturnRoute;
 }
 
-/** @type {Promise<typeof import("../render/about.js")>|null} */
-let aboutRoute = null;
-
 /**
- * Carrega sob demanda a página Sobre & DPO (`#/sobre`, `LAN-03`).
+ * Desenha a tela `#/sobre` (`LAN-03`) dentro da casca.
  *
- * @returns {Promise<typeof import("../render/about.js")>}
- */
-function loadAboutRoute() {
-  aboutRoute ??= import("../render/about.js");
-  return aboutRoute;
-}
-
-/**
- * Monta a tela `#/sobre` dentro do shell, carregando `render/about.js` sob demanda.
- *
+ * @param {typeof import("../render/about.js")} view Módulo da página, já carregado.
  * @returns {Promise<void>}
  */
-async function showAbout() {
-  const [{ renderAboutPage }, user] = await Promise.all([loadAboutRoute(), getActiveUser()]);
-  const main = renderShell(makeShellProps(user, "", "Sobre & DPO"));
-  if (main) main.innerHTML = renderAboutPage();
+async function showAbout(view) {
+  const main = renderShell(makeShellProps(await getActiveUser(), "", "Sobre & DPO"));
+  if (main) main.innerHTML = view.renderAboutPage();
 }
 
 const ROUTE_DISPATCH_TABLE = {
@@ -158,7 +136,7 @@ const ROUTE_DISPATCH_TABLE = {
   "dm-list": () => showDmList(),
   "dm-thread": (r) => showDmThread(r.address),
   voxpedia: lazyRoute(voxpediaView, (view) => view.showVoxpedia()),
-  about: () => showAbout(),
+  about: lazyRoute(aboutView, (view) => showAbout(view)),
   download: () => { window.location.href = "download.html"; },
   revolucao: () => { window.location.href = "revolucao.html"; },
   "ajuda-teste": lazyRoute(ajudaTesteView, (view) => view.showAjudaTeste()),
@@ -169,8 +147,8 @@ const ROUTE_DISPATCH_TABLE = {
   "ficha-ver": async (r) => { (await import("./screens-ficha-ver.js")).showFichaVer(r); },
   dungeon: async (r, scope) => { (await loadLabsRoute()).showDungeonScreen(r, scope); },
   community: (r) => showCommunity(r.id, r.tab),
-  "community-avisos": async (r) => { (await loadAvisoRoute()).showAvisos(r.communityId); },
-  "compose-aviso": async (r) => { (await loadAvisoRoute()).showComposeAviso(r.communityId); },
+  "community-avisos": lazyRoute(avisoView, (view, r) => view.showAvisos(r.communityId)),
+  "compose-aviso": lazyRoute(avisoView, (view, r) => view.showComposeAviso(r.communityId)),
   proposal: lazyRoute(voteView, (view, r) => view.showProposal(r.communityId, r.proposalId)),
   topic: (r) => showTopic(r.id, r.communityId),
   "posse-return": async (r) => { (await loadPosseReturnRoute()).showPosseReturn(r); },
@@ -330,6 +308,7 @@ export async function routeImpl() {
     if (routeLeft(scope)) return undefined; // a pessoa saiu enquanto a tela carregava
     return await runWithViewTransition(async () => {
       const result = await draw();
+      if (result === false) return result; // a tela esperou quem digita: título, foco e rolagem ficam
       if (routeLeft(scope)) return result; // carga atrasada de uma rota que já ficou para trás: título, foco e rolagem são da nova
       announceRoute(r);
       lastRenderedHash = nextHash;

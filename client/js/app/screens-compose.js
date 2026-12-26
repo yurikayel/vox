@@ -27,9 +27,6 @@ export {
   fillCommentFeed,
   togglePostComments,
   appendInlineReply,
-  appendNestedInlineReply,
-  toggleCommentReplyComposer,
-  onNestedCommentReplySubmit,
   bumpReplyCount,
   onInlineReplySubmit,
 } from "./compose-inline-replies.js";

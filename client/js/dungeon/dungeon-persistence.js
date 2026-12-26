@@ -9,8 +9,11 @@ import {
   DUNGEON_PREFS_KEY,
   buildCampaignFromSession,
   dispatchCampaignOp,
+  campaignOfOpenSheet,
+  hostTabCampaign,
   hydrateStateFromCampaign,
   leaveCampaignRoom,
+  openSheetAt,
   leaveRoomUnlessSame,
   newCampaignId,
   ownViewerRole,
@@ -20,13 +23,15 @@ import {
 } from "./dungeon-sync-bridge.js";
 import { formatInWorldDate } from "./vtt-calendar.js";
 import { buildLevelUpPlan } from "./vtt-levelup.js";
-import { createCampaign, createNoteDoc, ensureSheetMeta } from "./vtt-schema.js";
-import { dropPendingRestore, isExplicitTable, refreshStoreSummary, saveRestoredPackage } from "./dungeon-restore.js";
+import { createCampaign, ensureSheetMeta } from "./vtt-schema.js";
+import { dropPendingRestore, isExplicitTable, refreshStoreSummary, saveRestoredPackage, saveSheetFromFile } from "./dungeon-restore.js";
+import { boardReach, noteNotice, upsertNoteFromFile } from "./screen-notes.js";
+import { noteFileNotice } from "./dungeon-form-values.js";
 import { getDefaultVttStore } from "./vtt-store.js";
 import { forgetGuestInvite } from "./vtt-sync-codec.js";
 import { tryStartFairplayRoll } from "./vtt-fairplay-roll-flow.js";
 import { migrateLegacySheet } from "./system-migrate.js";
-import { dispatchSheetOp, mergePatchedAbilities, saveSheetEdit, sheetNotice, systemFieldsForSave, withSpeed } from "./dungeon-persistence-sheet-system.js";
+import { dispatchSheetOp, inventoryNotice, levelUpNotice, mergePatchedAbilities, saveSheetEdit, sheetNotice, systemFieldsForSave, withSpeed } from "./dungeon-persistence-sheet-system.js";
 
 export { buildCampaignFromSession, hydrateStateFromCampaign };
 
@@ -48,11 +53,13 @@ export async function bootstrapDungeonPersistence(state, store = getDefaultVttSt
   await refreshStoreSummary(state, store);
   const routed = state.campaigns.some((c) => c.id === routeTableId) ? routeTableId : "";
   // Rota que pede uma mesa abre essa mesa ou nenhuma; só a rota sem id (ou com o id padrão) cai na mais recente.
-  const targetId = routed || (isExplicitTable(routeTableId) ? "" : state.campaignId || state.campaigns[0]?.id || "");
+  const targetId = routed || (isExplicitTable(routeTableId) ? "" : state.campaignId || hostTabCampaign(state.campaigns) || state.campaigns[0]?.id || "");
   if (targetId) {
-    const loaded = await store.loadCampaign(targetId);
+    const first = await store.loadCampaign(targetId);
+    const loaded = await campaignOfOpenSheet(state, store, first, Boolean(routed));
     if (loaded && state.joinMode !== "p2p_player") { // quem entrou por convite durante a leitura segue na mesa do convite
       Object.assign(hydrateStateFromCampaign(state, loaded), { viewerRole: ownViewerRole() });
+      if (state.openSheetId) openSheetAt(state, state.openSheetId);
       forgetGuestInvite(); // a campanha própria está aberta: a aba não volta mais à mesa alheia
     }
   }
@@ -119,11 +126,12 @@ export async function openSavedCampaign(state, campaignId, store = getDefaultVtt
  * painel do HUD, onde ele não aparece).
  * @param {object} state Estado da sessão.
  * @param {string} rawInput Comando ou fórmula de dados.
- * @param {object} [opts={}] Opções (`mode`, `randomBytesFn`, `store`, `requestId` do pedido de teste, `secret`).
+ * @param {object} [opts={}] Opções (`mode`, `randomBytesFn`, `store`, `requestId` do pedido de teste, `secret`, `sheet` de quem rola).
  * @returns {Promise<object>} Resultado de `rollDiceFormula`; `{ok: false, roomLeft: true}` quando a sessão trocou de
  * campanha antes de a rolagem pela mesa abrir (nada é gravado na campanha aberta agora).
  */
 export async function recordFormulaRoll(state, rawInput, opts = {}) {
+  const { sheet = state.sheet } = opts; // a pessoa pode trocar de ficha enquanto a rolagem espera
   const chip = Boolean(state.rollSecret);
   const secret = opts.secret ?? chip;
   state.rollSecret = false;
@@ -132,7 +140,7 @@ export async function recordFormulaRoll(state, rawInput, opts = {}) {
   const mode = opts.mode || state.rollMode || "normal";
   const viaTable = await tryStartFairplayRoll(state, input, { ...opts, store: roomBoundStore(store, state), mode }).catch(roomLeftAsResult); // a rolagem pela mesa só grava na sala em que foi pedida
   if (viaTable) return viaTable;
-  const result = rollDiceFormula(input, { sheet: state.sheet, mode, randomBytesFn: opts.randomBytesFn });
+  const result = rollDiceFormula(input, { sheet, mode, randomBytesFn: opts.randomBytesFn });
   if (!result.ok) {
     state.rollSecret = chip; // fórmula inválida não é rolagem: o chip continua armado para a próxima
     state.rollError = result.error;
@@ -140,7 +148,7 @@ export async function recordFormulaRoll(state, rawInput, opts = {}) {
   }
   state.rollError = "";
   state.lastFormulaRoll = result;
-  await dispatchCampaignOp(state, "ROLL_RECORDED", { speaker: state.sheet?.name || "Aventureiro", rollResult: opts.requestId ? { ...result, requestId: opts.requestId } : result }, { store, refreshCampaignsList: true });
+  await dispatchCampaignOp(state, "ROLL_RECORDED", { speaker: sheet?.name || "Aventureiro", rollResult: opts.requestId ? { ...result, requestId: opts.requestId } : result }, { store, refreshCampaignsList: true });
   return result;
 }
 
@@ -152,17 +160,17 @@ export async function recordFormulaRoll(state, rawInput, opts = {}) {
  * @returns {Promise<{ ok: boolean, attack?: object, damage?: object|null, error?: string }>} Resultado completo.
  */
 export async function recordSheetActionRoll(state, actionId, opts = {}) {
-  const actions = state.sheet?.sheet_meta?.clickable_actions || [];
-  const action = actions.find((a) => a.id === actionId);
+  const { sheet } = state; // o dano é de quem atacou, mesmo com outra ficha aberta no meio
+  const action = (sheet?.sheet_meta?.clickable_actions || []).find((a) => a.id === actionId);
   if (!action) {
     state.rollError = "Ação clicável não encontrada na ficha.";
     return { ok: false, error: state.rollError };
   }
   const secret = opts.secret ?? Boolean(state.rollSecret); // o chip vale para o ataque e para o dano, que é a segunda rolagem
-  const attack = await recordFormulaRoll(state, `${action.roll} # ${action.label}`, { ...opts, secret });
+  const attack = await recordFormulaRoll(state, `${action.roll} # ${action.label}`, { ...opts, sheet, secret });
   if (!attack.ok) return { ok: false, attack, error: attack.error };
   const damage = action.damage
-    ? await recordFormulaRoll(state, `${action.damage} # Dano: ${action.label}`, { ...opts, mode: "normal", secret })
+    ? await recordFormulaRoll(state, `${action.damage} # Dano: ${action.label}`, { ...opts, sheet, mode: "normal", secret })
     : null;
   return { ok: true, attack, damage };
 }
@@ -361,19 +369,28 @@ export async function exportCampaignBackup(state, opts = {}) {
 
 async function importMarkdownIntoCampaign(state, text, fileName, store) {
   if (!state.campaignId) await createAndSelectCampaign(state, state.tableName || "Campanha Importada", { store });
-  const { markdownToNote, markdownToSheet, splitFrontmatter } = await loadBridge();
+  const { readNoteFile, readSheetFile, splitFrontmatter } = await loadBridge();
   const { data } = splitFrontmatter(text);
   const isSheet = data.tipo === "ficha" || data.tipo === "npc" || data.vox_tipo === "ficha" || Boolean(data.atributos) || Boolean(data.abilities);
   if (isSheet) {
-    const sheet = markdownToSheet(text, { campaign_id: state.campaignId, name: fileName.replace(/\.md$/i, "") });
-    await dispatchCampaignOp(state, "SHEET_UPSERT", { sheet, setActive: true }, { store });
-    state.campaignNotice = `Ficha "${sheet.attributes_lww.name}" importada do Markdown.`;
-    return { ok: true, kind: "sheet-md", campaignId: state.campaignId };
+    const read = (asNew) => readSheetFile(text, { campaign_id: state.campaignId, name: fileName.replace(/\.md$/i, "") }, asNew ? {} : state.campaignDoc?.sheetsById);
+    return saveSheetFromFile(state, read, store);
   }
-  const note = markdownToNote(text, { title: fileName.replace(/\.md$/i, "") });
-  await dispatchCampaignOp(state, "NOTE_UPSERT", { note }, { store });
-  state.campaignNotice = `Nota "${note.title}" importada do Markdown.`;
+  const { note, moved, ...said } = readNoteFile(text, { title: fileName.replace(/\.md$/i, "") }, state.campaignDoc?.notesById);
+  const kept = await upsertNoteFromFile(state, note, store);
+  state.campaignNotice = noteNotice(`Nota "${note.title}" importada do Markdown.${noteFileNotice(note, said)}${kept}`, moved);
   return { ok: true, kind: "note-md", campaignId: state.campaignId };
+}
+
+async function importCanvasIntoCampaign(state, json, title, store) {
+  const { readCanvasFile } = await loadBridge();
+  const read = (notesById) => readCanvasFile(json, title, notesById);
+  read(); // arquivo inválido para aqui, antes de criar campanha
+  if (!state.campaignId) await createAndSelectCampaign(state, state.tableName || "Campanha Importada", { store });
+  const { note, moved } = read(state.campaignDoc?.notesById);
+  const kept = await upsertNoteFromFile(state, note, store);
+  state.campaignNotice = noteNotice(`Quadro Obsidian "${note.title}" importado. Só você vê. ${boardReach(note)}${kept}`, moved);
+  return { ok: true, kind: "canvas", campaignId: state.campaignId };
 }
 
 /**
@@ -388,14 +405,7 @@ export async function importCampaignFile(state, fileSpec, opts = {}) {
   const store = opts.store || getDefaultVttStore();
   const name = String(fileSpec?.name || "").trim();
   const rawBytes = fileSpec?.bytes instanceof Uint8Array ? fileSpec.bytes : ENC.encode(String(fileSpec?.bytes ?? ""));
-  if (/\.canvas$/i.test(name)) {
-    const canvasJson = (await loadBridge()).parseObsidianCanvas(JSON.parse(DEC.decode(rawBytes)));
-    const note = createNoteDoc({ title: name.replace(/\.canvas$/i, ""), folder: "Pistas", canvasJson, visibility: "shared" });
-    if (!state.campaignId) await createAndSelectCampaign(state, state.tableName || "Campanha Importada", { store });
-    await upsertCampaignNote(state, note, store);
-    state.campaignNotice = `Quadro Obsidian "${note.title}" importado.`;
-    return { ok: true, kind: "canvas", campaignId: state.campaignId };
-  }
+  if (/\.canvas$/i.test(name)) return importCanvasIntoCampaign(state, DEC.decode(rawBytes), name.replace(/\.canvas$/i, ""), store);
   if (/\.md$/i.test(name)) return importMarkdownIntoCampaign(state, DEC.decode(rawBytes), name, store);
   const { unpackEncryptedVoxRpg, unpackVoxRpg } = await loadPortable();
   if (/\.enc$/i.test(name) || rawBytes[0] === 0x7b) {
@@ -516,30 +526,6 @@ export async function mutateSheetInventory(state, kind, payload, store = getDefa
 }
 
 /**
- * Texto do aviso depois de mexer na mochila: diz qual item entrou ou saiu; as demais mudanças (equipar, quantidade,
- * posição), uma remoção cujo item não foi achado e uma inclusão sem rótulo (o item sem nome não entra na mochila)
- * ficam no aviso genérico, nunca com um nome vazio ou inventado.
- * @param {string} kind Tipo da mutação (`add`, `remove`, `toggle_equip`, ...).
- * @param {{label?: string}} payload Dados do item (o rótulo vale só no `add`).
- * @param {string|undefined} removedLabel Rótulo do item removido, lido antes da mutação (só no `remove`).
- * @returns {{saved: string, asked: string}} Frases para `sheetNotice`.
- */
-function inventoryNotice(kind, payload, removedLabel) {
-  const added = String(payload?.label ?? "").trim();
-  if (kind === "add" && added) return { saved: `Item "${added}" adicionado à mochila.`, asked: `o item "${added}" entra na mochila` };
-  if (kind === "remove" && removedLabel) return { saved: `Item "${removedLabel}" removido.`, asked: `o item "${removedLabel}" sai da mochila` };
-  return { saved: "Mochila atualizada.", asked: "a mochila muda" };
-}
-
-/** Frases do nível confirmado, para `sheetNotice`. */
-function levelUpNotice(plan) {
-  return {
-    saved: `Nível ${plan.toLevel} alcançado (+${plan.hpGain} de Vida máxima · proficiência +${plan.proficiencyBonus}).`,
-    asked: `o nível ${plan.toLevel} vale`,
-  };
-}
-
-/**
  * Aplica subida de nível guiada na ficha ativa com o preset escolhido.
  * @param {object} state Sessão.
  * @param {object} [store] Store.
@@ -583,7 +569,7 @@ export async function upsertCampaignNote(state, note, store = getDefaultVttStore
  */
 export async function updateNoteVisibility(state, noteId, visibility, store = getDefaultVttStore()) {
   const res = await dispatchCampaignOp(state, "NOTE_VISIBILITY", { noteId, visibility }, { store });
-  state.campaignNotice = visibility === "shared" ? "Handout compartilhado com a mesa." : "Nota recolhida para a Camada do Mestre.";
+  state.campaignNotice = visibility === "shared" ? "Nota mostrada. A mesa toda vê." : "Nota recolhida para a Camada do Mestre.";
   return res;
 }
 

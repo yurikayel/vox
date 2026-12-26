@@ -11,7 +11,7 @@
 import { formatInWorldDate } from "./vtt-calendar.js";
 import { listInventoryItems, totalCarriedWeight } from "./vtt-inventory.js";
 import { reduceCampaign } from "./vtt-reducer.js";
-import { ownSheetIdFor } from "./vtt-sheet-auth.js";
+import { isSheetOwner, ownSheetIdFor } from "./vtt-sheet-auth.js";
 import { createDefaultScene } from "./vtt-scene-schema.js";
 import { createCampaign, createVttOp, ensureSheetMeta, sanitizeVttId } from "./vtt-schema.js";
 import { getDefaultVttStore } from "./vtt-store.js";
@@ -91,22 +91,159 @@ function syncLastD20(state) {
   if (keptD20 && Number.isFinite(Number(keptD20.value))) state.lastRoll = { dieSides: 20, value: Number(keptD20.value), committed: false };
 }
 
-/** Id da ficha que esta tela mostra: jogador remoto vê a própria (a ativa é decisão do Mestre); os demais, a ativa. */
+/** Se esta sessão grava na ficha: na mesa de outra pessoa, só na própria; na campanha do aparelho, em todas. */
+function canOpenSheet(state, campaign, sheetId) {
+  if (!campaign.sheetsById?.[sheetId]) return false;
+  return state.joinMode !== "p2p_player" || isSheetOwner(campaign, sheetId, state.vttKeypair?.routeId || state.localActor);
+}
+
+/**
+ * Id da ficha desta tela, de onde saem todas as gravações: a que a pessoa abriu (`state.openSheetId`, do endereço ou
+ * recém-criada). Sem ela, o jogador remoto vê a própria (a ativa é decisão do Mestre) e os demais, a ativa.
+ */
 function viewerSheetId(state, campaign) {
+  if (canOpenSheet(state, campaign, state.openSheetId)) return state.openSheetId;
   if (state.joinMode !== "p2p_player") return campaign.activeSheetId;
   return ownSheetIdFor(campaign, state.vttKeypair?.routeId || state.localActor) || campaign.activeSheetId;
+}
+
+/** Guarda o rascunho do Editar da ficha que sai da tela e traz o da que entra. */
+function swapSheetDraft(state, sheetId) {
+  state.sheetDrafts ||= new Map();
+  if (state.sheetEditDraft?.sheetId) state.sheetDrafts.set(state.sheetEditDraft.sheetId, state.sheetEditDraft);
+  state.sheetEditDraft = state.sheetDrafts.get(sheetId) || null;
+  state.sheetDrafts.delete(sheetId);
+}
+
+/**
+ * Põe uma ficha na tela. Ao trocar de ficha, sai o que era da anterior: avisos do Editar, link, "importar por cima", erro
+ * da ação, assistente de nível e a lista de itens. O texto digitado de cada ficha (`sheetEditDraft`) volta quando ela volta.
+ */
+function showSheet(state, record) {
+  const same = state.sheet?.character_id === record.character_id;
+  if (!same) Object.assign(state, { sheetEditIssues: [], voxcharLink: null, voxcharOver: null, actionFormIssue: null, levelUpOpen: false });
+  if (!same) swapSheetDraft(state, record.character_id);
+  state.sheet = buildUiSheetProjection(record, same ? state.sheet.inventory : undefined);
+}
+
+/** Id da ficha de exemplo: toda campanha nova tem uma, então ele não diz de qual campanha é. */
+export const STARTER_SHEET_ID = "lyra";
+
+/**
+ * Como esta página foi aberta. Duplicar a aba dá `back_forward`; seguir um link, `navigate`.
+ * @returns {string} `reload`, `navigate`, `back_forward`, `prerender`, ou vazio quando o navegador não diz.
+ */
+export function pageEntryType() {
+  return globalThis.performance?.getEntriesByType?.("navigation")?.[0]?.type || "";
+}
+
+/** Chave do `sessionStorage` com a campanha que esta aba conduz com a sala aberta. */
+const HOST_TAB_KEY = "vox.mesa.sala-aberta";
+
+/**
+ * Marca (ou, sem id, esquece) a campanha cuja sala do Mestre está aberta nesta aba. A sessão do anfitrião gravada no
+ * aparelho não serve para isto: ela fica guardada para sempre, também nas campanhas antigas.
+ * @param {string} [campaignId] Campanha conduzida; vazio quando a aba deixa a sala.
+ * @returns {void}
+ */
+export function markHostTab(campaignId = "") {
+  try {
+    if (campaignId) globalThis.sessionStorage.setItem(HOST_TAB_KEY, campaignId);
+    else globalThis.sessionStorage.removeItem(HOST_TAB_KEY);
+  } catch { /* sem memória da aba: recarregar segue pelo endereço */ }
+}
+
+/**
+ * Campanha com a sala aberta nesta aba, para o recarregar voltar a ela. Na aba duplicada a marca é cópia da outra, e
+ * num link aberto o endereço é um pedido novo: nos dois casos ela não vale.
+ * @param {object[]} [campaigns] Campanhas da conta neste aparelho; a marca de outra conta não vale.
+ * @returns {string} Id da campanha, ou vazio.
+ */
+export function hostTabCampaign(campaigns = []) {
+  let id = "";
+  if (["navigate", "back_forward"].includes(pageEntryType())) return "";
+  try { id = globalThis.sessionStorage.getItem(HOST_TAB_KEY) || ""; } catch { /* sem memória da aba */ }
+  return campaigns.some((c) => c.id === id) ? id : "";
+}
+
+/**
+ * Abre a ficha que o endereço pede. Antes de a campanha chegar, só guarda o pedido. Se a ficha não está na campanha do
+ * aparelho, avisa e mantém outra; na mesa de outra pessoa não avisa, para não revelar o que existe lá.
+ * @param {object} state Estado da sessão.
+ * @param {string} sheetId Id vindo do endereço.
+ * @returns {void}
+ */
+export function openSheetAt(state, sheetId) {
+  state.openSheetId = sheetId;
+  const doc = state.campaignDoc;
+  if (!doc) return;
+  const record = pickRecord(doc.sheetsById, viewerSheetId(state, doc));
+  if (record && record.character_id !== state.sheet?.character_id) showSheet(state, record);
+  if (doc.sheetsById?.[sheetId] || state.joinMode === "p2p_player") return;
+  state.openSheetId = "";
+  state.campaignNotice = `Essa ficha não está nesta campanha. A tela mostra a de ${state.sheet?.name || "outra pessoa"}.`;
+}
+
+/** A campanha que tem a ficha do endereço, se `first` pode ceder a vez; senão, `first`. */
+async function findOpenSheet(state, store, first) {
+  const id = state.openSheetId;
+  if (!first || !id || id === STARTER_SHEET_ID || first.sheetsById?.[id] || first.id === hostTabCampaign(state.campaigns)) return first;
+  for (const row of state.campaigns || []) {
+    const doc = row.id === first.id ? null : await store.loadCampaign(row.id).catch(() => null);
+    if (doc?.sheetsById?.[id]) return doc;
+  }
+  return first;
+}
+
+/**
+ * Campanha a abrir ao recarregar: a primeira escolha, ou a que tem a ficha do endereço quando a primeira não a tem. A
+ * que está com a sala do Mestre aberta nesta aba não cede: há jogadores esperando nela. Abrir outra apaga a marca da sala.
+ * @param {object} state Estado da sessão (`openSheetId`, `campaigns`).
+ * @param {object} store `VttStore`.
+ * @param {object|null} first Campanha que abriria sem olhar a ficha.
+ * @param {boolean} [routed=false] A rota pediu a mesa pelo id: é ela, qualquer que seja a ficha.
+ * @returns {Promise<object|null>} Campanha a abrir.
+ */
+export async function campaignOfOpenSheet(state, store, first, routed = false) {
+  const doc = routed ? first : await findOpenSheet(state, store, first);
+  if (doc?.id !== hostTabCampaign(state.campaigns)) markHostTab();
+  return doc;
+}
+
+/** Ainda lendo a campanha, com um endereço que não é o da ficha que a sessão tem agora. */
+function isOpeningSheet(state) {
+  if (!state.openSheetId || state.openSheetId === state.sheet?.character_id) return false;
+  return !state.campaignDoc && !state.persistenceReady && !state.persistenceUnavailable && !state.rollError && !state.noticeError;
+}
+
+/**
+ * O que a tela da ficha mostra: a ficha inteira (`"full"`), o resumo da ficha de outra pessoa da mesa (`"foreign"`, sem
+ * botão que grave) ou a espera da campanha (`"opening"`).
+ * @param {object} state Estado da sessão.
+ * @returns {{kind: "full"|"foreign"|"opening", sheetId: string}} Tipo de tela e a ficha dela.
+ */
+export function sheetPageOf(state) {
+  const doc = state.campaignDoc;
+  const shown = String(state.sheet?.character_id || "");
+  if (isOpeningSheet(state)) return { kind: "opening", sheetId: state.openSheetId };
+  if (!doc || state.joinMode !== "p2p_player") return { kind: "full", sheetId: shown };
+  const sheetId = doc.sheetsById?.[state.openSheetId] ? state.openSheetId : shown;
+  return { kind: doc.sheetsById?.[sheetId] && !canOpenSheet(state, doc, sheetId) ? "foreign" : "full", sheetId };
 }
 
 /**
  * O formulário de nota do Mestre (rascunho, edição, erro e confirmação de apagar) pertence à campanha aberta: ao trocar
  * de campanha ele volta vazio, para o texto de uma não aparecer nem ser gravado em outra (as notas importadas repetem ids).
+ * A ficha escolhida também é da campanha; na primeira campanha da sessão ela fica, porque veio do endereço.
  */
-function resetNoteFormOnSwitch(state, campaign) {
+function resetOnCampaignSwitch(state, campaign) {
   if (state.campaignId === campaign.id) return;
+  if (state.campaignId) state.openSheetId = "";
   state.noteEditId = "";
   state.noteDraft = null;
   state.noteFormError = "";
   state.notePendingDeleteId = "";
+  state.notePendingEditId = "";
 }
 
 /**
@@ -117,13 +254,13 @@ function resetNoteFormOnSwitch(state, campaign) {
  * @returns {object} Estado atualizado.
  */
 export function hydrateStateFromCampaign(state, campaign) {
-  resetNoteFormOnSwitch(state, campaign);
+  resetOnCampaignSwitch(state, campaign);
   state.campaignId = campaign.id;
   state.campaignDoc = campaign;
   state.tableId = campaign.id;
   state.tableName = campaign.name;
   const activeSheet = pickRecord(campaign.sheetsById, viewerSheetId(state, campaign));
-  if (activeSheet) state.sheet = buildUiSheetProjection(activeSheet, state.sheet?.inventory);
+  if (activeSheet) showSheet(state, activeSheet);
   const activeScene = pickRecord(campaign.scenesById, campaign.activeSceneId);
   if (activeScene) state.scene = activeScene;
   if (campaign.initiative) state.initiative = campaign.initiative;
@@ -167,7 +304,7 @@ export function buildCampaignFromSession(state) {
 
 function hydrateEphemeralReduction(state, reduced) {
   const activeSheet = pickRecord(reduced.sheetsById, reduced.activeSheetId);
-  if (activeSheet) state.sheet = buildUiSheetProjection(activeSheet, state.sheet?.inventory);
+  if (activeSheet) showSheet(state, activeSheet);
   const activeScene = pickRecord(reduced.scenesById, reduced.activeSceneId);
   if (activeScene) state.scene = activeScene;
   if (reduced.initiative) state.initiative = reduced.initiative;
@@ -223,6 +360,19 @@ function refusedOpError() {
 export async function dispatchCampaignOp(state, type, payload, opts = {}) {
   if (!ALWAYS_ALLOWED_OPS.has(type)) assertTableWrite(opts.ageGate);
   assertStoreRoom(opts.store);
+  const before = state.openSheetId;
+  const created = type === "SHEET_UPSERT" && payload?.setActive ? payload.sheet?.character_id : "";
+  if (created) state.openSheetId = created; // a ficha recém-criada é a que abre, mesmo com outra no endereço
+  try {
+    return await sendCampaignOp(state, type, payload, opts);
+  } catch (err) {
+    if (created && state.openSheetId === created) state.openSheetId = before;
+    throw err;
+  }
+}
+
+/** Envia a op já conferida pelo caminho da sessão: par, armazém ou memória. */
+async function sendCampaignOp(state, type, payload, opts) {
   if (state.syncPeer && typeof state.syncPeer.dispatchOp === "function") {
     return dispatchViaSyncPeer(state, type, payload);
   }
@@ -275,6 +425,7 @@ function roomlessFields() {
     heldOpsCount: 0,
     sheetEditIssues: [], // o que ficou digitado na ficha é desta campanha: não aparece na ficha da outra
     sheetEditDraft: null,
+    sheetDrafts: null,
   };
 }
 
@@ -315,6 +466,7 @@ export function onlyWhile(isCurrent, callbacks) {
  */
 export function leaveCampaignRoom(state) {
   forgetGuestInvite();
+  markHostTab();
   return Object.assign(closeRoomLinks(state), roomlessFields());
 }
 
@@ -382,4 +534,24 @@ export function roomBoundStore(store, state) {
 export function roomLeftAsResult(err) {
   if (err?.code !== "sala_deixada") throw err;
   return { ok: false, error: err.message, roomLeft: true };
+}
+
+/** Rotas que respondem pela ficha: o dono declarado e os donos dos tokens ligados a ela. */
+function sheetOwnerRoutes(doc, sheetId) {
+  const tokens = Object.values(doc.scenesById || {}).flatMap((scene) => scene?.tokens || []);
+  const tokenOwners = tokens.filter((t) => t?.sheetId === sheetId).map((t) => t.ownerRouteId);
+  return [doc.sheetsById?.[sheetId]?.owner_pubkey_p256, ...tokenOwners];
+}
+
+/**
+ * Identidade de quem joga com a ficha: o primeiro dono, declarado ou por token, que não é o Mestre.
+ * @param {object} state Estado da sessão.
+ * @param {string} sheetId Id da ficha.
+ * @returns {string} `routeId` da pessoa, ou vazio quando a ficha é do Mestre ou não tem dono.
+ */
+export function playerRouteOf(state, sheetId) {
+  const doc = state.campaignDoc;
+  if (!doc || !sheetId) return "";
+  const gmId = String(doc.gmRouteId || state.gmRouteId || "");
+  return sheetOwnerRoutes(doc, sheetId).find((id) => id && id !== "local" && id !== gmId) || "";
 }

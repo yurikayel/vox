@@ -6,6 +6,104 @@ Como manter: cada PR com mudança visível cria `changelog.d/<slug>.md` (ver `ch
 
 ## [Não lançado]
 
+## [2026-12-25] — SW `v7.181-mvp-alpha` (corte `develop → main`)
+
+*O segredo do Mestre fica com o Mestre, sair da busca funciona, o texto pela metade não se perde, o Perfil e a comunidade têm tela nova e o app avisa quando há versão nova.*
+
+- Atualização: ao instalar a versão nova, o app confere cada arquivo com o servidor. Antes ele podia aproveitar cópias da versão anterior guardadas pelo navegador e continuar mostrando o app antigo.
+- Atualização: quem está com a Vox aberta na versão anterior pode ver "Confira a internet" ao publicar, enviar ou criar comunidade logo depois desta atualização. Recarregar a página uma vez resolve; nada do que está guardado se perde.
+- Abertura do app: o painel da assembleia da comunidade deixou de ser carregado junto com a primeira tela (3 arquivos a menos na abertura)
+- Comunidade: se o painel da assembleia não carregar, o cartão avisa e oferece "Tentar de novo". Antes o botão "Abrir painel da assembleia" não fazia nada
+- perfil: três abas (Posts, Amizades e Sobre), iguais no seu perfil e no de outra pessoa. Nota e conquistas saem da tela, e o que você já tinha guardado continua no aparelho. Os posts salvos agora abrem em Sobre
+- perfil: sai o número de seguidores, que o app não tem como saber. No perfil de outra pessoa a ação principal é Seguir, e as amizades dela não aparecem
+- perfil: em telas de 320 px, "Copiar link de conexão" aparece inteiro e os números não encostam mais um no outro
+- Comentários: a conversa aparece em fio, com um recuo só e quatro comentários à vista; "Ver os outros" mostra o resto. Cada comentário traz a hora em palavras curtas, igual à do cartão, e a data completa para leitor de tela.
+- Comentários: há um campo de escrita só por post. "Responder" usa esse mesmo campo e mostra a quem você responde, com "cancelar" ao lado. O botão é "Publicar".
+- Comentários: o texto que você está escrevendo não some mais quando chega comentário novo ou a tela se atualiza, e continua lá se a publicação falhar ou se você trocar de aba. Ele se perde ao fechar o app.
+- Tópico: o campo de resposta abre na própria tela. "Fechar" ou Esc guarda o texto e devolve o foco a quem abriu.
+- Comentários: um comentário recebido com dados malformados não derruba mais a lista; só ele deixa de aparecer.
+- Comentários: enquanto você escreve, um post apagado por quem publicou sai da tela na hora. Se for o post que você está comentando, aparece um aviso e o seu texto fica no campo para copiar. As outras novidades aparecem quando você termina.
+- Comentários: se a publicação falhar depois que você saiu da tela, um aviso diz onde o texto ficou guardado.
+- Comentários: ao atualizar para uma versão nova, o app pergunta antes se houver um comentário começado em outra tela.
+- Publicar: o campo não fecha mais no meio da digitação quando chega um post de outra pessoa ou a tela se atualiza. As novidades aparecem quando você publica, recolhe o campo ou sai dele sem texto.
+- Contas: ao trocar de conta com um texto aberto, ele fica com quem escreveu e não sai publicado pela outra conta.
+- Comentários: sair e voltar durante um envio lento mostra "Publicando…" e não publica o comentário duas vezes.
+- Post: o texto que você está escrevendo fica guardado neste aparelho e volta se a aba fechar, a página recarregar ou você trocar de tela. Publicar ou tocar em "Descartar" apaga o rascunho; "Desfazer" devolve o texto. Foto, voz e vídeo não são guardados.
+- Contas no mesmo aparelho: cada conta tem os seus rascunhos de post, e cada comunidade tem o seu. Ao trocar de conta, o texto sai da tela; ao remover a conta, os rascunhos dela são apagados.
+- Post: se não houver espaço no navegador, a Vox avisa que o rascunho não foi guardado, e você continua escrevendo e publicando.
+- subVersus, notas da mesa: o jogador lê a nota inteira, com as quebras de linha de quem escreveu; antes ela parava nas primeiras 220 letras. O anexo fica no fim e avisa que abre fora da Vox.
+- subVersus, notas do Mestre: a nota tem dois campos, "Para a mesa" e "Segredo do Mestre". O segredo já salvo aparece ao editar e pode ser corrigido ou apagado; ele continua só no aparelho do Mestre.
+- subVersus, notas do Mestre: a chave "Mostrar para a mesa" nasce desligada, e uma nota sem nada para a mesa ler não é publicada. Texto acima do limite avisa em vez de ser cortado.
+- subVersus, notas em `.md`: exportar e importar de volta não mistura mais o segredo do Mestre com o texto da mesa, mesmo com o sinal `%%` solto. O arquivo leva quem vê a nota; sem essa informação, ela entra só para o Mestre.
+- subVersus, quadro `.canvas`: entra só para o Mestre, com o segredo dos cartões separado, e avisa quantos cartões a mesa recebe ao mostrar.
+- subVersus, notas do Mestre: quando há uma versão nova da Vox, a nota em escrita entra no aviso do que se perde ao atualizar, mesmo a partir de outra tela.
+- subVersus, segredo do Mestre: o corte reconhece o bloco `> [!gm]` com recuo, dentro de citação ou de lista, e um `%%` que abre ou fecha dentro dele. Quando não dá para saber onde o segredo termina, o trecho fica só com o Mestre.
+- subVersus, notas importadas: ao importar por cima de uma nota que a mesa via, ela também sai do aparelho do jogador.
+- subVersus, notas do Mestre: quando parte do texto vai para o Segredo do Mestre ao salvar ou importar, a Vox avisa e pede para conferir em Editar.
+- Sair da busca: ao desligar "Aparecer na busca", seu cartão sai também do servidor da comunidade, e não só dos aparelhos conectados na hora. Sem internet, a saída fica pendente, a Vox tenta de novo sozinha e o Perfil só diz que você saiu depois de confirmar.
+- Sair da busca: quem saiu some da busca mesmo que tenha publicações, que continuam no feed. Um aparelho com versão antiga não põe o cartão de volta.
+- Aparecer na busca: o texto agora diz que a opção vem ligada e que o cartão fica guardado no servidor da comunidade.
+- Sair da busca: quem saiu não manda mais o cartão a cada aparelho que se conecta, e a saída feita em outro aparelho vale também quando há mais de uma conta neste.
+- Aparecer na busca: se alguém puser no servidor um cartão falso no lugar do seu, a Vox repõe o verdadeiro ao sincronizar.
+- subVersus: a ficha só diz "Ficha salva" depois de gravar. Com o armazenamento cheio ou bloqueado, a tela diz que não salvou e o que fazer, e o que foi digitado continua no formulário. Sem campanha aberta, ou na mesa de outra pessoa, o aviso diz o que falta.
+- subVersus: abrir uma campanha que nunca teve convite não avisa mais que falta a chave do Mestre.
+- subVersus: mochila, ações, descansos e nível avisam quando a mudança vale só nesta tela ou ainda espera o Mestre. Importar uma ficha por cima não deixa mais o texto antigo no formulário, e há o botão "Descartar o que digitei".
+- subVersus: um item não entra mais duas vezes quando o aparelho grava a mudança mas falha ao arrumar o resto.
+- Conversa: no celular, o aviso "Esta conta só existe neste navegador" não cobre mais o botão Enviar enquanto você digita.
+- Fotos: ao fechar a foto aberta pelo teclado (Esc ou fechar), o foco volta ao botão da foto, não ao início da página.
+- Mensagens: o aviso de mensagem nova mostra o nome de quem escreveu, quando a pessoa está nos contatos ou tem perfil conhecido.
+- Abertura do app: o desenho do Perfil, da carteira e das telas de publicar deixou de ser carregado junto com a primeira tela (11 arquivos a menos na abertura). Continua guardado no aparelho e abre sem internet; se faltar conexão antes disso, a tela avisa e oferece "Tentar de novo".
+- Abertura do app: a tela Vote e a página da proposta deixaram de ser carregadas junto com a primeira tela (5 arquivos a menos na abertura). Continuam guardadas no aparelho, então ver a pauta e votar sem internet segue funcionando; se faltar conexão antes disso, a tela avisa e oferece "Tentar de novo".
+- Início: no celular, o aviso "Não deu para carregar o feed agora" volta a caber em uma linha, com "Tentar de novo" ao lado da frase.
+- Comunidades: a página abre com uma capa: emblema, nome, quantas pessoas, se é aberta e se você participa, descrição e uma ação principal (Entrar, ou Novo post para quem participa). Enviar e Guardar uma cópia ficam logo abaixo; WhatsApp, foto, canal e "Segurar posts de quem chegou" foram para "Mais"; dono, categoria, idioma e data, para "Sobre".
+- Comunidades: Tópicos, Feira, Governança e Membros viraram abas que ficam presas sob a barra do topo ao rolar e obedecem às setas, Home e End. Trocar de aba não rola a página nem perde a busca, a ordem e o painel de assembleia.
+- Comunidades: quem pode votar e ainda não votou vê "Falta você" na capa e um losango na aba Governança.
+- Comunidades: voltou o botão "Sair da comunidade", em "Mais", com confirmação. Depois de entrar ou sair, a capa mostra a situação nova na hora, em vez de ficar em "Gravando…".
+- Comunidades: quem ainda não entrou na Vox vê a comunidade oficial como visitante, com o botão Entrar, e não mais como membro.
+- Avisos: o aviso flutuante ganhou ícone e cor por tipo, um botão para fechar e mais tempo na tela; o de erro fica até você fechar. Ele aparece acima da barra de baixo e, quando há mais de um, eles se empilham. Na Mesa os avisos ficam no alto do mapa, longe de Carta X e Denunciar.
+- Telas vazias e com erro: feed, hashtags, Assembleia, conversas e lista de comunidades explicam o que houve e mostram um botão com o próximo passo.
+- Já tenho conta: depois das palavras, a tela mostra de quem é a conta antes de entrar. Se a Vox não achou nada dela, ou se não deu para conferir (sem internet, por exemplo), diz isso e oferece "Voltar e corrigir". Antes, uma palavra trocada podia abrir uma conta vazia com aviso de sucesso.
+- Já tenho conta: a tela só diz que pediu a cópia à sua rede quando o pedido saiu. Se não saiu, tocar em Entrar de novo reenvia. O texto da espera avisa que o e-mail ou a senha podem estar errados.
+- Já tenho conta: quem volta só com a senha e não acha a cópia recebe a dica de preencher também o e-mail usado ao guardar.
+- Já tenho conta: quem volta sem nome (pelas palavras, pela senha ou pelos guardiões) recebe o próprio cartão público inteiro (nome, bio, foto, pronomes), ou a Vox pergunta como a pessoa quer aparecer. Vale também para o arquivo da conta e para o link ou QR de outro aparelho. Enquanto nenhum servidor responde, nada é publicado por cima do cartão antigo, e o Perfil avisa e oferece "Publicar assim mesmo"; quem nunca teve cartão publica assim que um servidor confirma.
+- Perfil: exportar o arquivo da conta agora exige a Senha Soberana. Sem ela, o arquivo saía com as chaves abertas.
+- Servidor da comunidade com mais de 8 KB de dados: a Vox volta a ler a resposta inteira. Antes ela era cortada e a sincronização falhava sem aviso.
+- Já tenho conta: quem tinha saído da busca volta fora dela, e quem foi bloqueado antes naquele aparelho recupera o próprio cartão.
+- Perfil: ao desmarcar "Aparecer na busca de outros aparelhos", a caixa fica desmarcada. Antes ela voltava marcada, embora a escolha tivesse valido.
+- Perfil público: a bio e a foto não somem mais do servidor da comunidade quando outro aparelho, ou uma conta que acabou de voltar, sincroniza conhecendo só o nome da pessoa.
+- Textos: o botão e o menu dizem "Publicar" em vez de "Postar", também na ajuda e nas contas vinculadas.
+- Mesa: os pontos do personagem se chamam "Vida" em vez de "PV" na ficha, no grupo, no mapa, na iniciativa e nos avisos; fichas e campanhas já salvas abrem como antes.
+- interface: barra do topo nova. No celular ficam a lupa à esquerda (abre Pessoas), o símbolo da Vox ou o nome da aba no centro, e Mensagens com o número de não lidas e + à direita; no Perfil, a engrenagem ocupa o lugar do +. O + escreve um post, propõe votação ou cria comunidade, conforme a aba. No computador ficam a busca, o símbolo ou o nome da aba e a sua conta.
+- interface: a barra de baixo do celular passa a ter cinco abas, com o subVersus no centro, e perde o botão de publicar, que agora está no topo. O símbolo da Vox é em cores no tema escuro e preto no claro.
+- interface: sem conta, o rodapé do celular leva à Voxpedia e à Saúde da rede, e as duas abrem sem pedir a entrada. A Ajuda e a Voxpedia dizem onde publicar no celular e no computador.
+- Versão nova: quando a Vox se atualiza com o app aberto, aparece "Há uma versão nova da Vox." com o botão "Atualizar". O app nunca recarrega sozinho e avisa antes se houver texto, foto ou ficha que você ainda não enviou ou salvou, mesmo que tenha ficado em outra página. O texto do post que já está guardado no aparelho não conta: ele volta sozinho. Uma tela que não abre por causa da troca diz isso, em vez de culpar a internet.
+- Mesa: quem visitou uma mesa como jogador e cria, abre, restaura ou recarrega a própria campanha volta a vê-la como Mestre, com o Escudo e os tokens; a Prévia Jogador escolhida de propósito continua valendo.
+- Mesa: cada mesa aberta pelo convite sem campanha tem id próprio, e a campanha do aparelho não aparece mais como ativa enquanto a pessoa está na mesa de outra.
+- Mesa: criar a própria campanha enquanto a entrada pelo convite ainda liga não deixa mais "Conectando à mesa pela rede…" na tela.
+- Feed: o cartão de post tem um desenho só, com cabeçalho, texto, mídia e ações nessa ordem. O tempo aparece ao lado do nome e abre a publicação; comunidade, fixado e editado ficam na linha de baixo. O contorno colorido no avatar aparece só para quem publicou nas últimas 24 horas. Seguir, Editar e Apagar ficam no menu ⋯.
+- Feed: foto e vídeo ocupam a largura toda do cartão, em 4:5. A foto em outro formato é cortada no feed e abre inteira ao toque, também quando tem pessoas marcadas. No computador, a foto cabe na tela com o nome e as ações. Foto que não carrega mostra um aviso curto.
+- Feed: texto comprido aparece em cinco linhas, com "mais", e endereço comprido aparece encurtado, com o nome do site à vista (e `http://` quando a página não é segura). Endereço com mais de 2.000 letras fica como texto. Um parágrafo longo não é mais partido no meio, com o começo em negrito.
+- Feed: tocar no texto de um post não apaga mais um texto que você estava escrevendo: o app avisa e fica na tela.
+- Perfil: em Estrelados, seus próprios posts aparecem como seus no menu ⋯.
+- Feed: em post borrado, só o conteúdo fica borrado; o cabeçalho e as ações continuam legíveis.
+- Feed: um post recebido com texto malformado não derruba mais a lista inteira; só ele deixa de aparecer. Vale também em hashtag e em Estrelados.
+- Contas no mesmo aparelho: contatos, avisos de quem adicionou você, curtidas, posts salvos, estrelas, quem você acompanha, posts fixados, apresentação, GitHub e contagem de compartilhamentos agora são de cada conta. Uma conta nova começa vazia e, ao voltar para a sua, está tudo lá.
+- Contas no mesmo aparelho: o que já estava guardado fica com a conta aberta na primeira vez que você entrar nesta versão, e nada é apagado. Remover uma conta avisa o que sai junto e apaga só os dados dela.
+- Entrada: quem só usava a Vox sem nome neste aparelho leva os contatos, os salvos e as curtidas ao voltar à sua conta. Se a conta sem nome pode ser de outra pessoa, nada se mistura: os dados ficam nela, e a Vox avisa.
+- Contatos: sem espaço no navegador, a Vox diz que o contato não foi salvo, em vez de confirmar.
+- Imagem para Stories: leva só o título, o trecho, o nome e as hashtags que a pessoa escreveu, mais o endereço e a marca. Saem os slogans, os chamados e os emojis do app. Texto longo, nome comprido e emoji não estouram nem ficam por cima de outro texto.
+- Compartilhar no Bluesky: com endereço longo e hashtags, a mensagem cabe no limite e o endereço vai sempre inteiro. O limite conta emoji composto como um caractere só.
+- Compartilhar: post sem título não sai mais com "Post na Vox" no lugar do título, e as hashtags do fim de um texto longo vão junto, inteiras.
+- Avisos para o chat do grupo e outros destinos conectados: saem os slogans do rodapé e o chamado que o app punha antes do título.
+- Publicação direta no Bluesky: o endereço do post e as hashtags não são mais cortados em texto longo.
+- Compartilhar: quando o título é o começo do próprio texto, o trecho aparece uma vez só, na imagem e nas mensagens. Links da pessoa não saem partidos, o endereço não vai repetido no Telegram e no Threads, e um "<" no texto não apaga o que vem depois.
+- Imagem para Stories: mostra o nome da pessoa, nunca o código da conta. O aviso diz o que ficou de fato copiado, a imagem ou a legenda.
+- Abertura do app: a tela de Perfil, com a busca por arroba, a carteira e a busca por Pix, deixou de ser carregada junto com a primeira tela (10 arquivos a menos na abertura). Ela continua guardada no aparelho para abrir sem internet; se faltar conexão antes disso, a tela avisa e oferece "Tentar de novo".
+- Troca de tela: se a pessoa sai de uma tela que ainda está carregando, o título da página, o foco e a rolagem continuam sendo os da tela nova.
+- Telas que não carregaram por falta de conexão: o aviso com "Tentar de novo" aparece também em link direto e ao sair da Mesa, a página não congela enquanto a tela é baixada, e a tela abandonada no meio da carga não cobre a nova.
+- Acessibilidade: a denúncia da mesa, a confirmação de voto, o aviso de permanência e a folha do QR prendem o foco do teclado dentro do diálogo, levam o foco para dentro ao abrir e o devolvem a quem abriu ao fechar.
+- Acessibilidade: a confirmação de voto quebra palavra ou link longo do título e do texto da pauta, que não passam mais da borda a 320 px; as janelas de voto, denúncia e QR fecham ao trocar de tela, sem votar e sem tirar o foco da tela nova.
+
 ## [2026-12-24] — SW `v7.180-mvp-alpha` (corte `develop → main`)
 
 *A mesa do subVersus aguenta queda de rede e recarga, o jogador tem a própria ficha, a apuração conta só quem participa e o app abre com menos arquivos.*

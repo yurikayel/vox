@@ -14,6 +14,7 @@ import { dispatchCampaignOp, roomToken, stillInRoom } from "./dungeon-sync-bridg
 import { cellToWorldCenter, clampTokenToFloor, clampZoom, createCamera, screenToWorld, snapWorldToCell } from "./vtt-geometry.js";
 import { createDefaultScene } from "./vtt-scene-schema.js";
 import { getDefaultVttStore } from "./vtt-store.js";
+import { judgePlayerMove } from "./vtt-tactics-reducer.js";
 import { buildRoomInviteHref, generateRoomKey } from "./vtt-sync-codec.js";
 import { hostInviteNotice, hostKeypairFor, persistCampaignForHost, wireHostSyncPeer } from "./vtt-host-wire.js";
 import { assertTableWrite } from "./table-age-gate.js";
@@ -208,6 +209,24 @@ export async function updateTokenPropsInScene(state, tokenId, patch = {}, opts =
   return getActiveScene(state);
 }
 
+/** Aviso de quem joga ao levar a peça para a névoa. @type {string} */
+export const FOG_NOTICE = "A névoa cobre esse lugar. A peça ficou onde estava.";
+
+/**
+ * Na mesa de outra pessoa, avisa e segura a op que levaria a própria peça para debaixo da névoa; o Mestre a recusaria.
+ * @param {object} state Estado da sessão.
+ * @param {"TOKEN_MOVE"|"TOKEN_CHANGE_FLOOR"} type Tipo da op.
+ * @param {object} payload Carga da op.
+ * @returns {boolean} `true` quando a op não deve sair.
+ */
+export function stoppedByFog(state, type, payload) {
+  if (state.joinMode !== "p2p_player" || !state.campaignDoc) return false;
+  const stopped = judgePlayerMove(state.campaignDoc, { type, payload, actor: state.vttKeypair?.routeId }) === "fog";
+  if (stopped) state.rollError = FOG_NOTICE;
+  else if (state.rollError === FOG_NOTICE) state.rollError = "";
+  return stopped;
+}
+
 /**
  * Move um token para a célula `(x, y)` na cena ativa e persiste/sincroniza a operação.
  * @param {object} state Estado da sessão.
@@ -220,7 +239,9 @@ export async function updateTokenPropsInScene(state, tokenId, patch = {}, opts =
 export async function moveTokenInScene(state, tokenId, x, y, opts = {}) {
   const store = opts.store || getDefaultVttStore();
   const scene = getActiveScene(state);
-  await dispatchCampaignOp(state, "TOKEN_MOVE", { sceneId: scene.sceneId, tokenId, x, y }, { store });
+  const payload = { sceneId: scene.sceneId, tokenId, x, y };
+  if (stoppedByFog(state, "TOKEN_MOVE", payload)) return scene;
+  await dispatchCampaignOp(state, "TOKEN_MOVE", payload, { store });
   if (tokenId === "tok-lyra") state.playerPos = { x: Math.max(0, Math.min(4, x)), y: Math.max(0, Math.min(4, y)) };
   return getActiveScene(state);
 }
@@ -347,8 +368,8 @@ export async function generateTableInvite(state, opts = {}) {
  * @returns {{ panX: number, panY: number, zoom: number }} Câmera centralizada.
  */
 export function computeFitCamera(canvas, floor) {
-  const cssW = Math.max(240, Number(canvas?.clientWidth || canvas?.width) || 768);
-  const cssH = Math.max(180, Number(canvas?.clientHeight || canvas?.height) || 420);
+  const cssW = Number(canvas?.clientWidth || canvas?.width) || 768;
+  const cssH = Number(canvas?.clientHeight || canvas?.height) || 420;
   const fw = Math.max(256, Number(floor?.widthPx) || 768);
   const fh = Math.max(256, Number(floor?.heightPx) || 576);
   const zoom = clampZoom(Math.min((cssW - 16) / fw, (cssH - 16) / fh, 1));
@@ -469,7 +490,7 @@ export function mountSceneCanvas(container, state, opts = {}) {
   const stop = new AbortController();
   loadTokenAvatars(scene, store, ov.avatars, stop.signal).then((n) => { if (n) frames.schedule(); }).catch(() => {});
   const detachInput = attachCanvasInput(canvas, buildCanvasCallbacks(container, state, ov, frames.schedule, opts));
-  const detachResize = observeCanvasResize(canvas, frames.schedule);
+  const detachResize = observeCanvasResize(canvas, () => { maybeApplyInitialFitCamera(container, canvas, state, getActiveScene(state)); frames.schedule(); });
   return () => {
     stop.abort();
     frames.cancel();

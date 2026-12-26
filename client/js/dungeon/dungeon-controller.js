@@ -19,6 +19,7 @@ import {
   showDice3dAfterRedraw,
 } from "./dungeon-dom-focus.js";
 import { ensureDungeonLayoutStyles } from "./dungeon-layout-style.js";
+import { openSheetAt } from "./dungeon-sync-bridge.js";
 import { bindInventoryDrag } from "./inventory-drag-ui.js";
 import {
   bootstrapDungeonPersistence,
@@ -30,7 +31,7 @@ import {
 } from "./dungeon-persistence.js";
 import { CANVAS_DETACHERS, DIORAMA_OVERLAYS, isDungeonUnmounted, mountSceneCanvas, unmountDungeonContainer, uploadSceneMapBlob } from "./dungeon-scene-actions.js";
 import { nudgeTokenAnnounced } from "./token-nudge-live.js";
-import { canReadCampaigns, listCampaignsForGuest, markPersistenceUnavailable, resetSessionForAccountChange, settleGuestJoin, storedInviteFor, tableRouteStatus } from "./dungeon-restore.js";
+import { canReadCampaigns, dropInheritedAddress, dropPendingRestore, followSheetAddress, listCampaignsForGuest, markPersistenceUnavailable, resetSessionForAccountChange, resolveInviteJoin, settleGuestJoin, tableRouteStatus } from "./dungeon-restore.js";
 import { leaveGuestSeatFor, resumeHostAfter } from "./vtt-host-wire.js";
 import { getDungeonSession, updateFavoriteSlider } from "./dungeon-state.js";
 import {
@@ -51,6 +52,7 @@ import { announceNotice, closeNotice, rememberNoticeFocus } from "./notice-live.
 import { activeFloor, dioramaScene } from "./diorama-scene.js";
 import { clearActionFormIssue, revealActionFormIssue } from "./action-form-issue.js";
 import { captureNoteDraft } from "./screen-notes.js";
+import { friendlyErrorText } from "../honest-errors.js";
 
 const SCREEN_RENDERERS = {
   acampamento: renderCampScreen,
@@ -74,12 +76,13 @@ export function renderDungeonView(opts = {}) {
   applyDungeonWirePrefs(state, opts);
   const missing = tableRouteStatus(state, opts.tableId) === "missing";
   if (opts.tableId && !missing) state.tableId = opts.tableId;
-  if (opts.charId) state.sheet.char_id = opts.charId;
+  dropInheritedAddress(opts, state);
+  if (opts.charId) openSheetAt(state, opts.charId);
   const renderer = SCREEN_RENDERERS[activeTab];
   return renderDungeonChrome({
     activeTab,
     tableId: state.tableId,
-    charId: state.sheet.char_id,
+    charId: state.campaignDoc ? state.sheet.char_id : "", // sem campanha, a ficha é a de exemplo: o id dela não é pedido de ninguém
     guardiansOnline: state.leases.length,
     viewerRole: state.viewerRole || "player",
     networked: state.vttConnection?.transport === "rede",
@@ -128,7 +131,8 @@ function redrawContainer(container, opts, focusOverride = "", preserveDraft = fa
   const state = opts.state || getDungeonSession();
   rememberNoticeFocus(container, state);
   DIORAMA_OVERLAYS.get(container)?.detach();
-  container.innerHTML = renderDungeonView(opts);
+  container.innerHTML = renderDungeonView({ ...opts, charId: "" }); // o endereço já foi aplicado ao montar; a ficha pode ter mudado desde então
+  followSheetAddress(opts, state);
   bindActiveCanvas(container, opts);
   rebindDioramaOverlay(container, state);
   restoreUiViewState(container, snap, focusOverride || takeHudPanelFocus(state), preserveDraft);
@@ -150,7 +154,7 @@ function settleAndRedraw(promise, container, viewOpts, extra = {}) {
   let settledVal = null;
   return promise
     .then((val) => { settledVal = val; return val; })
-    .catch((err) => { state.campaignNotice = err?.message || "Erro na operação local."; state.noticeError = true; })
+    .catch((err) => { state.campaignNotice = globalThis.voxUpdate?.explain(err) || friendlyErrorText(err?.message) || "Erro na operação local."; state.noticeError = true; })
     .finally(() => {
       extra.cancelFrame?.();
       redrawContainer(container, viewOpts, extra.focusSelector || "");
@@ -337,10 +341,10 @@ export function handleCanvasKeydown(container, viewOpts, ev, settle = settleAndR
 /** Entrada pelo convite (`#/dungeon/entrar/...`) ou, recarregada numa tela interna, pelo convite guardado na aba; as campanhas do aparelho são listadas junto. */
 function hydrateP2pJoin(container, viewOpts) {
   const state = viewOpts.state || getDungeonSession();
-  const hash = viewOpts.joinP2p ? (typeof location !== "undefined" ? location.hash : "") : storedInviteFor(state, viewOpts);
-  if (!hash && !viewOpts.joinP2p) return false;
+  const invite = resolveInviteJoin(state, viewOpts, () => redrawContainer(container, viewOpts, "", true));
+  if (!invite.connect) return invite.handled;
   const listed = listCampaignsForGuest(state, viewOpts.store);
-  const job = attachVttPlayerJoin(state, hash, {
+  const job = attachVttPlayerJoin(state, invite.hash, {
     store: viewOpts.store,
     displayName: viewOpts.displayName,
     onCampaign: () => (state._onSyncUpdate ? state._onSyncUpdate() : redrawContainer(container, viewOpts, "", true)),
@@ -405,9 +409,11 @@ export function wireDungeonView(container, opts = {}) {
   container.dataset.dungeonWired = "1";
   const viewOpts = { ...opts };
   const sessionState = viewOpts.state || getDungeonSession();
+  if (viewOpts.charId) openSheetAt(sessionState, viewOpts.charId);
+  followSheetAddress(viewOpts, sessionState); // já aqui: recarregar antes de um redesenho abre a mesma campanha
   const onSync = () => redrawContainer(container, viewOpts, "", true);
   sessionState._onSyncUpdate = onSync;
-  sessionState.pendingRestore = null;
+  dropPendingRestore(sessionState);
   applyDungeonWirePrefs(sessionState, viewOpts);
   bindInventoryDrag(container, viewOpts, (job, extra) => settleAndRedraw(job, container, viewOpts, extra));
   container.addEventListener("click", (ev) => {
@@ -421,5 +427,5 @@ export function wireDungeonView(container, opts = {}) {
   container.addEventListener("keydown", (ev) => handleCanvasKeydown(container, viewOpts, ev));
   bindActiveCanvas(container, viewOpts);
   hydrateViewPersistence(container, viewOpts);
-  return () => unmountDungeonContainer(container, sessionState, onSync);
+  return () => { dropPendingRestore(sessionState); unmountDungeonContainer(container, sessionState, onSync); };
 }

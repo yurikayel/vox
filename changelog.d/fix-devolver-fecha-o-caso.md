@@ -1,0 +1,2 @@
+- Moderação: quando outro aparelho ou outra pessoa da moderação oculta ou devolve um post, a denúncia aberta sobre ele se fecha também neste aparelho, e uma denúncia nova volta a ser avaliada do zero.
+- Moderação: denúncia atrasada não reabre a revisão de um post que a moderação já ocultou, e ocultar o post dentro dele tira a faixa de denúncia na hora.
