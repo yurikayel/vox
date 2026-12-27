@@ -1,1 +1,0 @@
-- Abertura do app: a Frase do dia da Praça (`render/frase-do-dia.js` e o acervo `data/frases-dominio-publico.js`, −10,6 KiB gzip) deixou de carregar no grafo estático de boot; continua no precache offline e carrega sob demanda ao abrir a aba Social (`for-you`).
