@@ -1,0 +1,1 @@
+- Editorial: removidas a página, as rotas e as referências de `revolucao` e neutralizada a descrição em `AUTHORS.md`.
