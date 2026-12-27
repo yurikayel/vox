@@ -23,7 +23,6 @@ export const READ_FIRST_ROUTES = new Set([
   "voxpedia",
   "about",
   "download",
-  "revolucao",
   "guardian-recover",
   "guardian-link",
   "urgent-help",

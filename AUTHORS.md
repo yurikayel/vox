@@ -1,6 +1,6 @@
 # Autores do Vox
 
-O **Vox** foi idealizado e fundado por Yuri Kayel como uma rede cívica de participação popular, local-first e autônoma, orientada para a emancipação digital da classe trabalhadora e a defesa de bens comuns.
+O **Vox** foi idealizado e fundado por Yuri Kayel como uma rede cívica e comunitária, local-first e autônoma, voltada à comunicação aberta, à privacidade e à defesa de bens comuns digitais.
 
 ## Mantenedor Fundador & Arquitetura Inicial
 - **Yuri Kayel** ([@yurikayel](https://github.com/yurikayel)) — Concepção original, arquitetura local-first, modelo cívico, clientes PWA e desktop, protocolos de sincronização e governança do projeto.
