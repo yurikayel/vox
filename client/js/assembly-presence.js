@@ -166,14 +166,26 @@ export async function buildPresenceExportData({ convocacao, presences = [] }) {
 }
 
 /**
+ * Escapa barras invertidas, pipes e quebras de linha para célula de tabela Markdown.
+ * @param {unknown} value Texto bruto da célula.
+ * @returns {string}
+ */
+function escapeMarkdownCell(value) {
+  return String(value ?? "")
+    .replace(/\\/g, "\\\\")
+    .replace(/\|/g, "\\|")
+    .replace(/\r\n|\r|\n/g, " ");
+}
+
+/**
  * Renderiza a lista de presença assinada em Markdown conferível.
  * @param {object} data Resultado de `buildPresenceExportData`.
  * @returns {string}
  */
 export function renderPresenceListMarkdown(data) {
   const rows = (data.entries || []).map((entry) => {
-    const who = entry.displayName ? `${entry.displayName} (\`${entry.pubkey}\`)` : `\`${entry.pubkey}\``;
-    const note = entry.note ? entry.note.replace(/\|/g, "\\|") : "—";
+    const who = entry.displayName ? `${escapeMarkdownCell(entry.displayName)} (\`${entry.pubkey}\`)` : `\`${entry.pubkey}\``;
+    const note = entry.note ? escapeMarkdownCell(entry.note) : "—";
     return `| ${who} | ${formatUtc(entry.signedAt)} | ${note} | \`${entry.sigHash.slice(0, 16)}…\` |`;
   });
   const table = rows.length
