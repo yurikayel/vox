@@ -34,6 +34,12 @@ const MEDIA_ALLOW = [
   "client/images/",
   "docs/branding/",
   "docs/design/stitch-captures/dungeon-ui-",
+  "docs/design/antes-depois/",
+  "docs/img/readme/",
+  "docs/arquitetura/img/",
+  "docs/produto/img/",
+  "docs/subversus/img/",
+  "docs/uso/img/",
   "android/res/mipmap-",
   "packaging/",
 ];

@@ -1,1 +1,0 @@
-- subVersus: no celular, a Mesa abre com vez, mapa, última fala, campo de fala e Rolar d20 na primeira tela; o Mestre passa a vez dali.

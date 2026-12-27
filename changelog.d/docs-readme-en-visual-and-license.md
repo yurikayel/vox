@@ -1,0 +1,2 @@
+- Documentação: `README.md` ganha abertura em inglês, badges (CI, CodeQL, AGPL-3.0-or-later e demo), vitrine visual com 4 capturas do app e diagrama de arquitetura, e contagem atualizada para 8.000+ testes (referenciando `docs/release-metadata.json`).
+- Licença: `LICENSE` restaurado para o texto verbatim oficial da FSF GNU AGPL-3.0 (preservando a autoria de Yuri Kayel em `AUTHORS.md` e `README.md`).

@@ -6,7 +6,7 @@ function createContainer() {
   return { innerHTML: "" };
 }
 
-const render = await import("../client/js/render.js");
+const render = { ...(await import("../client/js/render.js")), ...(await import("../client/js/render/dm.js")) };
 
 function heroHtmlWithoutAdvanced(html) {
   const idx = html.indexOf('<details class="dm-advanced"');

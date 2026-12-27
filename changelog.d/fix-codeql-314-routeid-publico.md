@@ -1,1 +1,0 @@
-- Identidade: ao reencontrar uma conta já salva neste aparelho durante o login social, a troca usa apenas o `routeId` público validado e preserva data de criação, chave de DM e preferência de descoberta na rede sem trafegar a chave privada fora de `identity/`.

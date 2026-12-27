@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createDungeonSessionState } from "../client/js/dungeon/dungeon-state.js";
 import { renderSavesPanel } from "../client/js/dungeon/screen-party-panels.js";
-import * as render from "../client/js/render.js";
+import { renderStatusPage } from "../client/js/render/status.js";
 import { renderProposalVotesList } from "../client/js/render/proposal.js";
 
 /** Módulo novo do conserto: na base ele não existe, e a ausência tem de falhar por asserção (não por import). */
@@ -26,7 +26,7 @@ function savesHtml() {
 function statusHtml() {
   const main = { innerHTML: "" };
   Object.defineProperty(main, "innerHTML", { set(v) { this._h = v; }, get() { return this._h || ""; } });
-  render.renderStatusPage(main, { signalingStats: { channels: {}, peers: {} }, availabilityReport: { windows: [] } });
+  renderStatusPage(main, { signalingStats: { channels: {}, peers: {} }, availabilityReport: { windows: [] } });
   return main.innerHTML;
 }
 
