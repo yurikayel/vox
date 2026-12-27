@@ -1,0 +1,1 @@
+- Assembleia: a exportação em Markdown da lista de presença agora escapa barras invertidas, pipes e quebras de linha em nomes e observações, evitando quebra de tabela (CodeQL #311).
