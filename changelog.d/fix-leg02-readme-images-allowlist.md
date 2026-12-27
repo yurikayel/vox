@@ -1,1 +1,0 @@
-- Auditoria legal (LEG-02): inclui na allowlist as capturas próprias do app (`docs/img/readme/`, `docs/design/antes-depois/`) e os diagramas SVG autorais (`docs/arquitetura/img/`, `docs/produto/img/`, `docs/subversus/img/`, `docs/uso/img/`), mantendo bloqueadas imagens fora dessas pastas e extensões brutas.
