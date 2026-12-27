@@ -1,0 +1,2 @@
+- Navegação: a barra inferior no celular (375 px) reduz o espaçamento lateral e ajusta o tamanho do rótulo (piso de 10 px) para que "Comunidades" caiba com folga em uma linha em todas as plataformas.
+- Testes E2E: centraliza o tabuleiro após o reset de câmera em `_drag_cell` e `_reveal_around_lyra` e atualiza a asserção do título do guia de cópia de segurança (#1031).

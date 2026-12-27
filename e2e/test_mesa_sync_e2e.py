@@ -103,10 +103,12 @@ def _reset_camera(page):
 
 
 def _drag_cell(page, src, dst):
-    """Arrasta de uma célula (x, y) a outra no canvas, após resetar a câmera."""
+    """Arrasta de uma célula (x, y) a outra no canvas, após resetar a câmera e centralizar o canvas na tela."""
     canvas = page.locator("#dungeon-vtt-canvas")
     canvas.scroll_into_view_if_needed()
     page.locator("button[data-dungeon='canvas-reset']").click()
+    # Centraliza após o reset para não cair atrás da faixa fixa de conta no rodapé nem fora do viewport.
+    canvas.evaluate("el => el.scrollIntoView({ block: 'center', behavior: 'instant' })")
     box = canvas.bounding_box()
     page.mouse.move(box["x"] + (src[0] + 0.5) * 64, box["y"] + (src[1] + 0.5) * 64)
     page.mouse.down()

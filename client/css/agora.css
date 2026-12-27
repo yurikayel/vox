@@ -2306,11 +2306,15 @@ body,
 
   .agora-circles { display: none !important; }
 
-  .agora-ui .app-sidebar.tab-bar { background: color-mix(in srgb, var(--sa-surface-low) 96%, transparent); }
+  .agora-ui .app-sidebar.tab-bar {
+    padding-inline: 2px;
+    background: color-mix(in srgb, var(--sa-surface-low) 96%, transparent);
+  }
 
   .agora-ui .tab-nav {
     display: grid !important;
     grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
     width: 100%;
   }
 
@@ -2324,7 +2328,7 @@ body,
   .agora-ui .tab-item.active .tab-icon { filter: none; }
 
   .agora-ui .tab-item .tab-label {
-    font-size: clamp(0.625rem, 2.9vw, 0.6875rem) !important;
+    font-size: clamp(0.625rem, 2.7vw, 0.6875rem) !important;
     letter-spacing: 0;
     text-transform: none;
   }
