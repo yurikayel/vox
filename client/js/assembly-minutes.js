@@ -449,6 +449,32 @@ export async function tallyAssemblyClient(bundle) {
 const formatUtc = (ms) => `${new Date(ms).toISOString().replace("T", " ").slice(0, 19)} UTC`;
 
 /**
+ * Normaliza quebras de linha em uma linha única de Markdown (cabeçalhos/listas).
+ * @param {unknown} value Texto bruto.
+ * @returns {string}
+ */
+const normalizeMdLine = (value) => String(value ?? "").replace(/\r\n|\r|\n/g, " ");
+
+/**
+ * Escapa barras invertidas, pipes e quebras de linha para célula de tabela Markdown.
+ * @param {unknown} value Texto bruto da célula.
+ * @returns {string}
+ */
+const escapeMarkdownCell = (value) => normalizeMdLine(value).replace(/\\/g, "\\\\").replace(/\|/g, "\\|");
+
+/**
+ * Formata valor como trecho de código inline seguro para tabela Markdown.
+ * @param {unknown} value Texto bruto.
+ * @returns {string}
+ */
+function formatMdCodeCell(value) {
+  const safe = escapeMarkdownCell(value);
+  const longest = Math.max(0, ...(safe.match(/`+/g) || []).map((m) => m.length));
+  const fence = "`".repeat(longest + 1);
+  return longest ? `${fence} ${safe} ${fence}` : `${fence}${safe}${fence}`;
+}
+
+/**
  * Renderiza seção de presença da ata em Markdown.
  * @param {object[]} attendance Registros de presença.
  * @returns {string}
@@ -456,7 +482,8 @@ const formatUtc = (ms) => `${new Date(ms).toISOString().replace("T", " ").slice(
 function renderAttendanceMd(attendance) {
   if (!attendance.length) return "_Nenhuma assinatura de presença registrada._";
   const rows = attendance.map((e) => {
-    const label = e.displayName ? `${e.displayName} (\`${e.pubkey}\`)` : `\`${e.pubkey}\``;
+    const pubkey = formatMdCodeCell(e.pubkey);
+    const label = e.displayName ? `${escapeMarkdownCell(e.displayName)} (${pubkey})` : pubkey;
     return `| ${label} | ${formatUtc(e.signedAt)} | \`${e.sigHash.slice(0, 16)}…\` |`;
   });
   return ["| Participante | Assinado em | Hash SHA-256 da assinatura |", "|---|---|---|", ...rows].join("\n");
@@ -471,13 +498,15 @@ function renderAttendanceMd(attendance) {
 function renderAgendaItemMd(item, index) {
   const c = item.counts;
   const lines = [
-    `### ${index + 1}. ${item.title} (\`${item.id}\`)`, "",
-    `- **Proposta:** \`${item.proposalId}\` · **Status da decisão (\`decisionStatus\`):** \`${item.decisionStatus}\``,
+    `### ${index + 1}. ${normalizeMdLine(item.title)} (\`${normalizeMdLine(item.id)}\`)`, "",
+    `- **Proposta:** \`${normalizeMdLine(item.proposalId)}\` · **Status da decisão (\`decisionStatus\`):** \`${normalizeMdLine(item.decisionStatus)}\``,
     `- **Votos:** Sim: **${c.yes}** · Não: **${c.no}** · Abstenção: **${c.abstain}** · Bloqueio: **${c.block}** (Total: ${c.total})`,
   ];
   if (item.blockReasons.length) {
     lines.push("- **Motivos de bloqueio (`blockReason`):**");
-    for (const br of item.blockReasons) lines.push(`  - \`${br.voterPubkey}\` (${formatUtc(br.signedAt)}): ${br.reason}`);
+    for (const br of item.blockReasons) {
+      lines.push(`  - \`${normalizeMdLine(br.voterPubkey)}\` (${formatUtc(br.signedAt)}): ${normalizeMdLine(br.reason)}`);
+    }
   }
   return lines.join("\n");
 }
