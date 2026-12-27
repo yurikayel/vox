@@ -101,6 +101,31 @@ test("PM-23 presença: contagem de presentes únicos deduplica e exporta Markdow
   assert.equal(exported.data.presenceHash, data.presenceHash);
 });
 
+test("PM-23 presença: renderPresenceListMarkdown escapa barra invertida, pipe e quebras de linha", () => {
+  const md = renderPresenceListMarkdown({
+    title: "Assembleia de Teste",
+    assemblyId: "asm-esc",
+    communityId: "vila-teste",
+    uniqueCount: 4,
+    duplicatesRemoved: 0,
+    presenceHash: "a".repeat(64),
+    entries: [
+      { pubkey: "pk_pipe", displayName: "Ana | B", signedAt: T0, note: "a|b", sigHash: "1".repeat(64) },
+      { pubkey: "pk_bpipe", displayName: "", signedAt: T0, note: "a\\|b", sigHash: "2".repeat(64) },
+      { pubkey: "pk_dbpipe", displayName: "", signedAt: T0, note: "a\\\\|b", sigHash: "3".repeat(64) },
+      { pubkey: "pk_trail", displayName: "Caio\\", signedAt: T0, note: "linha 1\r\nlinha 2\nlinha 3\rfim\\", sigHash: "4".repeat(64) },
+    ],
+  });
+  const rows = md.split("\n").filter((line) => line.startsWith("| ") && !line.startsWith("| Participante "));
+  assert.equal(rows.length, 4);
+  assert.ok(rows[0].includes("Ana \\| B (`pk_pipe`)"));
+  assert.ok(rows[0].includes("| a\\|b |"));
+  assert.ok(rows[1].includes("| a\\\\\\|b |"));
+  assert.ok(rows[2].includes("| a\\\\\\\\\\|b |"));
+  assert.ok(rows[3].includes("Caio\\\\ (`pk_trail`)"));
+  assert.ok(rows[3].includes("| linha 1 linha 2 linha 3 fim\\\\ |"));
+});
+
 test("PM-23 presença: buildAssemblyBundleFromPosts integra check-ins assinados na ata", async () => {
   const convocacao = makeConvocacao();
   const presences = [
