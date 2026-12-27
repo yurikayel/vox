@@ -48,7 +48,7 @@ class TitulosH1E2ETests(PlaywrightE2EHarness):
         try:
             r = self._ir(page, "#/backup", "Guia do backup")
             self.assertEqual(r["n"], 1)
-            self.assertIn("backup", r["txt"].lower())
+            self.assertIn("cópia de segurança", r["txt"].lower())
             self.assertEqual(r["ativo"], "H1")
         finally:
             _close_ctx(ctx)
