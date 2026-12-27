@@ -1,12 +1,14 @@
 /**
  * @file Painéis de grupo, espólios e salvaguardas do Subversus: só renderização, com os dados de
- * `party-view-model.js`. Sem botões nem ações (elas pedem tratadores novos, fora deste módulo). O grupo é uma lista
- * de linhas com barra de PV; os espólios ficam num `<details>` fechado (estado guardado por `data-dungeon-details`).
+ * `party-view-model.js`. Sem botões nem ações (elas pedem tratadores novos, fora deste módulo): cada nome é um link para a
+ * ficha. O grupo é uma lista de linhas com barra de Vida; os espólios ficam num `<details>` fechado (estado guardado por `data-dungeon-details`).
  * @module dungeon/screen-party-panels
  */
 import { escapeHtml } from "../shared/html.js";
 import { scrollableTableHtml } from "../shared/table-scroll.js";
 import { buildLootView, buildPartyView, buildSavesView } from "./party-view-model.js";
+
+const sheetHref = (id) => escapeHtml(`#/dungeon/ficha/${encodeURIComponent(id)}`);
 
 /** Lê "Vida atual / máxima" do texto da linha; sem os dois números (ficha sem dado) não há barra. */
 function hpFraction(hpText) {
@@ -23,7 +25,7 @@ function hpBar(member) {
 }
 
 function partyRow(member) {
-  return `<li class="sv-party-row"><span class="sv-party-who"><strong>${escapeHtml(member.name)}</strong><span class="dungeon-muted">${escapeHtml(member.role)} · nível ${escapeHtml(member.level)}</span></span>${hpBar(member)}<span class="dungeon-muted sv-party-hp">${escapeHtml(member.hp)}</span></li>`;
+  return `<li class="sv-party-row"><a class="sv-party-who" href="${sheetHref(member.id)}"><strong>${escapeHtml(member.name)}</strong><span class="dungeon-muted">${escapeHtml(member.role)} · nível ${escapeHtml(member.level)}</span></a>${hpBar(member)}<span class="dungeon-muted sv-party-hp">${escapeHtml(member.hp)}</span></li>`;
 }
 
 /**
@@ -39,6 +41,19 @@ export function renderPartyPanel(state) {
       <div class="dungeon-section-head"><div><span class="dungeon-eyebrow">Quem está na campanha</span><h2>Grupo</h2></div><span class="dungeon-code-tag">${party.length} ${party.length === 1 ? "personagem" : "personagens"}</span></div>
       <ul class="dungeon-clean-list">${party.map(partyRow).join("")}</ul>
     </section>`;
+}
+
+/**
+ * Lista "Fichas da campanha" do Grimório: um link para cada ficha que a pessoa recebe, com a aberta marcada.
+ * @param {object} state Estado da sessão.
+ * @param {string} openId Id da ficha na tela.
+ * @returns {string} HTML da lista, ou vazio com uma ficha só.
+ */
+export function renderSheetSwitcher(state, openId) {
+  const party = buildPartyView(state);
+  if (party.length < 2) return "";
+  const link = (m) => `<a class="dungeon-chip-btn${m.id === openId ? " is-selected" : ""}" href="${sheetHref(m.id)}"${m.id === openId ? ' aria-current="page"' : ""}>${escapeHtml(m.name)}</a>`;
+  return `<nav class="dungeon-chips-row sv-sheet-switcher" aria-label="Fichas da campanha">${party.map(link).join("")}</nav>`;
 }
 
 function lootHolder(holder) {

@@ -34,6 +34,7 @@ Antes de o cliente assinar o envelope (`sigv: 2`, `ECDSA P-256`) e disparar a pu
 2. **Heurísticas locais leves (v0, JavaScript puro):**
    - **Exposição potencial de dados pessoais (PII):** padrões locais simples para telefone, e-mail, CPF formatado ou indicação de chave Pix pessoal (reforçando o aviso DICT já existente em `REV-13`).
    - **Sinais de atrito conversacional:** heurísticas determinísticas e transparentes (ex.: proporção elevada de caixa alta contínua, lista local enxuta e configurável de termos de ataque pessoal direto).
+   - **O que para o envio (25/12/2026):** só dado pessoal e link encurtado pedem o toque a mais. Maiúsculas e `http://` aparecem como nota, junto de um desses, e sozinhos não param nada. Telefone exige DDD em uso e, sem parênteses nem `+55`, celular de 9 dígitos (o 9 pode vir separado); link `wa.me` com telefone também conta, e número dentro de outro endereço não; CPF sem pontuação só conta se os dígitos verificadores conferem.
 3. **Apresentação consultiva:** quando uma heurística dispara, o compositor exibe um cartão discreto explicando *por que* o aviso apareceu (regra legível em português claro) com duas ações equivalentes:
    - **"Revisar texto"** (volta o foco ao editor, sem alterar o texto);
    - **"Publicar assim mesmo"** (prossegue imediatamente para assinatura e envio).

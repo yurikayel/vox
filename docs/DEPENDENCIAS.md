@@ -35,7 +35,8 @@
 | globals | `package.json` (dev) | 17.15.0 no lock | `sha512` no `package-lock.json` | Idem. |
 | @stryker-mutator/core | `package.json` (dev), PM-112 piloto mutação | 10.1.1 no lock | `sha512` no `package-lock.json` | Só desenvolvimento; `npm run test:mutation:pm112` — fora de `npm run validate` e do CI até F2. Apache-2.0. |
 | @stryker-mutator/tap-runner | `package.json` (dev), PM-112 | 10.1.1 no lock | `sha512` no `package-lock.json` | Idem; executa `node:test` via saída TAP. |
-| Transitivas do eslint (77 pacotes) | `package-lock.json` | fixas no lock | `sha512` no lock | `npm ci` respeita o lock; `npm audit --audit-level=high` roda em todo PR (`ci.yml`) e todo mês. `minimatch` 11.0.9 desde 2026-11-17 (eslint 10.15.0; corrige o alerta Dependabot GHSA-g3hv-75wg-m249, moderado, só dev). |
+| Transitivas do eslint (77 pacotes) | `package-lock.json` | fixas no lock | `sha512` no lock | `npm ci` respeita o lock; `npm audit --audit-level=high` roda em todo PR (`ci.yml`) e todo mês. `minimatch` 11.0.10 desde 2026-12-25, imposto por `overrides` (`^11.0.10`): corrige o alerta Dependabot GHSA-3924-r96c-gp9w (baixo, só dev); a 11.0.9 já corrigia o GHSA-g3hv-75wg-m249. |
+| `glob` (transitiva do tap-runner) | `package.json`, em `overrides` (`^14.0.6`) | 14.0.6 no lock | `sha512` no `package-lock.json` | Só desenvolvimento; não vai para o navegador. O tap-runner 10.1.1 pede `~13.0.0`, e a faixa com o alerta Dependabot GHSA-qxr8-q827-836c (médio) vai da 13.0.5 à 14.0.5; por isso o `override` impõe a 14. Pode sair quando o `@stryker-mutator/tap-runner` pedir sozinho uma versão corrigida (14.0.6 ou mais nova): tire a linha, rode `npm install` e confira com `npm audit`. BlueOak-1.0.0. |
 
 ## 3. Relay e sinalização (Python)
 

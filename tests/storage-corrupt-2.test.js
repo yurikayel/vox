@@ -133,7 +133,7 @@ test("guardiões — __proto__ e nomes do protótipo não viram dona guardada", 
   localStorage.setItem(guardians.HELD_STORAGE, `{"__proto__":${JSON.stringify(entry)}}`);
   assert.deepEqual(guardians.listHeld(), []);
   for (const id of ["__proto__", "constructor", "toString"]) assert.equal(await guardians.openHeldShare(id), null, id);
-  assert.equal(guardians.dropHeldShare("constructor"), null);
+  assert.equal(await guardians.dropHeldShare("constructor"), null);
 });
 
 test("guardiões — lixo na guarda não conta no teto de 20 e o pedaço válido continua lá", async () => {
@@ -151,7 +151,7 @@ test("guardiões — cota cheia na guarda: não finge que guardou nem que soltou
   const before = localStorage.getItem(guardians.HELD_STORAGE);
   fullFor(guardians.HELD_STORAGE);
   assert.equal(await guardians.storeHeldShare({ ...SHARE, author: "vx_outra" }, "vx_eu"), false);
-  assert.equal(guardians.dropHeldShare("vx_dona"), null, "o pedaço continua, então não diz que apagou");
+  assert.equal(await guardians.dropHeldShare("vx_dona"), null, "o pedaço continua, então não diz que apagou");
   assert.equal(localStorage.getItem(guardians.HELD_STORAGE), before);
 });
 

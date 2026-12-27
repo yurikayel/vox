@@ -12,6 +12,8 @@ import * as featureFlags from "../feature-flags.js";
 import * as share from "../share.js";
 import { MEDIA_DENIED_MESSAGE, mediaAllowed } from "../age-gate.js";
 import * as cacheNode from "../cache-node.js";
+import { canonicalCommunityPostId } from "../community-updates.js";
+import { bundledCommunity } from "../mock.js";
 import * as peers from "../peers.js";
 import * as localAccount from "../identity/index.js";
 import * as communitySeed from "../community-seed-checklist.js";
@@ -222,6 +224,18 @@ async function signAndBroadcastCommunity(data) {
 }
 
 /**
+ * Diz por que o identificador não pode ser usado: é de uma comunidade que o app traz ou de outra conta, já conhecida aqui.
+ *
+ * @param {string} communityId Identificador escolhido.
+ * @returns {Promise<string>} Aviso para a pessoa, ou "" se está livre.
+ */
+export async function takenCommunityId(communityId) {
+  const known = await cacheNode.getLocalPost(canonicalCommunityPostId(communityId));
+  const free = !bundledCommunity(communityId) && (!known || known.author === (await localAccount.getRouteId()));
+  return free ? "" : `O identificador "${communityId}" já é usado por outra comunidade. Escolha outro.`;
+}
+
+/**
  * Valida e cria a comunidade a partir do formulário.
  *
  * @param {object} state Estado do formulário.
@@ -237,12 +251,18 @@ async function handleCommunityCreate(state, e) {
   }
   const data = readCommunityInputs(state);
   btn.disabled = true;
+  const taken = await takenCommunityId(data.id);
+  if (taken) {
+    share.showToast(taken, "error");
+    btn.disabled = false;
+    return;
+  }
   btn.textContent = "Assinando…";
   try {
     await signAndBroadcastCommunity(data);
     await uploadCommunityToPermaweb({ id: data.id, title: data.title, category: data.category, description: data.desc, image: data.image });
     communitySeed.markSeedPending(data.id);
-    leaveComposeAfterPublish("Comunidade criada na rede!", `#/c/${encodeURIComponent(data.id)}?seed=1`);
+    leaveComposeAfterPublish("Comunidade criada na rede!", "A comunidade ficou guardada", `#/c/${encodeURIComponent(data.id)}?seed=1`);
   } catch (err) {
     share.showToast(`Erro: ${err.message}`, "error");
     btn.disabled = false;

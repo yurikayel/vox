@@ -1,6 +1,7 @@
 /**
  * @file Mapeamento de nós GraphQL Arweave para objetos do app.
  */
+import { bundledCommunity } from "./mock.js";
 
 /**
  * Operação `tagValue` do módulo.
@@ -30,6 +31,17 @@ export function mapCommunity(node) {
     moderators: tagValue(tags, "Moderators") || "",
     owner: node.owner?.address || "",
   };
+}
+
+/**
+ * Cadastros do servidor que valem. Fora os das comunidades que o app traz. Quando várias carteiras cadastram o mesmo
+ * identificador, vale a do cadastro mais antigo da resposta, que é o último: a consulta vem do mais novo ao mais antigo.
+ * @param {object[]} items Cadastros na ordem da resposta.
+ * @returns {object[]}
+ */
+export function rightfulCommunities(items) {
+  const owners = new Map(items.map((c) => [c.id, c.owner]));
+  return items.filter((c) => !bundledCommunity(c.id) && owners.get(c.id) === c.owner);
 }
 
 /**

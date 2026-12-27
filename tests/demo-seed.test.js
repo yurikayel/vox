@@ -10,7 +10,8 @@ test("demo-seed - purgeMockDemoSeed remove dados legados mock do cache", async (
   localStorage.setItem(SEED_KEY, "true");
   // Simula presenca de posts mock legados
   await cacheNode.saveLocalPost({ id: "demo-post-1", type: "topic", communityId: "demo-aprenda-vox", title: "Mock", author: "vx_demo_sp" });
-  await cacheNode.saveLocalPost({ id: "c_demo-aprenda-vox", type: "community", communityId: "demo-aprenda-vox", title: "Demo", author: "vx_demo_mg" });
+  await cacheNode.saveLocalPost({ id: "demo-post-2", type: "topic", communityId: "demo-aprenda-vox", title: "Mock 2", author: "vx_demo_mg" });
+  assert.equal(await cacheNode.saveLocalPost({ id: "c_demo-aprenda-vox", type: "community", communityId: "demo-aprenda-vox", title: "Demo", author: "vx_demo_mg" }), false, "o cadastro de uma comunidade do app nem entra");
   await cacheNode.saveLocalPost({ id: "real-post-1", type: "topic", communityId: "minha-comunidade", title: "Post Real", author: "vx_real_user" });
 
   const removed = await demoSeed.purgeMockDemoSeed();

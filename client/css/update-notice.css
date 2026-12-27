@@ -53,6 +53,10 @@
   /* Na Mesa o aviso empurra o cabeçalho; o toast, fixo abaixo dele, desce o mesmo tanto. */
   body:has(.update-notice):has(.dungeon-sanctum) .vox-toast { top: calc(8.875rem + var(--update-notice-h, 62px)); }
 }
+/* Primeira tela da Mesa (sv-mesa-cartas.css): mesma conta da altura, menos a do aviso, que empurra a página. Sem isso Falar cai sob Denunciar. */
+@media (max-width: 40em) {
+  body:has(.update-notice) .sv-primeira { height: calc(100dvh - var(--exit-banner-h, 0px) - var(--update-notice-h, 62px) - 3.5625rem - 2.8125rem); }
+}
 /* As abas presas da comunidade param embaixo do aviso. */
 @media (max-width: 47.99em) {
   body:has(.update-notice) .community-vox-nav { top: calc(var(--agora-topbar-h) + var(--update-notice-h, 0px)); }

@@ -11,19 +11,26 @@ import { openRecoverySecret } from "../client/js/identity/account-phrase.js";
 
 const heldByDevice = new Map();
 
+/** O que é de cada aparelho: os pedaços e o que ele lembra das divisões. */
+const DEVICE_KEYS = [guardians.HELD_STORAGE, "vox-guardian-memory-v1"];
+const readDevice = () => DEVICE_KEYS.map((key) => localStorage.getItem(key));
+const writeDevice = (values) =>
+  DEVICE_KEYS.forEach((key, i) => (values[i] == null ? localStorage.removeItem(key) : localStorage.setItem(key, values[i])));
+
 /** Troca a guarda de pedaços para a do aparelho `who` enquanto `fn` roda. */
 export async function onDevice(who, fn) {
-  const saved = localStorage.getItem(guardians.HELD_STORAGE);
-  if (heldByDevice.has(who)) localStorage.setItem(guardians.HELD_STORAGE, heldByDevice.get(who));
-  else localStorage.removeItem(guardians.HELD_STORAGE);
+  const saved = readDevice();
+  writeDevice(heldByDevice.get(who) || []);
   try {
     return await fn();
   } finally {
-    heldByDevice.set(who, localStorage.getItem(guardians.HELD_STORAGE) || "{}");
-    if (saved == null) localStorage.removeItem(guardians.HELD_STORAGE);
-    else localStorage.setItem(guardians.HELD_STORAGE, saved);
+    heldByDevice.set(who, readDevice());
+    writeDevice(saved);
   }
 }
+
+/** Esquece tudo o que o aparelho `who` guarda. */
+export const resetDevice = (who) => heldByDevice.delete(who);
 
 export function makeDeps(me, outbox, overrides = {}) {
   return {
@@ -68,6 +75,8 @@ export async function deliverToGuardians(owner, messages, overrides = {}) {
   return replies;
 }
 
-export async function deliverToOwner(owner, replies) {
-  for (const env of replies) await flow.receiveGuardianDm({ from: env.from }, env.text, makeDeps(owner, []));
+/** Entrega à dona; `sent` recebe o que ela manda em resposta (revogações da divisão anterior). */
+export async function deliverToOwner(owner, replies, sent = []) {
+  for (const env of replies) await flow.receiveGuardianDm({ from: env.from }, env.text, makeDeps(owner, sent));
+  return sent;
 }

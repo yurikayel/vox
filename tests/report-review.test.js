@@ -81,11 +81,11 @@ test("report-review - fila: caso, resolução por publicação e prazo", () => {
   assert.equal(manual.grave, true);
   review.addCase(archived, storage);
   review.addCase(manual, storage);
-  assert.equal(review.openCasesForPost("p1", storage).length, 2);
+  assert.equal(review.openCasesForPost("bairro", "p1", storage).length, 2);
   assert.equal(review.openCasesForCommunity("bairro", storage).length, 2);
-  assert.equal(review.resolveCasesForPost("p1", "kept", { storage, now: NOW }), 2);
-  assert.equal(review.openCasesForPost("p1", storage).length, 0);
-  assert.throws(() => review.resolveCasesForPost("p1", "talvez", { storage }), /inválida/);
+  assert.equal(review.resolveCasesForPost("bairro", "p1", "kept", { storage, now: NOW }), 2);
+  assert.equal(review.openCasesForPost("bairro", "p1", storage).length, 0);
+  assert.throws(() => review.resolveCasesForPost("bairro", "p1", "talvez", { storage }), /inválida/);
   assert.equal(review.describeDeadline(NOW, NOW + 43 * HOUR), "faltam 5 h");
   assert.equal(review.describeDeadline(NOW, NOW + 50 * HOUR), "venceu há 2 h");
 });

@@ -13,13 +13,14 @@ import { shortId } from "../short-id.js";
 import { phraseNeedsPassphrase } from "../identity/index.js";
 import * as localAccount from "../identity/index.js";
 import {
+  describeStop,
   describeThreshold,
   renderGuardianChooserHtml,
   renderGuardianStatusHtml,
   renderGuardiansScreenHtml,
   renderHeldListHtml,
 } from "../render/guardians.js";
-import { filterMutualTies, removeAllGuardians, sendGuardianShares, stopGuarding } from "./guardians-flow.js";
+import { filterMutualTies, removeAllGuardians, retryRevocations, sendGuardianShares, stopGuarding } from "./guardians-flow.js";
 import { getActiveUser, makeShellProps } from "./context.js";
 
 /**
@@ -45,15 +46,17 @@ async function loadCandidates() {
 }
 
 /**
- * Estado da divisão da conta: confirmações e nomes dos guardiões.
+ * Estado da divisão da conta: confirmações, nomes dos guardiões e o que falta em cada um.
  *
  * @param {string} me Rota da dona.
  * @returns {object|null}
  */
 function ownerStatus(me) {
   const split = guardians.getOwnerSplit(me);
-  if (!split) return null;
-  return { ...guardians.countConfirmed(me), names: split.guardians.map((g) => labelFor(g.routeId)) };
+  const people = guardians.describeOwnerSplit(me);
+  if (!split && !people.leaving.length) return null;
+  const named = Object.fromEntries(Object.entries(people).map(([key, ids]) => [key, ids.map((id) => labelFor(id))]));
+  return { ...guardians.countConfirmed(me), ...named, names: (split?.guardians || []).map((g) => labelFor(g.routeId)) };
 }
 
 /**
@@ -89,8 +92,20 @@ function syncHint() {
 const FAILURES = {
   "not-mutual": "Só dá para escolher quem tem laço mútuo com você.",
   "no-key": "Ainda não temos a chave de mensagem de alguém da lista. Peça para a pessoa abrir a Vox e tente de novo.",
+  partial: "Nem todos os pedaços saíram. Quem não recebeu continua com a escolha anterior, se tinha uma. Escolha de novo para enviar a todos.",
   "storage-full": "O navegador está sem espaço para anotar a divisão. Libere espaço do site e escolha os guardiões de novo.",
 };
+
+/**
+ * Diz por que o envio falhou. No envio pela metade a escolha já mudou, então a tela é redesenhada antes: o estado antigo não vale mais.
+ *
+ * @param {string} reason
+ * @returns {Promise<void>}
+ */
+async function showFailure(reason) {
+  if (reason === "partial") await showGuardians();
+  showError(FAILURES[reason] || "Não deu para enviar.");
+}
 
 /**
  * Valida a escolha e envia os pedaços aos guardiões.
@@ -105,7 +120,7 @@ async function submitGuardians() {
   if (btn) btn.disabled = true;
   try {
     const res = await sendGuardianShares({ guardians: chosen, m, passphrase: document.getElementById("guardian-pass")?.value || "" });
-    if (!res.ok) return showError(FAILURES[res.reason] || "Não deu para enviar.");
+    if (!res.ok) return await showFailure(res.reason);
     share.showToast("Pedaços enviados. A saída vale quando o mínimo confirmar.");
     await showGuardians();
   } catch (err) {
@@ -141,8 +156,7 @@ function bindScreen() {
   document.getElementById("btn-guardians-remove")?.addEventListener("click", () => void removeAll());
   document.querySelectorAll("[data-stop-guarding]").forEach((btn) =>
     btn.addEventListener("click", async () => {
-      await stopGuarding(btn.dataset.stopGuarding);
-      share.showToast("Você parou de guardar. A pessoa foi avisada.");
+      share.showToast(describeStop(await stopGuarding(btn.dataset.stopGuarding)));
       await showGuardians();
     })
   );
@@ -154,12 +168,13 @@ export async function showGuardians() {
   const user = await getActiveUser();
   const me = await localAccount.getRouteId();
   const main = render.renderShell(makeShellProps(user, "profile", "Guardiões"));
-  const [candidates, needsPassphrase] = await Promise.all([loadCandidates(), phraseNeedsPassphrase()]);
+  const [candidates, needsPassphrase, held] = await Promise.all([loadCandidates(), phraseNeedsPassphrase(), guardians.listHeldBy(me)]);
   const status = ownerStatus(me);
   main.innerHTML = renderGuardiansScreenHtml({
-    statusHtml: renderGuardianStatusHtml(status),
-    chooserHtml: renderGuardianChooserHtml({ candidates, m: status?.m || guardians.DEFAULT_M, needsPassphrase, hasSplit: Boolean(status) }),
-    heldHtml: renderHeldListHtml(guardians.listHeld().map((h) => ({ owner: h.owner, name: labelFor(h.owner, h.ownerName) }))),
+    statusHtml: renderGuardianStatusHtml(status, { knowsPast: guardians.hasSplitHistory(me) }),
+    chooserHtml: renderGuardianChooserHtml({ candidates, m: status?.m || guardians.DEFAULT_M, needsPassphrase, hasSplit: Boolean(status?.n) }),
+    heldHtml: renderHeldListHtml(held.map((h) => ({ owner: h.owner, name: labelFor(h.owner, h.ownerName) }))),
   });
   bindScreen();
+  retryRevocations().catch(() => {});
 }

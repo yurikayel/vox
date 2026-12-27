@@ -36,9 +36,9 @@ void startKeysAtRest().catch(() => {});
 installDomDelegates(document);
 startRehearsalBanner();
 // PM-83: a base (moderation.js) não importa app/; o fluxo do moderador natural entra por aqui, sob demanda.
-setNaturalHideLoader(async (communityId, modActions) => {
+setNaturalHideLoader(async (communityId, modActions, options) => {
   const flow = await import("./app/natural-mod-flow.js");
-  return flow.naturalModLabOn() ? flow.loadNaturalHideActions(communityId, modActions) : [];
+  return flow.naturalModLabOn() ? flow.loadNaturalHideActions(communityId, modActions, null, options) : [];
 });
 attachReportHandlers(document);
 attachChannelHandlers(document);

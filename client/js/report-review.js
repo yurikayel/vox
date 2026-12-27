@@ -24,8 +24,17 @@ export const REJECTED_STREAK_LIMIT = 3;
 export const REPORT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 /** Tipo do corpo assinado da denúncia. */
 export const SIGNED_REPORT_TYPE = "vox-report";
+/** Chave do `localStorage` com as denúncias que esperam a comunidade carregar neste aparelho. */
+export const HELD_REPORTS_KEY = "vox-report-waiting-v1";
+/** Quantas denúncias em espera uma mesma pessoa pode ter. */
+export const MAX_HELD_PER_REPORTER = 5;
+const MAX_HELD_REPORTS = 50;
 const CLOCK_SKEW_MS = 10 * 60 * 1000;
 const MAX_CASES = 300;
+/** Casos manuais abertos em 7 dias por pessoa que não é membro ou está bloqueada; acima disso, a denúncia não abre caso. */
+export const MAX_MANUAL_WEAK = 3;
+/** O mesmo limite para membro da comunidade. */
+export const MAX_MANUAL_MEMBER = 10;
 const OPEN_STATUSES = new Set(["pending", "manual"]);
 
 /**
@@ -124,14 +133,32 @@ export function listCases(storage = globalThis.localStorage) {
   }
 }
 
+/** Caso de quem não é membro ou está bloqueada. */
+const isWeak = (c) => c.weak === true || c.why === "not-member";
+
+/** Ordem de saída no corte da fila: resolvido, depois aberto de não membro ou bloqueada, por último os demais. */
+const cutRank = (c) => (!OPEN_STATUSES.has(c.status) ? 0 : isWeak(c) ? 1 : 2);
+
 /**
- * Grava a fila de revisão, cortada em 300 casos.
+ * Corta a fila em 300 casos. Em cada grupo saem os mais antigos; a ordem da fila não muda.
+ * @param {object[]} cases Casos, mais novos primeiro.
+ * @returns {object[]}
+ */
+function cutCases(cases) {
+  if (cases.length <= MAX_CASES) return cases;
+  const order = cases.map((c, i) => ({ i, rank: cutRank(c) })).sort((a, b) => b.rank - a.rank || a.i - b.i);
+  const kept = new Set(order.slice(0, MAX_CASES).map((o) => o.i));
+  return cases.filter((_, i) => kept.has(i));
+}
+
+/**
+ * Grava a fila de revisão, cortada em 300 casos: saem primeiro os resolvidos e os de não membro.
  * @param {object[]} cases Casos, mais novos primeiro.
  * @param {Storage} [storage] Armazenamento (padrão: `localStorage`).
  * @returns {object[]} O que foi gravado (já cortado).
  */
 export function saveCases(cases, storage = globalThis.localStorage) {
-  const next = cases.slice(0, MAX_CASES);
+  const next = cutCases(cases);
   try {
     storage?.setItem(REVIEW_QUEUE_KEY, JSON.stringify(next));
   } catch {}
@@ -169,14 +196,14 @@ export function rejectedStreak(cases, reporter) {
 /**
  * Decide se a denúncia arquiva para todos. Ordem: repetida, membro, conflito de interesse,
  * já em revisão, limite de pendentes, sequência de rejeitadas.
- * @param {{cases?: object[], reportId: string, postId: string, reporter: string, isMember: boolean, targetIsModerator: boolean}} input Fila e dados da denúncia.
+ * @param {{cases?: object[], reportId: string, postId: string, reporter: string, isMember: boolean, targetIsModerator: boolean, communityId?: string, inReview?: boolean}} input Fila e dados da denúncia.
  * @returns {{archive: boolean, why: string}} Se arquiva e o motivo (`ok` ou o código da primeira salvaguarda que barrou).
  */
-export function decideAutoArchive({ cases = [], reportId, postId, reporter, isMember, targetIsModerator }) {
+export function decideAutoArchive({ cases = [], reportId, postId, reporter, isMember, targetIsModerator, communityId = "", inReview = false }) {
   if (cases.some((c) => c.reportId === reportId)) return { archive: false, why: "duplicate" };
   if (!isMember) return { archive: false, why: "not-member" };
   if (targetIsModerator) return { archive: false, why: "moderator-target" };
-  if (cases.some((c) => c.postId === postId && c.status === "pending")) return { archive: false, why: "already-in-review" };
+  if (inReview || cases.some((c) => c.postId === postId && c.status === "pending" && (!communityId || c.communityId === communityId))) return { archive: false, why: "already-in-review" };
   if (pendingCountFor(cases, reporter) >= MAX_PENDING_PER_REPORTER) return { archive: false, why: "too-many-pending" };
   if (rejectedStreak(cases, reporter) >= REJECTED_STREAK_LIMIT) return { archive: false, why: "rejected-streak" };
   return { archive: true, why: "ok" };
@@ -223,42 +250,171 @@ export function buildCase(signed, decision, now = Date.now()) {
 }
 
 /**
- * Põe o caso no topo da fila (substitui o de mesmo `reportId`).
+ * O caso aberto já conta esta denúncia: mesma pessoa e mesma publicação.
+ * @param {object} c Caso da fila.
+ * @param {{postId: string, reporter: string}} kase Caso novo.
+ * @returns {boolean}
+ */
+const samePlea = (c, kase) => c.reporter === kase.reporter && c.postId === kase.postId && c.communityId === kase.communityId && OPEN_STATUSES.has(c.status);
+
+/**
+ * Diz se a mesma pessoa já tem caso aberto sobre a mesma publicação.
+ * @param {object[]} cases Casos da fila.
+ * @param {{postId: string, reporter: string}} kase Caso novo.
+ * @returns {boolean}
+ */
+export function isRepeatedPlea(cases, kase) {
+  return cases.some((c) => samePlea(c, kase));
+}
+
+/**
+ * Diz se a pessoa já tem casos manuais demais. Só contam os abertos nos últimos 7 dias, para um caso sobre publicação que
+ * nunca chegou não calar a pessoa para sempre.
+ * @param {object[]} cases Casos da fila.
+ * @param {object} kase Caso novo.
+ * @returns {boolean} `true` se o caso novo passa do limite.
+ */
+export function isOverManualLimit(cases, kase) {
+  if (kase.status !== "manual") return false;
+  const open = cases.filter((c) => c.reporter === kase.reporter && c.status === "manual" && !samePlea(c, kase) && kase.receivedAt - c.receivedAt < REPORT_MAX_AGE_MS);
+  return open.length >= (isWeak(kase) ? MAX_MANUAL_WEAK : MAX_MANUAL_MEMBER);
+}
+
+/**
+ * Denúncias em espera guardadas neste aparelho.
+ * @param {Storage} storage Armazenamento.
+ * @returns {{signed: object, to: string, quiet: boolean}[]}
+ */
+function heldReports(storage) {
+  try {
+    const raw = JSON.parse(storage?.getItem(HELD_REPORTS_KEY) || "[]");
+    return Array.isArray(raw) ? raw.filter((h) => h?.signed && h.to) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Guarda uma denúncia conferida que ainda não dá para avaliar, porque a comunidade não carregou neste aparelho. Com a fila ou a
+ * cota da pessoa cheias, a nova não entra. As que passaram do prazo de aceite saem.
+ * @param {{signed: object, to: string, quiet?: boolean}} held Denúncia, conta que a recebeu e se veio de conta bloqueada.
+ * @param {Storage} [storage] Armazenamento (padrão: `localStorage`).
+ * @param {number} [now] Hora atual.
+ * @returns {boolean} `true` se está guardada.
+ */
+export function holdReport({ signed, to, quiet = false }, storage = globalThis.localStorage, now = Date.now()) {
+  const list = [...heldReports(storage), { signed, to, quiet }].filter((h) => now - Number(h.signed.ts) <= REPORT_MAX_AGE_MS);
+  const known = list.slice(0, -1).some((h) => h.signed.reportId === signed.reportId && h.to === to);
+  if (known) return true;
+  const mine = list.filter((h) => h.signed.author === signed.author).length;
+  if (!to || list.length > MAX_HELD_REPORTS || mine > MAX_HELD_PER_REPORTER) return false;
+  try {
+    storage?.setItem(HELD_REPORTS_KEY, JSON.stringify(list));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Denúncias em espera de uma conta.
+ * @param {string} to Conta que recebeu.
+ * @param {Storage} [storage] Armazenamento (padrão: `localStorage`).
+ * @returns {{signed: object, to: string, quiet: boolean}[]}
+ */
+export function heldReportsFor(to, storage = globalThis.localStorage) {
+  return heldReports(storage).filter((h) => h.to === to);
+}
+
+/**
+ * Tira da espera uma denúncia já avaliada ou, sem dizer qual, todas as de uma conta (ela saiu do aparelho).
+ * @param {string} to Conta que recebeu.
+ * @param {string} [reportId=""] Denúncia; vazio tira todas.
+ * @param {Storage} [storage] Armazenamento (padrão: `localStorage`).
+ * @returns {void}
+ */
+export function dropHeldReports(to, reportId = "", storage = globalThis.localStorage) {
+  try {
+    storage.setItem(HELD_REPORTS_KEY, JSON.stringify(heldReports(storage).filter((h) => h.to !== to || (reportId && h.signed.reportId !== reportId))));
+  } catch {
+    /* armazenamento indisponível: será avaliada de novo, e caso repetido não se abre */
+  }
+}
+
+/**
+ * Põe o caso no topo da fila. Substitui o de mesmo `reportId` e o que a mesma pessoa abriu pelo mesmo motivo sobre a mesma publicação.
  * @param {object} kase Caso de `buildCase`.
  * @param {Storage} [storage] Armazenamento (padrão: `localStorage`).
  * @returns {object[]} A fila gravada.
  */
 export function addCase(kase, storage = globalThis.localStorage) {
-  return saveCases([kase, ...listCases(storage).filter((c) => c.reportId !== kase.reportId)], storage);
+  return saveCases([kase, ...listCases(storage).filter((c) => c.reportId !== kase.reportId && !(c.reason === kase.reason && samePlea(c, kase)))], storage);
 }
 
 /**
- * Fecha todos os casos abertos da publicação: "restored" (volta) ou "kept" (mantém arquivado).
+ * Fecha todos os casos abertos da publicação naquela comunidade: "restored" (volta) ou "kept" (mantém arquivado).
+ * @param {string} communityId Id da comunidade.
  * @param {string} postId Id da publicação.
  * @param {"restored"|"kept"} outcome Decisão da revisão; outro valor lança erro.
- * @param {{storage?: Storage, now?: number}} [options] Armazenamento e hora da decisão.
+ * @param {{storage?: Storage, now?: number, until?: number}} [options] Armazenamento, hora da decisão e `until`: só fecha o que
+ * chegou até essa hora.
  * @returns {number} Quantos casos foram fechados.
  */
-export function resolveCasesForPost(postId, outcome, { storage = globalThis.localStorage, now = Date.now() } = {}) {
+export function resolveCasesForPost(communityId, postId, outcome, { storage = globalThis.localStorage, now = Date.now(), until = Infinity } = {}) {
   if (!["restored", "kept"].includes(outcome)) throw new Error("Decisão de revisão inválida.");
   let changed = 0;
   const next = listCases(storage).map((c) => {
-    if (c.postId !== postId || !OPEN_STATUSES.has(c.status)) return c;
+    if (c.communityId !== communityId || c.postId !== postId || !OPEN_STATUSES.has(c.status) || c.receivedAt > until) return c;
     changed++;
     return { ...c, status: outcome, resolvedAt: now };
   });
-  saveCases(next, storage);
+  if (changed) saveCases(next, storage);
   return changed;
 }
 
+/** Tempo para o arquivamento de um caso recém-aberto ser gravado antes de o caso ser dado como preso. */
+const PENDING_GRACE_MS = 60_000;
+
 /**
- * Casos ainda abertos (`pending` ou `manual`) de uma publicação.
+ * Acerta os casos abertos de uma publicação com o que a moderação fez de fato, em qualquer aparelho. Oculta de vez fecha como
+ * `kept`. No ar, fecha como `restored` o que chegou até a última devolução; o pendente que sobra não está arquivado e vira manual.
+ * @param {string} communityId Id da comunidade.
+ * @param {string} postId Id da publicação.
+ * @param {{hidden: boolean, inReview: boolean, returnedAt: number}} state Estado da publicação pelas ações de moderação.
+ * @param {{storage?: Storage, now?: number}} [opts] Armazenamento e hora.
+ * @returns {void}
+ */
+export function settleCasesForPost(communityId, postId, state, { storage = globalThis.localStorage, now = Date.now() } = {}) {
+  if (state.inReview) return;
+  if (state.hidden) {
+    resolveCasesForPost(communityId, postId, "kept", { storage, now });
+    return;
+  }
+  if (state.returnedAt) resolveCasesForPost(communityId, postId, "restored", { storage, now, until: state.returnedAt });
+  const isStuck = (c) => c.communityId === communityId && c.postId === postId && c.status === "pending" && now - c.receivedAt > PENDING_GRACE_MS;
+  const cases = listCases(storage);
+  if (cases.some(isStuck)) saveCases(cases.map((c) => (isStuck(c) ? { ...c, status: "manual", why: "ok" } : c)), storage);
+}
+
+/**
+ * Casos ainda abertos (`pending` ou `manual`) de uma publicação naquela comunidade.
+ * @param {string} communityId Id da comunidade.
  * @param {string} postId Id da publicação.
  * @param {Storage} [storage] Armazenamento (padrão: `localStorage`).
  * @returns {object[]} Casos abertos.
  */
-export function openCasesForPost(postId, storage = globalThis.localStorage) {
-  return listCases(storage).filter((c) => c.postId === postId && OPEN_STATUSES.has(c.status));
+export function openCasesForPost(communityId, postId, storage = globalThis.localStorage) {
+  return openCasesForCommunity(communityId, storage).filter((c) => c.postId === postId);
+}
+
+/**
+ * Casos que esperam decisão manual e podem ser mostrados a quem modera: fora os que são sobre publicação da própria pessoa.
+ * @param {string} communityId Id da comunidade.
+ * @param {Storage} [storage] Armazenamento (padrão: `localStorage`).
+ * @returns {object[]} Casos `manual`.
+ */
+export function manualCasesForCommunity(communityId, storage = globalThis.localStorage) {
+  return openCasesForCommunity(communityId, storage).filter((c) => c.status === "manual" && !c.own);
 }
 
 /**

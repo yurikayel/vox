@@ -4,6 +4,7 @@
  * @module dungeon/vtt-tactics-reducer
  */
 import { createFloorDoc } from "./vtt-scene-schema.js";
+import { clampTokenToFloor } from "./vtt-geometry.js";
 import { isDoorRevealedByFog, isPointRevealedByFog, isTokenRevealedByFog } from "./vtt-tactics-geometry.js";
 import {
   createAoeDoc,
@@ -240,16 +241,9 @@ function applyFloorSelect(state, op) {
 }
 
 function applyTokenChangeFloor(state, op) {
-  const targetZ = Math.trunc(Number(op.payload?.floorZ));
-  if (!Number.isFinite(targetZ)) return state;
-  return updateScene(state, op.payload?.sceneId, (scene) => {
-    if (!scene.floors.some((f) => f.z === targetZ)) return scene;
-    const tokens = scene.tokens.map((t) => {
-      if (t.tokenId !== op.payload?.tokenId) return t;
-      const x = Number.isFinite(Number(op.payload?.x)) ? Math.max(0, Math.trunc(Number(op.payload.x))) : t.x;
-      const y = Number.isFinite(Number(op.payload?.y)) ? Math.max(0, Math.trunc(Number(op.payload.y))) : t.y;
-      return { ...t, floorZ: targetZ, x, y };
-    });
+  const { tokenId, sceneId, x, y, floorZ } = op.payload || {};
+  return updateScene(state, sceneId, (scene) => {
+    const tokens = scene.tokens.map((t) => (t.tokenId === tokenId ? tokenAt(scene, t, { x, y, floorZ: floorZ ?? NaN }) || t : t));
     return { ...scene, tokens };
   });
 }
@@ -291,6 +285,89 @@ function canPlayerToggleDoor(state, op) {
   return Boolean(door && (door.state === "closed" || door.state === "open"));
 }
 
+/** Rotas que nunca são de jogador: sem dono, mesa antes do convite e a peça inicial do Mestre. */
+const GM_SIDE_ROUTES = new Set(["", "local", "gm"]);
+
+/**
+ * Rota de quem joga com a ficha, pela ficha exata que o documento guarda. O redutor grava ali quem assinou o envio, não o
+ * dono escrito na ficha por quem joga.
+ * @param {{gmRouteId?: string, sheetsById?: object}|null|undefined} doc Campanha.
+ * @param {string} sheetId Id da ficha.
+ * @returns {string} Rota da pessoa; vazio quando a ficha é do Mestre, não tem dono ou não existe.
+ */
+export function sheetPlayerIn(doc, sheetId) {
+  const owner = String(doc?.sheetsById?.[sheetId]?.owner_pubkey_p256 || "");
+  return GM_SIDE_ROUTES.has(owner) || owner === String(doc.gmRouteId || "") ? "" : owner;
+}
+
+/**
+ * A ficha não está inteira neste documento: não veio, ou veio reduzida e sem dono, como a ficha alheia chega ao aparelho
+ * de quem joga. A marca `reduced` sozinha não basta: ficha gravada por quem joga sempre tem dono no aparelho do Mestre.
+ */
+function isSheetPartial(doc, sheetId) {
+  const sheet = doc.sheetsById?.[sheetId];
+  return !sheet || (sheet.reduced === true && !sheet.owner_pubkey_p256);
+}
+
+/**
+ * A regra da posse da peça ligada a uma ficha: ou é do Mestre, ou é de quem joga com essa ficha. Como a dona da peça
+ * ligada também lê e grava a ficha (`isSheetOwner`), uma peça em nome de outra pessoa abriria a ficha para ela; aqui ela
+ * volta ao Mestre. Toda op que grava token ou troca o dono de uma ficha passa por esta função. Mesa sem convite não tem
+ * jogador, e token sem ficha não abre nada. Só decide onde a ficha está inteira: no aparelho das outras jogadoras vale o
+ * dono que o Mestre já conferiu. Peça de ficha que ainda não existe é conferida quando a ficha chega (`SHEET_UPSERT`).
+ * @param {object} doc Campanha, já com a ficha como fica depois da op.
+ * @param {object} tok Token normalizado.
+ * @returns {object} O mesmo token, ou uma cópia em nome do Mestre.
+ */
+export function withHonestOwner(doc, tok) {
+  const gm = String(doc.gmRouteId || "");
+  if (!tok.sheetId || GM_SIDE_ROUTES.has(gm) || GM_SIDE_ROUTES.has(tok.ownerRouteId) || tok.ownerRouteId === gm) return tok;
+  return isSheetPartial(doc, tok.sheetId) || tok.ownerRouteId === sheetPlayerIn(doc, tok.sheetId) ? tok : { ...tok, ownerRouteId: gm };
+}
+
+/**
+ * Token na casa pedida, presa ao tamanho do mapa do andar em que ele fica. Serve a mover (sem `floorZ`) e a trocar de
+ * andar (sem `x` ou `y`, mantém a coluna ou a linha).
+ * @param {{floors: object[]}} scene Cena.
+ * @param {object} tok Token.
+ * @param {{x?: number, y?: number, floorZ?: number}} to Destino.
+ * @returns {object|null} Token no destino, ou `null` quando o andar não existe.
+ */
+export function tokenAt(scene, tok, to) {
+  const z = to.floorZ === undefined ? tok.floorZ : Math.trunc(Number(to.floorZ));
+  const floor = scene.floors.find((f) => f.z === z) || (to.floorZ === undefined ? scene.floors[0] : null);
+  if (!floor) return null;
+  const cell = (wanted, now) => (Number.isFinite(Number(wanted)) ? Number(wanted) : now);
+  return { ...tok, floorZ: z, ...clampTokenToFloor(cell(to.x, tok.x), cell(to.y, tok.y), tok.sizeCells, floor) };
+}
+
+function isInSight(scene, tok) {
+  return isTokenRevealedByFog(tok, scene.floors.find((f) => f.z === tok.floorZ));
+}
+
+function isOwnPieceInSight(scene, tok, actor) {
+  return Boolean(tok && actor && tok.ownerRouteId === actor && tok.layer === "player" && isInSight(scene, tok));
+}
+
+/**
+ * Julga a op de jogador que move a peça ou a troca de andar. A peça tem de ser dele e estar à vista dele: camada do
+ * jogador, na cena que o Mestre abriu e fora da névoa. O destino também tem de estar fora da névoa, senão a peça sumiria
+ * da tela dele sem volta. A resposta só olha a névoa, que o jogador já vê no mapa, nunca o que há debaixo dela.
+ * @param {object} state Campanha.
+ * @param {{actor?: string, payload?: {sceneId?: string, tokenId?: string, x?: number, y?: number, floorZ?: number}}} op `TOKEN_MOVE` ou `TOKEN_CHANGE_FLOOR`.
+ * @returns {"ok"|"fog"|"refused"} `fog`: a peça é dele, mas o destino está coberto.
+ */
+export function judgePlayerMove(state, op) {
+  const scene = state.scenesById?.[state.activeSceneId];
+  const { sceneId, tokenId, x, y, floorZ } = op.payload || {};
+  if (!scene || (sceneId && sceneId !== state.activeSceneId)) return "refused";
+  const tok = scene.tokens?.find((t) => t.tokenId === tokenId);
+  if (!isOwnPieceInSight(scene, tok, op.actor)) return "refused";
+  const next = tokenAt(scene, tok, op.type === "TOKEN_CHANGE_FLOOR" ? { x, y, floorZ: floorZ ?? NaN } : { x, y });
+  if (!next) return "refused";
+  return isInSight(scene, next) ? "ok" : "fog";
+}
+
 /**
  * Avalia permissões de um não-Mestre para operações táticas da Entrega 3 (fail-closed).
  * @param {object} state Estado da campanha.
@@ -301,10 +378,7 @@ export function isPlayerAuthorizedForTacticsOp(state, op) {
   if (op.type === "DRAWING_ADD") return op.payload?.drawing?.layer !== "gm";
   if (op.type === "AOE_UPSERT") return op.payload?.aoe?.layer !== "gm";
   if (op.type === "DOOR_STATE_SET") return canPlayerToggleDoor(state, op);
-  if (op.type === "TOKEN_CHANGE_FLOOR") {
-    const tok = findTokenById(state, op.payload?.tokenId);
-    return Boolean(tok && tok.layer === "player" && tok.ownerRouteId && tok.ownerRouteId === op.actor);
-  }
+  if (op.type === "TOKEN_CHANGE_FLOOR") return judgePlayerMove(state, op) === "ok";
   return false;
 }
 

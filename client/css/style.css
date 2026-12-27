@@ -464,10 +464,12 @@ a:hover {
 }
 
 .network-chip.paused,
+.network-chip.waiting,
 .network-chip.offline {
   color: var(--muted);
 }
 
+.network-chip.waiting .chip-dot,
 .network-chip.offline .chip-dot {
   background: var(--muted);
   box-shadow: none;

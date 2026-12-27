@@ -150,9 +150,10 @@ export async function withPlausibleTime(hides, getPost, now) {
  * @param {string} communityId Identificador da comunidade.
  * @param {object[]} [modActions=[]] Ações de moderação já resolvidas na comunidade.
  * @param {object|null} [deps=null] Dependências opcionais para carregar vínculos.
+ * @param {{localOnly?: boolean}} [options] Com `localOnly`, não consulta a rede.
  * @returns {Promise<object[]>} Ações `natural-hide` validadas.
  */
-export async function loadNaturalHideActions(communityId, modActions = [], deps = null) {
+export async function loadNaturalHideActions(communityId, modActions = [], deps = null, options = {}) {
   const [cacheNode, localAccount, community] = await Promise.all([
     import("../cache-node.js"), import("../identity/index.js"), import("./screens-community.js"),
   ]);
@@ -167,7 +168,7 @@ export async function loadNaturalHideActions(communityId, modActions = [], deps 
   const verify = (signed) => localAccount.verifyPayload(signed);
   const verified = (await Promise.all(raw.map((h) => natural.verifyNaturalHide(h, verify)))).filter(Boolean);
   const hides = await withPlausibleTime(verified, (id) => cacheNode.getLocalPost(id), deps?.now?.() ?? Date.now());
-  const meta = await community.resolveCommunityMetadata(communityId).catch(() => ({}));
+  const meta = await community.resolveCommunityMetadata(communityId, options).catch(() => ({}));
   const unhides = modActions.filter((a) => a.action === "unhide" && isModerator(String(a.owner || a.author || ""), meta.owner, meta.moderators));
   const links = await loadLinks(deps);
   return hides

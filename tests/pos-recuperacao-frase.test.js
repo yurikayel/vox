@@ -217,3 +217,14 @@ test("cair na tela de quem convidou zera o pedido: o aceite seguinte não redese
   await settle();
   assert.equal(redraws, 0, "o pedido não ficou ligado");
 });
+
+test("recuperar pela frase sem nome e aceitar o 18+: a conta recuperada é anunciada e o nome que chega depois é adotado", async () => {
+  const { ids, gate, routeId } = await openRestoreWithPhrase({ pactOnly: true, remoteCard: namedRemoteCard });
+  assert.equal(localAccount.getDisplayName(), "", "a pessoa seguiu sem nome");
+  await acceptAge(ids);
+  const before = redraws;
+  await deliverRemoteCard(gate, routeId);
+  assert.equal(await localAccount.getRouteId(), routeId, "a conta anunciada é a recuperada");
+  assert.equal(localAccount.getDisplayName(), "Ana Teste", "o nome do cartão público foi adotado");
+  assert.ok(redraws > before, "a tela foi redesenhada com o nome que chegou depois do aceite");
+});

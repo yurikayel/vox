@@ -123,7 +123,8 @@ test("viewport - ajusta o tamanho do canvas ao CSS e ao DPR limitado a 2", () =>
   const c = makeCanvas({ clientWidth: 500, clientHeight: 300 });
   renderSceneToCanvas(c.canvas, sceneWith(), { dpr: 5 });
   assert.deepEqual([c.canvas.width, c.canvas.height], [1000, 600]);
-  const tiny = makeCanvas({ clientWidth: 10, clientHeight: 10 });
-  renderSceneToCanvas(tiny.canvas, sceneWith(), { dpr: 1 });
-  assert.deepEqual([tiny.canvas.width, tiny.canvas.height], [240, 180]);
+  // Mapa baixo no celular: desenho e caixa têm a mesma medida, senão ele achata e o toque não acerta a peça.
+  const baixo = makeCanvas({ clientWidth: 304, clientHeight: 134 });
+  renderSceneToCanvas(baixo.canvas, sceneWith(), { dpr: 1 });
+  assert.deepEqual([baixo.canvas.width, baixo.canvas.height], [304, 134]);
 });

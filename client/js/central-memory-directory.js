@@ -8,7 +8,7 @@ import * as localAccount from "./identity/index.js";
 import { applyVerifiedProfileCardItem } from "./peers-gossip-profile.js";
 import { buildRevokeProfileCard, buildSignedProfileCard, validateProfileCardItem } from "./profile-card.js";
 import * as profileDirectory from "./profile-directory.js";
-import { isAllowed } from "./age-gate.js";
+import { hasDeclaredAge, isAllowed } from "./age-gate.js";
 
 /**
  * Converte um valor em texto aparado.
@@ -131,10 +131,20 @@ export function publishesOwnCard() {
 }
 
 /**
+ * Entrada concluída neste aparelho: pacto aceito e idade confirmada. Antes disso o nome escolhido não sai do aparelho
+ * (cartão, anúncio ao servidor de encontro, par recém-conectado), seja qual for a aba, a recarga ou o caminho da entrada.
+ * @returns {boolean}
+ */
+export function pactComplete() {
+  return localStorage.getItem("vox-pact-accepted") === "true" && hasDeclaredAge();
+}
+
+/**
  * O que a conta ativa manda a um par que acabou de se conectar: o cartão, ou a retirada de quem saiu da busca.
  * @returns {Promise<object|null>} Item assinado, ou `null` se nada pode sair (cartão segurado ou idade).
  */
 export async function ownCardForPeers() {
+  if (!pactComplete()) return null;
   if (profileDirectory.isOwnCardHeld()) return null;
   if (publishesOwnCard()) return buildSignedProfileCard();
   return localAccount.getMeshDiscoverable() ? null : ensureOwnExit();

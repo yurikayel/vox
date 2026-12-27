@@ -11,7 +11,7 @@
 import { escapeHtml } from "../shared/html.js";
 import { renderStateCard } from "../shared/state-card.js";
 import { dispatchCampaignOp } from "./dungeon-sync-bridge.js";
-import { splitCanvasSecrets, splitGmSecrets, valOf } from "./dungeon-form-values.js";
+import { mergeSecrets, splitCanvasSecrets, splitGmSecrets, valOf } from "./dungeon-form-values.js";
 import { dungeonIcon } from "./rpg-illustrations.js";
 
 const FOLDERS = ["NPCs", "Locais", "Pistas", "Notas"];
@@ -149,12 +149,22 @@ export function renderHandoutViewer(state) {
   return `<div class="dungeon-handout-stack" aria-label="Handouts compartilhados">${cards}</div>`;
 }
 
-/** Editar e Apagar da nota do Mestre; com a exclusão armada, o aviso e a confirmação tomam o lugar dos dois. */
-function renderNoteEditActions(n, pendingDeleteId) {
+/** A pergunta antes de "Editar" trocar a nota em digitação por esta. */
+function renderDiscardQuestion(state, id) {
+  const typed = String(state.noteDraft?.title || "").trim();
+  const what = typed ? `a nota "${escapeHtml(typed)}"` : "uma nota sem nome";
+  return `<p class="dungeon-delete-warning" role="alert">Você está escrevendo ${what} e ainda não salvou. Se editar esta, o que você digitou se perde.</p>
+        <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="note-edit-keep" data-note-edit-focus>Continuar escrevendo</button>
+        <button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="note-edit-discard" data-note-id="${id}">Descartar e editar esta</button>`;
+}
+
+/** Editar e Apagar da nota do Mestre; com a exclusão armada, ou uma nota em digitação a descartar, a pergunta toma o lugar dos dois. */
+function renderNoteEditActions(n, state) {
   if (n.visibility === "player_private") return "";
   const id = escapeHtml(n.id);
   const title = escapeHtml(n.title);
-  if (pendingDeleteId === n.id) {
+  if (state.notePendingEditId === n.id) return renderDiscardQuestion(state, id);
+  if (state.notePendingDeleteId === n.id) {
     return `<p class="dungeon-delete-warning" role="alert">Isto apaga a nota neste aparelho e não dá para desfazer.</p>
         <button type="button" class="dungeon-btn dungeon-btn-danger" data-dungeon="note-delete" data-note-id="${id}" data-note-delete-focus aria-label="Confirmar: apagar a nota ${title}">Apagar nota</button>
         <button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="note-cancel-delete">Cancelar</button>`;
@@ -180,7 +190,7 @@ function renderVisibilityToggle(n) {
 const pinTagOf = (n) => (n.pin ? `<span class="dungeon-code-tag">Alfinete (${escapeHtml(n.pin.x)},${escapeHtml(n.pin.y)})</span>` : "");
 
 /** Nota na lista do Mestre: nome, começo do texto da mesa, quem vê e ações. O segredo não aparece aqui. */
-function renderGmNoteCard(n, pendingDeleteId) {
+function renderGmNoteCard(n, state) {
   const text = String(n.publicMarkdown || "");
   const excerpt = text.length > EXCERPT_CHARS ? `${text.slice(0, cutEnd(text, EXCERPT_CHARS))}…` : text;
   const hints = [boardReach(n), n.visibility === "player_private" ? "" : whyNotShown(n)].filter(Boolean);
@@ -193,7 +203,7 @@ function renderGmNoteCard(n, pendingDeleteId) {
       <div class="dungeon-card-actions">
         ${renderVisibilityToggle(n)}
         <button type="button" class="dungeon-chip-btn" data-dungeon="note-pin" data-note-id="${escapeHtml(n.id)}">Pinar no Mapa</button>
-        ${renderNoteEditActions(n, pendingDeleteId)}
+        ${renderNoteEditActions(n, state)}
       </div>
     </article>`;
 }
@@ -223,7 +233,7 @@ export function renderNotesPanel(state) {
   for (const n of notes) byFolder[folderOf(n)].push(n);
   const nonEmpty = FOLDERS.filter((f) => byFolder[f].length > 0);
   const cols = nonEmpty.map((folder) => {
-    const cards = byFolder[folder].map((n) => (isGm ? renderGmNoteCard(n, state.notePendingDeleteId || "") : renderPlayerNoteCard(n))).join("");
+    const cards = byFolder[folder].map((n) => (isGm ? renderGmNoteCard(n, state) : renderPlayerNoteCard(n))).join("");
     return `<section class="dungeon-panel"><span class="dungeon-eyebrow">${escapeHtml(folder)} (${byFolder[folder].length})</span><div class="dungeon-lore-grid">${cards}</div></section>`;
   }).join("");
   return `<section class="dungeon-panel" aria-label="Notas por pasta">${cols}${form}</section>`;
@@ -257,12 +267,25 @@ const errorFieldOf = (error) => (error ? ERROR_FIELD[error] || "title" : "");
 /** Limite de letras de um campo: o da tela, ou o tamanho já salvo de uma nota importada maior, para ela não ser cortada. */
 const textLimit = (saved) => Math.max(NOTE_TEXT_MAX, String(saved || "").length);
 
-/** Valores do formulário: o rascunho (o que o Mestre digitou, ou o envio recusado), a nota em edição ou o formulário vazio de nota nova. */
-function noteFormValues(state) {
-  const editing = state.noteEditId ? (state.notes || []).find((n) => n.id === state.noteEditId) : null;
-  const base = editing
+const noteInEdit = (state) => (state.noteEditId ? (state.notes || []).find((n) => n.id === state.noteEditId) : null);
+
+/** O formulário sem nada digitado: a nota guardada, ou tudo vazio na nota nova. */
+function savedFormValues(editing) {
+  return editing
     ? { title: editing.title, text: editing.publicMarkdown, secret: editing.gmSecretMarkdown, visibility: isSharedNote(editing) ? "shared" : "gm_only" }
     : { title: "", text: "", secret: "", visibility: "gm_only" };
+}
+
+/** O Mestre digitou algo que ainda não está guardado. */
+function hasTypedNote(state) {
+  const saved = savedFormValues(noteInEdit(state));
+  return Object.entries(state.noteDraft || {}).some(([key, value]) => key in saved && String(value ?? "") !== String(saved[key] ?? ""));
+}
+
+/** Valores do formulário: o rascunho (o que o Mestre digitou, ou o envio recusado), a nota em edição ou o formulário vazio de nota nova. */
+function noteFormValues(state) {
+  const editing = noteInEdit(state);
+  const base = savedFormValues(editing);
   const limits = { textMax: textLimit(editing?.publicMarkdown), secretMax: textLimit(editing?.gmSecretMarkdown) };
   return { ...base, ...(state.noteDraft || {}), ...limits, board: boardReach(editing), editId: editing ? editing.id : "" };
 }
@@ -353,13 +376,6 @@ export function captureNoteDraft(state, target) {
   return true;
 }
 
-/** Junta ao segredo guardado o que veio entre `%%...%%`, sem repetir um trecho que a nota já guarda. */
-function mergeSecrets(saved, fresh) {
-  const kept = String(saved || "").trim();
-  const parts = String(fresh || "").split("\n\n").filter((part) => part && !kept.split("\n\n").includes(part));
-  return [kept, ...parts].filter(Boolean).join("\n\n");
-}
-
 /**
  * Nota pronta para `NOTE_UPSERT`. Na edição parte da nota guardada, para não perder o alfinete, a pasta nem o quadro de
  * uma nota importada; nota nova ganha um id próprio (o id pelo nome juntaria notas homônimas). O campo do segredo
@@ -388,6 +404,7 @@ function noteFormProblem(fields, note, existing) {
 }
 
 function clearNoteForm(state) {
+  state.notePendingEditId = "";
   state.noteEditId = "";
   state.noteDraft = null;
   state.noteFormError = "";
@@ -439,6 +456,28 @@ export async function submitNoteForm(state, form, store) {
   state.campaignNotice = noteNotice(`Nota "${fields.title}" salva. ${fields.visibility === "shared" ? "A mesa toda vê." : "Só o Mestre vê."}`, moved);
 }
 
+/**
+ * Grava uma nota lida de arquivo. Por cima de uma que a mesa via, o aparelho do jogador é avisado antes. O que o Mestre
+ * digitava nessa mesma nota não cobre o arquivo nem se perde: fica no formulário, como nota nova.
+ * @param {object} state Sessão da Mesa.
+ * @param {object} note Nota pronta para gravar.
+ * @param {object} [store] Store da campanha.
+ * @returns {Promise<string>} Frase para o aviso quando o texto digitado virou nota nova, ou vazio.
+ */
+export async function upsertNoteFromFile(state, note, store) {
+  const editing = state.noteEditId === note.id;
+  const typed = editing && hasTypedNote(state);
+  await hideBeforeUpsert(state, state.campaignDoc?.notesById?.[note.id], note.visibility, store);
+  await dispatchCampaignOp(state, "NOTE_UPSERT", { note }, { store });
+  if (state.campaignDoc?.notesById) state.notes = Object.values(state.campaignDoc.notesById);
+  if (!editing) return "";
+  const draft = typed ? state.noteDraft : null;
+  clearNoteForm(state);
+  if (!draft) return "";
+  keepNoteDraft(state, draft);
+  return " O que você digitava ficou no formulário, como nota nova.";
+}
+
 async function deleteNote(state, noteId, store) {
   const note = state.campaignDoc?.notesById?.[noteId];
   state.notePendingDeleteId = "";
@@ -448,11 +487,20 @@ async function deleteNote(state, noteId, store) {
   state.campaignNotice = `Nota "${note.title}" apagada.`;
 }
 
+function openNoteForm(state, noteId) {
+  clearNoteForm(state);
+  state.noteEditId = noteId;
+}
+
 const NOTE_OPS = {
   "note-edit": (state, el) => {
-    clearNoteForm(state);
-    state.noteEditId = String(el?.dataset?.noteId || "");
+    const id = String(el?.dataset?.noteId || "");
+    if (id === state.noteEditId) return;
+    if (hasTypedNote(state)) state.notePendingEditId = id;
+    else openNoteForm(state, id);
   },
+  "note-edit-discard": (state, el) => openNoteForm(state, String(el?.dataset?.noteId || "")),
+  "note-edit-keep": (state) => { state.notePendingEditId = ""; },
   "note-cancel": (state) => clearNoteForm(state),
   "note-arm-delete": (state, el) => { state.notePendingDeleteId = String(el?.dataset?.noteId || ""); },
   "note-cancel-delete": (state) => { state.notePendingDeleteId = ""; },
@@ -461,7 +509,7 @@ const NOTE_OPS = {
 
 /**
  * Executa uma ação de clique do painel de notas.
- * @param {string} name `note-edit`, `note-cancel`, `note-arm-delete`, `note-cancel-delete` ou `note-delete`.
+ * @param {string} name `note-edit`, `note-edit-discard`, `note-edit-keep`, `note-cancel`, `note-arm-delete`, `note-cancel-delete` ou `note-delete`.
  * @param {object} state Sessão da Mesa.
  * @param {HTMLElement|object} el Botão clicado (`data-note-id`).
  * @param {{ store?: object }} [opts] Opções da tela.
@@ -482,7 +530,12 @@ export const NOTE_ACTION_HANDLERS = Object.fromEntries(
 );
 
 /** Seletor que recebe o foco depois de redesenhar, por ação do painel de notas. */
-export const NOTE_FOCUS_AFTER_ACTION = { "note-edit": "#dungeon-note-title", "note-arm-delete": "[data-note-delete-focus]" };
+export const NOTE_FOCUS_AFTER_ACTION = {
+  "note-edit": "[data-note-edit-focus], #dungeon-note-title",
+  "note-edit-discard": "#dungeon-note-title",
+  "note-edit-keep": "#dungeon-note-title",
+  "note-arm-delete": "[data-note-delete-focus]",
+};
 
 /**
  * Envio do formulário de nota (`data-dungeon="note-form"`); depois de gravar, o foco volta ao nome da nota, e na recusa

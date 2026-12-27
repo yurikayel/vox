@@ -8,7 +8,7 @@ import * as cryptoDm from "../crypto-dm.js";
 import * as identitySeed from "./identity-seed.js";
 import { HELD_STORAGE as GUARDIAN_SHARES_STORAGE } from "./guardians.js";
 import { PIX_STORAGE, clearPixKey, getPixKey, setPixKey } from "../pix-key.js";
-import { KeystoreUnavailableError, isLocked, isPlainRecord, openSealed, readStoredRecord, sealAtRest, writeStoredJson } from "./keystore.js";
+import { KeystoreUnavailableError, isLocked, isPlainRecord, openSealed, ownRecord, readStoredRecord, sealAtRest, writeStoredJson } from "./keystore.js";
 import { dropSessionPassphrase, dropStorageKeys, notifyActiveAccountChange } from "./local-wipe.js";
 import * as keyLock from "./key-lock.js";
 import { canonicalString, withSigv } from "../sig-format.js";
@@ -112,13 +112,6 @@ async function createAccountUnlessWiped(epoch) {
   cryptoDm.dropDmKeypairOf(born.dmKeypair.publicJwk);
   identitySeed.forgetSeed(born.routeId);
   return null;
-}
-
-/** ADR-032 §3.3: conta nova nasce de uma semente (assinatura e DM), que vira a frase de 12 palavras. */
-async function generateNewAccountKeys() {
-  const born = await identitySeed.createSeededAccount();
-  await cryptoDm.setDmKeypair(born.dmKeypair);
-  return { routeId: born.routeId, publicJwk: born.publicJwk, privateJwk: await sealAtRest(born.privateJwk), createdAt: Date.now() };
 }
 
 /**
@@ -316,17 +309,6 @@ export function clearProfileEnrichment() {
 }
 
 /**
- * Abre a chave privada de DM selada.
- *
- * @param {object|null} dmAtRest
- * @returns {Promise<object|null>}
- */
-async function openDmKeypair(dmAtRest) {
-  if (!dmAtRest) return null;
-  return { publicJwk: dmAtRest.publicJwk, privateJwk: await openSealed(dmAtRest.privateJwk) };
-}
-
-/**
  * Chaves privadas abertas, só para backup. Conta travada (PM-93 etapa 2): abre a cópia cifrada pela Senha
  * Soberana, e sem a senha certa lança `KeyLockedError`.
  * @param {string} [passphrase]
@@ -341,7 +323,7 @@ export async function openAccountKeys(passphrase = "") {
   return {
     acc,
     privateJwk: copy ? copy.privateJwk : await openSealed(acc.privateJwk),
-    dmKeypair: copy ? copy.dmKeypair : await openDmKeypair(dmAtRest),
+    dmKeypair: copy ? copy.dmKeypair : (dmAtRest ? { publicJwk: dmAtRest.publicJwk, privateJwk: await openSealed(dmAtRest.privateJwk) } : null),
     seed,
   };
 }
@@ -588,24 +570,35 @@ export async function syncActiveAccountToVault() {
   return vault[acc.routeId];
 }
 
+const ROUTE_ID_RE = /^vx_[A-Za-z0-9_-]{1,61}$/;
+
 /**
- * Conta guardada que já foi vinculada a este login (por `sub`, e-mail ou foto do Google).
- * @param {{ oauthProvider?: string, oauthSub?: string, oauthEmail?: string, avatarUrl?: string }} [login] dados do login
- * @returns {object|null} a entrada da lista, ou null
+ * Normaliza um identificador público de rota (`vx_…`), descartando qualquer valor fora do formato.
+ * @param {unknown} value
+ * @returns {string}
  */
-export function findVaultAccountByOAuth({ oauthProvider = "", oauthSub, oauthEmail, avatarUrl } = {}) {
-  const vault = readVaultMap();
-  const cleanSub = String(oauthSub || "").trim();
-  const cleanEmail = String(oauthEmail || "").trim().toLowerCase();
+function safePublicRouteId(value) {
+  return typeof value === "string" && ROUTE_ID_RE.test(value) ? value : "";
+}
+
+/**
+ * Identificador público (`vx_…`) de uma conta completa já guardada neste aparelho para este perfil externo.
+ * Nunca expõe chaves, Pix ou metadados privados fora de `identity/`.
+ * @param {{ provider?: string, sub?: string, email?: string, avatarUrl?: string }} [login] dados do perfil externo
+ * @returns {string} `routeId` validado, ou `""` se não houver conta completa correspondente
+ */
+export function findVaultRouteId({ provider = "", sub, email, avatarUrl } = {}) {
+  const cleanSub = String(sub || "").trim();
+  const cleanEmail = String(email || "").trim().toLowerCase();
   const cleanAv = String(avatarUrl || "").trim();
   const isGoogleAv = detectSocialAvatarType(cleanAv) === "google";
-
-  for (const item of Object.values(vault)) {
-    if (matchesOAuthEnrichment({ enrich: item.enrichment || {}, cleanSub, cleanEmail, isGoogleAv, cleanAv, provider: oauthProvider })) {
-      return item;
+  for (const item of Object.values(readVaultMap())) {
+    if (!item?.publicJwk || !item?.privateJwk) continue;
+    if (matchesOAuthEnrichment({ enrich: item.enrichment || {}, cleanSub, cleanEmail, isGoogleAv, cleanAv, provider })) {
+      return safePublicRouteId(item.routeId);
     }
   }
-  return null;
+  return "";
 }
 
 /**
@@ -684,11 +677,12 @@ async function restoreTargetAccountSettings(target) {
  * @returns {Promise<boolean>} se trocou
  */
 export async function switchActiveAccount(targetRouteId) {
-  if (!targetRouteId) return false;
-  await syncActiveAccountToVault();
+  const targetId = safePublicRouteId(targetRouteId);
+  if (!targetId) return false;
+  if (getCachedRouteIdSync()) await syncActiveAccountToVault();
   const vault = readVaultMap();
-  const target = vault[targetRouteId];
-  if (!target?.routeId || !target?.publicJwk || !target?.privateJwk) return false;
+  const target = ownRecord(vault, targetId);
+  if (target?.routeId !== targetId || !target?.publicJwk || !target?.privateJwk) return false;
 
   const privateJwk = await sealAtRest(target.privateJwk); // antes de gravar: sem chave, a troca nem começa
   storeActiveAccount({
@@ -698,7 +692,7 @@ export async function switchActiveAccount(targetRouteId) {
     createdAt: target.createdAt || Date.now(),
   });
   await restoreTargetAccountSettings(target);
-  writeVaultMap({ ...vault, [targetRouteId]: { ...target, lastUsedAt: Date.now() } });
+  writeVaultMap({ ...vault, [targetId]: { ...target, lastUsedAt: Date.now() } });
   return true;
 }
 
@@ -709,7 +703,9 @@ export async function switchActiveAccount(targetRouteId) {
  */
 export async function createAdditionalAccount({ displayName = "" } = {}) {
   await syncActiveAccountToVault();
-  const keys = await generateNewAccountKeys();
+  const born = await identitySeed.createSeededAccount();
+  await cryptoDm.setDmKeypair(born.dmKeypair);
+  const keys = { routeId: born.routeId, publicJwk: born.publicJwk, privateJwk: await sealAtRest(born.privateJwk), createdAt: Date.now() };
   // Limpa o login, o Pix e o nome da anterior ANTES de gravar a conta ativa: outra aba recarrega a identidade no evento de
   // `storage` da conta e não pode ler a nova junto do perfil/Pix da anterior. O cofre da anterior já foi salvo acima.
   [ENRICHMENT_STORAGE, PIX_STORAGE, DISPLAY_NAME_STORAGE].forEach((k) => localStorage.removeItem(k));

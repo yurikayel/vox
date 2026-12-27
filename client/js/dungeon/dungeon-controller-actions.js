@@ -222,7 +222,7 @@ export const ACTION_HANDLERS = gateTableHandlers({
   "unlock-vault": (state) => triggerShamirVaultUnlock(state),
   "inspect-role": (state, el) => inspectPeerPromptForRole(state, el.dataset.role),
   "open-campaign": (state, el, _c, opts) => openSavedCampaign(state, el.dataset.campaignId, opts.store),
-  "confirm-restore": (state, _el, _c, opts) => import("./dungeon-restore.js").then((m) => m.confirmPendingRestore(state, opts)),
+  "confirm-restore": (state, el, _c, opts) => import("./dungeon-restore.js").then((m) => m.confirmPendingRestore(state, { ...opts, pick: el?.dataset?.pick })),
   "arm-delete-campaign": (state, el) => { state.pendingDeleteId = el.dataset.campaignId || ""; },
   "cancel-delete-campaign": (state) => { state.pendingDeleteId = ""; },
   "confirm-delete-campaign": (state, el, _c, opts) => deleteSavedCampaign(state, el.dataset.campaignId, opts.store),
@@ -314,7 +314,9 @@ function checkedLists(form) {
 }
 
 function submitEditSheet(state, form, ctx) {
+  const sys = resolveSheetSystem(state.sheet);
   const patch = {
+    abilityShift: sys?.shift,
     name: valOf(form, "[name=sheetName]"),
     class_name: valOf(form, "[name=sheetClass]"),
     armor_class: valOf(form, "[name=armorClass]"),
@@ -324,10 +326,8 @@ function submitEditSheet(state, form, ctx) {
     ...checkedLists(form),
   };
   for (const k of ["str", "dex", "con", "int", "wis", "cha"]) {
-    const raw = valOf(form, `[name=${k}]`);
-    if (raw) patch[k] = Number(raw);
+    if (valOf(form, `[name=${k}]`)) patch[k] = Number(valOf(form, `[name=${k}]`));
   }
-  const sys = resolveSheetSystem(state.sheet);
   const { ok, issues } = validateSheetEdit(patch, { pack: sys?.pack, trainedSkills: sys?.choices.proficientSkills });
   state.sheetEditIssues = issues;
   state.sheetEditDraft = ok ? null : { ...patch, sheetId: state.sheet?.character_id };

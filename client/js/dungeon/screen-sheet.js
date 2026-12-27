@@ -5,13 +5,18 @@
 import { escapeHtml } from "../shared/html.js";
 import { renderStateCard } from "../shared/state-card.js";
 import { projectCharacterPools } from "../rpg-sheet-and-lore.js";
+import { projectReserves } from "./sheet-reserves.js";
 import { abilityModifier } from "./dice-engine.js";
+import { abilityShift, hasSpellSlots } from "./system-derive.js";
 import { renderHeroPortraitSvg } from "./rpg-illustrations.js";
 import { renderLevelUpWizard, renderSheetEditPanel } from "./screen-sheet-levelup.js";
 import { renderDerivedStrip, resolveSheetSystem } from "./screen-sheet-derived.js";
 import { renderPlayTab, renderSheetTabs, splitSheetActions } from "./screen-sheet-tabs.js";
 import { renderInventoryPanel } from "./screen-sheet-inventory.js";
 import { ACTION_ERROR_ID } from "./action-form-issue.js";
+import { sheetPageOf } from "./dungeon-sync-bridge.js";
+import { buildPartyView } from "./party-view-model.js";
+import { renderSheetSwitcher } from "./screen-party-panels.js";
 
 const ABILITY_META = [
   { key: "str", short: "FOR", label: "Força" },
@@ -28,9 +33,12 @@ const SHEET_ROLL_MODES = [
   { id: "disadvantage", label: "Desvantagem" },
 ];
 
-function formatMod(score) {
-  const mod = abilityModifier(score);
-  return mod >= 0 ? `+${mod}` : String(mod);
+const signed = (mod) => (mod >= 0 ? `+${mod}` : String(mod));
+
+/** Atributo do jeito do sistema: "12 (+1)" na 5e; no Tormenta20 só o valor do livro ("+2", "0"). */
+function abilityText(score, mod, pack) {
+  if (abilityShift(pack)) return mod === 0 ? "0" : signed(mod);
+  return `${score} (${signed(mod)})`;
 }
 
 function derivePortraitCode(sheet) {
@@ -51,22 +59,23 @@ export function hasAbilityButtons(sys) {
 
 function renderAbilityButtons(sheet) {
   const ab = sheet.attributes_lww?.abilities || {};
-  const derived = resolveSheetSystem(sheet)?.derived.abilities || [];
+  const sys = resolveSheetSystem(sheet);
+  const derived = sys?.derived.abilities || [];
   const own = ABILITY_META.filter((item) => derived.some((a) => a.id === item.key));
   return own.map((item) => {
     const score = Number(ab[item.key]) || 10;
-    const mod = derived.find((a) => a.id === item.key)?.modifier;
-    const shown = mod === undefined ? formatMod(score) : mod >= 0 ? `+${mod}` : String(mod);
-    return `<button type="button" class="dungeon-choice-card dungeon-attr-box" data-dungeon="roll-ability" data-ability="${item.key}" aria-label="Rolar teste de ${item.label}"><strong>${score} (${shown})</strong><span>${item.short} · Rolar</span></button>`;
+    const mod = derived.find((a) => a.id === item.key)?.modifier ?? abilityModifier(score);
+    return `<button type="button" class="dungeon-choice-card dungeon-attr-box" data-dungeon="roll-ability" data-ability="${item.key}" aria-label="Rolar teste de ${item.label}"><strong>${abilityText(score, mod, sys?.pack)}</strong><span>${item.short} · Rolar</span></button>`;
   }).join("");
 }
 
 /**
  * Cabeçalho da ficha: retrato, nome, classe e nível.
  * @param {object} sheet Ficha ativa.
+ * @param {string} [where] Onde a ficha está guardada (`sheetPlace`).
  * @returns {string} HTML.
  */
-export function renderSheetHero(sheet) {
+export function renderSheetHero(sheet, where = "Ficha") {
   const attrs = sheet.attributes_lww || {};
   const level = Number(attrs.level) || 1;
   const sys = resolveSheetSystem(sheet);
@@ -78,7 +87,7 @@ export function renderSheetHero(sheet) {
     <section class="dungeon-sheet-hero">
       <div class="dungeon-portrait-box">${renderHeroPortraitSvg(derivePortraitCode(sheet))}</div>
       <div class="dungeon-hero-copy">
-        <span class="dungeon-eyebrow">Ficha guardada neste aparelho, funciona sem internet · Nível ${level} · CA ${ac}</span>
+        <span class="dungeon-eyebrow">${where} · Nível ${level} · CA ${ac}</span>
         <h1>${escapeHtml(sheet.name)}</h1>
         <p class="dungeon-muted">${escapeHtml(subtitle)}${hint}</p>
         <button type="button" class="dungeon-btn dungeon-btn-secondary" data-dungeon="level-up-open">Subir de Nível</button>
@@ -162,11 +171,22 @@ export function renderAbilitiesPanel(state) {
     </section>`;
 }
 
+const meterCard = (label, value) => `<div class="dungeon-meter-card"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`;
+
+/** Magia só do sistema da ficha: os espaços de quem os tem, e as reservas com máximo definido (PM do Tormenta20). */
+function renderMagicMeters(sheet, pools) {
+  const pack = resolveSheetSystem(sheet)?.pack;
+  const { hp: _hp, ...reserves } = projectReserves(sheet, pack);
+  const cards = Object.entries(reserves).map(([id, r]) => meterCard(pack.resources.find((x) => x.id === id).label, `${r.cur} / ${r.max}`));
+  const slots = hasSpellSlots(pack) ? [meterCard("Espaços de Magia (1º)", `${pools.spell_slot_l1} / ${Number(sheet.pools_base?.spell_slots_max?.l1) || 0}`)] : [];
+  return [...slots, ...cards].join("");
+}
+
 function renderResourceMeters(sheet, projected) {
   const pools = projected.pools;
   const hpMaxRaw = Number(sheet.pools_base?.hp_max);
   const hpMax = Number.isFinite(hpMaxRaw) && hpMaxRaw > 0 ? hpMaxRaw : 24;
-  const slotMax = Number(sheet.pools_base?.spell_slots_max?.l1) || 3;
+  const magic = renderMagicMeters(sheet, pools);
   const conflictHtml = projected.overdraftConflicts.length
     ? `<p class="dungeon-alert-warn" role="status"><strong>Proteção contra gasto além do saldo:</strong> ${projected.overdraftConflicts.length} tentativa(s) de gastar mais do que havia foram travadas em 0.</p>`
     : "";
@@ -175,7 +195,7 @@ function renderResourceMeters(sheet, projected) {
       <div class="dungeon-section-head">
         <div>
           <span class="dungeon-eyebrow">Recursos da Expedição</span>
-          <h2>Vida, Moedas e Magia</h2>
+          <h2>${magic ? "Vida, Moedas e Magia" : "Vida e Moedas"}</h2>
         </div>
         <div class="dungeon-card-actions">
           <button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="hp-minus">-1 Vida</button>
@@ -186,7 +206,7 @@ function renderResourceMeters(sheet, projected) {
       <div class="dungeon-meters-grid">
         <div class="dungeon-meter-card"><span>Vida Total</span><strong>${escapeHtml(String(pools.hp_current ?? hpMax))} / ${hpMax}</strong></div>
         <div class="dungeon-meter-card"><span>Moedas de Ouro</span><strong>${pools.currency_gp ?? 0}</strong></div>
-        <div class="dungeon-meter-card"><span>Espaços de Magia (1º)</span><strong>${pools.spell_slot_l1 ?? slotMax} / ${slotMax}</strong></div>
+        ${magic}
       </div>
       ${conflictHtml}
     </section>`;
@@ -251,6 +271,25 @@ function renderSheetNotice(state) {
   return `<p class="${cls}">${text}</p>`;
 }
 
+/** Onde a ficha está: só afirma que está guardada no aparelho quando há campanha dele aberta. */
+function sheetPlace(state) {
+  if (state.joinMode === "p2p_player") return "Ficha guardada na mesa do Mestre";
+  return state.campaignId ? "Ficha guardada neste aparelho, funciona sem internet" : "Ficha só nesta tela";
+}
+
+/** Resumo da ficha de outra pessoa da mesa: só o que o Mestre deixa ver, sem nada que grave. */
+function renderForeignSheet(state, sheetId) {
+  const row = buildPartyView(state).find((m) => m.id === sheetId);
+  const ac = Number(state.campaignDoc.sheetsById[sheetId].attributes_lww?.armor_class);
+  return `
+    <section class="dungeon-panel" aria-label="Resumo da ficha">
+      <span class="dungeon-eyebrow">Ficha de outra pessoa da mesa</span>
+      <h1>${escapeHtml(row?.name || "Sem nome")}</h1>
+      <p>${Number.isFinite(ac) ? `CA ${ac} · ` : ""}${escapeHtml(row?.hp || "")}</p>
+      <p class="dungeon-muted">Você vê só o resumo. Quem muda esta ficha é o dono dela ou o Mestre.</p>
+    </section>`;
+}
+
 /**
  * Renderiza a Tela 3 (Grimório da Ficha) com saldo protegido, mochila unificada e Assistente de Nível.
  *
@@ -258,6 +297,13 @@ function renderSheetNotice(state) {
  * @returns {string} HTML interno para a moldura `.dungeon-sanctum`.
  */
 export function renderSheetScreen(state) {
+  const page = sheetPageOf(state);
+  if (page.kind === "opening") return renderStateCard({ kind: "loading", text: "Abrindo a ficha…" });
+  const top = `${renderSheetSwitcher(state, page.sheetId)}${renderNewSheetSlot(state)}`;
+  return page.kind === "foreign" ? `${top}${renderForeignSheet(state, page.sheetId)}${renderSheetNotice(state)}` : renderFullSheet(state, top);
+}
+
+function renderFullSheet(state, top) {
   const projected = projectCharacterPools(state.sheet.pools_base, state.sheet.delta_ledger);
   const noticeHtml = renderSheetNotice(state);
   const actions = state.sheet?.sheet_meta?.clickable_actions || [];
@@ -269,11 +315,11 @@ export function renderSheetScreen(state) {
     about: `${renderSheetEditPanel(state.sheet, { issues: state.sheetEditIssues, draft: state.sheetEditDraft, link: state.voxcharLink, over: state.voxcharOver })}${renderLedgerPanel(state.sheet)}${renderPublicNotesSection(state)}`,
   };
   return `
-    ${renderNewSheetSlot(state)}
+    ${top}
     ${renderLevelUpWizard(state)}
     <section class="dungeon-sheet-roll-controls" aria-label="Modo e resultado das rolagens">${renderRollModes(state)}</section>
     <div class="dungeon-sheet-layout">
-      <div class="dungeon-sheet-aside">${renderSheetHero(state.sheet)}${renderResourceMeters(state.sheet, projected)}</div>
+      <div class="dungeon-sheet-aside">${renderSheetHero(state.sheet, sheetPlace(state))}${renderResourceMeters(state.sheet, projected)}</div>
       <div class="dungeon-sheet-main">${renderSheetTabs(panels)}</div>
     </div>
     ${noticeHtml}`;

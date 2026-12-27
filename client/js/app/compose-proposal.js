@@ -29,9 +29,7 @@ export async function showComposeProposal(communityId) {
 
   let commMeta = { id: targetComm, title: targetComm };
   try {
-    const localC = await cacheNode.getLocalPost(targetComm);
-    if (localC) commMeta = localC;
-    else if (targetComm === mock.MOCK_DEMO_COMMUNITY.id) commMeta = mock.MOCK_DEMO_COMMUNITY;
+    commMeta = mock.bundledCommunity(targetComm) || (await cacheNode.getLocalPost(targetComm)) || commMeta;
   } catch {}
 
   const members = await countMembers(targetComm);
@@ -145,7 +143,7 @@ export async function publishProposal({ communityId, title, body, diffText, user
     });
     await cacheNode.saveLocalPost(signedProposal);
     peers.broadcastGossip(signedProposal);
-    leaveComposeAfterPublish("Proposta publicada na governança!", `#/c/${encodeURIComponent(communityId)}/proposal/${encodeURIComponent(signedProposal.id)}`);
+    leaveComposeAfterPublish("Proposta publicada na governança!", "A proposta ficou guardada", `#/c/${encodeURIComponent(communityId)}/proposal/${encodeURIComponent(signedProposal.id)}`);
   } catch (err) {
     share.showToast(`Erro ao publicar proposta: ${err.message}`, "error");
     if (btn) {

@@ -10,7 +10,7 @@ import * as cacheNode from "../cache-node.js";
 import * as localAccount from "../identity/index.js";
 import { appendInlineReply, fieldOf, setComposerError, setReplyTarget, syncComposer, syncPanelCount, writingMayEnd } from "../render/feed-comments.js";
 import { insertTopicReply } from "../render/topic.js";
-import { persistLocalReply } from "./compose-shared.js";
+import { persistLocalReply, publishStaysLocal, showKeptLocalToast } from "./compose-shared.js";
 
 export { appendInlineReply, showMoreComments } from "../render/feed-comments.js";
 
@@ -306,7 +306,8 @@ export async function onInlineReplySubmit(form) {
   try {
     const signed = await persistLocalReply(topic, comm || "", text.trim(), { parentId: parent || "", author: account });
     settleSentReply(liveForm(key, form), text, key, signed);
-    share.showToast("Comentário publicado.");
+    if (publishStaysLocal()) showKeptLocalToast("O comentário ficou guardado");
+    else share.showToast("Comentário publicado.");
   } catch (err) {
     const live = liveForm(key, form);
     if (live.isConnected && !live.closest("[hidden]")) setComposerError(live, `Não foi publicado. Seu texto continua aqui. Motivo: ${err.message}`);

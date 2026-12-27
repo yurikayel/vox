@@ -157,14 +157,6 @@ class MesaSyncPlaywrightE2ETests(PlaywrightE2EHarness):
         finally:
             _close_ctx(ctx)
 
-    @unittest.skip(
-        "NOT RUN: a UI não permite dar a um jogador um token próprio (sem form de token para jogador "
-        "e sem atribuir dono); tokens criados pelo Mestre pertencem à rota dele e canPlayerMoveToken "
-        "exige ownerRouteId == ator."
-    )
-    def test_03_player_moves_own_token_and_gm_sees_it(self):
-        """Cenário 3 — NOT RUN (ver `skip`); a recusa está coberta em test_03b."""
-
     def test_03b_player_cannot_move_token_owned_by_gm(self):
         ctx, gm, player, errors = self._open_pair("Sync Move")
         try:

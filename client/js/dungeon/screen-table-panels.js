@@ -6,6 +6,26 @@
 import { escapeHtml } from "../shared/html.js";
 import { tokenHp } from "./token-ficha.js";
 
+/**
+ * Células da mini-grade 5×5 (compatibilidade do Cofre).
+ * @param {{x: number, y: number}} playerPos Casa de quem joga.
+ * @returns {string} HTML dos botões.
+ */
+export function renderTacticalGridCells(playerPos) {
+  const rows = [];
+  for (let y = 0; y < 5; y += 1) {
+    for (let x = 0; x < 5; x += 1) {
+      const isPlayer = playerPos.x === x && playerPos.y === y;
+      const isAltar = x === 3 && y === 1;
+      const isExit = x === 0 && y === 4;
+      const token = isPlayer ? "LY" : isAltar ? "AL" : isExit ? "SA" : "·";
+      const cls = isPlayer ? " is-player" : isAltar ? " is-altar" : isExit ? " is-exit" : "";
+      rows.push(`<button type="button" class="dungeon-grid-cell${cls}" data-dungeon="grid-cell" data-x="${x}" data-y="${y}" aria-label="Célula ${x},${y}">${token}</button>`);
+    }
+  }
+  return rows.join("");
+}
+
 const HP_VIS_OPTIONS = [
   { id: "exact", label: "Número exato" },
   { id: "bar", label: "Barra" },

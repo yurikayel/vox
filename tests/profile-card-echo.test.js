@@ -1,4 +1,5 @@
 import "./setup.js";
+import { entradaCompleta } from "./helpers/entrada-completa.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as profileCard from "../client/js/profile-card.js";
@@ -9,6 +10,7 @@ import * as localAccount from "../client/js/identity/local-account.js";
 
 const fresh = () => {
   localStorage.clear();
+  entradaCompleta();
   profileDirectory.__resetProfileCardsForTests();
 };
 

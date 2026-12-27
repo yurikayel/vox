@@ -5,6 +5,9 @@ import "./setup.js";
 import test, { mock } from "node:test";
 import assert from "node:assert/strict";
 import { FakeEl, installFakeDocument, captureToasts } from "./helpers/cov-t4-dom.mjs";
+import { ligaAparelho } from "./helpers/aparelho-ligado.mjs";
+
+ligaAparelho(); // com outro aparelho ligado, o aviso é o de publicado
 
 const { scheduleCommit } = await import("../client/js/shared/schedule-commit.js");
 const pub = await import("../client/js/app/inline-composer-publish.js");

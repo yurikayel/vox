@@ -10,6 +10,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { installFakeDom, withToasts } from "./helpers/cov-t2-dom.mjs";
+import { waitUntil } from "./helpers/wait-until.js";
 
 const GATEWAYS = JSON.parse(readFileSync(new URL("../client/config/gateways.json", import.meta.url), "utf8"));
 globalThis.fetch = async (url) => {
@@ -57,8 +58,11 @@ async function pagina(id, dono = "vx_dono") {
 test("quem tem carteira entra com a rota no id da adesão", async () => {
   const rota = await contaComCarteira();
   const { doc, join } = await pagina("bairro-carteira");
-  await withToasts(doc, async () => { join.fire("click"); });
-  const [adesao] = await cacheNode.getLocalPosts({ type: "membership", communityId: "bairro-carteira" });
+  let adesao;
+  await withToasts(doc, async () => {
+    join.fire("click");
+    adesao = await waitUntil(async () => (await cacheNode.getLocalPosts({ type: "membership", communityId: "bairro-carteira" }))[0]);
+  });
   assert.equal(adesao?.id, `mem_bairro-carteira_${rota}`);
 });
 
@@ -66,7 +70,10 @@ test("quem tem carteira sai com a rota no id da saída", async () => {
   const rota = await contaComCarteira();
   // A tela reconhece como membro quem tem carteira pelo dono da comunidade (endereço da carteira).
   const { doc, leave } = await pagina("saida-carteira", await wallet.getAddress());
-  await withToasts(doc, async () => { leave.fire("click"); });
-  const [saida] = await cacheNode.getLocalPosts({ type: "membership_leave", communityId: "saida-carteira" });
+  let saida;
+  await withToasts(doc, async () => {
+    leave.fire("click");
+    saida = await waitUntil(async () => (await cacheNode.getLocalPosts({ type: "membership_leave", communityId: "saida-carteira" }))[0]);
+  });
   assert.equal(saida?.id, `mem_leave_saida-carteira_${rota}`);
 });

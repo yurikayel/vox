@@ -43,6 +43,8 @@ const PERSONAL_LOCAL = [
   "vox-saved-posts",
   "vox-account-exits-v1:vx_a",
   "vox-guardians-v1:vx_a",
+  "vox-guardian-shares-v1",
+  "vox-guardian-memory-v1",
   "vox-phrase-in-email-v1:vx_a",
   "vox-inbox-backup-v1:vx_a",
   "vox-pact-accepted",

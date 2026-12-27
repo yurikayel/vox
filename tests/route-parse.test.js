@@ -132,6 +132,9 @@ describe("route-parse ai-social-dungeon", () => {
     withLocation({ hash: "#/dungeon/mesa/vila-nova" }, () => {
       assert.deepEqual(parseRoute(), { name: "dungeon", screen: "mesa", tableId: "vila-nova" });
     });
+    withLocation({ hash: "#/dungeon/ficha" }, () => {
+      assert.deepEqual(parseRoute(), { name: "dungeon", screen: "ficha", charId: "" }, "sem id, nenhuma ficha é pedida");
+    });
     withLocation({ hash: "#/dungeon/ficha/lyra" }, () => {
       assert.deepEqual(parseRoute(), { name: "dungeon", screen: "ficha", charId: "lyra" });
     });

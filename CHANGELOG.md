@@ -6,6 +6,81 @@ Como manter: cada PR com mudança visível cria `changelog.d/<slug>.md` (ver `ch
 
 ## [Não lançado]
 
+## [2026-12-27] — SW `v7.182-mvp-alpha` (corte `develop → main`)
+
+*Segurança (CodeQL zerado na develop), proteção na Mesa e entrada, e boot a frio −476 ms (328 → 313 módulos)*
+
+- Abertura do app: os desenhos das DMs (`render/dm.js`) e do Status (`render/status.js` e `shared/table-scroll.js`) saíram do agregador `render.js` (3 módulos, −11,0 KiB gzip líquidos no boot); continuam no precache offline e as DMs carregam `render/dm.js` sob demanda ao abrir a lista ou a conversa.
+- Assembleia: a exportação em Markdown da lista de presença agora escapa barras invertidas, pipes e quebras de linha em nomes e observações, evitando quebra de tabela (CodeQL #311).
+- Abertura do app: a Frase do dia da Praça (`render/frase-do-dia.js` e o acervo `data/frases-dominio-publico.js`, −10,6 KiB gzip) deixou de carregar no grafo estático de boot; continua no precache offline e carrega sob demanda ao abrir a aba Social (`for-you`).
+- Identidade: ao reencontrar uma conta já salva neste aparelho durante o login social, a troca usa apenas o `routeId` público validado e preserva data de criação, chave de DM e preferência de descoberta na rede sem trafegar a chave privada fora de `identity/`.
+- Entrada: reforça o bloqueio de "Pular" em convite de mesa, mantém o link oculto enquanto o cartão do kit de e-mail estiver aberto, filtra a foto anunciada na rede pela regra de mídia da faixa etária, publica o cartão pós-recarga quando só o nome do perfil enriquecido existe e evita erro solto ao falhar a leitura da conta em "Ajustar rede depois".
+- Abertura do app: o desenho das Redes Vinculadas (`render/linked-accounts-ui.js`) e os módulos de contas vinculadas e OAuth Bluesky que só ele puxava (10 módulos, −22,5 KiB gzip) deixaram de carregar junto com a primeira tela; continuam no precache offline e carregam sob demanda ao abrir `#/settings/linked-accounts`.
+- Moderação: quando outro aparelho ou outra pessoa da moderação oculta ou devolve um post, a denúncia aberta sobre ele se fecha também neste aparelho, e uma denúncia nova volta a ser avaliada do zero.
+- Moderação: denúncia atrasada não reabre a revisão de um post que a moderação já ocultou, e ocultar o post dentro dele tira a faixa de denúncia na hora.
+- Mesa: o convite só conecta depois que você conclui a entrada (nome e confirmação de idade). Antes disso, a mesa não conecta (nem ao Mestre nem por rede) e a tela não mostra dado da mesa; o app continua falando com o servidor de encontro geral da Praça, como sempre. Ao terminar a entrada, a mesa conecta sozinha, sem reabrir o link. Se você desistir da entrada, a mesa não conecta e um aviso diz que o convite continua valendo.
+- Entrada por convite de mesa: o "Pular, escolho o nome depois" não aparece; quem já tem conta e confirmou a idade mas não tem nome vê só o pedido do nome, com o botão "Salvar e entrar na mesa" (sem "Criar conta" nem "Continuar sem conta"), e a mesa conecta em seguida; o pedido também abre quando é um convite guardado na aba que espera o nome, e o "Pular" volta fora do convite. Um convite de contato guardado vira contato sem tirar a pessoa da mesa, também por "Ajustar rede depois". "Ajustar rede depois" avisa que o convite da mesa continua valendo (Voltar do navegador conecta).
+- Entrada: antes de confirmar a idade, o nome escolhido não sai do aparelho para o servidor de memória, o servidor de encontro nem para quem conecta (nem dentro da prova assinada do anúncio da chave de DM), em qualquer entrada, aba ou recarga; ao aceitar o pacto o cartão é publicado. Quem volta pelas palavras sem nome tem a conta recuperada anunciada ao aceitar o pacto, e o nome que chega depois é adotado.
+- Fórum oficial: o cadastro de outra conta com o mesmo identificador não muda mais o nome, o dono nem quem modera o fórum oficial e as comunidades de demonstração. Ele é recusado ao chegar, e o aparelho que já o recebeu o apaga ao abrir o app. As publicações continuam.
+- Denúncia: no fórum oficial, o app volta a dizer que não há moderador conhecido, em vez de oferecer mensagem a uma conta do sistema que ninguém lê.
+- Comunidades: na lista do servidor, quando duas carteiras cadastram o mesmo identificador, vale o cadastro mais antigo; e o cadastro de outra carteira não acrescenta moderadores a uma comunidade que o aparelho já conhece.
+- Nova comunidade: o app avisa quando o identificador já é de outra comunidade conhecida no aparelho.
+- subVersus: importar um `.md` não devolve à mesa um trecho que já era segredo do Mestre, mesmo de um arquivo antigo ou com o bloco de segredo mexido no editor; só a frase ou a linha igual sai, e o aviso a cita.
+- subVersus: uma nota fechada no app não reabre por um arquivo antigo, e o aviso da importação diz quando a mesa toda vê a nota ou o texto escrito depois do bloco de segredo.
+- subVersus: a pergunta ao importar por cima da ficha de quem joga ganhou "Não importar" e some junto com o aviso ao sair da tela.
+- subVersus: o `.md` da ficha leva o sistema, então a cópia de uma ficha do Tormenta20 mantém os números; o ataque de exemplo volta ao certo ao passar por GURPS.
+- subVersus: no celular, a Mesa abre com vez, mapa, última fala, campo de fala e Rolar d20 na primeira tela; o Mestre passa a vez dali.
+- subVersus: quem entra pelo convite move a peça da própria ficha. Antes, toda peça posta no mapa ficava em nome do Mestre, e a jogadora via "Ação recusada pelo Mestre". Só ela e o Mestre movem a peça.
+- subVersus: em mesa que já tinha peças no mapa, o Mestre abre "Tokens" e toca em "Dar a quem joga". A peça é a mesma, com lugar, Vida e condições.
+- subVersus: a peça de quem joga não entra em lugar coberto pela névoa. Ela fica onde estava, e a tela diz por quê.
+- subVersus: importar uma ficha ou nota `.md` por cima da existente não apaga mais o que o arquivo não traz (mochila, sistema, quadro, alfinete, pasta, anexos e segredo), e o rascunho antigo não cobre o que entrou.
+- subVersus: importar um quadro `.canvas` com o nome de uma nota mantém o texto e o segredo dela; a nota fica só para o Mestre.
+- subVersus: "Editar" em outra nota pergunta antes de descartar a que está sendo escrita.
+- subVersus: a ficha do Tormenta20 mostra e edita os atributos como no livro (0, +2) e mostra PM em vez de espaços de magia. Subir de nível nela não dá mais espaço de magia nem proficiência.
+- subVersus: recarregar depois de atualizar da v7.181 abre a ficha que estava na tela, e não a Lyra de exemplo, e "-1 Vida" não cai mais na ficha errada.
+- subVersus: a sala que o Mestre deixou, ou a de uma aba duplicada, não decide mais qual campanha abre, e o endereço da Lyra não leva a outra campanha.
+- subVersus: o texto que o Mestre move para o bloco de segredo do arquivo sai da vista da mesa ao importar, na nota e na ficha; uma citação solta depois do bloco também fica no segredo.
+- subVersus: importar um `.md` diz o que ficou guardado por não estar no arquivo, e uma nota fechada não abre com título, etiqueta ou alfinete que o arquivo não mostrava.
+- subVersus: importar uma ficha com o id da ficha de quem joga pergunta antes: criar outra, só do Mestre, ou trocar a dela.
+- subVersus: exportar uma ficha GURPS não inventa atributos da 5e, e trocar o sistema de uma ficha do Tormenta20 acerta a proficiência e o ataque de exemplo.
+- Guardiões: depois de trocar os guardiões, uma mensagem antiga atrasada não apaga mais o pedaço novo, e a tela só conta quem guarda o pedaço da escolha atual.
+- Guardiões: na troca, cada pessoa fica com o pedaço antigo até receber o novo, mesmo com o relógio de alguém errado. A tela diz o nome de quem ainda não confirmou, ou saiu da lista e ainda tem o pedaço antigo, e o que fazer.
+- Guardiões: duas contas no mesmo aparelho podem guardar a volta da mesma pessoa sem que uma apague o pedaço da outra.
+- Guardiões: se você já trocou de guardiões alguma vez antes desta versão, escolha de novo uma vez. A versão anterior podia mostrar "3 de 3" sem que os guardiões tivessem o pedaço certo.
+- Guardiões: "Parar de guardar" funciona mesmo com o aparelho sem espaço, e só diz que a pessoa foi avisada quando o aviso saiu.
+- subVersus: o endereço decide a ficha aberta, também depois de recarregar, e "-1 Vida", itens e ações gravam na ficha mostrada. Antes a tela mostrava, e mudava, a última ficha criada. Sem ficha no endereço, continua a que estava em uso.
+- subVersus: o Grupo e o Grimório têm um link para cada ficha da campanha. O que ficou pela metade numa ficha não aparece em outra, e salvar uma não apaga o que foi digitado em outra.
+- subVersus: na mesa de outra pessoa, a ficha alheia abre como resumo, com o nome e a CA certos e sem botões. Antes aparecia como "Aventureiro", com números de exemplo.
+- subVersus: "Nenhuma ficha guardada neste aparelho" não aparece mais quando há fichas, e o alto da ficha só diz "guardada neste aparelho" quando ela está.
+- subVersus: recarregar no endereço de uma ficha de outra campanha não derruba a sala que o Mestre tem aberta na aba.
+- subVersus: trocar de ficha no meio de um ataque não põe o dano no nome da outra.
+- Comunidades: a tela de criar não promete mais aprovação, a lista e a capa não dizem mais "Fechada", e o app avisa que qualquer pessoa na Vox pode entrar e ler os tópicos.
+- Denúncia: não é enviada à moderação quando quem modera é, ou pode ser, a pessoa denunciada; motivo grave não vai à moderação da comunidade. A tela final diz por que a denúncia não foi enviada.
+- Bloqueio: conta bloqueada não entrega mais mensagem, reação, confirmação de leitura nem aviso de "adicionou você". O que ela mandar durante o bloqueio não volta ao desbloquear, e o app avisa isso ao bloquear.
+- Bloqueio: a lista agora é de cada conta. Quem usa mais de uma conta no aparelho fica com a lista atual em todas elas e, daqui em diante, bloquear numa não afeta a outra. Remover uma conta do aparelho apaga também a lista dela, e a pergunta diz isso.
+- Moderação: a denúncia feita por alguém que você bloqueou vira caso para revisão, sem mostrar a mensagem nem o nome dessa pessoa.
+- Moderação: a denúncia que não arquiva sozinha agora aparece para quem modera numa lista curta na página da comunidade; dentro do post há botões para deixar no ar ou arquivar. Cada pessoa pode ter até 10 denúncias dessas em aberto (3 se não é membro ou está bloqueada) e ocupa no máximo um dos três lugares da lista; o que passa do limite não entra na lista nem gera aviso. Várias denúncias da mesma pessoa sobre o mesmo post geram um aviso só, e a de uma comunidade que ainda não carregou no aparelho espera por ela.
+- Regras de moderação: "Importar Regras" volta a aceitar o arquivo de "Exportar Regras", inclusive os já exportados.
+- Mensagens: "nova(s) mensagem(ns)" não conta mais o que foi descartado.
+- Pessoas: quando a conta não aceita desconhecidos, o aviso "adicionou você" de quem não é contato não aparece mais.
+- Cofre: conta bloqueada ou que não guarda o seu cofre não dispara mais o alerta de abertura em outro aparelho, quando o aparelho sabe quem guarda.
+- Assembleia: um post que chega não apaga mais a convocação nem o motivo do voto que você está escrevendo; a tela se atualiza quando você termina ou envia.
+- Assembleia: assinar um voto, marcar presença ou mudar o andamento não apaga mais o que você estava escrevendo nos outros campos.
+- Assembleia: com duas contas no mesmo aparelho, o que uma escreve não aparece na outra nem é assinado por ela, também com carteira guardada.
+- Assembleia: em celular estreito, a lista de escolha do voto cabe na tela.
+- Post: antes de publicar, a Vox avisa se o texto parece ter e-mail, CPF ou telefone, ou se tem link encurtado. Você revisa ou publica assim mesmo.
+- Publicar: sem conexão ou sem nenhum aparelho ligado, o aviso diz que o post ficou guardado neste aparelho e que vai para outros aparelhos quando a conexão voltar ou quando algum se conectar, com a Vox aberta, e conta quando o app também tenta mandar uma cópia ao servidor de memória escolhido; antes dizia "Post publicado na rede de seguidores!". Com a troca entre aparelhos desligada, não promete envio.
+- Sobre e avisos: sem internet na primeira vez, Sobre, avisos da comunidade e novo aviso mostram o cartão com "Tentar de novo" em vez de uma tela em branco.
+- subVersus: "Nova ficha" sem internet avisa em português que precisa de conexão na primeira vez; antes mostrava um erro técnico em inglês.
+- Comunidade: a página abre na hora com o que há no aparelho, mesmo com o servidor mudo; o que ele tiver de novo entra depois, sem fechar as linhas que a pessoa abriu na lista nem apagar o que ela escreve na busca, num comentário ou na assembleia. Se a consulta falhar, fica o que já estava na tela.
+- Comunidade: a moderação já recebida do servidor fica guardada no aparelho e vale desde a abertura; se ainda não se sabe quem modera, o post com ação de ocultar espera o servidor decidir; publicação e oferta de conta bloqueada não aparecem mais na página.
+- Outras publicações: ao criar comunidade, proposta, oferta, resposta, comentário ou convocação de assembleia sem conexão ou sem nenhum aparelho ligado, o aviso diz que ficou guardado neste aparelho, em vez de "criada na rede", "publicada" ou "enviada".
+- Ajustes: o selo da rede mostra "Offline" sem conexão e "Sem aparelhos" quando nenhum está ligado, e acompanha a queda e a volta; antes seguia verde, com "Rede ativa".
+- Testes: o roteiro de login voltou a rodar e agora prova, num navegador novo, que a conta volta com o mesmo endereço por link, código, `.txt`, `.voxid` e 12 palavras, e que palavras trocadas não abrem uma conta vazia sem aviso.
+- Mesa: a denúncia acolhe antes de pedir detalhes. "Sair da mesa" fica a um toque em todos os passos e fecha a conexão com a mesa; em caso grave, os canais de ajuda aparecem antes do campo de texto, que é opcional.
+- Mesa: se o aparelho não conseguir guardar a denúncia, a tela avisa e mantém o que foi escrito, em vez de dizer que guardou.
+- Mesa: depois de trocar de conta sem recarregar, os avisos voltam a ser anunciados ao leitor de tela, e um aviso de sucesso não aparece mais como erro.
+
 ## [2026-12-25] — SW `v7.181-mvp-alpha` (corte `develop → main`)
 
 *O segredo do Mestre fica com o Mestre, sair da busca funciona, o texto pela metade não se perde, o Perfil e a comunidade têm tela nova e o app avisa quando há versão nova.*

@@ -9,6 +9,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { FakeEl, installFakeDocument, captureToasts } from "./helpers/cov-t4-dom.mjs";
 import { waitUntil } from "./helpers/wait-until.js";
+import { ligaAparelho } from "./helpers/aparelho-ligado.mjs";
+
+ligaAparelho(); // com outro aparelho ligado, o aviso é o de publicado
 
 globalThis.fetch = async () => { throw new Error("offline"); };
 

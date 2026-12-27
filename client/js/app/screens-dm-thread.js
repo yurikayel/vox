@@ -12,6 +12,12 @@ import * as cacheNode from "../cache-node.js";
 import * as peers from "../peers.js";
 /** Carrega a cifra com assinatura só no envio, fora do boot. */
 const sealDm = async (...args) => (await import("./dm-seal.js")).sealDm(...args);
+/** Módulo `render/dm.js` carregado sob demanda (fora do boot estático). */
+let dmRenderMod = null;
+async function loadDmRender() {
+  if (!dmRenderMod) dmRenderMod = await import("../render/dm.js");
+  return dmRenderMod;
+}
 import * as welcomeProfile from "../vox-welcome-profile.js";
 import * as dmMsg from "../dm-messenger.js";
 import { parseRoute } from "./route-parse.js";
@@ -258,7 +264,7 @@ function followDmSplit(peerAddress) {
  * @param {string} [searchQuery=""] Busca atual.
  */
 function renderCompactDmList(pane, convs, user, peerAddress, searchQuery = "") {
-  render.renderDmList(pane, convs, user, { compact: true, activePeer: peerAddress, searchQuery });
+  dmRenderMod.renderDmList(pane, convs, user, { compact: true, activePeer: peerAddress, searchQuery });
   const input = pane.querySelector("#dm-search-input");
   input?.addEventListener("input", () => {
     const val = input.value;
@@ -368,12 +374,12 @@ async function mountDmThread(peerAddress, pullInbox) {
   await ensureOnboardingSideEffects(user);
   markThreadSeen(peerAddress);
 
-  const { messages, isRtcOnline, peerDmPub } = await loadThreadData(peerAddress);
+  const [{ messages, isRtcOnline, peerDmPub }, dmRender] = await Promise.all([loadThreadData(peerAddress), loadDmRender()]);
   if (!isThreadOpen(peerAddress)) return;
 
   const threadTarget = await mountDmSplitIfWide(main, user, peerAddress);
   if (!threadTarget) return;
-  render.renderDmThread(threadTarget, peerAddress, messages, user, {
+  dmRender.renderDmThread(threadTarget, peerAddress, messages, user, {
     isRtcOnline,
     hasDmPub: Boolean(peerDmPub),
     pendingContextCard: getDmDraft(peerAddress).contextCard,

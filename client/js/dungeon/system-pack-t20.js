@@ -48,6 +48,8 @@ export const T20_PACK = Object.freeze({
     ability("wis", "Sabedoria", "SAB"),
     ability("cha", "Carisma", "CAR"),
   ]),
+  /** O livro escreve o atributo como o próprio modificador (0, +2): a tela mostra e pede assim. */
+  abilityView: "modifier",
   skills: Object.freeze([
     skill("acrobacia", "Acrobacia", "dex"),
     skill("adestramento", "Adestramento", "cha"),
@@ -96,7 +98,7 @@ export const T20_PACK = Object.freeze({
     hud: Object.freeze({ defense: "armorClass", secondary: "mp" }),
   }),
   /** Só o ataque: as perícias já têm botão próprio no pacote, com o bônus certo. */
-  seedActions: Object.freeze([Object.freeze({ id: "act-ataque", label: "Espada Longa", roll: "1d20+@for+@prof", damage: "1d8+@for", tag: "ataque" })]),
+  seedActions: Object.freeze([Object.freeze({ id: "act-ataque", label: "Espada Longa", roll: "1d20+@for", damage: "1d8+@for", tag: "ataque" })]),
   formulas: Object.freeze({
     /** Valor guardado = 10 + modificador (o cartão mostra só o modificador). */
     modifier: Object.freeze({ base: 10, step: 1 }),

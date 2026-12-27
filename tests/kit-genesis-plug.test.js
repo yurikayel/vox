@@ -18,6 +18,9 @@ import {
   buildCommunityFromKit,
   bindCommunityKitPicker,
 } from "../client/js/app/compose-community-kit.js";
+import { ligaAparelho } from "./helpers/aparelho-ligado.mjs";
+
+ligaAparelho(); // com outro aparelho ligado, o aviso é o de publicado
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 

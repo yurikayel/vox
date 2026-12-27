@@ -5,13 +5,15 @@
 import { escapeHtml } from "../shared/html.js";
 import { buildLevelUpPlan } from "./vtt-levelup.js";
 import { renderSystemEditFields, renderSystemSelect } from "./screen-sheet-derived.js";
+import { abilityShift, hasSpellSlots } from "./system-derive.js";
+import { getSystemPack } from "./system-pack.js";
 import { fieldErrorAttrs, issueId } from "./field-issues.js";
 
 const LEVELUP_PRESETS = [
-  { id: "d20_fantasy", label: "d20 Fantasia (+8 de Vida + CON, +1 slot)" },
-  { id: "tormenta20", label: "Tormenta20 (+6 de Vida, +1 slot)" },
-  { id: "libre", label: "Livre (+5 de Vida)" },
-  { id: "investigacao", label: "Investigação (+3 de Vida)" },
+  { id: "d20_fantasy", label: "d20 Fantasia", gain: "+8 de Vida + CON", slots: ", +1 slot" },
+  { id: "tormenta20", label: "Tormenta20", gain: "+6 de Vida", slots: ", +1 slot" },
+  { id: "libre", label: "Livre", gain: "+5 de Vida", slots: "" },
+  { id: "investigacao", label: "Investigação", gain: "+3 de Vida", slots: "" },
 ];
 
 const ABILITY_FIELDS = [
@@ -29,7 +31,7 @@ function renderSlotPreview(slotsDelta) {
   return entries.map(([k, v]) => `+${v} espaço (${k.toUpperCase()})`).join(", ");
 }
 
-function renderLevelUpPlanSummary(built) {
+function renderLevelUpPlanSummary(built, slots) {
   if (!built.plan) {
     return `<p class="dungeon-alert-warn" role="alert">${escapeHtml(built.error || "Não foi possível montar o plano de nível.")}</p>`;
   }
@@ -37,8 +39,8 @@ function renderLevelUpPlanSummary(built) {
   return `<ul class="dungeon-clean-list">
     <li><strong>Nível:</strong> ${plan.fromLevel} → ${plan.toLevel}</li>
     <li><strong>Vida máxima:</strong> +${plan.hpGain}</li>
-    <li><strong>Bônus de proficiência:</strong> +${plan.proficiencyBonus}</li>
-    <li><strong>Magia:</strong> ${escapeHtml(renderSlotPreview(plan.slotsDelta))}</li>
+    ${plan.proficiencyBonus ? `<li><strong>Bônus de proficiência:</strong> +${plan.proficiencyBonus}</li>` : ""}
+    ${slots ? `<li><strong>Magia:</strong> ${escapeHtml(renderSlotPreview(plan.slotsDelta))}</li>` : ""}
   </ul>`;
 }
 
@@ -53,9 +55,10 @@ export function renderLevelUpWizard(state) {
   const nextLevel = curLevel + 1;
   const preset = state.levelUpPreset || state.campaignDoc?.dungeonPrefs?.preset || state.campaignDoc?.system || "d20_fantasy";
   const built = buildLevelUpPlan(state.sheet, nextLevel, preset);
+  const slots = hasSpellSlots(getSystemPack(state.sheet?.system?.id));
   const presetBtns = LEVELUP_PRESETS.map((p) => {
     const sel = p.id === preset;
-    return `<button type="button" class="dungeon-chip-btn${sel ? " is-selected" : ""}" data-dungeon="select-levelup-preset" data-preset="${p.id}" aria-pressed="${sel}">${escapeHtml(p.label)}</button>`;
+    return `<button type="button" class="dungeon-chip-btn${sel ? " is-selected" : ""}" data-dungeon="select-levelup-preset" data-preset="${p.id}" aria-pressed="${sel}">${escapeHtml(`${p.label} (${p.gain}${slots ? p.slots : ""})`)}</button>`;
   }).join("");
   return `
     <section class="dungeon-panel dungeon-levelup-wizard" aria-label="Assistente de nível">
@@ -63,7 +66,7 @@ export function renderLevelUpWizard(state) {
         <div><span class="dungeon-eyebrow">Evolução Guiada · Marco Imutável</span><h2>Subir de Nível (${curLevel} → ${nextLevel})</h2></div>
       </div>
       <div class="dungeon-chips-row" role="group" aria-label="Preset de regras">${presetBtns}</div>
-      ${renderLevelUpPlanSummary(built)}
+      ${renderLevelUpPlanSummary(built, slots)}
       <div class="dungeon-card-actions">
         <button type="button" class="dungeon-btn dungeon-btn-primary" data-dungeon="level-up"${built.plan ? "" : " disabled"}>Confirmar Nível ${nextLevel}</button>
         <button type="button" class="dungeon-btn dungeon-btn-ghost" data-dungeon="level-up-cancel">Cancelar</button>
@@ -150,6 +153,16 @@ function renderSheetShareRow(link, over) {
     ${renderVoxcharLinkBlock(link)}`;
 }
 
+/** Campos FOR–CAR, no valor que o sistema da ficha escreve. */
+function renderAbilityInputs(sheet, draft, issues) {
+  const ab = sheet?.attributes_lww?.abilities || {};
+  const shift = abilityShift(getSystemPack(sheet?.system?.id));
+  return ABILITY_FIELDS.map((f) => {
+    const val = escapeHtml(String(draftOr(draft, f.key, (Number(ab[f.key]) || 10) - shift)));
+    return `<label class="dungeon-field-mini"><span>${f.label}</span><input class="dungeon-input" name="${f.key}" type="number" min="${1 - shift}" max="${30 - shift}" value="${val}"${fieldErrorAttrs(issues, f.key, EDIT_ISSUE_PREFIX)} /></label>`;
+  }).join("");
+}
+
 /**
  * Renderiza o painel retrátil de edição básica da ficha (nome, classe, CA e atributos FOR–CAR).
  * @param {object} sheet Ficha ativa.
@@ -161,11 +174,6 @@ export function renderSheetEditPanel(sheet, edit = {}) {
   const kept = draftFor(sheet, edit.draft);
   const draft = kept || {};
   const issues = edit.issues || [];
-  const ab = attrs.abilities || {};
-  const abInputs = ABILITY_FIELDS.map((f) => {
-    const val = escapeHtml(String(draftOr(draft, f.key, Number(ab[f.key]) || 10)));
-    return `<label class="dungeon-field-mini"><span>${f.label}</span><input class="dungeon-input" name="${f.key}" type="number" min="1" max="30" value="${val}"${fieldErrorAttrs(issues, f.key, EDIT_ISSUE_PREFIX)} /></label>`;
-  }).join("");
   return `
     <details class="dungeon-audit" data-dungeon-details="sheet-edit"${issues.length || kept ? " open" : ""}>
       <summary>Editar Dados da Ficha (Nome, Classe, CA e Atributos)</summary>
@@ -176,7 +184,7 @@ export function renderSheetEditPanel(sheet, edit = {}) {
         ${renderSystemSelect(sheet, draft.system)}
         ${renderSystemEditFields(sheet, draft)}
         <label class="dungeon-field-mini"><span>CA</span><input class="dungeon-input" name="armorClass" type="number" min="1" max="40" value="${escapeHtml(String(draftOr(draft, "armor_class", Number(attrs.armor_class) || 10)))}"${fieldErrorAttrs(issues, "armorClass", EDIT_ISSUE_PREFIX)} /></label>
-        ${abInputs}
+        ${renderAbilityInputs(sheet, draft, issues)}
         <button type="submit" class="dungeon-btn dungeon-btn-secondary" data-edit-save>Salvar Ficha</button>
         ${renderDiscardDraft(kept)}
       </form>

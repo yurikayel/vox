@@ -10,7 +10,7 @@ import { derivedStats, showBlock } from "./system-display.js";
 import { renderReserveControls } from "./screen-sheet-reserves.js";
 import { projectReserves } from "./sheet-reserves.js";
 import { totalCarriedWeight } from "./vtt-inventory.js";
-import { deriveSheet } from "./system-derive.js";
+import { abilityShift, deriveSheet } from "./system-derive.js";
 import { getSystemPack, listPlayableSystemIds, listSystemPackIds } from "./system-pack.js";
 import { liveTrainedSkills, migrateLegacySheet } from "./system-migrate.js";
 import { normalizeChoices } from "./system-derive.js";
@@ -29,7 +29,7 @@ function sheetItems(sheet) {
  * Pacote e derivados da ficha. Ficha legada (sem `system`) é migrada só para exibição; nada é gravado aqui.
  * Nível, atributos e perícias treinadas vêm sempre dos campos vivos da ficha (`attributes_lww` e as ações de perícia), para a edição, o Subir de Nível e a remoção de ações valerem na hora.
  * @param {object|null|undefined} sheet Ficha ativa.
- * @returns {{pack: object, derived: object, choices: object}|null} `null` se o pacote da ficha não está registrado.
+ * @returns {{pack: object, shift: number, derived: object, choices: object}|null} `null` se o pacote da ficha não está registrado.
  */
 export function resolveSheetSystem(sheet) {
   if (!sheet || typeof sheet !== "object") return null;
@@ -38,7 +38,7 @@ export function resolveSheetSystem(sheet) {
   if (!pack) return null;
   const attrs = migrated.attributes_lww || {};
   const choices = { ...migrated.system_choices, level: attrs.level ?? migrated.system_choices?.level, abilities: attrs.abilities ?? migrated.system_choices?.abilities, proficientSkills: liveTrainedSkills(pack, migrated), speedFt: attrs.speed_ft ?? migrated.system_choices?.speedFt };
-  return { pack, derived: deriveSheet(pack, choices, sheetItems(migrated)), choices: normalizeChoices(pack, choices), rest: normalizeRestChoices(pack, { ...migrated.system_choices, level: choices.level }) };
+  return { pack, shift: abilityShift(pack), derived: deriveSheet(pack, choices, sheetItems(migrated)), choices: normalizeChoices(pack, choices), rest: normalizeRestChoices(pack, { ...migrated.system_choices, level: choices.level }) };
 }
 
 /** Contexto da ficha para a faixa: peso carregado, itens sem peso (carga do GURPS) e recursos atuais/máximos. */

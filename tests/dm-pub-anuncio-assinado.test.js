@@ -9,6 +9,7 @@ import * as msg from "../client/js/webrtc-messaging.js";
 import * as state from "../client/js/webrtc-peer-state.js";
 import * as flow from "../client/js/app/guardians-flow.js";
 import * as localAccount from "../client/js/identity/local-account.js";
+import { buildDmPubProof } from "../client/js/dm-pub-proof.js";
 import { makeDeps, setup } from "./guardians-harness.js";
 
 const KEY = Object.freeze({ kty: "EC", crv: "P-256", x: "xAAA", y: "yBBB" });
@@ -101,4 +102,14 @@ test("prova própria com a chave adulterada depois de assinada não registra", a
   const adulterada = { ...proof, dmX: trocada.x, dmY: trocada.y };
   await msg.registerAddressMapping(owner, "peer_ok", { ...trocada, proof: adulterada });
   assert.equal(msg.getPeerDmPub(owner), null);
+});
+
+test("a prova do anúncio não leva o nome nem a foto da conta, e o par ainda a aceita", async () => {
+  const { owner } = await setup(1);
+  localAccount.setDisplayName("Ana Secreta");
+  const proof = await buildDmPubProof(localAccount.signPayload, KEY, "peer_ok");
+  assert.doesNotMatch(JSON.stringify(proof), /Ana Secreta/, "o nome não vai na prova assinada");
+  assert.ok(!proof.authorDisplay && !proof.authorAvatar, "campos de nome e foto vazios");
+  await msg.registerAddressMapping(owner, "peer_ok", { ...KEY, proof });
+  assert.equal(msg.getPeerDmPub(owner)?.x, KEY.x);
 });

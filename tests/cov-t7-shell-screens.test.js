@@ -49,20 +49,21 @@ test("TEST_ROUTE_IDS - lista congelada, única e só com chaves vx_", () => {
   assert.ok(TEST_ROUTE_IDS.every((id) => /^vx_[\w-]+$/.test(id)));
 });
 
-test("renderNetworkChip - só leitura, offline, aparelhos, entregues e rede ativa", () => {
+test("renderNetworkChip - só leitura, offline, aparelhos, entregues e sem aparelhos", () => {
   assert.match(shell.renderNetworkChip(null, null, { enabled: false }), /paused[\s\S]*Só leitura/);
   assert.match(shell.renderNetworkChip(null, { isOnline: false }, {}), /offline[\s\S]*Offline/);
   assert.match(shell.renderNetworkChip(null, { remotePeersConnected: 1 }, {}), /<span>1 aparelho<\/span>/);
   assert.match(shell.renderNetworkChip(null, { remotePeersConnected: 3 }, {}), /<span>3 aparelhos<\/span>/);
-  assert.match(shell.renderNetworkChip({ blobsServed: 4 }, null, {}), /<span>4 entregues<\/span>/);
-  assert.match(shell.renderNetworkChip(null, null, {}), /<span>Rede ativa<\/span>/);
+  assert.match(shell.renderNetworkChip({ blobsServed: 4 }, null, {}), /waiting[\s\S]*<span>4 entregues<\/span>/);
+  assert.match(shell.renderNetworkChip(null, null, {}), /waiting[\s\S]*<span>Sem aparelhos<\/span>/);
 });
 
 test("renderMeshStatusChip - estado da malha segue o chip de rede", () => {
   const offline = shell.renderMeshStatusChip(shell.renderNetworkChip(null, { isOnline: false }, {}));
   assert.match(offline, /is-offline[\s\S]*Offline/);
   assert.match(shell.renderMeshStatusChip(shell.renderNetworkChip(null, null, { enabled: false })), /is-paused/);
-  assert.match(shell.renderMeshStatusChip(shell.renderNetworkChip(null, null, {})), /is-active[\s\S]*Rede ligada/);
+  assert.match(shell.renderMeshStatusChip(shell.renderNetworkChip(null, null, {})), /is-waiting[\s\S]*Sem aparelhos/);
+  assert.match(shell.renderMeshStatusChip(shell.renderNetworkChip(null, { remotePeersConnected: 1 }, {})), /is-active[\s\S]*Rede ligada/);
 });
 
 test("renderCirclesList - vazio, nome, não lidas e escape de HTML", () => {

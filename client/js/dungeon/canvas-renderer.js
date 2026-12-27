@@ -170,8 +170,9 @@ function resolveRenderedTokens(scene, floor, opts) {
 
 function prepareCanvasViewport(canvas, floor, opts) {
   const dpr = Math.max(1, Math.min(2, Number(opts.dpr) || Number(globalThis.devicePixelRatio) || 1));
-  const cssW = Math.max(240, Number(canvas.clientWidth || canvas.width) || floor.widthPx);
-  const cssH = Math.max(180, Number(canvas.clientHeight || canvas.height) || floor.heightPx);
+  // Sem piso: desenho maior que a caixa achata o mapa, e o toque, lido pela caixa, erra a peça.
+  const cssW = Number(canvas.clientWidth || canvas.width) || floor.widthPx;
+  const cssH = Number(canvas.clientHeight || canvas.height) || floor.heightPx;
   const targetW = Math.round(cssW * dpr);
   const targetH = Math.round(cssH * dpr);
   if (canvas.width !== targetW) canvas.width = targetW;

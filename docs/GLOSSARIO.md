@@ -47,7 +47,7 @@ Para identidade e criptografia em profundidade: [IDENTITY.md](./IDENTITY.md). Pa
 | **Memória central** | Serviço do **Vox Memoria** (`central_memory.py` / binário local) que guarda histórico e blobs entre reinícios; mantenedor ou comunidade escolhe quanto ceder de CPU, disco e banda. |
 | **Signaling** | Serviço auxiliar para o WebRTC “se achar” atrás de roteador (NAT); não vê o conteúdo das conversas. |
 | **Gateway** | Ponto de leitura GraphQL (Arweave/índice); o cliente consulta quando precisa buscar registros públicos. |
-| **Rede ativa** | Indicador na barra: quantos pares WebRTC conectados ou quanto você serviu — atalho para ajustes. |
+| **Selo da rede** | Indicador na barra: quantos aparelhos estão ligados ao seu ("2 aparelhos"), "Sem aparelhos", "Offline" ou "Só leitura" — atalho para ajustes. |
 | **Modo demonstração** | Conteúdo **fictício** com faixa no topo, para conhecer o app **sem** rede; o Vox não inventa feed quando a rede falha de verdade. |
 | **Sync por link / QR** | Leva só o cofre cifrado; a senha você digita no outro aparelho (`#/sync?b=…`). |
 

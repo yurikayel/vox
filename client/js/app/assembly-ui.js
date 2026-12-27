@@ -38,6 +38,9 @@ import {
   tallyAssemblyAgendaVotes,
 } from "../assembly-presence.js";
 import { renderAssemblyPanel } from "../render/assembly-panel.js";
+import { publishStaysLocal, showKeptLocalToast, signAs } from "./compose-shared.js";
+import { writtenAssemblyForms } from "../render/compose-chrome.js";
+import { writingMayEnd } from "../render/feed-comments.js";
 
 /**
  * Gera um identificador local com prefixo usando `randomBase36`.
@@ -57,10 +60,11 @@ const localOf = (type, communityId) => cacheNode.getLocalPosts({ type, community
 /**
  * Assina, persiste localmente e espalha via gossip.
  * @param {object} payload Payload plano.
+ * @param {string} [author=""] Conta que escreveu: só ela assina.
  * @returns {Promise<object>}
  */
-async function signAndBroadcast(payload) {
-  const signed = await localAccount.signPayload(payload);
+async function signAndBroadcast(payload, author = "") {
+  const signed = await signAs(author, payload);
   await cacheNode.saveLocalPost(signed);
   peers.broadcastGossip(signed);
   return signed;
@@ -194,7 +198,7 @@ export async function loadAssemblyContext(communityId, meta = {}, now = Date.now
 
 /**
  * Publica convocação de assembleia com pauta assinada.
- * @param {object} draft Rascunho da convocação.
+ * @param {object} draft Rascunho da convocação; `author`, se vier, é a única conta que assina.
  * @returns {Promise<object>} Post assinado.
  */
 export async function publishAssemblyConvocacao(draft) {
@@ -203,7 +207,7 @@ export async function publishAssemblyConvocacao(draft) {
     ...payload,
     id: newId("asm"),
     authorDisplay: localAccount.getDisplayName() || "",
-  });
+  }, draft.author);
 }
 
 /**
@@ -242,7 +246,7 @@ export async function submitAssemblyPresence(convocacao, note = "") {
 
 /**
  * Assina e publica um voto com prazo (`type: "vote"`) para um item da pauta.
- * @param {{convocacao: object, agendaId: string, choice: string, blockReason?: string}} input Dados do voto.
+ * @param {{convocacao: object, agendaId: string, choice: string, blockReason?: string, author?: string}} input Dados do voto; `author`, se vier, é a única conta que assina.
  * @param {number} [now=Date.now()] Instante em ms.
  * @returns {Promise<object>} Voto assinado.
  */
@@ -252,7 +256,7 @@ export async function submitAssemblyVote(input, now = Date.now()) {
     ...payload,
     id: newId("avt"),
     authorDisplay: localAccount.getDisplayName() || "",
-  });
+  }, input.author);
 }
 
 /**
@@ -309,14 +313,55 @@ export async function exportAssemblyPresence({ convocacao, presences = [], forma
   return { data, output, filename };
 }
 
+/** Identifica o mesmo formulário antes e depois de o painel ser refeito. */
+const formKey = ({ dataset: d }) => [d.assemblyForm, d.assemblyId, d.agendaId].join("|");
+
+/**
+ * Guarda os formulários em escrita antes de o painel ser refeito. Volta o próprio formulário, e não uma cópia do texto: assim ficam
+ * também o cursor e o que a pessoa escolheu.
+ * @param {HTMLElement} slot Slot do painel.
+ * @param {HTMLFormElement|null} sent Formulário que acabou de ser enviado: esse volta como o painel novo o desenha.
+ * @returns {() => void} Põe os formulários de volta no painel novo; o que não existe mais nele (votação encerrada) não volta.
+ */
+function keepWrittenForms(slot, sent) {
+  const written = writtenAssemblyForms(slot).filter((form) => form !== sent);
+  const focused = globalThis.document?.activeElement;
+  return () => {
+    if (!written.length) return;
+    const fresh = [...slot.querySelectorAll("[data-assembly-form]")];
+    for (const form of written) {
+      const place = fresh.find((f) => formKey(f) === formKey(form));
+      place?.replaceWith(form);
+      const details = place && form.closest("details");
+      if (details) details.open = true;
+      if (place && form.contains(focused)) focused.focus({ preventScroll: true });
+    }
+  };
+}
+
+/**
+ * Refaz o painel depois de uma ação assinada, sem mexer no que está escrito nos outros campos, e solta o redesenho que esperava.
+ * @param {HTMLElement} slot Slot do painel.
+ * @param {{communityId: string, meta?: object}} opts Contexto da comunidade.
+ * @param {HTMLFormElement|null} [sent=null] Formulário enviado.
+ * @returns {Promise<void>}
+ */
+async function refreshAssemblyPanel(slot, opts, sent = null) {
+  await mountAssemblyPanel(slot, { ...opts, sent });
+  writingMayEnd();
+}
+
 /**
  * Monta o painel do Modo Assembleia dentro do slot informado.
  * @param {HTMLElement} slot Elemento `[data-assembly-slot]`.
- * @param {{communityId: string, meta?: object, now?: number}} options Contexto da comunidade.
+ * @param {{communityId: string, meta?: object, now?: number, sent?: HTMLFormElement|null}} options Contexto da comunidade e o formulário recém-enviado.
  * @returns {Promise<object>} Contexto carregado.
  */
-export async function mountAssemblyPanel(slot, { communityId, meta = {}, now = Date.now() }) {
+export async function mountAssemblyPanel(slot, { communityId, meta = {}, now = Date.now(), sent = null }) {
   const ctx = await loadAssemblyContext(communityId, meta, now);
+  const sameAccount = [undefined, ctx.routeId].includes(slot.voxAccount); // o texto de uma conta não passa para o painel de outra
+  const putBack = sameAccount ? keepWrittenForms(slot, sent) : () => {};
+  slot.voxAccount = ctx.routeId;
   slot.innerHTML = renderAssemblyPanel({
     communityId,
     items: ctx.items,
@@ -324,6 +369,7 @@ export async function mountAssemblyPanel(slot, { communityId, meta = {}, now = D
     canRespond: ctx.canRespond,
     now,
   });
+  putBack();
   slot.dataset.assemblyMounted = "1";
   return ctx;
 }
@@ -397,19 +443,19 @@ async function runAssemblyAction(button, slot, { communityId, meta }) {
   if (action === "rsvp") {
     await submitAssemblyRsvp(item.convocacao, button.dataset.choice);
     share.showToast("Presença (RSVP) assinada.");
-    await mountAssemblyPanel(slot, { communityId, meta });
+    await refreshAssemblyPanel(slot, { communityId, meta });
     return;
   }
   if (action === "checkin") {
     await submitAssemblyPresence(item.convocacao);
     share.showToast("Check-in de presença assinado.");
-    await mountAssemblyPanel(slot, { communityId, meta });
+    await refreshAssemblyPanel(slot, { communityId, meta });
     return;
   }
   if (action === "status" && ctx.isMod) {
     await updateAssemblyDecisionStatus({ communityId, assemblyId: item.convocacao.id, decisionStatus: button.dataset.status });
     share.showToast("Status pós-decisão assinado.");
-    await mountAssemblyPanel(slot, { communityId, meta });
+    await refreshAssemblyPanel(slot, { communityId, meta });
     return;
   }
   await runExportAction(action, item, ctx);
@@ -425,9 +471,10 @@ async function runAssemblyAction(button, slot, { communityId, meta }) {
 async function runPublishSubmit(form, slot, { communityId, meta }) {
   const errorEl = form.querySelector("[data-assembly-error]");
   try {
-    await publishAssemblyConvocacao(readPublishForm(form, communityId));
-    share.showToast("Convocação e pauta assinadas e publicadas.");
-    await mountAssemblyPanel(slot, { communityId, meta });
+    await publishAssemblyConvocacao({ ...readPublishForm(form, communityId), author: slot.voxAccount });
+    if (publishStaysLocal()) showKeptLocalToast("A convocação ficou guardada");
+    else share.showToast("Convocação e pauta assinadas e publicadas.");
+    await refreshAssemblyPanel(slot, { communityId, meta }, form);
   } catch (err) {
     if (errorEl) {
       errorEl.textContent = err.message;
@@ -458,9 +505,10 @@ async function runVoteSubmit(form, slot, { communityId, meta }) {
       agendaId: form.dataset.agendaId,
       choice: String(data.get("choice")),
       blockReason: String(data.get("blockReason") || ""),
+      author: slot.voxAccount,
     });
     share.showToast("Voto assinado e registrado.");
-    await mountAssemblyPanel(slot, { communityId, meta });
+    await refreshAssemblyPanel(slot, { communityId, meta }, form);
   } catch (err) {
     if (errorEl) {
       errorEl.textContent = err.message;

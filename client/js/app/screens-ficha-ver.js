@@ -89,7 +89,7 @@ export async function sessionForTemplate(store) {
 }
 
 /**
- * "Usar como modelo": cria a ficha nova (id novo; campanha e dono desta instalação) pelo mesmo import do arquivo e vai para a ficha.
+ * "Usar como modelo": cria a ficha nova (id novo; campanha e dono desta instalação) pelo mesmo import do arquivo e vai para o endereço dela.
  * @param {Uint8Array} bytes Conteúdo `.voxchar` já validado.
  * @param {{textContent: string}} status Região de aviso para os motivos de uma recusa.
  * @param {{store?: object}} [deps] Substitutos para teste (`VttStore`).
@@ -98,7 +98,7 @@ export async function sessionForTemplate(store) {
 export async function useAsTemplate(bytes, status, deps = {}) {
   const [{ importVoxchar }, state] = await Promise.all([import("../dungeon/voxchar.js"), sessionForTemplate(deps.store)]);
   const out = await importVoxchar(state, { bytes }, { store: deps.store });
-  if (out.ok) { location.hash = "#/dungeon/ficha"; return; }
+  if (out.ok) { location.hash = `#/dungeon/ficha/${encodeURIComponent(out.sheetId || "")}`; return; }
   status.textContent = out.issues.join(" ");
 }
 

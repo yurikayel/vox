@@ -2,7 +2,7 @@ import "../tests/setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as dmMsg from "../client/js/dm-messenger.js";
-import * as render from "../client/js/render.js";
+import { renderDmList, renderDmThread } from "../client/js/render/dm.js";
 import { WELCOME_ROUTE_ID } from "../client/js/vox-welcome-profile.js";
 
 function createContainer() {
@@ -201,7 +201,7 @@ test("dm-messenger: renderDmList and renderDmThread render DM v2 UI controls", (
   const peer = "vx_parceiro_9876543210";
 
   dmMsg.togglePinPeer(peer);
-  render.renderDmList(
+  renderDmList(
     main,
     [
       {
@@ -220,7 +220,7 @@ test("dm-messenger: renderDmList and renderDmThread render DM v2 UI controls", (
 
   const threadMessages = buildTestThreadMessages(peer, me);
 
-  render.renderDmThread(main, peer, threadMessages, me, {
+  renderDmThread(main, peer, threadMessages, me, {
     isRtcOnline: true,
     hasDmPub: true,
     pendingContextCard: {
@@ -252,7 +252,7 @@ test("dm-messenger: read receipt and E2E compressed photo payload roundtrip", ()
   assert.equal(parsedMedia.mediaDataUrl, sampleImg);
 
   const main = createContainer();
-  render.renderDmThread(
+  renderDmThread(
     main,
     "vx_parceiro_99",
     [

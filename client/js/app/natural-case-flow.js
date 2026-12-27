@@ -10,7 +10,7 @@
  */
 import * as natural from "../natural-mod.js";
 import { escapeHtml } from "../shared/html.js";
-import { REPORT_REASONS, isGraveReason } from "../report.js";
+import { REPORT_REASONS, isGraveReason, moderatorConflict } from "../report.js";
 
 /** @type {string} Chave de armazenamento local dos casos naturais. */
 export const CASES_KEY = "vox-casos-naturais-v1";
@@ -156,7 +156,7 @@ export function receiveCase(notice, { now = Date.now(), storage } = {}) {
  * @returns {string}
  */
 const reasonLabel = (id) => REPORT_REASONS.find((r) => r.id === id)?.label || "não informado";
-const STATUS = { arquivado: "Você arquivou para todos.", revisao: "Mandado para a moderação revisar.", recusado: "Você não quis decidir; seguiu para a moderação." };
+const STATUS = { arquivado: "Você arquivou para todos.", revisao: "Mandado para a moderação revisar.", recusado: "Você não quis decidir; seguiu para a moderação.", retido: "Sua decisão não foi enviada à moderação e ficou só neste aparelho: quem modera esta comunidade é, ou pode ser, a pessoa denunciada." };
 
 /**
  * Botões de decisão de um caso (arquivar, revisar ou recusar).
@@ -216,7 +216,7 @@ const MOD_TEXT = {
 };
 
 /**
- * Avisa a moderação do que a pessoa decidiu no caso.
+ * Avisa a moderação do que a pessoa decidiu no caso. Se quem modera é, ou pode ser, a pessoa denunciada, nada é enviado (`"retido"`).
  *
  * @param {string} self Rota de quem avisa.
  * @param {object} c Caso.
@@ -227,6 +227,7 @@ const MOD_TEXT = {
 async function tellModerator(self, c, kind, d) {
   const mod = await moderatorOf(c);
   if (!mod || mod === self) return "sem-moderacao";
+  if (moderatorConflict(mod, c.target)) return "retido";
   const card = { type: "topic", id: c.postId, title: "Caso do moderador natural" };
   return sendDm(self, mod, { payload: JSON.stringify({ __vox_dm_v2: 1, kind: "message", text: MOD_TEXT[kind], contextCard: card }), text: MOD_TEXT[kind], card }, d);
 }
@@ -262,7 +263,10 @@ export async function decideCase(self, c, action, deps = null) {
   }
   const d = deps || (await dmDeps());
   const kind = action === "revisao" ? "revisao" : "recusado";
-  await tellModerator(self, c, kind, d);
+  if ((await tellModerator(self, c, kind, d)) === "retido") {
+    updateCase(c.caseId, c.side, { status: "retido" });
+    return STATUS.retido;
+  }
   updateCase(c.caseId, c.side, { status: kind });
   return kind === "revisao" ? "Mandado para a moderação revisar." : "Caso devolvido à moderação da comunidade.";
 }

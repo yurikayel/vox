@@ -77,6 +77,11 @@ function startNegotiationTimer(remotePeerId, pc) {
   }, NEGOTIATION_TIMEOUT_MS);
 }
 
+/** Avisa a tela que um aparelho se ligou a este ou saiu (o selo da rede acompanha). */
+function notifyPeersChanged() {
+  globalThis.dispatchEvent?.(new CustomEvent("vox:aparelhos-mudou"));
+}
+
 /**
  * Marca o par como conectado e cancela o prazo de negociação.
  * @param {string} remotePeerId Par remoto
@@ -108,6 +113,7 @@ function setupDataChannelEvents(dc, remotePeerId, pc) {
   dc.onopen = () => {
     if (peerConnections.get(remotePeerId)?.pc !== pc) return;
     markPeerConnected(remotePeerId);
+    notifyPeersChanged();
     const handler = getPeerConnectHandler();
     if (typeof handler === "function") {
       handler(remotePeerId, (obj) => sendVoxMessage(remotePeerId, obj));
@@ -419,6 +425,7 @@ export function closePeerConnection(remotePeerId, skipFailureRecord = false) {
     disposePeerChannels(entry);
   } catch {}
   peerConnections.delete(remotePeerId);
+  notifyPeersChanged();
 }
 
 setTurnReconnectPeer(createPeerConnection);

@@ -38,6 +38,7 @@ import { bindPhotoTagging } from "./inline-composer-tags.js";
 import {
   broadcastAndPersistInlineTopic,
   bindFormSubmit,
+  clearAdvisorySlot,
 } from "./inline-composer-publish.js";
 
 export {
@@ -145,6 +146,7 @@ function emptyField(k) {
   clearTimeout(k.timer);
   Object.assign(k, { dirty: false, touched: false, saved: null });
   k.field.value = "";
+  clearAdvisorySlot(k.state.root?.querySelector("[data-advisory-slot]"));
   if (k.comm && k.place === "c:") k.comm.value = "";
 }
 

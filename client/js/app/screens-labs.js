@@ -4,6 +4,7 @@ import * as mock from "../mock.js";
 import { getFlags } from "../feature-flags.js";
 import { root } from "../render/util.js";
 import * as openFramesHost from "../open-frames-host.js";
+import { askInviteName, entryHold } from "./onboarding.js";
 import { getActiveUser, getLocalDisplayName, makeShellProps } from "./context.js";
 import { renderMofnLab, wireMofnLab } from "../labs/mofn-lab.js";
 import { setMesaReportFocusTrap } from "../dungeon/mesa-report.js";
@@ -140,6 +141,8 @@ export async function showDungeonScreen(route = {}, scope = getRouteScope()) {
     charId: route.charId,
     joinP2p: Boolean(route.joinP2p),
     displayName: getLocalDisplayName(),
+    askName: askInviteName, // falta só o nome: abre o pedido do nome (vale para o convite novo e para o guardado na aba)
+    entryHold, // convite de mesa só conecta com a entrada completa (`dungeon/` não importa `app/`)
   };
   appRoot.innerHTML = `${notice}${demoBanner}<div id="dungeon-host">${renderDungeonLab(opts)}</div>`;
   render.pointSkipLink(); // o skip-link do index.html aponta para #app-main, que não existe nesta área

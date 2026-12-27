@@ -13,6 +13,7 @@
  */
 
 import * as mesh from "../vault/index.js";
+import { isUserBlocked } from "../moderation.js";
 
 /**
  * Carrega as dependências reais do cofre em malha.
@@ -140,12 +141,30 @@ async function onGuard(x, p) {
 }
 
 /**
+ * O aviso vale de quem guarda, ou guardou, o cofre desta conta e de laço mútuo (o registro de guardas é de cada aparelho, e
+ * outro aparelho da conta pode ter mandado a cópia). Aparelho que ainda não sabe quem guarda não tem como conferir: recusa só
+ * conta bloqueada, para quem voltou há pouco não ficar sem o alerta.
+ *
+ * @param {object} x Dependências.
+ * @param {object} p Aviso recebido.
+ * @returns {Promise<boolean>}
+ */
+async function mayWarnMe(x, p) {
+  const mine = mesh.loadMeshMine();
+  const holders = mine?.routeId === p.to ? [...mine.sentTo, ...mine.previousHolders] : [];
+  if (holders.includes(p.author)) return true;
+  if ((await Promise.resolve(x.mutual([p.author])).catch(() => [])).includes(p.author)) return true;
+  return !holders.length && !isUserBlocked(p.author, p.to);
+}
+
+/**
  * Registra o aviso de abertura do cofre e alerta a pessoa.
  *
  * @param {object} x Dependências.
  * @param {object} p Aviso recebido.
  */
-function onNotice(x, p) {
+async function onNotice(x, p) {
+  if (!(await mayWarnMe(x, p))) return;
   if (!mesh.addMeshNotice({ holder: p.author, requestId: String(p.requestId), firstSeen: Number(p.firstSeen) || x.now() })) return;
   x.alert("Alguém está abrindo sua conta em outro aparelho. Confira em Perfil → Segurança.");
   globalThis.dispatchEvent?.(new CustomEvent("vox-cofre-malha-aviso"));
@@ -184,7 +203,7 @@ export async function receiveMeshDm(env, rawText, d = null) {
   if (!(await Promise.resolve(x.verify(p)).catch(() => false))) return true;
   if (p.type === mesh.GUARD_TYPE) await onGuard(x, p);
   else if (p.type === mesh.RELEASE_TYPE) mesh.dropHeld(p.author);
-  else if (p.type === mesh.NOTICE_TYPE) onNotice(x, p);
+  else if (p.type === mesh.NOTICE_TYPE) await onNotice(x, p);
   else onDecision(p);
   return true;
 }

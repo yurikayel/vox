@@ -222,7 +222,7 @@ test("15. 'Usar como modelo' cria a ficha com id novo, dono da instalação e va
     assert.ok(status.textContent.length > 0);
     assert.equal(getDungeonSession().sheet.character_id, before);
     await useAsTemplate(out.bytes, status);
-    assert.equal(globalThis.location.hash, "#/dungeon/ficha");
+    assert.equal(globalThis.location.hash, `#/dungeon/ficha/${getDungeonSession().sheet.character_id}`);
   } finally { globalThis.location = realLocation; session.vttKeypair = realKeypair; }
   const made = getDungeonSession().sheet;
   assert.equal(made.attributes_lww.name, "Kael");

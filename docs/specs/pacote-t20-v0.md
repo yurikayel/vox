@@ -20,7 +20,8 @@ Não há licença aberta para o conteúdo editorial do sistema. O pacote traz s�
 
 | Parâmetro | Valor | Efeito |
 | --- | --- | --- |
-| `modifier` | `base 10, step 1` | valor guardado = 10 + modificador; o cartão mostra o modificador |
+| `modifier` | `base 10, step 1` | valor guardado = 10 + modificador |
+| `abilityView` | `"modifier"` | a ficha mostra e edita o valor do livro (0, +2), não o guardado |
 | `proficiency` | `base 0, every 20` | treino não é calculado: bônus zero |
 | `armorClass` | `base 10, ability dex` | Defesa sem armadura = 10 + mod. DES |
 | `initiative` | `ability dex` | |
@@ -30,7 +31,7 @@ Não há licença aberta para o conteúdo editorial do sistema. O pacote traz s�
 
 - A tela de derivados é a da 5e: salvaguardas por atributo, testes contra a morte, dados de vida, descansos e percepção passiva aparecem com rótulos genéricos que não existem no T20.
 - Treino por perícia e meio nível não são calculados.
-- HUD de magia por PM não é coberto (`hud-bar-model` lê o recurso `spell-slots`).
+- PM por nível, Vida por nível e bônus de ataque (perícia Luta, com treino e meio nível) não são calculados: a pessoa define o máximo de PM, o assistente de nível soma um valor fixo de Vida e o ataque pronto soma só o atributo.
 - Registrar o pacote o torna selecionável na ficha; por isso o nome visível é "Tormenta20 (estrutura)".
 - As ligações perícia-atributo vieram de memória, sem o livro à mão: o mantenedor precisa conferi-las.
 

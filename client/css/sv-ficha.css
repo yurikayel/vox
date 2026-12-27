@@ -159,3 +159,17 @@
 #dungeon-action-error {
   scroll-margin-bottom: max(0px, calc(4.5rem - var(--exit-banner-clear, 0px)));
 }
+
+/* Fichas da campanha no Grimório: um link por ficha, com nome longo quebrando dentro do próprio chip. */
+.sv-sheet-switcher {
+  margin: 0 0 0.75rem;
+}
+
+.sv-sheet-switcher a {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}

@@ -7,7 +7,7 @@ import { markProfileCardSeen, seenStamp } from "./peers-gossip-profile.js";
 import * as profileNote from "./profile-note.js";
 import * as peers from "./peers.js";
 import * as centralMemory from "./central-memory.js";
-import { ensureOwnExit, publishesOwnCard } from "./central-memory-directory.js";
+import { ensureOwnExit, pactComplete, publishesOwnCard } from "./central-memory-directory.js";
 import * as featureFlags from "./feature-flags.js";
 
 /**
@@ -56,9 +56,11 @@ async function publishHeldCard() {
 /**
  * Sincroniza ou revoga o cartão de perfil local e propaga a atualização pela malha. Cartão segurado (conta que voltou
  * e ainda não achou o seu) só sai depois que um servidor responde; a retirada da busca sempre sai.
- * @returns {Promise<object|null>} Cartão assinado, registro de revogação emitido ou `null` se está segurado.
+ * Antes de a entrada estar completa (pacto e idade) nada sai.
+ * @returns {Promise<object|null>} Cartão assinado, registro de revogação emitido ou `null` se está segurado ou a entrada não terminou.
  */
 export async function syncMeshProfileCard() {
+  if (!pactComplete()) return null; // nome digitado, idade ainda não: o cartão não sai; quem aceita o pacto o publica
   if (publishesOwnCard()) {
     if (profileDirectory.isOwnCardHeld()) return publishHeldCard();
     const signed = await profileCard.buildSignedProfileCard();

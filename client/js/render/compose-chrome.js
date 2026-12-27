@@ -67,6 +67,24 @@ export function isWritingPost() {
   return Boolean(document.activeElement?.closest?.("#form-inline-topic") || document.getElementById("inline-topic-body")?.value?.trim() || (preview && !preview.hidden));
 }
 
+/** O campo está diferente de como a tela o desenhou (um voto já assinado vem preenchido, e isso não é escrita). */
+function isEdited(field) {
+  if (field.options) return field.selectedIndex !== Math.max(0, [...field.options].findIndex((o) => o.defaultSelected));
+  return field.type === "checkbox" ? field.checked !== field.defaultChecked : field.value !== field.defaultValue;
+}
+
+/**
+ * Formulários de assembleia (convocação e voto) em escrita: com o foco, ou com algo mudado e não enviado.
+ *
+ * @param {ParentNode} [root=document] Onde procurar.
+ * @returns {HTMLFormElement[]}
+ */
+export function writtenAssemblyForms(root = globalThis.document) {
+  const focused = globalThis.document?.activeElement?.closest?.("[data-assembly-form]");
+  return [...(root?.querySelectorAll?.("[data-assembly-form]") || [])]
+    .filter((form) => form === focused || [...form.querySelectorAll("input, textarea, select")].some(isEdited));
+}
+
 /**
  * Garante a região de status do compositor (no DOM ou criada sob demanda no feed).
  * @returns {HTMLElement|null}

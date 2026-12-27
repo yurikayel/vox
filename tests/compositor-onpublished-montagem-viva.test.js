@@ -9,6 +9,9 @@ import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FakeEl, installFakeDocument, captureToasts } from "./helpers/cov-t4-dom.mjs";
+import { ligaAparelho } from "./helpers/aparelho-ligado.mjs";
+
+ligaAparelho(); // com outro aparelho ligado, o aviso é o de publicado
 
 const pub = await import("../client/js/app/inline-composer-publish.js");
 const cacheNode = await import("../client/js/cache-node.js");
