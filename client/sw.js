@@ -1,10 +1,10 @@
-// Service Worker do Vox (PWA — Porta da Cantina anime + shell offline)
+// Service Worker do Vox (PWA — shell offline)
 
 // NOTA ARQUITETURAL: WebRTC DataChannels operam exclusivamente na thread principal (DOM/Window).
 
 // O Service Worker atua no cache offline do shell e notificações de status, sem abrir WebRTC.
 
-const CACHE_NAME = "vox-pwa-v7.182-mvp-alpha";
+const CACHE_NAME = "vox-pwa-v7.183-mvp-alpha";
 
 const SHELL_ASSETS = [
 
