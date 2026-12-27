@@ -14,6 +14,13 @@ import { getActiveUser, makeShellProps } from "./context.js";
 import { ensureOnboardingSideEffects } from "./onboarding-side-effects.js";
 import { pollInboxMessages } from "./screens-dm-inbox.js";
 
+/** Módulo `render/dm.js` carregado sob demanda (fora do boot estático). */
+let dmRenderMod = null;
+async function loadDmRender() {
+  if (!dmRenderMod) dmRenderMod = await import("../render/dm.js");
+  return dmRenderMod;
+}
+
 /**
  * Desenha a lista de conversas e liga os controles.
  *
@@ -23,7 +30,7 @@ import { pollInboxMessages } from "./screens-dm-inbox.js";
  * @param {string} [searchQuery=""] Busca atual.
  */
 function renderAndBindDmList(main, convs, user, searchQuery = "") {
-  render.renderDmList(main, convs, user, {
+  dmRenderMod.renderDmList(main, convs, user, {
     contactList: contacts.listContacts(),
     searchQuery,
   });
@@ -124,6 +131,6 @@ export async function showDmList() {
   }
   await ensureOnboardingSideEffects(user);
   await pollInboxMessages(user);
-  const convs = await cacheNode.getDmConversations();
+  const [convs] = await Promise.all([cacheNode.getDmConversations(), loadDmRender()]);
   renderAndBindDmList(main, convs, user, "");
 }
