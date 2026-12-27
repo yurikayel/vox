@@ -35,11 +35,21 @@ test("LEG-01: BUSL falha; MIT passa; LICENSE sem AGPL falha", () => {
   assert.ok(isSpdxAllowed("MIT OR Apache-2.0"));
 });
 
-test("LEG-02: .psd e imagem fora da allowlist falham; dungeon-ui passa", () => {
-  const bad = checkLeg02(["draft.psd", "tmp/shot.png"]);
+test("LEG-02: .psd e imagem fora da allowlist falham; dungeon-ui e mídia autoral em docs/ passam", () => {
+  const bad = checkLeg02(["draft.psd", "tmp/shot.png", "docs/external/logo.png"]);
   assert.ok(bad.some((f) => f.file === "draft.psd"));
   assert.ok(bad.some((f) => f.file === "tmp/shot.png"));
-  assert.equal(checkLeg02(["docs/design/stitch-captures/dungeon-ui-2026-11-20__a.png"]).length, 0);
+  assert.ok(bad.some((f) => f.file === "docs/external/logo.png"));
+  const allowed = [
+    "docs/design/stitch-captures/dungeon-ui-2026-11-20__a.png",
+    "docs/design/antes-depois/mesa-alvos-barra-depois-390.png",
+    "docs/img/readme/04-inicio-feed.png",
+    "docs/arquitetura/img/arquitetura-local-first.svg",
+    "docs/produto/img/ecossistema-vox.svg",
+    "docs/subversus/img/subversus-escudo-mestre.svg",
+    "docs/uso/img/identidade-e-backup.svg",
+  ];
+  assert.equal(checkLeg02(allowed).length, 0);
 });
 
 test("LEG-03: arweaveUpload true falha; tip real passa (smoke)", () => {

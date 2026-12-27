@@ -20,9 +20,6 @@ const USER_FACING = [
   "js/render/status.js",
   "download.html",
   "download/index.html",
-  "revolucao.html",
-  "revolucao/index.html",
-  "revolução/index.html",
 ];
 
 test("a conta assina com ECDSA P-256", () => {

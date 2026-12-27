@@ -84,15 +84,15 @@ describe("route-parse - status, labs e wizards", () => {
 });
 
 describe("route-parse - download, connect, dm e fallbacks", () => {
-  it("download and revolucao routes", () => {
+  it("download route", () => {
     withLocation({ hash: "#/download" }, () => {
       assert.deepEqual(parseRoute(), { name: "download" });
     });
     withLocation({ hash: "#/revolucao" }, () => {
-      assert.deepEqual(parseRoute(), { name: "revolucao" });
+      assert.deepEqual(parseRoute(), { name: "not-found" });
     });
     withLocation({ hash: "#/revolução" }, () => {
-      assert.deepEqual(parseRoute(), { name: "revolucao" });
+      assert.deepEqual(parseRoute(), { name: "not-found" });
     });
   });
 

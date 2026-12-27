@@ -205,8 +205,6 @@ const STATIC_ROUTES = {
   sobre: () => ({ name: "about" }),
   download: () => ({ name: "download" }),
   downloads: () => ({ name: "download" }),
-  revolucao: () => ({ name: "revolucao" }),
-  "revolução": () => ({ name: "revolucao" }),
   posse: (parts, query) => ({
     name: "posse-return",
     topicId: parts[1] ? decodeURIComponent(parts[1]) : (query.get("t") || ""),
