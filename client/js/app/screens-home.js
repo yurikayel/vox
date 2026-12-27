@@ -356,44 +356,26 @@ const VALID_FEEDS = ["for-you", "civic", "following", "external", "all"];
  * @param {{activeFeed: string, user: string, externalSubs: string[], failure: string, routeScope: {signal?: AbortSignal}|null}} ctx Contexto da montagem.
  * @returns {Promise<object[]|null>} Tópicos desenhados, ou `null` se a rota mudou e nada foi desenhado.
  */
-async function renderFallbackHome(main, { activeFeed, user, externalSubs, failure, routeScope }) {
+async function renderFallbackHome(main, { activeFeed, user, externalSubs, failure, routeScope, fraseHtml = "" }) {
   const fallbackItems = mock.mockRecentTopics()?.items || [];
   const topics = await assembleHomeFeedTopics(fallbackItems, new Map(), user, activeFeed);
   if (routeLeft(routeScope)) return null;
   main.innerHTML = "";
-  render.renderFeed(main, topics, { activeFeed, userRouteId: user || "", externalSubs, failure });
+  render.renderFeed(main, topics, { activeFeed, userRouteId: user || "", externalSubs, failure, fraseHtml });
   return topics;
 }
 
-/**
- * Prepara o cartão de boas-vindas da Praça (só para quem ainda não entrou). Carregado por `import()` para não crescer o
- * grafo de boot; se o módulo não carregar (offline sem cache), a Praça segue sem o cartão.
- *
- * @param {string} activeFeed Feed ativo.
- * @returns {Promise<{html: string, bind: () => void}|null>} Cartão pronto, ou `null`.
- */
-async function loadHomeVitrine(activeFeed) {
-  try {
-    return await (await import("./home-vitrine.js")).prepareHomeVitrine({ activeFeed });
-  } catch {
-    return null;
-  }
-}
+/** Executa um carregador opcional da Praça; em falha devolve `fallback` sem quebrar o feed. */
+const tryLoad = (load, fallback) => load().catch(() => fallback);
 
-/**
- * Prepara a faixa "Agora" (só para quem já entrou). Carregada por `import()` como o cartão de boas-vindas; sem ela a
- * Praça segue igual.
- *
- * @param {string} activeFeed Feed ativo.
- * @param {string} user Rota de quem vê.
- * @returns {Promise<{html: string}|null>} Faixa pronta, ou `null`.
- */
-async function loadHomeAgora(activeFeed, user) {
-  try {
-    return await (await import("./home-agora.js")).prepareHomeAgora({ activeFeed, user });
-  } catch {
-    return null;
-  }
+/** Carrega em paralelo os trechos sob demanda da Praça (vitrine, faixa Agora e Frase do dia). */
+async function loadHomeSlots(activeFeed, user) {
+  const [vitrine, agora, fraseHtml] = await Promise.all([
+    tryLoad(async () => (await import("./home-vitrine.js")).prepareHomeVitrine({ activeFeed }), null),
+    tryLoad(async () => (await import("./home-agora.js")).prepareHomeAgora({ activeFeed, user }), null),
+    activeFeed === "for-you" ? tryLoad(async () => (await import("../render/frase-do-dia.js")).renderFraseDoDia(), "") : "",
+  ]);
+  return { vitrine, agora, fraseHtml };
 }
 
 /**
@@ -405,12 +387,13 @@ async function loadHomeAgora(activeFeed, user) {
  * @param {string} [options.gateway] Gateway em uso, para a faixa de aviso.
  * @param {{html: string}|null} [options.vitrine] Cartão de boas-vindas pronto, ou `null`.
  * @param {{html: string}|null} [options.agora] Faixa "Agora" pronta, ou `null`.
+ * @param {string} [options.fraseHtml] Cartão-homenagem da Frase do dia, ou vazio.
  * @returns {void}
  */
-function paintHomeFeed(main, topics, { gateway, vitrine, agora, ...feedOpts }) {
+function paintHomeFeed(main, topics, { gateway, vitrine, agora, fraseHtml, ...feedOpts }) {
   main.innerHTML = "";
   if (gateway) render.renderGatewayBanner(main, gateway);
-  render.renderFeed(main, topics, { ...feedOpts, vitrineHtml: vitrine?.html, agoraHtml: agora?.html });
+  render.renderFeed(main, topics, { ...feedOpts, vitrineHtml: vitrine?.html, agoraHtml: agora?.html, fraseHtml });
 }
 
 /** Ágora à vista: endereço e miolo. @type {{hash: string, main: HTMLElement|null}} */
@@ -455,7 +438,7 @@ export async function showHome(feed = "for-you") {
   let finalTopics = [];
   let failure = offlineFailure(activeFeed);
   const watching = social.getWatchedProfiles().length > 0;
-  const [vitrine, agora] = await Promise.all([loadHomeVitrine(activeFeed), loadHomeAgora(activeFeed, user)]);
+  const { vitrine, agora, fraseHtml } = await loadHomeSlots(activeFeed, user);
 
   try {
     const { items: remoteItems, gateway, failed } = await fetchRemoteHomeItems(activeFeed);
@@ -464,10 +447,10 @@ export async function showHome(feed = "for-you") {
     const commMap = await buildCommunityTitleMap();
     finalTopics = await assembleHomeFeedTopics(remoteItems, commMap, user, activeFeed);
     if (routeLeft(routeScope)) return;
-    paintHomeFeed(main, finalTopics, { gateway, vitrine, agora, activeFeed, userRouteId: user || "", externalSubs, failure, watching });
+    paintHomeFeed(main, finalTopics, { gateway, vitrine, agora, fraseHtml, activeFeed, userRouteId: user || "", externalSubs, failure, watching });
   } catch {
     failure ||= "error";
-    finalTopics = await renderFallbackHome(main, { activeFeed, user, externalSubs, failure, routeScope });
+    finalTopics = await renderFallbackHome(main, { activeFeed, user, externalSubs, failure, routeScope, fraseHtml });
     if (!finalTopics) return;
   }
 

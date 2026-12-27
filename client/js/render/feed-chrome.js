@@ -15,7 +15,6 @@ import { renderInlineComposer } from "./feed-composer.js";
 import { renderPostItem } from "./feed-post-item.js";
 import { isRecentPost } from "./feed-post-media.js";
 import { renderStateCard } from "../shared/state-card.js";
-import { renderFraseDoDia } from "./frase-do-dia.js";
 
 /**
  * Faixa horizontal de stories (perfis demo ou lista customizada).
@@ -264,6 +263,7 @@ function renderFeedFailureLine(failure) {
  * @param {boolean} [opts.watching] Há alguém acompanhado (muda o texto do vazio em "Seguindo").
  * @param {string} [opts.vitrineHtml] Cartão de boas-vindas para quem ainda não entrou (vem pronto de `app/home-vitrine.js`).
  * @param {string} [opts.agoraHtml] Faixa "Agora" para quem já entrou (vem pronta de `app/home-agora.js`).
+ * @param {string} [opts.fraseHtml] Cartão-homenagem da Frase do dia (carregado sob demanda em `app/screens-home.js`).
  * @returns {void}
  */
 export function renderFeed(main, topics = [], opts = {}) {
@@ -285,7 +285,7 @@ export function renderFeed(main, topics = [], opts = {}) {
       ${isCivic ? renderCivicFeedIntro() : `<div class="feed-composer-section">
         ${renderInlineComposer({ userRouteId, displayName })}
       </div>`}
-      ${activeFeed === "for-you" ? renderFraseDoDia() : ""}
+      ${activeFeed === "for-you" ? opts.fraseHtml || "" : ""}
     </div>`;
 
   if (!topics.length) {
