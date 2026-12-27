@@ -1,7 +1,7 @@
 import "../tests/setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import * as render from "../client/js/render.js";
+import { renderStatusPage } from "../client/js/render/status.js";
 
 function createContainer() {
   return { innerHTML: "" };
@@ -17,7 +17,7 @@ test("renderStatusPage - shows gateway state and relay", () => {
       return this._html || "";
     },
   });
-  render.renderStatusPage(main, {
+  renderStatusPage(main, {
     gatewayHealth: { state: "degraded", gateways: { arweave_net: { ok: 1, fail: 3 } } },
     relayStatus: { online: false },
     relayHttpUrl: "http://127.0.0.1:8787",
@@ -39,7 +39,7 @@ test("renderStatusPage - mirror_last_error exportável", () => {
       return this._html || "";
     },
   });
-  render.renderStatusPage(main, {
+  renderStatusPage(main, {
     gatewayHealth: { state: "all_ok", gateways: {} },
     relayStatus: { online: true },
     relayHttpUrl: "http://127.0.0.1:3920",
@@ -62,7 +62,7 @@ test("renderStatusPage - exibe tabela WebSocket vs Nostr e tempo até conectar (
       return this._html || "";
     },
   });
-  render.renderStatusPage(main, {
+  renderStatusPage(main, {
     gatewayHealth: { state: "all_ok", gateways: {} },
     relayStatus: { online: false },
     signalingStats: {

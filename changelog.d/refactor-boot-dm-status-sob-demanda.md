@@ -1,0 +1,1 @@
+- Abertura do app: os desenhos das DMs (`render/dm.js`) e do Status (`render/status.js` e `shared/table-scroll.js`) saíram do agregador `render.js` (3 módulos, −11,0 KiB gzip líquidos no boot); continuam no precache offline e as DMs carregam `render/dm.js` sob demanda ao abrir a lista ou a conversa.

@@ -16,7 +16,7 @@ import {
   resetAvailabilityObservations,
   saveAvailabilityObservations,
 } from "../client/js/availability-metrics.js";
-import * as render from "../client/js/render.js";
+import { renderStatusPage } from "../client/js/render/status.js";
 import * as localAccount from "../client/js/identity/index.js";
 import { buildStatusDiagnosticReport, showStatus } from "../client/js/app/screens-status.js";
 import { waitUntil } from "./helpers/wait-until.js";
@@ -108,7 +108,7 @@ test("PM-75 UI: persistência local-only em localStorage tolera JSON corrompido 
 test("PM-75 UI: renderStatusPage exibe 1 h / 6 h / 24 h com dados e escapa HTML", () => {
   const main = { innerHTML: "" };
   const report = computeAvailabilityMetrics(makeSampleObservations());
-  render.renderStatusPage(main, {
+  renderStatusPage(main, {
     gatewayHealth: { state: "all_ok", gateways: {} },
     relayStatus: { online: false },
     availabilityReport: report,
@@ -127,7 +127,7 @@ test("PM-75 UI: renderStatusPage exibe 1 h / 6 h / 24 h com dados e escapa HTML"
 
 test("PM-75 UI: renderStatusPage trata zero posts / sem dados sem NaN", () => {
   const main = { innerHTML: "" };
-  render.renderStatusPage(main, {
+  renderStatusPage(main, {
     gatewayHealth: { state: "all_ok", gateways: {} },
     relayStatus: { online: false },
     availabilityReport: computeAvailabilityMetrics({ posts: [], probes: [] }),
