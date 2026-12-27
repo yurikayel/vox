@@ -1,0 +1,1 @@
+- Assembleia e guia celular: a exportação em Markdown da ata e do relatório local de campo agora escapa barras invertidas, pipes e quebras de linha em células de tabela, protege trechos com backticks e normaliza quebras de linha em itens de pauta.

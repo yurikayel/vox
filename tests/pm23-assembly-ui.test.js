@@ -276,3 +276,35 @@ test("PM-23 UI: bindAssemblyPanelHost trata submit inválido e válido do formul
     globalThis.FormData = origFormData;
   }
 });
+
+test("PM-23 UI: renderAssemblyMinutesMarkdownClient escapa células de tabela, backticks e quebras na pauta", () => {
+  const md = renderAssemblyMinutesMarkdownClient({
+    title: "Ata\r\nTeste", assemblyId: "asm-esc", communityId: "vila-teste",
+    convenedAt: T0, closedAt: T0 + 1000, quorumMin: 1, attendanceCount: 4, quorumMet: true,
+    decisionStatus: "blocked", minutesHash: "f".repeat(64),
+    duplicateAttendanceRemoved: 0, duplicateVotesRemoved: 0,
+    signatureVerification: { attendanceSigCount: 4, voteSigCount: 1 },
+    attendance: [
+      { pubkey: "pk_pipe", displayName: "Ana | B", signedAt: T0, sigHash: "1".repeat(64) },
+      { pubkey: "pk_bpipe", displayName: "a\\|b", signedAt: T0, sigHash: "2".repeat(64) },
+      { pubkey: "pk_dbpipe", displayName: "a\\\\|b", signedAt: T0, sigHash: "3".repeat(64) },
+      { pubkey: "pk`x|y\\", displayName: "Caio\r\nL2\nL3\rFim\\", signedAt: T0, sigHash: "4".repeat(64) },
+    ],
+    agenda: [{
+      id: "pauta\n1", title: "Titulo\r\n### Injetado", proposalId: "prop\r1", decisionStatus: "blocked",
+      counts: { yes: 0, no: 0, abstain: 0, block: 1, total: 1 },
+      blockReasons: [{ voterPubkey: "pk\r\n2", signedAt: T0, reason: "Motivo 1\r\n- item falso\nlinha 3\rfim" }],
+    }],
+  });
+  const rows = md.split("\n").filter((line) => line.startsWith("| ") && !line.startsWith("| Participante "));
+  assert.equal(rows.length, 4);
+  assert.ok(rows[0].includes("Ana \\| B (`pk_pipe`)"));
+  assert.ok(rows[1].includes("a\\\\\\|b (`pk_bpipe`)"));
+  assert.ok(rows[2].includes("a\\\\\\\\\\|b (`pk_dbpipe`)"));
+  assert.ok(rows[3].includes("Caio L2 L3 Fim\\\\ (`` pk`x\\|y\\\\ ``)"));
+  assert.ok(md.includes("### 1. Titulo ### Injetado (`pauta 1`)"));
+  assert.ok(md.includes("- **Proposta:** `prop 1`"));
+  assert.ok(md.includes("  - `pk 2` (2026-11-15 14:00:00 UTC): Motivo 1 - item falso linha 3 fim"));
+  assert.ok(!md.includes("\n### Injetado"));
+  assert.ok(!md.includes("\n- item falso"));
+});
