@@ -169,3 +169,29 @@ test("PM-73: showMobileTestGuide opera 100% local (zero fetch/sendBeacon) e expo
     if (origClipboard !== undefined) Object.defineProperty(globalThis.navigator, "clipboard", { value: origClipboard, configurable: true });
   }
 });
+
+test("PM-73: formatLocalFieldReportMarkdown escapa barra invertida, pipe, quebras de linha e backticks", () => {
+  const md = formatLocalFieldReportMarkdown({
+    deviceModel: "celular (Android)", os: "Android 14", browser: "Chrome 130", ramGb: 4, networkType: "wifi",
+    steps: [
+      { id: "a|b", ok: true, durationMs: 10 },
+      { id: "a\\|b", ok: true, durationMs: 20 },
+      { id: "a\\\\|b", ok: false, durationMs: 30 },
+      { id: "fim\\", ok: true, durationMs: "40 | extra" },
+      { id: "l1\r\nl2\nl3\rl4", ok: false, durationMs: null },
+      { id: "id`evil", ok: true, durationMs: 50 },
+      { id: "id``double", ok: false, durationMs: 60 },
+      { id: "a\\`b", ok: true, durationMs: 70 },
+    ],
+  });
+  const rows = md.split("\n").filter((line) => line.startsWith("| ") && !line.startsWith("| Passo ") && !line.startsWith("| :---"));
+  assert.equal(rows.length, 8);
+  assert.equal(rows[0], "| `a\\|b` | OK | 10 |");
+  assert.equal(rows[1], "| `a\\\\\\|b` | OK | 20 |");
+  assert.equal(rows[2], "| `a\\\\\\\\\\|b` | Pendente | 30 |");
+  assert.equal(rows[3], "| `fim\\\\` | OK | 40 \\| extra |");
+  assert.equal(rows[4], "| `l1 l2 l3 l4` | Pendente | n/d |");
+  assert.equal(rows[5], "| `` id`evil `` | OK | 50 |");
+  assert.equal(rows[6], "| ``` id``double ``` | Pendente | 60 |");
+  assert.equal(rows[7], "| `` a\\\\`b `` | OK | 70 |");
+});

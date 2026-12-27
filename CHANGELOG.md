@@ -6,6 +6,18 @@ Como manter: cada PR com mudança visível cria `changelog.d/<slug>.md` (ver `ch
 
 ## [Não lançado]
 
+## [2026-12-27] — SW `v7.183-mvp-alpha` (corte `develop → main`)
+
+*Vitrine EN + licença AGPL-3.0 verbatim, remoção editorial, correção LEG-02 e 8/8 E2E nightly (#1031)*
+
+- Navegação: a barra inferior no celular (375 px) reduz o espaçamento lateral e ajusta o tamanho do rótulo (piso de 10 px) para que "Comunidades" caiba com folga em uma linha em todas as plataformas.
+- Testes E2E: centraliza o tabuleiro após o reset de câmera em `_drag_cell` e `_reveal_around_lyra` e atualiza a asserção do título do guia de cópia de segurança (#1031).
+- Editorial: removidas a página, as rotas e as referências de `revolucao` e neutralizada a descrição em `AUTHORS.md`.
+- Auditoria legal (LEG-02): inclui na allowlist as capturas próprias do app (`docs/img/readme/`, `docs/design/antes-depois/`) e os diagramas SVG autorais (`docs/arquitetura/img/`, `docs/produto/img/`, `docs/subversus/img/`, `docs/uso/img/`), mantendo bloqueadas imagens fora dessas pastas e extensões brutas.
+- Documentação: `README.md` ganha abertura em inglês, badges (CI, CodeQL, AGPL-3.0-or-later e demo), vitrine visual com 4 capturas do app e diagrama de arquitetura, e contagem atualizada para 8.000+ testes (referenciando `docs/release-metadata.json`).
+- Licença: `LICENSE` restaurado para o texto verbatim oficial da FSF GNU AGPL-3.0 (preservando a autoria de Yuri Kayel em `AUTHORS.md` e `README.md`).
+- Assembleia e guia celular: a exportação em Markdown da ata e do relatório local de campo agora escapa barras invertidas, pipes e quebras de linha em células de tabela, protege trechos com backticks e normaliza quebras de linha em itens de pauta.
+
 ## [2026-12-27] — SW `v7.182-mvp-alpha` (corte `develop → main`)
 
 *Segurança (CodeQL zerado na develop), proteção na Mesa e entrada, e boot a frio −476 ms (328 → 313 módulos)*

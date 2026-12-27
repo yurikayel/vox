@@ -124,6 +124,7 @@ class DioramaPlaywrightE2ETests(PlaywrightE2EHarness):
         canvas = gm.locator("#dungeon-vtt-canvas")
         canvas.scroll_into_view_if_needed()
         gm.locator("button[data-dungeon='canvas-reset']").click()
+        canvas.evaluate("el => el.scrollIntoView({ block: 'center', behavior: 'instant' })")
         box = canvas.bounding_box()
         gm.mouse.move(box["x"] + 68, box["y"] + 132)
         gm.mouse.down()

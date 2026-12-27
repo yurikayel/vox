@@ -1,19 +1,38 @@
-# 📣 Vox — Rede social e plataforma comunitária local-first
+# 📣 Vox — Local-First Community Platform & Tabletop RPG PWA
 
-[![Client](https://img.shields.io/badge/PWA-Vanilla%20ES%20Modules-orange.svg)](./client)
-[![License: AGPL v3](https://img.shields.io/badge/License-GNU%20AGPLv3-crimson.svg)](./LICENSE)
-[![Offline](https://img.shields.io/badge/PWA-Offline%20Local--First-informational.svg)](./client/sw.js)
+[![CI](https://github.com/yurikayel/vox/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/yurikayel/vox/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/yurikayel/vox/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/yurikayel/vox/actions/workflows/codeql.yml)
+[![License: AGPL-3.0-or-later](https://img.shields.io/badge/License-AGPL--3.0--or--later-crimson.svg)](./LICENSE)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-2ea44f.svg)](https://yurikayel.github.io/vox/)
 
-**[Entrar na Vox](https://yurikayel.github.io/vox/)** · **[Ver a documentação](./docs/README.md)** · **[Contribuir](./CONTRIBUTING.md)**
+**[Live Demo / Entrar na Vox](https://yurikayel.github.io/vox/)** · **[Docs (PT-BR)](./docs/README.md)** · **[Contributing](./CONTRIBUTING.md)** · **[Release Metadata](./docs/release-metadata.json)**
 
-## English Overview
+**Vox** is a local-first, offline-capable Progressive Web App for community spaces (**Praça**: feeds, forums, polls, signed proposals, and sender-authenticated v2 E2EE direct messages) and tabletop RPG sessions (**subVersus**: layered maps with fog of war, dice, initiative, and 5e/Tormenta20/GURPS sheets) — built with zero-build Vanilla ES Modules, WebRTC P2P networking, optional Python 3.11+ stdlib relays (`relay/`), a zero-dependency Rust workspace node (`rust/` — `vox-core`, `vox-node`), AST-enforced code hardening, and `8,000+` automated tests (exact count in [`docs/release-metadata.json`](./docs/release-metadata.json)). Offline DM delivery requires a self-hosted relay; the public network remains lab-stage (no human pilot yet, 18+ only, no public TURN server). Try the live demo at [https://yurikayel.github.io/vox/](https://yurikayel.github.io/vox/). *Full documentation below is in Portuguese (PT-BR).*
 
-- **Vox** is a local-first, offline-capable PWA social and community platform (feeds, forums, polls, signed proposals, E2EE direct messages, and **subVersus** for tabletop RPGs) with no mandatory central login server.
-- **Local-first & E2EE:** accounts, cryptographic keys, and data live on-device (IndexedDB + Service Worker), with peer-to-peer WebRTC networking and optional self-hosted relays; DMs use sender-authenticated v2 E2EE envelopes (offline delivery requires a relay, and no full public relay exists yet).
-- **Status (Dec 2026, MVP/Alpha `v7.181`):** the public network remains in lab stage — the human pilot has not started, initial in-person validation focuses on subVersus, the app is currently 18+ only (`MINORS_ENABLED = false`), and most features are backed by automated tests rather than multi-device field use (no TURN server, bus factor 1).
-- **Tech stack:** zero-build Vanilla ES Modules PWA (`client/`), optional Python 3.11+ stdlib relay/signaling (`relay/`), Rust workspace node (`rust/` — `vox-core`, `vox-node`, edition 2021), Node.js ≥ 22 tooling and tests (`tests/`, `e2e/`), licensed under GNU AGPL-3.0-or-later (`LICENSE`).
-- **Live demo:** [https://yurikayel.github.io/vox/](https://yurikayel.github.io/vox/) · **Limitations:** [Estado e limitações](./docs/produto/estado-e-limitacoes.md) · **Release metadata:** [release-metadata.json](./docs/release-metadata.json).
-- *Note: The full README and repository documentation below are written in Portuguese (PT-BR).*
+### Visual Tour
+
+<table>
+  <tr>
+    <td><img src="./docs/img/readme/04-inicio-feed.png" alt="Vox social and civic feed (Praça)" width="420" /></td>
+    <td><img src="./docs/img/readme/09-mensagens-diretas.png" alt="Vox end-to-end encrypted direct messages" width="420" /></td>
+  </tr>
+  <tr>
+    <td align="center"><em>Praça — social &amp; civic feed</em></td>
+    <td align="center"><em>E2EE direct messages</em></td>
+  </tr>
+  <tr>
+    <td><img src="./docs/img/readme/12-mesa-iniciativa-e-condicoes.png" alt="subVersus initiative tracker, conditions, chronicle, and dice tray" width="420" /></td>
+    <td><img src="./docs/img/readme/13-ficha-de-personagem.png" alt="subVersus 5e SRD 5.2 character sheet" width="420" /></td>
+  </tr>
+  <tr>
+    <td align="center"><em>subVersus — initiative, conditions &amp; dice</em></td>
+    <td align="center"><em>subVersus — character sheet (5e SRD 5.2)</em></td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="./docs/arquitetura/img/arquitetura-local-first.svg" alt="Vox local-first architecture diagram" width="760" />
+</p>
 
 ## Boas-vindas
 
@@ -22,7 +41,7 @@
 Na **Praça**, comunidades conversam por feeds, fóruns, enquetes e mensagens diretas cifradas de ponta a ponta. Com a mesma conta e a mesma arquitetura offline, a Vox também traz módulos integrados, entre eles **o subVersus**, a funcionalidade dedicada a roleplay e mesas virtuais.
 
 > [!IMPORTANT]
-> **Estado honesto (dez/2026, MVP/Alpha `v7.182`).** A rede pública da Vox segue em laboratório: o piloto com pessoas ainda não começou. A validação inicial presencial roda sobre **o subVersus**, e as proteções para menores de 18 anos ficam sob flag desligada (`MINORS_ENABLED`): hoje o app aceita só 18+. Quase tudo abaixo foi provado por teste automatizado, e pouca coisa por gente usando em aparelhos diferentes. Detalhes em [Estado e limitações](./docs/produto/estado-e-limitacoes.md).
+> **Estado honesto (dez/2026, MVP/Alpha `v7.183`).** A rede pública da Vox segue em laboratório: o piloto com pessoas ainda não começou. A validação inicial presencial roda sobre **o subVersus**, e as proteções para menores de 18 anos ficam sob flag desligada (`MINORS_ENABLED`): hoje o app aceita só 18+. Quase tudo abaixo foi provado por teste automatizado, e pouca coisa por gente usando em aparelhos diferentes. Detalhes em [Estado e limitações](./docs/produto/estado-e-limitacoes.md).
 
 ## O que já existe, sem enfeite
 
@@ -111,7 +130,7 @@ A Vox é uma rede social comunitária que roda no aparelho de cada pessoa. O cli
 
 Vale a pena por três motivos. É **local-first**: dá para desenvolver e testar quase tudo sem subir servidor. Não há **servidor central obrigatório**: o desenho tira do caminho quem poderia vender alcance ou trancar os dados. E é **AGPL**: o que você escreve continua um bem comum, inclusive em quem hospedar uma variante.
 
-No dia a dia isso vira pouca cerimônia: zero build no cliente, relay só com a biblioteca padrão do Python e mais de 6.400 testes automatizados que rodam na sua máquina (o número exato fica em [release-metadata.json](./docs/release-metadata.json)).
+No dia a dia isso vira pouca cerimônia: zero build no cliente, relay só com a biblioteca padrão do Python e mais de 8.000 testes automatizados que rodam na sua máquina (o número exato fica em [release-metadata.json](./docs/release-metadata.json)).
 
 ### Rodar em cinco comandos
 
@@ -178,6 +197,8 @@ O mapa completo está em [docs/README.md](./docs/README.md). Arquivos da comunid
 ## 📜 Licença
 
 **GNU AGPL-3.0-or-later** ([`LICENSE`](./LICENSE); [ADR-015](./docs/adr/015-licenciamento-agplv3-e-governanca-de-bem-comum.md)).
+
+Copyright (C) 2026 Yuri Kayel e Colaboradores da Vox — veja [`AUTHORS.md`](./AUTHORS.md).
 
 - **Conteúdo de sistemas de RPG (CC-BY-4.0):** o pacote `5e` da ficha usa só nomes e matemática do SRD 5.2. Este trabalho inclui material do System Reference Document 5.2 ("SRD 5.2") da Wizards of the Coast LLC, disponível em https://www.dndbeyond.com/srd. O SRD 5.2 é licenciado sob a Creative Commons Attribution 4.0 International License (https://creativecommons.org/licenses/by/4.0/legalcode). Os pacotes `t20` e `gurps4e` (quando existirem) trarão apenas estrutura e matemática; textos e catálogos ficam com o jogador ([spec](./docs/specs/ficha-personagem-brainstorm-v0.md), §9).
 

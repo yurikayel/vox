@@ -209,6 +209,29 @@ export function formatLocalFieldReportJson(report) {
 }
 
 /**
+ * Escapa barras invertidas, pipes e quebras de linha para célula de tabela Markdown.
+ * @param {unknown} value Texto bruto da célula.
+ * @returns {string}
+ */
+const escapeMarkdownCell = (value) =>
+  String(value ?? "")
+    .replace(/\r\n|\r|\n/g, " ")
+    .replace(/\\/g, "\\\\")
+    .replace(/\|/g, "\\|");
+
+/**
+ * Formata valor como trecho de código inline seguro para tabela Markdown.
+ * @param {unknown} value Texto bruto.
+ * @returns {string}
+ */
+function formatMdCodeCell(value) {
+  const safe = escapeMarkdownCell(value);
+  const longest = Math.max(0, ...(safe.match(/`+/g) || []).map((m) => m.length));
+  const fence = "`".repeat(longest + 1);
+  return longest ? `${fence} ${safe} ${fence}` : `${fence}${safe}${fence}`;
+}
+
+/**
  * Renderiza o relatório local em Markdown enxuto (100% local, zero telemetria).
  * @param {object} report Objeto gerado por `buildLocalFieldReport`.
  * @returns {string}
@@ -231,7 +254,7 @@ export function formatLocalFieldReportMarkdown(report) {
     "| :--- | :---: | :---: |",
   ];
   for (const s of steps) {
-    lines.push(`| \`${cleanText(s.id, "?", 32)}\` | ${s.ok ? "OK" : "Pendente"} | ${s.durationMs ?? "n/d"} |`);
+    lines.push(`| ${formatMdCodeCell(cleanText(s.id, "?", 32))} | ${s.ok ? "OK" : "Pendente"} | ${escapeMarkdownCell(s.durationMs ?? "n/d")} |`);
   }
   return `${lines.join("\n")}\n`;
 }

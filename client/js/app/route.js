@@ -138,7 +138,6 @@ const ROUTE_DISPATCH_TABLE = {
   voxpedia: lazyRoute(voxpediaView, (view) => view.showVoxpedia()),
   about: lazyRoute(aboutView, (view) => showAbout(view)),
   download: () => { window.location.href = "download.html"; },
-  revolucao: () => { window.location.href = "revolucao.html"; },
   "ajuda-teste": lazyRoute(ajudaTesteView, (view) => view.showAjudaTeste()),
   status: () => showStatus(),
   "labs-frames": async () => { (await loadLabsRoute()).showLabsFrames(); },
