@@ -198,7 +198,7 @@ O mapa completo está em [docs/README.md](./docs/README.md). Arquivos da comunid
 
 **GNU AGPL-3.0-or-later** ([`LICENSE`](./LICENSE); [ADR-015](./docs/adr/015-licenciamento-agplv3-e-governanca-de-bem-comum.md)).
 
-Copyright (C) 2026 Yuri Kayel e Colaboradores do Vox — veja [`AUTHORS.md`](./AUTHORS.md).
+Copyright (C) 2026 Yuri Kayel e Colaboradores da Vox — veja [`AUTHORS.md`](./AUTHORS.md).
 
 - **Conteúdo de sistemas de RPG (CC-BY-4.0):** o pacote `5e` da ficha usa só nomes e matemática do SRD 5.2. Este trabalho inclui material do System Reference Document 5.2 ("SRD 5.2") da Wizards of the Coast LLC, disponível em https://www.dndbeyond.com/srd. O SRD 5.2 é licenciado sob a Creative Commons Attribution 4.0 International License (https://creativecommons.org/licenses/by/4.0/legalcode). Os pacotes `t20` e `gurps4e` (quando existirem) trarão apenas estrutura e matemática; textos e catálogos ficam com o jogador ([spec](./docs/specs/ficha-personagem-brainstorm-v0.md), §9).
 
