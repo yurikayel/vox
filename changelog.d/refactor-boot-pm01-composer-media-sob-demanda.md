@@ -1,0 +1,1 @@
+- Desempenho: `render/feed-composer.js` da Vox deixa de importar `composerPreviewImageAltAttr` de `composer-media.js` (usa o literal `alt=""` na prévia decorativa), tirando `composer-media.js` e `media-lofi.js` do grafo estático de boot e mantendo ambos no precache offline (277 → 275 módulos, −6,9 KiB gzip, boot a frio 11.874 → 11.799 ms).
