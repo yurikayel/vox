@@ -298,3 +298,79 @@ export function attachReportLazyTrigger(doc = globalThis.document, avisar = () =
     reloadText: EXPLODE_RELOAD_TEXT,
   });
 }
+
+/** Compositor inline da Praça sob demanda (PM-01); segue no `SHELL_ASSETS` via `screens-compose.js`. */
+export const inlineComposer = lazyModule(() => import("./inline-composer.js"));
+
+function attachKeepingTypedText(mod, onPublished) {
+  const textarea = document.getElementById("inline-topic-body");
+  const typed = textarea?.value || "";
+  mod.attachInlineComposerHandlers(onPublished);
+  if (typed && textarea && textarea.value !== typed) {
+    textarea.value = typed;
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+}
+
+function bindPreloadFormSubmit(form, root, isAttached, ensureLoaded) {
+  const submitBtn = document.getElementById("btn-inline-submit");
+  form?.addEventListener("submit", (e) => {
+    if (isAttached()) return;
+    e.preventDefault();
+    if (submitBtn) submitBtn.disabled = true;
+    void ensureLoaded(true).finally(() => {
+      if (root.isConnected === false) return;
+      if (submitBtn) submitBtn.disabled = false;
+      if (isAttached()) form.requestSubmit?.(e.submitter || submitBtn || undefined);
+    });
+  });
+}
+
+function createInlineComposerLoader(root, onPublished, notifyError) {
+  const state = { attached: false, loading: null, wantError: false };
+  const ensureLoaded = (showError = false) => {
+    if (showError) state.wantError = true;
+    if (state.attached || root.isConnected === false) return state.loading;
+    state.loading ??= inlineComposer.load().then(
+      (mod) => {
+        state.loading = null;
+        state.wantError = false;
+        if (state.attached || root.isConnected === false) return;
+        state.attached = true;
+        attachKeepingTypedText(mod, onPublished);
+      },
+      () => {
+        const shouldNotify = state.wantError;
+        state.loading = null;
+        state.wantError = false;
+        if (shouldNotify && root.isConnected !== false) notifyError();
+      },
+    );
+    return state.loading;
+  };
+  return { isAttached: () => state.attached, ensureLoaded };
+}
+
+/**
+ * Liga o compositor inline da Praça sob demanda: expande na hora se a pessoa clicar antes do módulo chegar,
+ * preserva texto digitado antes da montagem, avisa em falha de rede e ignora raiz já desconectada.
+ * @param {{ onPublished: () => void, expand: () => void, notifyError?: () => void }} opts Callbacks da Praça.
+ * @returns {void}
+ */
+export function bindInlineComposerLazy({ onPublished, expand, notifyError = () => {} }) {
+  const root = document.getElementById("feed-inline-composer");
+  if (!root) return;
+  const { isAttached, ensureLoaded } = createInlineComposerLoader(root, onPublished, notifyError);
+  const expandNow = () => {
+    if (isAttached()) return;
+    expand();
+    void ensureLoaded(true);
+  };
+  const collapsed = root.querySelector(".inline-composer-collapsed");
+  collapsed?.addEventListener("click", expandNow);
+  collapsed?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); expandNow(); }
+  });
+  bindPreloadFormSubmit(document.getElementById("form-inline-topic"), root, isAttached, ensureLoaded);
+  void ensureLoaded(false);
+}

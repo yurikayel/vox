@@ -1,0 +1,1 @@
+- Desempenho: o compositor inline da Praça da Vox (`app/inline-composer.js` e os 3 módulos de mídia, voz e marcação que só ele puxa) sai do boot inicial e carrega sob demanda via `app/lazy-module.js` em `app/screens-home.js`, mantendo o precache offline (291 → 287 módulos no grafo estático, −10,5 KiB gzip).
