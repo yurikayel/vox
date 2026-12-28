@@ -20,7 +20,7 @@ import { getActiveUser, makeShellProps, attachPostShareHandlers, dropUnusedTextC
 import { attachPostMoreMenuHandlers } from "./post-more-menu.js";
 import { ensureOnboardingSideEffects } from "./onboarding-side-effects.js";
 import { getCommunityLastSeenTs, computeCommunityUnreadCount } from "../community-unread.js";
-import { resolveCommunityMetadata, checkCommunityMembership } from "./screens-community.js";
+import { resolveCommunityMetadata, checkCommunityMembership } from "./community-metadata.js";
 import { getRouteScope, holdRedraw, routeLeft } from "./navigation.js";
 
 export { attachBskyManagerHandlers };

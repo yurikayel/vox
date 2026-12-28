@@ -1,0 +1,1 @@
+- Desempenho: a página da comunidade da Vox (`app/screens-community.js` e os 5 módulos que só ela puxa) sai do boot inicial e carrega sob demanda via `app/lazy-module.js` em `app/route.js`, mantendo o precache offline (297 → 291 módulos no grafo estático, −23,5 KiB gzip).

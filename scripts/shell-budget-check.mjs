@@ -74,7 +74,10 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // em `webrtc-signaling-ws.js`); o medido é 298 (4 de folga).
   // 302 → 301: o fluxo de e-mail e cofre da entrada (`app/onboarding-email.js`) saiu do boot (carregado sob demanda via
   // `app/lazy-module.js` em `app/onboarding.js`); o medido é 297 (4 de folga).
-  maxGraphModules: 301,
+  // 301 → 295: a página da comunidade (`app/screens-community.js` e os 5 módulos que só ela puxa) saiu do boot (carregada sob
+  // demanda via `app/lazy-module.js` em `app/route.js`, com `app/screens-home.js` importando metadados direto de `app/community-metadata.js`);
+  // o medido é 291 (4 de folga).
+  maxGraphModules: 295,
   // Cascata do grafo estático (PM-01): profundidade máxima de `import` a partir de `js/app.js` (a entrada é 0). Cada nível é uma ida e
   // volta a mais em Slow 3G, porque o navegador só descobre o módulo filho depois de baixar e ler o pai. Catraca "não piora", calibrada
   // no valor medido (6, nas pontas `governance.js` e `media-lofi.js`; `nostr-event.js` saiu com `nostr-transport.js`; `media-lofi.js` passou a ter distância 6 sem o
@@ -101,7 +104,8 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // 12.960 → 12.880: sem `app/inline-composer-publish.js`, `shared/schedule-commit.js` e `topic-permaweb.js` no boot (−7,7 KiB gzip), o medido é 12.697 ms (+ 8 KiB = 12.784 ms); folga ~1,4%.
   // 12.880 → 12.770: sem `nostr-transport.js` e `nostr-event.js` no boot (−9,6 KiB gzip), o medido é 12.592 ms (+ 8 KiB = 12.679 ms); folga ~1,4%.
   // 12.770 → 12.700: sem `app/onboarding-email.js` no boot (−5,9 KiB gzip líquidos), o medido é 12.528 ms (+ 8 KiB = 12.615 ms); folga ~1,4%.
-  maxColdBootMs: 12_700,
+  // 12.700 → 12.440: sem `app/screens-community.js` e os 5 módulos que só ela puxa no boot (−23,5 KiB gzip), o medido é 12.271 ms (+ 8 KiB = 12.358 ms); folga ~1,4%.
+  maxColdBootMs: 12_440,
 });
 
 /** Parâmetros do perfil simulado Slow 3G (LAN-23). */
