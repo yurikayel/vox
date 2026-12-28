@@ -31,7 +31,6 @@ import {
 export { onboardingEmail } from "./onboarding-side-effects.js";
 import { showHome } from "./screens-home.js";
 import * as readFirst from "./read-first.js";
-import { startStorageDurability } from "./storage-durability-flow.js";
 import { startAccountExitBanner } from "./account-exit-banner.js";
 import * as inviteArrival from "../invite-arrival.js";
 import { showConnect } from "./screens-people.js";
@@ -428,7 +427,7 @@ function protectNewAccount() {
   if (syncAfterEntry || localAccount.getDisplayName() || localAccount.getProfileEnrichment()?.displayName) {
     syncIdentityAndDirectoryAfterOnboarding(syncAfterEntry?.restored); // o que esperou a idade segue agora (conta recuperada sem nome inclusive), também depois de uma recarga
   }
-  void startStorageDurability({ hasAccount: hasFullEntry }).catch(() => {});
+  void import("./storage-durability-flow.js").then((m) => m.startStorageDurability({ hasAccount: hasFullEntry })).catch(() => {});
   void startAccountExitBanner({ hasAccount: hasFullEntry }).catch(() => {});
 }
 

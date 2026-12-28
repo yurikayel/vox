@@ -24,7 +24,6 @@ import { startVoxLinks } from "./app/vox-link-flow.js";
 import { startVaultMigration } from "./vault/index.js";
 import { startKeysAtRest } from "./identity/index.js";
 import { showDueInboxBackup } from "./app/inbox-backup-ui.js";
-import { holdMesaTabLock, startStorageDurability, sweepForgottenMesaTabs } from "./app/storage-durability-flow.js";
 import { startAccountExitBanner } from "./app/account-exit-banner.js";
 import { startMeshVault } from "./app/mesh-vault-ui.js";
 import { setNaturalHideLoader } from "./moderation.js";
@@ -61,12 +60,26 @@ attachQrUrlLazyTrigger(document, (texto) => showToast(texto, "error"));
 setPermanenceFocusTrap(createFocusTrap);
 attachQuarantineHandlers();
 syncIdentity();
-void holdMesaTabLock();
+const loadStorageDurability = () => import("./app/storage-durability-flow.js");
+
+function hasMesaTabId() {
+  try { return Boolean(sessionStorage?.getItem("vox-vtt-tab")); } catch { return false; }
+}
+
+function hasMesaSweepWork() {
+  try {
+    if (localStorage?.getItem("vox-vtt-tab-forget")) return true;
+    const seen = Number(localStorage?.getItem("vox-vtt-keys-seen"));
+    return seen > 0 && Date.now() - seen > 30 * 24 * 3600 * 1000;
+  } catch { return false; }
+}
+
+if (hasMesaTabId()) void loadStorageDurability().then((m) => m.holdMesaTabLock()).catch(() => {});
 Promise.allSettled([loadRemoteFlags(), demoSeed.purgeMockDemoSeed()]).finally(() => {
   route();
   setTimeout(() => void showDueInboxBackup(), 3000);
-  void startStorageDurability({ hasAccount: hasFullEntry }).catch(() => {});
-  void sweepForgottenMesaTabs();
+  if (hasFullEntry()) void loadStorageDurability().then((m) => m.startStorageDurability({ hasAccount: hasFullEntry })).catch(() => {});
+  if (hasMesaSweepWork()) void loadStorageDurability().then((m) => m.sweepForgottenMesaTabs()).catch(() => {});
   void startAccountExitBanner({ hasAccount: hasFullEntry }).catch(() => {});
   startMeshVault({ hasAccount: hasFullEntry });
 });
