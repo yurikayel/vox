@@ -138,7 +138,7 @@ test("qr-url - own profile and share sheets expose QR deste link", () => {
   const more = fs.readFileSync(path.join(root, "js/app/post-more-actions.js"), "utf8");
   assert.ok(more.includes("QR deste link"));
   const app = fs.readFileSync(path.join(root, "js/app.js"), "utf8");
-  assert.ok(app.includes("attachQrUrlHandlers"));
+  assert.ok(app.includes("attachQrUrlLazyTrigger"));
 });
 
 test("qr-url - encoder is vanilla and not brcode/Pix", () => {

@@ -1,0 +1,1 @@
+- Desempenho: a folha de QR (`qr-url.js` e seus 3 módulos de codificação) sai do boot inicial e carrega sob demanda no primeiro uso, mantendo o precache offline (313 → 309 módulos no grafo estático).
