@@ -1,0 +1,1 @@
+- Desempenho: `app.js` e `app/onboarding.js` da Vox carregam `app/storage-durability-flow.js` sob demanda via `import()`, tirando também `storage-persistence.js` e `shared/mesa-tab-lock.js` do grafo estático de boot e mantendo os 3 módulos no precache offline (274 → 271 módulos, profundidade 5 mantida, −4,3 KiB gzip líquidos, boot a frio 11.350 → 11.304 ms).
