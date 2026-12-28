@@ -423,13 +423,13 @@
     left: 0.5rem;
   }
 
-  /* Ferramentas aberta: a folha é mais baixa, para a Carta X e Denunciar subirem acima dela sem cobrir a linha da vez. */
+  /* Ferramentas aberta: desconta faixa do alto (2.8125rem), linha da vez (2.875rem), Carta X (2.75rem) e folga (0.5rem) para a Carta X nunca cobrir a vez mesmo com a faixa de conta mais alta no Linux. */
   .sv-primeira .sv-dock .sv-dock-body {
-    max-height: min(45vh, 13.5rem, max(3rem, calc(100dvh - var(--exit-banner-h, 0px) - 3.75rem - 3.5rem - 2.75rem - 0.5rem)));
+    max-height: min(45vh, 13.5rem, max(3rem, calc(100dvh - var(--exit-banner-h, 0px) - 3.75rem - 3.5rem - 2.75rem - 6.1875rem)));
   }
 
   body:has(.sv-dock[open]) .dungeon-sanctum:has(.sv-primeira) .sv-report-fab {
-    bottom: calc(var(--exit-banner-h, 0px) + 3.75rem + min(45vh, 13.5rem, max(3rem, calc(100dvh - var(--exit-banner-h, 0px) - 3.75rem - 3.5rem - 2.75rem - 0.5rem))) + 3.5rem);
+    bottom: calc(var(--exit-banner-h, 0px) + 3.75rem + min(45vh, 13.5rem, max(3rem, calc(100dvh - var(--exit-banner-h, 0px) - 3.75rem - 3.5rem - 2.75rem - 6.1875rem))) + 3.5rem);
   }
 }
 

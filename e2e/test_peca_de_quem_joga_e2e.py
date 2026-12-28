@@ -131,7 +131,7 @@ class PecaDeQuemJogaE2ETests(PlaywrightE2EHarness):
         """Abre a bandeja, se fechada, e toca no botão de nome acessível `label`."""
         gm.locator("[data-token-tray]").evaluate("el => { el.open = true; }")
         button = gm.locator("[data-token-tray]").get_by_role("button", name=label, exact=True)
-        expect(button).to_be_visible()
+        expect(button).to_be_visible(timeout=WAIT_MS)
         _shot(gm, label.split(" ")[0].lower())
         button.click()
 
