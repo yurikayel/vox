@@ -4,13 +4,6 @@ import * as render from "../render.js";
 import * as share from "../share.js";
 import * as localAccount from "../identity/index.js";
 import * as oauthProfile from "../oauth-profile.js";
-import {
-  bindEmailEntryForm,
-  clearGenesisResume,
-  readGenesisResume,
-  restoreFromForm,
-  resumeGenesisAfterRender,
-} from "./onboarding-email.js";
 import * as meshProfile from "../mesh-profile.js";
 import * as centralMemory from "../central-memory.js";
 import { syncIdentity } from "./screens-network.js";
@@ -23,7 +16,19 @@ import {
   shouldShowCantinaGate,
 } from "./cantina-gate.js";
 import { forgetDraftsInTab } from "./inline-composer-state.js";
-import { ensureOnboardingSideEffects, hideSkipForInvite, saveInviterContact, isOAuthClientConfigured, isTypingSomewhere, restoredToast } from "./onboarding-side-effects.js";
+import {
+  ensureOnboardingSideEffects,
+  hideSkipForInvite,
+  saveInviterContact,
+  isOAuthClientConfigured,
+  isTypingSomewhere,
+  restoredToast,
+  clearGenesisResume,
+  bindCustomNameFormLazy,
+  bindRestoreFormLazy,
+  resumeGenesisEmailLazy,
+} from "./onboarding-side-effects.js";
+export { onboardingEmail } from "./onboarding-side-effects.js";
 import { showHome } from "./screens-home.js";
 import * as readFirst from "./read-first.js";
 import { startStorageDurability } from "./storage-durability-flow.js";
@@ -165,46 +170,18 @@ async function finishNameOnlyEntry(rawName, modalContainer, onComplete) {
   }
 }
 
-/**
- * Liga o formulário de nome e e-mail da entrada.
- *
- * @param {HTMLElement} modalContainer Contêiner do modal.
- * @param {Function} onComplete Chamado ao concluir.
- */
-function bindCustomNameForm(modalContainer, onComplete) {
-  const form = document.getElementById("form-oauth-custom-name");
-  if (!form) return;
-  const genesisResume = readGenesisResume();
-  const entryResume = genesisResume?.step === "entry" ? genesisResume : null;
-  bindEmailEntryForm(form, {
-    finish: (result, toastMsg) => completeEntryOnboarding(modalContainer, onComplete, result, toastMsg),
-    finishNameOnly: (rawName) => void finishNameOnlyEntry(rawName, modalContainer, onComplete),
-    entryResume,
-  });
-}
+/** Geração atual do modal de entrada: invalida cargas assíncronas antigas ao fechar ou reabrir. */
+let genesisModalGen = 0;
 
-/**
- * Liga o formulário "Já tenho conta" (senha, palavras, código ou arquivos).
- *
- * @param {HTMLElement} modalContainer Contêiner do modal.
- * @param {Function} onComplete Chamado ao concluir.
- */
-function bindSovereignPassphraseForm(modalContainer, onComplete) {
-  const form = document.getElementById("form-oauth-restore-passphrase");
-  if (!form) return;
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const btn = document.getElementById("btn-oauth-restore-passphrase");
-    setOAuthButtonBusy(btn, true);
-    setOAuthEnrichError("");
-    try {
-      await restoreFromForm(modalContainer, (ok) => completeRestoredOnboarding(modalContainer, onComplete, ok));
-    } catch (err) {
-      setOAuthEnrichError(err?.message || "Erro ao decifrar cofre soberano.");
-    } finally {
-      setOAuthButtonBusy(btn, false);
-    }
-  });
+/** Liga formulários e retomada assíncrona de e-mail/cofre para a abertura atual do modal. */
+function wireGenesisEmailFlows(modalContainer, onComplete, isCurrent) {
+  const finish = (result, toastMsg) => completeEntryOnboarding(modalContainer, onComplete, result, toastMsg);
+  const finishNameOnly = (rawName) => void finishNameOnlyEntry(rawName, modalContainer, onComplete);
+  const onRestored = (ok) => completeRestoredOnboarding(modalContainer, onComplete, ok);
+  bindCustomNameFormLazy({ finish, finishNameOnly, isCurrent, setBusy: setOAuthButtonBusy, setError: setOAuthEnrichError });
+  bindRestoreFormLazy({ modalContainer, onRestored, isCurrent, setBusy: setOAuthButtonBusy, setError: setOAuthEnrichError });
+  const hooks = { onEmailKitFinish: finish, onMeshRestored: async (ok) => onRestored(await withName(ok, "")) };
+  resumeGenesisEmailLazy({ modalContainer, hooks, isCurrent, onError: setOAuthEnrichError });
 }
 
 /** Quando true, o pacto de boas-vindas é a última etapa do próprio onboarding (sem 2º modal). */
@@ -215,6 +192,7 @@ let genesisWithPact = false;
  * acesso, avança para a etapa "pacto" no mesmo modal; senão fecha e segue o callback.
  */
 function endGenesis(modalContainer, onComplete, res) {
+  genesisModalGen += 1;
   const pactPending = genesisWithPact && !isPactComplete();
   if (pactPending && render.showGenesisStep(modalContainer, "pact")) {
     bindPactActions(modalContainer);
@@ -248,6 +226,8 @@ function completeRestoredOnboarding(modalContainer, onComplete, ok) {
 export function openOAuthEnrichModal({ onComplete, withPact = false, mode = "entry", nameOnly = false } = {}) {
   const modalContainer = document.getElementById("modal-container");
   if (!modalContainer) return;
+  const gen = (genesisModalGen += 1);
+  const isCurrent = () => gen === genesisModalGen;
   genesisWithPact = withPact;
 
   render.renderOAuthEnrich(modalContainer, { invite: inviteArrival.peekInviteArrival(), mode, requireName: Boolean(parseRoute().joinP2p), nameOnly }); // convite de mesa: nome e idade, sem "pular"
@@ -259,8 +239,7 @@ export function openOAuthEnrichModal({ onComplete, withPact = false, mode = "ent
   });
   document.getElementById("btn-genesis-continuar")?.addEventListener("click", () => leaveEntryWithoutAccount(modalContainer));
   applyOAuthProviderAvailability();
-  bindCustomNameForm(modalContainer, onComplete);
-  bindSovereignPassphraseForm(modalContainer, onComplete);
+  wireGenesisEmailFlows(modalContainer, onComplete, isCurrent);
 
   document.getElementById("btn-oauth-skip")?.addEventListener("click", () => {
     if (parseRoute().joinP2p) return;
@@ -273,11 +252,6 @@ export function openOAuthEnrichModal({ onComplete, withPact = false, mode = "ent
   bindOAuthProviderButton({ btnId: "btn-oauth-google", signInFn: () => oauthProfile.signInWithGoogle(), fallbackError: "Google indisponível", labelFn: () => "Perfil enriquecido com Google.", modalContainer, onDone: onComplete });
   bindOAuthProviderButton({ btnId: "btn-oauth-meta", signInFn: () => oauthProfile.signInWithMeta(), fallbackError: "Meta indisponível", labelFn: () => "Perfil enriquecido com Meta.", modalContainer, onDone: onComplete });
   bindOAuthProviderButton({ btnId: "btn-oauth-github", signInFn: () => oauthProfile.signInWithGithub(), fallbackError: "GitHub indisponível", labelFn: (res) => `Perfil enriquecido com GitHub (@${res.profile?.handle || ""}).`, modalContainer, onDone: onComplete });
-
-  resumeGenesisAfterRender(modalContainer, {
-    onEmailKitFinish: (result, toastMsg) => completeEntryOnboarding(modalContainer, onComplete, result, toastMsg),
-    onMeshRestored: async (ok) => completeRestoredOnboarding(modalContainer, onComplete, await withName(ok, "")),
-  });
 }
 
 /**
@@ -383,6 +357,7 @@ export function openEntryAt(step) {
  * @returns {void}
  */
 function leaveEntryWithoutAccount(modalContainer) {
+  genesisModalGen += 1;
   setOAuthEnrichError("");
   if (!isPactComplete()) localStorage.removeItem(CANTINA_STORAGE_KEY);
   restoredAwaitingRedraw = false; // saiu sem aceitar o 18+: o pedido de redesenho não vale para a próxima entrada
