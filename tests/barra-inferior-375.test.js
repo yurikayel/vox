@@ -41,4 +41,15 @@ test("barra inferior em 375 px: rótulo mantém piso de 10 px e cabe em 74,2 px 
   const at375Px = (Number.parseFloat(match[2]) / 100) * LARGURA_CELULAR;
   assert.ok(floorPx >= 10, `piso abaixo de 10 px: ${floorPx}`);
   assert.ok(at375Px <= 10.2, `rótulo em 375 px muito largo (${at375Px.toFixed(3)} px > 10.2 px): ${fontRaw}`);
+
+  // DejaVu Sans (Linux CI) não tem peso 600: 600 sobe para 700 (negrito, ~20% mais largo) e estoura 75 px em "Comunidades".
+  const weightRaw = ultimaDeclaracao(".agora-ui .tab-item .tab-label", "font-weight");
+  const weight = Number.parseInt(weightRaw ?? "", 10);
+  assert.ok(Number.isFinite(weight) && weight <= 500, `font-weight deve ser <= 500 para não cair em negrito no Linux, recebeu: ${weightRaw}`);
+
+  const svAgoraRegras = regrasAchatadas(css.readCss("sv-agora.css"));
+  const svTracking = svAgoraRegras.filter((r) => r.seletor === ".agora-ui .tab-item .tab-label" && r.corpo.has("letter-spacing")).at(-1)?.corpo.get("letter-spacing");
+  const agoraTracking = ultimaDeclaracao(".agora-ui .tab-item .tab-label", "letter-spacing");
+  assert.ok(Number.parseFloat(agoraTracking ?? "0") < 0, `letter-spacing em agora.css deve dar folga (< 0), recebeu: ${agoraTracking}`);
+  assert.ok(Number.parseFloat(svTracking ?? "0") < 0, `letter-spacing em sv-agora.css deve dar folga (< 0), recebeu: ${svTracking}`);
 });

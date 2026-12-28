@@ -6,6 +6,15 @@ Como manter: cada PR com mudança visível cria `changelog.d/<slug>.md` (ver `ch
 
 ## [Não lançado]
 
+## [2026-12-28] — SW `v7.184-mvp-alpha` (corte `develop → main`)
+
+*Corrige 3 E2Es Linux do nightly, comprova iniciativa ponta a ponta (#955) e eleva timeout do E2E full nightly para 35 min (#1031)*
+
+- Navegação mobile: na barra inferior de 375 px, o rótulo reduz `font-weight` para `500`, aplica `letter-spacing: -0.02em` e remove `padding-inline` para que "Comunidades" caiba em uma linha também com DejaVu Sans no Linux CI.
+- Mesa mobile: com Ferramentas aberta em 320×568, a altura máxima de `sv-dock-body` desconta faixa do alto, linha da vez e altura da Carta X, impedindo que a Carta X cubra a linha da vez mesmo quando a faixa de conta quebra linha no Linux.
+- Testes E2E da Mesa: usa `timeout=WAIT_MS` consistente em `_tray` (`test_peca_de_quem_joga_e2e`) e valida ponta a ponta a iniciativa projetada do Mestre (contagem, ordem, rolagens e turno sem vazar combatente oculto, #955).
+- CI: eleva timeout de E2E full nightly de 20 para 35 min para evitar corte antes dos tracebacks (#1031).
+
 ## [2026-12-27] — SW `v7.183-mvp-alpha` (corte `develop → main`)
 
 *Vitrine EN + licença AGPL-3.0 verbatim, remoção editorial, correção LEG-02 e 8/8 E2E nightly (#1031)*

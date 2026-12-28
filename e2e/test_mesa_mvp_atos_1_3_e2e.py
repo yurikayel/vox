@@ -74,6 +74,45 @@ def _aguardar_nota_intacta(test, gm):
 
 
 
+_INITIATIVE_JS = """async () => {
+  const st = (await import('/js/dungeon/dungeon-state.js')).getDungeonSession();
+  const sc = st.campaignDoc?.scenesById?.[st.campaignDoc?.activeSceneId];
+  const gmIds = new Set((sc?.tokens || []).filter((t) => t.layer === 'gm').map((t) => t.tokenId));
+  const init = st.initiative || { active: false, round: 1, turnIndex: 0, entries: [] };
+  return {
+    active: Boolean(init.active), round: init.round, turnIndex: init.turnIndex,
+    entries: (init.entries || []).map((e) => ({ name: e.name, roll: e.roll, secret: Boolean(e.hidden) || gmIds.has(e.tokenId) })),
+  };
+}"""
+
+
+def _expected_initiative(gm_init):
+    """Projeção esperada da iniciativa do Mestre na visão do jogador (sem combatentes ocultos)."""
+    visible = [{"name": e["name"], "roll": e["roll"], "secret": False} for e in gm_init["entries"] if not e["secret"]]
+    active = gm_init["entries"][gm_init["turnIndex"]] if gm_init["entries"] and 0 <= gm_init["turnIndex"] < len(gm_init["entries"]) else None
+    turn_index = next((i for i, e in enumerate(visible) if active and e["name"] == active["name"] and e["roll"] == active["roll"]), -1) if visible else 0
+    return {"active": gm_init["active"], "round": gm_init["round"], "turnIndex": turn_index, "entries": visible}
+
+
+def _wait_gm_initiative_full(page, expected_count):
+    """Espera o Mestre concluir o despacho de todas as entradas de iniciativa (uma op por token)."""
+    for _ in range(60):
+        init = page.evaluate(_INITIATIVE_JS)
+        if init["active"] and len(init["entries"]) >= expected_count:
+            return init
+        page.wait_for_timeout(150)
+    raise AssertionError(f"iniciativa do Mestre incompleta: {page.evaluate(_INITIATIVE_JS)} (esperado >= {expected_count})")
+
+
+def _wait_initiative_match(page, expected):
+    """Espera o estado de iniciativa do jogador bater com a projeção do Mestre (ordem, rolagens, rodada e vez)."""
+    for _ in range(60):
+        if page.evaluate(_INITIATIVE_JS) == expected:
+            return
+        page.wait_for_timeout(150)
+    raise AssertionError(f"iniciativa do jogador divergiu: obtido={page.evaluate(_INITIATIVE_JS)} esperado={expected}")
+
+
 def _session(page):
     """Estado lido da memória da aba: flags `vox.lab.*` gravadas, rolagens (visibilidade), tokens e andares."""
     return page.evaluate(_SESSION_JS)
@@ -236,9 +275,16 @@ class MesaMvpAtos1a3E2ETests(PlaywrightE2EHarness):
             gm.locator("details[data-sv-initiative] > summary").click()
             gm.locator("button[data-dungeon='roll-initiative']").click()
             painel = gm.locator("[aria-label='Rastreador de Iniciativa']")
+            gm_init = _wait_gm_initiative_full(gm, 3)  # Lyra (padrão) + Kael + Guardião da Cripta
             turno = painel.locator("li", has_text="TURNO").inner_text()
+            esperada = _expected_initiative(gm_init)
+            self.assertEqual(len(esperada["entries"]), 2)
+            _wait_initiative_match(kael, esperada)
+            painel_kael = kael.locator("[aria-label='Rastreador de Iniciativa']")
+            expect(painel_kael).to_contain_text("2 combatente(s)")
             gm.locator("button[data-dungeon='next-turn']").click()
             expect(painel.locator("li", has_text="TURNO")).not_to_have_text(turno)  # a vez passou
+            _wait_initiative_match(kael, _expected_initiative(gm.evaluate(_INITIATIVE_JS)))
             for nome in ("Kael", "Guardião da Cripta"):
                 gm.locator("button[data-dungeon='select-token']", has_text=nome).click()
                 botao = gm.locator("button[data-dungeon='toggle-condition']", has_text="Envenenado")
