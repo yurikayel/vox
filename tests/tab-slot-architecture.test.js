@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as render from "../client/js/render.js";
+import * as desenhoComunidade from "../client/js/render/community.js";
 import * as desenhoPerfil from "../client/js/render/profile.js";
 
 function createContainer() {
@@ -66,7 +67,7 @@ test("tab-slot-architecture - renderCommunity renders persistent layout slot and
     title: "Cinema Brasil",
     description: "Debates e mostras de cinema",
   };
-  render.renderCommunity(main, "cinema-brasil", [], meta, {
+  desenhoComunidade.renderCommunity(main, "cinema-brasil", [], meta, {
     activeTab: "posts",
   });
 
@@ -81,7 +82,7 @@ test("tab-slot-architecture - renderCommunity renders persistent layout slot and
 
 test("tab-slot-architecture - renderCommunityTabContent returns only tabbed content without header", () => {
   const meta = { id: "cinema-brasil", title: "Cinema Brasil" };
-  const membersHtml = render.renderCommunityTabContent("members", {
+  const membersHtml = desenhoComunidade.renderCommunityTabContent("members", {
     communityId: "cinema-brasil",
     meta,
     recentPeople: [{ routeId: "vx_user1", name: "User 1" }],
@@ -90,7 +91,7 @@ test("tab-slot-architecture - renderCommunityTabContent returns only tabbed cont
   assert.ok(!membersHtml.includes("community-vox-nav"), "Tab content must not repeat community-vox-nav");
   assert.ok(membersHtml.includes("community-vox-members-panel"), "Members tab must render members panel");
 
-  const listingsHtml = render.renderCommunityTabContent("listings", {
+  const listingsHtml = desenhoComunidade.renderCommunityTabContent("listings", {
     communityId: "cinema-brasil",
     meta,
   });

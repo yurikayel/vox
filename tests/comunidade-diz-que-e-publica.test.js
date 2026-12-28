@@ -5,7 +5,7 @@
 import "./setup.js";
 import test from "node:test";
 import assert from "node:assert/strict";
-import * as render from "../client/js/render.js";
+import * as render from "../client/js/render/community.js";
 import { renderComposeCommunity } from "../client/js/render/profile-compose-wizards.js";
 
 const PROMESSA = /moderada|aprovação|fechada|privada|restrita/i;

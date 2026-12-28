@@ -5,7 +5,7 @@ import * as listingUi from "../client/js/listing-ui.js";
 import * as listing from "../client/js/listing.js";
 import * as localAccount from "../client/js/identity/local-account.js";
 import * as gossipRetract from "../client/js/gossip-retract-ui.js";
-import * as render from "../client/js/render.js";
+import * as render from "../client/js/render/community-governance.js";
 
 test.afterEach(() => {
   gossipRetract.__setGossipRetractUiEnabledForTests(null);

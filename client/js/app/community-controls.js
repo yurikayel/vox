@@ -6,14 +6,13 @@ import { escapeHtml } from "../shared/html.js";
 import { renderStateCard } from "../shared/state-card.js";
 import { compressCommunityAvatarFile, validateCommunityAvatarFile, acceptCommunityAvatarDataUrl } from "../shared/community-avatar-image.js";
 import { CONTACT_NOT_SAVED, addContactAndNotify } from "./contact-notify-flow.js";
-import * as render from "../render.js";
 import * as share from "../share.js";
 import * as cacheNode from "../cache-node.js";
 import * as peers from "../peers.js";
 import * as localAccount from "../identity/index.js";
 import * as communityUpdates from "../community-updates.js";
 import * as communitySeed from "../community-seed-checklist.js";
-import { TOPICS_PAGE_SIZE } from "../render/community.js";
+import { TOPICS_PAGE_SIZE, renderCommunityTopicRow } from "../render/community.js";
 import { orderCommunityTopics } from "../community-topic-order.js";
 import { parseRoute } from "./route-parse.js";
 import { route } from "./navigation.js";
@@ -394,7 +393,7 @@ function refreshCommunityTopicList(main, communityId, filteredTopics, state, sea
     updatePaginationControl(main, 0, state.limit, null);
     return;
   }
-  listEl.innerHTML = ordered.slice(0, state.limit).map((t) => render.renderCommunityTopicRow({ ...t, communityId })).join("");
+  listEl.innerHTML = ordered.slice(0, state.limit).map((t) => renderCommunityTopicRow({ ...t, communityId })).join("");
   updatePaginationControl(main, ordered.length, state.limit, () => {
     state.limit += TOPICS_PAGE_SIZE;
     refreshCommunityTopicList(main, communityId, filteredTopics, state, searchInput);

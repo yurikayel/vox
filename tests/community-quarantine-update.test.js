@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import * as cu from "../client/js/community-updates.js";
 import * as cacheNode from "../client/js/cache-node.js";
 import * as localAccount from "../client/js/identity/local-account.js";
-import * as render from "../client/js/render.js";
+import * as render from "../client/js/render/community.js";
 import { toggleCommunityQuarantine } from "../client/js/app/community-controls.js";
 import {
   wantsNewKeyQuarantine,

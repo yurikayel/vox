@@ -80,7 +80,10 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // 295 → 291: o compositor inline (`app/inline-composer.js`, `inline-composer-media.js`, `inline-composer-tags.js`,
   // `inline-composer-voice.js`) saiu do boot (carregado sob demanda via `app/lazy-module.js` em `app/screens-home.js`,
   // mantendo `app/inline-composer-state.js` no boot); o medido é 287 (4 de folga).
-  maxGraphModules: 291,
+  // 291 → 281: o agregador `render.js` deixou de reexportar `render/community.js` (`app/screens-home.js` importa
+  // `renderHome` direto de `render/community-home.js`, e as telas sob demanda importam `render/community.js` /
+  // `render/community-governance.js` direto), tirando 10 módulos do boot; o medido é 277 (4 de folga).
+  maxGraphModules: 281,
   // Cascata do grafo estático (PM-01): profundidade máxima de `import` a partir de `js/app.js` (a entrada é 0). Cada nível é uma ida e
   // volta a mais em Slow 3G, porque o navegador só descobre o módulo filho depois de baixar e ler o pai. Catraca "não piora", calibrada
   // no valor medido (6, nas pontas `governance.js` e `media-lofi.js`; `nostr-event.js` saiu com `nostr-transport.js`; `media-lofi.js` passou a ter distância 6 sem o
@@ -109,7 +112,8 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // 12.770 → 12.700: sem `app/onboarding-email.js` no boot (−5,9 KiB gzip líquidos), o medido é 12.528 ms (+ 8 KiB = 12.615 ms); folga ~1,4%.
   // 12.700 → 12.440: sem `app/screens-community.js` e os 5 módulos que só ela puxa no boot (−23,5 KiB gzip), o medido é 12.271 ms (+ 8 KiB = 12.358 ms); folga ~1,4%.
   // 12.440 → 12.320: sem `app/inline-composer.js` e os 3 módulos que só ele puxa no boot (−10,5 KiB gzip líquidos), o medido é 12.157 ms (+ 8 KiB = 12.244 ms); folga ~1,3%.
-  maxColdBootMs: 12_320,
+  // 12.320 → 12.040: sem `render/community.js` no agregador `render.js` (10 módulos fora do boot, −25,9 KiB gzip), o medido é 11.874 ms (+ 8 KiB = 11.961 ms); folga ~1,4%.
+  maxColdBootMs: 12_040,
 });
 
 /** Parâmetros do perfil simulado Slow 3G (LAN-23). */

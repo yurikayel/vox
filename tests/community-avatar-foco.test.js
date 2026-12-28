@@ -10,7 +10,7 @@
 import "./setup.js";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import * as render from "../client/js/render.js";
+import * as render from "../client/js/render/community-home.js";
 import { buildChain, cascade } from "./helpers/css-cascata.js";
 import { assertRatio, hexOf, resolveTheme } from "./helpers/css-tema.js";
 

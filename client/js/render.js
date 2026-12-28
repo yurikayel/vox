@@ -50,30 +50,7 @@ export {
 
 export { renderTopic, renderTopicDetailText } from "./render/topic.js";
 
-export {
-  renderHome,
-  renderCommunityPeopleStrip,
-  renderCommunity,
-  renderCommunityAvatarHtml,
-  renderCommunityOrkutMembersBox,
-  renderCommunityTopicRow,
-  renderCommunityGovernanceTab,
-  renderProposalItem,
-  renderProposalStatusBadge,
-  renderListingItem,
-  renderComposeProposal,
-  computeCommunityNeighborStats,
-  renderCommunitySeedChecklist,
-  insertPendingVote, renderCommunityPanels,
-  renderCommunityTabContent,
-  renderCommunityTopicFeedInner,
-  renderCommunityPostsTab,
-  TOPICS_PAGE_SIZE,
-  CIVIC_TAGS,
-  extractTopicCivicTag,
-  renderNewKeyHeldNoticeHtml,
-} from "./render/community.js";
-// A proposta (`render/proposal.js`), o Perfil, as telas de compor (`render/profile*.js`), as Redes Vinculadas
+// A comunidade (`render/community.js`, exceto `renderHome` importado direto em `app/screens-home.js`), a proposta (`render/proposal.js`), o Perfil, as telas de compor (`render/profile*.js`), as Redes Vinculadas
 // (`render/linked-accounts-ui.js`), as DMs (`render/dm.js`) e o Status (`render/status.js`) não passam por aqui: este agregador
 // está no boot e essas telas, não (PM-01). Cada tela importa o seu desenho direto.
 

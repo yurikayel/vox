@@ -3,6 +3,7 @@
 import * as bskyFeed from "../bsky-feed.js";
 import * as gql from "../graphql.js";
 import * as render from "../render.js";
+import { renderHome } from "../render/community-home.js";
 import * as mock from "../mock.js";
 import * as share from "../share.js";
 import * as mod from "../moderation.js";
@@ -504,14 +505,14 @@ export async function showCommunities() {
     const { enriched, totalUnread } = await enrichCommunitiesWithUnread(merged);
     main.innerHTML = "";
     if (gateway) render.renderGatewayBanner(main, gateway);
-    render.renderHome(main, enriched, { totalUnread });
+    renderHome(main, enriched, { totalUnread });
   } catch {
     main.innerHTML = "";
     const localComms = await cacheNode.getLocalCommunities();
     const fb = mock.mockCommunities();
     const list = [...localComms, ...fb.items].sort((a, b) => (a.id === "vox" ? -1 : b.id === "vox" ? 1 : 0));
     const { enriched, totalUnread } = await enrichCommunitiesWithUnread(list);
-    render.renderHome(main, enriched, { totalUnread });
+    renderHome(main, enriched, { totalUnread });
   }
 }
 
