@@ -1,1 +1,0 @@
-- CI: eleva timeout de E2E full nightly de 20 para 35 min para evitar corte antes dos tracebacks (#1031).
