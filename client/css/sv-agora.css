@@ -1133,7 +1133,7 @@ summary {
   .agora-ui .tab-nav > .tab-item[data-tab="subversus"] { grid-column: 3; grid-row: 1; }
 
   .agora-ui .tab-item .tab-label {
-    letter-spacing: 0;
+    letter-spacing: -0.02em;
     text-transform: none;
   }
 }
