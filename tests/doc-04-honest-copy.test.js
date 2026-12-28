@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as render from "../client/js/render.js";
+import { renderHome } from "../client/js/render/community-home.js";
 import * as desenhoPerfil from "../client/js/render/profile.js";
 import { renderDemoModeBanner } from "../client/js/render/shell.js";
 import { MOCK_DEMO_COMMUNITY } from "../client/js/mock.js";
@@ -37,7 +38,7 @@ test("DOC-04 - home comunidade: origem malha vs gateway (não Permaweb)", () => 
     { id: "a", title: "Malha", description: "x", isLocalP2p: true, memberCount: 2 },
     { id: "b", title: "Espelho", description: "y", isLocalP2p: false, memberCount: 1 },
   ];
-  render.renderHome(main, communities);
+  renderHome(main, communities);
   assert.match(main.innerHTML, /Entre aparelhos/);
   assert.match(main.innerHTML, /Via gateway/);
   assert.ok(!main.innerHTML.includes("Permaweb"));

@@ -8,7 +8,7 @@ import { installFakeDom, settle } from "./helpers/cov-t2-dom.mjs";
 import { waitUntil } from "./helpers/wait-until.js";
 import { readCss, ruleBody } from "./helpers/css-contrato.js";
 import { contaEntrou } from "./helpers/conta-entrou.js";
-import * as render from "../client/js/render.js";
+import * as render from "../client/js/render/community.js";
 
 globalThis.fetch = async () => { throw new Error("offline"); };
 
