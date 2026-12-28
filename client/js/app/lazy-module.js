@@ -165,9 +165,21 @@ export const qrUrlSheet = lazyModule(async () => {
   return qr;
 });
 
+/**
+ * Fluxo de denúncia e revisão moderativa (`app/report-flow.js`, `report-dm.js` e `report-review-flow.js`) sai do boot:
+ * carrega no primeiro clique em "Denunciar" ou nos botões da faixa de revisão e liga os ouvintes uma vez só.
+ * Os módulos seguem no `SHELL_ASSETS`, então abrem offline.
+ */
+export const reportFlow = lazyModule(async () => {
+  const flow = await import("./report-flow.js");
+  flow.attachReportHandlers(document);
+  return flow;
+});
+
 /** Gatilhos que abrem a folha; os mesmos que o ouvinte de `explode-events.js` trata depois de carregada. */
 const EXPLODE_TRIGGERS = ".btn-share-post, #btn-share-topic, .btn-explode-post";
 const QR_URL_TRIGGERS = "[data-qr-share], [data-qr-url]";
+const REPORT_TRIGGERS = ".btn-report-post, .btn-review-restore, .btn-review-keep, .btn-review-leave";
 
 /**
  * Acrescenta ao aviso da falha o botão "Recarregar a página", no padrão do "Desfazer" do aviso de publicação.
@@ -268,6 +280,21 @@ export function attachQrUrlLazyTrigger(doc = globalThis.document, avisar = () =>
     loader: qrUrlSheet,
     match: matchQrUrlTrigger,
     mark: "qrRepetido",
+    reloadText: EXPLODE_RELOAD_TEXT,
+  });
+}
+
+/**
+ * Liga o ouvinte que carrega o fluxo de denúncia e revisão no primeiro clique em `.btn-report-post` ou nos botões da faixa de revisão.
+ * @param {Document} [doc=globalThis.document] Documento que recebe o ouvinte.
+ * @param {(texto: string, opcoes?: { recarregar?: boolean }) => HTMLElement|void} [avisar] Mostra o aviso de falha de carga.
+ * @returns {void}
+ */
+export function attachReportLazyTrigger(doc = globalThis.document, avisar = () => {}) {
+  attachLazyClickTrigger(doc, avisar, {
+    loader: reportFlow,
+    match: (e) => e.target?.closest?.(REPORT_TRIGGERS),
+    mark: "reportRepetido",
     reloadText: EXPLODE_RELOAD_TEXT,
   });
 }
