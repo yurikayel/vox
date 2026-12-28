@@ -1,0 +1,1 @@
+- Desempenho: o fluxo de denúncia e revisão (`app/report-flow.js`, `app/report-dm.js` e `app/report-review-flow.js`) sai do boot inicial e carrega sob demanda no primeiro clique em "Denunciar" ou nos botões da faixa de revisão, mantendo o precache offline (309 → 306 módulos no grafo estático).

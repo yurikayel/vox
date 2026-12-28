@@ -64,7 +64,9 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // e `render/status.js` saiu de `render.js` levando `shared/table-scroll.js` (3 módulos no total); o medido é 313 (4 de folga).
   // 317 → 313: `qr-url.js` e seus 3 módulos de codificação (`qr-url-codec.js`, `qr-url-gf.js`, `qr-url-layout.js`) saíram do boot
   // (carregados sob demanda via `app/lazy-module.js` em `app.js` e `app/post-more-menu.js`); o medido é 309 (4 de folga).
-  maxGraphModules: 313,
+  // 313 → 310: o fluxo de denúncia e revisão (`app/report-flow.js`, `app/report-dm.js`, `app/report-review-flow.js`) saiu do boot
+  // (carregado sob demanda via `app/lazy-module.js` em `app.js`); o medido é 306 (4 de folga).
+  maxGraphModules: 310,
   // Cascata do grafo estático (PM-01): profundidade máxima de `import` a partir de `js/app.js` (a entrada é 0). Cada nível é uma ida e
   // volta a mais em Slow 3G, porque o navegador só descobre o módulo filho depois de baixar e ler o pai. Catraca "não piora", calibrada
   // no valor medido (6, nas pontas `governance.js`, `media-lofi.js` e `nostr-event.js`; `media-lofi.js` passou a ter distância 6 sem o
@@ -86,7 +88,8 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // 13.530 → 13.410: sem `render/frase-do-dia.js` e `data/frases-dominio-publico.js` em `render/feed-chrome.js` (−10,6 KiB gzip), o medido é 13.221 ms (+ 8 KiB = 13.309 ms); folga ~1,4%.
   // 13.410 → 13.290: sem `render/dm.js`, `render/status.js` e `shared/table-scroll.js` no agregador `render.js` (−11,0 KiB gzip), o medido é 13.101 ms (+ 8 KiB = 13.188 ms); folga ~1,4%.
   // 13.290 → 13.180: sem `qr-url.js` e seus 3 módulos de codificação no boot (−9,4 KiB gzip), o medido é 12.998 ms (+ 8 KiB = 13.085 ms); folga ~1,4%.
-  maxColdBootMs: 13_180,
+  // 13.180 → 13.050: sem `app/report-flow.js`, `app/report-dm.js` e `app/report-review-flow.js` no boot (−11,3 KiB gzip), o medido é 12.874 ms (+ 8 KiB = 12.961 ms); folga ~1,4%.
+  maxColdBootMs: 13_050,
 });
 
 /** Parâmetros do perfil simulado Slow 3G (LAN-23). */
