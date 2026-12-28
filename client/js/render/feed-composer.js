@@ -6,7 +6,6 @@
 import * as mock from "../mock.js";
 import * as i18n from "../i18n-pt-br.js";
 import { escapeHtml, renderAvatarHtml } from "./util.js";
-import { composerPreviewImageAltAttr } from "../composer-media.js";
 import { MEDIA_DENIED_MESSAGE, mediaAllowed } from "../age-gate.js";
 
 /**
@@ -60,7 +59,7 @@ function renderComposerAspectBar() {
 function renderComposerPreviewWrap() {
   return `
     <div class="inline-composer-preview hidden" id="inline-topic-preview-wrap" hidden>
-      <img id="inline-topic-preview" class="inline-composer-preview-img hidden" ${composerPreviewImageAltAttr()} hidden />
+      <img id="inline-topic-preview" class="inline-composer-preview-img hidden" alt="" hidden />
       <div id="inline-topic-preview-audio-wrap" class="inline-composer-preview-audio hidden" hidden>
         <div class="inline-composer-preview-audio-header">
           <span>🎙️</span>

@@ -83,11 +83,13 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // 291 → 281: o agregador `render.js` deixou de reexportar `render/community.js` (`app/screens-home.js` importa
   // `renderHome` direto de `render/community-home.js`, e as telas sob demanda importam `render/community.js` /
   // `render/community-governance.js` direto), tirando 10 módulos do boot; o medido é 277 (4 de folga).
-  maxGraphModules: 281,
+  // 281 → 279: `render/feed-composer.js` deixou de importar `composerPreviewImageAltAttr` de `composer-media.js`
+  // (trocado pelo literal `alt=""`), tirando `composer-media.js` e `media-lofi.js` do boot; o medido é 275 (4 de folga).
+  maxGraphModules: 279,
   // Cascata do grafo estático (PM-01): profundidade máxima de `import` a partir de `js/app.js` (a entrada é 0). Cada nível é uma ida e
   // volta a mais em Slow 3G, porque o navegador só descobre o módulo filho depois de baixar e ler o pai. Catraca "não piora", calibrada
-  // no valor medido (6, nas pontas `governance.js` e `media-lofi.js`; `nostr-event.js` saiu com `nostr-transport.js`; `media-lofi.js` passou a ter distância 6 sem o
-  // atalho via `render/dm.js`; `data/frases-dominio-publico.js` saiu com `render/frase-do-dia.js`, `bsky-oauth.js`,
+  // no valor medido (6, na ponta `governance.js`; `media-lofi.js` saiu com `composer-media.js`, `nostr-event.js` saiu com `nostr-transport.js`;
+  // `data/frases-dominio-publico.js` saiu com `render/frase-do-dia.js`, `bsky-oauth.js`,
   // `linked-accounts-scope.js` e `linked-accounts-secrets.js` saíram com `render/linked-accounts-ui.js`, e era 8 até a convocação da
   // assembleia sair do boot). Para baixar: troque um import estático da ponta por `import()` ou achate a cadeia, rode o gate e aperte o
   // teto para o novo valor medido, no mesmo PR.
@@ -113,7 +115,8 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // 12.700 → 12.440: sem `app/screens-community.js` e os 5 módulos que só ela puxa no boot (−23,5 KiB gzip), o medido é 12.271 ms (+ 8 KiB = 12.358 ms); folga ~1,4%.
   // 12.440 → 12.320: sem `app/inline-composer.js` e os 3 módulos que só ele puxa no boot (−10,5 KiB gzip líquidos), o medido é 12.157 ms (+ 8 KiB = 12.244 ms); folga ~1,3%.
   // 12.320 → 12.040: sem `render/community.js` no agregador `render.js` (10 módulos fora do boot, −25,9 KiB gzip), o medido é 11.874 ms (+ 8 KiB = 11.961 ms); folga ~1,4%.
-  maxColdBootMs: 12_040,
+  // 12.040 → 11.960: sem `composer-media.js` e `media-lofi.js` via `render/feed-composer.js` (−6,9 KiB gzip), o medido é 11.799 ms (+ 8 KiB = 11.886 ms); folga ~1,4%.
+  maxColdBootMs: 11_960,
 });
 
 /** Parâmetros do perfil simulado Slow 3G (LAN-23). */
