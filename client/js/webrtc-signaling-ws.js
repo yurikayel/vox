@@ -2,7 +2,6 @@
  * @file Sinalização WebSocket e Nostr: conexão, reconexão e despacho de mensagens.
  * @module webrtc-signaling-ws
  */
-import { createNostrTransport, DEFAULT_ROOM } from "./nostr-transport.js";
 import { recordSignalingDial } from "./signaling-telemetry.js";
 import {
   loadSignalingConfig,
@@ -136,15 +135,51 @@ function onNostrSignalingMessage(msg) {
   void handleSignalingMessage(msg);
 }
 
+let nostrLoader = () => import("./nostr-transport.js");
+
+/**
+ * Troca o carregador dinâmico do transporte Nostr nos testes e devolve a função que restaura o original.
+ * @param {() => Promise<typeof import("./nostr-transport.js")>} next Novo carregador.
+ * @returns {() => void} Restaurador.
+ */
+export function useNostrLoaderForTests(next) {
+  const prev = nostrLoader;
+  nostrLoader = next;
+  return () => { nostrLoader = prev; };
+}
+
+/**
+ * Carrega o transporte Nostr sob demanda; em falha, preserva a sinalização WebSocket.
+ * @returns {Promise<typeof import("./nostr-transport.js")|null>}
+ */
+async function loadNostrTransportModule() {
+  try {
+    return await nostrLoader();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Diz se o estado atual permite iniciar o transporte Nostr.
+ * @returns {boolean}
+ */
+function canStartNostrSignaling() {
+  return !getNostrTransport() && getIsWebRtcEnabled() && Boolean(getCurrentPeerId());
+}
+
 /**
  * Inicia a sinalização por Nostr.
  * @returns {Promise<void>} Conclui quando iniciada.
  */
 async function startNostrSignaling() {
-  if (getNostrTransport() || !getIsWebRtcEnabled() || !getCurrentPeerId()) return;
+  if (!canStartNostrSignaling()) return;
   if (typeof process !== "undefined" && process.env?.NODE_ENV === "test") return;
   const config = await loadSignalingConfig();
   if (!isNostrSignalingEnabled(config) || typeof WebSocket === "undefined") return;
+  const nostrMod = await loadNostrTransportModule();
+  if (!nostrMod || !canStartNostrSignaling()) return;
+  const { createNostrTransport, DEFAULT_ROOM } = nostrMod;
   const transport = createNostrTransport({
     relays: getNostrSignalingRelays(config),
     room: config.nostrSignaling?.room || DEFAULT_ROOM,

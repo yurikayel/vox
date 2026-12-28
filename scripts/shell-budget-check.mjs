@@ -70,10 +70,12 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // (carregado sob demanda via `app/lazy-module.js` em `app/screens-dm.js`); o medido é 303 (4 de folga).
   // 307 → 304: a publicação do compositor inline (`app/inline-composer-publish.js`, `shared/schedule-commit.js`, `topic-permaweb.js`)
   // saiu do boot (carregada sob demanda via `app/lazy-module.js` em `app/inline-composer.js`); o medido é 300 (4 de folga).
-  maxGraphModules: 304,
+  // 304 → 302: o transporte Nostr (`nostr-transport.js`, `nostr-event.js`) saiu do boot (carregado sob demanda via `import()`
+  // em `webrtc-signaling-ws.js`); o medido é 298 (4 de folga).
+  maxGraphModules: 302,
   // Cascata do grafo estático (PM-01): profundidade máxima de `import` a partir de `js/app.js` (a entrada é 0). Cada nível é uma ida e
   // volta a mais em Slow 3G, porque o navegador só descobre o módulo filho depois de baixar e ler o pai. Catraca "não piora", calibrada
-  // no valor medido (6, nas pontas `governance.js`, `media-lofi.js` e `nostr-event.js`; `media-lofi.js` passou a ter distância 6 sem o
+  // no valor medido (6, nas pontas `governance.js` e `media-lofi.js`; `nostr-event.js` saiu com `nostr-transport.js`; `media-lofi.js` passou a ter distância 6 sem o
   // atalho via `render/dm.js`; `data/frases-dominio-publico.js` saiu com `render/frase-do-dia.js`, `bsky-oauth.js`,
   // `linked-accounts-scope.js` e `linked-accounts-secrets.js` saíram com `render/linked-accounts-ui.js`, e era 8 até a convocação da
   // assembleia sair do boot). Para baixar: troque um import estático da ponta por `import()` ou achate a cadeia, rode o gate e aperte o
@@ -95,7 +97,8 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // 13.180 → 13.050: sem `app/report-flow.js`, `app/report-dm.js` e `app/report-review-flow.js` no boot (−11,3 KiB gzip), o medido é 12.874 ms (+ 8 KiB = 12.961 ms); folga ~1,4%.
   // 13.050 → 12.960: sem `app/screens-dm-thread.js`, `app/screens-dm-draft.js` e `app/dm-thread-view.js` no boot (−8,6 KiB gzip), o medido é 12.780 ms (+ 8 KiB = 12.868 ms); folga ~1,4%.
   // 12.960 → 12.880: sem `app/inline-composer-publish.js`, `shared/schedule-commit.js` e `topic-permaweb.js` no boot (−7,7 KiB gzip), o medido é 12.697 ms (+ 8 KiB = 12.784 ms); folga ~1,4%.
-  maxColdBootMs: 12_880,
+  // 12.880 → 12.770: sem `nostr-transport.js` e `nostr-event.js` no boot (−9,6 KiB gzip), o medido é 12.592 ms (+ 8 KiB = 12.679 ms); folga ~1,4%.
+  maxColdBootMs: 12_770,
 });
 
 /** Parâmetros do perfil simulado Slow 3G (LAN-23). */
