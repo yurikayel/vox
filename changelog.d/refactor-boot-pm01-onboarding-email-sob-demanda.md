@@ -1,0 +1,1 @@
+- Desempenho: o fluxo de e-mail e cofre da entrada da Vox (`app/onboarding-email.js`) sai do boot inicial e carrega sob demanda via `app/lazy-module.js` em `app/onboarding-side-effects.js`, mantendo o precache offline (298 → 297 módulos no grafo estático, −5,9 KiB gzip líquidos).

@@ -265,17 +265,20 @@ async function handleEntryFormSubmit({ draftState, form, finish, finishNameOnly 
  * Liga o formulário de entrada (ADR-032 Emenda 1): só nome, ou e-mail + senha, que cria a conta,
  * abre o rascunho do e-mail para a própria pessoa e mostra o cartão do kit.
  * @param {HTMLFormElement} form `#form-oauth-custom-name`
- * @param {{ finish: (result: object, toastMsg?: string) => void, finishNameOnly: (rawName: string) => void }} done
+ * @param {{ finish: (result: object, toastMsg?: string) => void, finishNameOnly: (rawName: string) => void, entryResume?: object|null }} done
+ * @returns {{ submit: () => Promise<*> }} Controle para disparar o envio do formulário já ligado.
  */
 export function bindEmailEntryForm(form, { finish, finishNameOnly, entryResume = null }) {
   const draftState = { email: "", pass: "" };
+  const submit = () => handleEntryFormSubmit({ draftState, form, finish, finishNameOnly });
   bindEntryPasswordToggle();
   bindEntryDraftPersistence(form);
   if (entryResume) applyEntryResume(entryResume);
   form.addEventListener("submit", (e) => {
     e.preventDefault();
-    void handleEntryFormSubmit({ draftState, form, finish, finishNameOnly });
+    void submit();
   });
+  return { submit };
 }
 
 /**
