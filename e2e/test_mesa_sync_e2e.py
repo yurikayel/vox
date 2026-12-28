@@ -98,18 +98,33 @@ def _next_spawn_cell(page):
 
 def _reset_camera(page):
     """Volta a câmera a 100% sem deslocamento, para que a casa (x, y) fique em `(x + 0.5) * 64` pixels do canvas."""
-    page.locator("#dungeon-vtt-canvas").scroll_into_view_if_needed()
-    page.locator("button[data-dungeon='canvas-reset']").click()
+    _scroll_and_reset_canvas(page)
+
+
+def _scroll_and_reset_canvas(page):
+    """Rola até o canvas e reseta a câmera, repetindo se um redesenho trocar o elemento no meio da ação."""
+    canvas = page.locator("#dungeon-vtt-canvas")
+    reset_btn = page.locator("button[data-dungeon='canvas-reset']")
+    scroll_js = "() => document.querySelector('#dungeon-vtt-canvas')?.scrollIntoView({ block: 'center', behavior: 'instant' })"
+    for attempt in range(4):
+        try:
+            expect(canvas).to_be_visible(timeout=SYNC_TIMEOUT)
+            page.evaluate(scroll_js)
+            reset_btn.click()
+            page.evaluate(scroll_js)
+            box = canvas.bounding_box()
+            if box is not None:
+                return box
+        except Exception as exc:
+            msg = str(exc)
+            if attempt == 3 or ("not attached" not in msg and "detached" not in msg):
+                raise
+    raise AssertionError("Canvas #dungeon-vtt-canvas não estabilizou após redesenho")
 
 
 def _drag_cell(page, src, dst):
     """Arrasta de uma célula (x, y) a outra no canvas, após resetar a câmera e centralizar o canvas na tela."""
-    canvas = page.locator("#dungeon-vtt-canvas")
-    canvas.scroll_into_view_if_needed()
-    page.locator("button[data-dungeon='canvas-reset']").click()
-    # Centraliza após o reset para não cair atrás da faixa fixa de conta no rodapé nem fora do viewport.
-    canvas.evaluate("el => el.scrollIntoView({ block: 'center', behavior: 'instant' })")
-    box = canvas.bounding_box()
+    box = _scroll_and_reset_canvas(page)
     page.mouse.move(box["x"] + (src[0] + 0.5) * 64, box["y"] + (src[1] + 0.5) * 64)
     page.mouse.down()
     page.mouse.move(box["x"] + (dst[0] + 0.5) * 64, box["y"] + (dst[1] + 0.5) * 64, steps=12)
