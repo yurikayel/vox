@@ -1,0 +1,1 @@
+- Desempenho: `render/diff-html.js` da Vox deixa de importar `parseUnifiedDiff` de `governance.js` (classifica cada linha localmente com o mesmo contrato), tirando a última ponta de profundidade 6 do grafo estático de boot e mantendo `governance.js` no precache offline (275 → 274 módulos, profundidade 6 → 5, −4,4 KiB gzip, −400 ms RTT, boot a frio 11.799 → 11.350 ms).
