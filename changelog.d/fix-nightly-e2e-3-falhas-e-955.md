@@ -1,4 +1,3 @@
-- **Correções:**
-  - `fix(css,e2e)`: reduz `font-weight` para `500`, aplica `letter-spacing: -0.02em` e remove `padding-inline` na barra inferior mobile (`375 px`) para evitar que `DejaVu Sans` no Linux CI caia em negrito e corte `"Comunidades"` (`test_subversus_entrada_e2e`).
-  - `fix(css)`: desconta a altura da linha da vez, da Carta X e da faixa do alto no `max-height` do `sv-dock-body` com Ferramentas aberta para impedir sobreposição no celular `320×568` mesmo quando a faixa de conta quebra linha no Linux (`test_mesa_mapa_e2e`).
-  - `test(e2e)`: usa `timeout=WAIT_MS` consistente em `_tray` (`test_peca_de_quem_joga_e2e`) e adiciona asserção ponta a ponta de ordem, rolagens, contagem e turno da iniciativa projetada do Mestre na visão do jogador (`#955`, `test_mesa_mvp_atos_1_3_e2e`).
+- Navegação mobile: na barra inferior de 375 px, o rótulo reduz `font-weight` para `500`, aplica `letter-spacing: -0.02em` e remove `padding-inline` para que "Comunidades" caiba em uma linha também com DejaVu Sans no Linux CI.
+- Mesa mobile: com Ferramentas aberta em 320×568, a altura máxima de `sv-dock-body` desconta faixa do alto, linha da vez e altura da Carta X, impedindo que a Carta X cubra a linha da vez mesmo quando a faixa de conta quebra linha no Linux.
+- Testes E2E da Mesa: usa `timeout=WAIT_MS` consistente em `_tray` (`test_peca_de_quem_joga_e2e`) e valida ponta a ponta a iniciativa projetada do Mestre (contagem, ordem, rolagens e turno sem vazar combatente oculto, #955).
