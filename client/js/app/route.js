@@ -4,7 +4,6 @@ import { parseRoute, routeTitle } from "./route-parse.js";
 import { beginAreaMount, getRouteScope, routeLeft, setRoute, setRouteScope, settleAreaMount } from "./navigation.js";
 import { checkCantinaGate } from "./onboarding.js";
 import { showHome, showCommunities, showTagFeed } from "./screens-home.js";
-import { showCommunity } from "./screens-community.js";
 import { showTopic } from "./community-topic-screen.js";
 import { showPeople, showConnect } from "./screens-people.js";
 import { showNetworkSettings, showStewardWizard, showLinkedAccounts } from "./screens-network.js";
@@ -36,6 +35,8 @@ export const composeView = lazyModule(() => import("./screens-compose.js"));
 export const profileView = lazyModule(() => import("./screens-profile.js"));
 /** Votação (painel e página da proposta): fora do boot; no precache, então votar sem rede segue funcionando. */
 export const voteView = lazyModule(() => import("./screens-vote.js"));
+/** Página da comunidade: fora do boot; no precache, então abre sem rede depois da instalação. */
+export const communityView = lazyModule(() => import("./screens-community.js"));
 /** Avisos da comunidade e novo aviso: fora do precache; sem rede na 1ª vez, o aviso com "Tentar de novo". */
 export const avisoView = lazyModule(() => import("./aviso-flow.js"));
 /** Sobre & DPO: igual aos avisos. */
@@ -145,7 +146,7 @@ const ROUTE_DISPATCH_TABLE = {
   "labs-dungeon": async (_r, scope) => { (await loadLabsRoute()).showLabsDungeon(scope); },
   "ficha-ver": async (r) => { (await import("./screens-ficha-ver.js")).showFichaVer(r); },
   dungeon: async (r, scope) => { (await loadLabsRoute()).showDungeonScreen(r, scope); },
-  community: (r) => showCommunity(r.id, r.tab),
+  community: lazyRoute(communityView, (view, r) => view.showCommunity(r.id, r.tab)),
   "community-avisos": lazyRoute(avisoView, (view, r) => view.showAvisos(r.communityId)),
   "compose-aviso": lazyRoute(avisoView, (view, r) => view.showComposeAviso(r.communityId)),
   proposal: lazyRoute(voteView, (view, r) => view.showProposal(r.communityId, r.proposalId)),
