@@ -85,15 +85,16 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // `render/community-governance.js` direto), tirando 10 módulos do boot; o medido é 277 (4 de folga).
   // 281 → 279: `render/feed-composer.js` deixou de importar `composerPreviewImageAltAttr` de `composer-media.js`
   // (trocado pelo literal `alt=""`), tirando `composer-media.js` e `media-lofi.js` do boot; o medido é 275 (4 de folga).
-  maxGraphModules: 279,
+  // 279 → 278: `render/diff-html.js` deixou de importar `parseUnifiedDiff` de `governance.js` (classifica cada linha
+  // localmente), tirando `governance.js` do boot e baixando a profundidade de 6 para 5; o medido é 274 (4 de folga).
+  maxGraphModules: 278,
   // Cascata do grafo estático (PM-01): profundidade máxima de `import` a partir de `js/app.js` (a entrada é 0). Cada nível é uma ida e
   // volta a mais em Slow 3G, porque o navegador só descobre o módulo filho depois de baixar e ler o pai. Catraca "não piora", calibrada
-  // no valor medido (6, na ponta `governance.js`; `media-lofi.js` saiu com `composer-media.js`, `nostr-event.js` saiu com `nostr-transport.js`;
-  // `data/frases-dominio-publico.js` saiu com `render/frase-do-dia.js`, `bsky-oauth.js`,
-  // `linked-accounts-scope.js` e `linked-accounts-secrets.js` saíram com `render/linked-accounts-ui.js`, e era 8 até a convocação da
-  // assembleia sair do boot). Para baixar: troque um import estático da ponta por `import()` ou achate a cadeia, rode o gate e aperte o
-  // teto para o novo valor medido, no mesmo PR.
-  maxGraphDepth: 6,
+  // no valor medido (5, após `governance.js` sair com `render/diff-html.js`; era 6 com `governance.js` e `media-lofi.js`, e era 8 até a convocação da
+  // assembleia sair do boot; `nostr-event.js` saiu com `nostr-transport.js`, `data/frases-dominio-publico.js` saiu com `render/frase-do-dia.js`,
+  // `bsky-oauth.js`, `linked-accounts-scope.js` e `linked-accounts-secrets.js` saíram com `render/linked-accounts-ui.js`). Para baixar: troque
+  // um import estático da ponta por `import()` ou achate a cadeia, rode o gate e aperte o teto para o novo valor medido, no mesmo PR.
+  maxGraphDepth: 5,
   // Boot a frio estimado em Slow 3G (PM-01): `coldBoot` = (RTTs do boot crítico + profundidade do grafo) * RTT + transferência gzip do
   // boot crítico somado ao grafo estático. É um modelo (sem DNS, TLS nem CPU). Medido em 14/12/2026: 13.858 ms (eram 14.736 ms antes de a convocação da assembleia sair do boot: 2 níveis de cascata e 7 KiB gzip a menos); catraca "não piora" com folga de cerca de 1,4% (192 ms, ~17 KiB gzip) para a variação do zlib entre versões do Node e o crescimento de um PR de texto ou CSS.
   // 14.175 → 13.830: com o Perfil fora do boot o medido é 13.635 ms (24/12/2026); a folga segue em cerca de 1,4%.
@@ -116,7 +117,8 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // 12.440 → 12.320: sem `app/inline-composer.js` e os 3 módulos que só ele puxa no boot (−10,5 KiB gzip líquidos), o medido é 12.157 ms (+ 8 KiB = 12.244 ms); folga ~1,3%.
   // 12.320 → 12.040: sem `render/community.js` no agregador `render.js` (10 módulos fora do boot, −25,9 KiB gzip), o medido é 11.874 ms (+ 8 KiB = 11.961 ms); folga ~1,4%.
   // 12.040 → 11.960: sem `composer-media.js` e `media-lofi.js` via `render/feed-composer.js` (−6,9 KiB gzip), o medido é 11.799 ms (+ 8 KiB = 11.886 ms); folga ~1,4%.
-  maxColdBootMs: 11_960,
+  // 11.960 → 11.510: sem `governance.js` via `render/diff-html.js` (−4,4 KiB gzip e −1 nível de cascata: 6 → 5, −400 ms RTT), o medido é 11.350 ms (+ 8 KiB = 11.438 ms); folga ~1,4%.
+  maxColdBootMs: 11_510,
 });
 
 /** Parâmetros do perfil simulado Slow 3G (LAN-23). */
