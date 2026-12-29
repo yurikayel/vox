@@ -95,7 +95,9 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // 272 → 269: `app.js` deixou de importar `app/photo-tag-ui.js` estaticamente (carregado sob demanda via `import()`
   // no primeiro clique em `.btn-photo-tag-vis`/`.btn-photo-tag` ou toque longo em `.post-media-hero`), tirando também
   // `app/photo-tag-persist.js` e `app/photo-tag-picker.js` do boot; o medido é 265 (4 de folga).
-  maxGraphModules: 269,
+  // 269 → 267: `app.js` e `app/screens-people.js` deixaram de importar `app/vox-link-flow.js` estaticamente (carregado
+  // sob demanda via `import()`), tirando também `render/vox-link.js` do boot; o medido é 263 (4 de folga).
+  maxGraphModules: 267,
   // Cascata do grafo estático (PM-01): profundidade máxima de `import` a partir de `js/app.js` (a entrada é 0). Cada nível é uma ida e
   // volta a mais em Slow 3G, porque o navegador só descobre o módulo filho depois de baixar e ler o pai. Catraca "não piora", calibrada
   // no valor medido (5, após `governance.js` sair com `render/diff-html.js`; era 6 com `governance.js` e `media-lofi.js`, e era 8 até a convocação da
@@ -129,7 +131,8 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // 11.510 → 11.470: sem `app/storage-durability-flow.js`, `storage-persistence.js` e `shared/mesa-tab-lock.js` no boot (−4,3 KiB gzip líquidos), o medido é 11.304 ms (+ 8 KiB = 11.391 ms); folga ~1,5%.
   // 11.470 → 11.350: sem `app/post-more-menu.js`, `app/post-more-actions.js` e `shared/post-speech.js` no boot (−10,6 KiB gzip líquidos), o medido é 11.188 ms (+ 8 KiB = 11.275 ms); folga ~1,4%.
   // 11.350 → 11.300: sem `app/photo-tag-ui.js`, `app/photo-tag-persist.js` e `app/photo-tag-picker.js` no boot (−4,1 KiB gzip líquidos), o medido é 11.143 ms (+ 8 KiB = 11.230 ms); folga ~1,4%.
-  maxColdBootMs: 11_300,
+  // 11.300 → 11.260: sem `app/vox-link-flow.js` e `render/vox-link.js` no boot (−3,5 KiB gzip líquidos), o medido é 11.105 ms (+ 8 KiB = 11.192 ms); folga ~1,4%.
+  maxColdBootMs: 11_260,
 });
 
 /** Parâmetros do perfil simulado Slow 3G (LAN-23). */
