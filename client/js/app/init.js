@@ -1,8 +1,6 @@
 /** @file App initialization, social interactions, and gossip routing facade. */
-import { wireDmBadgeLive } from "./dm-badge-live.js";
 import { STORAGE_FAILED_EVENT } from "../cache-node-db.js";
 import * as share from "../share.js";
-import { wireSidebarCirclesLive } from "./sidebar-circles-live.js";
 import { wireTabSyncAtBoot, bindGossipSubscriptions } from "./init-network-sync.js";
 
 let storageNoticeBound = false;
@@ -28,9 +26,9 @@ function wireStorageFailureNotice() {
  */
 export function initGossipListeners() {
   wireTabSyncAtBoot();
-  wireDmBadgeLive();
+  void import("./dm-badge-live.js").then((m) => m.wireDmBadgeLive()).catch(() => {});
   wireStorageFailureNotice();
-  wireSidebarCirclesLive();
+  void import("./sidebar-circles-live.js").then((m) => m.wireSidebarCirclesLive()).catch(() => {});
   bindGossipSubscriptions();
 }
 

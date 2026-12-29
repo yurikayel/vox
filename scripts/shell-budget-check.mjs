@@ -97,7 +97,10 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // `app/photo-tag-persist.js` e `app/photo-tag-picker.js` do boot; o medido é 265 (4 de folga).
   // 269 → 267: `app.js` e `app/screens-people.js` deixaram de importar `app/vox-link-flow.js` estaticamente (carregado
   // sob demanda via `import()`), tirando também `render/vox-link.js` do boot; o medido é 263 (4 de folga).
-  maxGraphModules: 267,
+  // 267 → 263: `app/init.js` deixou de importar `app/dm-badge-live.js` e `app/sidebar-circles-live.js` estaticamente
+  // (carregados sob demanda via `import()`), tirando também `shared/persisted-signal.js` e `shared/keyed-list.js` do
+  // boot; o medido é 259 (4 de folga).
+  maxGraphModules: 263,
   // Cascata do grafo estático (PM-01): profundidade máxima de `import` a partir de `js/app.js` (a entrada é 0). Cada nível é uma ida e
   // volta a mais em Slow 3G, porque o navegador só descobre o módulo filho depois de baixar e ler o pai. Catraca "não piora", calibrada
   // no valor medido (5, após `governance.js` sair com `render/diff-html.js`; era 6 com `governance.js` e `media-lofi.js`, e era 8 até a convocação da
@@ -132,7 +135,8 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // 11.470 → 11.350: sem `app/post-more-menu.js`, `app/post-more-actions.js` e `shared/post-speech.js` no boot (−10,6 KiB gzip líquidos), o medido é 11.188 ms (+ 8 KiB = 11.275 ms); folga ~1,4%.
   // 11.350 → 11.300: sem `app/photo-tag-ui.js`, `app/photo-tag-persist.js` e `app/photo-tag-picker.js` no boot (−4,1 KiB gzip líquidos), o medido é 11.143 ms (+ 8 KiB = 11.230 ms); folga ~1,4%.
   // 11.300 → 11.260: sem `app/vox-link-flow.js` e `render/vox-link.js` no boot (−3,5 KiB gzip líquidos), o medido é 11.105 ms (+ 8 KiB = 11.192 ms); folga ~1,4%.
-  maxColdBootMs: 11_260,
+  // 11.260 → 11.200: sem `app/dm-badge-live.js`, `shared/persisted-signal.js`, `app/sidebar-circles-live.js` e `shared/keyed-list.js` no boot (−5,5 KiB gzip líquidos), o medido é 11.045 ms (+ 8 KiB = 11.133 ms); folga ~1,4%.
+  maxColdBootMs: 11_200,
 });
 
 /** Parâmetros do perfil simulado Slow 3G (LAN-23). */
