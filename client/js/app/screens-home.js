@@ -19,7 +19,6 @@ import * as localAccount from "../identity/index.js";
 import { loadCivicVotes, attachCivicVoteHandlers } from "./civic-actions.js";
 import * as welcomeProfile from "../vox-welcome-profile.js";
 import { getActiveUser, makeShellProps, attachPostShareHandlers, dropUnusedTextClamps } from "./context.js";
-import { attachPostMoreMenuHandlers } from "./post-more-menu.js";
 import { ensureOnboardingSideEffects } from "./onboarding-side-effects.js";
 import { getCommunityLastSeenTs, computeCommunityUnreadCount } from "../community-unread.js";
 import { resolveCommunityMetadata, checkCommunityMembership } from "./community-metadata.js";
@@ -238,7 +237,6 @@ function offlineFailure(activeFeed) {
 function wireHomeInteractiveHandlers(activeFeed) {
   attachFeedStateActions(() => showHome(activeFeed));
   attachPostShareHandlers();
-  attachPostMoreMenuHandlers();
   const notifyError = () => (globalThis.voxUpdate?.ready ? globalThis.voxUpdate.showBlocked() : share.showToast("Não deu para carregar o compositor agora. Confira a conexão e tente de novo.", "error"));
   bindInlineComposerLazy({ onPublished: () => showHome(activeFeed), expand: expandInlineComposer, notifyError });
   attachWelcomeTopicDismissHandlers(() => showHome(activeFeed));

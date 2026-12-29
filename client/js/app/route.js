@@ -1,5 +1,4 @@
 /** @file Hash router — dispatches to screen modules. */
-import { closePostMoreMenu } from "./post-more-menu.js";
 import { parseRoute, routeTitle } from "./route-parse.js";
 import { beginAreaMount, getRouteScope, routeLeft, setRoute, setRouteScope, settleAreaMount } from "./navigation.js";
 import { checkCantinaGate } from "./onboarding.js";
@@ -281,6 +280,12 @@ export async function runWithViewTransition(update, doc = globalThis.document, e
     void err;
   }
   return pending ? await pending : await update();
+}
+
+/** Fecha a folha do menu ⋯ se ela já foi carregada e está aberta. */
+function closePostMoreMenu() {
+  if (!document.getElementById("post-more-sheet")?.classList.contains("is-open")) return;
+  void import("./post-more-menu.js").then((m) => m.closePostMoreMenu()).catch(() => {});
 }
 
 /**

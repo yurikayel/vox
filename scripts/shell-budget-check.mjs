@@ -89,7 +89,10 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // localmente), tirando `governance.js` do boot e baixando a profundidade de 6 para 5; o medido é 274 (4 de folga).
   // 278 → 275: `app.js` e `app/onboarding.js` passaram a carregar `app/storage-durability-flow.js` sob demanda via
   // `import()`, tirando também `storage-persistence.js` e `shared/mesa-tab-lock.js` do boot; o medido é 271 (4 de folga).
-  maxGraphModules: 275,
+  // 275 → 272: `app.js`, `app/route.js` e `app/screens-home.js` deixaram de importar `app/post-more-menu.js`
+  // estaticamente (carregado sob demanda via `import()` no primeiro clique em `.btn-post-more-menu`), tirando também
+  // `app/post-more-actions.js` e `shared/post-speech.js` do boot; o medido é 268 (4 de folga).
+  maxGraphModules: 272,
   // Cascata do grafo estático (PM-01): profundidade máxima de `import` a partir de `js/app.js` (a entrada é 0). Cada nível é uma ida e
   // volta a mais em Slow 3G, porque o navegador só descobre o módulo filho depois de baixar e ler o pai. Catraca "não piora", calibrada
   // no valor medido (5, após `governance.js` sair com `render/diff-html.js`; era 6 com `governance.js` e `media-lofi.js`, e era 8 até a convocação da
@@ -121,7 +124,8 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // 12.040 → 11.960: sem `composer-media.js` e `media-lofi.js` via `render/feed-composer.js` (−6,9 KiB gzip), o medido é 11.799 ms (+ 8 KiB = 11.886 ms); folga ~1,4%.
   // 11.960 → 11.510: sem `governance.js` via `render/diff-html.js` (−4,4 KiB gzip e −1 nível de cascata: 6 → 5, −400 ms RTT), o medido é 11.350 ms (+ 8 KiB = 11.438 ms); folga ~1,4%.
   // 11.510 → 11.470: sem `app/storage-durability-flow.js`, `storage-persistence.js` e `shared/mesa-tab-lock.js` no boot (−4,3 KiB gzip líquidos), o medido é 11.304 ms (+ 8 KiB = 11.391 ms); folga ~1,5%.
-  maxColdBootMs: 11_470,
+  // 11.470 → 11.350: sem `app/post-more-menu.js`, `app/post-more-actions.js` e `shared/post-speech.js` no boot (−10,6 KiB gzip líquidos), o medido é 11.188 ms (+ 8 KiB = 11.275 ms); folga ~1,4%.
+  maxColdBootMs: 11_350,
 });
 
 /** Parâmetros do perfil simulado Slow 3G (LAN-23). */

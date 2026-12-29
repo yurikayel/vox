@@ -9,7 +9,6 @@ import { installEntryGuards, hasFullEntry } from "./app/onboarding.js";
 import { initDmListeners, initGossipListeners, initSocialInteractions } from "./app/init.js";
 import { initPostMediaLightbox } from "./app/post-media-lightbox.js";
 import { watchFrameCards } from "./app/frame-ui.js";
-import { attachPostMoreMenuHandlers } from "./app/post-more-menu.js";
 import { attachProfileNoteHandlers } from "./app/profile-note-ui.js";
 import { attachPhotoTagUi } from "./app/photo-tag-ui.js";
 import { attachExplodeLazyTrigger, attachQrUrlLazyTrigger, attachReportLazyTrigger } from "./app/lazy-module.js";
@@ -52,7 +51,7 @@ watchFrameCards(document);
 void startVaultMigration().catch(() => {});
 initSocialInteractions();
 initPostMediaLightbox();
-attachPostMoreMenuHandlers({ hasEntered: hasFullEntry });
+wirePostMoreMenuLazy();
 attachProfileNoteHandlers();
 attachPhotoTagUi();
 attachExplodeLazyTrigger(document, (texto) => showToast(texto, "error"));
@@ -61,6 +60,35 @@ setPermanenceFocusTrap(createFocusTrap);
 attachQuarantineHandlers();
 syncIdentity();
 const loadStorageDurability = () => import("./app/storage-durability-flow.js");
+
+const loadPostMoreMenu = () => import("./app/post-more-menu.js").then((m) => {
+  m.attachPostMoreMenuHandlers({ hasEntered: hasFullEntry });
+  return m;
+});
+
+function wirePostMoreMenuLazy() {
+  let state = null;
+  document.addEventListener("click", (e) => {
+    const btn = e.target?.closest?.(".btn-post-more-menu");
+    if (!btn || e.postMoreMenuRepetido || state === true) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    state ??= loadPostMoreMenu().then(
+      () => {
+        state = true;
+        if (btn.isConnected === false) return;
+        const retry = new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: e.shiftKey, altKey: e.altKey });
+        retry.postMoreMenuRepetido = true;
+        btn.dispatchEvent(retry);
+      },
+      () => {
+        state = null;
+        if (globalThis.voxUpdate?.ready) globalThis.voxUpdate.showBlocked();
+        else showToast("Não foi possível abrir o menu agora. Confira a conexão e tente de novo.", "error");
+      },
+    );
+  }, true);
+}
 
 function hasMesaTabId() {
   try { return Boolean(sessionStorage?.getItem("vox-vtt-tab")); } catch { return false; }
