@@ -85,6 +85,7 @@ function setOpen(sheet, open) {
  * @returns {void}
  */
 export function openPhotoTagPicker(postId, x, y, onPick) {
+  attachPhotoTagPicker();
   pending = { postId, x, y, onPick };
   const sheet = ensureSheet();
   const list = sheet.querySelector(".photo-tag-pick-list");

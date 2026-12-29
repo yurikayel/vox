@@ -10,7 +10,6 @@ import { initDmListeners, initGossipListeners, initSocialInteractions } from "./
 import { initPostMediaLightbox } from "./app/post-media-lightbox.js";
 import { watchFrameCards } from "./app/frame-ui.js";
 import { attachProfileNoteHandlers } from "./app/profile-note-ui.js";
-import { attachPhotoTagUi } from "./app/photo-tag-ui.js";
 import { attachExplodeLazyTrigger, attachQrUrlLazyTrigger, attachReportLazyTrigger } from "./app/lazy-module.js";
 import { showToast } from "./share.js";
 import { setPermanenceFocusTrap } from "./permanence-notice.js";
@@ -53,7 +52,7 @@ initSocialInteractions();
 initPostMediaLightbox();
 wirePostMoreMenuLazy();
 attachProfileNoteHandlers();
-attachPhotoTagUi();
+wirePhotoTagLazy();
 attachExplodeLazyTrigger(document, (texto) => showToast(texto, "error"));
 attachQrUrlLazyTrigger(document, (texto) => showToast(texto, "error"));
 setPermanenceFocusTrap(createFocusTrap);
@@ -88,6 +87,67 @@ function wirePostMoreMenuLazy() {
       },
     );
   }, true);
+}
+
+const loadPhotoTagUi = () => import("./app/photo-tag-ui.js").then((m) => {
+  m.attachPhotoTagUi();
+  return m;
+});
+
+function showPhotoTagLoadError() {
+  if (globalThis.voxUpdate?.ready) globalThis.voxUpdate.showBlocked();
+  else showToast("Não foi possível carregar a marcação de fotos agora. Confira a conexão e tente de novo.", "error");
+}
+
+function replayPhotoTagHold(current) {
+  if (current.target?.isConnected === false || typeof PointerEvent !== "function") return;
+  const retry = new PointerEvent("pointerdown", { bubbles: true, clientX: current.x, clientY: current.y, button: 0 });
+  retry.photoTagRepetido = true;
+  current.target.dispatchEvent(retry);
+}
+
+function bindPhotoTagHold(isLoaded, ensure) {
+  let hold = null;
+  const cancel = () => { hold = null; };
+  document.addEventListener("pointerup", cancel, { passive: true });
+  document.addEventListener("pointercancel", cancel, { passive: true });
+  document.addEventListener("pointermove", (e) => {
+    if (hold && (Math.abs(e.clientX - hold.x) > 10 || Math.abs(e.clientY - hold.y) > 10)) cancel();
+  }, { passive: true });
+  document.addEventListener("pointerdown", (e) => {
+    if (isLoaded() || e.photoTagRepetido || (e.button && e.button !== 0)) return;
+    const hero = e.target?.closest?.(".post-media-hero");
+    if (!hero || e.target?.closest?.(".btn-photo-tag-vis, .btn-post-more-menu")) return;
+    if (!hero.closest?.(".post")?.dataset?.id) return;
+    const current = { target: e.target, x: e.clientX, y: e.clientY };
+    hold = current;
+    void ensure().then((ok) => {
+      if (ok && hold === current) { hold = null; replayPhotoTagHold(current); }
+    });
+  }, { passive: true });
+}
+
+function wirePhotoTagLazy() {
+  let state = null;
+  const ensure = () => {
+    if (state === true) return Promise.resolve(true);
+    state ??= loadPhotoTagUi().then(() => { state = true; return true; }, () => { state = null; return false; });
+    return state;
+  };
+  document.addEventListener("click", (e) => {
+    const btn = e.target?.closest?.(".btn-photo-tag-vis, .btn-photo-tag");
+    if (!btn || e.photoTagRepetido || state === true) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    void ensure().then((ok) => {
+      if (!ok) { showPhotoTagLoadError(); return; }
+      if (btn.isConnected === false) return;
+      const retry = new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: e.shiftKey, altKey: e.altKey });
+      retry.photoTagRepetido = true;
+      btn.dispatchEvent(retry);
+    });
+  }, true);
+  bindPhotoTagHold(() => state === true, ensure);
 }
 
 function hasMesaTabId() {
