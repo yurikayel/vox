@@ -1,0 +1,1 @@
+- Testes: calcula o ano esperado a partir de `eventAt` em `tests/cov-t6-aviso-page.test.js`, evitando falha na virada de ano sem enfraquecer a asserção de data, prefixo e local.
