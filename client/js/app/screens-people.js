@@ -11,7 +11,6 @@ import * as localAccount from "../identity/index.js";
 import { getActiveUser, makeShellProps } from "./context.js";
 import { CONTACT_NOT_SAVED, addContactAndNotify, listPendingAddedYouNotices } from "./contact-notify-flow.js";
 import { pollInboxMessages } from "./screens-dm.js";
-import { mountInviteCard } from "./vox-link-flow.js";
 import { rememberInviteArrival } from "../invite-arrival.js";
 import { hasPassedCantinaGate } from "./cantina-gate.js";
 
@@ -125,6 +124,18 @@ export async function showPeople(initialQuery = "") {
   });
 }
 
+async function mountInviteCardLazy(main, invite) {
+  let mod;
+  try {
+    mod = await import("./vox-link-flow.js");
+  } catch {
+    if (globalThis.voxUpdate?.ready) globalThis.voxUpdate.showBlocked();
+    else share.showToast("Não foi possível carregar o convite agora. Confira a conexão e tente de novo.", "error");
+    return;
+  }
+  await mod.mountInviteCard(main, invite);
+}
+
 /**
  * Pré-visualização de conexão com uma rota ou convite (`#/connect/...`).
  *
@@ -139,7 +150,7 @@ export async function showConnect(routeId, invite = "") {
   render.renderConnectPreview(main, profile, routeId, { isContact: contacts.hasContact(routeId) });
   // Quem ainda não entrou: a entrada diz quem chamou e, no fim, traz de volta a esta tela.
   if (invite && !hasPassedCantinaGate()) rememberInviteArrival({ inviter: routeId, token: invite, name: profile?.name });
-  if (invite) await mountInviteCard(main, { inviter: routeId, token: invite, name: profile.name });
+  if (invite) await mountInviteCardLazy(main, { inviter: routeId, token: invite, name: profile.name });
 
   document.getElementById("btn-connect-add")?.addEventListener("click", (e) => {
     const id = e.currentTarget.dataset.route || routeId;
