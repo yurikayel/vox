@@ -100,7 +100,10 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // 267 → 263: `app/init.js` deixou de importar `app/dm-badge-live.js` e `app/sidebar-circles-live.js` estaticamente
   // (carregados sob demanda via `import()`), tirando também `shared/persisted-signal.js` e `shared/keyed-list.js` do
   // boot; o medido é 259 (4 de folga).
-  maxGraphModules: 263,
+  // 263 → 259: `app/compose-inline-replies.js` deixou de importar `app/compose-shared.js` estaticamente e
+  // `app/init-social-actions.js` deixou de importar `app/repost-ui.js` estaticamente (ambos carregados sob demanda via
+  // `import()`), tirando também `app/compose-stepper.js` e `repost.js` do boot; o medido é 255 (4 de folga).
+  maxGraphModules: 259,
   // Cascata do grafo estático (PM-01): profundidade máxima de `import` a partir de `js/app.js` (a entrada é 0). Cada nível é uma ida e
   // volta a mais em Slow 3G, porque o navegador só descobre o módulo filho depois de baixar e ler o pai. Catraca "não piora", calibrada
   // no valor medido (5, após `governance.js` sair com `render/diff-html.js`; era 6 com `governance.js` e `media-lofi.js`, e era 8 até a convocação da
@@ -136,7 +139,8 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // 11.350 → 11.300: sem `app/photo-tag-ui.js`, `app/photo-tag-persist.js` e `app/photo-tag-picker.js` no boot (−4,1 KiB gzip líquidos), o medido é 11.143 ms (+ 8 KiB = 11.230 ms); folga ~1,4%.
   // 11.300 → 11.260: sem `app/vox-link-flow.js` e `render/vox-link.js` no boot (−3,5 KiB gzip líquidos), o medido é 11.105 ms (+ 8 KiB = 11.192 ms); folga ~1,4%.
   // 11.260 → 11.200: sem `app/dm-badge-live.js`, `shared/persisted-signal.js`, `app/sidebar-circles-live.js` e `shared/keyed-list.js` no boot (−5,5 KiB gzip líquidos), o medido é 11.045 ms (+ 8 KiB = 11.133 ms); folga ~1,4%.
-  maxColdBootMs: 11_200,
+  // 11.200 → 11.120: sem `app/compose-shared.js`, `app/compose-stepper.js`, `app/repost-ui.js` e `repost.js` no boot (−7,3 KiB gzip líquidos), o medido é 10.965 ms (+ 8 KiB = 11.052 ms); folga ~1,4%.
+  maxColdBootMs: 11_120,
 });
 
 /** Parâmetros do perfil simulado Slow 3G (LAN-23). */
