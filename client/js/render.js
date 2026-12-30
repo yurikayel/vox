@@ -50,7 +50,7 @@ export {
 
 export { renderTopic, renderTopicDetailText } from "./render/topic.js";
 
-// A comunidade (`render/community.js`, exceto `renderHome` importado direto em `app/screens-home.js`), a proposta (`render/proposal.js`), o Perfil, as telas de compor (`render/profile*.js`), as Redes Vinculadas
+// A comunidade (`render/community.js`, exceto `renderHome` importado direto em `app/screens-home.js`), a votação (`render/vote.js`), a proposta (`render/proposal.js`), o Perfil, as telas de compor (`render/profile*.js`), as Redes Vinculadas
 // (`render/linked-accounts-ui.js`), as DMs (`render/dm.js`) e o Status (`render/status.js`) não passam por aqui: este agregador
 // está no boot e essas telas, não (PM-01). Cada tela importa o seu desenho direto.
 
@@ -74,6 +74,3 @@ export {
 } from "./render/oauth-modals.js";
 
 export { renderTagFeed, renderPolisReportHtml } from "./render/tag-polis.js";
-
-
-export { renderVoteDashboard } from "./render/vote.js";

@@ -3,7 +3,6 @@ import { parseRoute, routeTitle } from "./route-parse.js";
 import { beginAreaMount, getRouteScope, routeLeft, setRoute, setRouteScope, settleAreaMount } from "./navigation.js";
 import { checkCantinaGate } from "./onboarding.js";
 import { showHome, showCommunities, showTagFeed } from "./screens-home.js";
-import { showTopic } from "./community-topic-screen.js";
 import { showPeople, showConnect } from "./screens-people.js";
 import { showNetworkSettings, showStewardWizard, showLinkedAccounts } from "./screens-network.js";
 import { showDmList, showDmThread } from "./screens-dm.js";
@@ -36,6 +35,8 @@ export const profileView = lazyModule(() => import("./screens-profile.js"));
 export const voteView = lazyModule(() => import("./screens-vote.js"));
 /** Página da comunidade: fora do boot; no precache, então abre sem rede depois da instalação. */
 export const communityView = lazyModule(() => import("./screens-community.js"));
+/** Tela de detalhe do tópico: fora do boot; no precache, então abre sem rede depois da instalação. */
+export const topicView = lazyModule(() => import("./community-topic-screen.js"));
 /** Avisos da comunidade e novo aviso: fora do precache; sem rede na 1ª vez, o aviso com "Tentar de novo". */
 export const avisoView = lazyModule(() => import("./aviso-flow.js"));
 /** Sobre & DPO: igual aos avisos. */
@@ -149,7 +150,7 @@ const ROUTE_DISPATCH_TABLE = {
   "community-avisos": lazyRoute(avisoView, (view, r) => view.showAvisos(r.communityId)),
   "compose-aviso": lazyRoute(avisoView, (view, r) => view.showComposeAviso(r.communityId)),
   proposal: lazyRoute(voteView, (view, r) => view.showProposal(r.communityId, r.proposalId)),
-  topic: (r) => showTopic(r.id, r.communityId),
+  topic: lazyRoute(topicView, (view, r) => view.showTopic(r.id, r.communityId)),
   "posse-return": async (r) => { (await loadPosseReturnRoute()).showPosseReturn(r); },
   profile: lazyRoute(profileView, (view, r) => view.showProfile(r.address, r.tab)),
   wallet: lazyRoute(profileView, (view) => view.showWallet()),
