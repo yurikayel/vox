@@ -18,7 +18,6 @@ import {
   onInlineReplySubmit,
 } from "./compose-inline-replies.js"; // não a fachada screens-compose.js: ela traria as telas de compor para o boot (PM-01)
 import { writingMayEnd } from "../render/feed-comments.js";
-import { handleRepostClick } from "./repost-ui.js";
 import { runButtonAction } from "./action-runner.js";
 import { openPostEditModal, handleDeletePost } from "./init-post-mutation.js";
 import { handleFrameActionClick } from "./init-frame-actions.js";
@@ -235,6 +234,7 @@ function dispatchSocialFeedbackClicks(e) {
   if (btnRepost) {
     e.preventDefault();
     void runButtonAction(btnRepost, async () => {
+      const { handleRepostClick } = await import("./repost-ui.js");
       const res = await handleRepostClick(btnRepost);
       if (res?.ok) void route();
     });
