@@ -5,6 +5,7 @@
 import { confirmGovernanceVote } from "./vote-confirm.js";
 import * as render from "../render.js";
 import { renderProposalDetail } from "../render/proposal.js";
+import { renderVoteDashboard } from "../render/vote.js";
 import * as mock from "../mock.js";
 import * as cacheNode from "../cache-node.js";
 import * as localAccount from "../identity/index.js";
@@ -352,7 +353,7 @@ export async function showVote({ filter = "all" } = {}) {
    * Redesenha o painel de votos e liga os filtros.
    */
   const paint = () => {
-    main.innerHTML = render.renderVoteDashboard(items, { filter: activeFilter });
+    main.innerHTML = renderVoteDashboard(items, { filter: activeFilter });
     main.querySelectorAll("[data-vote-filter]").forEach((btn) => {
       btn.addEventListener("click", () => {
         activeFilter = btn.dataset.voteFilter || "all";
