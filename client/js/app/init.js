@@ -32,8 +32,49 @@ export function initGossipListeners() {
   bindGossipSubscriptions();
 }
 
-export { executeFrameAction, handleFrameActionClick } from "./init-frame-actions.js";
-export { openPostEditModal, handleDeletePost } from "./init-post-mutation.js";
+/**
+ * Carrega sob demanda e executa uma ação de botão de Open Frame no post.
+ *
+ * @param {object} frame Metadados do frame no post.
+ * @param {string} postId Id do post.
+ * @param {number} index Índice do botão.
+ * @param {string} label Rótulo do botão.
+ * @returns {Promise<void>}
+ */
+export async function executeFrameAction(frame, postId, index, label) {
+  return (await import("./init-frame-actions.js")).executeFrameAction(frame, postId, index, label);
+}
+
+/**
+ * Carrega sob demanda o handler de clique em botão de Open Frame.
+ *
+ * @param {HTMLElement} btn Botão com datasets do frame.
+ * @returns {Promise<void>}
+ */
+export async function handleFrameActionClick(btn) {
+  return (await import("./init-frame-actions.js")).handleFrameActionClick(btn);
+}
+
+/**
+ * Carrega sob demanda o modal de edição de post local do autor.
+ *
+ * @param {string} postId Id do post.
+ * @returns {Promise<void>}
+ */
+export async function openPostEditModal(postId) {
+  return (await import("./init-post-mutation.js")).openPostEditModal(postId);
+}
+
+/**
+ * Carrega sob demanda a remoção de post local do autor.
+ *
+ * @param {string} postId Id do post.
+ * @returns {Promise<void>}
+ */
+export async function handleDeletePost(postId) {
+  return (await import("./init-post-mutation.js")).handleDeletePost(postId);
+}
+
 export { initSocialInteractions } from "./init-social-actions.js";
 // Estático de propósito: o ouvinte precisa estar ligado antes da primeira mensagem direta chegar.
 export { initDmListeners } from "./screens-dm.js";

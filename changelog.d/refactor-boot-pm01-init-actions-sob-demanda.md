@@ -1,0 +1,1 @@
+- Desempenho: `app/init.js` e `app/init-social-actions.js` da Vox passam a carregar `app/init-frame-actions.js`, `app/init-post-mutation.js` e `app/zap-modal.js` sob demanda via `import()`, mantendo os 3 módulos no precache offline (253 → 250 módulos, profundidade 5 mantida, −3,7 KiB gzip líquidos, boot a frio 10.871 → 10.830 ms).
