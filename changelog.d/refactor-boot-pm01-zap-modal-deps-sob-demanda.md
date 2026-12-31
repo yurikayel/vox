@@ -1,0 +1,1 @@
+- boot: move `renderZapModal` e `closeZapModal` de `render/oauth-modals.js` (e do barril `render.js`) para `app/zap-modal.js`, tirando `brcode.js` e `render/modal-host.js` do boot da Vox (244 → 242 módulos estáticos, −5,9 KiB gzip líquidos, profundidade 5 mantida, boot a frio 10.681 → 10.616 ms; PM-01)

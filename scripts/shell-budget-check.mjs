@@ -113,7 +113,9 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // tirando `shared/community-avatar-image.js` e `shared/raster-file-to-jpeg.js` do boot; o medido é 246 (4 de folga).
   // 250 → 248: `app/dm-wire.js` passou a carregar `aviso-roles.js` e `natural-mod.js` sob demanda via `import()` só quando
   // o `kind` da DM v2 corresponde, tirando 2 módulos do boot; o medido é 244 (4 de folga).
-  maxGraphModules: 248,
+  // 248 → 246: `renderZapModal` e `closeZapModal` saíram de `render/oauth-modals.js` (e de `render.js`) para
+  // `app/zap-modal.js`, tirando `brcode.js` e `render/modal-host.js` do boot; o medido é 242 (4 de folga).
+  maxGraphModules: 246,
   // Cascata do grafo estático (PM-01): profundidade máxima de `import` a partir de `js/app.js` (a entrada é 0). Cada nível é uma ida e
   // volta a mais em Slow 3G, porque o navegador só descobre o módulo filho depois de baixar e ler o pai. Catraca "não piora", calibrada
   // no valor medido (5, após `governance.js` sair com `render/diff-html.js`; era 6 com `governance.js` e `media-lofi.js`, e era 8 até a convocação da
@@ -155,7 +157,8 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // 10.980 → 10.950: sem `app/action-runner.js` e `shared/action-runner.js` no boot (−2,4 KiB gzip líquidos), o medido é 10.804 ms (+ 8 KiB = 10.892 ms); folga ~1,4%.
   // 10.950 → 10.930: sem `shared/community-avatar-image.js` e `shared/raster-file-to-jpeg.js` no boot (−2,0 KiB gzip líquidos), o medido é 10.782 ms (+ 8 KiB = 10.869 ms); folga ~1,4%.
   // 10.930 → 10.830: sem `aviso-roles.js` e `natural-mod.js` estáticos em `app/dm-wire.js` (−9,3 KiB gzip líquidos), o medido é 10.681 ms (+ 8 KiB = 10.768 ms); folga ~1,4%.
-  maxColdBootMs: 10_830,
+  // 10.830 → 10.760: sem `brcode.js` e `render/modal-host.js` no boot via `render/oauth-modals.js` (−5,9 KiB gzip líquidos), o medido é 10.616 ms (+ 8 KiB = 10.703 ms); folga ~1,4%.
+  maxColdBootMs: 10_760,
 });
 
 /** Parâmetros do perfil simulado Slow 3G (LAN-23). */
