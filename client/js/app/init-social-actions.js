@@ -6,7 +6,6 @@ import { warnDataLeftBehindSoon } from "../email-kit.js";
 import { isAllowed } from "../age-gate.js";
 import { onActiveAccountChange } from "../identity/index.js";
 import { route } from "./navigation.js";
-import { openZapModal } from "./zap-modal.js";
 import {
   togglePostComments,
   openTopicComposer,
@@ -19,8 +18,17 @@ import {
 } from "./compose-inline-replies.js"; // não a fachada screens-compose.js: ela traria as telas de compor para o boot (PM-01)
 import { writingMayEnd } from "../render/feed-comments.js";
 import { runButtonAction } from "./action-runner.js";
-import { openPostEditModal, handleDeletePost } from "./init-post-mutation.js";
-import { handleFrameActionClick } from "./init-frame-actions.js";
+
+/**
+ * Executa uma ação de clique carregando o módulo sob demanda; falha ao importar exibe aviso.
+ *
+ * @param {() => Promise<unknown>} load Carregamento e execução sob demanda.
+ * @param {string} errorMsg Mensagem exibida em caso de falha.
+ * @returns {void}
+ */
+function runLazyClick(load, errorMsg) {
+  void load().catch(() => share.showToast(errorMsg, "error"));
+}
 
 /**
  * Há modal aberto (o do Pix não move o foco: ele continua no menu atrás do overlay). Os diálogos fixos do shell (a
@@ -200,13 +208,25 @@ function handleWatchClick(btn) {
  */
 function dispatchPostActionClicks(e) {
   const btnEdit = e.target.closest(".btn-post-edit");
-  if (btnEdit) { e.preventDefault(); openPostEditModal(btnEdit.dataset.id); return true; }
+  if (btnEdit) {
+    e.preventDefault();
+    runLazyClick(() => import("./init-post-mutation.js").then((m) => m.openPostEditModal(btnEdit.dataset.id)), "Não foi possível abrir o editor.");
+    return true;
+  }
 
   const btnDel = e.target.closest(".btn-post-delete");
-  if (btnDel) { e.preventDefault(); handleDeletePost(btnDel.dataset.id); return true; }
+  if (btnDel) {
+    e.preventDefault();
+    runLazyClick(() => import("./init-post-mutation.js").then((m) => m.handleDeletePost(btnDel.dataset.id)), "Não foi possível apagar o post.");
+    return true;
+  }
 
   const btnFrame = e.target.closest(".btn-frame-action:not([disabled])");
-  if (btnFrame) { e.preventDefault(); handleFrameActionClick(btnFrame); return true; }
+  if (btnFrame) {
+    e.preventDefault();
+    runLazyClick(() => import("./init-frame-actions.js").then((m) => m.handleFrameActionClick(btnFrame)), "Não foi possível executar a ação.");
+    return true;
+  }
 
   for (const [sel, act] of COMMENT_CLICKS) {
     const btn = e.target.closest(sel);
@@ -226,7 +246,8 @@ function dispatchSocialFeedbackClicks(e) {
   const btnZap = e.target.closest(".btn-zap-post:not(.disabled), .btn-zap-profile");
   if (btnZap) {
     e.preventDefault();
-    openZapModal({ pixKey: btnZap.dataset.pix, authorName: btnZap.dataset.authorName || "Autor", title: btnZap.dataset.title || "" });
+    const zapOpts = { pixKey: btnZap.dataset.pix, authorName: btnZap.dataset.authorName || "Autor", title: btnZap.dataset.title || "" };
+    runLazyClick(() => import("./zap-modal.js").then((m) => m.openZapModal(zapOpts)), "Não foi possível abrir o Pix.");
     return true;
   }
 
