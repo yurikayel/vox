@@ -17,7 +17,6 @@ import {
   onInlineReplySubmit,
 } from "./compose-inline-replies.js"; // não a fachada screens-compose.js: ela traria as telas de compor para o boot (PM-01)
 import { writingMayEnd } from "../render/feed-comments.js";
-import { runButtonAction } from "./action-runner.js";
 
 /**
  * Executa uma ação de clique carregando o módulo sob demanda; falha ao importar exibe aviso.
@@ -237,6 +236,23 @@ function dispatchPostActionClicks(e) {
 }
 
 /**
+ * Carrega `action-runner.js` e `repost-ui.js` sob demanda ao republicar um post.
+ *
+ * @param {HTMLElement} btnRepost Botão `.btn-repost` acionado.
+ * @returns {Promise<void>}
+ */
+async function runRepostLazyClick(btnRepost) {
+  const [{ runButtonAction }, { handleRepostClick }] = await Promise.all([
+    import("./action-runner.js"),
+    import("./repost-ui.js"),
+  ]);
+  await runButtonAction(btnRepost, async () => {
+    const res = await handleRepostClick(btnRepost);
+    if (res?.ok) void route();
+  });
+}
+
+/**
  * Despacha cliques de reação e apoio (zap, curtida e afins).
  *
  * @param {Event} e Clique delegado.
@@ -254,11 +270,7 @@ function dispatchSocialFeedbackClicks(e) {
   const btnRepost = e.target.closest(".btn-repost");
   if (btnRepost) {
     e.preventDefault();
-    void runButtonAction(btnRepost, async () => {
-      const { handleRepostClick } = await import("./repost-ui.js");
-      const res = await handleRepostClick(btnRepost);
-      if (res?.ok) void route();
-    });
+    runLazyClick(() => runRepostLazyClick(btnRepost), "Não foi possível republicar agora.");
     return true;
   }
 
