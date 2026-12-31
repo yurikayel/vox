@@ -1,5 +1,6 @@
 /**
- * @file Escape de texto para HTML e parte aleatória de ids locais. Lógica pura: sem DOM, sem estado e sem imports.
+ * @file Escape de texto para HTML, validação de URL/data URL de imagem e parte aleatória de ids locais.
+ * Lógica pura: sem DOM, sem estado e sem imports.
  *
  * `randomBase36` mora aqui (e não em `random-id.js`) porque módulo novo de `client/js` precisa entrar no
  * `SHELL_ASSETS` do `client/sw.js`, que estava travado por outros PRs. Pode virar `shared/random-id.js` no mesmo
@@ -44,6 +45,35 @@ export function sanitizeMediaUrl(raw) {
   } catch {
     return "";
   }
+}
+
+/** Teto do payload base64 armazenado/gossip de foto de comunidade (além de MIME seguro). @type {number} */
+export const COMMUNITY_AVATAR_MAX_STORED_BYTES = 400 * 1024;
+
+/**
+ * Tamanho estimado do payload binário de um data URL base64.
+ * @param {string} dataUrl
+ * @returns {number}
+ */
+export function dataUrlPayloadBytes(dataUrl) {
+  const m = /^data:image\/[^;]+;base64,(.*)$/i.exec(String(dataUrl || ""));
+  if (!m) return 0;
+  const b64 = m[1].replace(/\s/g, "");
+  return Math.floor((b64.length * 3) / 4);
+}
+
+/**
+ * URL segura para foto de comunidade (raster + teto de tamanho).
+ * @param {*} raw
+ * @returns {string} URL ou vazio.
+ */
+export function acceptCommunityAvatarDataUrl(raw) {
+  const safe = sanitizeMediaUrl(raw);
+  if (!safe) return "";
+  if (safe.startsWith("data:") && dataUrlPayloadBytes(safe) > COMMUNITY_AVATAR_MAX_STORED_BYTES) {
+    return "";
+  }
+  return safe;
 }
 
 const ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyz";

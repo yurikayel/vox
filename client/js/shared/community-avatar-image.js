@@ -3,43 +3,25 @@
  * @module shared/community-avatar-image
  */
 
-import { sanitizeMediaUrl } from "./html.js";
+import {
+  COMMUNITY_AVATAR_MAX_STORED_BYTES,
+  dataUrlPayloadBytes,
+  acceptCommunityAvatarDataUrl,
+} from "./html.js";
 import { compressRasterFileToJpegDataUrl, isRasterImageMime } from "./raster-file-to-jpeg.js";
+
+export {
+  COMMUNITY_AVATAR_MAX_STORED_BYTES,
+  dataUrlPayloadBytes,
+  acceptCommunityAvatarDataUrl,
+};
 
 /** Lado maior após compressão (criação/troca). @type {number} */
 export const COMMUNITY_AVATAR_MAX_EDGE = 512;
 /** Qualidade JPEG na compressão. @type {number} */
 export const COMMUNITY_AVATAR_JPEG_QUALITY = 0.56;
-/** Teto do payload base64 armazenado/gossip (além de MIME seguro). @type {number} */
-export const COMMUNITY_AVATAR_MAX_STORED_BYTES = 400 * 1024;
 
 const COMMUNITY_IMAGE_FIELDS = Object.freeze(["image", "avatar"]);
-
-/**
- * Tamanho estimado do payload binário de um data URL base64.
- * @param {string} dataUrl
- * @returns {number}
- */
-export function dataUrlPayloadBytes(dataUrl) {
-  const m = /^data:image\/[^;]+;base64,(.*)$/i.exec(String(dataUrl || ""));
-  if (!m) return 0;
-  const b64 = m[1].replace(/\s/g, "");
-  return Math.floor((b64.length * 3) / 4);
-}
-
-/**
- * URL segura para foto de comunidade (raster + teto de tamanho).
- * @param {*} raw
- * @returns {string} URL ou vazio.
- */
-export function acceptCommunityAvatarDataUrl(raw) {
-  const safe = sanitizeMediaUrl(raw);
-  if (!safe) return "";
-  if (safe.startsWith("data:")) {
-    if (dataUrlPayloadBytes(safe) > COMMUNITY_AVATAR_MAX_STORED_BYTES) return "";
-  }
-  return safe;
-}
 
 /**
  * Comprime arquivo escolhido na UI para JPEG aceitável.

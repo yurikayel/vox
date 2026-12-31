@@ -4,7 +4,7 @@
  * Autor deve ser dono ou moderador; só campos em {@link COMMUNITY_UPDATE_FIELDS} entram.
  */
 import { parseModerators } from "./moderation.js";
-import { acceptCommunityAvatarDataUrl } from "./shared/community-avatar-image.js";
+import { acceptCommunityAvatarDataUrl } from "./shared/html.js";
 
 /** Valor de `type` em posts de atualização. @type {string} */
 export const COMMUNITY_UPDATE_TYPE = "community_update";
