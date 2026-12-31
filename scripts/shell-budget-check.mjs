@@ -62,15 +62,59 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // e passou a carregar sob demanda em `app/screens-home.js`; o medido é 316 (4 de folga, o máximo de `explode-sob-demanda.test.js`).
   // 320 → 317: `render/dm.js` saiu do agregador `render.js` (carregado sob demanda em `app/screens-dm-list.js` e `app/screens-dm-thread.js`)
   // e `render/status.js` saiu de `render.js` levando `shared/table-scroll.js` (3 módulos no total); o medido é 313 (4 de folga).
-  maxGraphModules: 317,
+  // 317 → 313: `qr-url.js` e seus 3 módulos de codificação (`qr-url-codec.js`, `qr-url-gf.js`, `qr-url-layout.js`) saíram do boot
+  // (carregados sob demanda via `app/lazy-module.js` em `app.js` e `app/post-more-menu.js`); o medido é 309 (4 de folga).
+  // 313 → 310: o fluxo de denúncia e revisão (`app/report-flow.js`, `app/report-dm.js`, `app/report-review-flow.js`) saiu do boot
+  // (carregado sob demanda via `app/lazy-module.js` em `app.js`); o medido é 306 (4 de folga).
+  // 310 → 307: o fio de conversa de DM (`app/screens-dm-thread.js`, `app/screens-dm-draft.js`, `app/dm-thread-view.js`) saiu do boot
+  // (carregado sob demanda via `app/lazy-module.js` em `app/screens-dm.js`); o medido é 303 (4 de folga).
+  // 307 → 304: a publicação do compositor inline (`app/inline-composer-publish.js`, `shared/schedule-commit.js`, `topic-permaweb.js`)
+  // saiu do boot (carregada sob demanda via `app/lazy-module.js` em `app/inline-composer.js`); o medido é 300 (4 de folga).
+  // 304 → 302: o transporte Nostr (`nostr-transport.js`, `nostr-event.js`) saiu do boot (carregado sob demanda via `import()`
+  // em `webrtc-signaling-ws.js`); o medido é 298 (4 de folga).
+  // 302 → 301: o fluxo de e-mail e cofre da entrada (`app/onboarding-email.js`) saiu do boot (carregado sob demanda via
+  // `app/lazy-module.js` em `app/onboarding.js`); o medido é 297 (4 de folga).
+  // 301 → 295: a página da comunidade (`app/screens-community.js` e os 5 módulos que só ela puxa) saiu do boot (carregada sob
+  // demanda via `app/lazy-module.js` em `app/route.js`, com `app/screens-home.js` importando metadados direto de `app/community-metadata.js`);
+  // o medido é 291 (4 de folga).
+  // 295 → 291: o compositor inline (`app/inline-composer.js`, `inline-composer-media.js`, `inline-composer-tags.js`,
+  // `inline-composer-voice.js`) saiu do boot (carregado sob demanda via `app/lazy-module.js` em `app/screens-home.js`,
+  // mantendo `app/inline-composer-state.js` no boot); o medido é 287 (4 de folga).
+  // 291 → 281: o agregador `render.js` deixou de reexportar `render/community.js` (`app/screens-home.js` importa
+  // `renderHome` direto de `render/community-home.js`, e as telas sob demanda importam `render/community.js` /
+  // `render/community-governance.js` direto), tirando 10 módulos do boot; o medido é 277 (4 de folga).
+  // 281 → 279: `render/feed-composer.js` deixou de importar `composerPreviewImageAltAttr` de `composer-media.js`
+  // (trocado pelo literal `alt=""`), tirando `composer-media.js` e `media-lofi.js` do boot; o medido é 275 (4 de folga).
+  // 279 → 278: `render/diff-html.js` deixou de importar `parseUnifiedDiff` de `governance.js` (classifica cada linha
+  // localmente), tirando `governance.js` do boot e baixando a profundidade de 6 para 5; o medido é 274 (4 de folga).
+  // 278 → 275: `app.js` e `app/onboarding.js` passaram a carregar `app/storage-durability-flow.js` sob demanda via
+  // `import()`, tirando também `storage-persistence.js` e `shared/mesa-tab-lock.js` do boot; o medido é 271 (4 de folga).
+  // 275 → 272: `app.js`, `app/route.js` e `app/screens-home.js` deixaram de importar `app/post-more-menu.js`
+  // estaticamente (carregado sob demanda via `import()` no primeiro clique em `.btn-post-more-menu`), tirando também
+  // `app/post-more-actions.js` e `shared/post-speech.js` do boot; o medido é 268 (4 de folga).
+  // 272 → 269: `app.js` deixou de importar `app/photo-tag-ui.js` estaticamente (carregado sob demanda via `import()`
+  // no primeiro clique em `.btn-photo-tag-vis`/`.btn-photo-tag` ou toque longo em `.post-media-hero`), tirando também
+  // `app/photo-tag-persist.js` e `app/photo-tag-picker.js` do boot; o medido é 265 (4 de folga).
+  // 269 → 267: `app.js` e `app/screens-people.js` deixaram de importar `app/vox-link-flow.js` estaticamente (carregado
+  // sob demanda via `import()`), tirando também `render/vox-link.js` do boot; o medido é 263 (4 de folga).
+  // 267 → 263: `app/init.js` deixou de importar `app/dm-badge-live.js` e `app/sidebar-circles-live.js` estaticamente
+  // (carregados sob demanda via `import()`), tirando também `shared/persisted-signal.js` e `shared/keyed-list.js` do
+  // boot; o medido é 259 (4 de folga).
+  // 263 → 259: `app/compose-inline-replies.js` deixou de importar `app/compose-shared.js` estaticamente e
+  // `app/init-social-actions.js` deixou de importar `app/repost-ui.js` estaticamente (ambos carregados sob demanda via
+  // `import()`), tirando também `app/compose-stepper.js` e `repost.js` do boot; o medido é 255 (4 de folga).
+  // 259 → 257: `render.js` deixou de reexportar `render/vote.js` (importado direto em `app/screens-vote.js`) e
+  // `app/route.js` passou a carregar `app/community-topic-screen.js` sob demanda via `lazyModule`; o medido é 253 (4 de folga).
+  // 257 → 254: `app/init.js` e `app/init-social-actions.js` passaram a carregar `app/init-frame-actions.js`,
+  // `app/init-post-mutation.js` e `app/zap-modal.js` sob demanda via `import()`; o medido é 250 (4 de folga).
+  maxGraphModules: 254,
   // Cascata do grafo estático (PM-01): profundidade máxima de `import` a partir de `js/app.js` (a entrada é 0). Cada nível é uma ida e
   // volta a mais em Slow 3G, porque o navegador só descobre o módulo filho depois de baixar e ler o pai. Catraca "não piora", calibrada
-  // no valor medido (6, nas pontas `governance.js`, `media-lofi.js` e `nostr-event.js`; `media-lofi.js` passou a ter distância 6 sem o
-  // atalho via `render/dm.js`; `data/frases-dominio-publico.js` saiu com `render/frase-do-dia.js`, `bsky-oauth.js`,
-  // `linked-accounts-scope.js` e `linked-accounts-secrets.js` saíram com `render/linked-accounts-ui.js`, e era 8 até a convocação da
-  // assembleia sair do boot). Para baixar: troque um import estático da ponta por `import()` ou achate a cadeia, rode o gate e aperte o
-  // teto para o novo valor medido, no mesmo PR.
-  maxGraphDepth: 6,
+  // no valor medido (5, após `governance.js` sair com `render/diff-html.js`; era 6 com `governance.js` e `media-lofi.js`, e era 8 até a convocação da
+  // assembleia sair do boot; `nostr-event.js` saiu com `nostr-transport.js`, `data/frases-dominio-publico.js` saiu com `render/frase-do-dia.js`,
+  // `bsky-oauth.js`, `linked-accounts-scope.js` e `linked-accounts-secrets.js` saíram com `render/linked-accounts-ui.js`). Para baixar: troque
+  // um import estático da ponta por `import()` ou achate a cadeia, rode o gate e aperte o teto para o novo valor medido, no mesmo PR.
+  maxGraphDepth: 5,
   // Boot a frio estimado em Slow 3G (PM-01): `coldBoot` = (RTTs do boot crítico + profundidade do grafo) * RTT + transferência gzip do
   // boot crítico somado ao grafo estático. É um modelo (sem DNS, TLS nem CPU). Medido em 14/12/2026: 13.858 ms (eram 14.736 ms antes de a convocação da assembleia sair do boot: 2 níveis de cascata e 7 KiB gzip a menos); catraca "não piora" com folga de cerca de 1,4% (192 ms, ~17 KiB gzip) para a variação do zlib entre versões do Node e o crescimento de um PR de texto ou CSS.
   // 14.175 → 13.830: com o Perfil fora do boot o medido é 13.635 ms (24/12/2026); a folga segue em cerca de 1,4%.
@@ -83,7 +127,26 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // 13.680 → 13.530: sem `render/linked-accounts-ui.js` no agregador `render.js` (−22,5 KiB gzip), o medido é 13.337 ms (+ 8 KiB = 13.424 ms); folga ~1,4%.
   // 13.530 → 13.410: sem `render/frase-do-dia.js` e `data/frases-dominio-publico.js` em `render/feed-chrome.js` (−10,6 KiB gzip), o medido é 13.221 ms (+ 8 KiB = 13.309 ms); folga ~1,4%.
   // 13.410 → 13.290: sem `render/dm.js`, `render/status.js` e `shared/table-scroll.js` no agregador `render.js` (−11,0 KiB gzip), o medido é 13.101 ms (+ 8 KiB = 13.188 ms); folga ~1,4%.
-  maxColdBootMs: 13_290,
+  // 13.290 → 13.180: sem `qr-url.js` e seus 3 módulos de codificação no boot (−9,4 KiB gzip), o medido é 12.998 ms (+ 8 KiB = 13.085 ms); folga ~1,4%.
+  // 13.180 → 13.050: sem `app/report-flow.js`, `app/report-dm.js` e `app/report-review-flow.js` no boot (−11,3 KiB gzip), o medido é 12.874 ms (+ 8 KiB = 12.961 ms); folga ~1,4%.
+  // 13.050 → 12.960: sem `app/screens-dm-thread.js`, `app/screens-dm-draft.js` e `app/dm-thread-view.js` no boot (−8,6 KiB gzip), o medido é 12.780 ms (+ 8 KiB = 12.868 ms); folga ~1,4%.
+  // 12.960 → 12.880: sem `app/inline-composer-publish.js`, `shared/schedule-commit.js` e `topic-permaweb.js` no boot (−7,7 KiB gzip), o medido é 12.697 ms (+ 8 KiB = 12.784 ms); folga ~1,4%.
+  // 12.880 → 12.770: sem `nostr-transport.js` e `nostr-event.js` no boot (−9,6 KiB gzip), o medido é 12.592 ms (+ 8 KiB = 12.679 ms); folga ~1,4%.
+  // 12.770 → 12.700: sem `app/onboarding-email.js` no boot (−5,9 KiB gzip líquidos), o medido é 12.528 ms (+ 8 KiB = 12.615 ms); folga ~1,4%.
+  // 12.700 → 12.440: sem `app/screens-community.js` e os 5 módulos que só ela puxa no boot (−23,5 KiB gzip), o medido é 12.271 ms (+ 8 KiB = 12.358 ms); folga ~1,4%.
+  // 12.440 → 12.320: sem `app/inline-composer.js` e os 3 módulos que só ele puxa no boot (−10,5 KiB gzip líquidos), o medido é 12.157 ms (+ 8 KiB = 12.244 ms); folga ~1,3%.
+  // 12.320 → 12.040: sem `render/community.js` no agregador `render.js` (10 módulos fora do boot, −25,9 KiB gzip), o medido é 11.874 ms (+ 8 KiB = 11.961 ms); folga ~1,4%.
+  // 12.040 → 11.960: sem `composer-media.js` e `media-lofi.js` via `render/feed-composer.js` (−6,9 KiB gzip), o medido é 11.799 ms (+ 8 KiB = 11.886 ms); folga ~1,4%.
+  // 11.960 → 11.510: sem `governance.js` via `render/diff-html.js` (−4,4 KiB gzip e −1 nível de cascata: 6 → 5, −400 ms RTT), o medido é 11.350 ms (+ 8 KiB = 11.438 ms); folga ~1,4%.
+  // 11.510 → 11.470: sem `app/storage-durability-flow.js`, `storage-persistence.js` e `shared/mesa-tab-lock.js` no boot (−4,3 KiB gzip líquidos), o medido é 11.304 ms (+ 8 KiB = 11.391 ms); folga ~1,5%.
+  // 11.470 → 11.350: sem `app/post-more-menu.js`, `app/post-more-actions.js` e `shared/post-speech.js` no boot (−10,6 KiB gzip líquidos), o medido é 11.188 ms (+ 8 KiB = 11.275 ms); folga ~1,4%.
+  // 11.350 → 11.300: sem `app/photo-tag-ui.js`, `app/photo-tag-persist.js` e `app/photo-tag-picker.js` no boot (−4,1 KiB gzip líquidos), o medido é 11.143 ms (+ 8 KiB = 11.230 ms); folga ~1,4%.
+  // 11.300 → 11.260: sem `app/vox-link-flow.js` e `render/vox-link.js` no boot (−3,5 KiB gzip líquidos), o medido é 11.105 ms (+ 8 KiB = 11.192 ms); folga ~1,4%.
+  // 11.260 → 11.200: sem `app/dm-badge-live.js`, `shared/persisted-signal.js`, `app/sidebar-circles-live.js` e `shared/keyed-list.js` no boot (−5,5 KiB gzip líquidos), o medido é 11.045 ms (+ 8 KiB = 11.133 ms); folga ~1,4%.
+  // 11.200 → 11.120: sem `app/compose-shared.js`, `app/compose-stepper.js`, `app/repost-ui.js` e `repost.js` no boot (−7,3 KiB gzip líquidos), o medido é 10.965 ms (+ 8 KiB = 11.052 ms); folga ~1,4%.
+  // 11.120 → 11.020: sem `render/vote.js` e `app/community-topic-screen.js` no boot (−8,6 KiB gzip líquidos), o medido é 10.871 ms (+ 8 KiB = 10.958 ms); folga ~1,4%.
+  // 11.020 → 10.980: sem `app/init-frame-actions.js`, `app/init-post-mutation.js` e `app/zap-modal.js` no boot (−3,7 KiB gzip líquidos), o medido é 10.830 ms (+ 8 KiB = 10.917 ms); folga ~1,4%.
+  maxColdBootMs: 10_980,
 });
 
 /** Parâmetros do perfil simulado Slow 3G (LAN-23). */

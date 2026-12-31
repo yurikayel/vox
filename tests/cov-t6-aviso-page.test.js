@@ -82,7 +82,8 @@ test("paint de convocação: mostra quando e onde e oferece as quatro respostas"
   page.rememberKey(store, convocacao);
   const result = await page.evaluateAviso(`#${encodeAvisoFragment(convocacao)}`, store);
   page.paint(doc, root, result, store);
-  assert.match(text(".aviso-when"), /^Quando: .*2026.* · Praça central$/);
+  const eventYear = new Date(eventAt).getFullYear();
+  assert.match(text(".aviso-when"), new RegExp(`^Quando: .*${eventYear}.* · Praça central$`));
   assert.deepEqual(
     root.querySelectorAll("a.aviso-reply").map((a) => a.textContent),
     ["✅ Ciente", "🙋 Vou", "🤔 Talvez", "❌ Não vou"],

@@ -318,7 +318,7 @@ test("zap: abre o modal com a chave Pix", async () => {
   const btn = makeEl({ dataset: { pix: "ana@exemplo.com", authorName: "Ana", title: "Post" } });
   const ev = await clickOn(doc, ".btn-zap-post:not(.disabled), .btn-zap-profile", btn);
   assert.equal(ev.defaultPrevented, true);
-  assert.match(doc.body.children.at(-1).innerHTML, /ana@exemplo\.com/, "o modal mostra a chave Pix");
+  assert.ok(await waitFor(() => doc.body.children?.at(-1)?.innerHTML?.includes("ana@exemplo.com")), "o modal mostra a chave Pix");
 });
 
 test("repostar: o botão fica ocupado durante a ação e é liberado depois", async () => {

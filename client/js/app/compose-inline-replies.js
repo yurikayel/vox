@@ -10,7 +10,6 @@ import * as cacheNode from "../cache-node.js";
 import * as localAccount from "../identity/index.js";
 import { appendInlineReply, fieldOf, setComposerError, setReplyTarget, syncComposer, syncPanelCount, writingMayEnd } from "../render/feed-comments.js";
 import { insertTopicReply } from "../render/topic.js";
-import { persistLocalReply, publishStaysLocal, showKeptLocalToast } from "./compose-shared.js";
 
 export { appendInlineReply, showMoreComments } from "../render/feed-comments.js";
 
@@ -285,6 +284,21 @@ function settleSentReply(form, sentText, key, signed) {
   }
 }
 
+/** Envia a resposta via `compose-shared.js` (sob demanda) e reflete o resultado na tela. */
+async function sendInlineReply(form, { text, key, topic, comm, parent, account }) {
+  try {
+    const { persistLocalReply, publishStaysLocal, showKeptLocalToast } = await import("./compose-shared.js");
+    const signed = await persistLocalReply(topic, comm || "", text.trim(), { parentId: parent || "", author: account });
+    settleSentReply(liveForm(key, form), text, key, signed);
+    if (publishStaysLocal()) showKeptLocalToast("O comentário ficou guardado");
+    else share.showToast("Comentário publicado.");
+  } catch (err) {
+    const live = liveForm(key, form);
+    if (live.isConnected && !live.closest("[hidden]")) setComposerError(live, `Não foi publicado. Seu texto continua aqui. Motivo: ${err.message}`);
+    else share.showToast("Seu comentário não foi publicado. O texto está guardado no campo de comentário daquele post.", "error");
+  }
+}
+
 /**
  * Publica o comentário do campo, sempre pela conta que o abriu. Se falhar, o texto fica e o motivo aparece junto dele.
  * @param {HTMLFormElement} form Campo de comentário.
@@ -303,16 +317,7 @@ export async function onInlineReplySubmit(form) {
   form.dataset.busy = "1";
   setComposerError(form, "");
   syncComposer(form);
-  try {
-    const signed = await persistLocalReply(topic, comm || "", text.trim(), { parentId: parent || "", author: account });
-    settleSentReply(liveForm(key, form), text, key, signed);
-    if (publishStaysLocal()) showKeptLocalToast("O comentário ficou guardado");
-    else share.showToast("Comentário publicado.");
-  } catch (err) {
-    const live = liveForm(key, form);
-    if (live.isConnected && !live.closest("[hidden]")) setComposerError(live, `Não foi publicado. Seu texto continua aqui. Motivo: ${err.message}`);
-    else share.showToast("Seu comentário não foi publicado. O texto está guardado no campo de comentário daquele post.", "error");
-  }
+  await sendInlineReply(form, { text, key, topic, comm, parent, account });
   sending.delete(key);
   const live = liveForm(key, form);
   live.dataset.busy = "";

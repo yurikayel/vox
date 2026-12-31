@@ -6,7 +6,7 @@ import { renderVoteConfirmHtml, voteChoiceLabel } from "../client/js/app/vote-co
 import { renderNetworkWizard, renderBackupWizard, renderWalletWizard } from "../client/js/render/guided-setup.js";
 import { parseRoute } from "../client/js/app/route-parse.js";
 
-const render = await import("../client/js/render.js");
+const render = await import("../client/js/render/community-governance.js");
 const desenhoTopico = await import("../client/js/render/profile-compose-topic.js");
 const desenhoEtapas = await import("../client/js/render/profile-compose-wizards.js");
 const steps = (html) => (html.match(/class="compose-step"/g) || []).length;

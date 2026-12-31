@@ -15,12 +15,42 @@ import { getAuthorDisplaySync } from "../profile-directory.js";
 import { parseRoute } from "./route-parse.js";
 import { getActiveUser } from "./context.js";
 import { ingestDecryptedEnvelope } from "./dm-wire.js";
-import { showDmThread } from "./screens-dm-thread.js";
 import { shouldAnnounceIncoming } from "../dm-envelope-ledger.js";
+import { lazyModule } from "./lazy-module.js";
 
 export { pollInboxMessages } from "./screens-dm-inbox.js";
 export { showDmList } from "./screens-dm-list.js";
-export { handleSendDmSubmit, showDmThread } from "./screens-dm-thread.js";
+
+/** Carregador sob demanda da conversa de DM (`screens-dm-thread.js`, `screens-dm-draft.js` e `dm-thread-view.js`, fora do boot estático). */
+export const dmThreadView = lazyModule(() => import("./screens-dm-thread.js"));
+
+/**
+ * Monta o fio de conversa com um par, carregando `screens-dm-thread.js` sob demanda.
+ * Os módulos seguem no `SHELL_ASSETS`, então abrem offline depois da instalação.
+ *
+ * @param {unknown} peerAddress Endereço do par.
+ * @returns {Promise<void>}
+ */
+export function showDmThread(peerAddress) {
+  return dmThreadView.open((mod) => mod.showDmThread(peerAddress));
+}
+
+/**
+ * Envia mensagem DM cifrada, carregando `screens-dm-thread.js` sob demanda caso ainda não esteja em memória.
+ *
+ * @param {string} user Rota de quem envia.
+ * @param {unknown} peerAddress Endereço do par.
+ * @param {unknown} peerDmPub Chave pública do par.
+ * @returns {Promise<void>}
+ */
+export async function handleSendDmSubmit(user, peerAddress, peerDmPub) {
+  try {
+    const mod = await dmThreadView.load();
+    return await mod.handleSendDmSubmit(user, peerAddress, peerDmPub);
+  } catch {
+    share.showToast("Não deu para carregar o envio de mensagens agora. Confira a conexão e tente de novo.", "error");
+  }
+}
 
 /**
  * Nome para o aviso de mensagem nova: apelido do contato salvo, nome do perfil e, só sem nenhum, o código curto.

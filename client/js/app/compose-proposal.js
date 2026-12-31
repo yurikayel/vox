@@ -5,6 +5,7 @@
  */
 
 import * as render from "../render.js";
+import { renderComposeProposal } from "../render/community-governance.js";
 import * as mock from "../mock.js";
 import * as share from "../share.js";
 import * as cacheNode from "../cache-node.js";
@@ -33,7 +34,7 @@ export async function showComposeProposal(communityId) {
   } catch {}
 
   const members = await countMembers(targetComm);
-  render.renderComposeProposal(main, targetComm, commMeta.title, {
+  renderComposeProposal(main, targetComm, commMeta.title, {
     days: gov.PROPOSAL_DEADLINE_DAYS,
     defaultDays: gov.PROPOSAL_DEFAULT_DAYS,
     quorum: gov.defaultMinQuorum(members),

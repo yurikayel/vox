@@ -31,6 +31,7 @@ function frameOf(postId) {
  */
 export function beginTagMode(postId) {
   taggingId = String(postId || "");
+  if (taggingId) attachPhotoTagUi();
   document.body.classList.toggle("photo-tagging", Boolean(taggingId));
   document.querySelectorAll(".post-media-hero.photo-tag-mode").forEach((el) => {
     el.classList.remove("photo-tag-mode");

@@ -4,7 +4,7 @@
  */
 import "./setup.js";
 import test, { beforeEach, afterEach, mock } from "node:test";
-import { drainMicrotasks } from "./helpers/wait-until.js";
+import { drainMicrotasks, waitUntil } from "./helpers/wait-until.js";
 import assert from "node:assert/strict";
 import * as sig from "../client/js/webrtc-signaling-ws.js";
 import * as state from "../client/js/webrtc-peer-state.js";
@@ -208,6 +208,7 @@ test("disconnectWebRtc - fecha socket e pares, zera o rodízio e desliga o WebRT
 test("sinalização Nostr - com relays habilitados cria o transporte e o desligamento o remove", async () => {
   state.setConfigCache({ ...CONFIG, nostrSignaling: { enabled: true, room: "sala-t7", maxRelays: 1 }, nostrRelays: ["wss://relay.t7.test"] });
   await sig.initWebRtc("peer-m");
+  await waitUntil(() => state.getNostrTransport() !== null);
   assert.notEqual(state.getNostrTransport(), null);
   assert.ok(FakeWebSocket.all.some((w) => w.url === "wss://relay.t7.test"));
   sig.disconnectWebRtc();

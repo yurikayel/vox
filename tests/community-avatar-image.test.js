@@ -39,7 +39,7 @@ test("community-avatar - gossip da malha com SVG é rejeitado", () => {
 });
 
 test("community-avatar - render usa sanitize no módulo de comunidade", async () => {
-  const render = await import("../client/js/render.js");
+  const render = await import("../client/js/render/community-home.js");
   const html = render.renderCommunityAvatarHtml({ image: SVG_DATA, title: "X" }, "x");
   assert.ok(!html.includes("svg+xml"));
 });

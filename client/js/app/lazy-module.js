@@ -154,8 +154,32 @@ export const explodeDispatch = lazyModule(async () => {
   return dispatch;
 });
 
+/**
+ * Folha de QR de links da Vox (`qr-url.js` e os 3 módulos de codificação) sai do boot: carrega no primeiro uso,
+ * liga o preso de foco e os ouvintes globais uma vez só. Os módulos seguem no `SHELL_ASSETS`, então abre offline.
+ */
+export const qrUrlSheet = lazyModule(async () => {
+  const qr = await import("../qr-url.js");
+  qr.setQrSheetFocusTrap(createFocusTrap);
+  qr.attachQrUrlHandlers();
+  return qr;
+});
+
+/**
+ * Fluxo de denúncia e revisão moderativa (`app/report-flow.js`, `report-dm.js` e `report-review-flow.js`) sai do boot:
+ * carrega no primeiro clique em "Denunciar" ou nos botões da faixa de revisão e liga os ouvintes uma vez só.
+ * Os módulos seguem no `SHELL_ASSETS`, então abrem offline.
+ */
+export const reportFlow = lazyModule(async () => {
+  const flow = await import("./report-flow.js");
+  flow.attachReportHandlers(document);
+  return flow;
+});
+
 /** Gatilhos que abrem a folha; os mesmos que o ouvinte de `explode-events.js` trata depois de carregada. */
 const EXPLODE_TRIGGERS = ".btn-share-post, #btn-share-topic, .btn-explode-post";
+const QR_URL_TRIGGERS = "[data-qr-share], [data-qr-url]";
+const REPORT_TRIGGERS = ".btn-report-post, .btn-review-restore, .btn-review-keep, .btn-review-leave";
 
 /**
  * Acrescenta ao aviso da falha o botão "Recarregar a página", no padrão do "Desfazer" do aviso de publicação.
@@ -182,6 +206,47 @@ const MAX_REPETICOES = 3;
 /** Texto do aviso quando a falha de carga se repete (`RELOAD_AFTER_FAILURES`). */
 const EXPLODE_RELOAD_TEXT = "Ainda não deu para carregar. Recarregue a página.";
 
+/** Repete o clique uma vez após a carga sob demanda, marcado para não voltar ao ouvinte de captura. */
+function replayLazyClick(gatilho, e, mark) {
+  const repetido = new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: e.shiftKey, altKey: e.altKey });
+  repetido[mark] = true;
+  gatilho.dispatchEvent(repetido);
+}
+
+/** Trata falha na carga sob demanda de uma folha: aviso de versão nova ou toast com botão de recarregar da 2ª vez em diante. */
+function handleLazyTriggerFailure(doc, avisar, state, reloadText) {
+  if (globalThis.voxUpdate?.ready) return globalThis.voxUpdate.showBlocked();
+  state.falhas += 1;
+  if (state.falhas >= RELOAD_AFTER_FAILURES) {
+    addReloadButtonToToast(doc, avisar(reloadText, { recarregar: true }));
+  } else avisar(FAILURE_TEXT);
+}
+
+/**
+ * Ouvinte genérico em captura para carregar uma folha sob demanda no primeiro clique e repetir o clique uma vez.
+ * @param {Document} doc Documento que recebe o ouvinte.
+ * @param {(texto: string, opcoes?: { recarregar?: boolean }) => HTMLElement|void} avisar Mostra o aviso de falha.
+ * @param {{ loader: ReturnType<typeof lazyModule>, match: (e: MouseEvent) => HTMLElement|null, mark: string, reloadText: string }} cfg Configuração.
+ */
+function attachLazyClickTrigger(doc, avisar, { loader, match, mark, reloadText }) {
+  const state = { falhas: 0, repeticoes: 0 };
+  doc.addEventListener("click", (e) => {
+    const gatilho = match(e);
+    if (!gatilho || e[mark]) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    loader.load().then(
+      () => {
+        state.falhas = 0;
+        if (++state.repeticoes > MAX_REPETICOES) return;
+        setTimeout(() => { state.repeticoes = 0; }, 0);
+        replayLazyClick(gatilho, e, mark);
+      },
+      () => handleLazyTriggerFailure(doc, avisar, state, reloadText),
+    );
+  }, true);
+}
+
 /**
  * Liga o ouvinte que carrega a folha no primeiro clique num gatilho e repete o clique, uma vez, para o ouvinte de verdade,
  * já ligado, tratá-lo (inclusive Shift e Alt, que pedem o disparo rápido). Sem rede e fora do cache, avisa e deixa tentar de novo.
@@ -191,29 +256,121 @@ const EXPLODE_RELOAD_TEXT = "Ainda não deu para carregar. Recarregue a página.
  * @returns {void}
  */
 export function attachExplodeLazyTrigger(doc = globalThis.document, avisar = () => {}) {
-  let falhas = 0;
-  let repeticoes = 0; // cliques repetidos na mesma rodada do navegador: o limite corta qualquer laço, mesmo que a marca se perca
-  doc.addEventListener("click", (e) => {
-    const gatilho = e.target?.closest?.(EXPLODE_TRIGGERS);
-    if (!gatilho || e.explodeRepetido) return; // o clique repetido não volta para este ouvinte: sem laço, mesmo que o de verdade falhe em tratá-lo
+  attachLazyClickTrigger(doc, avisar, {
+    loader: explodeDispatch,
+    match: (e) => e.target?.closest?.(EXPLODE_TRIGGERS),
+    mark: "explodeRepetido",
+    reloadText: EXPLODE_RELOAD_TEXT,
+  });
+}
+
+function matchQrUrlTrigger(e) {
+  const btn = e.target?.closest?.(QR_URL_TRIGGERS);
+  return btn && !btn.hasAttribute("data-qr-url-close") ? btn : null;
+}
+
+/**
+ * Liga o ouvinte que carrega a folha de QR no primeiro clique em `[data-qr-share]` ou `[data-qr-url]` e repete o clique.
+ * @param {Document} [doc=globalThis.document] Documento que recebe o ouvinte.
+ * @param {(texto: string, opcoes?: { recarregar?: boolean }) => HTMLElement|void} [avisar] Mostra o aviso de falha de carga.
+ * @returns {void}
+ */
+export function attachQrUrlLazyTrigger(doc = globalThis.document, avisar = () => {}) {
+  attachLazyClickTrigger(doc, avisar, {
+    loader: qrUrlSheet,
+    match: matchQrUrlTrigger,
+    mark: "qrRepetido",
+    reloadText: EXPLODE_RELOAD_TEXT,
+  });
+}
+
+/**
+ * Liga o ouvinte que carrega o fluxo de denúncia e revisão no primeiro clique em `.btn-report-post` ou nos botões da faixa de revisão.
+ * @param {Document} [doc=globalThis.document] Documento que recebe o ouvinte.
+ * @param {(texto: string, opcoes?: { recarregar?: boolean }) => HTMLElement|void} [avisar] Mostra o aviso de falha de carga.
+ * @returns {void}
+ */
+export function attachReportLazyTrigger(doc = globalThis.document, avisar = () => {}) {
+  attachLazyClickTrigger(doc, avisar, {
+    loader: reportFlow,
+    match: (e) => e.target?.closest?.(REPORT_TRIGGERS),
+    mark: "reportRepetido",
+    reloadText: EXPLODE_RELOAD_TEXT,
+  });
+}
+
+/** Compositor inline da Praça sob demanda (PM-01); segue no `SHELL_ASSETS` via `screens-compose.js`. */
+export const inlineComposer = lazyModule(() => import("./inline-composer.js"));
+
+function attachKeepingTypedText(mod, onPublished) {
+  const textarea = document.getElementById("inline-topic-body");
+  const typed = textarea?.value || "";
+  mod.attachInlineComposerHandlers(onPublished);
+  if (typed && textarea && textarea.value !== typed) {
+    textarea.value = typed;
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+}
+
+function bindPreloadFormSubmit(form, root, isAttached, ensureLoaded) {
+  const submitBtn = document.getElementById("btn-inline-submit");
+  form?.addEventListener("submit", (e) => {
+    if (isAttached()) return;
     e.preventDefault();
-    e.stopImmediatePropagation();
-    explodeDispatch.load().then(
-      () => {
-        falhas = 0;
-        if (++repeticoes > MAX_REPETICOES) return;
-        setTimeout(() => { repeticoes = 0; }, 0);
-        const repetido = new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: e.shiftKey, altKey: e.altKey });
-        repetido.explodeRepetido = true;
-        gatilho.dispatchEvent(repetido);
+    if (submitBtn) submitBtn.disabled = true;
+    void ensureLoaded(true).finally(() => {
+      if (root.isConnected === false) return;
+      if (submitBtn) submitBtn.disabled = false;
+      if (isAttached()) form.requestSubmit?.(e.submitter || submitBtn || undefined);
+    });
+  });
+}
+
+function createInlineComposerLoader(root, onPublished, notifyError) {
+  const state = { attached: false, loading: null, wantError: false };
+  const ensureLoaded = (showError = false) => {
+    if (showError) state.wantError = true;
+    if (state.attached || root.isConnected === false) return state.loading;
+    state.loading ??= inlineComposer.load().then(
+      (mod) => {
+        state.loading = null;
+        state.wantError = false;
+        if (state.attached || root.isConnected === false) return;
+        state.attached = true;
+        attachKeepingTypedText(mod, onPublished);
       },
       () => {
-        if (globalThis.voxUpdate?.ready) return globalThis.voxUpdate.showBlocked();
-        falhas += 1;
-        if (falhas >= 2) {
-          addReloadButtonToToast(doc, avisar(EXPLODE_RELOAD_TEXT, { recarregar: true }));
-        } else avisar(FAILURE_TEXT);
+        const shouldNotify = state.wantError;
+        state.loading = null;
+        state.wantError = false;
+        if (shouldNotify && root.isConnected !== false) notifyError();
       },
     );
-  }, true);
+    return state.loading;
+  };
+  return { isAttached: () => state.attached, ensureLoaded };
+}
+
+/**
+ * Liga o compositor inline da Praça sob demanda: expande na hora se a pessoa clicar antes do módulo chegar,
+ * preserva texto digitado antes da montagem, avisa em falha de rede e ignora raiz já desconectada.
+ * @param {{ onPublished: () => void, expand: () => void, notifyError?: () => void }} opts Callbacks da Praça.
+ * @returns {void}
+ */
+export function bindInlineComposerLazy({ onPublished, expand, notifyError = () => {} }) {
+  const root = document.getElementById("feed-inline-composer");
+  if (!root) return;
+  const { isAttached, ensureLoaded } = createInlineComposerLoader(root, onPublished, notifyError);
+  const expandNow = () => {
+    if (isAttached()) return;
+    expand();
+    void ensureLoaded(true);
+  };
+  const collapsed = root.querySelector(".inline-composer-collapsed");
+  collapsed?.addEventListener("click", expandNow);
+  collapsed?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); expandNow(); }
+  });
+  bindPreloadFormSubmit(document.getElementById("form-inline-topic"), root, isAttached, ensureLoaded);
+  void ensureLoaded(false);
 }

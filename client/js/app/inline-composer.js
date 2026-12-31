@@ -35,11 +35,7 @@ import {
   bindEditPanels,
 } from "./inline-composer-media.js";
 import { bindPhotoTagging } from "./inline-composer-tags.js";
-import {
-  broadcastAndPersistInlineTopic,
-  bindFormSubmit,
-  clearAdvisorySlot,
-} from "./inline-composer-publish.js";
+import { lazyModule } from "./lazy-module.js";
 
 export {
   syncInlineComposerUi,
@@ -47,9 +43,74 @@ export {
   populateCommunityDatalist,
   expandInlineComposer,
   createVoiceRecordMachine,
-  broadcastAndPersistInlineTopic,
   setPreviewVisible,
 };
+
+/** Publicação, aviso preventivo e envio P2P/permaweb do compositor inline sob demanda (PM-01). */
+export const inlineComposerPublish = lazyModule(() => import("./inline-composer-publish.js"));
+
+const SUBMIT_BUTTON_LABELS = { "btn-inline-submit": "Publicar", "btn-inline-echo": "🚀 Publicar & Ecoar" };
+
+function clearAdvisorySlot(slotEl) {
+  if (!slotEl) return;
+  slotEl.innerHTML = "";
+  slotEl.hidden = true;
+  slotEl.removeAttribute?.("data-advisory-dismissed");
+  if (slotEl.dataset) delete slotEl.dataset.advisoryDismissed;
+}
+
+function resetAdvisoryDismissed(form) {
+  const slot = document.getElementById?.("inline-composer-advisory")
+    || form?.querySelector?.("[data-advisory-slot]")
+    || null;
+  slot?.removeAttribute?.("data-advisory-dismissed");
+}
+
+function setSubmitButtonsBusy(isSubmitting) {
+  for (const [id, idleLabel] of Object.entries(SUBMIT_BUTTON_LABELS)) {
+    const btn = document.getElementById(id);
+    if (!btn) continue;
+    btn.disabled = isSubmitting;
+    btn.textContent = isSubmitting ? "Publicando…" : idleLabel;
+  }
+}
+
+async function loadPublishModule() {
+  try {
+    return await inlineComposerPublish.load();
+  } catch {
+    if (globalThis.voxUpdate?.ready) globalThis.voxUpdate.showBlocked();
+    else share.showToast("Não deu para carregar a publicação agora. Confira a conexão e tente de novo.", "error");
+    return null;
+  }
+}
+
+function bindLazyFormSubmit(form, onPublished, state) {
+  let shouldEchoNext = false;
+  document.getElementById("btn-inline-echo")?.addEventListener("click", () => {
+    shouldEchoNext = true;
+  });
+
+  form?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (state.submitting) return;
+    const isEcho = shouldEchoNext || e.submitter?.id === "btn-inline-echo";
+    shouldEchoNext = false;
+    state.submitting = true;
+    setSubmitButtonsBusy(true);
+    try {
+      const publish = await loadPublishModule();
+      if (!publish) return;
+      await publish.executeInlinePublish(form, onPublished, state, isEcho);
+    } catch (err) {
+      share.showToast(`Erro ao publicar: ${err.message}`, "error");
+    } finally {
+      resetAdvisoryDismissed(form);
+      state.submitting = false;
+      if (composerIsLive(state)) setSubmitButtonsBusy(false);
+    }
+  });
+}
 
 const DRAFT_SAVE_DELAY_MS = 400;
 const POST_TEXT_MAX = 2000;
@@ -392,6 +453,6 @@ export function attachInlineComposerHandlers(onPublished) {
   bindMediaFileInputs(state);
   bindFilterAndAspectBars(state);
   bindPhotoTagging(state);
-  bindFormSubmit(form, onPublished, state);
+  bindLazyFormSubmit(form, onPublished, state);
   keepDraftText(state);
 }

@@ -11,7 +11,7 @@
  */
 
 import * as share from "../share.js";
-import { openQrUrlSheet } from "../qr-url.js";
+import { qrUrlSheet } from "./lazy-module.js";
 import * as mod from "../moderation.js";
 import {
   renderPostMenuHtml,
@@ -183,12 +183,18 @@ async function copyPostLink(postId) {
  *
  * @param {object} ctx Contexto do post aberto.
  */
-function handleQrAction(ctx) {
+async function handleQrAction(ctx) {
   if (!mod.canEchoPost(ctx.postId)) {
     share.showToast(mod.QUARANTINE_HINT);
     return;
   }
-  openQrUrlSheet(share.topicShareUrl(ctx.postId));
+  try {
+    const qr = await qrUrlSheet.load();
+    qr.openQrUrlSheet(share.topicShareUrl(ctx.postId));
+  } catch {
+    if (globalThis.voxUpdate?.ready) globalThis.voxUpdate.showBlocked();
+    else share.showToast("Não foi possível carregar o QR agora. Confira a conexão e tente de novo.", "error");
+  }
 }
 
 /**
@@ -212,7 +218,7 @@ async function onNavigationOrShareAction(action, ctx) {
     return true;
   }
   if (action === "qr") {
-    handleQrAction(ctx);
+    await handleQrAction(ctx);
     return true;
   }
   return false;

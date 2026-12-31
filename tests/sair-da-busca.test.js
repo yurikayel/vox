@@ -187,12 +187,21 @@ test("retirada com mais de 30 dias ainda vale para quem a recebe", async () => {
   assert.equal(profileDirectory.hasLeftSearch(b.routeId), true);
 });
 
+/** Ignora outra conta que aparece na busca só porque o `routeId` aleatório contém o texto procurado. */
+function isOpaqueRouteIdMatch(candidate, targetRouteId, queryLower) {
+  if (candidate.routeId === targetRouteId) return false;
+  const visible = `${candidate.name || ""} ${candidate.handle || ""}`.toLowerCase();
+  return candidate.routeId.toLowerCase().includes(queryLower) && !visible.includes(queryLower);
+}
+
 test("quem saiu some da busca mesmo com posts, que continuam no feed com o nome", async () => {
   const b = await bia();
   const post = { id: "tx_bia_1", type: "topic", author: b.routeId, authorDisplay: "Bia Souza", authorAvatar: "https://exemplo.test/b.png", title: "Oi", ts: Date.now() };
   await cacheNode.saveLocalPost(post);
   upsertAuthorCard(post);
-  const names = async () => (await people.searchPeople("Bia")).map((p) => p.routeId);
+  const names = async () => (await people.searchPeople("Bia"))
+    .filter((p) => !isOpaqueRouteIdMatch(p, b.routeId, "bia"))
+    .map((p) => p.routeId);
   assert.deepEqual(await names(), [b.routeId]);
   await applyDirectoryProfileCard(entry(b.exit));
   upsertAuthorCard(post);
@@ -202,7 +211,10 @@ test("quem saiu some da busca mesmo com posts, que continuam no feed com o nome"
   assert.ok((await cacheNode.getAllLocalPosts()).some((p) => p.id === post.id));
   assert.equal(profileDirectory.getAuthorDisplaySync(b.routeId), "Bia Souza");
   const byKey = await people.searchPeople(b.routeId);
-  assert.equal(byKey.some((p) => /Bia/.test(p.name) || p.avatarUrl), false, "pela chave completa, só a chave");
+  assert.equal(byKey.length, 1, "pela chave completa, só a chave");
+  assert.equal(byKey[0].routeId, b.routeId, "pela chave completa, só a chave");
+  assert.equal(byKey[0].name, b.routeId.slice(0, 14), "pela chave completa, só a chave");
+  assert.ok(!byKey[0].avatarUrl && !byKey[0].handle, "pela chave completa, só a chave");
 });
 
 const actions = (over) => renderProfileActions({ address: mine(), isCurrentWallet: true, meshDiscoverable: false, ...over });

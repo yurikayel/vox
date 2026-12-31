@@ -211,10 +211,10 @@ test("folha: mapa flexível, texto de 13 px ou mais, alvo de 44 px e sem !import
   assert.match(ruleBody(css, ".sv-primeira .sv-linha-acoes .dungeon-btn"), /min-height:\s*2\.75rem/);
 });
 
-test("folha: com Ferramentas aberta, Carta X reserva topo, linha da vez e própria altura", () => {
+test("folha: com Ferramentas aberta, Carta X reserva topo, linha da vez e folga para fonte Linux", () => {
   const css = readCss("sv-mesa-cartas.css");
   const dockMax = ruleBody(css, ".sv-primeira .sv-dock .sv-dock-body");
   const fabBottom = ruleBody(css, "body:has(.sv-dock[open]) .dungeon-sanctum:has(.sv-primeira) .sv-report-fab");
-  assert.match(dockMax, /- 2\.75rem - 6\.1875rem\)\)\)/, "desconta altura da Carta X e barra + vez + folga");
-  assert.match(fabBottom, /- 2\.75rem - 6\.1875rem\)\)\)/, "mesma conta no bottom da Carta X");
+  assert.match(dockMax, /- 2\.75rem - 8\.5rem\)\)\)/, "reserva 8.5rem (faixa quebrada + vez + >= 20px de folga) além da Carta X");
+  assert.match(fabBottom, /- 2\.75rem - 8\.5rem\)\)\)/, "mesma conta no bottom da Carta X");
 });

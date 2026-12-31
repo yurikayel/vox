@@ -18,7 +18,13 @@ import * as i18n from "../i18n-pt-br.js";
 import * as featureFlags from "../feature-flags.js";
 import * as communityMirror from "../community-mirror.js";
 import * as gatewayTelemetry from "../gateway-telemetry.js";
-import { computeCommunityNeighborStats } from "../render/community.js";
+import {
+  computeCommunityNeighborStats,
+  insertPendingVote,
+  renderCommunity,
+  renderCommunityPanels,
+  renderNewKeyHeldNoticeHtml,
+} from "../render/community.js";
 import * as newKeyGuard from "../new-key-guard.js";
 import { markCommunitySeen } from "../community-unread.js";
 import { runButtonAction } from "./action-runner.js";
@@ -101,7 +107,7 @@ export function bindCommunityTabs(page, communityId) {
  */
 function renderNewKeyHeldNotice(main, communityId, count, tab) {
   if (!count || tab !== "posts") return;
-  main.insertAdjacentHTML("beforeend", render.renderNewKeyHeldNoticeHtml(count));
+  main.insertAdjacentHTML("beforeend", renderNewKeyHeldNoticeHtml(count));
   main.querySelector(".btn-reveal-new-keys")?.addEventListener("click", () => {
     newKeyGuard.revealHeld(communityId);
     main.querySelector(".community-newkey-notice")?.remove();
@@ -207,7 +213,7 @@ export async function showPendingVote(page, { communityId, proposals, user, isMe
   const vote = await findPendingVote(communityId, proposals, user, isMember, meta).catch(() => null);
   const here = parseRoute();
   if (!vote || page?.isConnected !== true || here.name !== "community" || here.id !== communityId) return;
-  render.insertPendingVote(page, communityId, vote);
+  insertPendingVote(page, communityId, vote);
 }
 
 /**
@@ -256,7 +262,7 @@ async function mountFullCommunityPage({ communityId, tab, user, base, specifics,
   });
   const seedChecklist = resolveCommunitySeedChecklist(communityId, user, meta, base.filteredTopics.length, peerSettings);
 
-  render.renderCommunity(main, communityId, base.filteredTopics, meta, {
+  renderCommunity(main, communityId, base.filteredTopics, meta, {
     isMember, isMod: base.isUserMod, manualCases: base.manualCases, walletAddress: user, routeId, activeTab: tab, listings: specifics.listings,
     proposals: specifics.proposals, recentPeople, neighborStats, commOnly: peerSettings.commOnly,
     seedChecklist, mirrorStatus: communityMirror.getMirrorStatusForCommunity(communityId),
@@ -328,7 +334,7 @@ function showMissingCommunity(request) {
  */
 function swapCommunityPanel(page, slot, tab, tabProps) {
   updateCommunityTabIndicator(page, tab);
-  slot.innerHTML = render.renderCommunityPanels(tab, tabProps);
+  slot.innerHTML = renderCommunityPanels(tab, tabProps);
   attachCommunityListingHandlers(page);
   attachPostShareHandlers();
   bindCommunityPanelEvents({ main: page.parentElement || page, communityId: tabProps.communityId, meta: tabProps.meta, filteredTopics: tabProps.topics });

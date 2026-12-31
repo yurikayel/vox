@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import * as render from "../client/js/render.js";
+import * as render from "../client/js/render/community.js";
 import * as desenhoEtapas from "../client/js/render/profile-compose-wizards.js";
 
 function createContainer() {

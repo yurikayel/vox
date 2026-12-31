@@ -3,6 +3,7 @@
 import * as bskyFeed from "../bsky-feed.js";
 import * as gql from "../graphql.js";
 import * as render from "../render.js";
+import { renderHome } from "../render/community-home.js";
 import * as mock from "../mock.js";
 import * as share from "../share.js";
 import * as mod from "../moderation.js";
@@ -10,17 +11,17 @@ import * as cacheNode from "../cache-node.js";
 import * as social from "../social.js";
 import * as hashtags from "../hashtags.js";
 import * as postOwnership from "../post-ownership.js";
-import { attachInlineComposerHandlers } from "./inline-composer.js";
+import { expandInlineComposer } from "./inline-composer-state.js";
+import { bindInlineComposerLazy } from "./lazy-module.js";
 import { attachBskyManagerHandlers } from "./home-bsky-manager.js";
 import { splitFeedBySphere } from "../civic-post.js";
 import * as localAccount from "../identity/index.js";
 import { loadCivicVotes, attachCivicVoteHandlers } from "./civic-actions.js";
 import * as welcomeProfile from "../vox-welcome-profile.js";
 import { getActiveUser, makeShellProps, attachPostShareHandlers, dropUnusedTextClamps } from "./context.js";
-import { attachPostMoreMenuHandlers } from "./post-more-menu.js";
 import { ensureOnboardingSideEffects } from "./onboarding-side-effects.js";
 import { getCommunityLastSeenTs, computeCommunityUnreadCount } from "../community-unread.js";
-import { resolveCommunityMetadata, checkCommunityMembership } from "./screens-community.js";
+import { resolveCommunityMetadata, checkCommunityMembership } from "./community-metadata.js";
 import { getRouteScope, holdRedraw, routeLeft } from "./navigation.js";
 
 export { attachBskyManagerHandlers };
@@ -236,8 +237,8 @@ function offlineFailure(activeFeed) {
 function wireHomeInteractiveHandlers(activeFeed) {
   attachFeedStateActions(() => showHome(activeFeed));
   attachPostShareHandlers();
-  attachPostMoreMenuHandlers();
-  attachInlineComposerHandlers(() => showHome(activeFeed));
+  const notifyError = () => (globalThis.voxUpdate?.ready ? globalThis.voxUpdate.showBlocked() : share.showToast("Não deu para carregar o compositor agora. Confira a conexão e tente de novo.", "error"));
+  bindInlineComposerLazy({ onPublished: () => showHome(activeFeed), expand: expandInlineComposer, notifyError });
   attachWelcomeTopicDismissHandlers(() => showHome(activeFeed));
   attachBskyManagerHandlers(() => showHome(activeFeed));
   attachQuoteExternalHandlers();
@@ -502,14 +503,14 @@ export async function showCommunities() {
     const { enriched, totalUnread } = await enrichCommunitiesWithUnread(merged);
     main.innerHTML = "";
     if (gateway) render.renderGatewayBanner(main, gateway);
-    render.renderHome(main, enriched, { totalUnread });
+    renderHome(main, enriched, { totalUnread });
   } catch {
     main.innerHTML = "";
     const localComms = await cacheNode.getLocalCommunities();
     const fb = mock.mockCommunities();
     const list = [...localComms, ...fb.items].sort((a, b) => (a.id === "vox" ? -1 : b.id === "vox" ? 1 : 0));
     const { enriched, totalUnread } = await enrichCommunitiesWithUnread(list);
-    render.renderHome(main, enriched, { totalUnread });
+    renderHome(main, enriched, { totalUnread });
   }
 }
 

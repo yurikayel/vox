@@ -1,11 +1,8 @@
 /** @file Hash router — dispatches to screen modules. */
-import { closePostMoreMenu } from "./post-more-menu.js";
 import { parseRoute, routeTitle } from "./route-parse.js";
 import { beginAreaMount, getRouteScope, routeLeft, setRoute, setRouteScope, settleAreaMount } from "./navigation.js";
 import { checkCantinaGate } from "./onboarding.js";
 import { showHome, showCommunities, showTagFeed } from "./screens-home.js";
-import { showCommunity } from "./screens-community.js";
-import { showTopic } from "./community-topic-screen.js";
 import { showPeople, showConnect } from "./screens-people.js";
 import { showNetworkSettings, showStewardWizard, showLinkedAccounts } from "./screens-network.js";
 import { showDmList, showDmThread } from "./screens-dm.js";
@@ -36,6 +33,10 @@ export const composeView = lazyModule(() => import("./screens-compose.js"));
 export const profileView = lazyModule(() => import("./screens-profile.js"));
 /** Votação (painel e página da proposta): fora do boot; no precache, então votar sem rede segue funcionando. */
 export const voteView = lazyModule(() => import("./screens-vote.js"));
+/** Página da comunidade: fora do boot; no precache, então abre sem rede depois da instalação. */
+export const communityView = lazyModule(() => import("./screens-community.js"));
+/** Tela de detalhe do tópico: fora do boot; no precache, então abre sem rede depois da instalação. */
+export const topicView = lazyModule(() => import("./community-topic-screen.js"));
 /** Avisos da comunidade e novo aviso: fora do precache; sem rede na 1ª vez, o aviso com "Tentar de novo". */
 export const avisoView = lazyModule(() => import("./aviso-flow.js"));
 /** Sobre & DPO: igual aos avisos. */
@@ -145,11 +146,11 @@ const ROUTE_DISPATCH_TABLE = {
   "labs-dungeon": async (_r, scope) => { (await loadLabsRoute()).showLabsDungeon(scope); },
   "ficha-ver": async (r) => { (await import("./screens-ficha-ver.js")).showFichaVer(r); },
   dungeon: async (r, scope) => { (await loadLabsRoute()).showDungeonScreen(r, scope); },
-  community: (r) => showCommunity(r.id, r.tab),
+  community: lazyRoute(communityView, (view, r) => view.showCommunity(r.id, r.tab)),
   "community-avisos": lazyRoute(avisoView, (view, r) => view.showAvisos(r.communityId)),
   "compose-aviso": lazyRoute(avisoView, (view, r) => view.showComposeAviso(r.communityId)),
   proposal: lazyRoute(voteView, (view, r) => view.showProposal(r.communityId, r.proposalId)),
-  topic: (r) => showTopic(r.id, r.communityId),
+  topic: lazyRoute(topicView, (view, r) => view.showTopic(r.id, r.communityId)),
   "posse-return": async (r) => { (await loadPosseReturnRoute()).showPosseReturn(r); },
   profile: lazyRoute(profileView, (view, r) => view.showProfile(r.address, r.tab)),
   wallet: lazyRoute(profileView, (view) => view.showWallet()),
@@ -280,6 +281,12 @@ export async function runWithViewTransition(update, doc = globalThis.document, e
     void err;
   }
   return pending ? await pending : await update();
+}
+
+/** Fecha a folha do menu ⋯ se ela já foi carregada e está aberta. */
+function closePostMoreMenu() {
+  if (!document.getElementById("post-more-sheet")?.classList.contains("is-open")) return;
+  void import("./post-more-menu.js").then((m) => m.closePostMoreMenu()).catch(() => {});
 }
 
 /**
