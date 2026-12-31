@@ -1,2 +1,0 @@
-- Mesa mobile: com Ferramentas aberta em 320×568, a reserva acima da Carta X sobe para `8.5rem` (136 px) para impedir sobreposição com a linha da vez mesmo quando a faixa do alto quebra linha em DejaVu Sans no Linux ou a faixa de conta fica mais alta.
-- Testes E2E da Mesa: `_drag_cell` em `test_mesa_sync_e2e.py` protege a rolagem e o reset do `#dungeon-vtt-canvas` contra redesenho que troca o nó no meio da ação (`test_peca_de_quem_joga_e2e`).

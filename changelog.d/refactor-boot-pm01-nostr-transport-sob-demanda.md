@@ -1,1 +1,0 @@
-- Desempenho: o transporte de sinalização Nostr (`nostr-transport.js` e `nostr-event.js`) sai do boot inicial e carrega sob demanda via `import()` em `webrtc-signaling-ws.js`, mantendo o precache offline (300 → 298 módulos no grafo estático, abaixo de 300).

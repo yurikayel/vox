@@ -1,1 +1,0 @@
-- Desempenho: o fio de conversa de DM (`app/screens-dm-thread.js`, `app/screens-dm-draft.js` e `app/dm-thread-view.js`) sai do boot inicial e carrega sob demanda via `app/lazy-module.js` em `app/screens-dm.js`, mantendo o precache offline (306 → 303 módulos no grafo estático).

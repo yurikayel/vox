@@ -1,1 +1,0 @@
-- Desempenho: o agregador `render.js` da Vox deixa de reexportar `render/community.js` (`app/screens-home.js` importa `renderHome` direto de `render/community-home.js`, e as telas sob demanda importam o seu desenho direto), mantendo os 10 módulos no precache offline (287 → 277 módulos no grafo estático, −25,9 KiB gzip).
