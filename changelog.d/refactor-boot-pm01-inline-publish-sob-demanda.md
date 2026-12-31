@@ -1,1 +1,0 @@
-- Desempenho: a publicação do compositor inline (`app/inline-composer-publish.js`, `shared/schedule-commit.js` e `topic-permaweb.js`) sai do boot inicial e carrega sob demanda via `app/lazy-module.js` em `app/inline-composer.js`, mantendo o precache offline (303 → 300 módulos no grafo estático).

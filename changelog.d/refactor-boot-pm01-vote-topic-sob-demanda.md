@@ -1,1 +1,0 @@
-- Desempenho: `render.js` da Vox deixa de reexportar `render/vote.js` (importado direto em `app/screens-vote.js`) e `app/route.js` passa a carregar `app/community-topic-screen.js` sob demanda via `lazyModule`, mantendo os 2 módulos no precache offline (255 → 253 módulos, profundidade 5 mantida, −8,6 KiB gzip líquidos, boot a frio 10.965 → 10.871 ms).

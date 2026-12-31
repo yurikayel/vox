@@ -1,1 +1,0 @@
-- Testes: evita falha intermitente em `tests/sair-da-busca.test.js` quando o `routeId` aleatório da conta local ou da pessoa contém a substring `bia`, preservando a checagem de nome, handle e chave.
