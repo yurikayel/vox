@@ -17,8 +17,6 @@ import * as inbox from "../inbox.js";
 import * as dmMsg from "../dm-messenger.js";
 import * as outbox from "../dm-outbox.js";
 import { parseReportDm } from "../report-review.js";
-import { parseRoleClaimDm } from "../aviso-roles.js";
-import { parseCaseDm } from "../natural-mod.js";
 import { parseContactAddedDm } from "../contact-notify.js";
 import { receiveContactAddedDm } from "./contact-notify-flow.js";
 import { receiveGuardianDm } from "./guardians-flow.js";
@@ -79,11 +77,28 @@ async function handleReportPayload(env, rawText, quiet = false) {
 /** Conta bloqueada: só a denúncia assinada é aproveitada, porque quem denunciou conta com ela. */
 const dropBlocked = (env, rawText) => handleReportPayload(env, rawText, true).then(() => false);
 
+const ROLE_CLAIM_KIND = "aviso-papel";
+const NATURAL_CASE_KIND = "moderacao-natural";
+
+/** Lê o `kind` de uma DM v2 sem importar os parsers pesados nas mensagens comuns (PM-01). */
+function readDmV2Kind(rawText) {
+  const str = String(rawText ?? "");
+  if (!str.startsWith('{"__vox_dm_v2":1')) return "";
+  try {
+    const parsed = JSON.parse(str);
+    return typeof parsed?.kind === "string" ? parsed.kind : "";
+  } catch {
+    return "";
+  }
+}
+
 /** Chamada de ação: a resposta com papel chega só ao aparelho de quem convocou. */
 async function handleRoleClaimPayload(rawText) {
-  const claim = parseRoleClaimDm(rawText);
-  if (!claim) return;
+  if (readDmV2Kind(rawText) !== ROLE_CLAIM_KIND) return;
   try {
+    const { parseRoleClaimDm } = await import("../aviso-roles.js");
+    const claim = parseRoleClaimDm(rawText);
+    if (!claim) return;
     const { receiveRoleClaimDm } = await import("./aviso-roles-dm.js");
     await receiveRoleClaimDm(claim);
   } catch {}
@@ -91,9 +106,11 @@ async function handleRoleClaimPayload(rawText) {
 
 /** PM-83: aviso de caso para o moderador natural (só com a flag de laboratório). */
 async function handleNaturalCasePayload(env, rawText) {
-  const notice = parseCaseDm(rawText);
-  if (!notice) return;
+  if (readDmV2Kind(rawText) !== NATURAL_CASE_KIND) return;
   try {
+    const { parseCaseDm } = await import("../natural-mod.js");
+    const notice = parseCaseDm(rawText);
+    if (!notice) return;
     const [flow, cases] = await Promise.all([import("./natural-mod-flow.js"), import("./natural-case-flow.js")]);
     if (flow.naturalModLabOn() && cases.receiveCase(notice)) {
       (await import("../share.js")).showToast("Chegou uma denúncia para você decidir como moderador natural (Pessoas → Meus vínculos).");

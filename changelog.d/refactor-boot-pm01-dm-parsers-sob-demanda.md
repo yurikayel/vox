@@ -1,0 +1,1 @@
+- boot: carrega `aviso-roles.js` e `natural-mod.js` sob demanda via `import()` em `app/dm-wire.js` (com pré-checagem leve do `kind` da DM v2), tirando 2 módulos do boot da Vox (246 → 244 módulos estáticos, −9,3 KiB gzip líquidos, profundidade 5 mantida, boot a frio 10.782 → 10.681 ms; PM-01)
