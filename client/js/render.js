@@ -66,8 +66,6 @@ export {
   renderPactModal,
   renderGuardianWaitHtml,
   closePactModal,
-  renderZapModal,
-  closeZapModal,
   postEditInitialText,
   renderPostEditModal,
   closePostEditModal,
