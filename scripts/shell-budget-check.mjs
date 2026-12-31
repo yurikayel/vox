@@ -107,7 +107,9 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // `app/route.js` passou a carregar `app/community-topic-screen.js` sob demanda via `lazyModule`; o medido é 253 (4 de folga).
   // 257 → 254: `app/init.js` e `app/init-social-actions.js` passaram a carregar `app/init-frame-actions.js`,
   // `app/init-post-mutation.js` e `app/zap-modal.js` sob demanda via `import()`; o medido é 250 (4 de folga).
-  maxGraphModules: 254,
+  // 254 → 252: `app/init-social-actions.js` passou a carregar `app/action-runner.js` sob demanda via `import()` no
+  // clique em `.btn-repost`, tirando também `shared/action-runner.js` do boot; o medido é 248 (4 de folga).
+  maxGraphModules: 252,
   // Cascata do grafo estático (PM-01): profundidade máxima de `import` a partir de `js/app.js` (a entrada é 0). Cada nível é uma ida e
   // volta a mais em Slow 3G, porque o navegador só descobre o módulo filho depois de baixar e ler o pai. Catraca "não piora", calibrada
   // no valor medido (5, após `governance.js` sair com `render/diff-html.js`; era 6 com `governance.js` e `media-lofi.js`, e era 8 até a convocação da
@@ -146,7 +148,8 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // 11.200 → 11.120: sem `app/compose-shared.js`, `app/compose-stepper.js`, `app/repost-ui.js` e `repost.js` no boot (−7,3 KiB gzip líquidos), o medido é 10.965 ms (+ 8 KiB = 11.052 ms); folga ~1,4%.
   // 11.120 → 11.020: sem `render/vote.js` e `app/community-topic-screen.js` no boot (−8,6 KiB gzip líquidos), o medido é 10.871 ms (+ 8 KiB = 10.958 ms); folga ~1,4%.
   // 11.020 → 10.980: sem `app/init-frame-actions.js`, `app/init-post-mutation.js` e `app/zap-modal.js` no boot (−3,7 KiB gzip líquidos), o medido é 10.830 ms (+ 8 KiB = 10.917 ms); folga ~1,4%.
-  maxColdBootMs: 10_980,
+  // 10.980 → 10.950: sem `app/action-runner.js` e `shared/action-runner.js` no boot (−2,4 KiB gzip líquidos), o medido é 10.804 ms (+ 8 KiB = 10.892 ms); folga ~1,4%.
+  maxColdBootMs: 10_950,
 });
 
 /** Parâmetros do perfil simulado Slow 3G (LAN-23). */

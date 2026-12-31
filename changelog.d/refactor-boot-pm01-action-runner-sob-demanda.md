@@ -1,0 +1,1 @@
+- boot: carrega `app/action-runner.js` sob demanda no clique em `.btn-repost` (tirando também `shared/action-runner.js` do boot da Vox: 250 → 248 módulos estáticos, −2,4 KiB gzip, profundidade 5 mantida, boot a frio 10.830 → 10.804 ms; PM-01)
