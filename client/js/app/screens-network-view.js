@@ -66,8 +66,9 @@ export function bindHtmlBackupButton(deps = {}) {
  * @returns {Promise<void>}
  */
 export async function showNetworkSettings() {
-  await showBaseNetworkSettings();
+  if ((await showBaseNetworkSettings()) === false) return false;
   bindHtmlBackupButton();
+  return true;
 }
 
 export { showStewardWizard } from "./network-screen-steward.js";

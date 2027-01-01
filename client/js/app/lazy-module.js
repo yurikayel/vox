@@ -310,6 +310,9 @@ function attachKeepingTypedText(mod, onPublished) {
     textarea.value = typed;
     textarea.dispatchEvent(new Event("input", { bubbles: true }));
   }
+  if (globalThis.navigator?.onLine !== false) {
+    void mod.inlineComposerPublish?.load?.().catch?.(() => {});
+  }
 }
 
 function bindPreloadFormSubmit(form, root, isAttached, ensureLoaded) {
