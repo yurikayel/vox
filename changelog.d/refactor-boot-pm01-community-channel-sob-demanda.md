@@ -1,0 +1,1 @@
+- boot: carrega `app/community-channel-flow.js` sob demanda via `import()` no primeiro clique em `.btn-channel-mode`, tirando também `community-channel.js` do boot da Vox (238 → 236 módulos estáticos, −3,9 KiB gzip líquidos, profundidade 5 mantida, boot a frio 10.466 → 10.424 ms; PM-01)
