@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import * as render from "../client/js/render.js";
 import { renderHome } from "../client/js/render/community-home.js";
+import { renderTopic } from "../client/js/render/topic.js";
 import * as desenhoPerfil from "../client/js/render/profile.js";
 import { renderDemoModeBanner } from "../client/js/render/shell.js";
 import { MOCK_DEMO_COMMUNITY } from "../client/js/mock.js";
@@ -47,7 +47,7 @@ test("DOC-04 - home comunidade: origem malha vs gateway (não Permaweb)", () => 
 test("DOC-04 - tópico: badge de origem honesta", () => {
   const main = { innerHTML: "" };
   const topic = { id: "t1", title: "Olá", body: "corpo", author: "vx_a", isLocalP2p: false, ts: Date.now() };
-  render.renderTopic(main, "t1", topic, []);
+  renderTopic(main, "t1", topic, []);
   assert.match(main.innerHTML, /Via gateway/);
   assert.ok(!main.innerHTML.includes(">Guardado<"));
 });

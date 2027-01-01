@@ -115,7 +115,11 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // o `kind` da DM v2 corresponde, tirando 2 módulos do boot; o medido é 244 (4 de folga).
   // 248 → 246: `renderZapModal` e `closeZapModal` saíram de `render/oauth-modals.js` (e de `render.js`) para
   // `app/zap-modal.js`, tirando `brcode.js` e `render/modal-host.js` do boot; o medido é 242 (4 de folga).
-  maxGraphModules: 246,
+  // 246 → 242: `render/topic.js` saiu do barril `render.js` (importado direto em `app/community-topic-screen.js`) e
+  // passou a carregar sob demanda via `import()` em `app/compose-inline-replies.js`, tirando também `perma-notary.js`,
+  // `render/review-banner.js` e `render/channel-bar.js` do boot (`render.js` reexporta `render/feed-*.js` direto para
+  // manter a profundidade em 5); o medido é 238 (4 de folga).
+  maxGraphModules: 242,
   // Cascata do grafo estático (PM-01): profundidade máxima de `import` a partir de `js/app.js` (a entrada é 0). Cada nível é uma ida e
   // volta a mais em Slow 3G, porque o navegador só descobre o módulo filho depois de baixar e ler o pai. Catraca "não piora", calibrada
   // no valor medido (5, após `governance.js` sair com `render/diff-html.js`; era 6 com `governance.js` e `media-lofi.js`, e era 8 até a convocação da
@@ -158,7 +162,8 @@ export const DEFAULT_BUDGETS = Object.freeze({
   // 10.950 → 10.930: sem `shared/community-avatar-image.js` e `shared/raster-file-to-jpeg.js` no boot (−2,0 KiB gzip líquidos), o medido é 10.782 ms (+ 8 KiB = 10.869 ms); folga ~1,4%.
   // 10.930 → 10.830: sem `aviso-roles.js` e `natural-mod.js` estáticos em `app/dm-wire.js` (−9,3 KiB gzip líquidos), o medido é 10.681 ms (+ 8 KiB = 10.768 ms); folga ~1,4%.
   // 10.830 → 10.760: sem `brcode.js` e `render/modal-host.js` no boot via `render/oauth-modals.js` (−5,9 KiB gzip líquidos), o medido é 10.616 ms (+ 8 KiB = 10.703 ms); folga ~1,4%.
-  maxColdBootMs: 10_760,
+  // 10.760 → 10.610: sem `render/topic.js`, `perma-notary.js`, `render/review-banner.js` e `render/channel-bar.js` no boot (−13,7 KiB gzip líquidos, profundidade 5 mantida), o medido é 10.466 ms (+ 8 KiB = 10.554 ms); folga ~1,4%.
+  maxColdBootMs: 10_610,
 });
 
 /** Parâmetros do perfil simulado Slow 3G (LAN-23). */

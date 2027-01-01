@@ -20,7 +20,7 @@ globalThis.document = {
   },
 };
 
-const render = { ...(await import("../client/js/render.js")), ...(await import("../client/js/render/community.js")), ...(await import("../client/js/render/network.js")), ...(await import("../client/js/render/profile.js")), ...(await import("../client/js/render/profile-compose-wizards.js")), ...(await import("../client/js/render/dm.js")), ...(await import("../client/js/render/status.js")), ...(await import("../client/js/app/zap-modal.js")) };
+const render = { ...(await import("../client/js/render.js")), ...(await import("../client/js/render/community.js")), ...(await import("../client/js/render/topic.js")), ...(await import("../client/js/render/network.js")), ...(await import("../client/js/render/profile.js")), ...(await import("../client/js/render/profile-compose-wizards.js")), ...(await import("../client/js/render/dm.js")), ...(await import("../client/js/render/status.js")), ...(await import("../client/js/app/zap-modal.js")) };
 const mock = await import("../client/js/mock.js");
 
 test("render - importar nome e foto (Perfil) usa botoes de marca Google/Meta", () => {

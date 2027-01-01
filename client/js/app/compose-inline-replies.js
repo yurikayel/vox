@@ -9,7 +9,6 @@ import * as share from "../share.js";
 import * as cacheNode from "../cache-node.js";
 import * as localAccount from "../identity/index.js";
 import { appendInlineReply, fieldOf, setComposerError, setReplyTarget, syncComposer, syncPanelCount, writingMayEnd } from "../render/feed-comments.js";
-import { insertTopicReply } from "../render/topic.js";
 
 export { appendInlineReply, showMoreComments } from "../render/feed-comments.js";
 
@@ -265,8 +264,14 @@ export function bumpReplyCount(article) {
 /** Campo deste rascunho que está na tela agora: a lista pode ter sido redesenhada durante o envio. */
 const liveForm = (key, form) => [...document.querySelectorAll(".post-comment-composer")].find((f) => draftKey(f) === key) || form;
 
+/** Insere a resposta na página de tópico carregando `render/topic.js` sob demanda (PM-01). */
+async function appendTopicReply(root, reply) {
+  const { insertTopicReply } = await import("../render/topic.js");
+  insertTopicReply(root, reply);
+}
+
 /** Põe a resposta publicada na lista e limpa o campo, menos o que a pessoa escreveu durante o envio. */
-function settleSentReply(form, sentText, key, signed) {
+async function settleSentReply(form, sentText, key, signed) {
   if (drafts.get(key)?.text === sentText) drafts.delete(key);
   if (fieldOf(form).value === sentText) {
     fieldOf(form).value = "";
@@ -278,10 +283,10 @@ function settleSentReply(form, sentText, key, signed) {
   if (panel) {
     appendInlineReply(panel, reply);
     bumpReplyCount(form.closest("article"));
-  } else {
-    const root = form.closest(".topic-comments");
-    if (root) insertTopicReply(root, reply);
+    return;
   }
+  const root = form.closest(".topic-comments");
+  if (root) await appendTopicReply(root, reply);
 }
 
 /** Envia a resposta via `compose-shared.js` (sob demanda) e reflete o resultado na tela. */
@@ -289,7 +294,7 @@ async function sendInlineReply(form, { text, key, topic, comm, parent, account }
   try {
     const { persistLocalReply, publishStaysLocal, showKeptLocalToast } = await import("./compose-shared.js");
     const signed = await persistLocalReply(topic, comm || "", text.trim(), { parentId: parent || "", author: account });
-    settleSentReply(liveForm(key, form), text, key, signed);
+    await settleSentReply(liveForm(key, form), text, key, signed);
     if (publishStaysLocal()) showKeptLocalToast("O comentário ficou guardado");
     else share.showToast("Comentário publicado.");
   } catch (err) {

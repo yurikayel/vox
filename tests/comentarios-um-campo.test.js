@@ -21,7 +21,7 @@ globalThis.fetch = async () => { throw new Error("offline"); };
 completeFakeDom();
 const doc = installFakeDom();
 
-const render = await import("../client/js/render.js");
+const render = { ...(await import("../client/js/render.js")), ...(await import("../client/js/render/topic.js")) };
 const ir = await import("../client/js/app/compose-inline-replies.js");
 const { isWritingComment } = await import("../client/js/render/feed-comments.js");
 const actions = await import("../client/js/app/init-social-actions.js");

@@ -46,7 +46,7 @@ const screensCommunity = await import("../client/js/app/screens-community.js");
 const screensHome = await import("../client/js/app/screens-home.js");
 const cacheNode = await import("../client/js/cache-node.js");
 const profileDirectory = await import("../client/js/profile-directory.js");
-const render = { ...(await import("../client/js/render.js")), ...(await import("../client/js/render/community.js")) };
+const render = { ...(await import("../client/js/render.js")), ...(await import("../client/js/render/community.js")), ...(await import("../client/js/render/topic.js")) };
 const desenhoTopico = await import("../client/js/render/profile-compose-topic.js");
 const welcomeProfile = await import("../client/js/vox-welcome-profile.js");
 
