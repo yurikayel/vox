@@ -19,8 +19,6 @@ import * as outbox from "../dm-outbox.js";
 import { parseReportDm } from "../report-review.js";
 import { parseContactAddedDm } from "../contact-notify.js";
 import { receiveContactAddedDm } from "./contact-notify-flow.js";
-import { receiveGuardianDm } from "./guardians-flow.js";
-import { receiveMeshDm } from "./mesh-vault-flow.js";
 import { isSeenDmEnvelopeId, markSeenDmEnvelopeId, requiresSenderProof } from "../dm-envelope-ledger.js";
 import { isAllowed } from "../age-gate.js";
 import { listContacts } from "../contacts.js";
@@ -79,14 +77,16 @@ const dropBlocked = (env, rawText) => handleReportPayload(env, rawText, true).th
 
 const ROLE_CLAIM_KIND = "aviso-papel";
 const NATURAL_CASE_KIND = "moderacao-natural";
+const GUARDIAN_KIND = "guardian";
+const MESH_VAULT_KIND = "cofre-malha";
 
-/** Lê o `kind` de uma DM v2 sem importar os parsers pesados nas mensagens comuns (PM-01). */
+/** Lê o `kind` de uma DM v2 sem importar os fluxos pesados nas mensagens comuns (PM-01). */
 function readDmV2Kind(rawText) {
   const str = String(rawText ?? "");
-  if (!str.startsWith('{"__vox_dm_v2":1')) return "";
+  if (!str.startsWith("{")) return "";
   try {
     const parsed = JSON.parse(str);
-    return typeof parsed?.kind === "string" ? parsed.kind : "";
+    return parsed?.__vox_dm_v2 === 1 && typeof parsed?.kind === "string" ? parsed.kind : "";
   } catch {
     return "";
   }
@@ -191,7 +191,14 @@ function isOtherJsonPayload(rawText) {
  * @returns {Promise<false|"guardian"|"contact_added">} `false` se o conteúdo não é de nenhum dos três.
  */
 async function ingestSelfSigned(env, rawText) {
-  if ((await receiveGuardianDm(env, rawText)) || (await receiveMeshDm(env, rawText))) return "guardian";
+  const kind = readDmV2Kind(rawText);
+  if (kind === GUARDIAN_KIND) {
+    const { receiveGuardianDm } = await import("./guardians-flow.js");
+    if (await receiveGuardianDm(env, rawText)) return "guardian";
+  } else if (kind === MESH_VAULT_KIND) {
+    const { receiveMeshDm } = await import("./mesh-vault-flow.js");
+    if (await receiveMeshDm(env, rawText)) return "guardian";
+  }
   const notice = parseContactAddedDm(rawText);
   if (!notice) return false;
   await receiveContactAddedDm(env, rawText, null, { silent: isStrangerBlocked(notice.author) });
