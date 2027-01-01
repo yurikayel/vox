@@ -21,7 +21,6 @@ import { startVaultMigration } from "./vault/index.js";
 import { startKeysAtRest } from "./identity/index.js";
 import { showDueInboxBackup } from "./app/inbox-backup-ui.js";
 import { startAccountExitBanner } from "./app/account-exit-banner.js";
-import { startMeshVault } from "./app/mesh-vault-ui.js";
 import { setNaturalHideLoader } from "./moderation.js";
 import { startRehearsalBanner } from "./rehearsal-mode.js";
 
@@ -196,5 +195,5 @@ Promise.allSettled([loadRemoteFlags(), demoSeed.purgeMockDemoSeed()]).finally(()
   if (hasFullEntry()) void loadStorageDurability().then((m) => m.startStorageDurability({ hasAccount: hasFullEntry })).catch(() => {});
   if (hasMesaSweepWork()) void loadStorageDurability().then((m) => m.sweepForgottenMesaTabs()).catch(() => {});
   void startAccountExitBanner({ hasAccount: hasFullEntry }).catch(() => {});
-  startMeshVault({ hasAccount: hasFullEntry });
+  void import("./app/mesh-vault-ui.js").then((m) => m.startMeshVault({ hasAccount: hasFullEntry })).catch(() => {});
 });
