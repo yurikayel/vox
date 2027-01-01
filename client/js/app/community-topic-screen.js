@@ -6,6 +6,7 @@ import * as welcomeProfile from "../vox-welcome-profile.js";
 import { sanitizeMediaUrl } from "../shared/html.js";
 import * as gql from "../graphql.js";
 import * as render from "../render.js";
+import { renderTopic } from "../render/topic.js";
 import * as mock from "../mock.js";
 import * as share from "../share.js";
 import * as mod from "../moderation.js";
@@ -324,7 +325,7 @@ export async function showTopic(topicId, commIdParam = "") {
   const { topic, topicData, finalCommId, filteredReplies, filteredTopic, isUserMod, communityTitle } = data;
   const currentTopic = filteredTopic || topic;
   /** Desenha o tópico numa caixa. */
-  const draw = (box) => render.renderTopic(box, topicId, currentTopic, filteredReplies, { topicData, isMod: isUserMod, communityId: finalCommId, communityTitle });
+  const draw = (box) => renderTopic(box, topicId, currentTopic, filteredReplies, { topicData, isMod: isUserMod, communityId: finalCommId, communityTitle });
   const kept = writing && swapTopicAroundComposer(draw);
   if (!kept) paintTopicScreen(main || openTopicShell(user), data, draw);
   drawnTopic = key;

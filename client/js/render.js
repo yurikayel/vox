@@ -27,30 +27,14 @@ export {
   pointSkipLink,
 } from "./render/shell.js";
 
-export {
-  renderComposerStrip,
-  renderInlineComposer,
-  getPostFeedLayout,
-  formatPostMarkdown,
-  commentsPanelId,
-  renderInlineReplyItem,
-  renderCommentList,
-  renderPostComments,
-  renderPostOwnerMenu,
-  renderQuarantineAction,
-  renderPostTextHtml,
-  renderFrameContentHtml,
-  renderPostFrame,
-  renderPostItem,
-  renderStoriesStrip,
-  renderFeedTabsBar,
-  renderExternalFeedManagerHtml,
-  renderFeed,
-} from "./render/feed.js";
+export { renderComposerStrip, renderInlineComposer } from "./render/feed-composer.js";
+export { formatPostMarkdown, commentsPanelId, renderInlineReplyItem, renderCommentList, renderPostComments } from "./render/feed-comments.js";
+export { renderQuarantineAction, renderPostOwnerMenu } from "./render/feed-post-toolbar.js";
+export { getPostFeedLayout } from "./render/feed-post-media.js";
+export { renderPostTextHtml, renderFrameContentHtml, renderPostFrame, renderPostItem } from "./render/feed-post-item.js";
+export { renderStoriesStrip, renderFeedTabsBar, renderExternalFeedManagerHtml, renderFeed } from "./render/feed-chrome.js";
 
-export { renderTopic, renderTopicDetailText } from "./render/topic.js";
-
-// A comunidade (`render/community.js`, exceto `renderHome` importado direto em `app/screens-home.js`), a votação (`render/vote.js`), a proposta (`render/proposal.js`), o Perfil, as telas de compor (`render/profile*.js`), as Redes Vinculadas
+// A comunidade (`render/community.js`, exceto `renderHome` importado direto em `app/screens-home.js`), o tópico (`render/topic.js`), a votação (`render/vote.js`), a proposta (`render/proposal.js`), o Perfil, as telas de compor (`render/profile*.js`), as Redes Vinculadas
 // (`render/linked-accounts-ui.js`), as DMs (`render/dm.js`) e o Status (`render/status.js`) não passam por aqui: este agregador
 // está no boot e essas telas, não (PM-01). Cada tela importa o seu desenho direto.
 

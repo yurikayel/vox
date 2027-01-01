@@ -30,7 +30,7 @@ Object.defineProperty(FakeElement.prototype, "dataset", {
 Object.defineProperty(FakeElement.prototype, "isConnected", { get() { return this.ownerDocument?.contains(this) ?? false; } });
 
 const doc = installFakeDom();
-const render = await import("../client/js/render.js");
+const render = { ...(await import("../client/js/render.js")), ...(await import("../client/js/render/topic.js")) };
 const ir = await import("../client/js/app/compose-inline-replies.js");
 const actions = await import("../client/js/app/init-social-actions.js");
 const sync = await import("../client/js/app/init-network-sync.js");
