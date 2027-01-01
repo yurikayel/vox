@@ -17,7 +17,6 @@ import { createFocusTrap } from "./render/focus-trap.js";
 import { attachQuarantineHandlers } from "./app/context.js";
 import { syncIdentity } from "./app/screens-network.js";
 import { startDmOutbox } from "./app/dm-wire.js";
-import { attachChannelHandlers } from "./app/community-channel-flow.js";
 import { startVaultMigration } from "./vault/index.js";
 import { startKeysAtRest } from "./identity/index.js";
 import { showDueInboxBackup } from "./app/inbox-backup-ui.js";
@@ -35,7 +34,7 @@ setNaturalHideLoader(async (communityId, modActions, options) => {
   return flow.naturalModLabOn() ? flow.loadNaturalHideActions(communityId, modActions, null, options) : [];
 });
 attachReportLazyTrigger(document, (texto) => showToast(texto, "error"));
-attachChannelHandlers(document);
+wireChannelModeLazy();
 installEntryGuards();
 initColorMode(document, { onApply: () => applySkyTheme(document) });
 initSkyTheme();
@@ -57,6 +56,35 @@ attachQrUrlLazyTrigger(document, (texto) => showToast(texto, "error"));
 setPermanenceFocusTrap(createFocusTrap);
 attachQuarantineHandlers();
 syncIdentity();
+const loadChannelMode = () => import("./app/community-channel-flow.js").then((m) => {
+  m.attachChannelHandlers(document);
+  return m;
+});
+
+function wireChannelModeLazy() {
+  let state = null;
+  document.addEventListener("click", (e) => {
+    const btn = e.target?.closest?.(".btn-channel-mode");
+    if (!btn || e.channelModeRepetido || state === true) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    state ??= loadChannelMode().then(
+      () => {
+        state = true;
+        if (btn.isConnected === false) return;
+        const retry = new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: e.shiftKey, altKey: e.altKey });
+        retry.channelModeRepetido = true;
+        btn.dispatchEvent(retry);
+      },
+      () => {
+        state = null;
+        if (globalThis.voxUpdate?.ready) globalThis.voxUpdate.showBlocked();
+        else showToast("Não foi possível mudar quem publica agora. Confira a conexão e tente de novo.", "error");
+      },
+    );
+  }, true);
+}
+
 const loadStorageDurability = () => import("./app/storage-durability-flow.js");
 
 const loadPostMoreMenu = () => import("./app/post-more-menu.js").then((m) => {
