@@ -25,6 +25,7 @@ import {
   bindContributionAttestationButton,
 } from "./network-screen-moderation.js";
 import { isAllowed } from "../age-gate.js";
+import { getRouteScope, routeLeft } from "./navigation.js";
 
 /**
  * Lê uma caixa de seleção pelo identificador do elemento.
@@ -256,10 +257,14 @@ async function buildNetworkSettingsProps(user) {
  * @returns {Promise<void>}
  */
 export async function showNetworkSettings() {
+  const scope = getRouteScope();
   const user = await getActiveUser();
+  if (routeLeft(scope)) return false;
+  const props = await buildNetworkSettingsProps(user);
+  if (routeLeft(scope)) return false;
   const main = render.renderShell(makeShellProps(user, "network", "Sua rede"));
 
-  renderNetworkSettings(main, await buildNetworkSettingsProps(user));
+  renderNetworkSettings(main, props);
   main.querySelector(".network-card")?.insertAdjacentHTML("afterend", renderInboxBackupSection() + renderOwnPostsSection());
   bindInboxBackupSection(() => void showNetworkSettings());
   bindOwnPostsSection();
@@ -267,4 +272,5 @@ export async function showNetworkSettings() {
   bindNetworkSettingsForm();
   bindSupporterToggle();
   bindNetworkSettingsButtons();
+  return true;
 }

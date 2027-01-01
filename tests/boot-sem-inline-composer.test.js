@@ -144,3 +144,26 @@ test("raiz desconectada antes da carga não liga o compositor antigo", async () 
     ctx.stop();
   }
 });
+
+test("ao montar o compositor online, aquece inlineComposerPublish para publicar depois sem rede", async () => {
+  const prevNav = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  let preloads = 0;
+  const ctx = montarCompositor(async () => ({
+    attachInlineComposerHandlers: () => {},
+    inlineComposerPublish: { load: async () => { preloads += 1; } },
+  }));
+  try {
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: { onLine: true } });
+    bindInlineComposerLazy({ onPublished: () => {}, expand: expandInlineComposer });
+    await new Promise((r) => setImmediate(r));
+    assert.equal(preloads, 1);
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: { onLine: false } });
+    bindInlineComposerLazy({ onPublished: () => {}, expand: expandInlineComposer });
+    await new Promise((r) => setImmediate(r));
+    assert.equal(preloads, 1);
+  } finally {
+    if (prevNav) Object.defineProperty(globalThis, "navigator", prevNav);
+    else delete globalThis.navigator;
+    ctx.stop();
+  }
+});

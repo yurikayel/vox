@@ -177,6 +177,33 @@ test("showNetworkSettings: desenha a tela e liga formulário e botões", async (
   assert.equal(form.listeners.submit.length, 1);
 });
 
+test("showNetworkSettings: não sobrescreve a tela se a pessoa saiu da rota durante a carga", async () => {
+  reset();
+  const { setRouteScope } = await import("../client/js/app/navigation.js");
+  const prevFetch = globalThis.fetch;
+  const fetchStarted = Promise.withResolvers();
+  const pending = Promise.withResolvers();
+  const doc = installDom({});
+  doc.main.innerHTML = "<p>mesa-ao-vivo</p>";
+  const ctrl = new AbortController();
+  globalThis.fetch = () => {
+    fetchStarted.resolve();
+    return pending.promise;
+  };
+  try {
+    setRouteScope({ signal: ctrl.signal });
+    const run = settings.showNetworkSettings();
+    await fetchStarted.promise;
+    ctrl.abort();
+    pending.resolve({ ok: true, status: 200, json: async () => ({ status: "ok", cachedCount: 7 }) });
+    assert.equal(await run, false);
+    assert.equal(doc.main.innerHTML, "<p>mesa-ao-vivo</p>");
+  } finally {
+    setRouteScope(null);
+    globalThis.fetch = prevFetch;
+  }
+});
+
 test("moderação: desbloquear e desilenciar tiram o autor das listas e pedem refresh", async () => {
   reset();
   mod.blockUser("vx_a", "spam");
